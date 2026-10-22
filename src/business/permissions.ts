@@ -33,7 +33,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<BusinessPermission, readonly OrgR
   // HIMMIH BUY: the shop is run by its sales managers; money and numbers are read by those who read them elsewhere.
   'market.read': ['OWNER', 'ADMIN', 'SALES_MANAGER', 'BILLING_MANAGER', 'ANALYST'],
   'market.manage': ['OWNER', 'ADMIN', 'SALES_MANAGER'],
-  // Immitrip for Business: the people who hire and move people run relocation cases; money and numbers read them.
+  // Relocation (HIMMIH Business product): the people who hire and move people run relocation cases; money and numbers read them.
   'relocation.read': ['OWNER', 'ADMIN', 'RECRUITER', 'HIRING_MANAGER', 'BILLING_MANAGER', 'ANALYST'],
   'relocation.manage': ['OWNER', 'ADMIN', 'RECRUITER', 'HIRING_MANAGER'],
 };

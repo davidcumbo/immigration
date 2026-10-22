@@ -5039,7 +5039,7 @@ const en: Record<string, string> = {
   "assessLoadError": "The assessment could not be loaded.",
   "assessNewAssessment": "New assessment",
   "relocEmployerTitle": "Organizations following you",
-  "relocEmployerDesc": "An organization on Immitrip for Business asked to follow your plan. You share only if you accept, and you can end it whenever you want.",
+  "relocEmployerDesc": "An organization on HIMMIH Business asked to follow your plan. You share only if you accept, and you can end it whenever you want.",
   "relocEmployerInvitedLine": "Invitation received on {date}",
   "relocEmployerLinkedLine": "Sharing since {date}",
   "relocEmployerShares": "What they see: the stage of your plan and how many tasks you completed. Never your documents, notes, budget or assessment.",

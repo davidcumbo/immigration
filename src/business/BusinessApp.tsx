@@ -87,7 +87,7 @@ function BusinessRoutes() {
   const marketOpen = bootstrap.flags['business.market.enabled'] === true || isStaff;
   const market = (element: ReactNode, permission: 'market.read' | 'market.manage' = 'market.read') => withOrg(allowed(can(permission),
     marketOpen ? <Page>{element}</Page> : <Page><ComingSoon product="market" /></Page>));
-  // Immitrip for Business: relocation cases, behind their own switch like every product.
+  // Relocation: relocation cases, behind their own switch like every product.
   const relocationOpen = bootstrap.flags['business.relocation.enabled'] === true || isStaff;
   const relocation = (element: ReactNode, permission: 'relocation.read' | 'relocation.manage' = 'relocation.read') => withOrg(allowed(can(permission),
     relocationOpen ? <Page>{element}</Page> : <Page><ComingSoon product="relocation" /></Page>));

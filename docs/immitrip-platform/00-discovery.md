@@ -122,6 +122,6 @@ allowlist and `business_require()`.
 - [ ] D. Intelligent Immigration Dashboard (`/relocation`)
 - [ ] E. Immigration-aware job matching (internal source)
 - [ ] F. Travel and relocation marketplace interfaces (accommodation real; travel pending)
-- [ ] G. Immitrip for Business: employee relocation cases
+- [ ] G. Relocação (HIMMIH Business product): employee relocation cases
 - [ ] H. Monetization: server-side entitlements; subscription checkout + webhook (inert)
 - [ ] I. Hardening: gates, tests, docs, report

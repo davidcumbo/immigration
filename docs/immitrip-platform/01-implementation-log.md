@@ -70,7 +70,7 @@ and no route, tool or page reads an outside board. Do not reintroduce one.
   This is what makes HIMMIH Talent jobs eligible for Google for Jobs. Tests:
   `src/lib/jobPostingSchema.test.ts`.
 
-### Immitrip for Business — relocation cases (Stage G)
+### Relocação (HIMMIH Business product; named "Immitrip for Business" until the owner renamed it, 2026-10-22) — relocation cases (Stage G)
 - Migration `20261022110000_himmih_business_relocation.sql`: switch `business.relocation.enabled`
   (OFF), permissions `relocation.read` / `relocation.manage`, tables
   `organization_relocation_cases`, `_tasks`, `_events` (append-only), RLS fail-closed, 11

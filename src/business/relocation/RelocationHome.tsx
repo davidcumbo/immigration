@@ -13,7 +13,7 @@ const FILTERS = ['all', ...RELOCATION_STATUSES] as const;
 type Filter = typeof FILTERS[number];
 
 /**
- * Immitrip for Business — the organization's relocation cases: who is moving where and when,
+ * Relocation (HIMMIH Business product) — the organization's relocation cases: who is moving where and when,
  * what the checklist still needs, how much was set aside, and the people who agreed to share the
  * progress of their own plan. Every number comes from the database as the member; the database
  * re-authorizes every action.

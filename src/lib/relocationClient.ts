@@ -132,7 +132,7 @@ export interface Entitlements {
   usage: { assessments_this_month: number };
 }
 
-/** An organization (Immitrip for Business) that asked to follow this member's progress. */
+/** An organization (HIMMIH Business, Relocation product) that asked to follow this member's progress. */
 export interface EmployerInvitation {
   id: string;
   organization: { id: string; name: string; verified: boolean };

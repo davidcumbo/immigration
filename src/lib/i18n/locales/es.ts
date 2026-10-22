@@ -5039,7 +5039,7 @@ const es: Record<string, string> = {
   "assessLoadError": "No se pudo cargar la evaluación.",
   "assessNewAssessment": "Nueva evaluación",
   "relocEmployerTitle": "Organizaciones que te acompañan",
-  "relocEmployerDesc": "Una organización en Immitrip for Business pidió acompañar tu plan. Solo compartes si aceptas, y puedes terminar cuando quieras.",
+  "relocEmployerDesc": "Una organización en HIMMIH Business pidió acompañar tu plan. Solo compartes si aceptas, y puedes terminar cuando quieras.",
   "relocEmployerInvitedLine": "Invitación recibida el {date}",
   "relocEmployerLinkedLine": "Compartiendo desde {date}",
   "relocEmployerShares": "Lo que ve: la etapa de tu plan y cuántas tareas completaste. Nunca tus documentos, notas, presupuesto o evaluación.",

@@ -1,4 +1,4 @@
-/** Immitrip for Business — the shapes the business_relocation_* functions return (20261022110000_himmih_business_relocation.sql). */
+/** Relocation (HIMMIH Business product) — the shapes the business_relocation_* functions return (20261022110000_himmih_business_relocation.sql). */
 
 export const RELOCATION_STAGES = ['intake', 'assessment', 'visa', 'relocation', 'arrived'] as const;
 export type RelocationStage = typeof RELOCATION_STAGES[number];

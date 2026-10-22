@@ -144,7 +144,7 @@ export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
   business_market_add_order_note: "market_write",
   // The organization's page on HIMMIH: its logo and cover (the pictures arrive via /api/biz/org/image).
   business_set_org_branding: "write",
-  // Immitrip for Business: employee relocation cases (20261022110000_himmih_business_relocation.sql).
+  // Relocation (HIMMIH Business product): employee relocation cases (20261022110000_himmih_business_relocation.sql).
   business_relocation_summary: "read",
   business_relocation_list_cases: "read",
   business_relocation_get_case: "read",

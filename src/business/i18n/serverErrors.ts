@@ -177,8 +177,8 @@ export const SERVER_MESSAGES: readonly string[] = [
   'check the languages',
   'list at most 8 main skills',
   'each skill must be 1 to 40 characters',
-  // ── Immitrip for Business relocation cases (20261022110000_himmih_business_relocation.sql) ──
-  'Immitrip for Business relocation is not open yet',
+  // ── Relocation (HIMMIH Business product) cases (20261022110000_himmih_business_relocation.sql) ──
+  'Relocation is not open yet',
   'the name and the role cannot contain links or e-mail addresses',
   'choose the destination country',
   'check the budget',

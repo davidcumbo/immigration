@@ -1,4 +1,4 @@
--- Immitrip for Business — employee relocation cases (the HIMMIH Business product "Relocation").
+-- Relocation — employee relocation cases (the HIMMIH Business product "Relocação"; named "Immitrip for Business" until 2026-10-22).
 --
 -- An organization opens a CASE per person it is relocating (a hire, a transferred employee):
 -- destination, target date, the budget it set aside, its own checklist and a private timeline.
@@ -21,7 +21,7 @@
 -- 1. The switch and the permissions
 -- ---------------------------------------------------------------------------
 insert into public.business_settings (key, value, is_public, description) values
-  ('business.relocation.enabled', 'false', true, 'Immitrip for Business: employee relocation cases, checklists and consented progress.')
+  ('business.relocation.enabled', 'false', true, 'Relocation: employee relocation cases, checklists and consented progress.')
 on conflict (key) do nothing;
 
 create or replace function public.business_role_allows(p_role text, p_perm text)
@@ -64,7 +64,7 @@ declare
   v_role text := public.business_require(p_org_id, p_perm);
 begin
   if not (public.business_flag('business.relocation.enabled') or public.business_is_staff()) then
-    raise exception 'business: Immitrip for Business relocation is not open yet' using errcode = '42501';
+    raise exception 'business: Relocation is not open yet' using errcode = '42501';
   end if;
   if public.business_account_blocked(auth.uid()) then
     raise exception 'business: this account cannot use HIMMIH Business' using errcode = '42501';

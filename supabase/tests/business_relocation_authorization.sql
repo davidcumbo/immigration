@@ -1,4 +1,4 @@
--- Immitrip for Business — relocation cases: the switch, the roles, tenant isolation, validation,
+-- Relocation (HIMMIH Business product) — relocation cases: the switch, the roles, tenant isolation, validation,
 -- the checklist, the timeline and the consent loop with the person being relocated.
 -- Runs in BEGIN ... ROLLBACK on a DISPOSABLE database (supabase/tests/run_business_db_tests.sh).
 
@@ -78,7 +78,7 @@ select pg_temp.check(not public.business_role_allows('MEMBER', 'relocation.read'
 select pg_temp.check(public.business_role_allows('SALES_MANAGER', 'market.manage') and public.business_role_allows('OWNER', 'taxid.manage') and not public.business_role_allows('ADMIN', 'taxid.manage'), 'the older permissions are untouched');
 
 select pg_temp.act('H'); set local role authenticated;
-select pg_temp.expect_error(format($q$select public.business_relocation_summary(%L)$q$, pg_temp.id('OA')), 'relocation is not open yet');
+select pg_temp.expect_error(format($q$select public.business_relocation_summary(%L)$q$, pg_temp.id('OA')), 'Relocation is not open yet');
 reset role;
 update public.business_settings set value = 'true' where key = 'business.relocation.enabled';
 

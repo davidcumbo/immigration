@@ -5039,7 +5039,7 @@ const fr: Record<string, string> = {
   "assessLoadError": "L'évaluation n'a pas pu être chargée.",
   "assessNewAssessment": "Nouvelle évaluation",
   "relocEmployerTitle": "Organisations qui vous suivent",
-  "relocEmployerDesc": "Une organisation sur Immitrip for Business a demandé à suivre votre plan. Vous ne partagez que si vous acceptez, et vous pouvez y mettre fin quand vous voulez.",
+  "relocEmployerDesc": "Une organisation sur HIMMIH Business a demandé à suivre votre plan. Vous ne partagez que si vous acceptez, et vous pouvez y mettre fin quand vous voulez.",
   "relocEmployerInvitedLine": "Invitation reçue le {date}",
   "relocEmployerLinkedLine": "Partage depuis le {date}",
   "relocEmployerShares": "Ce qu'elle voit : l'étape de votre plan et le nombre de tâches terminées. Jamais vos documents, notes, budget ou évaluation.",

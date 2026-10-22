@@ -452,7 +452,7 @@ const POST_API_PATHS = new Set([
   "/api/ai/tools/run",
   // The AI immigration assessment (worker/ai/assessment.ts).
   "/api/ai/assessment",
-  // Immitrip for Business: the member accepts or ends an organization's invitation to follow their progress.
+  // Relocation (HIMMIH Business product): the member accepts or ends an organization's invitation to follow their progress.
   "/api/relocation/employer-invitation",
   // No session by definition — see worker/auth/gateway.ts for the checks that stand in for one.
   "/api/auth/signin",
@@ -3638,7 +3638,7 @@ async function handleRelocationDashboard(request: Request, env: Env): Promise<Re
   const [dashboard, entitlements, invitations] = await Promise.all([
     callUserRpc("relocation_dashboard_v1", {}, token, env),
     callUserRpc("immitrip_entitlements", {}, token, env),
-    // Organizations (Immitrip for Business) that asked to follow this member's progress; the
+    // Organizations (HIMMIH Business, Relocation product) that asked to follow this member's progress; the
     // product may not be deployed yet, so a failure here is an empty list, never a broken page.
     callUserRpc("relocation_case_invitations", {}, token, env),
   ]);

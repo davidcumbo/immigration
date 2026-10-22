@@ -8,7 +8,7 @@ import { CardHead } from './RelocationCards';
 import { formatDate } from './format';
 
 /**
- * Organizations on Immitrip for Business that asked to follow this member's progress. Nothing is
+ * Organizations on HIMMIH Business (Relocation product) that asked to follow this member's progress. Nothing is
  * shared until the member accepts here, and what is shared is only the stage and the task counts
  * — the member can end it at any time, from this same card.
  */

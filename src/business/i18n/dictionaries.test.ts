@@ -77,7 +77,7 @@ describe('Business dictionaries', () => {
       ...MARKET_DELIVERY_METHODS.map((m) => `market.deliveryMethod.${m}`),
       ...['shippingMax', 'errShippingInvalid', 'errShippingDuplicate'].map((k) => `market.sell.${k}`),
       'settings.business.market.enabled',
-      // Immitrip for Business relocation cases (src/business/relocation/*): the words built from a value.
+      // Relocation (HIMMIH Business product) cases (src/business/relocation/*): the words built from a value.
       'settings.business.relocation.enabled',
       ...['intake', 'assessment', 'visa', 'relocation', 'arrived'].map((s) => `relocation.stage.${s}`),
       ...['open', 'on_hold', 'closed'].map((s) => `relocation.status.${s}`),

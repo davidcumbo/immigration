@@ -22,7 +22,7 @@ export const BUSINESS_NAV: readonly NavItem[] = [
   { to: '/talents', label: 'nav.talents', icon: UserSearch, section: 'products', permission: 'talent.read' },
   // HIMMIH BUY: the organization's shop — products, stock, orders; what it sells shows on immitrip.com.
   { to: '/market', label: 'nav.market', icon: Store, section: 'products', permission: 'market.read' },
-  // Immitrip for Business: the people the organization is relocating — cases, checklists, consented progress.
+  // Relocation (HIMMIH Business product): the people the organization is relocating — cases, checklists, consented progress.
   { to: '/relocation', label: 'nav.relocation', icon: Compass, section: 'products', permission: 'relocation.read' },
   { to: '/partners', label: 'nav.partners', icon: Handshake, section: 'products', permission: 'partners.read' },
   { to: '/ads', label: 'nav.ads', icon: Megaphone, section: 'products', permission: 'ads.link' },
