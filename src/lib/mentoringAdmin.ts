@@ -1,13 +1,27 @@
 import { supabase } from './supabase';
-import { isWireInteger, isWireRecord, isWireStringOrNull, wireShapeError } from './schedulingWire';
+import { isWireInstant, isWireInteger, isWireRecord, isWireStringOrNull, wireOneOf, wireShapeError } from './schedulingWire';
 
 /**
  * The face-to-face (video) switch of the console (migration 20261017140000). Off stops everything
  * video at once — new video bookings, rooms being prepared, the Entrar button and the call itself —
  * with no deploy. On spends the platform's money, so it takes the security code; the code is set
- * (and rotated) with the platform's generic admin_set_security_code, under this key.
+ * (and rotated) with the platform's generic admin_set_security_code, under this key. Beside it, the
+ * video provider's health as the Worker last recorded it (migration 20261017160000).
  */
 export const MENTORING_VIDEO_KEY = 'mentoring_video_bookings';
+
+/** 'ok', or the provider refusing the platform's credentials (auth_error) or its app and presets (config_error). */
+export type ProviderHealthCode = 'ok' | 'auth_error' | 'config_error';
+const PROVIDER_HEALTH_CODES: readonly ProviderHealthCode[] = ['ok', 'auth_error', 'config_error'];
+
+export interface ProviderHealth {
+  ok: boolean;
+  code: ProviderHealthCode;
+  /** Since when the provider has been working, or refusing. */
+  since: string;
+  /** When the Worker last recorded a change. */
+  checkedAt: string;
+}
 
 export interface MentoringVideoState {
   enabled: boolean;
@@ -16,6 +30,20 @@ export interface MentoringVideoState {
   pilotBusinesses: number;
   updatedAt: string | null;
   updatedByName: string | null;
+  /** Null until the Worker first records it (or from a database before 20261017160000). */
+  providerHealth: ProviderHealth | null;
+}
+
+function parseProviderHealth(raw: unknown): ProviderHealth | null {
+  const name = 'parseMentoringVideoState';
+  if (raw === null || raw === undefined) return null;
+  if (!isWireRecord(raw)) throw wireShapeError(name, 'provider_health');
+  const { ok, code: rawCode, since, checked_at: checkedAt } = raw;
+  const code = wireOneOf(PROVIDER_HEALTH_CODES, rawCode);
+  if (!code || typeof ok !== 'boolean' || ok !== (code === 'ok')) throw wireShapeError(name, 'provider_health.code');
+  if (!isWireInstant(since)) throw wireShapeError(name, 'provider_health.since');
+  if (!isWireInstant(checkedAt)) throw wireShapeError(name, 'provider_health.checked_at');
+  return { ok, code, since, checkedAt };
 }
 
 /** Why the database said no, as an i18n key. */
@@ -39,7 +67,7 @@ export function parseMentoringVideoState(raw: unknown): MentoringVideoState {
   if (!isWireInteger(pilot) || pilot < 0) throw wireShapeError(name, 'pilot_businesses');
   if (!isWireStringOrNull(updatedAt)) throw wireShapeError(name, 'updated_at');
   if (!isWireStringOrNull(updatedByName)) throw wireShapeError(name, 'updated_by_name');
-  return { enabled, hasCode, pilotBusinesses: pilot, updatedAt, updatedByName };
+  return { enabled, hasCode, pilotBusinesses: pilot, updatedAt, updatedByName, providerHealth: parseProviderHealth(raw.provider_health) };
 }
 
 /** `{ok: true}` or the refusal's i18n key; anything else is a contract bug. */

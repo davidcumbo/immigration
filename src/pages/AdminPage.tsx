@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { openSafeExternalUrl, safeExternalHref } from '../lib/safeUrl';
+import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
+import { safeExternalHref } from '../lib/safeUrl';
 import { Shield, Users, UserCheck, FileText, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Filter, AlertCircle, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Bed, Bath, Clock, Quote, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp, Briefcase, Crown, Landmark, Wallet, Package, ShoppingCart, Activity, Users2, Clapperboard, Compass, Brain, RefreshCw, BadgeCheck } from 'lucide-react';
 import { AdminDashboardSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';

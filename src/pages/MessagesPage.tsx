@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { openSafeExternalUrl } from '../lib/safeUrl';
+import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { createPortal } from 'react-dom';
 import { 
   MessageSquare, 

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { openSafeExternalUrl } from '../lib/safeUrl';
+import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import {
   Calendar, MessageSquare, Settings, LogOut, Plus, Send, Image as ImageIcon, Loader2, XCircle, Shield, Users, Compass,
 } from 'lucide-react';

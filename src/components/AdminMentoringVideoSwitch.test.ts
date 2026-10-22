@@ -35,7 +35,7 @@ let root: Root | undefined;
 let host: HTMLDivElement | undefined;
 
 const STATE = (over: Partial<MentoringVideoState> = {}): MentoringVideoState => ({
-  enabled: true, hasCode: true, pilotBusinesses: 0, updatedAt: '2026-10-17T20:00:00.000Z', updatedByName: 'Equipa', ...over,
+  enabled: true, hasCode: true, pilotBusinesses: 0, updatedAt: '2026-10-17T20:00:00.000Z', updatedByName: 'Equipa', providerHealth: null, ...over,
 });
 
 async function render() {
@@ -116,6 +116,36 @@ describe('the face-to-face switch of the console', () => {
     await act(async () => { buttonWith('adminVideoSaveCode').click(); });
     expect(harness.setCode).toHaveBeenCalledWith('codigo-seguro-1', null);
     expect(harness.setVideo).not.toHaveBeenCalled();
+  });
+
+  it('a provider that refuses the platform is one line in red (the text-error token, never a fill), saying which refusal; a healthy one says nothing', async () => {
+    const show = async (state: MentoringVideoState) => {
+      if (root) {
+        act(() => root!.unmount());
+        host?.remove();
+      }
+      harness.fetchState.mockResolvedValue(state);
+      await render();
+    };
+    const refusing = (code: 'auth_error' | 'config_error') => STATE({
+      providerHealth: { ok: false, code, since: '2026-10-17T20:15:00+00:00', checkedAt: '2026-10-17T20:20:00+00:00' },
+    });
+    await show(refusing('auth_error'));
+    const alert = host!.querySelectorAll('.text-error');
+    expect(alert).toHaveLength(1);
+    expect(alert[0].textContent).toBe('adminVideoProviderAuthError');
+    expect(alert[0].className).not.toMatch(/\bbg-/);
+    // The switch itself is unaffected: an admin can still turn video off.
+    expect(toggle().disabled).toBe(false);
+
+    await show(refusing('config_error'));
+    expect(host!.querySelector('.text-error')?.textContent).toBe('adminVideoProviderConfigError');
+
+    for (const providerHealth of [null, { ok: true, code: 'ok' as const, since: '2026-10-17T20:15:00+00:00', checkedAt: '2026-10-17T20:15:00+00:00' }]) {
+      await show(STATE({ providerHealth }));
+      expect(host!.querySelector('.text-error')).toBeNull();
+      expect(host!.textContent).not.toMatch(/adminVideoProvider/);
+    }
   });
 
   it('a failed read says so in red and offers to try again; the switch stays disabled', async () => {

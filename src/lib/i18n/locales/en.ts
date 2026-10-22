@@ -5403,6 +5403,8 @@ const en: Record<string, string> = {
   "relocSpecialistKind_language": "Languages",
   "relocSpecialistKind_visa": "Visas and immigration",
   "relocSpecialistKind_banking": "Banking and finance",
+  "adminVideoProviderAuthError": "The video provider has been rejecting the platform's credentials since {date}. No session can be prepared until this is fixed.",
+  "adminVideoProviderConfigError": "The video provider has been rejecting the platform's configuration (app or presets) since {date}. No session can be prepared until this is fixed."
 };
 
 export default en;

@@ -154,6 +154,10 @@ echo "applying 20261017130000_services_scheduling_v2.sql"
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261017130000_services_scheduling_v2.sql" >/dev/null
 echo "applying 20261017140000_mentoring_video_switch.sql"
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261017140000_mentoring_video_switch.sql" >/dev/null
+echo "applying 20261017150000_services_listing_requires_schedule.sql"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261017150000_services_listing_requires_schedule.sql" >/dev/null
+echo "applying 20261017160000_mentoring_never_stranded.sql"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261017160000_mentoring_never_stranded.sql" >/dev/null
 run_suite bookings_integrity.sql "ALL BOOKINGS INTEGRITY TESTS PASSED"
 run_suite specialist_verification.sql "ALL SPECIALIST VERIFICATION TESTS PASSED"
 run_suite search_directory_text.sql "ALL SEARCH DIRECTORY TEXT TESTS PASSED"

@@ -5403,6 +5403,8 @@ const es: Record<string, string> = {
   "relocSpecialistKind_language": "Idiomas",
   "relocSpecialistKind_visa": "Visados e inmigración",
   "relocSpecialistKind_banking": "Banca y finanzas",
+  "adminVideoProviderAuthError": "El proveedor de vídeo rechaza las credenciales de la plataforma desde el {date}. No se puede preparar ninguna sesión hasta que se corrija.",
+  "adminVideoProviderConfigError": "El proveedor de vídeo rechaza la configuración de la plataforma (aplicación o presets) desde el {date}. No se puede preparar ninguna sesión hasta que se corrija."
 };
 
 export default es;

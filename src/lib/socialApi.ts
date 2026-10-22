@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 import { normalizeUserText } from './textSecurity';
-import { safeHttpsHref } from './safeUrl';
+import { safeMediaSrc } from './safeUrl';
 
 /**
  * Client for the Worker-mediated social toggle routes (production hardening).
@@ -344,7 +344,7 @@ export const mentoringApi = {
       // Shown as text and as an <img src>: bounded and cleaned here too, whatever the Worker sent.
       serviceTitle: normalizeUserText(data.serviceTitle, JOIN_TEXT_MAX).trim(),
       counterpartName: normalizeUserText(data.counterpartName, JOIN_TEXT_MAX).trim(),
-      counterpartAvatarUrl: safeHttpsHref(data.counterpartAvatarUrl) ?? null,
+      counterpartAvatarUrl: safeMediaSrc(data.counterpartAvatarUrl) ?? null,
       ...(serverNow ? { serverNow } : {}),
     };
   },

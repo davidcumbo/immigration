@@ -59,6 +59,21 @@ export function safeHttpsHref(value: unknown): string | undefined {
   return href?.startsWith('https://') ? href : undefined;
 }
 
+/**
+ * A picture the platform may load: an https URL, or a path under /media/ on this site — where
+ * uploaded avatars and logos are kept, and the form most of them are stored in (measured
+ * 2026-10-22: 11 of 13 avatars and every logo). A path that climbs out of /media/ is refused.
+ */
+export function safeMediaSrc(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const candidate = value.trim();
+  if (candidate.startsWith('/')) {
+    const path = safeHref(candidate, { allowRelative: true });
+    return path?.startsWith('/media/') && !path.split(/[/?#]/).includes('..') ? path : undefined;
+  }
+  return safeHttpsHref(candidate);
+}
+
 export function safeContactHref(value: unknown): string | undefined {
   return safeHref(value, { allowContact: true });
 }
@@ -75,12 +90,4 @@ export function safeInstagramHref(value: unknown): string | undefined {
   return /^[A-Za-z0-9._]{1,30}$/.test(handle)
     ? `https://www.instagram.com/${handle}/`
     : undefined;
-}
-
-export function openSafeExternalUrl(value: unknown): boolean {
-  const href = safeExternalHref(value);
-  if (!href || typeof window === 'undefined') return false;
-  const opened = window.open(href, '_blank', 'noopener,noreferrer');
-  if (opened) opened.opener = null;
-  return true;
 }

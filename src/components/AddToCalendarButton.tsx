@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { openSafeExternalUrl } from '../lib/safeUrl';
+import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { CalendarPlus, Apple, Calendar as CalendarIcon } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
