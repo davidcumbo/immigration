@@ -201,5 +201,9 @@ describe('platformItemsFromToolResult', () => {
       .toEqual([{ kind: 'community_group', title: 'Angolanos em Portugal', link: `/chat-group/${JOB}`, facts: [] }]);
     expect(platformItemsFromToolResult('search_specialists', { matches: [{ name: 'Ana Advogada', link: `/specialists/${JOB}` }] }))
       .toEqual([{ kind: 'specialist', title: 'Ana Advogada', link: `/specialists/${JOB}`, facts: [] }]);
+    expect(platformItemsFromToolResult('search_mentors', { matches: [{ name: 'João Mentor', link: `/specialists/${JOB}?tab=services` }] }))
+      .toEqual([{ kind: 'specialist', title: 'João Mentor', link: `/specialists/${JOB}?tab=services`, facts: [] }]);
+    expect(platformItemsFromToolResult('search_products', { matches: [{ name: 'Adaptador', link: `/market/${JOB}` }, { name: 'Escola', link: '/education' }] }))
+      .toEqual([{ kind: 'product', title: 'Adaptador', link: `/market/${JOB}`, facts: [] }]);
   });
 });

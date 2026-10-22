@@ -33,6 +33,11 @@
  *                      filter cannot, so a service of a business still deactivated is dropped
  *                      after the read and before caching, with the embedded business row.
  *   community_groups   groups_select_public USING (true).
+ *   products           market_browse(): SECURITY DEFINER, on-sale items of active, verified
+ *                      organizations, the same rows for every caller; its one per-viewer field,
+ *                      is_mine, is dropped before caching (search_products never needs it). With
+ *                      HIMMIH BUY closed (business.market.enabled off) it answers enabled=false,
+ *                      cached as the empty list.
  *   scholarships       scholarships_public_read USING (true).
  *   events             events_select (authenticated) USING (true).
  *   blog_posts         blog_posts_select USING (is_published OR is_admin()), plus a worker 'blog'
@@ -72,6 +77,9 @@ export const PANFILO_READ = {
   accommodations: 50,
   scholarships: 40,
   events: 30,
+  /** market_browse caps a page at 48; this many pages, newest first. */
+  productPages: 4,
+  productPage: 48,
 } as const;
 
 /**
@@ -94,7 +102,10 @@ function listedServices(rows: PlatformRow[]): PlatformRow[] {
  * What each list reads: the table, the filters that make it the same for every caller and, where a
  * term cannot be a filter, `listed` — what is kept of the rows before they are cached.
  */
-const LISTS: Readonly<Record<PanfiloList, {
+/** The lists read straight from a table; `products` is read through market_browse (loadProducts). */
+type RestList = Exclude<PanfiloList, 'products'>;
+
+const LISTS: Readonly<Record<RestList, {
   table: string;
   params: Readonly<Record<string, string>>;
   ttl: number;
@@ -124,7 +135,8 @@ const LISTS: Readonly<Record<PanfiloList, {
   services: {
     table: 'services',
     params: {
-      select: 'id,title,name,business_id,business_profiles!inner(status,deactivated_until)',
+      // video_mode, session_minutes, price, currency: what search_mentors reads of a HIMMIH video session.
+      select: 'id,title,name,business_id,video_mode,session_minutes,price,currency,business_profiles!inner(status,deactivated_until)',
       status: 'eq.active',
       paused: 'is.false',
       archived_at: 'is.null',
@@ -164,8 +176,46 @@ async function selectRows(env: PanfiloPlatformEnv, token: string, table: string,
   return rows;
 }
 
+/**
+ * HIMMIH BUY's products on sale, newest first, through market_browse (the only read the shop
+ * offers): a few pages, each capped by the function itself. Every row is what every caller gets;
+ * `is_mine` is the one field the function computes for the caller, and it is dropped here.
+ */
+async function loadProducts(env: PanfiloPlatformEnv, token: string): Promise<PlatformRow[]> {
+  const items: PlatformRow[] = [];
+  for (let page = 0; page < PANFILO_READ.productPages; page += 1) {
+    const response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/market_browse`, {
+      method: 'POST',
+      headers: {
+        apikey: env.SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ p_sort: 'newest', p_offset: page * PANFILO_READ.productPage, p_limit: PANFILO_READ.productPage }),
+      signal: AbortSignal.timeout(READ_TIMEOUT_MS),
+    });
+    if (!response.ok) throw new Error(`panfilo_platform_products_${response.status}`);
+    const payload = (await response.json()) as { enabled?: unknown; items?: unknown } | null;
+    if (payload?.enabled === false) return [];
+    const rows = Array.isArray(payload?.items) ? payload!.items : null;
+    if (!isPlatformRows(rows)) throw new Error('panfilo_platform_products_shape');
+    for (const { is_mine: _mine, ...row } of rows) items.push(row);
+    if (rows.length < PANFILO_READ.productPage) break;
+  }
+  return items;
+}
+
 /** One of the platform lists Panfilo reads, from the cache when warm. Throws only when Postgres fails. */
 export function loadPanfiloList(env: PanfiloPlatformEnv, token: string, list: PanfiloList): Promise<PlatformRow[]> {
+  if (list === 'products') {
+    return cacheGetOrSet<PlatformRow[]>(env, {
+      key: cacheKeys.panfiloList(list),
+      ttlSeconds: TTL.PANFILO_LISTINGS,
+      resource: 'panfilo_products',
+      validate: isPlatformRows,
+      load: () => loadProducts(env, token),
+    });
+  }
   const spec = LISTS[list];
   return cacheGetOrSet<PlatformRow[]>(env, {
     key: cacheKeys.panfiloList(list),

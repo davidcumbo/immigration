@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { RpcResult } from '../../supabaseRpc';
 import { mintConfirmation } from './confirm';
 import { describeTools, runTool, toolsForModel, type ExecutorDeps } from './executor';
-import { TOOL_DEFINITIONS, TOOL_NAMES, type ToolDeps } from './registry';
+import { TOOL_DEFINITIONS, TOOL_NAMES, type MentoringUpcoming, type ToolDeps } from './registry';
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const SECRET = 'a-worker-secret-that-is-long-enough-0123456789';
@@ -20,6 +20,7 @@ interface World {
   lists?: Record<string, Array<Record<string, unknown>>>;
   entitlements?: Record<string, unknown> | null;
   rateAllowed?: boolean;
+  mentoring?: { open: boolean; upcoming: MentoringUpcoming };
 }
 
 function harness(world: World = {}) {
@@ -44,6 +45,8 @@ function harness(world: World = {}) {
     openJobs: async () => (world.jobs === undefined ? [] : world.jobs),
     list: async (name) => world.lists?.[name] ?? [],
     travelProviders: () => [],
+    mentoringVideoOpen: () => world.mentoring?.open ?? false,
+    mentoringUpcoming: async () => world.mentoring?.upcoming ?? { enabled: false, available: true, sessions: [] },
   };
   const deps: ExecutorDeps = {
     tools,
@@ -61,7 +64,8 @@ describe('the registry', () => {
       'get_user_profile', 'get_relocation_plan', 'get_dashboard_summary', 'get_pending_tasks', 'create_or_update_task',
       'create_or_update_milestone', 'create_or_update_budget_item',
       'get_document_checklist', 'get_budget_summary', 'search_immigration_sources', 'compare_destinations', 'search_jobs',
-      'search_travel_options', 'search_accommodation', 'search_groups', 'search_specialists', 'get_booking_status', 'create_relocation_plan',
+      'search_travel_options', 'search_accommodation', 'search_groups', 'search_specialists', 'search_products', 'search_education', 'search_mentors',
+      'get_booking_status', 'create_relocation_plan',
     ]);
     for (const tool of toolsForModel(TOOL_DEFINITIONS)) {
       expect(tool.type).toBe('function');
@@ -223,6 +227,59 @@ describe('runTool — the one path every caller takes', () => {
     expect(translator.result.matches.map((m: { name: string }) => m.name)).toEqual(['Rita Traduções']);
     expect(translator.result.matches[0].reasons).toEqual(['exact_match', 'in_destination', 'in_city']);
     expect(await runTool({ name: 'search_specialists', args: { kind: 'plumber' } }, deps)).toMatchObject({ status: 'refused', code: 'invalid_args' });
+  });
+
+  it('finds HIMMIH BUY products for what the member asks, in the destination, and links each one', async () => {
+    const ADAPTER = '9c8d7e6f-5a4b-4c3d-8e2f-1a0b9c8d7e6f';
+    const GUIDE = 'ad9e8f7a-6b5c-4d4e-9f3a-2b1c0d9e8f7a';
+    const { deps } = harness({
+      selects: { 'journey_profiles?': ok([{ destination_country: 'Portugal' }]) },
+      lists: { products: [
+        { id: GUIDE, name: 'Guia digital: primeiro mês em Portugal', price: 9, currency: 'EUR', category: 'guides', subcategory: 'livros', is_digital: true, organization: { id: 'o2', name: 'Editora', verified: true } },
+        { id: ADAPTER, name: 'Adaptador de tomada universal', price: 12, currency: 'EUR', category: 'apparel', subcategory: 'telemoveis_tecnologia', is_digital: false, location_country: 'PT', location_city: 'Lisboa', shipping_options: [{ method: 'ship' }], sales_count: 120, organization: { id: 'o1', name: 'Loja do Emigrante', verified: true } },
+      ] },
+    });
+    const outcome = await runTool({ name: 'search_products', args: { query: 'adaptador' } }, deps) as any;
+    expect(outcome.status).toBe('ok');
+    expect(outcome.result).toMatchObject({ source: 'himmih_buy', destination_code: 'PT', total_on_sale: 2 });
+    expect(outcome.result.matches).toEqual([expect.objectContaining({ id: ADAPTER, price: 12, reasons: ['name_match', 'in_destination', 'verified_seller'], seller: { id: 'o1', name: 'Loja do Emigrante', verified: true }, link: `/market/${ADAPTER}` })]);
+    const all = await runTool({ name: 'search_products', args: { digital: true } }, deps) as any;
+    expect(all.result.matches.map((m: { id: string }) => m.id)).toEqual([GUIDE]);
+    expect(await runTool({ name: 'search_products', args: { category: 'Not A Key' } }, deps)).toMatchObject({ status: 'refused', code: 'invalid_args' });
+  });
+
+  it('finds teaching institutions of the directory for the destination, by category and words', async () => {
+    const { deps } = harness({ selects: { 'journey_profiles?': ok([{ destination_country: 'Portugal' }]) } });
+    const outcome = await runTool({ name: 'search_education', args: { category: 'superior', query: 'coimbra', limit: 3 } }, deps) as any;
+    expect(outcome.status).toBe('ok');
+    expect(outcome.result).toMatchObject({ source: 'himmih_education', destination_code: 'PT' });
+    expect(outcome.result.total_institutions).toBeGreaterThan(500);
+    expect(outcome.result.matches[0]).toMatchObject({ name: 'Universidade de Coimbra', category: 'superior', country_code: 'PT', city: 'Coimbra', official_site: 'https://www.uc.pt/', reasons: ['category_match', 'name_match', 'in_destination'], link: '/education' });
+    expect(await runTool({ name: 'search_education', args: { category: 'kindergarten' } }, deps)).toMatchObject({ status: 'refused', code: 'invalid_args' });
+  });
+
+  it('finds the mentors (HIMMIH video sessions or mentoring listed) and lists the member\'s upcoming video sessions', async () => {
+    const JOAO = 'bcad9e8f-7a6b-4c5d-8e4f-3a2b1c0d9e8f';
+    const { deps } = harness({
+      selects: { 'journey_profiles?': ok([{ destination_country: 'Portugal' }]) },
+      lists: {
+        businesses: [
+          { id: JOAO, business_name: 'João Mentor de Carreira', categories: ['consultant'], address: 'Porto, Portugal', is_verified: false },
+          { id: STAY, business_name: 'Rita Traduções', categories: ['translation'], address: 'Porto, Portugal', is_verified: false },
+        ],
+        services: [
+          { id: JOB, business_id: JOAO, title: 'Sessão de mentoria', video_mode: 'optional', session_minutes: 60, price: 25, currency: 'EUR' },
+          { id: '7b6c5d4e-3f2a-4b1c-9d0e-8f7a6b5c4d3e', business_id: STAY, title: 'Tradução juramentada', video_mode: 'off' },
+        ],
+      },
+      mentoring: { open: true, upcoming: { enabled: true, available: true, sessions: [{ booking_id: JOB, role: 'client', starts_at: '2026-10-23T10:00:00.000Z', ends_at: '2026-10-23T11:00:00.000Z', join_opens_at: '2026-10-23T09:50:00.000Z', status: 'scheduled', counterpart: 'João Mentor de Carreira' }] } },
+    });
+    const outcome = await runTool({ name: 'search_mentors', args: {} }, deps) as any;
+    expect(outcome.status).toBe('ok');
+    expect(outcome.result).toMatchObject({ source: 'himmih_mentoring', video_bookings_open: true, destination_code: 'PT' });
+    expect(outcome.result.matches).toEqual([expect.objectContaining({ id: JOAO, reasons: ['video_sessions', 'mentoring_listed', 'in_destination'], video_sessions: [{ id: JOB, title: 'Sessão de mentoria', minutes: 60, price: 25, currency: 'EUR', video: 'optional' }], link: `/specialists/${JOAO}?tab=services` })]);
+    const bookings = await runTool({ name: 'get_booking_status', args: {} }, deps) as any;
+    expect(bookings.result.mentoring).toMatchObject({ enabled: true, sessions: [expect.objectContaining({ booking_id: JOB, role: 'client', counterpart: 'João Mentor de Carreira' })] });
   });
 
   it('says a travel search is pending while no provider is configured — never an invented option', async () => {

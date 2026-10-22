@@ -109,7 +109,7 @@ import { dashboardPlan, type ToolRound } from './ai/toolTurn';
 import { readUpstream } from './ai/turn';
 import { runAssessment, type AssessmentModelCall } from './ai/assessment';
 import { describeTools, runTool, type ExecutorDeps, type ToolRunOutcome } from './ai/tools/executor';
-import { TOOL_DEFINITIONS, type ToolDeps, type ToolKind } from './ai/tools/registry';
+import { TOOL_DEFINITIONS, type MentoringUpcoming, type ToolDeps, type ToolKind } from './ai/tools/registry';
 import { configuredTravelProviders, type TravelEnv } from './travel/providers';
 import { beginTurn as beginAiTurn, releaseTurn as releaseAiTurn, settleTurn as settleAiTurn, type TurnLimit } from './ai/usage';
 import { isPanfiloLanguage } from '../src/lib/panfiloDiscovery';
@@ -205,9 +205,9 @@ import {
 import { chatEventFromRow, chatHubMode, publishChatEvent, senderDisplayName } from './realtime/publish';
 import type { ChatTable } from '../src/lib/chatHub/protocol';
 import {
-  MENTORING_JOIN_ROUTE, MENTORING_UPCOMING_ROUTE, handleMentoringJoin, handleMentoringUpcoming, type MentoringDeps,
+  MENTORING_JOIN_ROUTE, MENTORING_UPCOMING_ROUTE, UPCOMING_MAX_ROWS, handleMentoringJoin, handleMentoringUpcoming, readUpcomingRow, type MentoringDeps,
 } from './mentoring/api';
-import type { MentoringEnv } from './mentoring/config';
+import { businessServed, mentoringEnabled, type MentoringEnv } from './mentoring/config';
 import { runMentoringProvisioning } from './mentoring/provision';
 import { BOOKING_SLOTS_ROUTE, handleBookingSlots, type BookingSlotsDeps } from './bookings/api';
 import { callSharedServiceRpc } from './cache/rpc';
@@ -3378,6 +3378,31 @@ function legacyLoaderFor(kind: "discovery" | "interview" | "dashboard", token: s
 // Panfilo.ai's typed tools (worker/ai/tools): one executor for the model and for the dashboard.
 // ---------------------------------------------------------------------------------------
 
+/**
+ * The member's upcoming HIMMIH video sessions for the tools — the same read, the same row check
+ * and the same pilot filter as GET /api/mentoring/upcoming, as the member.
+ */
+async function mentoringUpcomingFor(token: string, env: Env): Promise<MentoringUpcoming> {
+  if (!mentoringEnabled(env)) return { enabled: false, available: true, sessions: [] };
+  const result = await callUserRpc('mentoring_upcoming', {}, token, env).catch(() => null);
+  if (!result?.ok || !Array.isArray(result.data)) return { enabled: true, available: false, sessions: [] };
+  const sessions: MentoringUpcoming['sessions'] = [];
+  for (const raw of result.data.slice(0, UPCOMING_MAX_ROWS)) {
+    const row = readUpcomingRow(raw);
+    if (!row || !businessServed(env, row.businessId)) continue;
+    sessions.push({
+      booking_id: row.session.bookingId,
+      role: row.session.role,
+      starts_at: row.session.startsAt,
+      ends_at: row.session.endsAt,
+      join_opens_at: row.session.joinOpensAt,
+      status: row.session.status,
+      counterpart: row.session.counterpartName,
+    });
+  }
+  return { enabled: true, available: true, sessions };
+}
+
 /** Every tool reads and writes AS THE MEMBER: the deps carry their own JWT, never a service key. */
 function toolDepsFor(userId: string, token: string, language: string, env: Env): ToolDeps {
   const sources = platformSources(token, env);
@@ -3390,6 +3415,8 @@ function toolDepsFor(userId: string, token: string, language: string, env: Env):
     openJobs: (country) => sources.openJobs(country),
     list: (name) => sources.list(name),
     travelProviders: () => configuredTravelProviders(env),
+    mentoringVideoOpen: () => mentoringEnabled(env),
+    mentoringUpcoming: () => mentoringUpcomingFor(token, env),
   };
 }
 

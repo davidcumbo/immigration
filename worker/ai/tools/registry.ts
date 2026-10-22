@@ -5,6 +5,9 @@ import type { RpcResult } from "../../supabaseRpc";
 import { rankGroups, toMatchableGroup, type MatchableGroup } from "../../groups/matching";
 import { foldWords, rankJobs, type MatchProfile, type MatchableJob } from "../../jobs/matching";
 import { HELP_KIND_IDS, kindsAsked, rankSpecialists, toMatchableSpecialist, toSpecialistService, type HelpKind, type MatchableSpecialist, type SpecialistService } from "../../specialists/matching";
+import { rankMentors, toMentoringService, type MentoringService } from "../../specialists/mentoring";
+import { rankProducts, toMatchableProduct, type MatchableProduct } from "../../products/matching";
+import { EDUCATION_CATEGORIES, loadEducationIndex, rankInstitutions, type EducationCategory } from "../../education/directory";
 import { TRAVEL_PENDING_MESSAGE, type TravelKind, type TravelProvider } from "../../travel/providers";
 import type { ObjectSchema } from "./schema";
 
@@ -40,6 +43,26 @@ export interface ToolDeps {
   list(name: PanfiloList): Promise<Array<Record<string, unknown>> | null>;
   /** The travel providers configured right now (none until one is contracted). */
   travelProviders(): TravelProvider[];
+  /** Whether HIMMIH video sessions (mentoring) can be booked right now (worker/mentoring/config.ts). */
+  mentoringVideoOpen(): boolean;
+  /** The member's own video sessions, three hours back and three days ahead, as the member (mentoring_upcoming). */
+  mentoringUpcoming(): Promise<MentoringUpcoming>;
+}
+
+export interface MentoringUpcoming {
+  /** False while video sessions are off for everyone: nothing to list. */
+  enabled: boolean;
+  /** False when the list could not be read right now (never "none", then). */
+  available: boolean;
+  sessions: Array<{
+    booking_id: string;
+    role: "mentor" | "client";
+    starts_at: string;
+    ends_at: string;
+    join_opens_at: string;
+    status: string | null;
+    counterpart: string;
+  }>;
 }
 
 export interface ToolDefinition {
@@ -697,8 +720,162 @@ const DEFINITIONS: ToolDefinition[] = [
     },
   },
   {
+    name: "search_products",
+    description: "Products on sale on HIMMIH BUY (the platform's own shop: organizations on HIMMIH Business sell them), ranked for the member: what they asked for by name, a category, products already in their destination country, digital ones that need no shipping, ones the seller ships, a price ceiling, verified sellers. Reasons are codes; each match carries the product's page link. Only what is on sale right now; never a price or stock the shop did not state.",
+    input: {
+      type: "object",
+      properties: {
+        query: { type: "string", maxLength: 80, description: "What the member wants, in their words ('adaptador de tomada', 'cartão SIM')." },
+        category: { type: "string", pattern: "^[a-z_]{2,40}$", description: "A HIMMIH BUY category key, when known." },
+        country: { type: "string", minLength: 2, maxLength: 60, description: "Country name or ISO code; the member's destination when omitted." },
+        city: { type: "string", maxLength: 80 },
+        digital: { type: "boolean", description: "True for digital products only, false for physical only." },
+        max_price: { type: "number", minimum: 0, maximum: 1000000 },
+        limit: { type: "integer", minimum: 1, maximum: 20 },
+      },
+    },
+    kind: "read",
+    consequential: false,
+    async run(args, deps) {
+      const destinationCode = typeof args.country === "string" ? countryCode(args.country, "country") : countryCodeFromText((await loadJourneyProfile(deps))?.destination_country);
+      const products = await deps.list("products");
+      if (products === null) throw new ToolError("unavailable", "HIMMIH BUY is unavailable right now.");
+      const matches = rankProducts(
+        products.map(toMatchableProduct).filter((row): row is MatchableProduct => row !== null),
+        {
+          destinationCode,
+          cityWords: typeof args.city === "string" ? foldWords(args.city) : [],
+          queryWords: typeof args.query === "string" ? foldWords(args.query) : [],
+          category: typeof args.category === "string" ? args.category : null,
+          digital: typeof args.digital === "boolean" ? args.digital : null,
+          maxPrice: typeof args.max_price === "number" ? args.max_price : null,
+        },
+        typeof args.limit === "number" ? args.limit : 10,
+      );
+      return {
+        source: "himmih_buy",
+        destination_code: destinationCode,
+        total_on_sale: products.length,
+        matches: matches.map(({ product, score, reasons }) => ({
+          id: product.id,
+          name: product.name,
+          price: product.price,
+          currency: product.currency,
+          category: product.subcategory ?? product.category,
+          brand: product.brand,
+          condition: product.condition,
+          digital: product.digital,
+          location: { country_code: product.location_country, city: product.location_city },
+          seller: product.organization ? { id: product.organization.id, name: product.organization.name, verified: product.organization.verified } : null,
+          rating: product.rating,
+          sales_count: product.sales_count,
+          stock: product.stock,
+          score,
+          reasons,
+          link: `/market/${product.id}`,
+        })),
+      };
+    },
+  },
+  {
+    name: "search_education",
+    description: "Teaching institutions in HIMMIH's Education directory (nurseries, primary and secondary schools, technical and higher education, language schools, special and adult education), ranked for the member: the category asked, the words asked, their destination country (an institution elsewhere only when named), a city, free ones first among equals. Facts come from the directory: cost level, languages, application dates, admission requirements, official site. Reasons are codes. Never invent a fee, a deadline or an admission rule the directory does not state.",
+    input: {
+      type: "object",
+      properties: {
+        query: { type: "string", maxLength: 80, description: "Words of the institution's name or what it teaches ('universidade', 'curso de português')." },
+        category: { type: "string", enum: EDUCATION_CATEGORIES },
+        country: { type: "string", minLength: 2, maxLength: 60, description: "Country name or ISO code; the member's destination when omitted." },
+        city: { type: "string", maxLength: 80 },
+        limit: { type: "integer", minimum: 1, maximum: 20 },
+      },
+    },
+    kind: "read",
+    consequential: false,
+    async run(args, deps) {
+      const destinationCode = typeof args.country === "string" ? countryCode(args.country, "country") : countryCodeFromText((await loadJourneyProfile(deps))?.destination_country);
+      const index = await loadEducationIndex().catch(() => null);
+      if (index === null) throw new ToolError("unavailable", "The education directory is unavailable right now.");
+      const matches = rankInstitutions(
+        index,
+        {
+          destinationCode,
+          cityWords: typeof args.city === "string" ? foldWords(args.city) : [],
+          queryWords: typeof args.query === "string" ? foldWords(args.query) : [],
+          category: typeof args.category === "string" ? args.category as EducationCategory : null,
+        },
+        typeof args.limit === "number" ? args.limit : 10,
+      );
+      return {
+        source: "himmih_education",
+        destination_code: destinationCode,
+        total_institutions: index.length,
+        matches: matches.map(({ institution, countryCode: country, score, reasons }) => ({
+          id: institution.id,
+          name: institution.name,
+          category: institution.category,
+          country: institution.country,
+          country_code: country,
+          city: institution.city,
+          cost_level: institution.priceLevel,
+          cost_tier: institution.costTier,
+          languages: institution.languages,
+          application_dates: institution.applicationDates || null,
+          requirements: institution.requirements.slice(0, 5),
+          ranking: institution.ranking,
+          official_site: institution.link?.href ?? null,
+          score,
+          reasons,
+          link: "/education",
+        })),
+      };
+    },
+  },
+  {
+    name: "search_mentors",
+    description: "HIMMIH specialists who offer mentoring: a HIMMIH video session (booked on the platform and held in its own video call) or mentoring listed as what they do, ranked for the member's destination and city, verified first. Reasons are codes; each match carries the specialist's services page link and their video sessions with length and price. Says whether video sessions can be booked right now; never promises an outcome.",
+    input: {
+      type: "object",
+      properties: {
+        query: { type: "string", maxLength: 80, description: "Words of the mentor's name or the mentoring wanted ('carreira', 'entrevista')." },
+        country: { type: "string", minLength: 2, maxLength: 60, description: "Country name or ISO code; the member's destination when omitted." },
+        city: { type: "string", maxLength: 80 },
+        limit: { type: "integer", minimum: 1, maximum: 20 },
+      },
+    },
+    kind: "read",
+    consequential: false,
+    async run(args, deps) {
+      const destinationCode = typeof args.country === "string" ? countryCode(args.country, "country") : countryCodeFromText((await loadJourneyProfile(deps))?.destination_country);
+      const [businesses, services] = await Promise.all([deps.list("businesses"), deps.list("services")]);
+      if (businesses === null) throw new ToolError("unavailable", "Specialists are unavailable right now.");
+      const matches = rankMentors(
+        businesses.map(toMatchableSpecialist).filter((row): row is MatchableSpecialist => row !== null),
+        (services ?? []).map(toMentoringService).filter((row): row is MentoringService => row !== null),
+        { destinationCode, cityWords: typeof args.city === "string" ? foldWords(args.city) : [], queryWords: typeof args.query === "string" ? foldWords(args.query) : [] },
+        typeof args.limit === "number" ? args.limit : 10,
+      );
+      return {
+        source: "himmih_mentoring",
+        video_bookings_open: deps.mentoringVideoOpen(),
+        destination_code: destinationCode,
+        matches: matches.map(({ specialist, videoServices, country, score, reasons }) => ({
+          id: specialist.id,
+          name: specialist.name,
+          verified: specialist.verified,
+          address: specialist.address,
+          country_code: country,
+          video_sessions: videoServices.map((service) => ({ id: service.id, title: service.title, minutes: service.minutes, price: service.price, currency: service.currency, video: service.video_mode })),
+          score,
+          reasons,
+          link: `/specialists/${specialist.id}?tab=services`,
+        })),
+      };
+    },
+  },
+  {
     name: "get_booking_status",
-    description: "The member's bookings: consultations with specialists on HIMMIH (status, date, specialist, service), and travel bookings when a provider is configured.",
+    description: "The member's bookings: consultations with specialists on HIMMIH (status, date, specialist, service), their upcoming HIMMIH video sessions (mentoring: when each opens, with whom), and travel bookings when a provider is configured.",
     input: { type: "object", properties: { reference: { type: "string", maxLength: 80, description: "A travel booking reference, when asking about one." } } },
     kind: "read",
     consequential: false,
@@ -726,7 +903,8 @@ const DEFINITIONS: ToolDefinition[] = [
       } else if (providers.length > 0) {
         travel = { pending: false, bookings: [] };
       }
-      return { consultations, travel };
+      const mentoring = await deps.mentoringUpcoming();
+      return { consultations, mentoring, travel };
     },
   },
   {

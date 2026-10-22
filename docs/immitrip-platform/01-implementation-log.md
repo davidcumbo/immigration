@@ -7,7 +7,7 @@ no production migration was run; no production data was changed.
 ## What is real (works end to end once the migrations are applied)
 
 ### Panfilo.AI typed tools (Stage B)
-- `worker/ai/tools/` — registry of 18 tools (14 reads, 4 writes), closed-object input validation
+- `worker/ai/tools/` — registry of 21 tools (17 reads, 4 writes), closed-object input validation
   (`schema.ts`), HMAC confirmation tokens for consequential writes (`confirm.ts`, 10-minute TTL,
   bound to user + tool + canonical args), executor with entitlement and rate checks (`executor.ts`).
 - `POST /api/ai/tools/run` (reads: 120/min, writes: 60/h) and `GET /api/ai/tools`.
@@ -53,6 +53,18 @@ no production migration was run; no production data was changed.
   member's destination and city (from the listed address) and the platform's verification. Each
   match links to `/specialists/:id`. The dashboard's "Especialistas para mim" quick action runs it
   with no kind (destination's verified specialists first).
+- `search_products`, `search_education`, `search_mentors` (owner's ask, 2026-10-22, in that order):
+  HIMMIH BUY products on sale (read through `market_browse` pages into the platform cache, the
+  caller's `is_mine` dropped; ranked by what was asked, the destination, digital or shipped,
+  price ceiling, verified seller; links to `/market/:id`); the Education directory the app ships
+  (`src/data/*`, indexed once in the Worker on first use; ranked by category, words, destination,
+  city, free first; facts only from the directory, the official site when it is a safe web
+  address; links to `/education`); and mentors (specialists with a HIMMIH video session, i.e.
+  `services.video_mode` optional/only, or mentoring listed; the services list now carries
+  `video_mode`, `session_minutes`, `price`, `currency`). `get_booking_status` also lists the
+  member's upcoming video sessions (`mentoring_upcoming`, pilot filter applied as on the route)
+  and whether video bookings are open. Pure rankers with tests: `worker/products/matching.ts`,
+  `worker/education/directory.ts`, `worker/specialists/mentoring.ts`.
 - `search_travel_options` answers `pending: true` with an honest message: **no travel provider is
   contracted**. `worker/travel/providers.ts` defines the interface and reads credentials from env
   names only; `configuredTravelProviders()` returns `[]` until one exists.

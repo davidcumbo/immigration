@@ -30,7 +30,7 @@ function key(...parts: string[]): string {
 }
 
 /** The platform lists Panfilo.ai reads (worker/cache/panfiloPlatform.ts). */
-export type PanfiloList = 'accommodations' | 'groups' | 'businesses' | 'services' | 'scholarships' | 'articles';
+export type PanfiloList = 'accommodations' | 'groups' | 'businesses' | 'services' | 'scholarships' | 'articles' | 'products';
 
 export const cacheKeys = {
   /**
