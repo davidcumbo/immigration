@@ -35,6 +35,8 @@ const ListingEditor = lazy(() => import('./market/ListingEditor').then((m) => ({
 const ListingView = lazy(() => import('./market/ListingView').then((m) => ({ default: m.ListingView })));
 const Orders = lazy(() => import('./market/Orders').then((m) => ({ default: m.Orders })));
 const OrderView = lazy(() => import('./market/OrderView').then((m) => ({ default: m.OrderView })));
+const RelocationHome = lazy(() => import('./relocation/RelocationHome').then((m) => ({ default: m.RelocationHome })));
+const RelocationCase = lazy(() => import('./relocation/RelocationCase').then((m) => ({ default: m.RelocationCase })));
 
 function Page({ children }: { children: ReactNode }) {
   return <Suspense fallback={<Spinner />}>{children}</Suspense>;
@@ -85,6 +87,10 @@ function BusinessRoutes() {
   const marketOpen = bootstrap.flags['business.market.enabled'] === true || isStaff;
   const market = (element: ReactNode, permission: 'market.read' | 'market.manage' = 'market.read') => withOrg(allowed(can(permission),
     marketOpen ? <Page>{element}</Page> : <Page><ComingSoon product="market" /></Page>));
+  // Immitrip for Business: relocation cases, behind their own switch like every product.
+  const relocationOpen = bootstrap.flags['business.relocation.enabled'] === true || isStaff;
+  const relocation = (element: ReactNode, permission: 'relocation.read' | 'relocation.manage' = 'relocation.read') => withOrg(allowed(can(permission),
+    relocationOpen ? <Page>{element}</Page> : <Page><ComingSoon product="relocation" /></Page>));
 
   return (
     <BusinessShell>
@@ -110,6 +116,8 @@ function BusinessRoutes() {
         <Route path="/market/orders/:id" element={market(<OrderView />)} />
         <Route path="/market/:id" element={market(<ListingView />)} />
         <Route path="/market/:id/edit" element={market(<ListingEditor />, 'market.manage')} />
+        <Route path="/relocation" element={relocation(<RelocationHome />)} />
+        <Route path="/relocation/:id" element={relocation(<RelocationCase />)} />
         <Route path="/partners" element={partners(<PartnersHome />)} />
         <Route path="/partners/offers/new" element={partners(<OfferEditor />, 'partners.manage')} />
         <Route path="/partners/offers/:id" element={partners(<OfferEditor />, 'partners.manage')} />

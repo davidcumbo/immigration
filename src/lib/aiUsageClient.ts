@@ -35,6 +35,8 @@ export interface AiPlan {
   sort_order: number;
   perks_pt: string | null;
   perks_en: string | null;
+  /** Set only when the plan accepts card payment through Stripe (20261022120000); null keeps the manual request flow. */
+  stripe_price_id?: string | null;
 }
 
 export interface AiUsageWindow {

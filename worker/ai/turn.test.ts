@@ -154,7 +154,7 @@ describe('runAssistantTurn + discoveryPlan — a full turn', () => {
     expect(turn.usage.begin).toHaveBeenCalledWith(expect.objectContaining({ feature: 'glm_chat', modelId: GLM, maxOutputTokens: 4096 }));
     expect((turn.usage.begin as any).mock.calls[0][0].estimatedInputTokens).toBeGreaterThan(100);
     expect(turn.usage.settle).toHaveBeenCalledWith({
-      reservationId: RESERVATION, inputTokens: 1200, outputTokens: 300, modelId: GLM, tokensEstimated: false, promptVersion: 'discovery@5',
+      reservationId: RESERVATION, inputTokens: 1200, outputTokens: 300, modelId: GLM, tokensEstimated: false, promptVersion: 'discovery@6',
     });
     expect(turn.usage.release).not.toHaveBeenCalled();
 
@@ -183,7 +183,7 @@ describe('runAssistantTurn + discoveryPlan — a full turn', () => {
     ]);
     expect(stored.messages[1].id).toBe(start.userMessageId);
     expect(stored.messages[2].id).toBe(start.assistantMessageId);
-    expect(stored.messages[2]).toMatchObject({ model: GLM, promptVersion: 'discovery@5' });
+    expect(stored.messages[2]).toMatchObject({ model: GLM, promptVersion: 'discovery@6' });
     // The answer arrived complete and clean, so the page keeps what it painted.
     expect(events[4].text).toBeUndefined();
   });
@@ -550,7 +550,7 @@ describe('interviewPlan — the interview simulation', () => {
     expect(deps.logBrainUsage).toHaveBeenCalledWith(BRAIN);
     expect(modelCalls[0].temperature).toBe(0.5);
     expect(modelCalls[0].conversation[1]).toEqual({ role: 'assistant', content: getInterviewOpening('embassy_agent', 'interview', 'pt') });
-    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ promptVersion: 'interview@5' }));
+    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ promptVersion: 'interview@6' }));
     const stored = await conversation('interview');
     expect(stored.messages.map((m: any) => m.role)).toEqual(['assistant', 'user', 'assistant']);
     // The officer of the simulation never looks the platform up, and never sees it.

@@ -60,7 +60,7 @@ export interface BusinessDeps {
 const RPC_TIMEOUT_MS = 10_000;
 const MAX_RPC_BODY_BYTES = 16 * 1024;
 
-type RateClass = "read" | "write" | "create" | "sensitive" | "invite" | "admin" | "talent_write" | "cv" | "partner_write" | "market_write" | "upload" | "talent_search";
+type RateClass = "read" | "write" | "create" | "sensitive" | "invite" | "admin" | "talent_write" | "cv" | "partner_write" | "market_write" | "upload" | "talent_search" | "relocation_write";
 
 /** [max, windowSeconds] per user per class. */
 export const BUSINESS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchange_ip", readonly [number, number]> = {
@@ -78,6 +78,8 @@ export const BUSINESS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchang
   upload: [30, 3600],
   // Talents search and profile views: generous for real recruiting, a ceiling against harvesting.
   talent_search: [300, 3600],
+  // Relocation cases: a team's working day of edits, notes and checklist ticks.
+  relocation_write: [240, 3600],
   sso_start: [20, 600],
   sso_exchange_ip: [30, 600],
 };
@@ -142,6 +144,19 @@ export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
   business_market_add_order_note: "market_write",
   // The organization's page on HIMMIH: its logo and cover (the pictures arrive via /api/biz/org/image).
   business_set_org_branding: "write",
+  // Immitrip for Business: employee relocation cases (20261022110000_himmih_business_relocation.sql).
+  business_relocation_summary: "read",
+  business_relocation_list_cases: "read",
+  business_relocation_get_case: "read",
+  business_relocation_save_case: "relocation_write",
+  business_relocation_set_stage: "relocation_write",
+  business_relocation_set_status: "relocation_write",
+  business_relocation_save_task: "relocation_write",
+  business_relocation_set_task_status: "relocation_write",
+  business_relocation_add_note: "relocation_write",
+  // Inviting a person by username is bounded like a team invitation.
+  business_relocation_invite_employee: "invite",
+  business_relocation_unlink_employee: "write",
   business_admin_queue: "admin",
   business_admin_verification_detail: "admin",
   business_admin_review_verification: "admin",

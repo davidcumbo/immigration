@@ -1,0 +1,198 @@
+import { describe, expect, it, vi } from 'vitest';
+import { AiAssistant, AI_USER_HEADER } from './assistant';
+import { sqliteState } from './testSupport';
+import { MAX_TOOL_ROUNDS, dashboardPlan, platformItemsFromToolResult, type DashboardPlanDeps, type ToolRound } from './toolTurn';
+import { runAssistantTurn, syntheticUpstream, type ModelMessage, type TurnDeps } from './turn';
+import { AI_SERVER_SAFETY_RULES } from './safety';
+import type { ToolRunOutcome } from './tools/executor';
+
+const OWNER = '11111111-1111-4111-8111-111111111111';
+const GLM = '@cf/zai-org/glm-5.3-flash';
+const RESERVATION = '77777777-7777-4777-8777-777777777777';
+const NOW = 'quinta-feira, 22 de outubro de 2026, 12:00 (Europe/Lisbon)';
+const JOB = '5e4f6a7b-8c9d-4e0f-1a2b-3c4d5e6f7a8b';
+
+const DASHBOARD = {
+  profile: { destination_country: 'Portugal', current_stage: 'gather_documents' },
+  tasks: { total: 4, done: 1, progress_percent: 25, next: [{ id: 't1', title: 'Pedir o passaporte', status: 'todo' }] },
+  documents: { total: 2, uploaded: 1 },
+  notifications: { unread: 3, latest: [{ id: 'n1', title: 'secret text that must not reach the prompt' }] },
+};
+
+const usage = (prompt: number, completion: number) => ({ inputTokens: prompt, outputTokens: completion });
+const answer = (text: string): Response => syntheticUpstream(text, usage(500, 60));
+
+function harness(opts: {
+  rounds?: ToolRound[];
+  outcomes?: Record<string, ToolRunOutcome>;
+  dashboard?: unknown;
+  maxRounds?: number;
+} = {}) {
+  const object = new AiAssistant(sqliteState());
+  const background: Promise<unknown>[] = [];
+  const streamed: ModelMessage[][] = [];
+  const toolCalls: Array<{ conversation: ModelMessage[]; tools: unknown[] }> = [];
+  const ran: Array<{ name: string; args: unknown }> = [];
+  const rounds = [...(opts.rounds ?? [])];
+  const assistant: TurnDeps['assistant'] = (op, init = {}) => {
+    const query = new URLSearchParams(init.params ?? {}).toString();
+    return object.fetch(new Request(`https://ai-assistant${op}${query ? `?${query}` : ''}`, {
+      method: init.method ?? 'GET',
+      headers: { [AI_USER_HEADER]: OWNER, 'Content-Type': 'application/json' },
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    }));
+  };
+  const error = (status: number, message: string, headers: Record<string, string> = {}) => new Response(JSON.stringify({ error: message }), { status, headers });
+  const deps: DashboardPlanDeps = {
+    modelId: GLM,
+    callModel: vi.fn(async ({ conversation }) => {
+      streamed.push(conversation);
+      return { upstream: answer('Vamos a isso.'), stage: 'primary:journey', modelId: GLM };
+    }),
+    boundHistory: (messages) => messages,
+    error,
+    loadDashboard: async () => (opts.dashboard === undefined ? DASHBOARD : opts.dashboard),
+    loadBrain: vi.fn(async () => [{ id: 'b1', title: 'Tom', category: 'regra', content: 'Sê caloroso.' }]),
+    logBrainUsage: vi.fn(async () => {}),
+    waitUntil: (promise) => { background.push(promise); },
+    callModelWithTools: vi.fn(async ({ conversation, tools }) => {
+      toolCalls.push({ conversation, tools });
+      return rounds.shift() ?? { ok: true, calls: [], text: null, usage: usage(400, 10) };
+    }),
+    runTool: vi.fn(async (name, args) => {
+      ran.push({ name, args });
+      return opts.outcomes?.[name] ?? { status: 'refused', name, code: 'unknown_tool', message: 'Unknown tool.' };
+    }),
+    maxRounds: opts.maxRounds,
+  };
+  const turn: TurnDeps = {
+    assistant,
+    usage: {
+      begin: vi.fn(async () => ({ ok: true as const, reservationId: RESERVATION, heldUnits: 9, source: 'plan' as const, limitHit: null, usage: { session: { used: 1 } } })),
+      settle: vi.fn(async () => ({ ok: true as const, settledUnits: 3, returnedUnits: 6, alreadySettled: false, usage: { session: { used: 2 } } })),
+      release: vi.fn(async () => ({ ok: true as const, returnedUnits: 9, alreadySettled: false, usage: null })),
+    },
+    limitResponse: (limit) => new Response(JSON.stringify({ error: 'limit', limit }), { status: 429 }),
+    error,
+    sseHeaders: { 'Content-Type': 'text/event-stream' },
+    encodeUsage: (u) => JSON.stringify(u),
+    complianceMessage: 'locked',
+    waitUntil: (promise) => { background.push(promise); },
+  };
+  const run = (message = 'O que me falta fazer esta semana?') => runAssistantTurn(message, dashboardPlan({ language: 'pt', now: NOW }, deps), turn);
+  const settle = async () => { await Promise.all(background); };
+  const events = async (response: Response) => (await response.text()).split('\n\n').filter((c) => c.startsWith('data: ')).map((c) => JSON.parse(c.slice(6)));
+  return { deps, turn, run, settle, events, streamed, toolCalls, ran, assistant };
+}
+
+describe('the dashboard assistant turn', () => {
+  it('reads tools the model asks for, folds their answers into the final prompt, and settles the rounds with the answer', async () => {
+    const { run, settle, events, toolCalls, ran, streamed, turn } = harness({
+      rounds: [
+        { ok: true, calls: [{ id: 'c1', name: 'get_pending_tasks', arguments: '{"limit": 3}' }], text: null, usage: usage(1000, 30) },
+        { ok: true, calls: [], text: 'done', usage: usage(1100, 20) },
+      ],
+      outcomes: { get_pending_tasks: { status: 'ok', name: 'get_pending_tasks', kind: 'read', result: { count: 1, tasks: [{ id: 't1', title: 'Pedir o passaporte' }] } } },
+    });
+    const response = await run();
+    const seen = await events(response);
+    await settle();
+    expect(seen.map((e) => e.type)).toEqual(['start', 'delta', 'done']);
+
+    // The first round carried the tool list and the dashboard state; the tool ran with the model's arguments.
+    expect(toolCalls).toHaveLength(2);
+    expect(toolCalls[0].tools.length).toBeGreaterThan(10);
+    expect(toolCalls[0].conversation[0].content.startsWith(AI_SERVER_SAFETY_RULES)).toBe(true);
+    expect(toolCalls[0].conversation[0].content).toContain('"progress_percent":25');
+    expect(toolCalls[0].conversation[0].content).not.toContain('secret text');
+    expect(ran).toEqual([{ name: 'get_pending_tasks', args: { limit: 3 } }]);
+
+    // The streamed answer's prompt carries the tool's answer; the model was not asked for tools again.
+    expect(streamed).toHaveLength(1);
+    expect(streamed[0][0].content).toContain('RESULTADOS DAS FERRAMENTAS');
+    expect(streamed[0][0].content).toContain('Pedir o passaporte');
+
+    // Money: reserved for every round, settled from the streamed answer's usage plus the rounds'.
+    expect(turn.usage.begin).toHaveBeenCalledWith(expect.objectContaining({ feature: 'glm_chat', modelId: GLM, maxOutputTokens: 4096 + MAX_TOOL_ROUNDS * 1024 }));
+    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 500 + 1000 + 1100, outputTokens: 60 + 30 + 20, promptVersion: 'dashboard@1' }));
+  });
+
+  it('turns a write into a proposal the browser receives before the answer — nothing is written by the model', async () => {
+    const proposal: ToolRunOutcome = { status: 'confirmation_required', name: 'create_or_update_task', args: { title: 'Marcar consulta' }, token: '1800000600000.' + 'a'.repeat(64), expiresAt: 1800000600000, summary: 'Criar a tarefa "Marcar consulta"' };
+    const { run, settle, events, streamed } = harness({
+      rounds: [{ ok: true, calls: [{ id: 'c1', name: 'create_or_update_task', arguments: '{"title":"Marcar consulta"}' }], text: null, usage: usage(900, 40) }],
+      outcomes: { create_or_update_task: proposal },
+    });
+    const seen = await events(await run('Cria uma tarefa para marcar a consulta'));
+    await settle();
+    expect(seen.map((e) => e.type)).toEqual(['start', 'proposals', 'delta', 'done']);
+    expect(seen[1].items).toEqual([{ tool: 'create_or_update_task', summary: 'Criar a tarefa "Marcar consulta"', args: { title: 'Marcar consulta' }, token: proposal.token, expiresAt: proposal.expiresAt }]);
+    expect(streamed[0][0].content).toContain('ALTERAÇÕES PROPOSTAS, A AGUARDAR A CONFIRMAÇÃO');
+    expect(streamed[0][0].content).toContain('awaiting_user_confirmation');
+  });
+
+  it('streams the model\'s own text when it answered at once without tools (one call, not two)', async () => {
+    const { run, settle, events, streamed, turn } = harness({
+      rounds: [{ ok: true, calls: [], text: 'Tens 3 tarefas em aberto.', usage: usage(800, 25) }],
+    });
+    const seen = await events(await run());
+    await settle();
+    expect(seen.filter((e) => e.type === 'delta').map((e) => e.text).join('')).toBe('Tens 3 tarefas em aberto.');
+    expect(streamed).toHaveLength(0);
+    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 800, outputTokens: 25 }));
+  });
+
+  it('answers all the same when the provider cannot do tools, from the dashboard state alone', async () => {
+    const { run, settle, events, streamed, ran } = harness({ rounds: [{ ok: false, calls: [], text: null, usage: null }] });
+    const seen = await events(await run());
+    await settle();
+    expect(seen.map((e) => e.type)).toEqual(['start', 'delta', 'done']);
+    expect(ran).toEqual([]);
+    expect(streamed[0][0].content).toContain('ESTADO DO PAINEL');
+  });
+
+  it('stops after the round limit, and a tool call with broken arguments is reported to the model, not run', async () => {
+    const call = (name: string, args: string) => ({ ok: true, calls: [{ id: 'c', name, arguments: args }], text: null, usage: usage(100, 5) });
+    const { run, settle, toolCalls, ran, streamed } = harness({
+      rounds: [call('get_pending_tasks', '{not json'), call('get_pending_tasks', '{}'), call('get_pending_tasks', '{}'), call('get_pending_tasks', '{}')],
+      outcomes: { get_pending_tasks: { status: 'ok', name: 'get_pending_tasks', kind: 'read', result: { count: 0, tasks: [] } } },
+    });
+    await (await run()).text();
+    await settle();
+    expect(toolCalls).toHaveLength(MAX_TOOL_ROUNDS);
+    expect(ran).toHaveLength(MAX_TOOL_ROUNDS - 1);
+    expect(streamed[0][0].content).toContain('invalid_arguments');
+  });
+
+  it('keeps only the links of the items the tools returned, as the discovery chat does', async () => {
+    const { deps, run, settle, events } = harness({
+      rounds: [{ ok: true, calls: [{ id: 'c1', name: 'search_jobs', arguments: '{}' }], text: null, usage: usage(100, 5) }],
+      outcomes: { search_jobs: { status: 'ok', name: 'search_jobs', kind: 'read', result: { matches: [{ id: JOB, title: 'Pedreiro (M/F)', link: `/jobs/${JOB}` }] } } },
+    });
+    (deps.callModel as ReturnType<typeof vi.fn>).mockImplementation(async () => ({
+      upstream: answer(`Vê [Pedreiro (M/F)](/jobs/${JOB}) e [Outra](/jobs/00000000-0000-4000-8000-000000000000).`),
+      stage: 'primary:journey',
+      modelId: GLM,
+    }));
+    const seen = await events(await run('Há empregos?'));
+    await settle();
+    expect(seen.at(-1).text).toBe(`Vê [Pedreiro (M/F)](/jobs/${JOB}) e Outra.`);
+  });
+
+  it('fails closed without the brain, before any money is reserved', async () => {
+    const { deps, run, turn } = harness();
+    (deps.loadBrain as ReturnType<typeof vi.fn>).mockResolvedValue(null);
+    const response = await run();
+    expect(response.status).toBe(503);
+    expect(turn.usage.begin).not.toHaveBeenCalled();
+  });
+});
+
+describe('platformItemsFromToolResult', () => {
+  it('turns the jobs and accommodation a tool returned into linkable items, nothing else', () => {
+    expect(platformItemsFromToolResult('search_jobs', { matches: [{ title: 'Pedreiro', link: `/jobs/${JOB}` }, { title: 'bad', link: 'https://evil.example' }] }))
+      .toEqual([{ kind: 'job', title: 'Pedreiro', link: `/jobs/${JOB}`, facts: [] }]);
+    expect(platformItemsFromToolResult('get_pending_tasks', { matches: [{ title: 'x', link: `/jobs/${JOB}` }] })).toEqual([]);
+    expect(platformItemsFromToolResult('search_jobs', null)).toEqual([]);
+  });
+});

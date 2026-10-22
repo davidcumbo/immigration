@@ -63,7 +63,7 @@ describe('Business dictionaries', () => {
       ...['organizations', 'team', 'talent', 'market', 'partners'].flatMap((k) => [`landing.feature.${k}.title`, `landing.feature.${k}.body`]),
       ...['identity', 'verified', 'private'].flatMap((k) => [`landing.principle.${k}.title`, `landing.principle.${k}.body`]),
       ...['verify', 'invite', 'page'].flatMap((k) => [`overview.step.${k}.title`, `overview.step.${k}.body`]),
-      ...['talent', 'market', 'partners', 'ads'].flatMap((k) => [`product.${k}.title`, `product.${k}.body`, `product.${k}.soon`]),
+      ...['talent', 'market', 'partners', 'ads', 'relocation'].flatMap((k) => [`product.${k}.title`, `product.${k}.body`, `product.${k}.soon`]),
       // HIMMIH BUY (src/business/market/*): statuses, categories and the words built from a value.
       ...MARKET_LISTING_STATUSES.map((s) => `market.status.${s}`),
       ...MARKET_LISTING_STATUSES.filter((s) => s !== 'draft' && s !== 'sold_out').map((s) => `market.action.${s}`),
@@ -77,6 +77,14 @@ describe('Business dictionaries', () => {
       ...MARKET_DELIVERY_METHODS.map((m) => `market.deliveryMethod.${m}`),
       ...['shippingMax', 'errShippingInvalid', 'errShippingDuplicate'].map((k) => `market.sell.${k}`),
       'settings.business.market.enabled',
+      // Immitrip for Business relocation cases (src/business/relocation/*): the words built from a value.
+      'settings.business.relocation.enabled',
+      ...['intake', 'assessment', 'visa', 'relocation', 'arrived'].map((s) => `relocation.stage.${s}`),
+      ...['open', 'on_hold', 'closed'].map((s) => `relocation.status.${s}`),
+      ...['none', 'invited', 'linked', 'declined', 'revoked'].map((s) => `relocation.link.${s}`),
+      ...['todo', 'in_progress', 'done'].map((s) => `relocation.taskStatus.${s}`),
+      ...['created', 'updated', 'stage_changed', 'status_changed', 'task_added', 'task_updated', 'note', 'invited', 'linked', 'declined', 'unlinked'].map((k) => `relocation.event.${k}`),
+      ...['planning', 'passport', 'gather_documents', 'apply_visa', 'interview_biometrics', 'consular_review', 'receive_visa', 'prepare_trip', 'checkin_boarding', 'immigration_destination', 'country_entry'].map((s) => `relocation.journeyStage.${s}`),
       ...['APPLIED', 'SCREENING', 'INTERVIEW', 'OFFER', 'HIRED', 'REJECTED', 'WITHDRAWN'].map((s) => `talent.stage.${s}`),
       ...['APPLIED', 'STAGE_CHANGED', 'NOTE_ADDED', 'INTERVIEW_SCHEDULED', 'INTERVIEW_CANCELLED', 'CV_VIEWED', 'WITHDRAWN'].map((k) => `talent.event.${k}`),
       ...['DRAFT', 'OPEN', 'PAUSED', 'CLOSED'].map((s) => `talent.status.${s}`),

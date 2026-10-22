@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Loader2, Check, AlertTriangle, Clock, Zap, MessageSquare, X, Wallet, TrendingUp, Activity, BarChart3, Plus, FileText } from 'lucide-react';
+import { Loader2, Check, AlertTriangle, Clock, Zap, MessageSquare, X, Wallet, TrendingUp, Activity, BarChart3, Plus, FileText, CreditCard } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
@@ -30,6 +30,7 @@ import {
   type CreditCost,
   type CreditPurchaseRequest,
 } from '../lib/creditsClient';
+import { CardCheckoutUnavailableError, startSubscriptionCheckout } from '../lib/billingClient';
 import {
   getMyUsageStatus,
   getPlans,
@@ -234,6 +235,34 @@ export function CreditsPage() {
       setSubscribingId(null);
     }
   };
+
+  // Card payment through Stripe, only for a plan that carries a Stripe price: the Worker makes the
+  // Checkout Session from that price and the browser leaves for Stripe. Activation comes back
+  // through Stripe's signed webhook — this page never activates anything itself.
+  const handleCardCheckout = async (plan: AiPlan) => {
+    try {
+      setSubscribingId(plan.id);
+      const url = await startSubscriptionCheckout(plan.id, session?.user.id);
+      window.location.assign(url);
+    } catch (err: any) {
+      addToast(err instanceof CardCheckoutUnavailableError ? t('aiSubscriptionCardUnavailable') : (err.message || t('aiSubscriptionCardUnavailable')), 'error');
+      setSubscribingId(null);
+    }
+  };
+
+  // Back from Stripe: say what happened and read the plan again (the webhook may land seconds later).
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const outcome = params.get('subscription');
+    if (!outcome) return;
+    if (outcome === 'success') {
+      addToast(t('aiSubscriptionCheckoutSuccess'), 'success');
+      void loadAll(true).catch(() => undefined);
+    } else if (outcome === 'cancelled') {
+      addToast(t('aiSubscriptionCheckoutCancelled'), 'info');
+    }
+    navigate('/credits', { replace: true });
+  }, [addToast, loadAll, navigate, t]);
 
   const handleCancelRequest = async () => {
     try {
@@ -544,10 +573,24 @@ export function CreditsPage() {
                       </div>
                     )}
 
+                    {!isFree && !isCurrent && plan.stripe_price_id && (
+                      <div className="mt-auto mb-2">
+                        <button
+                          type="button"
+                          onClick={() => handleCardCheckout(plan)}
+                          disabled={subscribingId !== null}
+                          className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-accent text-black border border-accent font-bold text-xs rounded-sm transition-all active:scale-95 hover:bg-accent-hover disabled:opacity-50"
+                        >
+                          {subscribingId === plan.id ? <Loader2 className="animate-spin" size={14} /> : <CreditCard size={14} />}
+                          {t('aiPlanPayByCardButton')}
+                        </button>
+                        <p className="mt-1.5 text-[11px] font-semibold text-muted-foreground">{t('aiPlanCardHint')}</p>
+                      </div>
+                    )}
                     <button
                       onClick={() => handleSubscribe(plan)}
                       disabled={isFree || isCurrent || subscribingId !== null}
-                      className="mt-auto w-full flex items-center justify-center gap-2 px-4 py-3 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-50"
+                      className={cn('w-full flex items-center justify-center gap-2 px-4 py-3 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-50', !(!isFree && !isCurrent && plan.stripe_price_id) && 'mt-auto')}
                     >
                       {subscribingId === plan.id ? (
                         <Loader2 className="animate-spin" size={14} />

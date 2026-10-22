@@ -1,0 +1,194 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { RpcResult } from '../../supabaseRpc';
+import { mintConfirmation } from './confirm';
+import { describeTools, runTool, toolsForModel, type ExecutorDeps } from './executor';
+import { TOOL_DEFINITIONS, TOOL_NAMES, type ToolDeps } from './registry';
+
+const USER = '11111111-1111-4111-8111-111111111111';
+const SECRET = 'a-worker-secret-that-is-long-enough-0123456789';
+const NOW = 1_800_000_000_000;
+const JOB = '5e4f6a7b-8c9d-4e0f-1a2b-3c4d5e6f7a8b';
+const STAY = '7a6b5c4d-3e2f-4a1b-9c8d-7e6f5a4b3c2d';
+
+const ok = (data: unknown): RpcResult => ({ ok: true, status: 200, data });
+const down = (): RpcResult => ({ ok: false, status: 503, data: null });
+
+interface World {
+  selects?: Record<string, RpcResult | ((query: string) => RpcResult)>;
+  rpcs?: Record<string, RpcResult | ((args: Record<string, unknown>) => RpcResult)>;
+  jobs?: Array<Record<string, unknown>> | null;
+  lists?: Record<string, Array<Record<string, unknown>>>;
+  entitlements?: Record<string, unknown> | null;
+  rateAllowed?: boolean;
+}
+
+function harness(world: World = {}) {
+  const selects: string[] = [];
+  const rpcs: Array<{ fn: string; args: Record<string, unknown> }> = [];
+  const tools: ToolDeps = {
+    userId: USER,
+    language: 'pt',
+    now: () => NOW,
+    select: async (query) => {
+      selects.push(query);
+      const match = Object.entries(world.selects ?? {}).find(([prefix]) => query.startsWith(prefix));
+      if (!match) return ok([]);
+      return typeof match[1] === 'function' ? match[1](query) : match[1];
+    },
+    rpc: async (fn, args) => {
+      rpcs.push({ fn, args });
+      const entry = world.rpcs?.[fn];
+      if (!entry) return down();
+      return typeof entry === 'function' ? entry(args) : entry;
+    },
+    openJobs: async () => (world.jobs === undefined ? [] : world.jobs),
+    list: async (name) => world.lists?.[name] ?? [],
+    travelProviders: () => [],
+  };
+  const deps: ExecutorDeps = {
+    tools,
+    secret: SECRET,
+    now: () => NOW,
+    allowRate: vi.fn(async () => world.rateAllowed ?? true),
+    entitlements: vi.fn(async () => (world.entitlements === undefined ? { features: { job_matching: true, dashboard_assistant: true, ai_briefing: true } } : world.entitlements)),
+  };
+  return { deps, selects, rpcs };
+}
+
+describe('the registry', () => {
+  it('declares every tool of the master plan, each with a closed schema the model receives', () => {
+    expect(TOOL_NAMES).toEqual([
+      'get_user_profile', 'get_relocation_plan', 'get_dashboard_summary', 'get_pending_tasks', 'create_or_update_task',
+      'create_or_update_milestone', 'create_or_update_budget_item',
+      'get_document_checklist', 'get_budget_summary', 'search_immigration_sources', 'compare_destinations', 'search_jobs',
+      'search_travel_options', 'search_accommodation', 'get_booking_status', 'create_relocation_plan',
+    ]);
+    for (const tool of toolsForModel(TOOL_DEFINITIONS)) {
+      expect(tool.type).toBe('function');
+      expect(tool.function.parameters).toMatchObject({ type: 'object', additionalProperties: false });
+    }
+    const writes = describeTools(TOOL_DEFINITIONS).filter((tool) => tool.kind === 'write');
+    expect(writes.map((tool) => tool.name)).toEqual(['create_or_update_task', 'create_or_update_milestone', 'create_or_update_budget_item', 'create_relocation_plan']);
+    expect(writes.every((tool) => tool.consequential)).toBe(true);
+  });
+});
+
+describe('runTool — the one path every caller takes', () => {
+  it('refuses an unknown tool, bad arguments, an unknown field and a rate-limited call before anything runs', async () => {
+    const { deps, selects, rpcs } = harness({ rateAllowed: false });
+    expect(await runTool({ name: 'drop_everything', args: {} }, deps)).toMatchObject({ status: 'refused', code: 'unknown_tool' });
+    expect(await runTool({ name: 'get_pending_tasks', args: { limit: 999 } }, deps)).toMatchObject({ status: 'refused', code: 'invalid_args' });
+    expect(await runTool({ name: 'get_pending_tasks', args: { user_id: 'someone-else' } }, deps)).toMatchObject({ status: 'refused', code: 'invalid_args', message: 'user_id: is not a known field' });
+    expect(await runTool({ name: 'get_pending_tasks', args: {} }, deps)).toMatchObject({ status: 'refused', code: 'rate_limited' });
+    expect(selects).toEqual([]);
+    expect(rpcs).toEqual([]);
+  });
+
+  it('reads as the member: the pending tasks query names their id and skips done tasks', async () => {
+    const { deps, selects } = harness({ selects: { 'journey_tasks?': ok([{ id: 't1', title: 'Pedir o passaporte', status: 'todo' }]) } });
+    const outcome = await runTool({ name: 'get_pending_tasks', args: { stage: 'passport', limit: 5 } }, deps);
+    expect(outcome).toMatchObject({ status: 'ok', kind: 'read', result: { count: 1 } });
+    expect(selects[0]).toContain(`user_id=eq.${USER}`);
+    expect(selects[0]).toContain('status=neq.done');
+    expect(selects[0]).toContain('stage=eq.passport');
+    expect(selects[0]).toContain('limit=5');
+  });
+
+  it('a write proposes first, then runs only with the confirmation for those exact arguments', async () => {
+    const { deps, rpcs } = harness({ rpcs: { journey_task_upsert: (args) => ok({ id: 't2', ...(args.p_task as object), source: 'panfilo' }) } });
+    const args = { title: 'Marcar consulta', priority: 'high', stage: 'apply_visa' };
+    const proposal = await runTool({ name: 'create_or_update_task', args }, deps);
+    expect(proposal).toMatchObject({ status: 'confirmation_required', name: 'create_or_update_task', summary: 'Criar a tarefa "Marcar consulta"', args });
+    expect(rpcs).toEqual([]);
+    const token = (proposal as { token: string }).token;
+
+    // Other arguments with the same token: refused, nothing written.
+    expect(await runTool({ name: 'create_or_update_task', args: { ...args, title: 'Outra' }, confirmToken: token }, deps)).toMatchObject({ status: 'refused', code: 'confirmation_invalid' });
+    expect(rpcs).toEqual([]);
+
+    const done = await runTool({ name: 'create_or_update_task', args, confirmToken: token }, deps);
+    expect(done).toMatchObject({ status: 'ok', kind: 'write', result: { id: 't2', title: 'Marcar consulta', source: 'panfilo' } });
+    expect(rpcs).toEqual([{ fn: 'journey_task_upsert', args: { p_task: args, p_actor: 'panfilo' } }]);
+  });
+
+  it('a token minted for another member is worthless here', async () => {
+    const { deps, rpcs } = harness({ rpcs: { journey_task_upsert: ok({ id: 't3' }) } });
+    const theirs = await mintConfirmation(SECRET, '22222222-2222-4222-8222-222222222222', 'create_or_update_task', { title: 'x' }, NOW);
+    expect(await runTool({ name: 'create_or_update_task', args: { title: 'x' }, confirmToken: theirs.token }, deps)).toMatchObject({ status: 'refused', code: 'confirmation_invalid' });
+    expect(rpcs).toEqual([]);
+  });
+
+  it('turns what the database refused into a short message, never a stack', async () => {
+    const token = (await mintConfirmation(SECRET, USER, 'create_or_update_task', { id: '00000000-0000-4000-8000-000000000000', status: 'done' }, NOW)).token;
+    const notFound = harness({ rpcs: { journey_task_upsert: { ok: false, status: 400, data: { code: 'P0002', message: 'Tarefa não encontrada.' } } } });
+    expect(await runTool({ name: 'create_or_update_task', args: { id: '00000000-0000-4000-8000-000000000000', status: 'done' }, confirmToken: token }, notFound.deps)).toMatchObject({ status: 'error', code: 'not_found' });
+    const broken = harness({ selects: { 'journey_tasks?': down() } });
+    expect(await runTool({ name: 'get_pending_tasks', args: {} }, broken.deps)).toMatchObject({ status: 'error', code: 'unavailable', message: 'The action plan is unavailable right now.' });
+  });
+
+  it('gates job matching on the member\'s entitlement, read on the server', async () => {
+    const { deps } = harness({ entitlements: { features: { job_matching: false } } });
+    expect(await runTool({ name: 'search_jobs', args: {} }, deps)).toMatchObject({ status: 'refused', code: 'entitlement' });
+    const unknown = harness({ entitlements: null });
+    expect(await runTool({ name: 'search_jobs', args: {} }, unknown.deps)).toMatchObject({ status: 'refused', code: 'entitlement' });
+  });
+
+  it('ranks HIMMIH Talent jobs for the member\'s situation with reasons and blockers as codes', async () => {
+    const { deps } = harness({
+      selects: {
+        'journey_profiles?': ok([{ destination_country: 'Portugal', nationality: 'Angola', years_of_experience: 5, professional_field: 'Construção civil' }]),
+        'profiles?': ok([{ spoken_languages: ['Português'] }]),
+      },
+      jobs: [
+        { id: JOB, title: 'Pedreiro (M/F)', country_code: 'PT', city: 'Lisboa', visa_sponsorship: true, accepts_foreign_candidates: true, organization: { name: 'Obras Lda', verified: true } },
+        { id: STAY, title: 'Analista financeiro', country_code: 'PT', accepts_foreign_candidates: false, organization: { name: 'Banco' } },
+      ],
+    });
+    const outcome = await runTool({ name: 'search_jobs', args: { query: 'pedreiro' } }, deps) as any;
+    expect(outcome.status).toBe('ok');
+    expect(outcome.result.source).toBe('himmih_talent');
+    expect(outcome.result.country_code).toBe('PT');
+    expect(outcome.result.matches[0]).toMatchObject({ id: JOB, link: `/jobs/${JOB}`, reasons: expect.arrayContaining(['destination_match', 'visa_sponsorship', 'accepts_foreign_candidates', 'field_match']) });
+    expect(outcome.result.matches[1]).toMatchObject({ id: STAY, blockers: ['foreign_candidates_not_accepted'] });
+  });
+
+  it('searches the accommodation published on HIMMIH by country, city and price, and links each listing', async () => {
+    const { deps } = harness({
+      lists: { accommodations: [
+        { id: STAY, title: 'Quarto em Alvalade', location_city: 'Lisboa', location_country: 'Portugal', price: 450, currency: 'EUR', property_type: 'shared_room' },
+        { id: JOB, title: 'T1 no Porto', location_city: 'Porto', location_country: 'Portugal', price: 900, currency: 'EUR', property_type: 'apartment' },
+      ] },
+    });
+    const outcome = await runTool({ name: 'search_accommodation', args: { country: 'Portugal', city: 'lisboa', max_price: 500 } }, deps) as any;
+    expect(outcome.result).toMatchObject({ source: 'himmih_accommodations', country_code: 'PT', total_published: 2 });
+    expect(outcome.result.matches).toEqual([expect.objectContaining({ id: STAY, link: `/accommodations/${STAY}`, price: 450 })]);
+  });
+
+  it('says a travel search is pending while no provider is configured — never an invented option', async () => {
+    const { deps } = harness();
+    const outcome = await runTool({ name: 'search_travel_options', args: { kind: 'flight', destination: 'Lisboa', depart_on: '2027-02-01' } }, deps) as any;
+    expect(outcome.status).toBe('ok');
+    expect(outcome.result).toMatchObject({ pending: true, providers: [], options: [] });
+    expect(outcome.result.message).toContain('nada é inventado');
+  });
+
+  it('reads official sources for a country from the registry, the all-countries row included', async () => {
+    const { deps, selects } = harness({ selects: { 'official_sources?': ok([{ id: 's1', country_code: 'PT', topic: 'visa', verified_at: null }]) } });
+    const outcome = await runTool({ name: 'search_immigration_sources', args: { country: 'portugal', topic: 'visa' } }, deps) as any;
+    expect(outcome.result).toMatchObject({ country_code: 'PT', count: 1 });
+    expect(outcome.result.sources[0].verified).toBe(false);
+    expect(selects[0]).toContain('country_code=in.(XX,PT)');
+    expect(selects[0]).toContain('topic=eq.visa');
+    expect(await runTool({ name: 'search_immigration_sources', args: { country: 'Atlantis' } }, deps)).toMatchObject({ status: 'error', code: 'invalid' });
+  });
+
+  it('the relocation plan write proposes, then goes through the audited RPC as Panfilo', async () => {
+    const { deps, rpcs } = harness({ rpcs: { journey_plan_upsert: (args) => ok({ ...(args.p_plan as object), starter_tasks: 4 }) } });
+    const args = { destination_country: 'Canadá', goal_type: 'Estudo', budget_currency: 'cad' };
+    const proposal = await runTool({ name: 'create_relocation_plan', args }, deps) as any;
+    expect(proposal).toMatchObject({ status: 'confirmation_required', summary: 'Atualizar o plano de relocação para Canadá' });
+    const done = await runTool({ name: 'create_relocation_plan', args, confirmToken: proposal.token }, deps);
+    expect(done).toMatchObject({ status: 'ok', result: { destination_country: 'Canadá', budget_currency: 'CAD', starter_tasks: 4 } });
+    expect(rpcs[0]).toEqual({ fn: 'journey_plan_upsert', args: { p_plan: { ...args, budget_currency: 'CAD' }, p_actor: 'panfilo' } });
+  });
+});

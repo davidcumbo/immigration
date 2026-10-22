@@ -151,8 +151,10 @@ export interface DiscoveryPromptInput {
  * rules and next to what was found; with no place named, how many there are where. Measured in
  * production with a test account whose profile said Portugal: "tem empregos?" was answered with
  * "nothing fits your profile", and none of the open jobs was linked.
+ * @6: the platform guide names the relocation dashboard (/relocation) and the immigration
+ * assessment (/assessment), so Panfilo can send the user to their action plan and sources.
  */
-export const DISCOVERY_PROMPT_VERSION = 'discovery@5';
+export const DISCOVERY_PROMPT_VERSION = 'discovery@6';
 
 // Latency-optimized prompt for the live chat. The previous discovery rulebook was much
 // larger than the backend's 8k system-prompt limit, so the model paid a large prefill cost

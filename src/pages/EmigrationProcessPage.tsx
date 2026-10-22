@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   CheckCircle, ArrowRight, FileText, UserCheck, Plane, Home, ShieldCheck,
-  MapPin, Fingerprint, Search, BadgeCheck, Luggage, DoorOpen,
+  MapPin, Fingerprint, Search, BadgeCheck, Luggage, DoorOpen, Compass,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
@@ -76,6 +76,11 @@ export function EmigrationProcessPage() {
           backTo="/"
           icon={<Plane className="text-accent shrink-0" size={28} />}
           title={t('emigrationProcess')}
+          right={
+            <button type="button" onClick={() => navigate('/relocation')} className="ui-pill">
+              <Compass size={14} /> {t('relocTitle')}
+            </button>
+          }
         />
         <p className="text-sm font-semibold text-muted-foreground mb-6">{t('roadmapRelocation')}</p>
       </div>

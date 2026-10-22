@@ -1,0 +1,92 @@
+/* /relocation and /assessment — the Intelligent Immigration Dashboard and the assessment page.
+   Unlayered like surface.css, so no Tailwind utility repaints these elements by accident. Dark,
+   flat, the platform's tokens only; the accent is the blue with black, bold lettering on it
+   (AGENTS.md); red is only ever an error. */
+
+.reloc-grid { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 768px) { .reloc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .reloc-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.reloc-grid > .reloc-card--wide { grid-column: 1 / -1; }
+
+body .reloc-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px; }
+.reloc-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+:is(#root, body) .reloc-card-title { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--color-foreground); font-size: 15px; font-weight: 800; line-height: 1.2; }
+.reloc-card-title > svg { flex: none; color: var(--color-muted-foreground); }
+.reloc-muted { color: var(--color-muted-foreground); font-size: 13px; font-weight: 500; line-height: 1.35; }
+.reloc-error { color: var(--color-error); font-size: 13px; font-weight: 600; }
+
+.reloc-facts { display: grid; gap: 6px 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+.reloc-facts > div { min-width: 0; }
+.reloc-facts dt { color: var(--color-muted-foreground); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.reloc-facts dd { margin: 0; overflow: hidden; color: var(--color-foreground); font-size: 14px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+
+.reloc-progress { height: 8px; overflow: hidden; border-radius: 999px; background: var(--color-surface-2); }
+.reloc-progress > span { display: block; height: 100%; border-radius: 999px; background: #1d9bf0; transition: width 300ms; }
+.reloc-stepper { display: flex; gap: 3px; }
+.reloc-step { flex: 1; height: 6px; border-radius: 3px; background: var(--color-surface-2); }
+.reloc-step--done { background: #1d9bf0; }
+.reloc-step--current { background: #1d9bf0; opacity: 0.5; }
+
+.reloc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.reloc-chip {
+  display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px;
+  border: 1px solid var(--color-border); border-radius: 999px;
+  color: var(--color-foreground); font-size: 12px; font-weight: 700; white-space: nowrap;
+}
+.reloc-chip--on { border-color: transparent; background: #1d9bf0; color: #000000; }
+.reloc-chip--muted { color: var(--color-muted-foreground); }
+.reloc-chip--error { border-color: var(--color-error); color: var(--color-error); }
+
+.reloc-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.reloc-row {
+  display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px;
+  border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface);
+}
+.reloc-row-main { flex: 1; min-width: 0; }
+:is(#root, body) .reloc-row-title { margin: 0; overflow: hidden; color: var(--color-foreground); font-size: 14px; font-weight: 700; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.reloc-row-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 2px 0 0; color: var(--color-muted-foreground); font-size: 12px; font-weight: 600; }
+.reloc-row--done .reloc-row-title { color: var(--color-muted-foreground); text-decoration: line-through; }
+a.reloc-row { color: inherit; text-decoration: none; }
+@media (hover: hover) { a.reloc-row:hover { border-color: var(--color-muted-foreground); } }
+
+/* Buttons: the blue one carries black, bold letters (AGENTS.md); the plain one is an outline. */
+:is(#root, body) .reloc-btn, :is(#root, body) .reloc-btn-primary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px;
+  border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface);
+  color: var(--color-foreground); font-size: 13px; font-weight: 700; white-space: nowrap; text-decoration: none;
+  cursor: pointer; transition: opacity 150ms, border-color 150ms;
+}
+:is(#root, body) .reloc-btn-primary { border-color: transparent; background: #1d9bf0; color: #000000; font-weight: 800; }
+:is(#root, body) .reloc-btn:disabled, :is(#root, body) .reloc-btn-primary:disabled { opacity: 0.45; cursor: default; }
+:is(#root, body) .reloc-btn--sm, :is(#root, body) .reloc-btn-primary.reloc-btn--sm { height: 30px; padding: 0 11px; font-size: 12px; }
+@media (hover: hover) { :is(#root, body) .reloc-btn:not(:disabled):hover { border-color: var(--color-muted-foreground); } :is(#root, body) .reloc-btn-primary:not(:disabled):hover { background: #1a8cd8; } }
+
+/* Forms inside the dialogs. */
+.reloc-form { display: flex; flex-direction: column; gap: 10px; }
+.reloc-form-row { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.reloc-form label { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--color-muted-foreground); font-size: 12px; font-weight: 700; }
+body .reloc-form .ui-input, body .reloc-form select.ui-input { height: 40px; }
+body .reloc-form textarea.ui-input { min-height: 72px; height: auto; }
+
+/* The Panfilo.ai panel. */
+.reloc-chat { display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto; padding: 2px; }
+.reloc-bubble { max-width: 92%; padding: 8px 12px; border-radius: 14px; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.reloc-bubble--user { align-self: flex-end; background: #1d9bf0; color: #000000; font-weight: 600; }
+.reloc-bubble--assistant { align-self: flex-start; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-foreground); }
+.reloc-bubble--assistant p { margin: 0 0 6px; } .reloc-bubble--assistant p:last-child { margin-bottom: 0; }
+.reloc-bubble--assistant ul, .reloc-bubble--assistant ol { margin: 4px 0 6px 18px; padding: 0; }
+.reloc-composer { display: flex; gap: 8px; }
+.reloc-composer .ui-input { flex: 1; min-width: 0; }
+.reloc-proposal { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid #1d9bf0; border-radius: 14px; background: var(--color-surface); }
+.reloc-proposal-actions { display: flex; gap: 8px; }
+
+/* The assessment page. */
+.reloc-pathway { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--color-border); border-radius: 14px; background: var(--color-surface); }
+.reloc-pathway-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+:is(#root, body) .reloc-pathway-name { margin: 0; color: var(--color-foreground); font-size: 15px; font-weight: 800; }
+.reloc-pathway-section { margin: 0; }
+.reloc-pathway-section dt { margin-bottom: 2px; color: var(--color-muted-foreground); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.reloc-pathway-section dd { margin: 0; color: var(--color-foreground); font-size: 13px; font-weight: 500; line-height: 1.4; }
+.reloc-pathway-section ul { margin: 0; padding-left: 18px; }
+.reloc-source { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.reloc-source-host { overflow: hidden; color: var(--color-muted-foreground); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
