@@ -6,7 +6,8 @@ import { VIDEO_GRID, VideoCard, VideoCardSkeleton } from '../video/VideoCard';
  * One approved post carrying a YouTube link, as the grid needs it.
  *
  * Shaped by the caller's select, not by a table type: only these columns are read, and the
- * author/business join is the same one every author byline on the platform uses.
+ * author join is the same one every author byline on the platform uses — the person's
+ * profile, a specialist's included (one profile per person, 2026-10-23).
  */
 export interface YouTubeVideoPost {
   id: string;
@@ -14,9 +15,7 @@ export interface YouTubeVideoPost {
   youtube_url: string;
   created_at: string | null;
   author_id: string | null;
-  business_id: string | null;
   author: { full_name: string | null; avatar_url: string | null } | null;
-  business: { id: string; business_name: string | null; logo_url: string | null; public_id: string | null } | null;
 }
 
 interface YouTubeVideoGridProps {
@@ -76,16 +75,15 @@ export function YouTubeVideoGrid({
       {videos.map((video) => {
         const videoId = youtubeIdOf(video.youtube_url);
         if (!videoId) return null;
-        const business = video.business;
         const watchState: VideoWatchState = { video: { youtubeUrl: video.youtube_url, title: video.title, autoplay: true } };
         return (
           <VideoCard
             key={video.id}
             videoId={videoId}
             title={video.title?.trim() || videoLabel}
-            authorName={business?.business_name || video.author?.full_name || anonymousLabel}
-            authorPath={business ? '/specialists/' + (business.public_id || business.id) : '/profile/' + video.author_id}
-            avatarUrl={business?.logo_url || video.author?.avatar_url || ''}
+            authorName={video.author?.full_name || anonymousLabel}
+            authorPath={'/profile/' + video.author_id}
+            avatarUrl={video.author?.avatar_url || ''}
             createdAt={video.created_at}
             tap={{ to: '/post/' + video.id, state: watchState }}
           />

@@ -18,7 +18,7 @@ import { cn, extractYouTubeUrl } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { ContentTagFields } from './paths/ContentTagFields';
 import { YouTubeLinkField } from './video/YouTubeLinkField';
@@ -103,25 +103,6 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
   useEffect(() => {
     setEditor(null);
   }, [postType]);
-
-  // A video post can be tagged with the poster's own specialist page, same as
-  // the original ProfilePage composer — resolved here instead of taken as a
-  // prop so the modal stays self-contained for any caller.
-  const { data: businessProfile } = useQuery({
-    queryKey: queryKeys.profiles.businessSummary(sessionUser?.id || ''),
-    queryFn: async () => {
-      if (!sessionUser) return null;
-      const { data, error } = await supabase
-        .from('business_profiles')
-        .select('id, public_id, status, owner_id')
-        .eq('owner_id', sessionUser.id)
-        .single();
-      if (error && error.code !== 'PGRST116') throw error;
-      return data;
-    },
-    enabled: !!sessionUser,
-    staleTime: 1000 * 60 * 10,
-  });
 
   useEffect(() => {
     const fetchGroups = async () => {
@@ -336,7 +317,6 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
         .from('posts')
         .insert({
           author_id: sessionUser.id,
-          business_id: businessProfile?.id || null,
           content: newPostContent.trim() || null,
           referenced_article_id: referencedArticle?.id ?? null,
         })
@@ -414,7 +394,6 @@ export function CreatePostModal({ session, avatarUrl, onClose, editPostId, initi
           .from('posts')
           .insert({
             author_id: sessionUser.id,
-            business_id: businessProfile?.id || null,
             title: newPostTitle.trim(),
             content: newPostContent,
             // One stored form for every video, whatever link was pasted (lib/youtube).

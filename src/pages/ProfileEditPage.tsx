@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Check, Images, ImagePlus, Loader2, Trash2, X } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { Check, CircleAlert, Images, ImagePlus, Loader2, Trash2, X } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import { useImageCropper } from '../components/useImageCropper';
 import { useAuth } from '../lib/AuthContext';
@@ -25,12 +26,25 @@ import {
   profileEditFormFromRow,
   type ProfileEditForm,
 } from '../lib/profileEditForm';
+import { fetchContinents, fetchCountriesByContinent, type GeoRow } from '../lib/referenceGeo';
+import { useHubBusinessProfile } from '../lib/professionalHub';
+import { SPECIALIST_CATEGORIES, SPECIALIST_CATEGORIES_MAX } from '../lib/specialistCategories';
+import {
+  EMPTY_SPECIALIST_EDIT_FORM,
+  specialistEditChanges,
+  specialistEditFormFromRow,
+  type SpecialistEditForm,
+} from '../lib/specialistEditForm';
+import { describeSpecialistError, updateSpecialist } from '../lib/specialistProfile';
+import { hasSpecialistIdentity, specialistFormProblem, withCategoryToggled } from '../lib/specialistRegistration';
 import './profileEdit.css';
 
 const LANGUAGE_OPTIONS = ['Português', 'Inglês', 'Francês', 'Espanhol', 'Árabe', 'Mandarim', 'Suaíli', 'Lingala', 'Africâner'];
 
 // Travelling and migrating only (src/lib/profileInterests.ts).
 const INTEREST_OPTIONS: string[] = [...PROFILE_INTEREST_KEYS];
+// What a specialist offers (src/lib/specialistCategories.ts) — the registration's list, here for editing.
+const CATEGORY_OPTIONS: string[] = [...SPECIALIST_CATEGORIES];
 
 type Form = ProfileEditForm;
 type ImageKind = 'avatar' | 'poster';
@@ -87,6 +101,23 @@ export function ProfileEditPage() {
   // The form is seeded exactly once per visit (see below).
   const seeded = useRef(false);
 
+  // The "Especialista" group: the professional facts of the page this person owns, if any
+  // (one person, one profile — the page is the profile since 2026-10-22). Its row comes from
+  // the same cache entry the profile and the Hub read, is seeded once like the profile, and is
+  // written through its own RPC (specialist_update) — the table takes no direct write.
+  const [searchParams] = useSearchParams();
+  const queryClient = useQueryClient();
+  const page = useHubBusinessProfile();
+  const [specialistForm, setSpecialistForm] = useState<SpecialistEditForm>(EMPTY_SPECIALIST_EDIT_FORM);
+  const [specialistLoaded, setSpecialistLoaded] = useState<SpecialistEditForm | null>(null);
+  const [identityError, setIdentityError] = useState<string | null>(null);
+  const [specialistError, setSpecialistError] = useState<string | null>(null);
+  const [continents, setContinents] = useState<GeoRow[]>([]);
+  const [countries, setCountries] = useState<GeoRow[]>([]);
+  const specialistSeeded = useRef(false);
+  const specialistAnchor = useRef<HTMLHeadingElement>(null);
+  const ownsPage = specialistLoaded !== null;
+
   // The continent is a FILTER for the country list, never a stored choice: the database derives the
   // stored continent from the country (profiles_geo_sync), so the two can never disagree.
   const [continentFilter, setContinentFilter] = useState<Record<Side, GeoContinent | ''>>({ current: '', origin: '', destination: '' });
@@ -133,9 +164,55 @@ export function ProfileEditPage() {
     });
   }, [loaded]);
 
+  // The page row seeds its group once it has arrived, and never again while the person edits —
+  // the same rule as the profile above, for the same reasons.
+  useEffect(() => {
+    if (!page.data || specialistSeeded.current) return;
+    specialistSeeded.current = true;
+    const next = specialistEditFormFromRow(page.data);
+    setSpecialistForm(next);
+    setSpecialistLoaded(next);
+  }, [page.data]);
+
+  // The page stores the database's own continent and country ids (not the profile's codes), so
+  // its selects list the reference rows: one request for the tab (lib/referenceGeo), the
+  // countries filtered locally from it when the continent changes.
+  useEffect(() => {
+    if (!ownsPage) return;
+    let alive = true;
+    void fetchContinents().then((rows) => { if (alive) setContinents(rows); });
+    return () => { alive = false; };
+  }, [ownsPage]);
+  useEffect(() => {
+    if (!ownsPage || !specialistForm.continent_id) {
+      setCountries([]);
+      return;
+    }
+    let alive = true;
+    void fetchCountriesByContinent(specialistForm.continent_id).then((rows) => { if (alive) setCountries(rows); });
+    return () => { alive = false; };
+  }, [ownsPage, specialistForm.continent_id]);
+
+  // ?section=specialist (the Hub's "Dados profissionais" row) lands on the group once it is on
+  // the page. Once: a later re-render must not pull the person back down.
+  const wantsSpecialist = searchParams.get('section') === 'specialist';
+  const scrolledToSpecialist = useRef(false);
+  useEffect(() => {
+    if (!ownsPage || !wantsSpecialist || scrolledToSpecialist.current) return;
+    scrolledToSpecialist.current = true;
+    const calm = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    specialistAnchor.current?.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+  }, [ownsPage, wantsSpecialist]);
+
   // What a save would send. Empty ⇒ nothing changed ⇒ the save control stays disabled.
   const changes = useMemo(() => (loaded ? profileEditChanges(loaded, form) : {}), [loaded, form]);
-  const dirty = Object.keys(changes).length > 0;
+  const specialistChanges = useMemo(
+    () => (specialistLoaded ? specialistEditChanges(specialistLoaded, specialistForm) : {}),
+    [specialistLoaded, specialistForm],
+  );
+  const profileDirty = Object.keys(changes).length > 0;
+  const specialistDirty = Object.keys(specialistChanges).length > 0;
+  const dirty = profileDirty || specialistDirty;
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((prev) => ({ ...prev, [key]: value }));
 
@@ -154,6 +231,22 @@ export function ProfileEditPage() {
     setContinentFilter((prev) => ({ ...prev, [side]: continent }));
     // A country outside the newly chosen continent is no longer a choice the list shows.
     setForm((prev) => (countryByCode(prev[PLACE[side].code])?.continent === continent ? prev : withCountry(prev, side, '')));
+  };
+
+  const setSpecialist = <K extends keyof SpecialistEditForm>(key: K, value: SpecialistEditForm[K]) =>
+    setSpecialistForm((prev) => ({ ...prev, [key]: value }));
+
+  /** The page's continent is a stored id, and a new one leaves no country of the old one behind. */
+  const pickSpecialistContinent = (continentId: string) =>
+    setSpecialistForm((prev) => (prev.continent_id === continentId ? prev : { ...prev, continent_id: continentId, country_id: '' }));
+
+  const toggleCategory = (key: string) => {
+    const next = withCategoryToggled(specialistForm.categories, key);
+    if (!next) {
+      addToast(t('maxCategoriesReached') || `Podes escolher no máximo ${SPECIALIST_CATEGORIES_MAX} categorias.`, 'warning');
+      return;
+    }
+    setSpecialist('categories', next);
   };
 
   /** One place of the profile: continent (a filter), country, and — except the destination — city. */
@@ -241,19 +334,40 @@ export function ProfileEditPage() {
       navigate('/profile');
       return;
     }
+    // A specialist is never anonymous (the owner, 2026-10-22): whoever owns a page keeps a name
+    // and a photo. The database refuses it too (specialist_identity_required); this says it first.
+    if (ownsPage && !hasSpecialistIdentity({ full_name: form.full_name, avatar_url: form.avatar_url })) {
+      setIdentityError(t('specialistErrIdentityRequired') || 'Um especialista não pode ficar sem nome nem sem foto.');
+      return;
+    }
+    const problem = specialistDirty ? specialistFormProblem(specialistForm) : null;
+    if (problem) {
+      setSpecialistError(t(problem) || 'Verifica os dados profissionais.');
+      return;
+    }
+    setIdentityError(null);
+    setSpecialistError(null);
     try {
       setSaving(true);
       // A PATCH of the changed columns only (src/lib/profileEditForm.ts). Columns the person
       // did not touch are not in `changes`, so nothing stale can be written over the row —
       // this is what used to erase the cartaz. The row comes back as the database now holds
-      // it, and that row — not the form — decides which pictures are orphans below.
-      const { data: saved, error } = await supabase
-        .from('profiles')
-        .update(changes)
-        .eq('id', user.id)
-        .select('avatar_url, poster_url')
-        .single();
-      if (error) throw error;
+      // it, and that row — not the form — decides which pictures are orphans below. When only
+      // the professional facts changed there is no write, and the row as it was loaded stands
+      // in: the orphan rule must never take the current picture for an orphan.
+      let saved: { avatar_url?: string | null; poster_url?: string | null } = { avatar_url: loaded.avatar_url, poster_url: loaded.poster_url };
+      if (profileDirty) {
+        const { data, error } = await supabase
+          .from('profiles')
+          .update(changes)
+          .eq('id', user.id)
+          .select('avatar_url, poster_url')
+          .single();
+        if (error) throw error;
+        saved = data;
+        // What was just written is the row now: should the step below fail, a retry sends it no second time.
+        setLoaded(form);
+      }
 
       // Pictures the saved row no longer names — replaced, removed, or picked and then
       // abandoned during this visit — are referenced by nothing. Only after the write
@@ -263,12 +377,30 @@ export function ProfileEditPage() {
       unsaved.current.clear();
       orphans.forEach((url) => void discardObject(url));
 
+      // Then the professional facts, only the ones that changed, through their RPC. The page's
+      // standing is untouched (owner's decision 5). A refusal is said in red under the group,
+      // and the profile's own save above stands.
+      if (specialistDirty) {
+        try {
+          await updateSpecialist(specialistChanges);
+        } catch (err) {
+          console.error('Error saving the specialist facts:', err);
+          setSpecialistError(t(describeSpecialistError(err)) || 'Não foi possível guardar os dados profissionais.');
+          return;
+        }
+        setSpecialistLoaded(specialistForm);
+        await queryClient.invalidateQueries({ queryKey: ['business-profile', user.id] });
+      }
+
       await refreshProfile();
       addToast(t('profileSavedSuccessfully'), 'success');
       navigate('/profile');
     } catch (err: any) {
       console.error('Error saving profile:', err);
-      if (err?.code === '23505' && err?.message?.includes('username')) addToast(t('usernameTaken'), 'error');
+      // The identity trigger (a page owner clearing the name or the photo) names its refusal.
+      if (describeSpecialistError(err, 'errorSavingProfile') === 'specialistErrIdentityRequired') {
+        setIdentityError(t('specialistErrIdentityRequired') || 'Um especialista não pode ficar sem nome nem sem foto.');
+      } else if (err?.code === '23505' && err?.message?.includes('username')) addToast(t('usernameTaken'), 'error');
       // The database refused a place (profiles_geo_sync): a city outside its country, an unknown code.
       else if (err?.code === '23514' && /city_|country_code_/.test(String(err?.message))) addToast(t('geoPlaceRefused'), 'error');
       else addToast(t('errorSavingProfile'), 'error');
@@ -318,6 +450,13 @@ export function ProfileEditPage() {
             {t('addPhoto')}
           </button>
         </section>
+
+        {identityError && (
+          <p role="alert" className="flex items-start gap-2 pb-3 text-sm font-semibold text-error">
+            <CircleAlert size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+            {identityError}
+          </p>
+        )}
 
         <section className="ui-card">
           <UiField label={t('fullName')}>
@@ -386,6 +525,58 @@ export function ProfileEditPage() {
         <section className="ui-card ui-card--padded">
           <UiChips options={INTEREST_OPTIONS} selected={form.interests} onToggle={(v) => toggle('interests', v)} renderLabel={(v) => t(v)} />
         </section>
+
+        {/* The specialist's professional facts — the page is this profile; its name, photo,
+            cartaz and bio are the ones above. Only for someone who owns a page. */}
+        {ownsPage && (
+          <>
+            <h2 ref={specialistAnchor} id="especialista" className="ui-section-label">{t('specialistSection') || 'Especialista'}</h2>
+            <section className="ui-card ui-card--padded">
+              <p className="ui-row-desc mb-3">
+                {t('specialistIdentityHint') || 'Um especialista nunca é anónimo: a tua página usa o nome, a fotografia e o cartaz do teu perfil, e nenhum deles pode ficar vazio.'}
+              </p>
+              <p className="ui-field-label ui-field-label--inline mb-2">
+                {t('categories') || 'Categorias'} · {specialistForm.categories.length}/{SPECIALIST_CATEGORIES_MAX}
+              </p>
+              <UiChips
+                options={CATEGORY_OPTIONS}
+                selected={specialistForm.categories}
+                onToggle={toggleCategory}
+                renderLabel={(v) => t(v) || v}
+                label={t('categories') || 'Categorias'}
+              />
+            </section>
+            <section className="ui-card">
+              <UiField label={t('continent')}>
+                <select value={specialistForm.continent_id} onChange={(e) => pickSpecialistContinent(e.target.value)}>
+                  <option value="">{t('selectContinent')}</option>
+                  {continents.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+                </select>
+              </UiField>
+              <UiField label={t('country')}>
+                <select value={specialistForm.country_id} disabled={!specialistForm.continent_id} onChange={(e) => setSpecialist('country_id', e.target.value)}>
+                  <option value="">{t('selectCountry')}</option>
+                  {countries.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+                </select>
+              </UiField>
+              <UiField label={t('fullAddress')}>
+                <input value={specialistForm.address} maxLength={200} onChange={(e) => setSpecialist('address', e.target.value)} placeholder={t('streetAddressPlaceholder')} />
+              </UiField>
+              <UiField label={t('emailContact')}>
+                <input type="email" inputMode="email" autoComplete="email" value={specialistForm.email} onChange={(e) => setSpecialist('email', e.target.value)} placeholder={t('businessEmailPlaceholder')} />
+              </UiField>
+              <UiField label={t('phoneContact')}>
+                <input type="tel" inputMode="tel" autoComplete="tel" value={specialistForm.phone} onChange={(e) => setSpecialist('phone', e.target.value)} placeholder="+351 912 345 678" />
+              </UiField>
+            </section>
+            {specialistError && (
+              <p role="alert" className="flex items-start gap-2 pb-3 text-sm font-semibold text-error">
+                <CircleAlert size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                {specialistError}
+              </p>
+            )}
+          </>
+        )}
       </div>
 
       {picker && (

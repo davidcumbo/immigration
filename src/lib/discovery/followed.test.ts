@@ -12,20 +12,18 @@ const profile: DiscoveryProfile = {
 describe('followed classification', () => {
   const isFollowed = createFollowedTest(profile, 'me');
 
-  it('counts posts from accompanied accounts, followed pages and the reader themself', () => {
+  it('counts posts from accompanied accounts and the reader themself', () => {
     expect(isFollowed({ type: 'post', id: 'p1', authorUserId: 'friend' })).toBe(true);
     expect(isFollowed({ type: 'post', id: 'p2', authorUserId: 'me' })).toBe(true);
-    expect(isFollowed({
-      type: 'post', id: 'p3', authorUserId: 'staff', author: { id: 'page', isBusiness: true },
-    })).toBe(true);
     expect(isFollowed({ type: 'post', id: 'p4', authorUserId: 'stranger' })).toBe(false);
   });
 
-  it('does not count a business post just because the page id looks like a followed person', () => {
-    // `author.id` is the PAGE for a business post, so it is only ever matched against the
-    // pages this reader follows — never against their people.
-    const test = createFollowedTest({ ...profile, followedBusinessIds: [] }, 'me');
-    expect(test({ type: 'post', id: 'p', authorUserId: 'stranger', author: { id: 'friend', isBusiness: true } })).toBe(false);
+  it('reads a post by its author alone: a specialist’s posts are the person’s (one profile per person)', () => {
+    // There is no second kind of author any more. The pages a reader follows are a mirror of
+    // the people they accompany, so a page id — followed or not — never decides a post.
+    expect(isFollowed({ type: 'post', id: 'p3', authorUserId: 'friend', author: { id: 'page' } })).toBe(true);
+    expect(isFollowed({ type: 'post', id: 'p5', authorUserId: 'stranger', author: { id: 'page' } })).toBe(false);
+    expect(isFollowed({ type: 'post', id: 'p6', authorUserId: 'stranger', author: { id: 'friend' } })).toBe(false);
   });
 
   it('reads a story row by its author, however the row carries it', () => {

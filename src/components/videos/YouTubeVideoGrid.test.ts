@@ -12,8 +12,8 @@ vi.mock('../Avatar', () => ({ Avatar: () => null }));
 
 function video(id: string, youtubeUrl: string, title: string | null): YouTubeVideoPost {
   return {
-    id, title, youtube_url: youtubeUrl, created_at: new Date().toISOString(), author_id: 'author', business_id: null,
-    author: { full_name: 'Ana Costa', avatar_url: null }, business: null,
+    id, title, youtube_url: youtubeUrl, created_at: new Date().toISOString(), author_id: 'author',
+    author: { full_name: 'Ana Costa', avatar_url: null },
   };
 }
 
@@ -36,6 +36,14 @@ describe('the Vídeos tab', () => {
     expect(doc.querySelector('a[href="/post/a"]')?.getAttribute('aria-label')).toBe('Como pedir o visto');
     // A post published with a link and no title still reads as something.
     expect(doc.querySelector('a[href="/post/b"]')?.getAttribute('aria-label')).toBe('Vídeo');
+  });
+
+  it('signs every video with the person who posted it, linked to their profile', () => {
+    const doc = render([video('a', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'T')]);
+    const byline = [...doc.querySelectorAll('a[href="/profile/author"]')];
+    expect(byline.length).toBeGreaterThan(0);
+    expect(byline.some((link) => link.textContent === 'Ana Costa')).toBe(true);
+    expect(doc.querySelector('a[href^="/specialists/"]')).toBeNull();
   });
 
   it('two columns on every screen, the phone included', () => {

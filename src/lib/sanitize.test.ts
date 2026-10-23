@@ -13,7 +13,7 @@
  *
  *  2. Post content is stored as raw HTML from the Tiptap editor and rendered
  *     with `dangerouslySetInnerHTML` (PostCard, PostSlideView, PostCoverView,
- *     BusinessPage). Nothing stops a direct PostgREST write — bypassing the
+ *     PollDetailView). Nothing stops a direct PostgREST write — bypassing the
  *     editor UI entirely — from putting arbitrary HTML in that column, so the
  *     render path is the real trust boundary.
  *

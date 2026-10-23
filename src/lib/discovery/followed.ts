@@ -1,11 +1,12 @@
 /**
  * Step 1: telling the two inventories apart.
  *
- * "Followed" means this reader asked for it — they accompany the author, they follow the
- * business page, or it is their own. Everything else is discovery, and that is the half the
- * budget governs. The sets come from one cached read (./client.ts) and are capped there, so a
- * reader who accompanies thousands of accounts is classified on the most recent of them rather
- * than on a payload that grows without limit.
+ * "Followed" means this reader asked for it — they accompany the author, or it is their own.
+ * Everything else is discovery, and that is the half the budget governs. The set comes from
+ * one cached read (./client.ts) and is capped there, so a reader who accompanies thousands of
+ * accounts is classified on the most recent of them rather than on a payload that grows
+ * without limit. A specialist's posts are the person's (one profile per person, 2026-10-22),
+ * so there is no second kind of author to follow: a post is followed when its author is.
  *
  * An UNRESOLVED profile classifies nothing as followed, which is the safe direction: the
  * inventory then reads as all-discovery, the budget's inventory term stays at its base (the
@@ -19,7 +20,7 @@ export interface FeedItemLike {
   type: string;
   id: string;
   authorUserId?: string | null;
-  author?: { id?: string | null; isBusiness?: boolean } | null;
+  author?: { id?: string | null } | null;
   authorId?: string | null;
   posts?: ReadonlyArray<{ user_id?: string | null }> | null;
 }
@@ -30,16 +31,13 @@ export function createFollowedTest(
   viewerId: string | undefined,
 ): (item: FeedItemLike) => boolean {
   const users = new Set(profile.followedUserIds);
-  const businesses = new Set(profile.followedBusinessIds);
   if (viewerId) users.add(viewerId);
 
   return (item) => {
     if (!item) return false;
     switch (item.type) {
-      case 'post': {
-        if (item.author?.isBusiness && item.author.id && businesses.has(item.author.id)) return true;
+      case 'post':
         return Boolean(item.authorUserId && users.has(item.authorUserId));
-      }
       case 'turismo_group': {
         const author = item.authorId ?? item.posts?.[0]?.user_id ?? null;
         return Boolean(author && users.has(author));

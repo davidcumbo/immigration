@@ -88,23 +88,41 @@ describe('contact profile header', () => {
     expect(css).toMatch(/\.contact-profile-tab-label \{[^}]*clip: rect\(0 0 0 0\);/);
     // The user's "Sobre" tab is for phones only: the computer shows it in the sidebar.
     expect(css).toContain('#root .contact-profile-tab--phone-only { display: none; }');
-    for (const file of ['src/pages/ProfilePage.tsx', 'src/components/BusinessPage.tsx']) {
-      const source = readSource(file);
-      expect(source, file).toContain('contact-profile-tab ui-liquid');
-      expect(source, file).toContain('<span className="contact-profile-tab-label">');
-      expect(source, file).not.toContain('overflow-x-auto scrollbar-hide');
-    }
-    expect(readSource('src/pages/ProfilePage.tsx')).toContain("tab.hideOnDesktop && 'contact-profile-tab--phone-only'");
+    const source = readSource('src/pages/ProfilePage.tsx');
+    expect(source).toContain('contact-profile-tab ui-liquid');
+    expect(source).toContain('<span className="contact-profile-tab-label">');
+    expect(source).not.toContain('overflow-x-auto scrollbar-hide');
+    expect(source).toContain("tab.phoneOnly && 'contact-profile-tab--phone-only'");
   });
 
-  it('gives the user profile ONE row of circles, and keeps share, CV and Jornada in the "…" menu', () => {
+  // A specialist's row (two actions and up to eight tabs) no longer fits a phone: past seven
+  // circles it slides sideways inside the margin instead of cutting or shrinking under 44px.
+  it('lets a row of eight or more circles slide sideways, every circle its full size', () => {
+    const css = readSource('src/components/contactProfile.css');
+    const rule = css.slice(css.indexOf('#root .contact-profile-tabs > div:has(> :nth-child(8)) {'));
+    expect(rule).toContain('justify-content: safe center;');
+    expect(rule).toContain('overflow-x: auto;');
+    expect(rule).toContain('scroll-snap-type: x proximity;');
+    expect(css).toContain('#root .contact-profile-tabs > div:has(> :nth-child(8))::-webkit-scrollbar { display: none; }');
+    expect(css).toContain('#root .contact-profile-tabs > div:has(> :nth-child(8)) > * { flex-shrink: 0; scroll-snap-align: center; }');
+    // The page clips sideways, so the row scrolls and the window never does.
+    expect(css).toMatch(/\.contact-profile-page \{[^}]*overflow-x: clip;/);
+  });
+
+  it('gives the profile ONE row of circles — the actions, then the tabs — and keeps share, CV and Jornada in the "…" menu', () => {
     // The owner, 2026-10-10: "ponha os botões de publicação, repost, sobre e jornada na fila de
     // círculos; remova partilhar (já existe nas opções) e meu CV (abaixo do botão de opções);
-    // jornada também nas opções".
+    // jornada também nas opções". One profile per person (2026-10-22): a listed specialist's
+    // services, Shorts, reviews and menu join the same row after them.
     const profile = readSource('src/pages/ProfilePage.tsx');
     const actions = profile.slice(profile.indexOf('actionsLabel='), profile.indexOf('</ContactProfileHeader>'));
     expect(actions).toContain("actionsLabel={t('profileNavigation') || 'Conteúdo do perfil'}");
-    for (const tab of ["id: 'posts'", "id: 'about'", "id: 'reposts'", "id: 'journey'"]) expect(actions).toContain(tab);
+    expect(actions).toContain('{tabs.map((id) => {');
+    expect(actions).toContain('const tab = PROFILE_TAB_VIEW[id];');
+    for (const id of ['posts', 'about', 'reposts', 'journey', 'services', 'shorts', 'reviews', 'menu']) {
+      expect(profile).toMatch(new RegExp(`^  ${id}: \\{ icon: [A-Z]\\w+, label: '\\w+', fallback: '[^']+'`, 'm'));
+    }
+    expect(profile).toContain("const tabs = specialistTabs(specialist, { isOwner: isOwnProfile });");
     expect(actions).not.toContain('icon={<Share');
     expect(actions).not.toContain('cvOption');
     expect(profile).not.toContain('<ContactProfileTabs');
@@ -112,10 +130,8 @@ describe('contact profile header', () => {
     expect(options).toContain('{cvOption}');
     expect(options).toContain("onClick={() => setActiveTab('journey')}");
     expect(options).toContain('onClick={() => setShowProfileShare(true)}');
-    // The specialist: no share circle; "Partilhar" in its "…" menu, for visitors too.
-    const business = readSource('src/components/BusinessPage.tsx');
-    expect(business).not.toContain("icon={<Share />} label={t('share')}");
-    expect(business).toContain("<button type=\"button\" onClick={() => setActiveSharePostId('profile')}><Share size={18} />{t('share')}</button>");
+    // A specialist's Agenda (the Hub's schedule) is in the menu too, for an owner with a page.
+    expect(options).toContain("{ownPage && <button type=\"button\" onClick={() => navigate('/dashboard?section=schedule')}>");
     // The header renders that row as the sticky ContactProfileTabs, in its own place under the name.
     const header = readSource('src/components/ContactProfileHeader.tsx');
     expect(header).toContain('<ContactProfileTabs label={actionsLabel} className="contact-profile-tabs--actions">{actions}</ContactProfileTabs>');
@@ -126,20 +142,22 @@ describe('contact profile header', () => {
     expect(css).toContain('background: rgba(38, 38, 41, 0.72);');
   });
 
-  it('puts "Acompanhar" and "Seguir" in the row of circles, with their own state and handlers', () => {
+  it('puts "Acompanhar", "Mensagem" and — for a listed specialist — "Reservar" in the row of circles', () => {
     const profile = readSource('src/pages/ProfilePage.tsx');
+    // One follow relation, Acompanhar, drawn once: the specialist's page had a "Seguir" of its own.
+    expect(profile.match(/<AccompanyButton /g)).toHaveLength(1);
     expect(profile).toContain('<AccompanyButton userId={profile.id} userName={profile.full_name} surface="profile" appearance="contact" />');
-    expect(profile).not.toContain('<div className="flex justify-center"><AccompanyButton');
-    const business = readSource('src/components/BusinessPage.tsx');
-    expect(business).toContain('<FollowBusinessButton businessId={profile.id} showCount={false} onCountChange={setFollowerCount} appearance="contact" />');
-    // The owner's toolbar still shows the follower count this component reads.
-    expect(business).toContain('<FollowBusinessButton businessId={profile.id} isOwner showCount={false} onCountChange={setFollowerCount} />');
-    for (const file of ['src/components/AccompanyButton.tsx', 'src/components/FollowBusinessButton.tsx']) {
-      const source = readSource(file);
-      expect(source, file).toContain("if (appearance === 'contact') {");
-      expect(source, file).toContain('className="contact-profile-action ui-liquid"');
-      expect(source, file).toContain('<span className="contact-profile-action-label">');
-    }
+    expect(profile).not.toContain('FollowBusinessButton');
+    const actions = profile.slice(profile.indexOf('actionsLabel='), profile.indexOf('</ContactProfileHeader>'));
+    expect(actions).toMatch(/\{isSpecialist && specialist && \(\s*<ContactProfileAction icon=\{<Calendar \/>\}/);
+    expect(actions).toContain("label={t('bookNow') || 'Marcar'} onClick={() => (sessionUser ? openBooking(specialist.id) : signIn())}");
+    // The owner's own row: edit the profile, and the Hub while there is a page (dimmed when deactivated).
+    expect(actions).toContain("<ContactProfileAction icon={<Pencil />} label={t('editProfile') || 'Editar perfil'} onClick={() => navigate('/profile/edit')} />");
+    expect(actions).toContain("<ContactProfileAction icon={<LayoutDashboard />} label={t('hubOpenHub') || 'Hub Profissional'} disabled={hubDisabled} onClick={() => navigate('/dashboard')} />");
+    const accompany = readSource('src/components/AccompanyButton.tsx');
+    expect(accompany).toContain("if (appearance === 'contact') {");
+    expect(accompany).toContain('className="contact-profile-action ui-liquid"');
+    expect(accompany).toContain('<span className="contact-profile-action-label">');
   });
 
   it('preserves disabled actions and invokes an enabled action once', () => {
@@ -180,16 +198,14 @@ describe('contact profile header', () => {
     // scroll box (it is as tall as its content, so a box of its own never scrolled and nothing
     // in it ever stuck).
     expect(css).toMatch(/\.contact-profile-page \{[^}]*overflow-x: hidden;\s*overflow-x: clip;/);
-    for (const file of ['src/pages/ProfilePage.tsx', 'src/components/BusinessPage.tsx', 'src/components/ProfilePageSkeleton.tsx']) {
+    for (const file of ['src/pages/ProfilePage.tsx', 'src/components/ProfilePageSkeleton.tsx']) {
       const source = readSource(file);
       expect(source, file).toMatch(/"contact-profile-page min-h-screen"/);
       expect(source, file).not.toMatch(/contact-profile-page[^"]*overflow-y-auto/);
     }
-    // With a real scroller the sidebars would pin too — and, taller than a screen, hide their
-    // last cards. They scroll with the page, as they always did in practice.
-    for (const file of ['src/pages/ProfilePage.tsx', 'src/components/BusinessPage.tsx']) {
-      expect(readSource(file), file).not.toContain('lg:sticky lg:top-4');
-    }
+    // With a real scroller the sidebar would pin too — and, taller than a screen, hide its
+    // last cards. It scrolls with the page, as it always did in practice.
+    expect(readSource('src/pages/ProfilePage.tsx')).not.toContain('lg:sticky lg:top-4');
     expect(css).toContain('.contact-profile-poster img');
     expect(css).toContain('position: sticky');
     expect(css).toContain('object-fit: cover');
@@ -204,23 +220,31 @@ describe('contact profile header', () => {
     expect(css).toContain('.contact-profile-sidebar {');
   });
 
-  it('uses the shared contact header on both profile pages', () => {
-    for (const path of ['src/pages/ProfilePage.tsx', 'src/components/BusinessPage.tsx']) {
-      const source = readSource(path);
-      expect(source).toContain('<ContactProfileHeader');
-      // Both pages resolve a Canvas-picked cartaz first (same
-      // `resolveCanvasUrl(...entry, 'preview')` shape), falling back to the
-      // uploaded cover/poster, then the avatar — the exact field names differ
-      // (profile.cover/avatar vs profile.poster_url/avatar_url) but the
-      // resolve-then-fall-back structure must stay identical on both.
-      expect(source).toContain("backgroundImage={(");
-      expect(source).toContain("resolveCanvasUrl(");
-      expect(source).toContain("'preview')) || profile.");
-      // The sticky row of circles: the user profile's is its header row (actions + tabs, the
-      // owner 2026-10-10); the specialist keeps its own tab row.
-      expect(source).toMatch(/actionsLabel=\{t\('profileNavigation'\)|<ContactProfileTabs label=\{t\('profileNavigation'\)/);
-      expect(source).toContain('aria-current={activeTab');
-    }
+  // One profile page for a member and a specialist alike (the owner, 2026-10-22): the specialist's
+  // own page is gone, and the profile's header carries the seal, the category and the actions.
+  it('is the one profile page, drawn with the shared contact header', () => {
+    const source = readSource('src/pages/ProfilePage.tsx');
+    expect(source).toContain('<ContactProfileHeader');
+    // A Canvas-picked cartaz first (`resolveCanvasUrl(...entry, 'preview')`), then the uploaded
+    // poster, then the avatar.
+    expect(source).toContain("backgroundImage={(");
+    expect(source).toContain("resolveCanvasUrl(");
+    expect(source).toContain("'preview')) || profile.");
+    // The sticky row of circles is the header row (actions + tabs, the owner 2026-10-10).
+    expect(source).toMatch(/actionsLabel=\{t\('profileNavigation'\)/);
+    expect(source).toContain("aria-current={shownTab === id ? 'page' : undefined}");
+    // The seal: an admin's, or a verified specialist's; the subtitle: leadership, else the
+    // listed specialist's first category, else the profession.
+    expect(source).toContain("verified={profile.role === 'admin' || !!specialist?.is_verified}");
+    expect(source).toContain('const headlineCategory = isSpecialist ? specialistCategories[0] ?? null : null;');
+    expect(source).toContain("<p className=\"text-sm text-muted-foreground\">{t(headlineCategory) || headlineCategory}</p>");
+    // The rating joins the toolbar's metrics in specialist mode, in the four-column grid.
+    expect(source).toContain("isSpecialist && 'contact-profile-metrics-business'");
+    expect(source).toContain("<span>{t('rating') || 'Avaliação'}</span>");
+    // No link to the old page anywhere on the profile.
+    expect(source).not.toContain('/specialists/');
+    expect(source).not.toContain('specialistDashboard');
+    expect(source).not.toContain('viewBusinessProfile');
   });
 
   // The cartaz is `position: fixed` inside the page element. A transformed ancestor becomes
@@ -228,15 +252,13 @@ describe('contact profile header', () => {
   // sized the poster to the scroll container (zoomed in), then released it to the viewport
   // when motion wrote `transform: none` (visibly shrinking) — the "opens zoomed, then shrinks"
   // bug. The page may fade in; it may never animate a transform (scale, x, y, rotate).
-  it('fades the profile pages in without a transform, so the fixed cartaz is never re-parented', () => {
-    for (const file of ['src/pages/ProfilePage.tsx', 'src/components/BusinessPage.tsx']) {
-      const source = readSource(file);
-      const wrapper = source.match(/<motion\.div[^>]*contact-profile-page[^>]*>/)?.[0];
-      expect(wrapper, `${file}: page wrapper`).toBeTruthy();
-      const animated = [...wrapper!.matchAll(/(?:initial|animate|exit)=\{\{([^}]*)\}\}/g)].map((match) => match[1].trim());
-      expect(animated.length, `${file}: animated props`).toBeGreaterThan(0);
-      for (const props of animated) expect(props, file).toMatch(/^opacity: [\d.]+$/);
-    }
+  it('fades the profile page in without a transform, so the fixed cartaz is never re-parented', () => {
+    const source = readSource('src/pages/ProfilePage.tsx');
+    const wrapper = source.match(/<motion\.div[^>]*contact-profile-page[^>]*>/)?.[0];
+    expect(wrapper, 'page wrapper').toBeTruthy();
+    const animated = [...wrapper!.matchAll(/(?:initial|animate|exit)=\{\{([^}]*)\}\}/g)].map((match) => match[1].trim());
+    expect(animated.length, 'animated props').toBeGreaterThan(0);
+    for (const props of animated) expect(props).toMatch(/^opacity: [\d.]+$/);
   });
 
   // Every read path the profile page uses must carry the cartaz columns. They were added to
@@ -261,6 +283,11 @@ describe('contact profile header', () => {
     const view = latestMigrationDefinition(/create or replace view public\.profiles_private\b/i, /;\s*\n/);
     expect(view).toContain('p.poster_url');
     expect(view).toContain('p.poster_background_id');
+
+    // The fifth path, a specialist's public profile for a visitor with no session, carries them too.
+    const publicProfile = latestMigrationDefinition(/create or replace function public\.public_specialist_profile\(/i, /\n\$\$;/);
+    expect(publicProfile).toContain("'poster_url', p.poster_url");
+    expect(publicProfile).toContain("'poster_background_id', p.poster_background_id");
   });
 
   // The destination country (owner, 2026-10-09: "Ponha também país de Destino") is rendered next

@@ -16,7 +16,6 @@ export const PAGE_ICON_ROUTES: [string, LucideIcon][] = [
   ['/videos', Clapperboard],
   ['/pins', MapPinned],
   ['/credits', Zap],
-  ['/specialist-settings', Briefcase],
   ['/notifications', Bell],
   ['/community-management', Users],
   ['/my-groups', Users],

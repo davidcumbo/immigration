@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const calls: Array<[string, unknown[]]> = [];
 let rows: unknown[] = [];
 const builder: Record<string, unknown> = {};
-for (const method of ['select', 'eq', 'in', 'is', 'or', 'order', 'range', 'contains', 'lte', 'filter']) {
+for (const method of ['select', 'eq', 'in', 'is', 'not', 'or', 'order', 'range', 'contains', 'lte', 'filter']) {
   builder[method] = (...args: unknown[]) => { calls.push([method, args]); return builder; };
 }
 builder.then = (resolve: (value: unknown) => unknown) => resolve({ data: rows, error: null });
@@ -17,7 +17,7 @@ import { DEFAULT_SERVICE_FILTERS, SERVICE_COLUMNS, fetchServicesByIds, fetchServ
 import { readSource } from '../test/readSource';
 
 const business = (over: Record<string, unknown> = {}) => ({
-  id: 'b1', business_name: 'Ana Advogada', name: null, is_verified: false, logo_url: null, status: 'active', deactivated_until: null, ...over,
+  id: 'b1', owner_id: 'u1', business_name: 'Ana Advogada', name: null, is_verified: false, logo_url: null, status: 'active', deactivated_until: null, ...over,
 });
 const row = (over: Record<string, unknown> = {}) => ({
   id: 's1',
@@ -60,6 +60,8 @@ describe('what /services reads', () => {
     expect(calls).toContainEqual(['eq', ['business_profiles.status', 'active']]);
     // Only what can be booked now: a specialist without a schedule is hidden until they set one.
     expect(calls).toContainEqual(['filter', ['takes_bookings', 'eq', true]]);
+    // One profile per person: a business nobody owns has no profile for its card to open.
+    expect(calls).toContainEqual(['not', ['business_profiles.owner_id', 'is', null]]);
     const deactivation = calls.find(([method]) => method === 'or');
     expect(deactivation?.[1][0]).toMatch(/^deactivated_until\.is\.null,deactivated_until\.lt\./);
     expect(deactivation?.[1][1]).toEqual({ referencedTable: 'business_profiles' });
@@ -115,7 +117,12 @@ describe('a service card shows nothing that does not exist', () => {
   it('maps the row through the shared parser, with bookable unknown for a directory row (E27)', async () => {
     rows = [row()];
     const [listing] = await fetchServicesPage({ from: 0, to: 23 });
-    expect(listing).toMatchObject({ id: 's1', sessionMinutes: 60, price: 50, currency: 'EUR', videoMode: 'off', bookable: null, businessId: 'b1' });
+    expect(listing).toMatchObject({ id: 's1', sessionMinutes: 60, price: 50, currency: 'EUR', videoMode: 'off', bookable: null, businessId: 'b1', businessOwnerId: 'u1' });
+  });
+
+  it('refuses a business without an owner: the read asked for one, and a card has no profile to open', async () => {
+    rows = [row({ business_profiles: business({ owner_id: null }) })];
+    await expect(fetchServicesPage({ from: 0, to: 23 })).rejects.toThrow('unexpected owner_id');
   });
 
   it('the business rating is its reviews, or none', async () => {
@@ -138,7 +145,10 @@ describe('a service card shows nothing that does not exist', () => {
     expect(PAGE).toContain('{service.rating !== null && (');
     expect(PAGE).toContain('{service.businessVerified && (');
     expect(PAGE).toContain('<DirectoryFooter {...directory} />');
-    expect(PAGE).toContain('?tab=services`}');
+    // One profile per person: the picture and the name open the owner's profile, the name its services.
+    expect(PAGE).toContain('<Link to={`/profile/${service.businessOwnerId}`}');
+    expect(PAGE).toContain('<Link to={`/profile/${service.businessOwnerId}?tab=services`}');
+    expect(PAGE).not.toContain('/specialists/');
     // The price and the length are the service's own, formatted once for every screen.
     expect(PAGE).toContain('formatServicePrice(service.price, service.currency, locale, t(\'serviceFree\'))');
     expect(PAGE).toContain('formatSession(service.sessionMinutes, locale)');

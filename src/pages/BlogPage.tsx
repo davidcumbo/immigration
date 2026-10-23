@@ -435,10 +435,10 @@ export function BlogPage() {
           cover_image: postForm.cover_image,
           category: postForm.category,
           ...(isNews ? { urgency: postForm.urgency } : {}),
-          // A specialist publishes as their practice, not as a private person: the byline
-          // readers see is the professional name they already know from /specialists.
-          author_name: (isNews ? null : (myBusiness?.name || myBusiness?.business_name))
-            || profile?.full_name || 'Comunidade HIMMIH',
+          // The byline is the person's name: a specialist's page is their profile (one
+          // profile per person, 2026-10-23), so there is no professional name apart from it.
+          // Frozen at publish time, as it always was — older articles keep theirs.
+          author_name: profile?.full_name || 'Comunidade HIMMIH',
           author_id: user.id,
           read_time: Math.max(1, Math.round(wordCount / 200)),
           is_published: true,

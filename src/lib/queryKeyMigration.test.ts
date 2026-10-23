@@ -116,10 +116,11 @@ describe('the shared interactive-menu query is genuinely shared', () => {
   const SHARED = readSource('src/lib/interactiveMenuQuery.ts');
   // The owner-side consumer moved: the interactive menu used to be edited from
   // a card on Dashboard.tsx, and is now a row in the Professional Hub's My Page
-  // section. BusinessPage remains the public-display consumer.
+  // section. The public-display consumer is the profile's menu tab (the
+  // specialist's page is the profile since 2026-10-22).
   const MY_PAGE = readSource('src/components/hub/MyPageSection.tsx');
   const DASHBOARD = readSource('src/pages/Dashboard.tsx');
-  const BUSINESS_PAGE = readSource('src/components/BusinessPage.tsx');
+  const PROFILE_PAGE = readSource('src/pages/ProfilePage.tsx');
 
   it('owns the only definition of the query key and fetch', () => {
     expect(SHARED).toContain('queryKeys.business.interactiveMenu(');
@@ -128,7 +129,7 @@ describe('the shared interactive-menu query is genuinely shared', () => {
 
   it('is what both consumers actually call', () => {
     expect(MY_PAGE).toContain('interactiveMenuQueryOptions(business.id)');
-    expect(BUSINESS_PAGE).toContain('interactiveMenuQueryOptions(profile.id)');
+    expect(PROFILE_PAGE).toContain('interactiveMenuQueryOptions(specialist?.id)');
   });
 
   it('the dashboard no longer reads the menu at all', () => {
@@ -146,7 +147,7 @@ describe('the shared interactive-menu query is genuinely shared', () => {
     // from their save handlers, which is correct and untouched by Phase 4
     // (a read-migration phase). Asserting against `.from('x')` outright would
     // fail on those legitimate writes.
-    for (const [name, source] of [['MyPageSection', MY_PAGE], ['BusinessPage', BUSINESS_PAGE]] as const) {
+    for (const [name, source] of [['MyPageSection', MY_PAGE], ['ProfilePage', PROFILE_PAGE]] as const) {
       expect(source, `${name} still SELECTs interactive_menus directly`)
         .not.toMatch(/from\('interactive_menus'\)\s*\r?\n?\s*\.select/);
       expect(source, `${name} still SELECTs menu_services directly`)
@@ -157,7 +158,7 @@ describe('the shared interactive-menu query is genuinely shared', () => {
   });
 
   it('no longer routes the menu through the bespoke businessCache', () => {
-    expect(BUSINESS_PAGE).not.toMatch(/businessCache\.(get|set)<?[^>]*>?\(`menu_/);
+    expect(PROFILE_PAGE).not.toContain('businessCache');
   });
 });
 

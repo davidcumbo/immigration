@@ -183,11 +183,12 @@ export function SpecialistsPage() {
  *   - under the stars, the place.
  * Under the photo, what a specialist has ("os especialistas não têm preço, organize de acordo o que aí
  * existe"): the category (and how many more) and the menu of services. The photo and the
- * name open the specialist's page.
+ * name open the specialist's profile — one profile per person, so the link is the owner's,
+ * never the page's.
  */
 function SpecialistCard({ specialist }: { specialist: Specialist }) {
   const { t } = useLanguage();
-  const href = `/specialists/${specialist.id}`;
+  const href = `/profile/${specialist.ownerId}`;
   const [category, ...moreCategories] = specialist.categories;
   const viewed = () => recordRecEvent({ type: 'specialist_view', kind: 'specialist', id: specialist.id }, 'specialists');
 

@@ -1,8 +1,41 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CLIENT_STAGES, HUB_SECTIONS, hubQueryKeys, hubStageLabelKey, isHubSection,
+  CLIENT_STAGES, HUB_SECTIONS, hubQueryKeys, hubStageLabelKey, isHubSection, isPublishingSpecialist,
+  type HubBusinessProfile,
 } from './professionalHub';
+import { SPECIALIST_SUMMARY_COLUMNS } from './specialistProfile';
 import { legacySection } from '../pages/ProfessionalHub';
+import { readSource } from '../test/readSource';
+
+describe('the owner’s page row', () => {
+  const SOURCE = readSource('src/lib/professionalHub.ts');
+
+  it('reads the shared specialist summary, plus the mirrored identity the Hub header still draws', () => {
+    expect(SOURCE).toContain('const HUB_BUSINESS_PROFILE_SELECT = `${SPECIALIST_SUMMARY_COLUMNS}, name, business_name, logo_url` as const;');
+    expect(SOURCE).toContain('.select(HUB_BUSINESS_PROFILE_SELECT)');
+    expect(SOURCE).toContain('export interface HubBusinessProfile extends SpecialistSummary {');
+    // The editor and the notice read these from the same row.
+    for (const column of ['categories', 'continent_id', 'country_id', 'email', 'phone', 'admin_message', 'deactivated_until']) {
+      expect(SPECIALIST_SUMMARY_COLUMNS.split(', ')).toContain(column);
+    }
+  });
+
+  it('keeps the one cache entry the dashboard, the Hub, the blog composer, the profile and its editor share', () => {
+    expect(SOURCE).toContain("queryKey: ['business-profile', user?.id],");
+  });
+
+  it('publishes articles only with an approved page', () => {
+    const page = (status: string | null): HubBusinessProfile => ({
+      id: 'b1', owner_id: 'u1', public_id: null, status, categories: null, category: null, address: null, email: null, phone: null,
+      continent_id: null, country_id: null, is_verified: null, admin_message: null, deactivated_until: null,
+      name: null, business_name: null, logo_url: null,
+    });
+    expect(isPublishingSpecialist(page('active'))).toBe(true);
+    expect(isPublishingSpecialist(page('pending'))).toBe(false);
+    expect(isPublishingSpecialist(null)).toBe(false);
+    expect(isPublishingSpecialist(undefined)).toBe(false);
+  });
+});
 
 describe('hub sections', () => {
   it('exposes exactly the ten workspace sections, with Horário beside Agenda', () => {

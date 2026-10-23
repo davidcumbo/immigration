@@ -4,17 +4,19 @@
 //
 //   node scripts/generate-search-category-terms.mjs
 //
-// The keys are BUSINESS_CATEGORIES (src/pages/RegisterBusinessPage.tsx). When a key or one of its
-// names changes, src/lib/searchCategoryTerms.test.ts fails and points here: paste the output into
-// a new migration that redefines the function (see 20261006130000_search_directory_text.sql).
+// The keys are SPECIALIST_CATEGORIES (src/lib/specialistCategories.ts). When a key or one of its
+// names changes, scripts/generate-search-category-terms.test.mjs fails and points here: paste the
+// output into a new migration that redefines the function (see 20261006130000_search_directory_text.sql).
 import fs from 'node:fs';
 
 const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 const read = (p) => fs.readFileSync(`${root}/${p}`, 'utf8').replace(/\r\n/g, '\n');
 
 export function businessCategoryKeys() {
-  const source = read('src/pages/RegisterBusinessPage.tsx');
-  const block = source.slice(source.indexOf('const BUSINESS_CATEGORIES = ['), source.indexOf('];', source.indexOf('const BUSINESS_CATEGORIES = [')));
+  const source = read('src/lib/specialistCategories.ts');
+  const start = source.indexOf('export const SPECIALIST_CATEGORIES');
+  if (start < 0) throw new Error('SPECIALIST_CATEGORIES not found in src/lib/specialistCategories.ts');
+  const block = source.slice(start, source.indexOf('];', start));
   return [...block.matchAll(/'([A-Za-z]+)'/g)].map((m) => m[1]);
 }
 

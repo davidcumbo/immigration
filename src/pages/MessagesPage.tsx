@@ -117,7 +117,6 @@ interface Conversation {
   icon?: string;
   avatar?: string;
   isPinned?: boolean;
-  businessId?: string;
 }
 
 interface CachedMessageThread {
@@ -333,8 +332,6 @@ export function MessagesPage({
     ? queryClient.getQueryData<CachedMessageThread>(queryKeys.messages.thread(user.id, initialSelected.id))
     : undefined;
   const [adminId, setAdminId] = useState<string | null>(null);
-  const [initialBusinessId] = useState(searchParams.get('businessId'));
-  const [userToBusinessMap, setUserToBusinessMap] = useState<Map<string, string>>(new Map());
   const [conversations, setConversations] = useState<Conversation[]>(() => cachedConversations || []);
   const [selectedConv, setSelectedConv] = useState<Conversation | null>(() => initialSelected);
   // What the Realtime handlers and the async fetches need to know "right now". They outlive
@@ -632,31 +629,22 @@ export function MessagesPage({
       if (showInitialLoading) setLoading(true);
       const convs: Conversation[] = [];
 
-      // 1. One entry per contact: latest message, its time, the business page the thread is
-      //    about, and the unread count. This used to be derived here from every message the
-      //    viewer had ever sent or received (both tables) plus every unread row (both tables
-      //    again) — four requests that grew with the age of the account. The database now
-      //    returns the summary itself; see lib/inboxSummary.ts.
+      // 1. One entry per contact: latest message, its time and the unread count. This used to
+      //    be derived here from every message the viewer had ever sent or received (both
+      //    tables) plus every unread row (both tables again) — four requests that grew with
+      //    the age of the account. The database now returns the summary itself; see
+      //    lib/inboxSummary.ts.
       const inbox = await fetchInboxSummary(userId);
 
       const userIds = new Set<string>();
       const lastMessagesMap = new Map<string, { message: string | null; created_at: string | null }>();
-      const businessMap = new Map<string, string>();
-      const contactBusinessIds = new Set<string>();
       const unreadCounts = new Map<string, number>();
 
       inbox.forEach((entry) => {
         userIds.add(entry.otherId);
         lastMessagesMap.set(entry.otherId, { message: entry.lastMessage, created_at: entry.lastMessageAt });
         unreadCounts.set(entry.otherId, entry.unreadCount);
-        // If there's a business_id in any message with this contact, track it
-        if (entry.businessId) {
-          businessMap.set(entry.otherId, entry.businessId);
-          contactBusinessIds.add(entry.businessId);
-        }
       });
-
-      setUserToBusinessMap(businessMap);
 
       // Ensure admin is in the list
       if (supportId && !userIds.has(supportId)) {
@@ -670,82 +658,29 @@ export function MessagesPage({
       }
 
       if (userIds.size > 0) {
-        // Fetch profiles and business profiles in parallel — with the viewer's own business
-        // pages alongside them: that read depends on none of the others, and used to wait
-        // its turn behind three sequential round trips.
-        const [profilesRes, businessByOwnerRes, businessByIdRes, myBusinessesRes] = await Promise.all([
-          supabase
-            .from('profiles')
-            .select('id, full_name, avatar_url')
-            .in('id', Array.from(userIds)),
-          supabase
-            .from('business_profiles')
-            .select('id, business_name, logo_url, owner_id')
-            .in('owner_id', Array.from(userIds)),
-          contactBusinessIds.size > 0 ? supabase
-            .from('business_profiles')
-            .select('id, business_name, logo_url, owner_id')
-            .in('id', Array.from(contactBusinessIds)) : Promise.resolve({ data: [] }),
-          supabase
-            .from('business_profiles')
-            .select('id')
-            .eq('owner_id', userId),
-        ]);
+        // Every contact is drawn as their profile — a specialist's page is their profile (one
+        // profile per person, 2026-10-23), so there is no second name or picture to swap in.
+        const { data: profiles, error } = await supabase
+          .from('profiles')
+          .select('id, full_name, avatar_url')
+          .in('id', Array.from(userIds));
+        if (error) throw error;
 
-        if (profilesRes.error) throw profilesRes.error;
-
-        const allBusinessProfiles = [
-          ...(businessByOwnerRes.data || []),
-          ...(businessByIdRes.data || [])
-        ];
-
-        const myBusinessIds = new Set(myBusinessesRes.data?.map(b => b.id) || []);
-
-        profilesRes.data?.forEach(profile => {
+        profiles?.forEach(profile => {
           const lastMsg = lastMessagesMap.get(profile.id);
           // Identified by id, not by a hardcoded email: profiles.email is no
           // longer readable from a session.
           const isAdmin = !!supportId && profile.id === supportId;
-          
-          // Improved Name/Avatar Logic
-          let displayName = profile.full_name || t('userSingular');
-          let displayAvatar = profile.avatar_url;
-          
-          let amISpecialistForThisConv = false;
-          const conversationBusinessId = businessMap.get(profile.id);
-          
-          if (isAdmin) {
-            displayName = 'Suporte IMMIGRATION';
-            displayAvatar = "/logo_edx.png";
-          } else {
-            // Check if I (current user) am acting as a specialist in this conversation
-            amISpecialistForThisConv = !!(conversationBusinessId && myBusinessIds.has(conversationBusinessId));
-            
-            if (!amISpecialistForThisConv) {
-              // Either I'm a client speaking to a business, 
-              // or it's a user-to-user chat where the other person might be a business.
-              let business = conversationBusinessId ? allBusinessProfiles.find(b => b.id === conversationBusinessId) : null;
-              if (!business) {
-                business = allBusinessProfiles.find(b => b.owner_id === profile.id);
-              }
-              
-              if (business) {
-                displayName = business.business_name;
-                displayAvatar = business.logo_url;
-              }
-            }
-          }
-          
+
           convs.push({
             id: profile.id,
             type: isAdmin ? 'admin' : 'user',
-            name: displayName,
+            name: isAdmin ? 'Suporte IMMIGRATION' : (profile.full_name || t('userSingular')),
             icon: isAdmin ? '🛡️' : undefined,
-            avatar: displayAvatar,
+            avatar: isAdmin ? '/logo_edx.png' : profile.avatar_url,
             lastMessage: lastMsg?.message || (isAdmin ? 'Inicie uma conversa com o suporte' : 'Nenhuma mensagem ainda'),
             lastMessageTime: lastMsg?.created_at,
             unreadCount: unreadCounts.get(profile.id) || 0,
-            businessId: !isAdmin && !amISpecialistForThisConv ? (businessMap.get(profile.id) || allBusinessProfiles.find(b => b.owner_id === profile.id)?.id) : undefined
           });
         });
       }
@@ -1186,7 +1121,6 @@ export function MessagesPage({
         text: intent.text,
         imageUrl: intent.imageUrl ?? undefined,
         replyToId: intent.replyToId ?? undefined,
-        businessId: intent.businessId ?? undefined,
       });
 
       setMessages(prev => prev.map(m => (m.id === tempId ? { ...m, pending: false, failed: false } : m)));
@@ -1213,7 +1147,6 @@ export function MessagesPage({
     const tempId = crypto.randomUUID();
     const text = newMessage;
     const replyToId = replyingTo?.id;
-    const businessId = userToBusinessMap.get(selectedConv.id) || initialBusinessId;
 
     // Shown immediately, before the network round-trip — the composer used to
     // stay empty until the realtime echo came back, which made every send feel
@@ -1229,7 +1162,6 @@ export function MessagesPage({
       content: text,
       image_url: imageUrl ?? null,
       reply_to_id: replyToId ?? null,
-      business_id: businessId ?? null,
       created_at: new Date().toISOString(),
       is_read: false,
       pending: true,
@@ -1248,7 +1180,6 @@ export function MessagesPage({
       text,
       imageUrl,
       replyToId,
-      businessId,
       id: tempId,
     });
   };
@@ -1267,7 +1198,6 @@ export function MessagesPage({
       text: msg.message ?? msg.content ?? '',
       imageUrl: msg.image_url ?? undefined,
       replyToId: msg.reply_to_id ?? undefined,
-      businessId: msg.business_id ?? undefined,
       id: msg.id,
     });
   };
@@ -1505,20 +1435,21 @@ export function MessagesPage({
                   </button>
                 </div>
 
+                {/* The contact's name and picture open their profile; support has none to open. */}
                 <div
                   className="imsg-headavatar"
-                  style={selectedConv.businessId ? { cursor: 'pointer' } : undefined}
+                  style={selectedConv.type === 'user' ? { cursor: 'pointer' } : undefined}
                   onClick={() => {
-                    if (selectedConv.businessId) navigate(`/specialists/${selectedConv.businessId}`);
+                    if (selectedConv.type === 'user') navigate(`/profile/${selectedConv.id}`);
                   }}
                 >
                   <AvatarFace src={selectedConv.avatar} name={selectedConv.name} big />
                 </div>
                 <div
                   className="imsg-headname imsg-glass"
-                  data-link={Boolean(selectedConv.businessId)}
+                  data-link={selectedConv.type === 'user'}
                   onClick={() => {
-                    if (selectedConv.businessId) navigate(`/specialists/${selectedConv.businessId}`);
+                    if (selectedConv.type === 'user') navigate(`/profile/${selectedConv.id}`);
                   }}
                 >
                   <span>{selectedConv.name}</span>
@@ -1655,16 +1586,12 @@ export function MessagesPage({
                                   {hasText && <p className="select-text whitespace-pre-wrap break-words">
                                     {msg.message?.split(/(EDXIMMIG-USR-[A-Z0-9]+)/g).map((part: string, i: number) => 
                                       part.match(/EDXIMMIG-USR-[A-Z0-9]+/) ? (
-                                        <button 
-                                          key={i} 
-                                          onClick={async (event) => {
+                                        <button
+                                          key={i}
+                                          onClick={(event) => {
+                                            // A public id names a person; the redirect route resolves it to their profile.
                                             event.stopPropagation();
-                                            const { data } = await supabase
-                                              .from('business_profiles')
-                                              .select('id')
-                                              .eq('public_id', part)
-                                              .maybeSingle();
-                                            if (data) navigate(`/specialists/${data.id}`);
+                                            navigate(`/profile-redirect/${encodeURIComponent(part)}`);
                                           }}
                                           className="imsg-link font-semibold"
                                         >

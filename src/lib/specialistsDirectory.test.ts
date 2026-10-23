@@ -7,6 +7,7 @@ import { readSource } from '../test/readSource';
 
 const row = (over: Partial<Parameters<typeof toSpecialist>[0]> = {}) => ({
   id: 'b1',
+  owner_id: 'u1',
   business_name: 'Ana Advogada',
   categories: ['legal'],
   category: null,
@@ -37,6 +38,24 @@ describe('a specialist card never shows what does not exist', () => {
 
   it('a single legacy category counts as the list of one', () => {
     expect(toSpecialist(row({ categories: null, category: 'visa' }), undefined).categories).toEqual(['visa']);
+  });
+});
+
+describe('one profile per person', () => {
+  const PAGE = readSource('src/pages/SpecialistsPage.tsx');
+  const MODULE = readSource('src/lib/specialistsDirectory.ts');
+
+  it('a card carries the owner, whose profile it opens — the page is never a destination of its own', () => {
+    expect(toSpecialist(row(), undefined).ownerId).toBe('u1');
+    expect(SPECIALIST_COLUMNS.split(', ')).toContain('owner_id');
+    expect(PAGE).toContain('const href = `/profile/${specialist.ownerId}`;');
+    // No link is built to the page itself (the directory's own stylesheet lives under specialists/).
+    expect(PAGE).not.toContain('`/specialists/');
+  });
+
+  it('lists pages with an owner only, on both reads: a page nobody owns has no profile to open', () => {
+    expect(MODULE.split(".not('owner_id', 'is', null)")).toHaveLength(3);
+    expect(MODULE).toContain('const owned = rows.filter(hasOwner);');
   });
 });
 

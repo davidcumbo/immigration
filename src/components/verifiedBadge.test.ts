@@ -47,10 +47,10 @@ describe('the seal on the profile avatar', () => {
     expect(HEADER).toContain('<VerifiedBadge ring label={verifiedLabel} />');
   });
 
-  it('the user and the specialist profile pass the same label', () => {
-    for (const page of ['src/pages/ProfilePage.tsx', 'src/components/BusinessPage.tsx']) {
-      expect(readSource(page), page).toContain("verifiedLabel={t('verified') || 'Verificado'}");
-    }
+  it('the profile — a member\'s and a specialist\'s, one page — passes the label, and a verified specialist earns the seal', () => {
+    const page = readSource('src/pages/ProfilePage.tsx');
+    expect(page).toContain("verifiedLabel={t('verified') || 'Verificado'}");
+    expect(page).toContain("verified={profile.role === 'admin' || !!specialist?.is_verified}");
   });
 });
 

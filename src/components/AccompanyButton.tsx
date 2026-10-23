@@ -10,8 +10,8 @@ import { useAccompanyRelationship } from '../hooks/useAccompanyRelationship';
 /**
  * Acompanhar / Acompanhando — the person-to-person accompany button.
  *
- * Not accompanying: a single-tap "Acompanhar" pill, matching FollowBusinessButton's visual
- * weight. Already accompanying: "Acompanhando ▾" opens a small inline menu with one action,
+ * Not accompanying: a single-tap "Acompanhar" pill. Already accompanying: "Acompanhando ▾"
+ * opens a small inline menu with one action,
  * "Deixar de acompanhar" — a lighter-weight affordance than UserActionMenu's bottom sheet on
  * purpose, since unaccompanying is a reversible, low-consequence action, unlike block/mute.
  *

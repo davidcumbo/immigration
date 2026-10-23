@@ -56,7 +56,6 @@ export function PostPage() {
         .select(`
           *,
           author:profiles(name:full_name, avatar:avatar_url, role, username),
-          business:business_profiles(id, name:business_name, avatar:logo_url, is_verified),
           stamps:stamps(author_id),
           comments:comments(id),
           reposts:reposts(author_id),
@@ -68,21 +67,18 @@ export function PostPage() {
       if (error) throw error;
 
       if (data) {
-        const isBusinessPost = !!data.business_id && !!data.business;
-        const authorName = isBusinessPost ? data.business.name : (data.author?.name || 'Anonymous');
-        const handle = isBusinessPost ? `@${data.business.name.toLowerCase().replace(/\s+/g, '')}` : `@${data.author?.username || 'user'}`;
         const isStamped = session ? data.stamps?.some((s: any) => s.author_id === session.user.id) : false;
         const isReposted = session ? data.reposts?.some((r: any) => r.author_id === session.user.id) : false;
 
         return {
           id: data.id,
+          // Every post is the person's — a specialist's page is their profile (2026-10-23).
           author: {
-            id: isBusinessPost ? data.business.id : data.author_id,
-            name: authorName,
-            handle: handle,
-            avatar: isBusinessPost ? data.business.avatar : data.author?.avatar,
-            isVerified: isBusinessPost ? data.business.is_verified : data.author?.role === 'admin',
-            isBusiness: isBusinessPost
+            id: data.author_id,
+            name: data.author?.name || 'Anonymous',
+            handle: `@${data.author?.username || 'user'}`,
+            avatar: data.author?.avatar,
+            isVerified: data.author?.role === 'admin',
           },
           content: data.content,
           title: data.title,

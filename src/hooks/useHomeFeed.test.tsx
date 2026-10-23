@@ -322,3 +322,34 @@ describe('the moderation note, on the direct reads', () => {
     expect(noteOf('approved-post')).toBeNull();
   });
 });
+
+/**
+ * Every post is the person's: a specialist's page is their profile (one profile per person,
+ * 2026-10-23), so the direct reads join profiles alone and a card is signed by, and opens, the
+ * account that wrote the post.
+ */
+describe('the author, on the direct reads', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('is the person who wrote the post, read from profiles and never from a page', async () => {
+    const selects: string[] = [];
+    mocks.page.mockResolvedValue({ kind: 'unavailable' });
+    mocks.from.mockImplementation(directRead([
+      { ...directPost('p1'), status: 'approved', author: { name: 'Ana Costa', avatar: 'https://immitrip.com/media/ana.webp', role: 'user' } },
+    ], selects));
+    mocks.rpc.mockResolvedValue({ data: [], error: null });
+    mocks.overlay.mockResolvedValue({ stamped: [], reposted: [], saved: [], blocked: [], order: null, storyOrder: null });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 503 })));
+
+    await render(true);
+    await until(() => current.status === 'ready');
+
+    expect(selects.length).toBeGreaterThan(0);
+    expect(selects.every((columns) => columns.includes('author:profiles(') && !columns.includes('business'))).toBe(true);
+    const item = current.items.find((entry) => entry.id === 'p1');
+    expect(item?.authorUserId).toBe('author-p1');
+    expect(item?.author).toMatchObject({
+      id: 'author-p1', name: 'Ana Costa', handle: '@anacosta', avatar: 'https://immitrip.com/media/ana.webp', isVerified: false,
+    });
+  });
+});

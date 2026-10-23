@@ -30,12 +30,14 @@ export const SERVICE_COLUMNS = [
   'status',
   'paused',
   'created_at',
-  'business_profiles!inner (id, business_name, name, is_verified, logo_url, status, deactivated_until, categories, category, address)',
+  'business_profiles!inner (id, owner_id, business_name, name, is_verified, logo_url, status, deactivated_until, categories, category, address)',
 ].join(', ');
 
 /** A directory row: a service as the booking screen reads it, plus the business it belongs to. Its bookable is null (E27). */
 export interface ServiceListing extends ServicePublic {
   businessId: string;
+  /** The person the business belongs to: the profile a card opens (one profile per person). */
+  businessOwnerId: string;
   businessName: string;
   businessLogo: string | null;
   businessVerified: boolean;
@@ -47,7 +49,11 @@ export interface ServiceListing extends ServicePublic {
   reviews: number;
 }
 
-/** The listing rule, written once for both reads. The embedded filters are the business's; the time test matches business_is_listed. */
+/**
+ * The listing rule, written once for both reads. The embedded filters are the business's; the time
+ * test matches business_is_listed. A business nobody owns has no profile for its card to open, so
+ * its services are not listed either.
+ */
 function listedServices() {
   return supabase
     .from('services')
@@ -58,6 +64,7 @@ function listedServices() {
     // A computed field (a function of the row), so not in the generated column types.
     .filter('takes_bookings', 'eq', true)
     .eq('business_profiles.status', 'active')
+    .not('business_profiles.owner_id', 'is', null)
     .or(`deactivated_until.is.null,deactivated_until.lt.${new Date().toISOString()}`, { referencedTable: 'business_profiles' });
 }
 
@@ -65,6 +72,12 @@ function listedServices() {
 function businessOf(row: WireRecord): WireRecord {
   if (!isWireRecord(row.business_profiles)) throw wireShapeError('servicesDirectory', 'business_profiles');
   return row.business_profiles;
+}
+
+/** The business's owner. The read asked for one, so a business without it is a contract bug. */
+function ownerOf(business: WireRecord): string {
+  if (typeof business.owner_id !== 'string') throw wireShapeError('servicesDirectory', 'owner_id');
+  return business.owner_id;
 }
 
 function categoriesOf(business: WireRecord): string[] {
@@ -84,6 +97,7 @@ async function toListings(rows: unknown[]): Promise<ServiceListing[]> {
     return {
       ...service,
       businessId,
+      businessOwnerId: ownerOf(business),
       businessName: typeof name === 'string' ? name : '',
       businessLogo: typeof business.logo_url === 'string' ? business.logo_url : null,
       businessVerified: business.is_verified === true,

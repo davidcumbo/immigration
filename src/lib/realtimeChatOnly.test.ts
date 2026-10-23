@@ -57,8 +57,9 @@ const FORMER_SUBSCRIBERS: Record<string, RegExp> = {
   'src/hooks/useUnreadCounts.ts': /useSessionPulse/,
   'src/pages/NotificationsPage.tsx': /useSessionPulse/,
   'src/components/ComplianceGate.tsx': /useSessionPulse/,
-  // Read when the agenda opens and after each decision, never on a timer (services and scheduling v2).
-  'src/components/BusinessPage.tsx': /\/dashboard\?section=schedule/,
+  // The specialist's page, now their profile (2026-10-22): the agenda is read when it opens and
+  // after each decision, never on a timer (services and scheduling v2).
+  'src/pages/ProfilePage.tsx': /\/dashboard\?section=schedule/,
 };
 
 /** The pulse is the one scheduled read for these; a second timer against the badge tables is the poll this removed. */

@@ -160,8 +160,15 @@ describe('ProfileEditPage wiring', () => {
   const source = readSource('src/pages/ProfileEditPage.tsx');
 
   it('picks places from the generated reference: no request per continent, codes not names', () => {
-    expect(source).not.toContain('fetchContinents');
-    expect(source).not.toContain('fetchCountriesByContinent');
+    // The profile's three places come from the generated list. The specialist group is the
+    // one exception: business_profiles stores the database's own continent/country ids, so that
+    // group alone reads the reference payload lib/referenceGeo memoises per tab — one request
+    // for every caller, the countries filtered locally — and never a query of its own.
+    expect(source.match(/fetchContinents\(/g)).toHaveLength(1);
+    expect(source.match(/fetchCountriesByContinent\(/g)).toHaveLength(1);
+    expect(source).toContain('fetchCountriesByContinent(specialistForm.continent_id)');
+    expect(source).not.toContain("from('continents')");
+    expect(source).not.toContain("from('countries')");
     expect(source).toContain('countriesOf(');
     expect(source).toContain('<CityPicker');
     // The continent is a filter, never written: the database derives it from the country.

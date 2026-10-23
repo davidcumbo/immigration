@@ -2,9 +2,10 @@
  * "Acompanhar" — the shared relationship hook every accompany button/card reads from.
  *
  * One hook, reused everywhere a follow decision makes sense (§11/§12 of the accompany
- * brief), instead of each card independently querying and mutating relationship state.
- * Optimistic: the button reacts immediately and rolls back on failure, matching the
- * FollowBusinessButton/UserActionMenu convention already established on this codebase.
+ * brief) — a specialist included, since their page is their profile (2026-10-23) — instead
+ * of each card independently querying and mutating relationship state. Optimistic: the
+ * button reacts immediately and rolls back on failure, matching the UserActionMenu
+ * convention already established on this codebase.
  */
 
 import { useCallback, useMemo, useState } from 'react';
@@ -52,6 +53,13 @@ export interface AccompanyRelationshipOptions {
    * cache — and still asks for itself when the batch did not answer for it.
    */
   awaitingList?: boolean;
+  /**
+   * What the list this button came from already answered about the relationship (a Shorts
+   * row's `viewer_following`). It becomes the entry's first value, so the button asks the
+   * database nothing while it holds; an entry that already exists keeps its own answer, so a
+   * follow made elsewhere is never undone by an older row.
+   */
+  seed?: AccompanyStatus;
 }
 
 /**
@@ -64,7 +72,7 @@ export interface AccompanyRelationshipOptions {
 export function useAccompanyRelationship(
   userId: string | null | undefined,
   surface?: string,
-  { includeCounts = true, awaitingList = false }: AccompanyRelationshipOptions = {}
+  { includeCounts = true, awaitingList = false, seed }: AccompanyRelationshipOptions = {}
 ): UseAccompanyRelationshipResult {
   const { session } = useAuth();
   const viewerId = session?.user?.id;
@@ -89,6 +97,9 @@ export function useAccompanyRelationship(
     queryKey: statusKey,
     queryFn: () => fetchAccompanyStatus(userId as string),
     enabled: enabled && !awaitingList,
+    // Only a relationship that will be read: a viewer's own card or a signed-out one keeps
+    // nothing under its key.
+    initialData: enabled ? seed : undefined,
   });
 
   const countsKey = queryKeys.accompany.counts(userId ?? '');

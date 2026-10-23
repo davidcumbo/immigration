@@ -1,3 +1,5 @@
+import type { SpecialistStats, SpecialistSummary } from './specialistProfile';
+
 /**
  * Client-side access to the five public SEO detail endpoints (specialist, blog article, job,
  * accommodation, event).
@@ -26,28 +28,33 @@ async function fetchPublicEntity<T>(path: string): Promise<T | null> {
   }
 }
 
-export interface PublicBusinessProfile {
-  id: string;
-  name: string | null;
-  business_name: string | null;
-  category: string | null;
-  categories: string[] | null;
-  bio: string | null;
-  address: string | null;
-  logo_url: string | null;
-  cover_url: string | null;
-  cover_background_id: string | null;
-  is_verified: boolean | null;
-  reviews_count: number | null;
-  followers_count: number | null;
-  continent_id: string | null;
-  country_id: string | null;
-  public_id: string | null;
-  created_at: string | null;
-  updated_at: string | null;
+/**
+ * A specialist's public profile (public_specialist_profile, migration 20261023102000): the
+ * person, and the professional extension of their profile — one profile per person, so the
+ * identity is the profile's and the page adds only its professional facts (lib/specialistProfile.ts).
+ * Email and phone stay out, as on the public surface before. The id may be the profile's or a
+ * legacy page's; only a listed page of an active owner answers.
+ */
+export interface PublicSpecialistProfile {
+  profile: {
+    id: string;
+    full_name: string | null;
+    avatar_url: string | null;
+    poster_url: string | null;
+    poster_background_id: string | null;
+    bio: string | null;
+    profession: string | null;
+    country: string | null;
+    current_city: string | null;
+    created_at: string | null;
+    companions_count: number;
+  };
+  specialist: Omit<SpecialistSummary, 'owner_id' | 'email' | 'phone' | 'admin_message' | 'deactivated_until'>
+    & SpecialistStats
+    & { owner_id: string };
 }
 
-export function fetchPublicBusinessProfile(id: string): Promise<PublicBusinessProfile | null> {
+export function fetchPublicSpecialistProfile(id: string): Promise<PublicSpecialistProfile | null> {
   return fetchPublicEntity(`/api/public/specialist?id=${encodeURIComponent(id)}`);
 }
 

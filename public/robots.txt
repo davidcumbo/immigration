@@ -5,7 +5,6 @@ Disallow: /dashboard
 Disallow: /messages
 Disallow: /notifications
 Disallow: /settings
-Disallow: /specialist-settings
 Disallow: /credits
 Disallow: /my-groups
 Disallow: /reservations

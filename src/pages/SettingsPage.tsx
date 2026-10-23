@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { User, Shield, Settings, Trash2, ChevronRight, Target, Star } from 'lucide-react';
+import React, { useState } from 'react';
+import { User, Shield, Settings, Trash2, ChevronRight, Target } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { useInstallPrompt } from '../lib/InstallPromptContext';
@@ -59,7 +59,6 @@ export function SettingsPage() {
   );
   const { installed: pwaInstalled, openManually: openInstallPrompt } = useInstallPrompt();
   const [savingDating, setSavingDating] = useState(false);
-  const [hasBusinessProfile, setHasBusinessProfile] = useState(false);
 
   // Relationship mode = dating_profiles.participating, the switch that decides
   // whether this account appears in other people's Discover tab. It lives here
@@ -88,31 +87,10 @@ export function SettingsPage() {
     addToast(next ? t('relationshipModeOnToast') : t('relationshipModeOffToast'), 'info');
   };
 
-  useEffect(() => {
-    checkBusinessProfile();
-  }, []);
-
-  const checkBusinessProfile = async () => {
-    if (!user) return;
-    try {
-      const { data, error } = await supabase
-        .from('business_profiles')
-        .select('id')
-        .eq('owner_id', user.id)
-        .eq('status', 'active')
-        .maybeSingle();
-      
-      if (data) {
-        setHasBusinessProfile(true);
-      }
-    } catch (err) {
-      console.error('Error checking business profile:', err);
-    }
-  };
-
+  // The specialist's professional facts are edited in the profile editor's own group
+  // (/profile/edit?section=specialist): the "profile" item leads there too.
   const menuItems = [
     { id: 'profile', label: t('editProfile'), icon: User },
-    ...(hasBusinessProfile ? [{ id: 'specialist', label: t('specialistSettings'), icon: Star }] : []),
     { id: 'account', label: t('account'), icon: Shield },
     { id: 'preferences', label: t('preferences'), icon: Target },
   ];
@@ -141,8 +119,7 @@ export function SettingsPage() {
                   <button
                     key={item.id}
                     onClick={() => {
-                      if (item.id === 'specialist') navigate('/specialist-settings');
-                      else if (item.id === 'profile') navigate('/profile/edit');
+                      if (item.id === 'profile') navigate('/profile/edit');
                       else setActiveSection(item.id as any);
                     }}
                     className={cn(

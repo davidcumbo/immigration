@@ -2,7 +2,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Users, Calendar, CalendarClock, Package, MessageSquare, Image as ImageIcon,
-  Wallet, BarChart2, Building2, ExternalLink, Settings as SettingsIcon,
+  Wallet, BarChart2, Building2, ExternalLink, Pencil,
   MapPin, Loader2,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
@@ -126,7 +126,10 @@ export function ProfessionalHub({ business }: { business: HubBusinessProfile }) 
     return list.slice(0, 2).join(' · ');
   }, [business.categories]);
 
-  const publicHref = `/specialists/${business.id}`;
+  // The page is the person's profile (one person, one profile — the owner, 2026-10-22): it is
+  // seen there, and its professional facts are edited in the profile editor's own group.
+  const publicHref = '/profile';
+  const editHref = '/profile/edit?section=specialist';
 
   return (
     // overflow-x-hidden is the backstop: no section may ever scroll the page
@@ -190,11 +193,11 @@ export function ProfessionalHub({ business }: { business: HubBusinessProfile }) 
               </button>
               <button
                 type="button"
-                onClick={() => navigate('/specialist-settings')}
+                onClick={() => navigate(editHref)}
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-sm border border-border bg-surface text-foreground text-xs font-semibold hover:bg-surface-2 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
-                <SettingsIcon size={14} />
-                {t('settingsLabel') || 'Definições'}
+                <Pencil size={14} />
+                {t('editProfile') || 'Editar perfil'}
               </button>
             </div>
           </div>
@@ -246,12 +249,12 @@ export function ProfessionalHub({ business }: { business: HubBusinessProfile }) 
               {section === 'overview' && (
                 <OverviewSection business={business} onNavigate={goToSection} />
               )}
-              {section === 'clients' && <ClientsSection business={business} />}
+              {section === 'clients' && <ClientsSection />}
               {section === 'schedule' && <ScheduleSection />}
               {section === 'availability' && <AvailabilitySection onDirtyChange={setSectionUnsaved} />}
               {section === 'services' && <ServicesSection />}
-              {section === 'messages' && <MessagesSection business={business} />}
-              {section === 'content' && <ContentSection business={business} />}
+              {section === 'messages' && <MessagesSection />}
+              {section === 'content' && <ContentSection />}
               {section === 'finance' && <FinanceSection />}
               {section === 'analytics' && <AnalyticsSection />}
               {section === 'mypage' && <MyPageSection business={business} />}

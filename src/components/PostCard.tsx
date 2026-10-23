@@ -2,7 +2,7 @@ import { preloadOpeningImages } from '../lib/openingMedia';
 import React, { useState, useEffect, useRef } from 'react';
 import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { createPortal } from 'react-dom';
-import { MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Globe, Languages, Calendar, Clock, MoreHorizontal, Play, Repeat2, BookOpen } from 'lucide-react';
+import { MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Globe, Languages, Clock, MoreHorizontal, Play, Repeat2, BookOpen } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { motionSprings } from '../lib/motion';
@@ -19,7 +19,6 @@ import { sanitizeHtmlWithPublicIds } from '../lib/sanitize';
 import { Session } from '@supabase/supabase-js';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
-import { useBooking } from '../lib/BookingContext';
 import { useToast } from '../lib/ToastContext';
 import { useToggleRepost, useToggleSave, useToggleStamp } from '../lib/feedInteractionMutations';
 import { dismissSavePrompt, promptSaveToCollection } from '../lib/savePrompt';
@@ -44,14 +43,13 @@ const PostEditModal = React.lazy(() => import('./PostEditModal').then(m => ({ de
 export interface PostProps {
   id: string;
   type?: string;
+  /** The person who posted — a specialist's page is their profile (2026-10-23). */
   author: {
     id?: string;
     name: string;
     handle: string;
     avatar: string;
     isVerified?: boolean;
-    isBusiness?: boolean;
-    public_id?: string;
   };
   content: string;
   title?: string;
@@ -116,12 +114,11 @@ const PostCardImpl: React.FC<{
   const reduceMotion = usePlatformReducedMotion();
   const navigate = useNavigate();
   const { t, language } = useLanguage();
-  const { openBooking } = useBooking();
   const { addToast } = useToast();
   // Shared optimistic toggles. They own the query-cache write and its
   // rollback; this component keeps its own state purely so the button reacts
   // on the same frame and so the card still works where no feed-interactions
-  // query exists (PostPage, BusinessPage).
+  // query exists (PostPage).
   const toggleStamp = useToggleStamp(session?.user?.id);
   const toggleRepost = useToggleRepost(session?.user?.id);
   const toggleSave = useToggleSave(session?.user?.id);
@@ -307,18 +304,14 @@ const PostCardImpl: React.FC<{
   };
 
   React.useEffect(() => {
-    const handleIdClick = async (e: MouseEvent) => {
+    // A public id in the text names a person; the redirect route resolves it to their profile.
+    const handleIdClick = (e: MouseEvent) => {
       const target = (e.target as HTMLElement).closest('.public-id-link') as HTMLElement;
       if (target) {
         const publicId = target.getAttribute('data-public-id');
         if (publicId) {
           e.stopPropagation();
-          const { data } = await supabase
-            .from('business_profiles')
-            .select('id')
-            .eq('public_id', publicId)
-            .maybeSingle();
-          if (data) navigate(`/specialists/${data.id}`);
+          navigate(`/profile-redirect/${encodeURIComponent(publicId)}`);
         }
       }
     };
@@ -384,7 +377,7 @@ const PostCardImpl: React.FC<{
    * which flows straight back down as a new prop — so during that window the
    * props and this local state agree, and after it the server is authoritative
    * again. Undefined props are ignored entirely: that is the standalone-post
-   * case (PostPage, BusinessPage) which the per-card fallback above covers.
+   * case (PostPage) which the per-card fallback above covers.
    *
    * `pendingToggleCount` is a COUNTER, not a boolean. The Phase 4 version was
    * a boolean set to `true` on every toggle and never reset, which silently
@@ -472,14 +465,6 @@ const PostCardImpl: React.FC<{
         'error',
       );
     }
-  };
-
-  const handleAction = (action: () => void) => {
-    if (!session) {
-      navigate('/auth');
-      return;
-    }
-    action();
   };
 
   const handleReportPost = () => {
@@ -654,46 +639,9 @@ const PostCardImpl: React.FC<{
     }
   };
 
-  const handleAuthorClick = () => {
-    if (post.author.isBusiness) {
-      navigate(`/specialists/${post.author.id}`);
-    } else {
-      navigate(`/profile/${post.author.id}`);
-    }
-  };
+  const handleAuthorClick = () => navigate(`/profile/${post.author.id}`);
 
   const formatTime = (timestamp: string) => formatRelativeTime(timestamp, language);
-
-  const [showNoMenuModal, setShowNoMenuModal] = useState(false);
-  const [checkingMenu, setCheckingMenu] = useState(false);
-
-  const handleViewMenu = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!post.author.id) return;
-
-    setCheckingMenu(true);
-    try {
-      const { data, error } = await supabase
-        .from('interactive_menus')
-        .select('id')
-        .eq('business_id', post.author.id)
-        .maybeSingle();
-
-      if (error) throw error;
-
-      if (data) {
-        navigate(`/specialists/${post.author.id}?tab=menu`);
-      } else {
-        setShowNoMenuModal(true);
-      }
-    } catch (err) {
-      console.error('Error checking menu:', err);
-      // Fallback: navigate anyway if check fails, or show modal
-      setShowNoMenuModal(true);
-    } finally {
-      setCheckingMenu(false);
-    }
-  };
 
   if (isDeleted) return null;
 
@@ -710,49 +658,12 @@ const PostCardImpl: React.FC<{
       className={cn("w-full min-w-0 lg:max-w-[480px] lg:mx-auto group", className)}
     >
       <div className="min-w-0">
-      {/* The three dialogs below are portaled to document.body, like every other panel
+      {/* The two dialogs below are portaled to document.body, like every other panel
           this card opens. Rendered in place they sat INSIDE this card, and the platform's
           "no card inside a card" rule flattened their own card to transparent — the
           reasons floated on the dimmed page with no surface behind them. The card root is
           also a transformed motion.div, which would trap a fixed overlay in its own
           stacking context. */}
-      {createPortal(
-        <AnimatePresence>
-          {showNoMenuModal && (
-            <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                onClick={() => setShowNoMenuModal(false)}
-                className="absolute inset-0 bg-black/70 backdrop-blur-sm"
-              />
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95, y: 20 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                role="dialog"
-                aria-modal="true"
-                aria-label={t('noMenuAvailable')}
-                className="ui-card ui-card--flush ui-card--padded ui-liquid-dialog relative w-full max-w-sm text-center"
-              >
-                <h3 className="ui-section-label">{t('noMenuAvailable')}</h3>
-                <p className="ui-row-desc mb-4">
-                  {t('noMenuContactInfo')}
-                </p>
-                <button
-                  onClick={() => setShowNoMenuModal(false)}
-                  className="ui-pill ui-pill--keep-label w-full"
-                >
-                  {t('close')}
-                </button>
-              </motion.div>
-            </div>
-          )}
-        </AnimatePresence>,
-        document.body
-      )}
-
       {/* Report confirmation — platform-styled modal, not the browser's native confirm() */}
       {createPortal(
         <AnimatePresence>
@@ -918,23 +829,8 @@ const PostCardImpl: React.FC<{
             </div>
           </div>
 
+          {/* Booking lives on the specialist's profile (owner, 2026-10-22), not on the card. */}
           <div className="flex items-center gap-1 shrink-0">
-            {post.author.isBusiness && (
-              <button
-                 type="button"
-                 aria-label={t('bookNow')}
-                 title={t('bookNow')}
-                 onClick={(e) => {
-                   e.stopPropagation();
-                   handleAction(() => openBooking(post.author.id!));
-                 }}
-                 className="ui-pill ui-pill--primary !h-6 !w-6 shrink-0 !gap-0 !p-0 !text-[11px] !leading-none sm:!w-auto sm:!gap-1 sm:!px-2"
-              >
-                <Calendar size={13} className="shrink-0" />
-                <span className="hidden whitespace-nowrap sm:inline">{t('bookNow')}</span>
-              </button>
-            )}
-
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); setShowAuthorMenu(true); }}

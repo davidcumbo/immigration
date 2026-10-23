@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { User, Users, MapPin, Calendar, Pencil, Grid, MessageSquare, Share, Shield, MoreHorizontal, Copy, Check, Loader2, Briefcase, AlertCircle, Clock, PlusCircle, X, MessageCircle, Trash2, Bookmark, Video, Smile, ShoppingBag, Zap, Save, Ticket, Sparkles, Wallet, BookOpen, LayoutDashboard, Compass, Repeat2, Globe, BarChart3, ChevronRight, FileText, Plane } from 'lucide-react';
+import { User, Users, MapPin, Calendar, Pencil, Grid, Share, Shield, Loader2, Briefcase, AlertCircle, MessageCircle, Bookmark, Video, Ticket, Sparkles, BookOpen, LayoutDashboard, Compass, Repeat2, Globe, BarChart3, ChevronRight, FileText, Plane, Star, Clapperboard, Phone, Mail, LogIn, type LucideIcon } from 'lucide-react';
 import { UiSectionLabel, UiEmptyState } from '../components/ui/Surface';
 import { ContactProfileHeader, ContactProfileAction } from '../components/ContactProfileHeader';
 import { motion, AnimatePresence } from 'motion/react';
@@ -8,12 +8,11 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
 import { openMessages } from '../lib/desktopMessages';
-import { businessCache } from '../lib/businessCache';
 import { Skeleton, PostGridSkeleton } from '../components/ui/Skeleton';
 import { ProfilePageSkeleton } from '../components/ProfilePageSkeleton';
-import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams, useLocation, Link, Navigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { sensitiveQueryOptions, publicContentQueryOptions } from '../lib/queryOptions';
+import { publicContentQueryOptions } from '../lib/queryOptions';
 import { QUERY_TIMING } from '../lib/queryPolicy';
 import { queryKeys } from '../lib/queryKeys';
 import { countryById, countryByName } from '../lib/referenceGeo';
@@ -41,12 +40,109 @@ import { WORKER_READ_ROUTES_ENABLED } from '../lib/workerReadRoutes';
 import { useRouteUiState } from '../hooks/useRouteUiState';
 import { shouldShowInitialSkeleton } from '../lib/initialLoading';
 import { CoinAmount } from '../components/CoinAmount';
+import { useBooking } from '../lib/BookingContext';
+import { BusinessServices } from '../components/booking/BusinessServices';
+import { BusinessShortsTab } from '../components/shorts/BusinessShortsTab';
+import { InteractiveMenu } from '../components/InteractiveMenu';
+import { interactiveMenuQueryOptions } from '../lib/interactiveMenuQuery';
+import { SpecialistReviews } from '../components/specialist/SpecialistReviews';
+import { SpecialistNotice } from '../components/specialist/SpecialistNotice';
+import { useHubBusinessProfile } from '../lib/professionalHub';
+import { fetchPublicSpecialistProfile } from '../lib/publicSeoDetail';
+import { fetchReviewSummaries } from '../lib/specialistsDirectory';
+import { isWireStringOrNull, wireShapeError, type WireRecord } from '../lib/schedulingWire';
+import {
+  PROFILE_BASE_TABS, SPECIALIST_SUMMARY_COLUMNS, SPECIALIST_TABS, isActiveSpecialist, specialistTabs,
+  type ProfileTabId, type SpecialistStats, type SpecialistSummary,
+} from '../lib/specialistProfile';
 
-// "Salvos" is its own page now (/saved, with collections) rather than a tab; a remembered
-// 'saved' tab from before falls back to the default through isProfileTab.
-type ProfileTab = 'posts' | 'about' | 'reposts' | 'journey';
-const isProfileTab = (value: unknown): value is ProfileTab =>
-  ['posts', 'about', 'reposts', 'journey'].includes(String(value));
+/**
+ * The tabs a profile can have: the four every member has and the four a listed specialist's
+ * adds (lib/specialistProfile.ts). A remembered tab and a `?tab=` deep link are checked against
+ * all eight; which of them this profile shows is specialistTabs' answer. "Salvos" is its own
+ * page now (/saved, with collections) rather than a tab, so a remembered 'saved' falls back.
+ */
+const PROFILE_TAB_IDS: readonly ProfileTabId[] = [...PROFILE_BASE_TABS, ...SPECIALIST_TABS];
+const isProfileTab = (value: unknown): value is ProfileTabId =>
+  typeof value === 'string' && (PROFILE_TAB_IDS as readonly string[]).includes(value);
+
+/** Each tab's circle: its symbol, and its name as a translation key with the Portuguese it stands for. */
+const PROFILE_TAB_VIEW: Record<ProfileTabId, { icon: LucideIcon; label: string; fallback: string; phoneOnly?: boolean }> = {
+  posts: { icon: Grid, label: 'posts', fallback: 'Posts' },
+  // Desktop already shows this in the sidebar card — the tab is only needed below lg:, where
+  // that sidebar isn't shown.
+  about: { icon: User, label: 'about', fallback: 'Sobre', phoneOnly: true },
+  reposts: { icon: Repeat2, label: 'reposts', fallback: 'Reposts' },
+  journey: { icon: Compass, label: 'journey', fallback: 'Jornada' },
+  services: { icon: Briefcase, label: 'services', fallback: 'Serviços' },
+  shorts: { icon: Clapperboard, label: 'shorts', fallback: 'Shorts' },
+  reviews: { icon: Star, label: 'reviewsLabel', fallback: 'Avaliações' },
+  menu: { icon: FileText, label: 'menu', fallback: 'Menu' },
+};
+
+/**
+ * The specialist as this page draws it, whoever is looking. Every read shares the summary
+ * (lib/specialistProfile.ts); what differs is the edge of it: the owner's own row carries the
+ * moderation columns, the two views compute the stats (has_menu, rating, reviews), and the
+ * public envelope withholds the professional contacts.
+ */
+type ProfileSpecialist =
+  Omit<SpecialistSummary, 'email' | 'phone' | 'admin_message' | 'deactivated_until'>
+  & Partial<Pick<SpecialistSummary, 'email' | 'phone' | 'admin_message' | 'deactivated_until'>>
+  & Partial<SpecialistStats>;
+
+/** A listed specialist as a signed-in visitor reads them: the summary (less the owner-only moderation columns) and, from the Worker's view, the stats. */
+type VisitedSpecialist = Omit<SpecialistSummary, 'admin_message' | 'deactivated_until'> & Partial<SpecialistStats>;
+
+// The nullable shapes the view's specialist carries besides text (lib/schedulingWire.ts has none for them).
+function isStringListOrNull(value: unknown): value is string[] | null {
+  return value === null || (Array.isArray(value) && value.every((item) => typeof item === 'string'));
+}
+function isBooleanOrNull(value: unknown): value is boolean | null {
+  return value === null || typeof value === 'boolean';
+}
+function isNumberOrNull(value: unknown): value is number | null {
+  return value === null || typeof value === 'number';
+}
+
+/**
+ * The specialist in the Worker's view of someone else's profile (get_cached_profile_view's
+ * `businessProfile`, the owner's active page or null). Read key by key, as every wire payload
+ * is (lib/schedulingWire.ts): a shape the view does not promise is an error, never a page
+ * drawn from guesswork.
+ */
+function specialistFromView(raw: WireRecord): VisitedSpecialist {
+  const name = 'specialistFromView';
+  const text = (key: string): string | null => {
+    const value = raw[key];
+    if (!isWireStringOrNull(value)) throw wireShapeError(name, key);
+    return value;
+  };
+  const { id, categories, is_verified, has_menu, rating, reviews } = raw;
+  if (typeof id !== 'string') throw wireShapeError(name, 'id');
+  if (!isStringListOrNull(categories)) throw wireShapeError(name, 'categories');
+  if (!isBooleanOrNull(is_verified)) throw wireShapeError(name, 'is_verified');
+  if (typeof has_menu !== 'boolean') throw wireShapeError(name, 'has_menu');
+  if (!isNumberOrNull(rating)) throw wireShapeError(name, 'rating');
+  if (typeof reviews !== 'number') throw wireShapeError(name, 'reviews');
+  return {
+    id,
+    owner_id: text('owner_id'),
+    public_id: text('public_id'),
+    status: text('status'),
+    categories,
+    category: text('category'),
+    address: text('address'),
+    email: text('email'),
+    phone: text('phone'),
+    continent_id: text('continent_id'),
+    country_id: text('country_id'),
+    is_verified,
+    has_menu,
+    rating,
+    reviews,
+  };
+}
 
 /** Short "25 Aug" style label for a cover event. Falls back to the raw value
  *  rather than rendering "Invalid Date" if the column is ever malformed. */
@@ -68,7 +164,8 @@ const SIDEBAR_MIN_WIDTH = 1024;
  * (useAuth().profile, read once at sign-in from profiles_private), cut down to these: that row also
  * carries the email and the moderation fields, which a profile page has no business holding.
  * Someone else's arrives already projected to the same list (get_profile_by_id,
- * get_cached_profile_view), with `leadership_country` embedded.
+ * get_cached_profile_view), with `leadership_country` embedded; a specialist's public profile
+ * (public_specialist_profile, for a visitor with no session) carries the public few of them.
  */
 const PROFILE_PAGE_COLUMNS = [
   'id', 'username', 'full_name', 'created_at', 'role', 'avatar_url', 'poster_url', 'poster_background_id',
@@ -90,35 +187,35 @@ function profilePageRow(row: Record<string, any>): Record<string, any> {
 const PROFILE_POST_SELECT = `
   *,
   author:profiles(name:full_name, avatar:avatar_url, role),
-  business:business_profiles(id, name:business_name, avatar:logo_url, is_verified),
   ${POST_MODERATION_SELECT}, ${POST_SLIDES_SELECT}, ${POLL_SELECT}, ${POST_REFERENCE_SELECT}
 `;
 
 export function ProfilePage() {
   const { id: profileId } = useParams();
-  const { t, setLanguage } = useLanguage();
+  const { t } = useLanguage();
   const { addToast } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
+  const { openBooking } = useBooking();
   const { session, profile: authenticatedProfile, loading: accountLoading, refreshProfile } = useAuth();
   const sessionUser = session?.user;
   const effectiveId = profileId || sessionUser?.id;
   const isOwnProfile = !profileId || profileId === sessionUser?.id;
   const [searchParams, setSearchParams] = useSearchParams();
-  const [copied, setCopied] = useState(false);
   const [showProfileShare, setShowProfileShare] = useState(false);
   const [showUserActions, setShowUserActions] = useState(false);
   const [companionsSheet, setCompanionsSheet] = useState<'companions' | 'accompanying' | null>(null);
   const [showCreatePost, setShowCreatePost] = useState(false);
 
+  const defaultTab: ProfileTabId = isOwnProfile ? 'journey' : 'posts';
   const [activeTab, setActiveTab] = useRouteUiState(
     sessionUser?.id,
     profileId ? '/profile/' + profileId : '/profile',
     'tab',
-    (isOwnProfile ? 'journey' : 'posts') as ProfileTab,
+    defaultTab,
     isProfileTab,
   );
-  const [showRejectedModal, setShowRejectedModal] = useState(false);
   const wide = useMinWidth(SIDEBAR_MIN_WIDTH);
   const [coverIndex, setCoverIndex] = useState(0);
   const [isCoverPaused, setIsCoverPaused] = useState(false);
@@ -129,6 +226,18 @@ export function ProfilePage() {
   useEffect(() => {
     if (searchParams.get('edit') || searchParams.get('refArticle')) setShowCreatePost(true);
   }, [searchParams]);
+
+  // A deep link's tab (`/profile/<id>?tab=services`, from a specialist's card, the Hub or the old
+  // /specialists address): applied once, then dropped from the address, so Back returns to the
+  // tab the visitor last chose rather than to the link's.
+  useEffect(() => {
+    const requested = searchParams.get('tab');
+    if (!isProfileTab(requested)) return;
+    setActiveTab(requested);
+    const rest = new URLSearchParams(searchParams);
+    rest.delete('tab');
+    setSearchParams(rest, { replace: true });
+  }, [searchParams, setActiveTab, setSearchParams]);
 
   /**
    * Someone else's profile from the Worker's cache (src/lib/profileViewClient.ts,
@@ -160,8 +269,19 @@ export function ProfilePage() {
       if (error) throw error;
       return data;
     },
-    enabled: !!effectiveId && !isOwnProfile,
+    enabled: !!effectiveId && !isOwnProfile && !!sessionUser,
     staleTime: 1000 * 60 * 5,
+  });
+
+  // A visitor with no session: a specialist's profile is public, like their page was (Google
+  // and shared links), and it is ONE request — the public envelope carries the person and the
+  // professional extension together. Any other profile, or a page that is not listed, answers
+  // null, and the visitor is sent to the Join screen below.
+  const { data: publicSpecialist, isLoading: loadingPublicProfile } = useQuery({
+    ...publicContentQueryOptions(),
+    queryKey: ['profiles', 'public-specialist', effectiveId || ''],
+    queryFn: () => fetchPublicSpecialistProfile(effectiveId || ''),
+    enabled: !!effectiveId && !sessionUser,
   });
 
   // Your own profile is the row the session already holds — no request of its own; it changes
@@ -196,20 +316,29 @@ export function ProfilePage() {
   }, [accountMissing, accountRetried, sessionUser, refreshProfile]);
   const accountRetryFailed = accountMissing && accountRetried && !!accountRetry?.settled;
 
-  const profile = isOwnProfile ? ownProfile : otherProfile;
-  const loadingProfile = isOwnProfile ? accountLoading || (accountMissing && !accountRetryFailed) : loadingOtherProfile;
+  const profile = isOwnProfile
+    ? ownProfile
+    : sessionUser
+      ? otherProfile
+      : publicSpecialist && profilePageRow(publicSpecialist.profile);
+  const loadingProfile = isOwnProfile
+    ? accountLoading || (accountMissing && !accountRetryFailed)
+    : sessionUser ? loadingOtherProfile : loadingPublicProfile;
 
   // The three sidebar cards (market, groups, services) are drawn by the desktop aside and, below
-  // it, by the "Sobre" tab — and only for a profile there is to show. Someone else's read answers
-  // null for a block in either direction (the Worker's view fails closed when it cannot check), so
-  // a blocked, hidden or deleted profile never has its cards — its groups — asked for.
-  const sidebarCardsShown = !!profile && (wide || activeTab === 'about');
+  // it, by the "Sobre" tab — and only for a profile there is to show, to a member. Someone else's
+  // read answers null for a block in either direction (the Worker's view fails closed when it
+  // cannot check), so a blocked, hidden or deleted profile never has its cards — its groups —
+  // asked for; and a visitor with no session holds no grant on any of their tables.
+  const sidebarCardsShown = !!profile && !!sessionUser && (wide || activeTab === 'about');
 
   // The cartaz can be a Canvas photo instead of an upload — resolved client-side
   // against the static catalog, never a database query.
   const { data: posterCanvasEntry } = useCanvasEntry(profile?.poster_background_id ?? null);
 
-  const accompanyRel = useAccompanyRelationship(effectiveId, 'profile');
+  // The counters are the profile's own row, read by the hook for a member; a visitor with no
+  // session has them in the public envelope instead.
+  const accompanyRel = useAccompanyRelationship(effectiveId, 'profile', { includeCounts: !!sessionUser });
 
   // The cover: the soonest upcoming events in this member's country — the community's calendar
   // where they already look. Keyed by the profile's country, not by the profile object, so a
@@ -236,7 +365,7 @@ export function ProfilePage() {
     },
     // The cover is decoration: a failure draws none rather than asking twice more in a brownout.
     retry: false,
-    enabled: coverCountry !== null,
+    enabled: coverCountry !== null && !!sessionUser,
   });
 
   // An index left over from a longer list would point past the end after the
@@ -256,50 +385,60 @@ export function ProfilePage() {
     }
   }, [coverEvents.length, isCoverPaused]);
 
-  const { data: businessProfile } = useQuery({
+  /**
+   * The professional extension of this profile — one person, one profile (the owner, 2026-10-22):
+   * a specialist's page adds tabs, actions and facts to the person's own profile, never a
+   * second identity. Where it comes from depends on who is looking:
+   *   - your own: the Hub's read of your page (one cache entry for the whole session — the
+   *     blog, the dashboard and the editor ask the same question), in any status, so the
+   *     notice can say where it stands;
+   *   - someone else's, signed in: the Worker's view carries the owner's ACTIVE page with its
+   *     stats; when the view is unavailable, one direct read of the listed page by its owner;
+   *   - no session: the public envelope read above.
+   */
+  const { data: ownPage } = useHubBusinessProfile();
+  const { data: visitedPage } = useQuery({
     queryKey: queryKeys.profiles.businessSummary(effectiveId || ''),
-    queryFn: async () => {
+    queryFn: async (): Promise<VisitedSpecialist | null> => {
       if (!effectiveId) return null;
       const cached = await readProfileView();
-      if (cached) return cached.businessProfile as any;
+      if (cached) return cached.businessProfile && specialistFromView(cached.businessProfile);
       const { data, error } = await supabase
         .from('business_profiles')
-        .select('id, public_id, status, owner_id')
+        .select(SPECIALIST_SUMMARY_COLUMNS)
         .eq('owner_id', effectiveId)
-        .single();
-      if (error && error.code !== 'PGRST116') throw error;
-      return data;
-    },
-    enabled: !!effectiveId,
-    staleTime: 1000 * 60 * 10,
-  });
-
-  // "Your reactivation was refused": only a business that is not active can be in that state, so
-  // the newest request is read only while it is not. A newer pending request means not refused.
-  const { data: activationRequest } = useQuery({
-    ...sensitiveQueryOptions(),
-    queryKey: queryKeys.business.activationRequest(businessProfile?.id ?? ''),
-    queryFn: async () => {
-      if (!businessProfile || !sessionUser) return null;
-      const { data, error } = await supabase
-        .from('activation_requests')
-        .select('status')
-        .eq('user_id', sessionUser.id)
-        .eq('business_id', businessProfile.id)
-        .in('status', ['pending', 'rejected'])
-        .order('created_at', { ascending: false })
-        .limit(1)
+        .eq('status', 'active')
         .maybeSingle();
       if (error) throw error;
       return data;
     },
-    enabled: isOwnProfile && !!businessProfile && businessProfile.status !== 'active' && !!sessionUser,
+    enabled: !!effectiveId && !isOwnProfile && !!sessionUser,
+    staleTime: 1000 * 60 * 10,
   });
+  const specialist: ProfileSpecialist | null = isOwnProfile
+    ? ownPage ?? null
+    : sessionUser
+      ? visitedPage ?? null
+      : publicSpecialist?.specialist ?? null;
+  // Listed (approved, not deactivated): what visitors see as a specialist. The owner sees the
+  // professional facts and the Hub in any status, and the notice says why the rest is not there.
+  const isSpecialist = isActiveSpecialist(specialist);
+  const tabs = specialistTabs(specialist, { isOwner: isOwnProfile });
+  // A remembered or deep-linked tab this profile does not have (a specialist tab on a member's
+  // profile) shows the default instead of an empty pane.
+  const shownTab: ProfileTabId = tabs.includes(activeTab) ? activeTab : defaultTab;
 
-  useEffect(() => {
-    if (activationRequest?.status === 'rejected') setShowRejectedModal(true);
-  }, [activationRequest]);
-
+  // The owner's own row carries no stats: their rating is the directory's one summary RPC, read
+  // only for a listed page (there are no reviews before).
+  const ownPageId = isOwnProfile && ownPage ? ownPage.id : null;
+  const { data: ownReviewSummary } = useQuery({
+    ...publicContentQueryOptions(),
+    queryKey: ['business', 'review-summary', ownPageId ?? ''],
+    queryFn: async () => (ownPageId === null ? null : (await fetchReviewSummaries([ownPageId])).get(ownPageId) ?? null),
+    enabled: ownPageId !== null && isSpecialist,
+  });
+  const rating = specialist?.rating ?? ownReviewSummary?.rating ?? null;
+  const reviewsCount = specialist?.reviews ?? ownReviewSummary?.reviews ?? 0;
 
   /**
    * One grid tile's data from a posts row — the same shape for the posts and the reposts tab.
@@ -310,18 +449,16 @@ export function ProfilePage() {
    * A post with 10 000 likes cost 10 000 rows on every profile it appeared on.
    */
   const toGridPost = (post: any) => {
-    const isBusinessPost = !!post.business_id && !!post.business;
-    const authorName = isBusinessPost ? post.business.name : (post.author?.name || t('anonymous'));
+    const authorName = post.author?.name || t('anonymous');
     return {
       id: post.id,
       type: 'post',
       author: {
-        id: isBusinessPost ? post.business.id : post.author_id,
+        id: post.author_id,
         name: authorName,
         handle: `@${(authorName || 'anonymous').toLowerCase().replace(/\s+/g, '')}`,
-        avatar: isBusinessPost ? post.business.avatar : (post.author?.avatar || ''),
-        isVerified: isBusinessPost ? post.business.is_verified : (post.author?.role === 'admin'),
-        isBusiness: isBusinessPost,
+        avatar: post.author?.avatar || '',
+        isVerified: post.author?.role === 'admin',
       },
       content: post.content,
       title: post.title,
@@ -356,7 +493,8 @@ export function ProfilePage() {
   // The posts tab: the newest PROFILE_GRID_PAGE_SIZE, and how many there are in all (the
   // profile's "N Posts" — it used to be the length of a list that held every post ever made).
   // Someone else's profile comes from the Worker's shared cache (get_cached_profile_view); your
-  // own is read directly, so it includes what still awaits approval.
+  // own is read directly, so it includes what still awaits approval. A visitor with no session
+  // reads none: the tab asks them to sign in.
   const { data: postsFirstPage, isLoading: loadingPosts } = useQuery({
     queryKey: queryKeys.profiles.posts(effectiveId || ''),
     queryFn: async (): Promise<{ posts: any[]; total: number }> => {
@@ -375,14 +513,13 @@ export function ProfilePage() {
         .from('posts')
         .select(PROFILE_POST_SELECT, { count: 'exact' })
         .eq('author_id', effectiveId)
-        .is('business_id', null)
         .order('created_at', { ascending: false })
         .limit(PROFILE_GRID_PAGE_SIZE);
       if (res.error) throw res.error;
       const posts = (res.data ?? []).map(toGridPost);
       return { posts, total: res.count ?? posts.length };
     },
-    enabled: !!effectiveId,
+    enabled: !!effectiveId && !!sessionUser,
     staleTime: 1000 * 60 * 5,
   });
 
@@ -412,7 +549,6 @@ export function ProfilePage() {
         .from('posts')
         .select(PROFILE_POST_SELECT)
         .eq('author_id', effectiveId)
-        .is('business_id', null)
         .lt('created_at', oldest.timestamp)
         .order('created_at', { ascending: false })
         .limit(PROFILE_GRID_PAGE_SIZE);
@@ -447,7 +583,7 @@ export function ProfilePage() {
     },
     // Asked when the tab opens: nothing else on the page draws reposts. Someone else's profile
     // usually has them already, from the posts query's Worker view (above).
-    enabled: !!effectiveId && activeTab === 'reposts',
+    enabled: !!effectiveId && !!sessionUser && shownTab === 'reposts',
     staleTime: 1000 * 60 * 5,
   });
 
@@ -589,7 +725,7 @@ export function ProfilePage() {
         };
       });
     },
-    enabled: !!effectiveId,
+    enabled: !!effectiveId && !!sessionUser,
   });
 
   const filteredJourneys = React.useMemo(() => {
@@ -608,7 +744,7 @@ export function ProfilePage() {
   );
   const { data: journeyState } = useQuery({
     ...journeyStateQuery,
-    enabled: journeyStateQuery.enabled && activeTab === 'journey',
+    enabled: journeyStateQuery.enabled && shownTab === 'journey',
   });
   const journeysWithState = React.useMemo(
     () => applyJourneyState(filteredJourneys, journeyState),
@@ -626,7 +762,7 @@ export function ProfilePage() {
       if (error) return null;
       return typeof data === 'string' ? data : null;
     },
-    enabled: !!effectiveId,
+    enabled: !!effectiveId && !!sessionUser,
   });
   // "Meu C.V" is in the "…" menu, not the row of circles (the owner, 2026-10-10).
   const cvOption = publicCvId ? (
@@ -679,18 +815,17 @@ export function ProfilePage() {
     staleTime: 1000 * 60 * 5,
   });
 
+  // The interactive menu, through the shared query Dashboard's My Page row also uses
+  // (lib/interactiveMenuQuery.ts): read when the tab opens, by a member — its tables are not
+  // open to a visitor without a session.
+  const { data: interactiveMenu = null, isLoading: loadingMenu } = useQuery({
+    ...interactiveMenuQueryOptions(specialist?.id),
+    enabled: shownTab === 'menu' && !!specialist && !!sessionUser,
+  });
 
-  const handleCopyId = () => {
-    const idToCopy = businessProfile?.public_id || `EDX-USR-${profile?.id.slice(0, 6).toUpperCase()}`;
-    navigator.clipboard.writeText(idToCopy);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  // The page itself, drawn in shapes — the same shell the route showed while this code downloaded,
-  // and the one the specialist's page shows.
+  // The page itself, drawn in shapes — the same shell the route showed while this code downloaded.
   if (shouldShowInitialSkeleton(profile, loadingProfile)) {
-    return <ProfilePageSkeleton variant="member" />;
+    return <ProfilePageSkeleton />;
   }
 
   if (accountRetryFailed) {
@@ -711,6 +846,12 @@ export function ProfilePage() {
     );
   }
 
+  // No session and no public specialist here: the Join screen, as for every other page a
+  // visitor cannot browse (App.tsx's isPublicRoute leaves /profile/:id to this page to decide).
+  if (!sessionUser && !profile) {
+    return <Navigate to="/auth" replace state={{ from: location }} />;
+  }
+
   if (!profile) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center text-foreground">
@@ -719,40 +860,145 @@ export function ProfilePage() {
     );
   }
 
+  // Where a visitor with no session is sent by anything that needs one (the Join screen, and
+  // back here after); a member goes straight to the thing.
+  const signIn = () => navigate('/auth', { state: { from: location } });
+  const signInBlock = (
+    <UiEmptyState
+      className="ui-card--flush ui-liquid"
+      icon={<LogIn size={26} />}
+      title={t('signInToSeeProfileContent') || 'Inicia sessão para ver este conteúdo.'}
+      action={<button type="button" onClick={signIn} className="ui-pill ui-pill--primary ui-pill--keep-label">{t('signIn') || 'Entrar'}</button>}
+    />
+  );
+  const messageTarget = `/messages?type=user&id=${profile.id}`;
+  const writeToSpecialist = () => (sessionUser ? openMessages(navigate, messageTarget) : signIn());
+
+  // The professional facts: a listed specialist's, to everyone; the owner's, in any status
+  // (the notice says where the page stands). The first category is the headline under the name.
+  const showsSpecialistFacts = !!specialist && (isSpecialist || isOwnProfile);
+  const specialistCategories: string[] = specialist?.categories ?? (specialist?.category ? [specialist.category] : []);
+  const headlineCategory = isSpecialist ? specialistCategories[0] ?? null : null;
+  const leadershipLabel = profile.platform_role === 'leader'
+    ? `${t('officialNationalLeaderBadge')}${profile.leadership_country?.name ? ` — ${profile.leadership_country.name}` : ''}`
+    : profile.platform_role === 'coordinator'
+      ? `${t('officialCoordinatorBadge')}${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).length ? ` — ${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).join(', ')}` : ''}`
+      : null;
+
   const hasAboutInfo = !!(
     profile.bio || profile.profession || profile.current_city || profile.country ||
     profile.origin_city || profile.origin_country || profile.destination_country ||
-    profile.spoken_languages?.length || profile.interests?.length
+    profile.spoken_languages?.length || profile.interests?.length || showsSpecialistFacts
   );
+
+  // A specialist is never anonymous (the owner, 2026-10-22): registering needs a name and a
+  // photo on the profile, so the call to action says which first.
+  const identityComplete = !!String(profile.full_name ?? '').trim() && !!profile.avatar_url;
+  // The owner's notice on an unlisted page. Drawn once on a screen: in the "Sobre" card where
+  // that card is on screen (the desktop sidebar, the phone's tab), above the grid elsewhere.
+  const ownNotice = isOwnProfile && sessionUser && ownPage ? <SpecialistNotice specialist={ownPage} ownerId={sessionUser.id} /> : null;
+  const hubDisabled = ownPage?.status === 'deactivated';
 
   // Defined before `aboutInfoRows` because that block now renders it: a const
   // referenced inside another const's JSX has to exist by then or it hits the TDZ.
   const specialistCta = isOwnProfile && (
-    businessProfile ? (
-      <div className="pt-4 border-t border-border space-y-2">
+    ownPage ? (
+      <div className="pt-4 border-t border-border space-y-3">
         <button
+          type="button"
           onClick={() => navigate('/dashboard')}
-          className="w-full py-3 bg-cta text-cta-foreground text-sm font-bold rounded-sm hover:bg-cta-hover transition-colors"
+          disabled={hubDisabled}
+          className="w-full py-3 bg-cta text-cta-foreground text-sm font-bold rounded-sm hover:bg-cta-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
-           {t('specialistDashboard')}
+          {t('hubOpenHub') || 'Hub Profissional'}
         </button>
-        <button
-          onClick={() => navigate(`/specialists/${businessProfile.id}`)}
-          className="w-full py-3 bg-surface border border-border text-muted-foreground hover:text-foreground text-sm font-semibold rounded-sm hover:bg-surface-2 transition-colors"
-        >
-           {t('viewBusinessProfile')}
-        </button>
+        {ownNotice}
       </div>
-    ) : (
+    ) : identityComplete ? (
       <div className="pt-4 border-t border-border">
         <button
+          type="button"
           onClick={() => navigate('/register-business')}
           className="w-full py-3 bg-white text-black text-sm font-semibold rounded-sm hover:bg-gray-200 transition-colors"
         >
-           {t('becomeSpecialist')}
+          {t('becomeSpecialist') || 'Tornar-me especialista'}
+        </button>
+      </div>
+    ) : (
+      <div className="pt-4 border-t border-border space-y-2">
+        <p className="text-xs font-semibold text-muted-foreground">
+          {t('completeProfileToBecomeSpecialist') || 'Para te tornares especialista, o teu perfil precisa de um nome e de uma fotografia.'}
+        </p>
+        <button
+          type="button"
+          onClick={() => navigate('/profile/edit')}
+          className="w-full py-3 bg-white text-black text-sm font-semibold rounded-sm hover:bg-gray-200 transition-colors"
+        >
+          {t('completeYourProfile') || 'Completa o teu perfil'}
         </button>
       </div>
     )
+  );
+
+  // The professional facts in the sidebar card's row shape (an icon, a label, the value).
+  const specialistInfoRows = showsSpecialistFacts && specialist && (
+    <>
+      {specialistCategories.length > 0 && (
+        <div className="flex items-start gap-3">
+          <Briefcase size={16} className="text-muted-foreground shrink-0 mt-0.5" />
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold text-muted-foreground mb-1.5">{t('categories') || 'Categorias'}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {/* Stored as i18n keys (lib/specialistCategories.ts) — always through t(). */}
+              {specialistCategories.map((key) => (
+                <span key={key} className="text-xs bg-accent/10 border border-accent/20 text-accent px-2.5 py-1 rounded-sm font-semibold">
+                  {t(key) || key}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+      {specialist.address && (
+        <div className="flex items-start gap-3">
+          <MapPin size={16} className="text-muted-foreground shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-muted-foreground">{t('address') || 'Morada'}</p>
+            <p className="text-sm font-semibold text-foreground">{specialist.address}</p>
+          </div>
+        </div>
+      )}
+      {/* The professional contacts come only to a member: the public envelope withholds them. */}
+      {specialist.email && (
+        <div className="flex items-start gap-3">
+          <Mail size={16} className="text-muted-foreground shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-muted-foreground">Email</p>
+            <p className="text-sm font-semibold text-foreground break-words">{specialist.email}</p>
+          </div>
+        </div>
+      )}
+      {specialist.phone && (
+        <div className="flex items-start gap-3">
+          <Phone size={16} className="text-muted-foreground shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-muted-foreground">{t('phone') || 'Telefone'}</p>
+            <p className="text-sm font-semibold text-foreground">{specialist.phone}</p>
+          </div>
+        </div>
+      )}
+      {rating !== null && (
+        <div className="flex items-start gap-3">
+          <Star size={16} className="text-accent fill-accent shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-muted-foreground">{t('rating') || 'Avaliação'}</p>
+            <p className="text-sm font-semibold text-foreground">
+              {rating} <span className="text-muted-foreground font-normal">({reviewsCount} {t('reviewsCount') || 'avaliações'})</span>
+            </p>
+          </div>
+        </div>
+      )}
+    </>
   );
 
   // Everything about the profile, bio first. Rendered in two
@@ -774,6 +1020,8 @@ export function ProfilePage() {
           </div>
         </div>
       )}
+
+      {specialistInfoRows}
 
       {profile.profession && (
         <div className="flex items-start gap-3">
@@ -864,15 +1112,17 @@ export function ProfilePage() {
       {/* Absorbed from the old "Sobre o cidadão" card, which duplicated this one:
           it repeated the country already shown above and added only these two
           things. Same row shape as the rows above, so it reads as one card. */}
-      <div className="flex items-start gap-3">
-        <Calendar size={16} className="text-muted-foreground shrink-0 mt-0.5" />
-        <div className="min-w-0">
-          <p className="text-xs font-semibold text-muted-foreground">{t('joinedIn')}</p>
-          <p className="text-sm font-semibold text-foreground">
-            {new Date(profile.created_at).toLocaleDateString()}
-          </p>
+      {profile.created_at && (
+        <div className="flex items-start gap-3">
+          <Calendar size={16} className="text-muted-foreground shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-muted-foreground">{t('joinedIn')}</p>
+            <p className="text-sm font-semibold text-foreground">
+              {new Date(profile.created_at).toLocaleDateString()}
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       {specialistCta}
     </>
@@ -889,6 +1139,40 @@ export function ProfilePage() {
           <span className="ui-field-label ui-field-label--inline">{t('bio')}</span>
           <p className="ui-row-title whitespace-pre-line">{profile.bio}</p>
         </div>
+      )}
+      {showsSpecialistFacts && specialist && (
+        <>
+          {specialistCategories.length > 0 && (
+            <div className="ui-field">
+              <span className="ui-field-label ui-field-label--inline">{t('categories') || 'Categorias'}</span>
+              {/* Stored as i18n keys — always through t(). */}
+              <div className="ui-chips">
+                {specialistCategories.map((key) => <span key={key} className="ui-chip ui-chip--sm ui-chip--accent">{t(key) || key}</span>)}
+              </div>
+            </div>
+          )}
+          {specialist.address && (
+            <div className="ui-field">
+              <span className="ui-field-label ui-field-label--inline">{t('address') || 'Morada'}</span>
+              <p className="ui-row-title">{specialist.address}</p>
+            </div>
+          )}
+          {(specialist.email || specialist.phone) && (
+            <div className="ui-field">
+              <span className="ui-field-label ui-field-label--inline">{t('professionalContacts') || 'Contactos profissionais'}</span>
+              <div className="min-w-0">
+                {specialist.email && <p className="ui-row-title break-words">{specialist.email}</p>}
+                {specialist.phone && <p className="ui-row-title">{specialist.phone}</p>}
+              </div>
+            </div>
+          )}
+          {rating !== null && (
+            <div className="ui-field">
+              <span className="ui-field-label ui-field-label--inline">{t('rating') || 'Avaliação'}</span>
+              <p className="ui-row-title">{rating} <span className="ui-row-desc">({reviewsCount} {t('reviewsCount') || 'avaliações'})</span></p>
+            </div>
+          )}
+        </>
       )}
       {profile.profession && (
         <div className="ui-field">
@@ -937,25 +1221,34 @@ export function ProfilePage() {
           <p className="ui-row-desc">{t('nadaParaMostrar') || 'Nada para mostrar aqui ainda...'}</p>
         </div>
       )}
-      <div className="ui-field">
-        <span className="ui-field-label ui-field-label--inline">{t('joinedIn')}</span>
-        <p className="ui-row-title">{new Date(profile.created_at).toLocaleDateString()}</p>
-      </div>
+      {profile.created_at && (
+        <div className="ui-field">
+          <span className="ui-field-label ui-field-label--inline">{t('joinedIn')}</span>
+          <p className="ui-row-title">{new Date(profile.created_at).toLocaleDateString()}</p>
+        </div>
+      )}
       {isOwnProfile && (
         <div className="ui-row ui-row--actions">
-          {businessProfile ? (
+          {ownPage ? (
             <>
-              <button type="button" onClick={() => navigate('/dashboard')} className="ui-pill ui-pill--primary ui-pill--keep-label w-full">
-                {t('specialistDashboard')}
+              <button type="button" onClick={() => navigate('/dashboard')} disabled={hubDisabled} className="ui-pill ui-pill--primary ui-pill--keep-label w-full disabled:opacity-50">
+                {t('hubOpenHub') || 'Hub Profissional'}
               </button>
-              <button type="button" onClick={() => navigate(`/specialists/${businessProfile.id}`)} className="ui-pill ui-pill--keep-label w-full">
-                {t('viewBusinessProfile')}
+              {ownNotice}
+            </>
+          ) : identityComplete ? (
+            <button type="button" onClick={() => navigate('/register-business')} className="ui-pill ui-pill--primary ui-pill--keep-label w-full">
+              {t('becomeSpecialist') || 'Tornar-me especialista'}
+            </button>
+          ) : (
+            <>
+              <p className="ui-row-desc">
+                {t('completeProfileToBecomeSpecialist') || 'Para te tornares especialista, o teu perfil precisa de um nome e de uma fotografia.'}
+              </p>
+              <button type="button" onClick={() => navigate('/profile/edit')} className="ui-pill ui-pill--primary ui-pill--keep-label w-full">
+                {t('completeYourProfile') || 'Completa o teu perfil'}
               </button>
             </>
-          ) : (
-            <button type="button" onClick={() => navigate('/register-business')} className="ui-pill ui-pill--primary ui-pill--keep-label w-full">
-              {t('becomeSpecialist')}
-            </button>
           )}
         </div>
       )}
@@ -1008,8 +1301,7 @@ export function ProfilePage() {
     </div>
   );
 
-  // Sidebar cards. Rendered in the desktop-only <aside> (the specialist page
-  // has the same desktop-only aside) and — below lg, where that aside
+  // Sidebar cards. Rendered in the desktop-only <aside> and — below lg, where that aside
   // never renders — inside the "Sobre" tab, so nothing is lost on mobile.
   const sidebarCards = (
     <>
@@ -1062,7 +1354,7 @@ export function ProfilePage() {
           </div>
         ) : (
           userJoinedGroups.map((group: any) => (
-            <Link 
+            <Link
               key={group.id}
               to={`/chat-group/${group.id}`}
               className="flex items-center gap-3 p-2 bg-surface-2 rounded-sm border border-border hover:border-muted-foreground transition-colors group"
@@ -1180,9 +1472,8 @@ export function ProfilePage() {
         {/* Main Content (Split Layout starting from top) */}
         <div className="contact-profile-columns">
 
-          {/* Main profile column. Same shell as the specialist page
-              (BusinessPage.tsx): cover, identity block, tabs, content — so both
-              profiles read identically. */}
+          {/* Main profile column: cover, identity block, tabs, content — the one profile a
+              member and a specialist share. */}
           <main className="min-w-0">
 
             {/* Action row = real actions only; the tab bar owns navigation, so a
@@ -1192,94 +1483,119 @@ export function ProfilePage() {
               name={profile.full_name || 'Utilizador'}
               avatar={profile.avatar_url}
               backgroundImage={(posterCanvasEntry && resolveCanvasUrl(posterCanvasEntry, 'preview')) || profile.poster_url || profile.avatar_url}
-              verified={profile.role === 'admin'}
+              verified={profile.role === 'admin' || !!specialist?.is_verified}
               verifiedLabel={t('verified') || 'Verificado'}
               backLabel={t('back') || 'Voltar'}
               optionsLabel={t('userOptions') || 'Opções'}
               onBack={() => navigate(-1)}
-              subtitle={<>                {(profile.platform_role === 'leader' || profile.platform_role === 'coordinator') ? (
-                  isOwnProfile ? (
-                    <button
-                      type="button"
-                      onClick={() => navigate('/community-management')}
-                      title={t('communityManagement')}
-                      className="text-sm text-muted-foreground"
-                    >
-                      {profile.platform_role === 'leader'
-                        ? `${t('officialNationalLeaderBadge')}${profile.leadership_country?.name ? ` — ${profile.leadership_country.name}` : ''}`
-                        : `${t('officialCoordinatorBadge')}${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).length ? ` — ${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).join(', ')}` : ''}`}
-                    </button>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">
-                      {profile.platform_role === 'leader'
-                        ? `${t('officialNationalLeaderBadge')}${profile.leadership_country?.name ? ` — ${profile.leadership_country.name}` : ''}`
-                        : `${t('officialCoordinatorBadge')}${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).length ? ` — ${[profile.leadership_city, profile.leadership_country?.name].filter(Boolean).join(', ')}` : ''}`}
-                    </p>
-                  )
-                ) : profile.profession ? (
-                  <p className="text-sm text-muted-foreground">{profile.profession}</p>
-                ) : null}</>}
+              // Under the name: the leadership badge, else a listed specialist's first category,
+              // else the profession.
+              subtitle={leadershipLabel ? (
+                isOwnProfile ? (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/community-management')}
+                    title={t('communityManagement')}
+                    className="text-sm text-muted-foreground"
+                  >
+                    {leadershipLabel}
+                  </button>
+                ) : (
+                  <p className="text-sm text-muted-foreground">{leadershipLabel}</p>
+                )
+              ) : headlineCategory ? (
+                <p className="text-sm text-muted-foreground">{t(headlineCategory) || headlineCategory}</p>
+              ) : profile.profession ? (
+                <p className="text-sm text-muted-foreground">{profile.profession}</p>
+              ) : null}
               toolbarContent={
-                <div className="contact-profile-metrics contact-profile-toolbar-metrics">
-                  <button type="button" onClick={() => setActiveTab('posts')}>
-                    <span>{postsTotal}</span>
-                    <span>{t('profilePostsMetric') || 'Posts'}</span>
-                  </button>
-                  <button type="button" onClick={() => setCompanionsSheet('accompanying')}>
-                    <span>{accompanyRel.accompanyingCount ?? 0}</span>
-                    <span>{t('accompanying') || 'Acompanhando'}</span>
-                  </button>
-                  <button type="button" onClick={() => setCompanionsSheet('companions')}>
-                    <span>{accompanyRel.companionCount ?? 0}</span>
-                    <span>{t('companions') || 'Companheiros'}</span>
-                  </button>
+                <div className={cn('contact-profile-metrics contact-profile-toolbar-metrics', isSpecialist && 'contact-profile-metrics-business')}>
+                  {/* The counts a visitor with no session cannot read say so, and open nothing. */}
+                  {sessionUser ? <>
+                    <button type="button" onClick={() => setActiveTab('posts')}>
+                      <span>{postsTotal}</span>
+                      <span>{t('profilePostsMetric') || 'Posts'}</span>
+                    </button>
+                    <button type="button" onClick={() => setCompanionsSheet('accompanying')}>
+                      <span>{accompanyRel.accompanyingCount ?? 0}</span>
+                      <span>{t('accompanying') || 'Acompanhando'}</span>
+                    </button>
+                    <button type="button" onClick={() => setCompanionsSheet('companions')}>
+                      <span>{accompanyRel.companionCount ?? 0}</span>
+                      <span>{t('companions') || 'Companheiros'}</span>
+                    </button>
+                  </> : <>
+                    <div>
+                      <span>—</span>
+                      <span>{t('profilePostsMetric') || 'Posts'}</span>
+                    </div>
+                    <div>
+                      <span>—</span>
+                      <span>{t('accompanying') || 'Acompanhando'}</span>
+                    </div>
+                    <div>
+                      <span>{publicSpecialist?.profile.companions_count ?? 0}</span>
+                      <span>{t('companions') || 'Companheiros'}</span>
+                    </div>
+                  </>}
+                  {isSpecialist && (
+                    <button type="button" onClick={() => setActiveTab('reviews')}>
+                      <span>{rating ?? '—'}</span>
+                      <span>{t('rating') || 'Avaliação'}</span>
+                    </button>
+                  )}
                 </div>
               }
               // The "…" menu (the owner, 2026-10-10): "Meu C.V", "Jornada" and "Partilhar" live here,
-              // not in the row of circles.
+              // not in the row of circles; a specialist's "Agenda" (the Hub's schedule) joins them.
               options={<>
                 {isOwnProfile && <>
                   <button type="button" onClick={() => navigate('/reservations')}><Ticket size={18} />{t('myReservations')}</button>
+                  {ownPage && <button type="button" onClick={() => navigate('/dashboard?section=schedule')}><Calendar size={18} />{t('agenda') || 'Agenda'}</button>}
                   <button type="button" onClick={() => navigate('/saved')}><Bookmark size={18} />{t('savedPageTitle')}</button>
                 </>}
                 {cvOption}
                 <button type="button" onClick={() => setActiveTab('journey')}><Compass size={18} />{t('journey') || 'Jornada'}</button>
                 <button type="button" onClick={() => setShowProfileShare(true)}><Share size={18} />{t('share') || 'Partilhar'}</button>
-                {!isOwnProfile && (
+                {sessionUser && !isOwnProfile && (
                   <button type="button" onClick={() => setShowUserActions(true)}><Shield size={18} />{t('userOptions') || 'Opções'}</button>
                 )}
               </>}
               // ONE row of circles, as on the iOS 26 contact card (the owner, 2026-10-10): the
-              // actions, then the page's tabs — Publicações, Sobre, Reposts, Jornada — and it is
-              // this row that stops under the name while the page scrolls.
+              // actions, then the page's tabs — the four every profile has, and a listed
+              // specialist's four after them — and it is this row that stops under the name while
+              // the page scrolls. Past seven circles it slides sideways on a phone (contactProfile.css).
               actionsLabel={t('profileNavigation') || 'Conteúdo do perfil'}
               actions={<>
-                {isOwnProfile ? (
+                {isOwnProfile ? <>
                   <ContactProfileAction icon={<Pencil />} label={t('editProfile') || 'Editar perfil'} onClick={() => navigate('/profile/edit')} />
-                ) : <>
+                  {ownPage && (
+                    <ContactProfileAction icon={<LayoutDashboard />} label={t('hubOpenHub') || 'Hub Profissional'} disabled={hubDisabled} onClick={() => navigate('/dashboard')} />
+                  )}
+                </> : <>
                   <AccompanyButton userId={profile.id} userName={profile.full_name} surface="profile" appearance="contact" />
-                  <ContactProfileAction icon={<MessageCircle />} label={t('message') || 'Mensagem'} onClick={() => openMessages(navigate, `/messages?type=user&id=${profile.id}`)} />
+                  <ContactProfileAction icon={<MessageCircle />} label={t('message') || 'Mensagem'} onClick={writeToSpecialist} />
+                  {isSpecialist && specialist && (
+                    <ContactProfileAction icon={<Calendar />} label={t('bookNow') || 'Marcar'} onClick={() => (sessionUser ? openBooking(specialist.id) : signIn())} />
+                  )}
                 </>}
-                {[
-                  { id: 'posts', label: t('posts') || 'Posts', icon: Grid, hideOnDesktop: false },
-                  // Desktop already shows this in the sidebar card — the tab
-                  // is only needed below lg:, where that sidebar isn't shown.
-                  { id: 'about', label: t('about') || 'Sobre', icon: User, hideOnDesktop: true },
-                  { id: 'reposts', label: t('reposts') || 'Reposts', icon: Repeat2, hideOnDesktop: false },
-                  { id: 'journey', label: t('journey') || 'Jornada', icon: Compass, hideOnDesktop: false },
-                ].map((tab) => (
-                  <button
-                    key={tab.id}
-                    onClick={() => setActiveTab(tab.id as any)}
-                    title={tab.label}
-                    aria-label={tab.label}
-                    aria-current={activeTab === tab.id ? 'page' : undefined}
-                    className={cn('contact-profile-tab ui-liquid', tab.hideOnDesktop && 'contact-profile-tab--phone-only')}
-                  >
-                    <tab.icon aria-hidden="true" />
-                    <span className="contact-profile-tab-label">{tab.label}</span>
-                  </button>
-                ))}
+                {tabs.map((id) => {
+                  const tab = PROFILE_TAB_VIEW[id];
+                  const label = t(tab.label) || tab.fallback;
+                  return (
+                    <button
+                      key={id}
+                      onClick={() => setActiveTab(id)}
+                      title={label}
+                      aria-label={label}
+                      aria-current={shownTab === id ? 'page' : undefined}
+                      className={cn('contact-profile-tab ui-liquid', tab.phoneOnly && 'contact-profile-tab--phone-only')}
+                    >
+                      <tab.icon aria-hidden="true" />
+                      <span className="contact-profile-tab-label">{label}</span>
+                    </button>
+                  );
+                })}
               </>}
             >
 
@@ -1336,20 +1652,23 @@ export function ProfilePage() {
             </section>
             )}
 
+            {/* The owner's notice, above whatever the tab shows, wherever the "Sobre" card (which
+                carries it too) is not on screen. */}
+            {!sidebarCardsShown && ownNotice && <div className="mt-6">{ownNotice}</div>}
 
             {/* Dynamic Content Area inside Left Column */}
             <div className="mt-6">
               <AnimatePresence mode="wait">
                 <motion.div
-                  key={activeTab}
+                  key={shownTab}
                   initial={{ opacity: 0, x: 20 }}
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: -20 }}
                   transition={{ type: 'spring', damping: 25, stiffness: 200 }}
                 >
-                {activeTab === 'posts' && (
+                {shownTab === 'posts' && (
                   <div className="space-y-6">
-                    {loadingPosts ? (
+                    {!sessionUser ? signInBlock : loadingPosts ? (
                       <PostGridSkeleton />
                     ) : userPosts && userPosts.length > 0 ? (
                       renderProfilePostGrid(userPosts)
@@ -1376,19 +1695,19 @@ export function ProfilePage() {
                     )}
                   </div>
                 )}
-                {activeTab === 'about' && (
+                {shownTab === 'about' && (
                   <div className="contact-profile-tab-cards">
                     {/* The reference format (/profile/edit): label, card, label, card. */}
                     <UiSectionLabel>{t('about') || 'Sobre'}</UiSectionLabel>
                     <section className="ui-card ui-liquid">{aboutFieldRows}</section>
-                    {/* The sidebar is desktop-only (same as the specialist page), so
-                        its cards ride along here below lg, in the same format. */}
-                    {tabSidebarCards}
+                    {/* The sidebar is desktop-only, so its cards ride along here below lg, in the
+                        same format — for a member; a visitor with no session has none of them. */}
+                    {sessionUser && tabSidebarCards}
                   </div>
                 )}
-                {activeTab === 'reposts' && (
+                {shownTab === 'reposts' && (
                   <div className="space-y-6">
-                    {loadingReposts ? (
+                    {!sessionUser ? signInBlock : loadingReposts ? (
                       <PostGridSkeleton />
                     ) : userReposts && userReposts.length > 0 ? (
                       renderProfilePostGrid(userReposts)
@@ -1415,7 +1734,7 @@ export function ProfilePage() {
                     )}
                   </div>
                 )}
-                {activeTab === 'journey' && (
+                {shownTab === 'journey' && (
                   <div className="space-y-6">
                     {isOwnProfile && (
                       <div className="contact-profile-tab-cards">
@@ -1434,6 +1753,7 @@ export function ProfilePage() {
                       </div>
                     )}
                     {/* Journeys List */}
+                    {!sessionUser ? signInBlock : (
                     <div className="space-y-4">
                       <div className="flex items-center justify-center border-b border-border pb-3">
                         <h3 className="w-full text-center text-sm font-bold text-foreground">
@@ -1469,17 +1789,78 @@ export function ProfilePage() {
                         />
                       )}
                     </div>
+                    )}
                   </div>
+                )}
+                {/* The specialist's tabs: each component asks for what it draws when it opens, and
+                    asks a visitor with no session to sign in instead of reading. */}
+                {shownTab === 'services' && specialist && (
+                  <BusinessServices
+                    businessId={specialist.id}
+                    viewerId={sessionUser?.id ?? null}
+                    onBook={(serviceId) => openBooking(specialist.id, serviceId)}
+                    onMessage={writeToSpecialist}
+                    onSignIn={signIn}
+                  />
+                )}
+                {shownTab === 'shorts' && specialist && (
+                  <div className="flex w-full justify-center">
+                    <BusinessShortsTab businessPageId={specialist.id} isOwner={isOwnProfile} />
+                  </div>
+                )}
+                {shownTab === 'reviews' && specialist && (
+                  <SpecialistReviews
+                    businessId={specialist.id}
+                    isOwner={isOwnProfile}
+                    specialistName={profile.full_name || 'Utilizador'}
+                    viewerId={sessionUser?.id ?? null}
+                    onSignIn={signIn}
+                  />
+                )}
+                {shownTab === 'menu' && specialist && (
+                  !sessionUser ? signInBlock : loadingMenu ? (
+                    <p className="ui-row-desc">{t('loading') || 'A carregar…'}</p>
+                  ) : interactiveMenu ? (
+                    <InteractiveMenu
+                      data={interactiveMenu}
+                      isOwner={isOwnProfile}
+                      currentUserName={authenticatedProfile?.full_name}
+                      onBookService={writeToSpecialist}
+                      onTalkToExpert={writeToSpecialist}
+                      onViewReviews={() => setActiveTab('reviews')}
+                      onContactUser={(userId) => openMessages(navigate, `/messages?type=user&id=${userId}`)}
+                    />
+                  ) : (
+                    <UiEmptyState
+                      className="ui-card--flush ui-liquid"
+                      icon={<FileText size={26} />}
+                      title={t('noMenuAvailable') || 'Página sem menu disponível'}
+                      desc={isOwnProfile ? undefined : t('noMenuContactInfo') || undefined}
+                      action={isOwnProfile ? (
+                        <button type="button" onClick={() => navigate('/dashboard?section=mypage')} className="ui-pill ui-pill--primary ui-pill--keep-label">
+                          {t('hubOpenHub') || 'Hub Profissional'}
+                        </button>
+                      ) : (
+                        <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                          <button type="button" onClick={() => setActiveTab('services')} className="ui-pill ui-pill--keep-label">
+                            {t('viewServices') || 'Ver serviços'}
+                          </button>
+                          <button type="button" onClick={writeToSpecialist} className="ui-pill ui-pill--primary ui-pill--keep-label">
+                            {t('message') || 'Mensagem'}
+                          </button>
+                        </div>
+                      )}
+                    />
+                  )
                 )}
                 </motion.div>
               </AnimatePresence>
             </div>
           </main>
 
-          {/* Right sidebar — desktop-only, exactly like the specialist page's aside; it
-              scrolls with the page (it is taller than a screen, so pinned it would hide its
-              last cards). Below lg it isn't rendered at all, so its cards ride
-              along inside the "Sobre" tab instead (see sidebarCards above). */}
+          {/* Right sidebar — desktop-only; it scrolls with the page (it is taller than a screen,
+              so pinned it would hide its last cards). Below lg it isn't rendered at all, so its
+              cards ride along inside the "Sobre" tab instead (see sidebarCards above). */}
           <aside className="contact-profile-sidebar hidden lg:block lg:self-start space-y-4">
             {/* About Card — the "Sobre" tab carries this same content below lg
                 (see aboutInfoRows above). Replaces what used to be a static
@@ -1492,7 +1873,7 @@ export function ProfilePage() {
                 {!isOwnProfile && (
                   <button
                     type="button"
-                    onClick={() => openMessages(navigate, `/messages?type=user&id=${profile.id}`)}
+                    onClick={writeToSpecialist}
                     className="shrink-0 rounded-sm border border-cta bg-cta px-4 py-2 text-xs font-black text-cta-foreground transition-colors hover:bg-cta-hover"
                   >
                     {t('message') || 'Mensagem'}
@@ -1504,7 +1885,7 @@ export function ProfilePage() {
               </div>
             </div>
 
-            {sidebarCards}
+            {sessionUser && sidebarCards}
           </aside>
 
         </div>
@@ -1522,54 +1903,7 @@ export function ProfilePage() {
           }}
         />
       )}
-      {/* Rejected Modal */}
-      {showRejectedModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-          <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setShowRejectedModal(false)}
-            className="absolute inset-0 bg-black/80 backdrop-blur-sm"
-          />
-          <motion.div
-            initial={{ scale: 0.9, opacity: 0, y: 20 }}
-            animate={{ scale: 1, opacity: 1, y: 0 }}
-            exit={{ scale: 0.9, opacity: 0, y: 20 }}
-            className="ui-liquid-dialog relative w-full max-w-md p-8 text-center z-10"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="w-16 h-16 bg-surface-2 rounded-sm border border-border flex items-center justify-center mx-auto mb-6">
-              <AlertCircle className="text-accent" size={32} />
-            </div>
-            <h3 className="text-xl font-semibold text-foreground mb-3 tracking-tight">
-              {t('activationRejected')}
-            </h3>
-            <p className="text-muted-foreground text-sm leading-relaxed mb-8 px-4 font-semibold">
-              {t('activationRejectedDesc')}
-            </p>
-            <div className="flex flex-col gap-3">
-              <button 
-                onClick={() => {
-                  setShowRejectedModal(false);
-                  openMessages(navigate);
-                }}
-                className="w-full py-3 bg-cta text-cta-foreground font-bold text-sm rounded-sm hover:bg-cta-hover transition-all flex items-center justify-center gap-2 active:scale-95"
-              >
-                <MessageSquare size={16} />
-                {t('contactSupport')}
-              </button>
-              <button 
-                onClick={() => setShowRejectedModal(false)}
-                className="w-full py-3 bg-surface-2 text-muted-foreground border border-border font-semibold text-sm rounded-sm hover:text-foreground transition-all active:scale-95"
-              >
-                {t('close')}
-              </button>
-            </div>
-          </motion.div>
-        </div>
-      )}
-      {!isOwnProfile && profile && (
+      {sessionUser && !isOwnProfile && profile && (
         <UserActionMenu
           userId={profile.id}
           userName={profile.full_name || 'Utilizador'}
@@ -1577,7 +1911,7 @@ export function ProfilePage() {
           onClose={() => setShowUserActions(false)}
         />
       )}
-      {profile && (
+      {sessionUser && profile && (
         <CompanionsListSheet
           userId={profile.id}
           kind={companionsSheet ?? 'companions'}

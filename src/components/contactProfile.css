@@ -589,6 +589,14 @@
 }
 #root .contact-profile-tab[aria-current="page"]::before,
 #root .contact-profile-tab[aria-current="page"]::after { content: none; }
+/* A fila de um especialista (acções + até oito separadores) já não cabe num telemóvel: desliza
+   lateralmente dentro da margem em vez de cortar ou encolher abaixo de 44px. */
+#root .contact-profile-tabs > div:has(> :nth-child(8)) {
+  justify-content: safe center; overflow-x: auto; overscroll-behavior-x: contain;
+  scrollbar-width: none; scroll-snap-type: x proximity;
+}
+#root .contact-profile-tabs > div:has(> :nth-child(8))::-webkit-scrollbar { display: none; }
+#root .contact-profile-tabs > div:has(> :nth-child(8)) > * { flex-shrink: 0; scroll-snap-align: center; }
 /* The tab's name is its accessible name and tooltip, as on the actions; it is drawn nowhere. */
 .contact-profile-tab-label {
   position: absolute;

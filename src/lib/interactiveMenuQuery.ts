@@ -6,23 +6,16 @@ import { toImmigrationFeatures, type InteractiveMenuData } from '../components/I
 /**
  * The one place a business's interactive menu is read.
  *
- * Dashboard.tsx and BusinessPage.tsx each had their own copy of this fetch:
- * same three tables, same filters, same projection, same output type. The
- * Phase 3 audit recorded them as *different* shapes ("BusinessPage joins
- * services and packages, Dashboard does not") — that was wrong, and re-reading
- * both queryFns side by side is what corrected it. Dashboard fetched
- * menu_services and menu_packages too; the only real difference was the
- * caching mechanism around them.
- *
- * BusinessPage additionally kept its result in a bespoke `businessCache`
- * (module-level Map + useState + a tab-change effect), which meant the two
- * copies could hold different data for the same business at the same time,
- * and neither could invalidate the other. Both now share this query identity,
- * so React Query dedupes and invalidates them together.
+ * Dashboard and the specialist profile's Menu tab (ProfilePage) need the same
+ * three tables, same filters, same projection, same output type. They used to
+ * be two separate fetches — one of them behind its own in-memory cache — that
+ * could hold different data for the same business at the same time, and
+ * neither could invalidate the other. Both share this query identity, so React
+ * Query dedupes and invalidates them together.
  *
  * Scoped by businessId, NOT by viewer: the menu is a business's public
  * offering and is identical for everyone who can see the page. Dashboard reads
- * the viewer's own business, BusinessPage reads whichever page is being
+ * the viewer's own business, the profile reads whichever page is being
  * viewed — the same resource, correctly keyed by which business it belongs to.
  */
 export async function fetchInteractiveMenu(
@@ -42,8 +35,7 @@ export async function fetchInteractiveMenu(
   ).maybeSingle();
 
   // PGRST116 is "no rows" from maybeSingle, which is a legitimate "this
-  // business has no menu yet", not a failure. BusinessPage tolerated it
-  // explicitly; Dashboard did not, and would have surfaced it as an error.
+  // business has no menu yet", not a failure.
   if (menuError && menuError.code !== 'PGRST116') throw menuError;
   if (!menuData) return null;
 
@@ -71,8 +63,8 @@ export async function fetchInteractiveMenu(
  * Ready-to-spread options for the interactive-menu query.
  *
  * `enabled` is deliberately NOT set here — callers gate it on their own
- * readiness (Dashboard on its businessProfile resolving, BusinessPage on the
- * menu tab being open), and baking one in would silently override the other.
+ * readiness (Dashboard on its businessProfile resolving, the profile on its
+ * Menu tab being open), and baking one in would silently override the other.
  */
 export function interactiveMenuQueryOptions(businessId: string | undefined) {
   return {

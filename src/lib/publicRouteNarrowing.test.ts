@@ -35,6 +35,21 @@ describe('strategic SEO surface stays public', () => {
     expect(block).not.toMatch(/\[\s*'\/specialists'[\s,]/);
   });
 
+  // One person, one profile (2026-10-22): a specialist's profile IS their public page, so the
+  // profile prefix is public. The bare profile route, the editor and the community page under it
+  // carry their own session check in the route tree; only /profile/:id is left to ProfilePage,
+  // which sends a visitor with no session to the Join screen for anything but a listed specialist.
+  it('keeps a profile reachable via prefix (the specialist profile), never the bare profile route', () => {
+    expect(block).toContain("'/profile/'");
+    expect(block).not.toMatch(/\[\s*'\/profile'[\s,]/);
+    for (const route of ['/profile', '/profile/community', '/profile/edit']) {
+      const index = APP_SOURCE.indexOf(`path="${route}"`);
+      const line = APP_SOURCE.slice(index, APP_SOURCE.indexOf('\n', index));
+      expect(line, route).toContain('session ?');
+    }
+    expect(APP_SOURCE).toContain('<Route path="/profile/:id" element={<ProfilePage />} />');
+  });
+
   it('keeps individual job detail public, not the jobs board', () => {
     expect(block).toContain("'/jobs/'");
     expect(block).not.toMatch(/\[\s*'\/jobs'[\s,]/);

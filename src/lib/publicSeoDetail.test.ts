@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   fetchPublicAccommodation,
   fetchPublicBlogPost,
-  fetchPublicBusinessProfile,
   fetchPublicEvent,
   fetchPublicJob,
+  fetchPublicSpecialistProfile,
 } from './publicSeoDetail';
 
 /**
@@ -17,7 +17,8 @@ import {
 afterEach(() => vi.unstubAllGlobals());
 
 describe.each([
-  ['specialist', () => fetchPublicBusinessProfile('b-1'), '/api/public/specialist?id=b-1'],
+  // A profile id or a legacy page id: the same path either way, the Worker resolves it.
+  ['specialist', () => fetchPublicSpecialistProfile('u-1'), '/api/public/specialist?id=u-1'],
   ['blog article', () => fetchPublicBlogPost('moving-to-portugal'), '/api/public/blog?slug=moving-to-portugal'],
   ['job', () => fetchPublicJob('j-1'), '/api/public/job?id=j-1'],
   ['accommodation', () => fetchPublicAccommodation('a-1'), '/api/public/accommodation?id=a-1'],

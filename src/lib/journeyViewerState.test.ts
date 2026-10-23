@@ -307,7 +307,8 @@ describe('the pages use it', () => {
 
   it('a profile asks once for its list, and only with the journey tab on screen', () => {
     expect(PROFILE).toContain('journeyViewerStateQueryOptions(');
-    expect(PROFILE).toContain("enabled: journeyStateQuery.enabled && activeTab === 'journey',");
+    // shownTab: the remembered or deep-linked tab when this profile has it, else the default.
+    expect(PROFILE).toContain("enabled: journeyStateQuery.enabled && shownTab === 'journey',");
     expect(PROFILE).toContain('journeysWithState.map((journey: any) => (');
   });
 

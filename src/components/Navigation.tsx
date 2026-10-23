@@ -56,26 +56,6 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
   const viewedProfileId = location.pathname.match(/^\/profile\/([^/]+)$/)?.[1] || null;
   const isOwnProfileRoute = location.pathname === '/profile' || (!!viewedProfileId && viewedProfileId === session?.user?.id);
   const otherProfileId = viewedProfileId && viewedProfileId !== session?.user?.id ? viewedProfileId : null;
-  const viewedSpecialistId = location.pathname.match(/^\/specialists\/([^/]+)$/)?.[1] || null;
-  const [specialistRouteOwnerId, setSpecialistRouteOwnerId] = useState<string | null>(null);
-  const isOwnSpecialistRoute = Boolean(specialistRouteOwnerId && specialistRouteOwnerId === session?.user?.id);
-
-  useEffect(() => {
-    let active = true;
-    setSpecialistRouteOwnerId(null);
-    if (!viewedSpecialistId) return () => { active = false; };
-
-    supabase
-      .from('business_profiles')
-      .select('owner_id')
-      .eq('id', viewedSpecialistId)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (active) setSpecialistRouteOwnerId(data?.owner_id || null);
-      });
-
-    return () => { active = false; };
-  }, [viewedSpecialistId]);
 
   // React Router marks the very first history entry of a session with key
   // "default" — i.e. this page was opened directly (deep link/refresh), so
@@ -99,19 +79,11 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
     const query = searchQuery.trim();
     if (!query) return;
 
-    // Check for direct public_id match
+    // A public id names a person: the redirect route resolves it to their profile.
     if (query.toUpperCase().startsWith('EDXIMMIG-USR-')) {
-      const { data } = await supabase
-        .from('business_profiles')
-        .select('id')
-        .eq('public_id', query.toUpperCase())
-        .maybeSingle();
-      
-      if (data) {
-        navigate(`/specialists/${data.id}`);
-        setSearchQuery('');
-        return;
-      }
+      navigate(`/profile-redirect/${encodeURIComponent(query.toUpperCase())}`);
+      setSearchQuery('');
+      return;
     }
 
     navigate(`/search?q=${encodeURIComponent(query)}`);
@@ -214,24 +186,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
               <Send size={20} />
             </Link>
           )}
-          {isOwnSpecialistRoute && session && (
-            <Link
-              to="/specialist-settings"
-              aria-label={t('editProfile') || 'Editar Perfil'}
-              className="ml-auto p-1.5 -mr-1.5 text-foreground hover:bg-surface-2 rounded transition-all shrink-0"
-            >
-              <Edit3 size={20} />
-            </Link>
-          )}
-          {viewedSpecialistId && specialistRouteOwnerId && !isOwnSpecialistRoute && session && (
-            <Link
-              to={`/messages?type=user&id=${specialistRouteOwnerId}&businessId=${viewedSpecialistId}`}
-              aria-label={t('message') || 'Mensagem'}
-              className="ml-auto p-1.5 -mr-1.5 text-foreground hover:bg-surface-2 rounded transition-all shrink-0"
-            >
-              <Send size={20} />
-            </Link>
-          )}        </div>
+        </div>
       )}
 
       {/* Search Bar (Reddit Style). Narrower than before (max-w-[690px] -> 420px) —

@@ -143,7 +143,7 @@ export function ServicesPage() {
           <div aria-busy={directory.isUpdating} className={`service-list transition-opacity ${directory.isUpdating ? 'opacity-60' : ''}`}>
             {services.map((service) => (
               <article key={service.id} className="service-row">
-                <Link to={`/specialists/${service.businessId}`} className="service-row-logo" aria-label={`${t('viewProfile') || 'Ver perfil'}: ${service.businessName}`}>
+                <Link to={`/profile/${service.businessOwnerId}`} className="service-row-logo" aria-label={`${t('viewProfile') || 'Ver perfil'}: ${service.businessName}`}>
                   {service.businessLogo ? (
                     <img src={service.businessLogo} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
                   ) : (
@@ -153,7 +153,7 @@ export function ServicesPage() {
                 <div className="min-w-0 flex-1">
                   <h3 className="service-row-title">{service.title}</h3>
                   <p className="service-row-meta">
-                    <Link to={`/specialists/${service.businessId}?tab=services`} className="service-row-business" title={t('viewServiceMenu')}>
+                    <Link to={`/profile/${service.businessOwnerId}?tab=services`} className="service-row-business" title={t('viewServiceMenu')}>
                       {service.businessName}
                     </Link>
                     {service.businessVerified && (
