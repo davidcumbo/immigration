@@ -27,22 +27,63 @@ import { cacheKeys } from './keys';
 import type { RedisEnv } from './redis';
 import { TTL } from './ttl';
 
+/**
+ * The caller's next booked session, as session_pulse() answers it (migration 20261022150000): the one
+ * approved booking, as the customer or the specialist, that runs within the next day. The browser
+ * shows its countdown five minutes before the start (src/lib/nextSession.ts).
+ */
+export interface SessionPulseNextSession {
+  booking_id: string;
+  starts_at: string;
+  ends_at: string;
+  mode: 'video' | 'standard';
+  role: 'client' | 'mentor';
+  business_id: string;
+  counterpart_id: string;
+  counterpart_name: string | null;
+  service_title: string | null;
+}
+
 export interface SessionPulseFlags {
   unread_messages: boolean;
   unread_notifications: boolean;
   pending_compliance: boolean;
+  /** Absent from a database before 20261022150000 (and from entries cached before it): read as null. */
+  next_session?: SessionPulseNextSession | null;
 }
 
 const FLAG_NAMES = ['pending_compliance', 'unread_messages', 'unread_notifications'] as const;
+const NEXT_SESSION = 'next_session';
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** The longest name or title kept (the browser bounds them again, at 120). */
+const NEXT_SESSION_TEXT_MAX = 200;
+
+const isInstant = (value: unknown): value is string => typeof value === 'string' && value.length <= 40 && Number.isFinite(Date.parse(value));
+const isShortTextOrNull = (value: unknown): value is string | null => value === null || (typeof value === 'string' && value.length <= NEXT_SESSION_TEXT_MAX);
+
+/** The next session, positively: every field present and well formed, or it is not one. */
+export function isNextSession(value: unknown): value is SessionPulseNextSession {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.booking_id === 'string' && UUID_RE.test(row.booking_id)
+    && typeof row.business_id === 'string' && UUID_RE.test(row.business_id)
+    && typeof row.counterpart_id === 'string' && UUID_RE.test(row.counterpart_id)
+    && isInstant(row.starts_at) && isInstant(row.ends_at)
+    && (row.mode === 'video' || row.mode === 'standard')
+    && (row.role === 'client' || row.role === 'mentor')
+    && isShortTextOrNull(row.counterpart_name) && isShortTextOrNull(row.service_title);
+}
 
 /**
- * Positive validation: an object with EXACTLY the three flags, each a boolean. Anything else —
- * `null` (the function answers nothing without a session), `{}` (what `callUserRpc` turns an
- * unparseable body into), an error object from PostgREST, an extra key — is not a pulse.
+ * Positive validation: an object with EXACTLY the three flags, each a boolean — plus, optionally,
+ * `next_session`. Anything else — `null` (the function answers nothing without a session), `{}`
+ * (what `callUserRpc` turns an unparseable body into), an error object from PostgREST, another
+ * key — is not a pulse. The next session is a convenience riding on the pulse: a malformed one
+ * is dropped by pulseFlagsOf, never a reason to fail the flags (the compliance gate reads them).
  */
 export function isSessionPulseFlags(value: unknown): value is SessionPulseFlags {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const keys = Object.keys(value).sort();
+  const keys = Object.keys(value).filter((key) => key !== NEXT_SESSION).sort();
   if (keys.length !== FLAG_NAMES.length || keys.some((key, index) => key !== FLAG_NAMES[index])) return false;
   const row = value as Record<string, unknown>;
   return typeof row.unread_messages === 'boolean'
@@ -50,13 +91,39 @@ export function isSessionPulseFlags(value: unknown): value is SessionPulseFlags 
     && typeof row.pending_compliance === 'boolean';
 }
 
-/** A fresh object with the three flags only — never the object that came off the wire. */
+/**
+ * A fresh object with the three flags and, when the answer carried one, the next session (null
+ * when malformed) — never the object that came off the wire, field by field. Without the key (a
+ * database before 20261022150000) the answer stays EXACTLY the three flags: browsers that predate
+ * the key read nothing else.
+ */
 export function pulseFlagsOf(value: SessionPulseFlags): SessionPulseFlags {
-  return {
+  const flags: SessionPulseFlags = {
     unread_messages: value.unread_messages,
     unread_notifications: value.unread_notifications,
     pending_compliance: value.pending_compliance,
   };
+  if (!(NEXT_SESSION in value)) return flags;
+  const next = value.next_session;
+  flags.next_session = isNextSession(next)
+    ? {
+      booking_id: next.booking_id, starts_at: next.starts_at, ends_at: next.ends_at, mode: next.mode, role: next.role,
+      business_id: next.business_id, counterpart_id: next.counterpart_id, counterpart_name: next.counterpart_name, service_title: next.service_title,
+    }
+    : null;
+  return flags;
+}
+
+/**
+ * An entry is never kept past the end of the session it announces, so the session after it is
+ * read at once rather than when the ten-minute safety net runs out. Seconds, or null when there
+ * is no session to bound it (or it has already ended).
+ */
+export function nextSessionTtlCap(flags: SessionPulseFlags, nowMs: number): number | null {
+  const next = flags.next_session;
+  if (!next) return null;
+  const msUntilEnd = Date.parse(next.ends_at) - nowMs;
+  return msUntilEnd > 0 ? Math.max(1, Math.ceil(msUntilEnd / 1000)) : null;
 }
 
 /** Scheduled-notification due times kept per account (the trigger sends at most this many). */

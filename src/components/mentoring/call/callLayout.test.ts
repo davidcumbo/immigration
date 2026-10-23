@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cornerPosition, formatCallClock, formatHours, isTap, nearestCorner, sessionProgress, TAP_SLOP_PX } from './callLayout';
+import { cornerPosition, formatClock, formatHours, isTap, nearestCorner, TAP_SLOP_PX } from './callLayout';
 import { cameraSide, mirrorsCamera, nextCamera } from './callDevices';
 
 const BOUNDS = { left: 12, top: 76, right: 378, bottom: 700 };
@@ -34,28 +34,13 @@ describe('a floating window settles in a corner (WhatsApp\'s minimised call, the
   });
 });
 
-describe('the call clock and the session line', () => {
-  it('reads like a phone call: m:ss, then h:mm:ss, never negative', () => {
-    expect(formatCallClock(0)).toBe('0:00');
-    expect(formatCallClock(65_400)).toBe('1:05');
-    expect(formatCallClock(12 * 60_000 + 30_000)).toBe('12:30');
-    expect(formatCallClock(3_723_000)).toBe('1:02:03');
-    expect(formatCallClock(-5_000)).toBe('0:00');
-  });
-
-  it('the progress line is the booked session\'s elapsed share, clamped; no line for times it cannot read', () => {
-    const starts = '2026-10-17T22:00:00.000Z';
-    const ends = '2026-10-17T22:30:00.000Z';
-    expect(sessionProgress(starts, ends, Date.parse('2026-10-17T21:55:00.000Z'))).toBe(0);
-    expect(sessionProgress(starts, ends, Date.parse('2026-10-17T22:15:00.000Z'))).toBe(0.5);
-    expect(sessionProgress(starts, ends, Date.parse('2026-10-17T22:40:00.000Z'))).toBe(1);
-    expect(sessionProgress('nope', ends, 0)).toBeNull();
-    expect(sessionProgress(ends, starts, 0)).toBeNull();
-  });
-
+describe('the booked hours', () => {
   it('the hours under the card are the viewer\'s clock in their language', () => {
     const hours = formatHours('2026-10-17T22:00:00.000Z', '2026-10-17T22:30:00.000Z', 'pt-PT');
     expect(hours).toMatch(/^\d{2}:\d{2}–\d{2}:\d{2}$/);
+    expect(hours.startsWith(formatClock('2026-10-17T22:00:00.000Z', 'pt-PT'))).toBe(true);
+    expect(formatClock('2026-10-17T22:00:00.000Z', 'pt-PT')).toMatch(/^\d{2}:\d{2}$/);
+    expect(formatClock('nope', 'pt-PT')).toBe('');
     expect(formatHours('x', '2026-10-17T22:30:00.000Z', 'pt-PT')).toBe('');
     // An unknown locale still reads.
     expect(formatHours('2026-10-17T22:00:00.000Z', '2026-10-17T22:30:00.000Z', 'xx-not-a-locale-!!')).toMatch(/\d{2}:\d{2}–\d{2}:\d{2}/);

@@ -8,7 +8,8 @@ import { useToast } from '../../../lib/ToastContext';
 import { localeTag } from '../../../lib/i18n/language';
 import { callPath, endCall, markCallShown, type ActiveCall, type CallEndReason } from '../../../lib/activeCall';
 import {
-  clampTimer, deviceErrorClearedBy, forgetJoin, isInAppBrowser, leaveSchedule, mapDeviceError, useMentoringUpcoming, type DeviceErrorKey,
+  clampTimer, deviceErrorClearedBy, forgetJoin, isInAppBrowser, leaveSchedule, mapDeviceError, serverNow, useMentoringUpcoming,
+  type DeviceErrorKey,
 } from '../../../lib/mentoring';
 import { useGoBack } from '../../../hooks/useGoBack';
 import { Avatar } from '../../Avatar';
@@ -16,7 +17,7 @@ import { useStoryBox } from '../../story/useStoryBox';
 import { CallMini } from './CallMini';
 import { CallStage } from './CallStage';
 import { ParticipantVideo } from './CallVideo';
-import { formatHours } from './callLayout';
+import { formatClock, formatHours } from './callLayout';
 import type { Meeting } from './callTypes';
 import { useMeetingSnapshot } from './useMeetingSnapshot';
 import { useRemoteAudio } from './useRemoteAudio';
@@ -40,12 +41,13 @@ function initMeeting(options: InitOptions): Promise<Meeting> {
  * The call itself — the ONE module that imports the RealtimeKit SDK's code, so the SDK is this
  * lazy chunk's alone (components/mentoring/call/loadCallRuntime.ts; the Join button warms it).
  *
- * Mounted by ActiveCallHost for the call in lib/activeCall.ts, above every route. It joins at
+ * Mounted by ActiveCallHost for the call in lib/activeCall.ts, above every route. It starts at
  * once with the ticket the session page got — no lobby, no second button (the owner: "logo que
- * o usuário clicar em entrar na sessão, a sessão deve abrir já") — and draws the call full
- * screen on its session page (CallStage) or as WhatsApp's floating window anywhere else
- * (CallMini). Leaving the page minimises; only End, the session's end (leaveAt, with a notice
- * five minutes before), the other side ending it, a sign-out or a failure ends the call.
+ * o usuário clicar em entrar na sessão, a sessão deve abrir já") — joins the room at the booked
+ * start, counting down until then, and draws the call full screen on its session page
+ * (CallStage) or as WhatsApp's floating window anywhere else (CallMini). Leaving the page
+ * minimises; only End, the booked end (with a notice five minutes before), the other side
+ * ending it, a sign-out or a failure ends the call.
  *
  * A failure (the room refusing the token, a socket the SDK gave up on, the chunk failing to
  * load in the host) ends the call as 'failed': on its page the person gets Retry, minimised a
@@ -105,22 +107,18 @@ export function CallRuntime({ call }: { call: ActiveCall }) {
   const finishRef = useRef(finish);
   finishRef.current = finish;
 
-  // Join at once with the ticket. The SDK asks for the devices the page's check allowed.
+  // The SDK starts at once with the ticket, so the camera is on and the room a step away. The SDK
+  // asks for the devices the page's check allowed.
   useEffect(() => {
     let cancelled = false;
     initMeeting({ authToken: call.join.authToken, defaults: { audio: call.media.audio, video: call.media.video } })
-      .then(async (client) => {
+      .then((client) => {
         if (cancelled) {
           void client.leave().catch(() => undefined);
           return;
         }
         meetingRef.current = client;
         setMeeting(client);
-        try {
-          await client.join();
-        } catch {
-          if (!cancelled) finishRef.current('failed');
-        }
       })
       .catch(() => {
         if (cancelled) return;
@@ -136,6 +134,29 @@ export function CallRuntime({ call }: { call: ActiveCall }) {
       if (current) void current.leave().catch(() => undefined);
     };
   }, [call]);
+
+  // Nobody is in the room before the start (the owner: "mesmo entrando, a sessão só começa logo
+  // que bater o tempo"): the card counts down over this device's camera, and the room is joined
+  // the moment the time comes — by the server's clock.
+  const [beforeStart, setBeforeStart] = useState(() => Date.parse(call.join.startsAt) > serverNow());
+  useEffect(() => {
+    const untilStart = Date.parse(call.join.startsAt) - serverNow();
+    setBeforeStart(untilStart > 0);
+    if (!(untilStart > 0)) return undefined;
+    const timer = setTimeout(() => setBeforeStart(false), clampTimer(untilStart));
+    return () => clearTimeout(timer);
+  }, [call]);
+
+  useEffect(() => {
+    if (!meeting || beforeStart) return undefined;
+    let current = true;
+    meeting.join().catch(() => {
+      if (current) finishRef.current('failed');
+    });
+    return () => {
+      current = false;
+    };
+  }, [meeting, beforeStart]);
 
   // The room's own news: a dropped socket (stay, with a notice), a dead one (failed), the other
   // side ending it (removed); device trouble shown in red, cleared when the device is granted.
@@ -175,10 +196,11 @@ export function CallRuntime({ call }: { call: ActiveCall }) {
     };
   }, [meeting]);
 
-  // Out by itself at leaveAt, with the notice five minutes before — by the server's clock, and
-  // never within thirty seconds of the answer that let the person in.
+  // Hung up by itself when the booked time ends (the owner: "quando o tempo da consultoria
+  // terminar, deve desligar automaticamente"), with the notice five minutes before — by the
+  // server's clock, and never within thirty seconds of the answer that let the person in.
   useEffect(() => {
-    const schedule = leaveSchedule(call.join.leaveAt, call.readyAt);
+    const schedule = leaveSchedule(call.join.endsAt, call.readyAt);
     if (!schedule) return undefined;
     const timers: ReturnType<typeof setTimeout>[] = [];
     if (schedule.warnInMs > 0) timers.push(setTimeout(() => setEndsSoon(true), clampTimer(schedule.warnInMs)));
@@ -222,10 +244,12 @@ export function CallRuntime({ call }: { call: ActiveCall }) {
         selfAvatarUrl={selfAvatarUrl}
         serviceTitle={call.join.serviceTitle || t('mentoringSessionTitle')}
         hours={formatHours(call.join.startsAt, call.join.endsAt, localeTag(language))}
+        startClock={formatClock(call.join.startsAt, localeTag(language))}
         startsAt={call.join.startsAt}
         endsAt={call.join.endsAt}
         reconnecting={reconnecting}
         endsSoon={endsSoon}
+        beforeStart={beforeStart}
         deviceError={deviceError}
         inApp={typeof navigator !== 'undefined' && isInAppBrowser(navigator.userAgent)}
         audioBlocked={audio.blocked}

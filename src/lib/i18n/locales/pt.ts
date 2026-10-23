@@ -5155,7 +5155,16 @@ const pt: Record<string, string> = {
   "specialistStepIdentity": "Identidade",
   "specialistSection": "Especialista",
   "professionalData": "Dados profissionais",
-  "hubMyPageEditDesc": "Categorias, país, morada e contactos profissionais."
+  "hubMyPageEditDesc": "Categorias, país, morada e contactos profissionais.",
+  "sessionCountdownTitle": "A sua sessão começa em",
+  "sessionStarted": "A sua sessão começou",
+  "sessionWith": "com {name}",
+  "sessionEnter": "Entrar",
+  "sessionFold": "Recolher",
+  "sessionFallbackTitle": "Sessão",
+  "sessionStartsAt": "Começa às {time}",
+  "sessionEndsAt": "Termina às {time}",
+  "sessionChatOpensAt": "O chat da sessão abre às {time}"
 };
 
 export default pt;

@@ -168,6 +168,10 @@ echo "applying 20261017150000_services_listing_requires_schedule.sql"
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261017150000_services_listing_requires_schedule.sql" >/dev/null
 echo "applying 20261017160000_mentoring_never_stranded.sql"
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261017160000_mentoring_never_stranded.sql" >/dev/null
+# session_pulse() reads three tables this database has no other shim for (session_chat_local_shim.sql is the chat suite's).
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/session_pulse_local_shim.sql" >/dev/null
+echo "applying 20261022150000_session_pulse_next_session.sql"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261022150000_session_pulse_next_session.sql" >/dev/null
 # The specialist profile release (one person = one profile), in production's order, before the suites
 # that create pages: from here a page is created by specialist_register, its identity is its owner's
 # profile, and a follow is a companion relation mirrored into business_followers.
@@ -183,4 +187,5 @@ run_suite search_directory_text.sql "ALL SEARCH DIRECTORY TEXT TESTS PASSED"
 run_suite mentoring_sessions.sql "ALL MENTORING SESSIONS TESTS PASSED"
 run_suite scheduling_v2.sql "ALL SCHEDULING V2 TESTS PASSED"
 run_suite scheduling_v2_notifications.sql "ALL SCHEDULING V2 NOTIFICATION TESTS PASSED"
+run_suite session_pulse_next_session.sql "ALL SESSION PULSE NEXT SESSION TESTS PASSED"
 run_suite specialist_profile_identity.sql "ALL SPECIALIST PROFILE IDENTITY TESTS PASSED"
