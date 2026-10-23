@@ -4,7 +4,7 @@ import {
   sessionPulseEntryTtl,
 } from './pulse';
 import {
-  isSessionPulseFlags, sessionPulseTtlSeconds, writeSessionPulseDue,
+  isNextSession, isSessionPulseFlags, nextSessionTtlCap, pulseFlagsOf, sessionPulseTtlSeconds, writeSessionPulseDue,
 } from '../cache/sessionPulse';
 import { cacheKeys } from '../cache/keys';
 import { TTL } from '../cache/ttl';
@@ -424,5 +424,68 @@ describe('scheduled notifications cap the entry', () => {
     expect(isSessionPulseFlags(null)).toBe(false);
     expect(isSessionPulseFlags({ ...FLAGS, x: false })).toBe(false);
     expect(isSessionPulseFlags({ ...FLAGS, unread_messages: 1 })).toBe(false);
+  });
+});
+
+/** session_pulse().next_session (migration 20261022150000): the countdown's times, riding on the pulse. */
+describe('the next session', () => {
+  const NEXT = {
+    booking_id: 'c4b8d6f2-4444-4c33-8777-123412341234', starts_at: '2026-10-09T12:30:00+00:00', ends_at: '2026-10-09T13:00:00+00:00',
+    mode: 'video', role: 'client', business_id: 'd5c9e7a3-5555-4d44-8666-432143214321', counterpart_id: OTHER,
+    counterpart_name: 'Ana', service_title: 'Consulta de visto',
+  } as const;
+
+  it('is the one key allowed beside the flags; a malformed one is still a pulse', () => {
+    expect(isSessionPulseFlags({ ...FLAGS, next_session: NEXT })).toBe(true);
+    expect(isSessionPulseFlags({ ...FLAGS, next_session: null })).toBe(true);
+    expect(isSessionPulseFlags({ ...FLAGS, next_session: 'soon' })).toBe(true);
+    expect(isSessionPulseFlags({ ...FLAGS, next_session: NEXT, x: 1 })).toBe(false);
+    expect(isSessionPulseFlags({ next_session: NEXT, unread_messages: true, unread_notifications: false })).toBe(false);
+  });
+
+  it('isNextSession: every field present and well formed, or it is not one', () => {
+    expect(isNextSession(NEXT)).toBe(true);
+    expect(isNextSession({ ...NEXT, counterpart_name: null, service_title: null })).toBe(true);
+    for (const broken of [
+      { ...NEXT, booking_id: 'x' }, { ...NEXT, counterpart_id: undefined }, { ...NEXT, starts_at: 'soon' },
+      { ...NEXT, ends_at: 'x'.repeat(41) }, { ...NEXT, mode: 'audio' }, { ...NEXT, role: 'owner' },
+      { ...NEXT, service_title: 'x'.repeat(201) }, { ...NEXT, counterpart_name: 7 }, null, [NEXT], 'NEXT',
+    ]) expect(isNextSession(broken)).toBe(false);
+  });
+
+  it('passed on field by field when whole, and absent when the database did not send it', () => {
+    const wire = { ...NEXT, extra: 'x' };
+    expect(pulseFlagsOf({ ...FLAGS, next_session: wire })).toEqual({ ...FLAGS, next_session: NEXT });
+    expect(pulseFlagsOf({ ...FLAGS, next_session: null })).toEqual({ ...FLAGS, next_session: null });
+    expect(Object.keys(pulseFlagsOf(FLAGS)).sort()).toEqual(['pending_compliance', 'unread_messages', 'unread_notifications']);
+  });
+
+  it('served from a miss and from the cache alike, and the entry never outlives the session it announces', async () => {
+    const kv = fakeKv();
+    const answer = { ...QUIET, next_session: NEXT };
+    const { calls, fetchMock } = fakeSupabase(() => Response.json(answer));
+    vi.stubGlobal('fetch', fetchMock);
+    const miss = await handleSessionPulse(get(), makeEnv(kv), deps());
+    expect(await miss.json()).toEqual(answer);
+    const hit = await handleSessionPulse(get(), makeEnv(kv), deps());
+    expect(hit.headers.get('X-Pulse-Cache')).toBe('hit');
+    expect(await hit.json()).toEqual(answer);
+    expect(calls).toHaveLength(1);
+    // The session ends an hour after NOW, past the ten-minute safety TTL: that one still rules.
+    expect(sessionPulseEntryTtl(answer, NOW, null, 10)).toBe(TTL.SESSION_PULSE);
+    // One that ends in 90 s caps the entry at 90 s; one already over caps nothing.
+    const soon = { ...answer, next_session: { ...NEXT, ends_at: new Date(NOW + 90_000).toISOString() } };
+    expect(sessionPulseEntryTtl(soon, NOW, null, 10)).toBe(90);
+    expect(nextSessionTtlCap({ ...answer, next_session: { ...NEXT, ends_at: new Date(NOW - 1).toISOString() } }, NOW)).toBeNull();
+    expect(nextSessionTtlCap(QUIET, NOW)).toBeNull();
+  });
+
+  it('a malformed one from the database is dropped, the flags still served', async () => {
+    const kv = fakeKv();
+    vi.stubGlobal('fetch', fakeSupabase(() => Response.json({ ...FLAGS, next_session: { ...NEXT, booking_id: '1; drop' } })).fetchMock);
+    const res = await handleSessionPulse(get(), makeEnv(kv), deps());
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ...FLAGS, next_session: null });
+    expect(cachedFlags(kv, USER)).toEqual({ ...FLAGS, next_session: null });
   });
 });

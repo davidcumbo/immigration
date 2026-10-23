@@ -172,6 +172,8 @@
 .imsg-headname[data-link='true'] { cursor: pointer; }
 
 .imsg-messages { flex: 1; min-height: 0; overflow-y: auto; padding: calc(env(safe-area-inset-top) + 118px) 16px 16px; scrollbar-width: none; }
+/* A session's chat carries its clock under the name (SessionChatStrip: 8px + 28px). */
+.imsg-chat[data-session='true'] .imsg-messages { padding-top: calc(env(safe-area-inset-top) + 154px); }
 .imsg-messages::-webkit-scrollbar { display: none; }
 .imsg-sep { text-align: center; font-size: 11px; line-height: 14px; font-weight: 600; color: var(--imsg-sub); margin: 22px 0 12px; }
 

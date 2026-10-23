@@ -23,6 +23,9 @@
  * missing or broken → 503; the database answer not EXACTLY three booleans (`callUserRpc` resolves
  * on a non-2xx and turns an unparseable body into `{}`) → 503. On every one of these the browser
  * asks `session_pulse()` directly, as it did before this route existed (src/lib/sessionPulseFetch.ts).
+ * The one key allowed beside the flags is `next_session` (migration 20261022150000), the caller's
+ * next booked session for the countdown: passed on when well formed, dropped (null) when not —
+ * never a reason to fail the flags.
  *
  * AUTHENTICATION (SESSION_PULSE_AUTH, an owner decision — docs/runbooks/session-pulse.md):
  *   "platform" (default) the platform's ordinary getUserId; AUTH_REMOTE_CHECK applies. In "always"
@@ -40,7 +43,8 @@
  * scheduled notification's due time; two minutes when it says "unread messages: yes" (reading a
  * message is the one flip nothing announces, TTL.SESSION_PULSE_UNREAD_MESSAGES); and only
  * TTL.SESSION_PULSE_SETTLE when the database read took longer than SESSION_PULSE_SLOW_READ_MS,
- * because a slow answer may predate a write whose invalidation already ran (the drop waits 2 s).
+ * because a slow answer may predate a write whose invalidation already ran (the drop waits 2 s);
+ * and never past the end of the next session it announces (nextSessionTtlCap).
  */
 
 import { inRollout, parseRolloutPercent } from '../platform/rollout';
@@ -48,7 +52,7 @@ import { callUserRpc, type SupabaseRpcEnv } from '../supabaseRpc';
 import type { RedisEnv } from '../cache/redis';
 import { TTL } from '../cache/ttl';
 import {
-  isSessionPulseFlags, pulseFlagsOf, readCachedSessionPulse, readSessionPulseDue, sessionPulseTtlSeconds,
+  isSessionPulseFlags, nextSessionTtlCap, pulseFlagsOf, readCachedSessionPulse, readSessionPulseDue, sessionPulseTtlSeconds,
   writeCachedSessionPulse, type SessionPulseFlags,
 } from '../cache/sessionPulse';
 
@@ -104,6 +108,9 @@ export function sessionPulseEntryTtl(
   let ttl = sessionPulseTtlSeconds(nowMs, due);
   if (flags.unread_messages) ttl = Math.min(ttl, TTL.SESSION_PULSE_UNREAD_MESSAGES);
   if (readMs > SESSION_PULSE_SLOW_READ_MS) ttl = Math.min(ttl, TTL.SESSION_PULSE_SETTLE);
+  // Never past the end of the session the answer announces: the one after it is read at once.
+  const sessionCap = nextSessionTtlCap(flags, nowMs);
+  if (sessionCap !== null) ttl = Math.min(ttl, sessionCap);
   return ttl;
 }
 

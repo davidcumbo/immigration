@@ -42,16 +42,25 @@
  *   before the change must not be allowed to undo it.
  */
 
+import { sameNextSession, type NextSession } from './nextSession';
+
 export interface SessionPulse {
   unreadMessages: boolean;
   unreadNotifications: boolean;
   pendingCompliance: boolean;
+  /**
+   * The next booked session, as the customer or the specialist, within the next day (lib/nextSession.ts):
+   * the countdown five minutes before it. Null when there is none — or from a database or Worker
+   * that does not send it yet.
+   */
+  nextSession: NextSession | null;
 }
 
 export const EMPTY_SESSION_PULSE: SessionPulse = Object.freeze({
   unreadMessages: false,
   unreadNotifications: false,
   pendingCompliance: false,
+  nextSession: null,
 });
 
 export const SESSION_PULSE_TIMING = Object.freeze({
@@ -111,7 +120,8 @@ export interface SessionPulseStore {
 function sameFlags(a: SessionPulse, b: SessionPulse): boolean {
   return a.unreadMessages === b.unreadMessages
     && a.unreadNotifications === b.unreadNotifications
-    && a.pendingCompliance === b.pendingCompliance;
+    && a.pendingCompliance === b.pendingCompliance
+    && sameNextSession(a.nextSession, b.nextSession);
 }
 
 export function createSessionPulseStore(
@@ -147,6 +157,8 @@ export function createSessionPulseStore(
       unreadMessages: next.unreadMessages,
       unreadNotifications: next.unreadNotifications,
       pendingCompliance: next.pendingCompliance,
+      // The same object while the session is the same, so a reader of it alone re-renders only when it changes.
+      nextSession: sameNextSession(state.nextSession, next.nextSession) ? state.nextSession : next.nextSession,
     });
     listeners.forEach((listener) => listener());
   }

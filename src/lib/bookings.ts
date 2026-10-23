@@ -15,6 +15,7 @@ import { sharedSchedulingErrorKey, parseServicePublic, type ServicePublic } from
 import { rpcRefusal } from './rpcFallback';
 import { hubQueryKeys } from './professionalHub';
 import { queryKeys } from './queryKeys';
+import { refreshSessionPulse } from './sessionPulse';
 import { viewerTimeZone } from './bookingTime';
 import {
   isWireInstant,
@@ -382,8 +383,14 @@ export function bookingErrorMessageKey(error: unknown): string {
  * Brings every mounted view of the schedule up to date after a write. Only the queries on screen
  * refetch (TanStack's default), so a write costs the reads it actually needs. There are no
  * optimistic writes: the server's status and `can` are the only truth.
+ *
+ * The writer's next session (the countdown, lib/nextSession.ts) is read again too, past the edge
+ * cache: the other side's cached pulse is dropped when its notification is written, but nothing
+ * notifies the writer — a session approved or booked minutes before its start would otherwise
+ * reach the writer's screen only when that cache ran out.
  */
 export async function invalidateScheduling(queryClient: QueryClient, viewerId: string): Promise<void> {
+  void refreshSessionPulse({ force: true, fresh: true });
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: queryKeys.bookings.all }),
     queryClient.invalidateQueries({ queryKey: hubQueryKeys.root }),

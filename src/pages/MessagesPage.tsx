@@ -86,6 +86,8 @@ import { pairRowFromEvent } from '../lib/chatHub/rows';
 import type { ChatMessageEvent } from '../lib/chatHub/protocol';
 import { fetchSupportContactId } from '../lib/supportContact';
 import { fetchInboxSummary } from '../lib/inboxSummaryClient';
+import { chatSessionOpen, SessionChatGate, SessionChatStrip, useChatSession } from '../components/mentoring/session/SessionChat';
+import { useSessionPhase } from '../components/mentoring/session/useSessionPhase';
 
 /**
  * Makes each inbox channel's name unique. supabase-js hands back the EXISTING channel when
@@ -473,6 +475,15 @@ export function MessagesPage({
   const bookings = appointments.data?.pages.flatMap((page) => page.items) ?? [];
   const loadingBookings = appointments.isPending && appointments.fetchStatus !== 'idle';
 
+  // A session that is not video runs in this chat (components/mentoring/session/SessionChat.tsx):
+  // opened from the countdown with ?session=<booking>, the conversation shows the session's clock,
+  // and the message box waits for the start and closes at the end.
+  const chatSession = useChatSession(
+    searchParams.get('session')?.toLowerCase() ?? null,
+    selectedConv?.type === 'user' ? selectedConv.id : null,
+  );
+  const chatSessionPhase = useSessionPhase(chatSession);
+
   // "Pay" button (§17): only shown on the support conversation, and only when
   // an admin has activated payment assistance server-side for this user. The
   // backend (payment_assistance_sessions RLS + fin_create_payment_claim) is
@@ -799,6 +810,20 @@ export function MessagesPage({
   // long after the render that created them.
   const latestFetchConversations = useRef(fetchConversations);
   latestFetchConversations.current = fetchConversations;
+
+  // The conversation the address names. The first load reads it (init, above); a link followed
+  // while this page is already open — the session countdown's "Entrar", for one — changes it
+  // afterwards, and is applied here: that conversation opens, or the list is read again to find it.
+  const requestedId = searchParams.get('id');
+  const appliedRequestRef = useRef(requestedId);
+  useEffect(() => {
+    if (requestedId === appliedRequestRef.current) return;
+    appliedRequestRef.current = requestedId;
+    if (!user || !requestedId || selectedConvRef.current?.id === requestedId) return;
+    const known = conversationsRef.current.find((item) => item.id === requestedId);
+    if (known) setSelectedConv(known);
+    else void latestFetchConversations.current(user.id, adminId, false);
+  }, [requestedId, user, adminId]);
 
   /**
    * Marks everything this contact sent the viewer as read — at most once at a time per
@@ -1484,6 +1509,7 @@ export function MessagesPage({
                animate={{ opacity: 1, x: 0 }}
                exit={{ opacity: 0, x: -20 }}
                className="imsg-chat flex-1 overflow-hidden text-left"
+               data-session={chatSession ? 'true' : undefined}
             >
                {/* Header — no bar. As in Messages: a glass back circle, the contact's avatar
                   centred with the name in a glass capsule beneath it, and the conversation's own
@@ -1524,6 +1550,7 @@ export function MessagesPage({
                   <span>{selectedConv.name}</span>
                   <ChevronRight strokeWidth={2.8} />
                 </div>
+                {chatSession && chatSessionPhase && <SessionChatStrip session={chatSession} phase={chatSessionPhase} />}
 
                 <div className="imsg-headside imsg-headside--right">
                   {selectedConv.type === 'admin' && paymentAssistanceActive && (
@@ -1766,6 +1793,8 @@ export function MessagesPage({
                     <Ban size={14} className="shrink-0" />
                     {t('recMessagingBlocked') || 'Não é possível enviar mensagens nesta conversa.'}
                   </div>
+                ) : chatSession && chatSessionPhase && !chatSessionOpen(chatSessionPhase) ? (
+                  <SessionChatGate session={chatSession} phase={chatSessionPhase} />
                 ) : (
                 <>
                 <AnimatePresence>

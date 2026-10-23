@@ -5404,7 +5404,16 @@ const pt: Record<string, string> = {
   "relocSpecialistKind_visa": "Vistos e imigração",
   "relocSpecialistKind_banking": "Banca e finanças",
   "adminVideoProviderAuthError": "O fornecedor de vídeo recusa as credenciais da plataforma desde {date}. Nenhuma sessão pode ser preparada até ser corrigido.",
-  "adminVideoProviderConfigError": "O fornecedor de vídeo recusa a configuração da plataforma (aplicação ou presets) desde {date}. Nenhuma sessão pode ser preparada até ser corrigido."
+  "adminVideoProviderConfigError": "O fornecedor de vídeo recusa a configuração da plataforma (aplicação ou presets) desde {date}. Nenhuma sessão pode ser preparada até ser corrigido.",
+  "sessionCountdownTitle": "A sua sessão começa em",
+  "sessionStarted": "A sua sessão começou",
+  "sessionWith": "com {name}",
+  "sessionEnter": "Entrar",
+  "sessionFold": "Recolher",
+  "sessionFallbackTitle": "Sessão",
+  "sessionStartsAt": "Começa às {time}",
+  "sessionEndsAt": "Termina às {time}",
+  "sessionChatOpensAt": "O chat da sessão abre às {time}"
 };
 
 export default pt;

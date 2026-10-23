@@ -9,6 +9,18 @@ import { createSessionAccountLoader, parseSessionBootstrap } from './sessionAcco
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
 
+/** session_pulse().next_session as the database sends it (migration 20261022150000). */
+const NEXT_RAW = {
+  booking_id: '33333333-3333-4333-8333-333333333333', starts_at: '2026-10-22T15:00:00+00:00', ends_at: '2026-10-22T15:30:00+00:00',
+  mode: 'video', role: 'mentor', business_id: '44444444-4444-4444-8444-444444444444', counterpart_id: B,
+  counterpart_name: 'Ana', service_title: 'Consulta de visto',
+};
+const NEXT = {
+  bookingId: '33333333-3333-4333-8333-333333333333', startsAt: '2026-10-22T15:00:00.000Z', endsAt: '2026-10-22T15:30:00.000Z',
+  mode: 'video', role: 'mentor', businessId: '44444444-4444-4444-8444-444444444444', counterpartId: B,
+  counterpartName: 'Ana', serviceTitle: 'Consulta de visto',
+};
+
 describe('isMissingRpc', () => {
   it('recognises PostgREST and Postgres saying the function does not exist', () => {
     expect(isMissingRpc({ code: 'PGRST202', message: 'Could not find the function' })).toBe(true);
@@ -27,7 +39,7 @@ describe('isMissingRpc', () => {
 describe('parseSessionPulse', () => {
   it('lights a flag only for a literal true', () => {
     expect(parseSessionPulse({ unread_messages: true, unread_notifications: 'true', pending_compliance: 1 }))
-      .toEqual({ unreadMessages: true, unreadNotifications: false, pendingCompliance: false });
+      .toEqual({ unreadMessages: true, unreadNotifications: false, pendingCompliance: false, nextSession: null });
   });
 
   it('refuses a payload that is not the expected object, rather than switching every badge off', () => {
@@ -35,20 +47,26 @@ describe('parseSessionPulse', () => {
     expect(() => parseSessionPulse([])).toThrow();
     expect(() => parseSessionPulse('ok')).toThrow();
   });
+
+  it('reads the next session when it is whole; a broken one is no countdown, never a failed pulse', () => {
+    expect(parseSessionPulse({ unread_messages: false, next_session: NEXT_RAW }).nextSession).toEqual(NEXT);
+    expect(parseSessionPulse({ unread_messages: true, next_session: { ...NEXT_RAW, mode: 'audio' } }))
+      .toEqual({ unreadMessages: true, unreadNotifications: false, pendingCompliance: false, nextSession: null });
+  });
 });
 
 describe('createSessionPulseFetcher', () => {
   it('uses the RPC when it answers', async () => {
     const rpc = vi.fn(async () => ({ data: { unread_messages: true, unread_notifications: false, pending_compliance: false }, error: null }));
-    const direct = vi.fn(async () => ({ unreadMessages: false, unreadNotifications: false, pendingCompliance: false }));
+    const direct = vi.fn(async () => ({ unreadMessages: false, unreadNotifications: false, pendingCompliance: false, nextSession: null }));
     const fetch = createSessionPulseFetcher({ rpc, direct });
-    expect(await fetch(A)).toEqual({ unreadMessages: true, unreadNotifications: false, pendingCompliance: false });
+    expect(await fetch(A)).toEqual({ unreadMessages: true, unreadNotifications: false, pendingCompliance: false, nextSession: null });
     expect(direct).not.toHaveBeenCalled();
   });
 
   it('falls back to the table reads when the function is not deployed — and remembers that', async () => {
     const rpc = vi.fn(async () => ({ data: null, error: { code: 'PGRST202', message: 'Could not find the function' } }));
-    const answer = { unreadMessages: false, unreadNotifications: true, pendingCompliance: false };
+    const answer = { unreadMessages: false, unreadNotifications: true, pendingCompliance: false, nextSession: null };
     const direct = vi.fn(async () => answer);
     const fetch = createSessionPulseFetcher({ rpc, direct });
     expect(await fetch(A)).toEqual(answer);
@@ -60,7 +78,7 @@ describe('createSessionPulseFetcher', () => {
 
   it('does NOT fall back on an ordinary failure: a struggling database is not asked three more times', async () => {
     const rpc = vi.fn(async () => ({ data: null, error: { code: '57014', message: 'statement timeout' } }));
-    const direct = vi.fn(async () => ({ unreadMessages: false, unreadNotifications: false, pendingCompliance: false }));
+    const direct = vi.fn(async () => ({ unreadMessages: false, unreadNotifications: false, pendingCompliance: false, nextSession: null }));
     const fetch = createSessionPulseFetcher({ rpc, direct });
     await expect(fetch(A)).rejects.toThrow('statement timeout');
     expect(direct).not.toHaveBeenCalled();
@@ -78,7 +96,7 @@ describe('parseSessionBootstrap', () => {
     expect(parseSessionBootstrap(payload, A)).toEqual({
       profile: payload.profile,
       worker: { permissions: ['messages', 'users'] },
-      pulse: { unreadMessages: false, unreadNotifications: true, pendingCompliance: false },
+      pulse: { unreadMessages: false, unreadNotifications: true, pendingCompliance: false, nextSession: null },
     });
   });
 
@@ -118,7 +136,7 @@ describe('createSessionAccountLoader', () => {
     const load = createSessionAccountLoader({ rpc, profile, worker });
     const account = await load(A);
     expect(account.profile).toEqual(rpcPayload.profile);
-    expect(account.pulse).toEqual({ unreadMessages: true, unreadNotifications: false, pendingCompliance: false });
+    expect(account.pulse).toEqual({ unreadMessages: true, unreadNotifications: false, pendingCompliance: false, nextSession: null });
     expect(profile).not.toHaveBeenCalled();
     expect(worker).not.toHaveBeenCalled();
   });
@@ -151,8 +169,8 @@ describe('createSessionAccountLoader', () => {
  */
 describe('the edge in front of the RPC', () => {
   const FLAGS = { unread_messages: true, unread_notifications: false, pending_compliance: true };
-  const PULSE = { unreadMessages: true, unreadNotifications: false, pendingCompliance: true };
-  const RPC_PULSE = { unreadMessages: false, unreadNotifications: true, pendingCompliance: false };
+  const PULSE = { unreadMessages: true, unreadNotifications: false, pendingCompliance: true, nextSession: null };
+  const RPC_PULSE = { unreadMessages: false, unreadNotifications: true, pendingCompliance: false, nextSession: null };
   const rpcAnswer = () => vi.fn(async () => ({ data: { unread_messages: false, unread_notifications: true, pending_compliance: false }, error: null }));
   const noDirect = () => vi.fn(async (): Promise<typeof PULSE> => { throw new Error('the table reads must not run'); });
 
@@ -209,6 +227,14 @@ describe('the edge in front of the RPC', () => {
       expect(parseEdgeSessionPulse({ unread_messages: true })).toBeNull();
       expect(parseEdgeSessionPulse(null)).toBeNull();
       expect(parseEdgeSessionPulse([FLAGS])).toBeNull();
+    });
+
+    it('the edge may add the next session, and only that: a broken one costs the countdown, not the badges', () => {
+      expect(parseEdgeSessionPulse({ ...FLAGS, next_session: null })).toEqual(PULSE);
+      expect(parseEdgeSessionPulse({ ...FLAGS, next_session: NEXT_RAW })).toEqual({ ...PULSE, nextSession: NEXT });
+      expect(parseEdgeSessionPulse({ ...FLAGS, next_session: 'soon' })).toEqual(PULSE);
+      expect(parseEdgeSessionPulse({ ...FLAGS, next_session: null, admin: true })).toBeNull();
+      expect(parseEdgeSessionPulse({ next_session: NEXT_RAW, unread_messages: true, unread_notifications: false })).toBeNull();
     });
   });
 

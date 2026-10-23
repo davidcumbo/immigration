@@ -6,6 +6,7 @@ import {
   type SessionPulse,
   type SessionPulseEnvironment,
 } from './sessionPulseStore';
+import type { NextSession } from './nextSession';
 
 /**
  * The session pulse is the only thing a signed-in tab asks the server routinely, and it
@@ -16,7 +17,7 @@ import {
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
 
-const LIT: SessionPulse = { unreadMessages: true, unreadNotifications: false, pendingCompliance: false };
+const LIT: SessionPulse = { unreadMessages: true, unreadNotifications: false, pendingCompliance: false, nextSession: null };
 
 interface Harness {
   env: SessionPulseEnvironment;
@@ -334,6 +335,46 @@ describe('what the flags mean', () => {
     expect(store.getState()).not.toBe(first);
     expect(store.getState().pendingCompliance).toBe(true);
   });
+
+  it('the next session: the same one in a new pulse changes nothing, a badge keeps its object, a new time replaces it', async () => {
+    const session: NextSession = {
+      bookingId: '33333333-3333-4333-8333-333333333333', startsAt: '2026-10-22T15:00:00.000Z', endsAt: '2026-10-22T15:30:00.000Z',
+      mode: 'standard', role: 'client', businessId: '44444444-4444-4444-8444-444444444444', counterpartId: B,
+      counterpartName: 'Ana', serviceTitle: 'Consulta de visto',
+    };
+    const h = harness();
+    const f = fetcher([
+      { ...LIT, nextSession: session },
+      { ...LIT, nextSession: { ...session } },
+      { ...LIT, unreadMessages: false, nextSession: { ...session } },
+      { ...LIT, unreadMessages: false, nextSession: { ...session, startsAt: '2026-10-22T15:15:00.000Z' } },
+    ]);
+    const store = createSessionPulseStore(f.fetchPulse, h.env);
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.start(A);
+    h.advance(SESSION_PULSE_TIMING.intervalMs);
+    await flush();
+    const first = store.getState();
+    expect(first.nextSession).toEqual(session);
+    const notifications = listener.mock.calls.length;
+    h.advance(SESSION_PULSE_TIMING.intervalMs);
+    await flush();
+    expect(store.getState()).toBe(first);
+    expect(listener.mock.calls.length).toBe(notifications);
+    h.advance(SESSION_PULSE_TIMING.intervalMs);
+    await flush();
+    expect(store.getState()).not.toBe(first);
+    expect(store.getState().nextSession).toBe(first.nextSession);
+    h.advance(SESSION_PULSE_TIMING.intervalMs);
+    await flush();
+    expect(store.getState().nextSession).not.toBe(first.nextSession);
+    expect(store.getState().nextSession?.startsAt).toBe('2026-10-22T15:15:00.000Z');
+    // A badge this tab learned first-hand leaves the session as it is.
+    const before = store.getState().nextSession;
+    store.patch({ unreadNotifications: true });
+    expect(store.getState().nextSession).toBe(before);
+  });
 });
 
 describe('accounts', () => {
@@ -347,7 +388,7 @@ describe('accounts', () => {
     const stale = store.refresh({ force: true });
     store.start(B);
     expect(store.getState()).toEqual(EMPTY_SESSION_PULSE);
-    f.pending[0].resolve({ unreadMessages: true, unreadNotifications: true, pendingCompliance: true });
+    f.pending[0].resolve({ unreadMessages: true, unreadNotifications: true, pendingCompliance: true, nextSession: null });
     await stale;
     // ...is dropped, not painted over B.
     expect(store.getState()).toEqual(EMPTY_SESSION_PULSE);
