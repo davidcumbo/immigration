@@ -99,7 +99,8 @@ select pg_temp.expect_error(format('insert into public.business_profiles (owner_
   'business_profiles_one_per_owner|duplicate key');
 select pg_temp.act('O4');
 insert into public.business_profiles (owner_id, business_name, status, is_verified) values (pg_temp.id('O4'), 'Nova', 'pending', true);
-select pg_temp.check((select not is_verified from public.business_profiles where business_name = 'Nova'), 'a new page is born without the badge');
+-- Found by its owner: since 20261023100000 a page written with a session carries the owner's name, whatever was sent.
+select pg_temp.check((select not is_verified from public.business_profiles where owner_id = pg_temp.id('O4')), 'a new page is born without the badge');
 reset role;
 select pg_temp.act('AD'); set local role authenticated;
 select pg_temp.expect_error(format('update public.business_profiles set is_verified = true where id = %L', pg_temp.id('P')),

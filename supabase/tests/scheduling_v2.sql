@@ -1508,22 +1508,28 @@ select pg_temp.check((select (i.item->'can'->>'message')::boolean
                         from public.booking_items(array[pg_temp.id('F_OK')], pg_temp.id('OW'), 'specialist') i),
   'any other customer can be messaged');
 
--- Pages: created and edited only by their owner (no page with someone else as its owner).
+-- Pages: created only through specialist_register, for the caller; a direct UPDATE is an administrator's
+-- (20261023100000). A page whose id is the caller's own id was never theirs to edit.
+select pg_temp.act_none();
 alter table public.business_profiles enable row level security;
 grant select, insert, update on public.business_profiles to authenticated;
 create policy t_bp_select on public.business_profiles for select using (true);
 insert into public.business_profiles (id, owner_id, name, status) values (pg_temp.id('SEC_M'), pg_temp.id('SEC_V'), 'Página antiga', 'active');
+-- Registering needs a photo on the profile (decision 8 of 2026-10-22); the fixture member has a name.
+update public.profiles set avatar_url = '/media/avatars/sec-x.png' where id = pg_temp.id('SEC_X');
 select pg_temp.act('SEC_X'); set local role authenticated;
 select pg_temp.expect_state(format($q$insert into public.business_profiles (id, owner_id, name) values (%L, %L, 'Página alheia')$q$,
   pg_temp.id('SEC_X'), pg_temp.id('SEC_C')), '42501');
-insert into public.business_profiles (owner_id, name) values (pg_temp.id('SEC_X'), 'Página própria');
+select pg_temp.expect_state(format($q$insert into public.business_profiles (owner_id, name) values (%L, 'Página própria')$q$, pg_temp.id('SEC_X')), '42501');
+select public.specialist_register(array['lawyer'], (select id from public.continents where name = 'Europa'), '00000000-0000-0000-0000-00000000c0a1', null, null, null);
 reset role;
 select pg_temp.act('SEC_M'); set local role authenticated;
 update public.business_profiles set name = 'Tomada' where id = pg_temp.id('SEC_M');
 reset role;
 select pg_temp.check((select name = 'Página antiga' from public.business_profiles where id = pg_temp.id('SEC_M')),
   'a page whose id is the caller''s own id is not theirs to edit');
-select pg_temp.check(exists (select 1 from public.business_profiles where owner_id = pg_temp.id('SEC_X')), 'a member creates their own page');
+select pg_temp.check(exists (select 1 from public.business_profiles where owner_id = pg_temp.id('SEC_X') and status = 'pending'),
+  'a member creates their own page through specialist_register, pending');
 drop policy t_bp_select on public.business_profiles;
 alter table public.business_profiles disable row level security;
 

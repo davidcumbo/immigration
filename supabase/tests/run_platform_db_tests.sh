@@ -99,6 +99,15 @@ for fn in hub_overview hub_clients hub_client_detail hub_finance_summary hub_ana
 done
 extract 20261004220000_himmih_business_talent_retire_legacy_jobs.sql '^CREATE OR REPLACE FUNCTION public.search_hydrate_v1(' '^\$function\$;'
 extract 20260901133000_cached_shared_read_rpcs.sql '^create or replace function public.get_cached_business_suggestions(' '^\$function\$;'
+# The follow relation the specialist profile release unifies (20261023101000), the accompany RPCs
+# the client follows a specialist with, and the limiter its RPCs count through, verbatim from their
+# migrations; specialist_local_shim.sql declares the placeholders with their privileges.
+extract 20260726000004_business_followers.sql '^CREATE OR REPLACE FUNCTION public.sync_business_followers_count()' '^\$fn\$;'
+extract 20260908090000_accompany_system.sql '^CREATE OR REPLACE FUNCTION public.sync_user_follows_count()' '^\$fn\$;'
+for fn in notify_new_follow follow_user unfollow_user block_user; do
+  extract 20260908090000_accompany_system.sql "^CREATE OR REPLACE FUNCTION public.$fn(" '^\$function\$;'
+done
+extract 20260905220000_recommendations_core.sql '^CREATE OR REPLACE FUNCTION public.rec_rate_limit(' '^\$function\$;'
 
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/ads_local_shim.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/platform_local_shim.sql" >/dev/null
@@ -106,6 +115,7 @@ extract 20260901133000_cached_shared_read_rpcs.sql '^create or replace function 
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/geo_local_shim.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/group_local_shim.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/posts_local_shim.sql" >/dev/null
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/specialist_local_shim.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$WORK/rate_limit.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$WORK/real_functions.sql" >/dev/null
 for migration in "${MIGRATIONS[@]}"; do
@@ -158,9 +168,19 @@ echo "applying 20261017150000_services_listing_requires_schedule.sql"
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261017150000_services_listing_requires_schedule.sql" >/dev/null
 echo "applying 20261017160000_mentoring_never_stranded.sql"
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261017160000_mentoring_never_stranded.sql" >/dev/null
+# The specialist profile release (one person = one profile), in production's order, before the suites
+# that create pages: from here a page is created by specialist_register, its identity is its owner's
+# profile, and a follow is a companion relation mirrored into business_followers.
+echo "applying 20261023100000_specialist_profile_identity.sql"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261023100000_specialist_profile_identity.sql" >/dev/null
+echo "applying 20261023101000_specialist_follow_unification.sql"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261023101000_specialist_follow_unification.sql" >/dev/null
+echo "applying 20261023102000_specialist_public_profile.sql"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261023102000_specialist_public_profile.sql" >/dev/null
 run_suite bookings_integrity.sql "ALL BOOKINGS INTEGRITY TESTS PASSED"
 run_suite specialist_verification.sql "ALL SPECIALIST VERIFICATION TESTS PASSED"
 run_suite search_directory_text.sql "ALL SEARCH DIRECTORY TEXT TESTS PASSED"
 run_suite mentoring_sessions.sql "ALL MENTORING SESSIONS TESTS PASSED"
 run_suite scheduling_v2.sql "ALL SCHEDULING V2 TESTS PASSED"
 run_suite scheduling_v2_notifications.sql "ALL SCHEDULING V2 NOTIFICATION TESTS PASSED"
+run_suite specialist_profile_identity.sql "ALL SPECIALIST PROFILE IDENTITY TESTS PASSED"
