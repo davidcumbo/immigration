@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rankResults, type HydratedResult } from './ranking';
+import { rankResults, withoutSpecialistDuplicates, type HydratedResult } from './ranking';
 import { planQuery } from './planner';
 
 const plan = planQuery('cozinheiro', { aiSearchAvailable: false });
@@ -76,5 +76,30 @@ describe('final ranking', () => {
     // Same score, same type: falls back to id ordering, not insertion order — so page 2
     // can never duplicate or skip a tied row from page 1.
     expect(ranked.map((r) => r.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('one person, one result', () => {
+  // A specialist is projected twice until the page projection is retired: as the profile and
+  // as the page, whose author is the page's owner. The page row is the one kept.
+  const OWNER = '00000000-0000-4000-8000-000000000001';
+  const page = result({ id: 'page-1', type: 'business', title: 'Sandra Vistos', author: { id: OWNER, name: 'Sandra', avatar: null } });
+  const person = result({ id: OWNER, type: 'profile', title: 'Sandra' });
+  const other = result({ id: '00000000-0000-4000-8000-000000000002', type: 'profile', title: 'Rui' });
+
+  it("folds a specialist's profile row into their page row, keeping the page and the order", () => {
+    const kept = withoutSpecialistDuplicates([person, result({ id: 'j-1' }), page, other]);
+    expect(kept.map((r) => r.id)).toEqual(['j-1', 'page-1', other.id]);
+  });
+
+  it('keeps a profile whose page is not in the list, and a page row without an author', () => {
+    const orphanPage = result({ id: 'page-2', type: 'business', author: null });
+    const rows = [person, other, orphanPage];
+    expect(withoutSpecialistDuplicates(rows)).toEqual(rows);
+  });
+
+  it('is the identity on a list with no page rows at all', () => {
+    const rows = [person, other, result({ id: 'j-1' })];
+    expect(withoutSpecialistDuplicates(rows)).toEqual(rows);
   });
 });

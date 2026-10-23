@@ -60,12 +60,24 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
+const OWNER_ID = '11111111-1111-4111-8111-111111111111';
+const PAGE_ID = '55555555-5555-4555-8555-555555555555';
+/**
+ * public_specialist_profile's envelope (supabase/migrations/20261023102000): the person, then
+ * the professional extension of their profile. One profile per person — the page is reached at
+ * /profile/<owner_id>, and the RPC answers for the owner's id or for the legacy page id alike.
+ */
 const SPECIALIST = {
-  id: '11111111-1111-4111-8111-111111111111', name: 'Sandra', business_name: 'Sandra Vistos', category: 'Vistos',
-  categories: ['Vistos'], bio: 'Bio', address: 'Lisboa', logo_url: null, cover_url: null,
-  is_verified: true, reviews_count: 12, followers_count: 40, continent_id: 'c1',
-  country_id: 'p1', public_id: 'EDX-BUS-000001', created_at: '2026-01-01T00:00:00Z',
-  updated_at: '2026-01-02T00:00:00Z',
+  profile: {
+    id: OWNER_ID, full_name: 'Sandra Vistos', avatar_url: null, poster_url: null, poster_background_id: null,
+    bio: 'Bio', profession: null, country: 'Portugal', current_city: 'Lisboa',
+    created_at: '2026-01-01T00:00:00Z', companions_count: 40,
+  },
+  specialist: {
+    id: PAGE_ID, owner_id: OWNER_ID, public_id: 'EDX-BUS-000001', categories: ['Vistos'], category: 'Vistos',
+    address: 'Lisboa', continent_id: 'c1', country_id: 'p1', is_verified: true, status: 'active',
+    has_menu: false, rating: 4.8, reviews: 12,
+  },
 };
 
 const BLOG_POST = {
@@ -75,29 +87,46 @@ const BLOG_POST = {
 };
 
 describe('specialist detail — GET /api/public/specialist', () => {
-  it('serves a logged-out caller with no Authorization header', async () => {
-    stubRpc({ public_business_profile: SPECIALIST });
-    const response = await get('/api/public/specialist?id=11111111-1111-4111-8111-111111111111');
+  it('serves a logged-out caller the { profile, specialist } envelope, with no Authorization header', async () => {
+    stubRpc({ public_specialist_profile: SPECIALIST });
+    const response = await get(`/api/public/specialist?id=${OWNER_ID}`);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual(SPECIALIST);
   });
 
-  it('never returns contact details — email and phone are not in the allowlisted fields', async () => {
-    stubRpc({ public_business_profile: SPECIALIST });
-    const body = await (await get('/api/public/specialist?id=11111111-1111-4111-8111-111111111111')).json() as Record<string, unknown>;
-    expect(body).not.toHaveProperty('email');
-    expect(body).not.toHaveProperty('phone');
-    expect(body).not.toHaveProperty('owner_id');
+  it('asks public_specialist_profile by p_id, for a profile id and for a legacy page id alike', async () => {
+    // An old /specialists/<page> link still resolves: the RPC accepts either id, so the Worker
+    // forwards whichever it was given and never has to know which kind it is.
+    const calls = stubRpc({ public_specialist_profile: SPECIALIST });
+    for (const id of [OWNER_ID, PAGE_ID]) {
+      expect((await get(`/api/public/specialist?id=${id}`)).status).toBe(200);
+    }
+    expect(calls.map((call) => call.url.endsWith('/rpc/public_specialist_profile'))).toEqual([true, true]);
+    expect(calls.map((call) => JSON.parse(call.body))).toEqual([{ p_id: OWNER_ID }, { p_id: PAGE_ID }]);
   });
 
-  it('renders a missing/non-public specialist as 404, not a 500 or an empty 200', async () => {
-    stubRpc({ public_business_profile: null });
-    const response = await get('/api/public/specialist?id=99999999-9999-4999-8999-999999999999');
-    expect(response.status).toBe(404);
+  it('never returns contact details — email and phone are in neither half of the envelope', async () => {
+    stubRpc({ public_specialist_profile: SPECIALIST });
+    const body = await (await get(`/api/public/specialist?id=${OWNER_ID}`)).json() as typeof SPECIALIST;
+    for (const half of [body.profile, body.specialist]) {
+      expect(half).not.toHaveProperty('email');
+      expect(half).not.toHaveProperty('phone');
+    }
+    // The owner is named on purpose: it is the profile id the page lives under, public by construction.
+    expect(body.specialist.owner_id).toBe(body.profile.id);
+  });
+
+  it('renders a pending or missing page as 404 by either id, not a 500 or an empty 200', async () => {
+    // A page still in review answers NULL from the RPC whether it is asked for by the owner's
+    // profile id or by the page id — "pending" and "absent" are the same 404, by design.
+    stubRpc({ public_specialist_profile: null });
+    for (const id of [OWNER_ID, PAGE_ID]) {
+      expect((await get(`/api/public/specialist?id=${id}`)).status).toBe(404);
+    }
   });
 
   it('caps the id length before it reaches Redis or Postgres', async () => {
-    const calls = stubRpc({ public_business_profile: SPECIALIST });
+    const calls = stubRpc({ public_specialist_profile: SPECIALIST });
     const response = await get(`/api/public/specialist?id=${'a'.repeat(500)}`);
     expect(response.status).toBe(404);
     expect(calls).toHaveLength(0);
@@ -107,7 +136,7 @@ describe('specialist detail — GET /api/public/specialist', () => {
     // A uuid-keyed entity cast a junk id in Postgres (22P02) and surfaced as a 500. Because a
     // 500 is not cached, a flood of unique junk ids bypassed the edge tier and hit the database
     // on every request. The id is now rejected as an ordinary 404 before any Redis/Postgres call.
-    const calls = stubRpc({ public_business_profile: SPECIALIST });
+    const calls = stubRpc({ public_specialist_profile: SPECIALIST });
     const response = await get('/api/public/specialist?id=deadbeef-not-a-uuid');
     expect(response.status).toBe(404);
     expect(calls).toHaveLength(0);
@@ -116,7 +145,7 @@ describe('specialist detail — GET /api/public/specialist', () => {
 
   it('answers 405 on a wrong method', async () => {
     const response = await worker.fetch(
-      new Request('https://immitrip.com/api/public/specialist?id=11111111-1111-4111-8111-111111111111', { method: 'POST' }),
+      new Request(`https://immitrip.com/api/public/specialist?id=${OWNER_ID}`, { method: 'POST' }),
       NO_CACHE_ENV, ctx,
     );
     expect(response.status).toBe(405);
@@ -241,6 +270,25 @@ describe('SEO detail caching, keys and Redis behaviour', () => {
     expect(written).toContain(`${CACHE_NAMESPACE_PREFIX}public:job:22222222-2222-4222-8222-222222222222`);
   });
 
+  it('keys the specialist under its own v2 segment, so an envelope the previous RPC cached is never served', async () => {
+    // The old RPC cached a bare business row for ten minutes. The new client reads
+    // { profile, specialist }; a versioned key means it never meets the old shape, and the four
+    // other entities keep the keys they launched with — nothing else is orphaned by the switch.
+    redis.get.mockResolvedValue(null);
+    stubRpc({ public_specialist_profile: SPECIALIST });
+
+    const cachedEnv = { ...NO_CACHE_ENV, UPSTASH_REDIS_REST_URL: 'https://x.upstash.io', UPSTASH_REDIS_REST_TOKEN: 'tok' };
+    await get(`/api/public/specialist?id=${OWNER_ID}`, cachedEnv);
+
+    const written = redis.set.mock.calls.map((call) => call[0]);
+    expect(written).toContain(`${CACHE_NAMESPACE_PREFIX}public:specialist:v2:${OWNER_ID}`);
+    expect(written).not.toContain(`${CACHE_NAMESPACE_PREFIX}public:specialist:${OWNER_ID}`);
+    expect(cacheKeys.publicSeoDetail('specialist', OWNER_ID, 'v2')).toBe(`${CACHE_NAMESPACE_PREFIX}public:specialist:v2:${OWNER_ID}`);
+    for (const entity of ['blog', 'job', 'accommodation', 'event']) {
+      expect(cacheKeys.publicSeoDetail(entity, 'x')).toBe(`${CACHE_NAMESPACE_PREFIX}public:${entity}:x`);
+    }
+  });
+
   it('falls back to Postgres when Redis is down', async () => {
     const cachedEnv = { ...NO_CACHE_ENV, UPSTASH_REDIS_REST_URL: 'https://x.upstash.io', UPSTASH_REDIS_REST_TOKEN: 'tok' };
     redis.get.mockRejectedValue(new Error('down'));
@@ -302,37 +350,47 @@ describe('the public entity map is a closed set', () => {
 });
 
 describe('security validation — allowlisted fields across all five entities', () => {
-  const NEVER_RETURNED = ['owner_id', 'author_id', 'organizer_id', 'email', 'phone', 'contact_email', 'contact_phone'];
+  // Contact details never leave, and neither does a row's owner — except the specialist's,
+  // whose owner IS the public profile the page lives under (/profile/<owner_id>).
+  const NEVER_RETURNED = ['author_id', 'organizer_id', 'email', 'phone', 'contact_email', 'contact_phone'];
+  const NEVER_RETURNED_NOR_OWNER = [...NEVER_RETURNED, 'owner_id'];
 
-  const CASES: Array<{ path: string; rpc: string; row: Record<string, unknown> }> = [
-    { path: '/api/public/specialist?id=11111111-1111-4111-8111-111111111111', rpc: 'public_business_profile', row: SPECIALIST },
-    { path: '/api/public/blog?slug=moving-to-portugal', rpc: 'public_blog_post', row: BLOG_POST },
+  const CASES: Array<{ path: string; rpc: string; row: Record<string, unknown>; never: string[] }> = [
+    { path: `/api/public/specialist?id=${OWNER_ID}`, rpc: 'public_specialist_profile', row: SPECIALIST, never: NEVER_RETURNED },
+    { path: '/api/public/blog?slug=moving-to-portugal', rpc: 'public_blog_post', row: BLOG_POST, never: NEVER_RETURNED_NOR_OWNER },
     { path: '/api/public/job?id=22222222-2222-4222-8222-222222222222', rpc: 'talent_get_public_job', row: {
       id: '22222222-2222-4222-8222-222222222222', title: 'X', city: null, country_code: 'PT', description: 'd',
       published_at: null, my_application: null, organization: { id: 'o', name: 'O', org_type: 'OTHER', verified: false },
-    } },
+    }, never: NEVER_RETURNED_NOR_OWNER },
     { path: '/api/public/accommodation?id=33333333-3333-4333-8333-333333333333', rpc: 'public_accommodation', row: {
       id: 'a-1', title: 'X', description: null, price: null, security_deposit: null,
       currency: null, location_country: null, location_city: null, property_type: null,
       rooms: null, bathrooms: null, amenities: [], expenses_included: null,
       rental_contract: null, images: [], created_at: null,
-    } },
+    }, never: NEVER_RETURNED_NOR_OWNER },
     { path: '/api/public/event?id=44444444-4444-4444-8444-444444444444', rpc: 'public_event', row: {
       id: 'e-1', title: 'X', category: null, description: null, country_id: null,
       country_name: null, city: null, venue_name: null, address: null, event_date: null,
       start_time: null, end_time: null, timezone: null, max_participants: null,
       participant_count: null, contributions_enabled: null, contribution_currency: null,
       contribution_minimum: null, created_at: null, organizer: { full_name: 'A' },
-    } },
+    }, never: NEVER_RETURNED_NOR_OWNER },
   ];
 
-  it.each(CASES)('$rpc never returns a privileged field, even nested', async ({ path, rpc, row }) => {
+  it.each(CASES)('$rpc never returns a privileged field, even nested', async ({ path, rpc, row, never }) => {
     stubRpc({ [rpc]: row });
     const body = await (await get(path)).json();
     const serialized = JSON.stringify(body);
-    for (const field of NEVER_RETURNED) {
+    for (const field of never) {
       expect(serialized, `${rpc} leaked "${field}"`).not.toContain(`"${field}"`);
     }
+  });
+
+  it("the specialist's owner_id is the profile id the page lives under — public by construction", async () => {
+    stubRpc({ public_specialist_profile: SPECIALIST });
+    const body = await (await get(`/api/public/specialist?id=${OWNER_ID}`)).json() as typeof SPECIALIST;
+    expect(body.specialist.owner_id).toBe(OWNER_ID);
+    expect(body.profile.id).toBe(OWNER_ID);
   });
 });
 

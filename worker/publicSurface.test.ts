@@ -39,7 +39,8 @@ const GEO = {
 };
 
 const SITEMAP = {
-  specialists: [{ id: 'b-1', lastmod: '2026-08-20T10:00:00Z' }],
+  // public_sitemap_data lists a specialist by the OWNER's profile id: the page is the profile.
+  specialists: [{ id: 'owner-1', lastmod: '2026-08-20T10:00:00Z' }],
   accommodations: [{ id: 'a-1', lastmod: '2026-08-19T10:00:00Z' }],
   blog_posts: [{ slug: 'moving-to-portugal', lastmod: '2026-08-18T10:00:00Z' }],
   jobs: [{ id: 'j-1', lastmod: '2026-08-17T10:00:00Z' }],
@@ -407,7 +408,9 @@ describe('sitemap.xml Pages Function', () => {
     expect(status).toBe(200);
     expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
     expect(xml).toContain('<urlset');
-    expect(xml).toContain('https://immitrip.com/specialists/b-1');
+    // A specialist is indexed at their profile — never at /specialists/<page>, which only redirects.
+    expect(xml).toContain('https://immitrip.com/profile/owner-1');
+    expect(xml).not.toContain('/specialists/');
     expect(xml).toContain('https://immitrip.com/accommodations/a-1');
     expect(xml).toContain('https://immitrip.com/blog?slug=moving-to-portugal');
     expect(xml).toContain('https://immitrip.com/jobs/j-1');
@@ -461,8 +464,8 @@ describe('sitemap.xml Pages Function', () => {
       jobs: [],
     }), { status: 200 })));
 
-    expect(xml).not.toContain('/specialists/undefined');
-    expect(xml).not.toContain('/specialists/null');
+    expect(xml).not.toContain('/profile/undefined');
+    expect(xml).not.toContain('/profile/null');
   });
 
   it('degrades to the static route list when the Worker binding fails', async () => {
@@ -472,7 +475,7 @@ describe('sitemap.xml Pages Function', () => {
     expect(status).toBe(200);
     expect(xml).toContain('https://immitrip.com/terms');
     expect(xml).toContain('https://immitrip.com/privacy');
-    expect(xml).not.toContain('/specialists/b-1');
+    expect(xml).not.toContain('/profile/owner-1');
   });
 
   it('degrades safely when the Worker returns an error status', async () => {
@@ -480,7 +483,7 @@ describe('sitemap.xml Pages Function', () => {
 
     expect(status).toBe(200);
     expect(xml).toContain('<urlset');
-    expect(xml).not.toContain('/specialists/b-1');
+    expect(xml).not.toContain('/profile/owner-1');
   });
 
   it('holds no database credentials of its own', async () => {

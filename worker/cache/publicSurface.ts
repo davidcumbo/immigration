@@ -22,7 +22,7 @@
  */
 
 import { cacheGetOrSet } from './cache';
-import { cacheKeys } from './keys';
+import { cacheKeys, type PublicSeoShape } from './keys';
 import { TTL } from './ttl';
 import type { RedisEnv } from './redis';
 
@@ -153,16 +153,21 @@ export function loadPublicSitemapData(env: PublicEnv): Promise<PublicSitemapData
  *
  * A closed map, not a caller-supplied function name: the route hands over an entity key from
  * this object and nothing else, so no request can reach an RPC that is not on this list. The
- * `arg` name is fixed here too, so a caller cannot smuggle extra RPC arguments.
+ * `arg` name is fixed here too, so a caller cannot smuggle extra RPC arguments. `shape` is
+ * the payload's version in the cache key (worker/cache/keys.ts): bump it with the RPC when
+ * the envelope changes, or the old entries are served until their TTL runs out.
  */
 const SEO_ENTITIES = {
-  specialist:    { rpc: 'public_business_profile', arg: 'p_id' },
-  blog:          { rpc: 'public_blog_post',        arg: 'p_slug' },
+  // One profile per person (supabase/migrations/20261023102000): `{ profile, specialist }` for
+  // a profile id or a legacy page id, email and phone left out. 'v2' orphans the bare business
+  // rows the previous RPC cached, so the new client never meets the old shape.
+  specialist:    { rpc: 'public_specialist_profile', arg: 'p_id',     shape: 'v2' },
+  blog:          { rpc: 'public_blog_post',          arg: 'p_slug',   shape: 'v1' },
   // HIMMIH Talent (supabase/migrations/20261004210000): open jobs of active organizations only.
-  job:           { rpc: 'talent_get_public_job',   arg: 'p_job_id' },
-  accommodation: { rpc: 'public_accommodation',    arg: 'p_id' },
-  event:         { rpc: 'public_event',            arg: 'p_id' },
-} as const;
+  job:           { rpc: 'talent_get_public_job',     arg: 'p_job_id', shape: 'v1' },
+  accommodation: { rpc: 'public_accommodation',      arg: 'p_id',     shape: 'v1' },
+  event:         { rpc: 'public_event',              arg: 'p_id',     shape: 'v1' },
+} as const satisfies Record<string, { rpc: string; arg: string; shape: PublicSeoShape }>;
 
 export type SeoEntity = keyof typeof SEO_ENTITIES;
 
@@ -201,9 +206,9 @@ export function loadPublicSeoDetail(
   entity: SeoEntity,
   id: string,
 ): Promise<SeoDetailEnvelope> {
-  const { rpc, arg } = SEO_ENTITIES[entity];
+  const { rpc, arg, shape } = SEO_ENTITIES[entity];
   return cacheGetOrSet<SeoDetailEnvelope>(env, {
-    key: cacheKeys.publicSeoDetail(entity, id),
+    key: cacheKeys.publicSeoDetail(entity, id, shape),
     ttlSeconds: TTL.PUBLIC_SEO_DETAIL,
     // A negative is cheap to re-check and must not linger; a hit is worth holding.
     ttlForValue: seoDetailTtl,

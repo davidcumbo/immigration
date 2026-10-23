@@ -1860,13 +1860,14 @@ describe('Social toggle writes (production hardening)', () => {
     expect(calls.some((c) => c.url.includes('has_pending_compliance'))).toBe(false);
   });
 
-  it('follows a business, using business_id/user_id rather than post_id/author_id', async () => {
+  it('has no page-follow toggle: following a specialist is the Acompanhar RPC, not a Worker route', async () => {
+    // One follow relation per person (user_follows, written by follow_user/unfollow_user). The
+    // page-follow toggle that wrote business_followers from here is gone; the database mirrors
+    // that table from user_follows itself. An old client still posting here gets a 404, never a row.
     const calls = stubSocialFetch({ userId: 'user-1' });
     const response = await post('/api/social/follow', { businessId: BUSINESS_ID, desiredState: true });
-    expect(response.status).toBe(200);
-    const insertCall = calls.find((c) => c.method === 'POST' && c.url.includes('/rest/v1/business_followers'));
-    const payload = JSON.parse(insertCall!.body!);
-    expect(payload).toEqual({ business_id: BUSINESS_ID, user_id: 'user-1' });
+    expect(response.status).toBe(404);
+    expect(calls.some((c) => c.url.includes('/rest/v1/business_followers'))).toBe(false);
   });
 
   it('rejects a wrong HTTP method on a social route with 405, not 404', async () => {

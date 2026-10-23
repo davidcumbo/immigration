@@ -105,6 +105,21 @@ function personalizationBoost(result: HydratedResult, context: PersonalizationCo
   return Math.min(MAX_PERSONALIZATION_BOOST, boost);
 }
 
+/**
+ * One person, one result. A specialist is projected twice — as the `profile` and as the
+ * `business` page, whose author is the page's owner — and until the page projection is
+ * retired both can answer the same query. The page result stays: it carries the professional
+ * fields (categories, location) the profile row does not, and it opens the same person
+ * (/specialists/<page> redirects to /profile/<owner>). Order is preserved; nothing else moves.
+ */
+export function withoutSpecialistDuplicates(results: readonly HydratedResult[]): HydratedResult[] {
+  const pageOwners = new Set<string>();
+  for (const result of results) {
+    if (result.type === 'business' && result.author) pageOwners.add(result.author.id);
+  }
+  return results.filter((result) => !(result.type === 'profile' && pageOwners.has(result.id)));
+}
+
 export function rankResults(
   results: readonly HydratedResult[],
   plan: QueryPlan,

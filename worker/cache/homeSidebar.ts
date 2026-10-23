@@ -66,6 +66,12 @@ export interface SidebarAccommodation {
 
 export interface SidebarSpecialist {
   id: string;
+  /**
+   * The person behind the page. A specialist's page is their profile (one profile per person,
+   * 2026-10-23), so the rail links to /profile/<owner_id>; the query keeps a page without an
+   * owner out, since it has no profile to open.
+   */
+  owner_id: string;
   business_name: string | null;
   categories: string[] | null;
   logo_url: string | null;
@@ -202,8 +208,9 @@ export function loadHomeSidebar(env: HomeSidebarEnv, token: string): Promise<Hom
           limit: '3',
         }),
         selectRest<SidebarSpecialist>(env, token, 'business_profiles', {
-          select: 'id,business_name,categories,logo_url,is_verified',
+          select: 'id,owner_id,business_name,categories,logo_url,is_verified',
           status: 'eq.active',
+          owner_id: 'not.is.null',
           limit: '3',
         }),
         // Articles. `is_news` is NOT NULL DEFAULT false, so `eq.false` is exact and total —

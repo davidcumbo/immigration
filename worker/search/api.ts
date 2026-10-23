@@ -53,6 +53,7 @@ import {
 import {
   groupResults,
   rankResults,
+  withoutSpecialistDuplicates,
   type HydratedResult,
   type PersonalizationContext,
   type RankedResult,
@@ -290,10 +291,11 @@ export async function executeSearch(
     hydrated = asHydratedArray(response.data);
   }
 
-  const ranked = rankResults(hydrated, plan, personalization);
+  const ranked = rankResults(withoutSpecialistDuplicates(hydrated), plan, personalization);
   const page = ranked.slice(0, params.limit);
 
-  // A next cursor is offered only when the retrieval tier actually filled its budget.
+  // A next cursor is offered only when the retrieval tier actually filled its budget — the
+  // hydrated count, before a specialist's duplicate row is folded away, is what says so.
   // Offering one on a short page invites a pointless extra request that returns nothing.
   const nextOffset = params.offset + budget;
   const hasMore = hydrated.length >= budget && nextOffset < SEARCH_MAX_OFFSET;
