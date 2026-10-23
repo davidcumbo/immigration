@@ -163,7 +163,9 @@ export function ShortCard({
   // Following the author is the person-to-person Acompanhar — one relation for everyone,
   // a specialist's page being their profile (2026-10-23) — through the hook every accompany
   // control shares. The feed already said whether this reader accompanies them
-  // (`viewer_following`, kept right by the mirrored follower table), so the card asks nothing.
+  // (`viewer_following`), so the card asks nothing; that answer stays the card's own — a Home
+  // or viral row carries the Worker's cached viewer vector, up to ten minutes old — and never
+  // becomes what the author's profile or a search row believes without asking.
   const isOwnShort = user?.id === short.author_user_id;
   const { isAccompanying, busy: accompanyBusy, accompany: accompanyAuthor } = useAccompanyRelationship(
     short.author_user_id,

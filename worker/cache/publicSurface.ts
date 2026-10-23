@@ -4,10 +4,11 @@
  * Everything in this file is served to callers with no session at all, so it gets a stricter
  * contract than the rest of the cache layer:
  *
- *   1. DATA SOURCE IS FIXED IN THE DATABASE. Both loaders call a SECURITY DEFINER RPC whose
- *      projection is written out in supabase/migrations/20260827130000_public_surface_rpcs.sql.
- *      Nothing here chooses columns; the database does. A bug in this file cannot widen what
- *      an anonymous caller receives — it can only fail to return what the RPC already allows.
+ *   1. DATA SOURCE IS FIXED IN THE DATABASE. Every loader calls a SECURITY DEFINER RPC whose
+ *      projection is written out in a migration (supabase/migrations/20260827130000_public_surface_rpcs.sql
+ *      and 20260827160000_public_seo_detail_rpcs.sql for the first ones; each later entry names
+ *      its own). Nothing here chooses columns; the database does. A bug in this file cannot widen
+ *      what an anonymous caller receives — it can only fail to return what the RPC already allows.
  *
  *   2. NO SERVICE ROLE. These calls carry the anon key and no user token. The Worker holds no
  *      service-role credential at all, which is why the RPC exists in the first place. That
@@ -37,9 +38,18 @@ const RPC_TIMEOUT_MS = 10_000;
 /**
  * Calls a public RPC with the anon key and no user token.
  *
- * `anon` holds EXECUTE on exactly two functions (verified in production: zero table grants,
- * zero column grants, two function grants). Anything else this were pointed at would simply
- * return 401/403 — the database, not this helper, is what decides.
+ * `anon` holds no table or column grant in schema `public`; what it may EXECUTE is granted
+ * function by function — SECURITY DEFINER, the projection in the body, `revoke all … from
+ * public` before the grant — and pinned by the disposable suite
+ * (supabase/tests/specialist_profile_identity.sql, section ACL, for the newest). This helper is
+ * pointed only at the entries of this file. Audit the live list rather than a count written
+ * here (pg_trgm's operator functions show up in it too; they read no table):
+ *
+ *   select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ *   where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute');
+ *
+ * Anything else this were pointed at would simply return 401/403 — the database, not this
+ * helper, is what decides.
  */
 async function callPublicRpc<T>(
   env: PublicEnv,

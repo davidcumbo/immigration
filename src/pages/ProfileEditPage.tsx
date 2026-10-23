@@ -98,8 +98,9 @@ export function ProfileEditPage() {
   const { data: posterCanvasEntry } = useCanvasEntry(form.poster_background_id || null);
   // Pictures uploaded during this visit that the profile row does not point at yet.
   const unsaved = useRef(new Set<string>());
-  // The form is seeded exactly once per visit (see below).
+  // The form is seeded exactly once per visit (see below), from one read.
   const seeded = useRef(false);
+  const seeding = useRef<{ id: string; form: Promise<Form> } | null>(null);
 
   // The "Especialista" group: the professional facts of the page this person owns, if any
   // (one person, one profile — the page is the profile since 2026-10-22). Its row comes from
@@ -132,20 +133,29 @@ export function ProfileEditPage() {
   // profile is only the fallback for when the direct read fails.
   useEffect(() => {
     if (!user || seeded.current) return;
-    seeded.current = true;
+    // One read per visit, whichever run of this effect applies it: React 19 runs an effect again,
+    // after its cleanup, when the tree it is in is hidden and shown again (a Suspense boundary
+    // above re-suspending for a lazy chunk). A read marked "done" when it was merely sent was
+    // discarded by that cleanup and never asked for again, and the form stayed empty; now the run
+    // alive when the answer lands applies it, and a later run waits on the read already in flight.
+    if (seeding.current?.id !== user.id) {
+      const id = user.id;
+      seeding.current = {
+        id,
+        form: (async () => {
+          const { data, error } = await supabase.from('profiles').select(PROFILE_EDIT_SELECT).eq('id', id).single();
+          if (error) console.warn('Profile edit: fresh read failed, seeding from the session profile:', error.message);
+          return profileEditFormFromRow(error ? profile : data);
+        })(),
+      };
+    }
     let alive = true;
-    (async () => {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select(PROFILE_EDIT_SELECT)
-        .eq('id', user.id)
-        .single();
+    void seeding.current.form.then((next) => {
       if (!alive) return;
-      if (error) console.warn('Profile edit: fresh read failed, seeding from the session profile:', error.message);
-      const next = profileEditFormFromRow(error ? profile : data);
+      seeded.current = true;
       setForm(next);
       setLoaded(next);
-    })();
+    });
     return () => { alive = false; };
     // `profile` is deliberately not a dependency: it is the fallback for one failed read, not a
     // trigger — re-running on its every identity change is exactly the reset described above.
@@ -194,15 +204,17 @@ export function ProfileEditPage() {
   }, [ownsPage, specialistForm.continent_id]);
 
   // ?section=specialist (the Hub's "Dados profissionais" row) lands on the group once it is on
-  // the page. Once: a later re-render must not pull the person back down.
+  // the page and the profile above it is seeded — its cartaz and bio give the page its height,
+  // and a scroll made before them stopped 130px short of the group. Once: a later re-render must
+  // not pull the person back down.
   const wantsSpecialist = searchParams.get('section') === 'specialist';
   const scrolledToSpecialist = useRef(false);
   useEffect(() => {
-    if (!ownsPage || !wantsSpecialist || scrolledToSpecialist.current) return;
+    if (!ownsPage || !loaded || !wantsSpecialist || scrolledToSpecialist.current) return;
     scrolledToSpecialist.current = true;
     const calm = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     specialistAnchor.current?.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
-  }, [ownsPage, wantsSpecialist]);
+  }, [ownsPage, loaded, wantsSpecialist]);
 
   // What a save would send. Empty ⇒ nothing changed ⇒ the save control stays disabled.
   const changes = useMemo(() => (loaded ? profileEditChanges(loaded, form) : {}), [loaded, form]);
@@ -365,8 +377,11 @@ export function ProfileEditPage() {
           .single();
         if (error) throw error;
         saved = data;
-        // What was just written is the row now: should the step below fail, a retry sends it no second time.
+        // What was just written is the row now: should the step below fail, a retry sends it no
+        // second time, and the session already holds it — the header, the Hub and the page's
+        // mirror draw from there — whatever the professional facts answer.
         setLoaded(form);
+        await refreshProfile();
       }
 
       // Pictures the saved row no longer names — replaced, removed, or picked and then
@@ -392,7 +407,6 @@ export function ProfileEditPage() {
         await queryClient.invalidateQueries({ queryKey: ['business-profile', user.id] });
       }
 
-      await refreshProfile();
       addToast(t('profileSavedSuccessfully'), 'success');
       navigate('/profile');
     } catch (err: any) {

@@ -105,6 +105,8 @@ drop trigger if exists profiles_specialist_identity_required on public.profiles;
 drop function if exists public.profiles_specialist_identity_required();
 drop trigger if exists business_profiles_identity_guard on public.business_profiles;
 drop function if exists public.business_profiles_identity_guard();
+drop trigger if exists business_profiles_orphaned on public.business_profiles;
+drop function if exists public.business_profiles_orphaned();
 drop trigger if exists profiles_mirror_specialist_identity on public.profiles;
 drop function if exists public.profiles_mirror_specialist_identity();
 drop function if exists public.specialist_identity_from_profile(uuid);

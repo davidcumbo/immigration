@@ -597,6 +597,14 @@
 }
 #root .contact-profile-tabs > div:has(> :nth-child(8))::-webkit-scrollbar { display: none; }
 #root .contact-profile-tabs > div:has(> :nth-child(8)) > * { flex-shrink: 0; scroll-snap-align: center; }
+/* On a computer the column (533px at 1280px, 640px at most) holds nine or ten circles only
+   shrunk, and a mouse has no finger to slide a strip with: from the eighth circle, at lg, the gap
+   is the phone's 8px and the circles shrink first — to the 44px floor above — so the row slides
+   only when even that does not fit (a window just past 1024px). */
+@media (min-width: 1024px) {
+  #root .contact-profile-tabs > div:has(> :nth-child(8)) { gap: 8px; }
+  #root .contact-profile-tabs > div:has(> :nth-child(8)) > * { flex-shrink: 1; }
+}
 /* The tab's name is its accessible name and tooltip, as on the actions; it is drawn nowhere. */
 .contact-profile-tab-label {
   position: absolute;

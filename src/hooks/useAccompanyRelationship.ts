@@ -55,9 +55,11 @@ export interface AccompanyRelationshipOptions {
   awaitingList?: boolean;
   /**
    * What the list this button came from already answered about the relationship (a Shorts
-   * row's `viewer_following`). It becomes the entry's first value, so the button asks the
-   * database nothing while it holds; an entry that already exists keeps its own answer, so a
-   * follow made elsewhere is never undone by an older row.
+   * row's `viewer_following`). The button shows it and asks the database nothing, but it is
+   * never written under the shared key: a row's answer can be older than a follow made
+   * elsewhere (the Home and viral rows carry the Worker's cached viewer vector, up to ten
+   * minutes old), and the author's profile button or a search row must still ask for itself.
+   * An entry that exists — a follow made here or on any other control — wins over the seed.
    */
   seed?: AccompanyStatus;
 }
@@ -96,10 +98,11 @@ export function useAccompanyRelationship(
     retryOnMount: false,
     queryKey: statusKey,
     queryFn: () => fetchAccompanyStatus(userId as string),
-    enabled: enabled && !awaitingList,
-    // Only a relationship that will be read: a viewer's own card or a signed-out one keeps
-    // nothing under its key.
-    initialData: enabled ? seed : undefined,
+    // A seeded button reads the entry only once something wrote it (a follow made here, a
+    // list's batch, another control's own read); until then it shows the seed, which is a
+    // placeholder and never the entry's value.
+    enabled: enabled && !awaitingList && !seed,
+    placeholderData: seed,
   });
 
   const countsKey = queryKeys.accompany.counts(userId ?? '');

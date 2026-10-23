@@ -21,9 +21,12 @@
 --      reader of business_name/logo_url keeps working and shows the person from day one; phase 2
 --      moves the readers to profiles.
 --   5. Guard: nobody else writes those six columns (business_profiles_identity_guard). A new
---      page is its owner's profile whatever the client sent.
+--      page is its owner's profile whatever the client sent. A page whose owner's account is
+--      deleted (owner_id is ON DELETE SET NULL: how the page of step 2 arose) has no profile to
+--      mirror: it is deactivated, loses the six columns and its followers (business_profiles_orphaned).
 --   6. Decision 8: a specialist cannot be anonymous — a profile that owns a page cannot clear its
---      name or its photo (profiles_specialist_identity_required, 42501 / specialist_identity_required).
+--      name or its photo, not even to blanks (profiles_specialist_identity_required, 42501 /
+--      specialist_identity_required).
 --   7. Policies: a page is created only by specialist_register (RLS has no INSERT policy left);
 --      a direct UPDATE is an admin's (the staff console writes status, deactivated_until and
 --      deactivation_reason directly). Table grants are untouched.
@@ -276,6 +279,47 @@ create trigger business_profiles_identity_guard
   before insert or update of business_name, name, logo_url, cover_url, cover_background_id, bio on public.business_profiles
   for each row execute function public.business_profiles_identity_guard();
 
+-- A page without an owner has no profile to mirror and nobody to answer for it. When the
+-- owner's account is deleted (worker_manage_user; business_profiles.owner_id is ON DELETE SET
+-- NULL, which is how the ownerless page of step 2 arose) the page is deactivated, the six
+-- mirrored columns are cleared and its page follows go: no reader lists a deleted person under
+-- a frozen name and photo. The staff console still sees the page and may delete it. AFTER,
+-- because the followers' counter writes this same page row, which a BEFORE trigger cannot have.
+create or replace function public.business_profiles_orphaned()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+begin
+  perform set_config('app.specialist_identity_sync', 'on', true);
+  update public.business_profiles b
+     set status = 'deactivated',
+         deactivated_until = null,
+         deactivation_reason = 'A conta do titular foi eliminada.',
+         business_name = null,
+         name = null,
+         logo_url = null,
+         cover_url = null,
+         cover_background_id = null,
+         bio = null,
+         updated_at = now()
+   where b.id = new.id;
+  perform set_config('app.specialist_identity_sync', 'off', true);
+  delete from public.business_followers f where f.business_id = new.id;
+  return null;
+end;
+$$;
+
+revoke all on function public.business_profiles_orphaned() from public, anon, authenticated;
+
+drop trigger if exists business_profiles_orphaned on public.business_profiles;
+create trigger business_profiles_orphaned
+  after update of owner_id on public.business_profiles
+  for each row
+  when (old.owner_id is not null and new.owner_id is null)
+  execute function public.business_profiles_orphaned();
+
 -- ---------------------------------------------------------------------------
 -- 6. Decision 8: a specialist cannot be anonymous
 -- ---------------------------------------------------------------------------
@@ -290,7 +334,8 @@ begin
   if auth.uid() is null then
     return new;
   end if;
-  if (coalesce(btrim(new.full_name), '') = '' or coalesce(new.avatar_url, '') = '')
+  -- Blanks are no name and no photo (the editor's hasSpecialistIdentity trims both).
+  if (coalesce(btrim(new.full_name), '') = '' or coalesce(btrim(new.avatar_url), '') = '')
      and exists (select 1 from public.business_profiles b where b.owner_id = new.id) then
     raise exception 'specialist: a specialist needs a name and a photo'
       using errcode = '42501', hint = 'specialist_identity_required';
@@ -434,7 +479,7 @@ begin
 
   -- Decision 8: no anonymous specialist. The profile's name and photo are the page's.
   select p.full_name, p.avatar_url into v_full_name, v_avatar from public.profiles p where p.id = v_uid;
-  if not found or coalesce(btrim(v_full_name), '') = '' or coalesce(v_avatar, '') = '' then
+  if not found or coalesce(btrim(v_full_name), '') = '' or coalesce(btrim(v_avatar), '') = '' then
     raise exception 'specialist: complete your profile (name and photo) first' using errcode = '22023', hint = 'profile_incomplete';
   end if;
   if exists (select 1 from public.business_profiles b where b.owner_id = v_uid) then

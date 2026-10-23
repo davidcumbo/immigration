@@ -55,6 +55,7 @@ import {
   PROFILE_BASE_TABS, SPECIALIST_SUMMARY_COLUMNS, SPECIALIST_TABS, isActiveSpecialist, specialistTabs,
   type ProfileTabId, type SpecialistStats, type SpecialistSummary,
 } from '../lib/specialistProfile';
+import { hasSpecialistIdentity } from '../lib/specialistRegistration';
 
 /**
  * The tabs a profile can have: the four every member has and the four a listed specialist's
@@ -892,10 +893,11 @@ export function ProfilePage() {
   );
 
   // A specialist is never anonymous (the owner, 2026-10-22): registering needs a name and a
-  // photo on the profile, so the call to action says which first.
-  const identityComplete = !!String(profile.full_name ?? '').trim() && !!profile.avatar_url;
-  // The owner's notice on an unlisted page. Drawn once on a screen: in the "Sobre" card where
-  // that card is on screen (the desktop sidebar, the phone's tab), above the grid elsewhere.
+  // photo on the profile, so the call to action says which first — the one rule the
+  // registration, the editor and the dashboard apply (lib/specialistRegistration.ts).
+  const identityComplete = hasSpecialistIdentity(profile);
+  // The owner's notice on an unlisted page: drawn once, above whatever the tab shows, at every
+  // width (in the computer's "Sobre" card it sat below the fold of an 800px window).
   const ownNotice = isOwnProfile && sessionUser && ownPage ? <SpecialistNotice specialist={ownPage} ownerId={sessionUser.id} /> : null;
   const hubDisabled = ownPage?.status === 'deactivated';
 
@@ -912,7 +914,6 @@ export function ProfilePage() {
         >
           {t('hubOpenHub') || 'Hub Profissional'}
         </button>
-        {ownNotice}
       </div>
     ) : identityComplete ? (
       <div className="pt-4 border-t border-border">
@@ -1234,7 +1235,6 @@ export function ProfilePage() {
               <button type="button" onClick={() => navigate('/dashboard')} disabled={hubDisabled} className="ui-pill ui-pill--primary ui-pill--keep-label w-full disabled:opacity-50">
                 {t('hubOpenHub') || 'Hub Profissional'}
               </button>
-              {ownNotice}
             </>
           ) : identityComplete ? (
             <button type="button" onClick={() => navigate('/register-business')} className="ui-pill ui-pill--primary ui-pill--keep-label w-full">
@@ -1652,9 +1652,8 @@ export function ProfilePage() {
             </section>
             )}
 
-            {/* The owner's notice, above whatever the tab shows, wherever the "Sobre" card (which
-                carries it too) is not on screen. */}
-            {!sidebarCardsShown && ownNotice && <div className="mt-6">{ownNotice}</div>}
+            {/* The owner's notice, above whatever the tab shows. */}
+            {ownNotice && <div className="mt-6">{ownNotice}</div>}
 
             {/* Dynamic Content Area inside Left Column */}
             <div className="mt-6">

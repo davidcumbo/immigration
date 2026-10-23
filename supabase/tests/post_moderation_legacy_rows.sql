@@ -6,20 +6,28 @@
 -- suite has run (discovery_profile.sql gives every auth.users row a profile of its own), on the
 -- tables of posts_local_shim.sql.
 --
--- A (author), M (member), AD (admin). P1: A's approved post, with a note. P2: A's rejected
--- business post, with a note. P3: M's approved post, moderated without a note. P4: M's post, never
--- moderated. M reposted P1. Fixed ids no other suite uses.
+-- A (author), M (member), AD (admin), D (a member A blocked). P1: A's approved post, with a note.
+-- P2: A's rejected business post, with a note. P3: M's approved post, moderated without a note. P4:
+-- M's post, never moderated. M reposted P1. D followed A's page before A blocked her: the page
+-- follow 20261023101000_specialist_follow_unification.sql must not promote (specialist_profile_identity.sql).
+-- Fixed ids no other suite uses.
 
 insert into auth.users (id) values
   ('0d000000-0000-4000-8000-0000000000a1'),
   ('0d000000-0000-4000-8000-0000000000b1'),
-  ('0d000000-0000-4000-8000-0000000000ad');
+  ('0d000000-0000-4000-8000-0000000000ad'),
+  ('0d000000-0000-4000-8000-0000000000b9');
 insert into public.profiles (id, full_name, role) values
   ('0d000000-0000-4000-8000-0000000000a1', 'Ana Autora', 'user'),
   ('0d000000-0000-4000-8000-0000000000b1', 'Bruno Membro', 'user'),
-  ('0d000000-0000-4000-8000-0000000000ad', 'Admin Equipa', 'admin');
+  ('0d000000-0000-4000-8000-0000000000ad', 'Admin Equipa', 'admin'),
+  ('0d000000-0000-4000-8000-0000000000b9', 'Dalila Bloqueada', 'user');
 insert into public.business_profiles (id, owner_id, business_name, status) values
   ('0d000000-0000-4000-8000-0000000000bb', '0d000000-0000-4000-8000-0000000000a1', 'Loja da Ana', 'active');
+insert into public.business_followers (business_id, user_id, created_at) values
+  ('0d000000-0000-4000-8000-0000000000bb', '0d000000-0000-4000-8000-0000000000b9', '2026-09-01 09:00:00+00');
+insert into public.user_blocks (blocker_id, blocked_id, kind, created_at) values
+  ('0d000000-0000-4000-8000-0000000000a1', '0d000000-0000-4000-8000-0000000000b9', 'block', '2026-09-02 09:00:00+00');
 
 -- The guard is bypassed the way these rows reached production: written by moderate_post as an
 -- admin, whose decision the guard let through as it stood.

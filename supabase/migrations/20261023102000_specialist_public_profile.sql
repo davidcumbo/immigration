@@ -8,7 +8,9 @@
 --      Served by the Worker at GET /api/public/specialist?id=<uuid>. Never the professional email
 --      or phone (as public_business_profile never did).
 --   2. public_sitemap_data: the specialists entries carry the owner's id (the sitemap lists
---      /profile/<owner>). public_business_profile is NOT dropped: a rolled-back Worker keeps working.
+--      /profile/<owner>) and only owners public_specialist_profile answers for — never a banned,
+--      deactivated or non-active member, whose /profile/<id> the Worker serves as 404.
+--      public_business_profile is NOT dropped: a rolled-back Worker keeps working.
 --
 -- BEFORE APPLYING: md5(pg_get_functiondef(...)) of the live definition this replaces, read on
 -- production on 2026-10-22 (equal to its last migration body, 20261004220000):
@@ -26,7 +28,7 @@ declare
   v_found text := md5(pg_get_functiondef(to_regprocedure('public.public_sitemap_data()')));
 begin
   -- The definition this was written against, then the one this file writes.
-  if v_found is not null and not (v_found = any (array['5a0b6a29de7aacad6a0befd9bfdde740', '081cc8df5234c11c79b03ea2017a8b0c'])) then
+  if v_found is not null and not (v_found = any (array['5a0b6a29de7aacad6a0befd9bfdde740', '9d96a86d40a7f544b63401881d063a94'])) then
     raise exception 'public.public_sitemap_data() is not the definition 20261023102000 was written against (md5 %), refusing to replace it', v_found;
   end if;
 end;
@@ -80,7 +82,9 @@ comment on function public.public_specialist_profile(uuid) is
 -- ---------------------------------------------------------------------------
 -- 2. The sitemap lists /profile/<owner>
 -- ---------------------------------------------------------------------------
--- The live body (= 20261004220000) with one change: a specialist entry's id is the owner's.
+-- The live body (= 20261004220000) with one change: a specialist entry is the owner of an
+-- active page who is an active, unbanned member — the same owner predicates as
+-- public_specialist_profile, so every listed /profile/<owner> answers.
 CREATE OR REPLACE FUNCTION public.public_sitemap_data()
  RETURNS jsonb
  LANGUAGE sql
@@ -91,8 +95,11 @@ AS $$
     'specialists', COALESCE((
       SELECT jsonb_agg(jsonb_build_object('id', s.id, 'lastmod', s.updated_at) ORDER BY s.updated_at DESC NULLS LAST)
       FROM (SELECT bp.owner_id AS id, bp.updated_at FROM public.business_profiles bp
+            JOIN public.profiles p ON p.id = bp.owner_id
             WHERE bp.status = 'active' AND (bp.deactivated_until IS NULL OR bp.deactivated_until <= now())
-              AND bp.owner_id IS NOT NULL
+              AND NOT COALESCE(p.is_banned, false)
+              AND COALESCE(p.status, 'active') = 'active'
+              AND (p.deactivated_until IS NULL OR p.deactivated_until < now())
             ORDER BY bp.updated_at DESC NULLS LAST LIMIT 500) s), '[]'::jsonb),
     'accommodations', COALESCE((
       SELECT jsonb_agg(jsonb_build_object('id', a.id, 'lastmod', a.created_at) ORDER BY a.created_at DESC NULLS LAST)

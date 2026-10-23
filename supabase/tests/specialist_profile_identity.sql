@@ -125,9 +125,9 @@ end $$;
 grant execute on all functions in schema pg_temp to anon, authenticated, service_role;
 
 -- OW owns P (active). PO owns PP (pending). DO owns PD (deactivated for a day). BO, banned, owns PB.
--- XO, a deactivated account, owns PX. UN owns PU. FA, FB and ST are members. NP is a complete member
--- who registers; NA has no photo and NN no name; NV is refused every way; DI writes a page directly.
--- AD is an administrator. P has two reviews.
+-- XO, a deactivated account, owns PX. UN owns PU. OR owns PR and loses the account. FA, FB and ST are
+-- members. NP is a complete member who registers; NA has no photo, NW a blank one and NN no name; NV is
+-- refused every way; DI writes a page directly. AD is an administrator. P has two reviews.
 select pg_temp.act_none();
 do $$
 begin
@@ -137,11 +137,13 @@ begin
   perform pg_temp.usr('BO', 'Bento Ortega', '/media/avatars/bo.png');
   perform pg_temp.usr('XO', 'Xavier Ortiz', '/media/avatars/xo.png');
   perform pg_temp.usr('UN', 'Ulisses Neto', '/media/avatars/un.png');
+  perform pg_temp.usr('OR', 'Orlando Removido', '/media/avatars/or.png');
   perform pg_temp.usr('FA', 'Filipa Alves', '/media/avatars/fa.png');
   perform pg_temp.usr('FB', 'Fabio Brito', '/media/avatars/fb.png');
   perform pg_temp.usr('ST', 'Sara Torres', '/media/avatars/st.png');
   perform pg_temp.usr('NP', 'Nuno Pires', '/media/avatars/np.png');
   perform pg_temp.usr('NA', 'Nadia Alves', null);
+  perform pg_temp.usr('NW', 'Nina Branca', ' ');
   perform pg_temp.usr('NN', null, '/media/avatars/nn.png');
   perform pg_temp.usr('NV', 'Vera Nunes', '/media/avatars/nv.png');
   perform pg_temp.usr('DI', 'Dina Inserida', '/media/avatars/di.png');
@@ -158,6 +160,7 @@ begin
   perform pg_temp.page('PB', 'BO', 'active', 'Página de conta banida');
   perform pg_temp.page('PX', 'XO', 'active', 'Página de conta desactivada');
   perform pg_temp.page('PU', 'UN', 'active', 'Página do Ulisses');
+  perform pg_temp.page('PR', 'OR', 'active', 'Página do Orlando');
   insert into public.reviews (business_id, user_id, rating) values (pg_temp.id('P'), pg_temp.id('FA'), 4), (pg_temp.id('P'), pg_temp.id('FB'), 5);
 end $$;
 
@@ -186,6 +189,7 @@ begin
     ('public.specialist_identity_from_profile(uuid)', 'v', 'service', true),
     ('public.profiles_mirror_specialist_identity()', 'v', 'service', true),
     ('public.business_profiles_identity_guard()', 'v', 'service', true),
+    ('public.business_profiles_orphaned()', 'v', 'service', true),
     ('public.profiles_specialist_identity_required()', 'v', 'service', true),
     ('public.specialist_validate_patch(jsonb)', 's', 'service', false),
     ('public.user_follows_mirror_page()', 'v', 'service', true),
@@ -203,6 +207,8 @@ begin
     'and judges the name after profiles_normalize_full_name (triggers fire in name order)');
   perform pg_temp.check(exists (select 1 from pg_trigger where tgname = 'business_profiles_identity_guard' and tgrelid = 'public.business_profiles'::regclass and tgtype & 2 = 2),
     'the identity guard is a BEFORE trigger on business_profiles');
+  perform pg_temp.check(exists (select 1 from pg_trigger where tgname = 'business_profiles_orphaned' and tgrelid = 'public.business_profiles'::regclass and tgtype & 2 = 0),
+    'a page losing its owner is handled by an AFTER trigger on business_profiles');
   perform pg_temp.check(exists (select 1 from pg_trigger where tgname = 'user_follows_mirror_page' and tgrelid = 'public.user_follows'::regclass),
     'user_follows mirrors into business_followers');
   perform pg_temp.check(exists (select 1 from pg_trigger where tgname = 'business_profiles_mirror_followers' and tgrelid = 'public.business_profiles'::regclass),
@@ -221,11 +227,18 @@ end $$;
 
 -- ── LEGACY ─────────────────────────────────────────────────────────────────────────────────
 -- post_moderation_legacy_rows.sql committed, before the migrations, the page 'Loja da Ana' (…bb) of
--- Ana Autora (…a1, no photo, no bio) and her page post 'Segundo' (…f2): the committed rows the
--- migrations touched.
+-- Ana Autora (…a1, no photo, no bio), her page post 'Segundo' (…f2) and the page follow of Dalila
+-- (…b9), whom Ana blocked afterwards: the committed rows the migrations touched.
 do $$ begin
   perform pg_temp.check((select business_name = 'Loja da Ana' from public.business_profiles_identity_backup_20261023 where id = '0d000000-0000-4000-8000-0000000000bb'),
     'the backup holds the page as it was');
+  perform pg_temp.check(not exists (select 1 from public.user_follows where follower_id = '0d000000-0000-4000-8000-0000000000b9' and followed_id = '0d000000-0000-4000-8000-0000000000a1'),
+    'a page follow across a block did not become a companion relation');
+  perform pg_temp.check(not exists (select 1 from public.business_followers where business_id = '0d000000-0000-4000-8000-0000000000bb' and user_id = '0d000000-0000-4000-8000-0000000000b9')
+                    and (select followers_count = 0 from public.business_profiles where id = '0d000000-0000-4000-8000-0000000000bb'),
+    'and the rebuild dropped the page follow with its count');
+  perform pg_temp.check(exists (select 1 from public.business_followers_backup_20261023 where business_id = '0d000000-0000-4000-8000-0000000000bb' and user_id = '0d000000-0000-4000-8000-0000000000b9'),
+    'the backup keeps it');
   perform pg_temp.check((select business_name = 'Ana Autora' and name = 'Ana Autora' and logo_url is null and bio is null
                            from public.business_profiles where id = '0d000000-0000-4000-8000-0000000000bb'),
     'the first mirror made the page its owner''s profile');
@@ -303,6 +316,7 @@ select pg_temp.check((select business_name = 'Dina Inserida' and name = 'Dina In
 select pg_temp.act('OW'); set local role authenticated;
 select pg_temp.expect_hint(format($q$update public.profiles set avatar_url = null where id = %L$q$, pg_temp.id('OW')), 'specialist_identity_required', '42501');
 select pg_temp.expect_hint(format($q$update public.profiles set avatar_url = '' where id = %L$q$, pg_temp.id('OW')), 'specialist_identity_required', '42501');
+select pg_temp.expect_hint(format($q$update public.profiles set avatar_url = '   ' where id = %L$q$, pg_temp.id('OW')), 'specialist_identity_required', '42501');
 select pg_temp.expect_hint(format($q$update public.profiles set full_name = '' where id = %L$q$, pg_temp.id('OW')), 'specialist_identity_required', '42501');
 select pg_temp.expect_hint(format($q$update public.profiles set full_name = '   ' where id = %L$q$, pg_temp.id('OW')), 'specialist_identity_required', '42501');
 select pg_temp.expect_hint(format($q$update public.profiles set full_name = null where id = %L$q$, pg_temp.id('OW')), 'specialist_identity_required', '42501');
@@ -384,6 +398,10 @@ select pg_temp.act('NA'); set local role authenticated;
 select pg_temp.expect_hint($q$select public.specialist_register(array['lawyer'], pg_temp.id('CONT'), pg_temp.id('PT'), 'Rua', null, null)$q$, 'profile_incomplete');
 reset role;
 select pg_temp.act('NN'); set local role authenticated;
+select pg_temp.expect_hint($q$select public.specialist_register(array['lawyer'], pg_temp.id('CONT'), pg_temp.id('PT'), 'Rua', null, null)$q$, 'profile_incomplete');
+reset role;
+-- A blank photo is no photo.
+select pg_temp.act('NW'); set local role authenticated;
 select pg_temp.expect_hint($q$select public.specialist_register(array['lawyer'], pg_temp.id('CONT'), pg_temp.id('PT'), 'Rua', null, null)$q$, 'profile_incomplete');
 reset role;
 -- Nobody without a session.
@@ -556,7 +574,8 @@ reset role;
 insert into public.interactive_menus (business_id, status) values (pg_temp.id('P'), 'active');
 set local role anon;
 select pg_temp.check((public.public_specialist_profile(pg_temp.id('P')) -> 'specialist' ->> 'has_menu')::boolean = true, 'an active menu is a menu');
--- The sitemap lists /profile/<owner>: the owners of the active pages, never a page id, never a pending page.
+-- The sitemap lists /profile/<owner>: the owners of the active pages, never a page id, never a pending
+-- page, never an owner public_specialist_profile answers null for (a banned or deactivated member).
 do $$
 declare ids uuid[];
 begin
@@ -564,10 +583,45 @@ begin
   perform pg_temp.check(pg_temp.id('OW') = any (ids) and pg_temp.id('DO') = any (ids), 'the sitemap carries the owners of active pages');
   perform pg_temp.check(not (pg_temp.id('P') = any (ids)) and not (pg_temp.id('PO') = any (ids)) and not (pg_temp.id('PP') = any (ids)),
     'never a page id, never a pending page');
+  perform pg_temp.check(not (pg_temp.id('BO') = any (ids)) and not (pg_temp.id('XO') = any (ids)),
+    'never a banned or deactivated owner (their profile answers 404)');
   perform pg_temp.check(not exists (select 1 from jsonb_array_elements(public.public_sitemap_data() -> 'specialists') e where not (e ? 'lastmod')),
     'every entry carries lastmod');
 end $$;
 reset role;
+
+-- ── ORPHAN ─────────────────────────────────────────────────────────────────────────────────
+-- The owner's account is deleted: production's FK sets business_profiles.owner_id to null (the
+-- statement below is the one the referential action issues). The page is deactivated, its
+-- identity cleared, its page follows gone; the companion relation itself is the person's and goes
+-- with the profile in production. Nothing public answers for it any more.
+select pg_temp.act_none();
+insert into public.user_follows (follower_id, followed_id) values (pg_temp.id('ST'), pg_temp.id('OR'));
+select pg_temp.check((select followers_count = 1 from public.business_profiles where id = pg_temp.id('PR'))
+                 and public.public_specialist_profile(pg_temp.id('PR')) is not null,
+  'before: a follower, a public page');
+update public.business_profiles set owner_id = null where id = pg_temp.id('PR');
+do $$ begin
+  perform pg_temp.check((select b.owner_id is null and b.status = 'deactivated' and b.deactivated_until is null and coalesce(b.deactivation_reason, '') <> ''
+                            and b.business_name is null and b.name is null and b.logo_url is null
+                            and b.cover_url is null and b.cover_background_id is null and b.bio is null
+                            and b.updated_at = now()
+                          from public.business_profiles b where b.id = pg_temp.id('PR')),
+    'a page that lost its owner is deactivated, with a reason, and carries no identity');
+  perform pg_temp.check(not exists (select 1 from public.business_followers where business_id = pg_temp.id('PR'))
+                    and (select followers_count = 0 from public.business_profiles where id = pg_temp.id('PR')),
+    'its page follows and their count are gone');
+  perform pg_temp.check(exists (select 1 from public.user_follows where follower_id = pg_temp.id('ST') and followed_id = pg_temp.id('OR')),
+    'the companion relation is the person''s, not the page''s');
+  perform pg_temp.check(public.public_specialist_profile(pg_temp.id('PR')) is null and public.public_specialist_profile(pg_temp.id('OR')) is null,
+    'nothing public answers for it');
+  perform pg_temp.check(not exists (select 1 from jsonb_array_elements(public.public_sitemap_data() -> 'specialists') e where (e ->> 'id')::uuid = pg_temp.id('OR')),
+    'and the sitemap does not list it');
+end $$;
+-- A page that keeps its owner is untouched by the trigger (the WHEN clause).
+update public.business_profiles set owner_id = pg_temp.id('UN') where id = pg_temp.id('PU');
+select pg_temp.check((select status = 'active' and business_name = 'Ulisses Neto' from public.business_profiles where id = pg_temp.id('PU')),
+  'a page whose owner stays is not touched');
 
 -- ── READERS ────────────────────────────────────────────────────────────────────────────────
 -- Two approved posts by OW, one still tagged with the page (as a legacy row would be): both the person's.
@@ -616,7 +670,7 @@ do $$ begin
   perform pg_temp.check(md5(pg_get_functiondef('public.get_cached_profile_view(uuid)'::regprocedure)) = '2d91fd9b438b773d4dcee5254d44e228', 'get_cached_profile_view is the body 20261023100000 wrote');
   perform pg_temp.check(md5(pg_get_functiondef('public.hub_analytics()'::regprocedure)) = 'ee4cddf4ee87b7508ae6a3067b5c8599', 'hub_analytics is the body 20261023100000 wrote');
   perform pg_temp.check(md5(pg_get_functiondef('public.rec_surface_specialists(integer,integer)'::regprocedure)) = '034b3254a089d00fe03fb5944fb84227', 'rec_surface_specialists is the body 20261023100000 wrote');
-  perform pg_temp.check(md5(pg_get_functiondef('public.public_sitemap_data()'::regprocedure)) = '081cc8df5234c11c79b03ea2017a8b0c', 'public_sitemap_data is the body 20261023102000 wrote');
+  perform pg_temp.check(md5(pg_get_functiondef('public.public_sitemap_data()'::regprocedure)) = '9d96a86d40a7f544b63401881d063a94', 'public_sitemap_data is the body 20261023102000 wrote');
 end $$;
 
 do $$ begin raise notice 'ALL SPECIALIST PROFILE IDENTITY TESTS PASSED'; end $$;

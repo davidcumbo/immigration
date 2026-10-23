@@ -9,11 +9,14 @@
 -- WHAT CHANGES (one transaction; the order matters)
 --   1. Backup of business_followers (16 rows on 2026-10-22), locked down.
 --   2. Every page follow becomes a companion relation of the page's owner: the distinct
---      (follower, owner) pairs that are not self-follows and do not exist yet. The migration
---      computes that number itself and refuses to continue if the INSERT disagrees (12 on
---      2026-10-22: 16 rows − 2 self-follows − 2 already companions). sync_user_follows_count
---      runs per row, so companions_count/accompanying_count merge on their own; follow_user is
---      not involved, so nobody is notified.
+--      (follower, owner) pairs that are not self-follows, are not across a block and do not
+--      exist yet. A block removed the companion relation (block_user) and follow_user refuses
+--      to recreate it (users_are_blocked): a page follow older than the block is not promoted,
+--      and step 3 drops it with the rebuild. The migration computes the number itself and
+--      refuses to continue if the INSERT disagrees (10 on 2026-10-23: 16 rows − 2 self-follows
+--      − 2 already companions − 2 pairs across a block). sync_user_follows_count runs per row,
+--      so companions_count/accompanying_count merge on their own; follow_user is not involved,
+--      so nobody is notified.
 --   3. business_followers is rebuilt from user_follows: a row per (page, follower) where the
 --      follower accompanies the page's owner. business_followers_count_sync keeps followers_count
 --      in step; the migration proves it.
@@ -56,6 +59,7 @@ begin
         join public.business_profiles bp on bp.id = bf.business_id
        where bp.owner_id is not null
          and bf.user_id <> bp.owner_id
+         and not public.users_are_blocked(bf.user_id, bp.owner_id)
          and not exists (select 1 from public.user_follows uf
                           where uf.follower_id = bf.user_id and uf.followed_id = bp.owner_id)
     ) pairs;
@@ -66,13 +70,14 @@ begin
     join public.business_profiles bp on bp.id = bf.business_id
    where bp.owner_id is not null
      and bf.user_id <> bp.owner_id
+     and not public.users_are_blocked(bf.user_id, bp.owner_id)
   on conflict (follower_id, followed_id) do nothing;
   get diagnostics v_inserted = row_count;
 
   if v_inserted <> v_expected then
     raise exception 'specialist: % page follows became companions, % expected', v_inserted, v_expected;
   end if;
-  raise notice 'specialist: % page follows became companions (user_follows)', v_inserted;
+  raise notice 'specialist: % page follows became companions (user_follows); self-follows, pairs across a block and existing companions left out', v_inserted;
 end;
 $$;
 

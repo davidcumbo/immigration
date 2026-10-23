@@ -360,8 +360,12 @@ uf.followed_id = bp.owner_id where uf.follower_id is null` deixar de dar 0 (o es
   `businessId` de `messageApi.sendDirect`), `public_business_profile`, `GET /api/business/suggestions`
   + `worker/cache/businessSuggestions.ts`, as colunas `page_name`/`page_logo_url` dos RPCs de Shorts
   (ou passam a vir de `profiles`), e as tabelas de cópia de segurança `*_20261023`;
-- `public_sitemap_data` passa a excluir donos banidos/desactivados (hoje `public_specialist_profile`
-  responde null e o Google recebe 404 nessas entradas);
+- as ferramentas do Panfilo que chegaram com a fusão de `origin/main` 763ada58 (Panfilo.ai tipado),
+  escritas sobre o modelo antigo e certas hoje pelo espelho e pela redirecção:
+  `worker/ai/tools/registry.ts` (ligações `/specialists/${id}` e `/specialists/${id}?tab=services`;
+  a selecção `business:business_profiles(name,business_name)` das reservas),
+  `worker/specialists/matching.ts` (`row.business_name`) e `worker/cache/panfiloPlatform.ts`
+  (`business_name` no catálogo) passam a `/profile/<owner_id>` e a `profiles.full_name`;
 - documentos a actualizar então: `docs/phase5-mutation-invalidation-map.md:117`,
   `docs/himmih-business.md:39`, `docs/recommendation-engine.md:109-114`,
   `docs/phase8-performance-optimization.md:92,99`, `docs/runbooks/mentoring-video.md:3-5`.
@@ -372,6 +376,24 @@ das colunas-espelho, custo igual a quente).
 
 ## Não esperar pela carga (pendentes de segurança/correcção)
 
+- **Avaliações de especialistas (`reviews`):** a inserção continua directa na tabela
+  (`SpecialistReviews.tsx`), sem limite de taxa, sem índice único `(business_id, user_id)` e sem
+  recusar o próprio dono da página — e a média alimenta agora o envelope anónimo
+  (`public_specialist_profile`), a vista partilhada do perfil e o termo `w_rating` de
+  `rec_surface_specialists`. Dívida anterior à fusão (o plano de 2026-10-22 deixou-a de fora).
+  Fazer: índice único + política restritiva que recuse `business_id` de uma página do próprio, e um
+  RPC `review_submit` com `rec_rate_limit('review_submit', 5, 86400)` e `business_is_listed`.
+  **Medir:** `select business_id, user_id, count(*) from reviews group by 1, 2 having count(*) > 1`
+  e `select count(*) from reviews r join business_profiles b on b.id = r.business_id where b.owner_id = r.user_id`
+  — hoje 1 par duplicado (as duas avaliações da página sem dono, apagadas pela migração A) e 0 auto-avaliações.
+- **`rec_rate_limit` só conta chamadas concluídas:** o `INSERT` do limitador vai na transacção do
+  RPC, e um `raise` de validação (`profile_incomplete`, `invalid_*`, `already_registered`, e o mesmo
+  em `follow_user`/`block_user`) reverte-o — tentativas inválidas não gastam orçamento e chegam ao
+  Postgres sem Worker à frente. Fazer, para todos os RPCs do padrão de uma vez: devolver as recusas
+  de validação como carga (`{ok:false, hint}`) para o registo do limitador persistir, ou pôr uma
+  rota do Worker com `allowRateLimit` à frente. **Medir:** `pg_stat_statements` das funções
+  `specialist_register`/`specialist_update`/`follow_user` com `calls` muito acima de
+  `recommendation_rate_limits.hits` no mesmo período.
 - **Realtime:** não está a replicar e oscila; retirá-lo a favor do hub de chat depois de o hub ser
   verificado ponta a ponta (`CHAT_HUB` está em `dual`).
 - **Pools partilhados:** retirar o `EXECUTE` a `authenticated` em `feed_pool_posts`,

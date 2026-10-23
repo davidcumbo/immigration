@@ -4,7 +4,7 @@ import { createRoot, Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readSource } from '../test/readSource';
 import { latestMigrationDefinition } from '../test/migrations';
-import { ContactProfileHeader, ContactProfileAction, ContactProfileTabs } from '../components/ContactProfileHeader';
+import { ContactProfileHeader, ContactProfileAction, ContactProfileTabs, revealSnapped } from '../components/ContactProfileHeader';
 
 /** ProfilePage's PROFILE_PAGE_COLUMNS: what it holds of a profile row (your own comes from profiles_private). */
 function pageColumns(page: string): string[] {
@@ -107,6 +107,10 @@ describe('contact profile header', () => {
     expect(css).toContain('#root .contact-profile-tabs > div:has(> :nth-child(8)) > * { flex-shrink: 0; scroll-snap-align: center; }');
     // The page clips sideways, so the row scrolls and the window never does.
     expect(css).toMatch(/\.contact-profile-page \{[^}]*overflow-x: clip;/);
+    // On a computer the column holds nine or ten circles only shrunk, and a mouse cannot slide a
+    // strip: past the eighth, from lg, the gap is the phone's 8px and the circles shrink to the
+    // 44px floor before the row slides.
+    expect(css).toMatch(/@media \(min-width: 1024px\) \{\n  #root \.contact-profile-tabs > div:has\(> :nth-child\(8\)\) \{ gap: 8px; \}\n  #root \.contact-profile-tabs > div:has\(> :nth-child\(8\)\) > \* \{ flex-shrink: 1; \}\n\}/);
   });
 
   it('gives the profile ONE row of circles — the actions, then the tabs — and keeps share, CV and Jornada in the "…" menu', () => {
@@ -393,6 +397,91 @@ describe('contact profile header', () => {
     act(() => watcher.fire({ isIntersecting: false, boundingClientRect: { top: -40 } as DOMRectReadOnly }));
     act(() => pageRoot.unmount());
     expect(page.dataset.tabsStuck).toBeUndefined();
+    vi.unstubAllGlobals();
+  });
+
+  // jsdom lays nothing out: a sliding row is given the phone's geometry the harness measured at
+  // 390px — 382px wide at x=4, 65.9px circles 12.87px apart — and a scrollLeft it can move.
+  const CIRCLE = 65.9;
+  const PITCH = CIRCLE + 12.87;
+  /** The scroll that rests the row with its `index`-th circle centred (the only places it rests). */
+  const rest = (index: number) => 4 + CIRCLE / 2 + index * PITCH - 195;
+  function phoneRow(row: HTMLElement) {
+    let scrollLeft = 0;
+    Object.defineProperty(row, 'scrollLeft', { configurable: true, get: () => scrollLeft, set: (value: number) => { scrollLeft = Math.max(0, value); } });
+    Object.defineProperty(row, 'clientWidth', { configurable: true, get: () => 382 });
+    Object.defineProperty(row, 'scrollWidth', { configurable: true, get: () => row.children.length * PITCH - 12.87 });
+    const original = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      if (this === row) return { left: 4, right: 386, width: 382 } as DOMRect;
+      if (this.parentElement !== row) return original.call(this);
+      if (this.hasAttribute('hidden')) return { left: 0, right: 0, width: 0 } as DOMRect;
+      const left = 4 + [...row.children].indexOf(this) * PITCH - row.scrollLeft;
+      return { left, right: left + CIRCLE, width: CIRCLE } as DOMRect;
+    };
+    return () => { Element.prototype.getBoundingClientRect = original; };
+  }
+
+  it('slides a snapping row to the rest position that shows a circle whole, and leaves a visible one be', () => {
+    const row = document.createElement('div');
+    for (let index = 0; index < 10; index++) row.appendChild(document.createElement('button'));
+    const restore = phoneRow(row);
+    // The sixth circle (397.8–463.7) is past the row's end (386): the nearest rest that shows it
+    // has the fourth centred — the sixth flush at the end, the second whole at the start.
+    revealSnapped(row, row.children[5] as HTMLElement);
+    expect(row.scrollLeft).toBeCloseTo(rest(3), 1);
+    // Whole already: nothing moves.
+    revealSnapped(row, row.children[3] as HTMLElement);
+    expect(row.scrollLeft).toBeCloseTo(rest(3), 1);
+    // The eighth, from there: the sixth centred shows it.
+    revealSnapped(row, row.children[7] as HTMLElement);
+    expect(row.scrollLeft).toBeCloseTo(rest(5), 1);
+    // Back to the first: the row returns to its start.
+    revealSnapped(row, row.children[0] as HTMLElement);
+    expect(row.scrollLeft).toBe(0);
+    // A circle that is not drawn (the computer hides "Sobre") asks for nothing.
+    row.children[9].setAttribute('hidden', '');
+    revealSnapped(row, row.children[9] as HTMLElement);
+    expect(row.scrollLeft).toBe(0);
+    // A row that fits (five circles, 381px) never moves.
+    while (row.children.length > 5) row.lastElementChild!.remove();
+    revealSnapped(row, row.children[4] as HTMLElement);
+    expect(row.scrollLeft).toBe(0);
+    restore();
+  });
+
+  it('keeps the open circle on a sliding row\'s first screen as circles arrive and as the open one changes, never touching the page', async () => {
+    fakeObservers();
+    const intoView = vi.fn();
+    Element.prototype.scrollIntoView = intoView;
+    const page = document.createElement('div');
+    page.className = 'contact-profile-page';
+    host.appendChild(page);
+    const pageRoot = createRoot(page);
+    const circles = (count: number, open: number) => Array.from({ length: count }, (_, index) =>
+      React.createElement('button', { key: index, type: 'button', 'aria-current': index === open ? 'page' : undefined }));
+    const render = (count: number, open: number) => act(async () => {
+      pageRoot.render(React.createElement(ContactProfileTabs, { label: 'Conteúdo do perfil', children: circles(count, open) }));
+    });
+    const delivered = () => new Promise((resolve) => setTimeout(resolve, 0)); // a MutationObserver reports on a microtask
+    await render(6, 3);
+    const row = page.querySelector<HTMLElement>('.contact-profile-tabs > div')!;
+    const restore = phoneRow(row);
+    // The specialist's circles arrive, the owner's open Jornada sixth among them: the row slides to show it.
+    await render(10, 5);
+    await delivered();
+    expect(row.scrollLeft).toBeCloseTo(rest(3), 1);
+    // A deep link opens Serviços, the eighth.
+    await render(10, 7);
+    await delivered();
+    expect(row.scrollLeft).toBeCloseTo(rest(5), 1);
+    // The person taps a circle that is on screen: nothing moves.
+    await render(10, 4);
+    await delivered();
+    expect(row.scrollLeft).toBeCloseTo(rest(5), 1);
+    expect(intoView).not.toHaveBeenCalled();
+    act(() => pageRoot.unmount());
+    restore();
     vi.unstubAllGlobals();
   });
 

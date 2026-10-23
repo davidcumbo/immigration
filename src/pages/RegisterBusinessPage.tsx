@@ -157,7 +157,10 @@ export function RegisterBusinessPage() {
       setSubmitting(true);
       setError(null);
       await registerSpecialist(registrationInput(form));
-      // The profile and the Hub read the page through this key: the new, pending page is theirs now.
+      // The profile and the Hub read the page through this key: the new, pending page is theirs
+      // now. The guard above would greet that row as "already registered" while this page is
+      // still mounted — it is this registration, so the guard is told before the row arrives.
+      redirected.current = true;
       await queryClient.invalidateQueries({ queryKey: ['business-profile', user.id] });
       addToast(t('businessRegistrationSuccess') || 'Pedido enviado. A tua página de especialista está em análise pela equipa HIMMIH.', 'success');
       navigate('/profile');
