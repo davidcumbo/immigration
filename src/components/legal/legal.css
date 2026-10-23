@@ -413,6 +413,12 @@ ol.lp-list {
 
 /* ---- Sections ---------------------------------------------------------------------------- */
 
+/* The body is a size container: a table stacks by the width of ITS column, not of the window — in the
+   app the column is ~530px beside the rail and the contents even on a 1280px screen. */
+.lp-body {
+  container: lp-body / inline-size;
+}
+
 .lp--legal .lp-body {
   counter-reset: lp-section;
   max-width: 44rem;
@@ -548,8 +554,8 @@ ol.lp-list {
   color: var(--lp-fg);
 }
 
-/* On a phone a row is a card: the row header on top, then each cell under its column name. */
-@media (max-width: 40rem) {
+/* In a narrow column a row is a card: the row header on top, then each cell under its column name. */
+@container lp-body (max-width: 40rem) {
   .lp-table-wrap {
     overflow: visible;
     border: 0;
@@ -627,6 +633,13 @@ ol.lp-list {
 @media (min-width: 40rem) {
   .lp-cards[data-count='4'] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Two columns and an odd count: the last card takes the whole row instead of standing alone. */
+@container lp-body (min-width: 31rem) and (max-width: 46.9rem) {
+  .lp-cards > .lp-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 }
 
