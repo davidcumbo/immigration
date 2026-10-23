@@ -49,22 +49,27 @@ export function SessionCountdownCard({ session, phase }: { session: NextSession;
   return (
     <div
       className="pointer-events-none fixed inset-x-0 z-[9050] flex justify-center px-3"
-      style={{ top: 'calc(max(env(safe-area-inset-top), 0px) + 2.75rem)' }}
-      data-liquid="dark"
+      // Folded, the pill sits in the page's header row, centred (the owner, 2026-10-23: "deve ficar no
+      // cabeçalho da página, no centro"): the navbar's 2rem below the status bar (Navigation.tsx).
+      style={{ top: isFolded ? 'max(env(safe-area-inset-top), 0px)' : 'calc(max(env(safe-area-inset-top), 0px) + 2.75rem)' }}
+      // Only the open card is dark glass; the folded line sits on the header itself, so its red is the
+      // page theme's own (the darker red on a light header).
+      data-liquid={isFolded ? undefined : 'dark'}
     >
       {isFolded ? (
         <button
           type="button"
           onClick={() => fold(false)}
           aria-label={timerLabel}
-          className="ui-liquid ui-liquid--dark ui-liquid--float ui-liquid--alert pointer-events-auto flex h-11 items-center gap-2 rounded-full pl-1.5 pr-4 text-white"
+          // Red, as the owner asked, through the warning token — and no capsule, no outline ("não pode ter contorno").
+          className="pointer-events-auto flex h-8 items-center gap-1.5 px-2 text-error"
         >
           {counting ? (
-            <CountdownDial remainingMs={remaining} size={32} label={timerLabel} showNumber={false} />
+            <CountdownDial remainingMs={remaining} size={24} label={timerLabel} showNumber={false} />
           ) : (
-            <span className="grid h-8 w-8 place-items-center rounded-full bg-white/10"><ModeIcon size={16} aria-hidden="true" /></span>
+            <ModeIcon size={16} className="ml-1.5" aria-hidden="true" />
           )}
-          <span className={counting ? 'text-sm font-black tabular-nums text-error' : 'text-sm font-bold'}>{counting ? time : t('sessionEnter')}</span>
+          <span className="text-[13px] font-black tabular-nums">{counting ? time : t('sessionEnter')}</span>
         </button>
       ) : (
         <section
