@@ -157,7 +157,7 @@
   -webkit-backdrop-filter: blur(20px) saturate(1.8);
   backdrop-filter: blur(20px) saturate(1.8);
 }
-:is(#root, body) .ui-bar h1 {
+:is(#root, body) .ui-bar :is(h1, .ui-bar-title) {
   margin: 0;
   flex: 1 1 auto;
   min-width: 0;

@@ -16,3 +16,17 @@ export function hideBootSplash(): void {
   el.classList.add('boot-splash-hidden');
   window.setTimeout(() => el.remove(), 250);
 }
+
+/**
+ * Removes the static article (#seo-static) that dist/about.html, terms.html, privacy.html,
+ * cookies.html and accessibility.html carry above the empty #root (src/lib/staticPages.ts: the
+ * page's whole text for crawlers that do not run JavaScript, and for the first paint).
+ *
+ * Called by the route that draws the same page once it has painted (SitePageRoute), by App on any
+ * other route, and by socialMain a few seconds after the first render whatever happens — so a slow or
+ * failed page chunk can never leave a frozen article over a working app. If the app never starts,
+ * nothing calls it: the article stays, which is the right fallback. Safe to call when it is not there.
+ */
+export function removeSeoStatic(): void {
+  document.getElementById('seo-static')?.remove();
+}

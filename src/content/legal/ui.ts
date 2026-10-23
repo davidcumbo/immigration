@@ -1,0 +1,160 @@
+/**
+ * The words around the content — breadcrumb, dates, buttons, contact cards — in the four
+ * languages. Kept here, not in the app dictionaries, so the build-time prerender (Node) can use
+ * them without loading the app, and so a legal page never shows a raw key when a dictionary
+ * is late.
+ */
+
+import type { ContactTopic, Lang } from './types';
+
+export interface LegalUi {
+  home: string;
+  legal: string;
+  /** "Last updated". */
+  updated: string;
+  /** `{n}` minutes. */
+  readingTime: string;
+  onThisPage: string;
+  print: string;
+  copyLink: string;
+  linkCopied: string;
+  related: string;
+  contactTitle: string;
+  contactLine: Record<ContactTopic, string>;
+  writeTo: string;
+  createAccount: string;
+  signIn: string;
+  /** `{year}`. */
+  copyright: string;
+  /** Months for the long date. */
+  locale: string;
+  /** The label of the table-of-contents navigation. */
+  tocLabel: string;
+  breadcrumbLabel: string;
+  /** Alternative text of the social card (the logo on black). */
+  socialImageAlt: string;
+}
+
+export const LEGAL_UI: Record<Lang, LegalUi> = {
+  pt: {
+    home: 'HIMMIH',
+    legal: 'Legal',
+    updated: 'Última atualização',
+    readingTime: '{n} min de leitura',
+    onThisPage: 'Nesta página',
+    print: 'Imprimir',
+    copyLink: 'Copiar ligação',
+    linkCopied: 'Ligação copiada',
+    related: 'Outros documentos',
+    contactTitle: 'Fale connosco',
+    contactLine: {
+      legal: 'Questões legais sobre estes Termos.',
+      privacy: 'Pedidos e questões sobre privacidade e dados pessoais.',
+      accessibility: 'Barreiras de acessibilidade e pedidos de ajuda.',
+      support: 'Apoio geral e questões sobre a sua conta.',
+    },
+    writeTo: 'Escrever para',
+    createAccount: 'Criar conta',
+    signIn: 'Entrar',
+    copyright: '© {year} HIMMIH. Todos os direitos reservados.',
+    locale: 'pt-PT',
+    tocLabel: 'Índice do documento',
+    breadcrumbLabel: 'Localização',
+    socialImageAlt: 'Logótipo da HIMMIH: um avião sobre o nome HIMMIH',
+  },
+  en: {
+    home: 'HIMMIH',
+    legal: 'Legal',
+    updated: 'Last updated',
+    readingTime: '{n} min read',
+    onThisPage: 'On this page',
+    print: 'Print',
+    copyLink: 'Copy link',
+    linkCopied: 'Link copied',
+    related: 'Other documents',
+    contactTitle: 'Contact us',
+    contactLine: {
+      legal: 'Legal questions about these Terms.',
+      privacy: 'Requests and questions about privacy and personal data.',
+      accessibility: 'Accessibility barriers and requests for help.',
+      support: 'General help and questions about your account.',
+    },
+    writeTo: 'Write to',
+    createAccount: 'Create account',
+    signIn: 'Sign in',
+    copyright: '© {year} HIMMIH. All rights reserved.',
+    locale: 'en-GB',
+    tocLabel: 'Document contents',
+    breadcrumbLabel: 'Breadcrumb',
+    socialImageAlt: 'HIMMIH logo: an airplane above the name HIMMIH',
+  },
+  fr: {
+    home: 'HIMMIH',
+    legal: 'Mentions légales',
+    updated: 'Dernière mise à jour',
+    readingTime: '{n} min de lecture',
+    onThisPage: 'Sur cette page',
+    print: 'Imprimer',
+    copyLink: 'Copier le lien',
+    linkCopied: 'Lien copié',
+    related: 'Autres documents',
+    contactTitle: 'Nous contacter',
+    contactLine: {
+      legal: 'Questions juridiques sur ces Conditions.',
+      privacy: 'Demandes et questions sur la confidentialité et les données personnelles.',
+      accessibility: "Obstacles d'accessibilité et demandes d'aide.",
+      support: 'Aide générale et questions sur votre compte.',
+    },
+    writeTo: 'Écrire à',
+    createAccount: 'Créer un compte',
+    signIn: 'Se connecter',
+    copyright: '© {year} HIMMIH. Tous droits réservés.',
+    locale: 'fr-FR',
+    tocLabel: 'Sommaire du document',
+    breadcrumbLabel: "Fil d'Ariane",
+    socialImageAlt: 'Logo HIMMIH : un avion au-dessus du nom HIMMIH',
+  },
+  es: {
+    home: 'HIMMIH',
+    legal: 'Legal',
+    updated: 'Última actualización',
+    readingTime: '{n} min de lectura',
+    onThisPage: 'En esta página',
+    print: 'Imprimir',
+    copyLink: 'Copiar enlace',
+    linkCopied: 'Enlace copiado',
+    related: 'Otros documentos',
+    contactTitle: 'Contáctenos',
+    contactLine: {
+      legal: 'Cuestiones legales sobre estos Términos.',
+      privacy: 'Solicitudes y preguntas sobre privacidad y datos personales.',
+      accessibility: 'Barreras de accesibilidad y peticiones de ayuda.',
+      support: 'Ayuda general y preguntas sobre su cuenta.',
+    },
+    writeTo: 'Escribir a',
+    createAccount: 'Crear cuenta',
+    signIn: 'Iniciar sesión',
+    copyright: '© {year} HIMMIH. Todos los derechos reservados.',
+    locale: 'es-ES',
+    tocLabel: 'Índice del documento',
+    breadcrumbLabel: 'Ruta de navegación',
+    socialImageAlt: 'Logotipo de HIMMIH: un avión sobre el nombre HIMMIH',
+  },
+};
+
+/** "23 de outubro de 2026" in the page's language, from an ISO date; the ISO date itself when it cannot be read. */
+export function formatPageDate(iso: string, lang: Lang): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return iso;
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  if (Number.isNaN(date.getTime())) return iso;
+  try {
+    return new Intl.DateTimeFormat(LEGAL_UI[lang].locale, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }).format(date);
+  } catch {
+    return iso;
+  }
+}
+
+export function fill(template: string, values: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ''));
+}

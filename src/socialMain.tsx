@@ -14,7 +14,7 @@ import { loadLocale } from './lib/i18n/loadLocale';
 import { startWebVitals } from './lib/performance/webVitals';
 import { installRequestMetrics } from './lib/performance/requestMetrics';
 import { registerServiceWorker } from './lib/serviceWorker';
-import { hideBootSplash } from './lib/bootSplash';
+import { hideBootSplash, removeSeoStatic } from './lib/bootSplash';
 import { installScrollLockGuard } from './lib/scrollLock';
 import { loadEditorialFont } from './lib/editorialFont';
 import './index.css';
@@ -98,6 +98,9 @@ loadLocale(resolveInitialLanguage())
     // never before, so the crossfade never dips to a blank frame.
     requestAnimationFrame(() => requestAnimationFrame(() => {
       hideBootSplash();
+      // The static article of /about, /terms, ... (src/lib/staticPages.ts) normally goes when its
+      // route has painted; this is the backstop for a route that never does.
+      window.setTimeout(removeSeoStatic, 4000);
       // Content typeface (slides, polls, the journey report) — after the first paint.
       loadEditorialFont();
     }));

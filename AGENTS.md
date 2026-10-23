@@ -31,6 +31,18 @@ Always respect the following design instructions to maintain a cohesive, profess
   page reads an outside job board, aggregator or Google, and none may be added. HIMMIH's own jobs
   may be published outward (JobPosting structured data on the public job page); nothing comes in.
 
+# Institutional pages (SEO)
+
+- `/about`, `/terms`, `/privacy`, `/cookies` and `/accessibility` are one content model in
+  `src/content/legal` (pt/en/fr/es), drawn by React and written as static HTML into `dist/` by
+  `npm run build:seo` (part of every build), so Google reads each page without running JavaScript.
+  Edit the content there — never hand-write these pages — and read `docs/institutional-pages.md` first.
+- Legal text must say only what the code does: no outside job board, no deletion or export button that
+  does not exist, and no company name, address or governing law until `LEGAL_ENTITY` in
+  `src/content/legal/entity.ts` holds the real one. Tests enforce several of these; do not weaken them.
+- Move a date in `src/content/legal/dates.ts` only with a real change to that page's text: it is the
+  "Last updated" line, the structured-data `dateModified` and the sitemap `<lastmod>`.
+
 # Security Inheritance
 
 - Treat every text field, chat, comment, review, rich-text block, link, AI prompt,
