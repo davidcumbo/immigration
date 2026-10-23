@@ -311,9 +311,12 @@ declare
   v_svc    text[] := '{}';
   v_expected_auth text[] := array['mentoring_join_ticket', 'mentoring_mark_joined', 'mentoring_upcoming'];
   v_expected_svc  text[] := array['mentoring_close_claim', 'mentoring_close_record', 'mentoring_materialize_due', 'mentoring_on_demand_claim',
-                                  'mentoring_provision_claim', 'mentoring_provision_fail', 'mentoring_provision_record'];
+                                  'mentoring_provider_health_record', 'mentoring_provision_claim', 'mentoring_provision_fail',
+                                  'mentoring_provision_record'];
+  -- mentoring_provider_health_record: 20261017160000 (the Worker's verdict on the provider), service_role only.
   v_expected_all  text[] := array['mentoring_booking_facts', 'mentoring_claim_fields', 'mentoring_close_claim', 'mentoring_close_record',
                                   'mentoring_join_ticket', 'mentoring_mark_joined', 'mentoring_materialize_due', 'mentoring_on_demand_claim',
+                                  'mentoring_provider_health_record',
                                   'mentoring_provision_claim', 'mentoring_provision_fail', 'mentoring_provision_record', 'mentoring_refuse',
                                   'mentoring_upcoming', 'validate_business_timezone'];
 begin

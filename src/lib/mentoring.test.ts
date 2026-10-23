@@ -366,7 +366,17 @@ describe('mentoringApi.join reads the contract by status', () => {
     });
   });
 
-  it('the header fields are read as untrusted data: cleaned, bounded, and an avatar only as a safe https URL', async () => {
+  it('a picture stored on the site (/media/…) is shown too — most avatars and logos are kept that way', async () => {
+    const base = { authToken: 'jwt', role: 'client', startsAt: iso(T0), endsAt: iso(T0 + 60 * MIN), leaveAt: iso(T0 + 75 * MIN), meetingId: 'm1' };
+    vi.stubGlobal('fetch', answer(200, { ...base, counterpartAvatarUrl: '/media/business_profile_images/logo.webp' }));
+    expect(await mentoringApi.join('b1')).toMatchObject({ counterpartAvatarUrl: '/media/business_profile_images/logo.webp' });
+    for (const counterpartAvatarUrl of ['/media/../api/mentoring/join', '/api/x', '//evil.example/a.png']) {
+      vi.stubGlobal('fetch', answer(200, { ...base, counterpartAvatarUrl }));
+      expect(await mentoringApi.join('b1')).toMatchObject({ counterpartAvatarUrl: null });
+    }
+  });
+
+  it('the header fields are read as untrusted data: cleaned, bounded, and an avatar only by the platform\'s picture rule', async () => {
     const base = { authToken: 'jwt', role: 'client', startsAt: iso(T0), endsAt: iso(T0 + 60 * MIN), leaveAt: iso(T0 + 75 * MIN), meetingId: 'm1' };
     vi.stubGlobal('fetch', answer(200, { ...base, serviceTitle: '  Agendamento na VFS\u0000 ', counterpartName: 'Ana'.repeat(100), counterpartAvatarUrl: 'https://cdn.example.com/a.jpg' }));
     const ready = await mentoringApi.join('b1');

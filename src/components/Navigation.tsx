@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { openSafeExternalUrl } from '../lib/safeUrl';
+import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Home, Search, Bell, User, Menu, MessageSquare, Users, LayoutDashboard, LogIn, ArrowLeft, GraduationCap, MapPin, MapPinned, X, Plane, Calendar, Building2, Pin, Briefcase, Send, Wrench, Award, Info, TrendingUp, ShoppingBag, Loader2, MoreHorizontal, Zap, Edit3, Clapperboard } from 'lucide-react';
 import { Avatar } from './Avatar';

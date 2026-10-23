@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { openSafeExternalUrl } from '../lib/safeUrl';
+import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { supabase } from '../lib/supabase';
 import { commentApi, socialApi, describeSocialError } from '../lib/socialApi';
 import { fetchStoryComments } from '../lib/storyCommentsClient';

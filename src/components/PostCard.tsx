@@ -1,6 +1,6 @@
 import { preloadOpeningImages } from '../lib/openingMedia';
 import React, { useState, useEffect, useRef } from 'react';
-import { openSafeExternalUrl } from '../lib/safeUrl';
+import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { createPortal } from 'react-dom';
 import { MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Globe, Languages, Calendar, Clock, MoreHorizontal, Play, Repeat2, BookOpen } from 'lucide-react';
 import { Avatar } from './Avatar';

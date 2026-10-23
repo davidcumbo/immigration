@@ -16,7 +16,9 @@ type Dialog = 'off' | 'on' | 'code' | null;
 /**
  * The console's face-to-face switch. Off is immediate after a confirmation: it stops every video
  * booking, room and call (lib/mentoringAdmin.ts). On asks for the security code, and when none is set
- * yet the dialog sets it first. Nothing changes on screen until the database says it did.
+ * yet the dialog sets it first. Nothing changes on screen until the database says it did. Below the
+ * state, in red, the video provider refusing the platform — its credentials or its configuration —
+ * and since when: no session can be prepared until someone fixes it.
  */
 export function AdminMentoringVideoSwitch() {
   const { t, language } = useLanguage();
@@ -70,11 +72,13 @@ export function AdminMentoringVideoSwitch() {
     }
   };
 
+  const when = (instant: string) => new Intl.DateTimeFormat(localeTag(language), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(instant));
   const changed = state?.updatedAt
-    ? fillCopy(t('adminVideoChanged'), {
-      name: state.updatedByName ?? '—',
-      date: new Intl.DateTimeFormat(localeTag(language), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(state.updatedAt)),
-    })
+    ? fillCopy(t('adminVideoChanged'), { name: state.updatedByName ?? '—', date: when(state.updatedAt) })
+    : null;
+  const health = state?.providerHealth;
+  const providerAlert = health && !health.ok
+    ? fillCopy(t(health.code === 'config_error' ? 'adminVideoProviderConfigError' : 'adminVideoProviderAuthError'), { date: when(health.since) })
     : null;
 
   return (
@@ -93,6 +97,7 @@ export function AdminMentoringVideoSwitch() {
             </p>
           )}
           {changed && <p className="text-xs text-muted-foreground mt-1">{changed}</p>}
+          {providerAlert && <p className="text-xs font-semibold text-error mt-2">{providerAlert}</p>}
           {loadFailed && (
             <p className="text-xs font-semibold text-error mt-2">
               {t('hubLoadError')}{' '}

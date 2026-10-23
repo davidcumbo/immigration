@@ -1,14 +1,32 @@
-// @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest';
+// Runs without a DOM on purpose: the validators name nothing of the browser, so the Worker imports
+// them as they are (worker/mentoring/api.ts). The window.open half lives in openSafeExternalUrl.ts.
+import { describe, expect, it } from 'vitest';
 import {
-  openSafeExternalUrl,
   safeContactHref,
   safeExternalHref,
   safeHref,
   safeHttpsHref,
   safeInstagramHref,
+  safeMediaSrc,
   safeWhatsAppHref,
 } from './safeUrl';
+
+describe('safeMediaSrc: the one rule for a picture the platform loads', () => {
+  it('takes an https URL or a path under /media/ on this site', () => {
+    expect(safeMediaSrc('/media/avatars/ana.png')).toBe('/media/avatars/ana.png');
+    expect(safeMediaSrc('  /media/business_profile_images/logo.webp ')).toBe('/media/business_profile_images/logo.webp');
+    expect(safeMediaSrc('https://cdn.example.com/a.png')).toBe('https://cdn.example.com/a.png');
+  });
+
+  it('refuses everything else: other schemes, other paths, a climb out of /media/, broken input', () => {
+    for (const value of [
+      'http://cdn.example.com/a.png', 'javascript:alert(1)', 'data:image/png;base64,AAAA', '//evil.example/a.png',
+      '/api/mentoring/join', '/media/../api/x', '/media/a/../../b.png', '/media/a\\b.png', 'https://u:p@example.com/a.png', '', null, 7,
+    ]) {
+      expect(safeMediaSrc(value), String(value)).toBeUndefined();
+    }
+  });
+});
 
 describe('safeHref', () => {
   it.each([
@@ -17,7 +35,7 @@ describe('safeHref', () => {
     'vbscript:msgbox(1)',
     '//attacker.example/path',
     'https://user:password@example.com',
-    'https://example.com/\u202Eevil',
+    'https://example.com/‮evil',
     'https:\\attacker.example',
   ])('rejects hostile or ambiguous URL %s', (value) => {
     expect(safeHref(value, { allowRelative: true, allowContact: true })).toBeUndefined();
@@ -46,23 +64,5 @@ describe('safeHref', () => {
     expect(safeWhatsAppHref('1javascript:alert(1)')).toBeUndefined();
     expect(safeInstagramHref('@valid.name')).toBe('https://www.instagram.com/valid.name/');
     expect(safeInstagramHref('../attacker')).toBeUndefined();
-  });
-});
-
-describe('openSafeExternalUrl', () => {
-  it('opens a validated URL without opener access', () => {
-    const opened = { opener: window } as Window;
-    const spy = vi.spyOn(window, 'open').mockReturnValue(opened);
-    expect(openSafeExternalUrl('https://example.com')).toBe(true);
-    expect(spy).toHaveBeenCalledWith('https://example.com/', '_blank', 'noopener,noreferrer');
-    expect(opened.opener).toBeNull();
-    spy.mockRestore();
-  });
-
-  it('does not call window.open for an unsafe URL', () => {
-    const spy = vi.spyOn(window, 'open');
-    expect(openSafeExternalUrl('javascript:alert(1)')).toBe(false);
-    expect(spy).not.toHaveBeenCalled();
-    spy.mockRestore();
   });
 });

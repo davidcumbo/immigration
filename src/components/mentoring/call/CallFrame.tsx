@@ -1,10 +1,9 @@
-import React, { useEffect, useState, type ReactNode } from 'react';
+import React, { type ReactNode } from 'react';
 import { Avatar } from '../../Avatar';
 import type { StoryBox } from '../../story/useStoryBox';
-import { serverNow } from '../../../lib/mentoring';
 import { useScrollLock } from '../../../lib/scrollLock';
 import { cn } from '../../../lib/utils';
-import { sessionProgress } from './callLayout';
+import { SessionTimeLine } from '../session/SessionTimeLine';
 import './call.css';
 
 /**
@@ -22,26 +21,6 @@ import './call.css';
  * the red made for dark backgrounds inside (surface.css).
  */
 
-const PROGRESS_TICK_MS = 5_000;
-
-/** The story's progress line, as the session's elapsed share. Ticks every few seconds on its own, so nothing else re-renders. */
-function SessionProgressLine({ startsAt, endsAt }: { startsAt: string; endsAt: string }) {
-  const [now, setNow] = useState(() => serverNow());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(serverNow()), PROGRESS_TICK_MS);
-    return () => clearInterval(timer);
-  }, []);
-  const progress = sessionProgress(startsAt, endsAt, now);
-  if (progress === null) return null;
-  return (
-    <div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex gap-1" aria-hidden="true">
-      <div className="h-0.5 flex-1 overflow-hidden rounded-full bg-white/30">
-        <div className="h-full bg-white" style={{ width: `${progress * 100}%` }} />
-      </div>
-    </div>
-  );
-}
-
 export interface CallFrameProps {
   box: StoryBox;
   /** The dialog's accessible name. */
@@ -50,7 +29,7 @@ export interface CallFrameProps {
   endsAt?: string | null;
   name: string;
   avatarUrl?: string | null;
-  /** Beside the name, where the story shows its age: the call clock, a muted microphone. */
+  /** Beside the name, where the story shows its age: a muted microphone. */
   meta?: ReactNode;
   /** Right of the header: the story's "…" and its close — here More and Minimise. */
   actions: ReactNode;
@@ -92,7 +71,7 @@ export function CallFrame({ box, label, startsAt, endsAt, name, avatarUrl, meta,
         <div className="relative min-h-0 flex-1 overflow-hidden rounded-xl border border-black/90 bg-[#0A0A0B]">
           {media}
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/10" />
-          {startsAt && endsAt && <SessionProgressLine startsAt={startsAt} endsAt={endsAt} />}
+          {startsAt && endsAt && <SessionTimeLine startsAt={startsAt} endsAt={endsAt} className="pointer-events-none absolute inset-x-2 top-2 z-10" />}
           <div className="absolute inset-x-3 top-6 z-10 flex items-start justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
               <Avatar src={avatarUrl} alt="" className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-white/25" />

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useScrollLock } from '../lib/scrollLock';
-import { openSafeExternalUrl, safeExternalHref } from '../lib/safeUrl';
+import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
+import { safeExternalHref } from '../lib/safeUrl';
 import { Plus, X, ChevronLeft, ChevronRight, Camera, Video, MapPin, Globe, User, MessageSquare, Check, Copy, Trash2, Volume2, VolumeX } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { publicSiteUrl } from '../lib/publicSite';

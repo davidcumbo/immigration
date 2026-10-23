@@ -138,7 +138,7 @@ for (const relative of sourceFiles) {
       ) {
         fail(`${location(node, sourceFile, relative)}: string timers are forbidden`);
       }
-      if (callee === 'window.open' && relative !== 'src/lib/safeUrl.ts') {
+      if (callee === 'window.open' && relative !== 'src/lib/openSafeExternalUrl.ts') {
         fail(`${location(node, sourceFile, relative)}: window.open must go through openSafeExternalUrl`);
       }
       if ((relative === 'worker/index.ts' || relative.startsWith('worker/realtime/')) && callee === 'request.json') {
@@ -208,7 +208,10 @@ function requireText(relative, requiredParts) {
 
 requireText('src/main.tsx', ['installTextInputSecurity', 'installTextInputSecurity();']);
 requireText('src/lib/sanitize.ts', ['DOMPurify.sanitize', 'ALLOWED_TAGS', 'ALLOWED_ATTR']);
-requireText('src/lib/safeUrl.ts', ['safeExternalHref', 'noopener,noreferrer']);
+requireText('src/lib/safeUrl.ts', ['safeExternalHref']);
+// The one window.open of the app (split from safeUrl.ts so the validators carry no DOM name and the
+// Worker imports them): it validates with safeExternalHref and opens without opener or referrer.
+requireText('src/lib/openSafeExternalUrl.ts', ["from './safeUrl'", 'safeExternalHref(value)', "'noopener,noreferrer'"]);
 requireText('worker/index.ts', ['readBoundedJson', 'sanitizeAiContents', 'hasExpectedFileSignature']);
 requireText('server.ts', ['express.json({ limit: MAX_JSON_BYTES })', 'sanitizeAiContents']);
 

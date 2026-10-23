@@ -133,6 +133,7 @@ import { QueryProvider } from './components/QueryProvider';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PublishSlot } from './components/publish/PublishSlot';
 import { ActiveCallHost } from './components/mentoring/call/ActiveCallHost';
+import { SessionCountdownHost } from './components/mentoring/session/SessionCountdownHost';
 import { UpdateAvailableBanner } from './components/UpdateAvailableBanner';
 import { InstallPromptProvider } from './lib/InstallPromptContext';
 import { InstallPromptSheet } from './components/InstallPromptSheet';
@@ -733,6 +734,8 @@ function AppContent() {
         {/* The video call in progress: full screen on its /session page, a floating window on every
             other one (lib/activeCall.ts). Draws nothing — and downloads nothing — without a call. */}
         {session && <ActiveCallHost />}
+        {/* Five minutes before a booked session, its countdown on every screen (lib/nextSession.ts). */}
+        {session && <SessionCountdownHost />}
         {/* Admin-issued photo/GPS demands lock the app until fulfilled (RLS-backed). */}
         {session && <ComplianceGate />}
       </BookingProvider>

@@ -3,15 +3,17 @@
  *
  * What has to stay true: the database's ticket is the whole authorization and every state maps to
  * its number; a ready session costs no provider call; a token leaves only in a no-store 200 to the
- * party it was minted for; the on-demand path confirms the account, takes the lease and charges
- * nothing before the lease is held, spends at most two provider calls and gives the lease back on
- * any failure; every gate fails closed; every answer carries the Worker's clock; and no token ever
- * reaches the console.
+ * party it was minted for, with the call screen's header cleaned; the on-demand path confirms the
+ * account, takes the lease and charges nothing before the lease is held, spends at most two
+ * provider calls and gives the lease back on any failure — never terminally, and never with a
+ * lockout: its mint limit and a provider that refuses the platform answer PREPARING; every gate
+ * fails closed; every answer carries the Worker's clock; and no token ever reaches the console.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cacheKeys } from '../cache/keys';
 import {
-  handleMentoringJoin, handleMentoringUpcoming, JOIN_RATE, MENTORING_SERVICE_RPCS, MINT_RATE,
-  mentoringServiceRpc, readUpcomingRow, roleToMint, type MentoringDeps,
+  counterpartAvatar, handleMentoringJoin, handleMentoringUpcoming, JOIN_RATE, MEETING_TITLE_FALLBACK, meetingTitle, MENTORING_SERVICE_RPCS, MINT_RATE,
+  mentoringServiceRpc, PREPARING_BACKOFF_SECONDS, PROVIDER_HEALTH_MEMORY_SECONDS, readUpcomingRow, recordProviderHealth, roleToMint, type MentoringDeps,
 } from './api';
 import { resetSealKeyCache, seal, sealAad, toDatabaseBase64 } from './seal';
 import type { MentoringEnv } from './config';
@@ -47,11 +49,15 @@ function env(overrides: Partial<MentoringEnv> = {}): MentoringEnv {
   };
 }
 
+/** The call screen's header as the ticket carries it, and as the 200 answer hands it on. */
+const HEADER_ROW = { service_title: 'Mentoria de vistos', counterpart_name: 'Clínica Sol', counterpart_avatar_url: '/media/business_profile_images/sol.png' };
+const HEADER = { serviceTitle: 'Mentoria de vistos', counterpartName: 'Clínica Sol', counterpartAvatarUrl: '/media/business_profile_images/sol.png' };
+
 function ticket(state: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
   if (state === 'unavailable') return { state };
   return {
     state, role: 'client', session_id: SESSION, business_id: BUSINESS, starts_at: STARTS, ends_at: ENDS, join_opens_at: OPENS, joined_recorded: false,
-    provider_meeting_id: null, ...extra,
+    provider_meeting_id: null, ...HEADER_ROW, ...extra,
   };
 }
 
@@ -91,7 +97,9 @@ const join = (body: unknown = { bookingId: BOOKING }, token: string | null = 'jw
 
 type ProviderAnswer = { status: number; body?: unknown; headers?: Record<string, string> };
 /** The service role's PostgREST and the provider, behind one fetch that records every call. */
-function fakeFetch(options: { claim?: unknown; record?: unknown; meeting?: ProviderAnswer; participant?: ProviderAnswer; inactive?: ProviderAnswer } = {}) {
+function fakeFetch(options: {
+  claim?: unknown; record?: unknown; meeting?: ProviderAnswer; participant?: ProviderAnswer; inactive?: ProviderAnswer; healthStatus?: number;
+} = {}) {
   const calls: { url: string; method: string; body: any }[] = [];
   const doFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -102,6 +110,7 @@ function fakeFetch(options: { claim?: unknown; record?: unknown; meeting?: Provi
       if (fn === 'mentoring_on_demand_claim') return Response.json(options.claim ?? { state: 'unavailable' });
       if (fn === 'mentoring_provision_record') return Response.json(options.record ?? true);
       if (fn === 'mentoring_provision_fail') return new Response(null, { status: 204 });
+      if (fn === 'mentoring_provider_health_record') return Response.json(true, { status: options.healthStatus ?? 200 });
       return new Response(JSON.stringify({ code: 'PGRST202' }), { status: 404 });
     }
     if (url.startsWith('https://api.cloudflare.com/client/v4/accounts/acct-1/realtime/kit/app-1/meetings')) {
@@ -125,8 +134,21 @@ function fakeFetch(options: { claim?: unknown; record?: unknown; meeting?: Provi
 const claimed = (extra: Record<string, unknown> = {}) => ({
   state: 'claimed', role: 'client', session_id: SESSION, lease_token: LEASE, booking_id: BOOKING, business_id: BUSINESS,
   mentor_id: uuid(6), client_id: USER, mentor_name: 'Dr. Ana', client_name: 'Rui', provider_meeting_id: null,
-  mentor_participant_id: null, client_participant_id: null, has_mentor_token: false, has_client_token: false, starts_at: STARTS, ...extra,
+  mentor_participant_id: null, client_participant_id: null, has_mentor_token: false, has_client_token: false, starts_at: STARTS,
+  service_title: 'Mentoria de vistos', ...extra,
 });
+
+/** KV with the binding's semantics, recording what was written and with which TTL. */
+function fakeKv(initial: Record<string, string> = {}) {
+  const store = new Map(Object.entries(initial));
+  const puts: { key: string; value: string; ttl: number | undefined }[] = [];
+  return {
+    store,
+    puts,
+    get: vi.fn(async (key: string) => store.get(key) ?? null),
+    put: vi.fn(async (key: string, value: string, options?: { expirationTtl?: number }) => { puts.push({ key, value, ttl: options?.expirationTtl }); store.set(key, value); }),
+  };
+}
 
 /** The record that gives a lease back untouched: nothing recorded, the lease released. */
 const RELEASE_BODY = { p_session_id: SESSION, p_lease: LEASE, p_meeting_id: null, p_role: null, p_participant_id: null, p_token_sealed: null, p_release_lease: true };
@@ -170,10 +192,12 @@ describe('POST /api/mentoring/join — the gates', () => {
   });
 
   it('refuses with 429 when the per-user limiter says no, and when it cannot answer (fail closed)', async () => {
+    // Twenty a minute: a person retrying every few seconds at the door; refused for a minute, never ten.
+    expect(JOIN_RATE).toEqual({ windowSeconds: 60, max: 20 });
     const refused = await handleMentoringJoin(join(), env(), deps({ allowRateLimit: async () => false }));
     expect(refused.status).toBe(429);
-    expect(refused.headers.get('Retry-After')).toBe(String(JOIN_RATE.windowSeconds));
-    expect(await refused.json()).toMatchObject({ code: 'RATE_LIMITED', retryAfterSeconds: JOIN_RATE.windowSeconds });
+    expect(refused.headers.get('Retry-After')).toBe('60');
+    expect(await refused.json()).toMatchObject({ code: 'RATE_LIMITED', retryAfterSeconds: 60 });
     const broken = await handleMentoringJoin(join(), env(), deps({ allowRateLimit: async () => { throw new Error('limiter down'); } }));
     expect(broken.status).toBe(429);
     const limiter = vi.fn(async () => true);
@@ -265,7 +289,8 @@ describe('POST /api/mentoring/join — the states', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect(await response.json()).toEqual({
-      authToken: TOKEN, role: 'client', startsAt: '2026-10-15T12:05:00.000Z', endsAt: '2026-10-15T13:05:00.000Z', leaveAt: '2026-10-15T13:20:00.000Z', meetingId: 'meet-1', now: NOW_ISO,
+      authToken: TOKEN, role: 'client', startsAt: '2026-10-15T12:05:00.000Z', endsAt: '2026-10-15T13:05:00.000Z', leaveAt: '2026-10-15T13:20:00.000Z', meetingId: 'meet-1',
+      ...HEADER, now: NOW_ISO,
     });
     expect(fetch).not.toHaveBeenCalled();
     // The fast path spends nothing, so it does not go to Auth either.
@@ -336,18 +361,24 @@ describe('POST /api/mentoring/join — on demand', () => {
     const response = await handleMentoringJoin(join(), env(), d);
     expect(response.status).toBe(200);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
+    // The minted path carries the same header as the fast path: the ticket's, cleaned.
     expect(await response.json()).toEqual({
-      authToken: TOKEN, role: 'client', startsAt: '2026-10-15T12:05:00.000Z', endsAt: '2026-10-15T13:05:00.000Z', leaveAt: '2026-10-15T13:20:00.000Z', meetingId: 'meet-1', now: NOW_ISO,
+      authToken: TOKEN, role: 'client', startsAt: '2026-10-15T12:05:00.000Z', endsAt: '2026-10-15T13:05:00.000Z', leaveAt: '2026-10-15T13:20:00.000Z', meetingId: 'meet-1',
+      ...HEADER, now: NOW_ISO,
     });
     expect(events).toEqual([
       'limit:mentoring-join', 'auth', 'fetch:mentoring_on_demand_claim', 'limit:mentoring-mint', 'limit:rtk-api',
       'fetch:meetings', 'fetch:mentoring_provision_record', 'fetch:participants', 'fetch:mentoring_provision_record',
     ]);
-    expect(limiter).toHaveBeenCalledWith(USER, 'mentoring-mint', MINT_RATE.windowSeconds, MINT_RATE.max);
+    expect(MINT_RATE).toEqual({ windowSeconds: 120, max: 6 });
+    expect(limiter).toHaveBeenCalledWith(USER, 'mentoring-mint', 120, 6);
     expect(limiter).toHaveBeenCalledWith('global', 'rtk-api', 300, 900, 2);
     const provider = f.provider();
     expect(provider).toHaveLength(2);
     expect(provider[0].url).toMatch(/\/meetings$/);
+    // The meeting is titled with the service — what the call screen shows both parties — never an id.
+    expect(provider[0].body).toEqual({ title: 'Mentoria de vistos', record_on_start: false, persist_chat: false, summarize_on_end: false });
+    expect(JSON.stringify(provider[0].body)).not.toContain(SESSION);
     expect(provider[1].url).toMatch(/\/meetings\/meet-1\/participants$/);
     expect(provider[1].body).toEqual({ name: 'Rui', preset_name: 'client', custom_participant_id: `${SESSION}:client` });
     // Recorded in order: the meeting right after it exists, keeping the lease for the participant's
@@ -400,12 +431,16 @@ describe('POST /api/mentoring/join — on demand', () => {
     expect(roleToMint({ role: 'mentor', hasMentorToken: true, hasClientToken: true })).toBeNull();
   });
 
-  it('a mint limit or an exhausted budget AFTER the claim gives the lease back untouched (no attempt burnt) — 429 / 503 PREPARING, no provider call', async () => {
+  it('a mint limit or an exhausted budget AFTER the claim gives the lease back untouched (no attempt burnt) — 503 PREPARING, never a lockout, no provider call', async () => {
     const f = fakeFetch({ claim: claimed() });
     const mintRefused = await handleMentoringJoin(join(), env(), deps({
       rpc: notProvisioned, fetch: f.doFetch, allowRateLimit: async (_s, bucket) => bucket !== 'mentoring-mint',
     }));
-    expect(mintRefused.status).toBe(429);
+    // The person keeps their place at the door: a PREPARING with the longer pause, not a 429.
+    expect(mintRefused.status).toBe(503);
+    expect(mintRefused.headers.get('Retry-After')).toBe('20');
+    expect(await mintRefused.json()).toMatchObject({ error: 'PREPARING', code: 'PREPARING', retryAfterSeconds: 20, now: NOW_ISO });
+    expect(PREPARING_BACKOFF_SECONDS).toBe(20);
     expect(f.rpc('mentoring_on_demand_claim')).toHaveLength(1);
     expect(f.rpc('mentoring_provision_record')).toHaveLength(1);
     expect(f.rpc('mentoring_provision_record')[0].body).toEqual(RELEASE_BODY);
@@ -439,17 +474,21 @@ describe('POST /api/mentoring/join — on demand', () => {
     expect(f.provider()).toHaveLength(1);
   });
 
-  it('a provider 5xx or timeout backs the row off; another 4xx is terminal; a lost lease ends the meeting it created and hands out nothing', async () => {
+  it('a provider 5xx or timeout backs the row off; another 4xx too — nothing is terminal; a lost lease ends the meeting it created and hands out nothing', async () => {
     const serverError = fakeFetch({ claim: claimed(), participant: { status: 502, body: 'bad gateway' } });
     const r1 = await handleMentoringJoin(join(), env(), deps({ rpc: notProvisioned, fetch: serverError.doFetch }));
     expect(r1.status).toBe(503);
+    expect(r1.headers.get('Retry-After')).toBe('30');
     expect(serverError.rpc('mentoring_provision_fail')[0].body).toMatchObject({ p_code: 'provider_server_error', p_terminal: false, p_retry_after_seconds: 60 });
     expect(serverError.provider()).toHaveLength(2);
+    // A transient failure is the row's: the health record is not told.
+    expect(serverError.rpc('mentoring_provider_health_record')).toHaveLength(0);
 
     const clientError = fakeFetch({ claim: claimed(), meeting: { status: 400, body: { errors: [{ code: 1001 }] } } });
     const r2 = await handleMentoringJoin(join(), env(), deps({ rpc: notProvisioned, fetch: clientError.doFetch }));
     expect(r2.status).toBe(503);
-    expect(clientError.rpc('mentoring_provision_fail')[0].body).toMatchObject({ p_code: 'provider_client_error', p_terminal: true });
+    expect(r2.headers.get('Retry-After')).toBe('30');
+    expect(clientError.rpc('mentoring_provision_fail')[0].body).toMatchObject({ p_code: 'provider_client_error', p_terminal: false });
 
     // The meeting was created but its record refused (lease lost, or the session closed meanwhile):
     // nothing will ever point at it, so it is set INACTIVE on the second of the two calls paid for.
@@ -472,6 +511,32 @@ describe('POST /api/mentoring/join — on demand', () => {
     expect((await handleMentoringJoin(join(), env(), deps({ rpc: notProvisioned, fetch: unavailable.doFetch }))).status).toBe(404);
     const rpcDown = fakeFetch();
     expect((await handleMentoringJoin(join(), env({ SUPABASE_SERVICE_ROLE_KEY: undefined }), deps({ rpc: notProvisioned, fetch: rpcDown.doFetch }))).status).toBe(503);
+  });
+
+  it('a provider that refuses the platform (401/403) is not the row’s fault: 503 PREPARING 20 s, nothing terminal, and the health record is told after the answer', async () => {
+    for (const [answer, where] of [
+      [{ meeting: { status: 401, body: { errors: [{ message: 'Unauthorized' }] } } }, 'meeting'],
+      [{ participant: { status: 403, body: {} } }, 'participant'],
+    ] as const) {
+      const f = fakeFetch({ claim: claimed(), ...answer });
+      const d = deps({ rpc: notProvisioned, fetch: f.doFetch });
+      const response = await handleMentoringJoin(join(), env(), d);
+      expect(response.status, where).toBe(503);
+      expect(response.headers.get('Retry-After'), where).toBe('20');
+      expect(await response.json()).toMatchObject({ error: 'PREPARING', code: 'PREPARING', retryAfterSeconds: 20 });
+      expect(f.rpc('mentoring_provision_fail')[0].body, where).toMatchObject({ p_code: 'provider_auth_error', p_terminal: false, p_retry_after_seconds: 60 });
+      // Reported after the response (waitUntil), so the person's answer never waits on it.
+      expect(d.waited, where).toHaveLength(1);
+      await Promise.all(d.waited);
+      expect(f.rpc('mentoring_provider_health_record').map((c) => c.body), where).toEqual([{ p_ok: false, p_code: 'auth_error' }]);
+    }
+    // The verdict the Worker already recorded is not sent again (KV remembers it).
+    const kv = fakeKv({ [cacheKeys.mentoringProviderHealth()]: 'auth_error' });
+    const g = fakeFetch({ claim: claimed(), meeting: { status: 401, body: {} } });
+    const d = deps({ rpc: notProvisioned, fetch: g.doFetch });
+    expect((await handleMentoringJoin(join(), env({ CACHE_KV: kv as unknown as KVNamespace }), d)).status).toBe(503);
+    await Promise.all(d.waited);
+    expect(g.rpc('mentoring_provider_health_record')).toHaveLength(0);
   });
 
   it('writes no token to the console in any flow', async () => {
@@ -504,7 +569,7 @@ describe('mentoringServiceRpc', () => {
     expect(f.calls).toHaveLength(0);
     expect([...MENTORING_SERVICE_RPCS].sort()).toEqual([
       'mentoring_close_claim', 'mentoring_close_record', 'mentoring_materialize_due', 'mentoring_on_demand_claim',
-      'mentoring_provision_claim', 'mentoring_provision_fail', 'mentoring_provision_record',
+      'mentoring_provider_health_record', 'mentoring_provision_claim', 'mentoring_provision_fail', 'mentoring_provision_record',
     ]);
   });
 
@@ -515,6 +580,88 @@ describe('mentoringServiceRpc', () => {
     const headers = init.headers as Record<string, string>;
     expect(headers.Authorization).toBe('Bearer service-role-secret');
     expect(headers.apikey).toBe('service-role-secret');
+  });
+});
+
+describe('recordProviderHealth', () => {
+  const KEY = cacheKeys.mentoringProviderHealth();
+
+  it('sends a verdict that differs from the one KV remembers, then remembers it for an hour; an unchanged one costs no call', async () => {
+    const kv = fakeKv({ [KEY]: 'ok' });
+    const e = env({ CACHE_KV: kv as unknown as KVNamespace });
+    const f = fakeFetch();
+    await recordProviderHealth(e, 'ok', f.doFetch);
+    expect(f.calls).toHaveLength(0);
+    await recordProviderHealth(e, 'config_error', f.doFetch);
+    expect(f.rpc('mentoring_provider_health_record').map((c) => c.body)).toEqual([{ p_ok: false, p_code: 'config_error' }]);
+    expect(kv.puts).toEqual([{ key: KEY, value: 'config_error', ttl: PROVIDER_HEALTH_MEMORY_SECONDS }]);
+    expect(PROVIDER_HEALTH_MEMORY_SECONDS).toBe(3_600);
+    await recordProviderHealth(e, 'config_error', f.doFetch);
+    await recordProviderHealth(e, 'ok', f.doFetch);
+    expect(f.rpc('mentoring_provider_health_record').map((c) => c.body)).toEqual([{ p_ok: false, p_code: 'config_error' }, { p_ok: true, p_code: 'ok' }]);
+    expect(kv.store.get(KEY)).toBe('ok');
+  });
+
+  it('without KV, or when KV cannot answer, sends it anyway (the database dedupes); remembers nothing the database refused; never throws', async () => {
+    const f = fakeFetch();
+    await recordProviderHealth(env(), 'ok', f.doFetch);
+    await recordProviderHealth(env(), 'ok', f.doFetch);
+    expect(f.rpc('mentoring_provider_health_record')).toHaveLength(2);
+    const broken = { get: vi.fn(async () => { throw new Error('kv down'); }), put: vi.fn(async () => { throw new Error('kv down'); }) };
+    const g = fakeFetch();
+    await expect(recordProviderHealth(env({ CACHE_KV: broken as unknown as KVNamespace }), 'auth_error', g.doFetch)).resolves.toBeUndefined();
+    expect(g.rpc('mentoring_provider_health_record')).toHaveLength(1);
+    const kv = fakeKv();
+    const refused = fakeFetch({ healthStatus: 500 });
+    await recordProviderHealth(env({ CACHE_KV: kv as unknown as KVNamespace }), 'auth_error', refused.doFetch);
+    expect(refused.rpc('mentoring_provider_health_record')).toHaveLength(1);
+    expect(kv.puts).toHaveLength(0);
+    const down = vi.fn(async () => { throw new TypeError('fetch failed'); }) as unknown as typeof fetch;
+    await expect(recordProviderHealth(env({ CACHE_KV: kv as unknown as KVNamespace }), 'auth_error', down)).resolves.toBeUndefined();
+    expect(kv.puts).toHaveLength(0);
+  });
+});
+
+describe('the call screen’s header and the meeting’s title', () => {
+  it('the meeting is titled with the service — cleaned, bounded to 100, trimmed — and HIMMIH when there is none, never an id', () => {
+    expect(meetingTitle('Mentoria de vistos')).toBe('Mentoria de vistos');
+    expect(meetingTitle('  Consulta\u0000 ‮jurídica  ')).toBe('Consulta jurídica');
+    expect(meetingTitle('x'.repeat(250))).toHaveLength(100);
+    for (const raw of [null, undefined, '', '   ', 42, {}]) expect(meetingTitle(raw)).toBe(MEETING_TITLE_FALLBACK);
+    expect(MEETING_TITLE_FALLBACK).toBe('HIMMIH');
+  });
+
+  it('the picture: an https URL, or a path under /media/ on this site, by the platform’s own URL rules (src/lib/safeUrl.ts); anything else is null', () => {
+    expect(counterpartAvatar('/media/avatars/ana.png')).toBe('/media/avatars/ana.png');
+    expect(counterpartAvatar('  /media/business_profile_images/logo.webp ')).toBe('/media/business_profile_images/logo.webp');
+    expect(counterpartAvatar('https://cdn.example.com/a b.png')).toBe('https://cdn.example.com/a%20b.png');
+    for (const raw of [
+      'http://cdn.example.com/a.png', 'javascript:alert(1)', 'data:image/png;base64,AAAA', '//evil.example/a.png', '/api/mentoring/join',
+      'https://user:pass@example.com/a.png', '/media/a\\b.png', '/media/a\u0007.png', `https://example.com/${'a'.repeat(3000)}`, '', null, 7,
+      '/media/../api/mentoring/join', '/media/avatars/../../x.png',
+    ]) {
+      expect(counterpartAvatar(raw), String(raw).slice(0, 40)).toBeNull();
+    }
+  });
+
+  it('the 200 answer carries the header cleaned: names and titles bounded, an unsafe picture dropped, absent fields empty', async () => {
+    const sealed = toDatabaseBase64(await seal(TOKEN, sealAad(SESSION, 'client'), KEY));
+    const answer = async (extra: Record<string, unknown>) => {
+      const response = await handleMentoringJoin(join(), env(), deps({ rpc: () => ({ ok: true, status: 200, data: ticket('ready', { token_sealed: sealed, ...extra }) }) }));
+      expect(response.status).toBe(200);
+      return await response.json() as Record<string, unknown>;
+    };
+    const dirty = await answer({
+      service_title: `‮${'S'.repeat(140)}`, counterpart_name: `  Ana\u0000 ${'n'.repeat(200)}`, counterpart_avatar_url: 'javascript:alert(1)',
+    });
+    expect(dirty.serviceTitle).toBe('S'.repeat(100));
+    // Cleaned, cut at 120, then trimmed: the two leading spaces counted towards the 120.
+    expect(dirty.counterpartName).toBe(`Ana ${'n'.repeat(114)}`);
+    expect(dirty.counterpartAvatarUrl).toBeNull();
+    const absent = await answer({ service_title: null, counterpart_name: undefined, counterpart_avatar_url: null });
+    expect(absent).toMatchObject({ serviceTitle: '', counterpartName: '', counterpartAvatarUrl: null });
+    const mentor = await answer({ role: 'mentor', counterpart_name: 'Rui', counterpart_avatar_url: 'https://cdn.example.com/rui.png', token_sealed: toDatabaseBase64(await seal(TOKEN, sealAad(SESSION, 'mentor'), KEY)) });
+    expect(mentor).toMatchObject({ role: 'mentor', counterpartName: 'Rui', counterpartAvatarUrl: 'https://cdn.example.com/rui.png' });
   });
 });
 

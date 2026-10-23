@@ -18,18 +18,27 @@
  * it keeps is the imported seal key.
  *
  * THE FAST PATH MAKES NO PROVIDER CALL. A ready session's token is already in the row, sealed; the
- * route opens it (seal.ts) and hands it over, no-store, with the meeting id the ticket carries.
+ * route opens it (seal.ts) and hands it over, no-store, with the meeting id the ticket carries and
+ * the call screen's header — the service's title, the other party's name and picture (the ticket's,
+ * cleaned here: normalizeUserText, and the platform's URL rules for the picture).
  * Only a session the cron has not reached yet (`not_provisioned`, inside the window) goes on
  * demand: the account is confirmed with Auth (a seat costs money from its first minute), a short
  * lease on the row is taken through the service-role allowlist below, and ONLY ONCE THE LEASE IS
  * HELD are the per-user mint limit and the platform-wide provider budget (budget.ts) charged — a
  * party retrying on PREPARING while the other holds the lease pays nothing beyond the join limit.
- * Then at most two RealtimeKit calls — the meeting if it is missing and ONE participant — and the
- * token is sealed, recorded (releasing the lease, so the other party or the cron can mint the
- * missing role at once) and returned. The participant minted is the caller's; when the caller's
- * already exists it is the other party's, which is what turns the row `ready` so the caller's own
- * can be read back. Every other state is a number: 425 too early, 410 ended, 409 not approved,
- * 404 unavailable (or off), 503 preparing with a Retry-After.
+ * Then at most two RealtimeKit calls — the meeting if it is missing (titled with the service, never
+ * an id) and ONE participant — and the token is sealed, recorded (releasing the lease, so the other
+ * party or the cron can mint the missing role at once) and returned. The participant minted is the
+ * caller's; when the caller's already exists it is the other party's, which is what turns the row
+ * `ready` so the caller's own can be read back. Every other state is a number: 425 too early, 410
+ * ended, 409 not approved, 404 unavailable (or off), 503 preparing with a Retry-After.
+ *
+ * NOBODY IS LOCKED OUT OF THEIR OWN SESSION (2026-10-17: a refused provider token failed every
+ * mint, five failed joins spent the mint limit, and the next answer was "try again in 600 s"). The
+ * mint limit's refusal is a PREPARING with a longer pause, never a 429; so is a provider that
+ * refuses the platform itself (auth_error, config_error), which is also reported to the health
+ * record (recordProviderHealth) so the admins hear of it; and no provider failure is terminal for
+ * the row.
  *
  * EVERY JSON ANSWER of the join and upcoming routes carries `now`, the Worker's clock at response
  * time as ISO 8601, so the browser schedules its retries and the forced leave from the server's
@@ -41,19 +50,28 @@
  * closed when it cannot answer. Logs are one line per outcome and carry no id, name or token.
  */
 
+import { safeMediaSrc } from '../../src/lib/safeUrl';
 import { normalizeUserText } from '../../src/lib/textSecurity';
+import { cacheKeys } from '../cache/keys';
 import type { RpcResult } from '../supabaseRpc';
 import { allowJoinBudget, drainBudget, TOTAL_BUDGET_BUCKET } from './budget';
 import { businessServed, mentoringEnabled, mentoringNumbers, type MentoringEnv } from './config';
-import { addParticipant, createMeeting, setMeetingInactive, type ProviderResult } from './provider';
+import {
+  addParticipant, createMeeting, isPlatformFault, setMeetingInactive, type PlatformFault, type ProviderResult,
+} from './provider';
 import { openSealed, seal, sealAad, toDatabaseBase64 } from './seal';
 
 export const MENTORING_JOIN_ROUTE = '/api/mentoring/join';
 export const MENTORING_UPCOMING_ROUTE = '/api/mentoring/upcoming';
 
-export const JOIN_RATE = { windowSeconds: 600, max: 30 } as const;
-/** On-demand minting is the expensive branch of a join: a handful per person is plenty. */
-export const MINT_RATE = { windowSeconds: 600, max: 5 } as const;
+/** A person waiting at the door retries every few seconds: twenty a minute, refused with a 429 for a minute. */
+export const JOIN_RATE = { windowSeconds: 60, max: 20 } as const;
+/**
+ * On-demand minting is the expensive branch of a join: six per person in two minutes. Its refusal
+ * is a PREPARING with PREPARING_BACKOFF_SECONDS, never a 429 — a party is never locked out of their
+ * own session by it.
+ */
+export const MINT_RATE = { windowSeconds: 120, max: 6 } as const;
 export const UPCOMING_RATE = { windowSeconds: 60, max: 60 } as const;
 export const JOIN_BODY_MAX_BYTES = 512;
 /** How long one join holds the row while it mints: two provider calls and three RPCs at the most. */
@@ -62,11 +80,24 @@ export const ON_DEMAND_LEASE_SECONDS = 30;
 export const LEAVE_GRACE_MS = 15 * 60_000;
 /** The answer to a 503 PREPARING: the lease is seconds long and the cron ticks every five minutes. */
 export const PREPARING_RETRY_AFTER_SECONDS = 3;
+/**
+ * The PREPARING pause when this join may not mint now: its own mint limit, or a provider that
+ * refuses the platform (auth_error, config_error). Longer than the lease's, short enough that the
+ * session opens as soon as the limit or the provider lets it.
+ */
+export const PREPARING_BACKOFF_SECONDS = 20;
 /** The cron's own backoff after a provider failure on demand: one tick. */
 const ON_DEMAND_FAIL_RETRY_SECONDS = 60;
+/** The longest pause a provider failure on demand asks of the person waiting. */
+const ON_DEMAND_FAIL_ANSWER_MAX_SECONDS = 30;
 const RPC_TIMEOUT_MS = 10_000;
 export const PARTICIPANT_NAME_MAX = 80;
 export const COUNTERPART_NAME_MAX = 120;
+export const SERVICE_TITLE_MAX = 100;
+/** The meeting's title when the service has none to give: a name, never an id. */
+export const MEETING_TITLE_FALLBACK = 'HIMMIH';
+/** How long the Worker remembers the provider verdict it last recorded (recordProviderHealth). */
+export const PROVIDER_HEALTH_MEMORY_SECONDS = 3_600;
 export const UPCOMING_MAX_ROWS = 200;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -98,9 +129,9 @@ export type MentoringServiceEnv = Pick<MentoringEnv, 'SUPABASE_URL' | 'SUPABASE_
 
 /**
  * Service-role functions the mentoring code may call — and nothing else with that key. Every one
- * of them is the cron's or the on-demand join's half of a lease protocol on mentoring_sessions;
- * the per-viewer decisions (`mentoring_join_ticket`, `mentoring_mark_joined`, `mentoring_upcoming`)
- * run as the caller and are deliberately absent.
+ * of them is the cron's or the on-demand join's half of a lease protocol on mentoring_sessions, or
+ * the provider's health record; the per-viewer decisions (`mentoring_join_ticket`,
+ * `mentoring_mark_joined`, `mentoring_upcoming`) run as the caller and are deliberately absent.
  */
 export const MENTORING_SERVICE_RPCS = new Set([
   'mentoring_materialize_due',
@@ -110,6 +141,7 @@ export const MENTORING_SERVICE_RPCS = new Set([
   'mentoring_provision_fail',
   'mentoring_close_claim',
   'mentoring_close_record',
+  'mentoring_provider_health_record',
 ]);
 
 function logEvent(msg: string, fields: Record<string, unknown> = {}): void {
@@ -138,6 +170,34 @@ export async function mentoringServiceRpc(
   const data: any = await response.json().catch(() => null);
   if (!response.ok) logEvent('mentoring_service_rpc_failed', { fn, status: response.status, code: data?.code });
   return { ok: response.ok, status: response.status, data };
+}
+
+/** What the Worker can say of the provider for certain: it works, or it refuses the platform. */
+export type ProviderVerdict = 'ok' | PlatformFault;
+
+/**
+ * The Worker's verdict on the provider, into the database (mentoring_provider_health_record: the
+ * console shows it, and its healthy → failing transition tells every admin). Sent only when it
+ * differs from the verdict this Worker last recorded, remembered in KV for an hour, so a healthy
+ * platform costs no database call per tick; without KV, or when KV cannot answer, it is sent anyway
+ * — the function dedupes. Remembered only once the database took it. Never throws.
+ */
+export async function recordProviderHealth(
+  env: MentoringServiceEnv & Pick<MentoringEnv, 'CACHE_KV'>,
+  verdict: ProviderVerdict,
+  doFetch: typeof fetch = fetch,
+): Promise<void> {
+  const key = cacheKeys.mentoringProviderHealth();
+  try {
+    if (env.CACHE_KV && (await env.CACHE_KV.get(key)) === verdict) return;
+  } catch {
+    // KV could not answer: the database is asked anyway.
+  }
+  const recorded = await mentoringServiceRpc(env, 'mentoring_provider_health_record', {
+    p_ok: verdict === 'ok', p_code: verdict,
+  }, doFetch).catch(() => null);
+  if (!recorded?.ok) return;
+  await env.CACHE_KV?.put(key, verdict, { expirationTtl: PROVIDER_HEALTH_MEMORY_SECONDS }).catch(() => {});
 }
 
 // ── Answers ──────────────────────────────────────────────────────────────────────────────
@@ -199,11 +259,28 @@ async function readBody<T>(request: Request, deps: MentoringDeps, maxBytes: numb
   }
 }
 
+/** What the call screen shows above the call: the service, and the person on the other side. */
+interface CallHeader {
+  /** The service's title, cleaned and bounded; '' when the booking has none. */
+  serviceTitle: string;
+  /** The other party as the upcoming list names them (mentoring_upcoming): cleaned, bounded, '' when unknown. */
+  counterpartName: string;
+  /** The other party's picture, by the platform's URL rules (counterpartAvatar), or null. */
+  counterpartAvatarUrl: string | null;
+}
+
 /** The one shape a joined person receives. No-store: a bearer token must never land in any cache. */
-function tokenResponse(deps: MentoringDeps, session: { authToken: string; role: MentoringRole; startsAt: string; endsAt: string; meetingId: string | null }): Response {
+function tokenResponse(
+  deps: MentoringDeps,
+  session: { authToken: string; role: MentoringRole; startsAt: string; endsAt: string; meetingId: string | null },
+  header: CallHeader,
+): Response {
   const leaveAt = new Date(Date.parse(session.endsAt) + LEAVE_GRACE_MS).toISOString();
   return deps.json(
-    { authToken: session.authToken, role: session.role, startsAt: session.startsAt, endsAt: session.endsAt, leaveAt, meetingId: session.meetingId },
+    {
+      authToken: session.authToken, role: session.role, startsAt: session.startsAt, endsAt: session.endsAt, leaveAt, meetingId: session.meetingId,
+      serviceTitle: header.serviceTitle, counterpartName: header.counterpartName, counterpartAvatarUrl: header.counterpartAvatarUrl,
+    },
     200,
     { 'Cache-Control': 'no-store' },
   );
@@ -213,6 +290,16 @@ function tokenResponse(deps: MentoringDeps, session: { authToken: string; role: 
 export function participantName(raw: unknown, role: MentoringRole): string {
   const name = normalizeUserText(raw, PARTICIPANT_NAME_MAX).trim();
   return name || (role === 'mentor' ? 'Mentor' : 'Participante');
+}
+
+/** The meeting's title, which the call screen shows both parties: the service's title, cleaned and bounded — never an id. */
+export function meetingTitle(raw: unknown): string {
+  return normalizeUserText(raw, SERVICE_TITLE_MAX).trim() || MEETING_TITLE_FALLBACK;
+}
+
+/** The other party's picture as the browser may load it, by the platform's one rule for pictures (safeMediaSrc), or null. */
+export function counterpartAvatar(raw: unknown): string | null {
+  return safeMediaSrc(raw) ?? null;
 }
 
 interface Ticket {
@@ -226,6 +313,7 @@ interface Ticket {
   tokenSealed: unknown;
   joinedRecorded: boolean;
   meetingId: string | null;
+  header: CallHeader;
 }
 
 function readTicket(data: unknown): Ticket | null {
@@ -243,6 +331,12 @@ function readTicket(data: unknown): Ticket | null {
     // Carried by the ready, not_provisioned, too_early and ended shapes (null until the meeting
     // exists); the fast path returns it as `meetingId` without a second read.
     meetingId: typeof data.provider_meeting_id === 'string' && data.provider_meeting_id ? data.provider_meeting_id : null,
+    // Carried by every shape that names a role (never by `unavailable`), raw from the database.
+    header: {
+      serviceTitle: normalizeUserText(data.service_title, SERVICE_TITLE_MAX).trim(),
+      counterpartName: normalizeUserText(data.counterpart_name, COUNTERPART_NAME_MAX).trim(),
+      counterpartAvatarUrl: counterpartAvatar(data.counterpart_avatar_url),
+    },
   };
 }
 
@@ -267,7 +361,7 @@ async function answerReady(env: MentoringEnv, deps: MentoringDeps, token: string
   }
   if (!ticket.joinedRecorded) recordJoin(deps, token, bookingId);
   logEvent('mentoring_join', { state: 'ready', status: 200, role: ticket.role });
-  return tokenResponse(deps, { authToken, role: ticket.role, startsAt: ticket.startsAt, endsAt: ticket.endsAt, meetingId: ticket.meetingId });
+  return tokenResponse(deps, { authToken, role: ticket.role, startsAt: ticket.startsAt, endsAt: ticket.endsAt, meetingId: ticket.meetingId }, ticket.header);
 }
 
 export async function handleMentoringJoin(request: Request, env: MentoringEnv, rawDeps: MentoringDeps): Promise<Response> {
@@ -333,6 +427,8 @@ interface Claim {
   meetingId: string | null;
   mentorName: unknown;
   clientName: unknown;
+  /** The booking's service title, raw: the meeting is created with meetingTitle(serviceTitle). */
+  serviceTitle: unknown;
   hasMentorToken: boolean;
   hasClientToken: boolean;
 }
@@ -348,28 +444,44 @@ function readClaim(data: Record<string, unknown>): Claim | null {
     meetingId: typeof data.provider_meeting_id === 'string' && data.provider_meeting_id ? data.provider_meeting_id : null,
     mentorName: data.mentor_name,
     clientName: data.client_name,
+    serviceTitle: data.service_title,
     hasMentorToken: data.has_mentor_token === true,
     hasClientToken: data.has_client_token === true,
   };
 }
 
-/** Releases the lease with a short code and a retry; terminal only for an answer that will not change. */
-async function failProvision(env: MentoringEnv, doFetch: typeof fetch, claim: Claim, failure: ProviderResult<unknown>, limiter: MentoringDeps['allowRateLimit']): Promise<number> {
+/** A refusal of the platform seen by a join, told to the health record after the response (best effort). */
+function reportPlatformFault(env: MentoringEnv, deps: MentoringDeps, doFetch: typeof fetch, fault: PlatformFault): void {
+  const work = recordProviderHealth(env, fault, doFetch).catch(() => null);
+  if (deps.waitUntil) deps.waitUntil(work);
+}
+
+/**
+ * Releases the lease with a short code and a retry — never terminal: whatever the provider said,
+ * the row stays claimable (20261017160000). Returns the pause the PREPARING answer asks for: after
+ * a refusal of the platform itself (auth_error, config_error), which is also reported to the health
+ * record, PREPARING_BACKOFF_SECONDS; otherwise the row's retry, at most thirty seconds.
+ */
+async function failProvision(env: MentoringEnv, deps: MentoringDeps, doFetch: typeof fetch, claim: Claim, failure: ProviderResult<unknown>): Promise<number> {
   const retryAfterSeconds = failure.code === 'rate_limited'
     ? (failure.retryAfterSeconds ?? ON_DEMAND_FAIL_RETRY_SECONDS)
     : ON_DEMAND_FAIL_RETRY_SECONDS;
   if (failure.code === 'rate_limited') {
     // The provider asked for a pause: nobody else should spend this window either.
-    await drainBudget(limiter, TOTAL_BUDGET_BUCKET, mentoringNumbers(env).apiBudgetPer5Min);
+    await drainBudget(deps.allowRateLimit, TOTAL_BUDGET_BUCKET, mentoringNumbers(env).apiBudgetPer5Min);
   }
   await mentoringServiceRpc(env, 'mentoring_provision_fail', {
     p_session_id: claim.sessionId,
     p_lease: claim.lease,
     p_retry_after_seconds: retryAfterSeconds,
     p_code: `provider_${failure.code}`.slice(0, 64),
-    p_terminal: failure.code === 'client_error',
+    p_terminal: false,
   }, doFetch).catch(() => null);
-  return retryAfterSeconds;
+  if (isPlatformFault(failure.code)) {
+    reportPlatformFault(env, deps, doFetch, failure.code);
+    return PREPARING_BACKOFF_SECONDS;
+  }
+  return Math.min(retryAfterSeconds, ON_DEMAND_FAIL_ANSWER_MAX_SECONDS);
 }
 
 /**
@@ -428,10 +540,10 @@ async function claimOnDemand(env: MentoringEnv, deps: MentoringDeps, doFetch: ty
  */
 async function ensureMeeting(env: MentoringEnv, deps: MentoringDeps, doFetch: typeof fetch, claim: Claim): Promise<string | Response> {
   if (claim.meetingId) return claim.meetingId;
-  const created = await createMeeting(env, `Mentoring ${claim.sessionId}`, doFetch);
+  const created = await createMeeting(env, meetingTitle(claim.serviceTitle), doFetch);
   if (!created.ok || !created.data) {
-    const retry = await failProvision(env, doFetch, claim, created, deps.allowRateLimit);
-    return notYet(deps, 'meeting', { provider: created.code, providerStatus: created.status }, Math.min(retry, 30));
+    const retry = await failProvision(env, deps, doFetch, claim, created);
+    return notYet(deps, 'meeting', { provider: created.code, providerStatus: created.status }, retry);
   }
   const recorded = await mentoringServiceRpc(env, 'mentoring_provision_record', {
     p_session_id: claim.sessionId, p_lease: claim.lease, p_meeting_id: created.data.id, p_role: null, p_participant_id: null, p_token_sealed: null,
@@ -469,8 +581,8 @@ async function mintParticipant(env: MentoringEnv, deps: MentoringDeps, doFetch: 
     customParticipantId: `${claim.sessionId}:${role}`,
   }, doFetch);
   if (!participant.ok || !participant.data) {
-    const retry = await failProvision(env, doFetch, claim, participant, deps.allowRateLimit);
-    return notYet(deps, 'participant', { provider: participant.code, providerStatus: participant.status }, Math.min(retry, 30));
+    const retry = await failProvision(env, deps, doFetch, claim, participant);
+    return notYet(deps, 'participant', { provider: participant.code, providerStatus: participant.status }, retry);
   }
   const sealed = await seal(participant.data.token, sealAad(claim.sessionId, role), env.MENTORING_TOKEN_KEY!);
   const stored = await mentoringServiceRpc(env, 'mentoring_provision_record', {
@@ -501,9 +613,10 @@ async function provisionOnDemand(env: MentoringEnv, deps: MentoringDeps, token: 
 
   // Charged only with the lease in hand: busy, ready and unavailable cost nothing beyond the join
   // limit, so a party retrying on PREPARING is never locked out of the mint it will eventually make.
+  // Its refusal is a longer PREPARING, not a 429: the person keeps their place at the door.
   if (!(await deps.allowRateLimit(userId, 'mentoring-mint', MINT_RATE.windowSeconds, MINT_RATE.max).catch(() => false))) {
     await releaseClaim(env, doFetch, claim);
-    return rateLimited(deps, MINT_RATE.windowSeconds);
+    return notYet(deps, 'mint_limit', {}, PREPARING_BACKOFF_SECONDS);
   }
   if (!(await allowJoinBudget(deps.allowRateLimit, mentoringNumbers(env).apiBudgetPer5Min))) {
     await releaseClaim(env, doFetch, claim);
@@ -520,11 +633,11 @@ async function provisionOnDemand(env: MentoringEnv, deps: MentoringDeps, token: 
   // The other party's token was the missing one: the row is ready now, and the caller's is in it.
   if (role !== claim.role) return answerFromTicket(env, deps, token, bookingId, 'completed');
 
-  // The caller's own token, straight from the provider's answer; the times are the ticket's.
+  // The caller's own token, straight from the provider's answer; the times and the header are the ticket's.
   if (!ticket.startsAt || !ticket.endsAt) return answerFromTicket(env, deps, token, bookingId, 'minted');
   recordJoin(deps, token, bookingId);
   logEvent('mentoring_join', { state: 'not_provisioned', status: 200, role: claim.role, reason: 'minted' });
-  return tokenResponse(deps, { authToken, role: claim.role, startsAt: ticket.startsAt, endsAt: ticket.endsAt, meetingId });
+  return tokenResponse(deps, { authToken, role: claim.role, startsAt: ticket.startsAt, endsAt: ticket.endsAt, meetingId }, ticket.header);
 }
 
 /** The row changed under this request (the cron, or the other party): read the ticket once more. */

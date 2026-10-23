@@ -127,7 +127,10 @@ select pg_temp.check((select user_id = pg_temp.id('OW') and type = 'booking_requ
   'the booking_request goes to the owner with its link, pending for the e-mail dispatcher');
 select pg_temp.check((select email_params->>'kind' = 'booking_request' and email_params->>'lang' = 'pt' and email_params->>'mode' = 'standard'
                              and email_params->>'duration' = '60' and email_params->>'zone' = 'Europe/Lisbon'
-                             and email_params->>'when_local' = to_char(pg_temp.at_local(current_date + 5, '10:00'), 'DD/MM/YYYY HH24:MI')
+                             -- The wall time in the business's zone, written as such: a to_char of the instant read it in
+                             -- the TEST database's zone, which equals Lisbon's only half the year (failed 2026-10-22, the
+                             -- first run after summer time ended, on a machine at UTC+1).
+                             and email_params->>'when_local' = to_char(current_date + 5, 'DD/MM/YYYY') || ' 10:00'
                              and email_params->>'customer_name' = 'Client One'
                         from pg_temp.note('P1', 'booking_request')),
   'the params carry the kind, the owner''s language, the local time and zone, the duration and the mode, and no more');

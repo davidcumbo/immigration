@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   workerPaths: [] as string[],
   workerAnswer: null as unknown,
   clock: [] as unknown[],
+  pulseRefreshes: [] as unknown[],
 }));
 
 vi.mock('./supabase', () => ({
@@ -32,6 +33,7 @@ vi.mock('./mentoring', () => ({
   mentoringUpcomingKey: (userId: string) => ['mentoring-upcoming', userId],
 }));
 vi.mock('./professionalHub', () => ({ hubQueryKeys: { root: ['professional-hub'] } }));
+vi.mock('./sessionPulse', () => ({ refreshSessionPulse: (options: unknown) => { state.pulseRefreshes.push(options); } }));
 
 import {
   bookingErrorMessageKey,
@@ -311,5 +313,13 @@ describe('invalidateScheduling', () => {
       ['professional-hub'],
       ['mentoring-upcoming', 'user-1'],
     ]);
+  });
+
+  it('reads the writer\'s next session again past the edge cache: nothing notifies the writer of their own write', async () => {
+    state.pulseRefreshes.length = 0;
+    const queryClient = new QueryClient();
+    vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined);
+    await invalidateScheduling(queryClient, 'user-1');
+    expect(state.pulseRefreshes).toEqual([{ force: true, fresh: true }]);
   });
 });

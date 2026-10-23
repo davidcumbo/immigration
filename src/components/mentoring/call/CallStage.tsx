@@ -8,18 +8,26 @@ import { CallDevicesSheet } from './CallDevicesSheet';
 import { CallDisc, CallFooter, CallFrame, FrameAction } from './CallFrame';
 import { ParticipantVideo, TrackVideo } from './CallVideo';
 import { mirrorsCamera, nextCamera } from './callDevices';
-import { cornerPosition, formatCallClock, isTap, nearestCorner, type Bounds, type Corner } from './callLayout';
+import { cornerPosition, isTap, nearestCorner, type Bounds, type Corner } from './callLayout';
 import type { Meeting } from './callTypes';
 import type { CallSnapshot } from './useMeetingSnapshot';
+import { CountdownDial } from '../session/CountdownDial';
+import { useSecondTick } from '../session/useSessionPhase';
 
-/** The time in the call, beside the name — where the story shows its age. Ticks by itself. */
-function CallClock({ since }: { since: number }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  return <span className="shrink-0 text-xs font-semibold tabular-nums text-white/70">{formatCallClock(now - since)}</span>;
+/**
+ * Before the start, the call waits (the owner: "mesmo entrando, a sessão só começa logo que bater
+ * o tempo"): the leader's countdown in the middle of the card, over this device's own camera.
+ */
+function WaitingCountdown({ startsAt, startClock }: { startsAt: string; startClock: string }) {
+  const { t } = useLanguage();
+  const now = useSecondTick(true);
+  const label = t('sessionStartsAt').replace('{time}', startClock);
+  return (
+    <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 px-4">
+      <CountdownDial remainingMs={Date.parse(startsAt) - now} size={168} label={label} />
+      <GlassPill>{label}</GlassPill>
+    </div>
+  );
 }
 
 /** A glass line over the video: waiting, reconnecting, "tap to hear". */
@@ -156,10 +164,14 @@ export interface CallStageProps {
   selfAvatarUrl: string | null;
   serviceTitle: string;
   hours: string;
+  /** "23:00": when the session starts, in the viewer's own zone. */
+  startClock: string;
   startsAt: string;
   endsAt: string;
   reconnecting: boolean;
   endsSoon: boolean;
+  /** Before the start: the room is joined only then, and the card shows the countdown. */
+  beforeStart: boolean;
   deviceError: DeviceErrorKey | null;
   inApp: boolean;
   audioBlocked: boolean;
@@ -230,7 +242,7 @@ export function CallStage(props: CallStageProps) {
     && String(self.permissions.canProduceScreenshare) === 'ALLOWED',
   );
 
-  const { remote, remoteVideo, remoteScreen, selfVideo, selfAudio, selfScreen, joinedAt } = snapshot;
+  const { remote, remoteVideo, remoteScreen, selfVideo, selfAudio, selfScreen } = snapshot;
   const waiting = !remote;
   // Who fills the card: the other party once in (or this device, when the small window was tapped).
   const selfInMain = waiting || swapped;
@@ -249,12 +261,10 @@ export function CallStage(props: CallStageProps) {
 
   const media = <div ref={cardRef} className="absolute inset-0">{selfInMain ? selfView(false) : remoteView(false)}</div>;
 
-  const meta = (
-    <>
-      {joinedAt !== null && <CallClock since={joinedAt} />}
-      {remote && !snapshot.remoteAudio && <MicOff size={14} className="shrink-0 text-white/80" aria-label={t('mentoringMicOffState')} />}
-    </>
-  );
+  // The session's time is at the end of the story line (CallFrame); beside the name, only a muted microphone.
+  const meta = remote && !snapshot.remoteAudio
+    ? <MicOff size={14} className="shrink-0 text-white/80" aria-label={t('mentoringMicOffState')} />
+    : null;
 
   const actions = (
     <>
@@ -296,7 +306,9 @@ export function CallStage(props: CallStageProps) {
         {selfScreen && <GlassPill>{t('mentoringSharingScreen')}</GlassPill>}
       </div>
 
-      {waiting && (
+      {props.beforeStart ? (
+        <WaitingCountdown startsAt={props.startsAt} startClock={props.startClock} />
+      ) : waiting && (
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-4">
           <GlassPill>{meeting ? t('mentoringWaitingFor').replace('{name}', name) : t('mentoringConnecting')}</GlassPill>
         </div>

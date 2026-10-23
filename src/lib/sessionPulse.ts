@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { supabase } from './supabase';
 import { didJustReconnect, getNetworkState, subscribeToNetworkState } from './networkStatus';
 import { createSessionPulseFetcher, fetchEdgeSessionPulse, type EdgePulseOutcome } from './sessionPulseFetch';
+import type { NextSession } from './nextSession';
 import {
   createSessionPulseStore,
   type SessionPulse,
@@ -45,6 +46,8 @@ async function readPulseFromTables(userId: string): Promise<SessionPulse> {
     unreadMessages: (direct.data?.length ?? 0) > 0 || (admin.data?.length ?? 0) > 0,
     unreadNotifications: (notifications.data?.length ?? 0) > 0,
     pendingCompliance: (compliance.data?.length ?? 0) > 0,
+    // The fallback for a database without session_pulse(): no countdown, rather than a fifth read.
+    nextSession: null,
   };
 }
 
@@ -116,4 +119,11 @@ export const subscribeToSessionPulse = store.subscribe;
 /** Re-renders only when one of the three flags actually changes — not once per pulse. */
 export function useSessionPulse(): SessionPulse {
   return useSyncExternalStore(store.subscribe, store.getState, store.getState);
+}
+
+const readNextSession = () => store.getState().nextSession;
+
+/** The next booked session (lib/nextSession.ts); re-renders only when it changes, never for a badge. */
+export function useNextSession(): NextSession | null {
+  return useSyncExternalStore(store.subscribe, readNextSession, readNextSession);
 }

@@ -18,7 +18,8 @@ describe('the call is the story viewer (the owner, 2026-10-17)', () => {
     expect(frame).toContain("paddingTop: box.isDesktop ? undefined : 'max(env(safe-area-inset-top), 1.75rem)'");
     expect(frame).toContain('relative min-h-0 flex-1 overflow-hidden rounded-xl border border-black/90');
     expect(frame).toContain('bg-gradient-to-b from-black/50 via-transparent to-black/10');
-    expect(frame).toContain('pointer-events-none absolute inset-x-2 top-2 z-10 flex gap-1');
+    // The story's progress line is the session's clock, with the time at its end (session/SessionTimeLine.tsx).
+    expect(frame).toContain('<SessionTimeLine startsAt={startsAt} endsAt={endsAt} className="pointer-events-none absolute inset-x-2 top-2 z-10" />');
     expect(frame).toContain('absolute inset-x-3 top-6 z-10 flex items-start justify-between gap-2');
     expect(frame).toContain('h-8 w-8 shrink-0 overflow-hidden rounded-full border border-white/25');
     expect(frame).toContain('truncate text-sm font-bold text-white');
@@ -83,9 +84,16 @@ describe('ultra fast (the owner: "logo que o usuário clicar em entrar na sessã
     expect(button).toContain("if (phase === 'open') prefetchCall();");
   });
 
-  it('joins at once with the ticket — no lobby, no second button', () => {
+  it('starts at once with the ticket — no lobby, no second button — and enters the room at the booked start', () => {
     const runtime = call('CallRuntime.tsx');
-    expect(runtime).toMatch(/initMeeting\(\{ authToken: call\.join\.authToken[\s\S]*await client\.join\(\);/);
+    expect(runtime).toMatch(/useEffect\(\(\) => \{\s*let cancelled = false;\s*initMeeting\(\{ authToken: call\.join\.authToken/);
+    // The owner, 2026-10-22: "mesmo entrando, a sessão só começa logo que bater o tempo" — the
+    // countdown until then, by the server's clock, and the join the moment it comes.
+    expect(runtime).toContain('const [beforeStart, setBeforeStart] = useState(() => Date.parse(call.join.startsAt) > serverNow());');
+    expect(runtime).toContain('const timer = setTimeout(() => setBeforeStart(false), clampTimer(untilStart));');
+    expect(runtime).toMatch(/if \(!meeting \|\| beforeStart\) return undefined;\s*let current = true;\s*meeting\.join\(\)/);
+    expect(runtime).toContain('beforeStart={beforeStart}');
+    expect(call('CallStage.tsx')).toMatch(/props\.beforeStart \? \(\s*<WaitingCountdown startsAt=\{props\.startsAt\}/);
     // Never two inits at once (the SDK refuses the second): each waits for the one before it.
     expect(runtime).toContain('const next = initQueue.then(() => RealtimeKitClient.init(options));');
     expect(runtime).not.toContain('RtkMeeting');
@@ -103,5 +111,18 @@ describe('ultra fast (the owner: "logo que o usuário clicar em entrar na sessã
   it('the page steps aside only once the call is on screen: no empty frame between the two', () => {
     expect(readSource('src/pages/MentoringCallPage.tsx')).toContain('if (live && callState.shown) return null;');
     expect(call('CallRuntime.tsx')).toContain('markCallShown(call.bookingId);');
+  });
+});
+
+describe('the booked time is the call\'s time (the owner, 2026-10-22)', () => {
+  it('hangs up by itself when the consultation ends, warned five minutes before: "deve desligar automaticamente"', () => {
+    const runtime = call('CallRuntime.tsx');
+    expect(runtime).toContain('const schedule = leaveSchedule(call.join.endsAt, call.readyAt);');
+    expect(runtime).toContain("timers.push(setTimeout(() => finishRef.current('timeUp'), clampTimer(schedule.leaveInMs)));");
+  });
+
+  it('a session whose time is over does not start, even with a ticket the server still gives', () => {
+    expect(readSource('src/pages/MentoringCallPage.tsx'))
+      .toMatch(/if \(serverNow\(\) >= Date\.parse\(result\.endsAt\)\) \{\s*setStage\(\{ kind: 'message', textKey: 'mentoringEndedMessage' \}\);\s*return;/);
   });
 });

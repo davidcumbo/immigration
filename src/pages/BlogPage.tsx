@@ -39,7 +39,7 @@ import { cn } from '../lib/utils';
 import { PageHeader } from '../components/ui/PageHeader';
 import { UiField } from '../components/ui/Surface';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
-import { openSafeExternalUrl } from '../lib/safeUrl';
+import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { ImageUpload } from '../components/ImageUpload';
 import { Skeleton } from '../components/ui/Skeleton';
 import { useHubBusinessProfile, isPublishingSpecialist } from '../lib/professionalHub';

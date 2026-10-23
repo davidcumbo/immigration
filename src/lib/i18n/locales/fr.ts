@@ -5403,6 +5403,17 @@ const fr: Record<string, string> = {
   "relocSpecialistKind_language": "Langues",
   "relocSpecialistKind_visa": "Visas et immigration",
   "relocSpecialistKind_banking": "Banque et finances",
+  "adminVideoProviderAuthError": "Le fournisseur vidéo refuse les identifiants de la plateforme depuis le {date}. Aucune session ne peut être préparée tant que ce n'est pas corrigé.",
+  "adminVideoProviderConfigError": "Le fournisseur vidéo refuse la configuration de la plateforme (application ou presets) depuis le {date}. Aucune session ne peut être préparée tant que ce n'est pas corrigé.",
+  "sessionCountdownTitle": "Votre session commence dans",
+  "sessionStarted": "Votre session a commencé",
+  "sessionWith": "avec {name}",
+  "sessionEnter": "Rejoindre",
+  "sessionFold": "Réduire",
+  "sessionFallbackTitle": "Session",
+  "sessionStartsAt": "Commence à {time}",
+  "sessionEndsAt": "Se termine à {time}",
+  "sessionChatOpensAt": "Le chat de la session s'ouvre à {time}"
 };
 
 export default fr;
