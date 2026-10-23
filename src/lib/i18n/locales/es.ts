@@ -5188,7 +5188,16 @@ const es: Record<string, string> = {
   "mentoringRetrying": "Sin conexión con el servidor. Reintentando…",
   "mentoringRetryingIn": "Demasiados intentos seguidos. Reintentando en {seconds} s…",
   "adminVideoProviderAuthError": "El proveedor de vídeo rechaza las credenciales de la plataforma desde el {date}. No se puede preparar ninguna sesión hasta que se corrija.",
-  "adminVideoProviderConfigError": "El proveedor de vídeo rechaza la configuración de la plataforma (aplicación o presets) desde el {date}. No se puede preparar ninguna sesión hasta que se corrija."
+  "adminVideoProviderConfigError": "El proveedor de vídeo rechaza la configuración de la plataforma (aplicación o presets) desde el {date}. No se puede preparar ninguna sesión hasta que se corrija.",
+  "sessionCountdownTitle": "Tu sesión empieza en",
+  "sessionStarted": "Tu sesión ha empezado",
+  "sessionWith": "con {name}",
+  "sessionEnter": "Entrar",
+  "sessionFold": "Contraer",
+  "sessionFallbackTitle": "Sesión",
+  "sessionStartsAt": "Empieza a las {time}",
+  "sessionEndsAt": "Termina a las {time}",
+  "sessionChatOpensAt": "El chat de la sesión se abre a las {time}"
 };
 
 export default es;

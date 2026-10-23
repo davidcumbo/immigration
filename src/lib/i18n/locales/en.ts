@@ -5188,7 +5188,16 @@ const en: Record<string, string> = {
   "mentoringRetrying": "No connection to the server. Trying again…",
   "mentoringRetryingIn": "Too many attempts in a row. Trying again in {seconds} s…",
   "adminVideoProviderAuthError": "The video provider has been rejecting the platform's credentials since {date}. No session can be prepared until this is fixed.",
-  "adminVideoProviderConfigError": "The video provider has been rejecting the platform's configuration (app or presets) since {date}. No session can be prepared until this is fixed."
+  "adminVideoProviderConfigError": "The video provider has been rejecting the platform's configuration (app or presets) since {date}. No session can be prepared until this is fixed.",
+  "sessionCountdownTitle": "Your session starts in",
+  "sessionStarted": "Your session has started",
+  "sessionWith": "with {name}",
+  "sessionEnter": "Join",
+  "sessionFold": "Collapse",
+  "sessionFallbackTitle": "Session",
+  "sessionStartsAt": "Starts at {time}",
+  "sessionEndsAt": "Ends at {time}",
+  "sessionChatOpensAt": "The session chat opens at {time}"
 };
 
 export default en;

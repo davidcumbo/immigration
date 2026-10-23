@@ -1,4 +1,5 @@
 import { isMissingRpc, type RpcErrorLike } from './rpcFallback';
+import { parseNextSession } from './nextSession';
 import type { SessionPulse, SessionPulseFetcher } from './sessionPulseStore';
 
 /**
@@ -54,19 +55,23 @@ export function parseSessionPulse(data: unknown): SessionPulse {
     unreadMessages: row.unread_messages === true,
     unreadNotifications: row.unread_notifications === true,
     pendingCompliance: row.pending_compliance === true,
+    nextSession: parseNextSession(row.next_session),
   };
 }
 
 const EDGE_FLAGS = ['pending_compliance', 'unread_messages', 'unread_notifications'];
+/** The one key the edge may add to the three flags: the next session (migration 20261022150000). */
+const EDGE_OPTIONAL = 'next_session';
 
 /**
  * Reads the edge's JSON. Stricter than the RPC's parser, because a body that is not the route's
  * own answer (an HTML shell, an error object, `{}`) must send the pulse to the RPC instead of
- * being read as "nothing unread": EXACTLY the three flags, each a boolean, or null.
+ * being read as "nothing unread": EXACTLY the three flags, each a boolean — plus, optionally, the
+ * next session, which is read on its own (a malformed one is no countdown, never a failed pulse).
  */
 export function parseEdgeSessionPulse(data: unknown): SessionPulse | null {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
-  const keys = Object.keys(data).sort();
+  const keys = Object.keys(data).filter((key) => key !== EDGE_OPTIONAL).sort();
   if (keys.length !== EDGE_FLAGS.length || keys.some((key, index) => key !== EDGE_FLAGS[index])) return null;
   const row = data as Record<string, unknown>;
   if (typeof row.unread_messages !== 'boolean' || typeof row.unread_notifications !== 'boolean'
@@ -75,6 +80,7 @@ export function parseEdgeSessionPulse(data: unknown): SessionPulse | null {
     unreadMessages: row.unread_messages,
     unreadNotifications: row.unread_notifications,
     pendingCompliance: row.pending_compliance,
+    nextSession: parseNextSession(row.next_session),
   };
 }
 

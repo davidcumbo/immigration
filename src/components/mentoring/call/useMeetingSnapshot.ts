@@ -12,12 +12,10 @@ export interface CallSnapshot {
   selfVideo: boolean;
   selfAudio: boolean;
   selfScreen: boolean;
-  /** The moment this device entered the room (server clock unknown here: the device's), or null. */
-  joinedAt: number | null;
 }
 
 const NOTHING: CallSnapshot = {
-  remote: null, remoteVideo: false, remoteAudio: false, remoteScreen: null, selfVideo: false, selfAudio: false, selfScreen: false, joinedAt: null,
+  remote: null, remoteVideo: false, remoteAudio: false, remoteScreen: null, selfVideo: false, selfAudio: false, selfScreen: false,
 };
 
 /**
@@ -27,15 +25,10 @@ const NOTHING: CallSnapshot = {
  */
 export function useMeetingSnapshot(meeting: Meeting | null): CallSnapshot {
   const [, setVersion] = useState(0);
-  const [joinedAt, setJoinedAt] = useState<number | null>(null);
 
   useEffect(() => {
     if (!meeting) return undefined;
     const bump = () => setVersion((version) => version + 1);
-    const onJoined = () => {
-      setJoinedAt((current) => current ?? Date.now());
-      bump();
-    };
     const joined = meeting.participants.joined;
     const self = meeting.self;
     joined.on('participantJoined', bump);
@@ -47,8 +40,7 @@ export function useMeetingSnapshot(meeting: Meeting | null): CallSnapshot {
     self.on('videoUpdate', bump);
     self.on('audioUpdate', bump);
     self.on('screenShareUpdate', bump);
-    self.on('roomJoined', onJoined);
-    if (self.roomJoined) onJoined();
+    self.on('roomJoined', bump);
     bump();
     return () => {
       joined.removeListener('participantJoined', bump);
@@ -60,7 +52,7 @@ export function useMeetingSnapshot(meeting: Meeting | null): CallSnapshot {
       self.removeListener('videoUpdate', bump);
       self.removeListener('audioUpdate', bump);
       self.removeListener('screenShareUpdate', bump);
-      self.removeListener('roomJoined', onJoined);
+      self.removeListener('roomJoined', bump);
     };
   }, [meeting]);
 
@@ -75,6 +67,5 @@ export function useMeetingSnapshot(meeting: Meeting | null): CallSnapshot {
     selfVideo: meeting.self.videoEnabled,
     selfAudio: meeting.self.audioEnabled,
     selfScreen: meeting.self.screenShareEnabled,
-    joinedAt,
   };
 }

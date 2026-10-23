@@ -1,0 +1,56 @@
+/* The session countdown (CountdownDial.tsx): the film leader on the platform's dark glass. The
+   number is red through the warning token (`text-error`, AGENTS.md); everything else is white. */
+@property --session-sweep {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.session-dial {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  color: #ffffff;
+}
+.session-dial > * { grid-area: 1 / 1; }
+
+/* One sweep a second, from twelve o'clock, as on the leader. CSS only: no script per frame. */
+.session-dial-sweep {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: conic-gradient(rgba(255, 255, 255, 0.2) var(--session-sweep), transparent 0);
+  animation: session-sweep 1s linear infinite;
+}
+@keyframes session-sweep {
+  to { --session-sweep: 360deg; }
+}
+
+.session-dial-marks {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 1.2;
+}
+
+.session-dial-number {
+  position: relative;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/* The bar under a session's time (the story's progress line, CallFrame / the chat): white while the
+   session runs, the warning red in its last minutes — the owner, 2026-10-22: "a barra de contagem de
+   tempo deve ficar vermelha quando começar a terminar". A thin line, not a fill: the token's colour. */
+.session-bar-fill { background: #ffffff; transition: background-color 0.3s; }
+.session-bar-fill[data-ending="true"] { background: var(--color-error); }
+
+@media (prefers-reduced-motion: reduce) {
+  .session-dial-sweep { animation: none; }
+  .session-bar-fill { transition: none; }
+}

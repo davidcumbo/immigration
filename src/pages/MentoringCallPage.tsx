@@ -146,6 +146,12 @@ export function MentoringCallPage() {
     noteServerClock(result.serverNow);
     if (result.kind === 'ready') {
       attemptsRef.current = { ...NO_ATTEMPTS };
+      // The booked time is over: the call would hang up as it starts. The room stays open a while
+      // past the end for a dropped connection's sake, not for a session to begin.
+      if (serverNow() >= Date.parse(result.endsAt)) {
+        setStage({ kind: 'message', textKey: 'mentoringEndedMessage' });
+        return;
+      }
       const join: StoredJoin = {
         authToken: result.authToken, role: result.role, startsAt: result.startsAt, endsAt: result.endsAt, leaveAt: result.leaveAt, meetingId: result.meetingId,
         serviceTitle: result.serviceTitle, counterpartName: result.counterpartName, counterpartAvatarUrl: result.counterpartAvatarUrl,
