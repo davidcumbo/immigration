@@ -76,6 +76,36 @@ describe('loadPanfiloList', () => {
     expect(kvStore.size).toBe(6);
   });
 
+  it('reads HIMMIH BUY through market_browse, page by page, and caches the rows without the caller\'s own is_mine', async () => {
+    const item = (n: number, mine = false) => ({ id: `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`, name: `Produto ${n}`, is_mine: mine });
+    let calls = 0;
+    answer = (url) => {
+      if (!url.includes('/rpc/market_browse')) return json([]);
+      calls += 1;
+      return json({ enabled: true, items: calls === 1 ? Array.from({ length: 48 }, (_, i) => item(i + 1, i === 0)) : [item(49, true)] });
+    };
+    const rows = await loadPanfiloList(ENV, 'token-of-the-seller', 'products');
+    expect(rows).toHaveLength(49);
+    expect(rows[0]).toEqual({ id: item(1).id, name: 'Produto 1' });
+    expect(rows.some((row) => 'is_mine' in row)).toBe(false);
+    const bodies = requests.filter((request) => request.url.includes('/rpc/market_browse')).map((request) => JSON.parse(String(request.init.body)));
+    expect(bodies).toEqual([{ p_sort: 'newest', p_offset: 0, p_limit: 48 }, { p_sort: 'newest', p_offset: 48, p_limit: 48 }]);
+    expect(header(requests[0].init, 'Authorization')).toBe('Bearer token-of-the-seller');
+    // Every other caller reads the cache: the seller's is_mine never reached it.
+    expect(await loadPanfiloList(ENV, 'token-of-ana', 'products')).toEqual(rows);
+    expect(calls).toBe(2);
+    expect([...kvStore.keys()]).toEqual(['himmi:v2:panfilo:products']);
+  });
+
+  it('with HIMMIH BUY closed the products list is empty, and a broken answer is not cached as "none"', async () => {
+    answer = () => json({ enabled: false, items: [] });
+    expect(await loadPanfiloList(ENV, 'token', 'products')).toEqual([]);
+    kvStore.clear();
+    answer = () => json({ enabled: true, items: 'nope' });
+    await expect(loadPanfiloList(ENV, 'token', 'products')).rejects.toThrow('panfilo_platform_products_shape');
+    expect(kvStore.size).toBe(0);
+  });
+
   it('asks for listed services only — active, not paused, not archived, of an active business — whoever warms the key', async () => {
     answer = () => json([]);
     await loadPanfiloList(ENV, 'token-of-the-owner', 'services');
@@ -85,7 +115,7 @@ describe('loadPanfiloList', () => {
     expect(query.get('archived_at')).toBe('is.null');
     expect(query.get('business_profiles.status')).toBe('eq.active');
     // !inner: a service whose business the filter refuses is not returned at all, not returned bare.
-    expect(query.get('select')).toBe('id,title,name,business_id,business_profiles!inner(status,deactivated_until)');
+    expect(query.get('select')).toBe('id,title,name,business_id,video_mode,session_minutes,price,currency,business_profiles!inner(status,deactivated_until)');
   });
 
   it('drops a service whose business is still deactivated, and caches the rows without the embedded business', async () => {

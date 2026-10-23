@@ -105,6 +105,12 @@ import {
 } from './ai/journeyContext';
 import { REVIEW_MAX_FILE_BYTES, runDocumentReview, type VisionCall } from './ai/documentReview';
 import { findPlatformItemsWithin, platformSources, readPlatformQuery } from './ai/platformContext';
+import { dashboardPlan, type ToolRound } from './ai/toolTurn';
+import { readUpstream } from './ai/turn';
+import { runAssessment, type AssessmentModelCall } from './ai/assessment';
+import { describeTools, runTool, type ExecutorDeps, type ToolRunOutcome } from './ai/tools/executor';
+import { TOOL_DEFINITIONS, type MentoringUpcoming, type ToolDeps, type ToolKind } from './ai/tools/registry';
+import { configuredTravelProviders, type TravelEnv } from './travel/providers';
 import { beginTurn as beginAiTurn, releaseTurn as releaseAiTurn, settleTurn as settleAiTurn, type TurnLimit } from './ai/usage';
 import { isPanfiloLanguage } from '../src/lib/panfiloDiscovery';
 import { isInterviewMode, isInterviewRole } from '../src/lib/panfiloInterview';
@@ -114,6 +120,7 @@ import { botDefenseResponse } from './botDefense';
 import { handleAuthRequest, type AuthGatewayDeps } from './auth/gateway';
 import { applyAuthGuard, parseAuthGuardOp, type AuthGuardOp, type AuthGuardResult, type AuthGuardState } from './auth/guard';
 import { adsServiceRpc, handleAdsRequest, handleAdsStripeEvent, type AdsDeps } from './ads/api';
+import { AI_SUBSCRIPTION_PURPOSE, handleSubscriptionStripeEvent } from './billing/subscriptions';
 import { handleBusinessRequest } from './business/api';
 import { loadReferenceGeo } from './cache/referenceGeo';
 import { loadHomeSidebar } from './cache/homeSidebar';
@@ -198,9 +205,9 @@ import {
 import { chatEventFromRow, chatHubMode, publishChatEvent, senderDisplayName } from './realtime/publish';
 import type { ChatTable } from '../src/lib/chatHub/protocol';
 import {
-  MENTORING_JOIN_ROUTE, MENTORING_UPCOMING_ROUTE, handleMentoringJoin, handleMentoringUpcoming, type MentoringDeps,
+  MENTORING_JOIN_ROUTE, MENTORING_UPCOMING_ROUTE, UPCOMING_MAX_ROWS, handleMentoringJoin, handleMentoringUpcoming, readUpcomingRow, type MentoringDeps,
 } from './mentoring/api';
-import type { MentoringEnv } from './mentoring/config';
+import { businessServed, mentoringEnabled, type MentoringEnv } from './mentoring/config';
 import { runMentoringProvisioning } from './mentoring/provision';
 import { BOOKING_SLOTS_ROUTE, handleBookingSlots, type BookingSlotsDeps } from './bookings/api';
 import { callSharedServiceRpc } from './cache/rpc';
@@ -210,7 +217,7 @@ import { callSharedServiceRpc } from './cache/rpc';
  * are declared, with their doc comments, in MentoringEnv (worker/mentoring/config.ts), the one
  * module that reads them — the same arrangement as the chat hub's ChatHubEnv.
  */
-export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsEnv, ChatHubEnv, MentoringEnv, ConfigBundleEnv, SessionPulseEnv {
+export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsEnv, ChatHubEnv, MentoringEnv, ConfigBundleEnv, SessionPulseEnv, TravelEnv {
   ASSETS: Fetcher;
   MEDIA: R2Bucket;
   /**
@@ -403,6 +410,8 @@ const POST_API_PATHS = new Set([
   "/api/chat",
   "/api/credits/checkout",
   "/api/credits/webhook",
+  // A Stripe Checkout Session (mode=subscription) for an AI plan; inert until a plan has a price id.
+  "/api/billing/subscribe",
   "/api/upload",
   "/api/sign",
   "/api/delete",
@@ -438,6 +447,12 @@ const POST_API_PATHS = new Set([
   "/api/ai/data/delete",
   "/api/ai/turn",
   "/api/ai/document-review",
+  // Panfilo.ai's typed tools, run directly by the dashboard (worker/ai/tools).
+  "/api/ai/tools/run",
+  // The AI immigration assessment (worker/ai/assessment.ts).
+  "/api/ai/assessment",
+  // Relocation (HIMMIH Business product): the member accepts or ends an organization's invitation to follow their progress.
+  "/api/relocation/employer-invitation",
   // No session by definition — see worker/auth/gateway.ts for the checks that stand in for one.
   "/api/auth/signin",
   "/api/auth/signup",
@@ -472,6 +487,11 @@ const GET_API_PATHS = new Set([
   "/api/ai/conversations",
   "/api/ai/conversation",
   "/api/ai/export",
+  "/api/ai/tools",
+  // The Intelligent Immigration Dashboard, in one read as the member (relocation_dashboard_v1).
+  "/api/relocation/dashboard",
+  // GET: the member's latest (or one, by id) stored assessment with its sources.
+  "/api/ai/assessment",
   "/api/public/reference/geo",
   "/api/public/sitemap-data",
   "/api/public/specialist",
@@ -3257,7 +3277,7 @@ async function handleAiConversation(request: Request, url: URL, env: Env): Promi
   // copied in from Postgres on the first read (once; see AiAssistant.importLegacy).
   const kind = url.searchParams.get("kind");
   if (kind !== null) {
-    if (!isTurnAssistant(kind)) return json({ error: "Invalid conversation kind." }, 400);
+    if (!isTurnAssistant(kind) && kind !== "dashboard") return json({ error: "Invalid conversation kind." }, 400);
     const byKind = { ...params, kind, legacy: "1" };
     let response = await callAssistant(env, access.userId, "/conversation/by-kind", byKind);
     const first = response.ok ? await response.clone().json().catch(() => null) as { status?: string } | null : null;
@@ -3347,10 +3367,350 @@ const REVIEW_GEMINI_MODEL = "gemini-3.1-flash-lite";
 const REVIEW_MODEL_ID = "google-ai-studio/gemini-3.1-flash-lite";
 const USER_SINGULAR: Record<string, string> = { pt: "Utilizador", en: "User", es: "Usuario", fr: "Utilisateur" };
 
-function legacyLoaderFor(kind: "discovery" | "interview", token: string, userId: string, env: Env) {
+function legacyLoaderFor(kind: "discovery" | "interview" | "dashboard", token: string, userId: string, env: Env) {
+  // The dashboard chat was born on v2: it has no pre-v2 history to copy in.
+  if (kind === "dashboard") return async () => [];
   return kind === "interview"
     ? () => loadLegacyInterviewMessages(token, userId, env)
     : () => loadLegacyDiscoveryMessages(token, userId, env);
+}
+
+// ---------------------------------------------------------------------------------------
+// Panfilo.ai's typed tools (worker/ai/tools): one executor for the model and for the dashboard.
+// ---------------------------------------------------------------------------------------
+
+/**
+ * The member's upcoming HIMMIH video sessions for the tools — the same read, the same row check
+ * and the same pilot filter as GET /api/mentoring/upcoming, as the member.
+ */
+async function mentoringUpcomingFor(token: string, env: Env): Promise<MentoringUpcoming> {
+  if (!mentoringEnabled(env)) return { enabled: false, available: true, sessions: [] };
+  const result = await callUserRpc('mentoring_upcoming', {}, token, env).catch(() => null);
+  if (!result?.ok || !Array.isArray(result.data)) return { enabled: true, available: false, sessions: [] };
+  const sessions: MentoringUpcoming['sessions'] = [];
+  for (const raw of result.data.slice(0, UPCOMING_MAX_ROWS)) {
+    const row = readUpcomingRow(raw);
+    if (!row || !businessServed(env, row.businessId)) continue;
+    sessions.push({
+      booking_id: row.session.bookingId,
+      role: row.session.role,
+      starts_at: row.session.startsAt,
+      ends_at: row.session.endsAt,
+      join_opens_at: row.session.joinOpensAt,
+      status: row.session.status,
+      counterpart: row.session.counterpartName,
+    });
+  }
+  return { enabled: true, available: true, sessions };
+}
+
+/** Every tool reads and writes AS THE MEMBER: the deps carry their own JWT, never a service key. */
+function toolDepsFor(userId: string, token: string, language: string, env: Env): ToolDeps {
+  const sources = platformSources(token, env);
+  return {
+    userId,
+    language,
+    now: () => Date.now(),
+    select: (query) => callUserSelect(query, token, env),
+    rpc: (fn, args) => callUserRpc(fn, args, token, env),
+    openJobs: (country) => sources.openJobs(country),
+    list: (name) => sources.list(name),
+    travelProviders: () => configuredTravelProviders(env),
+    mentoringVideoOpen: () => mentoringEnabled(env),
+    mentoringUpcoming: () => mentoringUpcomingFor(token, env),
+  };
+}
+
+const TOOL_RATE_LIMITS: Record<ToolKind, { kind: string; windowSeconds: number; max: number }> = {
+  read: { kind: "ai-tools-read", windowSeconds: 60, max: 120 },
+  write: { kind: "ai-tools-write", windowSeconds: 3600, max: 60 },
+};
+
+function toolExecutorDeps(userId: string, token: string, language: string, env: Env): ExecutorDeps {
+  return {
+    tools: toolDepsFor(userId, token, language, env),
+    secret: env.SIGNING_SECRET,
+    now: () => Date.now(),
+    allowRate: (kind) => {
+      const limit = TOOL_RATE_LIMITS[kind];
+      return allowRateLimit(userId, limit.kind, limit.windowSeconds, limit.max, env);
+    },
+    entitlements: async () => {
+      const result = await callUserRpc("immitrip_entitlements", {}, token, env);
+      return result.ok && result.data && typeof result.data === "object" ? result.data : null;
+    },
+  };
+}
+
+/**
+ * One non-streaming call to the journey model WITH the tool list, for the dashboard assistant's
+ * tool rounds (worker/ai/toolTurn.ts). Only the primary Workers AI model: a fallback provider
+ * may not honour the tool schema, and the final answer still goes through the whole chain.
+ */
+async function callJourneyModelWithTools(
+  input: { conversation: Array<{ role: string; content: string }>; tools: unknown[]; maxTokens: number },
+  env: Env,
+  sessionAffinity: string,
+): Promise<ToolRound> {
+  const useGateway = !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN);
+  const url = useGateway
+    ? `https://gateway.ai.cloudflare.com/v1/${env.CLOUDFLARE_ACCOUNT_ID}/${env.AI_GATEWAY_ID}/compat/chat/completions`
+    : `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions`;
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`,
+        "Content-Type": "application/json",
+        ...(useGateway
+          ? { "cf-aig-authorization": `Bearer ${env.CF_AI_GATEWAY_TOKEN}`, "cf-aig-collect-log-payload": "false", "cf-aig-skip-cache": "true" }
+          : {}),
+        "x-session-affinity": sessionAffinity.slice(0, 128),
+      },
+      body: JSON.stringify({
+        model: useGateway ? `workers-ai/${JOURNEY_CHAT_MODEL}` : JOURNEY_CHAT_MODEL,
+        messages: input.conversation,
+        tools: input.tools,
+        tool_choice: "auto",
+        stream: false,
+        temperature: 0.2,
+        max_completion_tokens: input.maxTokens,
+        reasoning_effort: "low",
+      }),
+      signal: AbortSignal.timeout(FETCH_TIMEOUT.CHAT_FIRST_BYTE_MS),
+    });
+  } catch {
+    return { ok: false, calls: [], text: null, usage: null };
+  }
+  if (!response.ok) {
+    await discardUpstream(response);
+    console.warn(JSON.stringify({ event: "ai_tool_round_failed", status: response.status }));
+    return { ok: false, calls: [], text: null, usage: null };
+  }
+  const data = (await response.json().catch(() => null)) as any;
+  const message = data?.choices?.[0]?.message;
+  if (!message || typeof message !== "object") return { ok: false, calls: [], text: null, usage: null };
+  const rawCalls = Array.isArray(message.tool_calls) ? message.tool_calls : [];
+  const calls = rawCalls.flatMap((call: any) => {
+    const name = call?.function?.name;
+    if (typeof name !== "string") return [];
+    const args = call?.function?.arguments;
+    return [{ id: typeof call?.id === "string" ? call.id : crypto.randomUUID(), name, arguments: typeof args === "string" ? args : JSON.stringify(args ?? {}) }];
+  });
+  const usageRaw = data?.usage;
+  const prompt = Number(usageRaw?.prompt_tokens);
+  const completion = Number(usageRaw?.completion_tokens);
+  const usage = Number.isFinite(prompt) && Number.isFinite(completion) ? { inputTokens: Math.max(0, Math.trunc(prompt)), outputTokens: Math.max(0, Math.trunc(completion)) } : null;
+  return { ok: true, calls, text: typeof message.content === "string" ? message.content : null, usage };
+}
+
+/** GET /api/ai/tools — what Panfilo.ai may do here, for the dashboard's quick actions. */
+async function handleAiToolsList(request: Request, env: Env): Promise<Response> {
+  const access = await aiAssistantAccess(request, env);
+  if (access instanceof Response) return access;
+  if (!(await allowRateLimit(access.userId, "ai-read", 60, 120, env))) return aiTooManyRequests(60);
+  return json({ status: "ok", tools: describeTools(TOOL_DEFINITIONS) });
+}
+
+/**
+ * POST /api/ai/tools/run { tool, args, confirmToken?, language? } — one tool call from the
+ * dashboard's own buttons, through the same executor the model uses: validated, entitlement- and
+ * rate-checked, and a consequential tool runs only with the confirmation the member gave.
+ */
+async function handleAiToolsRun(request: Request, env: Env): Promise<Response> {
+  const access = await aiAssistantAccess(request, env);
+  if (access instanceof Response) return access;
+  const { userId, token } = access;
+  if (!(await allowRateLimit(userId, "ai-tools-burst", 60, 60, env))) return aiTooManyRequests(60);
+
+  let body: { tool?: unknown; args?: unknown; confirmToken?: unknown; language?: unknown };
+  try {
+    body = await readBoundedJson<typeof body>(request, 32 * 1024);
+  } catch (error) {
+    if (error instanceof RangeError) return json({ error: "Request body too large." }, 413);
+    return json({ error: "Invalid request body." }, 400);
+  }
+  const language = isPanfiloLanguage(body?.language) ? body.language : "pt";
+  const outcome: ToolRunOutcome = await runTool(
+    { name: body?.tool, args: body?.args ?? {}, confirmToken: body?.confirmToken },
+    toolExecutorDeps(userId, token, language, env),
+  );
+  const status = outcome.status === "ok" || outcome.status === "confirmation_required" ? 200
+    : outcome.status === "refused" ? (outcome.code === "rate_limited" ? 429 : outcome.code === "unknown_tool" ? 404 : outcome.code === "entitlement" ? 403 : 400)
+    : outcome.code === "not_found" ? 404 : outcome.code === "invalid" ? 400 : 503;
+  return json(outcome, status);
+}
+
+/**
+ * One complete (non-streamed) answer from the journey model chain, for the assessment's JSON:
+ * the same providers and fallbacks as a chat turn, read to the end here.
+ */
+async function callJourneyModelText(
+  conversation: Array<{ role: string; content: string }>,
+  env: Env,
+  sessionAffinity: string,
+  maxTokens: number,
+): Promise<AssessmentModelCall> {
+  const call = await runJourneyModelChain(conversation, env, {
+    maxTokens,
+    temperature: 0.2,
+    sessionAffinity,
+    timeoutMs: FETCH_TIMEOUT.CHAT_FIRST_BYTE_MS,
+    includeUsage: true,
+  });
+  if (!call.upstream || !call.upstream.ok || !call.upstream.body) {
+    if (call.upstream) await discardUpstream(call.upstream);
+    return { ok: false, text: "", usage: null, modelId: call.modelId };
+  }
+  const result = await readUpstream(call.upstream.body.getReader(), async () => {}, () => false);
+  return { ok: result.ended && result.text.length > 0, text: result.text, usage: result.usage, modelId: call.modelId };
+}
+
+/**
+ * POST /api/ai/assessment { destination?, origin?, purpose?, notes?, language } — the AI
+ * immigration assessment (worker/ai/assessment.ts): entitlement, official sources, model, the
+ * validated answer recorded with the Worker's signature.
+ */
+async function handleAiAssessment(request: Request, env: Env): Promise<Response> {
+  const access = await aiAssistantAccess(request, env);
+  if (access instanceof Response) return access;
+  const { userId, token } = access;
+  if (!chatProviderConfigured(env) || !env.AI_REVIEW_SIGNING_KEY || env.AI_REVIEW_SIGNING_KEY.length < 32) {
+    console.error("ai_assessment_configuration_missing");
+    return json({ error: "A avaliação de imigração está temporariamente indisponível." }, 503);
+  }
+  if (!(await allowRateLimit(userId, "ai-assessment-burst", 60, 3, env))) return aiTooManyRequests(60);
+  if (!(await allowRateLimit(userId, "ai-assessment", 3600, 12, env))) return aiTooManyRequests(3600);
+
+  let body: { destination?: unknown; origin?: unknown; purpose?: unknown; notes?: unknown; language?: unknown };
+  try {
+    body = await readBoundedJson<typeof body>(request, 8 * 1024);
+  } catch (error) {
+    if (error instanceof RangeError) return json({ error: "Request body too large." }, 413);
+    return json({ error: "Invalid request body." }, 400);
+  }
+  const language = isPanfiloLanguage(body?.language) ? body.language : "pt";
+  const sessionAffinity = await chatSessionAffinity(userId, env);
+  const str = (value: unknown) => (typeof value === "string" ? value : null);
+
+  return runAssessment({ language, destination: str(body?.destination), origin: str(body?.origin), purpose: str(body?.purpose), notes: str(body?.notes) }, {
+    userId,
+    now: () => Date.now(),
+    loadProfile: async () => {
+      const result = await callUserSelect(
+        `journey_profiles?select=nationality,origin_country,destination_country,current_country,purpose,goal_type,visa_type,timeline,travel_date,initial_budget,budget_currency,education_level,field_of_study,professional_field,current_job_title,years_of_experience,marital_status,number_of_dependents,legal_status,has_job_offer_in_destination,has_sponsor,has_valid_visa,previous_visa_refusal,monthly_income_range,savings_range&id=eq.${encodeURIComponent(userId)}&limit=1`,
+        token,
+        env,
+      );
+      if (!result.ok) return "error";
+      return Array.isArray(result.data) && result.data[0] && typeof result.data[0] === "object" ? result.data[0] : null;
+    },
+    loadSources: async (code) => {
+      const result = await callUserSelect(`official_sources?select=id,country_code,topic,authority,title,source_url&is_active=eq.true&country_code=in.(XX,${code})&order=country_code.desc,topic.asc&limit=40`, token, env);
+      if (!result.ok || !Array.isArray(result.data)) return null;
+      return result.data.filter((row: any) => row && typeof row.id === "string" && typeof row.source_url === "string");
+    },
+    loadBrain: () => loadBrain(token, env),
+    logBrainUsage: (included) => logBrainUsage(token, included, "situation_analysis", env),
+    entitlements: async () => {
+      const result = await callUserRpc("immitrip_entitlements", {}, token, env);
+      return result.ok && result.data && typeof result.data === "object" ? result.data : null;
+    },
+    usage: {
+      begin: (input) => beginAiTurn(token, input, env),
+      settle: (input) => settleAiTurn(token, input, env),
+      release: (reservationId, reason) => releaseAiTurn(token, reservationId, reason, env),
+    },
+    modelId: JOURNEY_CHAT_MODEL,
+    callModel: ({ conversation, maxTokens }) => callJourneyModelText(conversation, env, sessionAffinity, maxTokens),
+    signingKey: env.AI_REVIEW_SIGNING_KEY,
+    record: async ({ issuedAtMs, assessment, signature }) => {
+      const { ok, status, data } = await callUserRpc("immigration_assessment_record", { p_issued_at_ms: issuedAtMs, p_assessment: assessment, p_signature: signature }, token, env);
+      return { ok: ok && data?.success === true, status, id: typeof data?.id === "string" ? data.id : null, code: typeof data?.code === "string" ? data.code : null };
+    },
+    load: async (id) => {
+      const result = await callUserRpc("immigration_assessment_get", { p_id: id }, token, env);
+      return result.ok ? result.data : null;
+    },
+    limitResponse: aiLimitResponse,
+    error: (status, message, extra = {}) => json({ error: message, ...extra }, status),
+    json: (data) => json(data),
+    complianceMessage: COMPLIANCE_LOCK_MESSAGE,
+  });
+}
+
+/** GET /api/ai/assessment[?id=] — the member's latest stored assessment (or one by id), with its sources. */
+async function handleAiAssessmentGet(request: Request, url: URL, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+  if (!(await allowRateLimit(userId, "relocation-read", 60, 60, env))) return aiTooManyRequests(60);
+  const id = url.searchParams.get("id");
+  if (id !== null && !isUuid(id)) return json({ error: "Invalid assessment id." }, 400);
+  const result = await callUserRpc("immigration_assessment_get", { p_id: id ?? null }, token, env);
+  if (!result.ok) return json({ error: "A avaliação está temporariamente indisponível." }, 503);
+  return json({ status: "ok", assessment: result.data ?? null });
+}
+
+/**
+ * GET /api/relocation/dashboard — the Intelligent Immigration Dashboard and the member's
+ * entitlements, read as the member in two database calls (relocation_dashboard_v1,
+ * immitrip_entitlements). No AI, no cache: it is the member's own state and must be current.
+ */
+async function handleRelocationDashboard(request: Request, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+  if (!(await allowRateLimit(userId, "relocation-read", 60, 60, env))) return aiTooManyRequests(60);
+  const [dashboard, entitlements, invitations] = await Promise.all([
+    callUserRpc("relocation_dashboard_v1", {}, token, env),
+    callUserRpc("immitrip_entitlements", {}, token, env),
+    // Organizations (HIMMIH Business, Relocation product) that asked to follow this member's progress; the
+    // product may not be deployed yet, so a failure here is an empty list, never a broken page.
+    callUserRpc("relocation_case_invitations", {}, token, env),
+  ]);
+  if (!dashboard.ok) {
+    console.error(JSON.stringify({ event: "relocation_dashboard_failed", status: dashboard.status }));
+    return json({ error: "O painel está temporariamente indisponível." }, 503);
+  }
+  return json({
+    status: "ok",
+    dashboard: dashboard.data,
+    entitlements: entitlements.ok ? entitlements.data : null,
+    employer_invitations: invitations.ok && Array.isArray(invitations.data) ? invitations.data : [],
+  });
+}
+
+/**
+ * POST /api/relocation/employer-invitation — the member accepts an organization's invitation
+ * to follow the progress of their plan (stage and task counts), or ends the sharing. Their own
+ * decision, every time: the database checks the invitation is theirs (relocation_case_respond).
+ */
+async function handleRelocationEmployerInvitation(request: Request, env: Env): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserIdFresh(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+  if (!(await allowRateLimit(userId, "relocation-invitation", 3600, 30, env))) return aiTooManyRequests(3600);
+  let body: { case_id?: unknown; accept?: unknown };
+  try {
+    body = await readBoundedJson<{ case_id?: unknown; accept?: unknown }>(request, 2048);
+  } catch (error) {
+    return json({ error: error instanceof RangeError ? "Request body too large." : "Invalid request body." }, error instanceof RangeError ? 413 : 400);
+  }
+  const caseId = typeof body.case_id === "string" ? body.case_id : "";
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(caseId) || typeof body.accept !== "boolean") {
+    return json({ error: "Invalid request." }, 400);
+  }
+  const result = await callUserRpc("relocation_case_respond", { p_case_id: caseId, p_accept: body.accept }, token, env);
+  if (!result.ok) {
+    const code = String(result.data?.code ?? "");
+    if (code === "P0002") return json({ error: "Convite não encontrado." }, 404);
+    if (code === "22023") return json({ error: "Este convite já não está aberto." }, 409);
+    console.error(JSON.stringify({ event: "relocation_invitation_failed", status: result.status, code }));
+    return json({ error: "Não foi possível responder ao convite. Tenta novamente." }, 503);
+  }
+  return json({ status: "ok", result: result.data });
 }
 
 /** A journey file from private storage, refused (unread) above the review size limit. */
@@ -3433,7 +3793,7 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
     if (error instanceof RangeError) return json({ error: "Request body too large." }, 413);
     return json({ error: "Invalid request body." }, 400);
   }
-  if (!isTurnAssistant(body?.assistant)) return json({ error: "Unknown assistant." }, 400);
+  if (!isTurnAssistant(body?.assistant) && body?.assistant !== "dashboard") return json({ error: "Unknown assistant." }, 400);
   const message = normalizeUserText(typeof body.message === "string" ? body.message : "", AI_LIMITS.messageMaxChars);
   if (!message.trim()) return json({ error: "No message provided." }, 400);
   const language = isPanfiloLanguage(body.language) ? body.language : "pt";
@@ -3484,6 +3844,21 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
       visionModelId: REVIEW_MODEL_ID,
       callVision: (geminiBody) => callJourneyVision(geminiBody, env),
       findPlatform,
+    });
+  } else if (body.assistant === "dashboard") {
+    // The dashboard assistant: the same money, lock and stream, plus the typed tools (worker/ai/toolTurn.ts).
+    const executor = toolExecutorDeps(userId, token, language, env);
+    plan = dashboardPlan({ language, now }, {
+      ...text,
+      loadDashboard: async () => {
+        const result = await callUserRpc("relocation_dashboard_v1", {}, token, env);
+        return result.ok ? result.data : null;
+      },
+      loadBrain: () => loadBrain(token, env),
+      logBrainUsage: (included) => logBrainUsage(token, included, "discovery_chat", env),
+      waitUntil: (promise) => ctx.waitUntil(promise),
+      callModelWithTools: (input) => callJourneyModelWithTools(input, env, sessionAffinity),
+      runTool: (name, args) => runTool({ name, args }, executor),
     });
   } else {
     plan = discoveryPlan({ language, now }, {
@@ -4807,6 +5182,87 @@ async function handleCreditsCheckout(request: Request, env: Env, origin: string)
   return json({ url: session.url, session_id: session.id });
 }
 
+// --- Billing: a Stripe Checkout Session (mode=subscription) for an AI plan -----------------
+// The plan — and so the price — is looked up server-side from ai_plans with the caller's own
+// token; the client only ever sends a plan id. A plan without a stripe_price_id (the state
+// production starts in, 20261022120000) answers `card_unavailable` and the manual request
+// flow (ai_request_subscription) stays. Activation happens only from the signed webhook below.
+async function handleBillingSubscribe(request: Request, env: Env, origin: string): Promise<Response> {
+  const token = getBearerToken(request);
+  const userId = await getUserIdFresh(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+
+  if (!env.STRIPE_SECRET_KEY) {
+    return json({ error: "Os pagamentos com cartão ainda não estão configurados. Usa o pedido pela conversa de apoio.", code: "card_unavailable" }, 503);
+  }
+  if (!(await allowCheckoutRequest(userId, env))) {
+    return json(
+      { error: "Demasiadas tentativas de compra. Tenta novamente daqui a pouco.", retry_after: 3600 },
+      429,
+      { "Retry-After": "3600" }
+    );
+  }
+
+  let planId: string | undefined;
+  try {
+    ({ plan_id: planId } = await readBoundedJson<{ plan_id?: string }>(request, 4096));
+  } catch (error) {
+    return json({ error: error instanceof RangeError ? "Request body too large." : "Invalid request body." }, error instanceof RangeError ? 413 : 400);
+  }
+  if (!planId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(planId)) return json({ error: "Missing plan_id." }, 400);
+
+  // Read the plan through the caller's own token: RLS restricts this to active plans.
+  const planRes = await fetch(
+    `${env.SUPABASE_URL}/rest/v1/ai_plans?id=eq.${encodeURIComponent(planId)}&is_active=eq.true&select=id,code,name,stripe_price_id`,
+    {
+      headers: { Authorization: `Bearer ${token}`, apikey: env.SUPABASE_ANON_KEY },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
+    }
+  );
+  const plans = (await planRes.json().catch(() => [])) as Array<{ id: string; code: string; name: string; stripe_price_id: string | null }>;
+  const plan = Array.isArray(plans) ? plans[0] : undefined;
+  if (!plan) return json({ error: "Plano não encontrado." }, 404);
+  if (!plan.stripe_price_id) {
+    return json({ error: "Este plano ainda não aceita pagamento com cartão. Usa o pedido pela conversa de apoio.", code: "card_unavailable" }, 409);
+  }
+
+  const form = new URLSearchParams({
+    mode: "subscription",
+    "line_items[0][price]": plan.stripe_price_id,
+    "line_items[0][quantity]": "1",
+    client_reference_id: userId,
+    "metadata[purpose]": AI_SUBSCRIPTION_PURPOSE,
+    "metadata[user_id]": userId,
+    "metadata[plan_id]": plan.id,
+    "subscription_data[metadata][purpose]": AI_SUBSCRIPTION_PURPOSE,
+    "subscription_data[metadata][user_id]": userId,
+    "subscription_data[metadata][plan_id]": plan.id,
+    success_url: `${origin}/credits?subscription=success&session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${origin}/credits?subscription=cancelled`,
+  });
+
+  const stripeRes = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: form.toString(),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT.STRIPE_MS),
+  });
+  const session = (await stripeRes.json().catch(() => ({}))) as { id?: string; url?: string; error?: any };
+  if (!stripeRes.ok || !session?.url || !session?.id) {
+    console.error("Stripe subscription checkout creation failed:", stripeRes.status, session?.error);
+    return json({ error: "Não foi possível iniciar o pagamento. Tenta novamente." }, 502);
+  }
+
+  // Record the attempt so an abandoned checkout leaves a trace instead of vanishing silently.
+  const recorded = await callUserRpc("ai_begin_subscription_checkout", { p_plan_id: plan.id, p_session_id: session.id }, token, env);
+  if (!recorded.ok) console.error(JSON.stringify({ event: "ai_subscription_checkout_unrecorded", status: recorded.status }));
+
+  return json({ url: session.url, session_id: session.id });
+}
+
 // --- Credits: Stripe webhook (PUBLIC route — no user session) ----------------------------
 // Signature is verified against STRIPE_WEBHOOK_SECRET before any DB work; an unsigned or
 // forged request gets a 400 and touches nothing. This is the ONLY place in the Worker that
@@ -4835,6 +5291,16 @@ async function handleCreditsWebhook(request: Request, env: Env): Promise<Respons
   const adsOutcome = await handleAdsStripeEvent(event, env);
   if (adsOutcome === "retry") return json({ error: "Temporary failure." }, 500);
   if (adsOutcome === "handled") return json({ received: true });
+
+  // AI plan subscriptions (worker/billing/subscriptions.ts): recognised by the session's purpose
+  // or by a Stripe subscription this product created; claimed by event id so a redelivery is a
+  // no-op. Anything else falls through to the credit-pack flow below.
+  const subscriptionOutcome = await handleSubscriptionStripeEvent(event, {
+    serviceRpc: (fn, args) => callServiceRoleRpc(fn, args, env),
+    log: (name, details) => console.error(JSON.stringify({ event: name, ...details })),
+  });
+  if (subscriptionOutcome === "retry") return json({ error: "Temporary failure." }, 500);
+  if (subscriptionOutcome === "handled") return json({ received: true });
 
   const obj = event?.data?.object ?? {};
 
@@ -6553,11 +7019,32 @@ const handlers = {
       if (pathname === "/api/ai/document-review" && request.method === "POST") {
         return await handleAiDocumentReview(request, env);
       }
+      if (pathname === "/api/ai/tools" && request.method === "GET") {
+        return await handleAiToolsList(request, env);
+      }
+      if (pathname === "/api/ai/tools/run" && request.method === "POST") {
+        return await handleAiToolsRun(request, env);
+      }
+      if (pathname === "/api/relocation/dashboard" && request.method === "GET") {
+        return await handleRelocationDashboard(request, env);
+      }
+      if (pathname === "/api/relocation/employer-invitation" && request.method === "POST") {
+        return await handleRelocationEmployerInvitation(request, env);
+      }
+      if (pathname === "/api/ai/assessment" && request.method === "POST") {
+        return await handleAiAssessment(request, env);
+      }
+      if (pathname === "/api/ai/assessment" && request.method === "GET") {
+        return await handleAiAssessmentGet(request, url, env);
+      }
       if (pathname === "/api/credits/checkout" && request.method === "POST") {
         return await handleCreditsCheckout(request, env, origin);
       }
       if (pathname === "/api/credits/webhook" && request.method === "POST") {
         return await handleCreditsWebhook(request, env);
+      }
+      if (pathname === "/api/billing/subscribe" && request.method === "POST") {
+        return await handleBillingSubscribe(request, env, origin);
       }
       if (pathname === "/api/upload" && request.method === "POST") {
         return await handleUpload(request, env, origin);

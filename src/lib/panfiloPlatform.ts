@@ -28,7 +28,8 @@ export type PlatformItemKind =
   | 'scholarship'
   | 'event'
   | 'article'
-  | 'country';
+  | 'country'
+  | 'product';
 
 export interface PlatformItem {
   kind: PlatformItemKind;
@@ -96,6 +97,8 @@ export const PLATFORM_SECTIONS: readonly PlatformSection[] = Object.freeze([
   { path: '/blog', name: 'Centro de Notícias', what: 'artigos e notícias sobre imigração e viagens' },
   { path: '/countries', name: 'Destinos', what: 'guias por país: custo de vida, clima, vistos' },
   { path: '/process', name: 'Processo de Emigração', what: 'o plano do processo do utilizador, passo a passo' },
+  { path: '/relocation', name: 'Painel de Relocação', what: 'o painel inteligente do utilizador: plano de ação com tarefas, documentos, orçamento, marcos, notificações e a avaliação de imigração' },
+  { path: '/assessment', name: 'Avaliação de Imigração', what: 'a avaliação das vias legais para o destino do utilizador, com fontes oficiais' },
   { path: '/market', name: 'HIMMIH BUY', what: 'comprar produtos das organizações do HIMMIH Business (quem vende gere a loja em business.immitrip.com)' },
 ]) as readonly PlatformSection[];
 
@@ -106,6 +109,7 @@ const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const ITEM_LINK = new RegExp(
   `^/(?:jobs|accommodations|chat-group|statistics|eventos|countries)/${UUID}$`
   + `|^/specialists/${UUID}(?:\\?tab=(?:services|menu))?$`
+  + `|^/market/${UUID}$`
   + `|^/blog\\?slug=[A-Za-z0-9_-]{1,160}$`,
 );
 
@@ -155,6 +159,7 @@ const KIND_LABEL: Readonly<Record<PlatformItemKind, string>> = {
   event: 'Evento',
   article: 'Artigo',
   country: 'Destino',
+  product: 'Produto',
 };
 
 const NEED_LABEL: Readonly<Record<PlatformNeed, string>> = {
@@ -347,7 +352,7 @@ const PLATFORM_HOST = /^(?:[a-z0-9-]+\.)*immitrip\.com$/;
 /** A host that passes for the platform without being it (the brand is HIMMIH, the site immitrip.com). */
 const LOOKALIKE_HOST = /himmih|immitrip/;
 /** The pages items live on: a link of this shape that is not allowed is an item that does not exist. */
-const ITEM_PATH = /^\/(?:jobs|accommodations|chat-group|specialists|statistics|eventos|countries)\/|^\/blog\?slug=/;
+const ITEM_PATH = /^\/(?:jobs|accommodations|chat-group|specialists|statistics|eventos|countries|market)\/|^\/blog\?slug=/;
 /** A list line that is a link to an item: "- [Pedreiro](/jobs/…) — Paris". */
 const LIST_LINK_LINE = /^\s*(?:[-*•]|\d{1,2}[.)])\s+(?:\*\*)?\[/;
 

@@ -10,7 +10,7 @@ export type BusinessPermission =
   | 'org.read' | 'members.read' | 'org.manage' | 'org.close' | 'members.manage' | 'taxid.reveal' | 'taxid.manage'
   | 'verification.manage' | 'audit.read' | 'talent.read' | 'talent.manage' | 'talent.review'
   | 'partners.read' | 'partners.manage' | 'billing.read' | 'analytics.read' | 'ads.link'
-  | 'market.read' | 'market.manage';
+  | 'market.read' | 'market.manage' | 'relocation.read' | 'relocation.manage';
 
 export const ROLE_PERMISSIONS: Readonly<Record<BusinessPermission, readonly OrgRole[]>> = {
   'org.read': ['OWNER', 'ADMIN', 'RECRUITER', 'HIRING_MANAGER', 'PARTNER_MANAGER', 'SALES_MANAGER', 'BILLING_MANAGER', 'ANALYST', 'MEMBER'],
@@ -33,6 +33,9 @@ export const ROLE_PERMISSIONS: Readonly<Record<BusinessPermission, readonly OrgR
   // HIMMIH BUY: the shop is run by its sales managers; money and numbers are read by those who read them elsewhere.
   'market.read': ['OWNER', 'ADMIN', 'SALES_MANAGER', 'BILLING_MANAGER', 'ANALYST'],
   'market.manage': ['OWNER', 'ADMIN', 'SALES_MANAGER'],
+  // Relocation (HIMMIH Business product): the people who hire and move people run relocation cases; money and numbers read them.
+  'relocation.read': ['OWNER', 'ADMIN', 'RECRUITER', 'HIRING_MANAGER', 'BILLING_MANAGER', 'ANALYST'],
+  'relocation.manage': ['OWNER', 'ADMIN', 'RECRUITER', 'HIRING_MANAGER'],
 };
 
 export function roleAllows(role: OrgRole | null | undefined, permission: BusinessPermission): boolean {

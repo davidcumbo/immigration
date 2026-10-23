@@ -43,6 +43,7 @@ const LIST_TABLE: Record<PanfiloList, string> = {
   services: 'services',
   scholarships: 'scholarships',
   articles: 'blog_posts',
+  products: 'market_items',
 };
 
 function world(w: World): PlatformSources & { calls: string[] } {

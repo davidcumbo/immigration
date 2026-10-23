@@ -1156,7 +1156,7 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       expect(rpc[0].body).toMatchObject({ p_feature: 'glm_chat', p_model_id: JOURNEY_MODEL, p_max_output_tokens: 4096 });
       expect(rpc[1].body).toEqual({ p_instruction_ids: [BRAIN_ID], p_feature: 'discovery_chat' });
       expect(rpc[2].body).toMatchObject({
-        p_reservation_id: RESERVATION, p_input_tokens: 800, p_output_tokens: 100, p_model_id: JOURNEY_MODEL, p_tokens_estimated: false, p_prompt_version: 'discovery@5',
+        p_reservation_id: RESERVATION, p_input_tokens: 800, p_output_tokens: 100, p_model_id: JOURNEY_MODEL, p_tokens_estimated: false, p_prompt_version: 'discovery@6',
       });
 
       // Stored in the user's object: the opening, the question, the answer.

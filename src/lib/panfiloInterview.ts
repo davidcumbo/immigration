@@ -17,8 +17,9 @@ import { formatPlatformFinding, formatPlatformGuide, type PlatformFinding } from
  * the officer of the simulation.
  * @5: the saved profile never picks, filters or holds back what the platform has, said in the
  * rules and next to what was found; with no place named, how many there are where.
+ * @6: the platform guide (questions mode) names the relocation dashboard and the assessment.
  */
-export const INTERVIEW_PROMPT_VERSION = 'interview@5';
+export const INTERVIEW_PROMPT_VERSION = 'interview@6';
 
 export type InterviewRole = 'emigration_agent' | 'embassy_agent' | 'asylum_agent';
 export type InterviewMode = 'interview' | 'doubts';

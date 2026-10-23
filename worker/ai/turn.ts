@@ -122,6 +122,13 @@ export interface TurnModelCall {
   stage: string;
   /** The model that actually answered (a fallback may replace the reserved one). */
   modelId: string;
+  /**
+   * Events the browser must see before the first delta (the dashboard assistant's proposals
+   * awaiting confirmation). Sent as they are, right after "start".
+   */
+  events?: ReadonlyArray<Record<string, unknown>>;
+  /** Tokens already spent before the streamed answer (the tool rounds), settled with it. */
+  extraUsage?: { inputTokens: number; outputTokens: number } | null;
 }
 
 export type AssistantObjectCall = (
@@ -452,6 +459,7 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
     };
 
     await send({ type: "start", ...ids });
+    for (const event of call.events ?? []) await send(event);
     const result = await readUpstream(upstreamReader, sendDelta, () => clientGone, keepAlive);
     // What is stored and shown: no internal context the model echoed, an answer that ran out of
     // room cut back to its last complete sentence instead of ending in the middle of a word, and
@@ -462,9 +470,14 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
     if (result.finishReason === "length") {
       console.warn(JSON.stringify({ event: "ai_turn_truncated", assistant: plan.assistant, model: modelId, kept: answered }));
     }
-    const tokens = result.usage ?? {
+    const streamed = result.usage ?? {
       inputTokens: Math.ceil(promptChars / SETTLE_CHARS_PER_TOKEN),
       outputTokens: Math.ceil(result.text.length / SETTLE_CHARS_PER_TOKEN),
+    };
+    // What the tool rounds spent before the answer streamed is settled with it.
+    const tokens = {
+      inputTokens: streamed.inputTokens + (call.extraUsage?.inputTokens ?? 0),
+      outputTokens: streamed.outputTokens + (call.extraUsage?.outputTokens ?? 0),
     };
 
     const settling = deps.usage.settle({
@@ -523,7 +536,7 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
  * The brain instructions a prompt will carry (the same selection the prompt builders make), so
  * the usage charts count what the model really read — and an over-budget brain is never silent.
  */
-function brainForPrompt<T extends BrainInstruction>(brain: ReadonlyArray<T>, assistant: TurnAssistantId): T[] {
+export function brainForPrompt<T extends BrainInstruction>(brain: ReadonlyArray<T>, assistant: TurnAssistantId | "dashboard"): T[] {
   const selection = selectBrainInstructions(brain);
   if (selection.omitted.length > 0) {
     console.warn(JSON.stringify({

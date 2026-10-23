@@ -11,7 +11,16 @@ import type { AiUsageStatus } from './aiUsageClient';
  * so the page can keep using /api/chat.
  */
 
-export type JourneyAssistant = 'discovery' | 'interview';
+export type JourneyAssistant = 'discovery' | 'interview' | 'dashboard';
+
+/** A change to the plan the dashboard assistant asked for; runs only after the member confirms it (relocationClient.ts). */
+export interface AssistantProposal {
+  tool: string;
+  summary: string;
+  args: Record<string, unknown>;
+  token: string;
+  expiresAt: number;
+}
 
 export interface AssistantMessage {
   id: string;
@@ -155,6 +164,8 @@ export interface AssistantTurnOptions {
   onStart?: (ids: AssistantTurnIds) => void;
   /** The usage snapshot: once after the reservation, once more after settling. */
   onUsage?: (usage: AiUsageStatus) => void;
+  /** Dashboard assistant only: the proposals the server minted this turn, before the answer streams. */
+  onProposals?: (proposals: AssistantProposal[]) => void;
   /** Interview simulation only: the persona and the mode the user picked. */
   interview?: { role: 'emigration_agent' | 'embassy_agent' | 'asylum_agent'; mode: 'interview' | 'doubts' };
   /** Interview simulation only: a journey document the candidate hands to the officer. */
@@ -221,6 +232,11 @@ export async function streamAssistantTurn(options: AssistantTurnOptions): Promis
         if (event.type === 'start') {
           ids = { conversationId: String(event.conversationId), userMessageId: String(event.userMessageId), assistantMessageId: String(event.assistantMessageId) };
           options.onStart?.(ids);
+        } else if (event.type === 'proposals') {
+          const items = Array.isArray(event.items) ? event.items : [];
+          options.onProposals?.(items
+            .filter((item: any) => item && typeof item.tool === 'string' && typeof item.token === 'string' && typeof item.summary === 'string')
+            .map((item: any) => ({ tool: item.tool, summary: item.summary, args: item.args && typeof item.args === 'object' ? item.args : {}, token: item.token, expiresAt: Number(item.expiresAt) || 0 })));
         } else if (event.type === 'delta' && typeof event.text === 'string') {
           text += event.text;
           options.onToken(event.text);

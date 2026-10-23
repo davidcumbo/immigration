@@ -16,6 +16,8 @@ import { TalentTabs } from '../components/talentProfile/TalentTabs';
 import type { TalentProfile } from '../talentProfile/model';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { organizationPath } from '../lib/organizationPage';
+import { buildJobPosting } from '../lib/jobPostingSchema';
+import { useJsonLd } from '../lib/useJsonLd';
 
 /**
  * immitrip.com/jobs — HIMMIH Talent, the internal jobs board that replaces the legacy one.
@@ -438,6 +440,8 @@ function JobDetail({ id }: { id: string }) {
   const [job, setJob] = useState<PublicJob | null | undefined>(undefined);
   const [justApplied, setJustApplied] = useState(false);
   useEntityView('job', job?.id, 'jobs');
+  // The JobPosting block Google for Jobs reads from this public page (src/lib/jobPostingSchema.ts).
+  useJsonLd('jobposting', useMemo(() => (job ? buildJobPosting(job, `${window.location.origin}/jobs/${job.id}`) : null), [job]));
 
   async function load() {
     if (session) {

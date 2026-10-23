@@ -188,3 +188,25 @@ values ('0b000000-0000-4000-8000-00000000000b', 'Ténis antigos', 125, 'apparel'
 insert into public.market_purchases (id, item_id, item_name, price_paid, buyer_id, seller_id, is_digital, shipping_address, status)
 values ('0c000000-0000-4000-8000-00000000000c', '0b000000-0000-4000-8000-00000000000b', 'Ténis antigos', 125,
         '0a000000-0000-4000-8000-00000000000a', '0a000000-0000-4000-8000-00000000000a', false, 'Rua Antiga, 1', 'completed');
+
+-- The journey the relocated person consents to share progress from (production columns after
+-- 20261022100000_immitrip_relocation_foundation.sql): the stage and the action-plan task states.
+create table if not exists public.journey_profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  current_stage text,
+  destination_country text,
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.journey_tasks (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  title text,
+  status text not null default 'todo',
+  is_completed boolean not null default false,
+  due_date date,
+  completed_at timestamptz,
+  created_at timestamptz not null default now()
+);
+alter table public.journey_profiles enable row level security;
+alter table public.journey_tasks enable row level security;
+revoke all on public.journey_profiles, public.journey_tasks from anon, authenticated;

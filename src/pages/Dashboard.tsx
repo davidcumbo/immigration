@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import {
-  Calendar, MessageSquare, Settings, LogOut, Briefcase, Pencil, Send, Image as ImageIcon, Loader2, XCircle, Shield, Users,
+  Calendar, MessageSquare, Settings, LogOut, Briefcase, Pencil, Send, Image as ImageIcon, Loader2, XCircle, Shield, Users, Compass,
 } from 'lucide-react';
 import { DashboardSkeleton, MessageSkeleton } from '../components/ui/Skeleton';
 import { motion, AnimatePresence } from 'motion/react';
@@ -225,6 +225,9 @@ export function Dashboard() {
           title="Dashboard"
           right={
             <>
+              <button type="button" onClick={() => navigate('/relocation')} className="ui-pill">
+                <Compass size={14} /> {t('relocTitle')}
+              </button>
               <button type="button" onClick={() => navigate('/settings')} className="ui-pill">
                 <Settings size={14} /> {t('settings')}
               </button>

@@ -223,3 +223,13 @@ jobs:
           ENGAGEMENT_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/engagement_test
           PGPASSWORD: postgres
         run: bash supabase/tests/run_engagement_db_tests.sh
+
+      # The Immitrip relocation foundation (migration 20261022100000): the action plan stays
+      # compatible with the journey page, every new row is the member's own, the AI assessment is
+      # recorded only with the Worker's signature and keeps costs and timelines only with a real
+      # official source, entitlements and the dashboard come from real rows.
+      - name: Relocation foundation
+        env:
+          RELOCATION_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/relocation_test
+          PGPASSWORD: postgres
+        run: bash supabase/tests/run_relocation_db_tests.sh

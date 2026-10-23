@@ -1,0 +1,109 @@
+import { mintConfirmation, verifyConfirmation } from "./confirm";
+import { findTool, ToolError, type ToolDefinition, type ToolDeps, type ToolKind } from "./registry";
+import { toJsonSchema, validateInput } from "./schema";
+
+/**
+ * Runs one tool call the way every caller must: the tool is looked up by name (unknown → refused),
+ * its arguments are validated and cleaned against its schema, the member's entitlement for it is
+ * checked on the server, the per-kind rate limit is spent, and a consequential tool runs only
+ * with a confirmation token minted for these exact arguments. Whatever the tool throws is turned
+ * into a short, safe message — never a stack, never a provider body.
+ *
+ * The same function serves the model (worker/ai/toolTurn.ts) and the dashboard's own buttons
+ * (POST /api/ai/tools/run), so there is one authorization path and one audit path.
+ */
+
+export type ToolRunOutcome =
+  | { status: "ok"; name: string; kind: ToolKind; result: unknown }
+  | { status: "confirmation_required"; name: string; args: Record<string, unknown>; token: string; expiresAt: number; summary: string }
+  | { status: "refused"; name: string | null; code: "unknown_tool" | "invalid_args" | "entitlement" | "rate_limited" | "confirmation_invalid"; message: string }
+  | { status: "error"; name: string; code: "unavailable" | "not_found" | "invalid"; message: string };
+
+export interface ToolEntitlements {
+  features?: Record<string, unknown>;
+}
+
+export interface ExecutorDeps {
+  tools: ToolDeps;
+  /** Signs confirmation tokens; a Worker secret, never the Supabase key. */
+  secret: string;
+  now(): number;
+  allowRate(kind: ToolKind): Promise<boolean>;
+  /** immitrip_entitlements() as the member; null when it could not be read (then gated tools are refused). */
+  entitlements(): Promise<ToolEntitlements | null>;
+}
+
+export interface ToolCallRequest {
+  name: unknown;
+  args: unknown;
+  confirmToken?: unknown;
+}
+
+function featureOn(entitlements: ToolEntitlements | null, feature: ToolDefinition["feature"]): boolean {
+  if (!feature) return true;
+  if (!entitlements) return false;
+  return entitlements.features?.[feature] === true;
+}
+
+export async function runTool(call: ToolCallRequest, deps: ExecutorDeps): Promise<ToolRunOutcome> {
+  const tool = findTool(call.name);
+  if (!tool) return { status: "refused", name: null, code: "unknown_tool", message: "Unknown tool." };
+
+  const validated = validateInput(tool.input, call.args ?? {});
+  if (!validated.ok) return { status: "refused", name: tool.name, code: "invalid_args", message: validated.error };
+  const args = validated.value as Record<string, unknown>;
+
+  if (tool.feature && !featureOn(await deps.entitlements(), tool.feature)) {
+    return { status: "refused", name: tool.name, code: "entitlement", message: "This feature is not included in the member's plan." };
+  }
+  if (!(await deps.allowRate(tool.kind))) {
+    return { status: "refused", name: tool.name, code: "rate_limited", message: "Too many tool calls. Try again in a moment." };
+  }
+
+  if (tool.consequential) {
+    const confirmed = await verifyConfirmation(deps.secret, call.confirmToken, deps.tools.userId, tool.name, args, deps.now());
+    if (!confirmed) {
+      if (call.confirmToken !== undefined && call.confirmToken !== null) {
+        return { status: "refused", name: tool.name, code: "confirmation_invalid", message: "The confirmation expired or does not match. Ask again." };
+      }
+      const confirmation = await mintConfirmation(deps.secret, deps.tools.userId, tool.name, args, deps.now());
+      return {
+        status: "confirmation_required",
+        name: tool.name,
+        args,
+        token: confirmation.token,
+        expiresAt: confirmation.expiresAt,
+        summary: tool.summarize ? tool.summarize(args, deps.tools.language) : tool.name,
+      };
+    }
+  }
+
+  try {
+    const result = await tool.run(args, deps.tools);
+    return { status: "ok", name: tool.name, kind: tool.kind, result };
+  } catch (error) {
+    if (error instanceof ToolError) return { status: "error", name: tool.name, code: error.code, message: error.message };
+    console.error(JSON.stringify({ event: "ai_tool_failed", tool: tool.name }));
+    return { status: "error", name: tool.name, code: "unavailable", message: "The tool is unavailable right now." };
+  }
+}
+
+/** The tools as the model receives them (OpenAI-compatible `tools`). */
+export function toolsForModel(definitions: readonly ToolDefinition[]): Array<{ type: "function"; function: { name: string; description: string; parameters: Record<string, unknown> } }> {
+  return definitions.map((tool) => ({
+    type: "function",
+    function: { name: tool.name, description: tool.description, parameters: toJsonSchema(tool.input) },
+  }));
+}
+
+/** What the dashboard lists: name, kind, whether it needs confirmation, and the schema it accepts. */
+export function describeTools(definitions: readonly ToolDefinition[]): Array<{ name: string; description: string; kind: ToolKind; consequential: boolean; feature: string | null; input: Record<string, unknown> }> {
+  return definitions.map((tool) => ({
+    name: tool.name,
+    description: tool.description,
+    kind: tool.kind,
+    consequential: tool.consequential,
+    feature: tool.feature ?? null,
+    input: toJsonSchema(tool.input),
+  }));
+}

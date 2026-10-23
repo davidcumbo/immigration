@@ -24,6 +24,7 @@
  */
 
 import { countriesInText, countryCodeFromText } from "../../src/lib/ads/geoNames";
+import { HELP_KINDS, stemsIn } from "../specialists/matching";
 import {
   cleanItemText,
   EMPTY_PLATFORM_FINDING,
@@ -677,21 +678,8 @@ async function communityCandidates(query: PlatformQuery, sources: PlatformSource
   };
 }
 
-/** What each kind of help is called, as stems (prefix of a folded word). */
-const PROFESSIONS: Readonly<Record<string, readonly string[]>> = {
-  lawyer: ["advogad", "advocac", "abogad", "avocat", "lawyer", "attorne", "juridic", "solicitad"],
-  translator: ["tradut", "traduc", "translat", "traduct", "apostil", "juramentad", "sworn"],
-  consultant: ["consult", "assesso", "asesor", "conseill", "mentor"],
-  agency: ["agenci", "agency", "agence", "despach"],
-  language: ["idioma", "lingua", "language", "langue", "ielts", "toefl", "delf"],
-  visa: ["visto", "visa", "imigrac", "emigrac", "inmigrac", "immigrat", "residenc", "cidadan", "nacionalid", "legaliz",
-    "reagrup", "cplp", "vfs", "nif", "niss", "aima", "agendament"],
-  banking: ["bancari", "banco", "bank"],
-};
-
-function stemsIn(words: readonly string[], stems: readonly string[]): boolean {
-  return words.some((word) => stems.some((stem) => word.startsWith(stem)));
-}
+/** What each kind of help is called, as stems (prefix of a folded word) — the one table, shared with the search_specialists tool. */
+const PROFESSIONS: Readonly<Record<string, readonly string[]>> = HELP_KINDS;
 
 async function specialistCandidates(query: PlatformQuery, sources: PlatformSources): Promise<Lookup | null> {
   const asked = Object.entries(PROFESSIONS).filter(([, stems]) => stemsIn(query.terms, stems)).map(([kind]) => kind);
