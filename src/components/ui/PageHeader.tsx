@@ -8,6 +8,11 @@ interface PageHeaderProps {
   /** Accepted so the 32 existing call sites keep compiling; the bar does not draw it. */
   icon?: React.ReactNode;
   title: React.ReactNode;
+  /**
+   * The bar's title is the page's H1 by default. A page that carries its own H1 in the body (the
+   * institutional pages: /about, /terms, ...) passes 'p' so the document keeps a single H1.
+   */
+  titleAs?: 'h1' | 'p';
   subtitle?: React.ReactNode;
   backTo?: string;
   onBack?: () => void;
@@ -33,7 +38,7 @@ interface PageHeaderProps {
  * which is a different header, so the page stopped matching the editor exactly there.
  * The strip hides itself when this bar is present (see surface.css).
  */
-export function PageHeader({ title, subtitle, backTo, onBack, left, right, className, showOnMobile = true, suppressMobileRightContainer = false }: PageHeaderProps) {
+export function PageHeader({ title, titleAs = 'h1', subtitle, backTo, onBack, left, right, className, showOnMobile = true, suppressMobileRightContainer = false }: PageHeaderProps) {
   const control = 'ui-control';
 
   return (
@@ -51,7 +56,7 @@ export function PageHeader({ title, subtitle, backTo, onBack, left, right, class
           )}
           {left}
         </div>
-        <h1>{title}</h1>
+        {titleAs === 'p' ? <p className="ui-bar-title">{title}</p> : <h1>{title}</h1>}
         <div className="ui-bar-side">
           {right}
           <div id="page-header-filter-actions" className="flex items-center" />

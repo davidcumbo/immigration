@@ -33,6 +33,8 @@
  *
  * The Worker returns identifiers and timestamps only — never titles, owners or status values.
  */
+import { PAGE_UPDATED } from "../src/content/legal/dates";
+
 interface Env {
   /** Service binding to the backend Worker (see wrangler.jsonc). */
   API: Fetcher;
@@ -40,13 +42,15 @@ interface Env {
 
 const SITE_URL = "https://immitrip.com";
 
-const STATIC_ROUTES: { path: string; changefreq: string; priority: string }[] = [
+// lastmod of the institutional pages is the date their text last changed (src/content/legal/dates.ts):
+// a date that moves only when the page does is one Google can trust; the home page has none.
+const STATIC_ROUTES: { path: string; changefreq: string; priority: string; lastmod?: string }[] = [
   { path: "/", changefreq: "daily", priority: "1.0" },
-  { path: "/about", changefreq: "monthly", priority: "0.6" },
-  { path: "/terms", changefreq: "yearly", priority: "0.3" },
-  { path: "/privacy", changefreq: "yearly", priority: "0.3" },
-  { path: "/cookies", changefreq: "yearly", priority: "0.3" },
-  { path: "/accessibility", changefreq: "yearly", priority: "0.3" },
+  { path: "/about", changefreq: "monthly", priority: "0.6", lastmod: PAGE_UPDATED.about },
+  { path: "/terms", changefreq: "yearly", priority: "0.3", lastmod: PAGE_UPDATED.terms },
+  { path: "/privacy", changefreq: "yearly", priority: "0.3", lastmod: PAGE_UPDATED.privacy },
+  { path: "/cookies", changefreq: "yearly", priority: "0.3", lastmod: PAGE_UPDATED.cookies },
+  { path: "/accessibility", changefreq: "yearly", priority: "0.3", lastmod: PAGE_UPDATED.accessibility },
 ];
 
 interface SitemapEntry { id?: string; slug?: string; lastmod?: string | null }
@@ -112,7 +116,7 @@ async function fetchSitemapData(env: Env, requestUrl: string): Promise<SitemapDa
 export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
   const data = await fetchSitemapData(env, request.url);
 
-  const entries: string[] = STATIC_ROUTES.map((r) => url(`${SITE_URL}${r.path}`, r.changefreq, r.priority));
+  const entries: string[] = STATIC_ROUTES.map((r) => url(`${SITE_URL}${r.path}`, r.changefreq, r.priority, r.lastmod));
 
   for (const s of data.specialists) {
     if (s.id) entries.push(url(`${SITE_URL}/specialists/${s.id}`, "weekly", "0.7", s.lastmod));

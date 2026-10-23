@@ -123,6 +123,9 @@ import { ComplianceGate } from './components/ComplianceGate';
 import { RouteErrorBoundary } from './components/RouteErrorBoundary';
 import { AccountPreferencesSync } from './components/AccountPreferencesSync';
 import { getPageTitleKey } from './lib/pageTitles';
+import { slugForPath } from './content/legal/paths';
+import { HOME_HEAD, applyHeadSeo } from './lib/pageHead';
+import { removeSeoStatic } from './lib/bootSplash';
 import { communityGroupsTarget } from './lib/communityRoutes';
 
 import logoImg from './assets/images/regenerated_image_1778660882384.png';
@@ -335,8 +338,10 @@ const HomePage = () => <Feed />;
 // Route path → translation key for the SEO <meta name="description">. Only the
 // public, indexable pages worth a distinct snippet get an entry — everything else
 // keeps the site-wide description already in index.html (DEFAULT_META_DESCRIPTION
-// below, kept in sync with it by hand since it's static markup Google reads before
-// any JS runs).
+// below: src/lib/pageHead.ts HOME_HEAD, which a test keeps equal to index.html, since
+// it's static markup Google reads before any JS runs). The institutional pages
+// (/about, /terms, /privacy, /cookies, /accessibility) are not listed: they carry
+// their whole head, description included, from src/content/legal (see usePageTitle).
 const PAGE_META_DESCRIPTIONS: [string, string][] = [
   ['/specialists', 'metaDescSpecialists'],
   ['/services', 'metaDescServices'],
@@ -346,12 +351,11 @@ const PAGE_META_DESCRIPTIONS: [string, string][] = [
   ['/blog', 'metaDescBlog'],
   ['/countries', 'metaDescCountries'],
   ['/process', 'metaDescProcess'],
-  ['/about', 'metaDescAbout'],
   ['/market', 'metaDescMarket'],
   ['/turismo', 'metaDescTurismo'],
 ];
 
-const DEFAULT_META_DESCRIPTION = 'Planeie a sua emigração com especialistas verificados, alojamento, empregos e uma comunidade global de migrantes. Do planeamento à chegada, o HIMMIH acompanha todo o processo.';
+const DEFAULT_META_DESCRIPTION = HOME_HEAD.description;
 
 // Keeps the browser tab title (and, for the pages that matter for search, the meta
 // description) in sync with the current route — was hard-coded to "Immigration"
@@ -359,7 +363,7 @@ const DEFAULT_META_DESCRIPTION = 'Planeie a sua emigração com especialistas ve
 // "/" and on routes with no dedicated entry (e.g. the demo page).
 function usePageTitle() {
   const location = useLocation();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
 
   useEffect(() => {
     const titleKey = getPageTitleKey(location.pathname);
@@ -372,7 +376,25 @@ function usePageTitle() {
 
     document.querySelector('meta[name="description"]')
       ?.setAttribute('content', descMatch ? t(descMatch[1]) : DEFAULT_META_DESCRIPTION);
-  }, [location.pathname, t]);
+
+    // The institutional pages take over the whole head — title, description, canonical, share card
+    // and structured data — in the member's language; any other route puts the home head back.
+    // Without this every route kept the home page's canonical, i.e. "/about is a copy of /".
+    const pathname = location.pathname;
+    if (!slugForPath(pathname)) {
+      applyHeadSeo(null);
+      // Opened as a static page and then moved elsewhere: its article has nothing left to cover.
+      removeSeoStatic();
+      return undefined;
+    }
+    // The head is built from the pages' text, which is not part of the app shell: it loads here, on
+    // these five routes only, next to the route's own chunk.
+    let current = true;
+    import('./lib/pageSeo')
+      .then(({ headSeoForPath }) => { if (current) applyHeadSeo(headSeoForPath(pathname, language)); })
+      .catch(() => { /* the head stays as it was; the page itself still draws (vite:preloadError reloads on a stale chunk) */ });
+    return () => { current = false; };
+  }, [location.pathname, t, language]);
 }
 
 /**
