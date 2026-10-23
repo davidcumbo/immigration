@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { JSDOM } from 'jsdom';
 import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
 import { PageHeader } from '../ui/PageHeader';
 import { CONTACT_ADDRESS_LIST } from '../../content/legal/entity';
 import { SITE_PAGES, SITE_PATHS } from '../../content/legal';
@@ -162,6 +163,26 @@ describe('SitePageView: links', () => {
     expect(doc.querySelector('a')).toBeNull();
     expect(doc.body.textContent).toContain('<img src=x onerror=alert(1)>');
     expect(doc.querySelector('strong')?.textContent).toBe('bold');
+  });
+});
+
+describe('legal.css', () => {
+  const css = fs.readFileSync('src/components/legal/legal.css', 'utf8');
+
+  it('stacks a table by the width of its column, not of the window', () => {
+    expect(css).toMatch(/\.lp-body\s*\{\s*container:\s*lp-body\s*\/\s*inline-size;/);
+    const stacked = css.slice(css.indexOf('@container lp-body (max-width: 40rem)'));
+    expect(stacked).toContain('.lp-table td::before');
+    // A window-width query here would leave a 4-column table clipped beside the app's rail.
+    for (const query of css.matchAll(/@media[^{]*\{((?:[^{}]|\{[^{}]*\})*)\}/g)) {
+      expect(query[1], query[0].slice(0, 60)).not.toContain('.lp-table');
+    }
+  });
+
+  it('draws headings and buttons with the weight of #root, which index.css sizes with an id selector', () => {
+    for (const selector of ['.lp-title', '.lp-h2', '.lp-card-title', '.lp-faq-q', '.lp-btn']) {
+      expect(css, selector).toContain(`:is(#root, body) .lp ${selector} {`);
+    }
   });
 });
 
