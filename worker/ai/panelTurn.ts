@@ -1,0 +1,152 @@
+import { getDiscoveryOpening } from "../../src/lib/panfiloDiscovery";
+import { PANEL_PROMPT_VERSION, buildPanelSystemPrompt, getPanelOpening } from "../../src/lib/panfiloDashboard";
+import {
+  EMPTY_PLATFORM_FINDING,
+  allowedPlatformLinks,
+  keepKnownPlatformLinks,
+  knownItemTitles,
+} from "../../src/lib/panfiloPlatform";
+import type { TurnHistoryMessage } from "./assistant";
+import { withServerSafetyRules } from "./safety";
+import { TOOL_DEFINITIONS } from "./tools/registry";
+import { toolsForModel } from "./tools/executor";
+import {
+  completeToolTurn,
+  newToolLoopState,
+  runToolRounds,
+  toolRoundLimit,
+  toolTurnReservation,
+  type ToolRoundsDeps,
+} from "./toolTurn";
+import {
+  DISCOVERY_HEAD_LIMIT,
+  DISCOVERY_HISTORY_LIMIT,
+  MESSAGES,
+  TURN_MAX_OUTPUT_TOKENS,
+  brainForPrompt,
+  cleanHistory,
+  userMessagesOf,
+  type DiscoveryPlanDeps,
+  type ModelMessage,
+  type PreparedTurn,
+  type TurnModelCall,
+  type TurnPlan,
+} from "./turn";
+
+/**
+ * The Painel de Viagem chat: the ONE general Panfilo.ai of the panel, as one v2 turn.
+ *
+ * It is the discovery conversation (assistant "discovery", the Início chat) with everything the
+ * Relocação tab's own assistant had — so the panel has two chats, this and the interview
+ * simulator, and no third:
+ *   - the discovery protocol is untouched: the guided questions, the profile fields it asks for
+ *     and records, the documents it adds to the Documentos tab, the final plan;
+ *   - the plan's typed tools (worker/ai/tools): it reads the real plan, searches jobs, community
+ *     groups, specialists, accommodation, products, schools and mentors, and proposes changes —
+ *     which wait for the member's confirmation on a card in the conversation, never made on the
+ *     model's say-so (worker/ai/toolTurn.ts);
+ *   - the plan as the dashboard reads it, in the prompt, and what the platform has for what the
+ *     member said (the same lookup the discovery chat always had).
+ *
+ * A member who is still exploring (journey_profiles.planning_stage = "exploring") gets exactly
+ * the discovery chat's opening and opening check; a member with a plan gets the plan assistant's
+ * opening and no check.
+ *
+ * HOW A TURN RUNS. Every call is STREAMED with the tools offered (worker/ai/toolStream.ts): when
+ * the model simply answers — nearly every turn — the member watches it being written, in one call,
+ * as before the tools existed. When it asks for tools the turn runs them (up to MAX_TOOL_ROUNDS),
+ * and the next streamed call, which carries their results, writes the answer. A provider that
+ * cannot do tools leaves the model with the plan's state alone: the answer is still written.
+ */
+
+export interface PanelPlanDeps extends DiscoveryPlanDeps, ToolRoundsDeps {
+  /** relocation_dashboard_v1() as the member (null when it cannot be read: the chat still answers). */
+  loadDashboard: () => Promise<unknown>;
+}
+
+/** The member is still choosing a destination: the discovery chat as it always was. */
+function isExploring(profile: Record<string, unknown> | null | undefined): boolean {
+  // Without the profile the turn does not run (prepare answers 503), and the opening of a
+  // conversation about to be created is the discovery chat's own, as it has always been.
+  return !profile || profile.planning_stage === "exploring";
+}
+
+/** `now`: the user's date and time as the prompt shows it (formatPromptNow in panfiloText.ts). */
+export async function panelPlan(input: { language: string; now: string }, d: PanelPlanDeps): Promise<TurnPlan> {
+  // Both start now, in parallel; the state decides the opening, so it is awaited here, the plan's
+  // state only in prepare().
+  const statePromise = d.loadState().catch(() => null);
+  const dashboardPromise = d.loadDashboard().catch(() => null);
+  const firstState = await statePromise;
+  const maxRounds = toolRoundLimit(d);
+  return {
+    assistant: "discovery",
+    kind: "discovery",
+    opening: isExploring(firstState?.profile) ? getDiscoveryOpening(input.language) : getPanelOpening(input.language),
+    historyLimit: DISCOVERY_HISTORY_LIMIT,
+    headLimit: DISCOVERY_HEAD_LIMIT,
+    loadLegacy: d.loadLegacy,
+    prepare: async (history, message, head) => {
+      // What the platform has for what the user said is looked up from their own messages —
+      // never from the profile — while the profile, documents, brain and plan finish loading.
+      const [state, dashboard, platform] = await Promise.all([
+        statePromise,
+        dashboardPromise,
+        d.findPlatform(userMessagesOf([...head, ...history], message)).catch(() => EMPTY_PLATFORM_FINDING),
+      ]);
+      if (!state) return d.error(503, MESSAGES.unavailable);
+      // The state lines (understanding check) read the opening too; the model gets the newest messages.
+      const conversation: TurnHistoryMessage[] = [...head, ...history, { role: "user", content: message }];
+      const brain = brainForPrompt(state.brain, "discovery");
+      const hasPlan = !isExploring(state.profile);
+
+      const bounded = d.boundHistory([...cleanHistory(history), { role: "user", content: message }]);
+      if (bounded.length === 0 || bounded[bounded.length - 1].role !== "user") return d.error(400, MESSAGES.invalid);
+
+      const loop = newToolLoopState();
+      const system = () => withServerSafetyRules(buildPanelSystemPrompt({
+        language: input.language,
+        conversation,
+        profile: state.profile,
+        documents: state.documents,
+        platform,
+        brain,
+        now: input.now,
+        dashboard,
+        hasPlan,
+        toolResults: loop.toolResults,
+        proposals: loop.proposals.map(({ tool, summary }) => ({ tool, summary })),
+      }));
+      const turnConversation = (): ModelMessage[] => [{ role: "system", content: system() }, ...bounded];
+      const basePromptChars = turnConversation().reduce((sum, m) => sum + m.content.length, 0);
+      const tools = toolsForModel(TOOL_DEFINITIONS);
+      const earlier = [...head, ...history].filter((m) => m.role === "assistant").map((m) => m.content);
+
+      return {
+        promptVersion: PANEL_PROMPT_VERSION,
+        reservation: toolTurnReservation(basePromptChars, maxRounds, d.modelId),
+        promptChars: basePromptChars,
+        onReserved: () => d.waitUntil(d.logBrainUsage(brain)),
+        // Only links that exist: the platform's sections, what was found for this message, what the
+        // tools returned, and what was already linked earlier — as in the discovery chat.
+        finalize: (text) => {
+          const items = [...platform.items, ...loop.items];
+          const kept = keepKnownPlatformLinks(text, allowedPlatformLinks(items, earlier), knownItemTitles(items, earlier));
+          if (kept !== text) {
+            console.warn(JSON.stringify({ event: "ai_turn_unknown_link_removed", linesDropped: text.split("\n").length - kept.split("\n").length }));
+          }
+          return kept;
+        },
+        call: async (): Promise<TurnModelCall> => {
+          const rounds = await runToolRounds({ conversation: turnConversation, tools, maxRounds, deps: d, state: loop, allowDirect: false });
+          return completeToolTurn({
+            loop: rounds,
+            state: loop,
+            modelId: d.modelId,
+            finalCall: () => d.callModel({ conversation: turnConversation(), maxTokens: TURN_MAX_OUTPUT_TOKENS }),
+          });
+        },
+      } satisfies PreparedTurn;
+    },
+  };
+}

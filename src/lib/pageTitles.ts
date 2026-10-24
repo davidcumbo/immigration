@@ -8,7 +8,6 @@ export const PAGE_TITLE_ROUTES: [string, string][] = [
   ['/auth', 'signInTitle'],
   ['/reset-password', 'resetPassword'],
   ['/my-journey', 'myJourney'],
-  ['/relocation', 'relocTitle'],
   ['/assessment', 'assessTitle'],
   ['/videos', 'videos'],
   ['/pins', 'himmihPins'],

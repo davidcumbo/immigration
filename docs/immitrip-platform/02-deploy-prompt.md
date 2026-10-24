@@ -57,10 +57,14 @@ npx wrangler kv key delete --config wrangler.worker.jsonc --binding CACHE_KV "hi
 Se não apagares, renovam-se sozinhas quando o TTL expirar.
 
 **4. Verificação em produção (com a minha conta)**
-- `/relocation`: o painel abre; as ações rápidas "Empregos para mim", "Grupos para mim" e
-  "Especialistas para mim" respondem (um resultado ou "nenhum", nunca um erro).
-- No Panfilo.ai do painel pergunta "Há um grupo de angolanos em Portugal? E um advogado da
-  emigração?" e confirma que só sugere grupos e especialistas que existem, com links da plataforma.
+- `/my-journey?tab=relocation` (Painel de Viagem → Relocação; `/relocation` redireciona para lá):
+  o painel abre; as ações rápidas "Empregos para mim", "Grupos para mim" e "Especialistas para mim"
+  respondem (um resultado ou "nenhum", nunca um erro).
+- O Painel de Viagem tem só dois chats: o Panfilo.ai (separador Início) e o simulador de entrevista.
+  O cartão "Panfilo.ai no painel" da Relocação abre o chat do Início. Lá pergunta "Há um grupo de
+  angolanos em Portugal? E um advogado da emigração?" e confirma que só sugere grupos e especialistas
+  que existem, com links da plataforma. Pede "Adiciona uma tarefa para marcar a consulta" e confirma
+  que aparece um cartão de confirmação e que nada é gravado antes de carregares em Confirmar.
 - `/assessment` abre e a avaliação respeita a quota do plano gratuito (1 por mês).
 - Uma página pública de vaga (`/jobs/<id>`) tem um `<script type="application/ld+json">` com
   `"@type": "JobPosting"`.

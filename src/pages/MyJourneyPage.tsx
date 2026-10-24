@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { useScrollLock } from '../lib/scrollLock';
 import { safeExternalHref } from '../lib/safeUrl';
 import { useSearchParams } from 'react-router-dom';
@@ -61,6 +61,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { JourneySkeleton } from '../components/ui/Skeleton';
 import { RelocationDashboardSkeleton } from '../components/relocation/RelocationDashboardSkeleton';
+import { AssistantProposalCards, useAssistantProposals } from '../components/ai/AssistantProposals';
+import { getPanelOpening } from '../lib/panfiloDashboard';
 import { parseJourneyTab, type JourneyTab } from '../lib/journeyTabs';
 import { PageHeader } from '../components/ui/PageHeader';
 import { UiSectionLabel, UiCard, UiField, UiRow, UiSegmented, UiTabStrip } from '../components/ui/Surface';
@@ -372,6 +374,22 @@ export function MyJourneyPage() {
   // shared with the interview-prep chat's own starring), not local-only state.
   const [discoveryStarredIds, setDiscoveryStarredIds] = useState<Set<string>>(new Set());
   const [showDiscoveryStarredOnly, setShowDiscoveryStarredOnly] = useState(false);
+  // The changes Panfilo.ai proposes in this chat (a task, a milestone, a budget item, the relocation
+  // plan): cards the member confirms — nothing is written on the model's say-so. The tools write
+  // the same tables the tabs read, so an applied change refreshes the page's data in place.
+  const assistantProposals = useAssistantProposals({
+    userId: user?.id,
+    onApplied: () => {
+      if (!user?.id) return;
+      invalidateJourneyCache(user.id);
+      void fetchData(user.id, { silent: true });
+    },
+  });
+  // A prompt to send as soon as the chat is open (the Relocação tab's "Resumo do dia"), and the
+  // card the chat opened from another tab has to scroll to.
+  const [pendingAssistantPrompt, setPendingAssistantPrompt] = useState<string | null>(null);
+  const [scrollToChat, setScrollToChat] = useState(false);
+  const discoveryChatCardRef = useRef<HTMLDivElement>(null);
 
   const refreshDiscoveryUsage = async () => {
     try {
@@ -394,7 +412,14 @@ export function MyJourneyPage() {
   // For fields with a yes/no gate (e.g. "do you have dependents?"): whether "Sim" was
   // clicked for that field, revealing the real input below. Keyed by field name.
   const [fieldGatesPassed, setFieldGatesPassed] = useState<Record<string, boolean>>({});
-  const discoveryMessagesRef = useRef<HTMLDivElement>(null);
+  const discoveryMessagesRef = useRef<HTMLDivElement | null>(null);
+  // A callback ref: the message list mounts again every time the Início tab does (the member comes back
+  // from another tab, or opens the chat from the Relocação card), and no state changed to run the effect
+  // that follows the newest line — so the list is put at its end the moment it exists.
+  const setDiscoveryMessagesBox = useCallback((node: HTMLDivElement | null) => {
+    discoveryMessagesRef.current = node;
+    if (node) node.scrollTop = node.scrollHeight;
+  }, []);
   const discoveryRequestKey = 'journey-discovery:' + (user?.id ?? 'current-user');
   const discoverySendLockRef = useRef(false);
   // Which backend this account's discovery chat uses — decided by the server (flag
@@ -662,7 +687,9 @@ export function MyJourneyPage() {
 
   // Localized opening question for the Panfilo.ai discovery chat (shared with the Worker,
   // which stores the same text as a v2 conversation's first message).
-  const getDiscoveryOpening = () => discoveryOpeningFor(language);
+  // The server opens a new conversation with the same text (worker/ai/panelTurn.ts picks it from the
+  // same planning_stage), so what is shown here is what a reload shows.
+  const getDiscoveryOpening = () => (profile?.planning_stage === 'exploring' ? discoveryOpeningFor(language) : getPanelOpening(language));
 
   // How each profile field is rendered when Panfilo.ai asks for it inside the chat.
   type DiscoveryFieldKind = 'text' | 'textarea' | 'number' | 'date' | 'select' | 'boolean';
@@ -968,6 +995,7 @@ export function MyJourneyPage() {
                   discoveryConversationIdRef.current = ids.conversationId;
                 },
                 onUsage: setDiscoveryAiUsage,
+                onProposals: assistantProposals.add,
               });
               discoveryEngineRef.current = 'v2';
               storedUserMessageId = turn.userMessageId;
@@ -1107,6 +1135,7 @@ export function MyJourneyPage() {
       || hasActiveAiRequest(discoveryRequestKey)
     ) return;
 
+    assistantProposals.clearNotice();
     if (overrideText === undefined) setDiscoveryInput('');
     const updated: ChatMessage[] = [
       ...discoveryMessages,
@@ -1128,6 +1157,7 @@ export function MyJourneyPage() {
   };
   const handleResetDiscoveryChat = async () => {
     cancelAiRequest(discoveryRequestKey);
+    assistantProposals.clear();
     discoverySendLockRef.current = false;
     setIsDiscoverySending(false);
     setDiscoveryAwaitingFirstToken(false);
@@ -1240,6 +1270,39 @@ export function MyJourneyPage() {
     handleUpdateProfile({ planning_stage: 'has_plans' });
   };
 
+  /**
+   * Opens Panfilo.ai — the panel's one general chat, on the Início tab — from wherever the member is
+   * (the Relocação tab's card), starting the conversation if there is none yet, and optionally
+   * sending a first message (the "Resumo do dia"). The message waits for the chat to be open and
+   * its history to be on screen (the effect below), so it joins the conversation instead of
+   * replacing it.
+   */
+  const openAssistant = (prompt?: string) => {
+    setActiveTab('overview');
+    if (discoveryMessages.length === 0) handleStartDiscoveryChat();
+    setIsDiscoveryChatOpen(true);
+    setScrollToChat(true);
+    if (prompt) setPendingAssistantPrompt(prompt);
+  };
+
+  useEffect(() => {
+    if (!pendingAssistantPrompt || !isDiscoveryChatOpen || discoveryMessages.length === 0 || isDiscoverySending) return;
+    const prompt = pendingAssistantPrompt;
+    setPendingAssistantPrompt(null);
+    void handleSendDiscoveryMessage(prompt);
+  }, [pendingAssistantPrompt, isDiscoveryChatOpen, discoveryMessages.length, isDiscoverySending]);
+
+  // Bring the chat into view when it was opened from another tab: the one place the page scrolls on
+  // purpose (the chat's own message list never moves the page, see the effect that keeps it at its end).
+  useEffect(() => {
+    if (!scrollToChat || !isDiscoveryChatOpen || activeTab !== 'overview') return;
+    const frame = window.requestAnimationFrame(() => {
+      discoveryChatCardRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      setScrollToChat(false);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [scrollToChat, isDiscoveryChatOpen, activeTab, discoveryMessages.length]);
+
   // Full process reset — wipes every piece of journey data this user filled in and returns
   // them to the opening "how is your situation right now?" question. Destructive and
   // irreversible, so it is only ever reached through the confirmation modal.
@@ -1301,6 +1364,7 @@ export function MyJourneyPage() {
       setInterviewContent(null);
       setDiscoveryPlan(null);
       setDiscoveryMessages([]);
+      assistantProposals.clear();
       setDiscoveryStarredIds(new Set());
       setShowDiscoveryStarredOnly(false);
       invalidateJourneyCache(user.id);
@@ -1479,7 +1543,11 @@ export function MyJourneyPage() {
       emergencyContacts, packingList, arrivalChecklist, income, situationAnalysis, interviewContent,
       discoveryMessages, discoveryPlan]);
 
-  const fetchData = async (userIdToFetch?: string) => {
+  /**
+   * `silent`: refresh the page's data in place — straight from the database, without the cache and
+   * without the loading skeleton (an applied proposal must not blank the open chat).
+   */
+  const fetchData = async (userIdToFetch?: string, options: { silent?: boolean } = {}) => {
     // Determine the ID to fetch for
     let targetUid = userIdToFetch;
     
@@ -1497,8 +1565,8 @@ export function MyJourneyPage() {
       // Check cache — in-memory hot layer first, then the persistent layer that
       // survives closing the window (the reason revisits no longer refetch).
       const now = Date.now();
-      const memoryHit = JOURNEY_CACHE.data && JOURNEY_CACHE.userId === targetUid && now - JOURNEY_CACHE.timestamp < CACHE_TTL;
-      const cached = memoryHit ? JOURNEY_CACHE.data : cacheGet<any>(targetUid, JOURNEY_PERSIST_KEY);
+      const memoryHit = !options.silent && JOURNEY_CACHE.data && JOURNEY_CACHE.userId === targetUid && now - JOURNEY_CACHE.timestamp < CACHE_TTL;
+      const cached = options.silent ? null : memoryHit ? JOURNEY_CACHE.data : cacheGet<any>(targetUid, JOURNEY_PERSIST_KEY);
       if (cached) {
         setProfile(cached.profile);
         setDocuments(cached.documents);
@@ -1546,7 +1614,7 @@ export function MyJourneyPage() {
         return;
       }
 
-      setLoading(true);
+      if (!options.silent) setLoading(true);
       console.info('Loading journey data for:', targetUid);
 
       // Fetch all data in parallel
@@ -1587,7 +1655,11 @@ export function MyJourneyPage() {
       if (aiOutputsRes.data?.situation_analysis) setSituationAnalysis(aiOutputsRes.data.situation_analysis);
       if (aiOutputsRes.data?.interview_prep_content) setInterviewContent(aiOutputsRes.data.interview_prep_content);
       if (aiOutputsRes.data?.discovery_plan) setDiscoveryPlan(aiOutputsRes.data.discovery_plan);
-      if (assistantMessages) {
+      // A silent refresh (an applied proposal) leaves the conversation on screen alone: the member can
+      // confirm a card while the answer that proposed it is still being written.
+      if (options.silent) {
+        // nothing: the messages shown are newer than the stored ones
+      } else if (assistantMessages) {
         setDiscoveryMessages(assistantMessages);
       } else if (discoveryMessagesRes.data && discoveryMessagesRes.data.length > 0) {
         // journey_discovery_messages rows predate starring and never had an id
@@ -2739,6 +2811,10 @@ export function MyJourneyPage() {
     return <JourneySkeleton />;
   }
 
+  // Panfilo.ai reads and changes the plan only on the server's v2 path (the tools live there); an
+  // account the server keeps on the old /api/chat path keeps the discovery chat it had and no more.
+  const panelChatAvailable = discoveryEngineRef.current !== 'legacy';
+
   return (
     <div className="ui-page min-h-screen bg-background text-foreground pb-20 relative overflow-hidden font-sans" data-loading={loading}>
       <main className="ui-shell ui-shell--wide">
@@ -2925,14 +3001,16 @@ export function MyJourneyPage() {
                 </section>
               )}
 
-              {/* Inline Panfilo.ai discovery chat card — same visual pattern as the interview simulator. */}
-              {profile?.planning_stage === 'exploring' && discoveryMessages.length > 0 && isDiscoveryChatOpen && (
+              {/* Inline Panfilo.ai chat card — the panel's one general chat (it was the discovery chat; it now
+                  also reads the plan and proposes changes), same visual pattern as the interview simulator. */}
+              {discoveryMessages.length > 0 && isDiscoveryChatOpen && (
                 <motion.div
+                  ref={discoveryChatCardRef}
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   className={isDiscoveryExpanded
                     ? "fixed inset-0 z-[90] md:top-8 md:bottom-0 md:left-56 lg:left-64 md:right-0 mt-0 flex flex-col h-[100dvh] md:h-[calc(100vh-32px)] bg-background"
-                    : "bg-background border border-border rounded-xl overflow-hidden"
+                    : "scroll-mt-20 bg-background border border-border rounded-xl overflow-hidden"
                   }
                 >
                   <div className={cn(
@@ -2948,6 +3026,19 @@ export function MyJourneyPage() {
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <AiUsagePill usage={discoveryAiUsage} />
+                      {/* From sm up only: on a phone this sixth control would squeeze the name of the chat to a letter;
+                          the same summary is one tap away on the card (closed chat) and in the Relocação tab. */}
+                      {profile?.planning_stage !== 'exploring' && (
+                        <button
+                          onClick={() => void handleSendDiscoveryMessage(t('relocBriefingPrompt'))}
+                          disabled={isDiscoverySending}
+                          className="hidden h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground disabled:opacity-40 sm:flex sm:h-9 sm:w-9"
+                          title={t('relocBriefingButton')}
+                          aria-label={t('relocBriefingButton')}
+                        >
+                          <Sparkles size={14} />
+                        </button>
+                      )}
                       <button
                         onClick={() => setShowDiscoveryStarredOnly((v) => !v)}
                         className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors sm:h-9 sm:w-9 ${
@@ -2984,7 +3075,7 @@ export function MyJourneyPage() {
                   </div>
 
                   <div
-                    ref={discoveryMessagesRef}
+                    ref={setDiscoveryMessagesBox}
                     className={cn(
                     "px-4 py-6 sm:px-7 bg-background overflow-y-auto flex flex-col gap-6 no-scrollbar",
                     isDiscoveryExpanded ? "flex-grow flex-1 min-h-0" : "min-h-[300px] max-h-[550px]"
@@ -3249,6 +3340,17 @@ export function MyJourneyPage() {
                       );
                     })}
 
+                    {/* Changes Panfilo.ai proposes to the plan: nothing is made until the member confirms. */}
+                    <AssistantProposalCards
+                      proposals={assistantProposals.proposals}
+                      applying={assistantProposals.applying}
+                      onApply={(proposal) => void assistantProposals.apply(proposal)}
+                      onDismiss={assistantProposals.dismiss}
+                    />
+                    {assistantProposals.notice && (
+                      <p className="mx-auto w-full max-w-3xl text-xs font-semibold text-muted-foreground" role="status">{assistantProposals.notice}</p>
+                    )}
+
                     {discoveryAd && (
                       <div className="mx-auto w-full max-w-3xl">
                         <CompactAdCard key={discoveryAd.slotKey} choice={discoveryAd} viewerId={session?.user?.id ?? null} label={t('adsSponsoredPartner')} onNotRelevant={discoveryAds.notRelevant} />
@@ -3310,7 +3412,7 @@ export function MyJourneyPage() {
                         }
                       }}
                       disabled={isDiscoverySending}
-                      placeholder={t('writeYourAnswer')}
+                      placeholder={profile?.planning_stage === 'exploring' ? t('writeYourAnswer') : t('relocAssistantPlaceholder')}
                       className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm font-medium text-foreground outline-none placeholder:text-muted-foreground disabled:opacity-50"
                     />
                     <button
@@ -3336,6 +3438,31 @@ export function MyJourneyPage() {
                     <ArrowLeft size={12} /> {t('changeMyChoice')}
                   </button>
                 </div>
+              )}
+
+              {/* A member with a plan: Panfilo.ai in the panel — the one general chat. It reads the plan, finds jobs,
+                  community groups and specialists, and proposes changes the member confirms. (A member who is
+                  still exploring has the cards above; one who has not answered the entry question yet answers it
+                  first — the Relocação tab's card opens the chat for them too.) */}
+              {profile?.planning_stage === 'has_plans' && panelChatAvailable && !isDiscoveryChatOpen && (
+                <section className="ui-card ui-card--flush ui-card--padded">
+                  <div className="flex items-start gap-3">
+                    <PanfiloAvatar className="h-10 w-10 shrink-0 border border-accent/20" />
+                    <div className="min-w-0">
+                      <h2 className="ui-section-label">{t('panfiloPanelTitle')}</h2>
+                      <p className="mt-1 text-sm font-semibold leading-6 text-muted-foreground">{t('panfiloPanelDesc')}</p>
+                    </div>
+                  </div>
+                  <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                    {/* keep-label: on a phone a pill with an icon is a bare circle, and these words are the point */}
+                    <button onClick={() => openAssistant()} className="ui-pill ui-pill--primary ui-pill--keep-label">
+                      <MessageSquare size={14} /> <span className="ui-pill-label">{discoveryMessages.length > 0 ? t('continueConversation') : t('panfiloPanelOpen')}</span>
+                    </button>
+                    <button onClick={() => openAssistant(t('relocBriefingPrompt'))} className="ui-pill ui-pill--keep-label">
+                      <Sparkles size={14} /> <span className="ui-pill-label">{t('relocBriefingButton')}</span>
+                    </button>
+                  </div>
+                </section>
               )}
 
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -3872,7 +3999,7 @@ export function MyJourneyPage() {
               exit={{ opacity: 0, y: -20 }}
             >
               <Suspense fallback={<RelocationDashboardSkeleton />}>
-                <RelocationDashboardView intro={<p className="reloc-muted mb-3">{t('relocSubtitle')}</p>} />
+                <RelocationDashboardView intro={<p className="reloc-muted mb-3">{t('relocSubtitle')}</p>} onOpenAssistant={panelChatAvailable ? openAssistant : undefined} />
               </Suspense>
             </motion.div>
           )}

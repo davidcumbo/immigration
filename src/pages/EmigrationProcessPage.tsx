@@ -77,8 +77,8 @@ export function EmigrationProcessPage() {
           icon={<Plane className="text-accent shrink-0" size={28} />}
           title={t('emigrationProcess')}
           right={
-            <button type="button" onClick={() => navigate('/relocation')} className="ui-pill">
-              <Compass size={14} /> {t('relocTitle')}
+            <button type="button" onClick={() => navigate('/my-journey?tab=relocation')} className="ui-pill">
+              <Compass size={14} /> {t('relocTab')}
             </button>
           }
         />

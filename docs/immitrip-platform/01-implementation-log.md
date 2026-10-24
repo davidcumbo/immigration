@@ -11,11 +11,14 @@ no production migration was run; no production data was changed.
   (`schema.ts`), HMAC confirmation tokens for consequential writes (`confirm.ts`, 10-minute TTL,
   bound to user + tool + canonical args), executor with entitlement and rate checks (`executor.ts`).
 - `POST /api/ai/tools/run` (reads: 120/min, writes: 60/h) and `GET /api/ai/tools`.
-- The dashboard assistant (`worker/ai/toolTurn.ts`, assistant id `dashboard`): tool rounds run
-  inside the metered call, reads execute as the member (RLS), writes become **proposals** the member
-  confirms on a card; the model never writes on its own say-so.
+- The assistant that uses them (`worker/ai/toolTurn.ts`): tool rounds run inside the metered call,
+  reads execute as the member (RLS), writes become **proposals** the member confirms on a card; the
+  model never writes on its own say-so. Since 2026-10-24 it is no longer a chat of its own: it is the
+  Painel de Viagem's one general Panfilo.ai (see "One general Panfilo.ai in the Painel de Viagem"
+  below). The assistant id `dashboard` is still answered by the Worker, for a browser that has not
+  reloaded after the deploy, and nothing in the new front end sends it.
 
-### Intelligent Immigration Dashboard (Stage D) — `/relocation`
+### Intelligent Immigration Dashboard (Stage D) — the Relocação tab of the Painel de Viagem
 - One read, `GET /api/relocation/dashboard` → `relocation_dashboard_v1()` as the member: plan,
   action plan with counted progress, document centre, budget planned/spent, milestones,
   notifications, latest assessment, audit trail, employer invitations.
@@ -28,10 +31,55 @@ no production migration was run; no production data was changed.
   directly). The page's name was then changed by the owner (2026-10-24) from "Minha Jornada" to
   **"Painel de Viagem"** (`myJourney` in the four locales; the route stays `/my-journey`, the
   profile's "Jornada" tab and the interactive journeys keep their names).
-  The tab and `/relocation` draw the same `RelocationDashboardView`, so they cannot differ;
-  the view loads only when the tab opens, and the dashboard is requested then, not with the page.
-  It needs the 22 Oct backend (migrations, Worker) like `/relocation` does: without it the tab shows
+  `/relocation` is no page any more: the route redirects a member to `/my-journey?tab=relocation`
+  (a visitor to `/auth`), so a saved link keeps working and there is one place for the dashboard.
+  The view loads only when the tab opens, and the dashboard is requested then, not with the page.
+  It needs the 22 Oct backend (migrations, Worker): without it the tab shows
   "Não foi possível carregar o painel" with a retry button.
+
+### One general Panfilo.ai in the Painel de Viagem (2026-10-24)
+The owner's rule: the panel has **two chatbots** — Panfilo.ai (the Início tab) and the interview
+simulator (the Entrevista tab) — and the Relocação tab's own assistant moves into the first, with
+every function and system it had. Done as one v2 turn, `panelPlan` (`worker/ai/panelTurn.ts`), on the
+`discovery` assistant, so the conversation, its history, the usage meter and the opening are the
+discovery chat's:
+- **The discovery protocol is untouched**: the guided questions, `[FIELD_REQUEST]`/`[FIELD_SET]`,
+  `[DOCUMENT_REQUEST]`, `[FINAL_PLAN]`, `[YESNO_CHECK]`. `buildDiscoveryFastSystemPrompt` takes an
+  optional `panel` block (role, tool rules, the plan's state, whether to skip the opening check); with
+  no block its output is byte-identical (the 15 existing prompt tests pass unchanged).
+- **The tools and the plan come with it**: the 21 typed tools, the plan as `relocation_dashboard_v1`
+  reads it (in the prompt), the proposals that wait for the member (cards in the conversation,
+  `src/components/ai/AssistantProposals.tsx`, confirmed through `POST /api/ai/tools/run` with the
+  server's token), the day's summary ("Resumo do dia") and the platform lookup the discovery chat always
+  had. Prompt versions: `panel@1` for the panel turn; `discovery@7` for the discovery text (the
+  platform guide now links `/my-journey?tab=relocation`).
+- **Opening by stage**: a member who is still exploring (`journey_profiles.planning_stage =
+  "exploring"`) gets exactly the discovery opening and the opening understanding check; a member with a
+  plan gets the plan assistant's opening and no check.
+- **Streaming is kept**: every call is a streamed provider call carrying the tool list
+  (`worker/ai/toolStream.ts` peeks the first events to tell an answer from tool calls), so an ordinary
+  turn is still written token by token in ONE call; a tool turn is streamed(tools) → run the tools →
+  streamed answer (two calls). A provider that is down ("outage") skips the tool rounds and the final
+  chain answers; one that refuses the tool list ("refused") falls back to plain tool rounds. The
+  answer is never cut at the tool rounds' 1,024-token cap (`allowDirect: false`).
+- **Cost**: the tool list adds prefill tokens to every panel turn (reserved up front with
+  `toolTurnReservation`). Function calling and streaming with the production GLM model have not been
+  exercised live; the code degrades to a plain answer when the provider does not call tools.
+- **Browser**: the Relocação tab keeps a card ("Panfilo.ai no painel" / "Resumo do dia") that opens the
+  Início chat in place (`openAssistant` in `MyJourneyPage.tsx`) and sends the summary once the history
+  is on screen. An account the server keeps on the old `/api/chat` path (`discoveryEngineRef ===
+  'legacy'`) cannot use tools, so the card and the plan-member entry are not drawn for it.
+- **Other overlaps in the panel (reported, not changed)**: the Relocação action plan and "Mais"'s tasks
+  both read `journey_tasks`; the document centre and the Documentos tab both read `journey_documents`;
+  the budget's "spent" and the Controlo Financeiro tab both read `journey_expenses`; two progress
+  indicators; some raw status codes are shown untranslated. They show the same rows, so they cannot
+  disagree; whether to merge them is a product decision.
+- **Tests**: `worker/ai/panelTurn.test.ts`, `worker/ai/toolStream.test.ts`, `src/lib/panfiloDashboard.test.ts`,
+  `src/components/ai/AssistantProposals.test.tsx`, the integration cases in `worker/index.test.ts` and
+  the source rules in `src/pages/relocationPages.test.ts` (two assistants in the browser, no chat in
+  the Relocação tab, the card opens the Início chat, proposals are confirmed on a card).
+- **Deploy**: this needs the Worker (`npm run cf:deploy`) as well as Pages, after the 22 Oct migrations.
+  Nothing is deployed from this branch by the assistant.
 
 ### AI Immigration Assessment (Stage C) — `/assessment`
 - `POST /api/ai/assessment` (`worker/ai/assessment.ts`): metered on `glm_chat`, per-tier monthly

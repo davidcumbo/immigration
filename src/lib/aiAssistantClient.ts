@@ -11,9 +11,15 @@ import type { AiUsageStatus } from './aiUsageClient';
  * so the page can keep using /api/chat.
  */
 
-export type JourneyAssistant = 'discovery' | 'interview' | 'dashboard';
+/**
+ * The panel's two chats: `discovery` is the Painel de Viagem's one general Panfilo.ai (the Início
+ * tab's chat — it also reads the plan and proposes changes), `interview` the interview simulator.
+ * The Relocação tab's own chat ("dashboard") is gone from the browser; the server still answers it
+ * only for an older browser.
+ */
+export type JourneyAssistant = 'discovery' | 'interview';
 
-/** A change to the plan the dashboard assistant asked for; runs only after the member confirms it (relocationClient.ts). */
+/** A change to the plan Panfilo.ai asked for; runs only after the member confirms it (relocationClient.ts). */
 export interface AssistantProposal {
   tool: string;
   summary: string;
@@ -164,7 +170,7 @@ export interface AssistantTurnOptions {
   onStart?: (ids: AssistantTurnIds) => void;
   /** The usage snapshot: once after the reservation, once more after settling. */
   onUsage?: (usage: AiUsageStatus) => void;
-  /** Dashboard assistant only: the proposals the server minted this turn, before the answer streams. */
+  /** The panel chat (`discovery`) only: the proposals the server minted this turn, before the answer streams. */
   onProposals?: (proposals: AssistantProposal[]) => void;
   /** Interview simulation only: the persona and the mode the user picked. */
   interview?: { role: 'emigration_agent' | 'embassy_agent' | 'asylum_agent'; mode: 'interview' | 'doubts' };

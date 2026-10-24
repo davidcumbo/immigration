@@ -1027,7 +1027,14 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
     const JOURNEY_MODEL = '@cf/zai-org/glm-5.3-flash';
 
     /** The real AiAssistant behind the namespace; Supabase and Workers AI faked at the HTTP level. */
-    async function realObjectEnv(opts: { legacy?: unknown[]; mode?: string; brain?: unknown[]; journeyModelDown?: boolean; jobs?: Array<Record<string, unknown>> } = {}) {
+    async function realObjectEnv(opts: {
+      legacy?: unknown[]; mode?: string; brain?: unknown[]; journeyModelDown?: boolean; jobs?: Array<Record<string, unknown>>;
+      /** journey_profiles.planning_stage: "exploring" (the discovery chat as it was) unless a test says otherwise. */
+      stage?: string | null;
+      /** The first model call (the one that carries the tools) asks for these tools instead of answering. */
+      askForTools?: Array<{ name: string; arguments: string }>;
+      tasks?: Array<Record<string, unknown>>;
+    } = {}) {
       const { AiAssistant } = await import('./ai/assistant');
       const { sqliteState } = await import('./ai/testSupport');
       const object = new AiAssistant(sqliteState());
@@ -1035,6 +1042,7 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       const rest: string[] = [];
       const rpc: Array<{ fn: string; body: any }> = [];
       const modelBodies: any[] = [];
+      const dashboard = { profile: { destination_country: 'Portugal', planning_stage: opts.stage === undefined ? 'exploring' : opts.stage }, tasks: { total: 2, done: 1, progress_percent: 50, next: [] } };
       vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
         if (url.includes('/auth/v1/user')) return Response.json({ id: USER });
@@ -1044,6 +1052,8 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
           if (rpcName === 'ai_begin_turn') return Response.json({ success: true, reservation_id: RESERVATION, held_units: 2, source: 'plan', limit_hit: null, status: { state: 'held' } });
           if (rpcName === 'ai_settle_turn') return Response.json({ success: true, settled_units: 1, returned_units: 1, already_settled: false, usage: { state: 'settled' } });
           if (rpcName === 'log_ai_instruction_usage') return Response.json(1);
+          // The plan, as the panel chat reads it for the prompt.
+          if (rpcName === 'relocation_dashboard_v1') return Response.json(dashboard);
           // HIMMIH Talent's open jobs, and the platform search's hydration of what was picked.
           if (opts.jobs && rpcName === 'talent_list_open_jobs') {
             const country = JSON.parse(String(init?.body)).p_country;
@@ -1060,7 +1070,8 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
         }
         if (url.includes('/rest/v1/')) {
           rest.push(url);
-          if (url.includes('/rest/v1/journey_profiles?')) return Response.json([{ full_name: 'Ana', destination_country: 'Portugal' }]);
+          if (url.includes('/rest/v1/journey_profiles?')) return Response.json([{ full_name: 'Ana', destination_country: 'Portugal', planning_stage: opts.stage === undefined ? 'exploring' : opts.stage }]);
+          if (url.includes('/rest/v1/journey_tasks?')) return Response.json(opts.tasks ?? []);
           if (url.includes('/rest/v1/journey_documents?')) return Response.json([]);
           if (url.includes('/rest/v1/journey_ai_instructions?')) return Response.json(opts.brain ?? []);
           if (url.includes('/rest/v1/journey_discovery_messages?')) return Response.json(opts.legacy ?? []);
@@ -1070,6 +1081,14 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
           const modelBody = JSON.parse(String(init?.body));
           modelBodies.push(modelBody);
           if (opts.journeyModelDown && modelBody.model === JOURNEY_MODEL) return new Response('unavailable', { status: 503 });
+          // The call that carries the tools may ask for some, as a provider streams them: in fragments.
+          if (opts.askForTools && modelBody.tools && modelBodies.filter((body) => body.tools).length === 1) {
+            return new Response([
+              ...opts.askForTools.map((call, index) => `data: ${JSON.stringify({ choices: [{ delta: { tool_calls: [{ index, id: `call_${index}`, type: 'function', function: { name: call.name, arguments: call.arguments } }] } }] })}\n\n`),
+              'data: {"choices":[],"usage":{"prompt_tokens":5000,"completion_tokens":20,"total_tokens":5020}}\n\n',
+              'data: [DONE]\n\n',
+            ].join(''), { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+          }
           return new Response([
             'data: {"choices":[{"delta":{"content":"Olá Ana"}}]}\n\n',
             'data: {"choices":[],"usage":{"prompt_tokens":800,"completion_tokens":30,"total_tokens":900}}\n\n',
@@ -1132,11 +1151,17 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       expect(events[2].usage).toEqual({ state: 'settled' });
 
       // The model received the server's prompt — never the client's "system" — and was asked for
-      // usage: the journey model, briefly reasoning, with room for a long answer.
+      // usage: the journey model, briefly reasoning, with room for a long answer. It is ONE streamed
+      // call that carries the plan's tools (the member watches the answer being written); this
+      // answer needed none, so it is also the only call.
       expect(modelBodies).toHaveLength(1);
       const [system, ...messages] = modelBodies[0].messages;
       expect(modelBodies[0].model).toBe(JOURNEY_MODEL);
-      expect(modelBodies[0]).toMatchObject({ reasoning_effort: 'low', max_completion_tokens: 4096, stream_options: { include_usage: true } });
+      expect(modelBodies[0]).toMatchObject({ stream: true, reasoning_effort: 'low', max_completion_tokens: 4096, stream_options: { include_usage: true }, tool_choice: 'auto' });
+      expect(modelBodies[0].tools.length).toBeGreaterThan(10);
+      expect(modelBodies[0].tools.map((tool: any) => tool.function.name)).toEqual(expect.arrayContaining(['get_pending_tasks', 'search_groups', 'create_or_update_task']));
+      expect(system.content).toContain('FERRAMENTAS E PLANO DO PAINEL');
+      expect(system.content).toContain('"progress_percent":50');
       expect(system.content.startsWith(AI_SERVER_SAFETY_RULES)).toBe(true);
       expect(system.content).toContain('És Panfilo.ai');
       expect(system.content).toContain('"full_name":"Ana"');
@@ -1152,11 +1177,11 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       expect(system.content).toContain('[GENERAL: Tom]\nSê caloroso.');
 
       // Money: reserved before the model ran, settled from the provider's counts (reasoning included).
-      expect(rpc.map((c) => c.fn)).toEqual(['ai_begin_turn', 'log_ai_instruction_usage', 'ai_settle_turn']);
-      expect(rpc[0].body).toMatchObject({ p_feature: 'glm_chat', p_model_id: JOURNEY_MODEL, p_max_output_tokens: 4096 });
-      expect(rpc[1].body).toEqual({ p_instruction_ids: [BRAIN_ID], p_feature: 'discovery_chat' });
-      expect(rpc[2].body).toMatchObject({
-        p_reservation_id: RESERVATION, p_input_tokens: 800, p_output_tokens: 100, p_model_id: JOURNEY_MODEL, p_tokens_estimated: false, p_prompt_version: 'discovery@6',
+      expect(rpc.map((c) => c.fn)).toEqual(['relocation_dashboard_v1', 'ai_begin_turn', 'log_ai_instruction_usage', 'ai_settle_turn']);
+      expect(rpc[1].body).toMatchObject({ p_feature: 'glm_chat', p_model_id: JOURNEY_MODEL, p_max_output_tokens: 4096 + 3 * 1024 });
+      expect(rpc[2].body).toEqual({ p_instruction_ids: [BRAIN_ID], p_feature: 'discovery_chat' });
+      expect(rpc[3].body).toMatchObject({
+        p_reservation_id: RESERVATION, p_input_tokens: 800, p_output_tokens: 100, p_model_id: JOURNEY_MODEL, p_tokens_estimated: false, p_prompt_version: 'panel@1',
       });
 
       // Stored in the user's object: the opening, the question, the answer.
@@ -1166,6 +1191,82 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
         ['user', question],
         ['assistant', 'Olá Ana'],
       ]);
+    });
+
+    it('gives a member who already has a plan the panel assistant: its opening, no opening check, and the plan in the prompt', async () => {
+      const { env, modelBodies, rpc } = await realObjectEnv({ stage: 'has_plans' });
+      const background: Promise<unknown>[] = [];
+      const response = await worker.fetch(post('/api/ai/turn', { assistant: 'discovery', message: 'O que me falta fazer?', language: 'pt' }), env, {
+        waitUntil: (promise: Promise<unknown>) => { background.push(promise); },
+      } as any);
+      await response.text();
+      await Promise.all(background);
+
+      const system = modelBodies[0].messages[0].content as string;
+      expect(system).toContain('O utilizador já tem um plano');
+      expect(system).not.toContain('Se ainda não existe uma mensagem com [YESNO_CHECK]');
+      expect(system).toContain('Verificação inicial concluída: sim');
+      expect(system).toContain('ESTADO DO PAINEL DE VIAGEM');
+      // The stage steers the chat; it is never part of what the model reads as the profile.
+      expect(system).not.toContain('planning_stage":"has_plans"}.');
+      expect(rpc.find((c) => c.fn === 'ai_settle_turn')!.body).toMatchObject({ p_prompt_version: 'panel@1' });
+
+      const stored = await (await worker.fetch(get('/api/ai/conversation?kind=discovery'), env, ctx)).json() as any;
+      expect(stored.conversation.messages[0]).toMatchObject({ role: 'assistant' });
+      expect(stored.conversation.messages[0].content).toContain('Painel de Viagem');
+      expect(stored.conversation.messages[0].content).not.toContain('Eu sou o Panfilo.ai');
+    });
+
+    it('runs a tool the model asks for as the member, and answers from what it returned', async () => {
+      const { env, rest, rpc, modelBodies } = await realObjectEnv({
+        stage: 'has_plans',
+        askForTools: [{ name: 'get_pending_tasks', arguments: '{"limit":3}' }],
+        tasks: [{ id: '00000000-0000-4000-8000-0000000000a1', title: 'Pedir o passaporte', status: 'todo', priority: 'high' }],
+      });
+      const background: Promise<unknown>[] = [];
+      const response = await worker.fetch(post('/api/ai/turn', { assistant: 'discovery', message: 'O que me falta fazer?', language: 'pt' }), env, {
+        waitUntil: (promise: Promise<unknown>) => { background.push(promise); },
+      } as any);
+      const events = (await response.text()).split('\n\n').filter((c) => c.startsWith('data: ')).map((c) => JSON.parse(c.slice(6)));
+      await Promise.all(background);
+      expect(events.map((e) => e.type)).toEqual(['start', 'delta', 'done']);
+
+      // The tool read the member's own tasks, through the member's JWT (never a service key).
+      const read = rest.find((url) => url.includes('/rest/v1/journey_tasks?'))!;
+      expect(read).toContain(`user_id=eq.${USER}`);
+      expect(read).toContain('status=neq.done');
+      expect(read).toContain('limit=3');
+      // The answer was written by a second STREAMED call — two calls in all, not three — whose
+      // prompt carries what the tool returned (it still offers the tools, in case the model needs more).
+      expect(modelBodies).toHaveLength(2);
+      expect(modelBodies.map((body) => body.stream)).toEqual([true, true]);
+      expect(modelBodies[0].tools).toBeDefined();
+      expect(modelBodies[1].tools).toBeDefined();
+      expect(modelBodies[1].messages[0].content).toContain('RESULTADOS DAS FERRAMENTAS NESTA RESPOSTA');
+      expect(modelBodies[1].messages[0].content).toContain('Pedir o passaporte');
+      // The tool call's own tokens are settled with the answer.
+      expect(rpc.find((c) => c.fn === 'ai_settle_turn')!.body).toMatchObject({ p_input_tokens: 800 + 5000, p_output_tokens: 100 + 20 });
+    });
+
+    it('turns a change the model asks for into a proposal for the member to confirm — nothing is written', async () => {
+      const { env, rest, modelBodies } = await realObjectEnv({
+        stage: 'has_plans',
+        askForTools: [{ name: 'create_or_update_task', arguments: '{"title":"Marcar consulta com o advogado"}' }],
+      });
+      const background: Promise<unknown>[] = [];
+      const response = await worker.fetch(post('/api/ai/turn', { assistant: 'discovery', message: 'Cria uma tarefa para marcar a consulta com o advogado', language: 'pt' }), env, {
+        waitUntil: (promise: Promise<unknown>) => { background.push(promise); },
+      } as any);
+      const events = (await response.text()).split('\n\n').filter((c) => c.startsWith('data: ')).map((c) => JSON.parse(c.slice(6)));
+      await Promise.all(background);
+
+      expect(events.map((e) => e.type)).toEqual(['start', 'proposals', 'delta', 'done']);
+      expect(events[1].items).toHaveLength(1);
+      expect(events[1].items[0]).toMatchObject({ tool: 'create_or_update_task', args: { title: 'Marcar consulta com o advogado' } });
+      expect(events[1].items[0].token).toMatch(/^\d+\.[0-9a-f]{64}$/);
+      expect(modelBodies[1].messages[0].content).toContain('ALTERAÇÕES PROPOSTAS, A AGUARDAR A CONFIRMAÇÃO DO UTILIZADOR NA CONVERSA');
+      // No write reached the database: the member has not confirmed anything.
+      expect(rest.some((url) => url.includes('journey_tasks'))).toBe(false);
     });
 
     it('puts the jobs the user asked about in the prompt, from what they said — the owner’s case', async () => {
@@ -1214,9 +1315,13 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       const events = (await response.text()).split('\n\n').filter((c) => c.startsWith('data: ')).map((c) => JSON.parse(c.slice(6)));
       await Promise.all(background);
       expect(events.map((e) => e.type)).toEqual(['start', 'delta', 'done']);
-      expect(modelBodies.map((b) => b.model)).toEqual([JOURNEY_MODEL, '@cf/zai-org/glm-4.7-flash']);
-      expect(modelBodies[1]).toMatchObject({ chat_template_kwargs: { enable_thinking: false }, max_completion_tokens: 4096 });
-      expect(modelBodies[1]).not.toHaveProperty('reasoning_effort');
+      // The call that carries the tools finds the journey model down: no tool round is tried on a
+      // provider that is failing (it would only cost its own timeout), the answer's own chain takes over.
+      expect(modelBodies.map((b) => b.model)).toEqual([JOURNEY_MODEL, JOURNEY_MODEL, '@cf/zai-org/glm-4.7-flash']);
+      expect(modelBodies[0].tools).toBeDefined();
+      expect(modelBodies[1].tools).toBeUndefined();
+      expect(modelBodies[2]).toMatchObject({ chat_template_kwargs: { enable_thinking: false }, max_completion_tokens: 4096 });
+      expect(modelBodies[2]).not.toHaveProperty('reasoning_effort');
       expect(rpc.find((c) => c.fn === 'ai_settle_turn')!.body).toMatchObject({ p_model_id: '@cf/zai-org/glm-4.7-flash' });
     });
 

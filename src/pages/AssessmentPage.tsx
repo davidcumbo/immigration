@@ -152,7 +152,7 @@ export function AssessmentPage() {
   return (
     <div className="ui-page min-h-screen bg-background text-foreground">
       <div className="ui-shell ui-shell--wide">
-        <PageHeader backTo="/relocation" title={t('assessTitle')} subtitle={t('assessSubtitle')} right={<Link to="/relocation" className="reloc-btn reloc-btn--sm">{t('assessOpenDashboard')}</Link>} />
+        <PageHeader backTo="/my-journey?tab=relocation" title={t('assessTitle')} subtitle={t('assessSubtitle')} right={<Link to="/my-journey?tab=relocation" className="reloc-btn reloc-btn--sm">{t('assessOpenDashboard')}</Link>} />
 
         {assessment === undefined && !error && <p className="reloc-muted" aria-busy="true">{t('loading')}</p>}
 

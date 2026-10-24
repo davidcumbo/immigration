@@ -136,6 +136,23 @@ export interface DiscoveryPromptInput {
    * appended to the user's message, where models echoed it back as a visible line.
    */
   now?: string;
+  /**
+   * The Painel de Viagem chat (buildPanelSystemPrompt in panfiloDashboard.ts) is this same
+   * assistant with the plan's typed tools: its own first line, its tool rules after the document
+   * and plan rules, and its state (the plan as the dashboard reads it, what the tools answered,
+   * the changes proposed) after the member's. Without it — every other caller, the browser's
+   * fallback included — the prompt is exactly what it was.
+   */
+  panel?: {
+    /** Who Panfilo is here: replaces the first line. */
+    role: string;
+    /** The tool rules, a block of their own. */
+    rules: string;
+    /** The plan and the turn's tool state, appended after the member's state. */
+    state: string;
+    /** The member already has a plan: the opening understanding check is not asked. */
+    skipUnderstandingCheck: boolean;
+  };
 }
 
 /**
@@ -153,8 +170,10 @@ export interface DiscoveryPromptInput {
  * "nothing fits your profile", and none of the open jobs was linked.
  * @6: the platform guide names the relocation dashboard (/relocation) and the immigration
  * assessment (/assessment), so Panfilo can send the user to their action plan and sources.
+ * @7: the dashboard is the Relocação tab of the Painel de Viagem, so the guide links
+ * /my-journey?tab=relocation (the old /relocation address only redirects there).
  */
-export const DISCOVERY_PROMPT_VERSION = 'discovery@6';
+export const DISCOVERY_PROMPT_VERSION = 'discovery@7';
 
 // Latency-optimized prompt for the live chat. The previous discovery rulebook was much
 // larger than the backend's 8k system-prompt limit, so the model paid a large prefill cost
@@ -163,7 +182,8 @@ export function buildDiscoveryFastSystemPrompt(input: DiscoveryPromptInput): str
   const { language, conversation, documents } = input;
   const profile = input.profile as Record<string, unknown> | null | undefined;
   const langName = getAiLanguageName(language);
-  const understandingConfirmed = isDiscoveryUnderstandingConfirmed(conversation);
+  const panel = input.panel;
+  const understandingConfirmed = panel?.skipUnderstandingCheck ? true : isDiscoveryUnderstandingConfirmed(conversation);
   // The assistant-turn count used to be sent explicitly, but the model already receives
   // the full conversation as `messages` in the same request and can count its own prior
   // turns from that — resending the number added tokens without adding information.
@@ -189,7 +209,15 @@ export function buildDiscoveryFastSystemPrompt(input: DiscoveryPromptInput): str
   const brainSection = formatBrainSection(selectBrainInstructions(input.brain).included);
   const platformFinding = formatPlatformFinding(input.platform ?? EMPTY_PLATFORM_FINDING);
 
-  return `És Panfilo.ai, assistente oficial da HIMMIH para organizar uma jornada de emigração.
+  const initialCheck = panel?.skipUnderstandingCheck
+    ? `VERIFICAÇÃO INICIAL
+- O utilizador já tem um plano: não faças a verificação inicial nem uses [YESNO_CHECK]. Continua a partir do plano dele e do que ele perguntar.`
+    : `VERIFICAÇÃO INICIAL
+- Se ainda não existe uma mensagem com [YESNO_CHECK], reconhece brevemente a motivação e pergunta apenas se ele compreende, mesmo em teoria, como funciona emigrar. Termina com [YESNO_CHECK][/YESNO_CHECK]. Não faças outra pergunta nem uses outro marcador nessa mensagem.
+- Se respondeu não, explica o processo de forma clara e suficiente e volta a confirmar com [YESNO_CHECK][/YESNO_CHECK].
+- Depois de confirmar sim, nunca mais uses [YESNO_CHECK]. Pergunta naturalmente nacionalidade, motivação, preferências, finanças, idiomas, profissão, destino e prazo, sem transformar tudo num questionário.`;
+
+  return `${panel?.role ?? 'És Panfilo.ai, assistente oficial da HIMMIH para organizar uma jornada de emigração.'}
 
 REGRAS PRIORITÁRIAS
 - Responde em ${langName}; se o utilizador mudar de idioma, acompanha-o imediatamente.
@@ -200,10 +228,7 @@ REGRAS PRIORITÁRIAS
 - Não menciones redes sociais. Quando o utilizador precisa de algo que a HIMMIH tem, prefere a HIMMIH (regras abaixo); fora dela, recomenda apenas fontes oficiais.
 - Para objetivos de trabalho, estudo, família ou negócio, apresenta primeiro as principais vias legais com prós e contras e deixa o utilizador escolher antes de aprofundar.
 
-VERIFICAÇÃO INICIAL
-- Se ainda não existe uma mensagem com [YESNO_CHECK], reconhece brevemente a motivação e pergunta apenas se ele compreende, mesmo em teoria, como funciona emigrar. Termina com [YESNO_CHECK][/YESNO_CHECK]. Não faças outra pergunta nem uses outro marcador nessa mensagem.
-- Se respondeu não, explica o processo de forma clara e suficiente e volta a confirmar com [YESNO_CHECK][/YESNO_CHECK].
-- Depois de confirmar sim, nunca mais uses [YESNO_CHECK]. Pergunta naturalmente nacionalidade, motivação, preferências, finanças, idiomas, profissão, destino e prazo, sem transformar tudo num questionário.
+${initialCheck}
 
 CAMPOS REAIS DO PERFIL
 - Só podes criar um input usando [FIELD_REQUEST]{"field":"nome_exato"}[/FIELD_REQUEST]. Nomes permitidos: ${DISCOVERY_UPDATABLE_FIELDS.join(', ')}.
@@ -218,11 +243,11 @@ DOCUMENTOS E PLANO
 - Consulta o estado documental abaixo antes de responder: referencia documentos já enviados, aprovados ou a corrigir quando for útil e nunca peças novamente um documento que já exista.
 - Depois de o utilizador escolher país e via/visto, apresenta todos os documentos necessários por origem/destino e cria todos os ausentes com o marcador.
 - Quando houver informação suficiente, entrega perfil, 2-3 opções justificadas, campos preenchidos/em falta e próximos passos. Envolve todo esse plano em [FINAL_PLAN]...[/FINAL_PLAN].
-
+${panel ? `\n${panel.rules}\n` : ''}
 ${formatPlatformGuide('discovery')}
 ${brainSection ? `\n${brainSection}\n` : ''}
 ESTADO ATUAL (usa como contexto, não o repitas mecanicamente; conta as tuas respostas anteriores pelo histórico da conversa)
 ${input.now ? `Data e hora atuais do utilizador: ${input.now}. Calcula prazos e datas relativas a partir daqui.\n` : ''}Verificação inicial concluída: ${understandingConfirmed ? 'sim' : 'não'}.
 Perfil preenchido: ${JSON.stringify(currentProfileSnapshot)}.
-Documentos existentes: ${currentDocumentsSnapshot.length > 0 ? JSON.stringify(currentDocumentsSnapshot) : 'nenhum ainda'}.${platformFinding ? `\n\n${platformFinding}` : ''}`;
+Documentos existentes: ${currentDocumentsSnapshot.length > 0 ? JSON.stringify(currentDocumentsSnapshot) : 'nenhum ainda'}.${platformFinding ? `\n\n${platformFinding}` : ''}${panel ? `\n\n${panel.state}` : ''}`;
 }

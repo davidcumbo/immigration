@@ -71,12 +71,12 @@ export const TURN_LOCK_TTL_MS = 120_000;
 export const TURN_MAX_OUTPUT_TOKENS = 4096;
 const VISION_MAX_OUTPUT_TOKENS = 4096;
 /** The newest messages a discovery turn reads; the model itself sees fewer (boundHistory). */
-const DISCOVERY_HISTORY_LIMIT = 200;
+export const DISCOVERY_HISTORY_LIMIT = 200;
 /**
  * And the first ones, when a long conversation pushed them out of that window: the one-time
  * understanding check happens there, and without it Panfilo would start the check again.
  */
-const DISCOVERY_HEAD_LIMIT = 20;
+export const DISCOVERY_HEAD_LIMIT = 20;
 const INTERVIEW_HISTORY_LIMIT = 20;
 /** The reservation over-estimates the prompt; the settlement estimate (when the provider sent no usage) does not. */
 const RESERVE_CHARS_PER_TOKEN = 3;
@@ -90,7 +90,7 @@ const FILE_TOKEN_ALLOWANCE = 4000;
  */
 const KEEPALIVE_INTERVAL_MS = 5_000;
 
-const MESSAGES = Object.freeze({
+export const MESSAGES = Object.freeze({
   unavailable: "O assistente de IA está temporariamente indisponível.",
   upstream: "O assistente de IA está temporariamente indisponível. Tenta novamente em instantes.",
   busy: "Já há uma resposta a ser escrita. Espera que termine e tenta de novo.",
@@ -555,7 +555,7 @@ export function brainForPrompt<T extends BrainInstruction>(brain: ReadonlyArray<
 // ---------------------------------------------------------------------------------------
 
 /** History as the model reads it back: without internal context an older answer echoed. */
-function cleanHistory(history: TurnHistoryMessage[]): TurnHistoryMessage[] {
+export function cleanHistory(history: TurnHistoryMessage[]): TurnHistoryMessage[] {
   return history
     .map((m) => ({ role: m.role, content: stripInternalContext(m.content) }))
     .filter((m) => m.content.length > 0);
@@ -596,7 +596,7 @@ function textTurn(
 export type FindPlatform = (userMessages: string[]) => Promise<PlatformFinding>;
 
 /** The user's own messages of a conversation, oldest first, then the one being answered. */
-function userMessagesOf(history: readonly TurnHistoryMessage[], message: string): string[] {
+export function userMessagesOf(history: readonly TurnHistoryMessage[], message: string): string[] {
   return [...history.filter((m) => m.role === "user").map((m) => m.content), message];
 }
 

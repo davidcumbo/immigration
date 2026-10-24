@@ -80,7 +80,9 @@ export async function loadDiscoveryState(token: string, userId: string, env: Sup
   try {
     const uid = encodeURIComponent(userId);
     const [profileRes, documentsRes, brainRes] = await Promise.all([
-      callUserSelect(`journey_profiles?select=${DISCOVERY_UPDATABLE_FIELDS.join(",")}&id=eq.${uid}&limit=1`, token, env),
+      // planning_stage is not a field the chat may write (so it is not in the prompt's profile): the
+      // panel chat reads it to know whether the member is still exploring or already has a plan.
+      callUserSelect(`journey_profiles?select=${DISCOVERY_UPDATABLE_FIELDS.join(",")},planning_stage&id=eq.${uid}&limit=1`, token, env),
       callUserSelect(
         `journey_documents?select=title,level,status,image_url,storage_key,is_completed,ai_feedback,analysis_result,ai_suggestions`
           + `&user_id=eq.${uid}&order=created_at.asc&limit=${DOCUMENTS_MAX}`,

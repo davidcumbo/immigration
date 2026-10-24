@@ -4,9 +4,9 @@ import { PAGE_TITLE_ROUTES } from './pageTitles';
 
 /**
  * The page at /my-journey is called "Painel de Viagem" (owner, 2026-10-24; it was "Minha Jornada").
- * One key, `myJourney`, names it: the browser tab, the bar of the page, the link back to it from
- * /relocation and the label of its tab row. The route, the profile's "Jornada" tab and the
- * interactive journeys ("Jornadas") are other things and keep their names.
+ * One key, `myJourney`, names it: the browser tab, the bar of the page and the label of its tab
+ * row. The route, the profile's "Jornada" tab and the interactive journeys ("Jornadas") are other
+ * things and keep their names.
  */
 const NAMES = {
   pt: 'Painel de Viagem',
@@ -21,10 +21,9 @@ describe('the name of the page at /my-journey', () => {
     expect(readSource(`src/lib/i18n/locales/${lang}.ts`)).toContain(`"myJourney": "${name}",`);
   });
 
-  it('is named by the same key in the browser tab, the bar of the page and the way back from /relocation', () => {
+  it('is named by the same key in the browser tab and the bar of the page', () => {
     expect(PAGE_TITLE_ROUTES).toContainEqual(['/my-journey', 'myJourney']);
     expect(readSource('src/pages/MyJourneyPage.tsx')).toContain("title={t('myJourney')}");
-    expect(readSource('src/pages/RelocationDashboardPage.tsx')).toContain("{t('myJourney')}");
   });
 
   it('leaves no sentence in any language that still calls the page by its old name', () => {

@@ -1,45 +1,62 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readSource } from '../test/readSource';
 import { PAGE_TITLE_ROUTES } from '../lib/pageTitles';
 import { PAGE_ICON_ROUTES } from '../lib/pageIcons';
 
 /**
- * Source rules for the Intelligent Immigration Dashboard (/relocation) and the AI
- * assessment (/assessment) — the same source-text approach as bundleSplitting.test.ts.
+ * Source rules for the Intelligent Immigration Dashboard (the "Relocação" tab of the Painel de
+ * Viagem, /my-journey?tab=relocation) and the AI assessment (/assessment) — the same source-text
+ * approach as bundleSplitting.test.ts.
  *
- * The two pages read and write ONLY through the Worker (GET /api/relocation/dashboard,
- * POST /api/ai/tools/run, /api/ai/assessment): no direct Supabase call (the
- * direct-db-audit ceiling), every external link through safeExternalHref, and the
- * routes gated on a session like /my-journey.
+ * The dashboard and the assessment read and write ONLY through the Worker (GET
+ * /api/relocation/dashboard, POST /api/ai/tools/run, /api/ai/assessment): no direct Supabase call
+ * (the direct-db-audit ceiling), every external link through safeExternalHref, and the routes gated
+ * on a session like /my-journey.
  */
 
 const APP_SOURCE = readSource('src/App.tsx');
+const JOURNEY_SOURCE = readSource('src/pages/MyJourneyPage.tsx');
 const RELOCATION_SOURCES = [
-  'src/pages/RelocationDashboardPage.tsx',
   'src/components/relocation/RelocationDashboardView.tsx',
   'src/components/relocation/RelocationDashboardSkeleton.tsx',
   'src/pages/AssessmentPage.tsx',
   'src/components/relocation/RelocationCards.tsx',
   'src/components/relocation/QuickActions.tsx',
-  'src/components/relocation/DashboardAssistant.tsx',
   'src/components/relocation/dialogs.tsx',
+  'src/components/ai/AssistantProposals.tsx',
   'src/lib/relocationClient.ts',
   'src/lib/assessmentClient.ts',
 ].map((file) => [file, readSource(file)] as const);
 
+const exists = (file: string) => fs.existsSync(path.join(process.cwd(), file));
+
 describe('relocation dashboard and assessment pages', () => {
-  it('are lazy routes gated on a session, exactly like /my-journey', () => {
-    expect(APP_SOURCE).toMatch(/const RelocationDashboardPage = lazy\(/);
+  it('keeps the assessment a lazy route gated on a session, exactly like /my-journey', () => {
     expect(APP_SOURCE).toMatch(/const AssessmentPage = lazy\(/);
-    expect(APP_SOURCE).toContain('<Route path="/relocation" element={session ? <RelocationDashboardPage /> : <Navigate to="/auth" replace />} />');
     expect(APP_SOURCE).toContain('<Route path="/assessment" element={session ? <AssessmentPage /> : <Navigate to="/auth" replace />} />');
   });
 
-  it('have a page title and a mobile header icon registered', () => {
-    expect(PAGE_TITLE_ROUTES).toContainEqual(['/relocation', 'relocTitle']);
+  it('has no page of its own at /relocation: a member is sent to the Relocação tab, a visitor to sign in', () => {
+    expect(APP_SOURCE).toContain('<Route path="/relocation" element={session ? <Navigate to="/my-journey?tab=relocation" replace /> : <Navigate to="/auth" replace />} />');
+    expect(APP_SOURCE).not.toContain('RelocationDashboardPage');
+    expect(exists('src/pages/RelocationDashboardPage.tsx')).toBe(false);
+  });
+
+  it('points every link to the dashboard at the tab, not at the old address', () => {
+    for (const file of ['src/pages/Dashboard.tsx', 'src/pages/EmigrationProcessPage.tsx', 'src/pages/AssessmentPage.tsx']) {
+      const source = readSource(file);
+      expect(source, file).toContain('/my-journey?tab=relocation');
+      expect(source, file).not.toMatch(/['"`]\/relocation['"`]/);
+    }
+  });
+
+  it('has a page title and a mobile header icon registered for the assessment, and none for the address that only redirects', () => {
     expect(PAGE_TITLE_ROUTES).toContainEqual(['/assessment', 'assessTitle']);
-    expect(PAGE_ICON_ROUTES.some(([route]) => route === '/relocation')).toBe(true);
+    expect(PAGE_TITLE_ROUTES.some(([route]) => route === '/relocation')).toBe(false);
     expect(PAGE_ICON_ROUTES.some(([route]) => route === '/assessment')).toBe(true);
+    expect(PAGE_ICON_ROUTES.some(([route]) => route === '/relocation')).toBe(false);
   });
 
   it.each(RELOCATION_SOURCES)('%s never talks to the database directly', (_file, source) => {
@@ -61,18 +78,101 @@ describe('relocation dashboard and assessment pages', () => {
     }
   });
 
-  it('scrolls the assistant\'s chat box to its newest line, never the page around it', () => {
-    // scrollIntoView moves every scrollable ancestor too: it threw the member down to the panel as soon as the conversation loaded.
-    const assistant = readSource('src/components/relocation/DashboardAssistant.tsx');
-    expect(assistant).not.toContain('scrollIntoView');
-    expect(assistant).toContain('box.scrollTop = box.scrollHeight');
-  });
-
-  it('treats the member\'s own click as the confirmation of a write, and the assistant\'s proposal as pending until confirmed', () => {
+  it('treats the member\'s own click as the confirmation of a write made from a card of the dashboard', () => {
     const view = readSource('src/components/relocation/RelocationDashboardView.tsx');
     expect(view).toContain('runConfirmedTool({ tool, args, language }, async () => true, userId)');
-    const assistant = readSource('src/components/relocation/DashboardAssistant.tsx');
-    expect(assistant).toContain('confirmToken: proposal.token');
-    expect(assistant).toMatch(/onProposals:/);
+  });
+});
+
+describe('the panel has two chats — Panfilo.ai and the interview simulator — and the Relocação tab has none of its own', () => {
+  it('names only two assistants in the browser', () => {
+    expect(readSource('src/lib/aiAssistantClient.ts')).toContain("export type JourneyAssistant = 'discovery' | 'interview';");
+    for (const file of ['src/pages/MyJourneyPage.tsx', 'src/components/journey/JourneyPrepTab.tsx', 'src/components/ai/AssistantProposals.tsx']) {
+      expect(readSource(file), file).not.toMatch(/assistant: ['"]dashboard['"]/);
+    }
+    expect(exists('src/components/relocation/DashboardAssistant.tsx')).toBe(false);
+  });
+
+  it('draws no conversation in the Relocação tab: it holds a card that opens Panfilo.ai, and no turn is sent from it', () => {
+    for (const file of ['src/components/relocation/RelocationDashboardView.tsx', 'src/components/relocation/RelocationCards.tsx']) {
+      const source = readSource(file);
+      expect(source, file).not.toContain('aiAssistantClient');
+      expect(source, file).not.toContain('streamAssistantTurn');
+      expect(source, file).not.toContain('textarea');
+    }
+    const view = readSource('src/components/relocation/RelocationDashboardView.tsx');
+    expect(view).toContain('{onOpenAssistant && <AssistantCard onOpen={onOpenAssistant} />}');
+  });
+
+  it('opens the Início chat from the Relocação tab: same conversation, the day\'s summary sent once it is on screen', () => {
+    expect(JOURNEY_SOURCE).toContain('onOpenAssistant={panelChatAvailable ? openAssistant : undefined}');
+    const open = JOURNEY_SOURCE.slice(JOURNEY_SOURCE.indexOf('const openAssistant = '), JOURNEY_SOURCE.indexOf('useEffect(() => {\n    if (!pendingAssistantPrompt'));
+    expect(open).toContain("setActiveTab('overview');");
+    expect(open).toContain('if (discoveryMessages.length === 0) handleStartDiscoveryChat();');
+    expect(open).toContain('setIsDiscoveryChatOpen(true);');
+    expect(open).toContain('if (prompt) setPendingAssistantPrompt(prompt);');
+    // The summary joins the stored history: it waits for the chat to be open and for that history to be on screen.
+    expect(JOURNEY_SOURCE).toContain('if (!pendingAssistantPrompt || !isDiscoveryChatOpen || discoveryMessages.length === 0 || isDiscoverySending) return;');
+    expect(JOURNEY_SOURCE).toContain('void handleSendDiscoveryMessage(prompt);');
+  });
+
+  it('shows the proposals of the chat as cards the member confirms, and refreshes the tabs once one is applied', () => {
+    expect(JOURNEY_SOURCE).toContain('onProposals: assistantProposals.add,');
+    expect(JOURNEY_SOURCE).toContain('<AssistantProposalCards');
+    expect(JOURNEY_SOURCE).toContain('void fetchData(user.id, { silent: true });');
+    expect(JOURNEY_SOURCE).toContain('invalidateJourneyCache(user.id);');
+    // The line "Alteração aplicada." ends with the member's next message; a new conversation, or a reset of the whole process, forgets the cards of the old one.
+    expect(JOURNEY_SOURCE).toContain('assistantProposals.clearNotice();\n    if (overrideText === undefined) setDiscoveryInput(\'\');');
+    expect(JOURNEY_SOURCE.match(/assistantProposals\.clear\(\);/g)).toHaveLength(2);
+    expect(readSource('src/components/ai/AssistantProposals.tsx')).toContain('confirmToken: proposal.token');
+  });
+
+  it('keeps the words on its buttons on a phone, where a pill with an icon is otherwise a bare circle (surface.css)', () => {
+    const card = JOURNEY_SOURCE.slice(JOURNEY_SOURCE.indexOf("profile?.planning_stage === 'has_plans' && panelChatAvailable"));
+    expect(card).toContain('<button onClick={() => openAssistant()} className="ui-pill ui-pill--primary ui-pill--keep-label">');
+    expect(card).toContain("<button onClick={() => openAssistant(t('relocBriefingPrompt'))} className=\"ui-pill ui-pill--keep-label\">");
+    const proposals = readSource('src/components/ai/AssistantProposals.tsx');
+    expect(proposals.match(/ui-pill--keep-label/g)).toHaveLength(2);
+  });
+
+  it('refreshes the tabs in place after a change is applied: from the database, with no skeleton, and without touching the conversation on screen', () => {
+    expect(JOURNEY_SOURCE).toContain('const fetchData = async (userIdToFetch?: string, options: { silent?: boolean } = {}) => {');
+    expect(JOURNEY_SOURCE).toContain('const memoryHit = !options.silent && JOURNEY_CACHE.data');
+    expect(JOURNEY_SOURCE).toContain('const cached = options.silent ? null : memoryHit');
+    expect(JOURNEY_SOURCE).toContain('if (!options.silent) setLoading(true);');
+    // The member can confirm a card while the answer that proposed it is still being written: the stored copy is older than the screen.
+    expect(JOURNEY_SOURCE).toContain('if (options.silent) {\n        // nothing: the messages shown are newer than the stored ones\n      } else if (assistantMessages) {');
+  });
+
+  it('keeps the chat of a member with a plan on the one conversation the exploring member has', () => {
+    // No second chat card for a member with a plan: the discovery card is drawn for every stage.
+    expect(JOURNEY_SOURCE).toContain('{discoveryMessages.length > 0 && isDiscoveryChatOpen && (');
+    expect(JOURNEY_SOURCE).not.toContain("profile?.planning_stage === 'exploring' && discoveryMessages.length > 0 && isDiscoveryChatOpen");
+    // The opening shown here is the one the server stores, picked from the same stage.
+    expect(JOURNEY_SOURCE).toContain("profile?.planning_stage === 'exploring' ? discoveryOpeningFor(language) : getPanelOpening(language)");
+  });
+
+  it('draws the plan tools only where the server can run them: the account kept on the old /api/chat path gets the chat it had', () => {
+    expect(JOURNEY_SOURCE).toContain("const panelChatAvailable = discoveryEngineRef.current !== 'legacy';");
+    expect(JOURNEY_SOURCE).toContain("profile?.planning_stage === 'has_plans' && panelChatAvailable && !isDiscoveryChatOpen");
+  });
+
+  it('keeps the name of the chat readable on a phone: the summary button joins the header from the sm breakpoint up', () => {
+    const header = JOURNEY_SOURCE.slice(JOURNEY_SOURCE.indexOf("onClick={() => void handleSendDiscoveryMessage(t('relocBriefingPrompt'))}"));
+    expect(header.slice(0, 400)).toContain('className="hidden h-8 w-8 items-center justify-center');
+    expect(header.slice(0, 400)).toContain('sm:flex sm:h-9 sm:w-9"');
+  });
+
+  it('puts the chat\'s message list at its newest line every time it mounts — it mounts again with the Início tab, when no state changed', () => {
+    expect(JOURNEY_SOURCE).toContain('ref={setDiscoveryMessagesBox}');
+    expect(JOURNEY_SOURCE).toMatch(/const setDiscoveryMessagesBox = useCallback\(\(node: HTMLDivElement \| null\) => \{\n\s+discoveryMessagesRef\.current = node;\n\s+if \(node\) node\.scrollTop = node\.scrollHeight;\n\s+\}, \[\]\);/);
+  });
+
+  it('scrolls the chat\'s own message list to its newest line, and the page only when the member asked for the chat from another tab', () => {
+    // scrollIntoView moves every scrollable ancestor too: it threw the member down to the panel as soon as the conversation loaded.
+    expect(JOURNEY_SOURCE).toContain('if (el) el.scrollTop = el.scrollHeight;');
+    const calls = JOURNEY_SOURCE.match(/\.scrollIntoView\(/g) ?? [];
+    expect(calls).toHaveLength(1);
+    expect(JOURNEY_SOURCE).toContain("discoveryChatCardRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });");
   });
 });

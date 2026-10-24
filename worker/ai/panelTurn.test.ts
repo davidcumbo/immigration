@@ -1,0 +1,345 @@
+import { describe, expect, it, vi } from 'vitest';
+import { EMPTY_PLATFORM_FINDING, type PlatformFinding } from '../../src/lib/panfiloPlatform';
+import { getDiscoveryOpening } from '../../src/lib/panfiloDiscovery';
+import { getPanelOpening } from '../../src/lib/panfiloDashboard';
+import { AiAssistant, AI_USER_HEADER } from './assistant';
+import type { DiscoveryState } from './journeyContext';
+import { panelPlan, type PanelPlanDeps } from './panelTurn';
+import { sqliteState } from './testSupport';
+import { MAX_TOOL_ROUNDS, type StreamedRound, type ToolRound } from './toolTurn';
+import { runAssistantTurn, syntheticUpstream, type ModelMessage, type TurnDeps } from './turn';
+import { AI_SERVER_SAFETY_RULES } from './safety';
+import type { ToolRunOutcome } from './tools/executor';
+
+const OWNER = '11111111-1111-4111-8111-111111111111';
+const GLM = '@cf/zai-org/glm-5.3-flash';
+const RESERVATION = '77777777-7777-4777-8777-777777777777';
+const NOW = 'sábado, 24 de outubro de 2026, 12:00 (Europe/Lisbon)';
+const JOB = '5e4f6a7b-8c9d-4e0f-1a2b-3c4d5e6f7a8b';
+
+const DASHBOARD = {
+  profile: { destination_country: 'Portugal', current_stage: 'gather_documents' },
+  tasks: { total: 4, done: 1, progress_percent: 25, next: [{ id: 't1', title: 'Pedir o passaporte', status: 'todo' }] },
+  documents: { total: 2, uploaded: 1 },
+  notifications: { unread: 3, latest: [{ id: 'n1', title: 'secret text that must not reach the prompt' }] },
+};
+
+const HAS_PLAN: DiscoveryState = {
+  profile: { destination_country: 'Portugal', nationality: 'Angola', planning_stage: 'has_plans' },
+  documents: [{ title: 'Passaporte', level: 1, status: 'approved', image_url: 'private/journey/x', is_completed: true }],
+  brain: [{ id: 'b1', title: 'Tom', category: 'regra', content: 'Sê caloroso.' }],
+};
+const EXPLORING: DiscoveryState = { ...HAS_PLAN, profile: { planning_stage: 'exploring' }, documents: [] };
+
+const usage = (prompt: number, completion: number) => ({ inputTokens: prompt, outputTokens: completion });
+const answer = (text: string, tokens = usage(700, 40)): Response => syntheticUpstream(text, tokens);
+const written = (text: string, tokens = usage(700, 40)): StreamedRound => ({ kind: 'answer', upstream: answer(text, tokens) });
+
+function harness(opts: {
+  state?: DiscoveryState | null;
+  first?: StreamedRound[];
+  rounds?: ToolRound[];
+  outcomes?: Record<string, ToolRunOutcome>;
+  finding?: PlatformFinding;
+  maxRounds?: number;
+} = {}) {
+  const object = new AiAssistant(sqliteState());
+  const background: Promise<unknown>[] = [];
+  const finalPrompts: ModelMessage[][] = [];
+  /** Every streamed round, in order: the prompt it carried and the tools it offered. */
+  const firstPrompts: Array<{ conversation: ModelMessage[]; tools: unknown[] }> = [];
+  const roundPrompts: ModelMessage[][] = [];
+  const ran: Array<{ name: string; args: unknown }> = [];
+  const first = [...(opts.first ?? [])];
+  const rounds = [...(opts.rounds ?? [])];
+  const assistant: TurnDeps['assistant'] = (op, init = {}) => {
+    const query = new URLSearchParams(init.params ?? {}).toString();
+    return object.fetch(new Request(`https://ai-assistant${op}${query ? `?${query}` : ''}`, {
+      method: init.method ?? 'GET',
+      headers: { [AI_USER_HEADER]: OWNER, 'Content-Type': 'application/json' },
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    }));
+  };
+  const error = (status: number, message: string, headers: Record<string, string> = {}) => new Response(JSON.stringify({ error: message }), { status, headers });
+  const deps: PanelPlanDeps = {
+    modelId: GLM,
+    callModel: vi.fn(async ({ conversation }) => {
+      finalPrompts.push(conversation);
+      return { upstream: answer('Vamos a isso.'), stage: 'primary:journey', modelId: GLM };
+    }),
+    boundHistory: (messages) => messages,
+    error,
+    loadState: vi.fn(async () => (opts.state === undefined ? HAS_PLAN : opts.state)),
+    findPlatform: vi.fn(async () => opts.finding ?? EMPTY_PLATFORM_FINDING),
+    loadLegacy: async () => [],
+    logBrainUsage: vi.fn(async () => {}),
+    waitUntil: (promise) => { background.push(promise); },
+    loadDashboard: async () => DASHBOARD,
+    streamRound: vi.fn(async (input) => {
+      firstPrompts.push({ conversation: input.conversation, tools: input.tools });
+      return first.shift() ?? { kind: 'unavailable', reason: 'refused' };
+    }),
+    callModelWithTools: vi.fn(async ({ conversation }) => {
+      roundPrompts.push(conversation);
+      return rounds.shift() ?? { ok: true, calls: [], text: null, usage: usage(400, 10) };
+    }),
+    runTool: vi.fn(async (name, args) => {
+      ran.push({ name, args });
+      return opts.outcomes?.[name] ?? { status: 'refused', name, code: 'unknown_tool', message: 'Unknown tool.' };
+    }),
+    maxRounds: opts.maxRounds,
+  };
+  const turn: TurnDeps = {
+    assistant,
+    usage: {
+      begin: vi.fn(async () => ({ ok: true as const, reservationId: RESERVATION, heldUnits: 9, source: 'plan' as const, limitHit: null, usage: { session: { used: 1 } } })),
+      settle: vi.fn(async () => ({ ok: true as const, settledUnits: 3, returnedUnits: 6, alreadySettled: false, usage: { session: { used: 2 } } })),
+      release: vi.fn(async () => ({ ok: true as const, returnedUnits: 9, alreadySettled: false, usage: null })),
+    },
+    limitResponse: (limit) => new Response(JSON.stringify({ error: 'limit', limit }), { status: 429 }),
+    error,
+    sseHeaders: { 'Content-Type': 'text/event-stream' },
+    encodeUsage: (u) => JSON.stringify(u),
+    complianceMessage: 'locked',
+    waitUntil: (promise) => { background.push(promise); },
+  };
+  const run = async (message = 'O que me falta fazer esta semana?', language = 'pt') =>
+    runAssistantTurn(message, await panelPlan({ language, now: NOW }, deps), turn);
+  const settle = async () => { await Promise.all(background); };
+  const events = async (response: Response) => (await response.text()).split('\n\n').filter((c) => c.startsWith('data: ')).map((c) => JSON.parse(c.slice(6)));
+  const stored = async () => {
+    const body = await (await assistant('/conversation/by-kind', { params: { kind: 'discovery' } })).json() as { conversation?: { messages: Array<{ role: string; content: string }> } };
+    return body.conversation?.messages ?? [];
+  };
+  return { deps, turn, run, settle, events, stored, finalPrompts, firstPrompts, roundPrompts, ran };
+}
+
+describe('the panel chat: the member watches the answer being written', () => {
+  it('streams the model\'s own answer from the first call — no tool round, no second call — and settles what the stream reports', async () => {
+    const { run, settle, events, deps, finalPrompts, roundPrompts, turn, stored } = harness({ first: [written('Tens 3 tarefas em aberto.', usage(9000, 21))] });
+    const seen = await events(await run());
+    await settle();
+    expect(seen.map((e) => e.type)).toEqual(['start', 'delta', 'done']);
+    expect(seen.filter((e) => e.type === 'delta').map((e) => e.text).join('')).toBe('Tens 3 tarefas em aberto.');
+    expect(deps.streamRound).toHaveBeenCalledTimes(1);
+    expect(roundPrompts).toHaveLength(0);
+    expect(finalPrompts).toHaveLength(0);
+    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 9000, outputTokens: 21, promptVersion: 'panel@1' }));
+    expect((await stored()).at(-1)).toMatchObject({ role: 'assistant', content: 'Tens 3 tarefas em aberto.' });
+  });
+
+  it('offers the whole tool list, and a prompt with the discovery rules, the tool rules and the plan — and nothing the plan must not leak', async () => {
+    const { run, settle, firstPrompts } = harness({ first: [written('Olá.')] });
+    await (await run()).text();
+    await settle();
+    const system = firstPrompts[0].conversation[0].content;
+    expect(firstPrompts[0].tools.length).toBeGreaterThan(10);
+    expect(system.startsWith(AI_SERVER_SAFETY_RULES)).toBe(true);
+    // The assistant of the panel, with the discovery protocol it always had…
+    expect(system).toContain('Painel de Viagem do utilizador');
+    expect(system).toContain('[FIELD_REQUEST]');
+    expect(system).toContain('[DOCUMENT_REQUEST]');
+    expect(system).toContain('[FINAL_PLAN]');
+    // …plus what the Relocação tab\'s own assistant had.
+    expect(system).toContain('FERRAMENTAS E PLANO DO PAINEL');
+    expect(system).toContain('search_groups');
+    expect(system).toContain('ESTADO DO PAINEL DE VIAGEM');
+    expect(system).toContain('"progress_percent":25');
+    expect(system).toContain('A HIMMIH (a plataforma onde o utilizador está)');
+    expect(system).toContain('Sê caloroso.');
+    expect(system).toContain('"destination_country":"Portugal"');
+    expect(system).not.toContain('secret text');
+    // planning_stage steers the chat; it is not a field the chat may see or write.
+    expect(system).not.toContain('planning_stage');
+  });
+});
+
+describe('the panel chat: who is asking', () => {
+  it('gives a member who is still exploring the discovery chat as it always was: its opening and its opening check', async () => {
+    const { run, settle, firstPrompts, stored } = harness({ state: EXPLORING, first: [written('Conta-me mais.')] });
+    await (await run('Quero sair do meu país')).text();
+    await settle();
+    expect((await stored())[0]).toMatchObject({ role: 'assistant', content: getDiscoveryOpening('pt') });
+    const system = firstPrompts[0].conversation[0].content;
+    expect(system).toContain('Se ainda não existe uma mensagem com [YESNO_CHECK]');
+    expect(system).toContain('Verificação inicial concluída: não');
+  });
+
+  it('gives a member with a plan the panel\'s opening and no opening check', async () => {
+    const { run, settle, firstPrompts, stored } = harness({ state: HAS_PLAN, first: [written('Claro.')] });
+    await (await run()).text();
+    await settle();
+    expect((await stored())[0]).toMatchObject({ role: 'assistant', content: getPanelOpening('pt') });
+    const system = firstPrompts[0].conversation[0].content;
+    expect(system).not.toContain('Se ainda não existe uma mensagem com [YESNO_CHECK]');
+    expect(system).toContain('O utilizador já tem um plano');
+    expect(system).toContain('Verificação inicial concluída: sim');
+  });
+
+  it('opens in the member\'s language', async () => {
+    const { run, settle, stored } = harness({ state: HAS_PLAN, first: [written('Of course.')] });
+    await (await run('What is left to do?', 'en')).text();
+    await settle();
+    expect((await stored())[0].content).toBe(getPanelOpening('en'));
+    expect(getPanelOpening('en')).toContain('Travel Dashboard');
+  });
+
+  it('fails closed without the profile, documents and brain, before any money is reserved', async () => {
+    const { run, turn } = harness({ state: null });
+    const response = await run();
+    expect(response.status).toBe(503);
+    expect(turn.usage.begin).not.toHaveBeenCalled();
+  });
+});
+
+describe('the panel chat: tools', () => {
+  const round = (calls: Array<{ name: string; arguments: string }>, tokens = usage(8000, 30)): StreamedRound => ({
+    kind: 'round',
+    round: { ok: true, calls: calls.map((call, index) => ({ id: `c${index}`, ...call })), text: null, usage: tokens },
+  });
+  const readsTasks: Record<string, ToolRunOutcome> = {
+    get_pending_tasks: { status: 'ok', name: 'get_pending_tasks', kind: 'read', result: { count: 1, tasks: [{ id: 't1', title: 'Pedir o passaporte' }] } },
+  };
+
+  it('runs what the model asks for, and the NEXT streamed call — which carries the answers — writes the reply: two calls, the member watches it', async () => {
+    const { run, settle, events, ran, finalPrompts, firstPrompts, turn, deps } = harness({
+      first: [round([{ name: 'get_pending_tasks', arguments: '{"limit": 3}' }]), written('Falta-te pedir o passaporte.', usage(8200, 12))],
+      outcomes: readsTasks,
+    });
+    const seen = await events(await run());
+    await settle();
+    expect(seen.map((e) => e.type)).toEqual(['start', 'delta', 'done']);
+    expect(seen.filter((e) => e.type === 'delta').map((e) => e.text).join('')).toBe('Falta-te pedir o passaporte.');
+    expect(ran).toEqual([{ name: 'get_pending_tasks', args: { limit: 3 } }]);
+    expect(deps.streamRound).toHaveBeenCalledTimes(2);
+    expect(firstPrompts[0].conversation[0].content).not.toContain('RESULTADOS DAS FERRAMENTAS');
+    expect(firstPrompts[1].conversation[0].content).toContain('RESULTADOS DAS FERRAMENTAS');
+    expect(firstPrompts[1].conversation[0].content).toContain('Pedir o passaporte');
+    expect(firstPrompts[1].tools.length).toBeGreaterThan(10);
+    // No third call: the answer was the second call's stream.
+    expect(finalPrompts).toHaveLength(0);
+    expect(deps.callModelWithTools).not.toHaveBeenCalled();
+    // Money: reserved for every possible round, settled from the answer's usage plus the round's.
+    expect(turn.usage.begin).toHaveBeenCalledWith(expect.objectContaining({ feature: 'glm_chat', modelId: GLM, maxOutputTokens: 4096 + MAX_TOOL_ROUNDS * 1024 }));
+    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 8200 + 8000, outputTokens: 12 + 30, promptVersion: 'panel@1' }));
+  });
+
+  it('turns a write into a proposal the browser receives before the answer — nothing is written by the model', async () => {
+    const proposal: ToolRunOutcome = { status: 'confirmation_required', name: 'create_or_update_task', args: { title: 'Marcar consulta' }, token: '1800000600000.' + 'a'.repeat(64), expiresAt: 1800000600000, summary: 'Criar a tarefa "Marcar consulta"' };
+    const { run, settle, events, firstPrompts } = harness({
+      first: [round([{ name: 'create_or_update_task', arguments: '{"title":"Marcar consulta"}' }], usage(900, 40)), written('A tarefa está pronta para confirmares.')],
+      outcomes: { create_or_update_task: proposal },
+    });
+    const seen = await events(await run('Cria uma tarefa para marcar a consulta'));
+    await settle();
+    expect(seen.map((e) => e.type)).toEqual(['start', 'proposals', 'delta', 'done']);
+    expect(seen[1].items).toEqual([{ tool: 'create_or_update_task', summary: 'Criar a tarefa "Marcar consulta"', args: { title: 'Marcar consulta' }, token: proposal.token, expiresAt: proposal.expiresAt }]);
+    expect(firstPrompts[1].conversation[0].content).toContain('ALTERAÇÕES PROPOSTAS, A AGUARDAR A CONFIRMAÇÃO DO UTILIZADOR NA CONVERSA');
+    expect(firstPrompts[1].conversation[0].content).toContain('awaiting_user_confirmation');
+  });
+
+  it('lets the model ask for more tools after the first answers, up to the round limit, then writes the answer from the last call', async () => {
+    const { run, settle, events, deps, ran, finalPrompts } = harness({
+      first: [
+        round([{ name: 'get_pending_tasks', arguments: '{}' }]),
+        round([{ name: 'get_pending_tasks', arguments: '{"limit":1}' }]),
+        round([{ name: 'get_pending_tasks', arguments: '{"limit":2}' }]),
+      ],
+      outcomes: readsTasks,
+    });
+    const seen = await events(await run());
+    await settle();
+    // Three rounds, all asking for tools: the limit is reached, and a plain streamed call writes the answer.
+    expect(deps.streamRound).toHaveBeenCalledTimes(MAX_TOOL_ROUNDS);
+    expect(ran).toHaveLength(MAX_TOOL_ROUNDS);
+    expect(finalPrompts).toHaveLength(1);
+    expect(seen.map((e) => e.type)).toEqual(['start', 'delta', 'done']);
+  });
+
+  it('reports a call with broken arguments to the model instead of running it', async () => {
+    const { run, settle, ran, firstPrompts } = harness({
+      first: [round([{ name: 'get_pending_tasks', arguments: '{not json' }]), written('Não consegui ler esse pedido.')],
+    });
+    await (await run()).text();
+    await settle();
+    expect(ran).toEqual([]);
+    expect(firstPrompts[1].conversation[0].content).toContain('invalid_arguments');
+  });
+
+  it('answers all the same when the provider cannot stream with tools: plain rounds, then the answer written in full', async () => {
+    // A plain round answers in at most 1,024 tokens, which would cut a long plan: the answer is always the streamed call.
+    const { run, settle, events, deps, finalPrompts, roundPrompts, ran } = harness({
+      first: [{ kind: 'unavailable', reason: 'refused' }, { kind: 'unavailable', reason: 'refused' }],
+      rounds: [{ ok: true, calls: [], text: 'um texto de uma ronda que não deve ser o que o membro lê', usage: usage(600, 20) }],
+    });
+    const seen = await events(await run());
+    await settle();
+    expect(deps.streamRound).toHaveBeenCalledTimes(1);
+    expect(roundPrompts).toHaveLength(1);
+    expect(ran).toEqual([]);
+    expect(seen.filter((e) => e.type === 'delta').map((e) => e.text).join('')).toBe('Vamos a isso.');
+    expect(finalPrompts[0][0].content).toContain('ESTADO DO PAINEL DE VIAGEM');
+  });
+
+  it('does not wait for a plain round on a provider that is down: no tools this turn, the answer comes from its own chain', async () => {
+    const { run, settle, events, deps, finalPrompts, roundPrompts, ran } = harness({ first: [{ kind: 'unavailable', reason: 'outage' }] });
+    const seen = await events(await run());
+    await settle();
+    expect(deps.streamRound).toHaveBeenCalledTimes(1);
+    expect(deps.callModelWithTools).not.toHaveBeenCalled();
+    expect(roundPrompts).toHaveLength(0);
+    expect(ran).toEqual([]);
+    expect(seen.map((e) => e.type)).toEqual(['start', 'delta', 'done']);
+    expect(finalPrompts).toHaveLength(1);
+    expect(finalPrompts[0][0].content).toContain('ESTADO DO PAINEL DE VIAGEM');
+  });
+
+  it('answers from the plan\'s state alone when no round can run at all', async () => {
+    const { run, settle, events, finalPrompts, ran } = harness({
+      first: [{ kind: 'unavailable', reason: 'refused' }],
+      rounds: [{ ok: false, calls: [], text: null, usage: null }],
+    });
+    const seen = await events(await run());
+    await settle();
+    expect(seen.map((e) => e.type)).toEqual(['start', 'delta', 'done']);
+    expect(ran).toEqual([]);
+    expect(finalPrompts).toHaveLength(1);
+  });
+
+  it('keeps a failing tool from failing the turn: the model is told, and still answers', async () => {
+    const { run, settle, events, firstPrompts } = harness({
+      first: [round([{ name: 'search_jobs', arguments: '{}' }]), written('Não consegui pesquisar agora.')],
+      outcomes: { search_jobs: { status: 'error', name: 'search_jobs', code: 'unavailable', message: 'The tool is unavailable right now.' } },
+    });
+    const seen = await events(await run('Há empregos?'));
+    await settle();
+    expect(seen.map((e) => e.type)).toEqual(['start', 'delta', 'done']);
+    expect(firstPrompts[1].conversation[0].content).toContain('unavailable');
+  });
+});
+
+describe('the panel chat: links', () => {
+  it('keeps the links of the items the tools returned and of what was found for the message, and turns every other into its words', async () => {
+    const found = `00000000-0000-4000-8000-0000000000aa`;
+    const { run, settle, events } = harness({
+      finding: { needs: ['jobs'], items: [{ kind: 'job', title: 'Soldador', link: `/jobs/${found}`, facts: [] }] },
+      first: [
+        { kind: 'round', round: { ok: true, calls: [{ id: 'c1', name: 'search_jobs', arguments: '{}' }], text: null, usage: usage(100, 5) } },
+        written(`Vê [Pedreiro (M/F)](/jobs/${JOB}), [Soldador](/jobs/${found}) e [Outra](/jobs/00000000-0000-4000-8000-000000000000).`),
+      ],
+      outcomes: { search_jobs: { status: 'ok', name: 'search_jobs', kind: 'read', result: { matches: [{ id: JOB, title: 'Pedreiro (M/F)', link: `/jobs/${JOB}` }] } } },
+    });
+    const seen = await events(await run('Há empregos?'));
+    await settle();
+    expect(seen.at(-1).text).toBe(`Vê [Pedreiro (M/F)](/jobs/${JOB}), [Soldador](/jobs/${found}) e Outra.`);
+  });
+
+  it('applies the same rule to an answer that was streamed from the first call', async () => {
+    const { run, settle, events } = harness({
+      first: [written('Experimenta [este](/jobs/00000000-0000-4000-8000-000000000000) ou a secção [Empregos](/jobs).')],
+    });
+    const seen = await events(await run('Há empregos?'));
+    await settle();
+    expect(seen.at(-1).text).toBe('Experimenta este ou a secção [Empregos](/jobs).');
+  });
+});

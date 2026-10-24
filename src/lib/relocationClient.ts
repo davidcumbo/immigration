@@ -1,8 +1,8 @@
 import { freshAccessToken } from './freshAccessToken';
 
 /**
- * Browser client for the Intelligent Immigration Dashboard (/relocation) and Panfilo.ai's typed
- * tools. Everything goes through the Worker: the dashboard is one read as the member
+ * Browser client for the Intelligent Immigration Dashboard (the Relocação tab of the Painel de
+ * Viagem) and Panfilo.ai's typed tools. Everything goes through the Worker: the dashboard is one read as the member
  * (relocation_dashboard_v1 + immitrip_entitlements), and a tool call takes the same path the
  * model takes (POST /api/ai/tools/run) — validated, entitlement- and rate-checked, and a change
  * to the plan runs only after the member confirmed the proposal the server minted.

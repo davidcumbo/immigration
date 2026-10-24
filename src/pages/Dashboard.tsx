@@ -219,8 +219,8 @@ export function Dashboard() {
           title="Dashboard"
           right={
             <>
-              <button type="button" onClick={() => navigate('/relocation')} className="ui-pill">
-                <Compass size={14} /> {t('relocTitle')}
+              <button type="button" onClick={() => navigate('/my-journey?tab=relocation')} className="ui-pill">
+                <Compass size={14} /> {t('relocTab')}
               </button>
               <button type="button" onClick={() => navigate('/settings')} className="ui-pill">
                 <Settings size={14} /> {t('settings')}

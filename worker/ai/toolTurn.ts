@@ -6,6 +6,7 @@ import type { TurnHistoryMessage } from "./assistant";
 import { withServerSafetyRules } from "./safety";
 import { TOOL_DEFINITIONS } from "./tools/registry";
 import { toolsForModel, type ToolRunOutcome } from "./tools/executor";
+import type { BeginTurnInput } from "./usage";
 import {
   TURN_MAX_OUTPUT_TOKENS,
   brainForPrompt,
@@ -18,7 +19,12 @@ import {
 } from "./turn";
 
 /**
- * The dashboard assistant: Panfilo.ai with typed tools (worker/ai/tools), as one v2 turn.
+ * Panfilo.ai with typed tools (worker/ai/tools), as one v2 turn.
+ *
+ * THE TOOL LOOP IS SHARED. runToolRounds + completeToolTurn are what the Painel de Viagem chat
+ * (worker/ai/panelTurn.ts — the one general assistant, the discovery conversation with tools)
+ * runs, and what dashboardPlan below runs for a browser that still sends assistant "dashboard"
+ * (the Relocação tab had a chat of its own before it was merged into the panel's).
  *
  * HOW A TURN RUNS. After the money is reserved (runAssistantTurn calls `call()` only then), the
  * model is asked — without streaming — what it needs, with the tool list. Up to MAX_TOOL_ROUNDS
@@ -63,16 +69,43 @@ export interface ToolRound {
   usage: { inputTokens: number; outputTokens: number } | null;
 }
 
-export interface DashboardPlanDeps extends TextModelDeps {
-  loadDashboard: () => Promise<unknown>;
-  loadBrain: () => Promise<BrainInstruction[] | null>;
-  logBrainUsage: (included: ReadonlyArray<BrainInstruction>) => Promise<void>;
-  waitUntil: (promise: Promise<unknown>) => void;
+/**
+ * What a streamed round of a panel turn turned out to be (worker/ai/toolStream.ts reads it from the
+ * provider's stream, which carries the tool list):
+ *   - answer: the model chose to write — this stream IS the turn's answer, token by token, in one call;
+ *   - round: the model asked for tools (or said nothing): the round's calls, to run;
+ *   - unavailable, "refused": the provider answered, but not with a usable stream (streaming with
+ *     tools may simply not be supported) — the rounds run as plain calls;
+ *   - unavailable, "outage": it did not answer at all, in time, or went silent — a plain call would
+ *     fail the same way and cost its own timeout, so no tool round is tried this turn and the
+ *     answer's own provider chain takes over.
+ */
+export type StreamedRound =
+  | { kind: "answer"; upstream: Response }
+  | { kind: "round"; round: ToolRound }
+  | { kind: "unavailable"; reason: "refused" | "outage" };
+
+/** What the tool rounds need besides the text model: the model WITH the tool list, and the executor. */
+export interface ToolRoundsDeps {
   /** One non-streaming call with the tools (the provider chain's journey model). */
   callModelWithTools: (input: { conversation: ModelMessage[]; tools: ReturnType<typeof toolsForModel>; maxTokens: number }) => Promise<ToolRound>;
   /** The executor, as the member: reads run, writes come back as confirmation_required. */
   runTool: (name: string, args: unknown) => Promise<ToolRunOutcome>;
   maxRounds?: number;
+  /**
+   * Every round, streamed: when the model answers — at once, or after the tools it asked for ran —
+   * the member watches the answer being written, as in any chat, from the same call; only when it
+   * asks for tools does the turn wait for them. Absent: every round is a plain call and the answer
+   * is one more call after them (the dashboard assistant).
+   */
+  streamRound?: (input: { conversation: ModelMessage[]; tools: ReturnType<typeof toolsForModel> }) => Promise<StreamedRound>;
+}
+
+export interface DashboardPlanDeps extends TextModelDeps, ToolRoundsDeps {
+  loadDashboard: () => Promise<unknown>;
+  loadBrain: () => Promise<BrainInstruction[] | null>;
+  logBrainUsage: (included: ReadonlyArray<BrainInstruction>) => Promise<void>;
+  waitUntil: (promise: Promise<unknown>) => void;
 }
 
 /** The items a tool answer carries, so the model may link them (jobs, accommodation, community groups). */
@@ -122,10 +155,161 @@ function cleanHistory(history: TurnHistoryMessage[]): TurnHistoryMessage[] {
     .filter((m) => m.content.length > 0);
 }
 
+/** A change the model asked for, with the token the executor minted for those exact arguments. */
+export type ToolProposal = DashboardProposal & { args: Record<string, unknown>; token: string; expiresAt: number };
+
+/** What one turn's tool rounds collect: the tools' answers, the changes proposed, the items they may link. */
+export interface ToolLoopState {
+  toolResults: DashboardToolResult[];
+  proposals: ToolProposal[];
+  items: PlatformItem[];
+}
+
+export function newToolLoopState(): ToolLoopState {
+  return { toolResults: [], proposals: [], items: [] };
+}
+
+/** How many tool rounds a turn may run: never more than MAX_TOOL_ROUNDS, however the deps ask. */
+export function toolRoundLimit(d: Pick<ToolRoundsDeps, "maxRounds">): number {
+  return Math.max(0, Math.min(d.maxRounds ?? MAX_TOOL_ROUNDS, MAX_TOOL_ROUNDS));
+}
+
+/** What a tool turn holds before it runs: every round re-reads the prompt, and the tools' answers join the last one. */
+export function toolTurnReservation(basePromptChars: number, maxRounds: number, modelId: string): BeginTurnInput {
+  return {
+    feature: "glm_chat",
+    modelId,
+    estimatedInputTokens: Math.ceil(basePromptChars / RESERVE_CHARS_PER_TOKEN) * (maxRounds + 1) + TOOL_RESULTS_TOKEN_ALLOWANCE,
+    maxOutputTokens: TURN_MAX_OUTPUT_TOKENS + maxRounds * TOOL_ROUND_MAX_TOKENS,
+  };
+}
+
+export interface ToolLoopResult {
+  /** The model answered at once, without tools: that text is streamed as it is (one call, not two). */
+  direct: { text: string; usage: ToolRound["usage"] } | null;
+  /** A streamed round ended in the model's answer: this is the answer's stream (see StreamedRound). */
+  streamed: Response | null;
+  /** Tokens the rounds spent before the answer streams; settled with it. */
+  extra: { inputTokens: number; outputTokens: number };
+}
+
+/**
+ * The tool rounds: the model is asked — without streaming — what it needs, with the tool list.
+ * Every read tool it calls runs as the member and its answer joins `state`; every write tool
+ * becomes a proposal. `conversation()` is read again each round, so the prompt carries what the
+ * rounds before it collected. A provider that cannot do tools ends the loop, never the turn.
+ */
+export async function runToolRounds(input: {
+  conversation: () => ModelMessage[];
+  tools: ReturnType<typeof toolsForModel>;
+  maxRounds: number;
+  deps: ToolRoundsDeps;
+  state: ToolLoopState;
+  /**
+   * Whether a round-0 text answer may be streamed as it is (default). A round answers in at most
+   * TOOL_ROUND_MAX_TOKENS, which cuts a long answer (the discovery chat's final plan): the panel
+   * chat turns it off and lets the streamed call write the answer in full.
+   */
+  allowDirect?: boolean;
+}): Promise<ToolLoopResult> {
+  const { deps, state } = input;
+  const allowDirect = input.allowDirect !== false;
+  const extra = { inputTokens: 0, outputTokens: 0 };
+  let direct: ToolLoopResult["direct"] = null;
+  for (let round = 0; round < input.maxRounds; round += 1) {
+    let answer: ToolRound | null = null;
+    if (deps.streamRound) {
+      let streamed: StreamedRound;
+      try {
+        streamed = await deps.streamRound({ conversation: input.conversation(), tools: input.tools });
+      } catch {
+        streamed = { kind: "unavailable", reason: "outage" };
+      }
+      if (streamed.kind === "answer") return { direct: null, streamed: streamed.upstream, extra };
+      if (streamed.kind === "round") answer = streamed.round;
+      else if (streamed.reason === "outage") {
+        console.warn(JSON.stringify({ event: "ai_tool_stream_outage", round }));
+        break;
+      }
+    }
+    if (!answer) {
+      try {
+        answer = await deps.callModelWithTools({ conversation: input.conversation(), tools: input.tools, maxTokens: TOOL_ROUND_MAX_TOKENS });
+      } catch {
+        answer = { ok: false, calls: [], text: null, usage: null };
+      }
+    }
+    if (answer.usage) {
+      extra.inputTokens += answer.usage.inputTokens;
+      extra.outputTokens += answer.usage.outputTokens;
+    }
+    if (!answer.ok) {
+      console.warn(JSON.stringify({ event: "ai_tool_round_unavailable", round }));
+      break;
+    }
+    if (answer.calls.length === 0) {
+      // Answered without tools: with no tool result to fold in, stream exactly that text.
+      if (allowDirect && round === 0 && state.toolResults.length === 0 && state.proposals.length === 0 && answer.text && answer.text.trim()) {
+        direct = { text: answer.text, usage: answer.usage };
+        extra.inputTokens -= answer.usage?.inputTokens ?? 0;
+        extra.outputTokens -= answer.usage?.outputTokens ?? 0;
+      }
+      break;
+    }
+    for (const call of answer.calls.slice(0, 6)) {
+      const parsed = parseArguments(call.arguments);
+      if (!parsed.ok) {
+        state.toolResults.push({ tool: call.name, result: boundedJson({ error: "invalid_arguments" }) });
+        continue;
+      }
+      const outcome = await deps.runTool(call.name, parsed.value);
+      if (outcome.status === "ok") {
+        state.items.push(...platformItemsFromToolResult(outcome.name, outcome.result));
+        state.toolResults.push({ tool: outcome.name, result: boundedJson(outcome.result) });
+      } else if (outcome.status === "confirmation_required") {
+        state.proposals.push({ tool: outcome.name, summary: outcome.summary, args: outcome.args, token: outcome.token, expiresAt: outcome.expiresAt });
+        state.toolResults.push({ tool: outcome.name, result: boundedJson({ status: "awaiting_user_confirmation", summary: outcome.summary }) });
+      } else {
+        state.toolResults.push({ tool: outcome.name ?? call.name, result: boundedJson({ status: outcome.status, code: outcome.code, message: outcome.message }) });
+      }
+    }
+  }
+  return { direct, streamed: null, extra };
+}
+
+/**
+ * The model call of a tool turn once its rounds ran: the proposals go to the browser before the
+ * answer, and the answer is either the text the model already gave or one more streamed call
+ * whose prompt (`finalCall`) carries the tool results and the proposals.
+ */
+export async function completeToolTurn(input: {
+  loop: ToolLoopResult;
+  state: ToolLoopState;
+  modelId: string;
+  finalCall: () => Promise<TurnModelCall>;
+}): Promise<TurnModelCall> {
+  const { loop, state } = input;
+  console.log(JSON.stringify({ event: "ai_tool_turn", tools: state.toolResults.length, proposals: state.proposals.length, direct: loop.direct !== null, streamed: loop.streamed !== null }));
+  const events = state.proposals.length > 0
+    ? [{ type: "proposals", items: state.proposals.map(({ tool, summary, args, token, expiresAt }) => ({ tool, summary, args, token, expiresAt })) }]
+    : [];
+  // A streamed round ended in the model's answer: its own tokens (read from the stream) are settled
+  // with those of the rounds before it, and any change it proposed along the way reaches the
+  // browser before the first word.
+  if (loop.streamed) {
+    return { upstream: loop.streamed, stage: "tools:streamed", modelId: input.modelId, events, extraUsage: loop.extra };
+  }
+  if (loop.direct) {
+    return { upstream: syntheticUpstream(loop.direct.text, loop.direct.usage), stage: "tools:direct", modelId: input.modelId, events, extraUsage: loop.extra };
+  }
+  const final = await input.finalCall();
+  return { ...final, events, extraUsage: loop.extra };
+}
+
 export function dashboardPlan(input: { language: string; now: string }, d: DashboardPlanDeps): TurnPlan {
   const dashboardPromise = d.loadDashboard().catch(() => null);
   const brainPromise = d.loadBrain().catch(() => null);
-  const maxRounds = Math.max(0, Math.min(d.maxRounds ?? MAX_TOOL_ROUNDS, MAX_TOOL_ROUNDS));
+  const maxRounds = toolRoundLimit(d);
   return {
     assistant: "discovery",
     kind: "dashboard",
@@ -139,16 +323,14 @@ export function dashboardPlan(input: { language: string; now: string }, d: Dashb
       const bounded = d.boundHistory([...cleanHistory(history), { role: "user", content: message }]);
       if (bounded.length === 0 || bounded[bounded.length - 1].role !== "user") return d.error(400, "Mensagem inválida.");
 
-      const toolResults: DashboardToolResult[] = [];
-      const proposals: Array<DashboardProposal & { args: Record<string, unknown>; token: string; expiresAt: number }> = [];
-      const items: PlatformItem[] = [];
+      const state = newToolLoopState();
       const system = () => withServerSafetyRules(buildDashboardSystemPrompt({
         language: input.language,
         dashboard,
         brain,
         now: input.now,
-        toolResults,
-        proposals: proposals.map(({ tool, summary }) => ({ tool, summary })),
+        toolResults: state.toolResults,
+        proposals: state.proposals.map(({ tool, summary }) => ({ tool, summary })),
       }));
       const conversation = (): ModelMessage[] => [{ role: "system", content: system() }, ...bounded];
       const basePromptChars = conversation().reduce((sum, m) => sum + m.content.length, 0);
@@ -157,74 +339,22 @@ export function dashboardPlan(input: { language: string; now: string }, d: Dashb
 
       return {
         promptVersion: DASHBOARD_PROMPT_VERSION,
-        reservation: {
-          feature: "glm_chat",
-          modelId: d.modelId,
-          // Every round re-reads the prompt; the answers of the tools join the last one.
-          estimatedInputTokens: Math.ceil(basePromptChars / RESERVE_CHARS_PER_TOKEN) * (maxRounds + 1) + TOOL_RESULTS_TOKEN_ALLOWANCE,
-          maxOutputTokens: TURN_MAX_OUTPUT_TOKENS + maxRounds * TOOL_ROUND_MAX_TOKENS,
-        },
+        reservation: toolTurnReservation(basePromptChars, maxRounds, d.modelId),
         promptChars: basePromptChars,
         onReserved: () => d.waitUntil(d.logBrainUsage(brain)),
         finalize: (text) => {
-          const allowed = allowedPlatformLinks(items, earlier);
-          const titles = knownItemTitles(items, earlier);
+          const allowed = allowedPlatformLinks(state.items, earlier);
+          const titles = knownItemTitles(state.items, earlier);
           return keepKnownPlatformLinks(text, allowed, titles);
         },
         call: async (): Promise<TurnModelCall> => {
-          const extra = { inputTokens: 0, outputTokens: 0 };
-          let direct: { text: string; usage: ToolRound["usage"] } | null = null;
-          for (let round = 0; round < maxRounds; round += 1) {
-            let answer: ToolRound;
-            try {
-              answer = await d.callModelWithTools({ conversation: conversation(), tools, maxTokens: TOOL_ROUND_MAX_TOKENS });
-            } catch {
-              answer = { ok: false, calls: [], text: null, usage: null };
-            }
-            if (answer.usage) {
-              extra.inputTokens += answer.usage.inputTokens;
-              extra.outputTokens += answer.usage.outputTokens;
-            }
-            if (!answer.ok) {
-              console.warn(JSON.stringify({ event: "ai_tool_round_unavailable", round }));
-              break;
-            }
-            if (answer.calls.length === 0) {
-              // Answered without tools: with no tool result to fold in, stream exactly that text.
-              if (round === 0 && toolResults.length === 0 && proposals.length === 0 && answer.text && answer.text.trim()) {
-                direct = { text: answer.text, usage: answer.usage };
-                extra.inputTokens -= answer.usage?.inputTokens ?? 0;
-                extra.outputTokens -= answer.usage?.outputTokens ?? 0;
-              }
-              break;
-            }
-            for (const call of answer.calls.slice(0, 6)) {
-              const parsed = parseArguments(call.arguments);
-              if (!parsed.ok) {
-                toolResults.push({ tool: call.name, result: boundedJson({ error: "invalid_arguments" }) });
-                continue;
-              }
-              const outcome = await d.runTool(call.name, parsed.value);
-              if (outcome.status === "ok") {
-                items.push(...platformItemsFromToolResult(outcome.name, outcome.result));
-                toolResults.push({ tool: outcome.name, result: boundedJson(outcome.result) });
-              } else if (outcome.status === "confirmation_required") {
-                proposals.push({ tool: outcome.name, summary: outcome.summary, args: outcome.args, token: outcome.token, expiresAt: outcome.expiresAt });
-                toolResults.push({ tool: outcome.name, result: boundedJson({ status: "awaiting_user_confirmation", summary: outcome.summary }) });
-              } else {
-                toolResults.push({ tool: outcome.name ?? call.name, result: boundedJson({ status: outcome.status, code: outcome.code, message: outcome.message }) });
-              }
-            }
-          }
-          console.log(JSON.stringify({ event: "ai_tool_turn", tools: toolResults.length, proposals: proposals.length, direct: direct !== null }));
-          const events = proposals.length > 0
-            ? [{ type: "proposals", items: proposals.map(({ tool, summary, args, token, expiresAt }) => ({ tool, summary, args, token, expiresAt })) }]
-            : [];
-          if (direct) {
-            return { upstream: syntheticUpstream(direct.text, direct.usage), stage: "tools:direct", modelId: d.modelId, events, extraUsage: extra };
-          }
-          const final = await d.callModel({ conversation: conversation(), maxTokens: TURN_MAX_OUTPUT_TOKENS, temperature: 0.4 });
-          return { ...final, events, extraUsage: extra };
+          const loop = await runToolRounds({ conversation, tools, maxRounds, deps: d, state });
+          return completeToolTurn({
+            loop,
+            state,
+            modelId: d.modelId,
+            finalCall: () => d.callModel({ conversation: conversation(), maxTokens: TURN_MAX_OUTPUT_TOKENS, temperature: 0.4 }),
+          });
         },
       } satisfies PreparedTurn;
     },

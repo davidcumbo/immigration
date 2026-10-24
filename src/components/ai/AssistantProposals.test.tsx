@@ -1,0 +1,182 @@
+// @vitest-environment jsdom
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AssistantProposal } from '../../lib/aiAssistantClient';
+
+// Stable across renders, as the real context is: the hook's callbacks depend on t.
+const mocks = vi.hoisted(() => ({ runPanfiloTool: vi.fn(), t: (key: string) => key }));
+vi.mock('../../lib/LanguageContext', () => ({ useLanguage: () => ({ t: mocks.t, language: 'pt' }) }));
+vi.mock('../../lib/relocationClient', () => ({ runPanfiloTool: mocks.runPanfiloTool }));
+
+import { AssistantProposalCards, useAssistantProposals } from './AssistantProposals';
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+const TASK: AssistantProposal = {
+  tool: 'create_or_update_task',
+  summary: 'Criar a tarefa "Marcar consulta"',
+  args: { title: 'Marcar consulta' },
+  token: 'token-task',
+  expiresAt: 1_900_000_000_000,
+};
+const BUDGET: AssistantProposal = {
+  tool: 'create_or_update_budget_item',
+  summary: 'Reservar 500 EUR para o alojamento',
+  args: { label: 'Alojamento', amount: 500 },
+  token: 'token-budget',
+  expiresAt: 1_900_000_000_000,
+};
+
+const onApplied = vi.fn();
+let api: ReturnType<typeof useAssistantProposals>;
+let host: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+
+/** The panel's chat in miniature: the hook, the cards it draws and the notice under them. */
+function Chat() {
+  api = useAssistantProposals({ userId: 'user-1', onApplied });
+  return (
+    <>
+      <AssistantProposalCards
+        proposals={api.proposals}
+        applying={api.applying}
+        onApply={(proposal) => void api.apply(proposal)}
+        onDismiss={api.dismiss}
+      />
+      {api.notice && <p role="status">{api.notice}</p>}
+    </>
+  );
+}
+
+beforeEach(() => {
+  mocks.runPanfiloTool.mockReset();
+  onApplied.mockReset();
+  host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+});
+afterEach(() => { act(() => root.unmount()); host.remove(); });
+
+const render = () => act(async () => root.render(<Chat />));
+const propose = (...items: AssistantProposal[]) => act(async () => api.add(items));
+const button = (label: string) => Array.from(host.querySelectorAll('button')).find((candidate) => candidate.textContent?.includes(label)) as HTMLButtonElement;
+const click = (label: string) => act(async () => { button(label).click(); });
+const cards = () => host.querySelectorAll('[role="group"]');
+const notice = () => host.querySelector('[role="status"]')?.textContent ?? null;
+
+describe('the changes Panfilo.ai proposes in the Painel de Viagem chat', () => {
+  it('draws nothing until it proposes something — and nothing is run by drawing it', async () => {
+    await render();
+    expect(host.innerHTML).toBe('');
+    await propose(TASK);
+    expect(cards()).toHaveLength(1);
+    expect(host.textContent).toContain(TASK.summary);
+    expect(mocks.runPanfiloTool).not.toHaveBeenCalled();
+  });
+
+  it('shows one card per proposal, asks the member to confirm, and ignores a proposal it already shows', async () => {
+    await render();
+    await propose(TASK, BUDGET);
+    await propose(TASK);
+    expect(cards()).toHaveLength(2);
+    expect(host.textContent).toContain(BUDGET.summary);
+    expect(button('confirm')).toBeDefined();
+    expect(button('relocProposalDismiss')).toBeDefined();
+    expect(host.textContent).toContain('relocProposalDesc');
+  });
+
+  it('applies the change only when the member confirms, with the token the server minted for exactly those arguments', async () => {
+    mocks.runPanfiloTool.mockResolvedValue({ status: 'ok', name: TASK.tool, kind: 'write', result: { id: 'task-1' } });
+    await render();
+    await propose(TASK, BUDGET);
+    await click('confirm');
+    expect(mocks.runPanfiloTool).toHaveBeenCalledTimes(1);
+    expect(mocks.runPanfiloTool).toHaveBeenCalledWith({ tool: TASK.tool, args: TASK.args, confirmToken: TASK.token, language: 'pt' }, 'user-1');
+    // The card that was confirmed goes; the other one still waits.
+    expect(host.textContent).not.toContain(TASK.summary);
+    expect(host.textContent).toContain(BUDGET.summary);
+    expect(notice()).toBe('relocProposalDone');
+    expect(onApplied).toHaveBeenCalledWith(TASK);
+  });
+
+  it('forgets a dismissed proposal without running anything', async () => {
+    await render();
+    await propose(TASK);
+    await click('relocProposalDismiss');
+    expect(cards()).toHaveLength(0);
+    expect(mocks.runPanfiloTool).not.toHaveBeenCalled();
+    expect(onApplied).not.toHaveBeenCalled();
+  });
+
+  it('offers no second press while a change is being applied', async () => {
+    let finish!: (outcome: unknown) => void;
+    mocks.runPanfiloTool.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    await render();
+    await propose(TASK, BUDGET);
+    await click('confirm');
+    expect(api.applying).toBe(TASK.token);
+    for (const candidate of Array.from(host.querySelectorAll('button'))) expect(candidate.disabled).toBe(true);
+    await click('confirm');
+    expect(mocks.runPanfiloTool).toHaveBeenCalledTimes(1);
+    await act(async () => finish({ status: 'ok', name: TASK.tool, kind: 'write', result: {} }));
+    expect(api.applying).toBeNull();
+    for (const candidate of Array.from(host.querySelectorAll('button'))) expect(candidate.disabled).toBe(false);
+  });
+
+  it('tells the member an expired or altered proposal can no longer be applied, and drops it', async () => {
+    mocks.runPanfiloTool.mockResolvedValue({ status: 'refused', name: TASK.tool, code: 'confirmation_invalid', message: 'x' });
+    await render();
+    await propose(TASK);
+    await click('confirm');
+    expect(cards()).toHaveLength(0);
+    expect(notice()).toBe('relocProposalExpired');
+    expect(onApplied).not.toHaveBeenCalled();
+  });
+
+  it('keeps the card, and says why, when the server refuses for another reason', async () => {
+    mocks.runPanfiloTool.mockResolvedValue({ status: 'refused', name: TASK.tool, code: 'rate_limited', message: 'Muitos pedidos. Tenta daqui a pouco.' });
+    await render();
+    await propose(TASK);
+    await click('confirm');
+    expect(cards()).toHaveLength(1);
+    expect(notice()).toBe('Muitos pedidos. Tenta daqui a pouco.');
+    expect(onApplied).not.toHaveBeenCalled();
+  });
+
+  it('keeps the card when the request fails, and can be tried again', async () => {
+    mocks.runPanfiloTool.mockRejectedValueOnce(new Error('Sem ligação.'));
+    mocks.runPanfiloTool.mockResolvedValueOnce({ status: 'ok', name: TASK.tool, kind: 'write', result: {} });
+    await render();
+    await propose(TASK);
+    await click('confirm');
+    expect(cards()).toHaveLength(1);
+    expect(notice()).toBe('Sem ligação.');
+    await click('confirm');
+    expect(cards()).toHaveLength(0);
+    expect(notice()).toBe('relocProposalDone');
+    expect(onApplied).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets the next message end the notice without touching the cards that still wait', async () => {
+    mocks.runPanfiloTool.mockResolvedValue({ status: 'ok', name: TASK.tool, kind: 'write', result: {} });
+    await render();
+    await propose(TASK, BUDGET);
+    await click('confirm');
+    expect(notice()).toBe('relocProposalDone');
+    await act(async () => api.clearNotice());
+    expect(notice()).toBeNull();
+    expect(cards()).toHaveLength(1);
+  });
+
+  it('forgets every card and the notice when the conversation is reset', async () => {
+    mocks.runPanfiloTool.mockResolvedValue({ status: 'ok', name: TASK.tool, kind: 'write', result: {} });
+    await render();
+    await propose(TASK, BUDGET);
+    await click('confirm');
+    expect(notice()).not.toBeNull();
+    await act(async () => api.clear());
+    expect(cards()).toHaveLength(0);
+    expect(notice()).toBeNull();
+  });
+});

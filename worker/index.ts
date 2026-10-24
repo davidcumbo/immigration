@@ -81,7 +81,7 @@ import { ASSISTANT_PROMPTS } from './ai/prompts';
 import { AI_USER_HEADER } from './ai/assistant';
 import { AI_LIMITS, isUuid } from './ai/validation';
 import {
-  discoveryPlan,
+  TURN_MAX_OUTPUT_TOKENS,
   ensureLegacyImported,
   interviewPlan,
   isTurnAssistant,
@@ -105,7 +105,9 @@ import {
 } from './ai/journeyContext';
 import { REVIEW_MAX_FILE_BYTES, runDocumentReview, type VisionCall } from './ai/documentReview';
 import { findPlatformItemsWithin, platformSources, readPlatformQuery } from './ai/platformContext';
-import { dashboardPlan, type ToolRound } from './ai/toolTurn';
+import { dashboardPlan, type StreamedRound, type ToolRound } from './ai/toolTurn';
+import { panelPlan } from './ai/panelTurn';
+import { readToolStream } from './ai/toolStream';
 import { readUpstream } from './ai/turn';
 import { runAssessment, type AssessmentModelCall } from './ai/assessment';
 import { describeTools, runTool, type ExecutorDeps, type ToolRunOutcome } from './ai/tools/executor';
@@ -3504,6 +3506,59 @@ async function callJourneyModelWithTools(
   return { ok: true, calls, text: typeof message.content === "string" ? message.content : null, usage };
 }
 
+/**
+ * A round of the panel chat: the same journey model and tool list as callJourneyModelWithTools,
+ * but STREAMED. worker/ai/toolStream.ts reads the start of the stream to see what the model chose:
+ * if it answers, the stream goes on to the member untouched (one call, token by token); if it asks
+ * for tools, they are returned for the executor. Anything else — the provider refusing tools or
+ * streaming, an empty or stalled stream — is "unavailable", and the rounds run as plain calls.
+ */
+async function streamJourneyModelWithTools(
+  input: { conversation: Array<{ role: string; content: string }>; tools: unknown[] },
+  env: Env,
+  sessionAffinity: string,
+): Promise<StreamedRound> {
+  const useGateway = !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN);
+  const url = useGateway
+    ? `https://gateway.ai.cloudflare.com/v1/${env.CLOUDFLARE_ACCOUNT_ID}/${env.AI_GATEWAY_ID}/compat/chat/completions`
+    : `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions`;
+  let upstream: Response;
+  try {
+    upstream = await fetchStreamingWithFirstByteTimeout(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`,
+        "Content-Type": "application/json",
+        ...(useGateway
+          ? { "cf-aig-authorization": `Bearer ${env.CF_AI_GATEWAY_TOKEN}`, "cf-aig-collect-log-payload": "false", "cf-aig-skip-cache": "true" }
+          : {}),
+        "x-session-affinity": sessionAffinity.slice(0, 128),
+      },
+      body: JSON.stringify({
+        model: useGateway ? `workers-ai/${JOURNEY_CHAT_MODEL}` : JOURNEY_CHAT_MODEL,
+        messages: input.conversation,
+        tools: input.tools,
+        tool_choice: "auto",
+        stream: true,
+        stream_options: { include_usage: true },
+        temperature: 0.5,
+        max_completion_tokens: TURN_MAX_OUTPUT_TOKENS,
+        reasoning_effort: "low",
+      }),
+    }, FETCH_TIMEOUT.CHAT_FIRST_BYTE_MS);
+  } catch {
+    // No answer in time, or none at all: the provider is down.
+    return { kind: "unavailable", reason: "outage" };
+  }
+  if (!upstream.ok) {
+    await discardUpstream(upstream);
+    console.warn(JSON.stringify({ event: "ai_tool_stream_failed", status: upstream.status }));
+    // A refusal (the request, the tools, streaming) may still work as a plain call; an overloaded or failing provider will not.
+    return { kind: "unavailable", reason: upstream.status >= 500 || upstream.status === 408 || upstream.status === 429 ? "outage" : "refused" };
+  }
+  return readToolStream(upstream);
+}
+
 /** GET /api/ai/tools — what Panfilo.ai may do here, for the dashboard's quick actions. */
 async function handleAiToolsList(request: Request, env: Env): Promise<Response> {
   const access = await aiAssistantAccess(request, env);
@@ -3761,7 +3816,11 @@ function aiLimitResponse(limit: TurnLimit): Response {
 /**
  * POST /api/ai/turn — one v2 turn of a journey Panfilo.ai chat (worker/ai/turn.ts):
  *   { assistant: "discovery", message, language, clientDateTime, clientTimeZone }
+ *     the Painel de Viagem chat — the discovery conversation with the plan's typed tools
+ *     (worker/ai/panelTurn.ts)
  *   { assistant: "interview", role, mode, message, documentId?, language, … }
+ *   { assistant: "dashboard", … } — the Relocação tab's former chat, kept only so a browser that
+ *     still sends it is answered; the panel has the two chats above and no third.
  * The browser sends the new message only: the server owns the prompt, the history and the money.
  */
 async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -3845,7 +3904,9 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
       findPlatform,
     });
   } else if (body.assistant === "dashboard") {
-    // The dashboard assistant: the same money, lock and stream, plus the typed tools (worker/ai/toolTurn.ts).
+    // DEPRECATED — the Relocação tab's former chat: the same money, lock and stream, plus the typed
+    // tools (worker/ai/toolTurn.ts). The panel's own chat (assistant "discovery") does all this and
+    // more; remove this branch once no browser still sends "dashboard".
     const executor = toolExecutorDeps(userId, token, language, env);
     plan = dashboardPlan({ language, now }, {
       ...text,
@@ -3860,13 +3921,23 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
       runTool: (name, args) => runTool({ name, args }, executor),
     });
   } else {
-    plan = discoveryPlan({ language, now }, {
+    // The Painel de Viagem chat: the discovery conversation with the plan's typed tools — the one
+    // general Panfilo.ai of the panel (worker/ai/panelTurn.ts).
+    const executor = toolExecutorDeps(userId, token, language, env);
+    plan = await panelPlan({ language, now }, {
       ...text,
       loadState: () => loadDiscoveryState(token, userId, env),
       findPlatform,
       loadLegacy: legacyLoaderFor("discovery", token, userId, env),
       logBrainUsage: (included) => logBrainUsage(token, included, "discovery_chat", env),
       waitUntil: (promise) => ctx.waitUntil(promise),
+      loadDashboard: async () => {
+        const result = await callUserRpc("relocation_dashboard_v1", {}, token, env);
+        return result.ok ? result.data : null;
+      },
+      callModelWithTools: (input) => callJourneyModelWithTools(input, env, sessionAffinity),
+      streamRound: (input) => streamJourneyModelWithTools(input, env, sessionAffinity),
+      runTool: (name, args) => runTool({ name, args }, executor),
     });
   }
 

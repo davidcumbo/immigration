@@ -59,10 +59,12 @@ describe('the journey page and its tabs', () => {
     for (const stage of VISA_PROCESS_STAGES) expect(JOURNEY_TABS).toContain(stage.journeyTab);
   });
 
-  it('keeps /relocation as a page of its own, drawing the same view', () => {
-    const page = readSource('src/pages/RelocationDashboardPage.tsx');
-    expect(page).toContain("import { RelocationDashboardView } from '../components/relocation/RelocationDashboardView';");
-    expect(page).toContain('<RelocationDashboardView />');
-    expect(PAGE_TITLE_ROUTES).toContainEqual(['/relocation', 'relocTitle']);
+  it('draws the dashboard nowhere else: /relocation is no page, it opens this tab', () => {
+    const app = readSource('src/App.tsx');
+    expect(app).toContain('<Navigate to="/my-journey?tab=relocation" replace />');
+    expect(app).not.toContain('RelocationDashboardPage');
+    expect(PAGE_TITLE_ROUTES.some(([route]) => route === '/relocation')).toBe(false);
+    // The one tab that opens from an address is named by ?tab=, so the redirect lands on it.
+    expect(parseJourneyTab('relocation')).toBe('relocation');
   });
 });

@@ -118,6 +118,19 @@ describe('the prompt', () => {
     expect(formatPlatformGuide('doubts')).not.toContain('pedes dados ao utilizador');
   });
 
+  it('sends a member to the Relocação tab of the Painel de Viagem — the old /relocation address only redirects there, so it is no section', () => {
+    expect(formatPlatformGuide('discovery')).toContain('[Relocação](/my-journey?tab=relocation)');
+    expect(PLATFORM_SECTIONS.some((section) => section.path === '/relocation')).toBe(false);
+    expect(isPlatformSectionPath('/my-journey?tab=relocation')).toBe(true);
+    expect(isPlatformSectionPath('/relocation')).toBe(false);
+
+    const allowed = allowedPlatformLinks([], []);
+    expect(keepKnownPlatformLinks('Vê [a Relocação](/my-journey?tab=relocation).', allowed)).toBe('Vê [a Relocação](/my-journey?tab=relocation).');
+    // A link saved in an old conversation still opens the tab (the page redirects it); a new answer may not write it, nor invent another tab.
+    expect(keepKnownPlatformLinks('Vê [o painel](/relocation).', allowed)).toBe('Vê o painel.');
+    expect(keepKnownPlatformLinks('Vê [isto](/my-journey?tab=admin).', allowed)).toBe('Vê isto.');
+  });
+
   it('never lets the saved profile pick, filter or hold back an item (the owner’s rule), in both chats', () => {
     for (const guide of [formatPlatformGuide('discovery'), formatPlatformGuide('doubts')]) {
       expect(guide).toContain('o perfil guardado nunca decide o que recomendas — o destino, a origem e a profissão do perfil não escolhem, não filtram nem escondem itens');

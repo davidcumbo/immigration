@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
-import { Activity, Bell, CalendarRange, ClipboardCheck, Compass, FileText, Flag, ListChecks, Wallet } from 'lucide-react';
+import { Activity, Bell, CalendarRange, ClipboardCheck, Compass, FileText, Flag, ListChecks, MessageSquare, Sparkles, Wallet } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
+import { PanfiloAvatar } from '../PanfiloAvatar';
 import type { DashboardTask, Entitlements, RelocationDashboard } from '../../lib/relocationClient';
 import { STAGE_IDS, categoryKey, fill, formatDate, formatMoney, priorityKey, stageIndex, stageTitleKey, statusKey, tierKey } from './format';
 
@@ -15,6 +16,25 @@ export function CardHead({ icon, title, action }: { icon: React.ReactNode; title
       <h2 className="reloc-card-title">{icon}{title}</h2>
       {action}
     </div>
+  );
+}
+
+/**
+ * Panfilo.ai is not in this tab: the Painel de Viagem has ONE general chat (the Início tab's — it reads
+ * this plan, finds jobs, groups and specialists, and proposes changes the member confirms), and this
+ * card takes the member to it. `prompt` is sent as the chat opens (the day's summary).
+ */
+export function AssistantCard({ onOpen }: { onOpen: (prompt?: string) => void }) {
+  const { t } = useLanguage();
+  return (
+    <section className="ui-card reloc-card reloc-card--wide">
+      <CardHead icon={<PanfiloAvatar className="h-6 w-6" />} title={t('panfiloPanelTitle')} />
+      <p className="reloc-muted">{t('panfiloPanelDesc')}</p>
+      <div className="reloc-chips">
+        <button type="button" className="reloc-btn-primary reloc-btn--sm" onClick={() => onOpen()}><MessageSquare size={14} aria-hidden="true" />{t('panfiloPanelOpen')}</button>
+        <button type="button" className="reloc-btn reloc-btn--sm" onClick={() => onOpen(t('relocBriefingPrompt'))}><Sparkles size={14} aria-hidden="true" />{t('relocBriefingButton')}</button>
+      </div>
+    </section>
   );
 }
 

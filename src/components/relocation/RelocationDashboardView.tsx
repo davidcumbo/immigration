@@ -6,16 +6,17 @@ import { useToast } from '../../lib/ToastContext';
 import { fetchRelocationDashboard, runConfirmedTool, type DashboardTask, type RelocationDashboardPayload } from '../../lib/relocationClient';
 import { UiEmptyState } from '../ui/Surface';
 import { RelocationDashboardSkeleton } from './RelocationDashboardSkeleton';
-import { ActionPlanCard, ActivityCard, AssessmentCard, BudgetCard, DocumentsCard, NotificationsCard, OverviewCard, TimelineCard } from './RelocationCards';
+import { ActionPlanCard, ActivityCard, AssessmentCard, AssistantCard, BudgetCard, DocumentsCard, NotificationsCard, OverviewCard, TimelineCard } from './RelocationCards';
 import { QuickActions } from './QuickActions';
-import { DashboardAssistant } from './DashboardAssistant';
 import { EmployerInvitations } from './EmployerInvitations';
 import { BudgetItemDialog, MilestoneDialog, PlanDialog, TaskDialog } from './dialogs';
 import './relocation.css';
 
 /**
- * The Intelligent Immigration Dashboard itself, with no page around it: /relocation draws it under
- * its own header and /my-journey draws it as the "Relocação" tab, so the two can never differ.
+ * The Intelligent Immigration Dashboard itself, with no page around it: the "Relocação" tab of the
+ * Painel de Viagem (/my-journey?tab=relocation; the old /relocation address redirects there).
+ * Panfilo.ai has no chat of its own here: the panel has one general chat, on its Início tab, and
+ * the assistant card below opens it.
  *
  * One read (GET /api/relocation/dashboard → relocation_dashboard_v1 as the member) draws every
  * card from real rows: the plan, the action plan's task states (progress is counted, never
@@ -28,7 +29,11 @@ import './relocation.css';
 
 type Dialog = { kind: 'task'; task: DashboardTask | null } | { kind: 'plan' } | { kind: 'milestone' } | { kind: 'budget' } | null;
 
-export function RelocationDashboardView({ intro }: { intro?: ReactNode } = {}) {
+export function RelocationDashboardView({ intro, onOpenAssistant }: {
+  intro?: ReactNode;
+  /** Opens the Painel de Viagem's chat (optionally sending a first message). Absent: no card for it. */
+  onOpenAssistant?: (prompt?: string) => void;
+} = {}) {
   const { user } = useAuth();
   const { t, language } = useLanguage();
   const { addToast } = useToast();
@@ -110,7 +115,7 @@ export function RelocationDashboardView({ intro }: { intro?: ReactNode } = {}) {
           <NotificationsCard notifications={dashboard.notifications} />
           <AssessmentCard assessment={dashboard.assessment} />
           <QuickActions userId={userId} destination={dashboard.profile?.destination_country ?? null} />
-          <DashboardAssistant userId={userId} onChanged={() => void load()} />
+          {onOpenAssistant && <AssistantCard onOpen={onOpenAssistant} />}
           <ActivityCard activity={dashboard.activity} />
         </div>
       )}
