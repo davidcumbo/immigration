@@ -23,9 +23,12 @@ no production migration was run; no production data was changed.
 - No direct database call in any new page (`src/pages/relocationPages.test.ts` enforces it, and
   the direct-DB ratchet does not grow: 690 after the merge with `main`).
 - Where members find it (2026-10-24): `/relocation` was linked only from the Dashboard and the process
-  page, so a member working in **Minha Jornada** never saw it. Minha Jornada now has a "Relocação" tab
+  page, so a member working in **Minha Jornada** never saw it. That page now has a "Relocação" tab
   right after "Início" (`src/lib/journeyTabs.ts` is the one list of the tabs; `?tab=relocation` opens it
-  directly). The tab and `/relocation` draw the same `RelocationDashboardView`, so they cannot differ;
+  directly). The page's name was then changed by the owner (2026-10-24) from "Minha Jornada" to
+  **"Painel de Viagem"** (`myJourney` in the four locales; the route stays `/my-journey`, the
+  profile's "Jornada" tab and the interactive journeys keep their names).
+  The tab and `/relocation` draw the same `RelocationDashboardView`, so they cannot differ;
   the view loads only when the tab opens, and the dashboard is requested then, not with the page.
   It needs the 22 Oct backend (migrations, Worker) like `/relocation` does: without it the tab shows
   "Não foi possível carregar o painel" with a retry button.
