@@ -27,18 +27,18 @@ const ROW = {
   created_at: '2026-03-02T10:00:00Z',
 };
 
-interface Fakes { apiCalls: string[]; run: (init: { method?: string; slug?: string | string[]; api?: () => Promise<Response> }) => Promise<Response> }
+interface Fakes { apiCalls: string[]; run: (init: { method?: string; slug?: string | string[]; host?: string; api?: () => Promise<Response> }) => Promise<Response> }
 
 function fakes(shell: Response = new Response(INDEX_HTML, { headers: SHELL_HEADERS })): Fakes {
   const apiCalls: string[] = [];
   return {
     apiCalls,
-    run: async ({ method = 'GET', slug = ROW.slug, api = async () => Response.json(ROW) }) => {
+    run: async ({ method = 'GET', slug = ROW.slug, host = 'immitrip.com', api = async () => Response.json(ROW) }) => {
       const env = {
         ASSETS: { fetch: async () => shell.clone() },
         API: { fetch: async (request: Request) => { apiCalls.push(new URL(request.url).pathname + new URL(request.url).search); return api(); } },
       };
-      const context = { request: new Request('https://immitrip.com/blog/x', { method }), env, params: { path: slug } };
+      const context = { request: new Request(`https://${host}/blog/x`, { method }), env, params: { path: slug } };
       return onRequest(context);
     },
   };
@@ -77,6 +77,19 @@ describe('GET /blog/<slug>', () => {
       expect(response.status).toBe(404);
       expect(response.headers.get('X-Robots-Tag')).toBe('noindex');
       expect(f.apiCalls).toEqual([]);
+    }
+  });
+
+  it('answers 404 on every host that is not the main site\x27s, never the social app\x27s page', async () => {
+    for (const host of ['ads.immitrip.com', 'business.immitrip.com', 'evil.example', 'immitrip.com.evil.example', 'xwww.immitrip.com']) {
+      const f = fakes();
+      const response = await f.run({ host });
+      expect(response.status, host).toBe(404);
+      expect(await response.text()).not.toContain('id="root"');
+      expect(f.apiCalls, host).toEqual([]);
+    }
+    for (const host of ['immitrip.com', 'www.immitrip.com', 'abc123.immi7.pages.dev', 'immi7.pages.dev']) {
+      expect((await fakes().run({ host })).status, host).toBe(200);
     }
   });
 

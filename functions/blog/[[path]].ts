@@ -44,6 +44,16 @@ interface Context {
 
 const UPSTREAM_TIMEOUT_MS = 4000;
 
+// Articles are the main site's. ads.immitrip.com and business.immitrip.com are separate products that
+// share this Pages project: their entry rules exclude /blog/ (the Function routes are excluded from
+// every host rewrite, scripts/ads-entry-rewrite.test.mjs), so a request for it reaches here — and must
+// not be answered with the social app's page. Any host that is not the site's own gets a plain 404.
+const ARTICLE_HOSTS = new Set(["immitrip.com", "www.immitrip.com", "immi7.pages.dev", "localhost", "127.0.0.1"]);
+
+function servesArticles(hostname: string): boolean {
+  return ARTICLE_HOSTS.has(hostname) || hostname.endsWith(".immi7.pages.dev");
+}
+
 function respond(request: Request, base: Response, body: string, status: number, extra: Record<string, string> = {}): Response {
   const headers = new Headers(base.headers);
   headers.delete("content-length");
@@ -59,7 +69,10 @@ export async function onRequest({ request, env, params }: Context): Promise<Resp
     return new Response("Method not allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
   }
 
-  const origin = new URL(request.url).origin;
+  const { origin, hostname } = new URL(request.url);
+  if (!servesArticles(hostname)) {
+    return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Robots-Tag": "noindex", "Cache-Control": "no-store" } });
+  }
   const shell = await env.ASSETS.fetch(new Request(`${origin}/`, { method: "GET" }));
   if (!shell.ok) return shell;
   const indexHtml = await shell.text();

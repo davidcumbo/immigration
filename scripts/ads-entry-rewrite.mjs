@@ -29,6 +29,7 @@ export const REWRITE_TARGET = '/ads';
 export const EXCLUDED_PREFIXES = [
   '/api/', // Worker: /api/ads/* (session, SSO exchange, CSRF-protected RPC, uploads, billing), /api/public/*
   '/media/', '/private/', '/shorts-media/', '/story-media/', // Worker media routes
+  '/blog/', // Pages Function (functions/blog/[[path]].ts): article pages of the main site, which answers 404 on every other host
   '/assets/', // content-hashed build output
   '/cdn-cgi/', // Cloudflare internal endpoints
   '/.well-known/',

@@ -412,7 +412,8 @@ describe('sitemap.xml Pages Function', () => {
     expect(xml).toContain('https://immitrip.com/profile/owner-1');
     expect(xml).not.toContain('/specialists/');
     expect(xml).toContain('https://immitrip.com/accommodations/a-1');
-    expect(xml).toContain('https://immitrip.com/blog?slug=moving-to-portugal');
+    expect(xml).toContain('https://immitrip.com/blog/moving-to-portugal');
+    expect(xml).not.toContain('/blog?slug=');
     expect(xml).toContain('https://immitrip.com/jobs/j-1');
     expect(xml).toContain('<lastmod>2026-08-20</lastmod>');
   });
