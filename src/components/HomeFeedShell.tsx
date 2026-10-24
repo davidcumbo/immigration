@@ -34,7 +34,9 @@ export const HOME_FEED_LAYOUT = Object.freeze({
   // line between the band and the posts (the owner, 2026-10-09 — as the strip had it before).
   // The band keeps those 48 px free of cards (StoriesStripFrame's pb-12).
   column: 'lg:col-span-8 space-y-6 w-full relative z-10 -mt-12',
-  columnInner: 'relative z-10',
+  // At least a screen tall: switching Texto/Vídeos on a stuck mode bar never shortens the page
+  // under it (the new mode may be loading, or short).
+  columnInner: 'relative z-10 min-h-[100dvh]',
   modeBar: 'ui-card ui-glass-float ui-glass-float--liquid sticky z-20 lg:max-w-[480px] lg:mx-auto overflow-hidden transition-[top] duration-300',
   modeBarRow: 'p-2 flex items-center gap-1.5',
   list: '-mx-1 flex min-w-0 flex-col gap-[14px] relative overflow-hidden sm:mx-0 lg:max-w-[480px] lg:mx-auto',

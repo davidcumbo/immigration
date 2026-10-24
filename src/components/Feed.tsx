@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
+import { stuckScrollTop } from '../lib/stickyHold';
 import { ChevronRight, FileText, Image as ImageIcon, MapPin, Search, MessageSquare, Bell, Plus, MonitorPlay, ArrowUp, AlertCircle, RotateCw } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { isWireBooleanOrNull, isWireRecord, isWireStringListOrNull, isWireStringOrNull } from '../lib/schedulingWire';
@@ -253,6 +254,24 @@ export function Feed() {
    * screen may change live in hooks/useHomeFeed.ts and lib/homeFeed.ts. This component draws.
    */
   const feed = useHomeFeed({ session, t, enabled: feedMode === 'text' });
+
+  // Texto/Vídeos tapped on a stuck mode bar (the owner, 2026-10-24: "nada pode mexer"): the page
+  // goes back to where the bar sticks — the new mode from its start, under a bar that has not
+  // moved — before anything is painted. Tapped at the top, nothing scrolls. The bar is the first
+  // thing in the column, so the column's top is where the bar would be if it did not stick.
+  const columnInner = useRef<HTMLDivElement>(null);
+  const modeShown = useRef(false);
+  useLayoutEffect(() => {
+    if (!modeShown.current) {
+      modeShown.current = true;
+      return;
+    }
+    const column = columnInner.current;
+    const bar = column?.firstElementChild;
+    if (!column || !(bar instanceof HTMLElement)) return;
+    const hold = stuckScrollTop(window.scrollY, column.getBoundingClientRect().top + window.scrollY, parseFloat(getComputedStyle(bar).top) || 0);
+    if (hold !== null) window.scrollTo({ top: hold, behavior: 'instant' });
+  }, [feedMode]);
   const feedItems = feed.items;
 
   /**
@@ -474,7 +493,7 @@ export function Feed() {
             the line between the band and the posts. Fills the full grid column so the feed sits
             flush against the sidebar. */}
         <div className={HOME_FEED_LAYOUT.column}>
-          <div className={HOME_FEED_LAYOUT.columnInner}>
+          <div ref={columnInner} className={HOME_FEED_LAYOUT.columnInner}>
             {/* Mode bar. The same box as a post card's header row: same surface, border and
                 radius, 56px tall. It ducks under the site header at `top-8` — except on mobile
                 once the header has hidden itself on scroll-down, where it drops to `top-0`.
@@ -553,7 +572,7 @@ export function Feed() {
                     transition={reduceMotion ? { duration: 0 } : motionSprings.control}
                     className="flex"
                   >
-                    <Plus size={16} />
+                    <Plus size={18} strokeWidth={3} />
                   </motion.span>
                 </button>
 

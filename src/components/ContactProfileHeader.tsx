@@ -3,6 +3,7 @@ import { ArrowLeft, MoreHorizontal } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { VerifiedBadge } from './VerifiedBadge';
 import { rowDockProgress, rowDockedScale, rowScaleAt } from '../lib/profileRowDock';
+import { stuckScrollTop } from '../lib/stickyHold';
 import './contactProfile.css';
 
 /**
@@ -231,8 +232,9 @@ export function ContactProfileTabs({ label, children, className, dockOn, openKey
     const sentinel = mark.current;
     if (!row || !sentinel || !dockOn) return;
     const style = getComputedStyle(row);
-    const docked = sentinel.getBoundingClientRect().top + window.scrollY + (parseFloat(style.marginTop) || 0) - (parseFloat(style.top) || 0);
-    if (window.scrollY > docked) window.scrollTo({ top: Math.ceil(docked), behavior: 'instant' });
+    const natural = sentinel.getBoundingClientRect().top + window.scrollY + (parseFloat(style.marginTop) || 0);
+    const hold = stuckScrollTop(window.scrollY, natural, parseFloat(style.top) || 0);
+    if (hold !== null) window.scrollTo({ top: hold, behavior: 'instant' });
   }, [openKey, dockOn]);
 
   useEffect(() => {
