@@ -1,19 +1,18 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Clapperboard, Eye, Heart, LogIn, Loader2, PlusCircle, Trash2 } from 'lucide-react';
+import { Clapperboard, LogIn, Loader2, PlusCircle, Trash2 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
 import { QUERY_TIMING } from '../../lib/queryPolicy';
-import { DEFAULT_SHORTS_CONFIG, formatShortCount, formatShortDuration } from '../../lib/shortsConfig';
+import { DEFAULT_SHORTS_CONFIG, formatShortDuration } from '../../lib/shortsConfig';
 import type { ShortFeedItem, ShortStudioItem } from '../../lib/shortsClient';
 import {
-  deleteShort, fetchMyPageShorts, fetchPageShorts, fetchPlaybackTokens, fetchShortsConfig,
-  isPlaybackTokenUsable, shortMediaUrl, shortsErrorMessage,
+  deleteShort, fetchMyPageShorts, fetchPageShorts, fetchShortsConfig, shortsErrorMessage,
 } from '../../lib/shortsClient';
-import type { ShortPlaybackToken } from '../../lib/shortsClient';
 import { ShortViewerModal } from './ShortViewerModal';
+import { ShortTile, useShortPosterTokens } from './ShortTile';
 import { Skeleton } from '../ui/Skeleton';
 import { cn } from '../../lib/utils';
 import { onPublished } from '../../lib/publishQueue/store';
@@ -50,7 +49,6 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
   const { addToast } = useToast();
   const queryClient = useQueryClient();
   const [composing, setComposing] = useState(false);
-  const [tokens, setTokens] = useState<Record<string, ShortPlaybackToken>>({});
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [selectedShortId, setSelectedShortId] = useState<string | null>(null);
 
@@ -138,31 +136,8 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
     enabled: Boolean(user),
   });
 
-  // Posters live behind the same tokenized media route as the videos, so the bucket is
-  // never addressable directly — not even for a thumbnail.
-  useEffect(() => {
-    // Re-mint anything whose token is missing or already past its lifetime, so a tab left
-    // open longer than the token TTL keeps showing posters instead of decaying to black
-    // placeholders. Tokens are held here only; nothing writes one down.
-    const ids = items
-      .filter((item) => (item.poster_path || item.video_path) && !isPlaybackTokenUsable(tokens[item.id]))
-      .map((item) => item.id);
-    if (ids.length === 0) return;
-    let cancelled = false;
-    fetchPlaybackTokens(ids)
-      .then((minted) => {
-        if (!cancelled) setTokens((current) => ({ ...current, ...minted }));
-      })
-      .catch(() => {
-        // A poster that cannot be fetched falls back to the placeholder icon already
-        // rendered below. Not worth a toast on a grid the viewer did not explicitly ask
-        // to load, and the viewer opens the Short to get a real error.
-      });
-    return () => { cancelled = true; };
-    // `tokens` is deliberately absent: including it would re-run this on every mint and
-    // the guard above would then have to carry the loop-breaking, not the dependency list.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items]);
+  // Poster tokens: the shared hook every profile grid of Shorts uses (ShortTile.tsx).
+  const tokens = useShortPosterTokens(items);
 
   // Swiping on inside the viewer continues through THIS page's Shorts, which is what makes
   // the modal feel like part of the profile rather than a detour into the global feed.
@@ -246,39 +221,10 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
       ) : (
         <div className="grid grid-cols-3 gap-[2px] bg-background sm:gap-1">
           {items.map((item) => {
-            const posterUrl = shortMediaUrl(item.id, item.poster_path, tokens[item.id]);
             const isLive = item.status === 'published';
             return (
-              <div key={item.id} className="group relative aspect-square overflow-hidden bg-surface-2">
-                {/* Only a live Short is a link: a draft or a rejected one has nowhere
-                    public to go, and offering the link would 404 for its own author. */}
-                {isLive ? (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedShortId(item.id)}
-                    className="block h-full w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
-                    aria-label={`Abrir Short${item.caption ? `: ${item.caption}` : ''}`}
-                  >
-                    {posterUrl ? (
-                      <img src={posterUrl} alt={item.caption ?? ''} className="h-full w-full object-cover" />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center">
-                        <Clapperboard size={20} className="text-white/40" />
-                      </div>
-                    )}
-                  </button>
-                ) : (
-                  <div className="h-full w-full">
-                    {posterUrl ? (
-                      <img src={posterUrl} alt="" aria-hidden="true" className="h-full w-full object-cover opacity-60" />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center">
-                        <Clapperboard size={20} className="text-white/40" />
-                      </div>
-                    )}
-                  </div>
-                )}
-
+              // Only a live Short opens: a draft or a refused one has nowhere public to go.
+              <ShortTile key={item.id} item={item} token={tokens[item.id]} onOpen={isLive ? () => setSelectedShortId(item.id) : undefined}>
                 {!isLive && (
                   <span
                     className={cn(
@@ -291,18 +237,6 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
                     {STATUS_LABEL[item.status] ?? item.status}
                   </span>
                 )}
-
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-3 bg-black/55 px-2 py-1.5">
-                  <span className="flex items-center gap-1 text-[10px] font-bold text-white/90">
-                    <Eye size={10} /> {formatShortCount(item.views_count)}
-                  </span>
-                  <span className="flex items-center gap-1 text-[10px] font-bold text-white/90">
-                    <Heart size={10} /> {formatShortCount(item.likes_count)}
-                  </span>
-                  <span className="ml-auto text-[10px] font-bold text-white/70">
-                    {formatShortDuration(item.duration_seconds)}
-                  </span>
-                </div>
 
                 {canPublishHere && (
                   <button
@@ -323,7 +257,7 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
                     {item.moderation_reason}
                   </p>
                 )}
-              </div>
+              </ShortTile>
             );
           })}
         </div>

@@ -58,7 +58,7 @@ vi.mock('./ShortPathDrawer', () => ({ ShortPathDrawer: () => null, shortPathPane
 // The panel's spring is not under test; the motion value itself stays real.
 vi.mock('motion/react', async () => ({ ...(await vi.importActual<object>('motion/react')), animate: vi.fn() }));
 
-import { ShortCard } from './ShortCard';
+import { CAPTION_VISIBLE_MS, ShortCard } from './ShortCard';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -251,6 +251,28 @@ describe('Short card like and save: optimistic, in order', () => {
     expect(button('Remover gosto')!.getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('likes on a double tap of the video, and a second double tap never takes the like away', async () => {
+    await render();
+    const card = host.querySelector('section')!;
+    const tapTwice = () => act(() => {
+      card.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 150, clientY: 300 }));
+      card.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 155, clientY: 304 }));
+    });
+    tapTwice();
+    await flush();
+    expect(mocks.like.mock.calls).toEqual([['short-1', true]]);
+    expect(button('Remover gosto')).not.toBeNull();
+    expect(host.querySelector('.approved-stamp')).not.toBeNull();
+    tapTwice();
+    await flush();
+    expect(mocks.like.mock.calls).toEqual([['short-1', true]]);
+    expect(button('Remover gosto')).not.toBeNull();
+    // A double tap on a rail button is that button's, not a like.
+    act(() => { button('Guardar')!.click(); button('Guardar')!.click(); });
+    await flush();
+    expect(mocks.like.mock.calls).toEqual([['short-1', true]]);
+  });
+
   it('sends a quick like → unlike to the server in tap order, so it can never land the other way round', async () => {
     const first = deferred();
     mocks.like.mockReturnValueOnce(first.promise).mockResolvedValueOnce(undefined);
@@ -400,7 +422,10 @@ describe('Short card caption: never changes under a finger', () => {
   it('comes back on the click, not on the finger going down, and appears without a fade', async () => {
     vi.useFakeTimers();
     await render();
-    act(() => { vi.advanceTimersByTime(1100); });
+    // It stays a few seconds before it clears (the owner, 2026-10-24: 'deve demorar um pouco').
+    act(() => { vi.advanceTimersByTime(CAPTION_VISIBLE_MS - 100); });
+    expect(caption().className).toContain('opacity-100');
+    act(() => { vi.advanceTimersByTime(200); });
     expect(caption().className).toContain('opacity-0');
     expect(caption().className).toContain('pointer-events-none');
 
@@ -416,7 +441,7 @@ describe('Short card caption: never changes under a finger', () => {
     expect(caption().className).not.toContain('transition-opacity');
 
     // And it still fades on the way out.
-    act(() => { vi.advanceTimersByTime(1100); });
+    act(() => { vi.advanceTimersByTime(CAPTION_VISIBLE_MS + 100); });
     expect(caption().className).toContain('opacity-0');
     expect(caption().className).toContain('transition-opacity');
   });
@@ -435,7 +460,7 @@ describe('Short card caption: never changes under a finger', () => {
     act(() => { [...host.querySelectorAll('button')].find((node) => node.textContent === 'mais')!.click(); });
     act(() => button('Gostar')!.click());
     await flush();
-    act(() => { vi.advanceTimersByTime(1500); });
+    act(() => { vi.advanceTimersByTime(CAPTION_VISIBLE_MS + 500); });
     expect(caption().className).toContain('opacity-100');
   });
 });

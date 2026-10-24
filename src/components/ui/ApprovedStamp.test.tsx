@@ -21,7 +21,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const draw = (active: boolean) => act(() => root.render(<ApprovedStamp active={active} label="APROVADO!" />));
+const draw = (active: boolean, replays = 0) => act(() => root.render(<ApprovedStamp active={active} label="APROVADO!" replays={replays} />));
 const stamp = () => host.querySelector<HTMLElement>('.approved-stamp');
 
 describe('ApprovedStamp — a like stamps the post, Short or story', () => {
@@ -48,6 +48,17 @@ describe('ApprovedStamp — a like stamps the post, Short or story', () => {
     expect(stamp()).toBeNull();
   });
 
+  it('stamps again on a double tap of something already liked', () => {
+    draw(true);
+    expect(stamp()).toBeNull();
+    draw(true, 1);
+    expect(stamp()).not.toBeNull();
+    act(() => { vi.advanceTimersByTime(APPROVED_STAMP_MS); });
+    expect(stamp()).toBeNull();
+    draw(true, 2);
+    expect(stamp()).not.toBeNull();
+  });
+
   it('is a blue stamp, no red, on the post, the Short and the story', () => {
     const css = readSource('src/components/ui/approvedStamp.css');
     expect(css).toContain('color: #1d9bf0;');
@@ -58,8 +69,8 @@ describe('ApprovedStamp — a like stamps the post, Short or story', () => {
     expect(css).toContain('max-width: 58%;');
     // The rules only: the file's own comment says "No red".
     expect(css.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/#ff|rgb\(255, ?\d+, ?\d+\)|\bred\b/i);
-    expect(readSource('src/components/PostCard.tsx')).toContain("<ApprovedStamp active={isStamped} label={t('likeApproved') || 'APROVADO!'} />");
-    expect(readSource('src/components/shorts/ShortCard.tsx')).toContain("<ApprovedStamp active={short.viewer_liked} label={t('likeApproved') || 'APROVADO!'} />");
+    expect(readSource('src/components/PostCard.tsx')).toContain("<ApprovedStamp active={isStamped} label={t('likeApproved') || 'APROVADO!'} replays={stampReplays} />");
+    expect(readSource('src/components/shorts/ShortCard.tsx')).toContain("<ApprovedStamp active={short.viewer_liked} label={t('likeApproved') || 'APROVADO!'} replays={stampReplays} />");
     expect(readSource('src/components/StoryLightbox.tsx')).toContain("<ApprovedStamp active={!!reacted[s.id]} label={t('likeApproved') || 'APROVADO!'} />");
   });
 });

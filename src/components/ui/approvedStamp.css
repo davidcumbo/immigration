@@ -17,6 +17,7 @@
 }
 .approved-stamp-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 .approved-stamp {
+  position: relative;
   max-width: 58%;
   color: #1d9bf0;
   font-size: clamp(11px, 4.2cqi, 17px);
@@ -31,7 +32,8 @@
   flex-direction: column;
   align-items: center;
   gap: 0.28em;
-  padding: 0.6em 1em 0.5em;
+  /* Room at the foot for the signature written across it. */
+  padding: 0.6em 1em 1.35em;
   /* The frame: a thick outer edge and, 2px inside it, a thin rule. */
   border: 3px solid currentColor;
   border-radius: 10px;
@@ -57,19 +59,28 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-/* The signature: small and slanted, as a hand signs across the stamp. */
+/* The signature: in pen over the stamp, outside its worn ink, so it reads crisp; a plain, legible hand (the owner, 2026-10-24: "mais nítida, letra manuscrita
+   descomplicada"), slightly slanted as one signs across a stamp. Caveat comes with the editorial
+   stylesheet (lib/editorialFont.ts); the system hands stand in until it has arrived. */
 .approved-stamp-signature {
-  font-family: "Segoe Script", "Snell Roundhand", "Brush Script MT", cursive;
-  font-size: 0.85em;
-  font-style: italic;
+  position: absolute;
+  left: 50%;
+  bottom: 0.3em;
+  color: #1576c4;
+  font-family: "Caveat", "Segoe Print", "Bradley Hand", cursive;
+  font-size: 1.1em;
   font-weight: 600;
-  transform: rotate(-3deg);
+  white-space: nowrap;
+  transform: translateX(-50%) rotate(-4deg);
 }
+/* Lands in the first fifth, holds, then fades out unhurried as ink would dry away — opacity
+   easing down while the stamp settles a hair smaller (the owner, 2026-10-24: "deve demorar um
+   pouco para desaparecer e desaparecer de forma profissional"). */
 @keyframes approved-stamp {
-  0% { opacity: 0; transform: rotate(-18deg) scale(2.2); }
-  28% { opacity: 0.95; transform: rotate(-10deg) scale(0.92); }
-  38% { transform: rotate(-10deg) scale(1.05); }
-  48% { transform: rotate(-10deg) scale(1); }
-  82% { opacity: 0.95; transform: rotate(-10deg) scale(1); }
-  100% { opacity: 0; transform: rotate(-10deg) scale(1); }
+  0% { opacity: 0; transform: rotate(-18deg) scale(2.2); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+  14% { opacity: 0.95; transform: rotate(-10deg) scale(0.92); }
+  19% { transform: rotate(-10deg) scale(1.05); }
+  24% { transform: rotate(-10deg) scale(1); }
+  68% { opacity: 0.95; transform: rotate(-10deg) scale(1); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+  100% { opacity: 0; transform: rotate(-10deg) scale(0.97); }
 }

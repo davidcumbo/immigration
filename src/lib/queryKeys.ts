@@ -194,6 +194,7 @@ export const queryKeys = {
     detail: (profileId: string) => ['profiles', 'detail', profileId] as const,
     posts: (profileId: string) => ['profiles', 'posts', profileId] as const,
     reposts: (profileId: string) => ['profiles', 'reposts', profileId] as const,
+    repostedShorts: (profileId: string) => ['profiles', 'reposted-shorts', profileId] as const,
     journeys: (profileId: string) => ['profiles', 'journeys', profileId] as const,
     /** The upcoming events of a country, by the name a profile stores — a profile's cover slides. */
     coverEvents: (countryName: string) => ['profiles', 'cover-events', countryName] as const,

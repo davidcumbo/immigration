@@ -373,6 +373,17 @@ body:has(.fixed.inset-0 form) {
   overflow: hidden;
   overscroll-behavior: none;
 }
+/* A locked <body> CLIPS rather than hides (the owner, 2026-10-24: the Home bar vanished when the
+   "+" opened). With <html> hidden, <body>'s own `hidden` made it a scroll box that never scrolls,
+   and every sticky bar — Home's mode bar, the profile's toolbar and row — re-anchored to it and
+   jumped to its place in the document, out of sight. `clip` cuts the same way without being a
+   scroll box; <html> keeps the page itself locked. */
+body[data-scroll-locked],
+body:has([aria-modal="true"]:not([aria-hidden="true"] *)),
+body:has([class~="fixed"][class~="inset-0"][class*="z-"]:not([aria-hidden="true"]):not([aria-hidden="true"] *)),
+body:has(.fixed.inset-0 form) {
+  overflow: clip;
+}
 
 /* At phone widths, multi-column data-entry grids become one readable column.
    This is intentionally scoped to forms: media galleries and navigation grids

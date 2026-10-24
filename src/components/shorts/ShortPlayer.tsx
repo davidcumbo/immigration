@@ -820,6 +820,8 @@ export function ShortPlayer({
         <button
           type="button"
           onClick={togglePlay}
+          // The centre is the video too: two quick taps here like the Short (ShortCard).
+          data-double-tap
           aria-label={paused ? 'Reproduzir' : 'Pausar'}
           className="absolute left-1/2 top-1/2 flex h-24 w-24 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
         >

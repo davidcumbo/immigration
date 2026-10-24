@@ -278,6 +278,39 @@ export async function fetchPageShorts(businessPageId: string, limit: number, bef
   return (data ?? []) as unknown as ShortFeedItem[];
 }
 
+/** A Short someone reposted, as their profile's Reposts tab draws it (2026-10-24). */
+export interface RepostedShort {
+  repostedAt: string;
+  short: {
+    id: string;
+    caption: string | null;
+    poster_path: string | null;
+    video_path: string | null;
+    duration_seconds: number | null;
+    views_count: number;
+    likes_count: number;
+  };
+}
+
+/**
+ * The Shorts a person reposted, newest repost first. RLS on shorts answers only what the reader
+ * may see, so a Short since hidden or removed embeds null and is dropped.
+ */
+export async function fetchRepostedShorts(userId: string, limit = 30): Promise<RepostedShort[]> {
+  const { data, error } = await supabase
+    .from('short_reposts')
+    .select('created_at, short:shorts(id, caption, poster_path, video_path, duration_seconds, views_count, likes_count)')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  const reposted: RepostedShort[] = [];
+  for (const row of data ?? []) {
+    if (row.short) reposted.push({ repostedAt: row.created_at, short: row.short });
+  }
+  return reposted;
+}
+
 export async function fetchShortById(shortId: string): Promise<ShortFeedItem | null> {
   // Stays on the direct RPC on purpose (2026-10-09). An edge route was written and withdrawn the
   // same day: `shorts_get_one` is one primary-key lookup (9.6 ms) and the edge version was 1 → 1

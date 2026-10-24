@@ -34,6 +34,7 @@ import { queueToggleWrite } from '../../lib/shortsToggleWrites';
 import { usePathsConfigState, useShortHub } from '../../hooks/usePaths';
 import { recordPathSignal } from '../../lib/paths/signals';
 import { cn } from '../../lib/utils';
+import { useDoubleTap } from '../../lib/doubleTap';
 
 interface ShortCardProps {
   short: ShortFeedItem;
@@ -86,6 +87,9 @@ interface ShortCardProps {
  * late pushed every button above it 52 px up, under a thumb already on its way to one of them
  * (measured on a fresh load: the tap meant for "Gostar" landed on the sound toggle).
  */
+/** How long the name and caption stay over a Short before they clear (2026-10-24: 1 s → 4 s). */
+export const CAPTION_VISIBLE_MS = 4000;
+
 function RailButton({
   label, active, onClick, children, count, placeholder = false,
 }: {
@@ -178,9 +182,10 @@ export function ShortCard({
 
   // --- Name + caption auto-hide -----------------------------------------------------
   /**
-   * The name and caption clear themselves a second after this card becomes the one being
-   * watched, so nothing sits over the video while it plays, and any touch brings them
-   * back for another second. Only this block fades; the rail, the comment bar and the
+   * The name and caption clear themselves CAPTION_VISIBLE_MS after this card becomes the one
+   * being watched — a few seconds, enough to read who it is and what it says (the owner,
+   * 2026-10-24: "deve demorar um pouco") — so nothing sits over the video while it plays, and
+   * any touch brings them back for as long again. Only this block fades; the rail, the comment bar and the
    * video's own tap-to-pause are untouched.
    *
    * An expanded caption stays put: someone who tapped "mais" is reading it, and pulling
@@ -196,7 +201,7 @@ export function ShortCard({
     if (captionTimerRef.current) window.clearTimeout(captionTimerRef.current);
     // An expanded caption is being read: a tap elsewhere on the card must not start its hide.
     if (expandedRef.current) return;
-    captionTimerRef.current = window.setTimeout(() => setCaptionVisible(false), 1000);
+    captionTimerRef.current = window.setTimeout(() => setCaptionVisible(false), CAPTION_VISIBLE_MS);
   }, []);
 
   useEffect(() => {
@@ -207,7 +212,7 @@ export function ShortCard({
       setCaptionVisible(true);
       return;
     }
-    captionTimerRef.current = window.setTimeout(() => setCaptionVisible(false), 1000);
+    captionTimerRef.current = window.setTimeout(() => setCaptionVisible(false), CAPTION_VISIBLE_MS);
     return () => {
       if (captionTimerRef.current) window.clearTimeout(captionTimerRef.current);
     };
@@ -539,6 +544,18 @@ export function ShortCard({
     });
   }, [requireAuth, short, onCountsChange, addToast]);
 
+  // A double tap on the Short likes, as on Instagram: it never takes the like away, and on a Short
+  // already liked it only stamps again.
+  const [stampReplays, setStampReplays] = useState(0);
+  const likeByDoubleTap = useDoubleTap(useCallback(() => {
+    if (short.viewer_liked) setStampReplays((count) => count + 1);
+    else onLike();
+  }, [short.viewer_liked, onLike]));
+  const onCardClick = useCallback((event: React.MouseEvent) => {
+    revealCaption();
+    likeByDoubleTap(event);
+  }, [revealCaption, likeByDoubleTap]);
+
   const onRepost = useCallback(() => {
     if (!requireAuth()) return;
     const before = !!short.viewer_reposted;
@@ -645,7 +662,8 @@ export function ShortCard({
     <section
       className="relative h-full w-full snap-start snap-always overflow-hidden bg-black [-webkit-tap-highlight-color:transparent]"
       aria-roledescription="Short"
-      // Any tap anywhere on the card brings the name and caption back for another second.
+      // Any tap anywhere on the card brings the name and caption back for a few seconds, and two
+      // quick ones like it (lib/doubleTap.ts).
       // On the CLICK, not on the finger going down: the caption holds a link, and when a
       // link becomes visible during a touch iOS WebKit treats that touch as a hover and
       // sends no click at all — the first tap on any button after a second of watching
@@ -654,7 +672,7 @@ export function ShortCard({
       // send a click for a tap on the bare video inside ShortViewerModal, which is portalled
       // to <body> where React's own listeners do not count for WebKit. No preventDefault or
       // stopPropagation: this only observes the tap, it never takes it.
-      onClick={revealCaption}
+      onClick={onCardClick}
       aria-label={short.caption || `Short de ${short.page_name ?? 'uma página'}`}
       // touch-action:pan-y so the browser's native vertical scroll-snap keeps working;
       // the pointer handler below only tracks horizontal intent. Without this, a firm
@@ -666,7 +684,7 @@ export function ShortCard({
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
     >
-      <ApprovedStamp active={short.viewer_liked} label={t('likeApproved') || 'APROVADO!'} />
+      <ApprovedStamp active={short.viewer_liked} label={t('likeApproved') || 'APROVADO!'} replays={stampReplays} />
       <ShortPlayer
         short={short}
         token={token}

@@ -43,6 +43,10 @@ import { CoinAmount } from '../components/CoinAmount';
 import { useBooking } from '../lib/BookingContext';
 import { BusinessServices } from '../components/booking/BusinessServices';
 import { BusinessShortsTab } from '../components/shorts/BusinessShortsTab';
+import { ShortTile, useShortPosterTokens } from '../components/shorts/ShortTile';
+import { ShortViewerModal } from '../components/shorts/ShortViewerModal';
+import { fetchRepostedShorts, type RepostedShort } from '../lib/shortsClient';
+import { newestFirst, type ProfileGridTile } from '../lib/profileGrid';
 import { InteractiveMenu } from '../components/InteractiveMenu';
 import { interactiveMenuQueryOptions } from '../lib/interactiveMenuQuery';
 import { SpecialistReviews } from '../components/specialist/SpecialistReviews';
@@ -56,6 +60,9 @@ import {
 } from '../lib/specialistProfile';
 import { parseViewedSpecialist } from '../lib/specialistWire';
 import { hasSpecialistIdentity } from '../lib/specialistRegistration';
+
+/** A reposted Short opens on its own in the viewer: there is no page of further Shorts to swipe on to. */
+const noFurtherShorts = () => Promise.resolve([]);
 
 /** Each tab's circle: its symbol, and its name as a translation key with the Portuguese it stands for. */
 const PROFILE_TAB_VIEW: Record<ProfileTabId, { icon: LucideIcon; label: string; fallback: string; phoneOnly?: boolean }> = {
@@ -531,6 +538,17 @@ export function ProfilePage() {
     enabled: !!effectiveId && !!sessionUser && shownTab === 'reposts',
     staleTime: 1000 * 60 * 5,
   });
+
+  // The Shorts this profile reposted (2026-10-24): read when the tab opens, beside the posts.
+  const { data: repostedShorts = [], isLoading: loadingRepostedShorts } = useQuery({
+    queryKey: queryKeys.profiles.repostedShorts(effectiveId || ''),
+    queryFn: () => fetchRepostedShorts(effectiveId as string),
+    enabled: !!effectiveId && !!sessionUser && shownTab === 'reposts',
+    staleTime: 1000 * 60,
+  });
+  const repostedShortItems = useMemo(() => repostedShorts.map((reposted) => reposted.short), [repostedShorts]);
+  const repostedShortTokens = useShortPosterTokens(repostedShortItems);
+  const [openRepostedShort, setOpenRepostedShort] = useState<string | null>(null);
 
   const [olderReposts, setOlderReposts] = useState<any[]>([]);
   const [olderRepostsDone, setOlderRepostsDone] = useState(false);
@@ -1242,51 +1260,62 @@ export function ProfilePage() {
     </>
   );
 
+  const PROFILE_GRID_CLASS = 'grid grid-cols-3 gap-[2px] bg-background sm:gap-1';
   const renderProfilePostGrid = (posts: any[]) => (
-    <div className="grid grid-cols-3 gap-[2px] bg-background sm:gap-1">
-      {posts.map((post: any) => {
-        // Best-effort synchronous lookup (no hook — this is a plain map callback, not
-        // a component): resolves instantly if the Canvas catalog is already warm from
-        // elsewhere in this session, otherwise this tile falls back to the plain-text
-        // treatment below until a full visit re-renders it with the photo.
-        const cachedCanvasEntry = post.backgroundId ? getCachedCanvasEntry(post.backgroundId) : null;
-        const coverImage = post.image || post.cover_image || (cachedCanvasEntry ? resolveCanvasUrl(cachedCanvasEntry, 'thumb') : '');
-        const plainText = String(post.poll?.question || post.title || post.content || 'Publicação')
-          .replace(/<[^>]*>/g, ' ')
-          .replace(/\s+/g, ' ')
-          .trim();
-
-        return (
-          <Link
-            key={post.id}
-            to={`/post/${post.id}`}
-            aria-label={plainText || 'Abrir publicação'}
-            className="group relative aspect-square min-w-0 overflow-hidden bg-surface-2 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-accent"
-          >
-            {coverImage ? (
-              <img src={coverImage} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" loading="lazy" referrerPolicy="no-referrer" />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center p-3 text-center">
-                <span className="line-clamp-5 text-[11px] font-bold leading-relaxed text-foreground sm:text-sm">
-                  {plainText || 'Publicação'}
-                </span>
-              </div>
-            )}
-
-            {(post.youtube_url || post.poll || (post.slides?.length || 0) > 1) && (
-              <span className="absolute right-2 top-2 rounded-sm bg-black/70 p-1.5 text-white">
-                {post.youtube_url ? <Video size={14} /> : post.poll ? <BarChart3 size={14} /> : <Grid size={14} />}
-              </span>
-            )}
-
-            <span className="absolute inset-x-0 bottom-0 translate-y-full bg-black/80 px-3 py-2 text-xs font-bold text-white transition-transform duration-200 group-hover:translate-y-0 group-focus:translate-y-0">
-              <span className="line-clamp-1">{plainText || 'Publicação'}</span>
-            </span>
-          </Link>
-        );
-      })}
+    <div className={PROFILE_GRID_CLASS}>{posts.map(renderProfilePostTile)}</div>
+  );
+  // The Reposts tab: reposted posts and reposted Shorts together, newest repost first.
+  const renderRepostsGrid = () => (
+    <div className={PROFILE_GRID_CLASS}>
+      {newestFirst<ProfileGridTile<any, RepostedShort['short']>>(
+        (userReposts ?? []).map((post: any) => ({ kind: 'post' as const, id: post.id as string, at: post.repostedAt as string, post })),
+        repostedShorts.map((reposted) => ({ kind: 'short' as const, id: reposted.short.id, at: reposted.repostedAt, short: reposted.short })),
+      ).map((tile) => (tile.kind === 'post'
+        ? renderProfilePostTile(tile.post)
+        : <ShortTile key={`short-${tile.id}`} item={tile.short} token={repostedShortTokens[tile.id]} onOpen={() => setOpenRepostedShort(tile.id)} />))}
     </div>
   );
+  function renderProfilePostTile(post: any) {
+    // Best-effort synchronous lookup (no hook — this is a plain function, not
+    // a component): resolves instantly if the Canvas catalog is already warm from
+    // elsewhere in this session, otherwise this tile falls back to the plain-text
+    // treatment below until a full visit re-renders it with the photo.
+    const cachedCanvasEntry = post.backgroundId ? getCachedCanvasEntry(post.backgroundId) : null;
+    const coverImage = post.image || post.cover_image || (cachedCanvasEntry ? resolveCanvasUrl(cachedCanvasEntry, 'thumb') : '');
+    const plainText = String(post.poll?.question || post.title || post.content || 'Publicação')
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    return (
+      <Link
+        key={post.id}
+        to={`/post/${post.id}`}
+        aria-label={plainText || 'Abrir publicação'}
+        className="group relative aspect-square min-w-0 overflow-hidden bg-surface-2 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-accent"
+      >
+        {coverImage ? (
+          <img src={coverImage} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" loading="lazy" referrerPolicy="no-referrer" />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center p-3 text-center">
+            <span className="line-clamp-5 text-[11px] font-bold leading-relaxed text-foreground sm:text-sm">
+              {plainText || 'Publicação'}
+            </span>
+          </div>
+        )}
+
+        {(post.youtube_url || post.poll || (post.slides?.length || 0) > 1) && (
+          <span className="absolute right-2 top-2 rounded-sm bg-black/70 p-1.5 text-white">
+            {post.youtube_url ? <Video size={14} /> : post.poll ? <BarChart3 size={14} /> : <Grid size={14} />}
+          </span>
+        )}
+
+        <span className="absolute inset-x-0 bottom-0 translate-y-full bg-black/80 px-3 py-2 text-xs font-bold text-white transition-transform duration-200 group-hover:translate-y-0 group-focus:translate-y-0">
+          <span className="line-clamp-1">{plainText || 'Publicação'}</span>
+        </span>
+      </Link>
+    );
+  }
 
   // Sidebar cards. Rendered in the desktop-only <aside> and — below lg, where that aside
   // never renders — inside the "Sobre" tab, so nothing is lost on mobile.
@@ -1690,10 +1719,10 @@ export function ProfilePage() {
                 )}
                 {shownTab === 'reposts' && (
                   <div className="space-y-6">
-                    {!sessionUser ? signInBlock : loadingReposts ? (
+                    {!sessionUser ? signInBlock : loadingReposts || loadingRepostedShorts ? (
                       <PostGridSkeleton />
-                    ) : userReposts && userReposts.length > 0 ? (
-                      renderProfilePostGrid(userReposts)
+                    ) : (userReposts?.length ?? 0) + repostedShorts.length > 0 ? (
+                      renderRepostsGrid()
                     ) : (
                       <div className="flex min-h-64 flex-col items-center justify-center border-b border-border px-6 text-center">
                         <span className="mb-4 flex h-16 w-16 items-center justify-center rounded-full border border-border text-foreground">
@@ -1872,6 +1901,16 @@ export function ProfilePage() {
         </div>
       </div>
 
+      {openRepostedShort && (
+        <ShortViewerModal
+          shortId={openRepostedShort}
+          surface="direct"
+          loadPage={noFurtherShorts}
+          resetKey={`reposted-${openRepostedShort}`}
+          initialToken={repostedShortTokens[openRepostedShort]}
+          onClose={() => setOpenRepostedShort(null)}
+        />
+      )}
       {showCreatePost && (
         <CreatePostModal
           session={session}

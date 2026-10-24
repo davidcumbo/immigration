@@ -25,6 +25,7 @@ import { useToast } from '../lib/ToastContext';
 import { useToggleRepost, useToggleSave, useToggleStamp } from '../lib/feedInteractionMutations';
 import { dismissSavePrompt, promptSaveToCollection } from '../lib/savePrompt';
 import { describeSocialError } from '../lib/socialApi';
+import { useDoubleTap } from '../lib/doubleTap';
 import { CommentSection } from './CommentSection';
 import { ShareMenu } from './ShareMenu';
 import { PostCarousel } from './PostCarousel';
@@ -138,6 +139,7 @@ const PostCardImpl: React.FC<{
   const [isDeleting, setIsDeleting] = useState(false);
   const [isDeleted, setIsDeleted] = useState(false);
   const [isStamped, setIsStamped] = useState(post.isStamped || false);
+  const [stampReplays, setStampReplays] = useState(0);
   const [stampsCount, setStampsCount] = useState(post.likes || 0);
   const [isReposted, setIsReposted] = useState(post.isReposted || false);
   const [repostsCount, setRepostsCount] = useState(post.reposts || 0);
@@ -602,6 +604,13 @@ const PostCardImpl: React.FC<{
     }
   };
 
+  // A double tap on the media likes, as on Instagram: it never takes the like away, and on a post
+  // already liked it only stamps again.
+  const likeByDoubleTap = useDoubleTap(() => {
+    if (isStamped) setStampReplays((count) => count + 1);
+    else void handleStamp();
+  });
+
   const handleRepost = async () => {
     if (!session) {
       navigate('/auth');
@@ -843,7 +852,7 @@ const PostCardImpl: React.FC<{
 
       {!watch && (
       <div className="ui-card ui-card--flush aspect-[4/5] flex flex-col relative">
-      <ApprovedStamp active={isStamped} label={t('likeApproved') || 'APROVADO!'} />
+      <ApprovedStamp active={isStamped} label={t('likeApproved') || 'APROVADO!'} replays={stampReplays} />
       {/* The card's own heading block: the moderation notice and the post's title share
           one 14px inset (the card owns its padding once) instead of each guessing its own
           — the title used to sit flush against the card's top edge. */}
@@ -880,7 +889,7 @@ const PostCardImpl: React.FC<{
       )}
 
       {/* Media Content */}
-      <div className="relative flex-1 min-h-0 overflow-hidden">
+      <div className="relative flex-1 min-h-0 overflow-hidden" onClick={likeByDoubleTap}>
         {youtubeId ? (
           <div
             onClick={() => setShowVideoModal(true)}

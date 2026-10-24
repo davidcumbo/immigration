@@ -30,6 +30,10 @@ describe('platform responsive form contract', () => {
     expect(css).toContain('html:has([class~="fixed"][class~="inset-0"][class*="z-"]:not([aria-hidden="true"]):not([aria-hidden="true"] *))');
     expect(css).toContain('body:has(.fixed.inset-0 form)');
     expect(css).toContain('overscroll-behavior: none');
+    // A locked <body> clips, never hides: `hidden` made it a scroll box, and every sticky bar
+    // re-anchored to it and jumped out of sight (the Home bar, 2026-10-24). <html> still hides.
+    const bodyRule = css.slice(css.indexOf('body[data-scroll-locked],\nbody:has([aria-modal'));
+    expect(bodyRule.slice(0, bodyRule.indexOf('}'))).toContain('overflow: clip;');
     // Never on role="dialog" alone (a non-modal dock froze every page), never via `no-nav`.
     expect(css).not.toMatch(/:has\(\[role="dialog"\]\)/);
     expect(css).not.toMatch(/body\.no-nav\s*\{[^}]*overflow/);

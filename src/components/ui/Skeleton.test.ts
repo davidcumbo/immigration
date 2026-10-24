@@ -69,7 +69,8 @@ describe('static card shell architecture', () => {
   // (the page used to show two feed cards).
   it('loads the profile’s posts in the grid they are drawn in', () => {
     const page = readSource('src/pages/ProfilePage.tsx');
-    expect(page.match(/loading(Posts|Reposts) \? \(\s*<PostGridSkeleton \/>/g)).toHaveLength(2);
+    // Reposts also waits for the reposted Shorts it shows beside the posts.
+    expect(page.match(/loading(Posts|Reposts( \|\| loadingRepostedShorts)?) \? \(\s*<PostGridSkeleton \/>/g)).toHaveLength(2);
     expect(page).not.toContain('<PostSkeleton');
     expect(page).toContain('return <ProfilePageSkeleton />;');
   });

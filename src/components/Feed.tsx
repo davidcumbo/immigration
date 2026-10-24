@@ -660,6 +660,9 @@ export function Feed() {
                   exit={{ opacity: 0 }}
                   transition={{ duration: reduceMotion ? 0 : motionDurations.fast }}
                   onClick={() => setIsCreateMenuOpen(false)}
+                  // A tap-catcher, not a modal: hidden from assistive tech, and so it never locks
+                  // the page under the stuck bar (index.css's lock skips aria-hidden layers).
+                  aria-hidden="true"
                   className="fixed inset-0 z-[15]"
                 />
               )}

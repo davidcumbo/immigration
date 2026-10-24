@@ -4,7 +4,7 @@ import { VerifiedBadge } from '../VerifiedBadge';
 import './approvedStamp.css';
 
 /** How long the stamp stays: its animation's duration, and the timer that removes it. */
-export const APPROVED_STAMP_MS = 1300;
+export const APPROVED_STAMP_MS = 2600;
 
 /** The house whose stamp it is, and who signs it (the owner, 2026-10-24) — names, never translated. */
 const STAMP_HOUSE = 'HIMMIH TRIP';
@@ -16,14 +16,15 @@ const STAMP_SIGNATURE = 'Panfilo Puabo Cumbo';
  * Puabo Cumbo", "como um carimbo real com tinta real e bordas reais", "tintura ultra realista"):
  * a compact rubber stamp comes down on the middle of the media, holds, and fades. Only for the
  * viewer's own tap (useActivationPlays); a timer takes it away, so it leaves where motion is
- * reduced too. Its parent must be positioned; it never takes a tap.
+ * reduced too. Its parent must be positioned; it never takes a tap. `replays` counts double taps
+ * on something already liked: each one stamps again, as Instagram's heart does.
  *
  * The ink is an SVG filter on a still inner layer — rubber edges that wander, a fine grain where
  * the ink did not take, and blotches of heavier and lighter pressure — so it is painted once and
  * only the outer layer moves.
  */
-export function ApprovedStamp({ active, label }: { active: boolean; label: string }) {
-  const plays = useActivationPlays(active);
+export function ApprovedStamp({ active, label, replays = 0 }: { active: boolean; label: string; replays?: number }) {
+  const plays = useActivationPlays(active) + replays;
   const [shown, setShown] = useState(0);
   const ink = `approved-stamp-ink-${useId().replace(/:/g, '')}`;
   useEffect(() => {
@@ -51,8 +52,9 @@ export function ApprovedStamp({ active, label }: { active: boolean; label: strin
         <span className="approved-stamp-ink" style={{ filter: `url(#${ink})` }}>
           <span className="approved-stamp-house">{STAMP_HOUSE}</span>
           <span className="approved-stamp-word"><VerifiedBadge size="1.1em" />{label}</span>
-          <span className="approved-stamp-signature">{STAMP_SIGNATURE}</span>
         </span>
+        {/* Signed in pen over the stamp, so crisp — not in the stamp's worn ink. */}
+        <span className="approved-stamp-signature">{STAMP_SIGNATURE}</span>
       </span>
     </span>
   );
