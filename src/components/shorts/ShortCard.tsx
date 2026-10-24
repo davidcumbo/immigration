@@ -684,7 +684,7 @@ export function ShortCard({
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
     >
-      <ApprovedStamp active={short.viewer_liked} label={t('likeApproved') || 'APROVADO!'} replays={stampReplays} />
+      <ApprovedStamp active={short.viewer_liked} replays={stampReplays} />
       <ShortPlayer
         short={short}
         token={token}
@@ -867,7 +867,7 @@ export function ShortCard({
         </div>
 
         {caption && (
-          <p className="mt-1.5 max-w-xl whitespace-pre-wrap text-sm font-semibold leading-[1.35] text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
+          <p className="mt-1.5 max-w-xl whitespace-pre-wrap text-sm font-normal leading-[1.35] text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
             {/*
               Rendered as TEXT, never as HTML. The platform's global text trigger already
               strips control characters at write time; this is the second half of that

@@ -50,8 +50,6 @@
   --contact-toolbar-pad: 10px;
   /* One circle of the row of circles at rest. */
   --contact-row-size: clamp(48px, 13.6vw, 56px);
-  /* The page's own colour, which the cartaz's sides fade into on a computer. */
-  --contact-poster-edge: #000000;
   /* While the page scrolls the row docks ON the toolbar's line, centred on its controls (the
      owner, 2026-10-24) — shrunk to their size there by ContactProfileTabs. */
   --contact-tabs-top: calc(var(--contact-toolbar-top) + var(--contact-toolbar-pad) + (var(--contact-control) - var(--contact-row-size)) / 2);
@@ -72,7 +70,6 @@
   text-rendering: optimizeLegibility;
 }
 :root[data-theme="light"] .contact-profile-page {
-  --contact-poster-edge: #ffffff;
   background: #ffffff;
 }
 .contact-profile-page::before {
@@ -136,21 +133,6 @@
     rgba(0, 0, 0, 0.12) 66%,
     transparent 72%
   );
-}
-/* On a computer the cartaz is the middle column's width, and its sides ended in a hard line on
-   the page (the owner, 2026-10-24): each side fades into the page's own colour — black, or white
-   in daylight — and stops 8px short of Back and "…", which sit a gutter in from the edge. */
-@media (min-width: 1024px) {
-  .contact-profile-poster::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    pointer-events: none;
-    background:
-      linear-gradient(to right, var(--contact-poster-edge), transparent calc(var(--contact-gutter) - 8px)),
-      linear-gradient(to left, var(--contact-poster-edge), transparent calc(var(--contact-gutter) - 8px));
-  }
 }
 .contact-profile-header--poster .contact-profile-identity h1 {
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.42);

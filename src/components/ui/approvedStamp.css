@@ -7,7 +7,10 @@
 .approved-stamp-layer {
   position: absolute;
   inset: 0;
-  z-index: 6;
+  /* Over everything on the post, Short or story — text, caption, rail, slide dots (the owner,
+     2026-10-24: "por cima do texto, por sobre tudo") — and under a Short's menus and sheets (40).
+     The post card isolates, so it never paints over the page's bars. */
+  z-index: 35;
   display: flex;
   align-items: center;
   justify-content: center;

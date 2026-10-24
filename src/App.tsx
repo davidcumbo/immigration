@@ -80,6 +80,7 @@ const MyReservationsPage = lazy(() => import('./pages/MyReservationsPage').then(
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage').then(m => ({ default: m.NotificationsPage })));
 const SavedPage = lazy(() => import('./pages/SavedPage').then(m => ({ default: m.SavedPage })));
 const SavedCollectionPage = lazy(() => import('./pages/SavedCollectionPage').then(m => ({ default: m.SavedCollectionPage })));
+const WelcomeStamp = lazy(() => import('./components/WelcomeStamp').then(m => ({ default: m.WelcomeStamp })));
 const SaveToCollectionHost = lazy(() => import('./components/saved/SaveToCollectionHost').then(m => ({ default: m.SaveToCollectionHost })));
 const AccommodationsPage = lazy(() => import('./pages/AccommodationsPage').then(m => ({ default: m.AccommodationsPage })));
 const EducationPage = lazy(() => import('./pages/EducationPage').then(m => ({ default: m.EducationPage })));
@@ -136,6 +137,7 @@ import { InstallPromptProvider } from './lib/InstallPromptContext';
 import { InstallPromptSheet } from './components/InstallPromptSheet';
 import { RoutePerformanceProbe } from './lib/performance/RoutePerformanceProbe';
 import { DesktopMessagesDock } from './components/DesktopMessagesDock';
+import { isFirstSignIn } from './lib/welcomeStamp';
 
 const BookingModal = lazy(() => import('./components/BookingModal').then(m => ({ default: m.BookingModal })));
 
@@ -613,6 +615,9 @@ function AppContent() {
             </RouteErrorBoundary>
           </Layout>
         <BookingModalSlot />
+        {/* A new member's welcome: the APPROVED! stamp once, on the account's first sign-in —
+            email or Google — after any gate above (lib/welcomeStamp.ts). */}
+        {session?.user && isFirstSignIn(session.user, Date.now()) && <Suspense fallback={null}><WelcomeStamp userId={session.user.id} /></Suspense>}
         {/* "Guardado · Guardar na coleção" after any save, and the sheet it opens. */}
         {session && <Suspense fallback={null}><SaveToCollectionHost /></Suspense>}
         {/* Shorts and stories being published in the background — on every screen, until they finish. */}

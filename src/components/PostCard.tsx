@@ -851,8 +851,8 @@ const PostCardImpl: React.FC<{
         )}
 
       {!watch && (
-      <div className="ui-card ui-card--flush aspect-[4/5] flex flex-col relative">
-      <ApprovedStamp active={isStamped} label={t('likeApproved') || 'APROVADO!'} replays={stampReplays} />
+      <div className="ui-card ui-card--flush aspect-[4/5] flex flex-col relative isolate">
+      <ApprovedStamp active={isStamped} replays={stampReplays} />
       {/* The card's own heading block: the moderation notice and the post's title share
           one 14px inset (the card owns its padding once) instead of each guessing its own
           — the title used to sit flush against the card's top edge. */}

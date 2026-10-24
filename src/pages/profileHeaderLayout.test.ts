@@ -253,15 +253,14 @@ describe('contact profile header', () => {
     expect(css).toContain('.contact-profile-sidebar {');
   });
 
-  // On a computer the cartaz is the middle column's width (the owner, 2026-10-24): its sides fade
-  // into the page's colour — black, or white in daylight — and stop 8px short of Back and "…".
-  it('fades the cartaz\'s sides into the page on a computer, short of the toolbar\'s controls', () => {
+  // The cartaz's sides end clean (the owner, 2026-10-24: "remova o gradiente que está nas laterais
+  // do container do perfil"): no side fade on any width; only the bottom shade that keeps the name
+  // legible stays.
+  it('draws no gradient on the sides of the profile', () => {
     const css = readSource('src/components/contactProfile.css');
-    const rule = css.slice(css.indexOf('@media (min-width: 1024px) {\n  .contact-profile-poster::before {'));
-    expect(rule).toContain('linear-gradient(to right, var(--contact-poster-edge), transparent calc(var(--contact-gutter) - 8px))');
-    expect(rule).toContain('linear-gradient(to left, var(--contact-poster-edge), transparent calc(var(--contact-gutter) - 8px))');
-    expect(css).toContain('--contact-poster-edge: #000000;');
-    expect(css).toMatch(/:root\[data-theme="light"\] \.contact-profile-page \{\s*--contact-poster-edge: #ffffff;/);
+    expect(css).not.toContain('.contact-profile-poster::before');
+    expect(css).not.toMatch(/linear-gradient\(\s*to (left|right)/);
+    expect(css).toContain('.contact-profile-poster::after {');
   });
 
   // One profile page for a member and a specialist alike (the owner, 2026-10-22): the specialist's

@@ -419,6 +419,15 @@ describe('Short card caption: never changes under a finger', () => {
     .find((node) => node.textContent === 'Visto Fácil')!
     .closest('div.absolute')!;
 
+  it('draws the name bold and the description in regular weight, as Instagram does', async () => {
+    await render({ overrides: { caption: 'Como tirar o visto' } });
+    const name = [...host.querySelectorAll('a[href="/profile/author"] span')].find((node) => node.textContent === 'Visto Fácil')!;
+    expect(name.className).toContain('font-bold');
+    const description = [...host.querySelectorAll('p')].find((node) => node.textContent === 'Como tirar o visto')!;
+    expect(description.className).toContain('font-normal');
+    expect(description.className).not.toMatch(/font-(semibold|bold|black)/);
+  });
+
   it('comes back on the click, not on the finger going down, and appears without a fade', async () => {
     vi.useFakeTimers();
     await render();

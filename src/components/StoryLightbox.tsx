@@ -1117,7 +1117,7 @@ export function StoryLightbox({
                   {/* The FACE: what the cube rotates (see applyCube). Everything the slide
                       shows lives inside it, so photo, header and caption turn as one. */}
                   <div className="absolute inset-0 will-change-transform [backface-visibility:hidden]">
-                    <ApprovedStamp active={!!reacted[s.id]} label={t('likeApproved') || 'APROVADO!'} />
+                    <ApprovedStamp active={!!reacted[s.id]} />
                     {slideIsText ? (
                       <StoryText text={s.description} backgroundId={s.background_id} />
                     ) : slideIsPoll && slidePollId ? (

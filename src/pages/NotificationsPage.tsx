@@ -12,6 +12,7 @@ import { supabase } from '../lib/supabase';
 import { cn } from '../lib/utils';
 import { queryKeys } from '../lib/queryKeys';
 import { useReconnectEffect } from '../lib/networkStatus';
+import { formatNotificationTime } from '../lib/notificationTime';
 import { patchSessionPulse, useSessionPulse } from '../lib/sessionPulse';
 import {
   NOTIFICATIONS_PAGE_SIZE,
@@ -251,7 +252,7 @@ export function NotificationsPage() {
 function NotificationRowSkeleton() {
   return <div className="flex min-h-24 gap-3 py-4 sm:gap-4">
     <Skeleton className="size-12 shrink-0 rounded-full sm:size-14" />
-    <div className="min-w-0 flex-1 space-y-2 self-center pr-12">
+    <div className="min-w-0 flex-1 space-y-2 self-center pr-7 sm:pr-0">
       <Skeleton className="h-4 w-4/5" />
       <Skeleton className="h-4 w-3/5" />
       <Skeleton className="h-3.5 w-12" />
@@ -274,14 +275,14 @@ function NotificationsSkeleton() {
 function NotificationRow({ notification, locale, removeLabel, onOpen, onDelete }: { notification: Notification; locale: string; removeLabel: string; onOpen: () => void; onDelete: () => void }) {
   const type = typeof notification.type === 'string' ? notification.type : '';
   const Icon = type.includes('document') ? FileText : type.includes('reminder') ? Clock : type.includes('rejected') ? AlertCircle : type.includes('cancelled') || type.includes('expired') ? CalendarX : type === 'scheduling_setup' ? CalendarClock : type.includes('confirmed') || type.includes('approved') ? CheckCircle : type.includes('booking') || type.includes('appointment') ? CalendarCheck : type.includes('companion') ? UserPlus : Bell;
-  const createdAt = new Date(notification.created_at);
-  const hasValidDate = !Number.isNaN(createdAt.getTime());
-  const time = hasValidDate
-    ? new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(createdAt)
-    : '';
+  const time = formatNotificationTime(notification.created_at, locale);
   return <motion.article layout exit={{ opacity: 0, x: 20 }} className={cn('group relative flex min-h-24 gap-3 py-4 sm:gap-4', notification.link_path && 'cursor-pointer')} onClick={onOpen}>
-    <div className={cn('relative grid size-12 shrink-0 place-items-center rounded-full border border-border bg-surface-2 text-foreground sm:size-14', !notification.is_read && 'border-accent/50')}><Icon size={24} strokeWidth={1.8} />{!notification.is_read && <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full border-2 border-background bg-accent" />}</div>
-    <div className="min-w-0 flex-1 self-center pr-12"><p className="mb-1 text-[15px] leading-snug text-foreground sm:text-base">{notification.title && <strong className="font-bold">{notification.title}. </strong>}<span className="text-muted-foreground">{notification.content || ''}</span></p>{hasValidDate && <time className="text-sm font-medium text-muted-foreground" dateTime={notification.created_at}>{time}</time>}</div>
-    <div className="absolute right-0 top-1/2 flex -translate-y-1/2 items-center"><button type="button" aria-label={removeLabel} onClick={event => { event.stopPropagation(); onDelete(); }} className="grid size-9 place-items-center rounded-full text-muted-foreground opacity-70 transition-all hover:bg-surface-2 hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100"><Trash2 size={17} /></button>{notification.link_path && <ChevronRight size={18} className="text-muted-foreground sm:hidden" />}</div>
+    {/* The delete button sits under the avatar (the owner, 2026-10-24). */}
+    <div className="flex shrink-0 flex-col items-center gap-1">
+      <div className={cn('relative grid size-12 place-items-center rounded-full border border-border bg-surface-2 text-foreground sm:size-14', !notification.is_read && 'border-accent/50')}><Icon size={24} strokeWidth={1.8} />{!notification.is_read && <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full border-2 border-background bg-accent" />}</div>
+      <button type="button" aria-label={removeLabel} onClick={event => { event.stopPropagation(); onDelete(); }} className="grid size-9 place-items-center rounded-full text-muted-foreground opacity-70 transition-all hover:bg-surface-2 hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"><Trash2 size={17} /></button>
+    </div>
+    <div className={cn('min-w-0 flex-1 self-center', notification.link_path && 'pr-7 sm:pr-0')}><p className="mb-1 text-[15px] leading-snug text-foreground sm:text-base">{notification.title && <strong className="font-bold">{notification.title}. </strong>}<span className="text-muted-foreground">{notification.content || ''}</span></p>{time && <time className="text-sm font-medium text-muted-foreground" dateTime={notification.created_at}>{time}</time>}</div>
+    {notification.link_path && <ChevronRight size={18} className="absolute right-0 top-1/2 -translate-y-1/2 text-muted-foreground sm:hidden" />}
   </motion.article>;
 }

@@ -5398,9 +5398,7 @@ const en: Record<string, string> = {
   // A specialist's seal before the verification is approved (the owner, 2026-10-24).
   "notVerifiedYet": "Not verified yet",
   "accompanyThanks": "Thank you for following me!",
-  "accompanyFarewell": "Come back whenever you like!",
-  // A like stamps the post, Short or story (the owner, 2026-10-24).
-  "likeApproved": "APPROVED!"
+  "accompanyFarewell": "Come back whenever you like!"
 };
 
 export default en;

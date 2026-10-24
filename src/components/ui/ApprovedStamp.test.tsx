@@ -21,7 +21,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const draw = (active: boolean, replays = 0) => act(() => root.render(<ApprovedStamp active={active} label="APROVADO!" replays={replays} />));
+const draw = (active: boolean, replays = 0) => act(() => root.render(<ApprovedStamp active={active} replays={replays} />));
 const stamp = () => host.querySelector<HTMLElement>('.approved-stamp');
 
 describe('ApprovedStamp — a like stamps the post, Short or story', () => {
@@ -30,7 +30,8 @@ describe('ApprovedStamp — a like stamps the post, Short or story', () => {
     expect(stamp()).toBeNull();
     draw(true);
     // The house, the word, and the small signature (the owner, 2026-10-24).
-    expect(stamp()!.textContent).toBe('HIMMIH TRIPAPROVADO!Panfilo Puabo Cumbo');
+    // In English, whatever the reader's language (the owner, 2026-10-24).
+    expect(stamp()!.textContent).toBe('HIMMIH TRIPAPPROVED!Panfilo Puabo Cumbo');
     expect(host.querySelector('.approved-stamp-signature')!.textContent).toBe('Panfilo Puabo Cumbo');
     expect(stamp()!.style.animationDuration).toBe(APPROVED_STAMP_MS + 'ms');
     expect(host.querySelector('.approved-stamp-layer')!.getAttribute('aria-hidden')).toBe('true');
@@ -67,10 +68,13 @@ describe('ApprovedStamp — a like stamps the post, Short or story', () => {
     expect(readSource('src/components/ui/ApprovedStamp.tsx')).toContain('<feDisplacementMap');
     // Compact, in the middle: never the post's or the Short's whole width.
     expect(css).toContain('max-width: 58%;');
+    // Over everything in the card, under a Short's sheets; the post card isolates it.
+    expect(css).toContain('z-index: 35;');
+    expect(readSource('src/components/PostCard.tsx')).toContain('aspect-[4/5] flex flex-col relative isolate');
     // The rules only: the file's own comment says "No red".
     expect(css.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/#ff|rgb\(255, ?\d+, ?\d+\)|\bred\b/i);
-    expect(readSource('src/components/PostCard.tsx')).toContain("<ApprovedStamp active={isStamped} label={t('likeApproved') || 'APROVADO!'} replays={stampReplays} />");
-    expect(readSource('src/components/shorts/ShortCard.tsx')).toContain("<ApprovedStamp active={short.viewer_liked} label={t('likeApproved') || 'APROVADO!'} replays={stampReplays} />");
-    expect(readSource('src/components/StoryLightbox.tsx')).toContain("<ApprovedStamp active={!!reacted[s.id]} label={t('likeApproved') || 'APROVADO!'} />");
+    expect(readSource('src/components/PostCard.tsx')).toContain('<ApprovedStamp active={isStamped} replays={stampReplays} />');
+    expect(readSource('src/components/shorts/ShortCard.tsx')).toContain('<ApprovedStamp active={short.viewer_liked} replays={stampReplays} />');
+    expect(readSource('src/components/StoryLightbox.tsx')).toContain('<ApprovedStamp active={!!reacted[s.id]} />');
   });
 });
