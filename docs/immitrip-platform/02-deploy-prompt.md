@@ -82,63 +82,81 @@ No fim, resume-me em cinco linhas o que foi feito, com as versões do Worker e d
 
 ---
 
-# Prompt de deploy — trabalho de 2026-10-24 (Painel de Viagem, Panfilo.ai)
+# Prompt de deploy — tudo o que foi feito em 2026-10-24 (Painel de Viagem, Panfilo.ai)
 
-Pressupõe que o deploy de 2026-10-22 acima (as três migrações, o Worker e o site) já foi feito. Este
-não tem migrações nem segredos novos: só o Worker e o site. Cole o texto abaixo no Claude Code da sua
-máquina, dentro da pasta do projeto, com o `wrangler` já autenticado.
+O que entra: o separador Relocação no Painel de Viagem; o novo nome "Painel de Viagem"; um só chatbot
+(Panfilo.ai) mais o simulador de entrevista; cada coisa num só sítio com os separadores ligados; grupos
+e itens reais clicáveis no chat; marcações pelo Panfilo com cartão de confirmação; sessões por vídeo
+sugeridas pelo tipo de caso. O branch já inclui o `main` até `f77b50d` (perfil, especialista = perfil,
+artigos, Gostar/Repostar), para o deploy não retirar nada do que está em produção.
+
+Não há migrações novas de hoje nem segredos novos: só o Worker e o site. Cole o texto abaixo no Claude
+Code da sua máquina, dentro da pasta do projeto, com o `wrangler` autenticado e o `.mcp.json` presente.
 
 ---
 
-Faz o deploy do trabalho de 2026-10-24 do branch `claude/optimistic-faraday-us4nfd`, nesta ordem, e
-para em qualquer passo que falhe. Nunca me peças para colar tokens no chat.
+Faz o deploy do branch `claude/optimistic-faraday-us4nfd` para produção, nesta ordem, e para em
+qualquer passo que falhe. Nunca me peças para colar tokens no chat e nunca mostres o token do `.mcp.json`.
 
-**0. Pré-condições**
-- `git fetch origin && git checkout claude/optimistic-faraday-us4nfd && git pull`. `git log --oneline -6`
-  mostra "Panfilo.ai: sugere sessões por vídeo…", "Painel de Viagem: cada coisa num só sítio…",
-  "Painel de Viagem: um só chatbot (Panfilo.ai)…",
-  "Painel de Viagem: a página /my-journey deixa de se chamar Minha Jornada" e "Minha Jornada:
-  separador Relocação…".
-- Confirma que as migrações de 2026-10-22 estão aplicadas:
-  `select count(*) from public.official_sources` dá 47. Se não estiverem, faz primeiro o prompt de
-  2026-10-22 acima.
+**0. Código**
+- `git fetch origin && git checkout claude/optimistic-faraday-us4nfd && git pull`.
+- `git log --oneline -8` mostra "Merge origin/main (f77b50d) into claude/optimistic-faraday-us4nfd",
+  "Panfilo.ai: sugere sessões por vídeo (mentoria)…", "Painel de Viagem: cada coisa num só sítio…",
+  "Painel de Viagem: um só chatbot (Panfilo.ai)…", "Painel de Viagem: a página /my-journey deixa de
+  se chamar Minha Jornada" e "Minha Jornada: separador Relocação…".
+- `git log --oneline HEAD..origin/main` tem de vir vazio. Se não vier, o `main` andou depois de
+  `f77b50d`: para e diz-me (é preciso juntar o `main` outra vez antes, ou o deploy apaga esse trabalho).
 - `npm ci`, `npm run lint`, `npm run lint:worker`, `npm run security:check` e
-  `VITE_SUPABASE_URL=https://example.supabase.co VITE_SUPABASE_ANON_KEY=dummy npx vitest run`. Tudo verde.
+  `VITE_SUPABASE_URL=https://example.supabase.co VITE_SUPABASE_ANON_KEY=dummy npx vitest run`.
+  Tudo verde antes de continuar.
 
-**1. Worker e site (os dois são precisos: o chat, as marcações e o plano completo vêm do Worker)**
+**1. Base de dados — só verificar, não aplicar nada**
+Com a API de gestão do Supabase (token do `.mcp.json`), corre só leituras e mostra-me o resultado:
+- Base de 2026-10-22 (o Painel de Viagem depende dela):
+  `select count(*) from public.official_sources` → 47, e
+  `select count(distinct proname) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('relocation_dashboard_v1', 'journey_plan_upsert', 'booking_menu', 'booking_create')` → 4.
+  Se falhar, para: primeiro faz o prompt de 2026-10-22 deste ficheiro (as três migrações, com ensaio).
+- Base do `main` (especialista = perfil, 2026-10-23):
+  `select count(distinct proname) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('specialist_identity_of', 'user_follows_mirror_page', 'public_specialist_profile')` → 3.
+  Se não der 3, para e diz-me: essas migrações são do trabalho do perfil e não são aplicadas por este prompt.
+
+**2. Worker e site**
 - `npm run cf:deploy` (Worker `immigration`).
 - `npm run pages:deploy` (o site).
-- Nada a mudar em segredos, flags ou base de dados.
-- Opcional: a lista partilhada de serviços passou a guardar a descrição de cada serviço (para o
-  Panfilo saber de que trata cada sessão por vídeo). Para a ler já, apaga a chave antiga; senão
+- Nada a mudar em segredos, flags (`MENTORING_VIDEO` fica como está) ou base de dados.
+- Recomendado: a lista partilhada de serviços passou a guardar a descrição de cada serviço (o Panfilo
+  usa-a para saber de que trata cada sessão por vídeo). Para a ler já, apaga a chave antiga; senão
   renova-se sozinha quando expirar:
   `npx wrangler kv key delete --config wrangler.worker.jsonc --binding CACHE_KV "himmi:v2:panfilo:services"`
 
-**2. Verificação em produção (com a minha conta)**
-- `/my-journey?tab=relocation` abre o separador Relocação. O Plano de ação mostra "Ver todas as
-  tarefas (N)" e, ao carregar, todas as tarefas, as concluídas no fim. "Abrir documentos" abre o
-  separador Documentos e "Ver despesas no Controlo Financeiro" abre o Controlo Financeiro (o endereço
-  muda para `?tab=documents` / `?tab=financial`). Não há um segundo cartão de notificações nem uma
-  segunda barra de etapas.
+**3. Verificação em produção (com a minha conta, num telemóvel e no computador)**
+- A página `/my-journey` chama-se "Painel de Viagem" e tem o separador "Relocação" a seguir a "Início";
+  `/relocation` leva para `/my-journey?tab=relocation`.
+- Só há dois chats: o Panfilo.ai (Início) e o simulador de entrevista. O cartão do Panfilo na Relocação
+  abre o chat do Início ("Resumo do dia" envia o resumo para a mesma conversa).
+- Relocação: o Plano de ação tem "Ver todas as tarefas (N)" (as concluídas no fim, com Reabrir);
+  "Abrir documentos" abre o separador Documentos e "Ver despesas no Controlo Financeiro" abre o
+  Controlo Financeiro (o endereço muda para `?tab=documents` / `?tab=financial`). Não há segunda
+  barra de etapas nem cartão de notificações.
 - O Controlo Financeiro mostra os valores na moeda do plano (euros num plano em EUR), não em US$.
-- O separador "Mais" não tem lista de tarefas: tem um cartão "Abrir o plano de ação".
-- No Início, o alerta diz "Tens N documentos pendentes no Nível 1." e abre o separador Documentos.
-- No chat do Panfilo.ai (Início): "Há um grupo de angolanos em Portugal?" — o nome do grupo vem como
-  link e abre a página do grupo. Depois "Quero marcar uma consulta com um advogado de emigração" —
-  o Panfilo mostra serviços e horários reais e, quando escolheres um, um cartão "Marcação proposta"
-  com serviço, especialista, hora, duração, preço e "Depois de confirmares, vês esta marcação em As
-  minhas marcações" (link). Nada é marcado antes de Confirmar. Se fizeres a marcação de verdade,
-  confirma que aparece em `/reservations` e cancela-a lá a seguir.
-- Com um plano de trabalho (ou estudo), pergunta "Preciso de ajuda para me preparar" — o Panfilo
-  sugere até 3 sessões por vídeo que existem na plataforma e encaixam no caso (cada título é link para
-  a página onde se marca). Ao pedires para marcar uma, o cartão diz "Face-to-Face" e "Videochamada na
-  HIMMIH… o botão Entrar aparece em As minhas marcações 10 minutos antes". Se as sessões por vídeo não
-  estiverem abertas na plataforma, ele diz isso em vez de propor.
+- O separador "Mais" não tem lista de tarefas: tem "Abrir o plano de ação".
+- No Início, o alerta diz "Tens N documentos pendentes no Nível 1." e abre os Documentos.
+- No chat: "Há um grupo de angolanos em Portugal?" — o nome do grupo é link e abre o grupo.
+  "Quero marcar uma consulta com um advogado de emigração" — serviços e horários reais; ao escolher,
+  o cartão "Marcação proposta" mostra serviço, especialista, hora, duração, preço e "Depois de
+  confirmares, vês esta marcação em As minhas marcações" (link). Nada é marcado antes de Confirmar.
+  Se marcares de verdade, confirma que aparece em `/reservations` e cancela-a lá.
+- Com um plano de trabalho (ou estudo): "Preciso de ajuda para me preparar" — o Panfilo sugere até 3
+  sessões por vídeo que existem e encaixam no caso (títulos com link). Ao marcar uma, o cartão diz
+  "Face-to-Face" e "Videochamada na HIMMIH… o botão Entrar aparece em As minhas marcações".
+- Do `main`, para confirmar que nada voltou atrás: o perfil de um especialista abre em `/profile/<id>`
+  (e `/specialists/<id>` redireciona), um artigo abre em `/blog/<slug>`, e Gostar/Repostar/Guardar
+  mexem em posts, Shorts e stories.
 - `wrangler tail` durante dois minutos: nenhum `relocation_dashboard_failed` e nenhum erro novo nas
-  linhas `ai_tool_turn` (uma por resposta do Panfilo que usou ferramentas).
+  linhas `ai_tool_turn`.
 
-**3. Se algo correr mal**
+**4. Se algo correr mal**
 - Worker: `wrangler rollback`; Pages: repor o deployment anterior no painel. Não há migrações a
-  desfazer. Diz-me exatamente o que falhou e em que passo.
+  desfazer. Diz-me exatamente o que falhou e em que passo; não contornes o security gate nem os testes.
 
 No fim, resume-me em cinco linhas o que foi feito, com as versões do Worker e do Pages publicadas.
