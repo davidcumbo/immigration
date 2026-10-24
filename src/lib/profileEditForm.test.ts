@@ -160,8 +160,15 @@ describe('ProfileEditPage wiring', () => {
   const source = readSource('src/pages/ProfileEditPage.tsx');
 
   it('picks places from the generated reference: no request per continent, codes not names', () => {
-    expect(source).not.toContain('fetchContinents');
-    expect(source).not.toContain('fetchCountriesByContinent');
+    // The profile's three places come from the generated list. The specialist group is the
+    // one exception: business_profiles stores the database's own continent/country ids, so that
+    // group alone reads the reference payload lib/referenceGeo memoises per tab — one request
+    // for every caller, the countries filtered locally — and never a query of its own.
+    expect(source.match(/fetchContinents\(/g)).toHaveLength(1);
+    expect(source.match(/fetchCountriesByContinent\(/g)).toHaveLength(1);
+    expect(source).toContain('fetchCountriesByContinent(specialistForm.continent_id)');
+    expect(source).not.toContain("from('continents')");
+    expect(source).not.toContain("from('countries')");
     expect(source).toContain('countriesOf(');
     expect(source).toContain('<CityPicker');
     // The continent is a filter, never written: the database derives it from the country.
@@ -176,5 +183,18 @@ describe('ProfileEditPage wiring', () => {
     expect(source).not.toContain('...form,');
     // The saved row, as the database returns it, decides which objects are orphans.
     expect(source).toMatch(/\.update\(changes\)[\s\S]*\.select\('avatar_url, poster_url'\)/);
+  });
+
+  it('keeps the one read alive across an effect re-run, so a re-suspend never leaves the form empty', () => {
+    // React 19 runs an effect again, after its cleanup, when the tree is hidden and shown by a
+    // Suspense boundary above re-suspending. Marking the form seeded when the read was SENT made
+    // that re-run bail while the cleanup discarded the answer: an empty editor that could not save
+    // (measured in the harness, 2026-10-23). The read in flight is kept by owner and reused by a
+    // later run, and the form counts as seeded only once a live run has applied it.
+    const effect = source.slice(source.indexOf('if (!user || seeded.current) return;'), source.indexOf('}, [user]);'));
+    expect(effect).toContain('if (seeding.current?.id !== user.id)');
+    expect(effect).toMatch(/void seeding\.current\.form\.then\(\(next\) => \{\s*if \(!alive\) return;\s*seeded\.current = true;\s*setForm\(next\);\s*setLoaded\(next\);/);
+    expect(effect.indexOf('seeded.current = true')).toBeGreaterThan(effect.indexOf('if (!alive) return;'));
+    expect(effect).toContain('return () => { alive = false; };');
   });
 });

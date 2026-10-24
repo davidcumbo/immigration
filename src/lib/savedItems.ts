@@ -71,8 +71,7 @@ export const SAVED_ITEM_SELECT = `
   id, item_type, created_at,
   post_id, short_id, job_id, accommodation_id, journey_id, message_id, direct_message_id, market_item_id,
   post:posts(id, title, content, image_url, youtube_url, background_id,
-    author:profiles!posts_author_id_fkey(full_name),
-    business:business_profiles!posts_business_id_fkey(business_name)),
+    author:profiles!posts_author_id_fkey(full_name)),
   short:shorts(id, caption, poster_path),
   job:talent_jobs!saved_items_job_id_fkey(id, title, description, city, country_code),
   accommodation:accommodations(id, title, description, images, location_city, location_country),
@@ -118,7 +117,7 @@ export interface SavedItemView {
   available: boolean;
   title: string;
   text: string;
-  /** Who or where it is from: the author, the business, the city. */
+  /** Who or where it is from: the author, the city. */
   context: string;
   /** A safe image URL for the tile, or ''. */
   image: string;
@@ -201,7 +200,7 @@ export function presentSavedItem(row: SavedItemRow, viewerId?: string | null): S
         available: !!post,
         title: first(post?.title),
         text: toPlainText(post?.content),
-        context: first(post?.business?.business_name, post?.author?.full_name),
+        context: first(post?.author?.full_name),
         image: safeImage(post?.image_url)
           || (youtubeId ? `https://img.youtube.com/vi/${youtubeId}/hqdefault.jpg` : ''),
         canvasId: typeof post?.background_id === 'string' && post.background_id ? post.background_id : null,

@@ -15,7 +15,6 @@ import {
   fetchHubClients, hubQueryKeys, hubStageLabelKey,
   setHubClientStage, type ClientStage,
 } from '../../lib/professionalHub';
-import type { HubBusinessProfile } from '../../pages/ProfessionalHub';
 import { cn } from '../../lib/utils';
 import { openMessages } from '../../lib/desktopMessages';
 import { Avatar } from '../Avatar';
@@ -25,11 +24,9 @@ import {
 
 function ClientDetail({
   clientId,
-  businessId,
   onClose,
 }: {
   clientId: string;
-  businessId: string;
   onClose: () => void;
 }) {
   const { t, language } = useLanguage();
@@ -135,9 +132,7 @@ function ClientDetail({
               <section>
                 <HubButton
                   className="w-full"
-                  onClick={() =>
-                    openMessages(navigate, `/messages?type=user&id=${clientId}&businessId=${businessId}`)
-                  }
+                  onClick={() => openMessages(navigate, `/messages?type=user&id=${clientId}`)}
                 >
                   <MessageSquare size={13} />
                   {t('hubOpenConversation') || 'Abrir conversa'}
@@ -245,7 +240,7 @@ function ClientDetail({
   );
 }
 
-export function ClientsSection({ business }: { business: HubBusinessProfile }) {
+export function ClientsSection() {
   const { t } = useLanguage();
   const { user } = useAuth();
   const [stage, setStage] = useState<string | null>(null);
@@ -371,11 +366,7 @@ export function ClientsSection({ business }: { business: HubBusinessProfile }) {
       </HubCard>
 
       {openClient && (
-        <ClientDetail
-          clientId={openClient}
-          businessId={business.id}
-          onClose={() => setOpenClient(null)}
-        />
+        <ClientDetail clientId={openClient} onClose={() => setOpenClient(null)} />
       )}
     </div>
   );

@@ -82,7 +82,21 @@ import path from 'node:path';
 // 2026-10-17: 690 — the console's face-to-face switch (AdminMentoringVideoSwitch → lib/mentoringAdmin.ts):
 // admin_mentoring_video_state, admin_set_mentoring_video and admin_set_security_code (+3). Admin-only
 // RPCs that read and write one settings row; there is no Worker route for the console's settings.
-const BASELINE = 690;
+// 2026-10-23: 663 after the specialist page merged into the profile (one person = one profile):
+// BusinessPage.tsx is gone with its `business_profiles` (−3), `posts` (−3), `reviews` (−2),
+// `community_groups` (−2), `post_community_groups`, `activation_requests` and save_post_slides
+// calls (−3); the page-identity lookups of MessagesPage (−4), Navigation (−2), CreatePostModal (−1),
+// PostCard's `business_profiles` and `interactive_menus` (−2), SettingsPage (−1) and App (−1);
+// FollowBusinessButton's `business_followers` writes (−2; a specialist is accompanied through
+// follow_user like anyone else); the registration's and SpecialistSettingsPage's `business_profiles`
+// reads and writes (−4) and the page's old reads test (−1). ProfilePage's `activation_requests` read
+// moved to SpecialistNotice (±1), SpecialistReviews carries the reviews tab's read and insert (+2),
+// and registering and editing the professional facts go through specialist_register and
+// specialist_update (lib/specialistProfile.ts, +2).
+// 2026-10-24: 662 — the discovery profile's fallback no longer reads `business_followers`
+// (lib/discovery/client.ts, −1): following a specialist is accompanying the person, so the page
+// list it fetched had no reader left.
+const BASELINE = 662;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, ChevronUp, Eye, Heart, Loader2, MessageCircle, MoreHorizontal, Plus, Send, Trash2, Volume2, VolumeX, X } from 'lucide-react';
+import { ReactionIcon } from './ui/ReactionIcon';
 import { STORY_VIDEO_FORMAT } from '../lib/storyVideoUpload';
 import { supabase } from '../lib/supabase';
 import { messageApi, describeSocialError } from '../lib/socialApi';
@@ -1459,7 +1460,7 @@ export function StoryLightbox({
                     aria-label={t('react') || 'React'}
                     className="shrink-0 text-white transition-transform active:scale-90"
                   >
-                    <Heart size={24} className={reacted[story.id] ? 'text-cta fill-cta' : 'fill-transparent'} />
+                    <ReactionIcon kind="like" active={!!reacted[story.id]}><Heart size={24} className={reacted[story.id] ? 'text-cta fill-cta' : 'fill-transparent'} /></ReactionIcon>
                   </button>
                   <button
                     type="button"

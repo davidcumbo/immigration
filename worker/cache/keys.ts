@@ -32,6 +32,13 @@ function key(...parts: string[]): string {
 /** The platform lists Panfilo.ai reads (worker/cache/panfiloPlatform.ts). */
 export type PanfiloList = 'accommodations' | 'groups' | 'businesses' | 'services' | 'scholarships' | 'articles' | 'products';
 
+/**
+ * The shape of one public SEO entity's payload (worker/cache/publicSurface.ts, SEO_ENTITIES).
+ * 'v1' is the shape an entity launched with and carries no key segment, so bumping ONE entity
+ * orphans that entity's entries and nobody else's.
+ */
+export type PublicSeoShape = 'v1' | 'v2';
+
 export const cacheKeys = {
   /**
    * Geography reference data (continents + countries).
@@ -84,11 +91,16 @@ export const cacheKeys = {
   /**
    * One SEO detail page. `entity` is a compile-time constant from a closed set, never caller
    * input; `id` is the opaque row identifier that already appears in the page's public URL.
+   * `shape` is the entity's payload version, declared beside its RPC: the specialist became
+   * `{ profile, specialist }` on 2026-10-23 (one profile per person) and moved to 'v2', so an
+   * entry the old RPC wrote — a bare business row, held for ten minutes — can never be served
+   * to the new client; the four other entities keep the keys they launched with.
    *
    * Nothing user-scoped is ever keyed here — these payloads are the same for every visitor,
    * which is exactly what makes them safe to hold in a shared cache and at the shared edge.
    */
-  publicSeoDetail: (entity: string, id: string): string => key('public', entity, id),
+  publicSeoDetail: (entity: string, id: string, shape: PublicSeoShape): string =>
+    shape === 'v1' ? key('public', entity, id) : key('public', entity, shape, id),
 
   /**
    * The ad inventory for every placement (HIMMIH Ads delivery v2). One global key with no user
@@ -119,8 +131,14 @@ export const cacheKeys = {
    * cache, so an admin or the profile owner's own request cannot leak their pending content to
    * a later, different viewer. Never used for the OWNER's own view of their own profile — that
    * stays a direct, uncached client read (see worker/cache/profileView.ts header comment).
+   *
+   * 'v2' (one profile per person, 2026-10-23): `businessProfile` grew from four keys to the
+   * specialist summary (categories, address, contacts, rating…) and the view stopped hiding
+   * the posts a page had signed. An entry written by the old SQL lives five minutes and lacks
+   * those keys, which the new client would render as a specialist without a profession — the
+   * segment is this resource's own rollback path, the namespace version above the platform's.
    */
-  profileView: (profileId: string): string => key('profile', 'view', profileId),
+  profileView: (profileId: string): string => key('profile', 'view', 'v2', profileId),
 
   /**
    * The suggestions rail on one business/specialist page. Keyed by the subject business only:

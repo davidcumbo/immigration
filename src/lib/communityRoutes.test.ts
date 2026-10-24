@@ -32,7 +32,7 @@ describe('no page lists groups outside their community', () => {
   });
 
   it('sends every link that meant "the groups" to the communities', () => {
-    for (const file of ['src/lib/paths/shortHub.ts', 'src/lib/paths/deepLinks.ts', 'src/lib/panfiloPlatform.ts', 'src/components/BusinessPage.tsx']) {
+    for (const file of ['src/lib/paths/shortHub.ts', 'src/lib/paths/deepLinks.ts', 'src/lib/panfiloPlatform.ts', 'src/pages/ProfilePage.tsx']) {
       expect(readSource(file), file).not.toMatch(/['"`]\/(community-)?groups['"`?]/);
     }
   });

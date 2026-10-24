@@ -5,8 +5,9 @@ import {
   Bookmark, Compass, EyeOff, Flag, Heart, Loader2, MessageCircle, MoreVertical, Plus, Send,
   UserPlus, Volume2, VolumeX, X,
 } from 'lucide-react';
-import { socialApi } from '../../lib/socialApi';
+import { ReactionIcon } from '../ui/ReactionIcon';
 import { useAuth } from '../../lib/AuthContext';
+import { useAccompanyRelationship } from '../../hooks/useAccompanyRelationship';
 import { useToast } from '../../lib/ToastContext';
 import { dismissSavePrompt, promptSaveToCollection } from '../../lib/savePrompt';
 import { REPORT_REASONS } from '../../lib/reportReasons';
@@ -158,9 +159,20 @@ export function ShortCard({
   const [comments, setComments] = useState(false);
   const [menu, setMenu] = useState(false);
   const [reporting, setReporting] = useState(false);
-  // Only following waits for the server. Like and save are optimistic (see onLike).
-  const [busy, setBusy] = useState<'follow' | null>(null);
   const [expanded, setExpanded] = useState(false);
+
+  // Following the author is the person-to-person Acompanhar — one relation for everyone,
+  // a specialist's page being their profile (2026-10-23) — through the hook every accompany
+  // control shares. The feed already said whether this reader accompanies them
+  // (`viewer_following`), so the card asks nothing; that answer stays the card's own — a Home
+  // or viral row carries the Worker's cached viewer vector, up to ten minutes old — and never
+  // becomes what the author's profile or a search row believes without asking.
+  const isOwnShort = user?.id === short.author_user_id;
+  const { isAccompanying, busy: accompanyBusy, accompany: accompanyAuthor } = useAccompanyRelationship(
+    short.author_user_id,
+    surface,
+    { includeCounts: false, seed: { following: short.viewer_following } },
+  );
 
   // --- Name + caption auto-hide -----------------------------------------------------
   /**
@@ -548,20 +560,18 @@ export function ShortCard({
   }, [requireAuth, short, onCountsChange, addToast]);
 
   const onFollow = useCallback(async () => {
-    if (!requireAuth() || !user) return;
-    setBusy('follow');
+    if (!requireAuth()) return;
     try {
-      await socialApi.follow(short.business_page_id, true);
+      await accompanyAuthor();
+      // The row keeps the answer too, so a card drawn again from it starts out right.
       onCountsChange(short.id, { viewer_following: true });
       // "Followed after watching" is one of the strongest quality signals there is, so it
       // is reported explicitly rather than inferred from the follower table later.
       void recordShortEngagement(short.id, [{ type: 'followed' }], surface);
     } catch (error) {
       addToast(shortsErrorMessage(error), 'error');
-    } finally {
-      setBusy(null);
     }
-  }, [requireAuth, user, short, onCountsChange, addToast, surface]);
+  }, [requireAuth, accompanyAuthor, short.id, onCountsChange, addToast, surface]);
 
   const onShare = useCallback(async () => {
     const url = `${window.location.origin}/shorts/${short.id}`;
@@ -672,7 +682,7 @@ export function ShortCard({
             has already been taken. */}
         <div className="relative mb-2">
           <Link
-            to={`/specialists/${short.business_page_id}`}
+            to={`/profile/${short.author_user_id}`}
             onClick={onVisitPage}
             aria-label={short.page_name ?? 'Página'}
             className="block rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
@@ -684,15 +694,15 @@ export function ShortCard({
             />
           </Link>
 
-          {!short.viewer_following && (
+          {!isOwnShort && !isAccompanying && (
             <button
               type="button"
               onClick={onFollow}
-              disabled={busy === 'follow'}
-              aria-label={t('follow')}
+              disabled={accompanyBusy}
+              aria-label={t('accompany') || 'Acompanhar'}
               className="absolute -bottom-2.5 left-1/2 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full bg-accent text-white shadow-[0_1px_4px_rgba(0,0,0,0.35)] transition-transform active:scale-90 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
             >
-              {busy === 'follow'
+              {accompanyBusy
                 ? <Loader2 size={13} strokeWidth={3} className="animate-spin" />
                 : <Plus size={16} strokeWidth={3.2} />}
             </button>
@@ -724,7 +734,7 @@ export function ShortCard({
         >
           {/* Filled, not outlined — the reference's glyphs are solid white shapes, and the
               liked state turns that same solid shape to the accent colour. */}
-          <Heart size={32} strokeWidth={1.5} className={cn('fill-current', short.viewer_liked && 'text-accent')} />
+          <ReactionIcon kind="like" active={short.viewer_liked}><Heart size={32} strokeWidth={1.5} className={cn('fill-current', short.viewer_liked && 'text-accent')} /></ReactionIcon>
         </RailButton>
 
         {/* Comments are NOT here any more — they moved under the caption, where the count
@@ -737,7 +747,7 @@ export function ShortCard({
           onClick={onSave}
           count={short.saves_count}
         >
-          <Bookmark size={32} strokeWidth={1.5} className={cn('fill-current', short.viewer_saved && 'text-accent')} />
+          <ReactionIcon kind="save" active={short.viewer_saved}><Bookmark size={32} strokeWidth={1.5} className={cn('fill-current', short.viewer_saved && 'text-accent')} /></ReactionIcon>
         </RailButton>
 
         <RailButton label="Partilhar" onClick={onShare} count={short.shares_count}>
@@ -785,7 +795,7 @@ export function ShortCard({
             caption — the shape the reference screenshot uses. */}
         <div className="flex items-center gap-2">
           <Link
-            to={`/specialists/${short.business_page_id}`}
+            to={`/profile/${short.author_user_id}`}
             onClick={onVisitPage}
             className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
           >
@@ -911,7 +921,7 @@ export function ShortCard({
                   {t('report')}
                 </button>
                 <Link
-                  to={`/specialists/${short.business_page_id}`}
+                  to={`/profile/${short.author_user_id}`}
                   onClick={onVisitPage}
                   className="flex items-center gap-3 rounded-sm px-3 py-3 text-left text-sm font-semibold text-foreground transition-colors hover:bg-surface-2"
                 >

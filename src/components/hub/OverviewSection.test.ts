@@ -28,13 +28,21 @@ import { OverviewSection } from './OverviewSection';
 
 const BUSINESS = {
   id: 'biz-1',
+  owner_id: 'viewer-1',
   name: 'Ana',
   business_name: null,
   categories: null,
+  category: null,
   is_verified: true,
   public_id: null,
   logo_url: null,
   address: null,
+  email: null,
+  phone: null,
+  continent_id: null,
+  country_id: null,
+  admin_message: null,
+  deactivated_until: null,
   status: 'active',
 };
 

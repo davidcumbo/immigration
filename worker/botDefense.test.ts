@@ -30,7 +30,12 @@ const ENV: any = {
 const ctx: any = { waitUntil: vi.fn() };
 /** A public SEO route that a crawler is *supposed* to reach — the strongest "did not block" proof. */
 const SEO_PATH = '/api/public/specialist?id=11111111-1111-4111-8111-111111111111';
-const SEO_RPC = { public_business_profile: { id: '11111111-1111-4111-8111-111111111111', name: 'Ana' } };
+const SEO_RPC = {
+  public_specialist_profile: {
+    profile: { id: '11111111-1111-4111-8111-111111111111', full_name: 'Ana' },
+    specialist: { id: '55555555-5555-4555-8555-555555555555', owner_id: '11111111-1111-4111-8111-111111111111' },
+  },
+};
 
 /** Real UA strings, not invented ones — the whole layer is string matching. */
 const UA = {

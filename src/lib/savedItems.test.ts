@@ -127,6 +127,12 @@ describe('SAVED_ITEM_SELECT', () => {
     expect(SAVED_ITEM_SELECT).toContain('profiles!posts_author_id_fkey');
   });
 
+  it('signs a post with the person who wrote it, never with a page', () => {
+    // A specialist's page is their profile (one profile per person, 2026-10-23).
+    expect(SAVED_ITEM_SELECT).not.toMatch(/business/);
+    expect(presentSavedItem(row({ post_id: POST, post: { author: { full_name: 'Ana' } } })).context).toBe('Ana');
+  });
+
   it('reads the product embed, with the columns the tile needs and neither the seller nor the description', () => {
     expect(SAVED_ITEM_SELECT).toContain('market_item_id,');
     expect(SAVED_ITEM_SELECT).toMatch(/market_item:market_items\([^)]*\bimage\b[^)]*\bstatus\b[^)]*\)/);

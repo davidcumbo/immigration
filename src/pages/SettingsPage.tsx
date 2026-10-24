@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { User, Shield, Settings, Trash2, ChevronRight, Target, Star } from 'lucide-react';
+import React, { useState } from 'react';
+import { User, Shield, Settings, Trash2, ChevronRight, Target } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { useInstallPrompt } from '../lib/InstallPromptContext';
@@ -19,6 +19,15 @@ import { Switch } from '../components/ui/Switch';
 import { TwoFactorSettings } from '../components/settings/TwoFactorSettings';
 import { BlockedAccounts } from '../components/settings/BlockedAccounts';
 import { ContentPreferences } from '../components/settings/ContentPreferences';
+
+/** The institutional pages, reachable from Settings so a member never has to hunt for them. */
+const LEGAL_LINKS: ReadonlyArray<{ path: string; labelKey: string }> = [
+  { path: "/about", labelKey: "aboutUs" },
+  { path: "/terms", labelKey: "terms" },
+  { path: "/privacy", labelKey: "privacy" },
+  { path: "/cookies", labelKey: "cookiePolicy" },
+  { path: "/accessibility", labelKey: "accessibilityTitle" },
+];
 
 export function SettingsPage() {
   const { t, setLanguage, language: currentLanguage } = useLanguage();
@@ -59,7 +68,6 @@ export function SettingsPage() {
   );
   const { installed: pwaInstalled, openManually: openInstallPrompt } = useInstallPrompt();
   const [savingDating, setSavingDating] = useState(false);
-  const [hasBusinessProfile, setHasBusinessProfile] = useState(false);
 
   // Relationship mode = dating_profiles.participating, the switch that decides
   // whether this account appears in other people's Discover tab. It lives here
@@ -88,31 +96,10 @@ export function SettingsPage() {
     addToast(next ? t('relationshipModeOnToast') : t('relationshipModeOffToast'), 'info');
   };
 
-  useEffect(() => {
-    checkBusinessProfile();
-  }, []);
-
-  const checkBusinessProfile = async () => {
-    if (!user) return;
-    try {
-      const { data, error } = await supabase
-        .from('business_profiles')
-        .select('id')
-        .eq('owner_id', user.id)
-        .eq('status', 'active')
-        .maybeSingle();
-      
-      if (data) {
-        setHasBusinessProfile(true);
-      }
-    } catch (err) {
-      console.error('Error checking business profile:', err);
-    }
-  };
-
+  // The specialist's professional facts are edited in the profile editor's own group
+  // (/profile/edit?section=specialist): the "profile" item leads there too.
   const menuItems = [
     { id: 'profile', label: t('editProfile'), icon: User },
-    ...(hasBusinessProfile ? [{ id: 'specialist', label: t('specialistSettings'), icon: Star }] : []),
     { id: 'account', label: t('account'), icon: Shield },
     { id: 'preferences', label: t('preferences'), icon: Target },
   ];
@@ -141,8 +128,7 @@ export function SettingsPage() {
                   <button
                     key={item.id}
                     onClick={() => {
-                      if (item.id === 'specialist') navigate('/specialist-settings');
-                      else if (item.id === 'profile') navigate('/profile/edit');
+                      if (item.id === 'profile') navigate('/profile/edit');
                       else setActiveSection(item.id as any);
                     }}
                     className={cn(
@@ -288,6 +274,22 @@ export function SettingsPage() {
                 </UiCard>
               </>
             )}
+
+            <UiSectionLabel>{t("settingsLegalTitle")}</UiSectionLabel>
+            <UiCard>
+              {LEGAL_LINKS.map(({ path, labelKey }) => (
+                <UiRow key={path} title={t(labelKey)}>
+                  <button
+                    type="button"
+                    onClick={() => navigate(path)}
+                    aria-label={t(labelKey)}
+                    className="ui-pill"
+                  >
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </button>
+                </UiRow>
+              ))}
+            </UiCard>
           </main>
         </div>
       </UiShell>

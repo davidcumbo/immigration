@@ -45,7 +45,16 @@
      768px the app's fixed navbar is above it, and it stops under that. The tab row stops
      4px under the toolbar (58px tall). */
   --contact-toolbar-top: max(0px, calc(env(safe-area-inset-top) - 10px));
-  --contact-tabs-top: calc(var(--contact-toolbar-top) + 62px);
+  /* The toolbar's controls (Back, "…": the reference's 38px `.ui-control`) and its padding. */
+  --contact-control: 38px;
+  --contact-toolbar-pad: 10px;
+  /* One circle of the row of circles at rest. */
+  --contact-row-size: clamp(48px, 13.6vw, 56px);
+  /* The page's own colour, which the cartaz's sides fade into on a computer. */
+  --contact-poster-edge: #000000;
+  /* While the page scrolls the row docks ON the toolbar's line, centred on its controls (the
+     owner, 2026-10-24) — shrunk to their size there by ContactProfileTabs. */
+  --contact-tabs-top: calc(var(--contact-toolbar-top) + var(--contact-toolbar-pad) + (var(--contact-control) - var(--contact-row-size)) / 2);
   position: relative;
   isolation: isolate;
   min-height: 100dvh;
@@ -63,6 +72,7 @@
   text-rendering: optimizeLegibility;
 }
 :root[data-theme="light"] .contact-profile-page {
+  --contact-poster-edge: #ffffff;
   background: #ffffff;
 }
 .contact-profile-page::before {
@@ -127,6 +137,21 @@
     transparent 72%
   );
 }
+/* On a computer the cartaz is the middle column's width, and its sides ended in a hard line on
+   the page (the owner, 2026-10-24): each side fades into the page's own colour — black, or white
+   in daylight — and stops 8px short of Back and "…", which sit a gutter in from the edge. */
+@media (min-width: 1024px) {
+  .contact-profile-poster::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background:
+      linear-gradient(to right, var(--contact-poster-edge), transparent calc(var(--contact-gutter) - 8px)),
+      linear-gradient(to left, var(--contact-poster-edge), transparent calc(var(--contact-gutter) - 8px));
+  }
+}
 .contact-profile-header--poster .contact-profile-identity h1 {
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.42);
 }
@@ -146,15 +171,19 @@
      so it is not counted twice. The background stays transparent on purpose: the cartaz is
      meant to reach the top of the screen, and the poster's own gradient already darkens it. */
   margin: 0 calc(-1 * var(--contact-gutter)) 18px;
-  padding: 10px var(--contact-gutter);
+  padding: var(--contact-toolbar-pad) var(--contact-gutter);
   background: transparent;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 #root .contact-profile-control {
-  /* 38px is the reference's control size (`.ui-control`), not 42. Glass: `ui-liquid`. */
-  width: 38px;
-  height: 38px;
+  /* 38px is the reference's control size (`.ui-control`), not 42. Glass: `ui-liquid`. A true
+     circle at every width: it never gives up width to the counts between the two controls (the
+     owner, 2026-10-24 — flex shrinking had pressed Back into an upright oval). */
+  flex: 0 0 auto;
+  width: var(--contact-control);
+  height: var(--contact-control);
+  aspect-ratio: 1;
   padding: 0;
   display: grid;
   place-items: center;
@@ -162,97 +191,72 @@
   border-radius: 999px;
   color: #ffffff;
 }
-#root .contact-profile-control svg { stroke-width: 2.1; }
+#root .contact-profile-control svg { stroke-width: 2.5; }
+/* Sharp over the cartaz, exactly as the name is (the owner, 2026-10-24): the same black shadow. */
+.contact-profile-header--poster .contact-profile-control svg { filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.42)); }
 /* Balances the left control so the toolbar's middle stays centred — same size as the control. */
-.contact-profile-control-spacer { display: block; width: 38px; height: 38px; }
+.contact-profile-control-spacer { display: block; flex: 0 0 auto; width: var(--contact-control); height: var(--contact-control); }
 .contact-profile-toolbar-content {
   flex: 1 1 auto;
   min-width: 0;
   margin: 0 7px;
 }
-/* The name in the toolbar once condensed: one line, centred between the side buttons. */
-.contact-profile-toolbar-title {
-  position: absolute;
-  top: 50%;
-  left: calc(var(--contact-gutter) + 50px);
-  right: calc(var(--contact-gutter) + 50px);
-  overflow: hidden;
-  color: #ffffff;
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 22px;
-  letter-spacing: -0.3px;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  opacity: 0;
-  transform: translateY(calc(-50% + 6px));
-  transition: opacity 0.2s, transform 0.2s;
-  pointer-events: none;
-}
 .contact-profile-toolbar-content { transition: opacity 0.2s, visibility 0.2s; }
-.contact-profile-toolbar[data-condensed="true"] .contact-profile-toolbar-title {
-  opacity: 1;
-  transform: translateY(-50%);
-}
+/* Once the name has gone, the toolbar's line is the row of circles': the counts leave it. The
+   visitor's "Mensagem" stays in its place under "…" (the owner, 2026-10-24). */
 .contact-profile-toolbar[data-condensed="true"] .contact-profile-toolbar-content {
   opacity: 0;
   visibility: hidden;
 }
-/* iOS 26's scroll edge: while condensed, a frosted band behind the toolbar, fading out below
-   it — and running on, without a seam, behind the row of circles once that is stuck too. The
-   owner (2026-10-10): "deixando uma visibilidade fosca debaixo do nome e dos botões" — so it is
-   a band you SEE: dark frosted glass a shade above the black page, what passes under it blurred.
-   It is not there before the name has gone. */
-.contact-profile-toolbar::before,
-.contact-profile-tabs::before {
+/* Its menu opens over the docked row (which otherwise sits over the toolbar's glass). */
+.contact-profile-toolbar[data-menu-open="true"] { z-index: 62; }
+/* iOS 26's scroll edge: while condensed, a band of glass behind the toolbar's line — where the
+   row of circles docks — fading out below it. Transparent glass, not a dark band (the owner,
+   2026-10-24: "glass transparente e não escuro"): the platform's liquid veil over what passes
+   underneath, blurred. It is not there before the name has gone. */
+.contact-profile-toolbar::before {
   content: "";
   position: absolute;
+  inset: 0 0 -18px;
   z-index: -1;
   pointer-events: none;
-  background: rgba(38, 38, 41, 0.72);
-  -webkit-backdrop-filter: blur(24px) saturate(1.6);
-  backdrop-filter: blur(24px) saturate(1.6);
+  background: var(--lg-veil);
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
   -webkit-mask-image: linear-gradient(#000 calc(100% - 18px), transparent);
   mask-image: linear-gradient(#000 calc(100% - 18px), transparent);
   opacity: 0;
   transition: opacity 0.2s;
 }
-.contact-profile-toolbar::before { inset: 0 0 -18px; }
 .contact-profile-toolbar[data-condensed="true"]::before { opacity: 1; }
-.contact-profile-page[data-tabs-stuck="true"] .contact-profile-toolbar::before {
-  bottom: 0;
-  -webkit-mask-image: none;
-  mask-image: none;
-}
-.contact-profile-tabs::before {
-  top: -4px;
-  bottom: -18px;
-  left: calc(-1 * var(--contact-gutter));
-  right: calc(-1 * var(--contact-gutter));
-}
-.contact-profile-tabs[data-stuck="true"]::before { opacity: 1; }
 /* The 1px mark ContactProfileTabs watches to know the row is stuck; it takes no room. */
 .contact-profile-tabs-mark { height: 1px; margin-bottom: -1px; }
 @media (prefers-reduced-transparency: reduce) {
-  .contact-profile-toolbar::before,
-  .contact-profile-tabs::before {
-    background: rgba(30, 30, 33, 0.97);
+  .contact-profile-toolbar::before {
+    background: var(--lg-solid);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .contact-profile-toolbar-title,
   .contact-profile-toolbar-content,
-  .contact-profile-toolbar::before,
-  .contact-profile-tabs::before { transition: none; }
-}.contact-profile-options { position: relative; z-index: 45; }
+  .contact-profile-toolbar::before { transition: none; }
+}.contact-profile-options { position: relative; z-index: 45; flex: 0 0 auto; }
+/* A visitor's "Mensagem" (the owner, 2026-10-24): a control of the "…" button's size, right under it. */
+.contact-profile-side-action {
+  position: absolute;
+  right: 0;
+  top: 48px;
+}
+/* The tabs' content is at least a screen tall: a shorter tab (or the instant between two) never
+   pulls the page up from under the docked row. */
+.contact-profile-tab-content { min-height: 100dvh; }
 .contact-profile-options-panel {
   position: absolute;
   right: 0;
   top: 48px;
-  width: min(290px, calc(100vw - 40px));
+  /* Narrow (the owner, 2026-10-24): as wide as its longest entry, "As minhas marcações". */
+  width: min(232px, calc(100vw - 40px));
   padding: 9px;
   border-radius: var(--profile-card-radius);
 }
@@ -266,6 +270,9 @@
   border-radius: 16px;
   color: #ffffff;
   font-size: 14px;
+  /* Sharp on the glass (the owner, 2026-10-24): bold, and the name's shadow. */
+  font-weight: 700;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.42);
   text-align: left;
 }
 .contact-profile-options-panel > :is(button, a):hover { background: rgba(255, 255, 255, 0.12); }
@@ -319,9 +326,135 @@
   width: 100%;
   height: 100%;
 }
+/*
+ * Someone else's avatar IS the Acompanhar button (the owner, 2026-10-24). A tap that starts it
+ * turns a gear round the ring — once, decelerating like a mechanism engaging — and the gear goes
+ * again: the ring itself stays a plain circle, now glass in HIMMIH blue, while you accompany the
+ * person (the owner: "não permanece engrenagem, apenas gira e depois volta normal"; the colour "deve
+ * ser chamativa e profissional" — the platform's accent, the blue the Acompanhar person turns
+ * elsewhere). Over the photo, after that tap only: the seal's check drawn on the seal's blue and
+ * "Obrigado por acompanhar-me!", which fade on their own. No glow anywhere.
+ */
+#root button.contact-profile-avatar {
+  display: block;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.16s ease-out;
+}
+#root button.contact-profile-avatar:active { transform: scale(0.975); }
+#root button.contact-profile-avatar:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 8px; }
+/* The ring's blue: a tint between the glass body and its rim, faded in and out by opacity alone,
+   so the change runs on the compositor and the blurred glass is never repainted. */
+.contact-profile-avatar-tint {
+  position: absolute;
+  inset: 1px;
+  z-index: -1;
+  border-radius: 50%;
+  background: rgba(29, 155, 240, 0.85);
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  pointer-events: none;
+}
+.contact-profile-avatar--on .contact-profile-avatar-tint { opacity: 1; }
+.contact-profile-gear {
+  position: absolute;
+  left: -3.5%;
+  top: -3.5%;
+  width: 107%;
+  height: 107%;
+  overflow: visible;
+  pointer-events: none;
+  /* Hidden unless turning: where motion is reduced nothing turns, and no gear is shown. */
+  opacity: 0;
+  animation: contact-profile-gear-turn 1.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.contact-profile-gear path {
+  fill: rgba(29, 155, 240, 0.92);
+  fill-rule: evenodd;
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 0.3;
+  stroke-linejoin: round;
+}
+/* One turn into place, then the teeth fade and leave the plain blue ring. */
+@keyframes contact-profile-gear-turn {
+  0% { opacity: 0; transform: rotate(-150deg) scale(0.94); }
+  15% { opacity: 1; }
+  70% { opacity: 1; transform: rotate(0deg) scale(1); }
+  100% { opacity: 0; transform: rotate(0deg) scale(1); }
+}
+/* The photo dims under frosted glass, so the words read over any picture. Visible by default:
+   where motion is reduced nothing animates, and the timer still takes it away. */
+.contact-profile-thanks {
+  position: absolute;
+  inset: 6px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(10, 10, 12, 0.42);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  backdrop-filter: blur(10px) saturate(1.2);
+  color: #ffffff;
+  pointer-events: none;
+  animation-name: contact-profile-thanks;
+  animation-timing-function: ease;
+  animation-fill-mode: both;
+}
+.contact-profile-thanks > svg {
+  width: 30%;
+  height: 30%;
+  border-radius: 50%;
+  background: #1d9bf0;
+  animation: contact-profile-thanks-disc 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.12s both;
+}
+.contact-profile-thanks > svg path {
+  fill: none;
+  stroke: #000000;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: contact-profile-thanks-check 0.42s cubic-bezier(0.65, 0, 0.35, 1) 0.42s both;
+}
+.contact-profile-thanks > span {
+  max-width: 78%;
+  margin-top: 7%;
+  font-size: clamp(14px, 3.7vw, 16px);
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.42);
+  animation: contact-profile-thanks-words 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.62s both;
+}
+@keyframes contact-profile-thanks {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  82% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes contact-profile-thanks-disc {
+  from { opacity: 0; transform: scale(0.5); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes contact-profile-thanks-check {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes contact-profile-thanks-words {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
 #root .contact-profile-identity h1 {
   max-width: 100%;
-  margin: 20px 0 0;
+  /* Lower under the avatar (the owner, 2026-10-24, twice: the name, the title and the circles
+     "devem descer mais, sem mexer no avatar"): 64px here plus the identity's 12px gap. */
+  margin: 64px 0 0;
   font-size: clamp(28px, 6.4vw, 38px);
   line-height: 1.1;
   font-weight: 800;
@@ -346,7 +479,7 @@
    (the owner, 2026-10-09: "os botões que devem ficar fixos no topo … são estes botões de abas"). */
 .contact-profile-actions {
   position: static;
-  --contact-action-size: clamp(54px, 16.9vw, 66px);
+  --contact-action-size: clamp(48px, 13.6vw, 56px);
   display: flex;
   flex-wrap: nowrap;
   justify-content: center;
@@ -376,8 +509,8 @@
   place-items: center;
 }
 .contact-profile-action-icon svg {
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
   color: #ffffff;
   fill: none;
   stroke-width: 2;
@@ -417,6 +550,13 @@
   overflow-wrap: anywhere;
 }
 .contact-profile-card p { margin: 0; line-height: 1.5; }
+/* "Membro da Comunidade Presencial" as low as a line of text can be (the owner, 2026-10-24). */
+#root .contact-profile-card.contact-profile-card--compact {
+  min-height: 0;
+  padding: 7px 14px;
+  font-size: 13px;
+  line-height: 18px;
+}
 /* A tab's cards in the reference format (/profile/edit): section label, card, label, card. The
    first label sits right under the tab bar's own gap instead of adding the label's 24px to it. */
 .contact-profile-tab-cards > .ui-section-label:first-child { margin-top: 0; }
@@ -540,12 +680,15 @@
    de abas"), just under the toolbar, floating as iOS 26 glass does over what passes beneath. */
 .contact-profile-tabs {
   position: sticky;
-  /* Right under the toolbar, which stays at the top too (`--contact-tabs-top`). */
+  /* Docked on the toolbar's line, centred on its controls (`--contact-tabs-top`), and over its
+     glass band. The row is as wide as the page, so its empty sides let the toolbar's Back and
+     "…" take their own taps; only the circles take theirs. */
   top: var(--contact-tabs-top);
-  z-index: 55;
+  z-index: 61;
   width: 100%;
   margin: 24px auto 0;
   padding: 0;
+  pointer-events: none;
 }
 .contact-profile-tabs > div {
   display: flex;
@@ -553,9 +696,13 @@
   justify-content: center;
   align-items: center;
   gap: clamp(8px, 3.3vw, 13px);
+  /* ContactProfileTabs scales the row about its middle as it docks — a transform, so nothing
+     is laid out again while the page scrolls. */
+  transform-origin: 50% 50%;
 }
+.contact-profile-tabs > div > * { pointer-events: auto; }
 #root .contact-profile-tab {
-  flex: 0 1 clamp(54px, 16.9vw, 66px);
+  flex: 0 1 var(--contact-row-size);
   min-width: 44px;
   aspect-ratio: 1;
   height: auto;
@@ -568,18 +715,16 @@
   background: transparent;
   transition: transform 150ms;
 }
-#root .contact-profile-tab svg { width: 24px; height: 24px; stroke-width: 2; }
+#root .contact-profile-tab svg { width: 22px; height: 22px; stroke-width: 2; }
 /* The user profile's ONE row (the owner, 2026-10-10): the actions and the tabs share the line,
    in the header's place under the name; every circle the same size, shrinking together. */
 .contact-profile-tabs--actions { margin: 22px auto 18px; }
-#root .contact-profile-tabs .contact-profile-action,
-#root .contact-profile-tabs .contact-profile-action-wrap {
-  flex: 0 1 clamp(54px, 16.9vw, 66px);
+#root .contact-profile-tabs .contact-profile-action {
+  flex: 0 1 var(--contact-row-size);
   width: auto;
   min-width: 44px;
 }
 #root .contact-profile-tabs .contact-profile-action { height: auto; aspect-ratio: 1; }
-#root .contact-profile-tabs .contact-profile-action-wrap > .contact-profile-action { width: 100%; }
 #root .contact-profile-tab:active { transform: scale(0.94); }
 /* The open tab: a flat blue disc, no glass over it (the veil would wash the blue out). */
 #root .contact-profile-tab[aria-current="page"] {
@@ -600,11 +745,6 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
   border: 0;
-}
-/* A tab whose content the computer already shows beside the page (the user's "Sobre", in the
-   sidebar). The rule above is an id rule, so the markup's `lg:hidden` alone never hid it. */
-@media (min-width: 1024px) {
-  #root .contact-profile-tab--phone-only { display: none; }
 }
 #root .contact-profile-header .bg-cta {
   border-radius: 999px;
@@ -649,10 +789,10 @@
     font-family: var(--font-sans) !important;
   }
   .contact-profile-columns { grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 24px; }
-  .contact-profile-columns > main { width: 100%; max-width: 640px; justify-self: center; }
+  /* As wide as a post card (PostCard, lg:max-w-[480px]) — the owner, 2026-10-24. */
+  .contact-profile-columns > main { width: 100%; max-width: 480px; justify-self: center; }
   .contact-profile-actions { width: 100%; margin-right: 0; margin-left: 0; }
   .contact-profile-toolbar { margin-right: 0; margin-bottom: 40px; margin-left: 0; }
-  .contact-profile-tabs::before { left: 0; right: 0; }
 }
 :root[data-theme="light"] .contact-profile-sidebar {
   color-scheme: light;
@@ -758,10 +898,8 @@
   color: #111113;
 }
 :root[data-theme="light"] #root .contact-profile-page:not(:has(.contact-profile-header--poster)) :is(
-  .contact-profile-toolbar-title,
   .contact-profile-control,
   .contact-profile-action,
-  .contact-profile-options-panel > :is(button, a),
   .contact-profile-subtitle,
   .contact-profile-action-icon svg,
   .contact-profile-action-label,
@@ -772,12 +910,13 @@
   color: #111113;
   text-shadow: none;
 }
-/* The scroll-edge band in daylight: frosted white, so the ink name and symbols stay on light. */
-:root[data-theme="light"] #root .contact-profile-page:not(:has(.contact-profile-header--poster)) :is(.contact-profile-toolbar, .contact-profile-tabs)::before {
-  background: rgba(242, 242, 246, 0.82);
+/* The gear on a white page: its white light would vanish, so its teeth carry a faint ink edge. */
+:root[data-theme="light"] #root .contact-profile-page:not(:has(.contact-profile-header--poster)) .contact-profile-gear path {
+  stroke: rgba(17, 17, 19, 0.22);
 }
-/* The glass itself needs nothing here: with no cartaz the page carries no `data-liquid`, so
-   its liquid surfaces take the theme's own daylight values from surface.css. */
+/* The glass itself — the scroll-edge band included — needs nothing here: with no cartaz the page
+   carries no `data-liquid`, so its liquid surfaces take the theme's own daylight values from
+   surface.css. */
 :root[data-theme="light"] #root .contact-profile-page:not(:has(.contact-profile-header--poster)) :is(.contact-profile-toolbar-metrics span:last-child, .contact-profile-card-label) {
   color: #52525a;
 }

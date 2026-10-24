@@ -1,27 +1,24 @@
 import { PostGridSkeleton, SkeletonBar, textBar } from './ui/Skeleton';
 import './contactProfile.css';
 
-/** What differs between the two profiles while they load; everything else is the same page. */
-const VARIANTS = {
-  // Posts · Sobre (phones only — the sidebar shows it on a desktop) · Reposts · Jornada; Mensagem and
-  // Partilhar. A member's subtitle (profession or leadership) and details card (in-person
-  // community) are both optional, so their places stay empty, as on most profiles.
-  member: { metrics: 3, actions: [125, 117], tabs: ['', 'lg:hidden', '', ''], subtitle: false, details: false },
-  // Publicações · Shorts · Serviços · Avaliações; Reservar, Mensagem and Partilhar. A specialist
-  // always has a category under the name, and an "about" card on a phone.
-  specialist: { metrics: 4, actions: [119, 125, 117], tabs: ['', '', '', ''], subtitle: true, details: true },
-} as const;
+const METRICS = 3;
+const ACTION_WIDTHS = [125, 117];
+const TABS = ['', 'lg:hidden', '', ''];
 
 /**
- * A profile page while its data loads: the member's (ProfilePage) and the specialist's
- * (BusinessPage) alike, as the pages themselves are. Drawn with ContactProfileHeader's own pieces
- * and contactProfile.css — the toolbar with its metrics, the avatar dropped 96px, the name, the
- * action pills, the 48px tab bar, the grid of post tiles under it — so every size is the page's and nothing
- * moves when the profile lands. The shell before it predated the cartaz layout: a short banner, an
- * avatar on the left and "Seguir"/"Mensagem" buttons the page no longer has.
+ * A profile page while its data loads — one shape, since there is one profile page: a member's
+ * and a specialist's alike (ProfilePage), the specialist's extra tabs joining the row once the
+ * page knows it has them. Drawn with ContactProfileHeader's own pieces and contactProfile.css —
+ * the toolbar with its metrics, the avatar dropped 96px, the name, the action pills, the 48px
+ * tab bar, the grid of post tiles under it — so every size is the page's and nothing moves when
+ * the profile lands. The shell before it predated the cartaz layout: a short banner, an avatar
+ * on the left and "Seguir"/"Mensagem" buttons the page no longer has.
+ *
+ * Posts · Sobre (phones only — the sidebar shows it on a desktop) · Reposts · Jornada; Mensagem
+ * and Partilhar. A subtitle (profession, category or leadership) and a details card (in-person
+ * community) are both optional, so their places stay empty, as on most profiles.
  */
-export function ProfilePageSkeleton({ variant }: { variant: keyof typeof VARIANTS }) {
-  const shape = VARIANTS[variant];
+export function ProfilePageSkeleton() {
   return (
     <div data-static-shell="profile" aria-busy="true" className="contact-profile-page min-h-screen">
       <div className="contact-profile-layout" aria-hidden="true">
@@ -31,8 +28,8 @@ export function ProfilePageSkeleton({ variant }: { variant: keyof typeof VARIANT
               <div className="contact-profile-toolbar">
                 <span className="contact-profile-control ui-liquid" />
                 <div className="contact-profile-toolbar-content">
-                  <div className={variant === 'specialist' ? 'contact-profile-metrics contact-profile-metrics-business contact-profile-toolbar-metrics' : 'contact-profile-metrics contact-profile-toolbar-metrics'}>
-                    {Array.from({ length: shape.metrics }, (_, i) => (
+                  <div className="contact-profile-metrics contact-profile-toolbar-metrics">
+                    {Array.from({ length: METRICS }, (_, i) => (
                       <div key={i}>
                         <SkeletonBar className="h-3.5 w-6" />
                         <SkeletonBar className="h-2.5 w-12 max-w-full" />
@@ -47,26 +44,18 @@ export function ProfilePageSkeleton({ variant }: { variant: keyof typeof VARIANT
                   <SkeletonBar className="h-full w-full rounded-full" />
                 </div>
                 <h1>{textBar('w-48')}</h1>
-                <div className="contact-profile-subtitle">{shape.subtitle && textBar('w-32')}</div>
+                <div className="contact-profile-subtitle" />
               </div>
               <div className="contact-profile-actions">
-                {shape.actions.map((width, i) => (
+                {ACTION_WIDTHS.map((width, i) => (
                   <span key={i} className="contact-profile-action ui-liquid" style={{ width }} />
                 ))}
               </div>
-              <div className="contact-profile-details">
-                {shape.details && (
-                  <div className="contact-profile-card ui-liquid space-y-3 lg:hidden">
-                    <SkeletonBar className="h-3 w-16" />
-                    <SkeletonBar className="h-3.5 w-full" />
-                    <SkeletonBar className="h-3.5 w-3/4" />
-                  </div>
-                )}
-              </div>
+              <div className="contact-profile-details" />
             </section>
             <nav className="contact-profile-tabs ui-liquid">
               <div className="flex items-center overflow-x-auto scrollbar-hide">
-                {shape.tabs.map((visibility, i) => (
+                {TABS.map((visibility, i) => (
                   <button key={i} type="button" disabled tabIndex={-1} className={visibility || undefined}>
                     <SkeletonBar className="h-[18px] w-[18px] rounded-full" />
                     <SkeletonBar className="h-2 w-10" />

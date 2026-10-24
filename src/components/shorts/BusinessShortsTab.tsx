@@ -76,7 +76,7 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
   // Every RPC this tab calls (shorts_get_config, shorts_page_feed, shorts_my_page_shorts)
   // requires a session — the 2026-08-27 lockdown revoked anon's EXECUTE on all of them.
   // `enabled: Boolean(user)` stops an anonymous visitor to a public specialist profile
-  // (`/specialists/:id` is on the public-route allowlist; this tab is not) from firing
+  // (a specialist's `/profile/:id` is public; this tab is not) from firing
   // three requests that can only ever 401. The sign-in panel below is the honest version
   // of what used to render instead: a misleading "this page has no Shorts yet".
   const { data: config = DEFAULT_SHORTS_CONFIG } = useQuery({

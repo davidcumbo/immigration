@@ -40,7 +40,7 @@ const CALLER_TOKEN = `${encodeTestJwtPart({ alg: 'ES256', kid: 'legacy-test', ty
 
 const JOBS = [{ id: 'j-1', title: 'Consultor', city: 'Lisboa', country_code: 'PT', workplace: 'HYBRID', organization: { name: 'A Lda', verified: true } }];
 const ACCOMMODATIONS = [{ id: 'a-1', title: 'Estúdio', price: 800, currency: 'EUR', location_city: 'Lisboa', location_country: 'Portugal', property_type: 'Estúdio', images: [] }];
-const SPECIALISTS = [{ id: 's-1', business_name: 'Dra. Ramos', categories: ['Vistos'], logo_url: null, is_verified: true }];
+const SPECIALISTS = [{ id: 's-1', owner_id: 'u-1', business_name: 'Dra. Ramos', categories: ['Vistos'], logo_url: null, is_verified: true }];
 const BLOG = [{ id: 'b-1', title: 'Guia de vistos', slug: 'guia-vistos', category: 'Visas', cover_image: null, read_time: 4, is_news: false }];
 const BLOG_NEWS = [{ id: 'n-1', title: 'Notícia', slug: 'noticia', category: 'Imigração', cover_image: null, read_time: 1, is_news: true }];
 
@@ -171,6 +171,10 @@ describe('GET /api/home/sidebar — payload and upstream calls', () => {
     const blogUrls = calls.filter((c) => c.url.includes('/rest/v1/blog_posts')).map((c) => c.url);
     expect(accUrl).toContain('status=eq.active');
     expect(bizUrl).toContain('status=eq.active');
+    // The rail opens a specialist at /profile/<owner>: the owner travels in the payload, and a
+    // page nobody owns — no profile to open — is left out at the query, not at render time.
+    expect(decodeURIComponent(bizUrl)).toContain('select=id,owner_id,business_name,categories,logo_url,is_verified');
+    expect(bizUrl).toContain('owner_id=not.is.null');
     // BOTH blog queries must be filtered — an unfiltered one would put unpublished drafts
     // into a payload every authenticated caller shares.
     expect(blogUrls).toHaveLength(2);

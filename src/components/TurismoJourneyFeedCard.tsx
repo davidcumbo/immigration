@@ -221,12 +221,11 @@ export function TurismoJourneyFeedCard({ journey, session, className, priority =
               </div>
             </div>
 
-            {/* Same header slot PostCard reserves for its "bookNow" business
-                pill — a journey's own equivalent CTA lives here now instead of
-                the big floating button that used to sit over the bottom-right
-                of the image. Unlike bookNow, the label never hides on mobile:
-                this is the only control in the slot, so there's no crowding
-                to save space from. */}
+            {/* Same header slot PostCard keeps for its actions — a journey's own
+                CTA lives here now instead of the big floating button that used
+                to sit over the bottom-right of the image. The label never hides
+                on mobile: this is the only control in the slot, so there's no
+                crowding to save space from. */}
             <div className="flex items-center gap-1 shrink-0">
               <button
                 onClick={(e) => { e.stopPropagation(); handleCardClick(); }}

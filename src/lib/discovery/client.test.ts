@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn() }));
 vi.mock('../supabase', () => ({ supabase: { rpc: mocks.rpc, from: mocks.from } }));
 const { rpc, from } = mocks;
 
-import { fetchDiscoveryProfile, parseDiscoveryProfile, FOLLOWED_BUSINESSES_CAP, FOLLOWED_USERS_CAP } from './client';
+import { fetchDiscoveryProfile, parseDiscoveryProfile, FOLLOWED_USERS_CAP } from './client';
 import { UNKNOWN_DISCOVERY_PROFILE } from './types';
 
 /** One chainable table read, resolving to what the test wants back. */
@@ -33,7 +33,6 @@ describe('discovery profile payload', () => {
       negatives: 2,
       exposures: 80,
       followed_user_ids: Array.from({ length: FOLLOWED_USERS_CAP + 50 }, (_, index) => `u${index}`),
-      followed_business_ids: ['b1'],
     });
     expect(parsed.accompanying).toBe(12);
     expect(parsed.addedToday).toBe(1);
@@ -50,17 +49,6 @@ describe('discovery profile payload', () => {
       followed_user_ids: Array.from({ length: FOLLOWED_USERS_CAP }, (_, index) => 'u' + index),
     });
     expect(parsed.followedUserIds).toHaveLength(FOLLOWED_USERS_CAP);
-    expect(parsed.followedComplete).toBe(false);
-  });
-
-  it('stands down from classifying when the followed pages come back at their cap', () => {
-    // No page COUNT is in the payload, so a list that fills the cap may have been cut short —
-    // and an older followed page would then be labelled as a suggestion.
-    const parsed = parseDiscoveryProfile({
-      accompanying: 3,
-      followed_user_ids: ['a', 'b', 'c'],
-      followed_business_ids: Array.from({ length: FOLLOWED_BUSINESSES_CAP }, (_, index) => 'b' + index),
-    });
     expect(parsed.followedComplete).toBe(false);
   });
 
@@ -98,14 +86,13 @@ describe('fetching the discovery profile', () => {
     from.mockImplementation((name: string) => {
       if (name === 'user_follows') return table({ data: [{ followed_id: 'friend', created_at: today }], error: null });
       if (name === 'group_members') return table({ data: [{ group_id: 'g1', joined_at: '2020-01-01T00:00:00Z' }], error: null });
-      return table({ data: [{ business_id: 'b1' }], error: null });
+      throw new Error('unexpected read of ' + name);
     });
     const profile = await fetchDiscoveryProfile('me');
     expect(profile.accompanying).toBe(1);
     expect(profile.addedToday).toBe(1);
     expect(profile.joinedToday).toBe(0);
     expect(profile.followedUserIds).toEqual(['friend']);
-    expect(profile.followedBusinessIds).toEqual(['b1']);
     expect(profile.followedComplete).toBe(true);
     // The week's record is not reachable without the engine's own function.
     expect(profile.positives).toBeNull();

@@ -35,7 +35,6 @@ describe('dialog anatomy', () => {
   it('leaves content a dialog only shows (ui-embed) in its own design', () => {
     const embedOptOuts = surface.match(/:not\(\.ui-embed, \.ui-embed \*\)/g) ?? [];
     expect(embedOptOuts.length).toBeGreaterThanOrEqual(15);
-    expect(readSource('src/components/BusinessPage.tsx')).toContain('ui-embed overflow-y-auto');
     expect(readSource('src/components/JourneyShareModal.tsx')).toContain('ui-embed relative bg-background');
   });
 

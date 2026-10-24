@@ -320,8 +320,80 @@ manter uma tabela pré-calculada e as invalidações de que ela precisaria.
 linhas `cache` com `resource: "booking_slots"` (hit/miss) e `shared_read_rpc` com
 `function: "booking_slots_shared"` (`queued_ms`, `upstream_ms`); os 503 da rota em `himmih_api`.
 
+## 13. Especialista = perfil: a fase de contrato (os leitores ainda leem o espelho)
+
+**Hoje (2026-10-23, migrações `20261023100000/101000/102000`):** uma pessoa é um perfil. A
+identidade da página de especialista (`business_profiles.business_name`, `name`, `logo_url`,
+`cover_url`, `cover_background_id`, `bio`) é um **espelho** do perfil do dono, mantido pelo trigger
+`profiles_mirror_specialist_identity`; a guarda `business_profiles_identity_guard` recusa escritas
+directas. `business_followers` é um espelho unidireccional de `user_follows`
+(`user_follows_mirror_page`, `business_profiles_mirror_followers`). Os ~38 leitores vivos
+(`feed_hydrate_posts`, `get_cached_feed_page`, `search_project_entity`, `search_hydrate_v1`, as
+`shorts_*`, `rec_surface_specialists`, `booking_*`, `mentoring_*`, `render_notification_email`,
+`get_cached_business_suggestions`, o cabeçalho do Hub, os directórios, o rail da Home) continuam a
+ler `coalesce(business_name, name)` / `logo_url` — e mostram a pessoa, porque o espelho é a pessoa.
+`/specialists/<id>` é só uma redirecção para `/profile/<dono>`; o SQL ainda gera ligações
+`/specialists/<id>` (`moderate_business`, `moderate_service`, moderação de menus,
+`search_project_entity`, `search_hydrate_v1`, `get_cached_short_hub`).
+
+**Porque espera:** reescrever ~25 corpos vivos (cinco feeds de Shorts são `RETURNS TABLE` com 30
+colunas fixas; `search_project_entity`, `search_hydrate_v1`, `render_notification_email` e
+`rec_viewer_profile` foram redefinidas 4–7 vezes, com drift vivo documentado) na mesma entrega da
+fusão da interface era onde a fusão correria mal. O espelho custa um UPDATE por edição de perfil
+de um especialista (índice único parcial em `owner_id`; 9 linhas hoje).
+
+**Fazer quando:** uma semana de `himmih_api` (Analytics Engine) sem nenhum pedido a
+`/specialists/<uuid>` (a redirecção), **e** a próxima alteração que tenha de tocar num desses
+leitores; ou de imediato se `select count(*) from business_followers bf join business_profiles bp
+on bp.id = bf.business_id left join user_follows uf on uf.follower_id = bf.user_id and
+uf.followed_id = bp.owner_id where uf.follower_id is null` deixar de dar 0 (o espelho divergiu).
+
+**O quê (uma migração de contrato, por áreas, cada corpo re-puxado de `pg_get_functiondef`):**
+- os leitores passam a `profiles` (`join profiles p on p.id = b.owner_id`, nome = `p.full_name`,
+  foto = `p.avatar_url`) e as ligações geradas em SQL passam a `/profile/<owner_id>`;
+- caem as colunas-espelho de `business_profiles`, os dois triggers de identidade e a guarda;
+- caem `business_followers`, `followers_count`, os dois triggers de espelho,
+  `feed_follower_count('business')` e o ramo `business` do fan-out (`worker/events/fanout.ts`),
+  `rec_viewer_profile.followedBusinesses` passa a derivar de `user_follows`;
+- caem `posts.business_id` e `direct_messages.business_id` (+ `supportsBusiness` no Worker,
+  `src/lib/messagePayload.ts`, `DIRECT_MESSAGE_COLUMNS`, `inboxSummary.businessId`, o parâmetro
+  `businessId` de `messageApi.sendDirect`), `public_business_profile`, `GET /api/business/suggestions`
+  + `worker/cache/businessSuggestions.ts`, as colunas `page_name`/`page_logo_url` dos RPCs de Shorts
+  (ou passam a vir de `profiles`), e as tabelas de cópia de segurança `*_20261023`;
+- as ferramentas do Panfilo que chegaram com a fusão de `origin/main` 763ada58 (Panfilo.ai tipado),
+  escritas sobre o modelo antigo e certas hoje pelo espelho e pela redirecção:
+  `worker/ai/tools/registry.ts` (ligações `/specialists/${id}` e `/specialists/${id}?tab=services`;
+  a selecção `business:business_profiles(name,business_name)` das reservas),
+  `worker/specialists/matching.ts` (`row.business_name`) e `worker/cache/panfiloPlatform.ts`
+  (`business_name` no catálogo) passam a `/profile/<owner_id>` e a `profiles.full_name`;
+- documentos a actualizar então: `docs/phase5-mutation-invalidation-map.md:117`,
+  `docs/himmih-business.md:39`, `docs/recommendation-engine.md:109-114`,
+  `docs/phase8-performance-optimization.md:92,99`, `docs/runbooks/mentoring-video.md:3-5`.
+
+**Como medir:** os pedidos a `/specialists/` em `himmih_api` por dia; a consulta de divergência
+acima; `pg_stat_statements` dos leitores antes e depois (a junção a `profiles` substitui a leitura
+das colunas-espelho, custo igual a quente).
+
 ## Não esperar pela carga (pendentes de segurança/correcção)
 
+- **Avaliações de especialistas (`reviews`):** a inserção continua directa na tabela
+  (`SpecialistReviews.tsx`), sem limite de taxa, sem índice único `(business_id, user_id)` e sem
+  recusar o próprio dono da página — e a média alimenta agora o envelope anónimo
+  (`public_specialist_profile`), a vista partilhada do perfil e o termo `w_rating` de
+  `rec_surface_specialists`. Dívida anterior à fusão (o plano de 2026-10-22 deixou-a de fora).
+  Fazer: índice único + política restritiva que recuse `business_id` de uma página do próprio, e um
+  RPC `review_submit` com `rec_rate_limit('review_submit', 5, 86400)` e `business_is_listed`.
+  **Medir:** `select business_id, user_id, count(*) from reviews group by 1, 2 having count(*) > 1`
+  e `select count(*) from reviews r join business_profiles b on b.id = r.business_id where b.owner_id = r.user_id`
+  — hoje 1 par duplicado (as duas avaliações da página sem dono, apagadas pela migração A) e 0 auto-avaliações.
+- **`rec_rate_limit` só conta chamadas concluídas:** o `INSERT` do limitador vai na transacção do
+  RPC, e um `raise` de validação (`profile_incomplete`, `invalid_*`, `already_registered`, e o mesmo
+  em `follow_user`/`block_user`) reverte-o — tentativas inválidas não gastam orçamento e chegam ao
+  Postgres sem Worker à frente. Fazer, para todos os RPCs do padrão de uma vez: devolver as recusas
+  de validação como carga (`{ok:false, hint}`) para o registo do limitador persistir, ou pôr uma
+  rota do Worker com `allowRateLimit` à frente. **Medir:** `pg_stat_statements` das funções
+  `specialist_register`/`specialist_update`/`follow_user` com `calls` muito acima de
+  `recommendation_rate_limits.hits` no mesmo período.
 - **Realtime:** não está a replicar e oscila; retirá-lo a favor do hub de chat depois de o hub ser
   verificado ponta a ponta (`CHAT_HUB` está em `dual`).
 - **Pools partilhados:** retirar o `EXECUTE` a `authenticated` em `feed_pool_posts`,

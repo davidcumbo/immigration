@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readSource } from '../test/readSource';
+import { latestMigrationDefinition } from '../test/migrations';
 
 /**
  * What a profile visit reads, asserted on its source and on the migration behind the Worker's
@@ -44,12 +45,15 @@ describe('the rest of a profile visit (ProfilePage)', () => {
     expect(PAGE).not.toMatch(/\.from\('profiles'\)/);
     expect(PAGE).toContain('{ ...profilePageRow(ownRow), leadership_country:');
     expect(PAGE).toContain('countryById(leadershipCountryId as string)');
-    expect(PAGE).not.toContain("'email'");
+    // The account's email is never a column of this page: the only email it draws is a
+    // specialist's professional one, from their page.
+    expect(PAGE.match(/const PROFILE_PAGE_COLUMNS = \[([^\]]*)\]/)?.[1]).not.toContain("'email'");
+    expect(PAGE).not.toContain('profile.email');
   });
 
-  it('someone else\'s row only through the block-aware reads', () => {
+  it('someone else\'s row only through the block-aware reads, by a member', () => {
     expect(PAGE).toContain("rpc('get_profile_by_id', { p_user_id: effectiveId })");
-    expect(PAGE).toContain('enabled: !!effectiveId && !isOwnProfile,');
+    expect(PAGE).toContain('enabled: !!effectiveId && !isOwnProfile && !!sessionUser,');
   });
 
   it('no attendance read: the badge is the row\'s visa count', () => {
@@ -57,11 +61,59 @@ describe('the rest of a profile visit (ProfilePage)', () => {
     expect(PAGE).toContain('{(profile.community_visas || 0) > 0 && (');
   });
 
-  it('the sidebar cards wait for a profile to show and for what draws them', () => {
-    expect(PAGE).toContain("const sidebarCardsShown = !!profile && (wide || activeTab === 'about');");
+  it('the sidebar cards wait for a profile to show, a member looking, and what draws them', () => {
+    expect(PAGE).toContain("const sidebarCardsShown = !!profile && !!sessionUser && (wide || activeTab === 'about');");
     expect(PAGE).toContain('fetchMemberGroups(effectiveId as string, 5)');
     expect(PAGE).not.toContain("from('group_members')");
     expect(PAGE).not.toContain("from('community_groups')");
+  });
+});
+
+// One person, one profile (the owner, 2026-10-22): a post is its author's, never a page's, and
+// the specialist is the profile's professional extension read by whoever is looking.
+describe('the specialist on a profile (ProfilePage)', () => {
+  it('the grid filters nothing by page and embeds no page as an author', () => {
+    expect(PAGE).not.toContain("'business_id'");
+    expect(PAGE).not.toContain('business:business_profiles(');
+    expect(PAGE).not.toContain('isBusiness');
+  });
+
+  it('your own page is the Hub\'s read; someone else\'s rides on the view, else one read of the listed page', () => {
+    expect(PAGE).toContain('const { data: ownPage } = useHubBusinessProfile();');
+    expect(PAGE).toContain('if (cached) return cached.businessProfile && parseViewedSpecialist(cached.businessProfile);');
+    expect(PAGE).toMatch(/\.select\(SPECIALIST_SUMMARY_COLUMNS\)\s*\.eq\('owner_id', effectiveId\)\s*\.eq\('status', 'active'\)\s*\.maybeSingle\(\);/);
+    expect(PAGE).toContain('enabled: !!effectiveId && !isOwnProfile && !!sessionUser,');
+  });
+
+  it('a visitor with no session gets the public envelope, in one request, or the Join screen', () => {
+    expect(PAGE).toContain("queryFn: () => fetchPublicSpecialistProfile(effectiveId || ''),");
+    expect(PAGE).toContain('enabled: !!effectiveId && !sessionUser,');
+    expect(PAGE).toContain('<Navigate to="/auth" replace state={{ from: location }} />');
+    // Every other read waits for a session.
+    for (const guard of ["enabled: !!effectiveId && !!sessionUser,", "enabled: coverCountry !== null && !!sessionUser,"]) {
+      expect(PAGE).toContain(guard);
+    }
+  });
+
+  it('the specialist tabs read only when open, and the menu only for a member', () => {
+    expect(PAGE).toContain("enabled: shownTab === 'menu' && !!specialist && !!sessionUser,");
+    expect(PAGE).toContain("enabled: !!effectiveId && !!sessionUser && shownTab === 'reposts',");
+    expect(PAGE).toContain("{shownTab === 'reviews' && specialist && (");
+    expect(PAGE).toContain("{shownTab === 'services' && specialist && (");
+  });
+});
+
+describe('get_cached_profile_view (20261023100000)', () => {
+  const latest = latestMigrationDefinition(/create or replace function public\.get_cached_profile_view\(/i, /\n\$\$;/);
+
+  it('counts every post of the author — none is a page\'s any more', () => {
+    expect(latest).not.toContain('business_id is null');
+  });
+
+  it('hands the owner\'s active page over with the columns the page shares, and the three stats', () => {
+    for (const key of ['id', 'owner_id', 'public_id', 'status', 'categories', 'category', 'address', 'email', 'phone', 'continent_id', 'country_id', 'is_verified', 'has_menu', 'rating', 'reviews']) {
+      expect(latest, key).toContain(`'${key}',`);
+    }
   });
 });
 

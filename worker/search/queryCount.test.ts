@@ -116,6 +116,21 @@ describe('search database load', () => {
     expect(calls).toHaveLength(1); // ...and still one call.
   });
 
+  it("folds a specialist's duplicate profile row inside the one round trip — no lookup, no second query", async () => {
+    // buildRows: index 3 is a `business` row whose author is this owner. Their profile row
+    // comes back from the same hydration call and is dropped before ranking, in memory.
+    const owner = '11111111-0000-4000-8000-000000000003';
+    const rows = buildRows(10);
+    const duplicate = { ...(rows[0] as Record<string, unknown>), type: 'profile', id: owner, title: 'The same person' };
+    const { calls, deps } = makeDeps([...rows, duplicate]);
+
+    const outcome = await executeSearch(baseParams, noAiEnv, deps);
+
+    expect(calls).toHaveLength(1);
+    expect(outcome.results.some((r) => r.type === 'profile' && r.id === owner)).toBe(false);
+    expect(outcome.results.some((r) => r.type === 'business' && r.author?.id === owner)).toBe(true);
+  });
+
   it('never issues a second query to backfill an under-filled page', async () => {
     // Authorization removed almost everything: 2 rows survived for a 20-result request.
     // The correct behaviour is a short page, NOT a re-query loop.

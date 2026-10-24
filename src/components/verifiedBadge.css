@@ -14,6 +14,11 @@
 .verified-badge-seal {
   fill: #1d9bf0;
 }
+/* A specialist not yet verified: the same seal in the platform's secondary grey, the check still
+   black (5:1 on this grey). Blue is earned by the verification alone. */
+.verified-badge--unverified .verified-badge-seal {
+  fill: #818384;
+}
 .verified-badge-check {
   fill: none;
   stroke: #000000;

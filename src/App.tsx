@@ -33,7 +33,6 @@ const SpecialistsPage = lazy(routeImporters['/specialists']);
 const RegisterBusinessPage = lazy(() => import('./pages/RegisterBusinessPage').then(m => ({ default: m.RegisterBusinessPage })));
 const TurismoPage = lazy(() => import('./pages/TurismoPage').then(m => ({ default: m.TurismoPage })));
 const TurismoJourneyDetailPage = lazy(() => import('./pages/TurismoJourneyDetailPage').then(m => ({ default: m.TurismoJourneyDetailPage })));
-const BusinessPage = lazy(() => import('./components/BusinessPage').then(m => ({ default: m.BusinessPage })));
 const CountriesPage = lazy(() => import('./pages/CountriesPage').then(m => ({ default: m.CountriesPage })));
 const PathPage = lazy(() => import('./pages/PathPage').then(m => ({ default: m.PathPage })));
 const ScholarshipsPage = lazy(() => import('./pages/ScholarshipsPage').then(m => ({ default: m.ScholarshipsPage })));
@@ -50,7 +49,6 @@ const ProfilePage = lazy(routeImporters['/profile']);
 const InPersonCommunityPage = lazy(() => import('./pages/InPersonCommunityPage').then(m => ({ default: m.InPersonCommunityPage })));
 const ProfileEditPage = lazy(() => import('./pages/ProfileEditPage').then(m => ({ default: m.ProfileEditPage })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then(m => ({ default: m.SettingsPage })));
-const SpecialistSettingsPage = lazy(() => import('./pages/SpecialistSettingsPage').then(m => ({ default: m.SpecialistSettingsPage })));
 const JobsPage = lazy(() => import('./pages/JobsPage').then(m => ({ default: m.JobsPage })));
 const TalentProfilePage = lazy(() => import('./pages/TalentProfilePage').then(m => ({ default: m.TalentProfilePage })));
 const TalentProfileViewPage = lazy(() => import('./pages/TalentProfileViewPage').then(m => ({ default: m.TalentProfileViewPage })));
@@ -108,9 +106,9 @@ const PinRadarView = lazy(() => import('./components/spatial/PinRadarView').then
 // main bundle for the majority of users who never open the map.
 const PinMapView = lazy(() => import('./components/spatial/PinMapView').then(m => ({ default: m.PinMapView })));
 import { supabase } from './lib/supabase';
-import { fetchPublicBusinessProfile } from './lib/publicSeoDetail';
+import { SpecialistRedirect } from './components/SpecialistRedirect';
 import { Skeleton, StaticRouteShell } from './components/ui/Skeleton';
-import { ProfileRouteSkeleton, RouteShell, hasStoredSession } from './components/ui/RouteShell';
+import { RouteShell, hasStoredSession } from './components/ui/RouteShell';
 import { Session } from '@supabase/supabase-js';
 import { LanguageProvider, useLanguage } from './lib/LanguageContext';
 import { ThemeProvider } from './lib/ThemeContext';
@@ -152,127 +150,6 @@ function BookingModalSlot() {
   );
 }
 
-// Wrapper for BusinessPage to provide real data from Supabase
-function BusinessPageWrapper() {
-  const { id } = useParams();
-  const { t } = useLanguage();
-  const { user } = useAuth();
-  const [profile, setProfile] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if (id) {
-      fetchBusinessProfile();
-    }
-  }, [id, user]);
-
-  // Anonymous visitors go through the public Worker endpoint — the specialist profile is one
-  // of the platform's intentional SEO surfaces, and anon holds no table grant to query
-  // business_profiles directly any more. Signed-in visitors keep the original direct read,
-  // because it also carries the pending/owner/admin visibility check below and the services
-  // list, neither of which the public projection includes (see the migration's comment on why
-  // contact details and non-essential joins are deliberately withheld from the anonymous path).
-  const fetchBusinessProfile = async () => {
-    try {
-      setLoading(true);
-
-      if (!user) {
-        const publicProfile = await fetchPublicBusinessProfile(id as string);
-        if (!publicProfile) {
-          setProfile(null);
-          return;
-        }
-        setProfile({
-          id: publicProfile.id,
-          ownerId: null,
-          name: publicProfile.business_name,
-          categories: publicProfile.categories || (publicProfile.category ? [publicProfile.category] : []),
-          email: undefined,
-          phone: undefined,
-          avatar: publicProfile.logo_url,
-          cover: publicProfile.cover_url,
-          coverBackgroundId: publicProfile.cover_background_id,
-          bio: publicProfile.bio || null,
-          location: publicProfile.address || null,
-          continent_id: publicProfile.continent_id,
-          country_id: publicProfile.country_id,
-          isVerified: publicProfile.is_verified,
-          status: 'active',
-          public_id: publicProfile.public_id,
-        });
-        return;
-      }
-
-      // Fetch business profile
-      const { data: businessData, error: businessError } = await supabase
-        .from('business_profiles')
-        .select('*')
-        .eq('id', id)
-        .single();
-
-      if (businessError) throw businessError;
-
-      // Check if profile is pending and user is not owner/admin
-      const isOwner = user?.id === businessData.owner_id;
-
-      let isAdmin = false;
-      if (user) {
-        const { data: profileData } = await supabase
-          .from('profiles')
-          .select('role')
-          .eq('id', user.id)
-          .single();
-        isAdmin = profileData?.role === 'admin';
-      }
-
-      if (businessData.status === 'pending' && !isOwner && !isAdmin) {
-        setProfile(null);
-        setLoading(false);
-        return;
-      }
-
-      setProfile({
-        id: businessData.id,
-        ownerId: businessData.owner_id,
-        name: businessData.business_name,
-        categories: businessData.categories || (businessData.category ? [businessData.category] : []),
-        email: businessData.email,
-        phone: businessData.phone,
-        avatar: businessData.logo_url,
-        cover: businessData.cover_url,
-        coverBackgroundId: businessData.cover_background_id,
-        bio: businessData.bio || null,
-        location: businessData.address || null,
-        continent_id: businessData.continent_id,
-        country_id: businessData.country_id,
-        isVerified: businessData.is_verified,
-        status: businessData.status,
-        public_id: businessData.public_id,
-      });
-    } catch (err) {
-      console.error('Error fetching business profile:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // The specialist's page while its row loads: the same shell the route showed before, and the
-  // member's profile shows, since the two pages are drawn alike.
-  if (loading) {
-    return <ProfileRouteSkeleton variant="specialist" />;
-  }
-
-  if (!profile) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center text-foreground">
-        <p>{t('profileNotFound')}</p>
-      </div>
-    );
-  }
-
-  return <BusinessPage profile={profile} />;
-}
-
 /**
  * The old addresses of a loose list of groups. Groups are always shown inside their community
  * (the owner, 2026-10-09), so these open the communities — or, with ?id=, that very group.
@@ -290,15 +167,15 @@ function PublicProfileRedirect() {
     const fetchId = async () => {
       if (!publicId) return;
 
-      // 1. Try Business Profiles
+      // 1. A specialist's public id opens the owner's profile — the one profile a person has.
       const { data: businessData } = await supabase
         .from('business_profiles')
-        .select('id')
+        .select('owner_id')
         .eq('public_id', publicId)
         .maybeSingle();
-      
-      if (businessData) {
-        navigate(`/specialists/${businessData.id}`, { replace: true });
+
+      if (businessData?.owner_id) {
+        navigate(`/profile/${businessData.owner_id}`, { replace: true });
         return;
       }
 
@@ -366,6 +243,9 @@ function usePageTitle() {
   const { t, language } = useLanguage();
 
   useEffect(() => {
+    // An article's page owns its own head (BlogPage applies it once the article is loaded).
+    if (location.pathname.startsWith('/blog/')) return undefined;
+
     const titleKey = getPageTitleKey(location.pathname);
 
     document.title = titleKey ? `${t(titleKey)} · HIMMIH` : 'HIMMIH';
@@ -563,10 +443,17 @@ function AppContent() {
   // string, so it gets its own check below rather than a plain `.includes()`/prefix entry.
   const isBlogArticleDeepLink = location.pathname === '/blog' && location.search.includes('slug=');
 
+  // The profile prefix is here because a specialist's profile IS their public page now (one
+  // person, one profile — the owner, 2026-10-22), reached through /api/public/specialist like
+  // their page was, and the old /specialists/<id> address only redirects to it. It is safe: the
+  // bare profile route, the editor and the community page under the same prefix each carry
+  // their own `session ? … : <Navigate to="/auth">` in the route tree below, so the only route
+  // this opens is /profile/:id — and ProfilePage decides it, sending a visitor with no session
+  // to the Join screen for any profile that is not a listed specialist's.
   const isPublicRoute =
     ['/auth', '/reset-password', '/mfa-reset', '/terms', '/privacy', '/cookies', '/about', '/accessibility', '/']
       .includes(location.pathname) ||
-    ['/specialists/', '/jobs/', '/accommodations/', '/eventos/']
+    ['/specialists/', '/profile/', '/jobs/', '/accommodations/', '/eventos/', '/blog/']
       .some((prefix) => location.pathname.startsWith(prefix)) ||
     isBlogArticleDeepLink;
 
@@ -634,7 +521,7 @@ function AppContent() {
               <Route path="/turismo/jornada/:id" element={<TurismoJourneyDetailPage />} />
               <Route path="/chat-group/:id" element={session ? <ChatGroupPage /> : <Navigate to="/auth" replace />} />
               <Route path="/messages" element={session ? <MessagesPage /> : <Navigate to="/auth" replace />} />
-              <Route path="/specialists/:id" element={<BusinessPageWrapper />} />
+              <Route path="/specialists/:id" element={<SpecialistRedirect />} />
               <Route path="/services" element={<ServicesPage />} />
               <Route path="/process" element={<EmigrationProcessPage />} />
               <Route path="/my-journey" element={session ? <MyJourneyPage /> : <Navigate to="/auth" replace />} />
@@ -650,6 +537,7 @@ function AppContent() {
               <Route path="/accommodations/:id" element={<AccommodationsPage />} />
               <Route path="/education" element={<EducationPage />} />
               <Route path="/blog" element={<BlogPage />} />
+              <Route path="/blog/:slug" element={<BlogPage />} />
               {/* Shorts are browsable logged-out, like the other content pages. Publishing
                   is gated server-side by business-page ownership, not by this route. */}
               <Route path="/shorts" element={<ShortsPage />} />
@@ -709,7 +597,6 @@ function AppContent() {
               <Route path="/profile/edit" element={session ? <ProfileEditPage /> : <Navigate to="/auth" replace />} />
               <Route path="/profile/:id" element={<ProfilePage />} />
               <Route path="/settings" element={session ? <SettingsPage /> : <Navigate to="/auth" replace />} />
-              <Route path="/specialist-settings" element={session ? <SpecialistSettingsPage /> : <Navigate to="/auth" replace />} />
               <Route path="/profile-redirect/:publicId" element={<PublicProfileRedirect />} />
               <Route path="/credits" element={session ? <CreditsPage /> : <Navigate to="/auth" replace />} />
               <Route path="/ads-sso" element={<AdsHandoffPage />} />

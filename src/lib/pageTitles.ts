@@ -13,7 +13,6 @@ export const PAGE_TITLE_ROUTES: [string, string][] = [
   ['/pins', 'himmihPins'],
   ['/dashboard', 'dashboard'],
   ['/credits', 'aiCredits'],
-  ['/specialist-settings', 'specialistSettings'],
   ['/settings', 'settings'],
   ['/messages', 'messages'],
   ['/notifications', 'notifications'],

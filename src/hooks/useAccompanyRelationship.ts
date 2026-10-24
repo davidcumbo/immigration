@@ -2,9 +2,10 @@
  * "Acompanhar" — the shared relationship hook every accompany button/card reads from.
  *
  * One hook, reused everywhere a follow decision makes sense (§11/§12 of the accompany
- * brief), instead of each card independently querying and mutating relationship state.
- * Optimistic: the button reacts immediately and rolls back on failure, matching the
- * FollowBusinessButton/UserActionMenu convention already established on this codebase.
+ * brief) — a specialist included, since their page is their profile (2026-10-23) — instead
+ * of each card independently querying and mutating relationship state. Optimistic: the
+ * button reacts immediately and rolls back on failure, matching the UserActionMenu
+ * convention already established on this codebase.
  */
 
 import { useCallback, useMemo, useState } from 'react';
@@ -52,6 +53,15 @@ export interface AccompanyRelationshipOptions {
    * cache — and still asks for itself when the batch did not answer for it.
    */
   awaitingList?: boolean;
+  /**
+   * What the list this button came from already answered about the relationship (a Shorts
+   * row's `viewer_following`). The button shows it and asks the database nothing, but it is
+   * never written under the shared key: a row's answer can be older than a follow made
+   * elsewhere (the Home and viral rows carry the Worker's cached viewer vector, up to ten
+   * minutes old), and the author's profile button or a search row must still ask for itself.
+   * An entry that exists — a follow made here or on any other control — wins over the seed.
+   */
+  seed?: AccompanyStatus;
 }
 
 /**
@@ -64,7 +74,7 @@ export interface AccompanyRelationshipOptions {
 export function useAccompanyRelationship(
   userId: string | null | undefined,
   surface?: string,
-  { includeCounts = true, awaitingList = false }: AccompanyRelationshipOptions = {}
+  { includeCounts = true, awaitingList = false, seed }: AccompanyRelationshipOptions = {}
 ): UseAccompanyRelationshipResult {
   const { session } = useAuth();
   const viewerId = session?.user?.id;
@@ -88,7 +98,11 @@ export function useAccompanyRelationship(
     retryOnMount: false,
     queryKey: statusKey,
     queryFn: () => fetchAccompanyStatus(userId as string),
-    enabled: enabled && !awaitingList,
+    // A seeded button reads the entry only once something wrote it (a follow made here, a
+    // list's batch, another control's own read); until then it shows the seed, which is a
+    // placeholder and never the entry's value.
+    enabled: enabled && !awaitingList && !seed,
+    placeholderData: seed,
   });
 
   const countsKey = queryKeys.accompany.counts(userId ?? '');

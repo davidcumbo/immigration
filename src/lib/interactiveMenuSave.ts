@@ -1,10 +1,8 @@
 import { supabase } from './supabase';
 import type { InteractiveMenuData } from '../components/InteractiveMenu';
 
-// Single writer for the interactive menu. Dashboard and BusinessPage each
-// carried their own near-identical copy of this; the only behavioural
-// difference was that one checked the child-table upsert errors and the other
-// swallowed them. This keeps the stricter behaviour.
+// Single writer for the interactive menu (the Hub's "A minha página"). It keeps the stricter of
+// the two copies it replaced: the child-table upsert errors are checked, never swallowed.
 //
 // Writes are authorised by the interactive_menus / menu_services RLS policies,
 // which tie the rows to the owning business -- the business id passed here is

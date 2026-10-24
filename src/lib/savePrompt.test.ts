@@ -35,7 +35,6 @@ describe('the save prompt store', () => {
   it('is raised — and cleared on un-save — by every save button the platform has', () => {
     for (const file of [
       'src/components/PostCard.tsx',
-      'src/components/BusinessPage.tsx',
       'src/components/shorts/ShortCard.tsx',
       'src/components/TurismoJourneyFeedCard.tsx',
       'src/pages/JobsPage.tsx',

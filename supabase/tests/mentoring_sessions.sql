@@ -975,6 +975,9 @@ select pg_temp.check(pg_temp.ticket('IN') ->> 'service_title' = 'Sessao de 90' a
                      and pg_temp.ticket('PEND') ->> 'state' = 'not_approved' and pg_temp.ticket('PEND') ->> 'service_title' = 'Sessao de 60',
                      'every state with a role carries it (ready, not_approved)');
 reset role;
+-- A page's logo is its owner's photo since 20261023100000: a logo of its own reaches the page only on
+-- the trusted path (no session), as a migration writes it.
+select pg_temp.act_none();
 update public.business_profiles set logo_url = '/media/business_profile_images/bf.png' where id = pg_temp.id('BF');
 select pg_temp.act('CL'); set local role authenticated;
 select pg_temp.check(pg_temp.ticket('FAILD') ->> 'counterpart_avatar_url' = '/media/business_profile_images/bf.png', 'the business''s logo once it has one');

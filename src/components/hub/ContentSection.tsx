@@ -6,7 +6,6 @@ import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { QUERY_TIMING } from '../../lib/queryPolicy';
 import { fetchHubAnalytics, hubQueryKeys } from '../../lib/professionalHub';
-import type { HubBusinessProfile } from '../../pages/ProfessionalHub';
 import {
   SectionHeading, HubCard, EmptyState, MetricCard, MetricSkeletons, HubButton,
 } from './HubPrimitives';
@@ -16,14 +15,14 @@ import {
  *
  * This is where the public page's old "Social Presence" card now lives. It does
  * not reimplement posting: composing a post or a Short still happens on the
- * public page, which owns those editors -- this section reports the numbers and
- * hands off to it.
+ * person's profile — the specialist's page since 2026-10-22 — which owns those
+ * editors; this section reports the numbers and hands off to its tabs.
  *
  * The Panfilos creator economy is not built. The fields it will need are named
  * here as an explicitly locked block, with no values, so the shape is agreed
  * before anything is wired and nobody reads an invented number meanwhile.
  */
-export function ContentSection({ business }: { business: HubBusinessProfile }) {
+export function ContentSection() {
   const { t } = useLanguage();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -44,7 +43,7 @@ export function ContentSection({ business }: { business: HubBusinessProfile }) {
     );
   }
 
-  const publicPage = `/specialists/${business.id}`;
+  const publicPage = '/profile';
 
   return (
     <div className="space-y-8">

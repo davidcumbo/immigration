@@ -30,7 +30,6 @@ describe('pendingModerationNote', () => {
 
 describe('the screens read the note from the moderation record only', () => {
   const HOME = readSource('src/hooks/useHomeFeed.ts');
-  const BUSINESS = readSource('src/components/BusinessPage.tsx');
   const PROFILE = readSource('src/pages/ProfilePage.tsx');
   const QUEUE = readSource('src/components/AdminPostApprovals.tsx');
 
@@ -49,7 +48,7 @@ describe('the screens read the note from the moderation record only', () => {
   });
 
   it('no screen reads the note off the post row any more', () => {
-    for (const source of [HOME, BUSINESS, PROFILE]) {
+    for (const source of [HOME, PROFILE]) {
       expect(source).not.toContain('post.moderation_note');
     }
   });
@@ -57,11 +56,11 @@ describe('the screens read the note from the moderation record only', () => {
   it('no string in a screen names the column — a select list, wherever the name sits in it, included', () => {
     // Every template and quoted literal: the select lists are among them.
     const literalsOf = (source: string): string[] => source.match(/`[^`]*`|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g) ?? [];
-    for (const source of [HOME, BUSINESS, PROFILE, QUEUE]) {
+    for (const source of [HOME, PROFILE, QUEUE]) {
       expect(literalsOf(source).filter((text) => /\bmoderation_note\b/.test(text))).toEqual([]);
     }
     // Not vacuous: the select lists that embed the record are among the literals read.
-    for (const source of [HOME, BUSINESS, PROFILE, QUEUE]) {
+    for (const source of [HOME, PROFILE, QUEUE]) {
       expect(literalsOf(source).some((text) => text.includes('${POST_MODERATION_SELECT}'))).toBe(true);
     }
     expect(literalsOf('.select(`id,\n  moderation_note\n`)').some((text) => /\bmoderation_note\b/.test(text))).toBe(true);

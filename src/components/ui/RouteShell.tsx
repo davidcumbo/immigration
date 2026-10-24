@@ -5,10 +5,10 @@ import { JourneySkeleton, StaticRouteShell } from './Skeleton';
 import { HomeFeedShell } from '../HomeFeedShell';
 
 // The profile shell brings contactProfile.css, which is not in the entry stylesheet: a small chunk
-// of its own, fetched only on a profile route and shared with the two profile pages.
+// of its own, fetched only on a profile route and shared with the profile page.
 const ProfilePageSkeleton = lazy(() => import('../ProfilePageSkeleton').then((m) => ({ default: m.ProfilePageSkeleton })));
 
-export type RouteShellKind = 'home' | 'blank' | 'journey' | 'member' | 'specialist' | 'page' | 'call';
+export type RouteShellKind = 'home' | 'blank' | 'journey' | 'member' | 'page' | 'call';
 
 /** Which shape a route draws before its code or its data is there. */
 export function routeShellKind(pathname: string, signedIn: boolean): RouteShellKind {
@@ -16,7 +16,8 @@ export function routeShellKind(pathname: string, signedIn: boolean): RouteShellK
   if (pathname === '/') return signedIn ? 'home' : 'blank';
   if (pathname === '/my-journey') return 'journey';
   if (pathname === '/profile' || (/^\/profile\/[^/]+$/.test(pathname) && pathname !== '/profile/edit' && pathname !== '/profile/community')) return 'member';
-  if (/^\/specialists\/[^/]+$/.test(pathname)) return 'specialist';
+  // A specialist's old address only redirects to their profile: it waits as that profile does.
+  if (/^\/specialists\/[^/]+$/.test(pathname)) return 'member';
   // The video session is a full-screen black canvas with no bars; its wait is a spinner on black.
   if (/^\/session\/[^/]+$/.test(pathname)) return 'call';
   return 'page';
@@ -46,10 +47,10 @@ export function hasStoredSession(): boolean {
 }
 
 /** A profile while it loads, the same for the route's first moment and for the page's own wait. */
-export function ProfileRouteSkeleton({ variant }: { variant: 'member' | 'specialist' }) {
+export function ProfileRouteSkeleton() {
   return (
     <Suspense fallback={null}>
-      <ProfilePageSkeleton variant={variant} />
+      <ProfilePageSkeleton />
     </Suspense>
   );
 }
@@ -69,8 +70,7 @@ export function RouteShell({ signedIn }: { signedIn: boolean }) {
     case 'home': return <HomeFeedShell />;
     case 'blank': return <div data-static-shell="route" aria-busy="true" className="min-h-[70vh]" />;
     case 'journey': return <JourneySkeleton />;
-    case 'member': return <ProfileRouteSkeleton variant="member" />;
-    case 'specialist': return <ProfileRouteSkeleton variant="specialist" />;
+    case 'member': return <ProfileRouteSkeleton />;
     case 'call': return <CallRouteShell />;
     default: return <StaticRouteShell />;
   }

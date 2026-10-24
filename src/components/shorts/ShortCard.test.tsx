@@ -17,6 +17,10 @@ const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
   prompt: vi.fn(),
   dismissPrompt: vi.fn(),
+  /** What the shared accompany hook answers, and how the card asked it. */
+  accompany: { isAccompanying: true, busy: false, accompany: vi.fn() },
+  accompanyArgs: [] as unknown[],
+  engagement: vi.fn(),
 }));
 
 vi.mock('../../lib/AuthContext', () => ({
@@ -27,11 +31,13 @@ vi.mock('../../lib/AuthContext', () => ({
 vi.mock('../../lib/ToastContext', () => ({ useToast: () => ({ addToast: mocks.toast }) }));
 vi.mock('../../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
 vi.mock('../../lib/savePrompt', () => ({ promptSaveToCollection: mocks.prompt, dismissSavePrompt: mocks.dismissPrompt }));
-vi.mock('../../lib/socialApi', () => ({ socialApi: { follow: vi.fn(async () => undefined) } }));
+vi.mock('../../hooks/useAccompanyRelationship', () => ({
+  useAccompanyRelationship: (...args: unknown[]) => { mocks.accompanyArgs = args; return mocks.accompany; },
+}));
 vi.mock('../../lib/shortsClient', () => ({
   toggleShortLike: (...args: unknown[]) => mocks.like(...args),
   toggleShortSave: (...args: unknown[]) => mocks.save(...args),
-  recordShortEngagement: vi.fn(async () => undefined),
+  recordShortEngagement: (...args: unknown[]) => mocks.engagement(...args),
   reportShort: vi.fn(async () => undefined),
   setShortNotInterested: vi.fn(async () => undefined),
   shortsErrorMessage: () => 'falhou',
@@ -128,6 +134,8 @@ beforeEach(() => {
   mocks.toast.mockReset();
   mocks.prompt.mockReset();
   mocks.dismissPrompt.mockReset();
+  mocks.accompany = { isAccompanying: true, busy: false, accompany: vi.fn(async () => undefined) };
+  mocks.engagement.mockReset().mockResolvedValue(undefined);
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -325,8 +333,39 @@ describe('Short card like and save: optimistic, in order', () => {
   });
 });
 
+describe('Short card author: the person, followed through the one accompany relation', () => {
+  it('links the avatar, the name and the menu entry to the author\'s profile, never to a page address', async () => {
+    await render();
+    const links = [...host.querySelectorAll('a')].map((link) => link.getAttribute('href'));
+    expect(links.filter((href) => href === '/profile/author').length).toBeGreaterThanOrEqual(2);
+    expect(links.some((href) => href?.startsWith('/specialists/'))).toBe(false);
+  });
+
+  it('asks the shared hook about the author, seeded with the row\'s own answer, and offers no badge while accompanying', async () => {
+    await render();
+    expect(mocks.accompanyArgs).toEqual(['author', 'for_you', { includeCounts: false, seed: { following: true } }]);
+    expect(button('accompany')).toBeNull();
+  });
+
+  it('the badge accompanies the author through the hook and reports the follow as engagement', async () => {
+    mocks.accompany = { isAccompanying: false, busy: false, accompany: vi.fn(async () => undefined) };
+    await render({ overrides: { viewer_following: false } });
+    expect(mocks.accompanyArgs[2]).toEqual({ includeCounts: false, seed: { following: false } });
+    act(() => button('accompany')!.click());
+    await flush();
+    expect(mocks.accompany.accompany).toHaveBeenCalledTimes(1);
+    expect(mocks.engagement).toHaveBeenCalledWith('short-1', [{ type: 'followed' }], 'for_you');
+  });
+
+  it('never offers the reader their own short to accompany', async () => {
+    mocks.accompany = { isAccompanying: false, busy: false, accompany: vi.fn(async () => undefined) };
+    await render({ overrides: { author_user_id: 'viewer', viewer_following: false } });
+    expect(button('accompany')).toBeNull();
+  });
+});
+
 describe('Short card caption: never changes under a finger', () => {
-  const caption = () => [...host.querySelectorAll('a[href="/specialists/page-1"] span')]
+  const caption = () => [...host.querySelectorAll('a[href="/profile/author"] span')]
     .find((node) => node.textContent === 'Visto Fácil')!
     .closest('div.absolute')!;
 

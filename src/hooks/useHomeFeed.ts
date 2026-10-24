@@ -382,11 +382,10 @@ export function useHomeFeed({
     // using the worker-cache or direct-fetch paths below.
     let postsFromSession = false;
     const postsProjection = `
-          id, title, content, image_url, background_id, youtube_url, created_at, author_id, business_id,
+          id, title, content, image_url, background_id, youtube_url, created_at, author_id,
           text_align, vertical_align, likes_count, comments_count, reposts_count,
           status, ${POST_MODERATION_SELECT},
           author:profiles(name:full_name, avatar:avatar_url, role),
-          business:business_profiles(id, name:business_name, avatar:logo_url, is_verified, public_id),
           ${POST_SLIDES_SELECT}, ${POLL_SELECT}, ${POST_REFERENCE_SELECT}
         `;
     // Full rows come back from `.in(...)` in an arbitrary order — the session's whole point is
@@ -561,22 +560,19 @@ export function useHomeFeed({
     // lib/feedOverlay.ts), never here. What the page itself holds may still be about this viewer:
     // see `shared` below, which decides whether it may be written to the device.
     const formattedPosts = (postsData || []).map((post: any) => {
-      const isBusinessPost = !!post.business_id && !!post.business;
-      const authorName = isBusinessPost ? post.business.name : (post.author?.name || t('anonymous'));
+      const authorName = post.author?.name || t('anonymous');
       return {
         id: post.id,
         type: 'post',
-        // The ACCOUNT behind the post, for the block filter. For a business post `author.id`
-        // below is the page, not the person.
+        // The account behind the post, for the block filter. Every post is the person's — a
+        // specialist's page is their profile (2026-10-23) — so it is also `author.id` below.
         authorUserId: post.author_id,
         author: {
-          id: isBusinessPost ? post.business.id : post.author_id,
+          id: post.author_id,
           name: authorName,
           handle: `@${(authorName || 'anonymous').toLowerCase().replace(/\s+/g, '')}`,
-          avatar: isBusinessPost ? post.business.avatar : (post.author?.avatar || ''),
-          isVerified: isBusinessPost ? post.business.is_verified : (post.author?.role === 'admin'),
-          isBusiness: isBusinessPost,
-          public_id: isBusinessPost ? post.business.public_id : null,
+          avatar: post.author?.avatar || '',
+          isVerified: post.author?.role === 'admin',
         },
         content: post.content,
         title: post.title,

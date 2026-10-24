@@ -433,7 +433,6 @@ const POST_API_PATHS = new Set([
   "/api/social/stamp",
   "/api/social/repost",
   "/api/social/save",
-  "/api/social/follow",
   "/api/social/short-like",
   "/api/social/short-save",
   "/api/social/comment-like",
@@ -674,8 +673,8 @@ async function hasExpectedFileSignature(file: File, contentType: string): Promis
 //
 // frame-src has to spell out 'self' and the media hosts: naming any source at all
 // stops it falling back to default-src, so Turnstile alone silently blocked every
-// other iframe the app renders — YouTube video posts (PostCard, BusinessPage,
-// ChatGroupPage embed www.youtube.com/embed/<id>) and the PDF document viewer in
+// other iframe the app renders — YouTube video posts (PostCard and ChatGroupPage
+// embed www.youtube.com/embed/<id>) and the PDF document viewer in
 // MyJourneyPage, whose src is a stored document URL on 'self', the legacy
 // immi7.pages.dev domain, or Supabase storage. img.youtube.com/i.ytimg.com are the
 // video thumbnails ChatGroupPage builds from the id (img.youtube.com redirects to
@@ -1366,7 +1365,7 @@ const allowAdReportRequest = (userId: string, env: Env) => allowRateLimit(userId
 const allowAdPreviewRequest = (userId: string, env: Env) => allowRateLimit(userId, "ads-preview", 3600, 120, env);
 
 // =====================================================================================
-// Production hardening — social toggle writes (stamp/repost/save/business-follow).
+// Production hardening — social toggle writes (stamp/repost/save, Shorts and comment likes).
 //
 // These used to go straight from the browser to Supabase with nothing but RLS between
 // a tap and a row. RLS is authorization ("is this your row"), not throttling ("how many
@@ -1384,14 +1383,17 @@ const allowAdPreviewRequest = (userId: string, env: Env) => allowRateLimit(userI
 //
 // Fail-OPEN on limiter outage (unlike the AI/chat/checkout limits above, which fail
 // closed): these guard reversible, non-financial, low-blast-radius actions. A rare
-// Durable Object outage should not stop every like/save/repost/follow on the platform,
-// so a limiter failure here is logged and the action is allowed through instead.
+// Durable Object outage should not stop every like/save/repost on the platform, so a
+// limiter failure here is logged and the action is allowed through instead.
+//
+// Following a person is not a toggle here: it is the Acompanhar RPC (follow_user /
+// unfollow_user, rate-limited in the database), one relation for members and specialists
+// alike since 2026-10-23 — the page-follow toggle this section used to carry is gone.
 // =====================================================================================
 const SOCIAL_TOGGLE_LIMITS = {
   stamp: { burst: [20, 10], sustained: [90, 60] },
   repost: { burst: [15, 10], sustained: [60, 60] },
   save: { burst: [20, 10], sustained: [90, 60] },
-  follow: { burst: [10, 10], sustained: [30, 60] },
   shortLike: { burst: [20, 10], sustained: [90, 60] },
   shortSave: { burst: [20, 10], sustained: [90, 60] },
   commentLike: { burst: [20, 10], sustained: [90, 60] },
@@ -1427,7 +1429,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 interface ToggleTableConfig {
   table: string;
-  /** Column holding the entity id (post_id / business_id). */
+  /** Column holding the entity id (post_id / short_id / comment_id). */
   idField: string;
   /** Column holding the acting user's id (author_id / user_id). */
   ownerField: string;
@@ -1440,7 +1442,6 @@ const TOGGLE_TABLES: Record<SocialToggleKind, ToggleTableConfig> = {
   stamp: { table: "stamps", idField: "post_id", ownerField: "author_id" },
   repost: { table: "reposts", idField: "post_id", ownerField: "author_id" },
   save: { table: "saved_items", idField: "post_id", ownerField: "user_id", extraInsertFields: { item_type: "post" }, gateCompliance: true },
-  follow: { table: "business_followers", idField: "business_id", ownerField: "user_id", gateCompliance: true },
   // Shorts use a separate likes table and a discriminated column on the shared
   // saved_items table — same abuse profile as the feed-post equivalents above.
   shortLike: { table: "short_likes", idField: "short_id", ownerField: "user_id", gateCompliance: true },
@@ -1450,7 +1451,7 @@ const TOGGLE_TABLES: Record<SocialToggleKind, ToggleTableConfig> = {
 };
 
 /**
- * Shared handler for the four social toggles. Desired-state semantics (not
+ * Shared handler for the social toggles. Desired-state semantics (not
  * "toggle from"): the caller says what it wants the end state to be, so a
  * retried or duplicated request converges on the same result instead of
  * flipping the value twice. Author/owner id is always the authenticated
@@ -1534,8 +1535,9 @@ async function handleSocialToggle(request: Request, env: Env, kind: SocialToggle
 
   // The Home aggregator ranks from a cached copy of the viewer's likes, saves and follows
   // (worker/feed/leaves.ts). The toggles this Worker handles itself refresh that copy at once,
-  // so a Short liked a second ago is shown liked on the next Home page.
-  if (kind === "shortLike" || kind === "shortSave" || kind === "follow") {
+  // so a Short liked a second ago is shown liked on the next Home page. A follow is the
+  // Acompanhar RPC, which this Worker never sees: it reaches the copy when the entry expires.
+  if (kind === "shortLike" || kind === "shortSave") {
     await invalidateViewerVector(env, userId).catch(() => undefined);
   }
 
@@ -1724,7 +1726,6 @@ async function handleAdInventoryPreview(request: Request, env: Env): Promise<Res
 }
 const handleSocialRepost = (request: Request, env: Env) => handleSocialToggle(request, env, "repost", "postId");
 const handleSocialSave = (request: Request, env: Env) => handleSocialToggle(request, env, "save", "postId");
-const handleSocialFollow = (request: Request, env: Env) => handleSocialToggle(request, env, "follow", "businessId");
 const handleSocialShortLike = (request: Request, env: Env) => handleSocialToggle(request, env, "shortLike", "shortId");
 const handleSocialShortSave = (request: Request, env: Env) => handleSocialToggle(request, env, "shortSave", "shortId");
 const handleSocialCommentLike = (request: Request, env: Env) => handleSocialToggle(request, env, "commentLike", "commentId");
@@ -6057,9 +6058,10 @@ async function handleShortsPlaybackToken(request: Request, env: Env): Promise<Re
   }
 
   // SLOW PATH — `shorts_get_one`, the database-owned visibility boundary used by deep links,
-  // for whatever the fast path left undecided. A direct table read is not suitable here
-  // because the public RLS predicate reaches into the deliberately private
-  // `business_followers` table and is rejected by Postgres.
+  // for whatever the fast path left undecided. A direct table read is not suitable here:
+  // a followers-only Short is decided against `business_followers`, which the database keeps
+  // as a mirror of the viewer's Acompanhar relation (user_follows) — nothing in this Worker
+  // writes it — and that predicate stays the database's to evaluate, never re-stated here.
   const checks = await Promise.all(undecided.map(async (id) => {
     try {
       const result = await callUserRpc('shorts_get_one', { p_short_id: id }, token, env);
@@ -7159,9 +7161,6 @@ const handlers = {
       }
       if (pathname === "/api/social/save" && request.method === "POST") {
         return await handleSocialSave(request, env);
-      }
-      if (pathname === "/api/social/follow" && request.method === "POST") {
-        return await handleSocialFollow(request, env);
       }
       if (pathname === "/api/social/short-like" && request.method === "POST") {
         return await handleSocialShortLike(request, env);

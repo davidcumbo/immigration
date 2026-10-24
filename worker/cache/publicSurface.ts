@@ -4,10 +4,11 @@
  * Everything in this file is served to callers with no session at all, so it gets a stricter
  * contract than the rest of the cache layer:
  *
- *   1. DATA SOURCE IS FIXED IN THE DATABASE. Both loaders call a SECURITY DEFINER RPC whose
- *      projection is written out in supabase/migrations/20260827130000_public_surface_rpcs.sql.
- *      Nothing here chooses columns; the database does. A bug in this file cannot widen what
- *      an anonymous caller receives — it can only fail to return what the RPC already allows.
+ *   1. DATA SOURCE IS FIXED IN THE DATABASE. Every loader calls a SECURITY DEFINER RPC whose
+ *      projection is written out in a migration (supabase/migrations/20260827130000_public_surface_rpcs.sql
+ *      and 20260827160000_public_seo_detail_rpcs.sql for the first ones; each later entry names
+ *      its own). Nothing here chooses columns; the database does. A bug in this file cannot widen
+ *      what an anonymous caller receives — it can only fail to return what the RPC already allows.
  *
  *   2. NO SERVICE ROLE. These calls carry the anon key and no user token. The Worker holds no
  *      service-role credential at all, which is why the RPC exists in the first place. That
@@ -22,7 +23,7 @@
  */
 
 import { cacheGetOrSet } from './cache';
-import { cacheKeys } from './keys';
+import { cacheKeys, type PublicSeoShape } from './keys';
 import { TTL } from './ttl';
 import type { RedisEnv } from './redis';
 
@@ -37,9 +38,18 @@ const RPC_TIMEOUT_MS = 10_000;
 /**
  * Calls a public RPC with the anon key and no user token.
  *
- * `anon` holds EXECUTE on exactly two functions (verified in production: zero table grants,
- * zero column grants, two function grants). Anything else this were pointed at would simply
- * return 401/403 — the database, not this helper, is what decides.
+ * `anon` holds no table or column grant in schema `public`; what it may EXECUTE is granted
+ * function by function — SECURITY DEFINER, the projection in the body, `revoke all … from
+ * public` before the grant — and pinned by the disposable suite
+ * (supabase/tests/specialist_profile_identity.sql, section ACL, for the newest). This helper is
+ * pointed only at the entries of this file. Audit the live list rather than a count written
+ * here (pg_trgm's operator functions show up in it too; they read no table):
+ *
+ *   select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ *   where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute');
+ *
+ * Anything else this were pointed at would simply return 401/403 — the database, not this
+ * helper, is what decides.
  */
 async function callPublicRpc<T>(
   env: PublicEnv,
@@ -153,16 +163,21 @@ export function loadPublicSitemapData(env: PublicEnv): Promise<PublicSitemapData
  *
  * A closed map, not a caller-supplied function name: the route hands over an entity key from
  * this object and nothing else, so no request can reach an RPC that is not on this list. The
- * `arg` name is fixed here too, so a caller cannot smuggle extra RPC arguments.
+ * `arg` name is fixed here too, so a caller cannot smuggle extra RPC arguments. `shape` is
+ * the payload's version in the cache key (worker/cache/keys.ts): bump it with the RPC when
+ * the envelope changes, or the old entries are served until their TTL runs out.
  */
 const SEO_ENTITIES = {
-  specialist:    { rpc: 'public_business_profile', arg: 'p_id' },
-  blog:          { rpc: 'public_blog_post',        arg: 'p_slug' },
+  // One profile per person (supabase/migrations/20261023102000): `{ profile, specialist }` for
+  // a profile id or a legacy page id, email and phone left out. 'v2' orphans the bare business
+  // rows the previous RPC cached, so the new client never meets the old shape.
+  specialist:    { rpc: 'public_specialist_profile', arg: 'p_id',     shape: 'v2' },
+  blog:          { rpc: 'public_blog_post',          arg: 'p_slug',   shape: 'v1' },
   // HIMMIH Talent (supabase/migrations/20261004210000): open jobs of active organizations only.
-  job:           { rpc: 'talent_get_public_job',   arg: 'p_job_id' },
-  accommodation: { rpc: 'public_accommodation',    arg: 'p_id' },
-  event:         { rpc: 'public_event',            arg: 'p_id' },
-} as const;
+  job:           { rpc: 'talent_get_public_job',     arg: 'p_job_id', shape: 'v1' },
+  accommodation: { rpc: 'public_accommodation',      arg: 'p_id',     shape: 'v1' },
+  event:         { rpc: 'public_event',              arg: 'p_id',     shape: 'v1' },
+} as const satisfies Record<string, { rpc: string; arg: string; shape: PublicSeoShape }>;
 
 export type SeoEntity = keyof typeof SEO_ENTITIES;
 
@@ -201,9 +216,9 @@ export function loadPublicSeoDetail(
   entity: SeoEntity,
   id: string,
 ): Promise<SeoDetailEnvelope> {
-  const { rpc, arg } = SEO_ENTITIES[entity];
+  const { rpc, arg, shape } = SEO_ENTITIES[entity];
   return cacheGetOrSet<SeoDetailEnvelope>(env, {
-    key: cacheKeys.publicSeoDetail(entity, id),
+    key: cacheKeys.publicSeoDetail(entity, id, shape),
     ttlSeconds: TTL.PUBLIC_SEO_DETAIL,
     // A negative is cheap to re-check and must not linger; a hit is worth holding.
     ttlForValue: seoDetailTtl,

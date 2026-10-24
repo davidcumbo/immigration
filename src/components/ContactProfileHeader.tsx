@@ -2,6 +2,7 @@ import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'reac
 import { ArrowLeft, MoreHorizontal } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { VerifiedBadge } from './VerifiedBadge';
+import { rowDockProgress, rowDockedScale, rowScaleAt } from '../lib/profileRowDock';
 import './contactProfile.css';
 
 /**
@@ -19,11 +20,27 @@ interface ContactProfileHeaderProps {
   name: string;
   avatar?: string | null;
   backgroundImage?: string | null;
-  verified?: boolean;
-  /** What a screen reader says for the seal ("Verificado"). */
-  verifiedLabel?: string;
+  /**
+   * The seal on the avatar: blue for a verified profile, grey for a specialist not yet verified;
+   * none for a member. `label` is what a screen reader says ("Verificado", "Ainda não verificado").
+   */
+  seal?: { verified: boolean; label: string };
   subtitle?: React.ReactNode;
   toolbarContent?: React.ReactNode;
+  /**
+   * One round control drawn right under the "…" button, the same size (the owner, 2026-10-24: a
+   * visitor's "Mensagem"). Give it the `contact-profile-control ui-liquid` button.
+   */
+  sideAction?: React.ReactNode;
+  /**
+   * The avatar IS the Acompanhar button (the owner, 2026-10-24) for a signed-in visitor: a tap
+   * accompanies — a gear turns once round the ring, which then stays a plain glass ring in HIMMIH blue,
+   * and a check is drawn in the middle with "Obrigado por acompanhar-me!" and fades — and the next
+   * tap stops.
+   */
+  accompany?: AvatarAccompany;
+  /** The open tab: changing it while the row is docked keeps the row docked (ContactProfileTabs). */
+  openTab?: string;
   actions: React.ReactNode;
   /**
    * When the action row also carries the page's tabs (the user profile, the owner 2026-10-10:
@@ -39,7 +56,7 @@ interface ContactProfileHeaderProps {
 }
 
 /** Presentation only: callers retain permissions and existing action handlers. */
-export function ContactProfileHeader({ name, avatar, backgroundImage, verified, verifiedLabel, subtitle, toolbarContent, actions, actionsLabel, children, options, optionsLabel, backLabel, onBack }: ContactProfileHeaderProps) {
+export function ContactProfileHeader({ name, avatar, backgroundImage, seal, subtitle, toolbarContent, sideAction, accompany, openTab, actions, actionsLabel, children, options, optionsLabel, backLabel, onBack }: ContactProfileHeaderProps) {
   const [open, setOpen] = useState(false);
   const [failedPoster, setFailedPoster] = useState<string | null>(null);
   const visiblePoster = backgroundImage && failedPoster !== backgroundImage ? backgroundImage : null;
@@ -52,9 +69,10 @@ export function ContactProfileHeader({ name, avatar, backgroundImage, verified, 
   const [condensed, setCondensed] = useState(false);
   const optionsId = useId();
 
-  // The iOS contact card scrolled (the owner's reference, 2026-10-09): once the big name has gone
-  // under the toolbar, the toolbar shows the name between its side buttons. "Under the toolbar"
-  // is measured where the toolbar stops — its sticky `top` plus its height — so the swap happens
+  // Condensed: the big name has gone under the toolbar. The name scrolls away with the page and is
+  // not repeated (the owner, 2026-10-24); the toolbar's counts and the visitor's "Mensagem" leave
+  // its line for the row of circles docking there, and its glass band appears. "Under the toolbar"
+  // is measured where the toolbar stops — its sticky `top` plus its height — so the change happens
   // exactly as the name disappears behind it, at every width.
   useEffect(() => {
     const bar = toolbar.current;
@@ -137,14 +155,13 @@ export function ContactProfileHeader({ name, avatar, backgroundImage, verified, 
       )}
       {/* `ui-liquid` on every glass surface below: the platform's one liquid material
           (surface.css); contactProfile.css states only the shapes. */}
-      <div ref={toolbar} className="contact-profile-toolbar" data-condensed={condensed ? 'true' : undefined}>
+      {/* While its menu is open the toolbar rises over the row of circles (`data-menu-open`), which
+          otherwise sits over the toolbar's glass once docked on its line. */}
+      <div ref={toolbar} className="contact-profile-toolbar" data-condensed={condensed ? 'true' : undefined} data-menu-open={open ? 'true' : undefined}>
         <button type="button" className="contact-profile-control ui-liquid" onClick={onBack} aria-label={backLabel}>
           <ArrowLeft size={20} />
         </button>
         {toolbarContent && <div className="contact-profile-toolbar-content">{toolbarContent}</div>}
-        {/* The name the toolbar shows once the big one has scrolled under it. A copy: the h1
-            below stays the page's heading, so this one is hidden from screen readers. */}
-        <div className="contact-profile-toolbar-title" aria-hidden="true">{name}</div>
         <div ref={container} className="contact-profile-options" onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
         }}>
@@ -155,8 +172,10 @@ export function ContactProfileHeader({ name, avatar, backgroundImage, verified, 
           ) : (
             <span className="contact-profile-control-spacer" aria-hidden="true" />
           )}
+          {/* Before the panel, so the open menu is drawn over it. */}
+          {sideAction && <div className="contact-profile-side-action">{sideAction}</div>}
           {open && options && (
-            <div id={optionsId} className="contact-profile-options-panel ui-liquid" onClick={(event) => {
+            <div id={optionsId} className="contact-profile-options-panel ui-liquid ui-liquid--float" onClick={(event) => {
               if ((event.target as Element).closest('button, a')) setOpen(false);
             }}>
               {options}
@@ -165,15 +184,12 @@ export function ContactProfileHeader({ name, avatar, backgroundImage, verified, 
         </div>
       </div>
       <div className="contact-profile-identity">
-        <div className="contact-profile-avatar ui-liquid">
-          <Avatar key={avatar} src={avatar} alt={name} className="h-full w-full rounded-full object-cover" />
-          {verified && <span className="contact-profile-verified"><VerifiedBadge ring label={verifiedLabel} /></span>}
-        </div>
+        <ProfileAvatar name={name} avatar={avatar} seal={seal} accompany={accompany} />
         <h1 ref={title}>{name}</h1>
         {subtitle && <div className="contact-profile-subtitle">{subtitle}</div>}
       </div>
       {actionsLabel
-        ? <ContactProfileTabs label={actionsLabel} className="contact-profile-tabs--actions">{actions}</ContactProfileTabs>
+        ? <ContactProfileTabs label={actionsLabel} className="contact-profile-tabs--actions" dockOn={toolbar} openKey={openTab}>{actions}</ContactProfileTabs>
         : <div className="contact-profile-actions">{actions}</div>}
       <div className="contact-profile-details">{children}</div>
     </section>
@@ -181,57 +197,212 @@ export function ContactProfileHeader({ name, avatar, backgroundImage, verified, 
 }
 
 /**
- * The profile's tab row, on both profiles: round glass tabs on one line that stick just under the
- * toolbar while the page scrolls (the owner, 2026-10-09: "os botões círculos da aba param assim
- * no topo com o nome e os botões laterais"). Only while it is stuck does a frosted band sit behind
- * it — iOS 26's scroll edge — so what scrolls underneath never fights the symbols; and the page is
- * told (`data-tabs-stuck`), so the toolbar's band joins it without a seam.
+ * The profile's row of circles. While the page scrolls it docks on the toolbar's line, between
+ * Back and "…" (the owner, 2026-10-24): over the last stretch before it arrives it shrinks with the
+ * scroll itself to the toolbar's control size (lib/profileRowDock.ts), and its sticky `top`
+ * centres it on those controls, where it stays. The name above it scrolls away with the page.
  *
- * Stuck is read from a 1px mark just above the row: the row sticks once its natural top (the
- * mark's, plus the row's own top margin) reaches its sticky `top`.
+ * The approach is read from a 1px mark just above the row: the row's natural top is the mark's
+ * plus the row's own top margin, and it docks when that reaches its sticky `top`. One read and
+ * one write per frame, and only while the page scrolls — React is not involved.
  */
-export function ContactProfileTabs({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
+export function ContactProfileTabs({ label, children, className, dockOn, openKey }: {
+  label: string;
+  children: React.ReactNode;
+  className?: string;
+  /** The toolbar to dock on; without one the row only sticks, at its own size. */
+  dockOn?: React.RefObject<HTMLElement | null>;
+  /** The open tab. */
+  openKey?: string;
+}) {
   const nav = useRef<HTMLElement>(null);
   const mark = useRef<HTMLDivElement>(null);
-  const [stuck, setStuck] = useState(false);
+  const openedOnce = useRef(false);
+
+  // A tab opened while the row is docked keeps it docked (the owner, 2026-10-24: "nada pode
+  // mexer"): the page goes back to where the row docked — the new tab from its start, under a row
+  // that has not moved — before anything is painted. Opened from the top, nothing scrolls.
+  useLayoutEffect(() => {
+    if (!openedOnce.current) {
+      openedOnce.current = true;
+      return;
+    }
+    const row = nav.current;
+    const sentinel = mark.current;
+    if (!row || !sentinel || !dockOn) return;
+    const style = getComputedStyle(row);
+    const docked = sentinel.getBoundingClientRect().top + window.scrollY + (parseFloat(style.marginTop) || 0) - (parseFloat(style.top) || 0);
+    if (window.scrollY > docked) window.scrollTo({ top: Math.ceil(docked), behavior: 'instant' });
+  }, [openKey, dockOn]);
 
   useEffect(() => {
     const row = nav.current;
     const sentinel = mark.current;
-    if (!row || !sentinel || typeof IntersectionObserver === 'undefined') return;
-    let observer: IntersectionObserver | null = null;
-    const watch = () => {
-      observer?.disconnect();
-      const style = getComputedStyle(row);
-      const line = Math.max(0, Math.round((parseFloat(style.top) || 0) - (parseFloat(style.marginTop) || 0)));
-      observer = new IntersectionObserver(([entry]) => {
-        setStuck(!entry.isIntersecting && entry.boundingClientRect.top < line);
-      }, { rootMargin: watchedFrom(line) });
-      observer.observe(sentinel);
+    const bar = dockOn?.current;
+    const strip = row?.firstElementChild;
+    if (!row || !sentinel || !bar || !(strip instanceof HTMLElement)) return;
+    const px = (value: string) => parseFloat(value) || 0;
+    // What only a resize changes, read then: where the row docks, its top margin, and the
+    // toolbar's control and inner width.
+    let fixed = { line: 0, margin: 0, control: 0, toolbarWidth: 0 };
+    const measure = () => {
+      const rowStyle = getComputedStyle(row);
+      const barStyle = getComputedStyle(bar);
+      fixed = {
+        line: px(rowStyle.top),
+        margin: px(rowStyle.marginTop),
+        control: bar.clientHeight - px(barStyle.paddingTop) - px(barStyle.paddingBottom),
+        toolbarWidth: bar.clientWidth - px(barStyle.paddingLeft) - px(barStyle.paddingRight),
+      };
     };
-    watch();
-    window.addEventListener('resize', watch, { passive: true });
+    // Per frame: the mark's position and the circles' untransformed boxes (the row's composition
+    // can change — a tab opened from the menu takes a circle), then one transform. Nothing here
+    // changes layout, so the reads never force one.
+    let frame = 0;
+    let written = '';
+    const place = () => {
+      frame = 0;
+      const first = strip.firstElementChild;
+      const last = strip.lastElementChild;
+      if (!(first instanceof HTMLElement) || !(last instanceof HTMLElement)) return;
+      const docked = rowDockedScale({
+        circle: first.offsetHeight,
+        control: fixed.control,
+        rowWidth: last.offsetLeft + last.offsetWidth - first.offsetLeft,
+        toolbarWidth: fixed.toolbarWidth,
+      });
+      const scale = rowScaleAt(rowDockProgress(sentinel.getBoundingClientRect().top + fixed.margin - fixed.line), docked);
+      // At rest the row carries no transform at all.
+      const transform = scale >= 1 ? '' : `scale(${scale.toFixed(4)})`;
+      if (transform !== written) {
+        written = transform;
+        strip.style.transform = transform;
+      }
+    };
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(place);
+    };
+    const resize = () => {
+      measure();
+      schedule();
+    };
+    measure();
+    place();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', resize, { passive: true });
     return () => {
-      observer?.disconnect();
-      window.removeEventListener('resize', watch);
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', resize);
     };
-  }, []);
-
-  useLayoutEffect(() => {
-    const page = nav.current?.closest<HTMLElement>('.contact-profile-page');
-    if (!page) return;
-    if (stuck) page.dataset.tabsStuck = 'true';
-    else delete page.dataset.tabsStuck;
-    return () => { delete page.dataset.tabsStuck; };
-  }, [stuck]);
+  }, [dockOn]);
 
   return (
     <>
       <div ref={mark} className="contact-profile-tabs-mark" aria-hidden="true" />
-      <nav ref={nav} aria-label={label} className={className ? `contact-profile-tabs ${className}` : 'contact-profile-tabs'} data-stuck={stuck ? 'true' : undefined}>
+      <nav ref={nav} aria-label={label} className={className ? `contact-profile-tabs ${className}` : 'contact-profile-tabs'}>
         <div>{children}</div>
       </nav>
     </>
+  );
+}
+
+export interface AvatarAccompany {
+  on: boolean;
+  busy: boolean;
+  /** The button's accessible name in its current state ("Acompanhar Ana", "Deixar de acompanhar Ana"). */
+  label: string;
+  /** "Obrigado por acompanhar-me!" */
+  thanks: string;
+  /** "Volte quando puder!" — the same moment when the visitor stops accompanying. */
+  farewell: string;
+  /** Starts or stops accompanying; reports its own failure (the page's toast). */
+  onToggle: () => void;
+}
+
+/** How long the thanks stay over the photo: their fade's duration, and the timer that removes them. */
+export const ACCOMPANY_THANKS_MS = 2600;
+
+/**
+ * The gear that turns round the ring as you start accompanying: 30 teeth in a 100-unit box whose middle 93.46 units are the avatar
+ * (the SVG overhangs the avatar by 3.5% on each side). The teeth rise from just inside the ring's
+ * edge (45.9) to 49.4; the inner circle is cut out (even-odd), so only the teeth and a thin rim
+ * are drawn. Computed once — it never changes.
+ */
+const GEAR_PATH = (() => {
+  const teeth = 30;
+  const root = 46.73;
+  const tip = 49.4;
+  const rim = 45.9;
+  const at = (radius: number, angle: number) => `${(50 + radius * Math.cos(angle)).toFixed(3)} ${(50 + radius * Math.sin(angle)).toFixed(3)}`;
+  const step = (Math.PI * 2) / teeth;
+  let outline = '';
+  for (let tooth = 0; tooth < teeth; tooth++) {
+    const start = tooth * step - Math.PI / 2;
+    // Root, flank up, the tooth's top, flank down: a tooth is 40% of the pitch at its top, 62% at its foot.
+    outline += `${tooth === 0 ? 'M' : 'L'}${at(root, start)}`;
+    outline += `L${at(tip, start + step * 0.11)}`;
+    outline += `A${tip} ${tip} 0 0 1 ${at(tip, start + step * 0.51)}`;
+    outline += `L${at(root, start + step * 0.62)}`;
+    outline += `A${root} ${root} 0 0 1 ${at(root, start + step)}`;
+  }
+  const hole = `M${50 - rim} 50A${rim} ${rim} 0 1 0 ${50 + rim} 50A${rim} ${rim} 0 1 0 ${50 - rim} 50Z`;
+  return `${outline}Z${hole}`;
+})();
+/** The check inside the verification seal (VerifiedBadge), centred in the same 24-unit box. */
+const THANKS_CHECK_PATH = 'm7.4 12.3 3.1 3.1 6.1-6.3';
+
+/**
+ * The profile photo in its ring of glass, with the seal. With `accompany`, the photo is the
+ * Acompanhar button (the owner, 2026-10-24). The moment — the gear's turn, the check and "Obrigado
+ * por acompanhar-me!", or "Volte quando puder!" when the next tap stops it — plays after the
+ * visitor's own tap only —
+ * never for someone already accompanied on arrival — and leave on a timer, so they leave too where
+ * motion is reduced and nothing animates.
+ */
+function ProfileAvatar({ name, avatar, seal, accompany }: { name: string; avatar?: string | null; seal?: { verified: boolean; label: string }; accompany?: AvatarAccompany }) {
+  // The moment a tap plays — starting ("on") or stopping ("off") — counted, so a second tap
+  // within it plays it afresh. It shows only while the relationship agrees with it.
+  const [moment, setMoment] = useState<{ count: number; on: boolean } | null>(null);
+  useEffect(() => {
+    if (!moment) return;
+    const timer = window.setTimeout(() => setMoment(null), ACCOMPANY_THANKS_MS);
+    return () => window.clearTimeout(timer);
+  }, [moment]);
+
+  const photo = <Avatar key={avatar} src={avatar} alt={name} className="h-full w-full rounded-full object-cover" />;
+  const sealMark = seal && <span className="contact-profile-verified"><VerifiedBadge ring unverified={!seal.verified} label={seal.label} /></span>;
+  if (!accompany) return <div className="contact-profile-avatar ui-liquid">{photo}{sealMark}</div>;
+
+  const toggle = () => {
+    if (accompany.busy) return;
+    setMoment((previous) => ({ count: (previous?.count ?? 0) + 1, on: !accompany.on }));
+    accompany.onToggle();
+  };
+  const playing = moment !== null && moment.on === accompany.on;
+  return (
+    <button
+      type="button"
+      className={accompany.on ? 'contact-profile-avatar ui-liquid contact-profile-avatar--on' : 'contact-profile-avatar ui-liquid'}
+      aria-pressed={accompany.on}
+      aria-busy={accompany.busy || undefined}
+      aria-label={accompany.label}
+      title={accompany.label}
+      onClick={toggle}
+    >
+      <span className="contact-profile-avatar-tint" aria-hidden="true" />
+      {photo}
+      {playing && (
+        <svg key={`gear-${moment.count}`} className="contact-profile-gear" viewBox="0 0 100 100" aria-hidden="true"><path d={GEAR_PATH} /></svg>
+      )}
+      {playing && (
+        <span key={moment.count} className="contact-profile-thanks" role="status" style={{ animationDuration: `${ACCOMPANY_THANKS_MS}ms` }}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={THANKS_CHECK_PATH} pathLength={1} /></svg>
+          <span>{moment.on ? accompany.thanks : accompany.farewell}</span>
+        </span>
+      )}
+      {sealMark}
+    </button>
   );
 }
 
@@ -239,7 +410,6 @@ export function ContactProfileTabs({ label, children, className }: { label: stri
  * One of the profile's round action buttons — the owner's reference (2026-10-09) is the iOS 26
  * contact card: a circle of liquid glass with the symbol alone. The name is still there for
  * whoever cannot see the symbol: it is the button's accessible name, and its tooltip.
- * AccompanyButton and FollowBusinessButton draw the same circle (`appearance="contact"`).
  */
 export function ContactProfileAction({ icon, label, onClick, disabled = false }: { icon: React.ReactNode; label: string; onClick: () => void; disabled?: boolean }) {
   return (

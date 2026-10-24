@@ -449,8 +449,8 @@ export function SkeletonBar({ className, style }: { className?: string; style?: 
 export const textBar = (width: string) => <SkeletonBar className={cn("inline-block h-[0.7em] align-middle", width)} />;
 
 /**
- * A profile's posts while they load, in the grid both profiles draw them in (ProfilePage's
- * renderProfilePostGrid, BusinessPage's posts tab): three columns of square tiles, 2px apart.
+ * A profile's posts while they load, in the grid the profile draws them in (ProfilePage's
+ * renderProfilePostGrid): three columns of square tiles, 2px apart.
  */
 export function PostGridSkeleton() {
   return (

@@ -206,10 +206,7 @@ export function OverviewSection({
                   {appt.clientId && (
                     <HubButton
                       onClick={() =>
-                        openMessages(
-                          navigate,
-                          `/messages?type=user&id=${appt.clientId}&businessId=${business.id}`,
-                        )
+                        openMessages(navigate, `/messages?type=user&id=${appt.clientId}`)
                       }
                     >
                       {t('message')}

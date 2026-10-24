@@ -18,7 +18,6 @@ describe('route-wide warm return coverage', () => {
     '../pages/PostPage.tsx',
     '../pages/CreditsPage.tsx',
     '../pages/EmployeeDashboardPage.tsx',
-    '../pages/SpecialistSettingsPage.tsx',
     '../pages/RelationshipsPage.tsx',
   ];
 

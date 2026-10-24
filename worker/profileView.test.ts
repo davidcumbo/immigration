@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import fs from 'node:fs';
-import path from 'node:path';
+import { latestMigrationDefinition } from '../src/test/migrations';
 
 /**
  * Tests for GET /api/profile/view — the "someone else is viewing this profile" payload (see
@@ -26,7 +25,7 @@ vi.mock('@upstash/redis/cloudflare', () => ({
 
 import worker from './index';
 import { resetCircuitBreaker, resetRedisClient } from './cache/redis';
-import { cacheKeys } from './cache/keys';
+import { CACHE_NAMESPACE_PREFIX, cacheKeys } from './cache/keys';
 
 const USER_ID = 'a2f6b4d0-3333-4a11-9999-abcdefabcdef';
 const PROFILE_ID = 'b3f6b4d0-4444-4a11-9999-abcdefabcdef';
@@ -41,7 +40,8 @@ const CALLER_TOKEN = `${encodeTestJwtPart({ alg: 'ES256', kid: 'legacy-test', ty
 const PROFILE = { id: PROFILE_ID, username: 'maria', full_name: 'Maria' };
 const POSTS = [{ id: 'p-1', author_id: PROFILE_ID, status: 'approved' }];
 const VIEW = { profile: PROFILE, posts: POSTS, reposts: [], journeys: [], businessProfile: null };
-const MIGRATION = fs.readFileSync(path.join(process.cwd(), 'supabase/migrations/20260901133000_cached_shared_read_rpcs.sql'), 'utf8');
+/** The view's live body, provided migrations are the source of truth. */
+const PROFILE_VIEW_SQL = latestMigrationDefinition(/create or replace function public\.get_cached_profile_view\(/i, /\n\$\$;/);
 
 const NO_CACHE_ENV: any = {
   SUPABASE_URL: 'https://db.test',
@@ -132,14 +132,16 @@ describe('GET /api/profile/view — the RLS-leak-prevention filter', () => {
   it('forces status=eq.approved on the profile\'s posts regardless of who is asking', async () => {
     const calls = stubUpstream();
     await get(PROFILE_ID, NO_CACHE_ENV, authed());
-    expect(MIGRATION).toMatch(/p\.author_id = p_profile_id and p\.business_id is null and p\.status = 'approved'/);
+    // The profile's posts WHERE clause restricts to the approved subset, whatever else it says
+    // (the page-signed filter `business_id is null` leaves with one-profile-per-person).
+    expect(PROFILE_VIEW_SQL).toMatch(/where p\.author_id = p_profile_id\b[^)]*\bp\.status = 'approved'/);
     expect(calls.filter((c) => c.url.includes('/rest/v1/rpc/get_cached_profile_view'))).toHaveLength(1);
   });
 
   it('forces the published-or-null filter on the profile\'s journeys regardless of who is asking', async () => {
     stubUpstream();
     await get(PROFILE_ID, NO_CACHE_ENV, authed());
-    expect(MIGRATION).toMatch(/j\.status = 'published' or j\.status is null/);
+    expect(PROFILE_VIEW_SQL).toMatch(/j\.status = 'published' or j\.status is null/);
   });
 
   it('reads with the CALLER\'S OWN token, never a service-role credential', async () => {
@@ -190,6 +192,9 @@ describe('GET /api/profile/view — Redis behaviour', () => {
     const written = redis.set.mock.calls.map((call) => call[0]);
     expect(written).toContain(cacheKeys.profileView(otherId));
     expect(cacheKeys.profileView(otherId)).not.toBe(cacheKeys.profileView(PROFILE_ID));
+    // 'v2' (one profile per person): businessProfile became the specialist summary, so an entry
+    // the old SQL wrote — five minutes long, without categories — is never read by the new client.
+    expect(cacheKeys.profileView(otherId)).toBe(`${CACHE_NAMESPACE_PREFIX}profile:view:v2:${otherId}`);
   });
 
   it('falls back to Postgres when Redis is down (fail-open)', async () => {

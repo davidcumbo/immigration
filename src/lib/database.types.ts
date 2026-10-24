@@ -14385,6 +14385,17 @@ export type Database = {
         Returns: Json
       }
       specialist_admin_verification_queue: { Args: never; Returns: Json }
+      specialist_register: {
+        Args: {
+          p_address: string
+          p_categories: string[]
+          p_continent_id: string
+          p_country_id: string
+          p_email: string | null
+          p_phone: string | null
+        }
+        Returns: Json
+      }
       specialist_request_verification: {
         Args: {
           p_accuracy_m?: number
@@ -14408,6 +14419,7 @@ export type Database = {
           reviews: number
         }[]
       }
+      specialist_update: { Args: { p_patch: Json }; Returns: Json }
       specialist_verification_is_staff: { Args: never; Returns: boolean }
       specialist_verification_state: {
         Args: { p_business_id: string }

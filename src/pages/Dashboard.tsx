@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import {
-  Calendar, MessageSquare, Settings, LogOut, Plus, Send, Image as ImageIcon, Loader2, XCircle, Shield, Users, Compass,
+  Calendar, MessageSquare, Settings, LogOut, Briefcase, Pencil, Send, Image as ImageIcon, Loader2, XCircle, Shield, Users, Compass,
 } from 'lucide-react';
 import { DashboardSkeleton, MessageSkeleton } from '../components/ui/Skeleton';
 import { motion, AnimatePresence } from 'motion/react';
@@ -17,6 +17,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_TIMING } from '../lib/queryPolicy';
 import { useAuth } from '../lib/AuthContext';
 import { fetchSupportContactId } from '../lib/supportContact';
+import { hasSpecialistIdentity } from '../lib/specialistRegistration';
 import { ProfessionalHub, useHubBusinessProfile } from './ProfessionalHub';
 import { PageHeader } from '../components/ui/PageHeader';
 import { BookingCard } from '../components/booking/BookingCard';
@@ -37,7 +38,7 @@ export function Dashboard() {
   const { addToast } = useToast();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { user, signOut } = useAuth();
+  const { user, profile, signOut } = useAuth();
   const [showChat, setShowChat] = useState(false);
   const [messages, setMessages] = useState<any[]>([]);
   const [newMessage, setNewMessage] = useState('');
@@ -210,6 +211,11 @@ export function Dashboard() {
     { label: t('groups'), value: (stats?.groups || 0).toString(), icon: Users },
   ];
 
+  // Becoming a specialist adds the page to THIS profile, so the profile must name and show the
+  // person first (a specialist is never anonymous — the owner, 2026-10-22): without a name and a
+  // photo the card leads to the editor instead of the registration.
+  const identityComplete = hasSpecialistIdentity(profile);
+
   return (
     <div className="ui-page min-h-screen bg-background px-4 pb-20 text-foreground sm:px-6 md:px-6 md:pb-6 lg:px-8 lg:pb-8 overflow-x-hidden">
       <div className="max-w-6xl mx-auto">
@@ -289,21 +295,21 @@ export function Dashboard() {
 
         <div className="space-y-8 text-left">
           <div className="bg-surface border border-border rounded-sm p-6 sm:p-8">
-            <div className="flex items-center justify-between gap-3 mb-6">
-              <h3 className="text-sm font-semibold text-foreground">{t('businessPages')}</h3>
-              <button
-                onClick={() => navigate('/register-business')}
-                aria-label={t('createBusinessPage') || 'Criar página profissional'}
-                className="p-2.5 bg-cta hover:opacity-90 border border-accent/20 text-cta-foreground rounded-sm transition-all active:scale-90 shrink-0"
-              >
-                <Plus size={16} />
-              </button>
-            </div>
-
-            <p className="text-sm text-muted-foreground leading-relaxed font-semibold opacity-85">
-              {t('hubNoBusinessYet') ||
-                'Ainda não tem uma página profissional. Crie uma para aceder ao Hub Profissional.'}
+            <h3 className="text-sm font-semibold text-foreground mb-6">{t('becomeSpecialist') || 'Tornar-me especialista'}</h3>
+            <p className="text-sm text-muted-foreground leading-relaxed font-semibold opacity-85 mb-6">
+              {identityComplete
+                ? t('specialistIntro') || 'Acrescenta ao teu perfil os serviços, a agenda, as avaliações e o selo de especialista. A equipa HIMMIH analisa o pedido antes de a página ficar pública.'
+                : t('completeProfileToBecomeSpecialist') || 'Para te tornares especialista, o teu perfil precisa de um nome e de uma fotografia.'}
             </p>
+            {identityComplete ? (
+              <button type="button" onClick={() => navigate('/register-business')} className="ui-pill ui-pill--primary">
+                <Briefcase size={14} /> {t('becomeSpecialist') || 'Tornar-me especialista'}
+              </button>
+            ) : (
+              <button type="button" onClick={() => navigate('/profile/edit')} className="ui-pill ui-pill--primary">
+                <Pencil size={14} /> {t('completeYourProfile') || 'Completa o teu perfil'}
+              </button>
+            )}
           </div>
         </div>
       </div>

@@ -170,6 +170,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A section label a link lands on (its id: `?section=…` scrolls to it) stops under the stuck
+   bar, not behind it — the bar's 58px plus the 18px it keeps below itself. */
+.ui-section-label[id] { scroll-margin-top: 76px; }
 /* Responsive visibility lives here, not in a Tailwind `hidden md:flex`: both are
    single-class selectors, so whichever stylesheet loads last would win — which is
    what put two headers on one phone screen. */

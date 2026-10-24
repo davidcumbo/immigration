@@ -12,7 +12,6 @@ import { cn } from '../lib/utils';
 import { Avatar } from '../components/Avatar';
 import { AccompanyButton } from '../components/AccompanyButton';
 import { useAccompanyStatusBatch } from '../hooks/useAccompanyRelationship';
-import { FollowBusinessButton } from '../components/FollowBusinessButton';
 import { SearchResultSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, SearchField, filterSelectClassName } from '../components/ui/PageFilters';
@@ -368,9 +367,14 @@ export function SearchPage() {
 
   const hasQuery = urlQuery.trim().length >= SEARCH_MIN_QUERY_LENGTH;
 
-  // Every person row's accompany state in one request per result list, not one per row.
+  // Every person row's accompany state in one request per result list, not one per row. A
+  // specialist row accompanies the person behind the page (`author`), so theirs is in it too.
   const personIds = useMemo(
-    () => results.filter((result) => result.type === 'profile').map((result) => result.id),
+    () => results.flatMap((result) => {
+      if (result.type === 'profile') return [result.id];
+      if (result.type === 'business' && result.author) return [result.author.id];
+      return [];
+    }),
     [results],
   );
   const awaitingAccompany = useAccompanyStatusBatch(personIds);
@@ -575,7 +579,7 @@ export function SearchPage() {
                         transition={{ delay: Math.min(index * 0.02, 0.2) }}
                       >
                         {result.type === 'business'
-                          ? <SpecialistRow result={result} onOpen={trackOpen} t={t} />
+                          ? <SpecialistRow result={result} onOpen={trackOpen} t={t} awaitingAccompany={awaitingAccompany} />
                           : <PersonRow result={result} onOpen={trackOpen} t={t} awaitingAccompany={awaitingAccompany} />}
                       </motion.div>
                     ))}
@@ -605,7 +609,7 @@ export function SearchPage() {
                         {result.type === 'profile'
                           ? <PersonRow result={result} onOpen={trackOpen} t={t} awaitingAccompany={awaitingAccompany} bordered />
                           : result.type === 'business'
-                            ? <SpecialistRow result={result} onOpen={trackOpen} t={t} bordered />
+                            ? <SpecialistRow result={result} onOpen={trackOpen} t={t} awaitingAccompany={awaitingAccompany} bordered />
                             : <ResultCard result={result} onOpen={trackOpen} t={t} />}
                       </motion.div>
                     ))}
@@ -700,16 +704,18 @@ function PersonRow({
 }
 
 /**
- * A specialist/business result — same dense row density as PersonRow, but NOT a person:
- * a business logo instead of a face avatar, a "Especialista" badge plus its category so it
- * visually reads as a specialist rather than a generic person, and FollowBusinessButton
- * (business_followers) instead of AccompanyButton (person-to-person accompany) for the
- * action — the two follow systems are deliberately separate on this platform, and using
- * the wrong one here would silently no-op or misrepresent what following a listing means.
+ * A specialist result — same dense row density as PersonRow, with the "Especialista" badge
+ * and the category that say what this person does. A specialist's page is their profile
+ * (one profile per person, 2026-10-23): the row opens it, and the action is the same
+ * person-to-person Acompanhar as PersonRow's, on the person behind the page (`author`). A
+ * result that names no person offers no action rather than one on the wrong id.
  */
 function SpecialistRow({
-  result, onOpen, t, bordered,
-}: { result: SearchResult; onOpen: (result: SearchResult) => void; t: (key: string) => string; bordered?: boolean }) {
+  result, onOpen, t, awaitingAccompany, bordered,
+}: {
+  result: SearchResult; onOpen: (result: SearchResult) => void; t: (key: string) => string;
+  awaitingAccompany: boolean; bordered?: boolean;
+}) {
   const verified = Boolean((result.meta as { verified?: boolean } | undefined)?.verified);
 
   return (
@@ -743,9 +749,11 @@ function SpecialistRow({
           )}
         </p>
       </div>
-      <div className="shrink-0">
-        <FollowBusinessButton businessId={result.id} showCount={false} iconOnly />
-      </div>
+      {result.author && (
+        <div className="shrink-0">
+          <AccompanyButton userId={result.author.id} userName={result.title} surface="search" iconOnly awaitingList={awaitingAccompany} />
+        </div>
+      )}
     </div>
   );
 }

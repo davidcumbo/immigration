@@ -29,7 +29,6 @@ import {
   Loader2,
   Video,
   Users,
-  CheckCircle,
   Ghost,
   Pause,
   Play,
@@ -792,18 +791,11 @@ export function ChatGroupPage() {
             content,
             created_at,
             author_id,
-            business_id,
             author:profiles!posts_author_id_fkey (
               id,
               full_name,
               avatar_url,
               country
-            ),
-            business:business_profiles!posts_business_id_fkey (
-              id,
-              business_name,
-              logo_url,
-              public_id
             )
           )
         `)
@@ -1678,15 +1670,14 @@ export function ChatGroupPage() {
                       {groupVideos.map((video) => {
                         const videoId = youtubeIdOf(video.youtube_url);
                         if (!videoId) return null;
-                        const business = video.business;
                         return (
                           <VideoCard
                             key={video.id}
                             videoId={videoId}
                             title={video.title?.trim() || t('video') || 'Vídeo'}
-                            authorName={business?.business_name || video.author?.full_name || t('anonymous') || 'Anónimo'}
-                            authorPath={business ? '/specialists/' + (business.public_id || business.id) : '/profile/' + video.author_id}
-                            avatarUrl={business?.logo_url || video.author?.avatar_url || ''}
+                            authorName={video.author?.full_name || t('anonymous') || 'Anónimo'}
+                            authorPath={'/profile/' + video.author_id}
+                            avatarUrl={video.author?.avatar_url || ''}
                             createdAt={video.created_at ?? null}
                             tap={{ onOpen: () => setSelectedVideo(video) }}
                           />
@@ -2787,36 +2778,26 @@ export function ChatGroupPage() {
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-3">
                     <div className="w-12 h-12 rounded-xl overflow-hidden bg-surface-2 flex-shrink-0 border border-border">
-                      {selectedVideo.business?.logo_url || selectedVideo.author?.avatar_url ? (
-                        <img 
-                          src={selectedVideo.business?.logo_url || selectedVideo.author?.avatar_url} 
-                          alt="" 
-                          className="w-full h-full object-cover" 
+                      {selectedVideo.author?.avatar_url ? (
+                        <img
+                          src={selectedVideo.author.avatar_url}
+                          alt=""
+                          className="w-full h-full object-cover"
                           referrerPolicy="no-referrer"
                         />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center bg-accent text-accent-foreground font-bold text-xl">
-                          {(selectedVideo.business?.business_name || selectedVideo.author?.full_name || '?').charAt(0)}
+                          {(selectedVideo.author?.full_name || '?').charAt(0)}
                         </div>
                       )}
                     </div>
                     <div>
-                      {selectedVideo.business ? (
-                        <Link 
-                          to={`/specialists/${selectedVideo.business.id}`}
-                          className="text-sm font-semibold text-foreground hover:text-accent transition-all flex items-center gap-1.5"
-                        >
-                          {selectedVideo.business.business_name}
-                          <CheckCircle size={12} className="text-accent fill-accent" />
-                        </Link>
-                      ) : (
-                        <Link 
-                          to={`/profile/${selectedVideo.author_id}`}
-                          className="text-sm font-semibold text-foreground hover:text-accent transition-all"
-                        >
-                          {selectedVideo.author?.full_name || t('userSingular')}
-                        </Link>
-                      )}
+                      <Link
+                        to={`/profile/${selectedVideo.author_id}`}
+                        className="text-sm font-semibold text-foreground hover:text-accent transition-all"
+                      >
+                        {selectedVideo.author?.full_name || t('userSingular')}
+                      </Link>
                       {selectedVideo.created_at && (
                         <p className="mb-0 text-sm font-semibold text-muted-foreground mt-0.5">
                           {formatRelativeTime(selectedVideo.created_at, language)}

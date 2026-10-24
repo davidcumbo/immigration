@@ -6,7 +6,7 @@ import { safeMediaSrc } from './safeUrl';
  * Client for the Worker-mediated social toggle routes (production hardening).
  *
  * These replace direct `supabase.from(...).insert()/.delete()` calls for
- * stamp/repost/save/business-follow with an authenticated POST to the Worker,
+ * stamp/repost/save with an authenticated POST to the Worker,
  * which rate-limits, validates, and performs the write server-side. The error
  * shape is normalized so callers can branch on `.code` (e.g. to show a
  * rate-limit-specific message) instead of parsing raw Supabase/HTTP errors.
@@ -115,7 +115,11 @@ export const realtimeApi = {
   },
 };
 
-/** Worker-mediated stamp/repost/save/follow — see worker/index.ts handleSocialToggle. */
+/**
+ * Worker-mediated stamp/repost/save and like toggles — see worker/index.ts handleSocialToggle.
+ * Following a person (a specialist included) is the Acompanhar RPC pair, through
+ * hooks/useAccompanyRelationship — not a toggle route.
+ */
 export const socialApi = {
   stamp: (postId: string, desiredState: boolean) =>
     authedWorkerPost<ToggleResult>('/api/social/stamp', { postId, desiredState }),
@@ -123,8 +127,6 @@ export const socialApi = {
     authedWorkerPost<ToggleResult>('/api/social/repost', { postId, desiredState }),
   save: (postId: string, desiredState: boolean) =>
     authedWorkerPost<ToggleResult>('/api/social/save', { postId, desiredState }),
-  follow: (businessId: string, desiredState: boolean) =>
-    authedWorkerPost<ToggleResult>('/api/social/follow', { businessId, desiredState }),
   shortLike: (shortId: string, desiredState: boolean) =>
     authedWorkerPost<ToggleResult>('/api/social/short-like', { shortId, desiredState }),
   shortSave: (shortId: string, desiredState: boolean) =>

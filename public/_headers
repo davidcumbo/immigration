@@ -52,8 +52,8 @@
 #
 # frame-src has to spell out 'self' and the media hosts: naming any source at all
 # stops it falling back to default-src, so Turnstile alone silently blocked every
-# other iframe the app renders â€” YouTube video posts (PostCard, BusinessPage,
-# ChatGroupPage embed www.youtube.com/embed/<id>) and the PDF document viewer in
+# other iframe the app renders â€” YouTube video posts (PostCard and ChatGroupPage
+# embed www.youtube.com/embed/<id>) and the PDF document viewer in
 # MyJourneyPage, whose src is a stored document URL on 'self', the legacy
 # immi7.pages.dev domain, or Supabase storage. img.youtube.com/i.ytimg.com are the
 # video thumbnails ChatGroupPage builds from the id (img.youtube.com redirects to

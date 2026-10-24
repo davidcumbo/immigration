@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { ChevronRight, FileText, Image as ImageIcon, MapPin, Search, MessageSquare, Bell, Plus, MonitorPlay, ArrowUp, AlertCircle, RotateCw } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { isWireBooleanOrNull, isWireRecord, isWireStringListOrNull, isWireStringOrNull } from '../lib/schedulingWire';
 import { youtubeIdOf } from '../lib/youtube';
 import { supabase } from '../lib/supabase';
 import { freshAccessToken } from '../lib/freshAccessToken';
@@ -98,6 +99,32 @@ const PREFETCH_MARGIN = '0px 0px 800px 0px';
 
 /** The sidebar is drawn from this width (Tailwind's `lg`); below it, it is never fetched. */
 const SIDEBAR_MIN_WIDTH = 1024;
+
+/** One row of the sidebar's specialists rail, as worker/cache/homeSidebar.ts serves it. */
+interface SidebarSpecialistRow {
+  id: string;
+  /** The person behind the page: the rail opens their profile. */
+  owner_id: string;
+  business_name: string | null;
+  categories: string[] | null;
+  logo_url: string | null;
+  is_verified: boolean | null;
+}
+
+/**
+ * True for a rail entry that names the person behind the page. An entry the edge cached before
+ * the Worker selected `owner_id` (home:sidebar lives two minutes) does not, and has no profile
+ * to open.
+ */
+function isSidebarSpecialistRow(row: unknown): row is SidebarSpecialistRow {
+  return isWireRecord(row)
+    && typeof row.id === 'string'
+    && typeof row.owner_id === 'string'
+    && isWireStringOrNull(row.business_name)
+    && isWireStringListOrNull(row.categories)
+    && isWireStringOrNull(row.logo_url)
+    && isWireBooleanOrNull(row.is_verified);
+}
 
 export function Feed() {
   const reduceMotion = usePlatformReducedMotion();
@@ -214,8 +241,10 @@ export function Feed() {
     () => (Array.isArray(sidebarData?.accommodations) ? sidebarData.accommodations : []) as any[],
     [sidebarData],
   );
+  // A specialist's page is their profile (one profile per person, 2026-10-23), so a row is
+  // only worth drawing with the person behind it.
   const sidebarSpecialists = useMemo(
-    () => (Array.isArray(sidebarData?.specialists) ? sidebarData.specialists : []) as any[],
+    () => (Array.isArray(sidebarData?.specialists) ? sidebarData.specialists : []).filter(isSidebarSpecialistRow),
     [sidebarData],
   );
 
@@ -339,7 +368,7 @@ export function Feed() {
       const from = pageParam * YOUTUBE_PAGE_SIZE;
       const { data: rows, error } = await supabase
         .from('posts')
-        .select('id, title, youtube_url, created_at, author_id, business_id, author:profiles(full_name, avatar_url), business:business_profiles(id, business_name, logo_url, public_id)')
+        .select('id, title, youtube_url, created_at, author_id, author:profiles(full_name, avatar_url)')
         .eq('status', 'approved')
         .not('youtube_url', 'is', null)
         .order('created_at', { ascending: false })
@@ -966,7 +995,7 @@ export function Feed() {
                   {sidebarArticles.map((article: any) => (
                     <div
                       key={article.id}
-                      onClick={() => navigate(`/blog?slug=${article.slug}`)}
+                      onClick={() => navigate(`/blog/${encodeURIComponent(article.slug)}`)}
                       className="group cursor-pointer py-3 first:pt-0 last:pb-0 flex gap-3"
                     >
                       {article.cover_image && (
@@ -1008,16 +1037,16 @@ export function Feed() {
                   {sidebarSpecialists.map((spec) => (
                     <div
                       key={spec.id}
-                      onClick={() => navigate(`/specialists/${spec.id}`)}
+                      onClick={() => navigate(`/profile/${spec.owner_id}`)}
                       className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0 cursor-pointer group"
                     >
                       <div className="flex items-center gap-3 min-w-0 flex-1">
                         <div className="w-9 h-9 rounded-full overflow-hidden shrink-0 border border-border/50 bg-surface-2">
-                          <Avatar src={spec.logo_url || spec.avatar} className="w-full h-full" />
+                          <Avatar src={spec.logo_url} className="w-full h-full" />
                         </div>
                         <div className="min-w-0">
                           <p className="ui-row-title truncate flex items-center gap-1.5">
-                            {spec.business_name || spec.name}
+                            {spec.business_name}
                             {spec.is_verified && <VerifiedBadge size={15} label={t('verified') || 'Verificado'} />}
                           </p>
                           <p className="text-xs text-muted-foreground truncate font-bold mt-0.5">
@@ -1078,7 +1107,7 @@ export function Feed() {
         onClose={() => setPreviewNews(null)}
         onRead={(news) => {
           setPreviewNews(null);
-          navigate(`/blog?slug=${encodeURIComponent(news.slug)}`);
+          navigate(`/blog/${encodeURIComponent(news.slug)}`);
         }}
       />
     </PullToRefresh>

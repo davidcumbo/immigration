@@ -20,8 +20,7 @@ import { JOURNEY_TABS } from '../../lib/journeyTabs';
 
 const structuralShells = [
   PostSkeleton,
-  () => React.createElement(ProfilePageSkeleton, { variant: 'member' }),
-  () => React.createElement(ProfilePageSkeleton, { variant: 'specialist' }),
+  ProfilePageSkeleton,
   StaticRouteShell,
   DashboardSkeleton,
   JobCardSkeleton,
@@ -45,34 +44,34 @@ describe('static card shell architecture', () => {
   });
 
   // The profile shell predated the cartaz layout: a short banner, an avatar on the left and
-  // "Seguir"/"Mensagem" buttons the pages no longer have. Both profiles now draw one shell, built
-  // from ContactProfileHeader's own pieces, with the tab bar each of them has.
-  it.each([['member', 4], ['specialist', 4]] as const)('draws the %s profile with the profile page’s own pieces', (variant, tabs) => {
-    const markup = renderToStaticMarkup(React.createElement(ProfilePageSkeleton, { variant }));
+  // "Seguir"/"Mensagem" buttons the page no longer has. One profile page (a member's and a
+  // specialist's alike, since 2026-10-22) draws one shell, built from ContactProfileHeader's own
+  // pieces, with the four tabs every profile has.
+  it('draws the profile with the profile page’s own pieces', () => {
+    const markup = renderToStaticMarkup(React.createElement(ProfilePageSkeleton));
 
     for (const piece of ['contact-profile-page', 'contact-profile-toolbar', 'contact-profile-identity', 'contact-profile-avatar', 'contact-profile-actions', 'contact-profile-tabs']) {
       expect(markup).toContain(piece);
     }
     const bar = markup.match(/<nav class="contact-profile-tabs ui-liquid">([\s\S]*?)<\/nav>/)?.[1] ?? '';
-    expect(bar.match(/<button /g)).toHaveLength(tabs);
-    expect(bar.match(/disabled=""/g)).toHaveLength(tabs);
+    expect(bar.match(/<button /g)).toHaveLength(4);
+    expect(bar.match(/disabled=""/g)).toHaveLength(4);
     expect(markup).not.toMatch(/Seguir|Mensagem|Publicações/);
+    // Three metrics: the rating joins them only once the page knows it is a specialist's.
+    expect(markup).not.toContain('contact-profile-metrics-business');
     // Under the tabs, the posts as the page draws them: a 3-column grid of square tiles, not feed cards.
     expect(markup).toContain('grid grid-cols-3 gap-[2px]');
     expect(markup.match(/aspect-square/g)).toHaveLength(9);
     expect(markup).not.toContain('post-card');
   });
 
-  // Both profiles draw their posts as square tiles; while they load, the same grid stands in for them
-  // (the member's page used to show two feed cards, the specialist's its own copy of the grid).
-  it('loads both profiles’ posts in the grid they are drawn in', () => {
-    const member = readSource('src/pages/ProfilePage.tsx');
-    const specialist = readSource('src/components/BusinessPage.tsx');
-    expect(member.match(/loading(Posts|Reposts) \? \(\s*<PostGridSkeleton \/>/g)).toHaveLength(2);
-    // Only while no posts are known: a refresh of posts already on screen keeps the grid.
-    expect(specialist).toMatch(/loadingPosts && posts\.length === 0 \? \(\s*<PostGridSkeleton \/>/);
-    expect(member).not.toContain('<PostSkeleton');
-    expect(specialist).not.toContain('<PostSkeleton');
+  // The profile draws its posts as square tiles; while they load, the same grid stands in for them
+  // (the page used to show two feed cards).
+  it('loads the profile’s posts in the grid they are drawn in', () => {
+    const page = readSource('src/pages/ProfilePage.tsx');
+    expect(page.match(/loading(Posts|Reposts) \? \(\s*<PostGridSkeleton \/>/g)).toHaveLength(2);
+    expect(page).not.toContain('<PostSkeleton');
+    expect(page).toContain('return <ProfilePageSkeleton />;');
   });
 
   // A neutral page: no control or label a page might not have (it used to show "Opções" and posts).

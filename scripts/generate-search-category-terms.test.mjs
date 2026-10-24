@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { businessCategoryKeys, categoryTerms } from './generate-search-category-terms.mjs';
+import { specialistCategoryKeys, categoryTerms } from './generate-search-category-terms.mjs';
 
 /**
  * The search index names each specialist category in four languages
@@ -26,7 +26,7 @@ describe('the category names the search index uses', () => {
 
   it('every category a specialist can choose has names in the locale files', () => {
     const terms = new Map(categoryTerms());
-    for (const key of businessCategoryKeys()) expect(terms.get(key), key).toBeTruthy();
+    for (const key of specialistCategoryKeys()) expect(terms.get(key), key).toBeTruthy();
   });
 
   it(`match the locale files (else: node scripts/generate-search-category-terms.mjs, into a new migration after ${file})`, () => {

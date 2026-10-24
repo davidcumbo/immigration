@@ -43,7 +43,6 @@ sourceFiles.push('server.ts');
 
 const allowedHtmlSinks = new Map([
   ['src/components/PollDetailView.tsx', ['sanitizeHtmlWithPublicIds(post.content)', '__html: processedContent']],
-  ['src/components/BusinessPage.tsx', ['sanitizeHtml(post.content)']],
   ['src/components/PostCard.tsx', ['sanitizeHtmlWithPublicIds', '__html: processedContent']],
   ['src/components/PostCoverView.tsx', ['__html: sanitizeHtml(contentHtml)']],
   ['src/components/PostSlideView.tsx', ['sanitizeHtml(slide.content', '__html: html']],

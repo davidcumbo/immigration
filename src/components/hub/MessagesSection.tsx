@@ -6,7 +6,6 @@ import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { QUERY_TIMING } from '../../lib/queryPolicy';
 import { fetchHubClients, hubQueryKeys } from '../../lib/professionalHub';
-import type { HubBusinessProfile } from '../../pages/ProfessionalHub';
 import { cn } from '../../lib/utils';
 import { openMessages } from '../../lib/desktopMessages';
 import {
@@ -28,7 +27,7 @@ import { Avatar } from '../Avatar';
  */
 type Filter = 'all' | 'leads' | 'clients';
 
-export function MessagesSection({ business }: { business: HubBusinessProfile }) {
+export function MessagesSection() {
   const { t } = useLanguage();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -132,9 +131,7 @@ export function MessagesSection({ business }: { business: HubBusinessProfile }) 
                   <StatusBadge label={t('hubStageNewLead') || 'Novo contacto'} tone="accent" />
                 )}
                 <HubButton
-                  onClick={() =>
-                    openMessages(navigate, `/messages?type=user&id=${row.client_id}&businessId=${business.id}`)
-                  }
+                  onClick={() => openMessages(navigate, `/messages?type=user&id=${row.client_id}`)}
                   title={t('hubOpenConversation') || 'Abrir conversa'}
                 >
                   <MessageSquare size={12} />

@@ -29,7 +29,8 @@ describe('RouteShell', () => {
     expect(routeShellKind('/my-journey', true)).toBe('journey');
     expect(routeShellKind('/profile', true)).toBe('member');
     expect(routeShellKind('/profile/0b8c3a52-1111-4c4c-9a9a-123456789abc', false)).toBe('member');
-    expect(routeShellKind('/specialists/0b8c3a52-1111-4c4c-9a9a-123456789abc', false)).toBe('specialist');
+    // A specialist's old address only redirects to their profile, so it waits as a profile does.
+    expect(routeShellKind('/specialists/0b8c3a52-1111-4c4c-9a9a-123456789abc', false)).toBe('member');
     // Pages under /profile/ that are not a profile: the editor and the community page.
     expect(routeShellKind('/profile/edit', true)).toBe('page');
     expect(routeShellKind('/profile/community', true)).toBe('page');

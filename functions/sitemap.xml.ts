@@ -118,14 +118,17 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
 
   const entries: string[] = STATIC_ROUTES.map((r) => url(`${SITE_URL}${r.path}`, r.changefreq, r.priority, r.lastmod));
 
+  // A specialist's page is their profile (one profile per person, 2026-10-23): the RPC lists
+  // the owners' profile ids, and /specialists/<page id> only redirects there — a crawler is
+  // sent to the canonical URL, never to the redirect.
   for (const s of data.specialists) {
-    if (s.id) entries.push(url(`${SITE_URL}/specialists/${s.id}`, "weekly", "0.7", s.lastmod));
+    if (s.id) entries.push(url(`${SITE_URL}/profile/${s.id}`, "weekly", "0.7", s.lastmod));
   }
   for (const a of data.accommodations) {
     if (a.id) entries.push(url(`${SITE_URL}/accommodations/${a.id}`, "weekly", "0.6", a.lastmod));
   }
   for (const p of data.blog_posts) {
-    if (p.slug) entries.push(url(`${SITE_URL}/blog?slug=${encodeURIComponent(p.slug)}`, "monthly", "0.6", p.lastmod));
+    if (p.slug) entries.push(url(`${SITE_URL}/blog/${encodeURIComponent(p.slug)}`, "monthly", "0.6", p.lastmod));
   }
   for (const j of data.jobs) {
     if (j.id) entries.push(url(`${SITE_URL}/jobs/${j.id}`, "weekly", "0.6", j.lastmod));

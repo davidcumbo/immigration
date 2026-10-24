@@ -5,6 +5,7 @@ import { QUERY_TIMING } from './queryPolicy';
 import {
   isWireInstant, isWireInteger, isWireRecord, isWireStringOrNull, wireShapeError,
 } from './schedulingWire';
+import { SPECIALIST_SUMMARY_COLUMNS, type SpecialistSummary } from './specialistProfile';
 
 // Data layer for the Professional Hub.
 //
@@ -72,25 +73,27 @@ export const hubQueryKeys = {
   analytics: (userId: string) => ['professional-hub', 'analytics', userId] as const,
 };
 
-export interface HubBusinessProfile {
-  id: string;
+/**
+ * The owner's page row: the shared specialist summary (lib/specialistProfile.ts), plus the
+ * identity columns the Hub's header still draws — the page mirrors the person's name and
+ * avatar into them until phase 2 moves every reader onto profiles.
+ */
+export interface HubBusinessProfile extends SpecialistSummary {
   name: string | null;
   business_name: string | null;
-  categories: string[] | null;
-  is_verified: boolean | null;
-  public_id: string | null;
   logo_url: string | null;
-  address: string | null;
-  status: string | null;
 }
+
+const HUB_BUSINESS_PROFILE_SELECT = `${SPECIALIST_SUMMARY_COLUMNS}, name, business_name, logo_url` as const;
 
 /**
  * The business the signed-in user owns, or null.
  *
  * Lives here rather than in ProfessionalHub.tsx because it is no longer only the
  * Hub's question: BlogPage asks it too, to decide whether the reader is a
- * specialist who may publish an article. One definition, one cache entry — the
- * personal dashboard, the Hub and the blog composer all share it.
+ * specialist who may publish an article, and so do the person's own profile page
+ * and its editor, which draw and edit the page as part of the profile. One
+ * definition, one cache entry — every one of them shares it.
  */
 export function useHubBusinessProfile() {
   const { user } = useAuth();
@@ -101,11 +104,11 @@ export function useHubBusinessProfile() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('business_profiles')
-        .select('id, name, business_name, categories, is_verified, public_id, logo_url, address, status')
+        .select(HUB_BUSINESS_PROFILE_SELECT)
         .eq('owner_id', user!.id)
         .maybeSingle();
       if (error) throw error;
-      return (data ?? null) as HubBusinessProfile | null;
+      return data ?? null;
     },
     enabled: !!user?.id,
     staleTime: QUERY_TIMING.stableStaleTime,
