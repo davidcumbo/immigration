@@ -1,7 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AiAssistant, AI_USER_HEADER } from './assistant';
 import { sqliteState } from './testSupport';
 import {
+  ANSWER_START_DEADLINE_MS,
+  UPSTREAM_IDLE_MS,
   discoveryPlan,
   interviewPlan,
   readProviderUsage,
@@ -11,6 +13,7 @@ import {
   type ModelMessage,
   type TextModelDeps,
   type TurnDeps,
+  type TurnModelCall,
 } from './turn';
 import { AI_SERVER_SAFETY_RULES } from './safety';
 import { getDiscoveryOpening } from '../../src/lib/panfiloDiscovery';
@@ -82,7 +85,8 @@ function harness(opts: { legacy?: LegacyMessage[] | null; text?: Partial<TextMod
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     }));
   };
-  const error = (status: number, message: string, headers: Record<string, string> = {}) => new Response(JSON.stringify({ error: message }), { status, headers });
+  const error = (status: number, message: string, headers: Record<string, string> = {}, code?: string) =>
+    new Response(JSON.stringify(code ? { error: message, code } : { error: message }), { status, headers });
   const text: TextModelDeps = {
     modelId: GLM,
     callModel: vi.fn(async ({ conversation, temperature, maxTokens }) => {
@@ -124,8 +128,8 @@ function harness(opts: { legacy?: LegacyMessage[] | null; text?: Partial<TextMod
     const res = await assistant('/conversation/by-kind', { params: { kind } });
     return (await res.json() as any).conversation;
   };
-  const runDiscovery = (message = 'Quero estudar em Lisboa', deps: DiscoveryPlanDeps = discovery) =>
-    runAssistantTurn(message, discoveryPlan({ language: 'pt', now: NOW }, deps), turn);
+  const runDiscovery = (message = 'Quero estudar em Lisboa', deps: DiscoveryPlanDeps = discovery, clientMessageId: string | null = null) =>
+    runAssistantTurn(message, discoveryPlan({ language: 'pt', now: NOW }, deps), turn, clientMessageId);
   return { discovery, turn, text, settle, modelCalls, conversation, assistant, runDiscovery, waitUntil };
 }
 
@@ -381,6 +385,8 @@ describe('runAssistantTurn — refusals before the model runs', () => {
     const response = await runDiscovery();
     expect(response.status).toBe(409);
     expect(Number(response.headers.get('Retry-After'))).toBeGreaterThan(0);
+    // The page waits and retries on "busy"; it is not an error to show.
+    expect(await response.json()).toMatchObject({ code: 'busy' });
     expect(turn.usage.begin).not.toHaveBeenCalled();
   });
 
@@ -428,10 +434,12 @@ describe('runAssistantTurn — refusals before the model runs', () => {
     expect(await response.json()).toEqual({ error: 'locked' });
   });
 
-  it('gives the whole reservation back when no provider answers, and stores nothing', async () => {
+  it('gives the whole reservation back when no provider answers, says so on the open stream, and stores nothing', async () => {
     const { turn, settle, conversation, runDiscovery } = harness({ text: { callModel: vi.fn(async () => ({ upstream: null, stage: 'fallback:chatgpt', modelId: GLM })) } });
-    expect((await runDiscovery()).status).toBe(502);
+    const events = await readEvents(await runDiscovery());
     await settle();
+    expect(events.map((e) => e.type)).toEqual(['start', 'error']);
+    expect(events[1].code).toBe('upstream');
     expect(turn.usage.release).toHaveBeenCalledWith(RESERVATION, expect.any(String));
     expect(turn.usage.settle).not.toHaveBeenCalled();
     expect((await conversation()).messages).toHaveLength(1);
@@ -439,7 +447,7 @@ describe('runAssistantTurn — refusals before the model runs', () => {
 });
 
 describe('runAssistantTurn — turns that end without an answer', () => {
-  it('reports an empty completion so the page can retry, settles what the provider billed, stores nothing', async () => {
+  it('reports an empty completion so the page can retry, charges nothing for it (no word was shown), stores nothing', async () => {
     const { turn, settle, conversation, runDiscovery } = harness({
       text: {
         callModel: vi.fn(async () => ({
@@ -453,7 +461,8 @@ describe('runAssistantTurn — turns that end without an answer', () => {
     await settle();
     expect(events.map((e) => e.type)).toEqual(['start', 'error']);
     expect(events[1].code).toBe('empty');
-    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 900, outputTokens: 1536, tokensEstimated: false }));
+    expect(turn.usage.release).toHaveBeenCalledWith(RESERVATION, expect.any(String));
+    expect(turn.usage.settle).not.toHaveBeenCalled();
     expect((await conversation()).messages).toHaveLength(1);
   });
 
@@ -485,6 +494,130 @@ describe('runAssistantTurn — turns that end without an answer', () => {
 
     const next = await h.runDiscovery('De novo', { ...h.discovery, callModel: vi.fn(async () => ({ upstream: okAnswer(), stage: 'primary:reasoning', modelId: GLM })) });
     expect(next.status).toBe(200);
+  });
+});
+
+describe('runAssistantTurn — the browser always hears from the server, and nothing is ever left held', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  const parse = (raw: string) => raw.split('\n\n').filter((chunk) => chunk.startsWith('data: ')).map((chunk) => JSON.parse(chunk.slice(6)));
+  const okModel = () => vi.fn(async () => ({ upstream: okAnswer(), stage: 'primary:journey', modelId: GLM }));
+
+  it('opens the stream before the model answers, and keeps it alive while the model call runs (the 2026-10-24 incident)', async () => {
+    vi.useFakeTimers();
+    let answer: (call: TurnModelCall) => void = () => {};
+    const slow = vi.fn(() => new Promise<TurnModelCall>((resolve) => { answer = resolve; }));
+    const h = harness({ text: { callModel: slow } });
+    const response = await h.runDiscovery();
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    // The ids reach the browser at once — the model has not said a word yet.
+    expect(decoder.decode((await reader.read()).value)).toContain('"type":"start"');
+    // A provider timing out and its fallback taking over: the browser keeps hearing from the server.
+    await vi.advanceTimersByTimeAsync(24_000);
+    expect(decoder.decode((await reader.read()).value)).toContain(': keep-alive');
+    answer({ upstream: okAnswer(), stage: 'fallback:glm-4.7', modelId: GLM });
+    let rest = '';
+    for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) rest += decoder.decode(chunk.value);
+    expect(parse(rest).map((e) => e.type)).toEqual(['delta', 'delta', 'delta', 'done']);
+    await h.settle();
+    expect(h.turn.usage.settle).toHaveBeenCalled();
+  });
+
+  it('gives the money and the lock back, and tells the page "timeout", when the answer never starts', async () => {
+    vi.useFakeTimers();
+    const never = vi.fn((_input: { signal?: AbortSignal }) => new Promise<TurnModelCall>(() => {}));
+    const h = harness({ text: { callModel: never } });
+    const raw = (await h.runDiscovery()).text();
+    await vi.advanceTimersByTimeAsync(ANSWER_START_DEADLINE_MS + 1_000);
+    const events = parse(await raw);
+    expect(events.map((e) => e.type)).toEqual(['start', 'error']);
+    expect(events[1].code).toBe('timeout');
+    // The model call itself was cancelled: nothing more is generated or billed.
+    expect(never.mock.calls[0][0].signal?.aborted).toBe(true);
+    await h.settle();
+    expect(h.turn.usage.release).toHaveBeenCalledWith(RESERVATION, expect.any(String));
+    expect(h.turn.usage.settle).not.toHaveBeenCalled();
+    // The lock is free: the very next message is answered.
+    expect((await h.runDiscovery('De novo', { ...h.discovery, callModel: okModel() })).status).toBe(200);
+  });
+
+  it('gives the money back, cancels the call and frees the lock when the member leaves before the answer starts', async () => {
+    const never = vi.fn((_input: { signal?: AbortSignal }) => new Promise<TurnModelCall>(() => {}));
+    const h = harness({ text: { callModel: never } });
+    const reader = (await h.runDiscovery()).body!.getReader();
+    await reader.read(); // start
+    await reader.cancel();
+    await h.settle();
+    await vi.waitFor(() => expect(h.turn.usage.release).toHaveBeenCalledWith(RESERVATION, expect.any(String)));
+    expect(never.mock.calls[0][0].signal?.aborted).toBe(true);
+    expect(h.turn.usage.settle).not.toHaveBeenCalled();
+    expect((await h.runDiscovery('De novo', { ...h.discovery, callModel: okModel() })).status).toBe(200);
+  });
+
+  it('answers a retried question that was already answered with the stored answer — no model, no money', async () => {
+    const h = harness();
+    const question = '12345678-1234-4234-8234-123456789abc';
+    const first = await readEvents(await h.runDiscovery('Olá', h.discovery, question));
+    await h.settle();
+    expect(first[0]).toMatchObject({ type: 'start', userMessageId: question });
+    const again = await readEvents(await h.runDiscovery('Olá', h.discovery, question));
+    expect(again.map((e) => e.type)).toEqual(['start', 'delta', 'done']);
+    expect(again[0]).toEqual(first[0]);
+    expect(again[1].text).toBe('Olá, Ana!');
+    expect(again[2]).toMatchObject({ replayed: true, assistantMessageId: first[0].assistantMessageId });
+    expect(h.text.callModel).toHaveBeenCalledTimes(1);
+    expect(h.turn.usage.begin).toHaveBeenCalledTimes(1);
+    // Stored once: the opening, the question, the answer.
+    expect((await h.conversation()).messages).toHaveLength(3);
+  });
+
+  it('gives back the credit hold of a turn whose Worker died, before the next turn reserves its own', async () => {
+    vi.useFakeTimers();
+    const h = harness();
+    const deadTurn = '88888888-8888-4888-8888-888888888888';
+    const deadHold = '66666666-6666-4666-8666-666666666666';
+    await h.assistant('/conversation/import', { method: 'POST', body: { kind: 'discovery', messages: [] } });
+    await h.assistant('/turn/begin', { method: 'POST', body: { kind: 'discovery', turnId: deadTurn, ttlMs: 30_000 } });
+    await h.assistant('/turn/reserved', { method: 'POST', body: { turnId: deadTurn, reservationId: deadHold } });
+    // No renewal ever came: the lock lapsed.
+    await vi.advanceTimersByTimeAsync(31_000);
+    const response = await h.runDiscovery();
+    expect(response.status).toBe(200);
+    await response.text();
+    await h.settle();
+    expect(h.turn.usage.release).toHaveBeenCalledWith(deadHold, expect.any(String));
+    const release = vi.mocked(h.turn.usage.release).mock.invocationCallOrder[0];
+    expect(release).toBeLessThan(vi.mocked(h.turn.usage.begin).mock.invocationCallOrder[0]);
+  });
+
+  it('keeps its lock through a long turn by renewing it, so a second message waits instead of starting a second turn', async () => {
+    vi.useFakeTimers();
+    let answer: (call: TurnModelCall) => void = () => {};
+    const h = harness({ text: { callModel: vi.fn(() => new Promise<TurnModelCall>((resolve) => { answer = resolve; })) } });
+    const reader = (await h.runDiscovery()).body!.getReader();
+    await reader.read(); // start
+    // Well past the lock's own lifetime: only the renewals keep it.
+    await vi.advanceTimersByTimeAsync(45_000);
+    expect((await h.runDiscovery('Outra pergunta')).status).toBe(409);
+    answer({ upstream: okAnswer(), stage: 'primary:journey', modelId: GLM });
+    for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) { /* the answer */ }
+    await h.settle();
+    expect((await h.runDiscovery('Agora sim', { ...h.discovery, callModel: okModel() })).status).toBe(200);
+  });
+
+  it('ends an answer whose provider went silent mid-way as interrupted — the server decides, the browser is told', async () => {
+    vi.useFakeTimers();
+    const h = harness({ text: { callModel: vi.fn(async () => ({ upstream: sseUpstream([delta('Meia')], { hangAfter: 1 }), stage: 'primary:journey', modelId: GLM })) } });
+    const raw = (await h.runDiscovery()).text();
+    await vi.advanceTimersByTimeAsync(UPSTREAM_IDLE_MS + 1_000);
+    const events = parse(await raw);
+    expect(events.map((e) => e.type)).toEqual(['start', 'delta', 'error']);
+    expect(events[2].code).toBe('interrupted');
+    await h.settle();
+    // What was produced is paid for; nothing is stored.
+    expect(h.turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ tokensEstimated: true }));
+    expect((await h.conversation()).messages).toHaveLength(1);
   });
 });
 

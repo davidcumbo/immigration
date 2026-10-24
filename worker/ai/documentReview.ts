@@ -116,11 +116,22 @@ export async function signReview(
   return [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/**
+ * Base64 a block at a time — blocks of a multiple of 3 bytes, so the pieces join without padding —
+ * so an 8 MB file never becomes one 8 MB binary string on its way to base64 (an isolate serving a
+ * few reviews at once must not run out of memory: that would end every other request it holds).
+ */
 export function toBase64(bytes: Uint8Array): string {
-  let binary = "";
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  return btoa(binary);
+  const piece = 0x8000;
+  const block = piece * 3;
+  const encoded: string[] = [];
+  for (let start = 0; start < bytes.length; start += block) {
+    const end = Math.min(start + block, bytes.length);
+    let binary = "";
+    for (let i = start; i < end; i += piece) binary += String.fromCharCode(...bytes.subarray(i, Math.min(i + piece, end)));
+    encoded.push(btoa(binary));
+  }
+  return encoded.join("");
 }
 
 function reservationError(result: Exclude<BeginTurnResult, { ok: true }>, deps: ReviewDeps): Response {
@@ -197,23 +208,12 @@ export async function runDocumentReview(input: ReviewInput, deps: ReviewDeps): P
     return deps.error(502, MESSAGES.unavailable);
   }
 
-  const tokens = call.usage ?? {
-    inputTokens: Math.ceil((prompt.length + AI_SERVER_SAFETY_RULES.length) / 4) + 1000,
-    outputTokens: Math.ceil(call.text.length / 4),
-  };
-  const settled = await deps.usage.settle({
-    reservationId: reservation.reservationId,
-    inputTokens: tokens.inputTokens,
-    outputTokens: tokens.outputTokens,
-    modelId: deps.modelId,
-    tokensEstimated: !call.usage,
-    promptVersion: DOCUMENT_REVIEW_PROMPT_VERSION,
-  });
-  const usage = settled.ok ? settled.usage : null;
-
+  // The member pays only for a verdict they get: an answer that cannot be read, or one that could
+  // not be recorded, gives the whole hold back.
   const parsed = parseDocumentReview(call.text);
   if (!parsed) {
     console.warn(JSON.stringify({ event: "ai_review_invalid_answer" }));
+    await deps.usage.release(reservation.reservationId, "Resposta do modelo ilegível");
     return deps.error(502, MESSAGES.invalidAnswer);
   }
   // Clean what the database's text rules would refuse (control and bidi characters).
@@ -228,9 +228,24 @@ export async function runDocumentReview(input: ReviewInput, deps: ReviewDeps): P
   const recorded = await deps.record({ documentId: document.id, storageKey, issuedAtMs, review: reviewText, signature });
   if (!recorded.ok) {
     console.error(JSON.stringify({ event: "ai_review_record_failed", status: recorded.status, code: recorded.code }));
+    await deps.usage.release(reservation.reservationId, "A análise não foi registada");
     if (recorded.code === "40001") return deps.error(409, MESSAGES.fileChanged);
     return deps.error(503, MESSAGES.unavailable);
   }
+
+  const tokens = call.usage ?? {
+    inputTokens: Math.ceil((prompt.length + AI_SERVER_SAFETY_RULES.length) / 4) + 1000,
+    outputTokens: Math.ceil(call.text.length / 4),
+  };
+  const settled = await deps.usage.settle({
+    reservationId: reservation.reservationId,
+    inputTokens: tokens.inputTokens,
+    outputTokens: tokens.outputTokens,
+    modelId: deps.modelId,
+    tokensEstimated: !call.usage,
+    promptVersion: DOCUMENT_REVIEW_PROMPT_VERSION,
+  });
+  const usage = settled.ok ? settled.usage : null;
 
   return deps.json({
     status: review.status,

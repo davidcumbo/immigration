@@ -374,6 +374,81 @@ uf.followed_id = bp.owner_id where uf.follower_id is null` deixar de dar 0 (o es
 acima; `pg_stat_statements` dos leitores antes e depois (a junção a `profiles` substitui a leitura
 das colunas-espelho, custo igual a quente).
 
+## 14. Assistente de IA (Panfilo): capacidade dos fornecedores e o custo de cada turno
+
+**O incidente (2026-10-24 09:11 UTC):** a ronda de ferramentas esperou 12 s pelo primeiro byte do
+GLM-5.3, a cadeia da resposta voltou a pedir o **mesmo** GLM-5.3 (mais 12 s), e o browser — que não
+recebia nada até um fornecedor responder — desistiu aos 20 s. O turno morreu com o bloqueio (120 s)
+e a reserva de créditos (12 unidades, que expirariam cobradas) presos: cada "Tentar novamente" deu
+409. Nos três dias anteriores não houve nenhuma troca de fornecedor; foi um único primeiro byte
+lento que o desenho transformou em falha.
+
+**Hoje (desde a correcção de 2026-10-24):**
+- a stream abre logo depois da reserva e o servidor escreve um byte pelo menos a cada 5 s durante
+  todo o turno (ferramentas, fallbacks, raciocínio silencioso, gravação); um fornecedor calado a
+  meio da resposta é terminado pelo servidor (20 s), com um erro que a página trata;
+- disjuntor por fornecedor, em memória por isolado (`worker/ai/providerHealth.ts`): quem acabou
+  de falhar é tentado em último lugar (15 s, a dobrar até 120 s; o `Retry-After` de um 429 manda
+  se for maior) — nunca é retirado da cadeia; `rejectIfBusy` no Workers AI (um modelo ocupado
+  responde 429/3040 logo, em vez de prender o turno na fila); qualquer resposta que não seja 2xx
+  passa ao fornecedor seguinte; o último recurso é o GLM-4.7 directo no Workers AI, sem o AI
+  Gateway e disposto a esperar;
+- bloqueio de 30 s renovado a cada 10 s; reserva registada com o bloqueio e devolvida pelo turno
+  seguinte se o Worker morreu antes de a liquidar; resposta sem palavras não é cobrada; pergunta
+  repetida com o mesmo `clientMessageId` recebe a resposta guardada, sem modelo nem dinheiro;
+- prazos: contexto do turno 15 s, início da resposta 90 s, cada ferramenta 10 s (as de uma ronda
+  correm em paralelo), cada chamada ao objecto do membro 8 s.
+
+**Os tectos reais (documentação da Cloudflare, 2026-10-24):**
+- `@cf/zai-org/glm-5.3-flash` é um modelo "Paid access required": **20 pedidos/min por conta**
+  (facturação normal), **50/min** com créditos pré-pagos do AI Gateway em Unified Billing. Um turno
+  do painel faz 1 chamada sem ferramentas e 2–4 com ferramentas: **≈ 5–20 turnos/min na plataforma
+  inteira** antes de o modelo principal responder 429.
+- `@cf/zai-org/glm-4.7-flash`: 300 pedidos/min (o tecto por defeito de geração de texto).
+- Gemini (`google-ai-studio/gemini-2.5-flash`, chave guardada no gateway) e OpenAI
+  (`gpt-4.1-mini`, chave da Worker): os tectos são os do escalão de cada conta — não verificados.
+  A nota F8 de 2026-10-05 dá o `gemini-2.5-flash` como possivelmente retirado.
+- Por turno do painel, além do modelo: ~6–10 chamadas ao Postgres (`ai_begin_turn`,
+  `ai_settle_turn`, `log_ai_instruction_usage`, `relocation_dashboard_v1`, perfil, documentos,
+  cérebro) e 3–5 ao objecto do membro (begin, reserved, renew, finish).
+
+**100 000 membros a usar a IA ao mesmo tempo** (pedido do dono, 2026-10-24): com uma mensagem por
+minuto cada, são ~1 700 turnos/s — **~100 000 turnos/min contra os ~5–20 do GLM-5.3 e os ~100 do
+GLM-4.7**, e ~10–17 mil chamadas/s ao Postgres contra o joelho de 200–300 pedidos/s da Micro (§1).
+O código já não falha por si — sob excesso, os fornecedores recusam depressa, a cadeia passa ao
+seguinte e, quando todos recusam, o membro recebe um erro claro com dinheiro e bloqueio devolvidos
+e a página volta a tentar. **Mas responder a todos exige capacidade contratada, não código.**
+
+**Fazer quando:**
+- **Qualquer 429 do modelo principal** (`chat_upstream_retry` com `status: 429` em
+  `primary:journey`, ou `ai_tool_stream_failed`/`ai_tool_round_failed` com 429): carregar créditos
+  pré-pagos do AI Gateway e pôr o Workers AI em Unified Billing (20 → 50/min), e pedir um limite
+  maior para o GLM-5.3-Flash no *Custom Requirements Form* do Workers AI.
+- **> 100 turnos/min sustentados** (`ai_turn_served` nos Workers Logs): contratar débito com tecto
+  publicado (escalão da OpenAI e/ou Gemini pago, ou um modelo Workers AI de 300/min como principal
+  dos turnos sem ferramentas) e repartir a cadeia por capacidade — não só em fallback.
+- **`ai_begin_turn` + `ai_settle_turn` > 50 chamadas/s ou p95 > 50 ms:** a instância (§1); o dinheiro
+  fica no Postgres (decisão tomada), o que cresce é a base.
+- **`ai_tool_timeout` > 1 % das chamadas de ferramentas:** ver qual ferramenta (o campo `tool`) e
+  dar-lhe cache ou um caminho mais curto.
+
+**Adiado das auditorias de 2026-10-24 (corrigir quando se tocar nestes caminhos):**
+- `/api/chat` e `/api/generate` ainda chamam o fornecedor antes de responder (sem stream imediata)
+  e debitam antes da chamada com reembolso só dentro do handler.
+- Um preâmbulo seguido de uma chamada de ferramenta no mesmo stream perde a ferramenta
+  (`toolStream.ts`: o primeiro texto visível decide que é a resposta).
+- `ai_begin_turn` não é idempotente por turno: um RPC que confirma depois dos 10 s do Worker deixa
+  uma reserva que nenhum objecto conhece (expira cobrada, como antes).
+- As leituras da pesquisa da plataforma continuam depois do orçamento de 2,5 s; o prompt do painel
+  tem ~36 mil caracteres (reserva de ~52 mil tokens de entrada) — encurtar baixa a latência e as
+  reservas; o limitador que falha responde 429 "limite" em vez de 503.
+
+**Como medir:** Workers Logs (`$metadata.service = immigration`): `ai_turn_served` (`stage`),
+`chat_upstream_retry` (`stage`, `status`), `ai_turn_upstream_unavailable`, `ai_turn_start_timeout`,
+`ai_turn_unanswered`, `ai_tool_stream_outage`, `ai_tool_timeout`; no Postgres,
+`select status, count(*) from ai_turn_reservations where created_at > now() - interval '1 day' group by 1`
+(as `expired` são reservas que ninguém liquidou nem devolveu — devem ser zero).
+
 ## Não esperar pela carga (pendentes de segurança/correcção)
 
 - **Avaliações de especialistas (`reviews`):** a inserção continua directa na tabela

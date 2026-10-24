@@ -34,6 +34,7 @@ import type {
   SettleTurnResult,
   TurnLimit,
 } from "./usage";
+import { isUuid } from "./validation";
 
 /**
  * One v2 turn of a journey Panfilo.ai chat, end to end (POST /api/ai/turn).
@@ -44,26 +45,55 @@ import type {
  *
  * runAssistantTurn() is the part every assistant shares:
  *   1. object: take the per-user lock, read the conversation (importing the pre-v2 history
- *      first, once)
+ *      first, once) — or, when this very question was already answered (the browser gave up
+ *      before the answer reached it, and retried with the same question id), send that answer
+ *      again: no model, no money
  *   2. plan.prepare(): the assistant's own prompt, reservation and model call
  *   3. Postgres: reserve the most this turn can cost (plan first, then credits)
- *   4. stream our own small SSE protocol to the browser:
+ *   4. stream our own small SSE protocol to the browser, from the moment the money is reserved:
  *        {"type":"start",conversationId,userMessageId,assistantMessageId}
+ *        ": keep-alive"                       (at least every few seconds, for the whole turn)
+ *        {"type":"proposals",items}           (the panel's tool proposals, before the answer)
  *        {"type":"delta","text":…}            (one per content chunk)
- *        {"type":"done",…ids,usage}           (after settling and storing)
- *        {"type":"error","code":"empty"|"interrupted",message}
- *   5. settle, and store the question with the answer in one write; or, when there is no
- *      answer, release the lock and store nothing, so a retry never duplicates the question.
+ *        {"type":"done",…ids,usage}           (after storing)
+ *        {"type":"error","code":"upstream"|"timeout"|"empty"|"interrupted",message}
+ *      The model is called INSIDE the stream: the browser hears from the server at once and
+ *      all along, whatever the tool rounds and the provider chain take.
+ *   5. store the question with the answer in one write and settle; or, when there is no
+ *      answer, give the money back (a turn cut after some text pays for what was produced),
+ *      release the lock and store nothing, so a retry never duplicates the question.
  *
- * If the browser goes away mid-answer, the model call is cancelled (nothing more is
- * generated or billed), what was produced is settled, and nothing is stored.
+ * NOTHING IS LEFT HELD. The lock is renewed while the turn runs and released on every way out;
+ * a turn whose Worker died loses it within TURN_LOCK_TTL_MS. The credit hold is recorded with
+ * the lock, so the member's next turn gives back a hold a dead turn never settled.
+ *
+ * If the browser goes away, the model call is cancelled (nothing more is generated or billed),
+ * what was produced is settled, and nothing is stored.
  *
  * The plans: discoveryPlan() (the journey's "organise my idea" chat) and interviewPlan() (the
  * interview simulation, including the turn where the candidate hands the officer a document,
  * which the server reads from private storage itself).
  */
 
-export const TURN_LOCK_TTL_MS = 120_000;
+/**
+ * How long a turn's lock outlives its last renewal. A running turn renews it every
+ * TURN_LOCK_RENEW_MS, so a long answer keeps it; a turn whose Worker died loses it within this,
+ * so the member's next message waits seconds — it used to be refused for two minutes.
+ */
+export const TURN_LOCK_TTL_MS = 30_000;
+const TURN_LOCK_RENEW_MS = 10_000;
+/**
+ * The longest a turn waits for its answer to START: the tool rounds, the provider chain with its
+ * fallbacks, a document read by the vision model. The browser hears a keep-alive all along; past
+ * this no provider is coming back in a time anyone waits, so the turn ends and gives the money back.
+ */
+export const ANSWER_START_DEADLINE_MS = 90_000;
+/** The most the steps before the stream (the turn's prompt and context) may take before it is refused with a 503. */
+const PREPARE_DEADLINE_MS = 15_000;
+/** How long `done` waits for the settlement's usage figures before going without them (settling goes on). */
+const SETTLE_WAIT_MS = 5_000;
+/** A provider that sends nothing for this long in the middle of an answer has stalled: the turn ends as interrupted. */
+export const UPSTREAM_IDLE_MS = 20_000;
 /**
  * The most one answer may produce, hidden reasoning included. At 1536 the reasoning model spent
  * the whole budget thinking on half the turns and the visible answer was cut mid-sentence (or
@@ -85,9 +115,10 @@ const SETTLE_CHARS_PER_TOKEN = 4;
 /** What an image or a short PDF adds to the prompt, for the reservation only. */
 const FILE_TOKEN_ALLOWANCE = 4000;
 /**
- * Only visible text is forwarded, so while GLM reasons silently the browser would see no
- * bytes and its stall timer (20 s) could fire. A comment line at most this often, sent only
- * while the provider is still producing, keeps a working answer alive and a dead one dead.
+ * Only visible text is forwarded, so while tools run, a provider is waited for or GLM reasons
+ * silently, the browser would see no bytes and its stall timer (20 s) could fire. A comment line
+ * whenever nothing was written for this long keeps the connection alive for the whole turn; a
+ * provider that went silent mid-answer is ended by the server (UPSTREAM_IDLE_MS), not the browser.
  */
 const KEEPALIVE_INTERVAL_MS = 5_000;
 
@@ -142,7 +173,8 @@ export interface PreparedTurn {
   reservation: BeginTurnInput;
   /** Characters the model reads — the settlement estimate when the provider reports no usage. */
   promptChars: number;
-  call: () => Promise<TurnModelCall>;
+  /** `signal`: the turn's own cancellation (the member left, or the answer never started in time). */
+  call: (signal?: AbortSignal) => Promise<TurnModelCall>;
   /** Stored with the user's message (e.g. the document a candidate handed over). */
   attachments?: unknown[];
   /**
@@ -180,7 +212,8 @@ export interface TurnDeps {
     release: (reservationId: string, reason: string) => Promise<ReleaseTurnResult>;
   };
   limitResponse: (limit: TurnLimit) => Response;
-  error: (status: number, message: string, headers?: Record<string, string>) => Response;
+  /** `code`: what the browser acts on, beside the message it shows (e.g. "busy": wait and retry). */
+  error: (status: number, message: string, headers?: Record<string, string>, code?: string) => Response;
   sseHeaders: Record<string, string>;
   encodeUsage: (usage: unknown) => string;
   complianceMessage: string;
@@ -195,7 +228,7 @@ export interface TurnDeps {
 export interface TextModelDeps {
   /** The model the reservation is priced for (the chain's first choice). */
   modelId: string;
-  callModel: (input: { conversation: ModelMessage[]; maxTokens: number; temperature?: number }) => Promise<TurnModelCall>;
+  callModel: (input: { conversation: ModelMessage[]; maxTokens: number; temperature?: number; signal?: AbortSignal }) => Promise<TurnModelCall>;
   /** The chat route's own history budget (message count, per-message and total characters). */
   boundHistory: (messages: TurnHistoryMessage[]) => TurnHistoryMessage[];
   error: (status: number, message: string) => Response;
@@ -222,17 +255,32 @@ export function readProviderUsage(raw: unknown): ProviderUsage | null {
   return { inputTokens: Math.trunc(prompt), outputTokens: Math.trunc(output) };
 }
 
+/** One read of a stream, or "idle" when nothing came for `idleMs`. */
+export async function readOrIdle(reader: ReadableStreamDefaultReader<Uint8Array>, idleMs: number): Promise<ReadableStreamReadResult<Uint8Array> | "idle"> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      reader.read(),
+      new Promise<"idle">((resolve) => { timer = setTimeout(() => resolve("idle"), idleMs); }),
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 /**
  * Reads the provider's OpenAI-compatible SSE: hands every content delta to `onDelta`, keeps
  * the last usage object and finish reason seen, and calls `onActivity` for every chunk the
- * provider sends. `ended` is false when the stream broke or was cancelled; `finishReason`
- * "length" means the provider stopped because the answer ran out of room.
+ * provider sends. `ended` is false when the stream broke, was cancelled, or went silent for
+ * `idleMs` (a stalled provider — nothing bounded that before); `finishReason` "length" means
+ * the provider stopped because the answer ran out of room.
  */
 export async function readUpstream(
   reader: ReadableStreamDefaultReader<Uint8Array>,
   onDelta: (text: string) => Promise<void>,
   cancelled: () => boolean,
   onActivity: () => Promise<void> = async () => {},
+  idleMs: number = UPSTREAM_IDLE_MS,
 ): Promise<{ text: string; usage: ProviderUsage | null; ended: boolean; finishReason: string | null }> {
   const decoder = new TextDecoder();
   let buffer = "";
@@ -251,19 +299,26 @@ export async function readUpstream(
     } catch {
       return;
     }
-    const delta = parsed?.choices?.[0]?.delta?.content;
+    const choice = parsed?.choices?.[0];
+    // A provider may send whole `message` objects instead of `delta`s; toolStream.ts reads both too.
+    const delta = (choice?.delta ?? choice?.message)?.content;
     if (typeof delta === "string" && delta !== "") {
       text += delta;
       await onDelta(delta);
     }
-    const reason = parsed?.choices?.[0]?.finish_reason;
+    const reason = choice?.finish_reason;
     if (typeof reason === "string" && reason) finishReason = reason;
     usage = readProviderUsage(parsed?.usage) ?? usage;
   };
 
   try {
     while (true) {
-      const { done, value } = await reader.read();
+      const next = await readOrIdle(reader, idleMs);
+      if (next === "idle") {
+        await reader.cancel().catch(() => {});
+        return { text, usage, ended: false, finishReason };
+      }
+      const { done, value } = next;
       if (done) break;
       await onActivity();
       buffer += decoder.decode(value, { stream: true });
@@ -308,25 +363,32 @@ export async function ensureLegacyImported(
   }
 }
 
-async function startInObject(deps: TurnDeps, plan: TurnPlan, turnId: string): Promise<TurnStartResult | null> {
-  try {
-    const response = await deps.assistant("/turn/begin", {
-      method: "POST",
-      body: {
-        kind: plan.kind,
-        turnId,
-        ttlMs: TURN_LOCK_TTL_MS,
-        historyLimit: plan.historyLimit,
-        ...(plan.headLimit ? { headLimit: plan.headLimit } : {}),
-        opening: plan.opening,
-        legacy: true,
-      },
-    });
-    if (response.status !== 200 && response.status !== 409) return null;
-    return (await response.json()) as TurnStartResult;
-  } catch {
-    return null;
+/**
+ * Starts the turn in the member's object. Beginning is idempotent for one turn id (a lock it
+ * already holds is simply taken again), so an attempt whose answer was lost is tried once more.
+ */
+async function startInObject(deps: TurnDeps, plan: TurnPlan, turnId: string, userMessageId: string): Promise<TurnStartResult | null> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const response = await deps.assistant("/turn/begin", {
+        method: "POST",
+        body: {
+          kind: plan.kind,
+          turnId,
+          ttlMs: TURN_LOCK_TTL_MS,
+          historyLimit: plan.historyLimit,
+          ...(plan.headLimit ? { headLimit: plan.headLimit } : {}),
+          opening: plan.opening,
+          legacy: true,
+          userMessageId,
+        },
+      });
+      if (response.status === 200 || response.status === 409) return (await response.json()) as TurnStartResult;
+    } catch {
+      // The object did not answer: tried once more.
+    }
   }
+  return null;
 }
 
 async function abortInObject(deps: TurnDeps, turnId: string): Promise<void> {
@@ -345,6 +407,105 @@ async function discard(response: Response): Promise<void> {
   }
 }
 
+/** A timer as a promise, and the way to stop it. */
+function wait(ms: number): { done: Promise<void>; clear: () => void } {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const done = new Promise<void>((resolve) => { timer = setTimeout(resolve, ms); });
+  return { done, clear: () => { if (timer !== undefined) clearTimeout(timer); } };
+}
+
+/** The question's id: the browser's own when it sent one (it reuses it on every retry), else a new one. */
+function questionId(clientMessageId: string | null): string {
+  return isUuid(clientMessageId) ? clientMessageId.toLowerCase() : crypto.randomUUID();
+}
+
+/**
+ * The turn's lock from /turn/begin on: renewed every TURN_LOCK_RENEW_MS while the turn runs, and
+ * released exactly once. The object only ever EXTENDS a lock this turn still holds (/turn/renew),
+ * so a renewal still in flight when the turn ends can never take the lock back.
+ */
+function heldLock(deps: TurnDeps, turnId: string): { stop: () => void; release: () => Promise<void> } {
+  const timer = setInterval(() => {
+    void deps.assistant("/turn/renew", { method: "POST", body: { turnId, ttlMs: TURN_LOCK_TTL_MS } }).catch(() => null);
+  }, TURN_LOCK_RENEW_MS);
+  let released: Promise<void> | null = null;
+  return {
+    // No more renewals: the exchange is about to be stored, which releases the lock in the same write.
+    stop: () => clearInterval(timer),
+    // Ends the turn with nothing stored and frees the lock — once, however often it is asked.
+    release: () => {
+      clearInterval(timer);
+      released = released ?? abortInObject(deps, turnId);
+      return released;
+    },
+  };
+}
+
+/**
+ * The answer a retried question already has — the browser gave up while the turn finished and
+ * stored it — sent again exactly as stored. No model, no money, no lock.
+ */
+function replayAnswer(stored: Extract<TurnStartResult, { status: "answered" }>, deps: TurnDeps): Response {
+  const ids = { conversationId: stored.conversationId, userMessageId: stored.userMessageId, assistantMessageId: stored.assistantMessageId };
+  const events = [{ type: "start", ...ids }, { type: "delta", text: stored.content }, { type: "done", ...ids, replayed: true }];
+  return new Response(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(""), { headers: deps.sseHeaders });
+}
+
+/** How long a new turn waits for an orphaned hold to be given back before reserving its own. */
+const ORPHAN_RELEASE_WAIT_MS = 3_000;
+
+/**
+ * Gives back a credit hold an earlier turn left open (its Worker died before settling it) before
+ * this turn reserves — so it never counts against the member's limits, nor expires into a charge.
+ */
+async function returnOrphan(deps: TurnDeps, reservationId: string): Promise<void> {
+  const releasing = deps.usage.release(reservationId, "Turno anterior sem resposta").then(() => undefined, () => undefined);
+  deps.waitUntil(releasing);
+  const limit = wait(ORPHAN_RELEASE_WAIT_MS);
+  await Promise.race([releasing, limit.done]);
+  limit.clear();
+}
+
+/**
+ * Waits for the model call until the answer can start. Stops waiting — and cancels the call — when
+ * the member leaves ("gone") or nothing came by ANSWER_START_DEADLINE_MS ("timeout"); a call that
+ * still answers after that is never read.
+ */
+async function untilAnswerStarts(call: Promise<TurnModelCall>, cancel: AbortController, modelId: string): Promise<TurnModelCall | "gone" | "timeout"> {
+  const deadline = wait(ANSWER_START_DEADLINE_MS);
+  const gone = new Promise<"gone">((resolve) => {
+    if (cancel.signal.aborted) resolve("gone");
+    else cancel.signal.addEventListener("abort", () => resolve("gone"), { once: true });
+  });
+  const answer = call.catch((): TurnModelCall => ({ upstream: null, stage: "exception", modelId }));
+  try {
+    const outcome = await Promise.race([answer, gone, deadline.done.then(() => "timeout" as const)]);
+    if (outcome === "gone" || outcome === "timeout") {
+      cancel.abort();
+      void answer.then((abandoned) => (abandoned.upstream ? discard(abandoned.upstream) : undefined));
+    }
+    return outcome;
+  } finally {
+    deadline.clear();
+  }
+}
+
+/** Stores the question with its answer, which also releases the lock (idempotent by the question's id: tried twice). */
+async function storeExchange(deps: TurnDeps, body: Record<string, unknown>): Promise<boolean> {
+  let status = 0;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const response = await deps.assistant("/turn/finish", { method: "POST", body });
+      if (response.ok) return true;
+      status = response.status;
+    } catch {
+      status = 0;
+    }
+  }
+  console.error(JSON.stringify({ event: "ai_turn_store_failed", status }));
+  return false;
+}
+
 function reservationError(result: Exclude<BeginTurnResult, { ok: true }>, deps: TurnDeps): Response {
   switch (result.kind) {
     case "limit":
@@ -360,29 +521,45 @@ function reservationError(result: Exclude<BeginTurnResult, { ok: true }>, deps: 
   }
 }
 
-export async function runAssistantTurn(message: string, plan: TurnPlan, deps: TurnDeps): Promise<Response> {
+/**
+ * `clientMessageId`: the browser's id for the question, reused on every retry of it — the question
+ * is stored under it, and a retry of a question already answered gets that answer back.
+ */
+export async function runAssistantTurn(message: string, plan: TurnPlan, deps: TurnDeps, clientMessageId: string | null = null): Promise<Response> {
   const turnId = crypto.randomUUID();
+  const userMessageId = questionId(clientMessageId);
 
-  // 1. The lock and the history (after a one-time import of the pre-v2 conversation).
-  let start = await startInObject(deps, plan, turnId);
+  // 1. The lock and the history (after a one-time import of the pre-v2 conversation) — or the
+  //    stored answer, when a retry finds this question already answered.
+  let start = await startInObject(deps, plan, turnId, userMessageId);
   if (start?.status === "needs_import") {
-    start = (await ensureLegacyImported(plan.kind, plan.loadLegacy, deps.assistant)) ? await startInObject(deps, plan, turnId) : null;
+    start = (await ensureLegacyImported(plan.kind, plan.loadLegacy, deps.assistant)) ? await startInObject(deps, plan, turnId, userMessageId) : null;
   }
   if (!start || start.status === "needs_import") return deps.error(503, MESSAGES.unavailable);
   if (start.status === "busy") {
-    return deps.error(409, MESSAGES.busy, { "Retry-After": String(Math.max(1, Math.ceil(start.retryAfterMs / 1000))) });
+    return deps.error(409, MESSAGES.busy, { "Retry-After": String(Math.max(1, Math.ceil(start.retryAfterMs / 1000))) }, "busy");
   }
+  if (start.status === "answered") return replayAnswer(start, deps);
 
-  // The lock is held from here on: every early exit releases it.
-  const releaseLock = () => deps.waitUntil(abortInObject(deps, turnId));
+  // The lock is held from here on: renewed while the turn runs, released on every way out.
+  const lock = heldLock(deps, turnId);
+  const releaseLock = () => deps.waitUntil(lock.release());
   const conversationId = start.conversationId;
+  if (start.orphanReservationId) await returnOrphan(deps, start.orphanReservationId);
 
-  // 2. The assistant's own prompt, reservation and model call.
+  // 2. The assistant's own prompt, reservation and model call — refused rather than left to run
+  //    on while the browser waits for the stream to open.
+  const prepareDeadline = wait(PREPARE_DEADLINE_MS);
   let prepared: PreparedTurn | Response;
   try {
-    prepared = await plan.prepare(start.history, message, start.head ?? []);
+    prepared = await Promise.race([
+      plan.prepare(start.history, message, start.head ?? []),
+      prepareDeadline.done.then(() => deps.error(503, MESSAGES.unavailable)),
+    ]);
   } catch {
     prepared = deps.error(503, MESSAGES.unavailable);
+  } finally {
+    prepareDeadline.clear();
   }
   if (prepared instanceof Response) {
     releaseLock();
@@ -396,134 +573,171 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
     return reservationError(reservation, deps);
   }
   const reservationId = reservation.reservationId;
+  // Kept with the lock: if this turn dies before settling, the member's next turn gives it back.
+  deps.waitUntil(deps.assistant("/turn/reserved", { method: "POST", body: { turnId, reservationId } }).catch(() => null));
   try {
     prepared.onReserved?.();
   } catch {
     // Bookkeeping only; it never stands between a paid turn and its answer.
   }
 
-  // The model.
-  let call: TurnModelCall;
-  try {
-    call = await prepared.call();
-  } catch {
-    call = { upstream: null, stage: "exception", modelId: prepared.reservation.modelId };
-  }
-  if (!call.upstream || !call.upstream.ok || !call.upstream.body) {
-    if (call.upstream) await discard(call.upstream);
-    console.error(JSON.stringify({ event: "ai_turn_upstream_unavailable", assistant: plan.assistant, stage: call.stage, status: call.upstream?.status ?? 0 }));
-    deps.waitUntil(deps.usage.release(reservationId, "O modelo não respondeu"));
-    releaseLock();
-    return deps.error(502, MESSAGES.upstream);
-  }
-  console.log(JSON.stringify({ event: "ai_turn_served", assistant: plan.assistant, stage: call.stage }));
-
-  // 4–5. Stream, then settle and store (or release).
-  const ids = { conversationId, userMessageId: crypto.randomUUID(), assistantMessageId: crypto.randomUUID() };
+  // 4–5. The answer. The stream opens NOW and the model is called inside it: the browser hears from
+  //      the server at once and all along, whatever the tool rounds and the provider chain take.
+  //      (The model used to be called first, with nothing sent meanwhile: a slow provider plus its
+  //      fallback outlasted the browser's 20 s stall timer, and the turn died holding lock and money.)
+  const ids = { conversationId, userMessageId, assistantMessageId: crypto.randomUUID() };
   const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
-  const upstreamReader = call.upstream.body.getReader();
-  const modelId = call.modelId;
   const { promptChars, promptVersion, attachments, finalize } = prepared;
+  const callModel = prepared.call;
+  const reservedModel = prepared.reservation.modelId;
 
   const pipeline = (async () => {
     const writer = writable.getWriter();
     const encoder = new TextEncoder();
+    // Cancels the model call and the chain behind it: the member left, or the answer never started.
+    const cancel = new AbortController();
     let clientGone = false;
+    let upstreamReader: ReadableStreamDefaultReader<Uint8Array> | null = null;
     const stopUpstream = () => {
       if (clientGone) return;
       clientGone = true;
-      upstreamReader.cancel().catch(() => {});
+      cancel.abort();
+      upstreamReader?.cancel().catch(() => {});
     };
     writer.closed.catch(stopUpstream);
-    const send = async (event: Record<string, unknown>) => {
-      if (clientGone) return;
-      try {
-        await writer.write(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
-      } catch {
-        stopUpstream();
-      }
-    };
-
     let lastWrite = Date.now();
-    const sendDelta = async (text: string) => {
-      lastWrite = Date.now();
-      await send({ type: "delta", text });
-    };
-    const keepAlive = async () => {
-      if (clientGone || Date.now() - lastWrite < KEEPALIVE_INTERVAL_MS) return;
+    const write = async (chunk: string) => {
+      if (clientGone) return;
       lastWrite = Date.now();
       try {
-        await writer.write(encoder.encode(": keep-alive\n\n"));
+        await writer.write(encoder.encode(chunk));
       } catch {
         stopUpstream();
       }
     };
-
-    await send({ type: "start", ...ids });
-    for (const event of call.events ?? []) await send(event);
-    const result = await readUpstream(upstreamReader, sendDelta, () => clientGone, keepAlive);
-    // What is stored and shown: no internal context the model echoed, an answer that ran out of
-    // room cut back to its last complete sentence instead of ending in the middle of a word, and
-    // only the links the plan allows.
-    const cleaned = result.ended ? finalizeAssistantText(result.text, result.finishReason) : "";
-    const finalText = cleaned && finalize ? finalize(cleaned) : cleaned;
-    const answered = result.ended && finalText.length > 0;
-    if (result.finishReason === "length") {
-      console.warn(JSON.stringify({ event: "ai_turn_truncated", assistant: plan.assistant, model: modelId, kept: answered }));
-    }
-    const streamed = result.usage ?? {
-      inputTokens: Math.ceil(promptChars / SETTLE_CHARS_PER_TOKEN),
-      outputTokens: Math.ceil(result.text.length / SETTLE_CHARS_PER_TOKEN),
+    const send = (event: Record<string, unknown>) => write(`data: ${JSON.stringify(event)}\n\n`);
+    const keepAlive = async () => {
+      if (Date.now() - lastWrite >= KEEPALIVE_INTERVAL_MS) await write(": keep-alive\n\n");
     };
-    // What the tool rounds spent before the answer streamed is settled with it.
-    const tokens = {
-      inputTokens: streamed.inputTokens + (call.extraUsage?.inputTokens ?? 0),
-      outputTokens: streamed.outputTokens + (call.extraUsage?.outputTokens ?? 0),
+    // At least one byte every KEEPALIVE_INTERVAL_MS for the WHOLE turn — tool rounds, a provider
+    // waited out or replaced, silent reasoning, storing — so the browser's stall timer only fires
+    // on a connection that really died. A provider that went silent is the server's to end
+    // (UPSTREAM_IDLE_MS), with an error the page can act on.
+    const heartbeat = setInterval(() => void keepAlive(), KEEPALIVE_INTERVAL_MS / 2);
+
+    let moneyHeld = true;
+    const giveMoneyBack = async (reason: string) => {
+      if (!moneyHeld) return;
+      moneyHeld = false;
+      await deps.usage.release(reservationId, reason).catch(() => null);
+    };
+    const settle = (tokens: ProviderUsage, modelId: string, estimated: boolean) => {
+      moneyHeld = false;
+      return deps.usage.settle({ reservationId, inputTokens: tokens.inputTokens, outputTokens: tokens.outputTokens, modelId, tokensEstimated: estimated, promptVersion });
     };
 
-    const settling = deps.usage.settle({
-      reservationId,
-      inputTokens: tokens.inputTokens,
-      outputTokens: tokens.outputTokens,
-      modelId,
-      tokensEstimated: !result.usage,
-      promptVersion,
-    });
-    const storing = answered
-      ? deps.assistant("/turn/finish", {
-          method: "POST",
-          body: {
-            turnId,
-            conversationId,
-            user: { id: ids.userMessageId, content: message, ...(attachments?.length ? { attachments } : {}) },
-            assistant: {
-              id: ids.assistantMessageId,
-              content: finalText,
-              model: modelId,
-              promptVersion,
-              inputTokens: tokens.inputTokens,
-              outputTokens: tokens.outputTokens,
-              reservationId,
-            },
-          },
-        }).then((response) => {
-          if (!response.ok) console.error(JSON.stringify({ event: "ai_turn_store_failed", status: response.status }));
-        }).catch(() => console.error(JSON.stringify({ event: "ai_turn_store_failed", status: 0 })))
-      : abortInObject(deps, turnId);
-    const [settled] = await Promise.all([settling, storing]);
-
-    if (answered) {
-      // The page replaces what it painted from the deltas with this text when they differ.
-      await send({ type: "done", ...ids, usage: settled.ok ? settled.usage : null, ...(finalText !== result.text ? { text: finalText } : {}) });
-    } else {
-      const code = result.ended ? "empty" : "interrupted";
-      console.warn(JSON.stringify({ event: "ai_turn_unanswered", assistant: plan.assistant, code, clientGone }));
-      await send({ type: "error", code, message: code === "empty" ? MESSAGES.empty : MESSAGES.interrupted });
-    }
     try {
-      await writer.close();
+      await send({ type: "start", ...ids });
+      const call = await untilAnswerStarts(callModel(cancel.signal), cancel, reservedModel);
+      if (call === "gone") {
+        // The member left before the answer began: nothing was produced for them.
+        await giveMoneyBack("A página fechou antes da resposta");
+        await lock.release();
+        return;
+      }
+      if (call === "timeout" || !call.upstream || !call.upstream.ok || !call.upstream.body) {
+        const code = call === "timeout" ? "timeout" : "upstream";
+        if (call !== "timeout" && call.upstream) await discard(call.upstream);
+        console.error(JSON.stringify({
+          event: call === "timeout" ? "ai_turn_start_timeout" : "ai_turn_upstream_unavailable",
+          assistant: plan.assistant,
+          stage: call === "timeout" ? "deadline" : call.stage,
+          status: call === "timeout" ? 0 : call.upstream?.status ?? 0,
+        }));
+        // Money and lock go back BEFORE the browser hears of it: its retry is never refused as busy,
+        // nor held to a limit by this turn's hold.
+        await giveMoneyBack("O modelo não respondeu");
+        await lock.release();
+        await send({ type: "error", code, message: MESSAGES.upstream });
+        return;
+      }
+      console.log(JSON.stringify({ event: "ai_turn_served", assistant: plan.assistant, stage: call.stage }));
+
+      for (const event of call.events ?? []) await send(event);
+      upstreamReader = call.upstream.body.getReader();
+      if (clientGone) upstreamReader.cancel().catch(() => {});
+      const result = await readUpstream(upstreamReader, (text) => send({ type: "delta", text }), () => clientGone, keepAlive);
+      // What is stored and shown: no internal context the model echoed, an answer that ran out of
+      // room cut back to its last complete sentence instead of ending in the middle of a word, and
+      // only the links the plan allows.
+      const cleaned = result.ended ? finalizeAssistantText(result.text, result.finishReason) : "";
+      const finalText = cleaned && finalize ? finalize(cleaned) : cleaned;
+      const answered = result.ended && finalText.length > 0;
+      if (result.finishReason === "length") {
+        console.warn(JSON.stringify({ event: "ai_turn_truncated", assistant: plan.assistant, model: call.modelId, kept: answered }));
+      }
+      const streamed = result.usage ?? {
+        inputTokens: Math.ceil(promptChars / SETTLE_CHARS_PER_TOKEN),
+        outputTokens: Math.ceil(result.text.length / SETTLE_CHARS_PER_TOKEN),
+      };
+      // What the tool rounds spent before the answer streamed is settled with it.
+      const tokens = {
+        inputTokens: streamed.inputTokens + (call.extraUsage?.inputTokens ?? 0),
+        outputTokens: streamed.outputTokens + (call.extraUsage?.outputTokens ?? 0),
+      };
+      lock.stop();
+
+      if (answered) {
+        // A settlement that fails is the money path's own business (it retries, and an unsettled
+        // hold expires at the held amount): it never turns a stored answer into an error.
+        const settling = settle(tokens, call.modelId, !result.usage).catch(() => null);
+        deps.waitUntil(settling);
+        const stored = await storeExchange(deps, {
+          turnId,
+          conversationId,
+          user: { id: ids.userMessageId, content: message, ...(attachments?.length ? { attachments } : {}) },
+          assistant: {
+            id: ids.assistantMessageId,
+            content: finalText,
+            model: call.modelId,
+            promptVersion,
+            inputTokens: tokens.inputTokens,
+            outputTokens: tokens.outputTokens,
+            reservationId,
+          },
+        });
+        // An exchange that could not be stored still frees the member for their next message.
+        if (!stored) await lock.release();
+        // The usage figures ride on `done` when the settlement is quick; it goes on regardless.
+        const settleWait = wait(SETTLE_WAIT_MS);
+        const settled = await Promise.race([settling, settleWait.done.then(() => null)]);
+        settleWait.clear();
+        // The page replaces what it painted from the deltas with this text when they differ.
+        await send({ type: "done", ...ids, usage: settled && settled.ok ? settled.usage : null, ...(finalText !== result.text ? { text: finalText } : {}) });
+      } else {
+        // Nothing to store. A turn that showed no word costs the member nothing; an answer cut after
+        // some text is settled for what was produced. Lock and money first, then the error.
+        if (result.text.trim()) deps.waitUntil(settle(tokens, call.modelId, !result.usage).catch(() => null));
+        else await giveMoneyBack("O modelo não deu resposta");
+        await lock.release();
+        const code = result.ended ? "empty" : "interrupted";
+        console.warn(JSON.stringify({ event: "ai_turn_unanswered", assistant: plan.assistant, code, clientGone }));
+        await send({ type: "error", code, message: code === "empty" ? MESSAGES.empty : MESSAGES.interrupted });
+      }
     } catch {
-      // The browser already went away.
+      // Whatever went wrong, nothing is left held and the browser is told.
+      console.error(JSON.stringify({ event: "ai_turn_failed", assistant: plan.assistant }));
+      await giveMoneyBack("A resposta falhou");
+      await lock.release();
+      await send({ type: "error", code: "interrupted", message: MESSAGES.interrupted });
+    } finally {
+      clearInterval(heartbeat);
+      lock.stop();
+      try {
+        await writer.close();
+      } catch {
+        // The browser already went away.
+      }
     }
   })();
   deps.waitUntil(pipeline);
@@ -582,7 +796,7 @@ function textTurn(
       maxOutputTokens: TURN_MAX_OUTPUT_TOKENS,
     },
     promptChars,
-    call: () => d.callModel({ conversation, maxTokens: TURN_MAX_OUTPUT_TOKENS, temperature: input.temperature }),
+    call: (signal) => d.callModel({ conversation, maxTokens: TURN_MAX_OUTPUT_TOKENS, temperature: input.temperature, signal }),
   };
 }
 

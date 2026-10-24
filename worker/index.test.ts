@@ -8,7 +8,6 @@ import {
   makeSignedUrl,
   verifySignature,
   sanitizeChatMessages,
-  shouldFallbackChatStatus,
   captureAssistantText,
   publishChatHistory,
   enqueueModeration,
@@ -17,6 +16,7 @@ import {
   RateLimiter,
 } from './index';
 import { AI_SERVER_SAFETY_RULES, withServerSafetyRules } from './ai/safety';
+import { providerHealth } from './ai/providerHealth';
 import { AI_INLINE_DATA_MAX_CHARS } from '../src/lib/textSecurity';
 
 const env: any = { SIGNING_SECRET: 'test-secret-123' };
@@ -54,6 +54,8 @@ function stubAuthedShortsFetch(id: string, userId = 'user-1') {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  // A provider one test made fail must not be tried last by the next test.
+  providerHealth.reset();
 });
 
 describe('Shorts playback authorization', () => {
@@ -846,11 +848,6 @@ describe('streaming chat failover, privacy, and plan limits', () => {
     },
   );
 
-  it('retries only statuses classified as transient', () => {
-    expect([408, 425, 429, 500, 503].every(shouldFallbackChatStatus)).toBe(true);
-    expect([400, 401, 403, 404].some(shouldFallbackChatStatus)).toBe(false);
-  });
-
   it('puts the server rules first in the system message, ahead of a caller-supplied prompt', async () => {
     const aiBodies: any[] = [];
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -1188,6 +1185,8 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
     /** The real AiAssistant behind the namespace; Supabase and Workers AI faked at the HTTP level. */
     async function realObjectEnv(opts: {
       legacy?: unknown[]; mode?: string; brain?: unknown[]; journeyModelDown?: boolean; jobs?: Array<Record<string, unknown>>;
+      /** The status the journey model answers with while it is down (503 unless a test says otherwise). */
+      journeyModelStatus?: number;
       /** journey_profiles.planning_stage: "exploring" (the discovery chat as it was) unless a test says otherwise. */
       stage?: string | null;
       /** The first model call (the one that carries the tools) asks for these tools instead of answering. */
@@ -1239,7 +1238,7 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
         if (url.includes('/ai/v1/chat/completions')) {
           const modelBody = JSON.parse(String(init?.body));
           modelBodies.push(modelBody);
-          if (opts.journeyModelDown && modelBody.model === JOURNEY_MODEL) return new Response('unavailable', { status: 503 });
+          if (opts.journeyModelDown && modelBody.model === JOURNEY_MODEL) return new Response('unavailable', { status: opts.journeyModelStatus ?? 503 });
           // The call that carries the tools may ask for some, as a provider streams them: in fragments.
           if (opts.askForTools && modelBody.tools && modelBodies.filter((body) => body.tools).length === 1) {
             return new Response([
@@ -1466,22 +1465,90 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       expect(second).toContain('Paris, França · Obras Paris (verificada) · aceita candidatos estrangeiros');
     });
 
-    it('falls back to GLM-4.7 with its thinking switched off when the journey model is down, and bills that model', async () => {
-      const { env, rpc, modelBodies } = await realObjectEnv({ journeyModelDown: true });
+    /** One discovery turn through the Worker: the SSE events, once everything in the background ran. */
+    async function journeyTurn(env: any, message = 'Olá', extra: Record<string, unknown> = {}) {
       const background: Promise<unknown>[] = [];
       const turnCtx = { waitUntil: (promise: Promise<unknown>) => { background.push(promise); } } as any;
-      const response = await worker.fetch(post('/api/ai/turn', { assistant: 'discovery', message: 'Olá', language: 'pt' }), env, turnCtx);
+      const response = await worker.fetch(post('/api/ai/turn', { assistant: 'discovery', message, language: 'pt', ...extra }), env, turnCtx);
       const events = (await response.text()).split('\n\n').filter((c) => c.startsWith('data: ')).map((c) => JSON.parse(c.slice(6)));
       await Promise.all(background);
+      return { response, events };
+    }
+
+    it('falls back to GLM-4.7 with its thinking switched off when the journey model is down — asking the failed model only ONCE — and bills that model', async () => {
+      const { env, rpc, modelBodies } = await realObjectEnv({ journeyModelDown: true });
+      const { events } = await journeyTurn(env);
       expect(events.map((e) => e.type)).toEqual(['start', 'delta', 'done']);
-      // The call that carries the tools finds the journey model down: no tool round is tried on a
-      // provider that is failing (it would only cost its own timeout), the answer's own chain takes over.
-      expect(modelBodies.map((b) => b.model)).toEqual([JOURNEY_MODEL, JOURNEY_MODEL, '@cf/zai-org/glm-4.7-flash']);
+      // The call that carries the tools finds the journey model down; the answer's own chain then goes
+      // straight to GLM-4.7 instead of asking the model that just failed again (2026-10-24: that second
+      // 12 s wait outlasted the browser's patience, and the turn died).
+      expect(modelBodies.map((b) => b.model)).toEqual([JOURNEY_MODEL, '@cf/zai-org/glm-4.7-flash']);
       expect(modelBodies[0].tools).toBeDefined();
       expect(modelBodies[1].tools).toBeUndefined();
-      expect(modelBodies[2]).toMatchObject({ chat_template_kwargs: { enable_thinking: false }, max_completion_tokens: 4096 });
-      expect(modelBodies[2]).not.toHaveProperty('reasoning_effort');
+      expect(modelBodies[1]).toMatchObject({ chat_template_kwargs: { enable_thinking: false }, max_completion_tokens: 4096 });
+      expect(modelBodies[1]).not.toHaveProperty('reasoning_effort');
       expect(rpc.find((c) => c.fn === 'ai_settle_turn')!.body).toMatchObject({ p_model_id: '@cf/zai-org/glm-4.7-flash' });
+    });
+
+    it('remembers a model that failed: the next turn does not wait for it again, it goes straight to one that answers', async () => {
+      const { env, modelBodies } = await realObjectEnv({ journeyModelDown: true });
+      await journeyTurn(env);
+      const before = modelBodies.length;
+      const { events } = await journeyTurn(env, 'E agora?');
+      expect(events.map((e) => e.type)).toEqual(['start', 'delta', 'done']);
+      // No tool round on the cooling model and no chain attempt on it either: one call, to the one that answers.
+      expect(modelBodies.slice(before).map((b) => b.model)).toEqual(['@cf/zai-org/glm-4.7-flash']);
+    });
+
+    it('moves on when the journey model is gone (404) instead of failing the turn', async () => {
+      const { env, modelBodies } = await realObjectEnv({ journeyModelDown: true, journeyModelStatus: 404 });
+      const { events } = await journeyTurn(env);
+      expect(events.map((e) => e.type)).toEqual(['start', 'delta', 'done']);
+      expect(modelBodies.at(-1).model).toBe('@cf/zai-org/glm-4.7-flash');
+    });
+
+    it('asks Workers AI to refuse a busy model at once rather than queue the turn behind it', async () => {
+      const { env, modelBodies } = await realObjectEnv({ askForTools: [{ name: 'get_pending_tasks', arguments: '{}' }], stage: 'has_plans' });
+      await journeyTurn(env);
+      expect(modelBodies.length).toBeGreaterThan(0);
+      for (const body of modelBodies) expect(body.options).toEqual({ rejectIfBusy: true });
+    });
+
+    it('when everything through AI Gateway fails, answers from Workers AI directly — the gateway is never a single point of failure', async () => {
+      const { env, modelBodies, rpc } = await realObjectEnv();
+      const inner = globalThis.fetch;
+      const gatewayCalls: string[] = [];
+      vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.startsWith('https://gateway.ai.cloudflare.com/')) {
+          gatewayCalls.push(url);
+          return new Response('gateway down', { status: 502 });
+        }
+        return inner(input, init);
+      }));
+      const { events } = await journeyTurn({ ...env, AI_GATEWAY_ID: 'gw', CF_AI_GATEWAY_TOKEN: 'gw-token' });
+      expect(events.map((e) => e.type)).toEqual(['start', 'delta', 'done']);
+      expect(gatewayCalls.length).toBeGreaterThan(0);
+      // The one call that reached a model went to Workers AI's own endpoint, and was willing to wait for capacity.
+      expect(modelBodies).toHaveLength(1);
+      expect(modelBodies[0]).toMatchObject({ model: '@cf/zai-org/glm-4.7-flash', chat_template_kwargs: { enable_thinking: false } });
+      expect(modelBodies[0]).not.toHaveProperty('options');
+      expect(rpc.find((c) => c.fn === 'ai_settle_turn')!.body).toMatchObject({ p_model_id: '@cf/zai-org/glm-4.7-flash' });
+    });
+
+    it('streams the stored answer again, without a model or money, when a retried question was already answered', async () => {
+      const { env, modelBodies, rpc } = await realObjectEnv();
+      const clientMessageId = '12345678-1234-4234-8234-123456789abc';
+      const first = await journeyTurn(env, 'Olá', { clientMessageId });
+      expect(first.events.map((e) => e.type)).toEqual(['start', 'delta', 'done']);
+      const calls = modelBodies.length;
+      const again = await journeyTurn(env, 'Olá', { clientMessageId });
+      expect(again.events.map((e) => e.type)).toEqual(['start', 'delta', 'done']);
+      expect(again.events[0]).toEqual(first.events[0]);
+      expect(again.events[1].text).toBe('Olá Ana');
+      expect(again.events[2]).toMatchObject({ replayed: true, userMessageId: clientMessageId });
+      expect(modelBodies).toHaveLength(calls);
+      expect(rpc.filter((c) => c.fn === 'ai_begin_turn')).toHaveLength(1);
     });
 
     it('keeps /api/ai/document-review dark while off, unavailable without its key, and validates the id', async () => {

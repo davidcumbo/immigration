@@ -126,12 +126,13 @@ describe('runAssessment', () => {
     expect(recorded).toEqual([]);
   });
 
-  it('settles but records nothing when the answer is not an assessment', async () => {
+  it('records nothing and charges nothing when the answer is not an assessment', async () => {
     const { deps, recorded, run } = harness({ answer: 'Não consigo avaliar.' });
     const response = await run();
     expect(response.status).toBe(502);
     expect(await response.json()).toMatchObject({ code: 'invalid_answer' });
-    expect(deps.usage.settle).toHaveBeenCalled();
+    expect(deps.usage.release).toHaveBeenCalledWith(RESERVATION, expect.any(String));
+    expect(deps.usage.settle).not.toHaveBeenCalled();
     expect(recorded).toEqual([]);
   });
 

@@ -184,20 +184,13 @@ export async function runAssessment(input: AssessmentInput, deps: AssessmentDeps
     inputTokens: Math.ceil(promptChars / SETTLE_CHARS_PER_TOKEN),
     outputTokens: Math.ceil(call.text.length / SETTLE_CHARS_PER_TOKEN),
   };
-  const settled = await deps.usage.settle({
-    reservationId: reservation.reservationId,
-    inputTokens: tokens.inputTokens,
-    outputTokens: tokens.outputTokens,
-    modelId: call.modelId,
-    tokensEstimated: !call.usage,
-    promptVersion: ASSESSMENT_PROMPT_VERSION,
-  });
-  const usage = settled.ok ? settled.usage : null;
 
-  // 5. Validate, sign, record.
+  // 5. Validate, sign, record — and only then settle: the member pays only for an assessment they
+  //    get; an answer that cannot be used, or one that could not be recorded, gives the hold back.
   const parsed = parseAssessment(call.text, knownSourceIds);
   if (!parsed) {
     console.warn(JSON.stringify({ event: "ai_assessment_invalid_answer" }));
+    await deps.usage.release(reservation.reservationId, "Resposta do modelo ilegível");
     return deps.error(502, MESSAGES.invalidAnswer, { code: "invalid_answer" });
   }
   const assessment = JSON.stringify({
@@ -221,8 +214,18 @@ export async function runAssessment(input: AssessmentInput, deps: AssessmentDeps
   const recorded = await deps.record({ issuedAtMs, assessment, signature });
   if (!recorded.ok || !recorded.id) {
     console.error(JSON.stringify({ event: "ai_assessment_record_failed", status: recorded.status, code: recorded.code }));
+    await deps.usage.release(reservation.reservationId, "A avaliação não foi registada");
     return deps.error(503, MESSAGES.unavailable);
   }
+  const settled = await deps.usage.settle({
+    reservationId: reservation.reservationId,
+    inputTokens: tokens.inputTokens,
+    outputTokens: tokens.outputTokens,
+    modelId: call.modelId,
+    tokensEstimated: !call.usage,
+    promptVersion: ASSESSMENT_PROMPT_VERSION,
+  });
+  const usage = settled.ok ? settled.usage : null;
 
   // 6. What the database stored.
   const stored = await deps.load(recorded.id);

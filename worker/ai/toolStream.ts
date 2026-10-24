@@ -1,4 +1,4 @@
-import { readProviderUsage } from "./turn";
+import { readOrIdle, readProviderUsage } from "./turn";
 import type { ModelToolCall, StreamedRound } from "./toolTurn";
 
 /**
@@ -50,19 +50,6 @@ function callsOf(pending: Map<number, PendingCall>): ModelToolCall[] {
   return [...pending.entries()]
     .sort(([a], [b]) => a - b)
     .flatMap(([, entry]) => (entry.name ? [{ id: entry.id || crypto.randomUUID(), name: entry.name, arguments: entry.args }] : []));
-}
-
-/** One read, or the end of the wait. */
-async function readOrIdle(reader: ReadableStreamDefaultReader<Uint8Array>, idleMs: number): Promise<ReadableStreamReadResult<Uint8Array> | "idle"> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      reader.read(),
-      new Promise<"idle">((resolve) => { timer = setTimeout(() => resolve("idle"), idleMs); }),
-    ]);
-  } finally {
-    if (timer !== undefined) clearTimeout(timer);
-  }
 }
 
 export async function readToolStream(upstream: Response, options: { idleMs?: number } = {}): Promise<StreamedRound> {

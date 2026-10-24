@@ -350,8 +350,74 @@ describe('AiAssistant — turns (begin → finish | abort)', () => {
   it('only accepts its turn operations as POST with a valid body', async () => {
     const { call, post } = setupWithPost();
     expect((await call('/turn/begin')).status).toBe(405);
+    expect((await call('/turn/renew')).status).toBe(405);
+    expect((await call('/turn/reserved')).status).toBe(405);
     expect((await post('/turn/begin', { kind: 'discovery', turnId: 'not-a-uuid' })).status).toBe(400);
+    expect((await post('/turn/renew', { turnId: 'not-a-uuid' })).status).toBe(400);
+    expect((await post('/turn/reserved', { turnId: TURN_A, reservationId: 'nope' })).status).toBe(400);
     expect((await post('/turn/finish', { turnId: TURN_A })).status).toBe(400);
     expect((await post('/conversation/import', { kind: 'discovery', messages: 'nope' })).status).toBe(400);
+  });
+
+  it('keeps a running turn’s lock while it is renewed, and a dead turn’s lock lapses within its TTL', async () => {
+    const { post, tick } = setupWithPost();
+    await begin(post, TURN_A, { ttlMs: 30_000 });
+    for (let i = 0; i < 6; i += 1) {
+      tick(10_000);
+      expect(await (await post('/turn/renew', { turnId: TURN_A, ttlMs: 30_000 })).json()).toEqual({ renewed: true });
+    }
+    // A minute later the renewed lock still holds.
+    expect((await begin(post, TURN_B)).status).toBe(409);
+    // No renewal for longer than the TTL: the turn's Worker died, and the lock lapses.
+    tick(31_000);
+    expect((await (await begin(post, TURN_B)).json() as any).status).toBe('ok');
+  });
+
+  it('never lets a late renewal take a lock back: not after its turn ended, not from the turn that took over', async () => {
+    const { post, tick } = setupWithPost();
+    await begin(post, TURN_A, { ttlMs: 30_000 });
+    await post('/turn/abort', { turnId: TURN_A });
+    expect(await (await post('/turn/renew', { turnId: TURN_A, ttlMs: 30_000 })).json()).toEqual({ renewed: false });
+    expect((await (await begin(post, TURN_B)).json() as any).status).toBe('ok');
+    tick(1_000);
+    expect(await (await post('/turn/renew', { turnId: TURN_A, ttlMs: 30_000 })).json()).toEqual({ renewed: false });
+    expect((await begin(post, TURN_A)).status).toBe(409);
+  });
+
+  it('answers a question it already stored with that answer, without taking the lock', async () => {
+    const { post } = setupWithPost();
+    const started = await (await begin(post, TURN_A, { userMessageId: MSG_USER })).json() as any;
+    expect(started.status).toBe('ok');
+    await post('/turn/finish', {
+      turnId: TURN_A,
+      conversationId: started.conversationId,
+      user: { id: MSG_USER, content: 'Quero estudar em Portugal' },
+      assistant: { id: MSG_ASSISTANT, content: 'Ótimo! Que curso?' },
+    });
+    expect(await (await begin(post, TURN_B, { userMessageId: MSG_USER })).json()).toEqual({
+      status: 'answered', conversationId: started.conversationId, userMessageId: MSG_USER, assistantMessageId: MSG_ASSISTANT, content: 'Ótimo! Que curso?',
+    });
+    // No lock was taken by the replay: a new question starts at once.
+    expect((await (await begin(post, TURN_B)).json() as any).status).toBe('ok');
+  });
+
+  it('hands back the credit hold of a turn that died, once, to the next turn — and forgets a hold its turn ended', async () => {
+    const HOLD = '77777777-7777-4777-8777-777777777777';
+    const dead = setupWithPost();
+    await begin(dead.post, TURN_A, { ttlMs: 30_000 });
+    await dead.post('/turn/reserved', { turnId: TURN_A, reservationId: HOLD });
+    // While the turn may still be running, nothing is handed back (the next turn is refused as busy).
+    expect((await begin(dead.post, TURN_B)).status).toBe(409);
+    dead.tick(31_000);
+    expect((await (await begin(dead.post, TURN_B)).json() as any).orphanReservationId).toBe(HOLD);
+    await dead.post('/turn/abort', { turnId: TURN_B });
+    expect((await (await begin(dead.post, TURN_A)).json() as any).orphanReservationId).toBeNull();
+
+    // A turn that ended normally (finish or abort) leaves nothing to hand back.
+    const ended = setupWithPost();
+    await begin(ended.post, TURN_A);
+    await ended.post('/turn/reserved', { turnId: TURN_A, reservationId: HOLD });
+    await ended.post('/turn/abort', { turnId: TURN_A });
+    expect((await (await begin(ended.post, TURN_B)).json() as any).orphanReservationId).toBeNull();
   });
 });

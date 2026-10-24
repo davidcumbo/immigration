@@ -87,8 +87,8 @@ export type StreamedRound =
 
 /** What the tool rounds need besides the text model: the model WITH the tool list, and the executor. */
 export interface ToolRoundsDeps {
-  /** One non-streaming call with the tools (the provider chain's journey model). */
-  callModelWithTools: (input: { conversation: ModelMessage[]; tools: ReturnType<typeof toolsForModel>; maxTokens: number }) => Promise<ToolRound>;
+  /** One non-streaming call with the tools (the provider chain's journey model). `signal`: the turn's cancellation. */
+  callModelWithTools: (input: { conversation: ModelMessage[]; tools: ReturnType<typeof toolsForModel>; maxTokens: number; signal?: AbortSignal }) => Promise<ToolRound>;
   /** The executor, as the member: reads run, writes come back as confirmation_required. */
   runTool: (name: string, args: unknown) => Promise<ToolRunOutcome>;
   maxRounds?: number;
@@ -98,7 +98,7 @@ export interface ToolRoundsDeps {
    * asks for tools does the turn wait for them. Absent: every round is a plain call and the answer
    * is one more call after them (the dashboard assistant).
    */
-  streamRound?: (input: { conversation: ModelMessage[]; tools: ReturnType<typeof toolsForModel> }) => Promise<StreamedRound>;
+  streamRound?: (input: { conversation: ModelMessage[]; tools: ReturnType<typeof toolsForModel>; signal?: AbortSignal }) => Promise<StreamedRound>;
 }
 
 export interface DashboardPlanDeps extends TextModelDeps, ToolRoundsDeps {
@@ -150,6 +150,28 @@ function parseArguments(raw: string): { ok: true; value: unknown } | { ok: false
     return { ok: true, value: JSON.parse(raw) };
   } catch {
     return { ok: false };
+  }
+}
+
+/** The most one tool call may take: past it, the model is told the tool is unavailable this turn. */
+const TOOL_TIMEOUT_MS = 10_000;
+
+/** One tool call the model asked for: its arguments checked, and an outcome within TOOL_TIMEOUT_MS, whatever happens. */
+async function runToolCall(call: ModelToolCall, deps: ToolRoundsDeps): Promise<ToolRunOutcome | "invalid_arguments"> {
+  const parsed = parseArguments(call.arguments);
+  if (!parsed.ok) return "invalid_arguments";
+  const unavailable = (message: string): ToolRunOutcome => ({ status: "error", name: call.name, code: "unavailable", message });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<ToolRunOutcome>((resolve) => {
+    timer = setTimeout(() => {
+      console.warn(JSON.stringify({ event: "ai_tool_timeout", tool: call.name }));
+      resolve(unavailable("The tool did not answer in time."));
+    }, TOOL_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([deps.runTool(call.name, parsed.value).catch(() => unavailable("The tool is unavailable right now.")), late]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
   }
 }
 
@@ -230,17 +252,20 @@ export async function runToolRounds(input: {
    * chat turns it off and lets the streamed call write the answer in full.
    */
   allowDirect?: boolean;
+  /** The turn's cancellation (the member left, or the answer never started in time): no further round. */
+  signal?: AbortSignal;
 }): Promise<ToolLoopResult> {
-  const { deps, state } = input;
+  const { deps, state, signal } = input;
   const allowDirect = input.allowDirect !== false;
   const extra = { inputTokens: 0, outputTokens: 0 };
   let direct: ToolLoopResult["direct"] = null;
   for (let round = 0; round < input.maxRounds; round += 1) {
+    if (signal?.aborted) break;
     let answer: ToolRound | null = null;
     if (deps.streamRound) {
       let streamed: StreamedRound;
       try {
-        streamed = await deps.streamRound({ conversation: input.conversation(), tools: input.tools });
+        streamed = await deps.streamRound({ conversation: input.conversation(), tools: input.tools, signal });
       } catch {
         streamed = { kind: "unavailable", reason: "outage" };
       }
@@ -253,7 +278,7 @@ export async function runToolRounds(input: {
     }
     if (!answer) {
       try {
-        answer = await deps.callModelWithTools({ conversation: input.conversation(), tools: input.tools, maxTokens: TOOL_ROUND_MAX_TOKENS });
+        answer = await deps.callModelWithTools({ conversation: input.conversation(), tools: input.tools, maxTokens: TOOL_ROUND_MAX_TOKENS, signal });
       } catch {
         answer = { ok: false, calls: [], text: null, usage: null };
       }
@@ -275,13 +300,16 @@ export async function runToolRounds(input: {
       }
       break;
     }
-    for (const call of answer.calls.slice(0, 6)) {
-      const parsed = parseArguments(call.arguments);
-      if (!parsed.ok) {
+    // The round's calls run together — each is a read, or a proposal that writes nothing — each
+    // bounded by TOOL_TIMEOUT_MS; their answers join the prompt in the order the model asked.
+    const calls = answer.calls.slice(0, 6);
+    const outcomes = await Promise.all(calls.map((call) => runToolCall(call, deps)));
+    for (const [index, call] of calls.entries()) {
+      const outcome = outcomes[index];
+      if (outcome === "invalid_arguments") {
         state.toolResults.push({ tool: call.name, result: boundedJson({ error: "invalid_arguments" }) });
         continue;
       }
-      const outcome = await deps.runTool(call.name, parsed.value);
       if (outcome.status === "ok") {
         state.items.push(...platformItemsFromToolResult(outcome.name, outcome.result));
         state.toolResults.push({ tool: outcome.name, result: boundedJson(outcome.result) });
@@ -366,13 +394,13 @@ export function dashboardPlan(input: { language: string; now: string }, d: Dashb
           const titles = knownItemTitles(state.items, earlier);
           return linkNamedItems(keepKnownPlatformLinks(text, allowed, titles), state.items, earlier);
         },
-        call: async (): Promise<TurnModelCall> => {
-          const loop = await runToolRounds({ conversation, tools, maxRounds, deps: d, state });
+        call: async (signal): Promise<TurnModelCall> => {
+          const loop = await runToolRounds({ conversation, tools, maxRounds, deps: d, state, signal });
           return completeToolTurn({
             loop,
             state,
             modelId: d.modelId,
-            finalCall: () => d.callModel({ conversation: conversation(), maxTokens: TURN_MAX_OUTPUT_TOKENS, temperature: 0.4 }),
+            finalCall: () => d.callModel({ conversation: conversation(), maxTokens: TURN_MAX_OUTPUT_TOKENS, temperature: 0.4, signal }),
           });
         },
       } satisfies PreparedTurn;

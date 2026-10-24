@@ -109,6 +109,7 @@ import { dashboardPlan, type StreamedRound, type ToolRound } from './ai/toolTurn
 import { panelPlan } from './ai/panelTurn';
 import { readToolStream } from './ai/toolStream';
 import { readUpstream } from './ai/turn';
+import { isProviderFault, providerHealth, providersInOrder, retryAfterMs } from './ai/providerHealth';
 import { runAssessment, type AssessmentModelCall } from './ai/assessment';
 import { describeTools, runTool, type ExecutorDeps, type ToolRunOutcome } from './ai/tools/executor';
 import { TOOL_DEFINITIONS, type MentoringUpcoming, type ToolDeps, type ToolKind } from './ai/tools/registry';
@@ -744,6 +745,8 @@ const FETCH_TIMEOUT = {
   CHAT_FIRST_BYTE_MS: 12_000, // primary/fallback must begin streaming promptly; the timer
   //                            is cleared after the first byte and never cuts a healthy stream
   STRIPE_MS: 15_000,
+  ASSISTANT_OBJECT_MS: 8_000, // the member's AI Durable Object (conversation, turn lock): a stuck
+  //                            object answers 503 instead of holding a turn — and its lock — forever
 } as const;
 
 function json(data: unknown, status = 200, extra: Record<string, string> = {}): Response {
@@ -2627,22 +2630,51 @@ interface ChatCallOptions {
   /** GLM-4.7-Flash only: no hidden reasoning at all (chat_template_kwargs.enable_thinking).
    *  Its reasoning_effort is ignored — measured: "low" still reasoned ~1,000 tokens. */
   disableThinking?: boolean;
+  /** The turn's own cancellation (the member left, or its deadline passed): stops the call and the chain. */
+  signal?: AbortSignal;
+  /**
+   * Workers AI straight from its own endpoint, not through AI Gateway, and willing to wait in the
+   * model's capacity queue: the chain's last resort, when the gateway itself is what failed.
+   */
+  direct?: boolean;
+}
+
+/**
+ * Workers AI answers a busy model with an immediate 429 (code 3040) instead of holding the
+ * request in its capacity queue — where a busy GLM-5.3 used to cost the turn its whole 12 s
+ * first-byte timeout before the next provider was even asked. The breaker then skips it.
+ */
+const WORKERS_AI_FAIL_FAST = { options: { rejectIfBusy: true } } as const;
+
+/**
+ * A signal that fires after `timeoutMs`, or at once when `cancelled` (the turn's own
+ * cancellation: the member left, or the turn's deadline passed) fires. `clear()` stops
+ * the timer; the cancellation still reaches the call afterwards.
+ */
+function deadlineSignal(timeoutMs: number, cancelled?: AbortSignal | null): { signal: AbortSignal; clear: () => void } {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  if (cancelled) {
+    if (cancelled.aborted) controller.abort();
+    else cancelled.addEventListener("abort", () => controller.abort(), { once: true });
+  }
+  return { signal: controller.signal, clear: () => clearTimeout(timer) };
 }
 
 /**
  * Wait only until a streaming provider produces its first byte. Once streaming
  * begins the timer is cleared, so a valid long answer is never cut off by a fixed
- * wall-clock timeout. Only one upstream chunk is buffered.
+ * wall-clock timeout. Only one upstream chunk is buffered. `init.signal` (the turn's
+ * own cancellation) stops the call at any point, the stream included.
  */
 async function fetchStreamingWithFirstByteTimeout(
   url: string,
   init: RequestInit,
   timeoutMs: number = FETCH_TIMEOUT.CHAT_FIRST_BYTE_MS
 ): Promise<Response> {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  const deadline = deadlineSignal(timeoutMs, init.signal);
   try {
-    const upstream = await fetch(url, { ...init, signal: controller.signal });
+    const upstream = await fetch(url, { ...init, signal: deadline.signal });
     if (!upstream.ok) return upstream;
     if (!upstream.body) throw new Error("CHAT_EMPTY_STREAM");
 
@@ -2680,7 +2712,7 @@ async function fetchStreamingWithFirstByteTimeout(
       headers: upstream.headers,
     });
   } finally {
-    clearTimeout(timeoutId);
+    deadline.clear();
   }
 }
 
@@ -2692,7 +2724,7 @@ async function callWorkersAIModel(
 ): Promise<Response> {
   // The primary model is Cloudflare-hosted Workers AI. The separately authorized
   // Gemini fallback below still passes through the same authenticated AI Gateway.
-  const useGateway = !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN);
+  const useGateway = !opts.direct && !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN);
   const url = useGateway
     ? `https://gateway.ai.cloudflare.com/v1/${env.CLOUDFLARE_ACCOUNT_ID}/${env.AI_GATEWAY_ID}/compat/chat/completions`
     : `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions`;
@@ -2701,6 +2733,7 @@ async function callWorkersAIModel(
 
   return fetchStreamingWithFirstByteTimeout(url, {
     method: "POST",
+    signal: opts.signal,
     headers: {
       Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`,
       "Content-Type": "application/json",
@@ -2720,6 +2753,8 @@ async function callWorkersAIModel(
       messages: conversation,
       stream: true,
       temperature: opts.temperature ?? 0.7,
+      // The last resort waits in the queue; every other call fails fast so the chain moves on.
+      ...(opts.direct ? {} : WORKERS_AI_FAIL_FAST),
       ...(modelId === GLM_MODEL
         ? {
             max_completion_tokens: maxTokens,
@@ -2767,6 +2802,7 @@ const callWorkersAIFallback = (
     `https://gateway.ai.cloudflare.com/v1/${env.CLOUDFLARE_ACCOUNT_ID}/${env.AI_GATEWAY_ID}/compat/chat/completions`;
   return fetchStreamingWithFirstByteTimeout(url, {
     method: "POST",
+    signal: opts.signal,
     headers: {
       "Content-Type": "application/json",
       // The Google provider key stays in AI Gateway's managed Provider Keys store.
@@ -2801,6 +2837,7 @@ const callOpenAIFallback = (
   const url = `https://gateway.ai.cloudflare.com/v1/${env.CLOUDFLARE_ACCOUNT_ID}/${env.AI_GATEWAY_ID}/openai/chat/completions`;
   return fetchStreamingWithFirstByteTimeout(url, {
     method: "POST",
+    signal: opts.signal,
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${env.OPENAI_API_KEY}`,
@@ -2852,41 +2889,46 @@ export function classifyChatTier(messages: ChatTurn[], system?: string): "fast" 
   return "fast";
 }
 
-// Declarative attempt chain: each stage is tried in order, skipped if its provider
-// isn't configured, and the next stage only runs if the previous one genuinely failed
-// (network error, or a status shouldFallbackChatStatus considers transient). Centralizing
-// this means adding/removing/reordering a provider is a one-line change, not a copy-pasted
-// try/catch block.
+// Declarative attempt chain: each stage is tried in order, skipped if its provider isn't
+// configured, and the next stage runs whenever the previous one gave no usable answer — none in
+// time, a network error, or ANY status that is not a success: a model removed (404), a credential
+// refused (401/403) or a request one model will not take may still be answered by the next one.
+// The providers a failure just cooled down (worker/ai/providerHealth.ts) are tried last, so a
+// provider that is down costs its timeout once per isolate, not once per turn. Centralizing this
+// means adding/removing/reordering a provider is a one-line change, not a copy-pasted try/catch.
 interface ChatAttempt {
   stage: string;
+  /** The model the stage calls — its key in providerHealth. */
+  provider: string;
   configured: boolean;
   call: () => Promise<Response>;
 }
 
-async function runChatAttempts(attempts: ChatAttempt[]): Promise<{ upstream: Response | null; stage: string }> {
+async function runChatAttempts(attempts: ChatAttempt[], signal?: AbortSignal): Promise<{ upstream: Response | null; stage: string }> {
   let lastStage = "none";
-  for (const attempt of attempts) {
-    if (!attempt.configured) continue;
+  for (const attempt of providersInOrder(attempts.filter((stage) => stage.configured), providerHealth)) {
+    // The turn was cancelled (the member left, or its deadline passed): no further provider.
+    if (signal?.aborted) break;
     lastStage = attempt.stage;
     let upstream: Response;
     try {
       upstream = await attempt.call();
     } catch {
+      if (signal?.aborted) break;
+      providerHealth.failed(attempt.provider);
       console.warn("chat_upstream_retry", { stage: attempt.stage, reason: "first_byte_or_network" });
       continue;
     }
-    if (!upstream.ok && shouldFallbackChatStatus(upstream.status)) {
+    if (!upstream.ok) {
+      if (isProviderFault(upstream.status)) providerHealth.failed(attempt.provider, retryAfterMs(upstream.headers.get("Retry-After")));
       console.warn("chat_upstream_retry", { stage: attempt.stage, status: upstream.status });
       await discardUpstream(upstream);
       continue;
     }
+    providerHealth.succeeded(attempt.provider);
     return { upstream, stage: attempt.stage };
   }
   return { upstream: null, stage: lastStage };
-}
-
-export function shouldFallbackChatStatus(status: number): boolean {
-  return status === 408 || status === 425 || status === 429 || status >= 500;
 }
 
 async function discardUpstream(response: Response): Promise<void> {
@@ -2925,6 +2967,7 @@ async function runChatModelChain(
   const { upstream, stage } = await runChatAttempts([
     {
       stage: tier === "fast" ? "primary:fast" : "primary:reasoning",
+      provider: tier === "fast" ? LLAMA_FAST_MODEL : GLM_MODEL,
       configured: true,
       call: () => tier === "fast"
         ? callWorkersAIFast(conversation, env, primaryOptions)
@@ -2932,15 +2975,17 @@ async function runChatModelChain(
     },
     {
       stage: "fallback:gemini",
+      provider: CHAT_FALLBACK_MODEL,
       configured: !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN),
       call: () => callWorkersAIFallback(conversation, env, fallbackOptions),
     },
     {
       stage: "fallback:chatgpt",
+      provider: CHATGPT_FALLBACK_MODEL,
       configured: !!(env.OPENAI_API_KEY && env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN),
       call: () => callOpenAIFallback(conversation, env, fallbackOptions),
     },
-  ]);
+  ], primaryOptions.signal);
   const modelId = stage === "fallback:gemini" ? CHAT_FALLBACK_MODEL
     : stage === "fallback:chatgpt" ? CHATGPT_FALLBACK_MODEL
     : tier === "fast" ? LLAMA_FAST_MODEL : GLM_MODEL;
@@ -2949,7 +2994,9 @@ async function runChatModelChain(
 
 // The journey chats' chain (v2 /api/ai/turn): GLM-5.3-Flash, then GLM-4.7-Flash with its
 // thinking switched off (fast, and no hidden tokens to eat the answer), then the shared external
-// fallbacks. No 3B "fast" tier: it answered short turns and broke the conversation.
+// fallbacks, then — only when AI Gateway is in the path, and everything through it failed —
+// GLM-4.7 straight from Workers AI, willing to wait for capacity: the gateway is never a single
+// point of failure. No 3B "fast" tier: it answered short turns and broke the conversation.
 async function runJourneyModelChain(
   conversation: Array<{ role: string; content: string }>,
   env: Env,
@@ -2959,26 +3006,36 @@ async function runJourneyModelChain(
   const { upstream, stage } = await runChatAttempts([
     {
       stage: "primary:journey",
+      provider: JOURNEY_CHAT_MODEL,
       configured: true,
       call: () => callWorkersAIModel(JOURNEY_CHAT_MODEL, conversation, env, primaryOptions),
     },
     {
       stage: "fallback:glm-4.7",
+      provider: GLM_MODEL,
       configured: true,
       call: () => callWorkersAIModel(GLM_MODEL, conversation, env, { ...primaryOptions, disableThinking: true, timeoutMs: 10_000 }),
     },
     {
       stage: "fallback:gemini",
+      provider: CHAT_FALLBACK_MODEL,
       configured: !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN),
       call: () => callWorkersAIFallback(conversation, env, fallbackOptions),
     },
     {
       stage: "fallback:chatgpt",
+      provider: CHATGPT_FALLBACK_MODEL,
       configured: !!(env.OPENAI_API_KEY && env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN),
       call: () => callOpenAIFallback(conversation, env, fallbackOptions),
     },
-  ]);
-  const modelId = stage === "fallback:glm-4.7" ? GLM_MODEL
+    {
+      stage: "fallback:direct",
+      provider: `${GLM_MODEL}@direct`,
+      configured: !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN),
+      call: () => callWorkersAIModel(GLM_MODEL, conversation, env, { ...primaryOptions, disableThinking: true, direct: true }),
+    },
+  ], primaryOptions.signal);
+  const modelId = stage === "fallback:glm-4.7" || stage === "fallback:direct" ? GLM_MODEL
     : stage === "fallback:gemini" ? CHAT_FALLBACK_MODEL
     : stage === "fallback:chatgpt" ? CHATGPT_FALLBACK_MODEL
     : JOURNEY_CHAT_MODEL;
@@ -3204,7 +3261,8 @@ const AI_DATA_DELETE_CONFIRMATION = "delete-all-ai-data";
 
 async function aiAssistantAccess(request: Request, env: Env): Promise<{ userId: string; token: string } | Response> {
   const mode = (env.AI_ASSISTANT_V2 ?? "off").trim().toLowerCase();
-  if (mode !== "on" && mode !== "staff") return json({ error: "Not found." }, 404);
+  // `code` tells the page that v2 is off for this member — the only 404 that means "use the old path".
+  if (mode !== "on" && mode !== "staff") return json({ error: "Not found.", code: "assistant_off" }, 404);
 
   const token = getBearerToken(request);
   // The assistant spends AI credits: the signature alone is never enough here.
@@ -3216,7 +3274,7 @@ async function aiAssistantAccess(request: Request, env: Env): Promise<{ userId: 
   }
   if (mode === "staff") {
     const { ok, data } = await callUserRpc("ai_can_manage", {}, token, env);
-    if (!ok || data !== true) return json({ error: "Not found." }, 404);
+    if (!ok || data !== true) return json({ error: "Not found.", code: "assistant_off" }, 404);
   }
   return { userId, token };
 }
@@ -3244,11 +3302,22 @@ async function callAssistant(
   const namespace = env.AI_ASSISTANT!.jurisdiction("eu");
   const stub = namespace.get(namespace.idFromName(userId));
   const query = new URLSearchParams(params).toString();
-  return stub.fetch(`https://ai-assistant${op}${query ? `?${query}` : ""}`, {
-    method,
-    headers: { [AI_USER_HEADER]: userId, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
-    body: body === undefined ? undefined : JSON.stringify(body),
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = new Promise<Response>((resolve) => {
+    timer = setTimeout(() => resolve(json({ error: "The assistant's storage did not answer in time." }, 503)), FETCH_TIMEOUT.ASSISTANT_OBJECT_MS);
   });
+  try {
+    return await Promise.race([
+      stub.fetch(`https://ai-assistant${op}${query ? `?${query}` : ""}`, {
+        method,
+        headers: { [AI_USER_HEADER]: userId, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      }),
+      timedOut,
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
 }
 
 function assistantObjectCall(env: Env, userId: string): AssistantObjectCall {
@@ -3463,16 +3532,21 @@ function toolExecutorDeps(userId: string, token: string, language: string, env: 
  * One non-streaming call to the journey model WITH the tool list, for the dashboard assistant's
  * tool rounds (worker/ai/toolTurn.ts). Only the primary Workers AI model: a fallback provider
  * may not honour the tool schema, and the final answer still goes through the whole chain.
+ * A model cooling down after a failure (worker/ai/providerHealth.ts) is not asked: the rounds
+ * end, and the answer's own chain — which tries that model last — takes over at once.
  */
 async function callJourneyModelWithTools(
-  input: { conversation: Array<{ role: string; content: string }>; tools: unknown[]; maxTokens: number },
+  input: { conversation: Array<{ role: string; content: string }>; tools: unknown[]; maxTokens: number; signal?: AbortSignal },
   env: Env,
   sessionAffinity: string,
 ): Promise<ToolRound> {
+  const unavailable: ToolRound = { ok: false, calls: [], text: null, usage: null };
+  if (!providerHealth.isAvailable(JOURNEY_CHAT_MODEL) || input.signal?.aborted) return unavailable;
   const useGateway = !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN);
   const url = useGateway
     ? `https://gateway.ai.cloudflare.com/v1/${env.CLOUDFLARE_ACCOUNT_ID}/${env.AI_GATEWAY_ID}/compat/chat/completions`
     : `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions`;
+  const deadline = deadlineSignal(FETCH_TIMEOUT.CHAT_FIRST_BYTE_MS, input.signal);
   let response: Response;
   try {
     response = await fetch(url, {
@@ -3490,24 +3564,34 @@ async function callJourneyModelWithTools(
         messages: input.conversation,
         tools: input.tools,
         tool_choice: "auto",
+        ...WORKERS_AI_FAIL_FAST,
         stream: false,
         temperature: 0.2,
         max_completion_tokens: input.maxTokens,
         reasoning_effort: "low",
       }),
-      signal: AbortSignal.timeout(FETCH_TIMEOUT.CHAT_FIRST_BYTE_MS),
+      signal: deadline.signal,
     });
   } catch {
-    return { ok: false, calls: [], text: null, usage: null };
+    deadline.clear();
+    if (!input.signal?.aborted) providerHealth.failed(JOURNEY_CHAT_MODEL);
+    return unavailable;
   }
   if (!response.ok) {
+    deadline.clear();
     await discardUpstream(response);
     console.warn(JSON.stringify({ event: "ai_tool_round_failed", status: response.status }));
-    return { ok: false, calls: [], text: null, usage: null };
+    if (isProviderFault(response.status)) providerHealth.failed(JOURNEY_CHAT_MODEL, retryAfterMs(response.headers.get("Retry-After")));
+    return unavailable;
   }
   const data = (await response.json().catch(() => null)) as any;
+  deadline.clear();
   const message = data?.choices?.[0]?.message;
-  if (!message || typeof message !== "object") return { ok: false, calls: [], text: null, usage: null };
+  if (!message || typeof message !== "object") {
+    if (!input.signal?.aborted) providerHealth.failed(JOURNEY_CHAT_MODEL);
+    return unavailable;
+  }
+  providerHealth.succeeded(JOURNEY_CHAT_MODEL);
   const rawCalls = Array.isArray(message.tool_calls) ? message.tool_calls : [];
   const calls = rawCalls.flatMap((call: any) => {
     const name = call?.function?.name;
@@ -3528,12 +3612,16 @@ async function callJourneyModelWithTools(
  * if it answers, the stream goes on to the member untouched (one call, token by token); if it asks
  * for tools, they are returned for the executor. Anything else — the provider refusing tools or
  * streaming, an empty or stalled stream — is "unavailable", and the rounds run as plain calls.
+ * A model cooling down after a failure (worker/ai/providerHealth.ts) is not asked: an "outage",
+ * so the answer's own chain — which tries that model last — takes over at once.
  */
 async function streamJourneyModelWithTools(
-  input: { conversation: Array<{ role: string; content: string }>; tools: unknown[] },
+  input: { conversation: Array<{ role: string; content: string }>; tools: unknown[]; signal?: AbortSignal },
   env: Env,
   sessionAffinity: string,
 ): Promise<StreamedRound> {
+  const outage: StreamedRound = { kind: "unavailable", reason: "outage" };
+  if (!providerHealth.isAvailable(JOURNEY_CHAT_MODEL) || input.signal?.aborted) return outage;
   const useGateway = !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN);
   const url = useGateway
     ? `https://gateway.ai.cloudflare.com/v1/${env.CLOUDFLARE_ACCOUNT_ID}/${env.AI_GATEWAY_ID}/compat/chat/completions`
@@ -3542,6 +3630,7 @@ async function streamJourneyModelWithTools(
   try {
     upstream = await fetchStreamingWithFirstByteTimeout(url, {
       method: "POST",
+      signal: input.signal,
       headers: {
         Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`,
         "Content-Type": "application/json",
@@ -3555,6 +3644,7 @@ async function streamJourneyModelWithTools(
         messages: input.conversation,
         tools: input.tools,
         tool_choice: "auto",
+        ...WORKERS_AI_FAIL_FAST,
         stream: true,
         stream_options: { include_usage: true },
         temperature: 0.5,
@@ -3563,16 +3653,25 @@ async function streamJourneyModelWithTools(
       }),
     }, FETCH_TIMEOUT.CHAT_FIRST_BYTE_MS);
   } catch {
-    // No answer in time, or none at all: the provider is down.
-    return { kind: "unavailable", reason: "outage" };
+    // No answer in time, or none at all: the provider is down (unless the turn itself was cancelled).
+    if (!input.signal?.aborted) providerHealth.failed(JOURNEY_CHAT_MODEL);
+    return outage;
   }
   if (!upstream.ok) {
     await discardUpstream(upstream);
     console.warn(JSON.stringify({ event: "ai_tool_stream_failed", status: upstream.status }));
+    if (isProviderFault(upstream.status)) providerHealth.failed(JOURNEY_CHAT_MODEL, retryAfterMs(upstream.headers.get("Retry-After")));
     // A refusal (the request, the tools, streaming) may still work as a plain call; an overloaded or failing provider will not.
-    return { kind: "unavailable", reason: upstream.status >= 500 || upstream.status === 408 || upstream.status === 429 ? "outage" : "refused" };
+    return isProviderFault(upstream.status) ? outage : { kind: "unavailable", reason: "refused" };
   }
-  return readToolStream(upstream);
+  const round = await readToolStream(upstream);
+  // A stream that went silent is the provider's failure too; anything it did say proves it is up.
+  if (round.kind === "unavailable") {
+    if (round.reason === "outage" && !input.signal?.aborted) providerHealth.failed(JOURNEY_CHAT_MODEL);
+  } else {
+    providerHealth.succeeded(JOURNEY_CHAT_MODEL);
+  }
+  return round;
 }
 
 /** GET /api/ai/tools — what Panfilo.ai may do here, for the dashboard's quick actions. */
@@ -3864,7 +3963,7 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
 
   let body: {
     assistant?: unknown; message?: unknown; language?: unknown; clientDateTime?: unknown; clientTimeZone?: unknown;
-    role?: unknown; mode?: unknown; documentId?: unknown;
+    role?: unknown; mode?: unknown; documentId?: unknown; clientMessageId?: unknown;
   };
   try {
     body = await readBoundedJson<typeof body>(request, 256 * 1024);
@@ -3882,16 +3981,21 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
   const clientTimeZone = typeof body.clientTimeZone === "string" ? normalizeUserText(body.clientTimeZone, 100) : null;
   const now = formatPromptNow(clientDateTime, clientTimeZone, language);
 
+  // The browser's id for this question, reused on every retry of it (worker/ai/turn.ts): a uuid or nothing.
+  const clientMessageId = typeof body.clientMessageId === "string" ? body.clientMessageId : null;
+
   const sessionAffinity = await chatSessionAffinity(userId, env);
-  const error = (status: number, text: string, headers: Record<string, string> = {}) => json({ error: text }, status, headers);
+  const error = (status: number, text: string, headers: Record<string, string> = {}, code?: string) =>
+    json(code ? { error: text, code } : { error: text }, status, headers);
   const text: TextModelDeps = {
     modelId: JOURNEY_CHAT_MODEL,
-    callModel: ({ conversation, maxTokens, temperature }) => runJourneyModelChain(conversation, env, {
+    callModel: ({ conversation, maxTokens, temperature, signal }) => runJourneyModelChain(conversation, env, {
       maxTokens,
       temperature,
       sessionAffinity,
       timeoutMs: FETCH_TIMEOUT.CHAT_FIRST_BYTE_MS,
       includeUsage: true,
+      signal,
     }),
     boundHistory: (messages) => sanitizeChatMessages(messages),
     error,
@@ -3976,7 +4080,7 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
     encodeUsage: encodeUsageStatusHeader,
     complianceMessage: COMPLIANCE_LOCK_MESSAGE,
     waitUntil: (promise) => ctx.waitUntil(promise),
-  });
+  }, clientMessageId);
 }
 
 /**

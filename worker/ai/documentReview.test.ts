@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { runDocumentReview, signReview, sniffReviewMimeType, type ReviewDeps } from './documentReview';
+import { runDocumentReview, signReview, sniffReviewMimeType, toBase64, type ReviewDeps } from './documentReview';
 import { AI_SERVER_SAFETY_RULES } from './safety';
 
 const USER = '22222222-2222-4222-8222-222222222222';
@@ -50,6 +50,18 @@ describe('signReview', () => {
       review: '{"status":"approved","feedback":"Válido — ação concluída ✓","suggestions":["Não há nada a corrigir"]}',
     });
     expect(sig).toBe('2db1a8f739d96939245979d3489b56edcd86a50c8f3cc41d02c5cc87f48434df');
+  });
+});
+
+describe('toBase64', () => {
+  it('encodes block by block exactly as one whole encoding would, at every length around a block edge', () => {
+    const block = 0x8000 * 3;
+    for (const length of [0, 1, 2, 3, 0x8000 + 1, block - 1, block, block + 1, block * 2 + 2]) {
+      const bytes = new Uint8Array(length).map((_, i) => (i * 31 + 7) % 256);
+      let binary = '';
+      for (const byte of bytes) binary += String.fromCharCode(byte);
+      expect(toBase64(bytes)).toBe(btoa(binary));
+    }
   });
 });
 
@@ -120,16 +132,19 @@ describe('runDocumentReview', () => {
     expect(deps.record).not.toHaveBeenCalled();
   });
 
-  it('records nothing for an answer that is not a valid verdict (but settles what was used)', async () => {
+  it('records nothing for an answer that is not a valid verdict, and charges nothing for it', async () => {
     const { deps } = setup({ callVision: vi.fn(async () => ({ ok: true, status: 200, text: 'Parece bom!', usage: { inputTokens: 10, outputTokens: 5 } })) });
     expect((await runDocumentReview({ documentId: DOC, language: 'pt' }, deps)).status).toBe(502);
-    expect(deps.usage.settle).toHaveBeenCalled();
+    expect(deps.usage.release).toHaveBeenCalledWith(RESERVATION, expect.any(String));
+    expect(deps.usage.settle).not.toHaveBeenCalled();
     expect(deps.record).not.toHaveBeenCalled();
   });
 
-  it('says so when the file was replaced during the analysis', async () => {
+  it('says so when the file was replaced during the analysis, and charges nothing for a verdict it could not keep', async () => {
     const { deps } = setup({ record: vi.fn(async () => ({ ok: false, status: 400, code: '40001' })) });
     expect((await runDocumentReview({ documentId: DOC, language: 'pt' }, deps)).status).toBe(409);
+    expect(deps.usage.release).toHaveBeenCalledWith(RESERVATION, expect.any(String));
+    expect(deps.usage.settle).not.toHaveBeenCalled();
   });
 
   it('returns the plan limit unchanged and calls no model', async () => {

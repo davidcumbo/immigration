@@ -1,7 +1,16 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AiAssistant, AI_USER_HEADER } from './assistant';
 import { sqliteState } from './testSupport';
-import { MAX_TOOL_ROUNDS, dashboardPlan, platformItemsFromToolResult, type DashboardPlanDeps, type ToolRound } from './toolTurn';
+import {
+  MAX_TOOL_ROUNDS,
+  dashboardPlan,
+  newToolLoopState,
+  platformItemsFromToolResult,
+  runToolRounds,
+  type DashboardPlanDeps,
+  type ToolRound,
+  type ToolRoundsDeps,
+} from './toolTurn';
 import { runAssistantTurn, syntheticUpstream, type ModelMessage, type TurnDeps } from './turn';
 import { AI_SERVER_SAFETY_RULES } from './safety';
 import type { ToolRunOutcome } from './tools/executor';
@@ -213,5 +222,63 @@ describe('platformItemsFromToolResult', () => {
     expect(platformItemsFromToolResult('search_specialists', { matches: [{ name: 'Ana Advogada', link: `/specialists/${JOB}`, video_sessions: [{ title: 'Consulta de visto' }] }] })).toHaveLength(1);
     expect(platformItemsFromToolResult('search_products', { matches: [{ name: 'Adaptador', link: `/market/${JOB}` }, { name: 'Escola', link: '/education' }] }))
       .toEqual([{ kind: 'product', title: 'Adaptador', link: `/market/${JOB}`, facts: [] }]);
+  });
+});
+
+describe('the tool rounds never hold a turn back', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  const twoCalls: ToolRound = {
+    ok: true,
+    calls: [
+      { id: 'c1', name: 'get_pending_tasks', arguments: '{}' },
+      { id: 'c2', name: 'get_dashboard', arguments: '{}' },
+    ],
+    text: null,
+    usage: usage(1000, 30),
+  };
+
+  it('runs the calls of a round together, and folds their answers in the order the model asked for them', async () => {
+    let releaseSlow: () => void = () => {};
+    const h = harness({ rounds: [twoCalls] });
+    vi.mocked(h.deps.runTool).mockImplementation(async (name) => {
+      h.ran.push({ name, args: {} });
+      if (name === 'get_pending_tasks') await new Promise<void>((resolve) => { releaseSlow = resolve; });
+      return { status: 'ok', name, kind: 'read', result: { from: name } };
+    });
+    const running = h.run().then(h.events);
+    // Both are running while the first is still busy: one slow tool no longer delays the others.
+    await vi.waitFor(() => expect(h.ran.map((call) => call.name)).toEqual(['get_pending_tasks', 'get_dashboard']));
+    releaseSlow();
+    expect((await running).map((e) => e.type)).toEqual(['start', 'delta', 'done']);
+    await h.settle();
+    const prompt = h.streamed[0][0].content;
+    expect(prompt.indexOf('"from":"get_pending_tasks"')).toBeGreaterThan(-1);
+    expect(prompt.indexOf('"from":"get_pending_tasks"')).toBeLessThan(prompt.indexOf('"from":"get_dashboard"'));
+  });
+
+  it('tells the model a tool that did not answer in time is unavailable, and the turn goes on', async () => {
+    vi.useFakeTimers();
+    const h = harness({ rounds: [twoCalls] });
+    vi.mocked(h.deps.runTool).mockImplementation(async (name) => (name === 'get_pending_tasks'
+      ? new Promise<ToolRunOutcome>(() => {})
+      : { status: 'ok', name, kind: 'read', result: { from: name } }));
+    const running = h.run().then(h.events);
+    await vi.advanceTimersByTimeAsync(11_000);
+    expect((await running).map((e) => e.type)).toEqual(['start', 'delta', 'done']);
+    await h.settle();
+    const prompt = h.streamed[0][0].content;
+    expect(prompt).toContain('The tool did not answer in time.');
+    expect(prompt).toContain('"from":"get_dashboard"');
+  });
+
+  it('asks for no further round once the turn was cancelled', async () => {
+    const cancel = new AbortController();
+    cancel.abort();
+    const deps = { callModelWithTools: vi.fn(), runTool: vi.fn(), streamRound: vi.fn() } as unknown as ToolRoundsDeps;
+    const result = await runToolRounds({ conversation: () => [], tools: [], maxRounds: 3, deps, state: newToolLoopState(), signal: cancel.signal });
+    expect(deps.callModelWithTools).not.toHaveBeenCalled();
+    expect(deps.streamRound).not.toHaveBeenCalled();
+    expect(result).toEqual({ direct: null, streamed: null, extra: { inputTokens: 0, outputTokens: 0 } });
   });
 });

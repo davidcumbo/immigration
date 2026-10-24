@@ -144,13 +144,13 @@ export async function panelPlan(input: { language: string; now: string }, d: Pan
             ? `${linked.trimEnd()}\n\n${reservationsNote(input.language)}`
             : linked;
         },
-        call: async (): Promise<TurnModelCall> => {
-          const rounds = await runToolRounds({ conversation: turnConversation, tools, maxRounds, deps: d, state: loop, allowDirect: false });
+        call: async (signal): Promise<TurnModelCall> => {
+          const rounds = await runToolRounds({ conversation: turnConversation, tools, maxRounds, deps: d, state: loop, allowDirect: false, signal });
           return completeToolTurn({
             loop: rounds,
             state: loop,
             modelId: d.modelId,
-            finalCall: () => d.callModel({ conversation: turnConversation(), maxTokens: TURN_MAX_OUTPUT_TOKENS }),
+            finalCall: () => d.callModel({ conversation: turnConversation(), maxTokens: TURN_MAX_OUTPUT_TOKENS, signal }),
           });
         },
       } satisfies PreparedTurn;

@@ -33,6 +33,8 @@ export const ASSISTANT_SCHEMA_VERSION = 1;
 
 /** meta key marking that a kind's pre-v2 history (Postgres) was already copied in. */
 const LEGACY_IMPORT_PREFIX = "legacy_import:";
+/** The credit hold of the turn in progress, {turnId, reservationId}: what a turn that died never settled. */
+const OPEN_RESERVATION_KEY = "open_reservation";
 
 const SCHEMA: readonly string[] = [
   `CREATE TABLE IF NOT EXISTS meta (
@@ -76,6 +78,8 @@ const MUTATING_PATHS = new Set([
   "/conversation/import",
   "/erase",
   "/turn/begin",
+  "/turn/renew",
+  "/turn/reserved",
   "/turn/finish",
   "/turn/abort",
 ]);
@@ -122,6 +126,8 @@ export interface TurnHistoryMessage {
 export type TurnStartResult =
   | { status: "needs_import" }
   | { status: "busy"; retryAfterMs: number }
+  /** The question was already answered and stored (the browser gave up before the answer reached it). */
+  | { status: "answered"; conversationId: string; userMessageId: string; assistantMessageId: string; content: string }
   | {
       status: "ok";
       conversationId: string;
@@ -129,6 +135,8 @@ export type TurnStartResult =
       history: TurnHistoryMessage[];
       /** The conversation's first messages that are not in `history` (empty when it all fits). */
       head?: TurnHistoryMessage[];
+      /** The credit hold of an earlier turn that ended without settling it: the Worker gives it back. */
+      orphanReservationId?: string | null;
     };
 
 export interface TurnStartInput {
@@ -145,6 +153,11 @@ export interface TurnStartInput {
   opening?: string | null;
   /** The kind has pre-v2 history in Postgres that must be copied in before the first turn. */
   legacy?: boolean;
+  /**
+   * The id the question will be stored under (the browser's own, reused on every retry of the
+   * same question): when it is already stored with its answer, the turn is not run again.
+   */
+  userMessageId?: string | null;
 }
 
 export interface FinishTurnInput {
@@ -271,8 +284,21 @@ export class AiAssistant implements DurableObject {
           headLimit: body.headLimit,
           opening: typeof body.opening === "string" ? body.opening : null,
           legacy: body.legacy === true,
+          userMessageId: typeof body.userMessageId === "string" ? body.userMessageId : null,
         });
         return reply(result, result.status === "busy" ? 409 : 200);
+      }
+      case "/turn/reserved": {
+        const body = await readObjectBody(request);
+        if (!body || !isUuid(body.turnId) || !isUuid(body.reservationId)) return reply({ error: "invalid_body" }, 400);
+        this.ensureSchema();
+        this.metaSet(OPEN_RESERVATION_KEY, JSON.stringify({ turnId: body.turnId, reservationId: body.reservationId }));
+        return reply({ recorded: true });
+      }
+      case "/turn/renew": {
+        const body = await readObjectBody(request);
+        if (!body || !isUuid(body.turnId)) return reply({ error: "invalid_body" }, 400);
+        return reply({ renewed: this.renewTurn(body.turnId, typeof body.ttlMs === "number" ? body.ttlMs : undefined) });
       }
       case "/turn/finish": {
         const body = await readObjectBody(request);
@@ -526,10 +552,30 @@ export class AiAssistant implements DurableObject {
     });
   }
 
-  /** Releases the lock only if this turn still holds it. */
+  /**
+   * Keeps a running turn's lock: moves its expiry forward while THIS turn still holds it. It never
+   * takes a lock — a renewal that lands after the turn ended, or after another turn took over an
+   * expired lock, changes nothing, so a late heartbeat can never block the user's next message.
+   */
+  renewTurn(turnId: string, ttlMs: number = AI_LIMITS.turnLockMaxMs): boolean {
+    this.ensureSchema();
+    const ttl = Math.min(AI_LIMITS.turnLockMaxMs, Math.max(1_000, Math.trunc(ttlMs)));
+    return this.state.storage.transactionSync(() => {
+      const current = this.sql(`SELECT turn_id FROM active_turn WHERE id = 1`)[0];
+      if (!current || String(current.turn_id) !== turnId) return false;
+      this.sql(`UPDATE active_turn SET expires_at = ? WHERE id = 1`, this.now() + ttl);
+      return true;
+    });
+  }
+
+  /**
+   * Ends a turn: its credit hold is no longer open (the Worker settled or released it), and the
+   * lock is released — only if this turn still holds it.
+   */
   releaseTurn(turnId: string): boolean {
     this.ensureSchema();
     return this.state.storage.transactionSync(() => {
+      if (this.openReservation()?.turnId === turnId) this.sql(`DELETE FROM meta WHERE key = ?`, OPEN_RESERVATION_KEY);
       const current = this.sql(`SELECT turn_id FROM active_turn WHERE id = 1`)[0];
       if (!current || String(current.turn_id) !== turnId) return false;
       this.sql(`DELETE FROM active_turn WHERE id = 1`);
@@ -547,9 +593,16 @@ export class AiAssistant implements DurableObject {
   beginTurn(input: TurnStartInput): TurnStartResult {
     this.ensureSchema();
     if (input.legacy && this.legacyImportPending(input.kind)) return { status: "needs_import" };
+    // A retry of a question that was answered meanwhile gets that answer — the model is not asked twice.
+    const answered = isUuid(input.userMessageId) ? this.storedAnswer(input.userMessageId) : null;
+    if (answered) return { status: "answered", ...answered };
 
     const lock = this.acquireTurn(input.turnId, input.ttlMs);
     if (!lock.acquired) return { status: "busy", retryAfterMs: lock.retryAfterMs };
+    // The lock was free, so no earlier turn is running: a hold it left open is handed back to be released.
+    const orphan = this.openReservation();
+    if (orphan) this.sql(`DELETE FROM meta WHERE key = ?`, OPEN_RESERVATION_KEY);
+    const orphanReservationId = orphan && orphan.turnId !== input.turnId ? orphan.reservationId : null;
 
     let created = false;
     let conversationId = this.latestConversationId(input.kind);
@@ -586,7 +639,31 @@ export class AiAssistant implements DurableObject {
         ).map(toTurnMessage);
       }
     }
-    return { status: "ok", conversationId, created, history, head };
+    return { status: "ok", conversationId, created, history, head, orphanReservationId };
+  }
+
+  /** The answer stored with this question (finishTurn writes both in one transaction), or null. */
+  private storedAnswer(userMessageId: string): { conversationId: string; userMessageId: string; assistantMessageId: string; content: string } | null {
+    const question = this.sql(`SELECT conversation_id, rowid AS position FROM messages WHERE id = ? AND role = 'user'`, userMessageId)[0];
+    if (!question) return null;
+    const answer = this.sql(
+      `SELECT id, role, content FROM messages WHERE conversation_id = ? AND rowid > ? ORDER BY rowid ASC LIMIT 1`,
+      question.conversation_id, question.position,
+    )[0];
+    if (!answer || answer.role !== "assistant") return null;
+    return { conversationId: String(question.conversation_id), userMessageId, assistantMessageId: String(answer.id), content: String(answer.content ?? "") };
+  }
+
+  /** The open credit hold recorded by /turn/reserved, if any. */
+  private openReservation(): { turnId: string; reservationId: string } | null {
+    const raw = this.metaGet(OPEN_RESERVATION_KEY);
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw);
+      return isUuid(parsed?.turnId) && isUuid(parsed?.reservationId) ? { turnId: parsed.turnId, reservationId: parsed.reservationId } : null;
+    } catch {
+      return null;
+    }
   }
 
   /**
