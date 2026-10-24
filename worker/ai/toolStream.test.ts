@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readToolStream } from './toolStream';
 
 const encoder = new TextEncoder();
@@ -130,6 +130,91 @@ describe('readToolStream: the model asks for tools', () => {
     if (result.kind !== 'round') return;
     expect(result.round.calls).toHaveLength(1);
     expect(result.round.calls[0].id.length).toBeGreaterThan(8);
+  });
+});
+
+describe('readToolStream: text first, then a tool (the model says what it is about to do)', () => {
+  const preamble = [
+    delta({ content: 'Consigo sim. ' }),
+    delta({ content: 'Vou ver os horários livres.' }),
+    delta({ tool_calls: [{ index: 0, id: 'slots', function: { name: 'get_service_slots', arguments: '{"service_id":"s1"}' } }] }),
+    delta({}, { finish_reason: 'tool_calls' }),
+    data({ choices: [], usage: { prompt_tokens: 1000, completion_tokens: 40 } }),
+    DONE,
+  ];
+
+  it('shows the text at once, runs the tool after it, and joins the answer that follows to the same stream', async () => {
+    const continueAfter = vi.fn(async () => sse([
+      delta({ content: 'Tenho segunda às 10h.' }),
+      data({ choices: [], usage: { prompt_tokens: 1500, completion_tokens: 20 } }),
+      DONE,
+    ]));
+    const result = await readToolStream(sse(preamble), { continueAfter });
+    expect(result.kind).toBe('answer');
+    if (result.kind !== 'answer') return;
+    const body = await textOf(result.upstream);
+    expect(continueAfter).toHaveBeenCalledWith({
+      calls: [{ id: 'slots', name: 'get_service_slots', arguments: '{"service_id":"s1"}' }],
+      text: 'Consigo sim. Vou ver os horários livres.',
+    });
+    const contents = body.split('\n').flatMap((line) => {
+      try { const c = JSON.parse(line.replace(/^data:\s*/, ''))?.choices?.[0]?.delta?.content; return typeof c === 'string' ? [c] : []; } catch { return []; }
+    });
+    expect(contents.join('')).toBe('Consigo sim. Vou ver os horários livres.\n\nTenho segunda às 10h.');
+    // The last usage line is what the turn settles: both calls together.
+    const usages = body.split('\n').flatMap((line) => {
+      try { const u = JSON.parse(line.replace(/^data:\s*/, ''))?.usage; return u ? [u] : []; } catch { return []; }
+    });
+    expect(usages[usages.length - 1]).toEqual({ prompt_tokens: 2500, completion_tokens: 60 });
+  });
+
+  it('never lets a continuation that reports no usage go unbilled: its text is estimated from the prompt the first call read', async () => {
+    const continueAfter = async () => sse([delta({ content: 'x'.repeat(400) }), DONE]);
+    const result = await readToolStream(sse(preamble), { continueAfter });
+    if (result.kind !== 'answer') throw new Error('expected an answer');
+    const body = await textOf(result.upstream);
+    const usages = body.split('\n').flatMap((line) => {
+      try { const u = JSON.parse(line.replace(/^data:\s*/, ''))?.usage; return u ? [u] : []; } catch { return []; }
+    });
+    // 1000 + 40 from the first call; the continuation read about as much and wrote 400 chars ≈ 100 tokens.
+    expect(usages[usages.length - 1]).toEqual({ prompt_tokens: 2000, completion_tokens: 140 });
+  });
+
+  it('keeps the stream alive while the tools run', async () => {
+    let finish: (value: Response) => void = () => {};
+    const continueAfter = vi.fn(() => new Promise<Response>((resolve) => { finish = resolve; }));
+    const result = await readToolStream(sse(preamble), { continueAfter, keepAliveMs: 10 });
+    if (result.kind !== 'answer') throw new Error('expected an answer');
+    const reading = textOf(result.upstream);
+    await new Promise((resolve) => setTimeout(resolve, 45));
+    finish(sse([delta({ content: 'Pronto.' }), DONE]));
+    const body = await reading;
+    expect(body.match(/: keep-alive/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    expect(body).toContain('Pronto.');
+  });
+
+  it('ends on the text when the continuation gives nothing — the member is never left with a broken stream', async () => {
+    const result = await readToolStream(sse(preamble), { continueAfter: async () => null });
+    if (result.kind !== 'answer') throw new Error('expected an answer');
+    const body = await textOf(result.upstream);
+    expect(body).toContain('Vou ver os horários livres.');
+    expect(body).not.toContain('\\n\\n');
+  });
+
+  it('ends on the text when the continuation fails, or answers with an error status', async () => {
+    for (const continueAfter of [async () => { throw new Error('boom'); }, async () => new Response('no', { status: 503 })]) {
+      const result = await readToolStream(sse(preamble), { continueAfter });
+      if (result.kind !== 'answer') throw new Error('expected an answer');
+      expect(await textOf(result.upstream)).toContain('Vou ver os horários livres.');
+    }
+  });
+
+  it('never calls the continuation for an answer that asked for no tool', async () => {
+    const continueAfter = vi.fn(async () => null);
+    const result = await readToolStream(sse([delta({ content: 'Olá.' }), DONE]), { continueAfter });
+    if (result.kind !== 'answer') throw new Error('expected an answer');
+    await textOf(result.upstream);
+    expect(continueAfter).not.toHaveBeenCalled();
   });
 });
 

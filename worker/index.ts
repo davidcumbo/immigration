@@ -107,7 +107,7 @@ import { REVIEW_MAX_FILE_BYTES, runDocumentReview, type VisionCall } from './ai/
 import { findPlatformItemsWithin, platformSources, readPlatformQuery } from './ai/platformContext';
 import { dashboardPlan, type StreamedRound, type ToolRound } from './ai/toolTurn';
 import { panelPlan } from './ai/panelTurn';
-import { readToolStream } from './ai/toolStream';
+import { readToolStream, type ContinueAfter } from './ai/toolStream';
 import { readUpstream } from './ai/turn';
 import { isProviderFault, providerHealth, providersInOrder, retryAfterMs } from './ai/providerHealth';
 import { runAssessment, type AssessmentModelCall } from './ai/assessment';
@@ -744,6 +744,10 @@ const FETCH_TIMEOUT = {
   GEMINI_MS: 25_000, // callGemini() — single cascade attempt; the cascade itself retries
   CHAT_FIRST_BYTE_MS: 12_000, // primary/fallback must begin streaming promptly; the timer
   //                            is cleared after the first byte and never cuts a healthy stream
+  // A tool round of the journey model reads the whole panel prompt and the tool list before its
+  // first byte: 12–16 s is normal under load (2026-10-24: three rounds cut at 12 s handed the
+  // member a weaker model with no tools). The turn streams keep-alives meanwhile.
+  TOOL_ROUND_FIRST_BYTE_MS: 30_000,
   STRIPE_MS: 15_000,
   ASSISTANT_OBJECT_MS: 8_000, // the member's AI Durable Object (conversation, turn lock): a stuck
   //                            object answers 503 instead of holding a turn — and its lock — forever
@@ -3546,7 +3550,7 @@ async function callJourneyModelWithTools(
   const url = useGateway
     ? `https://gateway.ai.cloudflare.com/v1/${env.CLOUDFLARE_ACCOUNT_ID}/${env.AI_GATEWAY_ID}/compat/chat/completions`
     : `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions`;
-  const deadline = deadlineSignal(FETCH_TIMEOUT.CHAT_FIRST_BYTE_MS, input.signal);
+  const deadline = deadlineSignal(FETCH_TIMEOUT.TOOL_ROUND_FIRST_BYTE_MS, input.signal);
   let response: Response;
   try {
     response = await fetch(url, {
@@ -3616,7 +3620,7 @@ async function callJourneyModelWithTools(
  * so the answer's own chain — which tries that model last — takes over at once.
  */
 async function streamJourneyModelWithTools(
-  input: { conversation: Array<{ role: string; content: string }>; tools: unknown[]; signal?: AbortSignal },
+  input: { conversation: Array<{ role: string; content: string }>; tools: unknown[]; signal?: AbortSignal; continueAfter?: ContinueAfter },
   env: Env,
   sessionAffinity: string,
 ): Promise<StreamedRound> {
@@ -3651,10 +3655,13 @@ async function streamJourneyModelWithTools(
         max_completion_tokens: TURN_MAX_OUTPUT_TOKENS,
         reasoning_effort: "low",
       }),
-    }, FETCH_TIMEOUT.CHAT_FIRST_BYTE_MS);
+    }, FETCH_TIMEOUT.TOOL_ROUND_FIRST_BYTE_MS);
   } catch {
     // No answer in time, or none at all: the provider is down (unless the turn itself was cancelled).
-    if (!input.signal?.aborted) providerHealth.failed(JOURNEY_CHAT_MODEL);
+    if (!input.signal?.aborted) {
+      console.warn(JSON.stringify({ event: "ai_tool_stream_no_first_byte" }));
+      providerHealth.failed(JOURNEY_CHAT_MODEL);
+    }
     return outage;
   }
   if (!upstream.ok) {
@@ -3664,7 +3671,7 @@ async function streamJourneyModelWithTools(
     // A refusal (the request, the tools, streaming) may still work as a plain call; an overloaded or failing provider will not.
     return isProviderFault(upstream.status) ? outage : { kind: "unavailable", reason: "refused" };
   }
-  const round = await readToolStream(upstream);
+  const round = await readToolStream(upstream, { continueAfter: input.continueAfter });
   // A stream that went silent is the provider's failure too; anything it did say proves it is up.
   if (round.kind === "unavailable") {
     if (round.reason === "outage" && !input.signal?.aborted) providerHealth.failed(JOURNEY_CHAT_MODEL);

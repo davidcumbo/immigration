@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { EMPTY_PLATFORM_FINDING, type PlatformFinding } from '../../src/lib/panfiloPlatform';
 import { getDiscoveryOpening } from '../../src/lib/panfiloDiscovery';
-import { getPanelOpening } from '../../src/lib/panfiloDashboard';
+import { PANEL_TOOLS_DOWN_NOTE, getPanelOpening } from '../../src/lib/panfiloDashboard';
 import { AiAssistant, AI_USER_HEADER } from './assistant';
 import type { DiscoveryState } from './journeyContext';
 import { panelPlan, type PanelPlanDeps } from './panelTurn';
 import { sqliteState } from './testSupport';
-import { MAX_TOOL_ROUNDS, type StreamedRound, type ToolRound } from './toolTurn';
+import type { ContinueAfter } from './toolStream';
+import { MAX_TOOL_ROUNDS, type ModelToolCall, type StreamedRound, type ToolRound } from './toolTurn';
 import { runAssistantTurn, syntheticUpstream, type ModelMessage, type TurnDeps } from './turn';
 import { AI_SERVER_SAFETY_RULES } from './safety';
 import type { ToolRunOutcome } from './tools/executor';
@@ -34,6 +35,24 @@ const EXPLORING: DiscoveryState = { ...HAS_PLAN, profile: { planning_stage: 'exp
 const usage = (prompt: number, completion: number) => ({ inputTokens: prompt, outputTokens: completion });
 const answer = (text: string, tokens = usage(700, 40)): Response => syntheticUpstream(text, tokens);
 const written = (text: string, tokens = usage(700, 40)): StreamedRound => ({ kind: 'answer', upstream: answer(text, tokens) });
+
+/** A streamed answer whose text ends asking for tools: like toolStream's replay, it goes on only once the turn reads past the text. */
+function textThenTools(continueAfter: ContinueAfter, text: string, calls: ModelToolCall[]): Response {
+  const encoder = new TextEncoder();
+  let step = 0;
+  return new Response(new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      step += 1;
+      if (step === 1) {
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n`));
+        return;
+      }
+      const tail = await continueAfter({ calls, text });
+      if (tail) controller.enqueue(encoder.encode(await tail.text()));
+      controller.close();
+    },
+  }), { status: 200 });
+}
 
 function harness(opts: {
   state?: DiscoveryState | null;
@@ -123,7 +142,7 @@ describe('the panel chat: the member watches the answer being written', () => {
     expect(deps.streamRound).toHaveBeenCalledTimes(1);
     expect(roundPrompts).toHaveLength(0);
     expect(finalPrompts).toHaveLength(0);
-    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 9000, outputTokens: 21, promptVersion: 'panel@3' }));
+    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 9000, outputTokens: 21, promptVersion: 'panel@4' }));
     expect((await stored()).at(-1)).toMatchObject({ role: 'assistant', content: 'Tens 3 tarefas em aberto.' });
   });
 
@@ -220,7 +239,7 @@ describe('the panel chat: tools', () => {
     expect(deps.callModelWithTools).not.toHaveBeenCalled();
     // Money: reserved for every possible round, settled from the answer's usage plus the round's.
     expect(turn.usage.begin).toHaveBeenCalledWith(expect.objectContaining({ feature: 'glm_chat', modelId: GLM, maxOutputTokens: 4096 + MAX_TOOL_ROUNDS * 1024 }));
-    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 8200 + 8000, outputTokens: 12 + 30, promptVersion: 'panel@3' }));
+    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 8200 + 8000, outputTokens: 12 + 30, promptVersion: 'panel@4' }));
   });
 
   it('turns a write into a proposal the browser receives before the answer — nothing is written by the model', async () => {
@@ -342,6 +361,53 @@ describe('the panel chat: tools', () => {
     expect(seen.map((e) => e.type)).toEqual(['start', 'delta', 'done']);
     expect(finalPrompts).toHaveLength(1);
     expect(finalPrompts[0][0].content).toContain('ESTADO DO PAINEL DE VIAGEM');
+    // The model that answers knows the tools did not answer, so it never says Panfilo cannot book.
+    expect(finalPrompts[0][0].content).toContain(PANEL_TOOLS_DOWN_NOTE);
+  });
+
+  it('runs the tool a streamed answer asked for after its text, and the answer goes on in the same turn', async () => {
+    // "Vou ver os horários livres." then a call: before, the turn ended on the promise and the tool never ran.
+    const { run, settle, events, deps, ran } = harness({
+      outcomes: { get_service_slots: { status: 'ok', name: 'get_service_slots', kind: 'read', result: { slots: ['2026-10-26T10:00:00Z'] } } },
+    });
+    const continuations: Array<{ conversation: ModelMessage[] }> = [];
+    let call = 0;
+    vi.mocked(deps.streamRound!).mockImplementation(async (input) => {
+      call += 1;
+      if (call === 1) {
+        return { kind: 'answer', upstream: textThenTools(input.continueAfter!, 'Vou ver os horários livres.', [{ id: 'c', name: 'get_service_slots', arguments: '{"service_id":"s1"}' }]) };
+      }
+      continuations.push({ conversation: input.conversation });
+      return { kind: 'answer', upstream: syntheticUpstream('Segunda às 10h.', usage(700, 15)) };
+    });
+    const seen = await events(await run('Consegues marcar?'));
+    await settle();
+    expect(ran.map((entry) => entry.name)).toEqual(['get_service_slots']);
+    expect(continuations).toHaveLength(1);
+    const [system, ...rest] = continuations[0].conversation;
+    expect(system.content).toContain('2026-10-26T10:00:00Z');
+    expect(system.content).not.toContain(PANEL_TOOLS_DOWN_NOTE);
+    // It goes on from what the member already read, instead of starting over.
+    expect(rest[rest.length - 1]).toEqual({ role: 'assistant', content: 'Vou ver os horários livres.' });
+    expect(seen.filter((e) => e.type === 'delta').map((e) => e.text).join('')).toContain('Segunda às 10h.');
+  });
+
+  it('hands the browser the card of a booking proposed after the text, before "done"', async () => {
+    const { run, settle, events, deps } = harness({
+      outcomes: { book_service: { status: 'confirmation_required', name: 'book_service', summary: 'Marcar "Agendamento na VFS"', args: { service_id: 's1' }, token: 'tok-late', expiresAt: 1 } },
+    });
+    let call = 0;
+    vi.mocked(deps.streamRound!).mockImplementation(async (input) => {
+      call += 1;
+      if (call === 1) {
+        return { kind: 'answer', upstream: textThenTools(input.continueAfter!, 'Vou marcar.', [{ id: 'b', name: 'book_service', arguments: '{"service_id":"s1"}' }]) };
+      }
+      return { kind: 'answer', upstream: syntheticUpstream('Confirma no cartão.', null) };
+    });
+    const seen = await events(await run('Marca-me a sessão de segunda às 10h.'));
+    await settle();
+    expect(seen.map((e) => e.type)).toEqual(['start', 'delta', 'delta', 'proposals', 'done']);
+    expect(seen[3].items.map((item: { token: string }) => item.token)).toEqual(['tok-late']);
   });
 
   it('answers from the plan\'s state alone when no round can run at all', async () => {

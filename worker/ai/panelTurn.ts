@@ -105,7 +105,9 @@ export async function panelPlan(input: { language: string; now: string }, d: Pan
       if (bounded.length === 0 || bounded[bounded.length - 1].role !== "user") return d.error(400, MESSAGES.invalid);
 
       const loop = newToolLoopState();
+      let toolsUnavailable = false;
       const system = () => withServerSafetyRules(buildPanelSystemPrompt({
+        toolsUnavailable,
         language: input.language,
         conversation,
         profile: state.profile,
@@ -145,13 +147,10 @@ export async function panelPlan(input: { language: string; now: string }, d: Pan
             : linked;
         },
         call: async (signal): Promise<TurnModelCall> => {
-          const rounds = await runToolRounds({ conversation: turnConversation, tools, maxRounds, deps: d, state: loop, allowDirect: false, signal });
-          return completeToolTurn({
-            loop: rounds,
-            state: loop,
-            modelId: d.modelId,
-            finalCall: () => d.callModel({ conversation: turnConversation(), maxTokens: TURN_MAX_OUTPUT_TOKENS, signal }),
-          });
+          const answerCall = (after: ModelMessage[]) => d.callModel({ conversation: [...turnConversation(), ...after], maxTokens: TURN_MAX_OUTPUT_TOKENS, signal });
+          const rounds = await runToolRounds({ conversation: turnConversation, tools, maxRounds, deps: d, state: loop, allowDirect: false, signal, finalAnswer: answerCall });
+          toolsUnavailable = rounds.toolsUnavailable;
+          return completeToolTurn({ loop: rounds, state: loop, modelId: d.modelId, finalCall: () => answerCall([]) });
         },
       } satisfies PreparedTurn;
     },

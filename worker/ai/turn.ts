@@ -117,7 +117,7 @@ export const DISCOVERY_HEAD_LIMIT = 20;
 const INTERVIEW_HISTORY_LIMIT = 20;
 /** The reservation over-estimates the prompt; the settlement estimate (when the provider sent no usage) does not. */
 const RESERVE_CHARS_PER_TOKEN = 3;
-const SETTLE_CHARS_PER_TOKEN = 4;
+export const SETTLE_CHARS_PER_TOKEN = 4;
 /** What an image or a short PDF adds to the prompt, for the reservation only. */
 const FILE_TOKEN_ALLOWANCE = 4000;
 /**
@@ -165,6 +165,8 @@ export interface TurnModelCall {
    * awaiting confirmation). Sent as they are, right after "start".
    */
   events?: ReadonlyArray<Record<string, unknown>>;
+  /** Events that only exist once the answer has streamed (proposals of tools asked for after its text). */
+  lateEvents?: () => ReadonlyArray<Record<string, unknown>>;
   /** Tokens already spent before the streamed answer (the tool rounds), settled with it. */
   extraUsage?: { inputTokens: number; outputTokens: number } | null;
 }
@@ -766,6 +768,7 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
         const settleWait = wait(SETTLE_WAIT_MS);
         const settled = await Promise.race([settling, settleWait.done.then(() => null)]);
         settleWait.clear();
+        for (const event of call.lateEvents?.() ?? []) await send(event);
         // The page replaces what it painted from the deltas with this text when they differ.
         await send({ type: "done", ...ids, usage: settled && settled.ok ? settled.usage : null, ...(finalText !== result.text ? { text: finalText } : {}) });
       } else {

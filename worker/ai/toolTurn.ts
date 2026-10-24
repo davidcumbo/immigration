@@ -3,6 +3,7 @@ import { DASHBOARD_PROMPT_VERSION, buildDashboardSystemPrompt, getDashboardOpeni
 import { allowedPlatformLinks, isPlatformItemLink, keepKnownPlatformLinks, knownItemTitles, linkNamedItems, type PlatformItem } from "../../src/lib/panfiloPlatform";
 import { stripInternalContext } from "../../src/lib/panfiloText";
 import type { TurnHistoryMessage } from "./assistant";
+import type { ContinueAfter } from "./toolStream";
 import { withServerSafetyRules } from "./safety";
 import { TOOL_DEFINITIONS, type ToolPreview } from "./tools/registry";
 import { toolsForModel, type ToolRunOutcome } from "./tools/executor";
@@ -98,7 +99,7 @@ export interface ToolRoundsDeps {
    * asks for tools does the turn wait for them. Absent: every round is a plain call and the answer
    * is one more call after them (the dashboard assistant).
    */
-  streamRound?: (input: { conversation: ModelMessage[]; tools: ReturnType<typeof toolsForModel>; signal?: AbortSignal }) => Promise<StreamedRound>;
+  streamRound?: (input: { conversation: ModelMessage[]; tools: ReturnType<typeof toolsForModel>; signal?: AbortSignal; continueAfter?: ContinueAfter }) => Promise<StreamedRound>;
 }
 
 export interface DashboardPlanDeps extends TextModelDeps, ToolRoundsDeps {
@@ -232,6 +233,8 @@ export interface ToolLoopResult {
   streamed: Response | null;
   /** Tokens the rounds spent before the answer streams; settled with it. */
   extra: { inputTokens: number; outputTokens: number };
+  /** The tool model could not be reached: the answer is written without any tool this turn. */
+  toolsUnavailable: boolean;
 }
 
 /**
@@ -254,25 +257,91 @@ export async function runToolRounds(input: {
   allowDirect?: boolean;
   /** The turn's cancellation (the member left, or the answer never started in time): no further round. */
   signal?: AbortSignal;
+  /**
+   * The answer written from the tools' results when a streamed answer asked for tools after its text
+   * and no round is left to write it (the turn's own answer call). Absent: such calls are not run.
+   */
+  finalAnswer?: (after: ModelMessage[]) => Promise<TurnModelCall>;
+  /**
+   * Where the rounds' tokens are added. A continuation passes its turn's own record, so rounds that
+   * run while the answer streams — at any depth — are settled with it.
+   */
+  extra?: { inputTokens: number; outputTokens: number };
 }): Promise<ToolLoopResult> {
   const { deps, state, signal } = input;
   const allowDirect = input.allowDirect !== false;
-  const extra = { inputTokens: 0, outputTokens: 0 };
+  const extra = input.extra ?? { inputTokens: 0, outputTokens: 0 };
   let direct: ToolLoopResult["direct"] = null;
+
+  // The round's calls run together — each is a read, or a proposal that writes nothing — each
+  // bounded by TOOL_TIMEOUT_MS; their answers join the prompt in the order the model asked.
+  const runCalls = async (requested: ModelToolCall[]) => {
+    const calls = requested.slice(0, 6);
+    const outcomes = await Promise.all(calls.map((call) => runToolCall(call, deps)));
+    for (const [index, call] of calls.entries()) {
+      const outcome = outcomes[index];
+      if (outcome === "invalid_arguments") {
+        state.toolResults.push({ tool: call.name, result: boundedJson({ error: "invalid_arguments" }) });
+        continue;
+      }
+      if (outcome.status === "ok") {
+        state.items.push(...platformItemsFromToolResult(outcome.name, outcome.result));
+        state.toolResults.push({ tool: outcome.name, result: boundedJson(outcome.result) });
+      } else if (outcome.status === "confirmation_required") {
+        // A change asked for again (a continuation re-reading its own promise) is the same card, not a second one.
+        const sameArgs = JSON.stringify(outcome.args);
+        if (!state.proposals.some((p) => p.tool === outcome.name && JSON.stringify(p.args) === sameArgs)) {
+          state.proposals.push({ tool: outcome.name, summary: outcome.summary, args: outcome.args, token: outcome.token, expiresAt: outcome.expiresAt, ...(outcome.preview ? { preview: outcome.preview } : {}) });
+        }
+        state.toolResults.push({ tool: outcome.name, result: boundedJson({ status: "awaiting_user_confirmation", summary: outcome.summary, ...(outcome.preview ? { details: previewFacts(outcome.preview) } : {}) }) });
+      } else {
+        state.toolResults.push({ tool: outcome.name ?? call.name, result: boundedJson({ status: outcome.status, code: outcome.code, message: outcome.message }) });
+      }
+    }
+  };
+
+  /** The answer after a streamed text that ended asking for tools: the tools run, then the rounds left (or the answer call) write on. */
+  const continuationAfter = (round: number): ContinueAfter | undefined => {
+    const finalAnswer = input.finalAnswer;
+    if (!finalAnswer) return undefined;
+    return async ({ calls, text }) => {
+      if (signal?.aborted) return null;
+      console.log(JSON.stringify({ event: "ai_tool_after_text", round, tools: calls.length }));
+      await runCalls(calls);
+      if (signal?.aborted) return null;
+      // The member already read that text: the model goes on from it instead of starting over.
+      const after: ModelMessage[] = text.trim() ? [{ role: "assistant", content: text }] : [];
+      const rest = await runToolRounds({
+        ...input,
+        conversation: () => [...input.conversation(), ...after],
+        maxRounds: input.maxRounds - round - 1,
+        allowDirect: false,
+        finalAnswer: (more) => finalAnswer([...after, ...more]),
+        extra,
+      });
+      if (rest.streamed) return rest.streamed;
+      if (signal?.aborted) return null;
+      const final = await finalAnswer(after);
+      return final.upstream;
+    };
+  };
+
+  let unreachable = false;
   for (let round = 0; round < input.maxRounds; round += 1) {
     if (signal?.aborted) break;
     let answer: ToolRound | null = null;
     if (deps.streamRound) {
       let streamed: StreamedRound;
       try {
-        streamed = await deps.streamRound({ conversation: input.conversation(), tools: input.tools, signal });
+        streamed = await deps.streamRound({ conversation: input.conversation(), tools: input.tools, signal, continueAfter: continuationAfter(round) });
       } catch {
         streamed = { kind: "unavailable", reason: "outage" };
       }
-      if (streamed.kind === "answer") return { direct: null, streamed: streamed.upstream, extra };
+      if (streamed.kind === "answer") return { direct: null, streamed: streamed.upstream, extra, toolsUnavailable: false };
       if (streamed.kind === "round") answer = streamed.round;
       else if (streamed.reason === "outage") {
         console.warn(JSON.stringify({ event: "ai_tool_stream_outage", round }));
+        unreachable = true;
         break;
       }
     }
@@ -289,6 +358,7 @@ export async function runToolRounds(input: {
     }
     if (!answer.ok) {
       console.warn(JSON.stringify({ event: "ai_tool_round_unavailable", round }));
+      unreachable = true;
       break;
     }
     if (answer.calls.length === 0) {
@@ -300,28 +370,10 @@ export async function runToolRounds(input: {
       }
       break;
     }
-    // The round's calls run together — each is a read, or a proposal that writes nothing — each
-    // bounded by TOOL_TIMEOUT_MS; their answers join the prompt in the order the model asked.
-    const calls = answer.calls.slice(0, 6);
-    const outcomes = await Promise.all(calls.map((call) => runToolCall(call, deps)));
-    for (const [index, call] of calls.entries()) {
-      const outcome = outcomes[index];
-      if (outcome === "invalid_arguments") {
-        state.toolResults.push({ tool: call.name, result: boundedJson({ error: "invalid_arguments" }) });
-        continue;
-      }
-      if (outcome.status === "ok") {
-        state.items.push(...platformItemsFromToolResult(outcome.name, outcome.result));
-        state.toolResults.push({ tool: outcome.name, result: boundedJson(outcome.result) });
-      } else if (outcome.status === "confirmation_required") {
-        state.proposals.push({ tool: outcome.name, summary: outcome.summary, args: outcome.args, token: outcome.token, expiresAt: outcome.expiresAt, ...(outcome.preview ? { preview: outcome.preview } : {}) });
-        state.toolResults.push({ tool: outcome.name, result: boundedJson({ status: "awaiting_user_confirmation", summary: outcome.summary, ...(outcome.preview ? { details: previewFacts(outcome.preview) } : {}) }) });
-      } else {
-        state.toolResults.push({ tool: outcome.name ?? call.name, result: boundedJson({ status: outcome.status, code: outcome.code, message: outcome.message }) });
-      }
-    }
+    await runCalls(answer.calls);
   }
-  return { direct, streamed: null, extra };
+  // Only a turn the tools gave nothing to: one whose earlier rounds ran is answered from their results.
+  return { direct, streamed: null, extra, toolsUnavailable: unreachable && state.toolResults.length === 0 };
 }
 
 /**
@@ -337,14 +389,19 @@ export async function completeToolTurn(input: {
 }): Promise<TurnModelCall> {
   const { loop, state } = input;
   console.log(JSON.stringify({ event: "ai_tool_turn", tools: state.toolResults.length, proposals: state.proposals.length, direct: loop.direct !== null, streamed: loop.streamed !== null }));
-  const events = state.proposals.length > 0
-    ? [{ type: "proposals", items: state.proposals.map(({ tool, summary, args, token, expiresAt, preview }) => ({ tool, summary, args, token, expiresAt, ...(preview ? { preview } : {}) })) }]
-    : [];
+  const proposalsEvent = (proposals: ToolProposal[]) => ({
+    type: "proposals",
+    items: proposals.map(({ tool, summary, args, token, expiresAt, preview }) => ({ tool, summary, args, token, expiresAt, ...(preview ? { preview } : {}) })),
+  });
+  const events = state.proposals.length > 0 ? [proposalsEvent(state.proposals)] : [];
   // A streamed round ended in the model's answer: its own tokens (read from the stream) are settled
   // with those of the rounds before it, and any change it proposed along the way reaches the
-  // browser before the first word.
+  // browser before the first word. `loop.extra` is the rounds' own record, so what a continuation
+  // spends (tools asked for after the text) is settled too; what it proposes follows the answer.
   if (loop.streamed) {
-    return { upstream: loop.streamed, stage: "tools:streamed", modelId: input.modelId, events, extraUsage: loop.extra };
+    const sent = state.proposals.length;
+    const lateEvents = () => (state.proposals.length > sent ? [proposalsEvent(state.proposals.slice(sent))] : []);
+    return { upstream: loop.streamed, stage: "tools:streamed", modelId: input.modelId, events, lateEvents, extraUsage: loop.extra };
   }
   if (loop.direct) {
     return { upstream: syntheticUpstream(loop.direct.text, loop.direct.usage), stage: "tools:direct", modelId: input.modelId, events, extraUsage: loop.extra };

@@ -12,6 +12,7 @@ import {
   type ToolRoundsDeps,
 } from './toolTurn';
 import { runAssistantTurn, syntheticUpstream, type ModelMessage, type TurnDeps } from './turn';
+import type { ContinueAfter } from './toolStream';
 import { AI_SERVER_SAFETY_RULES } from './safety';
 import type { ToolRunOutcome } from './tools/executor';
 
@@ -278,6 +279,80 @@ describe('the tool rounds never hold a turn back', () => {
     const result = await runToolRounds({ conversation: () => [], tools: [], maxRounds: 3, deps, state: newToolLoopState(), signal: cancel.signal });
     expect(deps.callModelWithTools).not.toHaveBeenCalled();
     expect(deps.streamRound).not.toHaveBeenCalled();
-    expect(result).toEqual({ direct: null, streamed: null, extra: { inputTokens: 0, outputTokens: 0 } });
+    expect(result).toEqual({ direct: null, streamed: null, extra: { inputTokens: 0, outputTokens: 0 }, toolsUnavailable: false });
+  });
+
+  it('says the tools were unavailable only when the tool model gave the turn nothing', async () => {
+    const down = { callModelWithTools: vi.fn(), runTool: vi.fn(), streamRound: vi.fn(async () => ({ kind: 'unavailable', reason: 'outage' })) } as unknown as ToolRoundsDeps;
+    expect((await runToolRounds({ conversation: () => [], tools: [], maxRounds: 3, deps: down, state: newToolLoopState() })).toolsUnavailable).toBe(true);
+    const answered = { callModelWithTools: vi.fn(), runTool: vi.fn(), streamRound: vi.fn(async () => ({ kind: 'answer', upstream: answer('Olá.') })) } as unknown as ToolRoundsDeps;
+    expect((await runToolRounds({ conversation: () => [], tools: [], maxRounds: 3, deps: answered, state: newToolLoopState() })).toolsUnavailable).toBe(false);
+  });
+
+  it('after a text that asked for tools with no round left, the turn\'s own answer call writes on from that text', async () => {
+    let continueAfter: ContinueAfter | undefined;
+    const deps = {
+      callModelWithTools: vi.fn(),
+      runTool: vi.fn(async (name: string) => ({ status: 'ok', name, kind: 'read', result: { ok: 1 } })),
+      streamRound: vi.fn(async (input: { continueAfter?: ContinueAfter }) => { continueAfter = input.continueAfter; return { kind: 'answer', upstream: answer('Vou ver.') }; }),
+    } as unknown as ToolRoundsDeps;
+    const finalAnswer = vi.fn(async () => ({ upstream: answer('Aqui está.'), stage: 'primary:journey', modelId: GLM }));
+    const state = newToolLoopState();
+    const loop = await runToolRounds({ conversation: () => [], tools: [], maxRounds: 1, deps, state, finalAnswer });
+    const tail = await continueAfter!({ calls: [{ id: 'x', name: 'get_pending_tasks', arguments: '{}' }], text: 'Vou ver.' });
+    expect(deps.runTool).toHaveBeenCalledWith('get_pending_tasks', {});
+    expect(state.toolResults.map((r) => r.tool)).toEqual(['get_pending_tasks']);
+    expect(finalAnswer).toHaveBeenCalledWith([{ role: 'assistant', content: 'Vou ver.' }]);
+    expect(await tail!.text()).toContain('Aqui está.');
+    expect(loop.streamed).not.toBeNull();
+  });
+
+  it('settles the rounds of a continuation inside a continuation on the turn\'s own record', async () => {
+    const continuations: ContinueAfter[] = [];
+    let streamCall = 0;
+    const deps = {
+      callModelWithTools: vi.fn(),
+      runTool: vi.fn(async (name: string) => ({ status: 'ok', name, kind: 'read', result: { ok: 1 } })),
+      streamRound: vi.fn(async (input: { continueAfter?: ContinueAfter }) => {
+        streamCall += 1;
+        // Calls 1 and 2: text, then a tool. Call 3: a plain tool round that costs tokens.
+        if (streamCall <= 2) { continuations.push(input.continueAfter!); return { kind: 'answer', upstream: answer('Vou ver.') }; }
+        if (streamCall === 3) return { kind: 'round', round: { ok: true, calls: [{ id: 'z', name: 'get_dashboard', arguments: '{}' }], text: null, usage: usage(800, 25) } };
+        return { kind: 'answer', upstream: answer('Feito.') };
+      }),
+    } as unknown as ToolRoundsDeps;
+    const finalAnswer = vi.fn(async () => ({ upstream: answer('Feito.'), stage: 'primary:journey', modelId: GLM }));
+    const loop = await runToolRounds({ conversation: () => [], tools: [], maxRounds: 3, deps, state: newToolLoopState(), finalAnswer });
+    await continuations[0]({ calls: [{ id: 'a', name: 'get_pending_tasks', arguments: '{}' }], text: 'Vou ver.' });
+    await continuations[1]({ calls: [{ id: 'b', name: 'get_budget_summary', arguments: '{}' }], text: 'Vou ver.' });
+    expect(loop.extra).toEqual({ inputTokens: 800, outputTokens: 25 });
+  });
+
+  it('keeps one card for a change asked for twice with the same arguments', async () => {
+    const deps = {
+      callModelWithTools: vi.fn(),
+      runTool: vi.fn(async (name: string) => ({ status: 'confirmation_required', name, summary: 'Marcar', args: { service_id: 's1' }, token: `tok-${Math.random()}`, expiresAt: 1 })),
+      streamRound: vi.fn()
+        .mockResolvedValueOnce({ kind: 'round', round: { ok: true, calls: [{ id: '1', name: 'book_service', arguments: '{"service_id":"s1"}' }], text: null, usage: null } })
+        .mockResolvedValueOnce({ kind: 'round', round: { ok: true, calls: [{ id: '2', name: 'book_service', arguments: '{"service_id":"s1"}' }], text: null, usage: null } })
+        .mockResolvedValue({ kind: 'answer', upstream: answer('Confirma no cartão.') }),
+    } as unknown as ToolRoundsDeps;
+    const state = newToolLoopState();
+    await runToolRounds({ conversation: () => [], tools: [], maxRounds: 3, deps, state });
+    expect(state.proposals).toHaveLength(1);
+  });
+
+  it('does not run late tools for a turn that was cancelled meanwhile', async () => {
+    let continueAfter: ContinueAfter | undefined;
+    const cancel = new AbortController();
+    const deps = {
+      callModelWithTools: vi.fn(),
+      runTool: vi.fn(),
+      streamRound: vi.fn(async (input: { continueAfter?: ContinueAfter }) => { continueAfter = input.continueAfter; return { kind: 'answer', upstream: answer('Vou ver.') }; }),
+    } as unknown as ToolRoundsDeps;
+    await runToolRounds({ conversation: () => [], tools: [], maxRounds: 3, deps, state: newToolLoopState(), signal: cancel.signal, finalAnswer: vi.fn() });
+    cancel.abort();
+    expect(await continueAfter!({ calls: [{ id: 'x', name: 'get_pending_tasks', arguments: '{}' }], text: 'Vou ver.' })).toBeNull();
+    expect(deps.runTool).not.toHaveBeenCalled();
   });
 });

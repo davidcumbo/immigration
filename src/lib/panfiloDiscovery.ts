@@ -174,7 +174,7 @@ export interface DiscoveryPromptInput {
  * /my-journey?tab=relocation (the old /relocation address only redirects there).
  * @8: the platform guide names the member's bookings page (/reservations).
  */
-export const DISCOVERY_PROMPT_VERSION = 'discovery@8';
+export const DISCOVERY_PROMPT_VERSION = 'discovery@9';
 
 // Latency-optimized prompt for the live chat. The previous discovery rulebook was much
 // larger than the backend's 8k system-prompt limit, so the model paid a large prefill cost
@@ -240,7 +240,8 @@ CAMPOS REAIS DO PERFIL
 
 DOCUMENTOS E PLANO
 - Sempre que mencionares, recomendares ou listares um documento que o utilizador precisa de obter, adiciona obrigatoriamente todos os documentos ausentes com [DOCUMENT_REQUEST][{"title":"Nome","description":"Para que serve, onde obter e validações necessárias","level":1}][/DOCUMENT_REQUEST]. Level 1 é origem/antes da viagem e level 2 é destino/após a chegada.
-- Na mesma resposta, informa claramente que os documentos já foram adicionados à aba Documentos, pede ao utilizador para fazer lá o upload e explica que a plataforma analisará cada ficheiro e indicará aprovação ou correções. Nunca mostres nem expliques o marcador interno.
+- Só na resposta em que usares esse marcador, informa claramente que os documentos já foram adicionados à aba Documentos, pede ao utilizador para fazer lá o upload e explica que a plataforma analisará cada ficheiro e indicará aprovação ou correções. Numa resposta sem o marcador nunca digas que adicionaste documentos. Nunca mostres nem expliques o marcador interno.
+- Responde sempre ao que a última mensagem do utilizador pede, lida à luz da tua mensagem anterior: um "sim" ou "não" responde à pergunta que acabaste de fazer — faz isso, não mudes de assunto.
 - Consulta o estado documental abaixo antes de responder: referencia documentos já enviados, aprovados ou a corrigir quando for útil e nunca peças novamente um documento que já exista.
 - Depois de o utilizador escolher país e via/visto, apresenta todos os documentos necessários por origem/destino e cria todos os ausentes com o marcador.
 - Quando houver informação suficiente, entrega perfil, 2-3 opções justificadas, campos preenchidos/em falta e próximos passos. Envolve todo esse plano em [FINAL_PLAN]...[/FINAL_PLAN].
