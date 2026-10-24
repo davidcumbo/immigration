@@ -401,8 +401,10 @@ describe('AiAssistant — turns (begin → finish | abort)', () => {
     expect((await (await begin(post, TURN_B)).json() as any).status).toBe('ok');
   });
 
-  it('hands back the credit hold of a turn that died, once, to the next turn — and forgets a hold its turn ended', async () => {
+  it('hands back the credit hold of a turn that died until a later turn records its own — and forgets a hold its turn ended', async () => {
     const HOLD = '77777777-7777-4777-8777-777777777777';
+    const OWN = '99999999-9999-4999-8999-999999999999';
+    const TURN_C = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
     const dead = setupWithPost();
     await begin(dead.post, TURN_A, { ttlMs: 30_000 });
     await dead.post('/turn/reserved', { turnId: TURN_A, reservationId: HOLD });
@@ -410,8 +412,16 @@ describe('AiAssistant — turns (begin → finish | abort)', () => {
     expect((await begin(dead.post, TURN_B)).status).toBe(409);
     dead.tick(31_000);
     expect((await (await begin(dead.post, TURN_B)).json() as any).orphanReservationId).toBe(HOLD);
+    // The answer of that begin was lost and it is tried again: the hold is handed again, never lost
+    // (releasing a hold already released moves nothing).
+    expect((await (await begin(dead.post, TURN_B)).json() as any).orphanReservationId).toBe(HOLD);
+    // A turn that ends before reserving (a refusal, a limit) leaves it for the next one.
     await dead.post('/turn/abort', { turnId: TURN_B });
-    expect((await (await begin(dead.post, TURN_A)).json() as any).orphanReservationId).toBeNull();
+    expect((await (await begin(dead.post, TURN_C)).json() as any).orphanReservationId).toBe(HOLD);
+    // Once a turn records its own hold, the dead one is gone for good.
+    await dead.post('/turn/reserved', { turnId: TURN_C, reservationId: OWN });
+    await dead.post('/turn/abort', { turnId: TURN_C });
+    expect((await (await begin(dead.post, TURN_B)).json() as any).orphanReservationId).toBeNull();
 
     // A turn that ended normally (finish or abort) leaves nothing to hand back.
     const ended = setupWithPost();

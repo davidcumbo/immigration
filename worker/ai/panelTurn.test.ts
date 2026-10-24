@@ -99,7 +99,6 @@ function harness(opts: {
     limitResponse: (limit) => new Response(JSON.stringify({ error: 'limit', limit }), { status: 429 }),
     error,
     sseHeaders: { 'Content-Type': 'text/event-stream' },
-    encodeUsage: (u) => JSON.stringify(u),
     complianceMessage: 'locked',
     waitUntil: (promise) => { background.push(promise); },
   };

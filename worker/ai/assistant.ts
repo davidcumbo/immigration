@@ -599,9 +599,11 @@ export class AiAssistant implements DurableObject {
 
     const lock = this.acquireTurn(input.turnId, input.ttlMs);
     if (!lock.acquired) return { status: "busy", retryAfterMs: lock.retryAfterMs };
-    // The lock was free, so no earlier turn is running: a hold it left open is handed back to be released.
+    // The lock was free, so no earlier turn is running: a hold it left open is handed to this turn
+    // to release. The record is NOT dropped here — a begin whose answer was lost and is tried again
+    // must get it again — but replaced by this turn's own hold (/turn/reserved) or cleared when its
+    // turn ends. Handing it out twice is harmless: releasing a hold already released moves nothing.
     const orphan = this.openReservation();
-    if (orphan) this.sql(`DELETE FROM meta WHERE key = ?`, OPEN_RESERVATION_KEY);
     const orphanReservationId = orphan && orphan.turnId !== input.turnId ? orphan.reservationId : null;
 
     let created = false;

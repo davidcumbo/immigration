@@ -221,7 +221,6 @@ export interface TurnDeps {
   /** `code`: what the browser acts on, beside the message it shows (e.g. "busy": wait and retry). */
   error: (status: number, message: string, headers?: Record<string, string>, code?: string) => Response;
   sseHeaders: Record<string, string>;
-  encodeUsage: (usage: unknown) => string;
   complianceMessage: string;
   waitUntil: (promise: Promise<unknown>) => void;
 }
@@ -429,17 +428,33 @@ function questionId(clientMessageId: string | null): string {
  * The turn's lock from /turn/begin on: renewed every TURN_LOCK_RENEW_MS while the turn runs, and
  * released exactly once. The object only ever EXTENDS a lock this turn still holds (/turn/renew),
  * so a renewal still in flight when the turn ends can never take the lock back.
+ *
+ * `onLost`: the object answered that this turn no longer holds the lock (renewals missed for the
+ * whole TTL, and another turn took it — and with it this turn's hold, as an orphan). The turn must
+ * stop: two answers would run at once and this one would be free. A renewal that did not answer
+ * proves nothing (it may still have landed) and is not a loss.
  */
-function heldLock(deps: TurnDeps, turnId: string): { stop: () => void; release: () => Promise<void> } {
+function heldLock(deps: TurnDeps, turnId: string, onLost: () => void): { stop: () => void; release: () => Promise<void> } {
+  let ended = false;
   const timer = setInterval(() => {
-    void deps.assistant("/turn/renew", { method: "POST", body: { turnId, ttlMs: TURN_LOCK_TTL_MS } }).catch(() => null);
+    void deps.assistant("/turn/renew", { method: "POST", body: { turnId, ttlMs: TURN_LOCK_TTL_MS } })
+      .then(async (response) => {
+        if (ended || !response.ok) return;
+        const reply = await response.json<{ renewed?: unknown }>().catch(() => null);
+        if (!ended && reply?.renewed === false) onLost();
+      })
+      .catch(() => null);
   }, TURN_LOCK_RENEW_MS);
   let released: Promise<void> | null = null;
   return {
     // No more renewals: the exchange is about to be stored, which releases the lock in the same write.
-    stop: () => clearInterval(timer),
+    stop: () => {
+      ended = true;
+      clearInterval(timer);
+    },
     // Ends the turn with nothing stored and frees the lock — once, however often it is asked.
     release: () => {
+      ended = true;
       clearInterval(timer);
       released = released ?? abortInObject(deps, turnId);
       return released;
@@ -541,14 +556,21 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
   if (start?.status === "needs_import") {
     start = (await ensureLegacyImported(plan.kind, plan.loadLegacy, deps.assistant)) ? await startInObject(deps, plan, turnId, userMessageId) : null;
   }
-  if (!start || start.status === "needs_import") return deps.error(503, MESSAGES.unavailable);
+  if (!start || start.status === "needs_import") {
+    // An attempt whose answer was lost may still have taken the lock: let it go now, rather than
+    // leave the member refused as busy until it lapses.
+    if (!start) deps.waitUntil(abortInObject(deps, turnId));
+    return deps.error(503, MESSAGES.unavailable);
+  }
   if (start.status === "busy") {
     return deps.error(409, MESSAGES.busy, { "Retry-After": String(Math.max(1, Math.ceil(start.retryAfterMs / 1000))) }, "busy");
   }
   if (start.status === "answered") return replayAnswer(start, deps);
 
-  // The lock is held from here on: renewed while the turn runs, released on every way out.
-  const lock = heldLock(deps, turnId);
+  // The lock is held from here on: renewed while the turn runs, released on every way out — and
+  // the answer stops if the object ever says it is no longer this turn's.
+  const lockLost = new AbortController();
+  const lock = heldLock(deps, turnId, () => lockLost.abort());
   const releaseLock = () => deps.waitUntil(lock.release());
   const conversationId = start.conversationId;
   if (start.orphanReservationId) await returnOrphan(deps, start.orphanReservationId);
@@ -572,15 +594,20 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
     return prepared;
   }
 
-  // 3. Reserve the most this turn can cost.
-  const reservation = await deps.usage.begin(prepared.reservation);
+  // 3. Reserve the most this turn can cost — and keep the hold with the lock, so the member's next
+  //    turn gives it back if this one dies before settling. Reserving and recording are ONE chain
+  //    under waitUntil: a browser that leaves while Postgres reserves cancels the request, never
+  //    the record (an unrecorded hold would expire into a full charge).
+  const reserving = deps.usage.begin(prepared.reservation);
+  deps.waitUntil(reserving
+    .then((reserved) => (reserved.ok ? deps.assistant("/turn/reserved", { method: "POST", body: { turnId, reservationId: reserved.reservationId } }) : null))
+    .catch(() => null));
+  const reservation = await reserving;
   if (!reservation.ok) {
     releaseLock();
     return reservationError(reservation, deps);
   }
   const reservationId = reservation.reservationId;
-  // Kept with the lock: if this turn dies before settling, the member's next turn gives it back.
-  deps.waitUntil(deps.assistant("/turn/reserved", { method: "POST", body: { turnId, reservationId } }).catch(() => null));
   try {
     prepared.onReserved?.();
   } catch {
@@ -611,6 +638,14 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
       upstreamReader?.cancel().catch(() => {});
     };
     writer.closed.catch(stopUpstream);
+    // The lock went to another turn (heldLock): this answer stops where it is.
+    const stopForLostLock = () => {
+      console.warn(JSON.stringify({ event: "ai_turn_lock_lost", assistant: plan.assistant }));
+      cancel.abort();
+      upstreamReader?.cancel().catch(() => {});
+    };
+    if (lockLost.signal.aborted) stopForLostLock();
+    else lockLost.signal.addEventListener("abort", stopForLostLock, { once: true });
     let lastWrite = Date.now();
     const write = async (chunk: string) => {
       if (clientGone) return;
@@ -632,6 +667,8 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
     // (UPSTREAM_IDLE_MS), with an error the page can act on.
     const heartbeat = setInterval(() => void keepAlive(), KEEPALIVE_INTERVAL_MS / 2);
 
+    // Every word the browser was sent: what a cut answer pays for, however it was cut.
+    let produced = "";
     let moneyHeld = true;
     const giveMoneyBack = async (reason: string) => {
       if (!moneyHeld) return;
@@ -647,9 +684,11 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
       await send({ type: "start", ...ids });
       const call = await untilAnswerStarts(callModel(cancel.signal), cancel, reservedModel);
       if (call === "gone") {
-        // The member left before the answer began: nothing was produced for them.
-        await giveMoneyBack("A página fechou antes da resposta");
+        // The member left (or the lock went to another turn) before the answer began: nothing was
+        // produced for them. A member still reading is told, so the page can ask again.
+        await giveMoneyBack(lockLost.signal.aborted ? "O turno perdeu o bloqueio" : "A página fechou antes da resposta");
         await lock.release();
+        if (lockLost.signal.aborted) await send({ type: "error", code: "interrupted", message: MESSAGES.interrupted });
         return;
       }
       if (call === "timeout" || !call.upstream || !call.upstream.ok || !call.upstream.body) {
@@ -672,8 +711,12 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
 
       for (const event of call.events ?? []) await send(event);
       upstreamReader = call.upstream.body.getReader();
-      if (clientGone) upstreamReader.cancel().catch(() => {});
-      const result = await readUpstream(upstreamReader, (text) => send({ type: "delta", text }), () => clientGone, keepAlive);
+      if (clientGone || lockLost.signal.aborted) upstreamReader.cancel().catch(() => {});
+      // A read cut by a lost lock is NOT a complete answer: it must never be stored as one.
+      const result = await readUpstream(upstreamReader, (text) => {
+        produced += text;
+        return send({ type: "delta", text });
+      }, () => clientGone || lockLost.signal.aborted, keepAlive);
       // What is stored and shown: no internal context the model echoed, an answer that ran out of
       // room cut back to its last complete sentence instead of ending in the middle of a word, and
       // only the links the plan allows.
@@ -728,13 +771,22 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
         else await giveMoneyBack("O modelo não deu resposta");
         await lock.release();
         const code = result.ended ? "empty" : "interrupted";
-        console.warn(JSON.stringify({ event: "ai_turn_unanswered", assistant: plan.assistant, code, clientGone }));
+        console.warn(JSON.stringify({ event: "ai_turn_unanswered", assistant: plan.assistant, code, clientGone, lockLost: lockLost.signal.aborted }));
         await send({ type: "error", code, message: code === "empty" ? MESSAGES.empty : MESSAGES.interrupted });
       }
     } catch {
-      // Whatever went wrong, nothing is left held and the browser is told.
+      // Whatever went wrong, nothing is left held and the browser is told. An answer that already
+      // showed text pays for what was produced, like any other cut answer; one that showed nothing
+      // costs nothing.
       console.error(JSON.stringify({ event: "ai_turn_failed", assistant: plan.assistant }));
-      await giveMoneyBack("A resposta falhou");
+      if (moneyHeld && produced.trim()) {
+        deps.waitUntil(settle({
+          inputTokens: Math.ceil(promptChars / SETTLE_CHARS_PER_TOKEN),
+          outputTokens: Math.ceil(produced.length / SETTLE_CHARS_PER_TOKEN),
+        }, reservedModel, true).catch(() => null));
+      } else {
+        await giveMoneyBack("A resposta falhou");
+      }
       await lock.release();
       await send({ type: "error", code: "interrupted", message: MESSAGES.interrupted });
     } finally {
@@ -752,9 +804,10 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
   })();
   deps.waitUntil(pipeline);
 
-  return new Response(readable, {
-    headers: { ...deps.sseHeaders, "X-AI-Usage-Status": deps.encodeUsage(reservation.usage) },
-  });
+  // No usage header: the stream answers 200 even when the turn then fails, and a page that painted
+  // the hold from a header would show it as spent until the next turn. The settled figures ride
+  // on `done`; a turn that failed changed nothing the page has to show.
+  return new Response(readable, { headers: deps.sseHeaders });
 }
 
 /**

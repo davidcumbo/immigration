@@ -4077,7 +4077,6 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
     limitResponse: aiLimitResponse,
     error,
     sseHeaders: { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive", ...SECURITY_HEADERS },
-    encodeUsage: encodeUsageStatusHeader,
     complianceMessage: COMPLIANCE_LOCK_MESSAGE,
     waitUntil: (promise) => ctx.waitUntil(promise),
   }, clientMessageId);

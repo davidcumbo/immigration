@@ -11,8 +11,10 @@ import { callUserRpc, type SupabaseRpcEnv } from "../supabaseRpc";
  * Anything this module does not recognise FAILS CLOSED: an unknown error from beginTurn is
  * "unavailable", never "go ahead" — a broken money path must stop paid calls, not let them
  * through. Settle and release are idempotent in the database, so they are retried on
- * transient failures; if they still fail, the reservation expires and is settled at the
- * reserved amount, so nothing is ever given away for free.
+ * transient failures. A turn's hold is kept with its lock (assistant.ts, /turn/reserved): if the
+ * turn dies before settling it, the member's next turn RELEASES it — in the member's favour, even
+ * when some text had been shown. Only a hold no turn ever reclaims expires, settled at the
+ * reserved amount.
  */
 
 export interface BeginTurnInput {

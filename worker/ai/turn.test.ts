@@ -119,7 +119,6 @@ function harness(opts: { legacy?: LegacyMessage[] | null; text?: Partial<TextMod
     limitResponse: (limit) => new Response(JSON.stringify({ error: 'limit', limit }), { status: 429 }),
     error,
     sseHeaders: { 'Content-Type': 'text/event-stream' },
-    encodeUsage: (usage) => JSON.stringify(usage),
     complianceMessage: 'locked',
     waitUntil,
     ...opts.turn,
@@ -145,7 +144,9 @@ describe('runAssistantTurn + discoveryPlan — a full turn', () => {
     const response = await runDiscovery();
     expect(response.status).toBe(200);
     expect(response.headers.get('Content-Type')).toBe('text/event-stream');
-    expect(response.headers.get('X-AI-Usage-Status')).toBe(JSON.stringify({ session: { used: 3 } }));
+    // No hold in a header: the stream answers 200 even when the turn then fails, and the page would
+    // show the hold as spent until the next turn. The settled figures ride on `done` (below).
+    expect(response.headers.get('X-AI-Usage-Status')).toBeNull();
 
     const events = await readEvents(response);
     await settle();
@@ -631,6 +632,94 @@ describe('runAssistantTurn — the browser always hears from the server, and not
     await h.settle();
     // What was produced is paid for; nothing is stored.
     expect(h.turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ tokensEstimated: true }));
+    expect((await h.conversation()).messages).toHaveLength(1);
+  });
+
+  it('stops an answer whose lock went to another turn: model cancelled, nothing stored, the page told', async () => {
+    vi.useFakeTimers();
+    const onCancel = vi.fn();
+    const h = harness({ text: { callModel: vi.fn(async () => ({ upstream: sseUpstream([delta('Começo')], { hangAfter: 1, onCancel }), stage: 'primary:journey', modelId: GLM })) } });
+    // From now on the object answers that the lock is no longer this turn's.
+    const inner = h.turn.assistant;
+    let taken = false;
+    h.turn.assistant = (op, init) => (taken && op === '/turn/renew' ? Promise.resolve(Response.json({ renewed: false })) : inner(op, init));
+    const raw = (await h.runDiscovery()).text();
+    await vi.advanceTimersByTimeAsync(1_000);
+    taken = true;
+    // The next renewal (every 10 s) hears it — well before the provider's own silence limit.
+    await vi.advanceTimersByTimeAsync(10_000);
+    const events = parse(await raw);
+    expect(events.map((e) => e.type)).toEqual(['start', 'delta', 'error']);
+    expect(events[2].code).toBe('interrupted');
+    expect(onCancel).toHaveBeenCalled();
+    await h.settle();
+    expect((await h.conversation()).messages).toHaveLength(1);
+  });
+
+  it('records the credit hold in the same background chain that makes it — a browser leaving mid-reservation cannot lose it', async () => {
+    const h = harness();
+    const registered: Array<{ promise: Promise<unknown>; settled: boolean }> = [];
+    h.turn.waitUntil = (promise) => {
+      const entry = { promise, settled: false };
+      promise.then(() => { entry.settled = true; }, () => { entry.settled = true; });
+      registered.push(entry);
+      h.waitUntil(promise);
+    };
+    const recorded: unknown[] = [];
+    const inner = h.turn.assistant;
+    h.turn.assistant = (op, init) => {
+      if (op === '/turn/reserved') recorded.push(init?.body);
+      return inner(op, init);
+    };
+    let reserve: (result: Awaited<ReturnType<TurnDeps['usage']['begin']>>) => void = () => {};
+    h.turn.usage.begin = vi.fn(() => new Promise((resolve) => { reserve = resolve; }));
+    const pending = h.runDiscovery();
+    await vi.waitFor(() => expect(h.turn.usage.begin).toHaveBeenCalled());
+    // Before Postgres answers, the record already waits on it in the background — not on the
+    // request, which a browser that leaves cancels.
+    const waiting = registered.filter((entry) => !entry.settled);
+    expect(waiting).toHaveLength(1);
+    reserve({ ok: true, reservationId: RESERVATION, heldUnits: 2, source: 'plan', limitHit: null, usage: null });
+    await waiting[0].promise;
+    expect(recorded).toEqual([{ turnId: expect.any(String), reservationId: RESERVATION }]);
+    await (await pending).text();
+    await h.settle();
+  });
+
+  it('lets go of a lock a lost begin may have taken, so the member is not refused as busy afterwards', async () => {
+    const h = harness();
+    await h.assistant('/conversation/import', { method: 'POST', body: { kind: 'discovery', messages: [] } });
+    const inner = h.turn.assistant;
+    // The object takes the lock, but its answer never reaches the Worker — twice.
+    h.turn.assistant = async (op, init) => {
+      const response = await inner(op, init);
+      if (op === '/turn/begin') throw new Error('the answer was lost');
+      return response;
+    };
+    expect((await h.runDiscovery()).status).toBe(503);
+    await h.settle();
+    h.turn.assistant = inner;
+    const next = await h.runDiscovery('De novo');
+    expect(next.status).toBe(200);
+    await next.text();
+    await h.settle();
+  });
+
+  it('settles what an answer already showed when the turn fails after the text — never a full refund for words the member read', async () => {
+    const h = harness();
+    const plan = discoveryPlan({ language: 'pt', now: NOW }, h.discovery);
+    const failing: typeof plan = {
+      ...plan,
+      prepare: async (...args) => {
+        const prepared = await plan.prepare(...args);
+        return prepared instanceof Response ? prepared : { ...prepared, finalize: () => { throw new Error('finalize'); } };
+      },
+    };
+    const events = await readEvents(await runAssistantTurn('Olá', failing, h.turn));
+    await h.settle();
+    expect(events.map((e) => e.type)).toEqual(['start', 'delta', 'delta', 'delta', 'error']);
+    expect(h.turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ tokensEstimated: true, outputTokens: Math.ceil('Olá, Ana!'.length / 4) }));
+    expect(h.turn.usage.release).not.toHaveBeenCalled();
     expect((await h.conversation()).messages).toHaveLength(1);
   });
 });
