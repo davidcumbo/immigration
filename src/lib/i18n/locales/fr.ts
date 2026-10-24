@@ -5383,7 +5383,8 @@ const fr: Record<string, string> = {
   "sessionChatOpensAt": "Le chat de la session s'ouvre à {time}",
   "settingsLegalTitle": "Mentions légales et informations",
   // A specialist's seal before the verification is approved (the owner, 2026-10-24).
-  "notVerifiedYet": "Pas encore vérifié"
+  "notVerifiedYet": "Pas encore vérifié",
+  "accompanyThanks": "Merci de me suivre !"
 };
 
 export default fr;

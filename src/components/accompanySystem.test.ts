@@ -167,8 +167,12 @@ describe('CompanionsListSheet privacy', () => {
 });
 
 describe('ProfilePage wiring', () => {
-  it('renders the accompany button, the counters, and both list sheets', () => {
-    expect(PROFILE_PAGE).toContain('<AccompanyButton key="accompany" userId={profile.id}');
+  // On a profile the avatar is the Acompanhar button (the owner, 2026-10-24), wired to the same
+  // relationship the counters read.
+  it('makes the avatar the accompany button, and draws the counters and both list sheets', () => {
+    expect(PROFILE_PAGE).toContain("const accompanyRel = useAccompanyRelationship(effectiveId, 'profile', { includeCounts: !!sessionUser });");
+    expect(PROFILE_PAGE).toContain('on: accompanyRel.isAccompanying,');
+    expect(PROFILE_PAGE).toContain('accompany={avatarAccompany}');
     expect(PROFILE_PAGE).toContain("setCompanionsSheet('companions')");
     expect(PROFILE_PAGE).toContain("setCompanionsSheet('accompanying')");
     expect(PROFILE_PAGE).toContain('<CompanionsListSheet');

@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { User, Users, MapPin, Calendar, Pencil, Grid, Share, Shield, Loader2, Briefcase, AlertCircle, MessageCircle, Bookmark, Video, Ticket, Sparkles, BookOpen, LayoutDashboard, Compass, Repeat2, Globe, BarChart3, ChevronRight, FileText, Plane, Star, Clapperboard, Phone, Mail, LogIn, type LucideIcon } from 'lucide-react';
 import { UiSectionLabel, UiEmptyState } from '../components/ui/Surface';
-import { ContactProfileHeader, ContactProfileAction } from '../components/ContactProfileHeader';
+import { HOME_FEED_LAYOUT } from '../components/HomeFeedShell';
+import { ContactProfileHeader, ContactProfileAction, type AvatarAccompany } from '../components/ContactProfileHeader';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
@@ -28,7 +29,6 @@ import { useCanvasEntry } from '../hooks/useCanvasCatalog';
 import { PostCarousel } from '../components/PostCarousel';
 import { ShareMenu } from '../components/ShareMenu';
 import { UserActionMenu } from '../components/UserActionMenu';
-import { AccompanyButton } from '../components/AccompanyButton';
 import { CompanionsListSheet } from '../components/CompanionsListSheet';
 import { TurismoJourneyFeedCard } from '../components/TurismoJourneyFeedCard';
 import { applyJourneyState, journeyViewerStateQueryOptions } from '../lib/journeyViewerState';
@@ -854,18 +854,29 @@ export function ProfilePage() {
       : undefined;
 
   // The row's actions for this viewer, as one list, so the row rule below counts exactly what is
-  // drawn: a visitor accompanies (with a session) and books a listed specialist — "Mensagem" is the
-  // round control under the "…" button (sideAction below). The owner
+  // drawn: a visitor books a listed specialist — accompanying is the avatar itself and "Mensagem"
+  // the round control under the "…" button (both below). The owner
   // has none: "Editar perfil" and the Hub are in the "…" menu (the owner, 2026-10-24), and the row
   // is all tabs.
   const rowActions = (isOwnProfile
     ? []
     : [
-        sessionUser && <AccompanyButton key="accompany" userId={profile.id} userName={profile.full_name} surface="profile" appearance="contact" />,
         isSpecialist && specialist && (
           <ContactProfileAction key="book" icon={<Calendar />} label={t('bookNow') || 'Marcar'} onClick={() => (sessionUser ? openBooking(specialist.id) : signIn())} />
         ),
       ]).filter(Boolean);
+  // Someone else's avatar is their Acompanhar (the owner, 2026-10-24): one tap starts, the next
+  // stops, through the same relationship the counts above read, so "Companheiros" moves with it.
+  const avatarAccompany: AvatarAccompany | undefined = sessionUser && !isOwnProfile ? {
+    on: accompanyRel.isAccompanying,
+    busy: accompanyRel.busy,
+    label: `${accompanyRel.isAccompanying ? t('stopAccompanying') || 'Deixar de acompanhar' : t('accompany') || 'Acompanhar'} ${profile.full_name || ''}`.trim(),
+    thanks: t('accompanyThanks') || 'Obrigado por acompanhar-me!',
+    onToggle: () => {
+      (accompanyRel.isAccompanying ? accompanyRel.unaccompany() : accompanyRel.accompany())
+        .catch(() => addToast(t('recSaveFailed') || 'Não foi possível guardar', 'error'));
+    },
+  } : undefined;
   // Five circles at most (the owner, 2026-10-24): the actions, then the tabs that earn a place;
   // the rest open from the "…" menu (lib/specialistProfile.ts profileRow). A computer shows
   // "Sobre" beside the page, so it is no tab there — neither a circle nor a menu entry.
@@ -1278,88 +1289,82 @@ export function ProfilePage() {
 
   // Sidebar cards. Rendered in the desktop-only <aside> and — below lg, where that aside
   // never renders — inside the "Sobre" tab, so nothing is lost on mobile.
+  // The computer's right column in the Home rail's format (the owner, 2026-10-24: "mesmo formato
+  // que a barra lateral do home"): each section's label above its card with its "see all" beside
+  // it, and the items as divided rows of one card (HOME_FEED_LAYOUT.railCard).
   const sidebarCards = (
     <>
-    {/* Marketplace Card */}
-    <div className="bg-surface border border-border rounded-sm overflow-hidden">
-      <div className="p-3 border-b border-border flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-foreground">{t('mercadoAfro') || 'Mercado de Emigrantes'}</h3>
-        <Link to="/market" className="text-sm font-semibold text-accent hover:underline transition-colors">{t('verGanhos') || 'Ver Ganhos'}</Link>
+      <div>
+        <div className="flex items-start justify-between gap-3">
+          <UiSectionLabel>{t('mercadoAfro') || 'Mercado de Emigrantes'}</UiSectionLabel>
+          <Link to="/market" className="shrink-0 self-center flex items-center gap-0.5 text-sm font-semibold text-accent hover:underline">
+            {t('verGanhos') || 'Ver Ganhos'} <ChevronRight size={10} />
+          </Link>
+        </div>
+        <div className={HOME_FEED_LAYOUT.railCard}>
+          {!marketItems || marketItems.length === 0 ? (
+            <p className="text-sm text-muted-foreground font-semibold">{t('noItemsAvailable') || 'Sem itens disponíveis'}</p>
+          ) : (
+            <div className="divide-y divide-border/50">
+              {marketItems.map((item: any) => (
+                <Link key={item.id} to="/market" className="group flex gap-3 py-3 first:pt-0 last:pb-0">
+                  <span className="w-14 h-14 rounded-sm overflow-hidden shrink-0 bg-surface-2 border border-border/50">
+                    <img src={item.image} alt={item.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" referrerPolicy="no-referrer" loading="lazy" decoding="async" />
+                  </span>
+                  <span className="min-w-0 flex-1 self-center">
+                    <span className="ui-row-title line-clamp-2 block">{item.name}</span>
+                    <span className="text-sm font-semibold text-accent block mt-0.5"><CoinAmount value={item.price} decimals={1} /></span>
+                  </span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
-      <div className="p-2 space-y-2">
-        {!marketItems || marketItems.length === 0 ? (
-          <div className="p-4 text-center bg-background/20 border border-border rounded-sm">
-            <p className="text-xs text-muted-foreground font-semibold">{t('noItemsAvailable') || 'Sem itens disponíveis'}</p>
-          </div>
-        ) : (
-          marketItems.map((item: any) => (
-            <Link
-              key={item.id}
-              to="/market"
-              className="flex gap-3 p-2 bg-surface-2 rounded-sm border border-border hover:border-muted-foreground transition-colors group"
-            >
-              <div className="w-12 h-12 bg-surface rounded-sm overflow-hidden border border-border shrink-0">
-                <img src={item.image} alt={item.name} className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity" referrerPolicy="no-referrer" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <h4 className="text-sm font-semibold text-foreground leading-tight line-clamp-1">{item.name}</h4>
-                <p className="text-sm font-semibold text-accent mt-0.5"><CoinAmount value={item.price} decimals={1} /></p>
-              </div>
-            </Link>
-          ))
-        )}
-      </div>
-    </div>
 
-    {/* My Groups Card */}
-    <div className="bg-surface border border-border rounded-sm overflow-hidden">
-      <div className="p-3 border-b border-border flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-          <Users size={12} className="text-accent" />
-          {t('myGroups')}
-        </h3>
-        <Link to="/my-groups" className="text-xs font-semibold text-accent hover:underline transition-colors">
-          {t('viewAllPlural')}
-        </Link>
+      <div>
+        <div className="flex items-start justify-between gap-3">
+          <UiSectionLabel>{t('myGroups')}</UiSectionLabel>
+          <Link to="/my-groups" className="shrink-0 self-center flex items-center gap-0.5 text-sm font-semibold text-accent hover:underline">
+            {t('viewAllPlural')} <ChevronRight size={10} />
+          </Link>
+        </div>
+        <div className={HOME_FEED_LAYOUT.railCard}>
+          {!userJoinedGroups || userJoinedGroups.length === 0 ? (
+            <p className="text-sm text-muted-foreground font-semibold">{t('noGroupFound')}</p>
+          ) : (
+            <div className="divide-y divide-border/50">
+              {userJoinedGroups.map((group: any) => (
+                <Link key={group.id} to={`/chat-group/${group.id}`} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                  <span className="w-10 h-10 rounded-sm bg-surface-2 border border-border/50 flex items-center justify-center text-sm font-bold text-foreground shrink-0">
+                    {group.flag ? group.flag : group.name?.charAt(0).toUpperCase()}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="ui-row-title block truncate">r/{group.name?.replace(/\s+/g, '')}</span>
+                    <span className="text-xs text-muted-foreground font-bold block mt-0.5">{t('activeCommunity')}</span>
+                  </span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
-      <div className="p-2 space-y-1.5">
-        {!userJoinedGroups || userJoinedGroups.length === 0 ? (
-          <div className="p-4 text-center bg-background/20 border border-border rounded-sm">
-            <p className="text-xs text-muted-foreground font-semibold">{t('noGroupFound')}</p>
-          </div>
-        ) : (
-          userJoinedGroups.map((group: any) => (
-            <Link
-              key={group.id}
-              to={`/chat-group/${group.id}`}
-              className="flex items-center gap-3 p-2 bg-surface-2 rounded-sm border border-border hover:border-muted-foreground transition-colors group"
-            >
-              <div className="w-8 h-8 rounded-sm bg-surface border border-border flex items-center justify-center text-sm font-bold text-foreground">
-                {group.flag ? group.flag : group.name?.charAt(0).toUpperCase()}
-              </div>
-              <div className="flex-1 min-w-0">
-                <h4 className="text-sm font-semibold truncate text-foreground">r/{group.name?.replace(/\s+/g, '')}</h4>
-                <span className="text-xs text-muted-foreground font-semibold">{t('activeCommunity')}</span>
-              </div>
-            </Link>
-          ))
-        )}
+
+      {/* The bookings are listed on /reservations; the profile links there. */}
+      <div>
+        <div className="flex items-start justify-between gap-3">
+          <UiSectionLabel>{t('myReservations')}</UiSectionLabel>
+          <Link to="/reservations" className="shrink-0 self-center flex items-center gap-0.5 text-sm font-semibold text-accent hover:underline">
+            {t('viewAllPlural')} <ChevronRight size={10} />
+          </Link>
+        </div>
       </div>
-    </div>
 
-    {/* The bookings are listed on /reservations; the profile links there. */}
-    <section className="ui-card ui-liquid">
-      <Link to="/reservations" className="ui-row">
-        <span className="ui-row-title">{t('myReservations')}</span>
-        <ChevronRight size={18} className="text-muted-foreground" aria-hidden="true" />
-      </Link>
-    </section>
-
-    {/* The "Sobre o cidadão" card that used to close this list is gone: it was a
-        second About card in the same column, repeating the country the "Sobre"
-        card already shows. Its two unique pieces — the join date and the
-        specialist CTA — moved into `aboutInfoRows`, so they still reach both the
-        desktop sidebar and the mobile "Sobre" tab. */}
+      {/* The "Sobre o cidadão" card that used to close this list is gone: it was a
+          second About card in the same column, repeating the country the "Sobre"
+          card already shows. Its two unique pieces — the join date and the
+          specialist CTA — moved into `aboutInfoRows`, so they still reach both the
+          desktop sidebar and the mobile "Sobre" tab. */}
     </>
   );
 
@@ -1460,6 +1465,8 @@ export function ProfilePage() {
               backgroundImage={(posterCanvasEntry && resolveCanvasUrl(posterCanvasEntry, 'preview')) || profile.poster_url || profile.avatar_url}
               seal={profileSeal}
               backLabel={t('back') || 'Voltar'}
+              // A signed-in visitor accompanies the person by tapping their photo (the owner, 2026-10-24).
+              accompany={avatarAccompany}
               // A visitor's "Mensagem": right under the "…" button, the same circle (the owner, 2026-10-24).
               sideAction={!isOwnProfile && (
                 <button type="button" className="contact-profile-control ui-liquid" onClick={openConversation} aria-label={t('message') || 'Mensagem'} title={t('message') || 'Mensagem'}>
@@ -1834,26 +1841,24 @@ export function ProfilePage() {
           {/* Right sidebar — desktop-only; it scrolls with the page (it is taller than a screen,
               so pinned it would hide its last cards). Below lg it isn't rendered at all, so its
               cards ride along inside the "Sobre" tab instead (see sidebarCards above). */}
-          <aside className="contact-profile-sidebar hidden lg:block lg:self-start space-y-4">
+          <aside className="contact-profile-sidebar hidden lg:block lg:self-start w-full max-w-[340px] ml-auto space-y-4">
             {/* About Card — the "Sobre" tab carries this same content below lg
                 (see aboutInfoRows above). Replaces what used to be a static
                 "join your country" promo card here. */}
-            <div className="bg-surface border border-border rounded-sm overflow-hidden">
-              <div className="flex items-center justify-between gap-3 border-b border-border p-4">
-                <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                  <User size={14} className="text-accent" /> {t('about') || 'Sobre'}
-                </h3>
+            <div>
+              <div className="flex items-start justify-between gap-3">
+                <UiSectionLabel>{t('about') || 'Sobre'}</UiSectionLabel>
                 {!isOwnProfile && (
                   <button
                     type="button"
                     onClick={openConversation}
-                    className="shrink-0 rounded-sm border border-cta bg-cta px-4 py-2 text-xs font-black text-cta-foreground transition-colors hover:bg-cta-hover"
+                    className="shrink-0 self-center text-sm font-semibold text-accent hover:underline"
                   >
                     {t('message') || 'Mensagem'}
                   </button>
                 )}
               </div>
-              <div className="p-4 space-y-4">
+              <div className={cn(HOME_FEED_LAYOUT.railCard, 'space-y-4')}>
                 {aboutInfoRows}
               </div>
             </div>

@@ -44,7 +44,7 @@ describe('the seal on the profile avatar', () => {
   });
 
   it('the header draws the shared seal, outlined to lift it off the photo, grey until verified, with a spoken label', () => {
-    expect(HEADER).toContain('{seal && <span className="contact-profile-verified"><VerifiedBadge ring unverified={!seal.verified} label={seal.label} /></span>}');
+    expect(HEADER).toContain('const sealMark = seal && <span className="contact-profile-verified"><VerifiedBadge ring unverified={!seal.verified} label={seal.label} /></span>;');
   });
 
   // The owner, 2026-10-24: "os perfis de especialista devem sempre ter o símbolo de verificação

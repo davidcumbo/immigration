@@ -5383,7 +5383,8 @@ const en: Record<string, string> = {
   "sessionChatOpensAt": "The session chat opens at {time}",
   "settingsLegalTitle": "Legal and information",
   // A specialist's seal before the verification is approved (the owner, 2026-10-24).
-  "notVerifiedYet": "Not verified yet"
+  "notVerifiedYet": "Not verified yet",
+  "accompanyThanks": "Thank you for following me!"
 };
 
 export default en;

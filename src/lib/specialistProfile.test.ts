@@ -154,31 +154,27 @@ describe('profileRow — five circles at most, the rest in the "…" menu', () =
       .toEqual(['about', 'reviews', 'menu']);
   });
 
-  // "Mensagem" is the round control under the "…" button, not a circle of the row (the owner,
-  // 2026-10-24), and every visitor gets the reposts in the row.
-  it('a signed-in visitor to a specialist: Acompanhar, Marcar, then services, posts and reposts', () => {
-    const split = profileRow(specialistTabsAll, { actions: 2, isOwner: false, isSpecialist: true, open: 'posts' });
-    expect(split.row).toEqual(['posts', 'reposts', 'services']);
-    expect(split.menu).toEqual(['about', 'journey', 'shorts', 'reviews', 'menu']);
-  });
-
-  it('a visitor with no session (no Acompanhar) gets the reviews as a fourth tab', () => {
+  // A visitor's row (the owner, 2026-10-24): accompanying is the avatar itself and "Mensagem" the
+  // round control under the "…" button, so neither is a circle here; reposts and a specialist's
+  // Shorts always are.
+  it('a visitor to a specialist, signed in or not: Marcar, then services, posts, reposts and Shorts', () => {
     const split = profileRow(specialistTabsAll, { actions: 1, isOwner: false, isSpecialist: true, open: 'posts' });
-    expect(split.row).toEqual(['posts', 'reposts', 'services', 'reviews']);
+    expect(split.row).toEqual(['posts', 'reposts', 'services', 'shorts']);
+    expect(split.menu).toEqual(['about', 'journey', 'reviews', 'menu']);
   });
 
-  it('a member’s profile: their own shows every tab; a visitor sees every tab beside Acompanhar', () => {
+  it('a member’s profile: every tab is a circle, for its owner and for a visitor', () => {
     expect(profileRow(memberTabs, { actions: 0, isOwner: true, isSpecialist: false, open: 'journey' }).row).toEqual([...memberTabs]);
-    expect(profileRow(memberTabs, { actions: 1, isOwner: false, isSpecialist: false, open: 'posts' }))
+    expect(profileRow(memberTabs, { actions: 0, isOwner: false, isSpecialist: false, open: 'posts' }))
       .toEqual({ row: [...memberTabs], menu: [] });
-    expect(profileRow(memberTabs.filter((id) => id !== 'about'), { actions: 1, isOwner: false, isSpecialist: false, open: 'posts' }))
+    expect(profileRow(memberTabs.filter((id) => id !== 'about'), { actions: 0, isOwner: false, isSpecialist: false, open: 'posts' }))
       .toEqual({ row: ['posts', 'reposts', 'journey'], menu: [] });
   });
 
   it('the open tab is always a circle: chosen from the menu, it takes the place of the lowest-priority one', () => {
-    const split = profileRow(specialistTabsAll, { actions: 2, isOwner: false, isSpecialist: true, open: 'reviews' });
-    expect(split.row).toEqual(['posts', 'services', 'reviews']);
-    expect(split.menu).toContain('reposts');
+    const split = profileRow(specialistTabsAll, { actions: 1, isOwner: false, isSpecialist: true, open: 'reviews' });
+    expect(split.row).toEqual(['posts', 'reposts', 'services', 'reviews']);
+    expect(split.menu).toContain('shorts');
     expect(split.menu).not.toContain('reviews');
   });
 

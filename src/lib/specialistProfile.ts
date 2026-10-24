@@ -115,13 +115,13 @@ export const PROFILE_ROW_SIZE = 5;
 /**
  * The order in which tabs earn a circle, by whose profile it is and who is looking: the owner's
  * own profile leads with the journey it opens on; a visitor to a specialist comes for the
- * services; a visitor to a member, for the posts — and the reposts are in the row for every visitor
- * (the owner, 2026-10-24). "Sobre" is a phone's tab only — a computer
+ * services; a visitor to a member, for the posts — and the reposts are in the row for every visitor,
+ * with a specialist's Shorts (the owner, 2026-10-24). "Sobre" is a phone's tab only — a computer
  * shows it beside the page — so the caller leaves it out on a computer.
  */
 const ROW_PRIORITY = {
   ownSpecialist: ['journey', 'posts', 'services', 'shorts', 'reposts', 'reviews', 'menu', 'about'],
-  visitedSpecialist: ['services', 'posts', 'reposts', 'reviews', 'shorts', 'about', 'menu', 'journey'],
+  visitedSpecialist: ['services', 'posts', 'reposts', 'shorts', 'reviews', 'about', 'menu', 'journey'],
   ownMember: ['journey', 'posts', 'about', 'reposts'],
   visitedMember: ['posts', 'reposts', 'about', 'journey'],
 } as const satisfies Record<string, readonly ProfileTabId[]>;

@@ -14,9 +14,9 @@ import { useAccompanyRelationship } from '../hooks/useAccompanyRelationship';
  * and low-consequence, unlike block/mute. While you accompany the person, the person in the button
  * is blue; it returns to its colour when you stop.
  *
- * All state comes from useAccompanyRelationship, which is also what SearchPage's profile
- * result view and the Companheiros/Acompanhando list rows use — one hook, one optimistic
- * update path, no card re-implementing its own follow state.
+ * All state comes from useAccompanyRelationship, which is also what the profile's avatar (its
+ * own Acompanhar, ContactProfileHeader) and the Companheiros/Acompanhando list rows use — one
+ * hook, one optimistic update path, no card re-implementing its own follow state.
  */
 export function AccompanyButton({
   userId,
@@ -25,7 +25,6 @@ export function AccompanyButton({
   surface,
   size = 'default',
   iconOnly = false,
-  appearance = 'pill',
   awaitingList = false,
 }: {
   userId: string;
@@ -41,12 +40,6 @@ export function AccompanyButton({
    * (aria-label) always carries the full "Acompanhar <name>" text regardless of this flag.
    */
   iconOnly?: boolean;
-  /**
-   * `contact`: one of the profile header's round glass buttons (ContactProfileAction's circle,
-   * the owner's iOS 26 reference) — the symbol alone, the words as its accessible name and
-   * tooltip. Same state, same handler; only the drawing changes.
-   */
-  appearance?: 'pill' | 'contact';
   /** The list around this button is still answering its status — see useAccompanyRelationship. */
   awaitingList?: boolean;
 }) {
@@ -70,27 +63,6 @@ export function AccompanyButton({
       addToast(t('recSaveFailed') || 'Não foi possível guardar', 'error');
     }
   };
-
-  if (appearance === 'contact') {
-    return (
-      <div className="contact-profile-action-wrap relative">
-        <button
-          type="button"
-          onClick={toggle}
-          disabled={rel.busy}
-          aria-pressed={rel.isAccompanying}
-          aria-label={rel.isAccompanying ? stopLabel : accompanyLabel}
-          title={stateLabel}
-          className={cn('contact-profile-action ui-liquid', rel.isAccompanying && 'contact-profile-action--on')}
-        >
-          <span className="contact-profile-action-icon" aria-hidden="true">
-            {rel.busy ? <Loader2 className="animate-spin" /> : rel.isAccompanying ? <UserCheck /> : <UserPlus />}
-          </span>
-          <span className="contact-profile-action-label">{stateLabel}</span>
-        </button>
-      </div>
-    );
-  }
 
   const iconSize = size === 'sm' ? 12 : 14;
   return (
