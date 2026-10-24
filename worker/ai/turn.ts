@@ -95,6 +95,12 @@ const SETTLE_WAIT_MS = 5_000;
 /** A provider that sends nothing for this long in the middle of an answer has stalled: the turn ends as interrupted. */
 export const UPSTREAM_IDLE_MS = 20_000;
 /**
+ * A browser that has not taken a byte for this long is gone, even if its connection was never
+ * closed (a phone that changed networks leaves it half-open): its own stall timer gave up at 20 s.
+ * Without this, a write would wait forever — and the turn, renewing its lock, with it.
+ */
+export const CLIENT_STALL_MS = 30_000;
+/**
  * The most one answer may produce, hidden reasoning included. At 1536 the reasoning model spent
  * the whole budget thinking on half the turns and the visible answer was cut mid-sentence (or
  * never started); the journey model reasons briefly, and this leaves room for a long answer.
@@ -609,11 +615,12 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
     const write = async (chunk: string) => {
       if (clientGone) return;
       lastWrite = Date.now();
-      try {
-        await writer.write(encoder.encode(chunk));
-      } catch {
-        stopUpstream();
-      }
+      const stall = wait(CLIENT_STALL_MS);
+      // Never rejects: a write the browser refused, or one it never took, both mean it is gone.
+      const taken = writer.write(encoder.encode(chunk)).then(() => true, () => false);
+      const delivered = await Promise.race([taken, stall.done.then(() => false)]);
+      stall.clear();
+      if (!delivered) stopUpstream();
     };
     const send = (event: Record<string, unknown>) => write(`data: ${JSON.stringify(event)}\n\n`);
     const keepAlive = async () => {
@@ -734,7 +741,10 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
       clearInterval(heartbeat);
       lock.stop();
       try {
-        await writer.close();
+        // A browser that went away (or stopped taking bytes) gets the stream aborted, NOT awaited:
+        // an abort waits for the write in flight, which a browser that stopped reading never takes.
+        if (clientGone) void writer.abort().catch(() => {});
+        else await writer.close();
       } catch {
         // The browser already went away.
       }

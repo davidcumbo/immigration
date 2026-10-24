@@ -3,6 +3,7 @@ import { AiAssistant, AI_USER_HEADER } from './assistant';
 import { sqliteState } from './testSupport';
 import {
   ANSWER_START_DEADLINE_MS,
+  CLIENT_STALL_MS,
   UPSTREAM_IDLE_MS,
   discoveryPlan,
   interviewPlan,
@@ -596,14 +597,27 @@ describe('runAssistantTurn — the browser always hears from the server, and not
     let answer: (call: TurnModelCall) => void = () => {};
     const h = harness({ text: { callModel: vi.fn(() => new Promise<TurnModelCall>((resolve) => { answer = resolve; })) } });
     const reader = (await h.runDiscovery()).body!.getReader();
-    await reader.read(); // start
+    // A live browser: it reads all along, the keep-alives included.
+    const reading = (async () => { for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) { /* the turn */ } })();
     // Well past the lock's own lifetime: only the renewals keep it.
     await vi.advanceTimersByTimeAsync(45_000);
     expect((await h.runDiscovery('Outra pergunta')).status).toBe(409);
     answer({ upstream: okAnswer(), stage: 'primary:journey', modelId: GLM });
-    for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) { /* the answer */ }
+    await reading;
     await h.settle();
     expect((await h.runDiscovery('Agora sim', { ...h.discovery, callModel: okModel() })).status).toBe(200);
+  });
+
+  it('lets go of a browser that stopped reading without closing (a half-open connection): nothing stored, lock and turn freed', async () => {
+    vi.useFakeTimers();
+    const h = harness();
+    const reader = (await h.runDiscovery()).body!.getReader();
+    await reader.read(); // start — and this browser never takes another byte
+    await vi.advanceTimersByTimeAsync(CLIENT_STALL_MS + 5_000);
+    await h.settle();
+    expect((await h.conversation()).messages).toHaveLength(1);
+    // The turn did not hang renewing its lock: the member's next message runs at once.
+    expect((await h.runDiscovery('De novo', { ...h.discovery, callModel: okModel() })).status).toBe(200);
   });
 
   it('ends an answer whose provider went silent mid-way as interrupted — the server decides, the browser is told', async () => {
