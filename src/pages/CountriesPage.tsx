@@ -3,13 +3,14 @@ import React, { useState } from 'react';
 import { 
   Globe, Search, ChevronDown, Heart, ArrowRight, Star, Users, Sun, 
   DollarSign, TrendingUp, Briefcase, Home, Shield, Activity, Smile, 
-  AlertTriangle, FileText, X, ChevronUp, Info, Filter
+  AlertTriangle, FileText, X, ChevronUp, ChevronRight, Info, Filter
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useParams, Link } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { cn } from '../lib/utils';
 import { PageHeader } from '../components/ui/PageHeader';
+import '../components/ui/listRows.css';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
 
 export interface CountryDetails {
@@ -278,36 +279,32 @@ export function CountriesPage() {
   const costs = ['Baixo', 'Médio', 'Alto', 'Extremo'];
 
   return (
+    // One column of lists like a phone's settings (the owner, 2026-10-24): the filters, the
+    // numbers, then every destination as a row that opens its details.
     <div className="ui-page min-h-screen bg-background text-foreground">
-      <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        {/* Header */}
+      <div className="relative z-10 mx-auto max-w-2xl px-1 pb-32 sm:px-4">
         <PageHeader
           backTo="/"
-          icon={<Globe className="text-accent shrink-0" size={28} />}
           title={t('destinationCountries')}
           right={
             <button
+              type="button"
               onClick={() => setSortByPopularity(!sortByPopularity)}
-              className={cn(
-                "px-6 py-4 rounded-sm text-sm font-semibold border transition-all flex items-center gap-3",
-                sortByPopularity
-                 ? "bg-cta border-cta text-cta-foreground"
-                 : "bg-surface border-border text-muted-foreground hover:bg-foreground/5"
-              )}
+              aria-pressed={sortByPopularity}
+              aria-label={t('popularFirst')}
+              title={t('popularFirst')}
+              className={cn('ui-control', sortByPopularity && 'ui-control--primary')}
             >
-              <TrendingUp size={16} />
-              {t('popularFirst')}
+              <TrendingUp size={18} />
             </button>
           }
         />
-        <p className="text-sm font-semibold text-muted-foreground mb-6">{t('exploreDestinations')}</p>
-
+        <div className="ui-list-page">
         <PageFilterBar
           label={t('filters') || 'Filtrar por:'}
           searchValue={searchQuery}
           onSearchChange={setSearchQuery}
           searchPlaceholder={t('searchCountries') || 'Procurar país...'}
-          className="mb-6"
         >
           <select value={selectedContinent} onChange={(e) => setSelectedContinent(e.target.value)} className={filterSelectClassName}>
             <option value="all">{t('allContinents') || 'Todos os Continentes'}</option>
@@ -318,90 +315,35 @@ export function CountriesPage() {
             {costs.map(c => <option key={c} value={c}>{translateValue(c)}</option>)}
           </select>
         </PageFilterBar>
-      </div>
 
-      {/* Stats Grid */}
-      <div className="relative z-20 mx-auto mb-20 grid max-w-7xl grid-cols-2 gap-4 px-4 sm:px-6 md:grid-cols-4 lg:px-8">
-        {STATS.map((stat, index) => (
-          <motion.div
-            key={stat.label}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: index * 0.1 }}
-            className="bg-surface border border-border rounded-sm p-8 hover:border-accent/30 transition-all group"
-          >
-            <div className={`text-3xl font-semibold mb-1 group-hover:scale-105 transition-transform ${stat.color === 'text-blue-500' ? 'text-accent' : stat.color}`}>{stat.value}</div>
-            <div className="text-muted-foreground text-sm font-semibold">{t(stat.label)}</div>
-          </motion.div>
-        ))}
-      </div>
-
-      <div className="mx-auto max-w-7xl space-y-10 px-4 pb-32 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between mb-2 px-4">
-          <div className="flex items-center gap-2">
-            <div className="w-2 h-2 bg-accent rounded-full animate-pulse" />
-            <span className="text-muted-foreground text-sm font-semibold opacity-90">{filteredCountries.length} {t('countriesFound')}</span>
+        <section>
+          <h2 className="ui-list-heading">{t('hubStatistics')}</h2>
+          <div className="ui-card">
+            {STATS.map((stat, index) => (
+              <div key={index} className="ui-list-row">
+                <span className="ui-list-main ui-list-title">{t(stat.label)}</span>
+                <span className="ui-list-value">{stat.value}</span>
+              </div>
+            ))}
           </div>
-        </div>
+        </section>
 
-        {/* Country Cards Grid */}
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-        {filteredCountries.map((country, index) => (
-          <motion.div
-            layout
-            key={country.id}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: index * 0.05 }}
-            className="group bg-surface rounded-sm border border-border overflow-hidden hover:border-accent/30 transition-all duration-300 flex flex-col"
-          >
-            <div 
-              className="p-6 cursor-pointer flex flex-col gap-6 flex-grow"
-              onClick={() => setExpandedCountry(country.id)}
-            >
-              <div className="flex items-center gap-4">
-                <div className="w-16 h-16 rounded-sm bg-surface border border-border flex items-center justify-center text-2xl group-hover:scale-105 transition-transform duration-500 shrink-0 font-semibold text-foreground">
-                  {country.code}
-                </div>
-                
-                <div className="flex-1 min-w-0">
-                  <h3 className="text-sm font-semibold text-foreground group-hover:text-accent transition-colors truncate">
-                    {translateCountryName(country.name)}
-                  </h3>
-                  <p className="text-sm font-semibold text-muted-foreground truncate">{country.capital}</p>
-                </div>
-
-                <div className="w-10 h-10 rounded-sm flex items-center justify-center transition-all bg-surface border border-border hover:bg-surface-2 text-muted-foreground shrink-0">
-                  <ChevronDown size={20} />
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                <div className="flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-border rounded-sm">
-                  <Globe size={12} className="text-accent" />
-                  <span className="text-xs font-semibold text-muted-foreground">{translateValue(country.continent)}</span>
-                </div>
-                <div className="flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-border rounded-sm">
-                  <DollarSign size={12} className="text-accent" />
-                  <span className="text-xs font-semibold text-muted-foreground">{translateValue(country.cost)}</span>
-                </div>
-                <div className="flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-border rounded-sm">
-                  <TrendingUp size={12} className="text-accent" />
-                  <span className="text-xs font-semibold text-muted-foreground">{country.successRate}</span>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between pt-4 border-t border-border mt-auto">
-                <div className="flex gap-0.5">
-                  {[...Array(5)].map((_, i) => (
-                    <Star key={i} size={12} className={cn("fill-current", i < Math.floor(parseFloat(country.popularity)/2) ? "text-accent" : "text-slate-800")} />
-                  ))}
-                </div>
-                <span className="text-xs font-semibold text-muted-foreground">{t('popularity')}</span>
-              </div>
-            </div>
-          </motion.div>
-        ))}
+        <section>
+          <h2 className="ui-list-heading">{filteredCountries.length} {t('countriesFound')}</h2>
+          <div className="ui-card">
+            {filteredCountries.map((country) => (
+              <button key={country.id} type="button" className="ui-list-row" onClick={() => setExpandedCountry(country.id)}>
+                <span className="my-group-flag text-sm font-bold" aria-hidden="true">{country.code}</span>
+                <span className="ui-list-main">
+                  <span className="ui-list-title">{translateCountryName(country.name)}</span>
+                  <span className="ui-list-desc">{country.capital} — {translateValue(country.continent)}</span>
+                  <span className="ui-list-desc">{translateValue(country.cost)} — {country.successRate}</span>
+                </span>
+                <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+        </section>
         </div>
 
         {/* Details Modal */}

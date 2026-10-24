@@ -30,13 +30,13 @@ describe('parseJourneyTab', () => {
 describe('the journey page and its tabs', () => {
   const PAGE = readSource('src/pages/MyJourneyPage.tsx');
 
-  it('draws one tab in the strip, and one view below it, for every tab in the list', () => {
-    const strip = PAGE.slice(PAGE.indexOf('<UiTabStrip'), PAGE.indexOf('/>', PAGE.indexOf('<UiTabStrip')));
+  it('lists every other tab once among the panel\'s tools, and draws one view for every tab', () => {
+    const tools = PAGE.slice(PAGE.indexOf('const journeyTools'), PAGE.indexOf('];', PAGE.indexOf('const journeyTools')));
     for (const tab of JOURNEY_TABS) {
-      expect(strip, `${tab} in the strip`).toContain(`id: '${tab}'`);
+      if (tab !== DEFAULT_JOURNEY_TAB) expect(tools, `${tab} among the tools`).toContain(`id: '${tab}'`);
       expect(PAGE, `${tab} view`).toContain(`activeTab === '${tab}'`);
     }
-    expect(strip.match(/id: '/g)).toHaveLength(JOURNEY_TABS.length);
+    expect(tools.match(/id: '/g)).toHaveLength(JOURNEY_TABS.length - 1);
   });
 
   it('reads the tab from the address through the shared list, not a copy of it', () => {

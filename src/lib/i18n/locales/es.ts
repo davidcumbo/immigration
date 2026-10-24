@@ -5459,7 +5459,13 @@ const es: Record<string, string> = {
   "reviewsErrOwnProfile": "No puedes opinar sobre tu propio perfil.",
   "reviewsErrSessionPending": "Podrás opinar a partir del {date}, cuando empiece tu sesión.",
   "reviewsErrBookingRequired": "Solo quien tuvo una sesión confirmada puede opinar.",
-  "reviewsErrGeneric": "No se pudo completar. Inténtalo de nuevo."
+  "reviewsErrGeneric": "No se pudo completar. Inténtalo de nuevo.",
+  // The specialist panel (the owner, 2026-10-24).
+  "hubPanelTitle": "Tu panel",
+  "hubStatistics": "Estadísticas",
+  "hubYourTools": "Tus herramientas",
+  "settingsGroupAccount": "Tu cuenta",
+  "settingsGroupUse": "Cómo usas HIMMIH"
 };
 
 export default es;

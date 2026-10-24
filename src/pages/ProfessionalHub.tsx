@@ -1,19 +1,14 @@
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import {
-  LayoutDashboard, Users, Calendar, CalendarClock, Package, MessageSquare, Image as ImageIcon,
-  Wallet, BarChart2, Building2, ExternalLink, Pencil,
-  MapPin, Loader2,
-} from 'lucide-react';
-import { cn } from '../lib/utils';
-import { VerifiedBadge } from '../components/VerifiedBadge';
+import { Loader2, Settings } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import {
-  HUB_SECTIONS, isHubSection, useHubBusinessProfile,
+  isHubSection, useHubBusinessProfile,
   type HubSection, type HubBusinessProfile,
 } from '../lib/professionalHub';
-import { StatusBadge } from '../components/hub/HubPrimitives';
+import { HUB_SECTION_META } from '../components/hub/hubSections';
 import { PageHeader } from '../components/ui/PageHeader';
+import '../components/ui/listRows.css';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 
 // Sections are code-split: opening the Hub loads Overview, not Analytics,
@@ -35,19 +30,6 @@ const MyPageSection = lazy(() => import('../components/hub/MyPageSection'));
 // '../../pages/ProfessionalHub'` and Dashboard's import keep working unchanged.
 export type { HubBusinessProfile };
 export { useHubBusinessProfile };
-
-const SECTION_META: Record<HubSection, { icon: React.ComponentType<{ size?: number; className?: string }>; labelKey: string; fallback: string }> = {
-  overview: { icon: LayoutDashboard, labelKey: 'hubNavOverview', fallback: 'Visão geral' },
-  clients: { icon: Users, labelKey: 'hubNavClients', fallback: 'Clientes' },
-  schedule: { icon: Calendar, labelKey: 'hubNavSchedule', fallback: 'Agenda' },
-  availability: { icon: CalendarClock, labelKey: 'hubNavAvailability', fallback: 'Horário' },
-  services: { icon: Package, labelKey: 'hubNavServices', fallback: 'Serviços' },
-  messages: { icon: MessageSquare, labelKey: 'hubNavMessages', fallback: 'Mensagens' },
-  content: { icon: ImageIcon, labelKey: 'hubNavContent', fallback: 'Conteúdo' },
-  finance: { icon: Wallet, labelKey: 'hubNavFinance', fallback: 'Finanças' },
-  analytics: { icon: BarChart2, labelKey: 'hubNavAnalytics', fallback: 'Análises' },
-  mypage: { icon: Building2, labelKey: 'hubNavMyPage', fallback: 'A minha página' },
-};
 
 const LEGACY_SUBTABS: Record<string, HubSection> = {
   services: 'services',
@@ -120,147 +102,71 @@ export function ProfessionalHub({ business }: { business: HubBusinessProfile }) 
   };
 
   const displayName = business.name || business.business_name || (t('business') || 'Negócio');
-  const category = useMemo(() => {
-    const list = business.categories;
-    if (!Array.isArray(list) || list.length === 0) return null;
-    return list.slice(0, 2).join(' · ');
-  }, [business.categories]);
 
   // The page is the person's profile (one person, one profile — the owner, 2026-10-22): it is
   // seen there, and its professional facts are edited in the profile editor's own group.
   const publicHref = '/profile';
   const editHref = '/profile/edit?section=specialist';
 
+  const meta = HUB_SECTION_META[section];
+  const onPanel = section === 'overview';
+
   return (
     // overflow-x-hidden is the backstop: no section may ever scroll the page
     // sideways on a 320px phone, whatever a long client name or price does.
+    // One column like a phone's settings: the panel lists the statistics and the tools, and each
+    // tool opens as its own screen whose bar goes back to the panel (the owner, 2026-10-24:
+    // "organize o painel … assim como do Instagram").
     <div className="ui-page min-h-screen bg-background text-foreground overflow-x-hidden">
-      <div className="max-w-7xl mx-auto px-3 sm:px-4 pb-16">
-        <PageHeader backTo="/" title={displayName} />
-        {/* One identity for the workspace. No second "Dashboard" heading below. */}
-        <header className="pt-4 pb-4 border-b border-border">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-11 h-11 rounded-sm border border-border bg-surface overflow-hidden shrink-0">
-                {business.logo_url ? (
-                  <img
-                    src={business.logo_url}
-                    alt=""
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-                    <Building2 size={20} />
-                  </div>
-                )}
-              </div>
-              <div className="min-w-0">
-                <h1 className="text-base font-semibold text-foreground truncate">{displayName}</h1>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1">
-                  {category && (
-                    <span className="text-xs font-bold text-muted-foreground truncate">{category}</span>
-                  )}
-                  {business.address && (
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-muted-foreground truncate">
-                      <MapPin size={11} className="shrink-0" />
-                      {business.address}
-                    </span>
-                  )}
-                  <StatusBadge
-                    tone={business.is_verified ? 'accent' : 'neutral'}
-                    icon={business.is_verified ? <VerifiedBadge size={13} /> : undefined}
-                    label={
-                      business.is_verified
-                        ? t('hubVerified') || 'Verificado'
-                        : t('verifyStatusUnverified') || 'Não verificada'
-                    }
-                  />
-                  {business.status && business.status !== 'active' && (
-                    <StatusBadge label={t('hubPageNotPublic') || 'Página não publicada'} />
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => navigate(publicHref)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-sm border border-border bg-surface text-foreground text-xs font-semibold hover:bg-surface-2 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              >
-                <ExternalLink size={14} />
-                {t('hubViewPublicPage') || 'Ver página pública'}
-              </button>
+      <div className="hub-shell mx-auto px-1 sm:px-4 pb-16">
+        {onPanel ? (
+          <PageHeader
+            backTo="/"
+            title={t('hubPanelTitle') || 'O teu painel'}
+            right={(
               <button
                 type="button"
                 onClick={() => navigate(editHref)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-sm border border-border bg-surface text-foreground text-xs font-semibold hover:bg-surface-2 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                aria-label={t('editProfile') || 'Editar perfil'}
+                className="ui-control"
               >
-                <Pencil size={14} />
-                {t('editProfile') || 'Editar perfil'}
+                <Settings size={20} />
               </button>
-            </div>
-          </div>
-        </header>
+            )}
+          />
+        ) : (
+          <PageHeader onBack={() => goToSection('overview')} title={t(meta.labelKey) || meta.fallback} />
+        )}
 
-        <div className="lg:grid lg:grid-cols-12 lg:gap-6">
-          {/* Horizontal rail under lg, sidebar from lg up. */}
-          <nav
-            aria-label={t('hubNavLabel') || 'Secções do Hub Profissional'}
-            className="lg:col-span-3 xl:col-span-2 py-3 lg:py-4"
-          >
-            <ul className="flex lg:flex-col gap-1 overflow-x-auto scrollbar-hide lg:overflow-visible -mx-1 px-1 lg:mx-0 lg:px-0">
-              {HUB_SECTIONS.map((id) => {
-                const meta = SECTION_META[id];
-                const Icon = meta.icon;
-                const isActive = section === id;
-                return (
-                  <li key={id} className="shrink-0 lg:shrink">
-                    <button
-                      type="button"
-                      onClick={() => goToSection(id)}
-                      aria-current={isActive ? 'page' : undefined}
-                      className={cn(
-                        'w-full flex items-center gap-2 px-3 py-2 rounded-sm border text-xs font-semibold whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
-                        isActive
-                          ? 'bg-accent/10 border-accent/20 text-accent'
-                          : 'bg-transparent border-transparent text-muted-foreground hover:bg-surface-2 hover:text-foreground',
-                      )}
-                    >
-                      <Icon size={15} className="shrink-0" />
-                      {t(meta.labelKey) || meta.fallback}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
-
-          <main className="lg:col-span-9 xl:col-span-10 py-3 lg:py-4 min-w-0">
-            <ConfirmDialog
-              open={pendingSection !== null}
-              title={t('availabilityLeaveTitle')}
-              message={t('availabilityLeaveMessage')}
-              confirmLabel={t('availabilityLeaveConfirm')}
-              onConfirm={leaveUnsavedSection}
-              onCancel={() => setPendingSection(null)}
-            />
-            <Suspense fallback={<SectionFallback />}>
-              {section === 'overview' && (
-                <OverviewSection business={business} onNavigate={goToSection} />
-              )}
-              {section === 'clients' && <ClientsSection />}
-              {section === 'schedule' && <ScheduleSection />}
-              {section === 'availability' && <AvailabilitySection onDirtyChange={setSectionUnsaved} />}
-              {section === 'services' && <ServicesSection />}
-              {section === 'messages' && <MessagesSection />}
-              {section === 'content' && <ContentSection />}
-              {section === 'finance' && <FinanceSection />}
-              {section === 'analytics' && <AnalyticsSection />}
-              {section === 'mypage' && <MyPageSection business={business} />}
-            </Suspense>
-          </main>
-        </div>
+        <ConfirmDialog
+          open={pendingSection !== null}
+          title={t('availabilityLeaveTitle')}
+          message={t('availabilityLeaveMessage')}
+          confirmLabel={t('availabilityLeaveConfirm')}
+          onConfirm={leaveUnsavedSection}
+          onCancel={() => setPendingSection(null)}
+        />
+        <main className="pt-3 min-w-0">
+          <Suspense fallback={<SectionFallback />}>
+            {onPanel && (
+              <OverviewSection
+                business={business}
+                displayName={displayName}
+                publicHref={publicHref}
+                onNavigate={goToSection}
+              />
+            )}
+            {section === 'clients' && <ClientsSection />}
+            {section === 'schedule' && <ScheduleSection />}
+            {section === 'availability' && <AvailabilitySection onDirtyChange={setSectionUnsaved} />}
+            {section === 'services' && <ServicesSection />}
+            {section === 'messages' && <MessagesSection />}
+            {section === 'content' && <ContentSection />}
+            {section === 'finance' && <FinanceSection />}
+            {section === 'analytics' && <AnalyticsSection />}
+            {section === 'mypage' && <MyPageSection business={business} />}
+          </Suspense>
+        </main>
       </div>
     </div>
   );

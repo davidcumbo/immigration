@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Skeleton } from '../components/ui/Skeleton';
+import '../components/ui/listRows.css';
 import { PageHeader } from '../components/ui/PageHeader';
 import { FilterDialog } from '../components/ui/PageFilters';
 import { useAuth } from '../lib/AuthContext';
@@ -207,10 +208,9 @@ export function NotificationsPage() {
 
   return (
     <main className="ui-page min-h-screen bg-background pb-24 md:pb-12">
-      <div className="mx-auto w-full max-w-3xl">
+      <div className="mx-auto w-full max-w-2xl">
         <PageHeader
           onBack={() => navigate(-1)}
-          icon={<Bell className="shrink-0 text-accent" size={28} />}
           title={t('notifications')}
           className="mx-4 sm:mx-6"
           suppressMobileRightContainer
@@ -226,10 +226,11 @@ export function NotificationsPage() {
           <div className="mx-auto mb-5 grid size-16 place-items-center rounded-full bg-surface-2 text-muted-foreground"><Bell size={30} /></div>
           <h2 className="mb-2 text-lg font-bold text-foreground">{filter === 'unread' ? labels.emptyFiltered : (t('noNotifications') || 'Sem notificações')}</h2>
           <p className="mx-auto max-w-sm text-sm text-muted-foreground">{t('noNotificationsDesc')}</p>
-        </div> : <div className="px-4 sm:px-6">
-          {(['today', 'recent', 'older'] as Period[]).map(period => grouped[period].length > 0 && <section key={period} className="pt-7" aria-labelledby={`notifications-${period}`}>
-            <h2 id={`notifications-${period}`} className="mb-2 text-lg font-bold text-foreground">{labels[period]}</h2>
-            <div className="divide-y divide-border/70"><AnimatePresence initial={false} mode="popLayout">
+        </div> : <div className="px-1 sm:px-4">
+          {/* Each period one list, like the platform's other lists (the owner, 2026-10-24). */}
+          {(['today', 'recent', 'older'] as Period[]).map(period => grouped[period].length > 0 && <section key={period} className="pt-5" aria-labelledby={`notifications-${period}`}>
+            <h2 id={`notifications-${period}`} className="ui-list-heading">{labels[period]}</h2>
+            <div className="ui-card divide-y divide-border"><AnimatePresence initial={false} mode="popLayout">
               {grouped[period].map(item => <NotificationRow key={item.id} notification={item} locale={locale} removeLabel={labels.remove} onOpen={() => item.link_path && navigate(item.link_path)} onDelete={() => void deleteNotification(item.id)} />)}
             </AnimatePresence></div>
           </section>)}
@@ -276,13 +277,13 @@ function NotificationRow({ notification, locale, removeLabel, onOpen, onDelete }
   const type = typeof notification.type === 'string' ? notification.type : '';
   const Icon = type.includes('document') ? FileText : type.includes('reminder') ? Clock : type.includes('rejected') ? AlertCircle : type.includes('cancelled') || type.includes('expired') ? CalendarX : type === 'scheduling_setup' ? CalendarClock : type.includes('confirmed') || type.includes('approved') ? CheckCircle : type.includes('booking') || type.includes('appointment') ? CalendarCheck : type.includes('companion') ? UserPlus : Bell;
   const time = formatNotificationTime(notification.created_at, locale);
-  return <motion.article layout exit={{ opacity: 0, x: 20 }} className={cn('group relative flex min-h-24 gap-3 py-4 sm:gap-4', notification.link_path && 'cursor-pointer')} onClick={onOpen}>
+  return <motion.article layout exit={{ opacity: 0, x: 20 }} className={cn('group relative flex min-h-24 gap-3 px-4 py-4 sm:gap-4', notification.link_path && 'cursor-pointer')} onClick={onOpen}>
     {/* The delete button sits under the avatar (the owner, 2026-10-24). */}
     <div className="flex shrink-0 flex-col items-center gap-1">
-      <div className={cn('relative grid size-12 place-items-center rounded-full border border-border bg-surface-2 text-foreground sm:size-14', !notification.is_read && 'border-accent/50')}><Icon size={24} strokeWidth={1.8} />{!notification.is_read && <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full border-2 border-background bg-accent" />}</div>
+      <div className="relative grid size-12 place-items-center rounded-full bg-surface-2 text-foreground sm:size-14"><Icon size={24} strokeWidth={1.8} />{!notification.is_read && <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full border-2 border-background bg-accent" />}</div>
       <button type="button" aria-label={removeLabel} onClick={event => { event.stopPropagation(); onDelete(); }} className="grid size-9 place-items-center rounded-full text-muted-foreground opacity-70 transition-all hover:bg-surface-2 hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"><Trash2 size={17} /></button>
     </div>
     <div className={cn('min-w-0 flex-1 self-center', notification.link_path && 'pr-7 sm:pr-0')}><p className="mb-1 text-[15px] leading-snug text-foreground sm:text-base">{notification.title && <strong className="font-bold">{notification.title}. </strong>}<span className="text-muted-foreground">{notification.content || ''}</span></p>{time && <time className="text-sm font-medium text-muted-foreground" dateTime={notification.created_at}>{time}</time>}</div>
-    {notification.link_path && <ChevronRight size={18} className="absolute right-0 top-1/2 -translate-y-1/2 text-muted-foreground sm:hidden" />}
+    {notification.link_path && <ChevronRight size={18} className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground sm:hidden" />}
   </motion.article>;
 }

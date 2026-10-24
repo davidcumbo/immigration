@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import {
-  BarChart3, Calendar, CalendarCheck, CheckCircle2, Coins,
-  QrCode, Shield, UserRoundCheck, Users,
+import { Calendar, CalendarCheck, CheckCircle2, Coins,
+  QrCode, Shield, Users,
 } from 'lucide-react';
 import {
   Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -14,6 +13,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { queryKeys } from '../lib/queryKeys';
 import { PageHeader } from '../components/ui/PageHeader';
+import '../components/ui/listRows.css';
 import { Badge, EmptyState, SectionCard } from '../components/community/CommunityShared';
 import { CommunityHelpMemberSection } from '../components/community/CommunityHelpMemberSection';
 import { Skeleton } from '../components/ui/Skeleton';
@@ -215,77 +215,64 @@ export function InPersonCommunityPage() {
   ];
 
   return (
-    <div className="mx-auto min-h-screen max-w-5xl bg-background px-4 pb-24 text-foreground sm:px-6 lg:px-8">
-      <PageHeader
-        onBack={() => navigate(-1)}
-        icon={<Users size={28} className="text-accent shrink-0" />}
-        title={t('inPersonCommunity')}
-      />
-      <p className="text-sm font-semibold text-muted-foreground mb-6">{t('communityPresenceSummary')}</p>
+    // One column of lists like a phone's settings (the owner, 2026-10-24): who you are, your
+    // communities, the numbers, the chart, your member facts, then the history.
+    <div className="mx-auto min-h-screen max-w-2xl bg-background px-1 pb-24 text-foreground sm:px-4">
+      <PageHeader onBack={() => navigate(-1)} title={t('inPersonCommunity')} />
 
-      <nav className="mb-6 overflow-hidden rounded-sm border border-border bg-surface" aria-label={t('communityList')}>
-        <div className="border-b border-border px-4 py-3 sm:px-5">
-          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{t('communityList')}</p>
-        </div>
-        <div className="flex overflow-x-auto scrollbar-hide">
-          {communities.map((community) => {
-            const eventCount = registrations.filter((item) => item.event?.countries?.name === community).length;
-            const active = community === activeCommunity;
-            return (
-              <button
-                key={community}
-                type="button"
-                onClick={() => setSelectedCommunity(community)}
-                className={`relative shrink-0 px-5 py-4 text-left transition-colors sm:min-w-44 ${active ? 'bg-surface-2 text-foreground' : 'text-muted-foreground hover:bg-surface-2/60 hover:text-foreground'}`}
-              >
-                <span className="block text-xs font-black uppercase tracking-[0.12em]">{community}</span>
-                <span className="mt-1 block text-[10px] font-semibold">{eventCount} {t('events').toLowerCase()}</span>
-                {active && <span className="absolute inset-x-0 bottom-0 h-1 bg-accent" />}
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      <div className="ui-list-page">
+        <section className="ui-card">
+          <div className="ui-list-row">
+            <Users className="ui-list-icon ui-list-icon--accent" aria-hidden="true" />
+            <span className="ui-list-main">
+              <span className="ui-list-title settings-name">{profile.full_name}</span>
+              <span className="ui-list-desc">{role} — {activeCommunity}</span>
+            </span>
+            <span className="ui-list-badge">{t('cmStatusActive')}</span>
+          </div>
+        </section>
 
-      <section className="mb-6 overflow-hidden rounded-sm border border-border bg-surface">
-        <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6 border-b border-border">
-          <div className="flex items-center gap-4 min-w-0">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-sm border border-accent/20 bg-accent/10">
-            <Users size={22} className="text-accent" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-accent">{t('community')} · {activeCommunity}</p>
-            <h1 className="mt-1 truncate text-base font-bold text-foreground">{profile.full_name}</h1>
-            <p className="mt-1 text-xs font-semibold text-muted-foreground">{role}</p>
-          </div>
-          </div>
-          <div className="flex items-center gap-2 text-xs font-bold text-muted-foreground">
-            <span className="h-2 w-2 rounded-full bg-accent" />
-            {t('cmStatusActive')}
-          </div>
-        </div>
-        <div className="grid grid-cols-2 divide-x divide-y divide-border lg:grid-cols-4 lg:divide-y-0">
-          {overview.map(({ label, value, icon: Icon }) => (
-            <div key={label} className="px-4 py-5 sm:px-6">
-              <div className="flex items-center gap-2 text-xs font-bold text-muted-foreground">
-                <Icon size={15} className="text-accent" /> {label}
+        {communities.length > 1 && (
+          <section>
+            <h2 className="ui-list-heading">{t('communityList')}</h2>
+            <nav className="ui-card" aria-label={t('communityList')}>
+              {communities.map((community) => {
+                const eventCount = registrations.filter((item) => item.event?.countries?.name === community).length;
+                const active = community === activeCommunity;
+                return (
+                  <button key={community} type="button" className="ui-list-row" aria-pressed={active} onClick={() => setSelectedCommunity(community)}>
+                    <span className="ui-list-main">
+                      <span className="ui-list-title">{community}</span>
+                      <span className="ui-list-desc">{eventCount} {t('events').toLowerCase()}</span>
+                    </span>
+                    {active && <CheckCircle2 className="ui-list-icon ui-list-icon--accent" aria-hidden="true" />}
+                  </button>
+                );
+              })}
+            </nav>
+          </section>
+        )}
+
+        <section>
+          <h2 className="ui-list-heading">{t('hubStatistics')}</h2>
+          <div className="ui-card">
+            {overview.map(({ label, value, icon: Icon }, index) => (
+              <div key={index} className="ui-list-row">
+                <Icon className="ui-list-icon" aria-hidden="true" />
+                <span className="ui-list-main ui-list-title">{label}</span>
+                <span className="ui-list-value">{value}</span>
               </div>
-              <p className="mt-2 text-2xl font-black text-foreground">{value}</p>
-            </div>
-          ))}
-        </div>
-      </section>
+            ))}
+          </div>
+        </section>
 
-      <div className="mb-6 grid gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(280px,0.85fr)]">
-        <section className="min-w-0 rounded-sm border border-border bg-surface">
-          <header className="flex flex-col gap-2 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-            <div className="flex items-center gap-2">
-              <BarChart3 size={17} className="text-accent" />
-              <h2 className="text-sm font-bold text-foreground">{t('communityParticipationChart')}</h2>
-            </div>
-            <span className="text-[11px] font-bold text-muted-foreground">{t('lastSixMonths')}</span>
-          </header>
-          <div className="h-[310px] w-full px-1 pb-4 pt-6 sm:px-4">
+        <section>
+          <div className="ui-list-heading-row">
+            <h2 className="ui-list-heading">{t('communityParticipationChart')}</h2>
+            <span className="ui-list-desc" style={{ margin: '0 4px 10px' }}>{t('lastSixMonths')}</span>
+          </div>
+          <div className="ui-card">
+          <div className="h-[280px] w-full px-1 pb-4 pt-6 sm:px-4">
             <ResponsiveContainer width="100%" height="100%" minWidth={0}>
               <BarChart data={chartData} barGap={3} margin={{ top: 4, right: 8, left: -18, bottom: 0 }}>
                 <CartesianGrid vertical={false} stroke="rgba(129,131,132,0.18)" strokeDasharray="3 3" />
@@ -304,25 +291,22 @@ export function InPersonCommunityPage() {
               </BarChart>
             </ResponsiveContainer>
           </div>
+          </div>
         </section>
 
-        <section className="rounded-sm border border-border bg-surface">
-          <header className="flex items-center gap-2 border-b border-border p-4 sm:p-5">
-            <UserRoundCheck size={17} className="text-accent" />
-            <h2 className="text-sm font-bold text-foreground">{t('communityMemberSummary')}</h2>
-          </header>
-          <dl className="divide-y divide-border px-4 sm:px-5">
-            {memberDetails.map((item) => (
-              <div key={item.label} className="flex items-start justify-between gap-4 py-3.5">
-                <dt className="text-xs font-semibold text-muted-foreground">{item.label}</dt>
-                <dd className="max-w-[55%] text-right text-xs font-bold text-foreground">{item.value}</dd>
+        <section>
+          <h2 className="ui-list-heading">{t('communityMemberSummary')}</h2>
+          <dl className="ui-card">
+            {memberDetails.map((item, index) => (
+              <div key={index} className="ui-list-row">
+                <dt className="ui-list-main ui-list-title">{item.label}</dt>
+                <dd className="ui-list-value ui-list-value--quiet">{item.value}</dd>
               </div>
             ))}
           </dl>
         </section>
-      </div>
 
-      <div className="space-y-6">
+        <div className="space-y-6">
         <SectionCard title={t('cmContributionHistory')} icon={<Coins size={16} className="text-accent" />}>
           {communityContributions.length === 0 ? (
             <EmptyState message={t('cmNoContributions')} />
@@ -365,6 +349,7 @@ export function InPersonCommunityPage() {
             </div>
           )}
         </SectionCard>
+        </div>
       </div>
     </div>
   );

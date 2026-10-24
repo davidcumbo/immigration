@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Calendar, Clock, ExternalLink, MapPin, Ticket } from 'lucide-react';
+import { Calendar, CalendarClock, ChevronRight, Clock, ExternalLink, MapPin, Ticket } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'motion/react';
@@ -10,6 +10,7 @@ import { queryKeys } from '../lib/queryKeys';
 import { fetchEventReservations, type EventRegistrationRow } from '../lib/eventReservations';
 import { useHubBusinessProfile } from '../lib/professionalHub';
 import { PageHeader } from '../components/ui/PageHeader';
+import '../components/ui/listRows.css';
 import { UiEmptyState, UiTabStrip } from '../components/ui/Surface';
 import { BookingCardSkeleton } from '../components/ui/Skeleton';
 import { BookingCard } from '../components/booking/BookingCard';
@@ -44,7 +45,7 @@ export function MyReservationsPage() {
 
   return (
     <div className="ui-page min-h-screen bg-background pb-20 text-foreground md:pb-10">
-      <div className="mx-auto max-w-4xl px-1 sm:px-4">
+      <div className="mx-auto max-w-2xl px-1 sm:px-4">
         <PageHeader
           onBack={() => navigate(-1)}
           title={t('myReservations')}
@@ -52,10 +53,14 @@ export function MyReservationsPage() {
         />
 
         {business.data && (
-          <div className="ui-card mb-4 flex flex-wrap items-center gap-3 p-3 sm:p-4">
-            <p className="min-w-0 flex-1 text-sm font-semibold text-foreground">{t('reservationsOwnerDesc')}</p>
-            <Link to="/dashboard?section=schedule" className="ui-pill ui-pill--primary">
-              {t('reservationsOpenAgenda')}
+          <div className="ui-card mb-4">
+            <Link to="/dashboard?section=schedule" className="ui-list-row">
+              <CalendarClock className="ui-list-icon ui-list-icon--accent" aria-hidden="true" />
+              <span className="ui-list-main">
+                <span className="ui-list-title">{t('reservationsOpenAgenda')}</span>
+                <span className="ui-list-desc">{t('reservationsOwnerDesc')}</span>
+              </span>
+              <ChevronRight className="ui-list-chevron" aria-hidden="true" />
             </Link>
           </div>
         )}

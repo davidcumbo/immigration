@@ -15,7 +15,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
 vi.mock('../../lib/AuthContext', () => ({ useAuth: () => ({ user: { id: 'viewer-1' }, session: null }) }));
-vi.mock('../../lib/professionalHub', () => ({
+vi.mock('../../lib/professionalHub', async (importOriginal) => ({
+  HUB_SECTIONS: (await importOriginal<typeof import('../../lib/professionalHub')>()).HUB_SECTIONS,
   fetchHubOverview: mocks.fetchHubOverview,
   hubQueryKeys: { overview: (userId: string) => ['professional-hub', 'overview', userId] },
 }));
@@ -69,7 +70,7 @@ async function renderOverview(onNavigate: (section: HubSection) => void = () => 
     root.render(createElement(
       QueryClientProvider,
       { client },
-      createElement(MemoryRouter, null, createElement(OverviewSection, { business: BUSINESS, onNavigate })),
+      createElement(MemoryRouter, null, createElement(OverviewSection, { business: BUSINESS, displayName: 'Ana', publicHref: '/profile', onNavigate })),
     ));
   });
   for (let turn = 0; turn < 5; turn += 1) {

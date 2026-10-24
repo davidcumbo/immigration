@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
-import { User, Shield, Settings, Trash2, ChevronRight, Target } from 'lucide-react';
-import { cn } from '../lib/utils';
+import {
+  Bell, ChevronRight, Download, FileText, Globe, Heart, KeyRound, Moon, Shield, SlidersHorizontal, Trash2, UserX, Wallet,
+} from 'lucide-react';
+import { Avatar } from '../components/Avatar';
+import '../components/ui/listRows.css';
 import { useLanguage } from '../lib/LanguageContext';
 import { useInstallPrompt } from '../lib/InstallPromptContext';
 import { useTheme } from '../lib/ThemeContext';
@@ -13,7 +16,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { COIN_NAME } from '../lib/panfiloCoins';
 import { CoinAmount } from '../components/CoinAmount';
 import { SettingsSkeleton } from '../components/ui/Skeleton';
-import { UiPage, UiShell, UiSectionLabel, UiCard, UiField, UiRow, UiChips } from '../components/ui/Surface';
+import { UiPage, UiShell, UiCard, UiRow, UiChips } from '../components/ui/Surface';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Switch } from '../components/ui/Switch';
 import { TwoFactorSettings } from '../components/settings/TwoFactorSettings';
@@ -28,6 +31,30 @@ const LEGAL_LINKS: ReadonlyArray<{ path: string; labelKey: string }> = [
   { path: "/cookies", labelKey: "cookiePolicy" },
   { path: "/accessibility", labelKey: "accessibilityTitle" },
 ];
+
+/**
+ * Settings as one list (the owner, 2026-10-24: "assim como do Instagram"): your profile, then groups
+ * of rows — each with its current value — and every row opens its own screen, addressed by
+ * ?section= so Back returns to the list and other pages can link straight to a setting.
+ */
+const SETTINGS_SCREENS = {
+  account: { labelKey: 'account' },
+  security: { labelKey: 'mfaSectionTitle' },
+  blocked: { labelKey: 'recBlockedLabel' },
+  language: { labelKey: 'language' },
+  appearance: { labelKey: 'appearance' },
+  relationship: { labelKey: 'relationshipMode' },
+  content: { labelKey: 'preferences' },
+  notifications: { labelKey: 'notifications' },
+  deactivate: { labelKey: 'deactivateAccount' },
+} as const;
+type SettingsScreen = keyof typeof SETTINGS_SCREENS;
+
+/** The screen ?section= names; "preferences" is the older link to the relationship switch. */
+function settingsScreen(section: string | null): SettingsScreen | null {
+  if (section === 'preferences') return 'relationship';
+  return section && section in SETTINGS_SCREENS ? (section as SettingsScreen) : null;
+}
 
 export function SettingsPage() {
   const { t, setLanguage, language: currentLanguage } = useLanguage();
@@ -57,15 +84,9 @@ export function SettingsPage() {
     },
     enabled: !!user?.id,
   });
-  const [searchParams] = useSearchParams();
-  // ?section=preferences lets other pages (e.g. Relationships) deep-link straight
-  // to the preference that lives here.
-  const requestedSection = searchParams.get('section');
-  // The profile form now lives on its own page (/profile/edit), so Settings opens
-  // on the account section and the "profile" menu item navigates away.
-  const [activeSection, setActiveSection] = useState<'account' | 'preferences'>(
-    requestedSection === 'preferences' ? 'preferences' : 'account',
-  );
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view = settingsScreen(searchParams.get('section'));
+  const openView = (next: SettingsScreen | null) => setSearchParams(next ? { section: next } : {});
   const { installed: pwaInstalled, openManually: openInstallPrompt } = useInstallPrompt();
   const [savingDating, setSavingDating] = useState(false);
 
@@ -96,203 +117,200 @@ export function SettingsPage() {
     addToast(next ? t('relationshipModeOnToast') : t('relationshipModeOffToast'), 'info');
   };
 
-  // The specialist's professional facts are edited in the profile editor's own group
-  // (/profile/edit?section=specialist): the "profile" item leads there too.
-  const menuItems = [
-    { id: 'profile', label: t('editProfile'), icon: User },
-    { id: 'account', label: t('account'), icon: Shield },
-    { id: 'preferences', label: t('preferences'), icon: Target },
-  ];
-
   if (!profile) {
     return <SettingsSkeleton />;
   }
 
+  const languageNames: Record<string, string> = { en: '🇬🇧 English', pt: '🇵🇹 Português', fr: '🇫🇷 Français', es: '🇪🇸 Español' };
+  const meta = view ? SETTINGS_SCREENS[view] : null;
+
   return (
     <UiPage>
-      <UiShell wide className="pb-16">
-        <PageHeader
-          showOnMobile
-          backTo="/"
-          icon={<Settings className="text-accent shrink-0" size={28} />}
-          title={t('accountSettings')}
-        />
-        <p className="text-sm font-semibold text-muted-foreground mb-6">{t('manageAccountSettings')}</p>
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          {/* Sidebar Navigation */}
-          <aside className="lg:col-span-3">
-            <nav className="ui-card ui-card--padded space-y-1">
-                  {menuItems.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => {
-                      if (item.id === 'profile') navigate('/profile/edit');
-                      else setActiveSection(item.id as any);
-                    }}
-                    className={cn(
-                      "w-full flex items-center gap-3 px-4 h-[42px] rounded-full text-[13px] font-semibold transition-all",
-                      activeSection === item.id
-                        ? "bg-[#1d9bf0] text-black font-bold"
-                        : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
-                    )}
-                  >
-                    <Icon size={18} />
-                    {item.label}
-                    {activeSection === item.id && <ChevronRight size={16} className="ml-auto opacity-70" />}
-                  </button>
-                );
-              })}
-            </nav>
-          </aside>
+      <UiShell className="settings-shell pb-16">
+        {meta ? (
+          <PageHeader showOnMobile onBack={() => openView(null)} title={t(meta.labelKey)} />
+        ) : (
+          <PageHeader showOnMobile backTo="/" title={t('accountSettings')} />
+        )}
 
-          {/* Settings Content */}
-          <main className="lg:col-span-9">
-            {activeSection === 'account' && (
-              <>
-                <UiSectionLabel>{t('accountSecurity')}</UiSectionLabel>
-                <UiCard>
-                  <UiRow
-                    title={t('yourDigitalWallet') || 'Sua Carteira Digital'}
-                    desc={<><CoinAmount value={coinWallet?.balance} /> {COIN_NAME}</>}
-                  >
-                    <button type="button" onClick={() => navigate('/carteira')} className="ui-pill">
-                      {t('hubOpenWallet') || 'Abrir carteira'}
-                    </button>
-                  </UiRow>
-                  <UiRow title={t('emailAddress')} desc={user?.email}>
-                    <span className="ui-chip ui-chip--on">{t('verified')}</span>
-                  </UiRow>
-                  {hasGoogleIdentity && (
-                    <UiRow title="Google" desc={t('loginViaGoogle')}>
-                      <span className="ui-row-desc">{t('active') || 'Ativo'}</span>
-                    </UiRow>
-                  )}
-                </UiCard>
+        {view === null && (
+          <div className="ui-list-page">
+            <section className="ui-card">
+              <button type="button" className="ui-list-row" onClick={() => navigate('/profile/edit')}>
+                <span className="settings-avatar"><Avatar src={profile.avatar_url ?? ''} className="w-full h-full" /></span>
+                <span className="ui-list-main">
+                  <span className="ui-list-title settings-name">{profile.full_name || t('user')}</span>
+                  <span className="ui-list-desc">{t('editProfile')}</span>
+                </span>
+                <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+              </button>
+            </section>
 
-                {/* Two-factor authentication (TOTP) — enroll/manage. The login-time challenge
-                    that enforces it lives in App.tsx / MfaChallengeGate. */}
-                <UiSectionLabel>{t('mfaSectionTitle') || 'Autenticação de dois fatores'}</UiSectionLabel>
-                <TwoFactorSettings />
+            <section>
+              <h2 className="ui-list-heading">{t('settingsGroupAccount') || 'A tua conta'}</h2>
+              <nav className="ui-card" aria-label={t('settingsGroupAccount')}>
+                <SettingsLink icon={Shield} label={t('account')} onClick={() => openView('account')} />
+                <SettingsLink icon={KeyRound} label={t('mfaSectionTitle')} onClick={() => openView('security')} />
+                <SettingsLink icon={UserX} label={t('recBlockedLabel')} onClick={() => openView('blocked')} />
+                <SettingsLink
+                  icon={Wallet}
+                  label={t('yourDigitalWallet')}
+                  value={<><CoinAmount value={coinWallet?.balance} /> {COIN_NAME}</>}
+                  onClick={() => navigate('/carteira')}
+                />
+              </nav>
+            </section>
 
-                {/* Blocked/muted profiles — moved here from Settings > Preferences: this
-                    is a privacy and safety control, not a content-personalization one. */}
-                <UiSectionLabel>{t('recBlockedLabel')}</UiSectionLabel>
-                <BlockedAccounts />
+            <section>
+              <h2 className="ui-list-heading">{t('settingsGroupUse') || 'Como usas a HIMMIH'}</h2>
+              <nav className="ui-card" aria-label={t('settingsGroupUse')}>
+                <SettingsLink icon={Globe} label={t('language')} value={languageNames[currentLanguage] ?? currentLanguage} onClick={() => openView('language')} />
+                <SettingsLink icon={Moon} label={t('appearance')} value={theme === 'dark' ? t('darkMode') : t('lightMode')} onClick={() => openView('appearance')} />
+                <SettingsLink
+                  icon={Heart}
+                  label={t('relationshipMode')}
+                  value={datingParticipating === undefined ? '' : datingParticipating ? t('relationshipModeVisible') : t('relationshipModeHidden')}
+                  onClick={() => openView('relationship')}
+                />
+                <SettingsLink icon={SlidersHorizontal} label={t('preferences')} onClick={() => openView('content')} />
+                <SettingsLink icon={Bell} label={t('notifications')} onClick={() => openView('notifications')} />
+                {!pwaInstalled && <SettingsLink icon={Download} label={t('settingsInstallApp')} onClick={openInstallPrompt} />}
+              </nav>
+            </section>
 
-                <UiSectionLabel>{t('dangerZone')}</UiSectionLabel>
-                <UiCard padded>
-                  <p className="ui-row-desc mb-3">{t('permanentAccountAction')}</p>
-                  <button
-                    type="button"
-                    className="ui-pill ui-pill--danger"
-                    onClick={() => {
-                      if (confirm(t('confirmAccountDeactivation'))) {
-                        addToast(t('contactSupportToDeactivate'), 'info');
-                      }
-                    }}
-                  >
-                    <Trash2 size={16} />
-                    {t('deactivateAccount')}
-                  </button>
-                </UiCard>
-              </>
+            <section>
+              <h2 className="ui-list-heading">{t('settingsLegalTitle')}</h2>
+              <nav className="ui-card" aria-label={t('settingsLegalTitle')}>
+                {LEGAL_LINKS.map(({ path, labelKey }) => (
+                  <SettingsLink key={path} icon={FileText} label={t(labelKey)} onClick={() => navigate(path)} />
+                ))}
+              </nav>
+            </section>
+
+            <section>
+              <h2 className="ui-list-heading">{t('dangerZone')}</h2>
+              <div className="ui-card">
+                <SettingsLink icon={Trash2} label={t('deactivateAccount')} onClick={() => openView('deactivate')} />
+              </div>
+            </section>
+          </div>
+        )}
+
+        {view === 'account' && (
+          <UiCard>
+            <UiRow title={t('emailAddress')} desc={user?.email}>
+              <span className="ui-chip ui-chip--on">{t('verified')}</span>
+            </UiRow>
+            {hasGoogleIdentity && (
+              <UiRow title="Google" desc={t('loginViaGoogle')}>
+                <span className="ui-row-desc">{t('active') || 'Ativo'}</span>
+              </UiRow>
             )}
+          </UiCard>
+        )}
 
-            {activeSection === 'preferences' && (
-              <>
-                <UiSectionLabel>{t('language')}</UiSectionLabel>
-                <UiCard padded>
-                  <UiChips
-                    options={['en', 'pt', 'fr', 'es']}
-                    selected={[currentLanguage]}
-                    onToggle={async (id) => {
-                      setLanguage(id as any);
-                      if (!user) return;
-                      const { error } = await supabase.from('profiles').update({ language: id }).eq('id', user.id);
-                      if (error) { console.error('Error saving language:', error); return; }
-                      await refreshProfile();
-                    }}
-                    renderLabel={(id) => ({ en: '🇬🇧 English', pt: '🇵🇹 Português', fr: '🇫🇷 Français', es: '🇪🇸 Español' }[id] || id)}
-                  />
-                </UiCard>
+        {/* Two-factor authentication (TOTP) — enroll/manage. The login-time challenge
+            that enforces it lives in App.tsx / MfaChallengeGate. */}
+        {view === 'security' && <TwoFactorSettings />}
 
-                <UiSectionLabel>{t('appearance')}</UiSectionLabel>
-                <UiCard padded>
-                  <UiChips
-                    options={['dark', 'light']}
-                    selected={[theme]}
-                    onToggle={(id) => setTheme(id as any)}
-                    renderLabel={(id) => (id === 'dark' ? t('darkMode') : t('lightMode'))}
-                  />
-                </UiCard>
+        {/* Blocked/muted profiles: a privacy and safety control, not a content-personalization one. */}
+        {view === 'blocked' && <BlockedAccounts />}
 
-                <UiSectionLabel>{t('relationshipMode')}</UiSectionLabel>
-                <UiCard>
-                  <UiRow
-                    title={datingParticipating ? t('relationshipModeVisible') : t('relationshipModeHidden')}
-                    desc={t('relationshipModeDesc')}
-                  >
-                    <Switch
-                      checked={datingParticipating === true}
-                      label={t('relationshipMode')}
-                      disabled={!user || datingParticipating === undefined || savingDating}
-                      onChange={() => void toggleRelationshipMode()}
-                    />
-                  </UiRow>
-                </UiCard>
+        {view === 'language' && (
+          <UiCard padded>
+            <UiChips
+              options={['en', 'pt', 'fr', 'es']}
+              selected={[currentLanguage]}
+              onToggle={async (id) => {
+                setLanguage(id as any);
+                if (!user) return;
+                const { error } = await supabase.from('profiles').update({ language: id }).eq('id', user.id);
+                if (error) { console.error('Error saving language:', error); return; }
+                await refreshProfile();
+              }}
+              renderLabel={(id) => languageNames[id] || id}
+            />
+          </UiCard>
+        )}
 
-                <ContentPreferences />
+        {view === 'appearance' && (
+          <UiCard padded>
+            <UiChips
+              options={['dark', 'light']}
+              selected={[theme]}
+              onToggle={(id) => setTheme(id as any)}
+              renderLabel={(id) => (id === 'dark' ? t('darkMode') : t('lightMode'))}
+            />
+          </UiCard>
+        )}
 
-                {/* Permanent manual entry point for the install sheet (InstallPromptSheet.tsx) —
-                    it also shows itself automatically on mobile, but this stays available
-                    regardless of that flow's session-scoped dismissal state. Hidden once
-                    actually installed: there is nothing left for this row to do then. */}
-                {!pwaInstalled && (
-                  <UiCard>
-                    <UiRow title={t('settingsInstallApp')} desc={t('settingsInstallAppSubtitle')}>
-                      <button type="button" onClick={openInstallPrompt} className="ui-pill ui-pill--primary">
-                        {t('installSheetInstallButton')}
-                      </button>
-                    </UiRow>
-                  </UiCard>
-                )}
+        {view === 'relationship' && (
+          <UiCard>
+            <UiRow
+              title={datingParticipating ? t('relationshipModeVisible') : t('relationshipModeHidden')}
+              desc={t('relationshipModeDesc')}
+            >
+              <Switch
+                checked={datingParticipating === true}
+                label={t('relationshipMode')}
+                disabled={!user || datingParticipating === undefined || savingDating}
+                onChange={() => void toggleRelationshipMode()}
+              />
+            </UiRow>
+          </UiCard>
+        )}
 
-                <UiSectionLabel>{t('notifications')}</UiSectionLabel>
-                <UiCard>
-                  <UiRow title={t('emailNotifications')}>
-                    <div className="w-12 h-6 bg-accent rounded-full relative cursor-pointer shrink-0">
-                      <div className="absolute right-1 top-1 w-4 h-4 bg-white rounded-full" />
-                    </div>
-                  </UiRow>
-                  <UiRow title={t('pushNotifications')}>
-                    <div className="w-12 h-6 bg-accent rounded-full relative cursor-pointer shrink-0">
-                      <div className="absolute right-1 top-1 w-4 h-4 bg-white rounded-full" />
-                    </div>
-                  </UiRow>
-                </UiCard>
-              </>
-            )}
+        {view === 'content' && <ContentPreferences />}
 
-            <UiSectionLabel>{t("settingsLegalTitle")}</UiSectionLabel>
-            <UiCard>
-              {LEGAL_LINKS.map(({ path, labelKey }) => (
-                <UiRow key={path} title={t(labelKey)}>
-                  <button
-                    type="button"
-                    onClick={() => navigate(path)}
-                    aria-label={t(labelKey)}
-                    className="ui-pill"
-                  >
-                    <ChevronRight size={16} aria-hidden="true" />
-                  </button>
-                </UiRow>
-              ))}
-            </UiCard>
-          </main>
-        </div>
+        {view === 'notifications' && (
+          <UiCard>
+            <UiRow title={t('emailNotifications')}>
+              <div className="w-12 h-6 bg-accent rounded-full relative cursor-pointer shrink-0">
+                <div className="absolute right-1 top-1 w-4 h-4 bg-white rounded-full" />
+              </div>
+            </UiRow>
+            <UiRow title={t('pushNotifications')}>
+              <div className="w-12 h-6 bg-accent rounded-full relative cursor-pointer shrink-0">
+                <div className="absolute right-1 top-1 w-4 h-4 bg-white rounded-full" />
+              </div>
+            </UiRow>
+          </UiCard>
+        )}
+
+        {view === 'deactivate' && (
+          <UiCard padded>
+            <p className="ui-row-desc mb-3">{t('permanentAccountAction')}</p>
+            <button
+              type="button"
+              className="ui-pill ui-pill--danger"
+              onClick={() => {
+                if (confirm(t('confirmAccountDeactivation'))) {
+                  addToast(t('contactSupportToDeactivate'), 'info');
+                }
+              }}
+            >
+              <Trash2 size={16} />
+              {t('deactivateAccount')}
+            </button>
+          </UiCard>
+        )}
       </UiShell>
     </UiPage>
+  );
+}
+
+function SettingsLink({ icon: Icon, label, value, onClick }: {
+  icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+  label: string;
+  value?: React.ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <button type="button" className="ui-list-row" onClick={onClick}>
+      <Icon className="ui-list-icon" aria-hidden />
+      <span className="ui-list-main ui-list-title">{label}</span>
+      {value !== undefined && value !== '' && <span className="ui-list-value ui-list-value--quiet">{value}</span>}
+      <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+    </button>
   );
 }

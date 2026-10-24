@@ -166,7 +166,8 @@ describe('a business owner', () => {
     mocks.businessProfile = { id: 'biz-1' };
     await renderAt('/reservations');
     const link = host.querySelector('a[href="/dashboard?section=schedule"]');
-    expect(link?.textContent).toBe('reservationsOpenAgenda');
+    // One list row: the action, then why (the owner, 2026-10-24).
+    expect(link?.textContent).toBe('reservationsOpenAgendareservationsOwnerDesc');
   });
 
   it('is not shown the link when the viewer owns no business', async () => {

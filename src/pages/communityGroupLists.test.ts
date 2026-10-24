@@ -40,7 +40,8 @@ describe('the groups are shown inside their communities', () => {
 
   it('shows each group as a compact card: its name, then its members beside a small pill', () => {
     expect(COMMUNITY).toContain('data-testid="community-group-card"');
-    expect(COMMUNITY).toContain('inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full');
+    // A row of the country's list, its action the platform's pill (the owner, 2026-10-24).
+    expect(COMMUNITY).toContain('ui-pill ui-pill--primary ui-pill--keep-label');
     // No more full-width button under every group.
     expect(COMMUNITY).not.toContain('w-full py-2.5 bg-cta');
   });

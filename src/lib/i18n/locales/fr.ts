@@ -5459,7 +5459,13 @@ const fr: Record<string, string> = {
   "reviewsErrOwnProfile": "Vous ne pouvez pas évaluer votre propre profil.",
   "reviewsErrSessionPending": "Vous pourrez évaluer à partir du {date}, au début de votre séance.",
   "reviewsErrBookingRequired": "Seules les personnes ayant eu une séance confirmée peuvent évaluer.",
-  "reviewsErrGeneric": "Cela n’a pas fonctionné. Réessayez."
+  "reviewsErrGeneric": "Cela n’a pas fonctionné. Réessayez.",
+  // The specialist panel (the owner, 2026-10-24).
+  "hubPanelTitle": "Votre tableau de bord",
+  "hubStatistics": "Statistiques",
+  "hubYourTools": "Vos outils",
+  "settingsGroupAccount": "Votre compte",
+  "settingsGroupUse": "Comment vous utilisez HIMMIH"
 };
 
 export default fr;

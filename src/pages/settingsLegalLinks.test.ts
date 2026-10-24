@@ -22,11 +22,13 @@ describe('Settings → legal and information', () => {
     }
   });
 
-  it('draws the card in both sections of the page', () => {
+  it('draws the group once, on the settings list itself', () => {
     expect(source.match(/LEGAL_LINKS\.map/g)).toHaveLength(1);
-    const card = source.indexOf('settingsLegalTitle');
-    expect(source.lastIndexOf("activeSection === 'preferences'", card)).toBeGreaterThan(-1);
-    // After the last conditional section closes, inside <main>: not itself conditional.
-    expect(source.slice(source.lastIndexOf(')}', card), card)).not.toMatch(/activeSection ===/);
+    const list = source.indexOf('{view === null && (');
+    const card = source.indexOf("t('settingsLegalTitle')");
+    expect(list).toBeGreaterThan(-1);
+    expect(card).toBeGreaterThan(list);
+    // Still inside the list, before the first screen opens.
+    expect(card).toBeLessThan(source.indexOf("{view === 'account' && ("));
   });
 });

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   CalendarDays,
+  ChevronRight,
   FileText,
   HandCoins,
   HandHeart,
@@ -18,6 +19,7 @@ import { useLanguage } from '../../lib/LanguageContext';
 import { useCommunityContext } from '../../hooks/queries/useCommunityManagement';
 import { visibleTabs, type CommunityTab } from '../../lib/communityPermissions';
 import { PageHeader } from '../ui/PageHeader';
+import '../ui/listRows.css';
 import { filterSelectClassName } from '../ui/PageFilters';
 import { ForbiddenState, StatCardSkeleton } from './CommunityShared';
 import { CommunityOverviewTab } from './CommunityOverviewTab';
@@ -197,6 +199,7 @@ export function CommunityManagementPanel({
   };
 
   const tabProps = { context, scope };
+  const homeTab = tabs[0];
 
   // Nothing left to pick when the host page has already fixed the country.
   const countrySelector = !forcedCountryId && context.role === 'global_admin' && (
@@ -214,7 +217,7 @@ export function CommunityManagementPanel({
   );
 
   return (
-    <div className={embedded ? '' : 'max-w-7xl mx-auto px-1 sm:px-4 pb-24 bg-background min-h-screen text-foreground'}>
+    <div className={embedded ? '' : 'max-w-3xl mx-auto px-1 sm:px-4 pb-24 bg-background min-h-screen text-foreground'}>
       {embedded ? (
         // Lighter than PageHeader on purpose: AdminPage's own <header> already
         // shows the "Gestão de Comunidade" title and description for this tab —
@@ -230,23 +233,25 @@ export function CommunityManagementPanel({
             {countrySelector}
           </div>
         )
+      ) : activeTab !== homeTab ? (
+        <PageHeader onBack={() => selectTab(homeTab)} title={tabLabels[activeTab]} />
       ) : (
         <PageHeader
           backTo="/"
-          icon={<Users2 className="text-accent shrink-0" size={28} />}
           title={t('communityManagement')}
           right={<div className="flex flex-wrap items-center gap-2">{countrySelector}</div>}
         />
       )}
       {/* Same role/scope line as the embedded branch above — the reference bar carries no
           subtitle, so this is page content either way, not header chrome. */}
-      {!embedded && (roleLabel || scopeLabel) && (
+      {!embedded && activeTab === homeTab && (roleLabel || scopeLabel) && (
         <p className="mb-6 text-xs font-semibold text-muted-foreground">
           {t('cmViewingAs')}: {roleLabel}
           {scopeLabel && <> <span aria-hidden="true" className="text-accent">•</span> {scopeLabel}</>}
         </p>
       )}
 
+      {embedded && (
       <nav
         aria-label={t('communityManagement')}
         className="flex items-center gap-1 overflow-x-auto scrollbar-hide border-b border-border mb-8"
@@ -272,6 +277,7 @@ export function CommunityManagementPanel({
           );
         })}
       </nav>
+      )}
 
       {activeTab === 'overview' && <CommunityOverviewTab {...tabProps} />}
       {activeTab === 'members' && <CommunityMembersTab {...tabProps} />}
@@ -284,6 +290,26 @@ export function CommunityManagementPanel({
       {activeTab === 'incidents' && <CommunityIncidentsTab {...tabProps} />}
       {activeTab === 'reports' && <CommunityReportsTab {...tabProps} />}
       {activeTab === 'audit' && <CommunityAuditTab {...tabProps} />}
+
+      {/* On its own page the sections are one list under the first one, like a phone's settings
+          (the owner, 2026-10-24); each opens as its own screen whose bar comes back here. */}
+      {!embedded && activeTab === homeTab && tabs.length > 1 && (
+        <section className="mt-6">
+          <h2 className="ui-list-heading">{t('hubYourTools')}</h2>
+          <nav className="ui-card" aria-label={t('communityManagement')}>
+            {tabs.filter((tab) => tab !== homeTab).map((tab) => {
+              const TabIcon = tabIcons[tab];
+              return (
+                <button key={tab} type="button" className="ui-list-row" onClick={() => selectTab(tab)}>
+                  <TabIcon className="ui-list-icon" />
+                  <span className="ui-list-main ui-list-title">{tabLabels[tab]}</span>
+                  <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+                </button>
+              );
+            })}
+          </nav>
+        </section>
+      )}
     </div>
   );
 }

@@ -68,6 +68,7 @@ import { getPanelOpening } from '../lib/panfiloDashboard';
 import { DEFAULT_JOURNEY_TAB, parseJourneyTab, type JourneyTab } from '../lib/journeyTabs';
 import { formatJourneyMoney } from '../lib/journeyMoney';
 import { PageHeader } from '../components/ui/PageHeader';
+import '../components/ui/listRows.css';
 import { UiSectionLabel, UiCard, UiField, UiRow, UiSegmented, UiTabStrip } from '../components/ui/Surface';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
@@ -382,7 +383,18 @@ export function MyJourneyPage() {
   }, [setSearchParams]);
   // A card that sends the member to another tab (the Relocação tab's documents and expenses) also
   // brings the tab strip into view: the new tab starts where its content starts, not mid-page.
-  const tabStripRef = useRef<HTMLDivElement | null>(null);
+  const tabStripRef = useRef<HTMLElement | null>(null);
+  const journeyTools: ReadonlyArray<{ id: Exclude<JourneyTab, 'overview'>; label: string; icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' }> }> = [
+    { id: 'relocation', label: t('relocTab'), icon: Plane },
+    { id: 'planning', label: t('stagePlanning'), icon: Compass },
+    { id: 'documents', label: t('documents'), icon: FileText },
+    { id: 'financial', label: t('financialControl'), icon: DollarSign },
+    { id: 'prep', label: t('interviewPrep'), icon: Mic },
+    { id: 'logistics', label: t('logistics'), icon: Briefcase },
+    { id: 'programs', label: t('programs') || 'Programas', icon: Award },
+    { id: 'extra', label: t('more'), icon: Plus },
+  ];
+  const journeyToolLabel = journeyTools.find((tool) => tool.id === activeTab)?.label ?? t('myJourney');
   const openTabFromCard = useCallback((tab: JourneyTab) => {
     setActiveTab(tab);
     window.requestAnimationFrame(() => tabStripRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
@@ -2619,6 +2631,9 @@ export function MyJourneyPage() {
       <main className="ui-shell ui-shell--wide">
         {/* The bar carries the title between two controls, as the reference does. The
             route and the restart action belong to the page, not to the header. */}
+        {activeTab !== 'overview' ? (
+          <PageHeader onBack={() => setActiveTab('overview')} title={journeyToolLabel} />
+        ) : (
         <PageHeader
           backTo="/"
           title={t('myJourney')}
@@ -2634,6 +2649,10 @@ export function MyJourneyPage() {
             </button>
           }
         />
+        )}
+
+        {activeTab === 'overview' && (
+        <div className="ui-list-page mb-6">
 
         <UiCard>
           <UiRow
@@ -2688,27 +2707,22 @@ export function MyJourneyPage() {
 
         </section>
 
-        {/* Clear, labelled navigation on every screen size. Eight views do not fit a phone:
-            the row slides inside the page margin (UiTabStrip) instead of running past it. */}
-        <div ref={tabStripRef} className="scroll-mt-20">
-        <UiTabStrip
-          className="mb-8"
-          label={t('myJourney')}
-          value={activeTab}
-          onChange={(tab) => setActiveTab(tab)}
-          tabs={[
-            { id: 'overview', label: t('home'), icon: Globe },
-            { id: 'relocation', label: t('relocTab'), icon: Plane },
-            { id: 'planning', label: t('stagePlanning'), icon: Compass },
-            { id: 'documents', label: t('documents'), icon: FileText },
-            { id: 'financial', label: t('financialControl'), icon: DollarSign },
-            { id: 'prep', label: t('interviewPrep'), icon: Mic },
-            { id: 'logistics', label: t('logistics'), icon: Briefcase },
-            { id: 'programs', label: t('programs') || 'Programas', icon: Award },
-            { id: 'extra', label: t('more'), icon: Plus },
-          ]}
-        />
+        {/* The panel's tools, one list like a phone's settings (the owner, 2026-10-24): each
+            opens as its own screen whose bar goes back here. */}
+        <section ref={tabStripRef} className="scroll-mt-20">
+          <h2 className="ui-list-heading">{t('hubYourTools')}</h2>
+          <nav className="ui-card" aria-label={t('myJourney')}>
+            {journeyTools.map((tool) => (
+              <button key={tool.id} type="button" className="ui-list-row" onClick={() => setActiveTab(tool.id)}>
+                <tool.icon className="ui-list-icon" aria-hidden="true" />
+                <span className="ui-list-main ui-list-title">{tool.label}</span>
+                <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+              </button>
+            ))}
+          </nav>
+        </section>
         </div>
+        )}
 
         <AnimatePresence mode="wait">
           {activeTab === 'overview' && (

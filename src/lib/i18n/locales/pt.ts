@@ -5459,7 +5459,13 @@ const pt: Record<string, string> = {
   "reviewsErrOwnProfile": "Não podes avaliar o teu próprio perfil.",
   "reviewsErrSessionPending": "Vais poder avaliar a partir de {date}, quando a tua sessão começar.",
   "reviewsErrBookingRequired": "Só quem teve uma sessão confirmada pode avaliar.",
-  "reviewsErrGeneric": "Não foi possível concluir. Tenta outra vez."
+  "reviewsErrGeneric": "Não foi possível concluir. Tenta outra vez.",
+  // The specialist panel (the owner, 2026-10-24).
+  "hubPanelTitle": "O teu painel",
+  "hubStatistics": "Estatísticas",
+  "hubYourTools": "As tuas ferramentas",
+  "settingsGroupAccount": "A tua conta",
+  "settingsGroupUse": "Como usas a HIMMIH"
 };
 
 export default pt;

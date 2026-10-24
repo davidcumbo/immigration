@@ -9,6 +9,7 @@ import { cn } from '../lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
 import { CardSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
+import '../components/ui/listRows.css';
 import { PageFilterBar } from '../components/ui/PageFilters';
 import { UiEmptyState } from '../components/ui/Surface';
 import { CountryFlag } from '../components/ui/CountryFlag';
@@ -135,13 +136,8 @@ export default function MyGroups() {
 
   return (
     <div className="ui-page min-h-screen bg-background text-foreground pb-20">
-      <div className="max-w-4xl mx-auto px-1 sm:px-4">
-        {/* Header */}
-        <PageHeader
-          backTo="/"
-          icon={<Users className="text-accent shrink-0" size={28} />}
-          title={t('myGroups')}
-        />
+      <div className="max-w-2xl mx-auto px-1 sm:px-4">
+        <PageHeader backTo="/" title={t('myGroups')} />
         <p className="mb-6 flex items-center gap-1.5 text-sm font-semibold text-muted-foreground">
           <span>{groups?.length || 0} {t('groupsJoined')}</span>
           <span className="text-accent font-bold">• {pinnedIds.length}/4 {t('pinnedUpper')}</span>
@@ -201,7 +197,7 @@ export default function MyGroups() {
               const headingId = `my-groups-country-${section.key}`;
               return (
                 <section key={section.key} aria-labelledby={headingId} data-testid="my-groups-country">
-                  <h2 id={headingId} className="mb-3 flex items-center gap-2 text-base font-bold text-foreground">
+                  <h2 id={headingId} className="ui-list-heading flex items-center gap-2">
                     {isOther
                       ? <span aria-hidden="true" className="shrink-0 leading-none">{section.flag}</span>
                       : <CountryFlag code={section.key} emoji={section.flag} />}
@@ -211,61 +207,39 @@ export default function MyGroups() {
                   {!isOther && leaders[section.key] && (
                     <NationalLeaderCard leader={leaders[section.key]} countryName={section.label} />
                   )}
-                  {/* Compact one-row cards (the owner, 2026-10-09: "mais profissional e
-                      compacta"): flag, name, and a line that says "Fixado" for a pinned group —
-                      about 64px a card instead of 115. */}
-                  <div className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-3">
-                    {section.groups.map((group, index) => {
+                  {/* One list per country, like a phone's settings (the owner, 2026-10-24): flag,
+                      name, "Fixado" or how to open it, and the pin. */}
+                  <div className="ui-card">
+                    {section.groups.map((group) => {
                       const isPinned = pinnedIds.includes(group.id);
                       const pinLabel = isPinned ? 'Desfixar grupo' : 'Fixar grupo no topo (máx 4)';
                       return (
-                        <motion.div
+                        <Link
                           key={group.id}
-                          layout
-                          initial={{ opacity: 0, y: 12 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ delay: index * 0.03 }}
+                          to={`/chat-group/${group.id}`}
+                          state={{ name: group.name }}
+                          data-testid="my-group-card"
+                          className="ui-list-row"
                         >
-                          <Link
-                            to={`/chat-group/${group.id}`}
-                            state={{ name: group.name }}
-                            data-testid="my-group-card"
-                            className={cn(
-                              "group flex items-center gap-3 rounded-sm border px-3 py-2.5 transition-colors",
-                              isPinned
-                                ? "border-accent/60 bg-accent/5 hover:bg-accent/10"
-                                : "border-border bg-surface hover:border-accent/30 hover:bg-surface-2"
-                            )}
+                          <span className="my-group-flag" aria-hidden="true">{group.flag || '🌍'}</span>
+                          <span className="ui-list-main">
+                            <span className="ui-list-title">{group.name}</span>
+                            <span className={cn('ui-list-desc flex items-center gap-1.5', isPinned && 'text-accent')}>
+                              {isPinned ? <Pin size={12} className="shrink-0" /> : <MessageSquare size={12} className="shrink-0" />}
+                              <span className="truncate">{isPinned ? t('pinned') : t('clickToChat')}</span>
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => togglePin(group.id, e)}
+                            title={pinLabel}
+                            aria-label={pinLabel}
+                            aria-pressed={isPinned}
+                            className={cn('ui-control', isPinned && 'ui-control--primary')}
                           >
-                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm border border-border bg-surface-2 text-xl leading-none">
-                              {group.flag || '🌍'}
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <h3 className="mb-0 text-foreground transition-colors group-hover:text-accent">
-                                {group.name}
-                              </h3>
-                              <div className={cn("mt-0.5 flex items-center gap-1.5 text-xs font-semibold", isPinned ? "text-accent" : "text-muted-foreground")}>
-                                {isPinned ? <Pin size={12} className="shrink-0" /> : <MessageSquare size={12} className="shrink-0 text-accent" />}
-                                <span className="truncate">{isPinned ? t('pinned') : t('clickToChat')}</span>
-                              </div>
-                            </div>
-
-                            {/* Pin button */}
-                            <button
-                              onClick={(e) => togglePin(group.id, e)}
-                              title={pinLabel}
-                              aria-label={pinLabel}
-                              className={cn(
-                                "flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border transition-colors",
-                                isPinned
-                                  ? "bg-cta text-cta-foreground border-cta hover:opacity-90"
-                                  : "bg-surface-2 text-slate-400 hover:text-foreground hover:bg-foreground/10 border-border"
-                              )}
-                            >
-                              <Pin size={16} className={cn(isPinned && "fill-black")} />
-                            </button>
-                          </Link>
-                        </motion.div>
+                            <Pin size={16} className={cn(isPinned && 'fill-black')} />
+                          </button>
+                        </Link>
                       );
                     })}
                   </div>

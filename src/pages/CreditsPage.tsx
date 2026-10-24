@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Loader2, Check, AlertTriangle, Clock, Zap, MessageSquare, X, Wallet, TrendingUp, Activity, BarChart3, Plus, FileText, CreditCard } from 'lucide-react';
+import { Loader2, Check, AlertTriangle, Clock, Zap, MessageSquare, X, Wallet, TrendingUp, Activity, BarChart3, Plus, FileText, CreditCard, ChevronRight } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
@@ -8,6 +8,7 @@ import { cn } from '../lib/utils';
 import { openMessages } from '../lib/desktopMessages';
 import { Skeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
+import '../components/ui/listRows.css';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../lib/AuthContext';
 import { queryKeys } from '../lib/queryKeys';
@@ -148,7 +149,8 @@ export function CreditsPage() {
   const [cancellingPurchaseRequest, setCancellingPurchaseRequest] = useState(false);
   const [subscribingId, setSubscribingId] = useState<string | null>(null);
   const [cancellingRequest, setCancellingRequest] = useState(false);
-  const [activeSection, setActiveSection] = useState<'plans' | 'credits' | 'costs' | 'usage' | 'purchases'>('plans');
+  // The page opens on its overview; each tool opens as its own screen (the owner, 2026-10-24).
+  const [activeSection, setActiveSection] = useState<'plans' | 'credits' | 'costs' | 'usage' | 'purchases' | null>(null);
 
   const loadAll = useCallback(async (force = false) => {
     if (force) await queryClient.invalidateQueries({ queryKey: dashboardKey });
@@ -321,15 +323,24 @@ export function CreditsPage() {
   }, [transactions, language]);
   const sevenDayUsage = usageChartData.reduce((total, day) => total + day.used, 0);
 
+  const creditTools: ReadonlyArray<{ id: NonNullable<typeof activeSection>; label: string; icon: typeof Zap }> = [
+    { id: 'plans', label: t('aiPlansSectionTitle'), icon: Zap },
+    { id: 'credits', label: t('buyCredits'), icon: Wallet },
+    { id: 'costs', label: t('creditsCosts'), icon: FileText },
+    { id: 'usage', label: t('usageHistory'), icon: Activity },
+    { id: 'purchases', label: t('purchaseHistory'), icon: Clock },
+  ];
+
   return (
     <div className="ui-page min-h-screen bg-background text-foreground">
-      <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-10">
+      <div className="max-w-3xl mx-auto px-1 sm:px-4 relative z-10">
         {/* Header */}
-        <PageHeader
-          backTo="/"
-          icon={<Zap className="text-accent shrink-0" size={28} />}
-          title={t('aiCredits')}
-        />
+        {activeSection !== null ? (
+          <PageHeader onBack={() => setActiveSection(null)} title={creditTools.find((tool) => tool.id === activeSection)?.label ?? t('aiCredits')} />
+        ) : (
+          <PageHeader backTo="/" title={t('aiCredits')} />
+        )}
+        {activeSection === null && (<>
         <p className="text-sm font-semibold text-muted-foreground mb-6">{t('creditsPageSubtitle')}</p>
 
         {(isLow || isPlanEndingSoon) && (
@@ -373,21 +384,22 @@ export function CreditsPage() {
               </div>
             )}
           </div>
-          <div className="grid grid-cols-3 gap-2 sm:gap-3">
-            {loading ? [1, 2, 3].map((i) => <Skeleton key={i} className="h-16 w-full" />) : <>
-              <div className="flex min-w-0 items-center justify-between gap-2 rounded-sm border border-accent/30 bg-surface px-3 py-2.5">
-                <div className="min-w-0"><p className="m-0 text-xl font-black leading-none text-accent">{balance}</p><p className="m-0 mt-1.5 truncate text-[10px] font-bold text-muted-foreground sm:text-xs">{t('currentBalanceLabel')}</p></div>
-                <Wallet size={15} className="hidden shrink-0 text-accent sm:block" />
-              </div>
-              <div className="flex min-w-0 items-center justify-between gap-2 rounded-sm border border-border bg-surface px-3 py-2.5">
-                <div className="min-w-0"><p className="m-0 text-xl font-black leading-none text-foreground">{purchasedCredits}</p><p className="m-0 mt-1.5 truncate text-[10px] font-bold text-muted-foreground sm:text-xs">{t('totalPurchased')}</p></div>
-                <TrendingUp size={15} className="hidden shrink-0 text-accent sm:block" />
-              </div>
-              <div className="flex min-w-0 items-center justify-between gap-2 rounded-sm border border-border bg-surface px-3 py-2.5">
-                <div className="min-w-0"><p className="m-0 text-xl font-black leading-none text-foreground">{usedCredits}</p><p className="m-0 mt-1.5 truncate text-[10px] font-bold text-muted-foreground sm:text-xs">{t('totalUsed')}</p></div>
-                <Activity size={15} className="hidden shrink-0 text-muted-foreground sm:block" />
-              </div>
-            </>}
+          <div className="ui-card">
+            <div className="ui-list-row">
+              <Wallet className="ui-list-icon ui-list-icon--accent" aria-hidden="true" />
+              <span className="ui-list-main ui-list-title">{t('currentBalanceLabel')}</span>
+              <span className="ui-list-value">{loading ? '…' : balance}</span>
+            </div>
+            <div className="ui-list-row">
+              <TrendingUp className="ui-list-icon" aria-hidden="true" />
+              <span className="ui-list-main ui-list-title">{t('totalPurchased')}</span>
+              <span className="ui-list-value">{loading ? '…' : purchasedCredits}</span>
+            </div>
+            <div className="ui-list-row">
+              <Activity className="ui-list-icon" aria-hidden="true" />
+              <span className="ui-list-main ui-list-title">{t('totalUsed')}</span>
+              <span className="ui-list-value">{loading ? '…' : usedCredits}</span>
+            </div>
           </div>
         </section>
 
@@ -451,31 +463,19 @@ export function CreditsPage() {
           </div>
         )}
 
-        <nav aria-label={t('aiCredits')} className="mb-6 flex items-center gap-1 overflow-x-auto border-b border-border scrollbar-hide">
-          {([
-            { id: 'plans', label: t('aiPlansSectionTitle'), icon: Zap },
-            { id: 'credits', label: t('buyCredits'), icon: Wallet },
-            { id: 'costs', label: t('creditsCosts'), icon: FileText },
-            { id: 'usage', label: t('usageHistory'), icon: Activity },
-            { id: 'purchases', label: t('purchaseHistory'), icon: Clock },
-          ] as { id: typeof activeSection; label: string; icon: typeof Zap }[]).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveSection(tab.id)}
-              aria-current={activeSection === tab.id ? 'page' : undefined}
-              className={cn(
-                'mb-[-1px] flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-3 text-xs font-semibold transition-colors',
-                activeSection === tab.id
-                  ? 'border-accent text-accent'
-                  : 'border-transparent text-muted-foreground hover:text-foreground'
-              )}
-            >
-              <tab.icon size={14} />
-              {tab.label}
-            </button>
-          ))}
-        </nav>
+        <section className="mb-12">
+          <h2 className="ui-list-heading">{t('hubYourTools')}</h2>
+          <nav className="ui-card" aria-label={t('aiCredits')}>
+            {creditTools.map((tool) => (
+              <button key={tool.id} type="button" className="ui-list-row" onClick={() => setActiveSection(tool.id)}>
+                <tool.icon className="ui-list-icon" aria-hidden="true" />
+                <span className="ui-list-main ui-list-title">{tool.label}</span>
+                <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+              </button>
+            ))}
+          </nav>
+        </section>
+        </>)}
 
         {/* Plans — monthly allowance, paid manually via the support chat */}
         {activeSection === 'plans' && <div className="pb-32">
