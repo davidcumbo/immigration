@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Check, Loader2, LogIn, Star, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -9,6 +9,7 @@ import { useToast } from '../../lib/ToastContext';
 import { supabase } from '../../lib/supabase';
 import { publicContentQueryOptions } from '../../lib/queryOptions';
 import { cn } from '../../lib/utils';
+import { roundedAverage } from '../../lib/specialistsDirectory';
 
 /**
  * The reviews a specialist received, on the "Avaliações" tab of their profile: the average
@@ -28,13 +29,6 @@ const STARS = [1, 2, 3, 4, 5] as const;
 
 function reviewsQueryKey(businessId: string) {
   return ['business', 'reviews', businessId] as const;
-}
-
-/** The average of the ratings given, to one decimal; null until there is one (a row may carry none). */
-export function averageRating(ratings: ReadonlyArray<number | null>): number | null {
-  const given = ratings.filter((rating): rating is number => typeof rating === 'number');
-  if (given.length === 0) return null;
-  return Math.round((given.reduce((sum, rating) => sum + rating, 0) / given.length) * 10) / 10;
 }
 
 function Stars({ value, size }: { value: number; size: number }) {
@@ -91,7 +85,7 @@ export function SpecialistReviews({ businessId, isOwner, specialistName, viewerI
   if (reviews.isError) return <p role="alert" className="text-error text-sm">{t('errorGeneric') || 'Ocorreu um erro. Tente novamente.'}</p>;
 
   const rows = reviews.data;
-  const average = averageRating(rows.map((review) => review.rating));
+  const average = roundedAverage(rows.map((review) => review.rating));
 
   const submit = async () => {
     const comment = draft.comment.trim();

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -32,10 +32,6 @@ import { SettingsSkeleton } from '../components/ui/Skeleton';
  * which refuses a profile without a name or a photo (a specialist is never anonymous) and
  * leaves the page pending until HIMMIH staff approve it; the notice lives on the profile.
  */
-
-const STEP_ICON: Record<RegistrationStep, React.ComponentType<{ size?: number; className?: string }>> = {
-  identity: User, categories: Tags, location: MapPin, review: CheckCircle2,
-};
 
 const INPUT = 'w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all font-medium placeholder-slate-600';
 const SELECT = `${INPUT} appearance-none disabled:opacity-50`;

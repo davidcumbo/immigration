@@ -24,7 +24,6 @@ import { UNKNOWN_DISCOVERY_PROFILE, type DiscoveryProfile } from './types';
 
 /** Caps mirrored from the migration: the server sends no more than this, whatever it holds. */
 export const FOLLOWED_USERS_CAP = 500;
-export const FOLLOWED_BUSINESSES_CAP = 200;
 export const COMMUNITIES_CAP = 100;
 
 function count(value: unknown): number | null {
@@ -47,7 +46,6 @@ export function parseDiscoveryProfile(data: unknown): DiscoveryProfile {
   const row = data as Record<string, unknown>;
   const accompanying = count(row.accompanying);
   const followed = ids(row.followed_user_ids, FOLLOWED_USERS_CAP);
-  const businesses = ids(row.followed_business_ids, FOLLOWED_BUSINESSES_CAP);
   return {
     accompanying,
     communities: count(row.communities),
@@ -57,13 +55,11 @@ export function parseDiscoveryProfile(data: unknown): DiscoveryProfile {
     negatives: count(row.negatives),
     exposures: count(row.exposures),
     followedUserIds: followed,
-    followedBusinessIds: businesses,
-    // The server sends the newest 500 people and 200 pages. A reader past either cap cannot be
-    // classified from these lists — an older friend or page would read as a stranger and be
-    // labelled "Sugerido para ti" — so the mix stands down rather than guess. There is no page
-    // COUNT in the payload, so a list that comes back AT its cap is taken to be cut short.
-    followedComplete: accompanying !== null && accompanying <= followed.length
-      && businesses.length < FOLLOWED_BUSINESSES_CAP,
+    // The server sends the newest 500 people. A reader past that cap cannot be classified from
+    // the list — an older friend would read as a stranger and be labelled "Sugerido para ti" —
+    // so the mix stands down rather than guess. (The payload's followed_business_ids is not read:
+    // a specialist is followed as the person, so that list says nothing this one does not.)
+    followedComplete: accompanying !== null && accompanying <= followed.length,
     resolved: true,
   };
 }
@@ -71,19 +67,17 @@ export function parseDiscoveryProfile(data: unknown): DiscoveryProfile {
 /**
  * The pre-RPC shape of the same answer, from the reads the rails already made.
  *
- * Three table reads under the reader's own row-level security — their follow edges, their
- * memberships, the pages they follow. The engine's 7-day window is NOT available this way
+ * Two table reads under the reader's own row-level security — their follow edges and their
+ * memberships. The engine's 7-day window is NOT available this way
  * (those tables are reachable only through its own functions, by design), so the learning
  * terms stay unknown and the budget simply does not apply them.
  */
 async function fallbackProfile(viewerId: string, day: { start: string; end: string }): Promise<DiscoveryProfile> {
-  const [follows, groups, pages] = await Promise.all([
+  const [follows, groups] = await Promise.all([
     supabase.from('user_follows').select('followed_id, created_at')
       .eq('follower_id', viewerId).order('created_at', { ascending: false }).limit(FOLLOWED_USERS_CAP),
     supabase.from('group_members').select('group_id, joined_at')
       .eq('user_id', viewerId).limit(COMMUNITIES_CAP),
-    supabase.from('business_followers').select('business_id')
-      .eq('user_id', viewerId).limit(FOLLOWED_BUSINESSES_CAP),
   ]);
   if (follows.error || groups.error) return UNKNOWN_DISCOVERY_PROFILE;
 
@@ -99,10 +93,8 @@ async function fallbackProfile(viewerId: string, day: { start: string; end: stri
     negatives: null,
     exposures: null,
     followedUserIds: followRows.map((row) => row.followed_id).filter(Boolean),
-    followedBusinessIds: pages.error ? [] : (pages.data ?? []).map((row) => row.business_id).filter(Boolean),
-    // These reads asked for at most the caps, so a reader at either cap may follow more.
-    followedComplete: followRows.length < FOLLOWED_USERS_CAP
-      && (pages.error ? false : (pages.data ?? []).length < FOLLOWED_BUSINESSES_CAP),
+    // The read asked for at most the cap, so a reader at the cap may follow more.
+    followedComplete: followRows.length < FOLLOWED_USERS_CAP,
     resolved: true,
   };
 }

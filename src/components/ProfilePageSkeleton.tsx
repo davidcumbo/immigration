@@ -1,6 +1,10 @@
 import { PostGridSkeleton, SkeletonBar, textBar } from './ui/Skeleton';
 import './contactProfile.css';
 
+const METRICS = 3;
+const ACTION_WIDTHS = [125, 117];
+const TABS = ['', 'lg:hidden', '', ''];
+
 /**
  * A profile page while its data loads — one shape, since there is one profile page: a member's
  * and a specialist's alike (ProfilePage), the specialist's extra tabs joining the row once the
@@ -14,10 +18,6 @@ import './contactProfile.css';
  * and Partilhar. A subtitle (profession, category or leadership) and a details card (in-person
  * community) are both optional, so their places stay empty, as on most profiles.
  */
-const METRICS = 3;
-const ACTION_WIDTHS = [125, 117];
-const TABS = ['', 'lg:hidden', '', ''];
-
 export function ProfilePageSkeleton() {
   return (
     <div data-static-shell="profile" aria-busy="true" className="contact-profile-page min-h-screen">

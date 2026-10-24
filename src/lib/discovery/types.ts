@@ -73,9 +73,12 @@ export interface DiscoveryProfile {
   positives: number | null;
   negatives: number | null;
   exposures: number | null;
-  /** Authors whose content counts as "followed" for this reader. Capped server-side. */
+  /**
+   * Authors whose content counts as "followed" for this reader. Capped server-side. People only:
+   * a specialist is a person (one profile per person since 2026-10-23), so following one is
+   * accompanying them, and the old page-follow list adds nothing this one does not say.
+   */
   followedUserIds: readonly string[];
-  followedBusinessIds: readonly string[];
   /**
    * The list COVERS this reader's whole follow set (it did not hit the server's cap).
    *
@@ -97,7 +100,6 @@ export const UNKNOWN_DISCOVERY_PROFILE: DiscoveryProfile = Object.freeze({
   negatives: null,
   exposures: null,
   followedUserIds: Object.freeze([]) as readonly string[],
-  followedBusinessIds: Object.freeze([]) as readonly string[],
   followedComplete: false,
   resolved: false,
 });

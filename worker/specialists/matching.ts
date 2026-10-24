@@ -31,7 +31,7 @@ export const HELP_KINDS: Readonly<Record<HelpKind, readonly string[]>> = {
 
 export const HELP_KIND_IDS: readonly HelpKind[] = Object.keys(HELP_KINDS) as HelpKind[];
 
-/** The directory's category keys (RegisterBusinessPage) that mean each kind of help. */
+/** The directory's category keys (src/lib/specialistCategories.ts) that mean each kind of help. */
 const KIND_CATEGORIES: Readonly<Record<HelpKind, readonly string[]>> = {
   lawyer: ["lawyer", "legalAdvisory"],
   visa: ["visaSpecialist", "relocation"],

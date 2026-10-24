@@ -589,8 +589,8 @@
 }
 #root .contact-profile-tab[aria-current="page"]::before,
 #root .contact-profile-tab[aria-current="page"]::after { content: none; }
-/* A fila de um especialista (acções + até oito separadores) já não cabe num telemóvel: desliza
-   lateralmente dentro da margem em vez de cortar ou encolher abaixo de 44px. */
+/* A specialist's row (actions plus up to eight tabs) no longer fits a phone: from the eighth circle
+   it slides sideways inside the gutter instead of clipping or shrinking below 44px. */
 #root .contact-profile-tabs > div:has(> :nth-child(8)) {
   justify-content: safe center; overflow-x: auto; overscroll-behavior-x: contain;
   scrollbar-width: none; scroll-snap-type: x proximity;

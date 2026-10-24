@@ -76,18 +76,20 @@ export function toSpecialist(row: OwnedSpecialistRow, summary: ReviewSummary | u
   };
 }
 
-/** The fallback's arithmetic, the same as the SQL function's: average to one decimal, and count. */
-export function summarizeReviews(rows: ReadonlyArray<{ business_id: string; rating: number }>): Map<string, ReviewSummary> {
-  const totals = new Map<string, { sum: number; count: number }>();
-  for (const row of rows) {
-    const total = totals.get(row.business_id) ?? { sum: 0, count: 0 };
-    total.sum += Number(row.rating) || 0;
-    total.count += 1;
-    totals.set(row.business_id, total);
-  }
+/** The average of the ratings given, to one decimal, as SQL's round(avg(rating), 1): a missing rating is skipped, and none at all is null. */
+export function roundedAverage(ratings: ReadonlyArray<number | null>): number | null {
+  const given = ratings.filter((rating): rating is number => typeof rating === 'number' && Number.isFinite(rating));
+  if (given.length === 0) return null;
+  return Math.round((given.reduce((sum, rating) => sum + rating, 0) / given.length) * 10) / 10;
+}
+
+/** The fallback's arithmetic, the same as the SQL function's: the rounded average, and count. */
+export function summarizeReviews(rows: ReadonlyArray<{ business_id: string; rating: number | null }>): Map<string, ReviewSummary> {
+  const ratings = new Map<string, Array<number | null>>();
+  for (const row of rows) ratings.set(row.business_id, [...(ratings.get(row.business_id) ?? []), row.rating]);
   const summaries = new Map<string, ReviewSummary>();
-  totals.forEach(({ sum, count }, businessId) => {
-    summaries.set(businessId, { rating: Math.round((sum / count) * 10) / 10, reviews: count });
+  ratings.forEach((given, businessId) => {
+    summaries.set(businessId, { rating: roundedAverage(given), reviews: given.length });
   });
   return summaries;
 }

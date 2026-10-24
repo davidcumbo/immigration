@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
-import { isWireRecord, isWireStringOrNull, wireShapeError, type WireRecord } from './schedulingWire';
+import { isWireRecord, wireShapeError } from './schedulingWire';
+import { parseSpecialistSummary } from './specialistWire';
 
 /**
  * A specialist is a profile with a professional extension: the business_profiles row that
@@ -76,6 +77,16 @@ export const PROFILE_BASE_TABS = ['posts', 'about', 'reposts', 'journey'] as con
 export const SPECIALIST_TABS = ['services', 'shorts', 'reviews', 'menu'] as const;
 export type SpecialistTab = (typeof SPECIALIST_TABS)[number];
 export type ProfileTabId = (typeof PROFILE_BASE_TABS)[number] | SpecialistTab;
+/** Every tab a profile can have; which of them a given profile shows is specialistTabs' answer. */
+export const PROFILE_TAB_IDS: readonly ProfileTabId[] = [...PROFILE_BASE_TABS, ...SPECIALIST_TABS];
+
+/**
+ * Whether a remembered tab or a `?tab=` deep link names a tab a profile can have. "Salvos" is its
+ * own page now (/saved), so a remembered 'saved' is not one and falls back to the default.
+ */
+export function isProfileTabId(value: unknown): value is ProfileTabId {
+  return PROFILE_TAB_IDS.some((id) => id === value);
+}
 
 /**
  * The tabs a profile shows: the base four, plus a listed specialist's services, Shorts and
@@ -149,49 +160,6 @@ export async function updateSpecialist(patch: SpecialistPatch): Promise<Speciali
   return parseSpecialistSummary(data);
 }
 
-// ── Parser ───────────────────────────────────────────────────────────────────────────────────
-// Read the way every scheduling payload is read (schedulingWire): each key the contract names
-// is checked, and a shape it does not promise throws, naming the key. No cast stands between
-// the RPC and the screens.
-
-function isStringListOrNull(raw: unknown): raw is string[] | null {
-  return raw === null || (Array.isArray(raw) && raw.every((item) => typeof item === 'string'));
-}
-
-function isBooleanOrNull(raw: unknown): raw is boolean | null {
-  return raw === null || typeof raw === 'boolean';
-}
-
-function textOrNull(row: WireRecord, key: string): string | null {
-  const value = row[key];
-  if (!isWireStringOrNull(value)) throw wireShapeError('parseSpecialistSummary', key);
-  return value;
-}
-
-/** The summary row as specialist_update returns it: the keys of SPECIALIST_SUMMARY_COLUMNS. */
-export function parseSpecialistSummary(raw: unknown): SpecialistSummary {
-  if (!isWireRecord(raw) || typeof raw.id !== 'string') throw wireShapeError('parseSpecialistSummary', 'id');
-  const { categories, is_verified } = raw;
-  if (!isStringListOrNull(categories)) throw wireShapeError('parseSpecialistSummary', 'categories');
-  if (!isBooleanOrNull(is_verified)) throw wireShapeError('parseSpecialistSummary', 'is_verified');
-  return {
-    id: raw.id,
-    owner_id: textOrNull(raw, 'owner_id'),
-    public_id: textOrNull(raw, 'public_id'),
-    status: textOrNull(raw, 'status'),
-    categories,
-    category: textOrNull(raw, 'category'),
-    address: textOrNull(raw, 'address'),
-    email: textOrNull(raw, 'email'),
-    phone: textOrNull(raw, 'phone'),
-    continent_id: textOrNull(raw, 'continent_id'),
-    country_id: textOrNull(raw, 'country_id'),
-    is_verified,
-    admin_message: textOrNull(raw, 'admin_message'),
-    deactivated_until: textOrNull(raw, 'deactivated_until'),
-  };
-}
-
 // ── Refusals ─────────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -214,13 +182,13 @@ export const SPECIALIST_REFUSAL_KEYS: Readonly<Record<string, string>> = {
 
 /**
  * The translation key for a failed specialist call: the database's own refusal (its stable
- * `hint`) when it gave one, otherwise `fallback` — the caller's general message for that action.
- * The error's text is never shown; it is written for logs.
+ * `hint`) when it gave one, otherwise the general message. The error's text is never shown; it is
+ * written for logs.
  */
-export function describeSpecialistError(error: unknown, fallback = 'specialistErrGeneric'): string {
+export function describeSpecialistError(error: unknown): string {
   if (error && typeof error === 'object' && 'hint' in error && typeof error.hint === 'string') {
     const key = SPECIALIST_REFUSAL_KEYS[error.hint];
     if (key) return key;
   }
-  return fallback;
+  return 'specialistErrGeneric';
 }

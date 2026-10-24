@@ -130,10 +130,13 @@ describe('the specialists rail opens the person behind the page', () => {
     // A specialist's page is their profile (one profile per person, 2026-10-23): the Worker
     // selects `owner_id` (worker/cache/homeSidebar.ts) and the rail opens it. An entry the edge
     // cached before that column existed has no profile to open and is left out by a type
-    // guard, not by a cast.
+    // guard that checks every field the row's type promises — not by a cast.
     expect(FEED_SOURCE).toContain('navigate(`/profile/${spec.owner_id}`)');
     expect(FEED_SOURCE).toContain('.filter(isSidebarSpecialistRow)');
-    expect(FEED_SOURCE).toContain("'owner_id' in row && typeof row.owner_id === 'string'");
+    expect(FEED_SOURCE).toContain("&& typeof row.owner_id === 'string'");
+    for (const guard of ['isWireStringOrNull(row.business_name)', 'isWireStringListOrNull(row.categories)', 'isWireBooleanOrNull(row.is_verified)']) {
+      expect(FEED_SOURCE).toContain(guard);
+    }
     expect(FEED_SOURCE).not.toContain('/specialists/');
   });
 });

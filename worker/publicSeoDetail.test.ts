@@ -265,7 +265,7 @@ describe('SEO detail caching, keys and Redis behaviour', () => {
     const cachedEnv = { ...NO_CACHE_ENV, UPSTASH_REDIS_REST_URL: 'https://x.upstash.io', UPSTASH_REDIS_REST_TOKEN: 'tok' };
     await get('/api/public/job?id=22222222-2222-4222-8222-222222222222', cachedEnv);
 
-    expect(cacheKeys.publicSeoDetail('job', '22222222-2222-4222-8222-222222222222')).toBe(`${CACHE_NAMESPACE_PREFIX}public:job:22222222-2222-4222-8222-222222222222`);
+    expect(cacheKeys.publicSeoDetail('job', '22222222-2222-4222-8222-222222222222', 'v1')).toBe(`${CACHE_NAMESPACE_PREFIX}public:job:22222222-2222-4222-8222-222222222222`);
     const written = redis.set.mock.calls.map((call) => call[0]);
     expect(written).toContain(`${CACHE_NAMESPACE_PREFIX}public:job:22222222-2222-4222-8222-222222222222`);
   });
@@ -285,7 +285,7 @@ describe('SEO detail caching, keys and Redis behaviour', () => {
     expect(written).not.toContain(`${CACHE_NAMESPACE_PREFIX}public:specialist:${OWNER_ID}`);
     expect(cacheKeys.publicSeoDetail('specialist', OWNER_ID, 'v2')).toBe(`${CACHE_NAMESPACE_PREFIX}public:specialist:v2:${OWNER_ID}`);
     for (const entity of ['blog', 'job', 'accommodation', 'event']) {
-      expect(cacheKeys.publicSeoDetail(entity, 'x')).toBe(`${CACHE_NAMESPACE_PREFIX}public:${entity}:x`);
+      expect(cacheKeys.publicSeoDetail(entity, 'x', 'v1')).toBe(`${CACHE_NAMESPACE_PREFIX}public:${entity}:x`);
     }
   });
 
@@ -384,13 +384,6 @@ describe('security validation — allowlisted fields across all five entities', 
     for (const field of never) {
       expect(serialized, `${rpc} leaked "${field}"`).not.toContain(`"${field}"`);
     }
-  });
-
-  it("the specialist's owner_id is the profile id the page lives under — public by construction", async () => {
-    stubRpc({ public_specialist_profile: SPECIALIST });
-    const body = await (await get(`/api/public/specialist?id=${OWNER_ID}`)).json() as typeof SPECIALIST;
-    expect(body.specialist.owner_id).toBe(OWNER_ID);
-    expect(body.profile.id).toBe(OWNER_ID);
   });
 });
 

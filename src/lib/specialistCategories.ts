@@ -3,8 +3,10 @@
  * offer and translate with t(key). Shared by the registration (pages/RegisterBusinessPage.tsx)
  * and the "Especialista" group of /profile/edit, which is why the list lives here and not in
  * either page. The database (specialist_register, specialist_update) checks the shape of a key
- * and how many there are, not membership in this list: a key added here needs its four
- * translations and nothing else.
+ * and how many there are, not membership in this list. A key added here needs its four
+ * translations and a regenerated search_business_category_terms (node
+ * scripts/generate-search-category-terms.mjs, pasted into a new migration — its test fails until
+ * then); worker/specialists/matching.ts KIND_CATEGORIES decides whether Panfilo matches it.
  */
 export const SPECIALIST_CATEGORIES: readonly string[] = [
   'lawyer',

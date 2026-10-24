@@ -69,9 +69,9 @@ export function specialistFormProblem(form: SpecialistEditForm): SpecialistFormP
  * says so (the database refuses a sixth too: invalid_categories). Order is kept: the first
  * category is the specialist's headline.
  */
-export function withCategoryToggled(selected: readonly string[], key: string, max = SPECIALIST_CATEGORIES_MAX): string[] | null {
+export function withCategoryToggled(selected: readonly string[], key: string): string[] | null {
   if (selected.includes(key)) return selected.filter((item) => item !== key);
-  if (selected.length >= max) return null;
+  if (selected.length >= SPECIALIST_CATEGORIES_MAX) return null;
   return [...selected, key];
 }
 

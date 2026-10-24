@@ -340,16 +340,19 @@ export function ProfileEditPage() {
     }
   };
 
+  // A specialist is never anonymous (the owner, 2026-10-22): whoever owns a page keeps a name and
+  // a photo. Said before any write, and the same line when the database refuses it anyway.
+  const showIdentityRequired = () =>
+    setIdentityError(t('specialistErrIdentityRequired') || 'Um especialista não pode ficar sem nome nem sem foto.');
+
   const handleSave = async () => {
     if (!user || !loaded) return;
     if (!dirty) {
       navigate('/profile');
       return;
     }
-    // A specialist is never anonymous (the owner, 2026-10-22): whoever owns a page keeps a name
-    // and a photo. The database refuses it too (specialist_identity_required); this says it first.
     if (ownsPage && !hasSpecialistIdentity({ full_name: form.full_name, avatar_url: form.avatar_url })) {
-      setIdentityError(t('specialistErrIdentityRequired') || 'Um especialista não pode ficar sem nome nem sem foto.');
+      showIdentityRequired();
       return;
     }
     const problem = specialistDirty ? specialistFormProblem(specialistForm) : null;
@@ -412,9 +415,8 @@ export function ProfileEditPage() {
     } catch (err: any) {
       console.error('Error saving profile:', err);
       // The identity trigger (a page owner clearing the name or the photo) names its refusal.
-      if (describeSpecialistError(err, 'errorSavingProfile') === 'specialistErrIdentityRequired') {
-        setIdentityError(t('specialistErrIdentityRequired') || 'Um especialista não pode ficar sem nome nem sem foto.');
-      } else if (err?.code === '23505' && err?.message?.includes('username')) addToast(t('usernameTaken'), 'error');
+      if (describeSpecialistError(err) === 'specialistErrIdentityRequired') showIdentityRequired();
+      else if (err?.code === '23505' && err?.message?.includes('username')) addToast(t('usernameTaken'), 'error');
       // The database refused a place (profiles_geo_sync): a city outside its country, an unknown code.
       else if (err?.code === '23514' && /city_|country_code_/.test(String(err?.message))) addToast(t('geoPlaceRefused'), 'error');
       else addToast(t('errorSavingProfile'), 'error');

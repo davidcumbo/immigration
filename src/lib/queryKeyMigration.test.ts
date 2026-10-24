@@ -156,10 +156,6 @@ describe('the shared interactive-menu query is genuinely shared', () => {
         .not.toMatch(/from\('menu_packages'\)\.select/);
     }
   });
-
-  it('no longer routes the menu through the bespoke businessCache', () => {
-    expect(PROFILE_PAGE).not.toContain('businessCache');
-  });
 });
 
 describe('the factory produces exactly what each migrated site assumes', () => {

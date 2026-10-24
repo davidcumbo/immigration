@@ -12,7 +12,7 @@ import fs from 'node:fs';
 const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 const read = (p) => fs.readFileSync(`${root}/${p}`, 'utf8').replace(/\r\n/g, '\n');
 
-export function businessCategoryKeys() {
+export function specialistCategoryKeys() {
   const source = read('src/lib/specialistCategories.ts');
   const start = source.indexOf('export const SPECIALIST_CATEGORIES');
   if (start < 0) throw new Error('SPECIALIST_CATEGORIES not found in src/lib/specialistCategories.ts');
@@ -43,7 +43,7 @@ export function termsFor(key, locales) {
 
 export function categoryTerms() {
   const locales = ['pt', 'en', 'es', 'fr'].map(localeLabels);
-  return businessCategoryKeys().map((key) => [key, termsFor(key, locales)]).filter(([, terms]) => terms);
+  return specialistCategoryKeys().map((key) => [key, termsFor(key, locales)]).filter(([, terms]) => terms);
 }
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/').split('/').pop())) {

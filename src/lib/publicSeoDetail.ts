@@ -1,4 +1,4 @@
-import type { SpecialistStats, SpecialistSummary } from './specialistProfile';
+import { parsePublicSpecialistProfile, type PublicSpecialistProfile } from './specialistWire';
 
 /**
  * Client-side access to the five public SEO detail endpoints (specialist, blog article, job,
@@ -31,31 +31,23 @@ async function fetchPublicEntity<T>(path: string): Promise<T | null> {
 /**
  * A specialist's public profile (public_specialist_profile, migration 20261023102000): the
  * person, and the professional extension of their profile — one profile per person, so the
- * identity is the profile's and the page adds only its professional facts (lib/specialistProfile.ts).
+ * identity is the profile's and the page adds only its professional facts (lib/specialistWire.ts).
  * Email and phone stay out, as on the public surface before. The id may be the profile's or a
  * legacy page's; only a listed page of an active owner answers.
+ *
+ * `v=2` names the envelope's shape in the address: the edge caches these answers by URL, so the
+ * old page row an earlier Worker cached under the bare address can never answer this request.
+ * Any other body still reads as "no public profile" — a profile that cannot be drawn is never
+ * drawn from guesswork, and the caller shows what it shows for an unknown id.
  */
-export interface PublicSpecialistProfile {
-  profile: {
-    id: string;
-    full_name: string | null;
-    avatar_url: string | null;
-    poster_url: string | null;
-    poster_background_id: string | null;
-    bio: string | null;
-    profession: string | null;
-    country: string | null;
-    current_city: string | null;
-    created_at: string | null;
-    companions_count: number;
-  };
-  specialist: Omit<SpecialistSummary, 'owner_id' | 'email' | 'phone' | 'admin_message' | 'deactivated_until'>
-    & SpecialistStats
-    & { owner_id: string };
-}
-
-export function fetchPublicSpecialistProfile(id: string): Promise<PublicSpecialistProfile | null> {
-  return fetchPublicEntity(`/api/public/specialist?id=${encodeURIComponent(id)}`);
+export async function fetchPublicSpecialistProfile(id: string): Promise<PublicSpecialistProfile | null> {
+  const body = await fetchPublicEntity<unknown>(`/api/public/specialist?id=${encodeURIComponent(id)}&v=2`);
+  if (body === null) return null;
+  try {
+    return parsePublicSpecialistProfile(body);
+  } catch {
+    return null;
+  }
 }
 
 export interface PublicBlogPost {

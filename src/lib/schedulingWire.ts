@@ -24,6 +24,18 @@ export function isWireStringOrNull(raw: unknown): raw is string | null {
   return raw === null || typeof raw === 'string';
 }
 
+export function isWireStringListOrNull(raw: unknown): raw is string[] | null {
+  return raw === null || (Array.isArray(raw) && raw.every((item) => typeof item === 'string'));
+}
+
+export function isWireBooleanOrNull(raw: unknown): raw is boolean | null {
+  return raw === null || typeof raw === 'boolean';
+}
+
+export function isWireNumberOrNull(raw: unknown): raw is number | null {
+  return raw === null || typeof raw === 'number';
+}
+
 export function isWireInteger(raw: unknown): raw is number {
   return typeof raw === 'number' && Number.isInteger(raw);
 }

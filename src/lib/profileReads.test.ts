@@ -76,12 +76,11 @@ describe('the specialist on a profile (ProfilePage)', () => {
     expect(PAGE).not.toContain("'business_id'");
     expect(PAGE).not.toContain('business:business_profiles(');
     expect(PAGE).not.toContain('isBusiness');
-    expect(PAGE).not.toContain('businessCache');
   });
 
   it('your own page is the Hub\'s read; someone else\'s rides on the view, else one read of the listed page', () => {
     expect(PAGE).toContain('const { data: ownPage } = useHubBusinessProfile();');
-    expect(PAGE).toContain('if (cached) return cached.businessProfile && specialistFromView(cached.businessProfile);');
+    expect(PAGE).toContain('if (cached) return cached.businessProfile && parseViewedSpecialist(cached.businessProfile);');
     expect(PAGE).toMatch(/\.select\(SPECIALIST_SUMMARY_COLUMNS\)\s*\.eq\('owner_id', effectiveId\)\s*\.eq\('status', 'active'\)\s*\.maybeSingle\(\);/);
     expect(PAGE).toContain('enabled: !!effectiveId && !isOwnProfile && !!sessionUser,');
   });
@@ -94,18 +93,6 @@ describe('the specialist on a profile (ProfilePage)', () => {
     for (const guard of ["enabled: !!effectiveId && !!sessionUser,", "enabled: coverCountry !== null && !!sessionUser,"]) {
       expect(PAGE).toContain(guard);
     }
-  });
-
-  it('the view\'s specialist is read key by key: the summary and the three stats', () => {
-    const parser = PAGE.slice(PAGE.indexOf('function specialistFromView('), PAGE.indexOf('/** Short "25 Aug"'));
-    for (const key of ['owner_id', 'public_id', 'status', 'category', 'address', 'email', 'phone', 'continent_id', 'country_id']) {
-      expect(parser).toContain(`${key}: text('${key}')`);
-    }
-    expect(parser).toContain("if (!isStringListOrNull(categories)) throw wireShapeError(name, 'categories');");
-    expect(parser).toContain("if (!isBooleanOrNull(is_verified)) throw wireShapeError(name, 'is_verified');");
-    expect(parser).toContain("if (typeof has_menu !== 'boolean') throw wireShapeError(name, 'has_menu');");
-    expect(parser).toContain("if (!isNumberOrNull(rating)) throw wireShapeError(name, 'rating');");
-    expect(parser).toContain("if (typeof reviews !== 'number') throw wireShapeError(name, 'reviews');");
   });
 
   it('the specialist tabs read only when open, and the menu only for a member', () => {

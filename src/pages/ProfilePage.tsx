@@ -50,22 +50,12 @@ import { SpecialistNotice } from '../components/specialist/SpecialistNotice';
 import { useHubBusinessProfile } from '../lib/professionalHub';
 import { fetchPublicSpecialistProfile } from '../lib/publicSeoDetail';
 import { fetchReviewSummaries } from '../lib/specialistsDirectory';
-import { isWireStringOrNull, wireShapeError, type WireRecord } from '../lib/schedulingWire';
 import {
-  PROFILE_BASE_TABS, SPECIALIST_SUMMARY_COLUMNS, SPECIALIST_TABS, isActiveSpecialist, specialistTabs,
+  SPECIALIST_SUMMARY_COLUMNS, isActiveSpecialist, isProfileTabId, specialistTabs,
   type ProfileTabId, type SpecialistStats, type SpecialistSummary,
 } from '../lib/specialistProfile';
+import { parseViewedSpecialist } from '../lib/specialistWire';
 import { hasSpecialistIdentity } from '../lib/specialistRegistration';
-
-/**
- * The tabs a profile can have: the four every member has and the four a listed specialist's
- * adds (lib/specialistProfile.ts). A remembered tab and a `?tab=` deep link are checked against
- * all eight; which of them this profile shows is specialistTabs' answer. "Salvos" is its own
- * page now (/saved, with collections) rather than a tab, so a remembered 'saved' falls back.
- */
-const PROFILE_TAB_IDS: readonly ProfileTabId[] = [...PROFILE_BASE_TABS, ...SPECIALIST_TABS];
-const isProfileTab = (value: unknown): value is ProfileTabId =>
-  typeof value === 'string' && (PROFILE_TAB_IDS as readonly string[]).includes(value);
 
 /** Each tab's circle: its symbol, and its name as a translation key with the Portuguese it stands for. */
 const PROFILE_TAB_VIEW: Record<ProfileTabId, { icon: LucideIcon; label: string; fallback: string; phoneOnly?: boolean }> = {
@@ -92,58 +82,12 @@ type ProfileSpecialist =
   & Partial<Pick<SpecialistSummary, 'email' | 'phone' | 'admin_message' | 'deactivated_until'>>
   & Partial<SpecialistStats>;
 
-/** A listed specialist as a signed-in visitor reads them: the summary (less the owner-only moderation columns) and, from the Worker's view, the stats. */
-type VisitedSpecialist = Omit<SpecialistSummary, 'admin_message' | 'deactivated_until'> & Partial<SpecialistStats>;
-
-// The nullable shapes the view's specialist carries besides text (lib/schedulingWire.ts has none for them).
-function isStringListOrNull(value: unknown): value is string[] | null {
-  return value === null || (Array.isArray(value) && value.every((item) => typeof item === 'string'));
-}
-function isBooleanOrNull(value: unknown): value is boolean | null {
-  return value === null || typeof value === 'boolean';
-}
-function isNumberOrNull(value: unknown): value is number | null {
-  return value === null || typeof value === 'number';
-}
-
 /**
- * The specialist in the Worker's view of someone else's profile (get_cached_profile_view's
- * `businessProfile`, the owner's active page or null). Read key by key, as every wire payload
- * is (lib/schedulingWire.ts): a shape the view does not promise is an error, never a page
- * drawn from guesswork.
+ * A listed specialist as a signed-in visitor reads them: the summary less the owner-only
+ * moderation columns, with the stats when the Worker's view carried them (lib/specialistWire.ts)
+ * and without them when the page was read directly.
  */
-function specialistFromView(raw: WireRecord): VisitedSpecialist {
-  const name = 'specialistFromView';
-  const text = (key: string): string | null => {
-    const value = raw[key];
-    if (!isWireStringOrNull(value)) throw wireShapeError(name, key);
-    return value;
-  };
-  const { id, categories, is_verified, has_menu, rating, reviews } = raw;
-  if (typeof id !== 'string') throw wireShapeError(name, 'id');
-  if (!isStringListOrNull(categories)) throw wireShapeError(name, 'categories');
-  if (!isBooleanOrNull(is_verified)) throw wireShapeError(name, 'is_verified');
-  if (typeof has_menu !== 'boolean') throw wireShapeError(name, 'has_menu');
-  if (!isNumberOrNull(rating)) throw wireShapeError(name, 'rating');
-  if (typeof reviews !== 'number') throw wireShapeError(name, 'reviews');
-  return {
-    id,
-    owner_id: text('owner_id'),
-    public_id: text('public_id'),
-    status: text('status'),
-    categories,
-    category: text('category'),
-    address: text('address'),
-    email: text('email'),
-    phone: text('phone'),
-    continent_id: text('continent_id'),
-    country_id: text('country_id'),
-    is_verified,
-    has_menu,
-    rating,
-    reviews,
-  };
-}
+type VisitedSpecialist = Omit<SpecialistSummary, 'admin_message' | 'deactivated_until'> & Partial<SpecialistStats>;
 
 /** Short "25 Aug" style label for a cover event. Falls back to the raw value
  *  rather than rendering "Invalid Date" if the column is ever malformed. */
@@ -215,7 +159,7 @@ export function ProfilePage() {
     profileId ? '/profile/' + profileId : '/profile',
     'tab',
     defaultTab,
-    isProfileTab,
+    isProfileTabId,
   );
   const wide = useMinWidth(SIDEBAR_MIN_WIDTH);
   const [coverIndex, setCoverIndex] = useState(0);
@@ -233,7 +177,7 @@ export function ProfilePage() {
   // tab the visitor last chose rather than to the link's.
   useEffect(() => {
     const requested = searchParams.get('tab');
-    if (!isProfileTab(requested)) return;
+    if (!isProfileTabId(requested)) return;
     setActiveTab(requested);
     const rest = new URLSearchParams(searchParams);
     rest.delete('tab');
@@ -403,7 +347,7 @@ export function ProfilePage() {
     queryFn: async (): Promise<VisitedSpecialist | null> => {
       if (!effectiveId) return null;
       const cached = await readProfileView();
-      if (cached) return cached.businessProfile && specialistFromView(cached.businessProfile);
+      if (cached) return cached.businessProfile && parseViewedSpecialist(cached.businessProfile);
       const { data, error } = await supabase
         .from('business_profiles')
         .select(SPECIALIST_SUMMARY_COLUMNS)
@@ -873,7 +817,7 @@ export function ProfilePage() {
     />
   );
   const messageTarget = `/messages?type=user&id=${profile.id}`;
-  const writeToSpecialist = () => (sessionUser ? openMessages(navigate, messageTarget) : signIn());
+  const openConversation = () => (sessionUser ? openMessages(navigate, messageTarget) : signIn());
 
   // The professional facts: a listed specialist's, to everyone; the owner's, in any status
   // (the notice says where the page stands). The first category is the headline under the name.
@@ -1574,7 +1518,7 @@ export function ProfilePage() {
                   )}
                 </> : <>
                   <AccompanyButton userId={profile.id} userName={profile.full_name} surface="profile" appearance="contact" />
-                  <ContactProfileAction icon={<MessageCircle />} label={t('message') || 'Mensagem'} onClick={writeToSpecialist} />
+                  <ContactProfileAction icon={<MessageCircle />} label={t('message') || 'Mensagem'} onClick={openConversation} />
                   {isSpecialist && specialist && (
                     <ContactProfileAction icon={<Calendar />} label={t('bookNow') || 'Marcar'} onClick={() => (sessionUser ? openBooking(specialist.id) : signIn())} />
                   )}
@@ -1798,7 +1742,7 @@ export function ProfilePage() {
                     businessId={specialist.id}
                     viewerId={sessionUser?.id ?? null}
                     onBook={(serviceId) => openBooking(specialist.id, serviceId)}
-                    onMessage={writeToSpecialist}
+                    onMessage={openConversation}
                     onSignIn={signIn}
                   />
                 )}
@@ -1824,8 +1768,8 @@ export function ProfilePage() {
                       data={interactiveMenu}
                       isOwner={isOwnProfile}
                       currentUserName={authenticatedProfile?.full_name}
-                      onBookService={writeToSpecialist}
-                      onTalkToExpert={writeToSpecialist}
+                      onBookService={openConversation}
+                      onTalkToExpert={openConversation}
                       onViewReviews={() => setActiveTab('reviews')}
                       onContactUser={(userId) => openMessages(navigate, `/messages?type=user&id=${userId}`)}
                     />
@@ -1844,7 +1788,7 @@ export function ProfilePage() {
                           <button type="button" onClick={() => setActiveTab('services')} className="ui-pill ui-pill--keep-label">
                             {t('viewServices') || 'Ver serviços'}
                           </button>
-                          <button type="button" onClick={writeToSpecialist} className="ui-pill ui-pill--primary ui-pill--keep-label">
+                          <button type="button" onClick={openConversation} className="ui-pill ui-pill--primary ui-pill--keep-label">
                             {t('message') || 'Mensagem'}
                           </button>
                         </div>
@@ -1872,7 +1816,7 @@ export function ProfilePage() {
                 {!isOwnProfile && (
                   <button
                     type="button"
-                    onClick={writeToSpecialist}
+                    onClick={openConversation}
                     className="shrink-0 rounded-sm border border-cta bg-cta px-4 py-2 text-xs font-black text-cta-foreground transition-colors hover:bg-cta-hover"
                   >
                     {t('message') || 'Mensagem'}

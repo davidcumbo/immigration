@@ -99,7 +99,7 @@ export const cacheKeys = {
    * Nothing user-scoped is ever keyed here — these payloads are the same for every visitor,
    * which is exactly what makes them safe to hold in a shared cache and at the shared edge.
    */
-  publicSeoDetail: (entity: string, id: string, shape: PublicSeoShape = 'v1'): string =>
+  publicSeoDetail: (entity: string, id: string, shape: PublicSeoShape): string =>
     shape === 'v1' ? key('public', entity, id) : key('public', entity, shape, id),
 
   /**

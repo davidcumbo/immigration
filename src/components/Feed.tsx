@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { ChevronRight, FileText, Image as ImageIcon, MapPin, Search, MessageSquare, Bell, Plus, MonitorPlay, ArrowUp, AlertCircle, RotateCw } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { isWireBooleanOrNull, isWireRecord, isWireStringListOrNull, isWireStringOrNull } from '../lib/schedulingWire';
 import { youtubeIdOf } from '../lib/youtube';
 import { supabase } from '../lib/supabase';
 import { freshAccessToken } from '../lib/freshAccessToken';
@@ -116,7 +117,13 @@ interface SidebarSpecialistRow {
  * to open.
  */
 function isSidebarSpecialistRow(row: unknown): row is SidebarSpecialistRow {
-  return typeof row === 'object' && row !== null && 'owner_id' in row && typeof row.owner_id === 'string';
+  return isWireRecord(row)
+    && typeof row.id === 'string'
+    && typeof row.owner_id === 'string'
+    && isWireStringOrNull(row.business_name)
+    && isWireStringListOrNull(row.categories)
+    && isWireStringOrNull(row.logo_url)
+    && isWireBooleanOrNull(row.is_verified);
 }
 
 export function Feed() {

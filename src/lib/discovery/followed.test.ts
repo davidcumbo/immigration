@@ -5,7 +5,6 @@ import { UNKNOWN_DISCOVERY_PROFILE, type DiscoveryProfile } from './types';
 const profile: DiscoveryProfile = {
   ...UNKNOWN_DISCOVERY_PROFILE,
   followedUserIds: ['friend'],
-  followedBusinessIds: ['page'],
   resolved: true,
 };
 

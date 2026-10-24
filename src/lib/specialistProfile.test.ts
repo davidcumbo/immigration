@@ -10,7 +10,7 @@ import {
   SPECIALIST_TABS,
   describeSpecialistError,
   isActiveSpecialist,
-  parseSpecialistSummary,
+  isProfileTabId,
   registerSpecialist,
   specialistTabs,
   updateSpecialist,
@@ -135,12 +135,10 @@ describe('updateSpecialist', () => {
   });
 });
 
-describe('parseSpecialistSummary', () => {
-  it('reads every column of the summary and nothing else', () => {
-    const parsed = parseSpecialistSummary({ ...summary(), extra: 'ignored' });
-    expect(Object.keys(parsed).sort()).toEqual(SPECIALIST_SUMMARY_COLUMNS.split(', ').sort());
-    expect(parsed).not.toHaveProperty('extra');
-    expect(parseSpecialistSummary(summary({ categories: null, is_verified: null }))).toMatchObject({ categories: null, is_verified: null });
+describe('isProfileTabId', () => {
+  it('knows every tab a profile can have, and nothing else — a remembered "saved" falls back', () => {
+    for (const id of [...PROFILE_BASE_TABS, ...SPECIALIST_TABS]) expect(isProfileTabId(id)).toBe(true);
+    for (const other of ['saved', '', 'Posts', null, undefined, 3]) expect(isProfileTabId(other)).toBe(false);
   });
 });
 
@@ -153,11 +151,10 @@ describe('refusals', () => {
     for (const key of Object.values(SPECIALIST_REFUSAL_KEYS)) expect(key).toMatch(/^specialistErr/);
   });
 
-  it('names the refusal by its hint, and falls back to the caller’s general message otherwise', () => {
+  it('names the refusal by its hint, and gives the general message otherwise', () => {
     expect(describeSpecialistError({ code: '22023', hint: 'profile_incomplete' })).toBe('specialistErrProfileIncomplete');
-    expect(describeSpecialistError({ code: '42501', hint: 'specialist_identity_required' }, 'errorUpdatingProfile'))
-      .toBe('specialistErrIdentityRequired');
-    expect(describeSpecialistError({ code: '22023', hint: 'something_new' }, 'errorUpdatingProfile')).toBe('errorUpdatingProfile');
+    expect(describeSpecialistError({ code: '42501', hint: 'specialist_identity_required' })).toBe('specialistErrIdentityRequired');
+    expect(describeSpecialistError({ code: '22023', hint: 'something_new' })).toBe('specialistErrGeneric');
     expect(describeSpecialistError({ code: 'PGRST301', hint: null })).toBe('specialistErrGeneric');
     expect(describeSpecialistError(new Error('offline'))).toBe('specialistErrGeneric');
     expect(describeSpecialistError(undefined)).toBe('specialistErrGeneric');
