@@ -252,7 +252,8 @@
   position: absolute;
   right: 0;
   top: 48px;
-  width: min(290px, calc(100vw - 40px));
+  /* Narrow (the owner, 2026-10-24): as wide as its longest entry, "As minhas marcações". */
+  width: min(232px, calc(100vw - 40px));
   padding: 9px;
   border-radius: var(--profile-card-radius);
 }
