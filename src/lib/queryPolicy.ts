@@ -52,6 +52,11 @@ export const INFINITE_QUERY_MAX_PAGES = Object.freeze({
    * dropping its first pages (components/booking/useBookings.ts).
    */
   bookings: 20,
+  /**
+   * A specialist's reviews (components/specialist/SpecialistReviews.tsx): 10 per page, so 10 pages
+   * hold at most 100 — "Ver mais" pages forward only and the list ends at the ceiling.
+   */
+  reviews: 10,
 });
 
 /**

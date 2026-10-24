@@ -257,6 +257,8 @@ export const queryKeys = {
     activationRequest: (businessId: string) => ['business', 'activation-request', businessId] as const,
     /** The page's verification as its owner sees it (masked tax ID). Never persisted. */
     verification: (businessId: string) => ['business', 'verification', businessId] as const,
+    /** The "Avaliações" tab: it carries whether THIS viewer may review, so it is the viewer's. */
+    reviews: (viewerId: ViewerId, businessId: string) => viewerScoped(['business', 'reviews', businessId], viewerId),
   },
 
   /** HIMMIH staff: the specialist verification queue and one request in full. Never persisted. */

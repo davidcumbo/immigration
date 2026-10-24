@@ -108,6 +108,8 @@ for fn in notify_new_follow follow_user unfollow_user block_user; do
   extract 20260908090000_accompany_system.sql "^CREATE OR REPLACE FUNCTION public.$fn(" '^\$function\$;'
 done
 extract 20260905220000_recommendations_core.sql '^CREATE OR REPLACE FUNCTION public.rec_rate_limit(' '^\$function\$;'
+# The platform's text guard, which production attaches to reviews.comment (reviews_local_shim.sql).
+extract 20260825103000_platform_text_input_security.sql '^CREATE OR REPLACE FUNCTION public.enforce_platform_text_safety' '^\$function\$;'
 
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/ads_local_shim.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/platform_local_shim.sql" >/dev/null
@@ -116,6 +118,7 @@ extract 20260905220000_recommendations_core.sql '^CREATE OR REPLACE FUNCTION pub
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/group_local_shim.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/posts_local_shim.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/specialist_local_shim.sql" >/dev/null
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/reviews_local_shim.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$WORK/rate_limit.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$WORK/real_functions.sql" >/dev/null
 for migration in "${MIGRATIONS[@]}"; do
@@ -189,3 +192,10 @@ run_suite scheduling_v2.sql "ALL SCHEDULING V2 TESTS PASSED"
 run_suite scheduling_v2_notifications.sql "ALL SCHEDULING V2 NOTIFICATION TESTS PASSED"
 run_suite session_pulse_next_session.sql "ALL SESSION PULSE NEXT SESSION TESTS PASSED"
 run_suite specialist_profile_identity.sql "ALL SPECIALIST PROFILE IDENTITY TESTS PASSED"
+# Verified reviews, after every suite that still writes a review the old way: on committed legacy
+# reviews of its own, written the way production wrote them. It must also be safe to apply twice.
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/reviews_legacy_rows.sql" >/dev/null
+echo "applying 20261024140000_verified_specialist_reviews.sql"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261024140000_verified_specialist_reviews.sql" >/dev/null
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261024140000_verified_specialist_reviews.sql" >/dev/null
+run_suite specialist_reviews.sql "ALL SPECIALIST REVIEWS TESTS PASSED"

@@ -12,6 +12,19 @@ export const TEXT_LIMITS = {
 
 const DISALLOWED_TEXT_CONTROLS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu;
 
+/** Characters as Postgres's char_length counts them (code points): an emoji is one, not two. */
+export function codePointLength(text: string): number {
+  return Array.from(text).length;
+}
+
+/**
+ * A web address written into free text — the rule the database applies where a field must not send
+ * people elsewhere (review_submit, paths_clean_route_phrase).
+ */
+export function containsWebAddress(text: string): boolean {
+  return /(https?:\/\/|www\.)/i.test(text);
+}
+
 export function normalizeUserText(value: unknown, maxLength: number = TEXT_LIMITS.message): string {
   if (typeof value !== 'string' || maxLength <= 0) return '';
   let normalized = value.replace(DISALLOWED_TEXT_CONTROLS, '');

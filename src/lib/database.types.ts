@@ -8770,30 +8770,46 @@ export type Database = {
       }
       reviews: {
         Row: {
-          business_id: string | null
-          comment: string | null
-          created_at: string | null
+          booking_id: string
+          business_id: string
+          comment: string
+          created_at: string
+          edited_at: string | null
           id: string
-          rating: number | null
-          user_id: string | null
+          rating: number
+          session_month: string
+          user_id: string
         }
         Insert: {
-          business_id?: string | null
-          comment?: string | null
-          created_at?: string | null
+          booking_id: string
+          business_id: string
+          comment: string
+          created_at?: string
+          edited_at?: string | null
           id?: string
-          rating?: number | null
-          user_id?: string | null
+          rating: number
+          session_month: string
+          user_id: string
         }
         Update: {
-          business_id?: string | null
-          comment?: string | null
-          created_at?: string | null
+          booking_id?: string
+          business_id?: string
+          comment?: string
+          created_at?: string
+          edited_at?: string | null
           id?: string
-          rating?: number | null
-          user_id?: string | null
+          rating?: number
+          session_month?: string
+          user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "reviews_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "reviews_business_id_fkey"
             columns: ["business_id"]
@@ -13921,6 +13937,12 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      review_delete: { Args: { p_business_id: string }; Returns: Json }
+      review_json: { Args: { p_review_id: string }; Returns: Json }
+      review_submit: {
+        Args: { p_business_id: string; p_comment: string; p_rating: number }
+        Returns: Json
+      }
       save_post_slides: {
         Args: { p_post_id: string; p_slides: Json }
         Returns: number
@@ -14476,6 +14498,15 @@ export type Database = {
           rating: number
           reviews: number
         }[]
+      }
+      specialist_reviews: {
+        Args: {
+          p_before_created_at?: string
+          p_before_id?: string
+          p_business_id: string
+          p_limit?: number
+        }
+        Returns: Json
       }
       specialist_update: { Args: { p_patch: Json }; Returns: Json }
       specialist_verification_is_staff: { Args: never; Returns: boolean }

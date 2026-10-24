@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import type { ReviewSummary } from '../lib/specialistReviews';
 import { User, Users, MapPin, Calendar, Pencil, Grid, Share, Shield, Loader2, Briefcase, AlertCircle, MessageCircle, Bookmark, Video, Ticket, Sparkles, BookOpen, LayoutDashboard, Compass, Repeat2, Globe, BarChart3, ChevronRight, FileText, Plane, Star, Clapperboard, Phone, Mail, LogIn, type LucideIcon } from 'lucide-react';
 import { UiSectionLabel, UiEmptyState } from '../components/ui/Surface';
 import { HOME_FEED_LAYOUT } from '../components/HomeFeedShell';
@@ -389,6 +390,13 @@ export function ProfilePage() {
     queryFn: async () => (ownPageId === null ? null : (await fetchReviewSummaries([ownPageId])).get(ownPageId) ?? null),
     enabled: ownPageId !== null && isSpecialist,
   });
+  // A visitor's header comes from the Worker's cached profile view (5 minutes at the edge): the
+  // reviews tab's fresh summary is written over it, so the header never shows an older score.
+  const patchHeaderRating = useCallback((summary: ReviewSummary) => {
+    if (isOwnProfile || !effectiveId) return;
+    queryClient.setQueryData<VisitedSpecialist | null>(queryKeys.profiles.businessSummary(effectiveId), (old) =>
+      (old && 'rating' in old ? { ...old, rating: summary.average, reviews: summary.count } : old));
+  }, [isOwnProfile, effectiveId, queryClient]);
   const rating = specialist?.rating ?? ownReviewSummary?.rating ?? null;
   const reviewsCount = specialist?.reviews ?? ownReviewSummary?.reviews ?? 0;
 
@@ -1827,6 +1835,8 @@ export function ProfilePage() {
                     specialistName={profile.full_name || 'Utilizador'}
                     viewerId={sessionUser?.id ?? null}
                     onSignIn={signIn}
+                    onBrowseServices={() => setActiveTab('services')}
+                    onSummary={patchHeaderRating}
                   />
                 )}
                 {shownTab === 'menu' && specialist && (

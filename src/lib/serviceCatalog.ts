@@ -7,6 +7,7 @@ import {
   isWireInteger, isWireIntegerOrNull, isWireRecord, isWireStringOrNull, wireOneOf, wireShapeError,
 } from './schedulingWire';
 import { WorkerApiError } from './socialApi';
+import { codePointLength } from './textSecurity';
 
 // A specialist's services: the types the scheduling RPCs speak (camelCase after the parsers),
 // the owner's catalogue API and the pure rules the editor shares with the database.
@@ -290,11 +291,6 @@ export function parsePriceInput(text: string, minorUnits: number): number | null
   return Number.isFinite(value) ? value : null;
 }
 
-/** Characters as Postgres counts them (char_length), not UTF-16 units. */
-function charLength(text: string): number {
-  return Array.from(text).length;
-}
-
 function hasAtMostDecimals(value: number, decimals: number): boolean {
   return Number(value.toFixed(decimals)) === value;
 }
@@ -313,10 +309,10 @@ export function validateServiceInput(
   const errors: ServiceFieldErrors = {};
 
   if (mode === 'create' || input.title !== undefined) {
-    const length = charLength((input.title ?? '').trim());
+    const length = codePointLength((input.title ?? '').trim());
     if (length < TITLE_MIN || length > TITLE_MAX) errors.title = SERVICE_FIELD_ERROR_KEYS.title;
   }
-  if (input.description !== undefined && charLength(input.description.trim()) > DESCRIPTION_MAX) {
+  if (input.description !== undefined && codePointLength(input.description.trim()) > DESCRIPTION_MAX) {
     errors.description = SERVICE_FIELD_ERROR_KEYS.description;
   }
   if (input.sessionMinutes !== undefined && !isSessionMinutes(input.sessionMinutes)) {

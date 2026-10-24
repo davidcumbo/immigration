@@ -7,6 +7,7 @@
  * is wrong before anything is sent. The database also resolves the phrase to countries and
  * recomputes them itself — nothing about countries is ever sent from here.
  */
+import { containsWebAddress } from '../textSecurity';
 
 export const CONTENT_TAGS_MAX = 10;
 export const ROUTE_PHRASE_MIN = 5;
@@ -66,7 +67,7 @@ export function routePhraseError(input: string): ContentTagsError | null {
   if (!phrase) return 'paths_route_required';
   if (phrase.length < ROUTE_PHRASE_MIN) return 'paths_route_too_short';
   if (phrase.length > ROUTE_PHRASE_MAX) return 'paths_route_too_long';
-  if (/[<>{}]/.test(phrase) || /(https?:\/\/|www\.)/i.test(phrase) || /[\u0000-\u001f\u007f]/.test(phrase)) {
+  if (/[<>{}]/.test(phrase) || containsWebAddress(phrase) || /[\u0000-\u001f\u007f]/.test(phrase)) {
     return 'paths_route_invalid';
   }
   return null;

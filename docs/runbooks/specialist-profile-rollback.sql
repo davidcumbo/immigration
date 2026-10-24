@@ -140,10 +140,24 @@ select k.id, k.owner_id, k.name, k.category, k.reviews_count, k.created_at, k.ad
  where k.owner_id is null
    and not exists (select 1 from public.business_profiles b where b.id = k.id);
 
-insert into public.reviews (id, business_id, user_id, rating, comment, created_at)
-select k.id, k.business_id, k.user_id, k.rating, k.comment, k.created_at
-  from public.reviews_ownerless_page_backup_20261023 k
- where not exists (select 1 from public.reviews r where r.id = k.id);
+-- While 20261024140000 (verified reviews) stands, the table refuses a review no confirmed session
+-- backs — and these two never had one: they go to its unverified backup instead
+-- (docs/runbooks/verified-reviews-rollback.sql returns that backup to the table).
+do $$
+begin
+  if exists (select 1 from information_schema.columns
+              where table_schema = 'public' and table_name = 'reviews' and column_name = 'booking_id') then
+    insert into public.reviews_unverified_20261024 (id, business_id, user_id, rating, comment, created_at)
+    select k.id, k.business_id, k.user_id, k.rating, k.comment, k.created_at
+      from public.reviews_ownerless_page_backup_20261023 k
+     where not exists (select 1 from public.reviews_unverified_20261024 r where r.id = k.id);
+  else
+    insert into public.reviews (id, business_id, user_id, rating, comment, created_at)
+    select k.id, k.business_id, k.user_id, k.rating, k.comment, k.created_at
+      from public.reviews_ownerless_page_backup_20261023 k
+     where not exists (select 1 from public.reviews r where r.id = k.id);
+  end if;
+end $$;
 
 -- Every page's own name, logo, cover and bio.
 update public.business_profiles b

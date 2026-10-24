@@ -42,6 +42,7 @@ interface Read {
 const net = vi.hoisted(() => ({
   reads: [] as Read[],
   rpc: [] as string[],
+  rpcArgs: [] as Array<{ name: string; args?: Record<string, unknown> }>,
   /** What get_profile_by_id answers for OTHER: null is a block in either direction (or deleted). */
   otherProfile: null as Record<string, unknown> | null,
   /** The pages, by owner: a business_profiles read answers the one its `owner_id` filter names. */
@@ -134,8 +135,9 @@ vi.mock('../lib/supabase', () => {
       auth: {
         getSession: async () => ({ data: { session: auth.signedOut ? null : { access_token: 'token', user: { id: 'aaaaaaaa-0000-4000-8000-000000000001' } } } }),
       },
-      rpc: (name: string) => {
+      rpc: (name: string, args?: Record<string, unknown>) => {
         net.rpc.push(name);
+        net.rpcArgs.push({ name, args });
         if (name === 'get_profile_by_id') return Promise.resolve({ data: net.otherProfile, error: null });
         return Promise.resolve({ data: null, error: null });
       },
@@ -367,6 +369,7 @@ async function tabIds(): Promise<string[]> {
 beforeEach(() => {
   net.reads = [];
   net.rpc = [];
+  net.rpcArgs = [];
   net.otherProfile = null;
   net.businesses = {};
   net.activation = null;
@@ -489,15 +492,18 @@ describe('your own specialist page', () => {
 
     // Each tab's content is drawn once the previous tab's exit animation has let it go.
     await openTab('reviewsLabel');
-    await until(() => reads('reviews').length > 0);
-    expect(reads('reviews')).toHaveLength(1);
-    expect(reads('reviews')[0].calls).toContainEqual(['eq', 'business_id', 'biz-1']);
+    // One read of the tab, through the reviews RPC; the browser never reads the table.
+    const reviewReads = () => net.rpcArgs.filter((call) => call.name === 'specialist_reviews');
+    await until(() => reviewReads().length > 0);
+    expect(reviewReads()).toHaveLength(1);
+    expect(reviewReads()[0].args).toMatchObject({ p_business_id: 'biz-1' });
+    expect(reads('reviews')).toHaveLength(0);
 
     await openTab('menu');
     await until(() => host.textContent!.includes('noMenuAvailable'));
     // The owner's menu tab offers the Hub when there is no menu yet; one read of the menu.
     expect(reads('interactive_menus')).toHaveLength(1);
-    expect(reads('reviews')).toHaveLength(1);
+    expect(reviewReads()).toHaveLength(1);
   });
 
   it('a pending page shows its notice to the owner and reads the reactivation request once', async () => {
