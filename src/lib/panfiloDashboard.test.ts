@@ -6,6 +6,8 @@ import {
   buildPanelSystemPrompt,
   formatPanelState,
   getPanelOpening,
+  linksReservations,
+  reservationsNote,
 } from './panfiloDashboard';
 import { DISCOVERY_PROMPT_VERSION, buildDiscoveryFastSystemPrompt, getDiscoveryOpening } from './panfiloDiscovery';
 
@@ -48,7 +50,7 @@ describe('the panel prompt: the discovery assistant with the plan\'s tools', () 
   it('keeps the markers the page acts on — profile fields, documents, the final plan — and adds the tools without replacing them', () => {
     const panel = buildPanelSystemPrompt({ ...BASE, dashboard: DASHBOARD, hasPlan: true });
     for (const marker of ['[FIELD_REQUEST]', '[FIELD_SET]', '[DOCUMENT_REQUEST]', '[FINAL_PLAN]']) expect(panel).toContain(marker);
-    for (const tool of ['search_groups', 'search_specialists', 'search_products', 'search_education', 'search_mentors', 'search_immigration_sources', 'create_or_update_task', 'create_or_update_milestone', 'create_or_update_budget_item', 'create_relocation_plan']) {
+    for (const tool of ['search_groups', 'search_specialists', 'search_products', 'search_education', 'search_mentors', 'search_immigration_sources', 'create_or_update_task', 'create_or_update_milestone', 'create_or_update_budget_item', 'create_relocation_plan', 'get_specialist_services', 'get_service_slots', 'book_service']) {
       expect(PANEL_TOOL_RULES).toContain(tool);
     }
     // A change to the plan waits for the member; a profile fact they typed is still recorded at once.
@@ -87,8 +89,20 @@ describe('the panel prompt: the discovery assistant with the plan\'s tools', () 
     expect(nothingYet).not.toContain('ALTERAÇÕES PROPOSTAS');
   });
 
+  it('tells the model how to book a service — the real services, the real free times, the member\'s confirmation — and where the member will see it', () => {
+    expect(PANEL_TOOL_RULES).toContain('MARCAÇÕES');
+    expect(PANEL_TOOL_RULES).toContain('nunca inventes um');
+    expect(PANEL_TOOL_RULES).toContain('só é feita quando o utilizador carrega em Confirmar');
+    expect(PANEL_TOOL_RULES).toContain('[As minhas marcações](/reservations)');
+    expect(PANEL_TOOL_RULES).toContain('Nunca digas que está marcada antes de ele confirmar');
+  });
+
+  it('asks for every group to be written as a link, so a group that exists opens with a tap', () => {
+    expect(PANEL_TOOL_RULES).toContain('escrevendo cada grupo como link [Nome](/chat-group/…)');
+  });
+
   it('is versioned apart from the discovery prompt, and keeps the tool rules small enough to carry on every turn', () => {
-    expect(PANEL_PROMPT_VERSION).toBe('panel@1');
+    expect(PANEL_PROMPT_VERSION).toBe('panel@2');
     expect(PANEL_PROMPT_VERSION).not.toBe(DISCOVERY_PROMPT_VERSION);
     expect(PANEL_TOOL_RULES.length).toBeLessThan(4_500);
   });
@@ -121,5 +135,21 @@ describe('the dashboard prompt that remains for older browsers', () => {
     const prompt = buildDashboardSystemPrompt({ language: 'pt', dashboard: DASHBOARD, brain: [] });
     expect(prompt).toContain('ESTADO DO PAINEL');
     expect(prompt).toContain('COMUNIDADE');
+  });
+});
+
+describe('where a booking will be seen', () => {
+  it('says it, with the link, in each language — the page is called what the app calls it', () => {
+    expect(reservationsNote('pt')).toBe('Depois de confirmares, vês a marcação em [As minhas marcações](/reservations).');
+    expect(reservationsNote('en')).toBe('After you confirm, you will see the booking in [My bookings](/reservations).');
+    expect(reservationsNote('fr')).toBe('Une fois confirmée, vous verrez la réservation dans [Mes réservations](/reservations).');
+    expect(reservationsNote('es')).toBe('Cuando confirmes, verás la reserva en [Mis reservas](/reservations).');
+    expect(reservationsNote('de')).toBe(reservationsNote('pt'));
+  });
+
+  it('knows whether an answer already links the bookings page', () => {
+    expect(linksReservations('Vê em [As minhas marcações](/reservations).')).toBe(true);
+    expect(linksReservations('Vê em As minhas marcações.')).toBe(false);
+    expect(linksReservations('Vê em [outra](/reservations/123).')).toBe(false);
   });
 });

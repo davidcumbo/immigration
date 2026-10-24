@@ -61,9 +61,10 @@ import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { JourneySkeleton } from '../components/ui/Skeleton';
 import { RelocationDashboardSkeleton } from '../components/relocation/RelocationDashboardSkeleton';
-import { AssistantProposalCards, useAssistantProposals } from '../components/ai/AssistantProposals';
+import { AssistantProposalCards, ProposalNoticeLine, useAssistantProposals } from '../components/ai/AssistantProposals';
 import { getPanelOpening } from '../lib/panfiloDashboard';
-import { parseJourneyTab, type JourneyTab } from '../lib/journeyTabs';
+import { DEFAULT_JOURNEY_TAB, parseJourneyTab, type JourneyTab } from '../lib/journeyTabs';
+import { formatJourneyMoney } from '../lib/journeyMoney';
 import { PageHeader } from '../components/ui/PageHeader';
 import { UiSectionLabel, UiCard, UiField, UiRow, UiSegmented, UiTabStrip } from '../components/ui/Surface';
 import { useLanguage } from '../lib/LanguageContext';
@@ -342,8 +343,33 @@ export function MyJourneyPage() {
   // before fetchData has loaded the real values from journey_ai_outputs.
   const aiOutputsLoadedRef = useRef(false);
   
-  const [searchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState<JourneyTab>(() => parseJourneyTab(searchParams.get('tab')));
+  // The address is the one source of the open tab: a link to /my-journey?tab=documents opens it from
+  // anywhere — another page, a card of the Relocação tab, Panfilo.ai's chat — and switching tabs
+  // rewrites `?tab=` in place (no history entry per tab, as before; the scroll stays where it is).
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = parseJourneyTab(searchParams.get('tab'));
+  const pageMountedRef = useRef(true);
+  useEffect(() => {
+    pageMountedRef.current = true;
+    return () => { pageMountedRef.current = false; };
+  }, []);
+  const setActiveTab = useCallback((tab: JourneyTab) => {
+    // A handler that finishes after the member left the page (an analysis, a reset) must not bring them back.
+    if (!pageMountedRef.current) return;
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      if (tab === DEFAULT_JOURNEY_TAB) next.delete('tab');
+      else next.set('tab', tab);
+      return next;
+    }, { replace: true });
+  }, [setSearchParams]);
+  // A card that sends the member to another tab (the Relocação tab's documents and expenses) also
+  // brings the tab strip into view: the new tab starts where its content starts, not mid-page.
+  const tabStripRef = useRef<HTMLDivElement | null>(null);
+  const openTabFromCard = useCallback((tab: JourneyTab) => {
+    setActiveTab(tab);
+    window.requestAnimationFrame(() => tabStripRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+  }, [setActiveTab]);
   const [editProfileData, setEditProfileData] = useState<Partial<JourneyProfile>>({});
   const [isProfileWizardOpen, setIsProfileWizardOpen] = useState(false);
   const [wizardStep, setWizardStep] = useState(0);
@@ -2648,33 +2674,6 @@ export function MyJourneyPage() {
     }
   };
 
-  const handleAddTask = async () => {
-    if (!user) return;
-    const title = prompt(t('title'));
-    if (!title) return;
-    try {
-      const { data, error } = await supabase.from('journey_tasks').insert({
-        user_id: user.id,
-        title,
-        is_completed: false
-      }).select().single();
-      if (error) throw error;
-      setTasks([...tasks, data]);
-    } catch (err) {
-      console.error('Error adding task:', err);
-    }
-  };
-
-  const handleToggleTask = async (task: JourneyTask) => {
-    try {
-      const { error } = await supabase.from('journey_tasks').update({ is_completed: !task.is_completed }).eq('id', task.id);
-      if (error) throw error;
-      setTasks(tasks.map(t => t.id === task.id ? { ...t, is_completed: !t.is_completed } : t));
-    } catch (err) {
-      console.error('Error toggling task:', err);
-    }
-  };
-
   const handleAddCourse = async () => {
     if (!user) return;
     const name = prompt(t('name'));
@@ -2891,6 +2890,7 @@ export function MyJourneyPage() {
 
         {/* Clear, labelled navigation on every screen size. Eight views do not fit a phone:
             the row slides inside the page margin (UiTabStrip) instead of running past it. */}
+        <div ref={tabStripRef} className="scroll-mt-20">
         <UiTabStrip
           className="mb-8"
           label={t('myJourney')}
@@ -2908,6 +2908,7 @@ export function MyJourneyPage() {
             { id: 'extra', label: t('more'), icon: Plus },
           ]}
         />
+        </div>
 
         <AnimatePresence mode="wait">
           {activeTab === 'overview' && (
@@ -3347,9 +3348,7 @@ export function MyJourneyPage() {
                       onApply={(proposal) => void assistantProposals.apply(proposal)}
                       onDismiss={assistantProposals.dismiss}
                     />
-                    {assistantProposals.notice && (
-                      <p className="mx-auto w-full max-w-3xl text-xs font-semibold text-muted-foreground" role="status">{assistantProposals.notice}</p>
-                    )}
+                    <ProposalNoticeLine notice={assistantProposals.notice} />
 
                     {discoveryAd && (
                       <div className="mx-auto w-full max-w-3xl">
@@ -3511,37 +3510,47 @@ export function MyJourneyPage() {
 
                 {/* Middle Column: Purpose & Alerts */}
                 <div className="lg:col-span-2 space-y-8">
-                  {/* Alerts Section - Clean Dashboard Style */}
+                  {/* Alerts: each one opens the tab where it is dealt with. */}
                   <div className="space-y-4">
                     {docMetrics.l1Pending.length > 0 && (
-                      <motion.div 
+                      <motion.button
+                        type="button"
                         initial={{ opacity: 0, x: -20 }}
                         animate={{ opacity: 1, x: 0 }}
-                        className="bg-accent/5 border border-accent/10 rounded-sm p-5 flex items-start gap-4"
+                        onClick={() => {
+                          setDocLevel(1);
+                          setIsDocGeneratorActive(false);
+                          openTabFromCard('documents');
+                        }}
+                        className="w-full text-left bg-accent/5 border border-accent/10 rounded-sm p-5 flex items-start gap-4 transition-colors hover:border-accent/40"
                       >
                         <div className="w-10 h-10 rounded-[var(--ui-radius)] bg-accent/10 flex items-center justify-center shrink-0 border border-accent/20">
                           <AlertCircle className="text-accent" size={20} />
                         </div>
-                        <div>
+                        <div className="min-w-0 flex-1">
                           <p className="text-xs font-semibold text-accent">{t('missingDocsAlert')}</p>
-                          <p className="text-xs text-muted-foreground mt-1 font-semibold">{t('youHave')} {docMetrics.l1Pending.length} {t('documentsPending')} {t('onLevel')} {t('levelOne')}.</p>
+                          <p className="text-xs text-muted-foreground mt-1 font-semibold">{t('journeyDocsPendingLevel').replace('{n}', String(docMetrics.l1Pending.length))}</p>
+                          <p className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-accent">{t('relocOpenDocuments')} <ChevronRight size={14} aria-hidden="true" /></p>
                         </div>
-                      </motion.div>
+                      </motion.button>
                     )}
                     {currentBalance < (profile?.initial_budget || 0) * 0.2 && (
-                      <motion.div 
+                      <motion.button
+                        type="button"
                         initial={{ opacity: 0, x: -20 }}
                         animate={{ opacity: 1, x: 0 }}
-                        className="ui-card ui-card--flush ui-card--padded flex items-start gap-4"
+                        onClick={() => openTabFromCard('financial')}
+                        className="ui-card ui-card--flush ui-card--padded w-full text-left flex items-start gap-4 transition-colors hover:border-accent/40"
                       >
                         <div className="w-10 h-10 rounded-[var(--ui-radius)] bg-accent/10 flex items-center justify-center shrink-0 border border-accent/20">
                           <DollarSign className="text-accent" size={20} />
                         </div>
-                        <div>
+                        <div className="min-w-0 flex-1">
                           <p className="ui-row-desc text-accent">{t('lowBalanceAlert')}</p>
-                          <p className="text-xs text-muted-foreground mt-1 font-semibold">{t('yourCurrentBalanceIs')} {currentBalance.toLocaleString(undefined, { style: 'currency', currency: 'USD' })}.</p>
+                          <p className="text-xs text-muted-foreground mt-1 font-semibold">{t('yourCurrentBalanceIs')} {formatJourneyMoney(currentBalance, profile?.budget_currency)}.</p>
+                          <p className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-accent">{t('journeyOpenFinancial')} <ChevronRight size={14} aria-hidden="true" /></p>
                         </div>
-                      </motion.div>
+                      </motion.button>
                     )}
                   </div>
                 </div>
@@ -3999,7 +4008,7 @@ export function MyJourneyPage() {
               exit={{ opacity: 0, y: -20 }}
             >
               <Suspense fallback={<RelocationDashboardSkeleton />}>
-                <RelocationDashboardView intro={<p className="reloc-muted mb-3">{t('relocSubtitle')}</p>} onOpenAssistant={panelChatAvailable ? openAssistant : undefined} />
+                <RelocationDashboardView intro={<p className="reloc-muted mb-3">{t('relocSubtitle')}</p>} onOpenAssistant={panelChatAvailable ? openAssistant : undefined} onOpenTab={openTabFromCard} />
               </Suspense>
             </motion.div>
           )}
@@ -4881,9 +4890,7 @@ export function MyJourneyPage() {
 
           {activeTab === 'extra' && (
             <JourneyExtraTab
-              tasks={tasks}
-              handleToggleTask={handleToggleTask}
-              handleAddTask={handleAddTask}
+              onOpenActionPlan={() => openTabFromCard('relocation')}
               courses={courses}
               handleAddCourse={handleAddCourse}
               notes={notes}

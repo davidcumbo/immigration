@@ -4,7 +4,9 @@
  * does not know is read, and labelled, as UTC, so no formatter throws and no clock is shown under a
  * name it does not belong to (A23). Pure: no React, no I/O.
  */
-import type { BookingViewerRole } from './bookings';
+
+/** Who reads a booking (the same two roles as BookingViewerRole in bookings.ts). Kept here so the Worker can use this file without the browser's whole booking module. */
+type BookingViewerRole = 'customer' | 'specialist';
 
 const UTC = 'UTC';
 const MINUTE_MS = 60_000;
@@ -151,7 +153,7 @@ export function groupByLocalDay<T>(
 }
 
 /** The instant at which a zone's local midnight falls on a calendar day. */
-function localMidnightIso(day: string, timeZone: string): string {
+export function localMidnightIso(day: string, timeZone: string): string {
   const naive = Date.parse(`${day}T00:00:00Z`);
   // Settled twice: the offset at the naive reading can differ from the offset at the instant it names
   // when a DST change falls inside the day.

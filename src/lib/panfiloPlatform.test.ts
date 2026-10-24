@@ -8,6 +8,7 @@ import {
   isPlatformSectionPath,
   keepKnownPlatformLinks,
   knownItemTitles,
+  linkNamedItems,
   PLATFORM_SECTIONS,
   platformItemLinksIn,
   type PlatformItem,
@@ -131,6 +132,14 @@ describe('the prompt', () => {
     expect(keepKnownPlatformLinks('Vê [isto](/my-journey?tab=admin).', allowed)).toBe('Vê isto.');
   });
 
+  it('sends a member to their bookings: the page every booking lands on is a section Panfilo may link', () => {
+    expect(formatPlatformGuide('discovery')).toContain('[As minhas marcações](/reservations)');
+    expect(isPlatformSectionPath('/reservations')).toBe(true);
+    const allowed = allowedPlatformLinks([], []);
+    expect(keepKnownPlatformLinks('Vê [as marcações](/reservations).', allowed)).toBe('Vê [as marcações](/reservations).');
+    expect(keepKnownPlatformLinks('Vê [as de outro](/reservations/abc).', allowed)).toBe('Vê as de outro.');
+  });
+
   it('never lets the saved profile pick, filter or hold back an item (the owner’s rule), in both chats', () => {
     for (const guide of [formatPlatformGuide('discovery'), formatPlatformGuide('doubts')]) {
       expect(guide).toContain('o perfil guardado nunca decide o que recomendas — o destino, a origem e a profissão do perfil não escolhem, não filtram nem escondem itens');
@@ -195,5 +204,89 @@ describe('the prompt', () => {
     expect(finding).toContain('- Procurei vagas de emprego em Lisboa (Portugal), onde o utilizador disse, e neste momento não há nada lá.');
     // Help is not looked for in a place.
     expect(finding).toContain('- Procurei especialistas e serviços para o que o utilizador disse e não há nenhum que corresponda.');
+  });
+});
+
+describe('linkNamedItems — the real items an answer names in plain words become clickable', () => {
+  const group = (title: string, link = `/chat-group/${UUID}`): PlatformItem => ({ kind: 'community_group', title, link, facts: [] });
+  const specialist = (title: string, link = `/specialists/${OTHER}`): PlatformItem => ({ kind: 'specialist', title, link, facts: [] });
+
+  it('links a group the model only wrote as words — the group exists, so it has to open', () => {
+    expect(linkNamedItems('O teu grupo exato é o Angolanos em Portugal, com 1234 membros.', [group('Angolanos em Portugal')]))
+      .toBe(`O teu grupo exato é o [Angolanos em Portugal](/chat-group/${UUID}), com 1234 membros.`);
+  });
+
+  it('keeps the words as the answer wrote them, bold included, whatever their case', () => {
+    expect(linkNamedItems('Entra no **Angolanos em Portugal**.', [group('Angolanos em Portugal')]))
+      .toBe(`Entra no **[Angolanos em Portugal](/chat-group/${UUID})**.`);
+    expect(linkNamedItems('entra no angolanos EM portugal', [group('Angolanos em Portugal')]))
+      .toBe(`entra no [angolanos EM portugal](/chat-group/${UUID})`);
+  });
+
+  it('links the specialists and jobs it found the same way', () => {
+    const items = [group('Angolanos em Portugal'), specialist('Ana Advogada')];
+    expect(linkNamedItems('Fala com a Ana Advogada e entra no Angolanos em Portugal.', items))
+      .toBe(`Fala com a [Ana Advogada](/specialists/${OTHER}) e entra no [Angolanos em Portugal](/chat-group/${UUID}).`);
+  });
+
+  it('touches nothing that is already a link, inline code or an address', () => {
+    const items = [group('Angolanos em Portugal')];
+    const linked = `Já tens o [Angolanos em Portugal](/chat-group/${UUID}) aberto.`;
+    expect(linkNamedItems(linked, items)).toBe(linked);
+    expect(linkNamedItems('Escreve `Angolanos em Portugal` na pesquisa.', items)).toBe('Escreve `Angolanos em Portugal` na pesquisa.');
+    expect(linkNamedItems('Vê https://exemplo.pt/Angolanos em Portugal', items)).toBe('Vê https://exemplo.pt/Angolanos em Portugal');
+    // An existing link to another page does not shield a later plain mention.
+    expect(linkNamedItems(`[Aqui](/jobs) e depois o Angolanos em Portugal.`, items)).toBe(`[Aqui](/jobs) e depois o [Angolanos em Portugal](/chat-group/${UUID}).`);
+  });
+
+  it('links an item once, where the answer first names it', () => {
+    expect(linkNamedItems('O Angolanos em Portugal é grande. Entra no Angolanos em Portugal hoje.', [group('Angolanos em Portugal')]))
+      .toBe(`O [Angolanos em Portugal](/chat-group/${UUID}) é grande. Entra no Angolanos em Portugal hoje.`);
+  });
+
+  it('matches whole titles only: never part of a longer word, never a shorter phrase, never a name too ordinary to be one item', () => {
+    expect(linkNamedItems('Os Angolanos em Portugalx não existem.', [group('Angolanos em Portugal')])).toBe('Os Angolanos em Portugalx não existem.');
+    expect(linkNamedItems('Há muitos angolanos em Portugal.', [group('Angolanos em Portugal e Brasil')])).toBe('Há muitos angolanos em Portugal.');
+    // One word, or a short title: "Lisboa", "Pedreiro" are ordinary words.
+    expect(linkNamedItems('Vagas em Lisboa para pedreiro.', [group('Lisboa'), { kind: 'job', title: 'Pedreiro', link: `/jobs/${UUID}`, facts: [] }]))
+      .toBe('Vagas em Lisboa para pedreiro.');
+  });
+
+  it('prefers the longer title where two overlap', () => {
+    const items = [group('Angolanos em Portugal'), group('Angolanos em Portugal e Brasil', `/chat-group/${OTHER}`)];
+    expect(linkNamedItems('O grupo Angolanos em Portugal e Brasil.', items)).toBe(`O grupo [Angolanos em Portugal e Brasil](/chat-group/${OTHER}).`);
+  });
+
+  it('leaves alone a title two different items share — it cannot say which one is meant', () => {
+    const items = [group('Estudantes na Europa', `/chat-group/${UUID}`), group('Estudantes na Europa', `/chat-group/${OTHER}`)];
+    expect(linkNamedItems('Entra no Estudantes na Europa.', items)).toBe('Entra no Estudantes na Europa.');
+  });
+
+  it('reuses what an earlier answer already linked, so naming it again still opens it', () => {
+    const earlier = [`Há o [Angolanos em Portugal](/chat-group/${UUID}).`];
+    expect(linkNamedItems('Sim, o Angolanos em Portugal tem vagas de entrada.', [], earlier))
+      .toBe(`Sim, o [Angolanos em Portugal](/chat-group/${UUID}) tem vagas de entrada.`);
+  });
+
+  it('never links to anything that is not a page the platform builds for an item', () => {
+    expect(linkNamedItems('Vê o Painel de Controlo.', [{ kind: 'specialist', title: 'Painel de Controlo', link: '/admin', facts: [] }])).toBe('Vê o Painel de Controlo.');
+  });
+
+  it('links no more than the limit, in the order the answer names them', () => {
+    const items = ['Grupo Alfa Um', 'Grupo Alfa Dois', 'Grupo Alfa Três'].map((title, index) => group(title, `/chat-group/${String(index + 1).repeat(8)}-1111-4111-8111-111111111111`));
+    const linked = linkNamedItems('Grupo Alfa Um, Grupo Alfa Dois, Grupo Alfa Três', items, [], 2);
+    expect(linked.match(/\]\(\/chat-group\//g)).toHaveLength(2);
+    expect(linked.endsWith('Grupo Alfa Três')).toBe(true);
+  });
+
+  it('returns the text untouched when there is nothing to link', () => {
+    const text = 'Olá! Como posso ajudar?';
+    expect(linkNamedItems(text, [])).toBe(text);
+    expect(linkNamedItems(text, [group('Angolanos em Portugal')])).toBe(text);
+  });
+
+  it('survives a title made of regex characters', () => {
+    expect(linkNamedItems('Fala com a Ana (Lisboa) +351?', [specialist('Ana (Lisboa) +351?')]))
+      .toBe(`Fala com a [Ana (Lisboa) +351?](/specialists/${OTHER})`);
   });
 });

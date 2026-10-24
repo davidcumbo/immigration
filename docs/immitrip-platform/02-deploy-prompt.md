@@ -79,3 +79,56 @@ Se não apagares, renovam-se sozinhas quando o TTL expirar.
 - Diz-me exatamente o que falhou e em que passo; não tentes contornar o security gate nem os testes.
 
 No fim, resume-me em cinco linhas o que foi feito, com as versões do Worker e do Pages publicadas.
+
+---
+
+# Prompt de deploy — trabalho de 2026-10-24 (Painel de Viagem, Panfilo.ai)
+
+Pressupõe que o deploy de 2026-10-22 acima (as três migrações, o Worker e o site) já foi feito. Este
+não tem migrações nem segredos novos: só o Worker e o site. Cole o texto abaixo no Claude Code da sua
+máquina, dentro da pasta do projeto, com o `wrangler` já autenticado.
+
+---
+
+Faz o deploy do trabalho de 2026-10-24 do branch `claude/optimistic-faraday-us4nfd`, nesta ordem, e
+para em qualquer passo que falhe. Nunca me peças para colar tokens no chat.
+
+**0. Pré-condições**
+- `git fetch origin && git checkout claude/optimistic-faraday-us4nfd && git pull`. `git log --oneline -6`
+  mostra "Painel de Viagem: cada coisa num só sítio…", "Painel de Viagem: um só chatbot (Panfilo.ai)…",
+  "Painel de Viagem: a página /my-journey deixa de se chamar Minha Jornada" e "Minha Jornada:
+  separador Relocação…".
+- Confirma que as migrações de 2026-10-22 estão aplicadas:
+  `select count(*) from public.official_sources` dá 47. Se não estiverem, faz primeiro o prompt de
+  2026-10-22 acima.
+- `npm ci`, `npm run lint`, `npm run lint:worker`, `npm run security:check` e
+  `VITE_SUPABASE_URL=https://example.supabase.co VITE_SUPABASE_ANON_KEY=dummy npx vitest run`. Tudo verde.
+
+**1. Worker e site (os dois são precisos: o chat, as marcações e o plano completo vêm do Worker)**
+- `npm run cf:deploy` (Worker `immigration`).
+- `npm run pages:deploy` (o site).
+- Nada a mudar em segredos, flags ou base de dados.
+
+**2. Verificação em produção (com a minha conta)**
+- `/my-journey?tab=relocation` abre o separador Relocação. O Plano de ação mostra "Ver todas as
+  tarefas (N)" e, ao carregar, todas as tarefas, as concluídas no fim. "Abrir documentos" abre o
+  separador Documentos e "Ver despesas no Controlo Financeiro" abre o Controlo Financeiro (o endereço
+  muda para `?tab=documents` / `?tab=financial`). Não há um segundo cartão de notificações nem uma
+  segunda barra de etapas.
+- O Controlo Financeiro mostra os valores na moeda do plano (euros num plano em EUR), não em US$.
+- O separador "Mais" não tem lista de tarefas: tem um cartão "Abrir o plano de ação".
+- No Início, o alerta diz "Tens N documentos pendentes no Nível 1." e abre o separador Documentos.
+- No chat do Panfilo.ai (Início): "Há um grupo de angolanos em Portugal?" — o nome do grupo vem como
+  link e abre a página do grupo. Depois "Quero marcar uma consulta com um advogado de emigração" —
+  o Panfilo mostra serviços e horários reais e, quando escolheres um, um cartão "Marcação proposta"
+  com serviço, especialista, hora, duração, preço e "Depois de confirmares, vês esta marcação em As
+  minhas marcações" (link). Nada é marcado antes de Confirmar. Se fizeres a marcação de verdade,
+  confirma que aparece em `/reservations` e cancela-a lá a seguir.
+- `wrangler tail` durante dois minutos: nenhum `relocation_dashboard_failed` e nenhum erro novo nas
+  linhas `ai_tool_turn` (uma por resposta do Panfilo que usou ferramentas).
+
+**3. Se algo correr mal**
+- Worker: `wrangler rollback`; Pages: repor o deployment anterior no painel. Não há migrações a
+  desfazer. Diz-me exatamente o que falhou e em que passo.
+
+No fim, resume-me em cinco linhas o que foi feito, com as versões do Worker e do Pages publicadas.

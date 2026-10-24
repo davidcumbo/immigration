@@ -147,9 +147,24 @@ export interface RelocationDashboardPayload {
   dashboard: RelocationDashboard;
   entitlements: Entitlements | null;
   employerInvitations: EmployerInvitation[];
+  /**
+   * The whole action plan — what is still to do first, what is done last — or null when the server
+   * could not read it (an older Worker never sends it): the plan then shows the next tasks it was
+   * given and offers no longer list.
+   */
+  allTasks: DashboardTask[] | null;
 }
 
 const UNAVAILABLE = 'O painel está temporariamente indisponível. Tenta novamente em instantes.';
+
+/** The device's IANA zone, or undefined when the runtime cannot say (the server then reads times in the specialist's own). */
+function deviceTimeZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 async function authHeaders(userId: string | undefined, withJson: boolean): Promise<Record<string, string>> {
   const token = await freshAccessToken(userId);
@@ -157,10 +172,16 @@ async function authHeaders(userId: string | undefined, withJson: boolean): Promi
   return { Authorization: `Bearer ${token}`, ...(withJson ? { 'Content-Type': 'application/json' } : {}) };
 }
 
+function isDashboardTask(value: unknown): value is DashboardTask {
+  if (!value || typeof value !== 'object') return false;
+  const task = value as Record<string, unknown>;
+  return typeof task.id === 'string' && typeof task.title === 'string' && typeof task.status === 'string' && typeof task.priority === 'string';
+}
+
 export async function fetchRelocationDashboard(userId?: string): Promise<RelocationDashboardPayload> {
   const response = await fetch('/api/relocation/dashboard', { headers: await authHeaders(userId, false), cache: 'no-store' });
   const body = await response.json().catch(() => ({})) as {
-    status?: string; dashboard?: RelocationDashboard; entitlements?: Entitlements | null; employer_invitations?: EmployerInvitation[]; error?: string;
+    status?: string; dashboard?: RelocationDashboard; entitlements?: Entitlements | null; employer_invitations?: EmployerInvitation[]; tasks_all?: unknown; error?: string;
   };
   if (response.status === 401) throw new Error('Sessão inválida ou expirada. Inicia sessão novamente.');
   if (!response.ok || body.status !== 'ok' || !body.dashboard) throw new Error(typeof body.error === 'string' && body.error ? body.error : UNAVAILABLE);
@@ -168,6 +189,7 @@ export async function fetchRelocationDashboard(userId?: string): Promise<Relocat
     dashboard: body.dashboard,
     entitlements: body.entitlements ?? null,
     employerInvitations: Array.isArray(body.employer_invitations) ? body.employer_invitations : [],
+    allTasks: Array.isArray(body.tasks_all) ? body.tasks_all.filter(isDashboardTask) : null,
   };
 }
 
@@ -183,9 +205,57 @@ export async function respondEmployerInvitation(caseId: string, accept: boolean,
   if (!response.ok || body.status !== 'ok') throw new Error(typeof body.error === 'string' && body.error ? body.error : UNAVAILABLE);
 }
 
+/**
+ * What a booking Panfilo.ai proposes would be, as the Worker read it from the platform: the facts the
+ * confirmation card shows (worker/ai/tools/registry.ts BookingPreview). The card reads them in the
+ * member's own words and zone — the same block as the booking made on the specialist's page.
+ */
+export interface BookingProposalPreview {
+  kind: 'booking';
+  serviceId: string;
+  serviceTitle: string;
+  businessName: string | null;
+  startsAt: string;
+  endsAt: string;
+  timeZone: string;
+  minutes: number;
+  price: number | null;
+  currency: string | null;
+  confirmation: 'auto' | 'manual';
+  mode: 'standard' | 'video';
+  note: string | null;
+}
+
+/** The preview as the browser accepts it: every field of the contract, or nothing (a card never draws half a booking). */
+export function parseProposalPreview(raw: unknown): BookingProposalPreview | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const p = raw as Record<string, unknown>;
+  const text = (value: unknown, max = 200): value is string => typeof value === 'string' && value.length > 0 && value.length <= max;
+  const instant = (value: unknown): value is string => typeof value === 'string' && Number.isFinite(Date.parse(value));
+  if (p.kind !== 'booking' || !text(p.serviceId, 64) || !text(p.serviceTitle) || !instant(p.startsAt) || !instant(p.endsAt) || !text(p.timeZone, 64)) return null;
+  if (typeof p.minutes !== 'number' || !Number.isFinite(p.minutes) || p.minutes <= 0) return null;
+  if (p.confirmation !== 'auto' && p.confirmation !== 'manual') return null;
+  if (p.mode !== 'standard' && p.mode !== 'video') return null;
+  return {
+    kind: 'booking',
+    serviceId: p.serviceId,
+    serviceTitle: p.serviceTitle,
+    businessName: typeof p.businessName === 'string' && p.businessName ? p.businessName.slice(0, 200) : null,
+    startsAt: p.startsAt,
+    endsAt: p.endsAt,
+    timeZone: p.timeZone,
+    minutes: p.minutes,
+    price: typeof p.price === 'number' && Number.isFinite(p.price) ? p.price : null,
+    currency: typeof p.currency === 'string' && p.currency ? p.currency.slice(0, 5) : null,
+    confirmation: p.confirmation,
+    mode: p.mode,
+    note: typeof p.note === 'string' && p.note ? p.note.slice(0, 500) : null,
+  };
+}
+
 export type ToolOutcome =
   | { status: 'ok'; name: string; kind: 'read' | 'write'; result: unknown }
-  | { status: 'confirmation_required'; name: string; args: Record<string, unknown>; token: string; expiresAt: number; summary: string }
+  | { status: 'confirmation_required'; name: string; args: Record<string, unknown>; token: string; expiresAt: number; summary: string; preview?: BookingProposalPreview }
   | { status: 'refused'; name: string | null; code: 'unknown_tool' | 'invalid_args' | 'entitlement' | 'rate_limited' | 'confirmation_invalid'; message: string }
   | { status: 'error'; name: string; code: 'unavailable' | 'not_found' | 'invalid'; message: string };
 
@@ -195,6 +265,7 @@ export interface ToolProposal {
   args: Record<string, unknown>;
   token: string;
   expiresAt: number;
+  preview?: BookingProposalPreview;
 }
 
 /** One tool call as the member. A consequential tool answers `confirmation_required` first; call again with its token after the member confirmed. */
@@ -202,7 +273,8 @@ export async function runPanfiloTool(input: { tool: string; args?: Record<string
   const response = await fetch('/api/ai/tools/run', {
     method: 'POST',
     headers: await authHeaders(userId, true),
-    body: JSON.stringify({ tool: input.tool, args: input.args ?? {}, ...(input.confirmToken ? { confirmToken: input.confirmToken } : {}), language: input.language }),
+    // The device's zone: a booking is read, and shown to the specialist, in it too.
+    body: JSON.stringify({ tool: input.tool, args: input.args ?? {}, ...(input.confirmToken ? { confirmToken: input.confirmToken } : {}), language: input.language, timeZone: deviceTimeZone() }),
   });
   if (response.status === 401) throw new Error('Sessão inválida ou expirada. Inicia sessão novamente.');
   if (response.status === 404 && !response.headers.get('Content-Type')?.includes('json')) throw new Error(UNAVAILABLE);

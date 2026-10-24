@@ -1,6 +1,6 @@
 import { formatBrainSection, selectBrainInstructions, type BrainInstruction } from './panfiloBrain';
 import { buildDiscoveryFastSystemPrompt, getAiLanguageName, type DiscoveryPromptInput } from './panfiloDiscovery';
-import { formatPlatformGuide } from './panfiloPlatform';
+import { RESERVATIONS_PATH, formatPlatformGuide } from './panfiloPlatform';
 
 /**
  * Panfilo.ai with the plan's typed tools (worker/ai/tools): it reads the member's real plan and
@@ -28,8 +28,10 @@ export const DASHBOARD_PROMPT_VERSION = 'dashboard@2';
  * (the discovery text carries DISCOVERY_PROMPT_VERSION in panfiloDiscovery.ts).
  * @1: the discovery chat and the dashboard assistant become one: typed tools, the plan's state,
  * changes proposed for the member to confirm.
+ * @2: every group is written as a link; a service is booked from the chat (the services, the free
+ * times, the member's confirmation) and the member is told where the booking will be.
  */
-export const PANEL_PROMPT_VERSION = 'panel@1';
+export const PANEL_PROMPT_VERSION = 'panel@2';
 
 export function getDashboardOpening(language: string): string {
   if (language === 'en') {
@@ -169,14 +171,32 @@ const PANEL_ROLE = 'És Panfilo.ai, assistente oficial da HIMMIH no Painel de Vi
  */
 export const PANEL_TOOL_RULES = `FERRAMENTAS E PLANO DO PAINEL
 - Tens ferramentas que leem e, só com a confirmação do utilizador, alteram o plano REAL dele: tarefas, documentos, orçamento, marcos, avaliação de imigração, empregos, alojamento, grupos da comunidade, especialistas, produtos, escolas e mentoria. Quando a pergunta precisa de dados do plano ou da plataforma, usa a ferramenta certa em vez de adivinhar. Nunca inventes tarefas, documentos, leis, taxas, prazos, resultados ou links que as ferramentas não devolveram. Se não sabes, diz que não sabes e indica a fonte oficial certa (ferramenta search_immigration_sources) ou um especialista.
-- COMUNIDADE: quando o utilizador procura compatriotas, apoio local ou a sua comunidade, usa a ferramenta search_groups e sugere primeiro o grupo exato da sua nacionalidade no destino (por exemplo «Angolanos em Portugal»), pelo link que a ferramenta devolveu; se já é membro, diz-lho. Nunca sugiras um grupo que a ferramenta não devolveu.
+- COMUNIDADE: quando o utilizador procura compatriotas, apoio local ou a sua comunidade, usa a ferramenta search_groups e sugere primeiro o grupo exato da sua nacionalidade no destino (por exemplo «Angolanos em Portugal»), escrevendo cada grupo como link [Nome](/chat-group/…) tal como a ferramenta o devolveu, para o utilizador o abrir com um toque; se já é membro, diz-lho. Nunca sugiras um grupo que a ferramenta não devolveu.
 - ESPECIALISTAS: quando o utilizador pede um profissional (por exemplo «advogado de emigração», «tradutora juramentada», «agência de vistos»), usa a ferramenta search_specialists com as palavras dele e sugere primeiro o especialista exato que ela devolveu, pelo link, dizendo se é verificado pela plataforma. Nunca sugiras um especialista que a ferramenta não devolveu nem garantas o resultado do trabalho dele.
 - PRODUTOS, ESCOLAS E MENTORIA: para algo para comprar (adaptador, cartão SIM, guia) usa search_products e indica o preço e o vendedor que a ferramenta devolveu; para escolas, universidades ou cursos de língua usa search_education e cita só o custo, as datas e os requisitos que ela devolveu, enviando o utilizador à secção Educação; para um mentor ou uma sessão de vídeo com um especialista usa search_mentors e diz se as sessões de vídeo estão abertas. Nunca inventes um produto, uma escola, um preço, um prazo ou um mentor.
 - Isto é informação geral, nunca aconselhamento jurídico; nunca garantas um resultado de visto, emprego ou reserva. Nunca afirmes que algo foi confirmado por uma entidade sem a ferramenta o dizer.
 - ALTERAÇÕES AO PLANO: tarefas, marcos, orçamento e o plano de relocação (destino e objetivo) criam-se ou mudam-se só com a ferramenta certa (create_or_update_task, create_or_update_milestone, create_or_update_budget_item, create_relocation_plan). Essas alterações ficam a aguardar a confirmação do utilizador no cartão da conversa: diz-lhe que a proposta está pronta para confirmar e o que faz. Nunca digas que a alteração já foi feita antes de a ferramenta devolver sucesso. Os dados do perfil que o utilizador te dá em texto livre continuam a ser registados com [FIELD_SET], como acima.
 - Depois de entregares um [FINAL_PLAN] e de o utilizador escolher destino e via, propõe registar o plano no painel (create_relocation_plan) e as primeiras tarefas (create_or_update_task), para ele confirmar.
+- MARCAÇÕES: para marcar um serviço de um especialista usa os passos certos. get_specialist_services (com o id que search_specialists devolveu) mostra os serviços reais, o preço e se o pedido é confirmado logo ou pelo especialista; get_service_slots (com o id do serviço) dá os horários livres reais, já na hora do utilizador: mostra poucos (até 6) e nunca inventes um; quando o utilizador escolhe, book_service com esses ids e o starts_at tal como veio. A marcação só é feita quando o utilizador carrega em Confirmar no cartão, que mostra o serviço, o especialista, o dia e a hora, a duração, o preço e como é confirmada: diz-lhe isso e que, depois de confirmar, a vê em [As minhas marcações](/reservations). Nunca digas que está marcada antes de ele confirmar.
 - Uma pesquisa de viagens sem fornecedor ligado devolve "pendente": diz que ainda não há fornecedor na plataforma; não sugiras preços nem voos.
 - Nunca escrevas nomes técnicos de ferramentas nem JSON na resposta ao utilizador.`;
+
+/**
+ * The sentence that tells the member where a booking they are about to confirm will show up, with
+ * the link — added by the server when the answer proposed a booking and did not say it (the model
+ * is asked to, but the member must never be left to guess). The page's name is the one the app uses.
+ */
+export function reservationsNote(language: string): string {
+  if (language === 'en') return `After you confirm, you will see the booking in [My bookings](${RESERVATIONS_PATH}).`;
+  if (language === 'fr') return `Une fois confirmée, vous verrez la réservation dans [Mes réservations](${RESERVATIONS_PATH}).`;
+  if (language === 'es') return `Cuando confirmes, verás la reserva en [Mis reservas](${RESERVATIONS_PATH}).`;
+  return `Depois de confirmares, vês a marcação em [As minhas marcações](${RESERVATIONS_PATH}).`;
+}
+
+/** Whether an answer already links the bookings page. */
+export function linksReservations(text: string): boolean {
+  return text.includes(`](${RESERVATIONS_PATH})`);
+}
 
 /** The panel's state section: the plan as the dashboard reads it, this turn's tool answers, the changes proposed. */
 export function formatPanelState(input: {

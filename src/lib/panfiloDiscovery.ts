@@ -172,8 +172,9 @@ export interface DiscoveryPromptInput {
  * assessment (/assessment), so Panfilo can send the user to their action plan and sources.
  * @7: the dashboard is the Relocação tab of the Painel de Viagem, so the guide links
  * /my-journey?tab=relocation (the old /relocation address only redirects there).
+ * @8: the platform guide names the member's bookings page (/reservations).
  */
-export const DISCOVERY_PROMPT_VERSION = 'discovery@7';
+export const DISCOVERY_PROMPT_VERSION = 'discovery@8';
 
 // Latency-optimized prompt for the live chat. The previous discovery rulebook was much
 // larger than the backend's 8k system-prompt limit, so the model paid a large prefill cost

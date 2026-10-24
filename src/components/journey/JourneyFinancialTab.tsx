@@ -4,6 +4,7 @@ import { Wallet, ArrowDownRight, DollarSign, Activity, AlertCircle, Plus, Trash2
 import { cn } from '../../lib/utils';
 import { format, parseISO } from 'date-fns';
 import { supabase } from '../../lib/supabase';
+import { formatJourneyMoney } from '../../lib/journeyMoney';
 
 interface JourneyFinancialTabProps {
   profile: any;
@@ -50,10 +51,7 @@ export const JourneyFinancialTab: React.FC<JourneyFinancialTabProps> = ({
             <p className="text-xs font-semibold text-muted-foreground">{t('initialBudget')}</p>
           </div>
           <p className="text-2xl font-semibold tracking-tight text-foreground">
-            {(profile?.initial_budget || 0).toLocaleString('pt-BR', { 
-              style: 'currency', 
-              currency: profile?.budget_currency || 'USD' 
-            })}
+            {formatJourneyMoney(profile?.initial_budget || 0, profile?.budget_currency)}
           </p>
         </div>
         <div className="bg-surface border border-border rounded-sm p-6 group hover:border-accent/40 transition-all">
@@ -63,7 +61,7 @@ export const JourneyFinancialTab: React.FC<JourneyFinancialTabProps> = ({
             </div>
             <p className="text-xs font-semibold text-muted-foreground">{t('totalSpent')}</p>
           </div>
-          <p className="text-2xl font-semibold tracking-tight text-muted-foreground">{totalSpent.toLocaleString('pt-BR', { style: 'currency', currency: 'USD' })}</p>
+          <p className="text-2xl font-semibold tracking-tight text-muted-foreground">{formatJourneyMoney(totalSpent, profile?.budget_currency)}</p>
         </div>
         <div className="bg-surface border border-border rounded-sm p-6 group hover:border-accent/40 transition-all">
           <div className="flex items-center gap-3 mb-4">
@@ -75,7 +73,7 @@ export const JourneyFinancialTab: React.FC<JourneyFinancialTabProps> = ({
           <p className={cn(
             "text-2xl font-semibold tracking-tight",
             currentBalance < 0 ? "text-accent" : "text-accent"
-          )}>{currentBalance.toLocaleString('pt-BR', { style: 'currency', currency: 'USD' })}</p>
+          )}>{formatJourneyMoney(currentBalance, profile?.budget_currency)}</p>
         </div>
       </div>
 
@@ -132,7 +130,7 @@ export const JourneyFinancialTab: React.FC<JourneyFinancialTabProps> = ({
                    <Clock size={10} /> {format(parseISO(inc.date), 'dd/MM/yyyy')}
                 </p>
               </div>
-              <p className="text-lg font-semibold mt-5 text-accent">+{Number(inc.amount).toLocaleString('pt-BR', { style: 'currency', currency: 'USD' })}</p>
+              <p className="text-lg font-semibold mt-5 text-accent">+{formatJourneyMoney(Number(inc.amount), profile?.budget_currency)}</p>
             </div>
           ))}
 
@@ -155,7 +153,7 @@ export const JourneyFinancialTab: React.FC<JourneyFinancialTabProps> = ({
                    <Clock size={10} /> {format(parseISO(exp.date), 'dd/MM/yyyy')}
                 </p>
               </div>
-              <p className="text-lg font-semibold mt-5 text-foreground">-{Number(exp.amount).toLocaleString('pt-BR', { style: 'currency', currency: 'USD' })}</p>
+              <p className="text-lg font-semibold mt-5 text-foreground">-{formatJourneyMoney(Number(exp.amount), profile?.budget_currency)}</p>
             </div>
           ))}
           {(expenses.length === 0 && income.length === 0) && (

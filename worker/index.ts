@@ -211,7 +211,8 @@ import {
 } from './mentoring/api';
 import { businessServed, mentoringEnabled, type MentoringEnv } from './mentoring/config';
 import { runMentoringProvisioning } from './mentoring/provision';
-import { BOOKING_SLOTS_ROUTE, handleBookingSlots, type BookingSlotsDeps } from './bookings/api';
+import { BOOKING_SLOTS_ROUTE, handleBookingSlots, readServiceSlots, type BookingSlotsDeps } from './bookings/api';
+import { PLAN_TASK_COLUMNS, PLAN_TASK_LIMIT, orderedPlanTasks } from './relocation/tasks';
 import { callSharedServiceRpc } from './cache/rpc';
 
 /**
@@ -3406,7 +3407,7 @@ async function mentoringUpcomingFor(token: string, env: Env): Promise<MentoringU
 }
 
 /** Every tool reads and writes AS THE MEMBER: the deps carry their own JWT, never a service key. */
-function toolDepsFor(userId: string, token: string, language: string, env: Env): ToolDeps {
+function toolDepsFor(userId: string, token: string, language: string, env: Env, timeZone: string | null = null): ToolDeps {
   const sources = platformSources(token, env);
   return {
     userId,
@@ -3419,6 +3420,14 @@ function toolDepsFor(userId: string, token: string, language: string, env: Env):
     travelProviders: () => configuredTravelProviders(env),
     mentoringVideoOpen: () => mentoringEnabled(env),
     mentoringUpcoming: () => mentoringUpcomingFor(token, env),
+    timeZone,
+    // The same shared weeks the booking-times route serves: nothing per member reaches Postgres.
+    bookingSlots: (serviceId, from, to) => readServiceSlots(
+      { cache: env, callSharedServiceRpc: (functionName, body) => callSharedServiceRpc(env, functionName, body) },
+      serviceId,
+      from,
+      to,
+    ),
   };
 }
 
@@ -3427,9 +3436,9 @@ const TOOL_RATE_LIMITS: Record<ToolKind, { kind: string; windowSeconds: number; 
   write: { kind: "ai-tools-write", windowSeconds: 3600, max: 60 },
 };
 
-function toolExecutorDeps(userId: string, token: string, language: string, env: Env): ExecutorDeps {
+function toolExecutorDeps(userId: string, token: string, language: string, env: Env, timeZone: string | null = null): ExecutorDeps {
   return {
-    tools: toolDepsFor(userId, token, language, env),
+    tools: toolDepsFor(userId, token, language, env, timeZone),
     secret: env.SIGNING_SECRET,
     now: () => Date.now(),
     allowRate: (kind) => {
@@ -3578,7 +3587,7 @@ async function handleAiToolsRun(request: Request, env: Env): Promise<Response> {
   const { userId, token } = access;
   if (!(await allowRateLimit(userId, "ai-tools-burst", 60, 60, env))) return aiTooManyRequests(60);
 
-  let body: { tool?: unknown; args?: unknown; confirmToken?: unknown; language?: unknown };
+  let body: { tool?: unknown; args?: unknown; confirmToken?: unknown; language?: unknown; timeZone?: unknown };
   try {
     body = await readBoundedJson<typeof body>(request, 32 * 1024);
   } catch (error) {
@@ -3586,9 +3595,10 @@ async function handleAiToolsRun(request: Request, env: Env): Promise<Response> {
     return json({ error: "Invalid request body." }, 400);
   }
   const language = isPanfiloLanguage(body?.language) ? body.language : "pt";
+  const timeZone = typeof body?.timeZone === "string" ? normalizeUserText(body.timeZone, 64) : null;
   const outcome: ToolRunOutcome = await runTool(
     { name: body?.tool, args: body?.args ?? {}, confirmToken: body?.confirmToken },
-    toolExecutorDeps(userId, token, language, env),
+    toolExecutorDeps(userId, token, language, env, timeZone),
   );
   const status = outcome.status === "ok" || outcome.status === "confirmation_required" ? 200
     : outcome.status === "refused" ? (outcome.code === "rate_limited" ? 429 : outcome.code === "unknown_tool" ? 404 : outcome.code === "entitlement" ? 403 : 400)
@@ -3717,12 +3727,15 @@ async function handleRelocationDashboard(request: Request, env: Env): Promise<Re
   const userId = await getUserId(token, env);
   if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
   if (!(await allowRateLimit(userId, "relocation-read", 60, 60, env))) return aiTooManyRequests(60);
-  const [dashboard, entitlements, invitations] = await Promise.all([
+  const [dashboard, entitlements, invitations, planTasks] = await Promise.all([
     callUserRpc("relocation_dashboard_v1", {}, token, env),
     callUserRpc("immitrip_entitlements", {}, token, env),
     // Organizations (HIMMIH Business, Relocation product) that asked to follow this member's progress; the
     // product may not be deployed yet, so a failure here is an empty list, never a broken page.
     callUserRpc("relocation_case_invitations", {}, token, env),
+    // The whole action plan, done tasks included: the dashboard's own list is the next eight, and the plan
+    // is the one place the member's tasks live. As the member; a failure leaves the next eight.
+    callUserSelect(`journey_tasks?select=${PLAN_TASK_COLUMNS}&user_id=eq.${encodeURIComponent(userId)}&order=created_at.asc&limit=${PLAN_TASK_LIMIT}`, token, env).catch(() => null),
   ]);
   if (!dashboard.ok) {
     console.error(JSON.stringify({ event: "relocation_dashboard_failed", status: dashboard.status }));
@@ -3733,6 +3746,7 @@ async function handleRelocationDashboard(request: Request, env: Env): Promise<Re
     dashboard: dashboard.data,
     entitlements: entitlements.ok ? entitlements.data : null,
     employer_invitations: invitations.ok && Array.isArray(invitations.data) ? invitations.data : [],
+    tasks_all: planTasks?.ok ? orderedPlanTasks(planTasks.data) : null,
   });
 }
 
@@ -3922,8 +3936,9 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
     });
   } else {
     // The Painel de Viagem chat: the discovery conversation with the plan's typed tools — the one
-    // general Panfilo.ai of the panel (worker/ai/panelTurn.ts).
-    const executor = toolExecutorDeps(userId, token, language, env);
+    // general Panfilo.ai of the panel (worker/ai/panelTurn.ts). The member's time zone is what the
+    // times it offers (a booking's free slots) are read in.
+    const executor = toolExecutorDeps(userId, token, language, env, clientTimeZone);
     plan = await panelPlan({ language, now }, {
       ...text,
       loadState: () => loadDiscoveryState(token, userId, env),

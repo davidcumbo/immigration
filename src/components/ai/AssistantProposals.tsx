@@ -1,22 +1,47 @@
 import { useCallback, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import type { AssistantProposal } from '../../lib/aiAssistantClient';
-import { runPanfiloTool } from '../../lib/relocationClient';
+import { invalidateScheduling } from '../../lib/bookings';
+import { formatBookingWhen, viewerTimeZone } from '../../lib/bookingTime';
+import { localeTag } from '../../lib/i18n/language';
+import { RESERVATIONS_PATH } from '../../lib/panfiloPlatform';
+import { runPanfiloTool, type BookingProposalPreview } from '../../lib/relocationClient';
+import { BookingReviewRows } from '../booking/BookingReviewRows';
 
 /**
  * The changes Panfilo.ai proposes in the Painel de Viagem chat. A write the model asks for (a task,
- * a milestone, a budget item, the relocation plan) is never made on its say-so: the Worker mints a
- * token for those exact arguments and the page shows a card. Nothing changes until the member
- * presses Confirm, which runs the same tool through the same executor with that token
+ * a milestone, a budget item, the relocation plan, a booking) is never made on its say-so: the
+ * Worker mints a token for those exact arguments and the page shows a card. Nothing changes until the
+ * member presses Confirm, which runs the same tool through the same executor with that token
  * (POST /api/ai/tools/run); Dismiss only forgets the card.
+ *
+ * A booking's card is the booking's own review (BookingReviewRows): the service, the specialist, the
+ * time in the member's zone, the length, the price and how it is confirmed, plus where the member
+ * will see it once it is made — the same page a booking from the specialist's page lands on.
  */
+
+/** The line under the cards: what happened, and — when there is somewhere to go — the link there. */
+export interface ProposalNotice {
+  text: string;
+  link?: { to: string; label: string };
+}
+
+/** The booking a successful `book_service` answered with, when it is one. */
+function bookedStatus(result: unknown): 'pending' | 'approved' | null {
+  const booking = result && typeof result === 'object' ? (result as { booking?: unknown }).booking : null;
+  const status = booking && typeof booking === 'object' ? (booking as { status?: unknown }).status : null;
+  return status === 'pending' || status === 'approved' ? status : null;
+}
 
 export function useAssistantProposals({ userId, onApplied }: { userId?: string; onApplied?: (proposal: AssistantProposal) => void }) {
   const { t, language } = useLanguage();
+  const queryClient = useQueryClient();
   const [proposals, setProposals] = useState<AssistantProposal[]>([]);
   const [applying, setApplying] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<ProposalNotice | null>(null);
 
   const add = useCallback((items: AssistantProposal[]) => {
     setProposals((previous) => [...previous, ...items.filter((item) => !previous.some((entry) => entry.token === item.token))]);
@@ -40,23 +65,82 @@ export function useAssistantProposals({ userId, onApplied }: { userId?: string; 
     try {
       const outcome = await runPanfiloTool({ tool: proposal.tool, args: proposal.args, confirmToken: proposal.token, language }, userId);
       if (outcome.status === 'ok') {
-        setNotice(t('relocProposalDone'));
+        const booked = proposal.preview?.kind === 'booking' ? bookedStatus(outcome.result) : null;
+        if (booked) {
+          setNotice({
+            text: booked === 'pending' ? `${t('bookingSentTitle')}. ${t('bookingNotifyLine')}` : `${t('bookingConfirmedTitle')}.`,
+            link: { to: RESERVATIONS_PATH, label: t('bookingSeeMine') },
+          });
+          // The bookings page is up to date the moment the member opens it.
+          if (userId) void invalidateScheduling(queryClient, userId);
+        } else {
+          setNotice({ text: t('relocProposalDone') });
+        }
         remove(proposal.token);
         onApplied?.(proposal);
       } else if (outcome.status === 'refused' && outcome.code === 'confirmation_invalid') {
-        setNotice(t('relocProposalExpired'));
+        setNotice({ text: t('relocProposalExpired') });
         remove(proposal.token);
       } else {
-        setNotice('message' in outcome ? outcome.message : t('relocToolError'));
+        setNotice({ text: 'message' in outcome ? outcome.message : t('relocToolError') });
       }
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : t('relocToolError'));
+      setNotice({ text: err instanceof Error ? err.message : t('relocToolError') });
     } finally {
       setApplying(null);
     }
-  }, [language, userId, t, remove, onApplied]);
+  }, [language, userId, t, remove, onApplied, queryClient]);
 
   return { proposals, applying, notice, add, apply, dismiss: remove, clear, clearNotice };
+}
+
+/** The line under the cards, with its link when it has one. */
+export function ProposalNoticeLine({ notice }: { notice: ProposalNotice | null }) {
+  if (!notice) return null;
+  return (
+    <p className="mx-auto w-full max-w-3xl text-xs font-semibold text-muted-foreground" role="status">
+      {notice.text}
+      {notice.link && (
+        <>
+          {' '}
+          <Link to={notice.link.to} className="font-bold text-accent underline underline-offset-2">{notice.link.label}</Link>
+        </>
+      )}
+    </p>
+  );
+}
+
+/** A booking's details, read in the member's own zone — the same lines as the review step of a booking. */
+function BookingDetails({ preview }: { preview: BookingProposalPreview }) {
+  const { t, language } = useLanguage();
+  const zone = viewerTimeZone();
+  const when = formatBookingWhen(
+    { startsAt: preview.startsAt, endsAt: preview.endsAt, timeZone: preview.timeZone, customerTimeZone: zone, zoneAssumed: false },
+    'customer',
+    zone,
+    localeTag(language),
+    t,
+  );
+  return (
+    <div className="space-y-3">
+      <BookingReviewRows
+        title={preview.serviceTitle}
+        specialist={preview.businessName}
+        mode={preview.mode}
+        when={when}
+        minutes={preview.minutes}
+        price={preview.price}
+        currency={preview.currency}
+        confirmation={preview.confirmation}
+        customerZone={zone}
+      />
+      {preview.note && <p className="ui-row-desc break-words">{`“${preview.note}”`}</p>}
+      <p className="text-xs font-semibold leading-5 text-muted-foreground">
+        {t('panfiloBookingWhere')}{' '}
+        <Link to={RESERVATIONS_PATH} className="font-bold text-accent underline underline-offset-2">{t('myReservations')}</Link>
+      </p>
+    </div>
+  );
 }
 
 export function AssistantProposalCards({ proposals, applying, onApply, onDismiss }: {
@@ -69,37 +153,42 @@ export function AssistantProposalCards({ proposals, applying, onApply, onDismiss
   if (proposals.length === 0) return null;
   return (
     <>
-      {proposals.map((proposal) => (
-        <div
-          key={proposal.token}
-          role="group"
-          aria-label={t('relocProposalTitle')}
-          className="mx-auto w-full max-w-3xl space-y-3 rounded-xl border border-accent bg-surface p-4"
-        >
-          <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{t('relocProposalTitle')}</p>
-          <p className="text-sm font-bold leading-6 text-foreground">{proposal.summary}</p>
-          <p className="text-xs font-medium leading-5 text-muted-foreground">{t('relocProposalDesc')}</p>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              className="ui-pill ui-pill--primary ui-pill--keep-label flex-1"
-              disabled={applying !== null}
-              onClick={() => onApply(proposal)}
-            >
-              {applying === proposal.token ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : null}
-              {t('confirm')}
-            </button>
-            <button
-              type="button"
-              className="ui-pill ui-pill--keep-label flex-1"
-              disabled={applying !== null}
-              onClick={() => onDismiss(proposal.token)}
-            >
-              {t('relocProposalDismiss')}
-            </button>
+      {proposals.map((proposal) => {
+        const title = proposal.preview?.kind === 'booking' ? t('panfiloBookingTitle') : t('relocProposalTitle');
+        return (
+          <div
+            key={proposal.token}
+            role="group"
+            aria-label={title}
+            className="mx-auto w-full max-w-3xl space-y-3 rounded-xl border border-accent bg-surface p-4"
+          >
+            <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{title}</p>
+            {proposal.preview?.kind === 'booking'
+              ? <BookingDetails preview={proposal.preview} />
+              : <p className="text-sm font-bold leading-6 text-foreground">{proposal.summary}</p>}
+            <p className="text-xs font-medium leading-5 text-muted-foreground">{proposal.preview?.kind === 'booking' ? t('panfiloBookingDesc') : t('relocProposalDesc')}</p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className="ui-pill ui-pill--primary ui-pill--keep-label flex-1"
+                disabled={applying !== null}
+                onClick={() => onApply(proposal)}
+              >
+                {applying === proposal.token ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : null}
+                {t('confirm')}
+              </button>
+              <button
+                type="button"
+                className="ui-pill ui-pill--keep-label flex-1"
+                disabled={applying !== null}
+                onClick={() => onDismiss(proposal.token)}
+              >
+                {t('relocProposalDismiss')}
+              </button>
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </>
   );
 }

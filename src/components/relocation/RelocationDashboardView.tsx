@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Compass } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
@@ -6,10 +7,11 @@ import { useToast } from '../../lib/ToastContext';
 import { fetchRelocationDashboard, runConfirmedTool, type DashboardTask, type RelocationDashboardPayload } from '../../lib/relocationClient';
 import { UiEmptyState } from '../ui/Surface';
 import { RelocationDashboardSkeleton } from './RelocationDashboardSkeleton';
-import { ActionPlanCard, ActivityCard, AssessmentCard, AssistantCard, BudgetCard, DocumentsCard, NotificationsCard, OverviewCard, TimelineCard } from './RelocationCards';
+import { ActionPlanCard, ActivityCard, AssessmentCard, AssistantCard, BudgetCard, DocumentsCard, OverviewCard, TimelineCard } from './RelocationCards';
 import { QuickActions } from './QuickActions';
 import { EmployerInvitations } from './EmployerInvitations';
 import { BudgetItemDialog, MilestoneDialog, PlanDialog, TaskDialog } from './dialogs';
+import type { JourneyTab } from '../../lib/journeyTabs';
 import './relocation.css';
 
 /**
@@ -20,19 +22,26 @@ import './relocation.css';
  *
  * One read (GET /api/relocation/dashboard → relocation_dashboard_v1 as the member) draws every
  * card from real rows: the plan, the action plan's task states (progress is counted, never
- * estimated), the document centre, planned vs spent budget, milestones, notifications, the
- * latest assessment and the member's own audit trail. Every change goes through a Panfilo.ai
+ * estimated), the document centre, planned vs spent budget, milestones, the latest assessment
+ * and the member's own audit trail. Every change goes through a Panfilo.ai
  * tool (POST /api/ai/tools/run): the member's own click on a specific button is the explicit
  * confirmation of that one change; a change the ASSISTANT proposes waits for Confirm on its card.
  * No direct database call lives here (scripts/direct-db-audit.mjs).
+ *
+ * This tab is the panel's hub, not a second copy of its other tabs: the stage and the overall
+ * progress are the card above the tabs; documents, expenses and the step-by-step process each
+ * live in one place, and the cards here summarise them and open that place (`onOpenTab`). The
+ * action plan is the one list of the member's tasks. Notifications are the app's bell.
  */
 
 type Dialog = { kind: 'task'; task: DashboardTask | null } | { kind: 'plan' } | { kind: 'milestone' } | { kind: 'budget' } | null;
 
-export function RelocationDashboardView({ intro, onOpenAssistant }: {
+export function RelocationDashboardView({ intro, onOpenAssistant, onOpenTab }: {
   intro?: ReactNode;
   /** Opens the Painel de Viagem's chat (optionally sending a first message). Absent: no card for it. */
   onOpenAssistant?: (prompt?: string) => void;
+  /** Opens another tab of the Painel de Viagem. Absent: the address of that tab is followed instead. */
+  onOpenTab?: (tab: JourneyTab) => void;
 } = {}) {
   const { user } = useAuth();
   const { t, language } = useLanguage();
@@ -41,7 +50,9 @@ export function RelocationDashboardView({ intro, onOpenAssistant }: {
   const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const navigate = useNavigate();
   const userId = user?.id;
+  const openTab = (tab: JourneyTab) => (onOpenTab ? onOpenTab(tab) : navigate(`/my-journey?tab=${tab}`));
 
   const load = useCallback(async () => {
     if (!userId) return;
@@ -108,11 +119,10 @@ export function RelocationDashboardView({ intro, onOpenAssistant }: {
         <div className="reloc-grid">
           <OverviewCard dashboard={dashboard} entitlements={payload?.entitlements ?? null} onEdit={() => setDialog({ kind: 'plan' })} />
           <EmployerInvitations invitations={payload?.employerInvitations ?? []} userId={userId} onChanged={() => void load()} />
-          <ActionPlanCard tasks={dashboard.tasks} onAdd={() => setDialog({ kind: 'task', task: null })} onEdit={(task) => setDialog({ kind: 'task', task })} onToggle={toggleTask} busyId={busyId} />
-          <DocumentsCard documents={dashboard.documents} />
-          <BudgetCard dashboard={dashboard} onAdd={() => setDialog({ kind: 'budget' })} />
+          <ActionPlanCard tasks={dashboard.tasks} all={payload?.allTasks ?? null} onAdd={() => setDialog({ kind: 'task', task: null })} onEdit={(task) => setDialog({ kind: 'task', task })} onToggle={toggleTask} busyId={busyId} />
+          <DocumentsCard documents={dashboard.documents} onOpen={() => openTab('documents')} />
+          <BudgetCard dashboard={dashboard} onAdd={() => setDialog({ kind: 'budget' })} onOpenExpenses={() => openTab('financial')} />
           <TimelineCard milestones={dashboard.milestones} onAdd={() => setDialog({ kind: 'milestone' })} onReach={reachMilestone} busyId={busyId} />
-          <NotificationsCard notifications={dashboard.notifications} />
           <AssessmentCard assessment={dashboard.assessment} />
           <QuickActions userId={userId} destination={dashboard.profile?.destination_country ?? null} />
           {onOpenAssistant && <AssistantCard onOpen={onOpenAssistant} />}

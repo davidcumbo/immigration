@@ -1,10 +1,11 @@
 import { getDiscoveryOpening } from "../../src/lib/panfiloDiscovery";
-import { PANEL_PROMPT_VERSION, buildPanelSystemPrompt, getPanelOpening } from "../../src/lib/panfiloDashboard";
+import { PANEL_PROMPT_VERSION, buildPanelSystemPrompt, getPanelOpening, linksReservations, reservationsNote } from "../../src/lib/panfiloDashboard";
 import {
   EMPTY_PLATFORM_FINDING,
   allowedPlatformLinks,
   keepKnownPlatformLinks,
   knownItemTitles,
+  linkNamedItems,
 } from "../../src/lib/panfiloPlatform";
 import type { TurnHistoryMessage } from "./assistant";
 import { withServerSafetyRules } from "./safety";
@@ -135,7 +136,13 @@ export async function panelPlan(input: { language: string; now: string }, d: Pan
           if (kept !== text) {
             console.warn(JSON.stringify({ event: "ai_turn_unknown_link_removed", linesDropped: text.split("\n").length - kept.split("\n").length }));
           }
-          return kept;
+          // A group, specialist or job that exists and that the model only wrote as words is clickable too.
+          const linked = linkNamedItems(kept, items, earlier);
+          // A booking is waiting for the member's confirmation: they are always told where they will see it,
+          // with the link, whether or not the model remembered to say so.
+          return loop.proposals.some((proposal) => proposal.tool === "book_service") && !linksReservations(linked)
+            ? `${linked.trimEnd()}\n\n${reservationsNote(input.language)}`
+            : linked;
         },
         call: async (): Promise<TurnModelCall> => {
           const rounds = await runToolRounds({ conversation: turnConversation, tools, maxRounds, deps: d, state: loop, allowDirect: false });

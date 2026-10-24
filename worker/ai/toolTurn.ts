@@ -1,10 +1,10 @@
 import type { BrainInstruction } from "../../src/lib/panfiloBrain";
 import { DASHBOARD_PROMPT_VERSION, buildDashboardSystemPrompt, getDashboardOpening, type DashboardProposal, type DashboardToolResult } from "../../src/lib/panfiloDashboard";
-import { allowedPlatformLinks, isPlatformItemLink, keepKnownPlatformLinks, knownItemTitles, type PlatformItem } from "../../src/lib/panfiloPlatform";
+import { allowedPlatformLinks, isPlatformItemLink, keepKnownPlatformLinks, knownItemTitles, linkNamedItems, type PlatformItem } from "../../src/lib/panfiloPlatform";
 import { stripInternalContext } from "../../src/lib/panfiloText";
 import type { TurnHistoryMessage } from "./assistant";
 import { withServerSafetyRules } from "./safety";
-import { TOOL_DEFINITIONS } from "./tools/registry";
+import { TOOL_DEFINITIONS, type ToolPreview } from "./tools/registry";
 import { toolsForModel, type ToolRunOutcome } from "./tools/executor";
 import type { BeginTurnInput } from "./usage";
 import {
@@ -156,7 +156,22 @@ function cleanHistory(history: TurnHistoryMessage[]): TurnHistoryMessage[] {
 }
 
 /** A change the model asked for, with the token the executor minted for those exact arguments. */
-export type ToolProposal = DashboardProposal & { args: Record<string, unknown>; token: string; expiresAt: number };
+export type ToolProposal = DashboardProposal & { args: Record<string, unknown>; token: string; expiresAt: number; preview?: ToolPreview };
+
+/** What the model is told about a change that waits for the member: the facts the card shows, so what it says matches the card. */
+function previewFacts(preview: ToolPreview): Record<string, unknown> {
+  return {
+    service: preview.serviceTitle,
+    specialist: preview.businessName,
+    starts_at: preview.startsAt,
+    minutes: preview.minutes,
+    price: preview.price,
+    currency: preview.currency,
+    // auto: confirmed at once; manual: the specialist has to approve it.
+    confirmation: preview.confirmation,
+    mode: preview.mode,
+  };
+}
 
 /** What one turn's tool rounds collect: the tools' answers, the changes proposed, the items they may link. */
 export interface ToolLoopState {
@@ -267,8 +282,8 @@ export async function runToolRounds(input: {
         state.items.push(...platformItemsFromToolResult(outcome.name, outcome.result));
         state.toolResults.push({ tool: outcome.name, result: boundedJson(outcome.result) });
       } else if (outcome.status === "confirmation_required") {
-        state.proposals.push({ tool: outcome.name, summary: outcome.summary, args: outcome.args, token: outcome.token, expiresAt: outcome.expiresAt });
-        state.toolResults.push({ tool: outcome.name, result: boundedJson({ status: "awaiting_user_confirmation", summary: outcome.summary }) });
+        state.proposals.push({ tool: outcome.name, summary: outcome.summary, args: outcome.args, token: outcome.token, expiresAt: outcome.expiresAt, ...(outcome.preview ? { preview: outcome.preview } : {}) });
+        state.toolResults.push({ tool: outcome.name, result: boundedJson({ status: "awaiting_user_confirmation", summary: outcome.summary, ...(outcome.preview ? { details: previewFacts(outcome.preview) } : {}) }) });
       } else {
         state.toolResults.push({ tool: outcome.name ?? call.name, result: boundedJson({ status: outcome.status, code: outcome.code, message: outcome.message }) });
       }
@@ -291,7 +306,7 @@ export async function completeToolTurn(input: {
   const { loop, state } = input;
   console.log(JSON.stringify({ event: "ai_tool_turn", tools: state.toolResults.length, proposals: state.proposals.length, direct: loop.direct !== null, streamed: loop.streamed !== null }));
   const events = state.proposals.length > 0
-    ? [{ type: "proposals", items: state.proposals.map(({ tool, summary, args, token, expiresAt }) => ({ tool, summary, args, token, expiresAt })) }]
+    ? [{ type: "proposals", items: state.proposals.map(({ tool, summary, args, token, expiresAt, preview }) => ({ tool, summary, args, token, expiresAt, ...(preview ? { preview } : {}) })) }]
     : [];
   // A streamed round ended in the model's answer: its own tokens (read from the stream) are settled
   // with those of the rounds before it, and any change it proposed along the way reaches the
@@ -345,7 +360,7 @@ export function dashboardPlan(input: { language: string; now: string }, d: Dashb
         finalize: (text) => {
           const allowed = allowedPlatformLinks(state.items, earlier);
           const titles = knownItemTitles(state.items, earlier);
-          return keepKnownPlatformLinks(text, allowed, titles);
+          return linkNamedItems(keepKnownPlatformLinks(text, allowed, titles), state.items, earlier);
         },
         call: async (): Promise<TurnModelCall> => {
           const loop = await runToolRounds({ conversation, tools, maxRounds, deps: d, state });

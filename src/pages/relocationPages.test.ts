@@ -171,8 +171,63 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
   it('scrolls the chat\'s own message list to its newest line, and the page only when the member asked for the chat from another tab', () => {
     // scrollIntoView moves every scrollable ancestor too: it threw the member down to the panel as soon as the conversation loaded.
     expect(JOURNEY_SOURCE).toContain('if (el) el.scrollTop = el.scrollHeight;');
+    // The page itself moves in two places, both asked for: the chat opened from another tab, and a tab opened from a card.
     const calls = JOURNEY_SOURCE.match(/\.scrollIntoView\(/g) ?? [];
-    expect(calls).toHaveLength(1);
+    expect(calls).toHaveLength(2);
     expect(JOURNEY_SOURCE).toContain("discoveryChatCardRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });");
+    expect(JOURNEY_SOURCE).toContain("tabStripRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })");
+  });
+});
+
+describe('the Painel de Viagem draws each thing once, and its places link to each other', () => {
+  const CARDS = readSource('src/components/relocation/RelocationCards.tsx');
+  const VIEW = readSource('src/components/relocation/RelocationDashboardView.tsx');
+  const EXTRA = readSource('src/components/journey/JourneyExtraTab.tsx');
+  const FINANCIAL = readSource('src/components/journey/JourneyFinancialTab.tsx');
+
+  it('opens the tab the address names, from anywhere: the address is the one source of the open tab', () => {
+    expect(JOURNEY_SOURCE).toContain("const activeTab = parseJourneyTab(searchParams.get('tab'));");
+    expect(JOURNEY_SOURCE).not.toMatch(/useState<JourneyTab>/);
+    // Switching tabs rewrites ?tab= in place, and a handler that ends after the member left does not bring them back.
+    expect(JOURNEY_SOURCE).toMatch(/if \(!pageMountedRef\.current\) return;\n\s+setSearchParams\(/);
+    expect(JOURNEY_SOURCE).toContain('}, { replace: true });');
+  });
+
+  it('draws the stage and the overall progress once, above the tabs: the Relocação overview links to the process instead', () => {
+    expect(CARDS).not.toContain('reloc-stepper');
+    expect(CARDS).not.toContain('STAGE_IDS');
+    expect(CARDS).toContain('<Link to="/process" className="reloc-btn reloc-btn--sm">{t(\'relocSeeProcess\')}</Link>');
+  });
+
+  it('keeps one list of tasks — the action plan — and the Mais tab opens it', () => {
+    expect(VIEW).toContain('all={payload?.allTasks ?? null}');
+    expect(EXTRA).not.toMatch(/handleAddTask|handleToggleTask|tasks\.map/);
+    expect(EXTRA).toContain('onClick={onOpenActionPlan}');
+    expect(JOURNEY_SOURCE).toContain("onOpenActionPlan={() => openTabFromCard('relocation')}");
+    expect(JOURNEY_SOURCE).not.toMatch(/from\('journey_tasks'\)\.(insert|update)\(/);
+  });
+
+  it('summarises documents and expenses in the Relocação tab and opens their own tabs for the rest', () => {
+    expect(VIEW).toContain("onOpen={() => openTab('documents')}");
+    expect(VIEW).toContain("onOpenExpenses={() => openTab('financial')}");
+    expect(JOURNEY_SOURCE).toContain('onOpenTab={openTabFromCard}');
+  });
+
+  it('leaves notifications to the app\'s bell: no second list of them in the tab', () => {
+    expect(CARDS).not.toContain('NotificationsCard');
+    expect(VIEW).not.toContain('NotificationsCard');
+  });
+
+  it('makes the alerts of the Início tab open the tab that deals with them, in words that read once', () => {
+    expect(JOURNEY_SOURCE).not.toContain("{t('onLevel')} {t('levelOne')}");
+    expect(JOURNEY_SOURCE).toContain("openTabFromCard('documents');");
+    expect(JOURNEY_SOURCE).toContain("onClick={() => openTabFromCard('financial')}");
+  });
+
+  it('reads every amount of the journey in the plan\'s own currency, never a fixed one', () => {
+    for (const [file, source] of [['MyJourneyPage', JOURNEY_SOURCE], ['JourneyFinancialTab', FINANCIAL]] as const) {
+      expect(source, file).not.toContain("currency: 'USD' })");
+    }
+    expect(FINANCIAL.match(/formatJourneyMoney\(/g)).toHaveLength(5);
   });
 });

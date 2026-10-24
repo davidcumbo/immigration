@@ -1,5 +1,8 @@
 import { countryCodeFromText } from "../../../src/lib/ads/geoNames";
+import { addLocalDays, groupByLocalDay, localDayOf, localMidnightIso } from "../../../src/lib/bookingTime";
+import { RESERVATIONS_PATH, cleanItemText } from "../../../src/lib/panfiloPlatform";
 import { VISA_PROCESS_STAGES } from "../../../src/lib/visaProcessStages";
+import type { SlotsAnswer } from "../../bookings/api";
 import type { PanfiloList } from "../../cache/keys";
 import type { RpcResult } from "../../supabaseRpc";
 import { rankGroups, toMatchableGroup, type MatchableGroup } from "../../groups/matching";
@@ -47,6 +50,10 @@ export interface ToolDeps {
   mentoringVideoOpen(): boolean;
   /** The member's own video sessions, three hours back and three days ahead, as the member (mentoring_upcoming). */
   mentoringUpcoming(): Promise<MentoringUpcoming>;
+  /** The member's IANA time zone as their browser reported it, or null: the times Panfilo.ai shows are read in it. */
+  timeZone: string | null;
+  /** A service's free times in [from, to) (epoch ms) from the platform's shared weekly cache; null when a week cannot be read. */
+  bookingSlots(serviceId: string, from: number, to: number): Promise<SlotsAnswer | null>;
 }
 
 export interface MentoringUpcoming {
@@ -65,6 +72,38 @@ export interface MentoringUpcoming {
   }>;
 }
 
+/**
+ * What a booking would be, read from the platform for the exact arguments: the facts the
+ * confirmation card shows so the member agrees to the real thing — and that the confirmation
+ * token signs, so a price or a service that changed in between voids it (confirm.ts).
+ */
+export interface BookingPreview {
+  kind: "booking";
+  serviceId: string;
+  serviceTitle: string;
+  businessName: string | null;
+  startsAt: string;
+  endsAt: string;
+  /** The specialist's time zone: the card reads the time in the member's and says the specialist's too. */
+  timeZone: string;
+  minutes: number;
+  price: number | null;
+  currency: string | null;
+  confirmation: "auto" | "manual";
+  mode: "standard" | "video";
+  note: string | null;
+}
+
+export type ToolPreview = BookingPreview;
+
+/** What a consequential tool shows before it runs. */
+export interface ToolConfirmation {
+  summary: string;
+  /** The arguments in the form the token is minted for (a time normalised to a UTC instant, a default made explicit). */
+  args?: Record<string, unknown>;
+  preview?: ToolPreview;
+}
+
 export interface ToolDefinition {
   name: string;
   description: string;
@@ -76,6 +115,12 @@ export interface ToolDefinition {
   feature?: "job_matching" | "dashboard_assistant" | "ai_briefing";
   /** What the confirmation card says the tool would do. */
   summarize?(args: Record<string, unknown>, language: string): string;
+  /**
+   * Read from the platform what the arguments would really do — and refuse (ToolError) what could
+   * never work, before the member is asked to confirm it. Run again when the member confirms, so what
+   * they agreed to is what is booked. Without it the card carries `summarize` alone.
+   */
+  prepare?(args: Record<string, unknown>, deps: ToolDeps): Promise<ToolConfirmation>;
   run(args: Record<string, unknown>, deps: ToolDeps): Promise<unknown>;
 }
 
@@ -179,6 +224,170 @@ function toMatchableJob(row: Record<string, unknown>): MatchableJob | null {
     closes_at: text(row.closes_at, 40),
     organization: organization ? { id: text(organization.id, 36) ?? undefined, name: text(organization.name, 120) ?? undefined, verified: organization.verified === true } : null,
   };
+}
+
+
+// ---------------------------------------------------------------------------------------
+// Bookings. The tools use the database's own rules as the member — booking_menu to see what a
+// specialist offers, the shared weekly cache for the free times, booking_create to book — so a
+// booking made from the chat is exactly one made from the specialist's page.
+// ---------------------------------------------------------------------------------------
+
+const ID_PATTERN = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
+/** An ISO 8601 instant that names its offset: the form get_service_slots returns. */
+const INSTANT_PATTERN = "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d{1,9})?)?(?:Z|[+-]\\d{2}:\\d{2})";
+const SLOTS_WINDOW_MAX_DAYS = 14;
+const SLOTS_DEFAULT = 8;
+
+const BOOKING_MESSAGES = {
+  pt: {
+    notBookable: "De momento não é possível marcar com este especialista.",
+    ownService: "Não podes marcar um serviço teu.",
+    noSchedule: "Este especialista ainda não abriu horários para marcações.",
+    notOffered: "Esse horário já não está disponível. Pede os horários livres outra vez.",
+    slotTaken: "Esse horário acabou de ser reservado por outra pessoa. Escolhe outro.",
+    mode: "Este serviço não está disponível nessa modalidade.",
+    note: "A nota é demasiado longa ou tem caracteres não permitidos.",
+    limitPending: "Já tens 3 pedidos à espera de resposta deste especialista.",
+    limitOpen: "Já tens 10 marcações futuras com este especialista.",
+    limitWithdrawn: "Retiraste demasiadas marcações deste especialista hoje; tenta amanhã.",
+    limitVideo: "Já marcaste 3 sessões por vídeo hoje; tenta amanhã.",
+    compliance: "Há um pedido de conformidade pendente na tua conta; resolve-o primeiro.",
+    blocked: "Esta conta não pode fazer marcações.",
+    timesDown: "Os horários não estão disponíveis neste momento.",
+    notFound: "Esse serviço não existe ou não aceita marcações.",
+    wrongSpecialist: "Esse serviço não é deste especialista.",
+    past: "Esse horário já passou.",
+    generic: "Não foi possível concluir a marcação. Tenta de novo.",
+  },
+  en: {
+    notBookable: "This specialist cannot be booked right now.",
+    ownService: "You cannot book your own service.",
+    noSchedule: "This specialist has not opened any times for bookings yet.",
+    notOffered: "That time is no longer available. Ask for the free times again.",
+    slotTaken: "That time was just booked by someone else. Choose another.",
+    mode: "This service is not offered in that way.",
+    note: "The note is too long or has characters that are not allowed.",
+    limitPending: "You already have 3 requests waiting for this specialist's answer.",
+    limitOpen: "You already have 10 future bookings with this specialist.",
+    limitWithdrawn: "You withdrew too many bookings with this specialist today; try tomorrow.",
+    limitVideo: "You already booked 3 video sessions today; try tomorrow.",
+    compliance: "A compliance request is pending on your account; resolve it first.",
+    blocked: "This account cannot make bookings.",
+    timesDown: "Booking times are unavailable right now.",
+    notFound: "That service does not exist or takes no bookings.",
+    wrongSpecialist: "That service does not belong to this specialist.",
+    past: "That time has already passed.",
+    generic: "The booking could not be completed. Try again.",
+  },
+  fr: {
+    notBookable: "Il n'est pas possible de réserver avec ce spécialiste pour le moment.",
+    ownService: "Vous ne pouvez pas réserver votre propre service.",
+    noSchedule: "Ce spécialiste n'a pas encore ouvert d'horaires pour les réservations.",
+    notOffered: "Cet horaire n'est plus disponible. Demandez à nouveau les horaires libres.",
+    slotTaken: "Cet horaire vient d'être réservé par quelqu'un d'autre. Choisissez-en un autre.",
+    mode: "Ce service n'est pas proposé de cette manière.",
+    note: "La note est trop longue ou contient des caractères non autorisés.",
+    limitPending: "Vous avez déjà 3 demandes en attente de réponse de ce spécialiste.",
+    limitOpen: "Vous avez déjà 10 réservations à venir avec ce spécialiste.",
+    limitWithdrawn: "Vous avez retiré trop de réservations avec ce spécialiste aujourd'hui ; réessayez demain.",
+    limitVideo: "Vous avez déjà réservé 3 séances en visio aujourd'hui ; réessayez demain.",
+    compliance: "Une demande de conformité est en attente sur votre compte ; traitez-la d'abord.",
+    blocked: "Ce compte ne peut pas faire de réservations.",
+    timesDown: "Les horaires ne sont pas disponibles pour le moment.",
+    notFound: "Ce service n'existe pas ou n'accepte pas de réservations.",
+    wrongSpecialist: "Ce service n'appartient pas à ce spécialiste.",
+    past: "Cet horaire est déjà passé.",
+    generic: "La réservation n'a pas pu être terminée. Réessayez.",
+  },
+  es: {
+    notBookable: "Ahora mismo no es posible reservar con este especialista.",
+    ownService: "No puedes reservar un servicio tuyo.",
+    noSchedule: "Este especialista aún no ha abierto horarios para reservas.",
+    notOffered: "Ese horario ya no está disponible. Pide de nuevo los horarios libres.",
+    slotTaken: "Ese horario acaba de ser reservado por otra persona. Elige otro.",
+    mode: "Este servicio no se ofrece de esa forma.",
+    note: "La nota es demasiado larga o tiene caracteres no permitidos.",
+    limitPending: "Ya tienes 3 solicitudes esperando respuesta de este especialista.",
+    limitOpen: "Ya tienes 10 reservas futuras con este especialista.",
+    limitWithdrawn: "Retiraste demasiadas reservas con este especialista hoy; prueba mañana.",
+    limitVideo: "Ya reservaste 3 sesiones por vídeo hoy; prueba mañana.",
+    compliance: "Hay una solicitud de cumplimiento pendiente en tu cuenta; resuélvela primero.",
+    blocked: "Esta cuenta no puede hacer reservas.",
+    timesDown: "Los horarios no están disponibles en este momento.",
+    notFound: "Ese servicio no existe o no acepta reservas.",
+    wrongSpecialist: "Ese servicio no es de este especialista.",
+    past: "Ese horario ya pasó.",
+    generic: "No se pudo completar la reserva. Inténtalo de nuevo.",
+  },
+} as const;
+
+type BookingMessage = keyof (typeof BOOKING_MESSAGES)["pt"];
+
+function bookingSay(language: string, key: BookingMessage): string {
+  const table = (BOOKING_MESSAGES as Record<string, Record<BookingMessage, string>>)[language] ?? BOOKING_MESSAGES.pt;
+  return table[key];
+}
+
+/** What the database refused, as the member reads it (the hint is the contract: supabase/migrations/…services_scheduling_v2.sql). */
+function bookingFailure(result: RpcResult, language: string): ToolError {
+  const hint = typeof result.data?.hint === "string" ? result.data.hint : "";
+  const details = typeof result.data?.details === "string" ? result.data.details : "";
+  switch (hint) {
+    case "booking_own_service": return new ToolError("invalid", bookingSay(language, "ownService"));
+    case "booking_unavailable": return new ToolError("not_found", bookingSay(language, "notBookable"));
+    case "booking_slot_taken": return new ToolError("invalid", bookingSay(language, "slotTaken"));
+    case "booking_slot_invalid": return new ToolError("invalid", bookingSay(language, "notOffered"));
+    case "booking_mode_invalid": return new ToolError("invalid", bookingSay(language, "mode"));
+    case "booking_note_invalid": return new ToolError("invalid", bookingSay(language, "note"));
+    case "booking_limit_reached":
+      return new ToolError("invalid", bookingSay(language, details === "pending" ? "limitPending" : details === "open" ? "limitOpen" : details === "withdrawn" ? "limitWithdrawn" : "limitVideo"));
+    case "compliance_pending": return new ToolError("invalid", bookingSay(language, "compliance"));
+    case "account_blocked": return new ToolError("invalid", bookingSay(language, "blocked"));
+    default: return new ToolError("unavailable", bookingSay(language, "generic"));
+  }
+}
+
+const LOCALES: Record<string, string> = { pt: "pt-PT", en: "en-GB", fr: "fr-FR", es: "es-ES" };
+
+/** The zone, when the runtime knows it. */
+function knownZone(zone: unknown): string | null {
+  if (typeof zone !== "string" || zone.length === 0 || zone.length > 64) return null;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: zone });
+    return zone;
+  } catch {
+    return null;
+  }
+}
+
+function clockIn(instant: number, zone: string, language: string): string {
+  return new Intl.DateTimeFormat(LOCALES[language] ?? "pt-PT", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: zone }).format(instant);
+}
+
+function dayIn(instant: number, zone: string, language: string): string {
+  return new Intl.DateTimeFormat(LOCALES[language] ?? "pt-PT", { weekday: "long", day: "numeric", month: "long", timeZone: zone }).format(instant);
+}
+
+/** "terça-feira, 3 de novembro, 09:00–09:45 (Europe/Lisbon)": a booking's moment in the zone the member reads it in. */
+function bookingWhen(startMs: number, endMs: number, zone: string, language: string): string {
+  return `${dayIn(startMs, zone, language)}, ${clockIn(startMs, zone, language)}–${clockIn(endMs, zone, language)} (${zone})`;
+}
+
+/** The specialist's menu as the member sees it, or the refusal. */
+async function loadBookingMenu(deps: ToolDeps, specialistId: string): Promise<Record<string, unknown>> {
+  const result = await deps.rpc("booking_menu", { p_business_id: specialistId });
+  if (!result.ok) throw bookingFailure(result, deps.language);
+  if (!result.data || typeof result.data !== "object") throw new ToolError("unavailable", bookingSay(deps.language, "generic"));
+  return result.data as Record<string, unknown>;
+}
+
+function menuServices(menu: Record<string, unknown>): Array<Record<string, unknown>> {
+  return Array.isArray(menu.services) ? menu.services.filter((row): row is Record<string, unknown> => !!row && typeof row === "object") : [];
+}
+
+function menuBusiness(menu: Record<string, unknown>): Record<string, unknown> {
+  return menu.business && typeof menu.business === "object" ? menu.business as Record<string, unknown> : {};
 }
 
 const PENDING_TASKS_MAX = 50;
@@ -942,6 +1151,195 @@ const DEFINITIONS: ToolDefinition[] = [
         throw new ToolError("unavailable", "The plan is unavailable right now.");
       }
       return result.data;
+    },
+  },
+  {
+    name: "get_specialist_services",
+    description: "The services one HIMMIH specialist offers and whether they take bookings now: for each, its id, title, minutes, price, how a booking is confirmed (auto: at once; manual: the specialist decides) and whether it can be held by HIMMIH video. Use it before booking; specialist_id is the id search_specialists returned.",
+    input: { type: "object", properties: { specialist_id: { type: "string", pattern: ID_PATTERN } }, required: ["specialist_id"] },
+    kind: "read",
+    consequential: false,
+    async run(args, deps) {
+      const menu = await loadBookingMenu(deps, String(args.specialist_id).toLowerCase());
+      const business = menuBusiness(menu);
+      return {
+        specialist: { id: text(business.id, 36), name: cleanItemText(business.name, 120) || null, time_zone: text(business.time_zone, 64) },
+        bookable: menu.bookable === true,
+        reason: text(menu.reason, 20),
+        video_available: menu.video_available === true,
+        services: menuServices(menu).slice(0, 30).map((service) => ({
+          id: text(service.id, 36),
+          title: cleanItemText(service.title, 120),
+          description: cleanItemText(service.description, 160) || null,
+          minutes: number(service.session_minutes),
+          price: number(service.price),
+          currency: text(service.currency, 5),
+          confirmation: service.confirmation === "auto" ? "auto" : "manual",
+          video_mode: text(service.video_mode, 10),
+          bookable: service.bookable === true,
+        })),
+        link: `/specialists/${String(business.id ?? args.specialist_id)}?tab=services`,
+      };
+    },
+  },
+  {
+    name: "get_service_slots",
+    description: "The real free times of one service, in the member's time zone, grouped by day: each time carries starts_at (pass it unchanged to book_service). By default the next 7 days; from_date (YYYY-MM-DD) and days (1-14) look at other days. Never invent a time: offer only what this returns.",
+    input: {
+      type: "object",
+      properties: {
+        service_id: { type: "string", pattern: ID_PATTERN },
+        from_date: { type: "string", pattern: DATE, description: "YYYY-MM-DD in the member's time zone; today when omitted." },
+        days: { type: "integer", minimum: 1, maximum: SLOTS_WINDOW_MAX_DAYS },
+        limit: { type: "integer", minimum: 1, maximum: 20, description: "How many times to return, earliest first (8 when omitted)." },
+      },
+      required: ["service_id"],
+    },
+    kind: "read",
+    consequential: false,
+    async run(args, deps) {
+      const serviceId = String(args.service_id).toLowerCase();
+      const now = deps.now();
+      const memberZone = knownZone(deps.timeZone);
+      const windowZone = memberZone ?? "UTC";
+      const fromDay = typeof args.from_date === "string" ? args.from_date : localDayOf(now, windowZone);
+      const days = typeof args.days === "number" ? args.days : 7;
+      const fromMs = Math.max(Date.parse(localMidnightIso(fromDay, windowZone)), now);
+      const toMs = Date.parse(localMidnightIso(addLocalDays(fromDay, days), windowZone));
+      if (!Number.isFinite(fromMs) || !Number.isFinite(toMs)) throw new ToolError("invalid", "from_date is not a valid date.");
+      if (toMs <= now) throw new ToolError("invalid", bookingSay(deps.language, "past"));
+      const answer = await deps.bookingSlots(serviceId, fromMs, toMs);
+      if (!answer) throw new ToolError("unavailable", bookingSay(deps.language, "timesDown"));
+      if (!answer.bookable) {
+        return { service_id: serviceId, bookable: false, reason: answer.reason, message: bookingSay(deps.language, answer.reason === "no_schedule" ? "noSchedule" : "notBookable"), days: [] };
+      }
+      const shownZone = memberZone ?? knownZone(answer.time_zone) ?? "UTC";
+      const limit = typeof args.limit === "number" ? args.limit : SLOTS_DEFAULT;
+      const chosen = answer.slots.slice(0, limit);
+      return {
+        service_id: serviceId,
+        bookable: true,
+        time_zone_shown: shownZone,
+        specialist_time_zone: answer.time_zone,
+        session_minutes: answer.session_minutes,
+        window: { from_date: fromDay, days },
+        free_in_window: answer.slots.length,
+        has_more: answer.slots.length > chosen.length,
+        next_from_date: addLocalDays(fromDay, days),
+        days: groupByLocalDay(chosen, shownZone, (iso) => iso).map(({ day, items }) => ({
+          date: day,
+          label: dayIn(Date.parse(`${day}T12:00:00Z`), "UTC", deps.language),
+          times: items.map((iso) => ({ starts_at: new Date(Date.parse(iso)).toISOString(), time: clockIn(Date.parse(iso), shownZone, deps.language) })),
+        })),
+      };
+    },
+  },
+  {
+    name: "book_service",
+    description: "Books a HIMMIH specialist's service at one of the free times get_service_slots returned. Needs the member's confirmation: a card shows the service, specialist, time, length, price and how it is confirmed, and tells them the booking appears in their bookings page (/reservations). specialist_id and service_id come from get_specialist_services; starts_at exactly as get_service_slots returned it; mode 'video' only for a HIMMIH video session the service offers.",
+    input: {
+      type: "object",
+      properties: {
+        specialist_id: { type: "string", pattern: ID_PATTERN },
+        service_id: { type: "string", pattern: ID_PATTERN },
+        starts_at: { type: "string", pattern: INSTANT_PATTERN },
+        mode: { type: "string", enum: ["standard", "video"] },
+        note: { type: "string", maxLength: 500, description: "What the member wants to deal with, in their words. Optional." },
+      },
+      required: ["specialist_id", "service_id", "starts_at"],
+    },
+    kind: "write",
+    consequential: true,
+    summarize(args, language) {
+      return language === "pt" ? "Marcar um serviço" : language === "fr" ? "Réserver un service" : language === "es" ? "Reservar un servicio" : "Book a service";
+    },
+    async prepare(args, deps) {
+      const language = deps.language;
+      const specialistId = String(args.specialist_id).toLowerCase();
+      const serviceId = String(args.service_id).toLowerCase();
+      const menu = await loadBookingMenu(deps, specialistId);
+      if (menu.bookable !== true) {
+        throw new ToolError("invalid", bookingSay(language, menu.reason === "own_service" ? "ownService" : menu.reason === "no_schedule" ? "noSchedule" : "notBookable"));
+      }
+      const service = menuServices(menu).find((row) => String(row.id ?? "").toLowerCase() === serviceId);
+      if (!service) throw new ToolError("not_found", bookingSay(language, "wrongSpecialist"));
+      if (service.bookable !== true) throw new ToolError("invalid", bookingSay(language, "notFound"));
+
+      const videoMode = text(service.video_mode, 10) ?? "off";
+      const mode = args.mode === "video" || args.mode === "standard" ? args.mode : videoMode === "only" ? "video" : "standard";
+      if ((videoMode === "off" && mode === "video") || (videoMode === "only" && mode === "standard") || (mode === "video" && menu.video_available !== true)) {
+        throw new ToolError("invalid", bookingSay(language, "mode"));
+      }
+
+      const startsMs = Date.parse(String(args.starts_at));
+      if (!Number.isFinite(startsMs)) throw new ToolError("invalid", bookingSay(language, "notOffered"));
+      if (startsMs <= deps.now()) throw new ToolError("invalid", bookingSay(language, "past"));
+      const offered = await deps.bookingSlots(serviceId, startsMs, startsMs + 60_000);
+      if (!offered) throw new ToolError("unavailable", bookingSay(language, "timesDown"));
+      if (!offered.slots.some((iso) => Date.parse(iso) === startsMs)) throw new ToolError("invalid", bookingSay(language, "notOffered"));
+
+      const minutes = number(service.session_minutes) ?? offered.session_minutes ?? 0;
+      if (minutes <= 0) throw new ToolError("unavailable", bookingSay(language, "generic"));
+      const business = menuBusiness(menu);
+      const businessZone = knownZone(business.time_zone) ?? knownZone(offered.time_zone) ?? "UTC";
+      const startsAt = new Date(startsMs).toISOString();
+      const endsAt = new Date(startsMs + minutes * 60_000).toISOString();
+      const note = typeof args.note === "string" && args.note.trim() ? args.note.trim() : null;
+      const preview: BookingPreview = {
+        kind: "booking",
+        serviceId,
+        serviceTitle: cleanItemText(service.title, 120),
+        businessName: cleanItemText(business.name, 120) || null,
+        startsAt,
+        endsAt,
+        timeZone: businessZone,
+        minutes,
+        price: number(service.price),
+        currency: text(service.currency, 5),
+        confirmation: service.confirmation === "auto" ? "auto" : "manual",
+        mode,
+        note,
+      };
+      const where = bookingWhen(startsMs, startsMs + minutes * 60_000, knownZone(deps.timeZone) ?? businessZone, language);
+      const quote = language === "fr" ? ["« ", " »"] : language === "es" ? ["«", "»"] : ["\"", "\""];
+      const verb = language === "pt" ? "Marcar" : language === "fr" ? "Réserver" : language === "es" ? "Reservar" : "Book";
+      const withWord = language === "pt" || language === "es" ? "con" : language === "fr" ? "avec" : "with";
+      const who = preview.businessName ? ` ${language === "pt" ? "com" : withWord} ${preview.businessName}` : "";
+      return {
+        summary: `${verb} ${quote[0]}${preview.serviceTitle}${quote[1]}${who}: ${where}`,
+        args: { specialist_id: specialistId, service_id: serviceId, starts_at: startsAt, mode, ...(note ? { note } : {}) },
+        preview,
+      };
+    },
+    async run(args, deps) {
+      const result = await deps.rpc("booking_create", {
+        p_service_id: String(args.service_id).toLowerCase(),
+        p_starts_at: args.starts_at,
+        p_mode: args.mode === "video" ? "video" : "standard",
+        p_note: typeof args.note === "string" ? args.note : null,
+        p_customer_time_zone: knownZone(deps.timeZone),
+      });
+      if (!result.ok) throw bookingFailure(result, deps.language);
+      const item = result.data && typeof result.data === "object" ? result.data as Record<string, unknown> : null;
+      if (!item || typeof item.id !== "string") throw new ToolError("unavailable", bookingSay(deps.language, "generic"));
+      const service = item.service && typeof item.service === "object" ? item.service as Record<string, unknown> : null;
+      const business = item.business && typeof item.business === "object" ? item.business as Record<string, unknown> : null;
+      return {
+        booking: {
+          id: item.id,
+          status: text(item.status, 20),
+          mode: text(item.mode, 10),
+          starts_at: text(item.starts_at, 40),
+          ends_at: text(item.ends_at, 40),
+          minutes: number(item.duration_minutes),
+          price: number(item.price),
+          currency: text(item.currency, 5),
+          service: cleanItemText(service?.title, 120) || null,
+          specialist: cleanItemText(business?.name, 120) || null,
+        },
+        // Where the member sees it: the same page as a booking made on the specialist's own page.
+        link: RESERVATIONS_PATH,
+      };
     },
   },
 ];

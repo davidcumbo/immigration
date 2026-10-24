@@ -1,15 +1,18 @@
 // @vitest-environment jsdom
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AssistantProposal } from '../../lib/aiAssistantClient';
 
 // Stable across renders, as the real context is: the hook's callbacks depend on t.
-const mocks = vi.hoisted(() => ({ runPanfiloTool: vi.fn(), t: (key: string) => key }));
+const mocks = vi.hoisted(() => ({ runPanfiloTool: vi.fn(), invalidateScheduling: vi.fn(), t: (key: string) => key }));
 vi.mock('../../lib/LanguageContext', () => ({ useLanguage: () => ({ t: mocks.t, language: 'pt' }) }));
 vi.mock('../../lib/relocationClient', () => ({ runPanfiloTool: mocks.runPanfiloTool }));
+vi.mock('../../lib/bookings', () => ({ invalidateScheduling: mocks.invalidateScheduling }));
 
-import { AssistantProposalCards, useAssistantProposals } from './AssistantProposals';
+import { AssistantProposalCards, ProposalNoticeLine, useAssistantProposals } from './AssistantProposals';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -28,6 +31,29 @@ const BUDGET: AssistantProposal = {
   expiresAt: 1_900_000_000_000,
 };
 
+const BOOKING: AssistantProposal = {
+  tool: 'book_service',
+  summary: 'Marcar "Consulta de visto" com Ana Advogada: terça-feira, 3 de novembro, 10:00–10:45',
+  args: { specialist_id: 'spec-1', service_id: 'svc-1', starts_at: '2026-11-03T10:00:00.000Z', mode: 'standard' },
+  token: 'token-booking',
+  expiresAt: 1_900_000_000_000,
+  preview: {
+    kind: 'booking',
+    serviceId: 'svc-1',
+    serviceTitle: 'Consulta de visto',
+    businessName: 'Ana Advogada',
+    startsAt: '2026-11-03T10:00:00.000Z',
+    endsAt: '2026-11-03T10:45:00.000Z',
+    timeZone: 'Europe/Lisbon',
+    minutes: 45,
+    price: 80,
+    currency: 'EUR',
+    confirmation: 'manual',
+    mode: 'standard',
+    note: 'Quero tratar do visto D1',
+  },
+};
+
 const onApplied = vi.fn();
 let api: ReturnType<typeof useAssistantProposals>;
 let host: HTMLDivElement;
@@ -44,13 +70,14 @@ function Chat() {
         onApply={(proposal) => void api.apply(proposal)}
         onDismiss={api.dismiss}
       />
-      {api.notice && <p role="status">{api.notice}</p>}
+      <ProposalNoticeLine notice={api.notice} />
     </>
   );
 }
 
 beforeEach(() => {
   mocks.runPanfiloTool.mockReset();
+  mocks.invalidateScheduling.mockReset();
   onApplied.mockReset();
   host = document.createElement('div');
   document.body.append(host);
@@ -58,7 +85,11 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root.unmount()); host.remove(); });
 
-const render = () => act(async () => root.render(<Chat />));
+const render = () => act(async () => root.render(
+  <QueryClientProvider client={new QueryClient()}>
+    <MemoryRouter><Chat /></MemoryRouter>
+  </QueryClientProvider>,
+));
 const propose = (...items: AssistantProposal[]) => act(async () => api.add(items));
 const button = (label: string) => Array.from(host.querySelectorAll('button')).find((candidate) => candidate.textContent?.includes(label)) as HTMLButtonElement;
 const click = (label: string) => act(async () => { button(label).click(); });
@@ -178,5 +209,79 @@ describe('the changes Panfilo.ai proposes in the Painel de Viagem chat', () => {
     await act(async () => api.clear());
     expect(cards()).toHaveLength(0);
     expect(notice()).toBeNull();
+  });
+});
+
+describe('a booking Panfilo.ai proposes', () => {
+  it('shows the service as the booking\'s own review does — what, with whom, when, how long, how much, how it is confirmed — and where it will be seen', async () => {
+    await render();
+    await propose(BOOKING);
+    const card = host.querySelector('[role="group"]') as HTMLElement;
+    expect(card.getAttribute('aria-label')).toBe('panfiloBookingTitle');
+    const text = card.textContent ?? '';
+    for (const expected of ['Consulta de visto', 'Ana Advogada', 'bookingReviewService', 'bookingReviewWhen', 'bookingReviewDuration', 'bookingReviewPrice', 'bookingReviewConfirmation', 'bookingConfirmBySpecialist', 'bookingHoldNote', 'bookingPaymentNote']) {
+      expect(text, expected).toContain(expected);
+    }
+    expect(text).toContain('“Quero tratar do visto D1”');
+    // Where the member will see it, and clickable.
+    const link = Array.from(card.querySelectorAll('a')).find((candidate) => candidate.getAttribute('href') === '/reservations');
+    expect(link?.textContent).toBe('myReservations');
+    expect(text).toContain('panfiloBookingWhere');
+    // A booking is not "a change to the plan": its own line says nothing is booked until Confirm.
+    expect(text).toContain('panfiloBookingDesc');
+    expect(text).not.toContain('relocProposalDesc');
+    expect(mocks.runPanfiloTool).not.toHaveBeenCalled();
+  });
+
+  it('books only when the member confirms — then says it was sent, tells where it is, and brings the bookings page up to date', async () => {
+    mocks.runPanfiloTool.mockResolvedValue({ status: 'ok', name: 'book_service', kind: 'write', result: { booking: { id: 'b1', status: 'pending' }, link: '/reservations' } });
+    await render();
+    await propose(BOOKING);
+    await click('confirm');
+    expect(mocks.runPanfiloTool).toHaveBeenCalledWith({ tool: 'book_service', args: BOOKING.args, confirmToken: 'token-booking', language: 'pt' }, 'user-1');
+    expect(cards()).toHaveLength(0);
+    expect(notice()).toBe('bookingSentTitle. bookingNotifyLine bookingSeeMine');
+    const link = host.querySelector('[role="status"] a') as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe('/reservations');
+    expect(mocks.invalidateScheduling).toHaveBeenCalledTimes(1);
+    expect(mocks.invalidateScheduling.mock.calls[0][1]).toBe('user-1');
+    expect(onApplied).toHaveBeenCalledWith(BOOKING);
+  });
+
+  it('says "confirmed" when the service confirms at once', async () => {
+    mocks.runPanfiloTool.mockResolvedValue({ status: 'ok', name: 'book_service', kind: 'write', result: { booking: { id: 'b1', status: 'approved' }, link: '/reservations' } });
+    await render();
+    await propose({ ...BOOKING, preview: { ...BOOKING.preview!, confirmation: 'auto' } });
+    await click('confirm');
+    expect(notice()).toBe('bookingConfirmedTitle. bookingSeeMine');
+  });
+
+  it('keeps the card and says why when the time was taken in the meantime — nothing is booked, nothing is refreshed', async () => {
+    mocks.runPanfiloTool.mockResolvedValue({ status: 'error', name: 'book_service', code: 'invalid', message: 'Esse horário acabou de ser reservado por outra pessoa. Escolhe outro.' });
+    await render();
+    await propose(BOOKING);
+    await click('confirm');
+    expect(cards()).toHaveLength(1);
+    expect(notice()).toBe('Esse horário acabou de ser reservado por outra pessoa. Escolhe outro.');
+    expect(mocks.invalidateScheduling).not.toHaveBeenCalled();
+    expect(onApplied).not.toHaveBeenCalled();
+  });
+
+  it('asks again when the service changed after the card was drawn (the confirmation no longer matches)', async () => {
+    mocks.runPanfiloTool.mockResolvedValue({ status: 'refused', name: 'book_service', code: 'confirmation_invalid', message: 'x' });
+    await render();
+    await propose(BOOKING);
+    await click('confirm');
+    expect(cards()).toHaveLength(0);
+    expect(notice()).toBe('relocProposalExpired');
+  });
+
+  it('draws any other proposal as before, with its summary and the generic title', async () => {
+    await render();
+    await propose(TASK);
+    const card = host.querySelector('[role="group"]') as HTMLElement;
+    expect(card.getAttribute('aria-label')).toBe('relocProposalTitle');
+    expect(card.textContent).toContain(TASK.summary);
+    expect(card.querySelector('a')).toBeNull();
   });
 });

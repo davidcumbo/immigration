@@ -142,6 +142,16 @@ function weeksCovering(from: number, to: number): string[] {
   return weeks;
 }
 
+/** The free times of one service in a window, as the route answers them (without `now`). */
+export interface SlotsAnswer {
+  bookable: boolean;
+  reason: null | 'unavailable' | 'no_schedule';
+  time_zone: string | null;
+  session_minutes: number | null;
+  horizon_ends_at: string | null;
+  slots: string[];
+}
+
 /** Why a week could not be read. `contractBug`: the database refused what the route asked (500). */
 class WeekReadError extends Error {
   readonly contractBug: boolean;
@@ -154,7 +164,7 @@ class WeekReadError extends Error {
   }
 }
 
-function loadWeek(deps: BookingSlotsDeps, serviceId: string, weekStart: string): Promise<SlotsWeek> {
+function loadWeek(deps: Pick<BookingSlotsDeps, 'cache' | 'callSharedServiceRpc'>, serviceId: string, weekStart: string): Promise<SlotsWeek> {
   const validate = (value: unknown): value is SlotsWeek => isSlotsWeek(value, weekStart);
   return cacheGetOrSet<SlotsWeek>(deps.cache, {
     key: cacheKeys.bookingSlots(serviceId, weekStart),
@@ -178,7 +188,7 @@ function loadWeek(deps: BookingSlotsDeps, serviceId: string, weekStart: string):
  * the window by epoch (never by string); bookable only if every week is; the first reason; the
  * zone, the session length and the horizon of the last week.
  */
-function mergeWeeks(weeks: readonly SlotsWeek[], from: number, to: number) {
+function mergeWeeks(weeks: readonly SlotsWeek[], from: number, to: number): SlotsAnswer {
   const seen = new Set<number>();
   const slots: Array<{ at: number; iso: string }> = [];
   for (const week of weeks) {
@@ -247,4 +257,25 @@ export async function handleBookingSlots(request: Request, deps: BookingSlotsDep
     200,
     { 'Cache-Control': 'no-store' },
   );
+}
+
+/**
+ * The same free times the route serves, for a caller inside the Worker (Panfilo.ai's booking
+ * tools): the shared weeks of the cache, never a per-viewer read. null when a week cannot be read
+ * — never an empty answer that would look like a service with no free time. The window is the
+ * caller's to bound (the tools keep it to two weeks).
+ */
+export async function readServiceSlots(
+  deps: Pick<BookingSlotsDeps, 'cache' | 'callSharedServiceRpc'>,
+  serviceId: string,
+  from: number,
+  to: number,
+): Promise<SlotsAnswer | null> {
+  if (!UUID_RE.test(serviceId) || !(to > from)) return null;
+  try {
+    const weeks = await Promise.all(weeksCovering(from, to).map((weekStart) => loadWeek(deps, serviceId, weekStart)));
+    return weeks.length > 0 ? mergeWeeks(weeks, from, to) : null;
+  } catch {
+    return null;
+  }
 }

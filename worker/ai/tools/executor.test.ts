@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { RpcResult } from '../../supabaseRpc';
 import { mintConfirmation } from './confirm';
 import { describeTools, runTool, toolsForModel, type ExecutorDeps } from './executor';
+import type { SlotsAnswer } from '../../bookings/api';
 import { TOOL_DEFINITIONS, TOOL_NAMES, type MentoringUpcoming, type ToolDeps } from './registry';
 
 const USER = '11111111-1111-4111-8111-111111111111';
@@ -21,11 +22,16 @@ interface World {
   entitlements?: Record<string, unknown> | null;
   rateAllowed?: boolean;
   mentoring?: { open: boolean; upcoming: MentoringUpcoming };
+  /** The member's browser time zone, when it said. */
+  timeZone?: string | null;
+  /** What the shared weekly cache holds for a service; a function sees the window asked. */
+  slots?: SlotsAnswer | null | ((serviceId: string, from: number, to: number) => SlotsAnswer | null);
 }
 
 function harness(world: World = {}) {
   const selects: string[] = [];
   const rpcs: Array<{ fn: string; args: Record<string, unknown> }> = [];
+  const slotReads: Array<{ serviceId: string; from: number; to: number }> = [];
   const tools: ToolDeps = {
     userId: USER,
     language: 'pt',
@@ -47,6 +53,12 @@ function harness(world: World = {}) {
     travelProviders: () => [],
     mentoringVideoOpen: () => world.mentoring?.open ?? false,
     mentoringUpcoming: async () => world.mentoring?.upcoming ?? { enabled: false, available: true, sessions: [] },
+    timeZone: world.timeZone === undefined ? null : world.timeZone,
+    bookingSlots: async (serviceId, from, to) => {
+      slotReads.push({ serviceId, from, to });
+      const slots = world.slots === undefined ? null : world.slots;
+      return typeof slots === 'function' ? slots(serviceId, from, to) : slots;
+    },
   };
   const deps: ExecutorDeps = {
     tools,
@@ -55,7 +67,7 @@ function harness(world: World = {}) {
     allowRate: vi.fn(async () => world.rateAllowed ?? true),
     entitlements: vi.fn(async () => (world.entitlements === undefined ? { features: { job_matching: true, dashboard_assistant: true, ai_briefing: true } } : world.entitlements)),
   };
-  return { deps, selects, rpcs };
+  return { deps, selects, rpcs, slotReads };
 }
 
 describe('the registry', () => {
@@ -65,14 +77,14 @@ describe('the registry', () => {
       'create_or_update_milestone', 'create_or_update_budget_item',
       'get_document_checklist', 'get_budget_summary', 'search_immigration_sources', 'compare_destinations', 'search_jobs',
       'search_travel_options', 'search_accommodation', 'search_groups', 'search_specialists', 'search_products', 'search_education', 'search_mentors',
-      'get_booking_status', 'create_relocation_plan',
+      'get_booking_status', 'create_relocation_plan', 'get_specialist_services', 'get_service_slots', 'book_service',
     ]);
     for (const tool of toolsForModel(TOOL_DEFINITIONS)) {
       expect(tool.type).toBe('function');
       expect(tool.function.parameters).toMatchObject({ type: 'object', additionalProperties: false });
     }
     const writes = describeTools(TOOL_DEFINITIONS).filter((tool) => tool.kind === 'write');
-    expect(writes.map((tool) => tool.name)).toEqual(['create_or_update_task', 'create_or_update_milestone', 'create_or_update_budget_item', 'create_relocation_plan']);
+    expect(writes.map((tool) => tool.name)).toEqual(['create_or_update_task', 'create_or_update_milestone', 'create_or_update_budget_item', 'create_relocation_plan', 'book_service']);
     expect(writes.every((tool) => tool.consequential)).toBe(true);
   });
 });
@@ -308,5 +320,233 @@ describe('runTool — the one path every caller takes', () => {
     const done = await runTool({ name: 'create_relocation_plan', args, confirmToken: proposal.token }, deps);
     expect(done).toMatchObject({ status: 'ok', result: { destination_country: 'Canadá', budget_currency: 'CAD', starter_tasks: 4 } });
     expect(rpcs[0]).toEqual({ fn: 'journey_plan_upsert', args: { p_plan: { ...args, budget_currency: 'CAD' }, p_actor: 'panfilo' } });
+  });
+});
+
+describe('booking a service from the chat — the database\'s own rules, as the member', () => {
+  const ANA = '6f5e4d3c-2b1a-4f9e-8d7c-6b5a4f3e2d1c';
+  const VISTO = 'c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f';
+  const PAUSED = 'd2e3f4a5-b6c7-4d8e-9f0a-1b2c3d4e5f60';
+  const START = '2027-02-02T10:00:00.000Z';
+  // The harness clock is 2027-01-15; the times below are the first Tuesday of the next month, in winter time everywhere used here.
+
+  const menu = (overrides: Record<string, unknown> = {}) => ({
+    business: { id: ANA, name: 'Ana Advogada', logo_url: null, owner_id: 'owner', time_zone: 'Europe/Lisbon' },
+    bookable: true,
+    reason: null,
+    video_available: true,
+    services: [
+      { id: VISTO, title: 'Consulta de visto', description: 'Analiso o teu caso [clica](https://mal.example)', session_minutes: 45, price: 80, currency: 'EUR', confirmation: 'manual', video_mode: 'optional', status: 'active', paused: false, bookable: true },
+      { id: PAUSED, title: 'Revisão de contrato', description: '', session_minutes: 30, price: 0, currency: 'EUR', confirmation: 'auto', video_mode: 'off', status: 'active', paused: true, bookable: false },
+    ],
+    ...overrides,
+  });
+  const week = (slots: string[], overrides: Partial<SlotsAnswer> = {}): SlotsAnswer => ({
+    bookable: true, reason: null, time_zone: 'Europe/Lisbon', session_minutes: 45, horizon_ends_at: '2027-02-01T00:00:00.000Z', slots, ...overrides,
+  });
+  const bookArgs = { specialist_id: ANA, service_id: VISTO, starts_at: START, mode: 'standard' };
+
+  it('lists what a specialist offers, with the facts a booking needs — and cleans what a third party wrote', async () => {
+    const { deps, rpcs } = harness({ rpcs: { booking_menu: ok(menu()) } });
+    const outcome = await runTool({ name: 'get_specialist_services', args: { specialist_id: ANA } }, deps) as any;
+    expect(outcome.status).toBe('ok');
+    expect(rpcs).toEqual([{ fn: 'booking_menu', args: { p_business_id: ANA } }]);
+    expect(outcome.result).toMatchObject({
+      specialist: { id: ANA, name: 'Ana Advogada', time_zone: 'Europe/Lisbon' },
+      bookable: true,
+      reason: null,
+      video_available: true,
+      link: `/specialists/${ANA}?tab=services`,
+    });
+    expect(outcome.result.services[0]).toMatchObject({ id: VISTO, title: 'Consulta de visto', minutes: 45, price: 80, currency: 'EUR', confirmation: 'manual', video_mode: 'optional', bookable: true });
+    // A link or marker inside a description never reaches the model as one.
+    expect(outcome.result.services[0].description).not.toContain('](');
+    expect(outcome.result.services[1]).toMatchObject({ id: PAUSED, bookable: false });
+  });
+
+  it('says why a specialist cannot be booked, in the member\'s words, and refuses a bad id before reading', async () => {
+    const { deps } = harness({ rpcs: { booking_menu: { ok: false, status: 404, data: { code: '404', message: 'x', hint: 'booking_unavailable' } } } });
+    expect(await runTool({ name: 'get_specialist_services', args: { specialist_id: ANA } }, deps)).toMatchObject({ status: 'error', code: 'not_found', message: 'De momento não é possível marcar com este especialista.' });
+    expect(await runTool({ name: 'get_specialist_services', args: { specialist_id: 'not-an-id' } }, deps)).toMatchObject({ status: 'refused', code: 'invalid_args' });
+    const own = harness({ rpcs: { booking_menu: ok(menu({ bookable: false, reason: 'own_service', services: [] })) } });
+    expect(await runTool({ name: 'get_specialist_services', args: { specialist_id: ANA } }, own.deps)).toMatchObject({ status: 'ok', result: { bookable: false, reason: 'own_service' } });
+  });
+
+  it('offers the real free times, grouped by day in the member\'s own zone — each with the instant to book', async () => {
+    const { deps, slotReads } = harness({
+      timeZone: 'Asia/Tokyo',
+      slots: week(['2027-02-02T00:00:00+00:00', '2027-02-02T08:30:00+00:00', '2027-02-03T01:00:00+00:00']),
+    });
+    const outcome = await runTool({ name: 'get_service_slots', args: { service_id: VISTO, from_date: '2027-02-02', days: 3, limit: 5 } }, deps) as any;
+    expect(outcome.status).toBe('ok');
+    expect(outcome.result).toMatchObject({ bookable: true, time_zone_shown: 'Asia/Tokyo', specialist_time_zone: 'Europe/Lisbon', session_minutes: 45, free_in_window: 3, has_more: false, next_from_date: '2027-02-05' });
+    // Tokyo is UTC+9: 00:00Z is 09:00 on the 3rd, 08:30Z is 17:30 on the 3rd, 01:00Z on the 4th is 10:00 on the 4th.
+    expect(outcome.result.days.map((day: { date: string }) => day.date)).toEqual(['2027-02-02', '2027-02-03']);
+    expect(outcome.result.days[0].times).toEqual([
+      { starts_at: '2027-02-02T00:00:00.000Z', time: '09:00' },
+      { starts_at: '2027-02-02T08:30:00.000Z', time: '17:30' },
+    ]);
+    expect(outcome.result.days[1].times).toEqual([{ starts_at: '2027-02-03T01:00:00.000Z', time: '10:00' }]);
+    // The window is the member's three local days: Tokyo midnight of the 3rd, to Tokyo midnight of the 6th.
+    expect(slotReads).toEqual([{ serviceId: VISTO, from: Date.parse('2027-02-01T15:00:00.000Z'), to: Date.parse('2027-02-04T15:00:00.000Z') }]);
+  });
+
+  it('shows only as many times as asked, earliest first, and says there are more — never invents one', async () => {
+    const times = Array.from({ length: 12 }, (_, index) => new Date(Date.parse('2027-02-02T09:00:00Z') + index * 3_600_000).toISOString());
+    const { deps } = harness({ timeZone: 'UTC', slots: week(times) });
+    const outcome = await runTool({ name: 'get_service_slots', args: { service_id: VISTO, from_date: '2027-02-02' } }, deps) as any;
+    expect(outcome.result.days.flatMap((day: { times: unknown[] }) => day.times)).toHaveLength(8);
+    expect(outcome.result).toMatchObject({ free_in_window: 12, has_more: true });
+    expect(outcome.result.days[0].times[0]).toEqual({ starts_at: '2027-02-02T09:00:00.000Z', time: '09:00' });
+  });
+
+  it('answers honestly when a service has no schedule, when the times cannot be read, and for a window already past', async () => {
+    const closed = harness({ timeZone: 'UTC', slots: { bookable: false, reason: 'no_schedule', time_zone: 'Europe/Lisbon', session_minutes: 45, horizon_ends_at: null, slots: [] } });
+    expect(await runTool({ name: 'get_service_slots', args: { service_id: VISTO } }, closed.deps)).toMatchObject({ status: 'ok', result: { bookable: false, reason: 'no_schedule', days: [], message: 'Este especialista ainda não abriu horários para marcações.' } });
+    const unreadable = harness({ timeZone: 'UTC', slots: null });
+    expect(await runTool({ name: 'get_service_slots', args: { service_id: VISTO } }, unreadable.deps)).toMatchObject({ status: 'error', code: 'unavailable', message: 'Os horários não estão disponíveis neste momento.' });
+    const past = harness({ timeZone: 'UTC', slots: week([]) });
+    expect(await runTool({ name: 'get_service_slots', args: { service_id: VISTO, from_date: '2020-01-01', days: 3 } }, past.deps)).toMatchObject({ status: 'error', code: 'invalid', message: 'Esse horário já passou.' });
+    expect(await runTool({ name: 'get_service_slots', args: { service_id: VISTO, days: 30 } }, past.deps)).toMatchObject({ status: 'refused', code: 'invalid_args' });
+  });
+
+  it('proposes a booking with the service\'s real details — and books nothing until the member confirms', async () => {
+    const { deps, rpcs } = harness({
+      timeZone: 'Europe/Lisbon',
+      rpcs: { booking_menu: ok(menu()) },
+      slots: week([START, '2027-02-02T11:00:00.000Z']),
+    });
+    const proposal = await runTool({ name: 'book_service', args: { ...bookArgs, note: 'Quero tratar do visto D1' } }, deps) as any;
+    expect(proposal.status).toBe('confirmation_required');
+    expect(proposal.args).toEqual({ ...bookArgs, note: 'Quero tratar do visto D1' });
+    expect(proposal.summary).toBe('Marcar "Consulta de visto" com Ana Advogada: terça-feira, 2 de fevereiro, 10:00–10:45 (Europe/Lisbon)');
+    expect(proposal.preview).toEqual({
+      kind: 'booking',
+      serviceId: VISTO,
+      serviceTitle: 'Consulta de visto',
+      businessName: 'Ana Advogada',
+      startsAt: START,
+      endsAt: '2027-02-02T10:45:00.000Z',
+      timeZone: 'Europe/Lisbon',
+      minutes: 45,
+      price: 80,
+      currency: 'EUR',
+      confirmation: 'manual',
+      mode: 'standard',
+      note: 'Quero tratar do visto D1',
+    });
+    // Only the menu was read: nothing was booked.
+    expect(rpcs.map((call) => call.fn)).toEqual(['booking_menu']);
+  });
+
+  it('writes the time in the member\'s zone in the summary, whatever form the time came in', async () => {
+    const { deps } = harness({ timeZone: 'America/Sao_Paulo', rpcs: { booking_menu: ok(menu()) }, slots: week([START]) });
+    const proposal = await runTool({ name: 'book_service', args: { specialist_id: ANA, service_id: VISTO, starts_at: '2027-02-02T10:00:00+00:00' } }, deps) as any;
+    // Normalised to the instant the cache holds, with the mode made explicit: the token is for exactly this.
+    expect(proposal.args).toEqual({ specialist_id: ANA, service_id: VISTO, starts_at: START, mode: 'standard' });
+    expect(proposal.summary).toContain('07:00–07:45 (America/Sao_Paulo)');
+  });
+
+  it('books through booking_create as the member — the same function as the specialist\'s page — only with the confirmation, and says where it will be', async () => {
+    const item = {
+      id: 'b0b0b0b0-0000-4000-8000-000000000001', status: 'pending', mode: 'standard', starts_at: START, ends_at: '2027-02-02T10:45:00+00:00', duration_minutes: 45, price: 80, currency: 'EUR',
+      service: { id: VISTO, title: 'Consulta de visto' }, business: { id: ANA, name: 'Ana Advogada' }, can: { cancel: true },
+    };
+    const { deps, rpcs } = harness({ timeZone: 'Europe/Lisbon', rpcs: { booking_menu: ok(menu()), booking_create: ok(item) }, slots: week([START]) });
+    const proposal = await runTool({ name: 'book_service', args: { ...bookArgs, note: 'Visto D1' } }, deps) as any;
+    expect(rpcs.map((call) => call.fn)).toEqual(['booking_menu']);
+
+    // Other arguments with the same token: refused, nothing booked.
+    expect(await runTool({ name: 'book_service', args: { ...bookArgs, note: 'Outra', }, confirmToken: proposal.token }, deps)).toMatchObject({ status: 'refused', code: 'confirmation_invalid' });
+    expect(rpcs.map((call) => call.fn)).not.toContain('booking_create');
+
+    const done = await runTool({ name: 'book_service', args: proposal.args, confirmToken: proposal.token }, deps) as any;
+    expect(done).toMatchObject({ status: 'ok', kind: 'write' });
+    expect(done.result).toEqual({
+      booking: { id: item.id, status: 'pending', mode: 'standard', starts_at: START, ends_at: '2027-02-02T10:45:00+00:00', minutes: 45, price: 80, currency: 'EUR', service: 'Consulta de visto', specialist: 'Ana Advogada' },
+      link: '/reservations',
+    });
+    expect(rpcs.find((call) => call.fn === 'booking_create')).toEqual({
+      fn: 'booking_create',
+      args: { p_service_id: VISTO, p_starts_at: START, p_mode: 'standard', p_note: 'Visto D1', p_customer_time_zone: 'Europe/Lisbon' },
+    });
+  });
+
+  it('voids the confirmation when what the card showed changed — a new price, a renamed service — and books nothing', async () => {
+    const world = { timeZone: 'Europe/Lisbon', slots: week([START]) };
+    const first = harness({ ...world, rpcs: { booking_menu: ok(menu()), booking_create: ok({ id: 'x', status: 'approved' }) } });
+    const proposal = await runTool({ name: 'book_service', args: bookArgs }, first.deps) as any;
+    const dearer = menu();
+    (dearer.services[0] as Record<string, unknown>).price = 120;
+    const second = harness({ ...world, rpcs: { booking_menu: ok(dearer), booking_create: ok({ id: 'x', status: 'approved' }) } });
+    expect(await runTool({ name: 'book_service', args: proposal.args, confirmToken: proposal.token }, second.deps)).toMatchObject({ status: 'refused', code: 'confirmation_invalid' });
+    expect(second.rpcs.map((call) => call.fn)).toEqual(['booking_menu']);
+  });
+
+  it('refuses before asking the member what could never work: another specialist\'s service, a paused one, a time not offered, a past time, an own service', async () => {
+    const { deps } = harness({ timeZone: 'UTC', rpcs: { booking_menu: ok(menu()) }, slots: week([START]) });
+    const other = '99999999-9999-4999-8999-999999999999';
+    expect(await runTool({ name: 'book_service', args: { ...bookArgs, service_id: other } }, deps)).toMatchObject({ status: 'error', code: 'not_found', message: 'Esse serviço não é deste especialista.' });
+    expect(await runTool({ name: 'book_service', args: { ...bookArgs, service_id: PAUSED } }, deps)).toMatchObject({ status: 'error', code: 'invalid', message: 'Esse serviço não existe ou não aceita marcações.' });
+    expect(await runTool({ name: 'book_service', args: { ...bookArgs, starts_at: '2027-02-02T10:30:00.000Z' } }, deps)).toMatchObject({ status: 'error', code: 'invalid', message: 'Esse horário já não está disponível. Pede os horários livres outra vez.' });
+    expect(await runTool({ name: 'book_service', args: { ...bookArgs, starts_at: '2020-01-01T10:00:00.000Z' } }, deps)).toMatchObject({ status: 'error', code: 'invalid', message: 'Esse horário já passou.' });
+    const own = harness({ rpcs: { booking_menu: ok(menu({ bookable: false, reason: 'own_service' })) }, slots: week([START]) });
+    expect(await runTool({ name: 'book_service', args: bookArgs }, own.deps)).toMatchObject({ status: 'error', code: 'invalid', message: 'Não podes marcar um serviço teu.' });
+    const unreadable = harness({ rpcs: { booking_menu: ok(menu()) }, slots: null });
+    expect(await runTool({ name: 'book_service', args: bookArgs }, unreadable.deps)).toMatchObject({ status: 'error', code: 'unavailable' });
+  });
+
+  it('keeps to the modes a service offers: video only when it is offered and open, standard unless it is video-only', async () => {
+    const { deps } = harness({ timeZone: 'UTC', rpcs: { booking_menu: ok(menu()) }, slots: week([START]) });
+    expect(await runTool({ name: 'book_service', args: { ...bookArgs, mode: 'video' } }, deps)).toMatchObject({ status: 'confirmation_required', preview: { mode: 'video' } });
+    const closed = harness({ timeZone: 'UTC', rpcs: { booking_menu: ok(menu({ video_available: false })) }, slots: week([START]) });
+    expect(await runTool({ name: 'book_service', args: { ...bookArgs, mode: 'video' } }, closed.deps)).toMatchObject({ status: 'error', code: 'invalid', message: 'Este serviço não está disponível nessa modalidade.' });
+    const videoOnly = menu();
+    (videoOnly.services[0] as Record<string, unknown>).video_mode = 'only';
+    const only = harness({ timeZone: 'UTC', rpcs: { booking_menu: ok(videoOnly) }, slots: week([START]) });
+    // No mode asked for: the only one the service has.
+    expect(await runTool({ name: 'book_service', args: { specialist_id: ANA, service_id: VISTO, starts_at: START } }, only.deps)).toMatchObject({ status: 'confirmation_required', preview: { mode: 'video' }, args: { mode: 'video' } });
+    expect(await runTool({ name: 'book_service', args: { ...bookArgs, mode: 'standard' } }, only.deps)).toMatchObject({ status: 'error', code: 'invalid' });
+  });
+
+  it.each([
+    ['booking_slot_taken', undefined, 'invalid', 'Esse horário acabou de ser reservado por outra pessoa. Escolhe outro.'],
+    ['booking_slot_invalid', undefined, 'invalid', 'Esse horário já não está disponível. Pede os horários livres outra vez.'],
+    ['booking_own_service', undefined, 'invalid', 'Não podes marcar um serviço teu.'],
+    ['booking_unavailable', undefined, 'not_found', 'De momento não é possível marcar com este especialista.'],
+    ['booking_limit_reached', 'pending', 'invalid', 'Já tens 3 pedidos à espera de resposta deste especialista.'],
+    ['booking_limit_reached', 'open', 'invalid', 'Já tens 10 marcações futuras com este especialista.'],
+    ['booking_limit_reached', 'withdrawn', 'invalid', 'Retiraste demasiadas marcações deste especialista hoje; tenta amanhã.'],
+    ['booking_limit_reached', 'video_daily', 'invalid', 'Já marcaste 3 sessões por vídeo hoje; tenta amanhã.'],
+    ['compliance_pending', undefined, 'invalid', 'Há um pedido de conformidade pendente na tua conta; resolve-o primeiro.'],
+    ['account_blocked', undefined, 'invalid', 'Esta conta não pode fazer marcações.'],
+    ['something_new', undefined, 'unavailable', 'Não foi possível concluir a marcação. Tenta de novo.'],
+  ])('tells the member what the database refused (%s %s) in their own language', async (hint, details, code, message) => {
+    const { deps } = harness({
+      timeZone: 'UTC',
+      rpcs: { booking_menu: ok(menu()), booking_create: { ok: false, status: 409, data: { code: '409', message: 'x', hint, ...(details ? { details } : {}) } } },
+      slots: week([START]),
+    });
+    const proposal = await runTool({ name: 'book_service', args: bookArgs }, deps) as any;
+    expect(await runTool({ name: 'book_service', args: proposal.args, confirmToken: proposal.token }, deps)).toMatchObject({ status: 'error', code, message });
+  });
+
+  it('speaks the member\'s language: the same refusal in English', async () => {
+    const { deps } = harness({
+      timeZone: 'UTC',
+      rpcs: { booking_menu: ok(menu()), booking_create: { ok: false, status: 409, data: { code: '409', hint: 'booking_slot_taken' } } },
+      slots: week([START]),
+    });
+    deps.tools.language = 'en';
+    const proposal = await runTool({ name: 'book_service', args: bookArgs }, deps) as any;
+    expect(proposal.summary).toContain('Book "Consulta de visto" with Ana Advogada: Tuesday 2 February, 10:00–10:45 (UTC)');
+    expect(await runTool({ name: 'book_service', args: proposal.args, confirmToken: proposal.token }, deps)).toMatchObject({ status: 'error', message: 'That time was just booked by someone else. Choose another.' });
+  });
+
+  it('spends no read on a junk confirmation', async () => {
+    const { deps, rpcs, slotReads } = harness({ timeZone: 'UTC', rpcs: { booking_menu: ok(menu()) }, slots: week([START]) });
+    expect(await runTool({ name: 'book_service', args: bookArgs, confirmToken: 'not-a-token' }, deps)).toMatchObject({ status: 'refused', code: 'confirmation_invalid' });
+    expect(rpcs).toEqual([]);
+    expect(slotReads).toEqual([]);
   });
 });

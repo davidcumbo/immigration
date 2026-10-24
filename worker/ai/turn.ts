@@ -9,6 +9,7 @@ import {
   allowedPlatformLinks,
   keepKnownPlatformLinks,
   knownItemTitles,
+  linkNamedItems,
   type PlatformFinding,
 } from "../../src/lib/panfiloPlatform";
 import { finalizeAssistantText, stripInternalContext } from "../../src/lib/panfiloText";
@@ -616,7 +617,8 @@ function platformLinkCheck(finding: PlatformFinding, history: readonly TurnHisto
         linesDropped: text.split("\n").length - kept.split("\n").length,
       }));
     }
-    return kept;
+    // What exists and was only written as words (a group, a specialist) opens on a tap.
+    return linkNamedItems(kept, finding.items, earlier);
   };
 }
 

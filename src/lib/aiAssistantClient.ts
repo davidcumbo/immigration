@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
 import { AiLimitError, INSUFFICIENT_CREDITS_MESSAGE, decodeUsageHeader, parseLimitFromBody } from './aiClient';
 import type { AiUsageStatus } from './aiUsageClient';
+import { parseProposalPreview, type BookingProposalPreview } from './relocationClient';
 
 /**
  * Browser client for the v2 assistant (/api/ai/*): the journey's Panfilo.ai chat with the
@@ -26,6 +27,8 @@ export interface AssistantProposal {
   args: Record<string, unknown>;
   token: string;
   expiresAt: number;
+  /** What the change would really be, when the server read it (a booking): the card shows it. */
+  preview?: BookingProposalPreview;
 }
 
 export interface AssistantMessage {
@@ -242,7 +245,10 @@ export async function streamAssistantTurn(options: AssistantTurnOptions): Promis
           const items = Array.isArray(event.items) ? event.items : [];
           options.onProposals?.(items
             .filter((item: any) => item && typeof item.tool === 'string' && typeof item.token === 'string' && typeof item.summary === 'string')
-            .map((item: any) => ({ tool: item.tool, summary: item.summary, args: item.args && typeof item.args === 'object' ? item.args : {}, token: item.token, expiresAt: Number(item.expiresAt) || 0 })));
+            .map((item: any) => {
+              const preview = parseProposalPreview(item.preview);
+              return { tool: item.tool, summary: item.summary, args: item.args && typeof item.args === 'object' ? item.args : {}, token: item.token, expiresAt: Number(item.expiresAt) || 0, ...(preview ? { preview } : {}) };
+            }));
         } else if (event.type === 'delta' && typeof event.text === 'string') {
           text += event.text;
           options.onToken(event.text);

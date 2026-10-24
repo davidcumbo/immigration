@@ -93,6 +93,33 @@ describe('streamAssistantTurn', () => {
     expect(body).not.toHaveProperty('messages');
   });
 
+  it('hands the proposals of a turn to the page before the answer — a booking with the facts the card shows, anything half-formed without them', async () => {
+    const preview = {
+      kind: 'booking', serviceId: 'svc-1', serviceTitle: 'Consulta de visto', businessName: 'Ana Advogada',
+      startsAt: '2027-02-02T10:00:00.000Z', endsAt: '2027-02-02T10:45:00.000Z', timeZone: 'Europe/Lisbon', minutes: 45,
+      price: 80, currency: 'EUR', confirmation: 'manual', mode: 'standard', note: null,
+    };
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(sse([
+      { type: 'start', ...IDS },
+      { type: 'proposals', items: [
+        { tool: 'book_service', summary: 'Marcar', args: { service_id: 'svc-1' }, token: 'tok-1', expiresAt: 1_900_000_000_000, preview },
+        { tool: 'create_or_update_task', summary: 'Criar a tarefa', args: { title: 'x' }, token: 'tok-2', expiresAt: 1_900_000_000_000 },
+        { tool: 'book_service', summary: 'Marcar outra', args: {}, token: 'tok-3', expiresAt: 1, preview: { ...preview, minutes: 0 } },
+        { tool: 'broken' },
+      ] },
+      { type: 'delta', text: 'Tens aqui a marcação.' },
+      { type: 'done', ...IDS },
+    ]), { status: 200 })));
+    const received: unknown[] = [];
+    await turn({ onProposals: (items) => received.push(...items) });
+    expect(received).toEqual([
+      { tool: 'book_service', summary: 'Marcar', args: { service_id: 'svc-1' }, token: 'tok-1', expiresAt: 1_900_000_000_000, preview },
+      { tool: 'create_or_update_task', summary: 'Criar a tarefa', args: { title: 'x' }, token: 'tok-2', expiresAt: 1_900_000_000_000 },
+      // A preview that is not a whole booking is dropped, never drawn half: the card falls back to the summary.
+      { tool: 'book_service', summary: 'Marcar outra', args: {}, token: 'tok-3', expiresAt: 1 },
+    ]);
+  });
+
   it('returns the server’s final text when it differs from the streamed deltas', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(sse([
       { type: 'start', ...IDS },

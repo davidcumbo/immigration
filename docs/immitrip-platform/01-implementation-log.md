@@ -7,7 +7,7 @@ no production migration was run; no production data was changed.
 ## What is real (works end to end once the migrations are applied)
 
 ### Panfilo.AI typed tools (Stage B)
-- `worker/ai/tools/` — registry of 21 tools (17 reads, 4 writes), closed-object input validation
+- `worker/ai/tools/` — registry of 24 tools (19 reads, 5 writes; the booking tools since 2026-10-24), closed-object input validation
   (`schema.ts`), HMAC confirmation tokens for consequential writes (`confirm.ts`, 10-minute TTL,
   bound to user + tool + canonical args), executor with entitlement and rate checks (`executor.ts`).
 - `POST /api/ai/tools/run` (reads: 120/min, writes: 60/h) and `GET /api/ai/tools`.
@@ -47,11 +47,11 @@ discovery chat's:
   `[DOCUMENT_REQUEST]`, `[FINAL_PLAN]`, `[YESNO_CHECK]`. `buildDiscoveryFastSystemPrompt` takes an
   optional `panel` block (role, tool rules, the plan's state, whether to skip the opening check); with
   no block its output is byte-identical (the 15 existing prompt tests pass unchanged).
-- **The tools and the plan come with it**: the 21 typed tools, the plan as `relocation_dashboard_v1`
+- **The tools and the plan come with it**: the typed tools (24 since the booking tools), the plan as `relocation_dashboard_v1`
   reads it (in the prompt), the proposals that wait for the member (cards in the conversation,
   `src/components/ai/AssistantProposals.tsx`, confirmed through `POST /api/ai/tools/run` with the
   server's token), the day's summary ("Resumo do dia") and the platform lookup the discovery chat always
-  had. Prompt versions: `panel@1` for the panel turn; `discovery@7` for the discovery text (the
+  had. Prompt versions: `panel@2` for the panel turn; `discovery@8` for the discovery text (the
   platform guide now links `/my-journey?tab=relocation`).
 - **Opening by stage**: a member who is still exploring (`journey_profiles.planning_stage =
   "exploring"`) gets exactly the discovery opening and the opening understanding check; a member with a
@@ -69,17 +69,77 @@ discovery chat's:
   Início chat in place (`openAssistant` in `MyJourneyPage.tsx`) and sends the summary once the history
   is on screen. An account the server keeps on the old `/api/chat` path (`discoveryEngineRef ===
   'legacy'`) cannot use tools, so the card and the plan-member entry are not drawn for it.
-- **Other overlaps in the panel (reported, not changed)**: the Relocação action plan and "Mais"'s tasks
-  both read `journey_tasks`; the document centre and the Documentos tab both read `journey_documents`;
-  the budget's "spent" and the Controlo Financeiro tab both read `journey_expenses`; two progress
-  indicators; some raw status codes are shown untranslated. They show the same rows, so they cannot
-  disagree; whether to merge them is a product decision.
+- **Other overlaps in the panel**: first reported here, then resolved on the owner's request (see "The
+  Painel de Viagem draws each thing once" below).
 - **Tests**: `worker/ai/panelTurn.test.ts`, `worker/ai/toolStream.test.ts`, `src/lib/panfiloDashboard.test.ts`,
   `src/components/ai/AssistantProposals.test.tsx`, the integration cases in `worker/index.test.ts` and
   the source rules in `src/pages/relocationPages.test.ts` (two assistants in the browser, no chat in
   the Relocação tab, the card opens the Início chat, proposals are confirmed on a card).
 - **Deploy**: this needs the Worker (`npm run cf:deploy`) as well as Pages, after the 22 Oct migrations.
   Nothing is deployed from this branch by the assistant.
+
+### The Painel de Viagem draws each thing once, and its places link to each other (2026-10-24)
+The owner's rule: "veja mais coisas que estão repetidas, mantendo todas funcionalidades; tudo deve estar
+interligado". An audit of every tab with real-shaped data found the same rows drawn twice. Each is now
+drawn in one place; the others summarise it and open it. No function was removed.
+- **The open tab is the address** (`MyJourneyPage.tsx`, `src/lib/journeyTabs.ts`): `activeTab` is read
+  from `?tab=` on every render and switching tabs rewrites it in place (`replace`, so no history entry
+  per tab, as before). Before, the tab was read once at mount, so a link to `/my-journey?tab=…` from
+  inside the page — the Relocação documents card, Panfilo.ai's own link to the Relocação tab — changed the
+  address and showed nothing. A handler that ends after the member left the page cannot pull them back
+  (`pageMountedRef`). A tab opened from a card scrolls the tab strip into view (`openTabFromCard`).
+- **Tasks: one list.** The Relocação action plan and the "Mais" tab's "Tarefas" both showed
+  `journey_tasks` (the "Mais" one wrote straight to the table, with `is_completed` only). The action
+  plan is now the one list: the next tasks, and on request every task, the completed last, each
+  reopenable (`GET /api/relocation/dashboard` adds `tasks_all`, read as the member and ordered by
+  `worker/relocation/tasks.ts`; an older Worker that does not send it leaves the plan as it was). "Mais"
+  keeps Cursos and Notas and has a card that opens the plan. Two direct table writes went with it
+  (direct-DB ratchet 690 → 688).
+- **Stage and progress: once**, in the card above the tabs. The Relocação overview no longer draws a
+  second stepper (with the 11 process stages, where the card above counts 6 phases) nor a second
+  progress bar: it links to the step-by-step process (`/process`), and the task progress moved into the
+  action plan, where the tasks are.
+- **Documents**: the Relocação card shows the counts, how many need correcting and the next document to
+  send; it opens the Documentos tab for the rest (it listed raw status codes before).
+- **Budget**: planned against spent stays in the Relocação card; "Ver despesas no Controlo Financeiro"
+  opens the tab where expenses are recorded line by line.
+- **Notifications**: the Relocação card that repeated the app's bell is gone; the bell and
+  `/notifications` are where they live.
+- **Início alerts** open the tab that deals with them (Documentos at level 1; Controlo Financeiro), and
+  read once ("Tens 2 documentos pendentes no Nível 1." — it said "no Nível Nível 1").
+- **Currency**: Controlo Financeiro and the low-balance alert showed every amount in US$ whatever the
+  plan's currency (only the initial budget used it). Every amount of the journey is now read in the
+  plan's `budget_currency` (`src/lib/journeyMoney.ts`).
+- **Tests**: `src/components/relocation/RelocationCards.test.tsx` (the plan's full list, the cards'
+  links), `src/lib/journeyMoney.test.ts`, `worker/relocation/tasks.test.ts`, the `tasks_all` case in
+  `worker/index.test.ts` and the source rules in `src/pages/relocationPages.test.ts`.
+
+### Panfilo.ai: real items are links, and it books a service the member confirms (2026-10-24)
+- **Groups and every other real item are clickable**: the panel turn and the discovery turn link the
+  exact title of every real item a tool returned in this conversation (a group, a specialist, a job, a
+  product…) to its page, server-side, before the text is stored (`linkNamedItems` in
+  `src/lib/panfiloPlatform.ts`; titles shorter than 8 characters or generic words are left alone; at
+  most 8 links per answer). Only links of the platform survive (`keepKnownPlatformLinks`), and the chat
+  opens them inside the app (`PanfiloLink`).
+- **Booking**: three tools — `get_specialist_services` (the specialist's services, as `booking_menu`
+  reads them as the member), `get_service_slots` (the real free times, from the shared weekly cache the
+  booking page uses, in the member's zone) and `book_service` (a consequential write). `book_service`
+  re-reads the service and checks the time is still offered (`prepare`), and its confirmation token
+  signs the facts the card shows (`preview`), so Confirm books exactly what the member saw; it then runs
+  `booking_create` as the member — every rule of a booking made on the specialist's page applies, and a
+  refusal comes back in the member's language.
+- **The card** (`AssistantProposals.tsx`, "Marcação proposta") is the booking's own review
+  (`BookingReviewRows`, shared with the booking flow's review step): service, specialist, mode, time in
+  the member's zone, length, price, how it is confirmed, the note, and "Depois de confirmares, vês esta
+  marcação em **As minhas marcações**" as a link to `/reservations`. Nothing is booked until Confirmar.
+  After it, the line under the cards says "Pedido enviado" (or "Marcação confirmada") with "Ver as minhas
+  marcações", and the bookings queries are refreshed. Panfilo.ai's own answer always carries the link
+  too (`reservationsNote`, guaranteed by the server when the model leaves it out).
+- **Prompt versions**: `panel@2`, `discovery@8`.
+- **Tests**: `worker/ai/tools/executor.test.ts`, `worker/ai/tools/confirm.test.ts`,
+  `worker/bookings/api.test.ts`, `worker/ai/panelTurn.test.ts`, `src/lib/panfiloPlatform.test.ts`,
+  `src/components/ai/AssistantProposals.test.tsx`, `src/lib/relocationClient.test.ts` and the booking
+  cases in `worker/index.test.ts`. Live booking through the production model has not been exercised.
 
 ### AI Immigration Assessment (Stage C) — `/assessment`
 - `POST /api/ai/assessment` (`worker/ai/assessment.ts`): metered on `glm_chat`, per-tier monthly
@@ -213,8 +273,8 @@ RELOCATION_TEST_DATABASE_URL=postgresql://postgres@localhost:5432/relocation_tes
 
 ## Gates run on this change
 - `npm run lint`, `npx tsc --noEmit -p worker/tsconfig.json`: pass.
-- `npm run security:check`: pass (route audit: 80 HIMMIH, 28 Business routes; direct-DB ratchet 690/690
-  after the merge with `main`).
+- `npm run security:check`: pass (route audit: 80 HIMMIH, 28 Business routes; direct-DB ratchet 688/690
+  after the Painel de Viagem dedupe of 2026-10-24).
 - Disposable DB suites: Business (9 suites incl. relocation) and relocation (foundation + Stripe): pass.
 - Unit suites: `vitest run` passes (JobPosting included); the production build passes.
 

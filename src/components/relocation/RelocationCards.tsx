@@ -1,9 +1,10 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, Bell, CalendarRange, ClipboardCheck, Compass, FileText, Flag, ListChecks, MessageSquare, Sparkles, Wallet } from 'lucide-react';
+import { Activity, CalendarRange, ChevronDown, ClipboardCheck, Compass, FileText, Flag, ListChecks, MessageSquare, Sparkles, Wallet } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { PanfiloAvatar } from '../PanfiloAvatar';
 import type { DashboardTask, Entitlements, RelocationDashboard } from '../../lib/relocationClient';
-import { STAGE_IDS, categoryKey, fill, formatDate, formatMoney, priorityKey, stageIndex, stageTitleKey, statusKey, tierKey } from './format';
+import { categoryKey, fill, formatDate, formatMoney, priorityKey, stageTitleKey, statusKey, tierKey } from './format';
 
 /**
  * The dashboard's cards. Every number here is counted by relocation_dashboard_v1() from the
@@ -41,8 +42,6 @@ export function AssistantCard({ onOpen }: { onOpen: (prompt?: string) => void })
 export function OverviewCard({ dashboard, entitlements, onEdit }: { dashboard: RelocationDashboard; entitlements: Entitlements | null; onEdit: () => void }) {
   const { t } = useLanguage();
   const profile = dashboard.profile;
-  const index = stageIndex(profile?.current_stage);
-  const stageKey = stageTitleKey(profile?.current_stage);
   return (
     <section className="ui-card reloc-card reloc-card--wide">
       <CardHead icon={<Compass size={18} />} title={t('relocOverview')} action={<button type="button" className="reloc-btn reloc-btn--sm" onClick={onEdit}>{t('relocEditPlan')}</button>} />
@@ -52,53 +51,54 @@ export function OverviewCard({ dashboard, entitlements, onEdit }: { dashboard: R
         <div><dt>{t('relocGoal')}</dt><dd>{profile?.goal_type ?? profile?.purpose ?? '—'}</dd></div>
         <div><dt>{t('relocVisa')}</dt><dd>{profile?.visa_type ?? '—'}</dd></div>
       </dl>
-      <div>
-        <p className="reloc-muted">
-          {t('relocStage')}: <strong className="text-foreground">{stageKey ? t(stageKey) : '—'}</strong>
-          {index >= 0 && <> · {fill(t('relocStageOf'), { n: index + 1, total: STAGE_IDS.length })}</>}
-        </p>
-        <div className="reloc-stepper mt-2" aria-hidden="true">
-          {STAGE_IDS.map((stage, position) => (
-            <span key={stage} className={`reloc-step${position < index ? ' reloc-step--done' : position === index ? ' reloc-step--current' : ''}`} />
-          ))}
-        </div>
+      {/* The stage and the overall progress are the card at the top of the panel's: they are drawn once. The
+          fine-grained steps of the process have a page of their own, one tap away. */}
+      <div className="reloc-chips">
+        <Link to="/process" className="reloc-btn reloc-btn--sm">{t('relocSeeProcess')}</Link>
+        {entitlements && (
+          <>
+            <span className="reloc-chip reloc-chip--on">{t('relocTier')}: {t(tierKey(entitlements.tier))}</span>
+            <span className="reloc-chip reloc-chip--muted">{fill(t('relocAssessmentsLeft'), { used: entitlements.usage.assessments_this_month, limit: entitlements.features.assessments_per_month })}</span>
+          </>
+        )}
       </div>
-      <div>
-        <p className="reloc-muted">{t('relocProgress')}: <strong className="text-foreground">{dashboard.tasks.progress_percent}%</strong> · {fill(t('relocProgressOf'), { done: dashboard.tasks.done, total: dashboard.tasks.total })}</p>
-        <div className="reloc-progress mt-2" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={dashboard.tasks.progress_percent}>
-          <span style={{ width: `${dashboard.tasks.progress_percent}%` }} />
-        </div>
-      </div>
-      {entitlements && (
-        <div className="reloc-chips">
-          <span className="reloc-chip reloc-chip--on">{t('relocTier')}: {t(tierKey(entitlements.tier))}</span>
-          <span className="reloc-chip reloc-chip--muted">{fill(t('relocAssessmentsLeft'), { used: entitlements.usage.assessments_this_month, limit: entitlements.features.assessments_per_month })}</span>
-        </div>
-      )}
     </section>
   );
 }
 
-export function ActionPlanCard({ tasks, onAdd, onEdit, onToggle, busyId }: {
+export function ActionPlanCard({ tasks, all, onAdd, onEdit, onToggle, busyId }: {
   tasks: RelocationDashboard['tasks'];
+  /** The whole plan (to do first, done last), when the server sent it: the card can then show every task. */
+  all: DashboardTask[] | null;
   onAdd: () => void;
   onEdit: (task: DashboardTask) => void;
   onToggle: (task: DashboardTask) => void;
   busyId: string | null;
 }) {
   const { t, language } = useLanguage();
+  const [showAll, setShowAll] = useState(false);
+  // The plan is the one place the member's tasks live: the next ones, and — on request — all of them,
+  // the completed included. Without the whole list (an older server) it shows the next ones only.
+  const more = all !== null && all.length > tasks.next.length;
+  const shown = showAll && all ? all : tasks.next;
   return (
     <section className="ui-card reloc-card">
       <CardHead icon={<ListChecks size={18} />} title={t('relocActionPlan')} action={<button type="button" className="reloc-btn-primary reloc-btn--sm" onClick={onAdd}>{t('relocAddTask')}</button>} />
+      <div>
+        <p className="reloc-muted">{t('relocProgress')}: <strong className="text-foreground">{tasks.progress_percent}%</strong> · {fill(t('relocProgressOf'), { done: tasks.done, total: tasks.total })}</p>
+        <div className="reloc-progress mt-2" role="progressbar" aria-label={t('relocProgress')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={tasks.progress_percent}>
+          <span style={{ width: `${tasks.progress_percent}%` }} />
+        </div>
+      </div>
       <div className="reloc-chips">
         <span className="reloc-chip">{t('relocStatusTodo')} {tasks.todo}</span>
         <span className="reloc-chip">{t('relocStatusInProgress')} {tasks.in_progress}</span>
         {tasks.blocked > 0 && <span className="reloc-chip">{t('relocStatusBlocked')} {tasks.blocked}</span>}
         {tasks.overdue > 0 && <span className="reloc-chip reloc-chip--error">{fill(t('relocOverdue'), { n: tasks.overdue })}</span>}
       </div>
-      {tasks.next.length === 0 ? <p className="reloc-muted">{t('relocNoTasks')}</p> : (
+      {shown.length === 0 ? <p className="reloc-muted">{t('relocNoTasks')}</p> : (
         <ul className="reloc-list">
-          {tasks.next.map((task) => (
+          {shown.map((task) => (
             <li key={task.id} className={`reloc-row${task.status === 'done' ? ' reloc-row--done' : ''}`}>
               <button type="button" className="reloc-row-main text-left" onClick={() => onEdit(task)}>
                 <p className="reloc-row-title">{task.title}</p>
@@ -117,39 +117,49 @@ export function ActionPlanCard({ tasks, onAdd, onEdit, onToggle, busyId }: {
           ))}
         </ul>
       )}
+      {more && (
+        <button type="button" className="reloc-btn reloc-btn--sm" aria-expanded={showAll} onClick={() => setShowAll((value) => !value)}>
+          <ChevronDown size={14} aria-hidden="true" className={showAll ? 'rotate-180' : undefined} />
+          {showAll ? t('relocTasksFewer') : fill(t('relocTasksAll'), { n: all.length })}
+        </button>
+      )}
     </section>
   );
 }
 
-export function DocumentsCard({ documents }: { documents: RelocationDashboard['documents'] }) {
+export function DocumentsCard({ documents, onOpen }: { documents: RelocationDashboard['documents']; onOpen: () => void }) {
   const { t } = useLanguage();
+  // The documents themselves — levels, upload, analysis, corrections — live in their own tab. Here: how many,
+  // in what state, and the next one that needs the member, which opens that tab.
+  const next = documents.next.find((document) => !document.uploaded) ?? documents.next[0] ?? null;
   return (
     <section className="ui-card reloc-card">
-      <CardHead icon={<FileText size={18} />} title={t('relocDocuments')} action={<Link to="/my-journey?tab=documents" className="reloc-btn reloc-btn--sm">{t('relocOpenDocuments')}</Link>} />
+      <CardHead icon={<FileText size={18} />} title={t('relocDocuments')} action={<button type="button" className="reloc-btn reloc-btn--sm" onClick={onOpen}>{t('relocOpenDocuments')}</button>} />
       {documents.total === 0 ? <p className="reloc-muted">{t('relocNoDocuments')}</p> : (
         <>
           <p className="reloc-muted">{fill(t('relocDocsSummary'), { uploaded: documents.uploaded, approved: documents.approved, pending: documents.pending })}</p>
-          <ul className="reloc-list">
-            {documents.next.map((document) => (
-              <li key={document.id} className="reloc-row">
-                <div className="reloc-row-main">
-                  <p className="reloc-row-title">{document.title}</p>
-                  <p className="reloc-row-meta">
-                    <span>{document.uploaded ? t('relocDocUploaded') : t('relocDocMissing')}</span>
-                    <span>{document.status}</span>
-                    {document.ai_verified && <span>{t('verified')}</span>}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
+          {documents.needs_correction > 0 && (
+            <div className="reloc-chips"><span className="reloc-chip reloc-chip--error">{fill(t('relocDocsToFix'), { n: documents.needs_correction })}</span></div>
+          )}
+          {next && (
+            <button type="button" className="reloc-row w-full text-left" onClick={onOpen}>
+              <div className="reloc-row-main">
+                <p className="reloc-row-title">{next.title}</p>
+                <p className="reloc-row-meta">
+                  <span>{t('relocDocNext')}</span>
+                  <span>{next.uploaded ? t('relocDocUploaded') : t('relocDocMissing')}</span>
+                  {next.ai_verified && <span>{t('verified')}</span>}
+                </p>
+              </div>
+            </button>
+          )}
         </>
       )}
     </section>
   );
 }
 
-export function BudgetCard({ dashboard, onAdd }: { dashboard: RelocationDashboard; onAdd: () => void }) {
+export function BudgetCard({ dashboard, onAdd, onOpenExpenses }: { dashboard: RelocationDashboard; onAdd: () => void; onOpenExpenses: () => void }) {
   const { t, language } = useLanguage();
   const { budget, profile } = dashboard;
   const money = (list: Array<{ currency: string; total: number }>) => list.map((entry) => formatMoney(entry.total, entry.currency, language)).join(' · ');
@@ -171,6 +181,8 @@ export function BudgetCard({ dashboard, onAdd }: { dashboard: RelocationDashboar
           ))}
         </ul>
       )}
+      {/* What was spent is recorded, line by line, in the Controlo Financeiro tab; this card compares it with the plan. */}
+      <button type="button" className="reloc-btn reloc-btn--sm" onClick={onOpenExpenses}>{t('relocOpenExpenses')}</button>
     </section>
   );
 }
@@ -199,27 +211,6 @@ export function TimelineCard({ milestones, onAdd, onReach, busyId }: { milestone
               </li>
             );
           })}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-export function NotificationsCard({ notifications }: { notifications: RelocationDashboard['notifications'] }) {
-  const { t, language } = useLanguage();
-  return (
-    <section className="ui-card reloc-card">
-      <CardHead icon={<Bell size={18} />} title={t('relocNotifications')} action={<Link to="/notifications" className="reloc-btn reloc-btn--sm">{fill(t('relocUnread'), { n: notifications.unread })}</Link>} />
-      {notifications.latest.length === 0 ? <p className="reloc-muted">{t('relocNoNotifications')}</p> : (
-        <ul className="reloc-list">
-          {notifications.latest.map((notification) => (
-            <li key={notification.id} className="reloc-row">
-              <div className="reloc-row-main">
-                <p className="reloc-row-title">{notification.title ?? notification.type}</p>
-                <p className="reloc-row-meta"><span>{formatDate(notification.created_at, language, true)}</span>{!notification.is_read && <span>•</span>}</p>
-              </div>
-            </li>
-          ))}
         </ul>
       )}
     </section>

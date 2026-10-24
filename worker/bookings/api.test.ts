@@ -9,7 +9,7 @@
  * nor cached; the weeks merge by epoch, never by string; and no log line carries the service.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BOOKING_SLOTS_RATE, BOOKING_SLOTS_ROUTE, handleBookingSlots, type BookingSlotsDeps } from './api';
+import { BOOKING_SLOTS_RATE, BOOKING_SLOTS_ROUTE, handleBookingSlots, readServiceSlots, type BookingSlotsDeps } from './api';
 import { resetCircuitBreaker, resetRedisClient } from '../cache/redis';
 import type { RpcResult } from '../supabaseRpc';
 
@@ -386,5 +386,45 @@ describe('GET /api/bookings/slots — the answer', () => {
     const body = await response.json() as Record<string, unknown>;
     expect(Object.keys(body).sort()).toEqual(['bookable', 'horizon_ends_at', 'now', 'reason', 'session_minutes', 'slots', 'time_zone']);
     expect(body.now).toBe(NOW_ISO);
+  });
+});
+
+describe('readServiceSlots — the same shared weeks, for a caller inside the Worker (Panfilo.ai\'s booking tools)', () => {
+  it('merges the weeks a window touches by epoch, from the cache the route fills, and reads each week once', async () => {
+    const { deps, rpc } = setup({
+      rpc: (_fn, body) => ({
+        ok: true, status: 200,
+        data: week(String(body.p_week_start), {
+          slots: body.p_week_start === WEEK ? ['2026-10-25T09:00:00+00:00', '2026-10-21T08:00:00+00:00'] : ['2026-10-26T09:00:00+00:00'],
+        }),
+      }),
+    });
+    const from = Date.parse('2026-10-21T09:00:00Z');
+    const to = Date.parse('2026-10-28T00:00:00Z');
+    const answer = await readServiceSlots({ cache: deps.cache, callSharedServiceRpc: deps.callSharedServiceRpc }, SERVICE, from, to);
+    // 08:00 is before the window, so it is out; the rest ascend across the two weeks.
+    expect(answer).toMatchObject({ bookable: true, reason: null, time_zone: 'Europe/Lisbon', session_minutes: 60, slots: ['2026-10-25T09:00:00+00:00', '2026-10-26T09:00:00+00:00'] });
+    expect(rpc).toHaveBeenCalledTimes(2);
+    // The route, asked for the same weeks afterwards, is served from the cache this read filled.
+    const response = await handleBookingSlots(request(slotsQuery(from, to)), deps);
+    expect(response.status).toBe(200);
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it('says a service that takes no bookings has no times — never an empty week that looks like availability', async () => {
+    const { deps } = setup({ rpc: (_fn, body) => ({ ok: true, status: 200, data: week(String(body.p_week_start), { bookable: false, reason: 'no_schedule', horizon_ends_at: null, slots: [] }) }) });
+    const answer = await readServiceSlots({ cache: deps.cache, callSharedServiceRpc: deps.callSharedServiceRpc }, SERVICE, NOW, NOW + DAY);
+    expect(answer).toMatchObject({ bookable: false, reason: 'no_schedule', slots: [] });
+  });
+
+  it('is null — not an empty answer — when a week cannot be read, when the payload is not a week, and for a bad id or window', async () => {
+    const down = setup({ rpc: () => ({ ok: false, status: 503, data: null }) });
+    const deps = { cache: down.deps.cache, callSharedServiceRpc: down.deps.callSharedServiceRpc };
+    expect(await readServiceSlots(deps, SERVICE, NOW, NOW + DAY)).toBeNull();
+    const junk = setup({ rpc: () => ({ ok: true, status: 200, data: { bookable: true } }) });
+    expect(await readServiceSlots({ cache: junk.deps.cache, callSharedServiceRpc: junk.deps.callSharedServiceRpc }, SERVICE, NOW, NOW + DAY)).toBeNull();
+    expect(await readServiceSlots(deps, 'not-a-uuid', NOW, NOW + DAY)).toBeNull();
+    expect(await readServiceSlots(deps, SERVICE, NOW, NOW)).toBeNull();
+    expect(down.rpc).toHaveBeenCalledTimes(1);
   });
 });

@@ -82,6 +82,9 @@ export interface PlatformSection {
   what: string;
 }
 
+/** Where a member sees their bookings with specialists: the page every booking lands on, from the specialist's page or from the chat. */
+export const RESERVATIONS_PATH = '/reservations';
+
 /** Every section Panfilo may send someone to — names and paths exactly as the app has them. */
 export const PLATFORM_SECTIONS: readonly PlatformSection[] = Object.freeze([
   { path: '/jobs', name: 'Empregos', what: 'vagas de emprego publicadas por empresas' },
@@ -92,6 +95,7 @@ export const PLATFORM_SECTIONS: readonly PlatformSection[] = Object.freeze([
   { path: '/eventos', name: 'Eventos', what: 'encontros e eventos de integração' },
   { path: '/specialists', name: 'Especialistas', what: 'advogados de imigração, consultores, tradutores, agências e escolas' },
   { path: '/services', name: 'Serviços', what: 'serviços dos especialistas: vistos, documentos, agendamentos' },
+  { path: RESERVATIONS_PATH, name: 'As minhas marcações', what: 'as marcações do utilizador com especialistas (pedidos, confirmadas e passadas), as sessões por vídeo e os eventos em que se inscreveu' },
   { path: '/statistics', name: 'Bolsas de Estudo', what: 'bolsas e financiamento para estudar' },
   { path: '/education', name: 'Educação', what: 'escolas e instituições de ensino em vários países' },
   { path: '/blog', name: 'Centro de Notícias', what: 'artigos e notícias sobre imigração e viagens' },
@@ -401,4 +405,66 @@ export function keepKnownPlatformLinks(
     });
     return madeUp && LIST_LINK_LINE.test(line) ? [] : [kept];
   }).join('\n');
+}
+
+/** Less than this, or one word, is an ordinary phrase more often than the name of one item ("Lisboa", "Pedreiro"). */
+const MIN_LINKABLE_TITLE = 8;
+
+/** Where a title is only written, never linked: an existing link, inline code, a bare address. */
+const NOT_TO_LINK = /\[[^\]\n]{1,300}\]\([^()\s]{1,400}\)|`[^`\n]*`|https?:\/\/[^\s)\]]+/g;
+
+function linkableTitle(title: string): boolean {
+  return title.length >= MIN_LINKABLE_TITLE && /\s/.test(title) && !/[[\]\n]/.test(title);
+}
+
+/**
+ * Makes clickable the real items an answer names in plain words. A group, a specialist or a job
+ * the platform found (or that an earlier answer linked) and the model wrote as bare text —
+ * "o grupo Angolanos em Portugal" — gets its link: the item exists, so the member must be able to
+ * open it, whatever the model remembered to write. Only the exact title is matched (never part of
+ * a longer word, never inside a link, code or address), a title two items share is left alone,
+ * and each item is linked once, where the answer first names it.
+ */
+export function linkNamedItems(
+  text: string,
+  items: readonly PlatformItem[],
+  earlierAnswers: readonly string[] = [],
+  maxLinks = 8,
+): string {
+  const byTitle = new Map<string, string | null>();
+  const add = (title: string, link: string) => {
+    const clean = title.trim();
+    if (!linkableTitle(clean) || !isPlatformItemLink(link)) return;
+    const key = clean.toLowerCase();
+    const known = byTitle.get(key);
+    byTitle.set(key, known === undefined || known === link ? link : null);
+  };
+  for (const item of items) add(item.title, item.link);
+  for (const answer of earlierAnswers) for (const match of answer.matchAll(MARKDOWN_LINK)) add(match[1], match[2]);
+
+  const titles = [...byTitle].filter(([, link]) => link !== null).map(([title]) => title);
+  if (titles.length === 0) return text;
+  // Longest first, so "Angolanos em Portugal e Brasil" wins over "Angolanos em Portugal". Built here, not at
+  // module level: the file also loads in browsers, and a lookbehind literal would not parse in an old one.
+  const named = new RegExp(
+    `(?<![\\p{L}\\p{N}])(?:${titles.sort((a, b) => b.length - a.length).map((title) => title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}\\p{N}])`,
+    'giu',
+  );
+
+  const linked = new Set<string>();
+  const linkIn = (segment: string): string => segment.replace(named, (match) => {
+    const link = byTitle.get(match.toLowerCase());
+    if (!link || linked.has(link) || linked.size >= maxLinks) return match;
+    linked.add(link);
+    return `[${match}](${link})`;
+  });
+
+  let out = '';
+  let last = 0;
+  for (const kept of text.matchAll(NOT_TO_LINK)) {
+    const at = kept.index ?? 0;
+    out += linkIn(text.slice(last, at)) + kept[0];
+    last = at + kept[0].length;
+  }
+  return out + linkIn(text.slice(last));
 }

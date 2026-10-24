@@ -124,7 +124,7 @@ describe('the panel chat: the member watches the answer being written', () => {
     expect(deps.streamRound).toHaveBeenCalledTimes(1);
     expect(roundPrompts).toHaveLength(0);
     expect(finalPrompts).toHaveLength(0);
-    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 9000, outputTokens: 21, promptVersion: 'panel@1' }));
+    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 9000, outputTokens: 21, promptVersion: 'panel@2' }));
     expect((await stored()).at(-1)).toMatchObject({ role: 'assistant', content: 'Tens 3 tarefas em aberto.' });
   });
 
@@ -221,7 +221,7 @@ describe('the panel chat: tools', () => {
     expect(deps.callModelWithTools).not.toHaveBeenCalled();
     // Money: reserved for every possible round, settled from the answer's usage plus the round's.
     expect(turn.usage.begin).toHaveBeenCalledWith(expect.objectContaining({ feature: 'glm_chat', modelId: GLM, maxOutputTokens: 4096 + MAX_TOOL_ROUNDS * 1024 }));
-    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 8200 + 8000, outputTokens: 12 + 30, promptVersion: 'panel@1' }));
+    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 8200 + 8000, outputTokens: 12 + 30, promptVersion: 'panel@2' }));
   });
 
   it('turns a write into a proposal the browser receives before the answer — nothing is written by the model', async () => {
@@ -236,6 +236,57 @@ describe('the panel chat: tools', () => {
     expect(seen[1].items).toEqual([{ tool: 'create_or_update_task', summary: 'Criar a tarefa "Marcar consulta"', args: { title: 'Marcar consulta' }, token: proposal.token, expiresAt: proposal.expiresAt }]);
     expect(firstPrompts[1].conversation[0].content).toContain('ALTERAÇÕES PROPOSTAS, A AGUARDAR A CONFIRMAÇÃO DO UTILIZADOR NA CONVERSA');
     expect(firstPrompts[1].conversation[0].content).toContain('awaiting_user_confirmation');
+  });
+
+  describe('a booking the model proposes', () => {
+    const BOOKING_PREVIEW = {
+      kind: 'booking' as const, serviceId: 'svc', serviceTitle: 'Consulta de visto', businessName: 'Ana Advogada',
+      startsAt: '2027-02-02T10:00:00.000Z', endsAt: '2027-02-02T10:45:00.000Z', timeZone: 'Europe/Lisbon', minutes: 45,
+      price: 80, currency: 'EUR', confirmation: 'manual' as const, mode: 'standard' as const, note: null,
+    };
+    const proposal: ToolRunOutcome = {
+      status: 'confirmation_required', name: 'book_service', args: { specialist_id: 'spec', service_id: 'svc', starts_at: BOOKING_PREVIEW.startsAt, mode: 'standard' },
+      token: '1800000600000.' + 'b'.repeat(64), expiresAt: 1800000600000, summary: 'Marcar "Consulta de visto" com Ana Advogada: terça-feira, 2 de fevereiro, 10:00–10:45 (Europe/Lisbon)', preview: BOOKING_PREVIEW,
+    };
+    const asked = () => round([{ name: 'book_service', arguments: '{}' }], usage(900, 40));
+
+    it('reaches the browser with the facts the card shows, and tells the model what the member is about to confirm', async () => {
+      const { run, settle, events, firstPrompts } = harness({ first: [asked(), written('Tens aqui a marcação para confirmares.')], outcomes: { book_service: proposal } });
+      const seen = await events(await run('Marca a consulta de visto com a Ana para dia 2'));
+      await settle();
+      expect(seen.map((e) => e.type)).toEqual(['start', 'proposals', 'delta', 'done']);
+      expect(seen[1].items).toEqual([{ tool: 'book_service', summary: (proposal as { summary: string }).summary, args: (proposal as { args: unknown }).args, token: (proposal as { token: string }).token, expiresAt: 1800000600000, preview: BOOKING_PREVIEW }]);
+      const prompt = firstPrompts[1].conversation[0].content;
+      expect(prompt).toContain('book_service');
+      // The model reads the facts of the card — whether it is confirmed at once or by the specialist, the price — not only a title.
+      expect(prompt).toContain('"confirmation":"manual"');
+      expect(prompt).toContain('"price":80');
+    });
+
+    it('always says where the booking will be, with the link, when the model forgot to', async () => {
+      const { run, settle, events } = harness({ first: [asked(), written('Tens aqui a marcação para confirmares.')], outcomes: { book_service: proposal } });
+      const seen = await events(await run('Marca a consulta'));
+      await settle();
+      expect(seen.at(-1).text).toBe('Tens aqui a marcação para confirmares.\n\nDepois de confirmares, vês a marcação em [As minhas marcações](/reservations).');
+    });
+
+    it('does not say it twice when the model already linked the bookings page', async () => {
+      const answer = 'Confirma no cartão. Depois vês a marcação em [As minhas marcações](/reservations).';
+      const { run, settle, events } = harness({ first: [asked(), written(answer)], outcomes: { book_service: proposal } });
+      const seen = await events(await run('Marca a consulta'));
+      await settle();
+      // Nothing to correct: the final event carries no text of its own, and the streamed answer is what the member read.
+      expect(seen.at(-1).text).toBeUndefined();
+      expect(seen.filter((event) => event.type === 'delta').map((event) => event.text).join('')).toBe(answer);
+    });
+
+    it('adds nothing to an answer when no booking was proposed', async () => {
+      const { run, settle, events } = harness({ first: [written('Olá!')] });
+      const seen = await events(await run('Olá'));
+      await settle();
+      expect(seen.at(-1).text).toBeUndefined();
+      expect(seen.filter((event) => event.type === 'delta').map((event) => event.text).join('')).toBe('Olá!');
+    });
   });
 
   it('lets the model ask for more tools after the first answers, up to the round limit, then writes the answer from the last call', async () => {
@@ -332,6 +383,40 @@ describe('the panel chat: links', () => {
     const seen = await events(await run('Há empregos?'));
     await settle();
     expect(seen.at(-1).text).toBe(`Vê [Pedreiro (M/F)](/jobs/${JOB}), [Soldador](/jobs/${found}) e Outra.`);
+  });
+
+  it('makes clickable a group the model only named in words: the group exists, so it opens', async () => {
+    const group = '00000000-0000-4000-8000-0000000000bb';
+    const { run, settle, events } = harness({
+      first: [
+        { kind: 'round', round: { ok: true, calls: [{ id: 'c1', name: 'search_groups', arguments: '{}' }], text: null, usage: usage(100, 5) } },
+        written('O teu grupo exato é o **Angolanos em Portugal**, com 1234 membros. Já estás no Estudantes Angolanos no Exterior.'),
+      ],
+      outcomes: {
+        search_groups: {
+          status: 'ok', name: 'search_groups', kind: 'read',
+          result: { matches: [
+            { id: group, name: 'Angolanos em Portugal', link: `/chat-group/${group}` },
+            { id: JOB, name: 'Estudantes Angolanos no Exterior', link: `/chat-group/${JOB}` },
+          ] },
+        },
+      },
+    });
+    const seen = await events(await run('Há um grupo de angolanos em Portugal?'));
+    await settle();
+    expect(seen.at(-1).text).toBe(
+      `O teu grupo exato é o **[Angolanos em Portugal](/chat-group/${group})**, com 1234 membros. `
+      + `Já estás no [Estudantes Angolanos no Exterior](/chat-group/${JOB}).`,
+    );
+  });
+
+  it('does not link a group the tools did not return, even when its name is written', async () => {
+    const { run, settle, events } = harness({ first: [written('Procura o grupo Angolanos em Portugal na secção de comunidades.')] });
+    const seen = await events(await run('Há grupos?'));
+    await settle();
+    // Nothing to correct, so the final event carries no text of its own: what streamed is the answer.
+    expect(seen.at(-1).text).toBeUndefined();
+    expect(seen.filter((event) => event.type === 'delta').map((event) => event.text).join('')).toBe('Procura o grupo Angolanos em Portugal na secção de comunidades.');
   });
 
   it('applies the same rule to an answer that was streamed from the first call', async () => {

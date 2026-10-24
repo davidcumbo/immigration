@@ -1,5 +1,5 @@
-import { mintConfirmation, verifyConfirmation } from "./confirm";
-import { findTool, ToolError, type ToolDefinition, type ToolDeps, type ToolKind } from "./registry";
+import { isConfirmationShape, mintConfirmation, verifyConfirmation } from "./confirm";
+import { findTool, ToolError, type ToolConfirmation, type ToolDefinition, type ToolDeps, type ToolKind, type ToolPreview } from "./registry";
 import { toJsonSchema, validateInput } from "./schema";
 
 /**
@@ -15,7 +15,7 @@ import { toJsonSchema, validateInput } from "./schema";
 
 export type ToolRunOutcome =
   | { status: "ok"; name: string; kind: ToolKind; result: unknown }
-  | { status: "confirmation_required"; name: string; args: Record<string, unknown>; token: string; expiresAt: number; summary: string }
+  | { status: "confirmation_required"; name: string; args: Record<string, unknown>; token: string; expiresAt: number; summary: string; preview?: ToolPreview }
   | { status: "refused"; name: string | null; code: "unknown_tool" | "invalid_args" | "entitlement" | "rate_limited" | "confirmation_invalid"; message: string }
   | { status: "error"; name: string; code: "unavailable" | "not_found" | "invalid"; message: string };
 
@@ -61,19 +61,33 @@ export async function runTool(call: ToolCallRequest, deps: ExecutorDeps): Promis
   }
 
   if (tool.consequential) {
-    const confirmed = await verifyConfirmation(deps.secret, call.confirmToken, deps.tools.userId, tool.name, args, deps.now());
+    const offered = call.confirmToken !== undefined && call.confirmToken !== null;
+    // A tool that reads what its arguments would really do (a booking: the service, the price, whether the
+    // time is still free) shows it on the card, and signs it with the token. It reads again when the member
+    // confirms, so what they agreed to is what happens — and a token that is only junk costs no read.
+    let prepared: ToolConfirmation | null = null;
+    if (tool.prepare && (!offered || isConfirmationShape(call.confirmToken, deps.now()))) {
+      try {
+        prepared = await tool.prepare(args, deps.tools);
+      } catch (error) {
+        return failure(tool, error);
+      }
+    }
+    const confirmed = await verifyConfirmation(deps.secret, call.confirmToken, deps.tools.userId, tool.name, args, deps.now(), prepared?.preview);
     if (!confirmed) {
-      if (call.confirmToken !== undefined && call.confirmToken !== null) {
+      if (offered) {
         return { status: "refused", name: tool.name, code: "confirmation_invalid", message: "The confirmation expired or does not match. Ask again." };
       }
-      const confirmation = await mintConfirmation(deps.secret, deps.tools.userId, tool.name, args, deps.now());
+      const proposed = prepared?.args ?? args;
+      const confirmation = await mintConfirmation(deps.secret, deps.tools.userId, tool.name, proposed, deps.now(), prepared?.preview);
       return {
         status: "confirmation_required",
         name: tool.name,
-        args,
+        args: proposed,
         token: confirmation.token,
         expiresAt: confirmation.expiresAt,
-        summary: tool.summarize ? tool.summarize(args, deps.tools.language) : tool.name,
+        summary: prepared?.summary ?? (tool.summarize ? tool.summarize(args, deps.tools.language) : tool.name),
+        ...(prepared?.preview ? { preview: prepared.preview } : {}),
       };
     }
   }
@@ -82,10 +96,15 @@ export async function runTool(call: ToolCallRequest, deps: ExecutorDeps): Promis
     const result = await tool.run(args, deps.tools);
     return { status: "ok", name: tool.name, kind: tool.kind, result };
   } catch (error) {
-    if (error instanceof ToolError) return { status: "error", name: tool.name, code: error.code, message: error.message };
-    console.error(JSON.stringify({ event: "ai_tool_failed", tool: tool.name }));
-    return { status: "error", name: tool.name, code: "unavailable", message: "The tool is unavailable right now." };
+    return failure(tool, error);
   }
+}
+
+/** Whatever a tool throws, as a short, safe outcome: a ToolError says what it means to; anything else is "unavailable". */
+function failure(tool: ToolDefinition, error: unknown): ToolRunOutcome {
+  if (error instanceof ToolError) return { status: "error", name: tool.name, code: error.code, message: error.message };
+  console.error(JSON.stringify({ event: "ai_tool_failed", tool: tool.name }));
+  return { status: "error", name: tool.name, code: "unavailable", message: "The tool is unavailable right now." };
 }
 
 /** The tools as the model receives them (OpenAI-compatible `tools`). */

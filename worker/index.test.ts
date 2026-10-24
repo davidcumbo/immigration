@@ -1022,6 +1022,165 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
     expect(response.status).toBe(503);
   });
 
+  describe('GET /api/relocation/dashboard — the plan and the whole action plan', () => {
+    const task = (n: number, extra: Record<string, unknown> = {}) => ({
+      id: `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`, title: `Tarefa ${n}`, status: 'todo', priority: 'normal', due_date: null, stage: null, category: 'other', source: 'member', ...extra,
+    });
+
+    function stubDashboard(tasks: Response) {
+      const selects: string[] = [];
+      vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/auth/v1/user')) return Response.json({ id: USER });
+        if (url.includes('/rpc/relocation_dashboard_v1')) return Response.json({ profile: {}, tasks: { total: 3, done: 1, next: [] } });
+        if (url.includes('/rpc/immitrip_entitlements')) return Response.json({ tier: 'free' });
+        if (url.includes('/rpc/relocation_case_invitations')) return Response.json([]);
+        if (url.includes('/rest/v1/journey_tasks?')) { selects.push(url); return tasks; }
+        return new Response(null, { status: 404 });
+      }));
+      return selects;
+    }
+
+    it('returns every task, as the member, with what is still to do first and what is done last', async () => {
+      const selects = stubDashboard(Response.json([
+        task(1, { status: 'done', completed_at: '2026-10-01T00:00:00Z' }),
+        task(2, { priority: 'low' }),
+        task(3, { priority: 'urgent' }),
+      ]));
+      const response = await worker.fetch(new Request('https://example.test/api/relocation/dashboard', { headers: { Authorization: `Bearer ${TEST_JWT}` } }), aiEnv(), ctx);
+      expect(response.status).toBe(200);
+      const body = await response.json() as any;
+      expect(body.status).toBe('ok');
+      expect(body.tasks_all.map((row: { title: string }) => row.title)).toEqual(['Tarefa 3', 'Tarefa 2', 'Tarefa 1']);
+      expect(selects).toHaveLength(1);
+      expect(selects[0]).toContain(`user_id=eq.${USER}`);
+      expect(selects[0]).toContain('limit=300');
+    });
+
+    it('still answers the dashboard when the plan\'s tasks cannot be read — the list is null, never an empty plan', async () => {
+      stubDashboard(new Response('boom', { status: 500 }));
+      const response = await worker.fetch(new Request('https://example.test/api/relocation/dashboard', { headers: { Authorization: `Bearer ${TEST_JWT}` } }), aiEnv(), ctx);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ status: 'ok', tasks_all: null });
+    });
+  });
+
+  describe('booking a service through POST /api/ai/tools/run, as the member', () => {
+    const SPECIALIST = '6f5e4d3c-2b1a-4f9e-8d7c-6b5a4f3e2d1c';
+    const SERVICE = 'c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f';
+
+    it('proposes with the real details and the member\'s zone, books only on the confirmation, through the same database function as the specialist\'s page', async () => {
+      // A whole hour three days from now: a time the service offers.
+      const start = new Date(Math.ceil((Date.now() + 3 * 86_400_000) / 3_600_000) * 3_600_000).toISOString();
+      const seen: Array<{ url: string; authorization: string | null; body: any }> = [];
+      const semaphore: any[] = [];
+      const kv = new Map<string, string>();
+      const bindings = {
+        RATE_LIMITER: {
+          idFromName: (name: string) => name,
+          get: () => ({
+            fetch: async (url: string, init: RequestInit) => {
+              if (url !== 'https://rpc-coordinator/shared-read-rpc') return Response.json({ allowed: true });
+              const { functionName, body } = JSON.parse(String(init.body));
+              semaphore.push({ functionName, body, authorization: new Headers(init.headers).get('Authorization') });
+              return Response.json({ bookable: true, reason: null, time_zone: 'Europe/Lisbon', session_minutes: 45, week_start: body.p_week_start, horizon_ends_at: '2099-01-01T00:00:00+00:00', slots: [start] });
+            },
+          }),
+        },
+        CACHE_KV: {
+          get: async (key: string) => (kv.has(key) ? JSON.parse(kv.get(key)!) : null),
+          put: async (key: string, value: string) => { kv.set(key, value); },
+          delete: async (key: string) => { kv.delete(key); },
+        },
+      };
+      const menu = {
+        business: { id: SPECIALIST, name: 'Ana Advogada', logo_url: null, owner_id: 'owner', time_zone: 'Europe/Lisbon' },
+        bookable: true, reason: null, video_available: false,
+        services: [{ id: SERVICE, title: 'Consulta de visto', description: '', session_minutes: 45, price: 80, currency: 'EUR', confirmation: 'manual', video_mode: 'off', status: 'active', paused: false, bookable: true }],
+      };
+      vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.includes('/auth/v1/user')) return Response.json({ id: USER });
+        const fn = url.match(/\/rest\/v1\/rpc\/([a-z0-9_]+)/)?.[1];
+        // The token's signing keys are looked up first; the user check above answers when they are not served.
+        if (!fn) return new Response(null, { status: 404 });
+        seen.push({ url, authorization: new Headers(init?.headers).get('Authorization'), body: init?.body ? JSON.parse(String(init.body)) : null });
+        if (fn === 'booking_menu') return Response.json(menu);
+        if (fn === 'booking_create') {
+          return Response.json({ id: 'b0b0b0b0-0000-4000-8000-000000000001', status: 'pending', mode: 'standard', starts_at: start, ends_at: start, duration_minutes: 45, price: 80, currency: 'EUR', service: { id: SERVICE, title: 'Consulta de visto' }, business: { id: SPECIALIST, name: 'Ana Advogada' } });
+        }
+        throw new Error(`Unexpected fetch: ${url}`);
+      }));
+      const { namespace } = fakeAssistantNamespace();
+      const env = aiEnv({ AI_ASSISTANT: namespace, AI_ASSISTANT_V2: 'on', ...bindings });
+      const run = async (body: Record<string, unknown>) => {
+        const response = await worker.fetch(post('/api/ai/tools/run', { language: 'pt', timeZone: 'America/Sao_Paulo', ...body }), env, ctx);
+        return { status: response.status, body: await response.json() as any };
+      };
+
+      const args = { specialist_id: SPECIALIST, service_id: SERVICE, starts_at: start, note: 'Visto D1' };
+      const proposal = await run({ tool: 'book_service', args });
+      expect(proposal.status).toBe(200);
+      expect(proposal.body).toMatchObject({ status: 'confirmation_required', name: 'book_service' });
+      // The card reads the time in the member's own zone and carries the service's real terms.
+      expect(proposal.body.summary).toContain('(America/Sao_Paulo)');
+      expect(proposal.body.preview).toMatchObject({ kind: 'booking', serviceTitle: 'Consulta de visto', businessName: 'Ana Advogada', minutes: 45, price: 80, currency: 'EUR', confirmation: 'manual', mode: 'standard', timeZone: 'Europe/Lisbon' });
+      // Nothing was booked, and every read the proposal made was the member's own (the shared week carries no member token).
+      expect(seen.map((call) => call.url.match(/rpc\/([a-z_]+)/)?.[1])).toEqual(['booking_menu']);
+      expect(seen[0].authorization).toBe(`Bearer ${TEST_JWT}`);
+      expect(semaphore).toHaveLength(1);
+      expect(semaphore[0]).toMatchObject({ functionName: 'booking_slots_shared', body: { p_service_id: SERVICE }, authorization: null });
+
+      const done = await run({ tool: 'book_service', args: proposal.body.args, confirmToken: proposal.body.token });
+      expect(done.status).toBe(200);
+      expect(done.body).toMatchObject({ status: 'ok', kind: 'write', result: { link: '/reservations', booking: { status: 'pending', service: 'Consulta de visto', specialist: 'Ana Advogada' } } });
+      const created = seen.find((call) => call.url.includes('/rpc/booking_create'))!;
+      expect(created.authorization).toBe(`Bearer ${TEST_JWT}`);
+      expect(created.body).toEqual({ p_service_id: SERVICE, p_starts_at: proposal.body.args.starts_at, p_mode: 'standard', p_note: 'Visto D1', p_customer_time_zone: 'America/Sao_Paulo' });
+
+      // Another member's token, or other arguments: nothing is booked.
+      const before = seen.filter((call) => call.url.includes('/rpc/booking_create')).length;
+      const forged = await run({ tool: 'book_service', args: { ...proposal.body.args, note: 'Outra' }, confirmToken: proposal.body.token });
+      expect(forged.body).toMatchObject({ status: 'refused', code: 'confirmation_invalid' });
+      expect(seen.filter((call) => call.url.includes('/rpc/booking_create'))).toHaveLength(before);
+    });
+
+    it('refuses a time the service does not offer before asking the member to confirm anything', async () => {
+      const start = new Date(Math.ceil((Date.now() + 3 * 86_400_000) / 3_600_000) * 3_600_000).toISOString();
+      const kv = new Map<string, string>();
+      vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/auth/v1/user')) return Response.json({ id: USER });
+        if (url.includes('/rpc/booking_menu')) {
+          return Response.json({
+            business: { id: SPECIALIST, name: 'Ana', time_zone: 'Europe/Lisbon' }, bookable: true, reason: null, video_available: false,
+            services: [{ id: SERVICE, title: 'Consulta', session_minutes: 45, price: 0, currency: 'EUR', confirmation: 'auto', video_mode: 'off', status: 'active', paused: false, bookable: true }],
+          });
+        }
+        throw new Error(`Unexpected fetch: ${url}`);
+      }));
+      const { namespace } = fakeAssistantNamespace();
+      const env = aiEnv({
+        AI_ASSISTANT: namespace, AI_ASSISTANT_V2: 'on',
+        RATE_LIMITER: {
+          idFromName: (name: string) => name,
+          get: () => ({
+            fetch: async (url: string, init: RequestInit) => {
+              if (url !== 'https://rpc-coordinator/shared-read-rpc') return Response.json({ allowed: true });
+              const { body } = JSON.parse(String(init.body));
+              // A free time, but not the one asked for.
+              return Response.json({ bookable: true, reason: null, time_zone: 'Europe/Lisbon', session_minutes: 45, week_start: body.p_week_start, horizon_ends_at: '2099-01-01T00:00:00+00:00', slots: [new Date(Date.parse(start) + 3_600_000).toISOString()] });
+            },
+          }),
+        },
+        CACHE_KV: { get: async (key: string) => (kv.has(key) ? JSON.parse(kv.get(key)!) : null), put: async (key: string, value: string) => { kv.set(key, value); }, delete: async () => {} },
+      });
+      const response = await worker.fetch(post('/api/ai/tools/run', { tool: 'book_service', args: { specialist_id: SPECIALIST, service_id: SERVICE, starts_at: start }, language: 'pt' }), env, ctx);
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ status: 'error', code: 'invalid', message: 'Esse horário já não está disponível. Pede os horários livres outra vez.' });
+    });
+  });
+
   describe('journey chat (discovery) through the real object', () => {
     const RESERVATION = '99999999-9999-4999-8999-999999999999';
     const JOURNEY_MODEL = '@cf/zai-org/glm-5.3-flash';
@@ -1181,7 +1340,7 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       expect(rpc[1].body).toMatchObject({ p_feature: 'glm_chat', p_model_id: JOURNEY_MODEL, p_max_output_tokens: 4096 + 3 * 1024 });
       expect(rpc[2].body).toEqual({ p_instruction_ids: [BRAIN_ID], p_feature: 'discovery_chat' });
       expect(rpc[3].body).toMatchObject({
-        p_reservation_id: RESERVATION, p_input_tokens: 800, p_output_tokens: 100, p_model_id: JOURNEY_MODEL, p_tokens_estimated: false, p_prompt_version: 'panel@1',
+        p_reservation_id: RESERVATION, p_input_tokens: 800, p_output_tokens: 100, p_model_id: JOURNEY_MODEL, p_tokens_estimated: false, p_prompt_version: 'panel@2',
       });
 
       // Stored in the user's object: the opening, the question, the answer.
@@ -1209,7 +1368,7 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       expect(system).toContain('ESTADO DO PAINEL DE VIAGEM');
       // The stage steers the chat; it is never part of what the model reads as the profile.
       expect(system).not.toContain('planning_stage":"has_plans"}.');
-      expect(rpc.find((c) => c.fn === 'ai_settle_turn')!.body).toMatchObject({ p_prompt_version: 'panel@1' });
+      expect(rpc.find((c) => c.fn === 'ai_settle_turn')!.body).toMatchObject({ p_prompt_version: 'panel@2' });
 
       const stored = await (await worker.fetch(get('/api/ai/conversation?kind=discovery'), env, ctx)).json() as any;
       expect(stored.conversation.messages[0]).toMatchObject({ role: 'assistant' });

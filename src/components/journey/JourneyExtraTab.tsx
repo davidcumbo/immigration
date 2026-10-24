@@ -1,12 +1,10 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { CheckCircle2, AlertCircle, Plus, Check, GraduationCap, University, FileText } from 'lucide-react';
-import { cn } from '../../lib/utils';
+import { CheckCircle2, AlertCircle, Plus, ArrowRight, GraduationCap, University, FileText } from 'lucide-react';
 
 interface JourneyExtraTabProps {
-  tasks: any[];
-  handleToggleTask: (task: any) => Promise<void>;
-  handleAddTask: () => void;
+  /** Opens the action plan (the Relocação tab), where the member's tasks live. */
+  onOpenActionPlan: () => void;
   courses: any[];
   handleAddCourse: () => void;
   notes: string;
@@ -16,9 +14,7 @@ interface JourneyExtraTabProps {
 }
 
 export const JourneyExtraTab: React.FC<JourneyExtraTabProps> = ({
-  tasks,
-  handleToggleTask,
-  handleAddTask,
+  onOpenActionPlan,
   courses,
   handleAddCourse,
   notes,
@@ -34,46 +30,20 @@ export const JourneyExtraTab: React.FC<JourneyExtraTabProps> = ({
       exit={{ opacity: 0 }}
       className="grid grid-cols-1 lg:grid-cols-3 gap-8"
     >
-      {/* Tasks */}
+      {/* Tasks: the member's tasks are one list, the action plan of the Relocação tab (Panfilo.ai adds to
+          it too). This card says where it is and opens it, instead of drawing a second copy of it. */}
       <section className="bg-surface border border-border rounded-sm p-6">
-        <div className="flex items-center justify-between mb-8">
-          <h3 className="text-xs font-semibold flex items-center gap-3 text-foreground">
-            <CheckCircle2 size={16} className="text-accent" /> {t('tasks')}
-            <button onClick={() => setActiveGuide('extra')} className="text-muted-foreground hover:text-foreground transition-colors">
-              <AlertCircle size={12} />
-            </button>
-          </h3>
-          <button 
-            onClick={handleAddTask}
-            className="p-2 bg-background border border-border text-foreground rounded-sm hover:opacity-85 transition-all"
-          >
-            <Plus size={14} />
-          </button>
-        </div>
-        <div className="space-y-3">
-          {tasks.map((task) => (
-            <div 
-              key={task.id} 
-              onClick={() => handleToggleTask(task)}
-              className={cn(
-                "flex items-center justify-between p-4 border rounded-sm cursor-pointer transition-all group",
-                task.is_completed 
-                  ? "bg-background/30 border-border opacity-35" 
-                  : "bg-background/20 border-border hover:bg-background/40 hover:border-accent/40"
-              )}
-            >
-              <div className="flex items-center gap-4">
-                <div className={cn(
-                  "w-5 h-5 rounded-sm flex items-center justify-center transition-all border",
-                  task.is_completed ? "bg-cta border-cta text-cta-foreground" : "bg-background border-border text-transparent group-hover:border-accent/50"
-                )}>
-                  <Check size={12} className={task.is_completed ? "opacity-100" : "opacity-0"} />
-                </div>
-                <p className={cn("text-xs font-semibold text-foreground transition-all", task.is_completed && "line-through text-muted-foreground")}>{task.title}</p>
-              </div>
-            </div>
-          ))}
-        </div>
+        <h3 className="text-xs font-semibold flex items-center gap-3 text-foreground mb-4">
+          <CheckCircle2 size={16} className="text-accent" /> {t('tasks')}
+        </h3>
+        <p className="text-xs leading-relaxed text-muted-foreground font-semibold">{t('journeyTasksLiveInPlan')}</p>
+        <button
+          type="button"
+          onClick={onOpenActionPlan}
+          className="ui-pill ui-pill--primary ui-pill--keep-label mt-4"
+        >
+          {t('journeyOpenActionPlan')} <ArrowRight size={14} aria-hidden="true" />
+        </button>
       </section>
 
       {/* Courses */}
