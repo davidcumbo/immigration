@@ -128,7 +128,7 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
     if (a.id) entries.push(url(`${SITE_URL}/accommodations/${a.id}`, "weekly", "0.6", a.lastmod));
   }
   for (const p of data.blog_posts) {
-    if (p.slug) entries.push(url(`${SITE_URL}/blog?slug=${encodeURIComponent(p.slug)}`, "monthly", "0.6", p.lastmod));
+    if (p.slug) entries.push(url(`${SITE_URL}/blog/${encodeURIComponent(p.slug)}`, "monthly", "0.6", p.lastmod));
   }
   for (const j of data.jobs) {
     if (j.id) entries.push(url(`${SITE_URL}/jobs/${j.id}`, "weekly", "0.6", j.lastmod));

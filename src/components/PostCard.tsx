@@ -974,7 +974,7 @@ const PostCardImpl: React.FC<{
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    navigate(`/blog?slug=${encodeURIComponent(post.referencedArticle!.slug)}`);
+                    navigate(`/blog/${encodeURIComponent(post.referencedArticle!.slug)}`);
                   }}
                   title={post.referencedArticle.title}
                   className="ml-1 flex shrink-0 items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm transition-colors hover:bg-black/70"
@@ -995,7 +995,7 @@ const PostCardImpl: React.FC<{
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  navigate(`/blog?slug=${encodeURIComponent(post.referencedArticle!.slug)}`);
+                  navigate(`/blog/${encodeURIComponent(post.referencedArticle!.slug)}`);
                 }}
                 title={post.referencedArticle.title}
                 className="flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm transition-colors hover:bg-black/70"

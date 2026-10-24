@@ -244,6 +244,9 @@ function usePageTitle() {
   const { t, language } = useLanguage();
 
   useEffect(() => {
+    // An article's page owns its own head (BlogPage applies it once the article is loaded).
+    if (location.pathname.startsWith('/blog/')) return undefined;
+
     const titleKey = getPageTitleKey(location.pathname);
 
     document.title = titleKey ? `${t(titleKey)} · HIMMIH` : 'HIMMIH';
@@ -451,7 +454,7 @@ function AppContent() {
   const isPublicRoute =
     ['/auth', '/reset-password', '/mfa-reset', '/terms', '/privacy', '/cookies', '/about', '/accessibility', '/']
       .includes(location.pathname) ||
-    ['/specialists/', '/profile/', '/jobs/', '/accommodations/', '/eventos/']
+    ['/specialists/', '/profile/', '/jobs/', '/accommodations/', '/eventos/', '/blog/']
       .some((prefix) => location.pathname.startsWith(prefix)) ||
     isBlogArticleDeepLink;
 
@@ -535,6 +538,7 @@ function AppContent() {
               <Route path="/accommodations/:id" element={<AccommodationsPage />} />
               <Route path="/education" element={<EducationPage />} />
               <Route path="/blog" element={<BlogPage />} />
+              <Route path="/blog/:slug" element={<BlogPage />} />
               {/* Shorts are browsable logged-out, like the other content pages. Publishing
                   is gated server-side by business-page ownership, not by this route. */}
               <Route path="/shorts" element={<ShortsPage />} />

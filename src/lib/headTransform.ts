@@ -1,0 +1,42 @@
+/**
+ * The small, pure string tools that turn the built index.html into the static page of one URL:
+ * shared by the institutional pages (src/lib/staticPages.ts, written at build time) and the blog
+ * articles (src/lib/blogPage.ts, written per request by functions/blog/[slug].ts).
+ *
+ * No React, no DOM: the Pages Function bundles this file, so it must stay light.
+ */
+
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/** Replaces `pattern` in `html`, which must occur exactly once. */
+export function replaceOnce(html: string, pattern: string | RegExp, replacement: string, label: string): string {
+  const matches = typeof pattern === 'string'
+    ? html.split(pattern).length - 1
+    : (html.match(new RegExp(pattern.source, pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`)) ?? []).length;
+  if (matches !== 1) {
+    throw new Error(`prerender: expected exactly one ${label} in index.html, found ${matches}`);
+  }
+  return html.replace(pattern, () => replacement);
+}
+
+export function setMeta(html: string, attribute: 'name' | 'property', key: string, value: string): string {
+  const tag = new RegExp(`<meta ${attribute}="${key.replace(/[:.]/g, '\\$&')}" content="[^"]*" />`);
+  return replaceOnce(html, tag, `<meta ${attribute}="${key}" content="${escapeHtml(value)}" />`, `<meta ${attribute}="${key}">`);
+}
+
+/** The layer's own rules; the article's rules are src/components/legal/legal.css. */
+export const SEO_OVERLAY_CSS = [
+  '#seo-static{position:fixed;inset:0;z-index:9998;overflow:auto;-webkit-overflow-scrolling:touch;background:var(--theme-background,#000);color:var(--theme-foreground,#fff);font-family:var(--font-sans,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif)}',
+  'html[data-seo-hide] #seo-static{display:none}',
+  '#seo-static .seo-topbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.75rem 1rem;border-bottom:1px solid var(--theme-border,#34353a);background:var(--theme-background,#000)}',
+  '#seo-static .seo-brand{font-size:1.0625rem;font-weight:800;letter-spacing:.14em;color:var(--theme-foreground,#fff);text-decoration:none}',
+  '#seo-static .seo-signin{padding:.375rem 1rem;border:1px solid var(--theme-border,#34353a);border-radius:999px;font-size:.875rem;font-weight:600;color:var(--theme-foreground,#fff);text-decoration:none}',
+  '#seo-static .lp-wrap{padding:1.25rem 1rem 4rem}',
+].join('');

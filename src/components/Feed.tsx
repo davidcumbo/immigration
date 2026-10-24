@@ -995,7 +995,7 @@ export function Feed() {
                   {sidebarArticles.map((article: any) => (
                     <div
                       key={article.id}
-                      onClick={() => navigate(`/blog?slug=${article.slug}`)}
+                      onClick={() => navigate(`/blog/${encodeURIComponent(article.slug)}`)}
                       className="group cursor-pointer py-3 first:pt-0 last:pb-0 flex gap-3"
                     >
                       {article.cover_image && (
@@ -1107,7 +1107,7 @@ export function Feed() {
         onClose={() => setPreviewNews(null)}
         onRead={(news) => {
           setPreviewNews(null);
-          navigate(`/blog?slug=${encodeURIComponent(news.slug)}`);
+          navigate(`/blog/${encodeURIComponent(news.slug)}`);
         }}
       />
     </PullToRefresh>

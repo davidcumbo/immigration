@@ -1,11 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useSearchParams, useNavigate, useParams } from 'react-router-dom';
 import { useEntityView } from '../lib/recommendations/useEntityView';
 import { AnimatePresence, motion } from 'motion/react';
 import { supabase } from '../lib/supabase';
 import { fetchPublicBlogPost } from '../lib/publicSeoDetail';
 import { publicContentQueryOptions } from '../lib/queryOptions';
+import { applyHeadSeo } from '../lib/pageHead';
+import { removeSeoStatic } from '../lib/bootSplash';
+import { blogArticlePath, buildBlogHeadSeo, isBlogSlug, parseBlogArticle } from '../lib/blogPage';
 import {
   BookOpen,
   User,
@@ -184,10 +187,14 @@ export function BlogPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  // `/blog?slug=X` is the platform's public individual-article surface (the `/blog` list is
-  // not). A shared link or a search result lands here with a slug and no other context, so
-  // this has to work before the rest of the page's data does.
-  const deepLinkSlug = searchParams.get('slug');
+  // `/blog/<slug>` is the platform's public individual-article surface (the `/blog` list is
+  // not): functions/blog/[slug].ts answers it with the article's own static page. A shared link or
+  // a search result lands here with a slug and no other context, so this has to work before the
+  // rest of the page's data does. The old `/blog?slug=<slug>` form still opens, then moves to the
+  // path (the effect below), so links already shared keep working and end up on the one URL.
+  const { slug: pathSlug } = useParams();
+  const legacySlug = searchParams.get('slug');
+  const deepLinkSlug = pathSlug ?? legacySlug;
   const [selectedCategory, setSelectedCategory] = useState<string>('Todos');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
@@ -278,6 +285,23 @@ export function BlogPage() {
     enabled: Boolean(readingSlug),
   });
 
+  useEffect(() => {
+    if (!pathSlug && isBlogSlug(legacySlug)) navigate(blogArticlePath(legacySlug), { replace: true });
+  }, [pathSlug, legacySlug, navigate]);
+
+  // On the article's own path the page owns the head (App's usePageTitle leaves /blog/* alone): the
+  // same title, canonical, share card and Article data the server wrote into the static page, so
+  // moving between pages inside the app keeps it right. The static layer the server drew over the
+  // empty #root goes once this article is on screen — or once it is known there is none.
+  useEffect(() => {
+    if (!pathSlug) return undefined;
+    const article = parseBlogArticle(slugPost);
+    if (article) applyHeadSeo(buildBlogHeadSeo(article));
+    else if (!articleFailed && slugPost !== null) return undefined;
+    const frame = requestAnimationFrame(() => requestAnimationFrame(removeSeoStatic));
+    return () => cancelAnimationFrame(frame);
+  }, [pathSlug, slugPost, articleFailed]);
+
   // A row counts as news when it was published through the News Centre. The old
   // `id.startsWith('news-')` branch existed only to catch the hardcoded demo rows and went
   // with them; `category` is kept because real rows predate the is_news column.
@@ -318,7 +342,7 @@ export function BlogPage() {
   const remainingNews = filteredNews.length > 1 ? filteredNews.slice(1) : filteredNews;
 
   const handleShare = (post: any) => {
-    const url = `${window.location.origin}/blog?slug=${post.slug}`;
+    const url = `${window.location.origin}${blogArticlePath(post.slug)}`;
     navigator.clipboard.writeText(url).then(() => {
       setCopySuccess(true);
       setTimeout(() => setCopySuccess(false), 2000);
