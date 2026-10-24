@@ -225,7 +225,11 @@ export async function runDocumentReview(input: ReviewInput, deps: ReviewDeps): P
   const reviewText = JSON.stringify({ ...review, model_id: deps.modelId, prompt_version: DOCUMENT_REVIEW_PROMPT_VERSION, file_sha256: fileSha256 });
   const issuedAtMs = deps.now();
   const signature = await signReview(deps.signingKey, { documentId: document.id, userId: deps.userId, storageKey, issuedAtMs, review: reviewText });
-  const recorded = await deps.record({ documentId: document.id, storageKey, issuedAtMs, review: reviewText, signature });
+  // A record that never answered (a timeout, the network: status 0) did not record anything the
+  // member can see, so it takes the same way back: the hold is released, never left to expire
+  // into a full charge for a verdict nobody received.
+  const recorded = await deps.record({ documentId: document.id, storageKey, issuedAtMs, review: reviewText, signature })
+    .catch(() => ({ ok: false, status: 0, code: null }));
   if (!recorded.ok) {
     console.error(JSON.stringify({ event: "ai_review_record_failed", status: recorded.status, code: recorded.code }));
     await deps.usage.release(reservation.reservationId, "A análise não foi registada");

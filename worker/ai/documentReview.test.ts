@@ -147,6 +147,13 @@ describe('runDocumentReview', () => {
     expect(deps.usage.settle).not.toHaveBeenCalled();
   });
 
+  it('gives the whole hold back when recording never answers (a timeout), never a full charge for no verdict', async () => {
+    const { deps } = setup({ record: vi.fn(async () => { throw new Error('The operation was aborted due to timeout'); }) });
+    expect((await runDocumentReview({ documentId: DOC, language: 'pt' }, deps)).status).toBe(503);
+    expect(deps.usage.release).toHaveBeenCalledWith(RESERVATION, expect.any(String));
+    expect(deps.usage.settle).not.toHaveBeenCalled();
+  });
+
   it('returns the plan limit unchanged and calls no model', async () => {
     const limit = { type: 'advanced', resetsAt: null, planCode: null, planName: null, sessionLimit: 0, weeklyLimit: 0, weeklyAdvancedLimit: 100, cost: 12, balance: 0 } as const;
     const { deps } = setup({

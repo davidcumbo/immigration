@@ -211,7 +211,10 @@ export async function runAssessment(input: AssessmentInput, deps: AssessmentDeps
   });
   const issuedAtMs = deps.now();
   const signature = await signAssessment(deps.signingKey, { userId: deps.userId, issuedAtMs, assessment });
-  const recorded = await deps.record({ issuedAtMs, assessment, signature });
+  // A record that never answered (a timeout, the network: status 0) gives the hold back like a
+  // refused one — never left to expire into a full charge for an assessment nobody received.
+  const recorded = await deps.record({ issuedAtMs, assessment, signature })
+    .catch(() => ({ ok: false, status: 0, id: null, code: null }));
   if (!recorded.ok || !recorded.id) {
     console.error(JSON.stringify({ event: "ai_assessment_record_failed", status: recorded.status, code: recorded.code }));
     await deps.usage.release(reservation.reservationId, "A avaliação não foi registada");

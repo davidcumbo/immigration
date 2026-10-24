@@ -126,6 +126,13 @@ describe('runAssessment', () => {
     expect(recorded).toEqual([]);
   });
 
+  it('gives the whole hold back when recording never answers (a timeout), never a full charge for no assessment', async () => {
+    const { deps, run } = harness({ record: vi.fn(async () => { throw new Error('The operation was aborted due to timeout'); }) });
+    expect((await run()).status).toBe(503);
+    expect(deps.usage.release).toHaveBeenCalledWith(RESERVATION, expect.any(String));
+    expect(deps.usage.settle).not.toHaveBeenCalled();
+  });
+
   it('records nothing and charges nothing when the answer is not an assessment', async () => {
     const { deps, recorded, run } = harness({ answer: 'Não consigo avaliar.' });
     const response = await run();
