@@ -98,17 +98,22 @@ Code da sua máquina, dentro da pasta do projeto, com o `wrangler` autenticado e
 Faz o deploy do branch `claude/optimistic-faraday-us4nfd` para produção, nesta ordem, e para em
 qualquer passo que falhe. Nunca me peças para colar tokens no chat e nunca mostres o token do `.mcp.json`.
 
-**0. Código**
-- `git fetch origin && git checkout claude/optimistic-faraday-us4nfd && git pull`.
-- `git log --oneline -8` mostra "Merge origin/main (f77b50d) into claude/optimistic-faraday-us4nfd",
-  "Panfilo.ai: sugere sessões por vídeo (mentoria)…", "Painel de Viagem: cada coisa num só sítio…",
-  "Painel de Viagem: um só chatbot (Panfilo.ai)…", "Painel de Viagem: a página /my-journey deixa de
-  se chamar Minha Jornada" e "Minha Jornada: separador Relocação…".
+**JÁ FEITO — NÃO REPETIR.** O trabalho foi feito e verificado numa sessão na nuvem, no commit
+`5945f33` (os commits depois dele só mudam `docs/`). Não repitas nada disto:
+- Não alteres código, não corrijas, não melhores nem reorganizes nada, não cries commits nem branches.
+- Não faças merge do `main` (já foi feito: `5945f33` junta o `main` até `f77b50d`).
+- Não voltes a correr `npm run lint`, `npm run lint:worker`, a suite de testes (`vitest`), o build de
+  verificação nem testes no browser: já passaram nesse commit (lint e lint:worker sem erros,
+  security:check com direct-DB 660/662, 5688 testes, build, 78 verificações no browser).
+- Não revejas o código à procura de problemas nem expliques o que mudou: faz só os passos abaixo.
+- O `security:check` e o build que o `cf:deploy` e o `pages:deploy` correm sozinhos fazem parte do
+  deploy: deixa-os correr, não os corras à parte.
+
+**0. Código (só confirmar)**
+- `git fetch origin && git checkout claude/optimistic-faraday-us4nfd && git pull`, depois `npm ci`.
+- `git diff --stat 5945f33 HEAD` só pode mostrar ficheiros em `docs/`. Se mostrar outra coisa, para e diz-me.
 - `git log --oneline HEAD..origin/main` tem de vir vazio. Se não vier, o `main` andou depois de
-  `f77b50d`: para e diz-me (é preciso juntar o `main` outra vez antes, ou o deploy apaga esse trabalho).
-- `npm ci`, `npm run lint`, `npm run lint:worker`, `npm run security:check` e
-  `VITE_SUPABASE_URL=https://example.supabase.co VITE_SUPABASE_ANON_KEY=dummy npx vitest run`.
-  Tudo verde antes de continuar.
+  `f77b50d`: para e diz-me (não faças tu o merge; sem ele, o deploy apagava esse trabalho).
 
 **1. Base de dados — só verificar, não aplicar nada**
 Com a API de gestão do Supabase (token do `.mcp.json`), corre só leituras e mostra-me o resultado:
