@@ -1271,15 +1271,18 @@ export function MyJourneyPage() {
 
   useEffect(() => {
     let isMounted = true;
+    /** The account whose journey this page holds: a SIGNED_IN for the same account loads nothing. */
+    let loadedUserId: string | null = null;
 
     const initialize = async () => {
       try {
         setLoading(true);
         const { data: { session } } = await supabase.auth.getSession();
-        
+
         if (isMounted) {
           if (session?.user) {
             setUser(session.user);
+            loadedUserId = session.user.id;
             await fetchData(session.user.id);
           } else {
             // Wait a bit more for onAuthStateChange if session was null initially
@@ -1295,17 +1298,25 @@ export function MyJourneyPage() {
 
     initialize();
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      console.info('Auth Event:', event, session?.user?.id);
-      
+    // Synchronous, never async: supabase-js holds its auth lock until every listener has returned,
+    // and every Supabase call — fetchData's included — waits for that lock. Awaiting one here froze
+    // the whole app (every request queued behind the lock, forever) whenever the member came back to
+    // it, since that fires SIGNED_IN (2026-10-24). The load is dispatched once the lock is free.
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (isMounted) {
         if (session?.user) {
           setUser(session.user);
-          // If it was a login or user change, refresh data
-          if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
-            await fetchData(session.user.id);
+          // Coming back to the app fires SIGNED_IN for the same account: nothing to load again.
+          const accountChanged = event === 'SIGNED_IN' && session.user.id !== loadedUserId;
+          if (accountChanged || event === 'USER_UPDATED') {
+            const userId = session.user.id;
+            loadedUserId = userId;
+            setTimeout(() => {
+              if (isMounted) void fetchData(userId);
+            }, 0);
           }
         } else if (event === 'SIGNED_OUT') {
+          loadedUserId = null;
           setUser(null);
           setDocuments([]);
           setProfile(null);
