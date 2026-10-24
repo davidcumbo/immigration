@@ -4864,6 +4864,7 @@ const es: Record<string, string> = {
   "mentoringTooEarlyStalled": "La sesión se abre a las {time} y aún no se ha abierto. Inténtalo de nuevo cuando llegue la hora.",
   "mentoringSessionTitle": "Sesión de vídeo",
   "relocTitle": "Panel de reubicación",
+  "relocTab": "Reubicación",
   "relocSubtitle": "Tu plan de inmigración, en un solo lugar.",
   "relocLoadError": "No se pudo cargar el panel.",
   "relocNoPlanTitle": "Aún no tienes un plan",

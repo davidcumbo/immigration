@@ -22,6 +22,13 @@ no production migration was run; no production data was changed.
 - Every change goes through a tool call; the member's own click is the confirmation.
 - No direct database call in any new page (`src/pages/relocationPages.test.ts` enforces it, and
   the direct-DB ratchet does not grow: 690 after the merge with `main`).
+- Where members find it (2026-10-24): `/relocation` was linked only from the Dashboard and the process
+  page, so a member working in **Minha Jornada** never saw it. Minha Jornada now has a "Relocação" tab
+  right after "Início" (`src/lib/journeyTabs.ts` is the one list of the tabs; `?tab=relocation` opens it
+  directly). The tab and `/relocation` draw the same `RelocationDashboardView`, so they cannot differ;
+  the view loads only when the tab opens, and the dashboard is requested then, not with the page.
+  It needs the 22 Oct backend (migrations, Worker) like `/relocation` does: without it the tab shows
+  "Não foi possível carregar o painel" with a retry button.
 
 ### AI Immigration Assessment (Stage C) — `/assessment`
 - `POST /api/ai/assessment` (`worker/ai/assessment.ts`): metered on `glm_chat`, per-tier monthly

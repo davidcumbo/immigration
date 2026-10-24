@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useScrollLock } from '../lib/scrollLock';
 import { safeExternalHref } from '../lib/safeUrl';
 import { useSearchParams } from 'react-router-dom';
@@ -60,6 +60,8 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { JourneySkeleton } from '../components/ui/Skeleton';
+import { RelocationDashboardSkeleton } from '../components/relocation/RelocationDashboardSkeleton';
+import { parseJourneyTab, type JourneyTab } from '../lib/journeyTabs';
 import { PageHeader } from '../components/ui/PageHeader';
 import { UiSectionLabel, UiCard, UiField, UiRow, UiSegmented, UiTabStrip } from '../components/ui/Surface';
 import { useLanguage } from '../lib/LanguageContext';
@@ -105,6 +107,10 @@ import { JourneyLogisticsTab } from '../components/journey/JourneyLogisticsTab';
 import { JourneyExtraTab } from '../components/journey/JourneyExtraTab';
 import { JourneyProgramsTab } from '../components/journey/JourneyProgramsTab';
 import { PanfiloAvatar } from '../components/PanfiloAvatar';
+
+// The Relocação tab is the Intelligent Immigration Dashboard (the same view /relocation draws).
+// Its cards, forms and Panfilo.ai panel load only when the member opens the tab.
+const RelocationDashboardView = lazy(() => import('../components/relocation/RelocationDashboardView').then((m) => ({ default: m.RelocationDashboardView })));
 
 const getAiInstance = () => {
   return {
@@ -335,10 +341,7 @@ export function MyJourneyPage() {
   const aiOutputsLoadedRef = useRef(false);
   
   const [searchParams] = useSearchParams();
-  const VALID_TABS = ['overview', 'planning', 'documents', 'financial', 'prep', 'logistics', 'programs', 'extra'] as const;
-  const requestedTab = searchParams.get('tab');
-  const initialTab = (VALID_TABS as readonly string[]).includes(requestedTab || '') ? (requestedTab as typeof VALID_TABS[number]) : 'overview';
-  const [activeTab, setActiveTab] = useState<'overview' | 'planning' | 'documents' | 'financial' | 'prep' | 'logistics' | 'programs' | 'extra'>(initialTab);
+  const [activeTab, setActiveTab] = useState<JourneyTab>(() => parseJourneyTab(searchParams.get('tab')));
   const [editProfileData, setEditProfileData] = useState<Partial<JourneyProfile>>({});
   const [isProfileWizardOpen, setIsProfileWizardOpen] = useState(false);
   const [wizardStep, setWizardStep] = useState(0);
@@ -2819,6 +2822,7 @@ export function MyJourneyPage() {
           onChange={(tab) => setActiveTab(tab)}
           tabs={[
             { id: 'overview', label: t('home'), icon: Globe },
+            { id: 'relocation', label: t('relocTab'), icon: Plane },
             { id: 'planning', label: t('stagePlanning'), icon: Compass },
             { id: 'documents', label: t('documents'), icon: FileText },
             { id: 'financial', label: t('financialControl'), icon: DollarSign },
@@ -3859,6 +3863,19 @@ export function MyJourneyPage() {
             )}
               </motion.div>
             )}
+
+          {activeTab === 'relocation' && (
+            <motion.div
+              key="relocation"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+            >
+              <Suspense fallback={<RelocationDashboardSkeleton />}>
+                <RelocationDashboardView intro={<p className="reloc-muted mb-3">{t('relocSubtitle')}</p>} />
+              </Suspense>
+            </motion.div>
+          )}
 
           {activeTab === 'planning' && (
             <motion.div

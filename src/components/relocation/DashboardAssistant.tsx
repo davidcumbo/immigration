@@ -33,7 +33,7 @@ export function DashboardAssistant({ userId, onChanged }: { userId: string; onCh
   const [proposals, setProposals] = useState<AssistantProposal[]>([]);
   const [applying, setApplying] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const endRef = useRef<HTMLDivElement>(null);
+  const chatRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -47,8 +47,12 @@ export function DashboardAssistant({ userId, onChanged }: { userId: string; onCh
     return () => { cancelled = true; };
   }, []);
 
+  // The chat box scrolls to its newest line, never the page: bringing an element into view also
+  // moves every scrollable ancestor, so opening the dashboard (on /my-journey as well as
+  // /relocation) threw the member down to this panel as soon as the conversation loaded.
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: 'end' });
+    const box = chatRef.current;
+    if (box) box.scrollTop = box.scrollHeight;
   }, [messages, proposals]);
 
   async function send(text: string) {
@@ -119,7 +123,7 @@ export function DashboardAssistant({ userId, onChanged }: { userId: string; onCh
         <button type="button" className="reloc-btn reloc-btn--sm" disabled={sending} onClick={() => send(t('relocBriefingPrompt'))}><Sparkles size={14} aria-hidden="true" />{t('relocBriefingButton')}</button>
       } />
       <p className="reloc-muted">{t('relocAssistantHint')}</p>
-      <div className="reloc-chat" aria-live="polite">
+      <div className="reloc-chat" aria-live="polite" ref={chatRef}>
         {messages.map((message) => (
           <div key={message.id} className={`reloc-bubble ${message.role === 'user' ? 'reloc-bubble--user' : 'reloc-bubble--assistant'}`}>
             {message.role === 'assistant'
@@ -139,7 +143,6 @@ export function DashboardAssistant({ userId, onChanged }: { userId: string; onCh
             </div>
           </div>
         ))}
-        <div ref={endRef} />
       </div>
       {notice && <p className="reloc-muted" role="status">{notice}</p>}
       {error && <p className="reloc-error" role="alert">{error}</p>}

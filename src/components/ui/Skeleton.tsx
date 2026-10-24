@@ -462,8 +462,8 @@ export function PostGridSkeleton() {
   );
 }
 
-/** The Journey tabs' widths in Portuguese (Início … Mais), so the row slides and wraps like the real one. */
-const JOURNEY_TAB_WIDTHS = [86, 141, 133, 180, 226, 108, 121, 81];
+/** The Journey tabs' widths in Portuguese (Início, Relocação … Mais), so the row slides and wraps like the real one. */
+const JOURNEY_TAB_WIDTHS = [86, 118, 141, 133, 180, 226, 108, 121, 81];
 
 /**
  * The Journey page while its data loads, drawn with the page's own pieces (MyJourneyPage): its bar,

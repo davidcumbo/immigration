@@ -12,15 +12,9 @@
  * always the overview.
  */
 
-export type JourneyTabId =
-  | 'overview'
-  | 'planning'
-  | 'documents'
-  | 'financial'
-  | 'logistics'
-  | 'prep'
-  | 'programs'
-  | 'extra';
+import type { JourneyTab } from './journeyTabs';
+
+export type JourneyTabId = JourneyTab;
 
 export interface VisaProcessStage {
   id: string;

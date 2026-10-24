@@ -16,6 +16,8 @@ import { PAGE_ICON_ROUTES } from '../lib/pageIcons';
 const APP_SOURCE = readSource('src/App.tsx');
 const RELOCATION_SOURCES = [
   'src/pages/RelocationDashboardPage.tsx',
+  'src/components/relocation/RelocationDashboardView.tsx',
+  'src/components/relocation/RelocationDashboardSkeleton.tsx',
   'src/pages/AssessmentPage.tsx',
   'src/components/relocation/RelocationCards.tsx',
   'src/components/relocation/QuickActions.tsx',
@@ -59,9 +61,16 @@ describe('relocation dashboard and assessment pages', () => {
     }
   });
 
+  it('scrolls the assistant\'s chat box to its newest line, never the page around it', () => {
+    // scrollIntoView moves every scrollable ancestor too: it threw the member down to the panel as soon as the conversation loaded.
+    const assistant = readSource('src/components/relocation/DashboardAssistant.tsx');
+    expect(assistant).not.toContain('scrollIntoView');
+    expect(assistant).toContain('box.scrollTop = box.scrollHeight');
+  });
+
   it('treats the member\'s own click as the confirmation of a write, and the assistant\'s proposal as pending until confirmed', () => {
-    const page = readSource('src/pages/RelocationDashboardPage.tsx');
-    expect(page).toContain('runConfirmedTool({ tool, args, language }, async () => true, userId)');
+    const view = readSource('src/components/relocation/RelocationDashboardView.tsx');
+    expect(view).toContain('runConfirmedTool({ tool, args, language }, async () => true, userId)');
     const assistant = readSource('src/components/relocation/DashboardAssistant.tsx');
     expect(assistant).toContain('confirmToken: proposal.token');
     expect(assistant).toMatch(/onProposals:/);

@@ -16,6 +16,7 @@ import {
 } from './Skeleton';
 import { ProfilePageSkeleton } from '../ProfilePageSkeleton';
 import { readSource } from '../../test/readSource';
+import { JOURNEY_TABS } from '../../lib/journeyTabs';
 
 const structuralShells = [
   PostSkeleton,
@@ -101,15 +102,15 @@ describe('static card shell architecture', () => {
   });
 
   // It used to be a pre-redesign dashboard: on a phone, a 30px `ui-segmented` pill stood where the
-  // page draws eight tabs, and nothing else matched either. It is drawn with the page's own pieces.
-  it('draws the Journey page with its own bar, cards and row of eight tabs', () => {
+  // page draws its tabs, and nothing else matched either. It is drawn with the page's own pieces.
+  it('draws the Journey page with its own bar, cards and a bar for each of its tabs', () => {
     const markup = renderToStaticMarkup(React.createElement(JourneySkeleton));
 
     expect(markup).toContain('class="ui-bar"');
     expect(markup).toContain('class="ui-row-title"');
     expect(markup).not.toContain('ui-segmented');
     const strip = markup.match(/<div class="ui-tabstrip[^"]*">([\s\S]*?)<\/div>/)?.[1] ?? '';
-    expect(strip.match(/<span /g)).toHaveLength(8);
+    expect(strip.match(/<span /g)).toHaveLength(JOURNEY_TABS.length);
     // Bars inside text are spans, so a paragraph or a heading never holds a div.
     expect(markup).not.toMatch(/<(p|h1|h2)\b[^>]*>(?:(?!<\/\1>).)*<div/s);
   });
