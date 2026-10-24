@@ -586,7 +586,7 @@ describe('streaming chat failover, privacy, and plan limits', () => {
         if (body.model === 'workers-ai/@cf/zai-org/glm-4.7-flash') {
           return new Response('capacity detail that must not be logged', { status: 503 });
         }
-        if (body.model === 'google-ai-studio/gemini-2.5-flash') {
+        if (body.model === 'google-ai-studio/gemini-3.5-flash') {
           return new Response(
             'data: {"choices":[{"delta":{"content":"Resposta rápida"}}]}\n\ndata: [DONE]\n\n',
             { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
@@ -614,7 +614,7 @@ describe('streaming chat failover, privacy, and plan limits', () => {
       reasoning_effort: 'low',
     });
     expect(aiBodies[1]).toMatchObject({
-      model: 'google-ai-studio/gemini-2.5-flash',
+      model: 'google-ai-studio/gemini-3.5-flash',
       max_tokens: 1536,
     });
     for (const headers of aiHeaders) {
@@ -695,7 +695,7 @@ describe('streaming chat failover, privacy, and plan limits', () => {
     expect(await response.text()).toContain('Resposta do ChatGPT');
     expect(modelsCalled).toEqual([
       'workers-ai/@cf/zai-org/glm-4.7-flash',
-      'google-ai-studio/gemini-2.5-flash',
+      'google-ai-studio/gemini-3.5-flash',
       'gpt-4.1-mini',
     ]);
   });
@@ -1475,19 +1475,83 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       return { response, events };
     }
 
-    it('falls back to GLM-4.7 with its thinking switched off when the journey model is down — asking the failed model only ONCE — and bills that model', async () => {
+    it('hands the tool round to GLM-4.7 WITH the tools when the journey model is down — asking the failed model only ONCE — and bills GLM-4.7', async () => {
       const { env, rpc, modelBodies } = await realObjectEnv({ journeyModelDown: true });
       const { events } = await journeyTurn(env);
       expect(events.map((e) => e.type)).toEqual(['start', 'delta', 'done']);
-      // The call that carries the tools finds the journey model down; the answer's own chain then goes
-      // straight to GLM-4.7 instead of asking the model that just failed again (2026-10-24: that second
-      // 12 s wait outlasted the browser's patience, and the turn died).
+      // The call that carries the tools finds the journey model down; GLM-4.7, which calls tools too, gets
+      // the same round — never a model without tools that tells the member it cannot book (2026-10-24).
       expect(modelBodies.map((b) => b.model)).toEqual([JOURNEY_MODEL, '@cf/zai-org/glm-4.7-flash']);
       expect(modelBodies[0].tools).toBeDefined();
-      expect(modelBodies[1].tools).toBeUndefined();
-      expect(modelBodies[1]).toMatchObject({ chat_template_kwargs: { enable_thinking: false }, max_completion_tokens: 4096 });
-      expect(modelBodies[1]).not.toHaveProperty('reasoning_effort');
+      expect(modelBodies[1].tools).toEqual(modelBodies[0].tools);
+      expect(modelBodies[1]).toMatchObject({ stream: true, tool_choice: 'auto' });
       expect(rpc.find((c) => c.fn === 'ai_settle_turn')!.body).toMatchObject({ p_model_id: '@cf/zai-org/glm-4.7-flash' });
+    });
+
+    it('with ANTHROPIC_API_KEY set, Claude Haiku 5.5 answers first, with the tools, and the turn is billed as Claude', async () => {
+      const { env, rpc, modelBodies } = await realObjectEnv();
+      const inner = globalThis.fetch;
+      const claudeCalls: Array<{ headers: Headers; body: any }> = [];
+      const sse = (type: string, body: Record<string, unknown>) => `event: ${type}\ndata: ${JSON.stringify({ type, ...body })}\n\n`;
+      vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = input instanceof Request ? input.url : String(input);
+        if (url.startsWith('https://api.anthropic.com/')) {
+          const headers = new Headers(input instanceof Request ? input.headers : undefined);
+          new Headers(init?.headers).forEach((value, key) => headers.set(key, value));
+          claudeCalls.push({ headers, body: JSON.parse(String(init?.body)) });
+          return new Response(
+            sse('message_start', { message: { id: 'm', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 2000, output_tokens: 1 } } })
+            + sse('content_block_start', { index: 0, content_block: { type: 'text', text: '' } })
+            + sse('content_block_delta', { index: 0, delta: { type: 'text_delta', text: 'Olá, sou o Panfilo.' } })
+            + sse('content_block_stop', { index: 0 })
+            + sse('message_delta', { delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 12 } })
+            + sse('message_stop', {}),
+            { status: 200, headers: { 'content-type': 'text/event-stream' } },
+          );
+        }
+        return inner(input, init);
+      }));
+      try {
+        const { events } = await journeyTurn({ ...env, ANTHROPIC_API_KEY: 'sk-test' } as typeof env);
+        expect(events.map((e) => e.type)).toEqual(['start', 'delta', 'done']);
+        expect(events.find((e) => e.type === 'delta').text).toBe('Olá, sou o Panfilo.');
+        expect(claudeCalls).toHaveLength(1);
+        // The SDK sends the key as a bearer credential: it is the Worker's own, never one from the environment.
+        expect(claudeCalls[0].headers.get('authorization')).toBe('Bearer sk-test');
+        expect(claudeCalls[0].body).toMatchObject({ model: 'claude-haiku-5-5', stream: true, tool_choice: { type: 'auto' } });
+        expect(claudeCalls[0].body.tools.length).toBeGreaterThan(0);
+        expect(claudeCalls[0].body.messages[0].role).toBe('user');
+        // Workers AI was never asked.
+        expect(modelBodies).toHaveLength(0);
+        expect(rpc.find((c) => c.fn === 'ai_settle_turn')!.body).toMatchObject({ p_model_id: 'claude-haiku-5-5', p_input_tokens: 2000, p_output_tokens: 12 });
+      } finally {
+        vi.stubGlobal('fetch', inner);
+      }
+    });
+
+    it('when the tool models are all down, the answer chain still writes it — GLM-4.7 with its thinking off, told the tools did not answer', async () => {
+      const { env, modelBodies } = await realObjectEnv({ journeyModelDown: true });
+      const inner = globalThis.fetch;
+      vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const body = typeof init?.body === 'string' ? JSON.parse(init.body) : null;
+        // GLM-4.7 refuses every request that carries tools: no tool model is left for the round.
+        if (body?.model?.endsWith('glm-4.7-flash') && body.tools) {
+          modelBodies.push(body);
+          return new Response('busy', { status: 503 });
+        }
+        return inner(input, init);
+      }));
+      try {
+        const { events } = await journeyTurn(env);
+        expect(events.map((e) => e.type)).toEqual(['start', 'delta', 'done']);
+        const last = modelBodies.at(-1);
+        expect(last.model).toBe('@cf/zai-org/glm-4.7-flash');
+        expect(last.tools).toBeUndefined();
+        expect(last).toMatchObject({ chat_template_kwargs: { enable_thinking: false } });
+        expect(last.messages[0].content).toContain('AS FERRAMENTAS NÃO RESPONDERAM');
+      } finally {
+        vi.stubGlobal('fetch', inner);
+      }
     });
 
     it('remembers a model that failed: the next turn does not wait for it again, it goes straight to one that answers', async () => {

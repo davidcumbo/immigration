@@ -82,7 +82,7 @@ export interface ToolRound {
  *     answer's own provider chain takes over.
  */
 export type StreamedRound =
-  | { kind: "answer"; upstream: Response }
+  | { kind: "answer"; upstream: Response; model?: string }
   | { kind: "round"; round: ToolRound }
   | { kind: "unavailable"; reason: "refused" | "outage" };
 
@@ -231,6 +231,8 @@ export interface ToolLoopResult {
   direct: { text: string; usage: ToolRound["usage"] } | null;
   /** A streamed round ended in the model's answer: this is the answer's stream (see StreamedRound). */
   streamed: Response | null;
+  /** The model that wrote `streamed`, when the round says (it is settled at that model's price). */
+  streamedModel?: string;
   /** Tokens the rounds spent before the answer streams; settled with it. */
   extra: { inputTokens: number; outputTokens: number };
   /** The tool model could not be reached: the answer is written without any tool this turn. */
@@ -337,7 +339,7 @@ export async function runToolRounds(input: {
       } catch {
         streamed = { kind: "unavailable", reason: "outage" };
       }
-      if (streamed.kind === "answer") return { direct: null, streamed: streamed.upstream, extra, toolsUnavailable: false };
+      if (streamed.kind === "answer") return { direct: null, streamed: streamed.upstream, ...(streamed.model ? { streamedModel: streamed.model } : {}), extra, toolsUnavailable: false };
       if (streamed.kind === "round") answer = streamed.round;
       else if (streamed.reason === "outage") {
         console.warn(JSON.stringify({ event: "ai_tool_stream_outage", round }));
@@ -401,7 +403,7 @@ export async function completeToolTurn(input: {
   if (loop.streamed) {
     const sent = state.proposals.length;
     const lateEvents = () => (state.proposals.length > sent ? [proposalsEvent(state.proposals.slice(sent))] : []);
-    return { upstream: loop.streamed, stage: "tools:streamed", modelId: input.modelId, events, lateEvents, extraUsage: loop.extra };
+    return { upstream: loop.streamed, stage: "tools:streamed", modelId: loop.streamedModel ?? input.modelId, events, lateEvents, extraUsage: loop.extra };
   }
   if (loop.direct) {
     return { upstream: syntheticUpstream(loop.direct.text, loop.direct.usage), stage: "tools:direct", modelId: input.modelId, events, extraUsage: loop.extra };

@@ -108,6 +108,7 @@ import { findPlatformItemsWithin, platformSources, readPlatformQuery } from './a
 import { dashboardPlan, type StreamedRound, type ToolRound } from './ai/toolTurn';
 import { panelPlan } from './ai/panelTurn';
 import { readToolStream, type ContinueAfter } from './ai/toolStream';
+import { CLAUDE_CHAT_MODEL, streamClaude } from './ai/claude';
 import { readUpstream } from './ai/turn';
 import { isProviderFault, providerHealth, providersInOrder, retryAfterMs } from './ai/providerHealth';
 import { runAssessment, type AssessmentModelCall } from './ai/assessment';
@@ -253,6 +254,8 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsE
   // Third-tier chat fallback (GLM/Llama -> Gemini -> ChatGPT). Optional: the chain simply
   // skips this stage when unset, exactly like GEMINI_API_KEY/AI_GATEWAY_ID being optional.
   OPENAI_API_KEY?: string;
+  // Claude (worker/ai/claude.ts): when set, the journey chats' first model, tools included.
+  ANTHROPIC_API_KEY?: string;
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
   // Upstash Redis (cache only — never authoritative). Both are Cloudflare Worker Secrets and
@@ -393,7 +396,8 @@ const LLAMA_FAST_MODEL = "@cf/meta/llama-3.2-3b-instruct"; // fast tier — no h
 // honours "low" (a few dozen reasoning tokens, ~3 s), follows the [FIELD_SET] rules the others
 // skipped, and costs about the same per turn. GLM-4.7 with thinking disabled is its fallback.
 const JOURNEY_CHAT_MODEL = "@cf/zai-org/glm-5.3-flash";
-const CHAT_FALLBACK_MODEL = "google-ai-studio/gemini-2.5-flash"; // 2nd-tier fallback
+// gemini-2.5-flash was retired (404 on every fallback, seen 2026-10-24); 3.5 Flash is the one vision already uses.
+const CHAT_FALLBACK_MODEL = "google-ai-studio/gemini-3.5-flash"; // 2nd-tier fallback
 const CHATGPT_FALLBACK_MODEL = "gpt-4.1-mini"; // 3rd-tier fallback, only when OPENAI_API_KEY is set
 const MAX_JSON_BYTES = 512 * 1024;
 const MAX_CHAT_TOKENS = 1536;
@@ -744,9 +748,10 @@ const FETCH_TIMEOUT = {
   GEMINI_MS: 25_000, // callGemini() — single cascade attempt; the cascade itself retries
   CHAT_FIRST_BYTE_MS: 12_000, // primary/fallback must begin streaming promptly; the timer
   //                            is cleared after the first byte and never cuts a healthy stream
-  // A tool round of the journey model reads the whole panel prompt and the tool list before its
-  // first byte: 12–16 s is normal under load (2026-10-24: three rounds cut at 12 s handed the
-  // member a weaker model with no tools). The turn streams keep-alives meanwhile.
+  // A tool round reads the whole panel prompt and the tool list before its first byte: GLM-5.3 takes
+  // 12–16 s under load (2026-10-24: rounds cut at 12 s handed the member a model with no tools), then
+  // GLM-4.7 — tools too — gets the round. The turn streams keep-alives meanwhile.
+  JOURNEY_TOOL_FIRST_BYTE_MS: 20_000,
   TOOL_ROUND_FIRST_BYTE_MS: 30_000,
   STRIPE_MS: 15_000,
   ASSISTANT_OBJECT_MS: 8_000, // the member's AI Durable Object (conversation, turn lock): a stuck
@@ -2676,9 +2681,18 @@ async function fetchStreamingWithFirstByteTimeout(
   init: RequestInit,
   timeoutMs: number = FETCH_TIMEOUT.CHAT_FIRST_BYTE_MS
 ): Promise<Response> {
-  const deadline = deadlineSignal(timeoutMs, init.signal);
+  return streamWithFirstByteTimeout((signal) => fetch(url, { ...init, signal }), timeoutMs, init.signal);
+}
+
+/** The same first-byte guard for any streaming call that takes an AbortSignal (e.g. the Claude SDK). */
+async function streamWithFirstByteTimeout(
+  open: (signal: AbortSignal) => Promise<Response>,
+  timeoutMs: number,
+  cancelled?: AbortSignal | null,
+): Promise<Response> {
+  const deadline = deadlineSignal(timeoutMs, cancelled);
   try {
-    const upstream = await fetch(url, { ...init, signal: deadline.signal });
+    const upstream = await open(deadline.signal);
     if (!upstream.ok) return upstream;
     if (!upstream.body) throw new Error("CHAT_EMPTY_STREAM");
 
@@ -2996,11 +3010,12 @@ async function runChatModelChain(
   return { upstream, stage, modelId };
 }
 
-// The journey chats' chain (v2 /api/ai/turn): GLM-5.3-Flash, then GLM-4.7-Flash with its
-// thinking switched off (fast, and no hidden tokens to eat the answer), then the shared external
-// fallbacks, then — only when AI Gateway is in the path, and everything through it failed —
-// GLM-4.7 straight from Workers AI, willing to wait for capacity: the gateway is never a single
-// point of failure. No 3B "fast" tier: it answered short turns and broke the conversation.
+// The journey chats' chain (v2 /api/ai/turn): Claude Haiku 5.5 when its key is set, then
+// GLM-5.3-Flash, then GLM-4.7-Flash with its thinking switched off (fast, and no hidden tokens to
+// eat the answer), then the shared external fallbacks, then — only when AI Gateway is in the path,
+// and everything through it failed — GLM-4.7 straight from Workers AI, willing to wait for
+// capacity: the gateway is never a single point of failure. No 3B "fast" tier: it answered short
+// turns and broke the conversation.
 async function runJourneyModelChain(
   conversation: Array<{ role: string; content: string }>,
   env: Env,
@@ -3008,6 +3023,16 @@ async function runJourneyModelChain(
 ): Promise<TurnModelCall> {
   const fallbackOptions: ChatCallOptions = { ...primaryOptions, timeoutMs: 8_000, includeUsage: false };
   const { upstream, stage } = await runChatAttempts([
+    {
+      stage: "primary:claude",
+      provider: CLAUDE_CHAT_MODEL,
+      configured: !!env.ANTHROPIC_API_KEY,
+      call: () => streamWithFirstByteTimeout(
+        (signal) => streamClaude({ conversation, maxTokens: primaryOptions.maxTokens ?? MAX_CHAT_TOKENS, signal }, { apiKey: env.ANTHROPIC_API_KEY! }),
+        primaryOptions.timeoutMs ?? FETCH_TIMEOUT.CHAT_FIRST_BYTE_MS,
+        primaryOptions.signal,
+      ),
+    },
     {
       stage: "primary:journey",
       provider: JOURNEY_CHAT_MODEL,
@@ -3039,7 +3064,8 @@ async function runJourneyModelChain(
       call: () => callWorkersAIModel(GLM_MODEL, conversation, env, { ...primaryOptions, disableThinking: true, direct: true }),
     },
   ], primaryOptions.signal);
-  const modelId = stage === "fallback:glm-4.7" || stage === "fallback:direct" ? GLM_MODEL
+  const modelId = stage === "primary:claude" ? CLAUDE_CHAT_MODEL
+    : stage === "fallback:glm-4.7" || stage === "fallback:direct" ? GLM_MODEL
     : stage === "fallback:gemini" ? CHAT_FALLBACK_MODEL
     : stage === "fallback:chatgpt" ? CHATGPT_FALLBACK_MODEL
     : JOURNEY_CHAT_MODEL;
@@ -3533,24 +3559,24 @@ function toolExecutorDeps(userId: string, token: string, language: string, env: 
 }
 
 /**
- * One non-streaming call to the journey model WITH the tool list, for the dashboard assistant's
- * tool rounds (worker/ai/toolTurn.ts). Only the primary Workers AI model: a fallback provider
- * may not honour the tool schema, and the final answer still goes through the whole chain.
- * A model cooling down after a failure (worker/ai/providerHealth.ts) is not asked: the rounds
- * end, and the answer's own chain — which tries that model last — takes over at once.
+ * One non-streaming call to a Workers AI tool model (TOOL_ROUND_MODELS) WITH the tool list. Only
+ * Workers AI models: a fallback provider may not honour the tool schema, and the final answer still
+ * goes through the whole chain. A model cooling down after a failure is not asked.
  */
-async function callJourneyModelWithTools(
+async function callModelWithToolsOnce(
   input: { conversation: Array<{ role: string; content: string }>; tools: unknown[]; maxTokens: number; signal?: AbortSignal },
   env: Env,
   sessionAffinity: string,
+  model: string,
+  firstByteMs: number,
 ): Promise<ToolRound> {
   const unavailable: ToolRound = { ok: false, calls: [], text: null, usage: null };
-  if (!providerHealth.isAvailable(JOURNEY_CHAT_MODEL) || input.signal?.aborted) return unavailable;
+  if (!providerHealth.isAvailable(model) || input.signal?.aborted) return unavailable;
   const useGateway = !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN);
   const url = useGateway
     ? `https://gateway.ai.cloudflare.com/v1/${env.CLOUDFLARE_ACCOUNT_ID}/${env.AI_GATEWAY_ID}/compat/chat/completions`
     : `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions`;
-  const deadline = deadlineSignal(FETCH_TIMEOUT.TOOL_ROUND_FIRST_BYTE_MS, input.signal);
+  const deadline = deadlineSignal(firstByteMs, input.signal);
   let response: Response;
   try {
     response = await fetch(url, {
@@ -3564,7 +3590,7 @@ async function callJourneyModelWithTools(
         "x-session-affinity": sessionAffinity.slice(0, 128),
       },
       body: JSON.stringify({
-        model: useGateway ? `workers-ai/${JOURNEY_CHAT_MODEL}` : JOURNEY_CHAT_MODEL,
+        model: useGateway ? `workers-ai/${model}` : model,
         messages: input.conversation,
         tools: input.tools,
         tool_choice: "auto",
@@ -3578,24 +3604,24 @@ async function callJourneyModelWithTools(
     });
   } catch {
     deadline.clear();
-    if (!input.signal?.aborted) providerHealth.failed(JOURNEY_CHAT_MODEL);
+    if (!input.signal?.aborted) providerHealth.failed(model);
     return unavailable;
   }
   if (!response.ok) {
     deadline.clear();
     await discardUpstream(response);
-    console.warn(JSON.stringify({ event: "ai_tool_round_failed", status: response.status }));
-    if (isProviderFault(response.status)) providerHealth.failed(JOURNEY_CHAT_MODEL, retryAfterMs(response.headers.get("Retry-After")));
+    console.warn(JSON.stringify({ event: "ai_tool_round_failed", model, status: response.status }));
+    if (isProviderFault(response.status)) providerHealth.failed(model, retryAfterMs(response.headers.get("Retry-After")));
     return unavailable;
   }
   const data = (await response.json().catch(() => null)) as any;
   deadline.clear();
   const message = data?.choices?.[0]?.message;
   if (!message || typeof message !== "object") {
-    if (!input.signal?.aborted) providerHealth.failed(JOURNEY_CHAT_MODEL);
+    if (!input.signal?.aborted) providerHealth.failed(model);
     return unavailable;
   }
-  providerHealth.succeeded(JOURNEY_CHAT_MODEL);
+  providerHealth.succeeded(model);
   const rawCalls = Array.isArray(message.tool_calls) ? message.tool_calls : [];
   const calls = rawCalls.flatMap((call: any) => {
     const name = call?.function?.name;
@@ -3611,28 +3637,33 @@ async function callJourneyModelWithTools(
 }
 
 /**
- * A round of the panel chat: the same journey model and tool list as callJourneyModelWithTools,
- * but STREAMED. worker/ai/toolStream.ts reads the start of the stream to see what the model chose:
- * if it answers, the stream goes on to the member untouched (one call, token by token); if it asks
- * for tools, they are returned for the executor. Anything else — the provider refusing tools or
- * streaming, an empty or stalled stream — is "unavailable", and the rounds run as plain calls.
- * A model cooling down after a failure (worker/ai/providerHealth.ts) is not asked: an "outage",
- * so the answer's own chain — which tries that model last — takes over at once.
+ * A round of the panel chat on one tool model, STREAMED. worker/ai/toolStream.ts reads the start of
+ * the stream to see what the model chose: if it answers, the stream goes on to the member untouched
+ * (one call, token by token); if it asks for tools, they are returned for the executor. A refusal
+ * (tools or streaming not supported) is "refused" and the rounds run as plain calls; a model that
+ * did not start in `firstByteMs`, or went silent, is an "outage" (streamJourneyModelWithTools then
+ * asks the next tool model).
  */
-async function streamJourneyModelWithTools(
+async function streamModelWithToolsOnce(
   input: { conversation: Array<{ role: string; content: string }>; tools: unknown[]; signal?: AbortSignal; continueAfter?: ContinueAfter },
   env: Env,
   sessionAffinity: string,
+  model: string,
+  firstByteMs: number,
 ): Promise<StreamedRound> {
   const outage: StreamedRound = { kind: "unavailable", reason: "outage" };
-  if (!providerHealth.isAvailable(JOURNEY_CHAT_MODEL) || input.signal?.aborted) return outage;
+  if (!providerHealth.isAvailable(model) || input.signal?.aborted) return outage;
   const useGateway = !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN);
   const url = useGateway
     ? `https://gateway.ai.cloudflare.com/v1/${env.CLOUDFLARE_ACCOUNT_ID}/${env.AI_GATEWAY_ID}/compat/chat/completions`
     : `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions`;
   let upstream: Response;
   try {
-    upstream = await fetchStreamingWithFirstByteTimeout(url, {
+    upstream = model === CLAUDE_CHAT_MODEL ? await streamWithFirstByteTimeout(
+      (signal) => streamClaude({ conversation: input.conversation, tools: input.tools, maxTokens: TURN_MAX_OUTPUT_TOKENS, signal }, { apiKey: env.ANTHROPIC_API_KEY ?? "" }),
+      firstByteMs,
+      input.signal,
+    ) : await fetchStreamingWithFirstByteTimeout(url, {
       method: "POST",
       signal: input.signal,
       headers: {
@@ -3644,7 +3675,7 @@ async function streamJourneyModelWithTools(
         "x-session-affinity": sessionAffinity.slice(0, 128),
       },
       body: JSON.stringify({
-        model: useGateway ? `workers-ai/${JOURNEY_CHAT_MODEL}` : JOURNEY_CHAT_MODEL,
+        model: useGateway ? `workers-ai/${model}` : model,
         messages: input.conversation,
         tools: input.tools,
         tool_choice: "auto",
@@ -3655,30 +3686,84 @@ async function streamJourneyModelWithTools(
         max_completion_tokens: TURN_MAX_OUTPUT_TOKENS,
         reasoning_effort: "low",
       }),
-    }, FETCH_TIMEOUT.TOOL_ROUND_FIRST_BYTE_MS);
+    }, firstByteMs);
   } catch {
     // No answer in time, or none at all: the provider is down (unless the turn itself was cancelled).
     if (!input.signal?.aborted) {
-      console.warn(JSON.stringify({ event: "ai_tool_stream_no_first_byte" }));
-      providerHealth.failed(JOURNEY_CHAT_MODEL);
+      console.warn(JSON.stringify({ event: "ai_tool_stream_no_first_byte", model }));
+      providerHealth.failed(model);
     }
     return outage;
   }
   if (!upstream.ok) {
     await discardUpstream(upstream);
-    console.warn(JSON.stringify({ event: "ai_tool_stream_failed", status: upstream.status }));
-    if (isProviderFault(upstream.status)) providerHealth.failed(JOURNEY_CHAT_MODEL, retryAfterMs(upstream.headers.get("Retry-After")));
+    console.warn(JSON.stringify({ event: "ai_tool_stream_failed", model, status: upstream.status }));
+    if (isProviderFault(upstream.status)) providerHealth.failed(model, retryAfterMs(upstream.headers.get("Retry-After")));
     // A refusal (the request, the tools, streaming) may still work as a plain call; an overloaded or failing provider will not.
     return isProviderFault(upstream.status) ? outage : { kind: "unavailable", reason: "refused" };
   }
   const round = await readToolStream(upstream, { continueAfter: input.continueAfter });
   // A stream that went silent is the provider's failure too; anything it did say proves it is up.
   if (round.kind === "unavailable") {
-    if (round.reason === "outage" && !input.signal?.aborted) providerHealth.failed(JOURNEY_CHAT_MODEL);
+    if (round.reason === "outage" && !input.signal?.aborted) providerHealth.failed(model);
   } else {
-    providerHealth.succeeded(JOURNEY_CHAT_MODEL);
+    providerHealth.succeeded(model);
   }
   return round;
+}
+
+/**
+ * The models a tool round may use, in order, each with how long it may take to start. Claude Haiku
+ * 5.5 first when its key is set (worker/ai/claude.ts). GLM-5.3 is a paid Workers AI model capped at
+ * 20 requests a minute for the whole account; under load it starts in 12–30 s or not at all. GLM-4.7
+ * does tool calling too (300 a minute). A model that does not start in time hands the round to the
+ * next WITH the tools, instead of handing the answer to a model that has none — the member who asked
+ * to book is then told the free times, not "I can't book" (2026-10-24).
+ */
+const TOOL_ROUND_MODELS: ReadonlyArray<{ model: string; firstByteMs: number }> = [
+  { model: CLAUDE_CHAT_MODEL, firstByteMs: FETCH_TIMEOUT.CHAT_FIRST_BYTE_MS },
+  { model: JOURNEY_CHAT_MODEL, firstByteMs: FETCH_TIMEOUT.JOURNEY_TOOL_FIRST_BYTE_MS },
+  { model: GLM_MODEL, firstByteMs: FETCH_TIMEOUT.TOOL_ROUND_FIRST_BYTE_MS },
+];
+
+/** The tool models to ask now: those configured and not cooling down after a failure (worker/ai/providerHealth.ts). */
+function toolRoundModels(env: Env): Array<{ model: string; firstByteMs: number }> {
+  return TOOL_ROUND_MODELS.filter((entry) => (entry.model !== CLAUDE_CHAT_MODEL || !!env.ANTHROPIC_API_KEY) && providerHealth.isAvailable(entry.model));
+}
+
+/** One plain tool round (worker/ai/toolTurn.ts): the first Workers AI tool model that answers (Claude always streams). */
+async function callJourneyModelWithTools(
+  input: { conversation: Array<{ role: string; content: string }>; tools: unknown[]; maxTokens: number; signal?: AbortSignal },
+  env: Env,
+  sessionAffinity: string,
+): Promise<ToolRound> {
+  let round: ToolRound = { ok: false, calls: [], text: null, usage: null };
+  for (const { model, firstByteMs } of toolRoundModels(env).filter((entry) => entry.model !== CLAUDE_CHAT_MODEL)) {
+    if (input.signal?.aborted) break;
+    round = await callModelWithToolsOnce(input, env, sessionAffinity, model, firstByteMs);
+    if (round.ok) return round;
+  }
+  return round;
+}
+
+/**
+ * One streamed tool round of the panel chat: the first tool model that starts. A refusal (streaming
+ * with tools not supported) is returned as it is — the rounds then run as plain calls; only a model
+ * that did not start, or went silent, hands the round to the next.
+ */
+async function streamJourneyModelWithTools(
+  input: { conversation: Array<{ role: string; content: string }>; tools: unknown[]; signal?: AbortSignal; continueAfter?: ContinueAfter },
+  env: Env,
+  sessionAffinity: string,
+): Promise<StreamedRound> {
+  for (const { model, firstByteMs } of toolRoundModels(env)) {
+    if (input.signal?.aborted) break;
+    const round = await streamModelWithToolsOnce(input, env, sessionAffinity, model, firstByteMs);
+    if (round.kind === "answer") return { ...round, model };
+    // A Claude refusal of the request is not a reason to drop the tools: the next model gets the round.
+    if (round.kind === "round" || (round.reason === "refused" && model !== CLAUDE_CHAT_MODEL)) return round;
+  }
+  return { kind: "unavailable", reason: "outage" };
 }
 
 /** GET /api/ai/tools — what Panfilo.ai may do here, for the dashboard's quick actions. */

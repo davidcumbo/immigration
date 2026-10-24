@@ -39,6 +39,7 @@
     "ui:audit": "node scripts/ui-audit.cjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.3.0",
     "@cloudflare/realtimekit-react": "^2.0.3",
     "@cloudflare/realtimekit-react-ui": "^2.0.3",
     "@google/genai": "^1.29.0",
