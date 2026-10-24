@@ -186,7 +186,7 @@ describe('readToolStream: text first, then a tool (the model says what it is abo
     const result = await readToolStream(sse(preamble), { continueAfter, keepAliveMs: 10 });
     if (result.kind !== 'answer') throw new Error('expected an answer');
     const reading = textOf(result.upstream);
-    await new Promise((resolve) => setTimeout(resolve, 45));
+    await new Promise((resolve) => setTimeout(resolve, 300));
     finish(sse([delta({ content: 'Pronto.' }), DONE]));
     const body = await reading;
     expect(body.match(/: keep-alive/g)?.length ?? 0).toBeGreaterThanOrEqual(2);

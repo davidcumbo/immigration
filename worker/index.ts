@@ -748,10 +748,10 @@ const FETCH_TIMEOUT = {
   GEMINI_MS: 25_000, // callGemini() — single cascade attempt; the cascade itself retries
   CHAT_FIRST_BYTE_MS: 12_000, // primary/fallback must begin streaming promptly; the timer
   //                            is cleared after the first byte and never cuts a healthy stream
-  // A tool round reads the whole panel prompt and the tool list before its first byte: GLM-5.3 takes
-  // 12–16 s under load (2026-10-24: rounds cut at 12 s handed the member a model with no tools), then
-  // GLM-4.7 — tools too — gets the round. The turn streams keep-alives meanwhile.
-  JOURNEY_TOOL_FIRST_BYTE_MS: 20_000,
+  // A tool round reads the whole panel prompt and the tool list before its first byte. GLM-5.3 starts
+  // in 3–8 s when it has capacity and 12–30 s (or never) when its 20/min account cap is spent; past
+  // this, GLM-4.7 — which has the tools too — gets the round, so a "Oi" never waits on a saturated model.
+  JOURNEY_TOOL_FIRST_BYTE_MS: 8_000,
   TOOL_ROUND_FIRST_BYTE_MS: 30_000,
   STRIPE_MS: 15_000,
   ASSISTANT_OBJECT_MS: 8_000, // the member's AI Durable Object (conversation, turn lock): a stuck
@@ -3598,7 +3598,7 @@ async function callModelWithToolsOnce(
         stream: false,
         temperature: 0.2,
         max_completion_tokens: input.maxTokens,
-        reasoning_effort: "low",
+        ...toolModelThinking(model),
       }),
       signal: deadline.signal,
     });
@@ -3684,7 +3684,7 @@ async function streamModelWithToolsOnce(
         stream_options: { include_usage: true },
         temperature: 0.5,
         max_completion_tokens: TURN_MAX_OUTPUT_TOKENS,
-        reasoning_effort: "low",
+        ...toolModelThinking(model),
       }),
     }, firstByteMs);
   } catch {
@@ -3725,6 +3725,15 @@ const TOOL_ROUND_MODELS: ReadonlyArray<{ model: string; firstByteMs: number }> =
   { model: JOURNEY_CHAT_MODEL, firstByteMs: FETCH_TIMEOUT.JOURNEY_TOOL_FIRST_BYTE_MS },
   { model: GLM_MODEL, firstByteMs: FETCH_TIMEOUT.TOOL_ROUND_FIRST_BYTE_MS },
 ];
+
+/**
+ * How a Workers AI tool model is asked to reason. GLM-5.3 honours "low" (a few dozen hidden tokens).
+ * GLM-4.7 ignores it and reasons ~1,000 hidden tokens (10–25 s) before its first word (measured
+ * 2026-10-05), so its rounds switch thinking off — the member is waiting on that first word.
+ */
+function toolModelThinking(model: string): Record<string, unknown> {
+  return model === GLM_MODEL ? { chat_template_kwargs: { enable_thinking: false } } : { reasoning_effort: "low" };
+}
 
 /** The tool models to ask now: those configured and not cooling down after a failure (worker/ai/providerHealth.ts). */
 function toolRoundModels(env: Env): Array<{ model: string; firstByteMs: number }> {

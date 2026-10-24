@@ -456,6 +456,18 @@ describe('booking a service from the chat — the database\'s own rules, as the 
     expect(await runTool({ name: 'get_service_slots', args: { service_id: VISTO, days: 30 } }, past.deps)).toMatchObject({ status: 'refused', code: 'invalid_args' });
   });
 
+  it('tells the model a specialist\'s id is not a service\'s — never "no free times" for a session that has them', async () => {
+    // 2026-10-24: the model took the id from the session's /specialists/… link, the database answered
+    // "unavailable", and the member was told a bookable session had no free times.
+    const wrongId = harness({ timeZone: 'UTC', lists: { businesses: [{ id: ANA, business_name: 'Ana Advogada' }] }, slots: { bookable: false, reason: 'unavailable', time_zone: null, session_minutes: null, horizon_ends_at: null, slots: [] } });
+    const outcome = await runTool({ name: 'get_service_slots', args: { service_id: ANA } }, wrongId.deps) as any;
+    expect(outcome).toMatchObject({ status: 'error', code: 'invalid' });
+    expect(outcome.message).toContain('get_specialist_services');
+    // A real service that takes no bookings is still said to be closed.
+    const paused = harness({ timeZone: 'UTC', lists: { businesses: [{ id: ANA, business_name: 'Ana Advogada' }] }, slots: { bookable: false, reason: 'unavailable', time_zone: 'Europe/Lisbon', session_minutes: 30, horizon_ends_at: null, slots: [] } });
+    expect(await runTool({ name: 'get_service_slots', args: { service_id: PAUSED } }, paused.deps)).toMatchObject({ status: 'ok', result: { bookable: false, message: 'De momento não é possível marcar com este especialista.' } });
+  });
+
   it('proposes a booking with the service\'s real details — and books nothing until the member confirms', async () => {
     const { deps, rpcs } = harness({
       timeZone: 'Europe/Lisbon',

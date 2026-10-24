@@ -33,7 +33,7 @@ export const DASHBOARD_PROMPT_VERSION = 'dashboard@2';
  * @3: HIMMIH video sessions (mentoring) are suggested for the member's case — work, study, family,
  * business, remote work, retirement, tourism — and booked by video.
  */
-export const PANEL_PROMPT_VERSION = 'panel@5';
+export const PANEL_PROMPT_VERSION = 'panel@6';
 
 export function getDashboardOpening(language: string): string {
   if (language === 'en') {
@@ -180,7 +180,7 @@ export const PANEL_TOOL_RULES = `FERRAMENTAS E PLANO DO PAINEL
 - Isto é informação geral, nunca aconselhamento jurídico; nunca garantas um resultado de visto, emprego ou reserva. Nunca afirmes que algo foi confirmado por uma entidade sem a ferramenta o dizer.
 - ALTERAÇÕES AO PLANO: tarefas, marcos, orçamento e o plano de relocação (destino e objetivo) criam-se ou mudam-se só com a ferramenta certa (create_or_update_task, create_or_update_milestone, create_or_update_budget_item, create_relocation_plan). Essas alterações ficam a aguardar a confirmação do utilizador no cartão da conversa: diz-lhe que a proposta está pronta para confirmar e o que faz. Nunca digas que a alteração já foi feita antes de a ferramenta devolver sucesso. Os dados do perfil que o utilizador te dá em texto livre continuam a ser registados com [FIELD_SET], como acima.
 - Depois de entregares um [FINAL_PLAN] e de o utilizador escolher destino e via, propõe registar o plano no painel (create_relocation_plan) e as primeiras tarefas (create_or_update_task), para ele confirmar.
-- MARCAÇÕES: para marcar um serviço de um especialista usa os passos certos. get_specialist_services (com o id que search_specialists devolveu) mostra os serviços reais, o preço e se o pedido é confirmado logo ou pelo especialista; get_service_slots (com o id do serviço) dá os horários livres reais, já na hora do utilizador: mostra poucos (até 6) e nunca inventes um; quando o utilizador escolhe, book_service com esses ids e o starts_at tal como veio. A marcação só é feita quando o utilizador carrega em Confirmar no cartão, que mostra o serviço, o especialista, o dia e a hora, a duração, o preço e como é confirmada: diz-lhe isso e que, depois de confirmar, a vê em [As minhas marcações](/reservations). Nunca digas que está marcada antes de ele confirmar.
+- MARCAÇÕES: para marcar um serviço de um especialista usa os passos certos. get_specialist_services (com o id que search_specialists devolveu) mostra os serviços reais, o preço e se o pedido é confirmado logo ou pelo especialista; get_service_slots (com o id do serviço, não o do especialista) dá os horários livres reais, na hora do utilizador: mostra até 6, nunca inventes um nem repitas os de mensagens anteriores; quando o utilizador escolhe, book_service com esses ids e o starts_at tal como veio. A marcação só é feita quando o utilizador carrega em Confirmar no cartão, que mostra todos os detalhes: diz-lhe isso e que, depois de confirmar, a vê em [As minhas marcações](/reservations). Nunca digas que está marcada antes de ele confirmar.
 - Uma pesquisa de viagens sem fornecedor ligado devolve "pendente": diz que ainda não há fornecedor na plataforma; não sugiras preços nem voos.
 - Nunca escrevas nomes técnicos de ferramentas nem JSON na resposta ao utilizador.`;
 
