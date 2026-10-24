@@ -326,12 +326,17 @@ async function toggleOptions() {
   await act(async () => { host.querySelector<HTMLButtonElement>('.contact-profile-toolbar [aria-expanded]')!.click(); });
 }
 
-/** The tabs the "…" menu offers (the row holds five circles at most; the rest are there). */
-async function menuTabIds(): Promise<string[]> {
+/** Every entry of the "…" menu, by its label. */
+async function optionLabels(): Promise<string[]> {
   await toggleOptions();
   const entries = [...host.querySelectorAll<HTMLButtonElement>('.contact-profile-options-panel > button')].map((entry) => entry.textContent?.trim() ?? '');
   await toggleOptions();
-  return entries.filter((entry) => TAB_LABELS.includes(entry));
+  return entries;
+}
+
+/** The tabs the "…" menu offers (the row holds five circles at most; the rest are there). */
+async function menuTabIds(): Promise<string[]> {
+  return (await optionLabels()).filter((entry) => TAB_LABELS.includes(entry));
 }
 
 /** Opens a tab from its circle, or from the "…" menu when it has none. */
@@ -413,7 +418,7 @@ describe('your own profile on a phone, default tab', () => {
     // of a specialist on a profile that has no page: the four tabs, no Hub, "Tornar-me especialista".
     expect(pageReads(VIEWER)).toHaveLength(1);
     expect(await tabIds()).toEqual(['posts', 'about', 'reposts', 'journey']);
-    expect(host.querySelector('button[title="hubOpenHub"]')).toBeNull();
+    expect(await optionLabels()).not.toContain('hubOpenHub');
   });
 
   it('holds none of the session row\'s private columns', async () => {
@@ -477,7 +482,7 @@ describe('your own specialist page', () => {
     expect(pageReads(VIEWER)).toHaveLength(1);
     expect(reads('activation_requests')).toHaveLength(0);
     expect(await tabIds()).toEqual(['posts', 'about', 'reposts', 'journey', 'services', 'shorts', 'reviewsLabel', 'menu']);
-    expect(host.querySelector('button[title="hubOpenHub"]')).not.toBeNull();
+    expect(await optionLabels()).toContain('hubOpenHub');
     for (const table of ['reviews', 'interactive_menus', 'menu_services', 'services']) {
       expect(reads(table), table).toHaveLength(0);
     }
@@ -502,7 +507,7 @@ describe('your own specialist page', () => {
     expect(host.textContent).toContain('specialistPendingNotice');
     // Not listed: a visitor's tabs stay the four, the Hub is there for the owner.
     expect(await tabIds()).toEqual(['posts', 'about', 'reposts', 'journey']);
-    expect(host.querySelector('button[title="hubOpenHub"]')).not.toBeNull();
+    expect(await optionLabels()).toContain('hubOpenHub');
     expect(reads('activation_requests')).toHaveLength(1);
     expect(reads('activation_requests')[0].select).toBe('status');
   });
@@ -517,8 +522,11 @@ describe('your own specialist page', () => {
     expect(host.textContent).toContain('activationRejected');
     expect(host.querySelector('[role="alert"] .text-error')).not.toBeNull();
     expect(host.textContent).toContain('contactSupport');
-    // The Hub is dimmed while the page is deactivated.
-    expect(host.querySelector<HTMLButtonElement>('button[title="hubOpenHub"]')?.disabled).toBe(true);
+    // The Hub, in the "…" menu, is dimmed while the page is deactivated.
+    await toggleOptions();
+    const hub = [...host.querySelectorAll<HTMLButtonElement>('.contact-profile-options-panel > button')].find((entry) => entry.textContent?.trim() === 'hubOpenHub');
+    expect(hub?.disabled).toBe(true);
+    await toggleOptions();
   });
 });
 

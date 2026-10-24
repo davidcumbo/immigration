@@ -162,7 +162,9 @@
   border-radius: 999px;
   color: #ffffff;
 }
-#root .contact-profile-control svg { stroke-width: 2.1; }
+#root .contact-profile-control svg { stroke-width: 2.5; }
+/* Sharp over the cartaz, exactly as the name is (the owner, 2026-10-24): the same black shadow. */
+.contact-profile-header--poster .contact-profile-control svg { filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.42)); }
 /* Balances the left control so the toolbar's middle stays centred — same size as the control. */
 .contact-profile-control-spacer { display: block; width: 38px; height: 38px; }
 .contact-profile-toolbar-content {
@@ -248,6 +250,12 @@
   .contact-profile-toolbar::before,
   .contact-profile-tabs::before { transition: none; }
 }.contact-profile-options { position: relative; z-index: 45; }
+/* A visitor's "Mensagem" (the owner, 2026-10-24): a control of the "…" button's size, right under it. */
+.contact-profile-side-action {
+  position: absolute;
+  right: 0;
+  top: 48px;
+}
 .contact-profile-options-panel {
   position: absolute;
   right: 0;
@@ -267,6 +275,9 @@
   border-radius: 16px;
   color: #ffffff;
   font-size: 14px;
+  /* Sharp on the glass (the owner, 2026-10-24): bold, and the name's shadow. */
+  font-weight: 700;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.42);
   text-align: left;
 }
 .contact-profile-options-panel > :is(button, a):hover { background: rgba(255, 255, 255, 0.12); }
@@ -347,7 +358,7 @@
    (the owner, 2026-10-09: "os botões que devem ficar fixos no topo … são estes botões de abas"). */
 .contact-profile-actions {
   position: static;
-  --contact-action-size: clamp(54px, 16.9vw, 66px);
+  --contact-action-size: clamp(48px, 13.6vw, 56px);
   display: flex;
   flex-wrap: nowrap;
   justify-content: center;
@@ -377,8 +388,8 @@
   place-items: center;
 }
 .contact-profile-action-icon svg {
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
   color: #ffffff;
   fill: none;
   stroke-width: 2;
@@ -562,7 +573,7 @@
   gap: clamp(8px, 3.3vw, 13px);
 }
 #root .contact-profile-tab {
-  flex: 0 1 clamp(54px, 16.9vw, 66px);
+  flex: 0 1 clamp(48px, 13.6vw, 56px);
   min-width: 44px;
   aspect-ratio: 1;
   height: auto;
@@ -575,13 +586,13 @@
   background: transparent;
   transition: transform 150ms;
 }
-#root .contact-profile-tab svg { width: 24px; height: 24px; stroke-width: 2; }
+#root .contact-profile-tab svg { width: 22px; height: 22px; stroke-width: 2; }
 /* The user profile's ONE row (the owner, 2026-10-10): the actions and the tabs share the line,
    in the header's place under the name; every circle the same size, shrinking together. */
 .contact-profile-tabs--actions { margin: 22px auto 18px; }
 #root .contact-profile-tabs .contact-profile-action,
 #root .contact-profile-tabs .contact-profile-action-wrap {
-  flex: 0 1 clamp(54px, 16.9vw, 66px);
+  flex: 0 1 clamp(48px, 13.6vw, 56px);
   width: auto;
   min-width: 44px;
 }
@@ -763,7 +774,6 @@
   .contact-profile-toolbar-title,
   .contact-profile-control,
   .contact-profile-action,
-  .contact-profile-options-panel > :is(button, a),
   .contact-profile-subtitle,
   .contact-profile-action-icon svg,
   .contact-profile-action-label,

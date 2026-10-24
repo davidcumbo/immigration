@@ -72,7 +72,7 @@ describe('contact profile header', () => {
     // The owner's reference (2026-10-09): the iOS 26 contact card — 66px glass circles in one row,
     // no words under them; a button that cannot be used keeps its glass and dims its symbol.
     const css = readSource('src/components/contactProfile.css');
-    expect(css).toContain('--contact-action-size: clamp(54px, 16.9vw, 66px);');
+    expect(css).toContain('--contact-action-size: clamp(48px, 13.6vw, 56px);');
     expect(css).toMatch(/#root \.contact-profile-action \{[^}]*width: var\(--contact-action-size\);[^}]*height: var\(--contact-action-size\);[^}]*border-radius: 50%;/);
     expect(css).toMatch(/\.contact-profile-actions \{[^}]*flex-wrap: nowrap;/);
     expect(css).toMatch(/\.contact-profile-action-label \{[^}]*clip: rect\(0 0 0 0\);/);
@@ -83,7 +83,7 @@ describe('contact profile header', () => {
     // The owner, 2026-10-09: "todos botões de abas devem ficar assim, numa única linha".
     const css = readSource('src/components/contactProfile.css');
     expect(css).toMatch(/\.contact-profile-tabs > div \{[^}]*flex-wrap: nowrap;/);
-    expect(css).toMatch(/#root \.contact-profile-tab \{[^}]*flex: 0 1 clamp\(54px, 16\.9vw, 66px\);[^}]*min-width: 44px;[^}]*aspect-ratio: 1;[^}]*border-radius: 50%;/);
+    expect(css).toMatch(/#root \.contact-profile-tab \{[^}]*flex: 0 1 clamp\(48px, 13\.6vw, 56px\);[^}]*min-width: 44px;[^}]*aspect-ratio: 1;[^}]*border-radius: 50%;/);
     expect(css).toMatch(/#root \.contact-profile-tab\[aria-current="page"\] \{[^}]*color: #000000;[^}]*background: #1d9bf0;/);
     expect(css).toMatch(/\.contact-profile-tab-label \{[^}]*clip: rect\(0 0 0 0\);/);
     const source = readSource('src/pages/ProfilePage.tsx');
@@ -144,7 +144,7 @@ describe('contact profile header', () => {
     expect(header).toContain('<ContactProfileTabs label={actionsLabel} className="contact-profile-tabs--actions">{actions}</ContactProfileTabs>');
     const css = readSource('src/components/contactProfile.css');
     expect(css).toContain('.contact-profile-tabs--actions { margin: 22px auto 18px; }');
-    expect(css).toMatch(/#root \.contact-profile-tabs \.contact-profile-action,\s*#root \.contact-profile-tabs \.contact-profile-action-wrap \{[^}]*flex: 0 1 clamp\(54px, 16\.9vw, 66px\);/);
+    expect(css).toMatch(/#root \.contact-profile-tabs \.contact-profile-action,\s*#root \.contact-profile-tabs \.contact-profile-action-wrap \{[^}]*flex: 0 1 clamp\(48px, 13\.6vw, 56px\);/);
     // A band you can see under the name and the circles: frosted, a shade above the black page.
     expect(css).toContain('background: rgba(38, 38, 41, 0.72);');
   });
@@ -160,9 +160,12 @@ describe('contact profile header', () => {
     expect(actions).toContain('sessionUser && <AccompanyButton key="accompany"');
     expect(actions).toMatch(/isSpecialist && specialist && \(\s*<ContactProfileAction key="book" icon=\{<Calendar \/>\}/);
     expect(actions).toContain("label={t('bookNow') || 'Marcar'} onClick={() => (sessionUser ? openBooking(specialist.id) : signIn())}");
-    // The owner's own row: edit the profile, and the Hub while there is a page (dimmed when deactivated).
-    expect(actions).toContain("<ContactProfileAction key=\"edit\" icon={<Pencil />} label={t('editProfile') || 'Editar perfil'} onClick={() => navigate('/profile/edit')} />");
-    expect(actions).toContain("ownPage && <ContactProfileAction key=\"hub\" icon={<LayoutDashboard />} label={t('hubOpenHub') || 'Hub Profissional'} disabled={hubDisabled} onClick={() => navigate('/dashboard')} />");
+    // The owner's own row has no actions (the owner, 2026-10-24): "Editar perfil" and the Hub (dimmed
+    // when the page is deactivated) open from the "…" menu, and the row is all tabs.
+    expect(actions).toContain('const rowActions = (isOwnProfile\n    ? []');
+    const options = profile.slice(profile.indexOf('options={<>'), profile.indexOf('actionsLabel='));
+    expect(options).toContain("<button type=\"button\" onClick={() => navigate('/profile/edit')}><Pencil size={18} />{t('editProfile') || 'Editar perfil'}</button>");
+    expect(options).toContain("{ownPage && <button type=\"button\" disabled={hubDisabled} onClick={() => navigate('/dashboard')}><LayoutDashboard size={18} />{t('hubOpenHub') || 'Hub Profissional'}</button>}");
     // A missing session or page leaves no empty slot behind to be counted.
     expect(actions).toContain(']).filter(Boolean);');
     const accompany = readSource('src/components/AccompanyButton.tsx');
@@ -336,7 +339,9 @@ describe('contact profile header', () => {
 
   it('draws every glass surface of the header with the platform liquid', () => {
     const source = readSource('src/components/ContactProfileHeader.tsx');
-    for (const surface of ['contact-profile-control', 'contact-profile-options-panel', 'contact-profile-avatar', 'contact-profile-action']) {
+    // The "…" menu floats over the page: the darker floating variant, so its words stay sharp.
+    expect(source).toContain('className="contact-profile-options-panel ui-liquid ui-liquid--float"');
+    for (const surface of ['contact-profile-control', 'contact-profile-avatar', 'contact-profile-action']) {
       expect(source).toContain(`className="${surface} ui-liquid"`);
     }
   });

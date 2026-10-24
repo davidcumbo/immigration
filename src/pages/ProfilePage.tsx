@@ -854,16 +854,14 @@ export function ProfilePage() {
       : undefined;
 
   // The row's actions for this viewer, as one list, so the row rule below counts exactly what is
-  // drawn: the owner edits (and opens the Hub, with a page); a visitor accompanies (with a session),
-  // writes, and books a listed specialist.
+  // drawn: a visitor accompanies (with a session) and books a listed specialist — "Mensagem" is the
+  // round control under the "…" button (sideAction below). The owner
+  // has none: "Editar perfil" and the Hub are in the "…" menu (the owner, 2026-10-24), and the row
+  // is all tabs.
   const rowActions = (isOwnProfile
-    ? [
-        <ContactProfileAction key="edit" icon={<Pencil />} label={t('editProfile') || 'Editar perfil'} onClick={() => navigate('/profile/edit')} />,
-        ownPage && <ContactProfileAction key="hub" icon={<LayoutDashboard />} label={t('hubOpenHub') || 'Hub Profissional'} disabled={hubDisabled} onClick={() => navigate('/dashboard')} />,
-      ]
+    ? []
     : [
         sessionUser && <AccompanyButton key="accompany" userId={profile.id} userName={profile.full_name} surface="profile" appearance="contact" />,
-        <ContactProfileAction key="message" icon={<MessageCircle />} label={t('message') || 'Mensagem'} onClick={openConversation} />,
         isSpecialist && specialist && (
           <ContactProfileAction key="book" icon={<Calendar />} label={t('bookNow') || 'Marcar'} onClick={() => (sessionUser ? openBooking(specialist.id) : signIn())} />
         ),
@@ -1462,6 +1460,12 @@ export function ProfilePage() {
               backgroundImage={(posterCanvasEntry && resolveCanvasUrl(posterCanvasEntry, 'preview')) || profile.poster_url || profile.avatar_url}
               seal={profileSeal}
               backLabel={t('back') || 'Voltar'}
+              // A visitor's "Mensagem": right under the "…" button, the same circle (the owner, 2026-10-24).
+              sideAction={!isOwnProfile && (
+                <button type="button" className="contact-profile-control ui-liquid" onClick={openConversation} aria-label={t('message') || 'Mensagem'} title={t('message') || 'Mensagem'}>
+                  <MessageCircle size={20} />
+                </button>
+              )}
               optionsLabel={t('userOptions') || 'Opções'}
               onBack={() => navigate(-1)}
               // Under the name: the leadership badge, else a listed specialist's first category,
@@ -1531,6 +1535,8 @@ export function ProfilePage() {
                   return <button key={id} type="button" onClick={() => setActiveTab(id)}><tab.icon size={18} />{t(tab.label) || tab.fallback}</button>;
                 })}
                 {isOwnProfile && <>
+                  <button type="button" onClick={() => navigate('/profile/edit')}><Pencil size={18} />{t('editProfile') || 'Editar perfil'}</button>
+                  {ownPage && <button type="button" disabled={hubDisabled} onClick={() => navigate('/dashboard')}><LayoutDashboard size={18} />{t('hubOpenHub') || 'Hub Profissional'}</button>}
                   <button type="button" onClick={() => navigate('/reservations')}><Ticket size={18} />{t('myReservations')}</button>
                   {ownPage && <button type="button" onClick={() => navigate('/dashboard?section=schedule')}><Calendar size={18} />{t('agenda') || 'Agenda'}</button>}
                   <button type="button" onClick={() => navigate('/saved')}><Bookmark size={18} />{t('savedPageTitle')}</button>

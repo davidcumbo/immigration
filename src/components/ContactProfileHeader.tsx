@@ -26,6 +26,11 @@ interface ContactProfileHeaderProps {
   seal?: { verified: boolean; label: string };
   subtitle?: React.ReactNode;
   toolbarContent?: React.ReactNode;
+  /**
+   * One round control drawn right under the "…" button, the same size (the owner, 2026-10-24: a
+   * visitor's "Mensagem"). Give it the `contact-profile-control ui-liquid` button.
+   */
+  sideAction?: React.ReactNode;
   actions: React.ReactNode;
   /**
    * When the action row also carries the page's tabs (the user profile, the owner 2026-10-10:
@@ -41,7 +46,7 @@ interface ContactProfileHeaderProps {
 }
 
 /** Presentation only: callers retain permissions and existing action handlers. */
-export function ContactProfileHeader({ name, avatar, backgroundImage, seal, subtitle, toolbarContent, actions, actionsLabel, children, options, optionsLabel, backLabel, onBack }: ContactProfileHeaderProps) {
+export function ContactProfileHeader({ name, avatar, backgroundImage, seal, subtitle, toolbarContent, sideAction, actions, actionsLabel, children, options, optionsLabel, backLabel, onBack }: ContactProfileHeaderProps) {
   const [open, setOpen] = useState(false);
   const [failedPoster, setFailedPoster] = useState<string | null>(null);
   const visiblePoster = backgroundImage && failedPoster !== backgroundImage ? backgroundImage : null;
@@ -157,8 +162,10 @@ export function ContactProfileHeader({ name, avatar, backgroundImage, seal, subt
           ) : (
             <span className="contact-profile-control-spacer" aria-hidden="true" />
           )}
+          {/* Before the panel, so the open menu is drawn over it. */}
+          {sideAction && <div className="contact-profile-side-action">{sideAction}</div>}
           {open && options && (
-            <div id={optionsId} className="contact-profile-options-panel ui-liquid" onClick={(event) => {
+            <div id={optionsId} className="contact-profile-options-panel ui-liquid ui-liquid--float" onClick={(event) => {
               if ((event.target as Element).closest('button, a')) setOpen(false);
             }}>
               {options}
