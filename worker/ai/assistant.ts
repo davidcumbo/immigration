@@ -291,9 +291,9 @@ export class AiAssistant implements DurableObject {
       case "/turn/reserved": {
         const body = await readObjectBody(request);
         if (!body || !isUuid(body.turnId) || !isUuid(body.reservationId)) return reply({ error: "invalid_body" }, 400);
-        this.ensureSchema();
-        this.metaSet(OPEN_RESERVATION_KEY, JSON.stringify({ turnId: body.turnId, reservationId: body.reservationId }));
-        return reply({ recorded: true });
+        // Only the turn holding the lock may record its hold: a turn that already lost the lock must
+        // never overwrite the record of the turn that took it.
+        return reply({ recorded: this.recordReservation(body.turnId, body.reservationId) });
       }
       case "/turn/renew": {
         const body = await readObjectBody(request);
@@ -575,7 +575,10 @@ export class AiAssistant implements DurableObject {
   releaseTurn(turnId: string): boolean {
     this.ensureSchema();
     return this.state.storage.transactionSync(() => {
-      if (this.openReservation()?.turnId === turnId) this.sql(`DELETE FROM meta WHERE key = ?`, OPEN_RESERVATION_KEY);
+      // The record goes with the turn it belongs to — or with the turn it was handed to as an orphan,
+      // which released it on its way in (returnOrphan, under waitUntil).
+      const open = this.openReservation();
+      if (open && (open.turnId === turnId || open.handedTo === turnId)) this.sql(`DELETE FROM meta WHERE key = ?`, OPEN_RESERVATION_KEY);
       const current = this.sql(`SELECT turn_id FROM active_turn WHERE id = 1`)[0];
       if (!current || String(current.turn_id) !== turnId) return false;
       this.sql(`DELETE FROM active_turn WHERE id = 1`);
@@ -601,10 +604,12 @@ export class AiAssistant implements DurableObject {
     if (!lock.acquired) return { status: "busy", retryAfterMs: lock.retryAfterMs };
     // The lock was free, so no earlier turn is running: a hold it left open is handed to this turn
     // to release. The record is NOT dropped here — a begin whose answer was lost and is tried again
-    // must get it again — but replaced by this turn's own hold (/turn/reserved) or cleared when its
-    // turn ends. Handing it out twice is harmless: releasing a hold already released moves nothing.
+    // must get it again — but marked with the turn it went to, and cleared when that turn ends
+    // (releaseTurn) or replaced by its own hold (/turn/reserved). Handing it out twice is harmless:
+    // releasing a hold already released moves nothing.
     const orphan = this.openReservation();
     const orphanReservationId = orphan && orphan.turnId !== input.turnId ? orphan.reservationId : null;
+    if (orphan && orphanReservationId) this.metaSet(OPEN_RESERVATION_KEY, JSON.stringify({ ...orphan, handedTo: input.turnId }));
 
     let created = false;
     let conversationId = this.latestConversationId(input.kind);
@@ -656,16 +661,28 @@ export class AiAssistant implements DurableObject {
     return { conversationId: String(question.conversation_id), userMessageId, assistantMessageId: String(answer.id), content: String(answer.content ?? "") };
   }
 
-  /** The open credit hold recorded by /turn/reserved, if any. */
-  private openReservation(): { turnId: string; reservationId: string } | null {
+  /** The open credit hold recorded by /turn/reserved, if any, and the turn it was handed to as an orphan. */
+  private openReservation(): { turnId: string; reservationId: string; handedTo: string | null } | null {
     const raw = this.metaGet(OPEN_RESERVATION_KEY);
     if (!raw) return null;
     try {
       const parsed = JSON.parse(raw);
-      return isUuid(parsed?.turnId) && isUuid(parsed?.reservationId) ? { turnId: parsed.turnId, reservationId: parsed.reservationId } : null;
+      if (!isUuid(parsed?.turnId) || !isUuid(parsed?.reservationId)) return null;
+      return { turnId: parsed.turnId, reservationId: parsed.reservationId, handedTo: isUuid(parsed?.handedTo) ? parsed.handedTo : null };
     } catch {
       return null;
     }
+  }
+
+  /** Records this turn's credit hold with its lock — only while the turn still holds the lock. */
+  recordReservation(turnId: string, reservationId: string): boolean {
+    this.ensureSchema();
+    return this.state.storage.transactionSync(() => {
+      const current = this.sql(`SELECT turn_id FROM active_turn WHERE id = 1`)[0];
+      if (!current || String(current.turn_id) !== turnId) return false;
+      this.metaSet(OPEN_RESERVATION_KEY, JSON.stringify({ turnId, reservationId }));
+      return true;
+    });
   }
 
   /**

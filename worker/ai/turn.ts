@@ -598,6 +598,11 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
   //    turn gives it back if this one dies before settling. Reserving and recording are ONE chain
   //    under waitUntil: a browser that leaves while Postgres reserves cancels the request, never
   //    the record (an unrecorded hold would expire into a full charge).
+  if (lockLost.signal.aborted) {
+    // The lock already went to another turn: this one reserves nothing and records nothing.
+    releaseLock();
+    return deps.error(503, MESSAGES.unavailable);
+  }
   const reserving = deps.usage.begin(prepared.reservation);
   deps.waitUntil(reserving
     .then((reserved) => (reserved.ok ? deps.assistant("/turn/reserved", { method: "POST", body: { turnId, reservationId: reserved.reservationId } }) : null))
@@ -667,8 +672,9 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
     // (UPSTREAM_IDLE_MS), with an error the page can act on.
     const heartbeat = setInterval(() => void keepAlive(), KEEPALIVE_INTERVAL_MS / 2);
 
-    // Every word the browser was sent: what a cut answer pays for, however it was cut.
-    let produced = "";
+    // What the answer cost once its read is over (readUpstream never throws), and whether the
+    // browser was shown any of it: a turn that fails after that pays for what it produced.
+    let spent: { tokens: ProviderUsage; modelId: string; estimated: boolean; shown: boolean } | null = null;
     let moneyHeld = true;
     const giveMoneyBack = async (reason: string) => {
       if (!moneyHeld) return;
@@ -713,19 +719,7 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
       upstreamReader = call.upstream.body.getReader();
       if (clientGone || lockLost.signal.aborted) upstreamReader.cancel().catch(() => {});
       // A read cut by a lost lock is NOT a complete answer: it must never be stored as one.
-      const result = await readUpstream(upstreamReader, (text) => {
-        produced += text;
-        return send({ type: "delta", text });
-      }, () => clientGone || lockLost.signal.aborted, keepAlive);
-      // What is stored and shown: no internal context the model echoed, an answer that ran out of
-      // room cut back to its last complete sentence instead of ending in the middle of a word, and
-      // only the links the plan allows.
-      const cleaned = result.ended ? finalizeAssistantText(result.text, result.finishReason) : "";
-      const finalText = cleaned && finalize ? finalize(cleaned) : cleaned;
-      const answered = result.ended && finalText.length > 0;
-      if (result.finishReason === "length") {
-        console.warn(JSON.stringify({ event: "ai_turn_truncated", assistant: plan.assistant, model: call.modelId, kept: answered }));
-      }
+      const result = await readUpstream(upstreamReader, (text) => send({ type: "delta", text }), () => clientGone || lockLost.signal.aborted, keepAlive);
       const streamed = result.usage ?? {
         inputTokens: Math.ceil(promptChars / SETTLE_CHARS_PER_TOKEN),
         outputTokens: Math.ceil(result.text.length / SETTLE_CHARS_PER_TOKEN),
@@ -735,6 +729,16 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
         inputTokens: streamed.inputTokens + (call.extraUsage?.inputTokens ?? 0),
         outputTokens: streamed.outputTokens + (call.extraUsage?.outputTokens ?? 0),
       };
+      spent = { tokens, modelId: call.modelId, estimated: !result.usage, shown: result.text.trim().length > 0 };
+      // What is stored and shown: no internal context the model echoed, an answer that ran out of
+      // room cut back to its last complete sentence instead of ending in the middle of a word, and
+      // only the links the plan allows.
+      const cleaned = result.ended ? finalizeAssistantText(result.text, result.finishReason) : "";
+      const finalText = cleaned && finalize ? finalize(cleaned) : cleaned;
+      const answered = result.ended && finalText.length > 0;
+      if (result.finishReason === "length") {
+        console.warn(JSON.stringify({ event: "ai_turn_truncated", assistant: plan.assistant, model: call.modelId, kept: answered }));
+      }
       lock.stop();
 
       if (answered) {
@@ -779,11 +783,8 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
       // showed text pays for what was produced, like any other cut answer; one that showed nothing
       // costs nothing.
       console.error(JSON.stringify({ event: "ai_turn_failed", assistant: plan.assistant }));
-      if (moneyHeld && produced.trim()) {
-        deps.waitUntil(settle({
-          inputTokens: Math.ceil(promptChars / SETTLE_CHARS_PER_TOKEN),
-          outputTokens: Math.ceil(produced.length / SETTLE_CHARS_PER_TOKEN),
-        }, reservedModel, true).catch(() => null));
+      if (moneyHeld && spent?.shown) {
+        deps.waitUntil(settle(spent.tokens, spent.modelId, spent.estimated).catch(() => null));
       } else {
         await giveMoneyBack("A resposta falhou");
       }

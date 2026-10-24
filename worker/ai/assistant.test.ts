@@ -415,11 +415,13 @@ describe('AiAssistant — turns (begin → finish | abort)', () => {
     // The answer of that begin was lost and it is tried again: the hold is handed again, never lost
     // (releasing a hold already released moves nothing).
     expect((await (await begin(dead.post, TURN_B)).json() as any).orphanReservationId).toBe(HOLD);
-    // A turn that ends before reserving (a refusal, a limit) leaves it for the next one.
+    // The turn it was handed to ends (it released it on its way in): the record goes with it, and
+    // later turns are not handed it again.
     await dead.post('/turn/abort', { turnId: TURN_B });
-    expect((await (await begin(dead.post, TURN_C)).json() as any).orphanReservationId).toBe(HOLD);
-    // Once a turn records its own hold, the dead one is gone for good.
-    await dead.post('/turn/reserved', { turnId: TURN_C, reservationId: OWN });
+    expect((await (await begin(dead.post, TURN_C)).json() as any).orphanReservationId).toBeNull();
+    // A turn records its own hold while it holds the lock; one that lost it never overwrites it.
+    expect(await (await dead.post('/turn/reserved', { turnId: TURN_C, reservationId: OWN })).json()).toEqual({ recorded: true });
+    expect(await (await dead.post('/turn/reserved', { turnId: TURN_A, reservationId: HOLD })).json()).toEqual({ recorded: false });
     await dead.post('/turn/abort', { turnId: TURN_C });
     expect((await (await begin(dead.post, TURN_B)).json() as any).orphanReservationId).toBeNull();
 

@@ -654,6 +654,64 @@ describe('runAssistantTurn — the browser always hears from the server, and not
     expect(onCancel).toHaveBeenCalled();
     await h.settle();
     expect((await h.conversation()).messages).toHaveLength(1);
+    // The text it showed is settled (a no-op if the other turn already released the hold).
+    expect(h.turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ tokensEstimated: true }));
+    expect(h.turn.usage.release).not.toHaveBeenCalled();
+  });
+
+  it('stops before the answer starts when the lock is lost: the call cancelled, the money back, the page told', async () => {
+    vi.useFakeTimers();
+    const never = vi.fn((_input: { signal?: AbortSignal }) => new Promise<TurnModelCall>(() => {}));
+    const h = harness({ text: { callModel: never } });
+    const inner = h.turn.assistant;
+    h.turn.assistant = (op, init) => (op === '/turn/renew' ? Promise.resolve(Response.json({ renewed: false })) : inner(op, init));
+    const raw = (await h.runDiscovery()).text();
+    await vi.advanceTimersByTimeAsync(10_500);
+    const events = parse(await raw);
+    expect(events.map((e) => e.type)).toEqual(['start', 'error']);
+    expect(events[1].code).toBe('interrupted');
+    expect(never.mock.calls[0][0].signal?.aborted).toBe(true);
+    await h.settle();
+    expect(h.turn.usage.release).toHaveBeenCalledWith(RESERVATION, expect.any(String));
+    expect(h.turn.usage.settle).not.toHaveBeenCalled();
+  });
+
+  it('reserves nothing when the lock is lost while the turn is still being prepared', async () => {
+    vi.useFakeTimers();
+    const h = harness();
+    const inner = h.turn.assistant;
+    h.turn.assistant = (op, init) => (op === '/turn/renew' ? Promise.resolve(Response.json({ renewed: false })) : inner(op, init));
+    const plan = discoveryPlan({ language: 'pt', now: NOW }, h.discovery);
+    const slow: typeof plan = {
+      ...plan,
+      prepare: async (...args) => {
+        await new Promise((resolve) => setTimeout(resolve, 11_000));
+        return plan.prepare(...args);
+      },
+    };
+    const response = runAssistantTurn('Olá', slow, h.turn);
+    await vi.advanceTimersByTimeAsync(12_000);
+    expect((await response).status).toBe(503);
+    await h.settle();
+    expect(h.turn.usage.begin).not.toHaveBeenCalled();
+  });
+
+  it('does not take a renewal that went unanswered for a lost lock: the answer completes and is stored', async () => {
+    vi.useFakeTimers();
+    let answer: (call: TurnModelCall) => void = () => {};
+    const h = harness({ text: { callModel: vi.fn(() => new Promise<TurnModelCall>((resolve) => { answer = resolve; })) } });
+    const inner = h.turn.assistant;
+    h.turn.assistant = (op, init) => (op === '/turn/renew' ? Promise.reject(new Error('the object did not answer')) : inner(op, init));
+    const reader = (await h.runDiscovery()).body!.getReader();
+    const decoder = new TextDecoder();
+    let raw = '';
+    const reading = (async () => { for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) raw += decoder.decode(chunk.value); })();
+    await vi.advanceTimersByTimeAsync(25_000);
+    answer({ upstream: okAnswer(), stage: 'primary:journey', modelId: GLM });
+    await reading;
+    expect(parse(raw).map((e) => e.type)).toEqual(['start', 'delta', 'delta', 'delta', 'done']);
+    await h.settle();
+    expect((await h.conversation()).messages).toHaveLength(3);
   });
 
   it('records the credit hold in the same background chain that makes it — a browser leaving mid-reservation cannot lose it', async () => {
@@ -718,7 +776,8 @@ describe('runAssistantTurn — the browser always hears from the server, and not
     const events = await readEvents(await runAssistantTurn('Olá', failing, h.turn));
     await h.settle();
     expect(events.map((e) => e.type)).toEqual(['start', 'delta', 'delta', 'delta', 'error']);
-    expect(h.turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ tokensEstimated: true, outputTokens: Math.ceil('Olá, Ana!'.length / 4) }));
+    // At the provider's own counts (the read was over): 1200 in, 40 + 260 hidden reasoning out.
+    expect(h.turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ tokensEstimated: false, modelId: GLM, outputTokens: 300 }));
     expect(h.turn.usage.release).not.toHaveBeenCalled();
     expect((await h.conversation()).messages).toHaveLength(1);
   });
