@@ -93,7 +93,10 @@ import path from 'node:path';
 // moved to SpecialistNotice (±1), SpecialistReviews carries the reviews tab's read and insert (+2),
 // and registering and editing the professional facts go through specialist_register and
 // specialist_update (lib/specialistProfile.ts, +2).
-const BASELINE = 663;
+// 2026-10-24: 662 — the discovery profile's fallback no longer reads `business_followers`
+// (lib/discovery/client.ts, −1): following a specialist is accompanying the person, so the page
+// list it fetched had no reader left.
+const BASELINE = 662;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.
