@@ -75,9 +75,17 @@ export const HOME_RAIL_SECTIONS = Object.freeze([
  * over (its mode bar sits on the band's lower edge): 188 / 256. Keep HOME_FEED_LAYOUT.rail's -mt
  * in step with the `sm` height.
  */
-export function StoriesStripFrame({ children }: { children: React.ReactNode }) {
+export function StoriesStripFrame({ children, empty = false }: {
+  children: React.ReactNode;
+  /**
+   * No stories to show: on a phone the band keeps only the 48px the mode bar is pulled up over,
+   * so Home opens on the bar and the posts (the owner, 2026-10-24); from `sm` it keeps its height,
+   * which the side rail's negative margin is measured against.
+   */
+  empty?: boolean;
+}) {
   return (
-    <div className="relative w-full h-[188px] sm:h-[256px]">
+    <div className={cn('relative w-full', empty ? 'h-12 sm:h-[256px]' : 'h-[188px] sm:h-[256px]')}>
       {/* The band, painted as its own layer so it can reach further left than this component
           sits: <main> pads its content clear of the fixed left rail (md:pl-[296px]
           lg:pl-[392px], see Layout in App.tsx). It overflows leftwards only — in a

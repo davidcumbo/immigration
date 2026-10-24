@@ -6,6 +6,7 @@ import {
   UserPlus, Volume2, VolumeX, X,
 } from 'lucide-react';
 import { ReactionIcon } from '../ui/ReactionIcon';
+import { ApprovedStamp } from '../ui/ApprovedStamp';
 import { useAuth } from '../../lib/AuthContext';
 import { useAccompanyRelationship } from '../../hooks/useAccompanyRelationship';
 import { useToast } from '../../lib/ToastContext';
@@ -646,6 +647,7 @@ export function ShortCard({
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
     >
+      <ApprovedStamp active={short.viewer_liked} label={t('likeApproved') || 'APROVADO!'} />
       <ShortPlayer
         short={short}
         token={token}

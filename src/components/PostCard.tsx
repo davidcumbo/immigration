@@ -4,6 +4,7 @@ import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { createPortal } from 'react-dom';
 import { MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Globe, Languages, Clock, MoreHorizontal, Play, Repeat2, BookOpen } from 'lucide-react';
 import { ReactionIcon } from './ui/ReactionIcon';
+import { ApprovedStamp } from './ui/ApprovedStamp';
 import { Avatar } from './Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { motionSprings } from '../lib/motion';
@@ -148,7 +149,6 @@ const PostCardImpl: React.FC<{
   const [savesCount, setSavesCount] = useState(post.saves || 0);
   const [isExpanded, setIsExpanded] = useState(false);
   const [isTruncated, setIsTruncated] = useState(false);
-  const [flyingHearts, setFlyingHearts] = useState<{ id: number; x: number; y: number; delay: number; scale: number }[]>([]);
   const contentRef = useRef<HTMLDivElement>(null);
 
   const youtubeUrl = post.youtube_url || extractYouTubeUrl(post.content);
@@ -583,21 +583,6 @@ const PostCardImpl: React.FC<{
 
     const wasStamped = isStamped;
 
-    if (!wasStamped) {
-      // Add hearts
-      const newHearts = Array.from({ length: 6 }).map((_, i) => ({
-        id: Date.now() + i,
-        x: Math.random() * 60 - 30,
-        y: Math.random() * 40 - 20,
-        delay: i * 0.1,
-        scale: 0.5 + Math.random()
-      }));
-      setFlyingHearts(prev => [...prev, ...newHearts]);
-      setTimeout(() => {
-        setFlyingHearts(prev => prev.filter(h => !newHearts.find(nh => nh.id === h.id)));
-      }, 1500);
-    }
-
     setIsStamped(!wasStamped);
     setStampsCount(prev => (wasStamped ? Math.max(0, prev - 1) : prev + 1));
 
@@ -857,7 +842,8 @@ const PostCardImpl: React.FC<{
         )}
 
       {!watch && (
-      <div className="ui-card ui-card--flush aspect-[4/5] flex flex-col">
+      <div className="ui-card ui-card--flush aspect-[4/5] flex flex-col relative">
+      <ApprovedStamp active={isStamped} label={t('likeApproved') || 'APROVADO!'} />
       {/* The card's own heading block: the moderation notice and the post's title share
           one 14px inset (the card owns its padding once) instead of each guessing its own
           — the title used to sit flush against the card's top edge. */}

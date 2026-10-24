@@ -8,7 +8,7 @@
   justify-content: center;
 }
 .reaction-icon--like { animation: reaction-icon-like 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.reaction-icon--repost { animation: reaction-icon-repost 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.reaction-icon--repost { animation: reaction-icon-repost 0.5s cubic-bezier(0.25, 0.8, 0.25, 1) both; }
 .reaction-icon--save { animation: reaction-icon-save 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .reaction-icon-ring {
   position: absolute;
@@ -29,10 +29,11 @@
   0% { opacity: 0.7; transform: scale(0.4); }
   100% { opacity: 0; transform: scale(2.2); }
 }
+/* One fast, unbroken full turn, as Instagram's repost (the owner, 2026-10-24: "deve girar rápido",
+   "não pode colar ao girar"): rotation alone, one curve start to end, nothing that pauses it. */
 @keyframes reaction-icon-repost {
-  0% { transform: rotate(0deg) scale(1); }
-  50% { transform: rotate(120deg) scale(1.18); }
-  100% { transform: rotate(180deg) scale(1); }
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 @keyframes reaction-icon-save {
   0% { transform: translateY(-8px) scale(0.85); }

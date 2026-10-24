@@ -423,7 +423,7 @@ export function StoriesCoverflow() {
           HomeFeedShell, which draws this same gallery before Home has any data. Posting a story
           is normally the `+` in the feed's mode bar; the band's own composer button only
           appears inline in its empty state. */}
-      <StoriesStripFrame>
+      <StoriesStripFrame empty={ready && slides.length === 0 && blockAnswer !== undefined}>
         {!ready || (blockChecking && slides.length === 0 && !drawnOnce) ? (
           // Still on the way — including the block check for the stories held, when nothing
           // among them can be shown before it answers.
@@ -437,7 +437,7 @@ export function StoriesCoverflow() {
           // Stories expire two days after they are posted, so an empty strip is a
           // normal state rather than an error — it asks for the next one instead
           // of just reporting that there is nothing.
-          <div className="w-full h-full flex flex-col items-center justify-center gap-2 sm:gap-3">
+          <div className="w-full h-full hidden sm:flex flex-col items-center justify-center gap-2 sm:gap-3">
             <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-sm bg-white/10 border border-white/20 flex items-center justify-center text-white">
               <Camera size={24} />
             </div>

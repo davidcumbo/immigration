@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, ChevronUp, Eye, Heart, Loader2, MessageCircle, MoreHorizontal, Plus, Send, Trash2, Volume2, VolumeX, X } from 'lucide-react';
 import { ReactionIcon } from './ui/ReactionIcon';
+import { ApprovedStamp } from './ui/ApprovedStamp';
 import { STORY_VIDEO_FORMAT } from '../lib/storyVideoUpload';
 import { supabase } from '../lib/supabase';
 import { messageApi, describeSocialError } from '../lib/socialApi';
@@ -1116,6 +1117,7 @@ export function StoryLightbox({
                   {/* The FACE: what the cube rotates (see applyCube). Everything the slide
                       shows lives inside it, so photo, header and caption turn as one. */}
                   <div className="absolute inset-0 will-change-transform [backface-visibility:hidden]">
+                    <ApprovedStamp active={!!reacted[s.id]} label={t('likeApproved') || 'APROVADO!'} />
                     {slideIsText ? (
                       <StoryText text={s.description} backgroundId={s.background_id} />
                     ) : slideIsPoll && slidePollId ? (
