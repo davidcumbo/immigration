@@ -26,6 +26,8 @@
  * Nothing here can loop: automatic reloads are budgeted per session (see `mayAutoReload`).
  */
 
+import { hasAnyActiveAiRequest } from './aiRequestCoordinator';
+
 const ENTRY_PATTERN = /assets\/main-[A-Za-z0-9_-]+\.js/;
 
 /** The entry script named in a document's HTML — the identity of a deployment. */
@@ -198,9 +200,13 @@ export function watchForNewerVersion(): () => void {
  * the navigation that just happened is completed as a full page load — the address is
  * already the new one, so the person lands where they were going, on the new version,
  * instead of on a route whose chunk no longer exists.
+ *
+ * Never while an AI answer is on its way (aiRequestCoordinator): a reload would lose it, and
+ * the navigation after it settles upgrades just the same.
  */
 export function completeNavigationOnNewVersion(): boolean {
   if (!staleKnown) return false;
+  if (hasAnyActiveAiRequest()) return false;
   if (!mayAutoReload()) return false;
   page.reload();
   return true;

@@ -26,6 +26,7 @@ import {
   watchForNewerVersion,
 } from './deployFreshness';
 import { ErrorBoundary } from '../components/ErrorBoundary';
+import { startAiRequest } from './aiRequestCoordinator';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -168,6 +169,24 @@ describe('prevention', () => {
     await vi.waitFor(() => expect(newerVersionKnown()).toBe(true));
     // Noticing alone must not reload: the person may be in the middle of writing.
     expect(reload).not.toHaveBeenCalled();
+    expect(completeNavigationOnNewVersion()).toBe(true);
+    expect(reload).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it('never reloads under an AI answer still on its way: the navigation after it settles upgrades', async () => {
+    deployed(NEW);
+    const stop = watchForNewerVersion();
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.waitFor(() => expect(newerVersionKnown()).toBe(true));
+    let answer!: () => void;
+    const turn = startAiRequest('test-deploy-' + crypto.randomUUID(), () => new Promise<void>((resolve) => { answer = resolve; }));
+
+    expect(completeNavigationOnNewVersion()).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+
+    answer();
+    await turn.promise;
     expect(completeNavigationOnNewVersion()).toBe(true);
     expect(reload).toHaveBeenCalledTimes(1);
     stop();

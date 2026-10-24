@@ -1,4 +1,5 @@
 import { freshAccessToken } from './freshAccessToken';
+import { fetchWithin } from './timeoutSignal';
 
 /**
  * Browser client for the Intelligent Immigration Dashboard (the Relocação tab of the Painel de
@@ -156,6 +157,9 @@ export interface RelocationDashboardPayload {
 }
 
 const UNAVAILABLE = 'O painel está temporariamente indisponível. Tenta novamente em instantes.';
+/** A read of the panel, or a tool call, never hangs the page: past this it is unavailable for now. */
+const REQUEST_TIMEOUT_MS = 15_000;
+const unavailable = () => new Error(UNAVAILABLE);
 
 /** The device's IANA zone, or undefined when the runtime cannot say (the server then reads times in the specialist's own). */
 function deviceTimeZone(): string | undefined {
@@ -179,7 +183,7 @@ function isDashboardTask(value: unknown): value is DashboardTask {
 }
 
 export async function fetchRelocationDashboard(userId?: string): Promise<RelocationDashboardPayload> {
-  const response = await fetch('/api/relocation/dashboard', { headers: await authHeaders(userId, false), cache: 'no-store' });
+  const response = await fetchWithin('/api/relocation/dashboard', { headers: await authHeaders(userId, false), cache: 'no-store' }, REQUEST_TIMEOUT_MS, unavailable);
   const body = await response.json().catch(() => ({})) as {
     status?: string; dashboard?: RelocationDashboard; entitlements?: Entitlements | null; employer_invitations?: EmployerInvitation[]; tasks_all?: unknown; error?: string;
   };
@@ -195,11 +199,11 @@ export async function fetchRelocationDashboard(userId?: string): Promise<Relocat
 
 /** Accepts an organization's invitation to follow the member's progress, or ends the sharing. The member's call, every time. */
 export async function respondEmployerInvitation(caseId: string, accept: boolean, userId?: string): Promise<void> {
-  const response = await fetch('/api/relocation/employer-invitation', {
+  const response = await fetchWithin('/api/relocation/employer-invitation', {
     method: 'POST',
     headers: await authHeaders(userId, true),
     body: JSON.stringify({ case_id: caseId, accept }),
-  });
+  }, REQUEST_TIMEOUT_MS, unavailable);
   if (response.status === 401) throw new Error('Sessão inválida ou expirada. Inicia sessão novamente.');
   const body = await response.json().catch(() => ({})) as { status?: string; error?: string };
   if (!response.ok || body.status !== 'ok') throw new Error(typeof body.error === 'string' && body.error ? body.error : UNAVAILABLE);
@@ -270,12 +274,12 @@ export interface ToolProposal {
 
 /** One tool call as the member. A consequential tool answers `confirmation_required` first; call again with its token after the member confirmed. */
 export async function runPanfiloTool(input: { tool: string; args?: Record<string, unknown>; confirmToken?: string; language: string }, userId?: string): Promise<ToolOutcome> {
-  const response = await fetch('/api/ai/tools/run', {
+  const response = await fetchWithin('/api/ai/tools/run', {
     method: 'POST',
     headers: await authHeaders(userId, true),
     // The device's zone: a booking is read, and shown to the specialist, in it too.
     body: JSON.stringify({ tool: input.tool, args: input.args ?? {}, ...(input.confirmToken ? { confirmToken: input.confirmToken } : {}), language: input.language, timeZone: deviceTimeZone() }),
-  });
+  }, REQUEST_TIMEOUT_MS, unavailable);
   if (response.status === 401) throw new Error('Sessão inválida ou expirada. Inicia sessão novamente.');
   if (response.status === 404 && !response.headers.get('Content-Type')?.includes('json')) throw new Error(UNAVAILABLE);
   const body = await response.json().catch(() => null) as ToolOutcome | { error?: string } | null;

@@ -70,7 +70,7 @@ import { UiSectionLabel, UiCard, UiField, UiRow, UiSegmented, UiTabStrip } from 
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
-import { generateAI, streamChat, ChatMessage, AiLimitError, getAiLanguageName } from '../lib/aiClient';
+import { generateAI, streamChat, getAiLanguageName } from '../lib/aiClient';
 import {
   buildDiscoveryFastSystemPrompt,
   getDiscoveryOpening as discoveryOpeningFor,
@@ -81,21 +81,12 @@ import { displayAssistantText, formatPromptToday } from '../lib/panfiloText';
 import { EMPTY_PANFILO_CONVERSATION, isPanfiloClosedFor, readPanfiloConversation, usePanfiloAds } from '../lib/panfiloAds';
 import { CompactAdCard } from '../components/ads/CompactAdCard';
 import { buildDocumentReviewPrompt } from '../lib/panfiloDocumentReview';
-import {
-  AssistantUnavailableError,
-  deleteAssistantConversation,
-  getJourneyConversation,
-  reviewJourneyDocument,
-  streamAssistantTurn,
-} from '../lib/aiAssistantClient';
-import {
-  cancelAiRequest,
-  getActiveAiRequest,
-  hasActiveAiRequest,
-  startAiRequest,
-} from '../lib/aiRequestCoordinator';
+import { AssistantError, isAssistantOff, reviewJourneyDocument } from '../lib/aiAssistantClient';
+import { CONVERSATION_LOAD_FAILURE, assistantErrorText } from '../lib/assistantTurnRetry';
+import { useAssistantTurn, type ChatBubble } from '../hooks/useAssistantTurn';
 import { getMyUsageStatus, type AiUsageStatus } from '../lib/aiUsageClient';
 import { AiUsageBanner, AiLimitInlineNotice } from '../components/ai/AiUsageBanner';
+import { AssistantTurnNotice } from '../components/ai/AssistantTurnNotice';
 import { AiUsagePill } from '../components/ai/AiUsagePill';
 import { uploadToR2, getSignedUrl, deleteFromR2 } from '../lib/storage';
 import { AI_INLINE_FILE_ERROR_KEYS, prepareAiInlineFile } from '../lib/aiInlineFile';
@@ -378,19 +369,12 @@ export function MyJourneyPage() {
 
   // Panfilo.ai "discovery" chat — inline card for users who chose "I don't have an idea yet"
   // on the Home tab. Guides them one question at a time instead of a form.
-  const [discoveryMessages, setDiscoveryMessages] = useState<ChatMessage[]>([]);
+  const [discoveryMessages, setDiscoveryMessages] = useState<ChatBubble[]>([]);
   const [discoveryInput, setDiscoveryInput] = useState('');
-  const [isDiscoverySending, setIsDiscoverySending] = useState(false);
-  const [discoveryAwaitingFirstToken, setDiscoveryAwaitingFirstToken] = useState(false);
-  // True when every automatic retry failed — shows a persistent "Tentar novamente"
-  // affordance instead of leaving the last user message with no reply.
-  const [discoveryNeedsRetry, setDiscoveryNeedsRetry] = useState(false);
   // AI usage snapshot (plan session/week allowance + credit balance) shown in the chat header —
   // refreshed whenever the chat opens and after every exchange, since each message the
-  // assistant sends spends usage. limitError is set when consume_ai_usage actually refused a
-  // call, driving the Claude-Code-style in-chat banner.
+  // assistant sends spends usage.
   const [discoveryAiUsage, setDiscoveryAiUsage] = useState<AiUsageStatus | null>(null);
-  const [discoveryLimitError, setDiscoveryLimitError] = useState<AiLimitError | null>(null);
   // Cycles the loading label ("A pensar...", "A analisar...", etc.) while waiting for the
   // first token, the same way Claude Code's own spinner rotates verbs during long work.
   const [discoveryLoadingVerbIndex, setDiscoveryLoadingVerbIndex] = useState(0);
@@ -446,30 +430,54 @@ export function MyJourneyPage() {
     discoveryMessagesRef.current = node;
     if (node) node.scrollTop = node.scrollHeight;
   }, []);
-  const discoveryRequestKey = 'journey-discovery:' + (user?.id ?? 'current-user');
-  const discoverySendLockRef = useRef(false);
+  // The chat's turns: the question on screen at once, the answer as it streams, the automatic
+  // retries, and the red row with what stopped it (src/hooks/useAssistantTurn.ts). It outlives
+  // the page: leaving and coming back finds the question, its answer, or its row.
+  const discoveryTurn = useAssistantTurn({
+    requestKey: 'journey-discovery:' + (user?.id ?? 'current-user'),
+    kind: 'discovery',
+    language,
+    setMessages: setDiscoveryMessages,
+    onUsage: setDiscoveryAiUsage,
+    proposals: assistantProposals,
+    legacy: (pending, io) => streamChat(pending.conversation, io.onToken, {
+      signal: io.signal,
+      system: discoveryFastSystemPrompt(pending.conversation),
+      maxTokens: 1536,
+      reasoningEffort: 'low',
+      onUsage: setDiscoveryAiUsage,
+    }),
+    // Stored once the path is known: under v2 the server stores the exchange itself.
+    onLegacy: (pending) => persistDiscoveryMessage('user', pending.question.content),
+    afterAnswer: (_messages, answer) => applyDiscoveryAnswer(answer),
+  });
+  const isDiscoverySending = discoveryTurn.sending;
+  const discoveryAwaitingFirstToken = discoveryTurn.awaitingFirstToken;
   // Which backend this account's discovery chat uses — decided by the server (flag
   // AI_ASSISTANT_V2): 'v2' keeps the prompt, the history (EU Durable Object) and the token
   // metering on the server; 'legacy' is the /api/chat path with history in Postgres.
   // 'unknown' until the server answers either way.
-  const discoveryEngineRef = useRef<'unknown' | 'v2' | 'legacy'>('unknown');
-  const discoveryConversationIdRef = useRef<string | null>(null);
-
-  // The v2 conversation when v2 is on for this account (its first read imports the
-  // Postgres copy), or null to keep showing that copy.
-  const loadDiscoveryFromAssistant = async (): Promise<ChatMessage[] | null> => {
-    try {
-      const result = await getJourneyConversation('discovery');
-      if (!result.available) {
-        discoveryEngineRef.current = 'legacy';
-        return null;
-      }
-      discoveryEngineRef.current = 'v2';
-      discoveryConversationIdRef.current = result.conversation?.id ?? null;
-      return (result.conversation?.messages ?? []).map((m) => ({ id: m.id, role: m.role, content: m.content }));
-    } catch (error) {
-      console.warn('Panfilo.ai v2 unavailable, showing the stored chat:', error);
-      return null;
+  const discoveryEngineRef = discoveryTurn.engineRef;
+  // The conversation as stored before v2 (journey_discovery_messages): on screen only on the legacy path.
+  const storedDiscoveryRowsRef = useRef<ChatBubble[]>([]);
+  const showStoredDiscoveryRows = (rows: Array<{ role: string; content: string }> | null) => {
+    storedDiscoveryRowsRef.current = (rows ?? [])
+      .filter((row): row is { role: 'user' | 'assistant'; content: string } => row.role === 'user' || row.role === 'assistant')
+      .map((row) => ({ id: crypto.randomUUID(), role: row.role, content: row.content }));
+    if (discoveryEngineRef.current === 'legacy' && storedDiscoveryRowsRef.current.length > 0) {
+      setDiscoveryMessages(discoveryTurn.keepPending(storedDiscoveryRowsRef.current));
+    }
+  };
+  // Read apart from the page's data, so a slow assistant never holds the page. When it cannot be
+  // read the chat says so, with a button to read it again, and sends nothing meanwhile.
+  const loadDiscoveryConversation = async () => {
+    const loaded = await discoveryTurn.load();
+    if (!loaded) return;
+    if ('messages' in loaded) {
+      // An account with no conversation yet keeps what is on screen (an opening it just started).
+      if (loaded.messages.length > 0) setDiscoveryMessages(loaded.messages);
+    } else if (storedDiscoveryRowsRef.current.length > 0) {
+      setDiscoveryMessages(discoveryTurn.keepPending(storedDiscoveryRowsRef.current));
     }
   };
 
@@ -484,38 +492,6 @@ export function MyJourneyPage() {
     const el = discoveryMessagesRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [discoveryMessages, discoveryAwaitingFirstToken, isDiscoveryChatOpen]);
-
-  // Rejoin a response that was started before the user navigated away. The
-  // model call and its database write live outside the route component.
-  useEffect(() => {
-    const activeRequest = getActiveAiRequest<ChatMessage[]>(discoveryRequestKey);
-    if (!activeRequest) return;
-
-    let mounted = true;
-    discoverySendLockRef.current = true;
-    setIsDiscoverySending(true);
-    setDiscoveryAwaitingFirstToken(true);
-
-    activeRequest
-      .then((finalMessages) => {
-        if (mounted) setDiscoveryMessages(finalMessages);
-      })
-      .catch((error) => {
-        if (mounted && error?.name !== 'AbortError') {
-          console.error('Background discovery response failed:', error);
-        }
-      })
-      .finally(() => {
-        if (!mounted) return;
-        discoverySendLockRef.current = false;
-        setIsDiscoverySending(false);
-        setDiscoveryAwaitingFirstToken(false);
-      });
-
-    return () => {
-      mounted = false;
-    };
-  }, [discoveryRequestKey]);
 
   // Which of this user's messages are starred, across BOTH Panfilo.ai chats
   // (this discovery chat and the interview-prep one) — same table, message
@@ -889,13 +865,13 @@ export function MyJourneyPage() {
     closed: isPanfiloClosedFor(profile),
     destination: profile?.destination_country ?? null,
   });
-  const discoveryAd = !isDiscoverySending && !discoveryAwaitingFirstToken && !discoveryNeedsRetry
+  const discoveryAd = !isDiscoverySending && !discoveryAwaitingFirstToken && !discoveryTurn.failure
     ? discoveryAds.card
     : undefined;
 
   // The prompt itself lives in src/lib/panfiloDiscovery.ts, shared with the Worker's v2 path.
   // This fallback cannot look the platform up (only the server does), so it knows the sections.
-  const discoveryFastSystemPrompt = (conversation: ChatMessage[]) =>
+  const discoveryFastSystemPrompt = (conversation: ChatBubble[]) =>
     buildDiscoveryFastSystemPrompt({
       language,
       conversation,
@@ -907,7 +883,7 @@ export function MyJourneyPage() {
   // Appends one message row to journey_discovery_messages — a durable, queryable record
   // of the conversation, one row per finished message (never per streamed token). Only on
   // the legacy path: under v2 the server stores the exchange itself, and until the server
-  // has said which path applies nothing is written (see streamDiscoveryReply).
+  // has said which path applies nothing is written (see discoveryTurn's onLegacy).
   const persistDiscoveryMessage = async (role: 'user' | 'assistant', content: string) => {
     if (!user?.id || discoveryEngineRef.current !== 'legacy') return;
     const { error } = await supabase.from('journey_discovery_messages').insert({ user_id: user.id, role, content });
@@ -920,285 +896,91 @@ export function MyJourneyPage() {
     setIsDiscoveryChatOpen(true);
     setFieldRequestDrafts({});
     setFieldGatesPassed({});
-    setDiscoveryNeedsRetry(false);
     persistDiscoveryMessage('assistant', opening);
   };
 
-  // `overrideText` is used when the user submits an inline profile field rather than
-  // typing into the message box, so the conversation continues from that answer.
-  // Streams a reply for the given conversation state. Retries transient failures (network
-  // hiccups, empty response, rate limits) automatically up to 3 attempts total before
-  // giving up — the user's message must never just sit there with no reply and no
-  // recourse. On final failure, leaves discoveryNeedsRetry true so a persistent inline
-  // "Tentar novamente" button (not a toast that vanishes) lets them retry the same request.
-  const streamDiscoveryReply = async (
-    conversation: ChatMessage[],
-    beforeAssistantPersistence: Promise<void> = Promise.resolve(),
-  ) => {
-    if (discoverySendLockRef.current || hasActiveAiRequest(discoveryRequestKey)) {
-      return getActiveAiRequest<ChatMessage[]>(discoveryRequestKey);
+  // What a final answer asks of the page (it runs once, after the answer is on screen): the
+  // answer itself stored on the legacy path, the profile fields Panfilo confirmed from the
+  // member's own words, the documents it decided they need, and the final plan.
+  const applyDiscoveryAnswer = async (answer: string) => {
+    await persistDiscoveryMessage('assistant', answer);
+
+    // Values Panfilo confirmed from the user's own free-text reply — persist straight
+    // to the profile, exactly like handleSubmitDiscoveryField(s) does for the inline
+    // widget, but without requiring the user to interact with anything.
+    const { sets } = extractFieldSets(answer);
+    if (sets.length > 0) {
+      const update = Object.fromEntries(
+        sets
+          .map(({ field, value }) => [field, parseDiscoveryFieldValue(field, value)])
+          .filter(([, value]) => value !== undefined)
+      ) as Partial<JourneyProfile>;
+      if (Object.keys(update).length > 0) await handleUpdateProfile(update);
     }
 
-    discoverySendLockRef.current = true;
-    setIsDiscoverySending(true);
-    setDiscoveryAwaitingFirstToken(true);
-    setDiscoveryNeedsRetry(false);
-    setDiscoveryLimitError(null);
-
-    // Only the legacy path builds the prompt in the browser; under v2 the server does.
-    let legacyPrompt: string | null = null;
-    const legacySystemPrompt = () => {
-      if (legacyPrompt === null) legacyPrompt = discoveryFastSystemPrompt(conversation);
-      return legacyPrompt;
-    };
-    // v2 needs only the new question; the server reads the rest of the conversation itself.
-    let lastUserIndex = -1;
-    for (let index = conversation.length - 1; index >= 0; index -= 1) {
-      if (conversation[index].role === 'user') { lastUserIndex = index; break; }
+    const { docs } = extractDocumentRequest(answer);
+    if (docs && user) {
+      const existingTitles = new Set(documents.map((document) => document.title.trim().toLowerCase()));
+      const newDocs = docs
+        .filter((document) => !existingTitles.has(document.title.toLowerCase()))
+        .map((document) => ({
+          user_id: user.id,
+          title: document.title,
+          description: document.description,
+          level: document.level,
+          is_completed: false,
+          status: 'pending',
+        }));
+      if (newDocs.length > 0) {
+        const { data, error } = await supabase.from('journey_documents').insert(newDocs).select();
+        if (error) {
+          console.error('Error creating requested documents:', error);
+        } else if (data) {
+          setDocuments((previous) => [...previous, ...data.map(toJourneyDocument)]);
+          invalidateJourneyCache(user.id);
+          addToast((t('documentsAddedToTab') || 'Documentos adicionados') + ' (' + data.length + ')', 'success');
+        }
+      }
     }
-    // Legacy sends store the question before streaming; while the path is undecided it is
-    // stored only if the server turns out not to have v2 for this account.
-    let questionStored = discoveryEngineRef.current === 'legacy';
 
-    // GLM-4.7-Flash (forced to reasoning_effort "low" server-side) can occasionally spend
-    // its whole token budget on hidden reasoning and complete the stream with zero visible
-    // content — confirmed live in production (see the moderacao classifier, which hit the
-    // identical failure mode). It's not a network error: the request succeeds, it's just
-    // empty. Nothing is persisted before this point, so a silent same-conversation retry is
-    // safe. Genuine errors (auth, rate limit, abort, network) still propagate immediately —
-    // only "completed with nothing to show" retries automatically.
-    const MAX_EMPTY_STREAM_ATTEMPTS = 3;
-
-    const request = startAiRequest<ChatMessage[]>(discoveryRequestKey, async (signal) => {
-      for (let attempt = 1; ; attempt++) {
-        let assistantContent = '';
-        let started = false;
-        // Replaced by the server's id under v2 (before the first token is painted), so a
-        // starred answer keeps its star after a reload.
-        let assistantMessageId: string = crypto.randomUUID();
-        let storedUserMessageId: string | null = null;
-        let renderFrame: number | null = null;
-
-        const paintAssistantMessage = () => {
-          renderFrame = null;
-          const assistantMessage: ChatMessage = {
-            id: assistantMessageId,
-            role: 'assistant',
-            content: assistantContent,
-          };
-          setDiscoveryMessages((previous) => {
-            const existingIndex = previous.findIndex((message) => message.id === assistantMessageId);
-            if (existingIndex === -1) return [...conversation, assistantMessage];
-            const copy = [...previous];
-            copy[existingIndex] = assistantMessage;
-            return copy;
+    const { plan } = extractFinalPlan(answer);
+    if (plan) {
+      setDiscoveryPlan(plan);
+      if (user?.id) {
+        const { error } = await supabase
+          .from('journey_ai_outputs')
+          .upsert({
+            user_id: user.id,
+            discovery_plan: plan,
+            updated_at: new Date().toISOString(),
           });
-        };
-
-        const onToken = (token: string) => {
-          assistantContent += token;
-          if (!started) {
-            started = true;
-            setDiscoveryAwaitingFirstToken(false);
-            paintAssistantMessage();
-          } else if (renderFrame === null) {
-            renderFrame = window.requestAnimationFrame(paintAssistantMessage);
-          }
-        };
-
-        try {
-          let answeredByAssistant = false;
-          if (discoveryEngineRef.current !== 'legacy' && lastUserIndex !== -1) {
-            try {
-              const turn = await streamAssistantTurn({
-                assistant: 'discovery',
-                message: conversation[lastUserIndex].content,
-                language,
-                signal,
-                onToken,
-                onStart: (ids) => {
-                  assistantMessageId = ids.assistantMessageId;
-                  discoveryConversationIdRef.current = ids.conversationId;
-                },
-                onUsage: setDiscoveryAiUsage,
-                onProposals: assistantProposals.add,
-              });
-              discoveryEngineRef.current = 'v2';
-              storedUserMessageId = turn.userMessageId;
-              answeredByAssistant = true;
-              // Show (and act on) exactly what the server stored — it may have cut an answer that
-              // ran out of room back to its last complete sentence, or cleaned internal context.
-              if (turn.text && turn.text !== assistantContent) {
-                assistantContent = turn.text;
-                if (!started) {
-                  started = true;
-                  setDiscoveryAwaitingFirstToken(false);
-                }
-              }
-            } catch (error) {
-              if (!(error instanceof AssistantUnavailableError)) throw error;
-              // v2 is off for this account: this chat stays on the legacy path from now on.
-              discoveryEngineRef.current = 'legacy';
-              if (!questionStored) {
-                questionStored = true;
-                await persistDiscoveryMessage('user', conversation[lastUserIndex].content);
-              }
-            }
-          }
-          if (!answeredByAssistant) {
-            await streamChat(conversation, onToken, {
-              signal,
-              system: legacySystemPrompt(),
-              maxTokens: 1536,
-              reasoningEffort: 'low',
-              onUsage: setDiscoveryAiUsage,
-            });
-          }
-
-          if (!started) {
-            if (attempt < MAX_EMPTY_STREAM_ATTEMPTS) continue;
-            throw new Error('Sem resposta valida do assistente.');
-          }
-        } catch (error) {
-          if (renderFrame !== null) window.cancelAnimationFrame(renderFrame);
-          await beforeAssistantPersistence;
-          throw error;
-        }
-        if (renderFrame !== null) window.cancelAnimationFrame(renderFrame);
-        paintAssistantMessage();
-
-        await beforeAssistantPersistence;
-        await persistDiscoveryMessage('assistant', assistantContent);
-
-        // Values Panfilo confirmed from the user's own free-text reply — persist straight
-        // to the profile, exactly like handleSubmitDiscoveryField(s) does for the inline
-        // widget, but without requiring the user to interact with anything.
-        const { sets } = extractFieldSets(assistantContent);
-        if (sets.length > 0) {
-          const update = Object.fromEntries(
-            sets
-              .map(({ field, value }) => [field, parseDiscoveryFieldValue(field, value)])
-              .filter(([, value]) => value !== undefined)
-          ) as Partial<JourneyProfile>;
-          if (Object.keys(update).length > 0) await handleUpdateProfile(update);
-        }
-
-        const { docs } = extractDocumentRequest(assistantContent);
-        if (docs && user) {
-          const existingTitles = new Set(documents.map((document) => document.title.trim().toLowerCase()));
-          const newDocs = docs
-            .filter((document) => !existingTitles.has(document.title.toLowerCase()))
-            .map((document) => ({
-              user_id: user.id,
-              title: document.title,
-              description: document.description,
-              level: document.level,
-              is_completed: false,
-              status: 'pending',
-            }));
-          if (newDocs.length > 0) {
-            const { data, error } = await supabase.from('journey_documents').insert(newDocs).select();
-            if (error) {
-              console.error('Error creating requested documents:', error);
-            } else if (data) {
-              setDocuments((previous) => [...previous, ...data.map(toJourneyDocument)]);
-              invalidateJourneyCache(user.id);
-              addToast((t('documentsAddedToTab') || 'Documentos adicionados') + ' (' + data.length + ')', 'success');
-            }
-          }
-        }
-
-        const { plan } = extractFinalPlan(assistantContent);
-        if (plan) {
-          setDiscoveryPlan(plan);
-          if (user?.id) {
-            const { error } = await supabase
-              .from('journey_ai_outputs')
-              .upsert({
-                user_id: user.id,
-                discovery_plan: plan,
-                updated_at: new Date().toISOString(),
-              });
-            if (error) console.error('Error saving discovery plan:', error);
-          }
-        }
-
-        return [
-          ...conversation.map((message, index) =>
-            index === lastUserIndex && storedUserMessageId ? { ...message, id: storedUserMessageId } : message,
-          ),
-          { id: assistantMessageId, role: 'assistant' as const, content: assistantContent },
-        ];
+        if (error) console.error('Error saving discovery plan:', error);
       }
-    });
-
-    try {
-      const finalMessages = await request.promise;
-      setDiscoveryMessages(finalMessages);
-      return finalMessages;
-    } catch (err: any) {
-      if (err?.name === 'AbortError') return null;
-      if (err instanceof AiLimitError) {
-        setDiscoveryLimitError(err);
-        return null;
-      }
-      console.error('Discovery chat failed:', err);
-      setDiscoveryNeedsRetry(true);
-      addToast(err?.message || t('discoveryReplyFailed'), 'error');
-      return null;
-    } finally {
-      discoverySendLockRef.current = false;
-      setIsDiscoverySending(false);
-      setDiscoveryAwaitingFirstToken(false);
     }
   };
-  const handleSendDiscoveryMessage = async (overrideText?: string) => {
+  // `overrideText` is used when the user submits an inline profile field rather than
+  // typing into the message box, so the conversation continues from that answer.
+  const handleSendDiscoveryMessage = (overrideText?: string) => {
     const text = (overrideText ?? discoveryInput).trim();
-    if (
-      !text
-      || isDiscoverySending
-      || discoverySendLockRef.current
-      || hasActiveAiRequest(discoveryRequestKey)
-    ) return;
+    if (!text) return;
+    const question: ChatBubble = { id: crypto.randomUUID(), role: 'user', content: text };
+    // Refused while an answer is on its way or the conversation is not read: the text stays typed.
+    if (!discoveryTurn.send({ question, conversation: [...discoveryMessages, question] })) return;
 
     assistantProposals.clearNotice();
     if (overrideText === undefined) setDiscoveryInput('');
-    const updated: ChatMessage[] = [
-      ...discoveryMessages,
-      { id: crypto.randomUUID(), role: 'user', content: text },
-    ];
-    setDiscoveryMessages(updated);
-    const userPersistence = persistDiscoveryMessage('user', text);
-    await streamDiscoveryReply(updated, userPersistence);
-  };
-  // The last user message never got a reply after every automatic retry — try again
-  // against the same conversation, without adding a duplicate user bubble.
-  const handleRetryDiscoveryReply = async () => {
-    if (
-      isDiscoverySending
-      || discoverySendLockRef.current
-      || hasActiveAiRequest(discoveryRequestKey)
-    ) return;
-    await streamDiscoveryReply(discoveryMessages);
+    void persistDiscoveryMessage('user', text);
   };
   const handleResetDiscoveryChat = async () => {
-    cancelAiRequest(discoveryRequestKey);
+    // Under v2 the next turn starts a new conversation (with this same opening) on the server,
+    // once the old one is deleted.
+    void discoveryTurn.resetConversation();
     assistantProposals.clear();
-    discoverySendLockRef.current = false;
-    setIsDiscoverySending(false);
-    setDiscoveryAwaitingFirstToken(false);
     setFieldRequestDrafts({});
     setFieldGatesPassed({});
-    setDiscoveryNeedsRetry(false);
-    const clearedMessageIds = discoveryMessages.map((m) => m.id).filter((id): id is string => !!id);
+    const clearedMessageIds = discoveryMessages.map((m) => m.id);
     const opening = getDiscoveryOpening();
     setDiscoveryMessages([{ id: crypto.randomUUID(), role: 'assistant', content: opening }]);
-    // Under v2 the next turn starts a new conversation (with this same opening) on the server.
-    const v2ConversationId = discoveryConversationIdRef.current;
-    discoveryConversationIdRef.current = null;
-    if (v2ConversationId) {
-      deleteAssistantConversation(v2ConversationId).catch((error) => console.error('Error clearing discovery chat (v2):', error));
-    }
     if (user?.id) {
       const { error } = await supabase.from('journey_discovery_messages').delete().eq('user_id', user.id);
       if (error) console.error('Error clearing discovery chat:', error);
@@ -1372,9 +1154,7 @@ export function MyJourneyPage() {
       ]);
       const failed = results.find(r => r.error);
       if (failed?.error) throw failed.error;
-      const v2ConversationId = discoveryConversationIdRef.current;
-      discoveryConversationIdRef.current = null;
-      if (v2ConversationId) await deleteAssistantConversation(v2ConversationId);
+      await discoveryTurn.resetConversation();
 
       // Mirror the wipe locally so the UI doesn't show stale data until the next fetch.
       setProfile(prev => (prev ? { ...prev, ...blankProfile } as JourneyProfile : prev));
@@ -1587,6 +1367,11 @@ export function MyJourneyPage() {
       return;
     }
 
+    // The conversation is read apart, never inside the page's Promise.all: a slow assistant must not
+    // hold the whole page. A silent refresh (an applied proposal) leaves the conversation on screen
+    // alone — the member can confirm a card while the answer that proposed it is still being written.
+    if (!options.silent) void loadDiscoveryConversation();
+
     try {
       // Check cache — in-memory hot layer first, then the persistent layer that
       // survives closing the window (the reason revisits no longer refetch).
@@ -1606,7 +1391,7 @@ export function MyJourneyPage() {
         setIncome(cached.income);
         // Private AI content is never trusted from persistent browser storage.
         // Refresh only these small sources while the rest of the cached page paints.
-        const [cachedAiOutputs, cachedDiscoveryMessages, assistantMessages] = await Promise.all([
+        const [cachedAiOutputs, cachedDiscoveryMessages] = await Promise.all([
           supabase
             .from('journey_ai_outputs')
             .select('situation_analysis, interview_prep_content, discovery_plan')
@@ -1617,19 +1402,14 @@ export function MyJourneyPage() {
             .select('role, content')
             .eq('user_id', targetUid)
             .order('created_at', { ascending: true }),
-          loadDiscoveryFromAssistant(),
         ]);
         if (cachedAiOutputs.error) console.error('Error refreshing cached AI outputs:', cachedAiOutputs.error);
         if (cachedDiscoveryMessages.error) console.error('Error refreshing cached AI chat:', cachedDiscoveryMessages.error);
         setSituationAnalysis(cachedAiOutputs.data?.situation_analysis || null);
         setInterviewContent(cachedAiOutputs.data?.interview_prep_content || null);
         setDiscoveryPlan(cachedAiOutputs.data?.discovery_plan || null);
-        setDiscoveryMessages(
-          assistantMessages ?? (cachedDiscoveryMessages.data || []).map((message) => ({
-            ...message,
-            id: crypto.randomUUID(),
-          })) as ChatMessage[],
-        );        aiOutputsLoadedRef.current = true;
+        showStoredDiscoveryRows(cachedDiscoveryMessages.data);
+        aiOutputsLoadedRef.current = true;
         if (!memoryHit) {
           // Re-warm the hot layer so subsequent tab switches skip even the JSON parse.
           JOURNEY_CACHE.data = cached;
@@ -1656,8 +1436,7 @@ export function MyJourneyPage() {
         arrivalRes,
         aiOutputsRes,
         aiInstructionsRes,
-        discoveryMessagesRes,
-        assistantMessages
+        discoveryMessagesRes
       ] = await Promise.all([
         supabase.from('journey_profiles').select('*').eq('id', targetUid).single(),
         supabase.from('journey_documents').select('*').eq('user_id', targetUid).order('created_at', { ascending: true }),
@@ -1670,8 +1449,7 @@ export function MyJourneyPage() {
         supabase.from('journey_arrival_checklist').select('*').eq('user_id', targetUid),
         supabase.from('journey_ai_outputs').select('situation_analysis, interview_prep_content, discovery_plan').eq('user_id', targetUid).maybeSingle(),
         supabase.from('journey_ai_instructions').select('*').eq('is_active', true),
-        supabase.from('journey_discovery_messages').select('role, content').eq('user_id', targetUid).order('created_at', { ascending: true }),
-        loadDiscoveryFromAssistant()
+        supabase.from('journey_discovery_messages').select('role, content').eq('user_id', targetUid).order('created_at', { ascending: true })
       ]);
 
       setAiInstructions(aiInstructionsRes.data || []);
@@ -1681,17 +1459,8 @@ export function MyJourneyPage() {
       if (aiOutputsRes.data?.situation_analysis) setSituationAnalysis(aiOutputsRes.data.situation_analysis);
       if (aiOutputsRes.data?.interview_prep_content) setInterviewContent(aiOutputsRes.data.interview_prep_content);
       if (aiOutputsRes.data?.discovery_plan) setDiscoveryPlan(aiOutputsRes.data.discovery_plan);
-      // A silent refresh (an applied proposal) leaves the conversation on screen alone: the member can
-      // confirm a card while the answer that proposed it is still being written.
-      if (options.silent) {
-        // nothing: the messages shown are newer than the stored ones
-      } else if (assistantMessages) {
-        setDiscoveryMessages(assistantMessages);
-      } else if (discoveryMessagesRes.data && discoveryMessagesRes.data.length > 0) {
-        // journey_discovery_messages rows predate starring and never had an id
-        // field at all — every row backfills one on load.
-        setDiscoveryMessages((discoveryMessagesRes.data as ChatMessage[]).map((m) => ({ ...m, id: m.id || crypto.randomUUID() })));
-      }
+      // A silent refresh leaves the conversation on screen alone (see the top of fetchData).
+      if (!options.silent) showStoredDiscoveryRows(discoveryMessagesRes.data);
 
       // Handle Profile — typed as the app's own JourneyProfile (all-optional fields) so the
       // freshly-seeded record below doesn't have to spell out every DB column.
@@ -1953,7 +1722,7 @@ export function MyJourneyPage() {
         invalidateJourneyCache(user?.id);
         return;
       } catch (reviewError) {
-        if (!(reviewError instanceof AssistantUnavailableError)) throw reviewError;
+        if (!isAssistantOff(reviewError)) throw reviewError;
       }
 
       // No real file means nothing to analyse. This used to fall back to a blank 1×1 pixel
@@ -2045,7 +1814,7 @@ export function MyJourneyPage() {
       }
     } catch (err: any) {
       console.error('Error analyzing document:', err);
-      addToast(err?.message || 'Erro ao analisar o documento.', 'error');
+      addToast(err instanceof AssistantError ? assistantErrorText(err, t) : (err?.message || 'Erro ao analisar o documento.'), 'error');
       setDocuments(prev => prev.map(d => d.id === docId ? { ...d, status: 'pending' } : d));
     }
   };
@@ -3366,33 +3135,22 @@ export function MyJourneyPage() {
                       </div>
                     )}
 
-                    {/* The last message never got a reply, even after automatic retries —
-                        a persistent affordance to try again (never just a toast that fades). */}
-                    {discoveryNeedsRetry && !isDiscoverySending && (
-                      <div className="mx-auto flex w-full max-w-3xl items-center gap-3 py-2">
-                        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-2 text-muted-foreground">
-                          <AlertCircle size={14} />
-                        </div>
-                        <div className="flex flex-1 items-center gap-3 text-xs text-foreground">
-                          <span className="font-semibold">{t('discoveryReplyFailed')}</span>
-                          <button
-                            onClick={handleRetryDiscoveryReply}
-                            className="flex shrink-0 items-center gap-1.5 rounded-full bg-cta px-3 py-1.5 text-xs font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8]"
-                          >
-                            <RotateCcw size={11} /> {t('retry')}
-                          </button>
-                        </div>
-                      </div>
-                    )}
+                    {/* The question did not get its answer, even after the automatic retries (or the
+                        conversation could not be read): why, in red, and what can be done — a
+                        persistent row, never just a toast that fades. */}
+                    <AssistantTurnNotice
+                      failure={discoveryTurn.loadFailed ? CONVERSATION_LOAD_FAILURE : discoveryTurn.failure}
+                      onRetry={discoveryTurn.loadFailed ? () => void loadDiscoveryConversation() : discoveryTurn.retry}
+                    />
 
                     {/* Stands in for the reply that was refused, right where it would have appeared. */}
-                    <AiLimitInlineNotice limitError={discoveryLimitError} />
+                    <AiLimitInlineNotice limitError={discoveryTurn.limitError} />
                   </div>
 
                   <AiUsageBanner
                     usage={discoveryAiUsage}
-                    limitError={discoveryLimitError}
-                    onDismissLimitError={() => setDiscoveryLimitError(null)}
+                    limitError={discoveryTurn.limitError}
+                    onDismissLimitError={discoveryTurn.dismissLimit}
                   />
 
                   <div
@@ -3416,7 +3174,7 @@ export function MyJourneyPage() {
                     />
                     <button
                       onClick={() => handleSendDiscoveryMessage()}
-                      disabled={isDiscoverySending || !discoveryInput.trim()}
+                      disabled={isDiscoverySending || discoveryTurn.loadFailed || !discoveryInput.trim()}
                       title={t('send')}
                       className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-cta text-cta-foreground transition-colors hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-35"
                     >

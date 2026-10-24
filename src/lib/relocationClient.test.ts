@@ -50,5 +50,13 @@ describe('runPanfiloTool', () => {
     expect(body).toMatchObject({ tool: 'book_service', args: { service_id: 'svc-1' }, confirmToken: 'tok', language: 'pt' });
     expect(body.timeZone).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer test-token');
+    // A tool call never hangs the card that asked for it.
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('says the panel is unavailable when the call never arrives, instead of the engine\'s own words', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
+    await expect(runPanfiloTool({ tool: 'book_service', args: {}, language: 'pt' }, 'user-1'))
+      .rejects.toThrow('O painel está temporariamente indisponível. Tenta novamente em instantes.');
   });
 });

@@ -24,3 +24,16 @@ export function timeoutSignal(ms: number): AbortSignal {
   }, ms);
   return controller.signal;
 }
+
+/**
+ * A fetch that gives up after `ms`. Whatever stops it — the clock, or a request that never
+ * arrives — rejects with `failure()`: the caller's own words for "not available now", never the
+ * engine's ("Load failed", "signal timed out").
+ */
+export async function fetchWithin(input: string, init: RequestInit, ms: number, failure: () => Error): Promise<Response> {
+  try {
+    return await fetch(input, { ...init, signal: timeoutSignal(ms) });
+  } catch {
+    throw failure();
+  }
+}

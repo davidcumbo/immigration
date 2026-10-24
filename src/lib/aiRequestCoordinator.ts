@@ -27,15 +27,22 @@ export function startAiRequest<T>(
   return { started: true, promise };
 }
 
-export function getActiveAiRequest<T = unknown>(key: string): Promise<T> | null {
-  return (activeAiRequests.get(key)?.promise as Promise<T> | undefined) ?? null;
-}
-
 export function hasActiveAiRequest(key: string): boolean {
   return activeAiRequests.has(key);
 }
 
-/** Explicit actions (restart/change mode) may cancel an answer. Route changes do not. */
+/** Whether any answer is on its way: a page reload now would lose it (deployFreshness waits). */
+export function hasAnyActiveAiRequest(): boolean {
+  return activeAiRequests.size > 0;
+}
+
+/**
+ * Explicit actions (restart/change mode) may cancel an answer. Route changes do not. The
+ * conversation is free for its next request at once, while the cancelled one winds down.
+ */
 export function cancelAiRequest(key: string): void {
-  activeAiRequests.get(key)?.controller.abort();
+  const active = activeAiRequests.get(key);
+  if (!active) return;
+  activeAiRequests.delete(key);
+  active.controller.abort();
 }

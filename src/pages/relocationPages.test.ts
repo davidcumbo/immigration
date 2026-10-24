@@ -117,7 +117,8 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
   });
 
   it('shows the proposals of the chat as cards the member confirms, and refreshes the tabs once one is applied', () => {
-    expect(JOURNEY_SOURCE).toContain('onProposals: assistantProposals.add,');
+    // The chat's turns hand each attempt's proposals to the cards (and take them back when the attempt fails).
+    expect(JOURNEY_SOURCE).toContain('proposals: assistantProposals,');
     expect(JOURNEY_SOURCE).toContain('<AssistantProposalCards');
     expect(JOURNEY_SOURCE).toContain('void fetchData(user.id, { silent: true });');
     expect(JOURNEY_SOURCE).toContain('invalidateJourneyCache(user.id);');
@@ -141,7 +142,8 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
     expect(JOURNEY_SOURCE).toContain('const cached = options.silent ? null : memoryHit');
     expect(JOURNEY_SOURCE).toContain('if (!options.silent) setLoading(true);');
     // The member can confirm a card while the answer that proposed it is still being written: the stored copy is older than the screen.
-    expect(JOURNEY_SOURCE).toContain('if (options.silent) {\n        // nothing: the messages shown are newer than the stored ones\n      } else if (assistantMessages) {');
+    expect(JOURNEY_SOURCE).toContain('if (!options.silent) void loadDiscoveryConversation();');
+    expect(JOURNEY_SOURCE).toContain('if (!options.silent) showStoredDiscoveryRows(discoveryMessagesRes.data);');
   });
 
   it('keeps the chat of a member with a plan on the one conversation the exploring member has', () => {

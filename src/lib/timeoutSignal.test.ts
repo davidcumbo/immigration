@@ -4,13 +4,40 @@
  * before 15.4), with the same outcome either way.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { timeoutSignal } from './timeoutSignal';
+import { fetchWithin, timeoutSignal } from './timeoutSignal';
 
 const native = AbortSignal.timeout;
 
 afterEach(() => {
   Object.defineProperty(AbortSignal, 'timeout', { value: native, configurable: true, writable: true });
   vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('fetchWithin', () => {
+  const failure = () => new Error('O painel está temporariamente indisponível.');
+
+  it('gives the request a clock and hands back what the server answered', async () => {
+    const fetchMock = vi.fn(async () => new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const response = await fetchWithin('/api/x', { method: 'POST' }, 15_000, failure);
+    expect(response.status).toBe(200);
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.method).toBe('POST');
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('says the caller\'s own words when the clock runs out — never hangs, never the engine\'s message', async () => {
+    vi.stubGlobal('fetch', vi.fn((_url: string, init?: RequestInit) => new Promise<Response>((_, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+    })));
+    await expect(fetchWithin('/api/x', {}, 20, failure)).rejects.toThrow('O painel está temporariamente indisponível.');
+  });
+
+  it('says the same when the request never arrives (offline, "Load failed")', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Load failed'); }));
+    await expect(fetchWithin('/api/x', {}, 15_000, failure)).rejects.toThrow('O painel está temporariamente indisponível.');
+  });
 });
 
 describe('timeoutSignal', () => {

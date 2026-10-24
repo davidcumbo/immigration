@@ -1,6 +1,7 @@
 import { freshAccessToken } from './freshAccessToken';
 import { AiLimitError, INSUFFICIENT_CREDITS_MESSAGE, parseLimitFromBody } from './aiClient';
 import type { AiUsageStatus } from './aiUsageClient';
+import { fetchWithin } from './timeoutSignal';
 
 /**
  * Browser client for the AI immigration assessment (worker/ai/assessment.ts). The server owns
@@ -57,6 +58,11 @@ export class AssessmentQuotaError extends Error {
 }
 
 const UNAVAILABLE = 'A avaliação de imigração está temporariamente indisponível.';
+const unavailable = () => new Error(UNAVAILABLE);
+/** Reading the stored assessment never hangs the page. */
+const READ_TIMEOUT_MS = 15_000;
+/** A new one is a model's whole answer, written before anything comes back: only a dead connection lasts this long. */
+const ASSESSMENT_TIMEOUT_MS = 90_000;
 
 async function headers(userId: string | undefined, withJson: boolean): Promise<Record<string, string>> {
   const token = await freshAccessToken(userId);
@@ -65,7 +71,7 @@ async function headers(userId: string | undefined, withJson: boolean): Promise<R
 }
 
 export async function fetchLatestAssessment(userId?: string): Promise<AssessmentRecord | null> {
-  const response = await fetch('/api/ai/assessment', { headers: await headers(userId, false), cache: 'no-store' });
+  const response = await fetchWithin('/api/ai/assessment', { headers: await headers(userId, false), cache: 'no-store' }, READ_TIMEOUT_MS, unavailable);
   if (response.status === 401) throw new Error('Sessão inválida ou expirada. Inicia sessão novamente.');
   const body = await response.json().catch(() => ({})) as { status?: string; assessment?: AssessmentRecord | null; error?: string };
   if (!response.ok || body.status !== 'ok') throw new Error(typeof body.error === 'string' && body.error ? body.error : UNAVAILABLE);
@@ -76,11 +82,11 @@ export async function requestAssessment(
   input: { destination: string; origin?: string; purpose?: string; notes?: string; language: string },
   userId?: string,
 ): Promise<{ assessment: AssessmentRecord; missingInformation: string[]; usage: AiUsageStatus | null }> {
-  const response = await fetch('/api/ai/assessment', {
+  const response = await fetchWithin('/api/ai/assessment', {
     method: 'POST',
     headers: await headers(userId, true),
     body: JSON.stringify(input),
-  });
+  }, ASSESSMENT_TIMEOUT_MS, unavailable);
   const body = await response.json().catch(() => ({})) as Record<string, any>;
   if (response.status === 401) throw new Error('Sessão inválida ou expirada. Inicia sessão novamente.');
   if (response.status === 403 && body.code === 'quota') throw new AssessmentQuotaError(String(body.error ?? ''), Number(body.limit) || 0, Number(body.used) || 0);

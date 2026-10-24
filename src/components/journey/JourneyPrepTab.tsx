@@ -25,13 +25,7 @@ import {
 import Markdown from 'react-markdown';
 import { cn } from '../../lib/utils';
 import { useLanguage } from '../../lib/LanguageContext';
-import { streamChat, generateAI, AiLimitError } from '../../lib/aiClient';
-import {
-  cancelAiRequest,
-  getActiveAiRequest,
-  hasActiveAiRequest,
-  startAiRequest,
-} from '../../lib/aiRequestCoordinator';
+import { streamChat, generateAI } from '../../lib/aiClient';
 import { getMyUsageStatus, type AiUsageStatus } from '../../lib/aiUsageClient';
 import { getSignedUrl } from '../../lib/storage';
 import { buildInterviewDocumentPrompt, buildInterviewSystemPrompt, getInterviewOpening, interviewTranscript } from '../../lib/panfiloInterview';
@@ -40,18 +34,16 @@ import { INTERVIEW_BLOCK_MARKERS, displayAssistantText } from '../../lib/panfilo
 import { EMPTY_PANFILO_CONVERSATION, isPanfiloClosedFor, readPanfiloConversation, usePanfiloAds } from '../../lib/panfiloAds';
 import { CompactAdCard } from '../ads/CompactAdCard';
 import { PanfiloLink } from './PanfiloLink';
-import {
-  AssistantUnavailableError,
-  deleteAssistantConversation,
-  getJourneyConversation,
-  streamAssistantTurn,
-} from '../../lib/aiAssistantClient';
+import { AssistantError } from '../../lib/aiAssistantClient';
+import { CONVERSATION_LOAD_FAILURE } from '../../lib/assistantTurnRetry';
+import { useAssistantTurn, type ChatBubble, type LoadedConversation, type PendingTurn } from '../../hooks/useAssistantTurn';
 import { AI_INLINE_FILE_ERROR_KEYS, prepareAiInlineFile } from '../../lib/aiInlineFile';
 import { supabase } from '../../lib/supabase';
 import type { Json } from '../../lib/database.types';
 import { PanfiloAvatar } from '../PanfiloAvatar';
 import { AiUsageBanner, AiLimitInlineNotice } from '../ai/AiUsageBanner';
 import { AiUsagePill } from '../ai/AiUsagePill';
+import { AssistantTurnNotice } from '../ai/AssistantTurnNotice';
 
 interface PickableDocument {
   id: string;
@@ -60,18 +52,12 @@ interface PickableDocument {
   storage_path?: string;
 }
 
-interface ChatMessage {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-}
-
 type ChatRole = 'emigration_agent' | 'embassy_agent' | 'asylum_agent';
 
 // Messages loaded from localStorage or an older saved chat (from before
 // starring existed) may not carry an id — backfills one so they're starrable
 // too, without needing a DB migration to touch the JSONB blob itself.
-function withMessageIds(arr: Array<Partial<ChatMessage> & { role: 'user' | 'assistant'; content: string }>): ChatMessage[] {
+function withMessageIds(arr: Array<Partial<ChatBubble> & { role: 'user' | 'assistant'; content: string }>): ChatBubble[] {
   return arr.map((m) => ({ ...m, id: m.id || crypto.randomUUID() }));
 }
 
@@ -204,7 +190,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
 
   // Conversation content is private and comes only from the RLS-protected database.
   // It is deliberately never copied into localStorage.
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatBubble[]>([]);
   // Starred-message ids for the signed-in user, and whether the list below is
   // currently filtered down to just those. Real DB rows (journey_chat_starred_
   // messages), not local-only state — see handleToggleStar/clearStarredMessages.
@@ -212,13 +198,9 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   const [showStarredOnly, setShowStarredOnly] = useState(false);
 
   const [inputMessage, setInputMessage] = useState('');
-  const [isSendingMessage, setIsSendingMessage] = useState(false);
-  const [awaitingFirstToken, setAwaitingFirstToken] = useState(false);
   const [isGuideExpanded, setIsGuideExpanded] = useState(false);
-  // Index of the assistant message whose "select a document" picker is open,
-  // and whether a picked document is currently being sent for analysis.
+  // Index of the assistant message whose "select a document" picker is open.
   const [docPickerOpenFor, setDocPickerOpenFor] = useState<number | null>(null);
-  const [isSendingDocument, setIsSendingDocument] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   // First scroll (mount, or a saved conversation loading in) jumps straight
   // to the bottom with no visible animation; every scroll after that (a new
@@ -229,7 +211,35 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   // at all times, adding real height to it — now tucked behind a single
   // button that opens them in a modal instead.
   const [showConversationSettings, setShowConversationSettings] = useState(false);
-  const chatRequestKey = 'journey-prep:' + (user?.id ?? 'current-user');
+  // Claude-Code-style usage banner: the latest session/week/advanced/credit snapshot (refreshed
+  // after every AI call).
+  const [aiUsage, setAiUsage] = useState<AiUsageStatus | null>(null);
+
+  // The simulation's turns — a typed answer or a document handed to the officer, one at a time:
+  // the question on screen at once, the automatic retries, and the red row with what stopped it
+  // (src/hooks/useAssistantTurn.ts, the same as the Painel de Viagem's Panfilo.ai).
+  const prepTurn = useAssistantTurn({
+    requestKey: 'journey-prep:' + (user?.id ?? 'current-user'),
+    kind: 'interview',
+    language,
+    interview: { role: chatRole, mode: chatMode },
+    setMessages,
+    onUsage: setAiUsage,
+    legacy: (pending, io) => (pending.documentId
+      ? legacyDocumentReaction(pending)
+      : streamChat(pending.conversation, io.onToken, {
+          system: getSystemInstruction(chatMode, chatRole),
+          temperature: 0.5,
+          maxTokens: 2048,
+          signal: io.signal,
+          onUsage: setAiUsage,
+        })),
+    // Only the legacy path keeps the transcript in Postgres; under v2 the server stores the exchange.
+    afterAnswer: (final): Promise<void> => (prepTurn.engineRef.current === 'legacy' ? persistInterviewChat(final) : Promise.resolve()),
+  });
+  const isSendingMessage = prepTurn.sending;
+  const awaitingFirstToken = prepTurn.awaitingFirstToken;
+  const isSendingDocument = prepTurn.sending && !!prepTurn.pending?.documentId;
 
   // Sponsored partner (HIMMIH Ads, PANFILO_SPONSORED — lib/ads/panfiloPlan.ts): only in the
   // questions mode, never during an interview simulation nor with the asylum interlocutor; only
@@ -252,12 +262,6 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   const prepAd = chatMode !== 'interview' && !isSendingMessage && !awaitingFirstToken && !isSendingDocument
     ? prepAds.card
     : undefined;
-  const sendLockRef = useRef(false);
-  const documentLockRef = useRef(false);
-  // Claude-Code-style usage banner: the latest session/week/advanced/credit snapshot (refreshed
-  // after every AI call) and, if the last call was refused, the structured reason why.
-  const [aiUsage, setAiUsage] = useState<AiUsageStatus | null>(null);
-  const [aiLimitError, setAiLimitError] = useState<AiLimitError | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -268,40 +272,34 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
       });
     return () => { cancelled = true; };
   }, []);
-  // Guards the DB-persist effect below from firing with locally-seeded (localStorage)
-  // state before the DB hydration read below has completed.
-  const chatLoadedRef = useRef(false);
 
-  // Which backend this account's simulation uses — decided by the server (flag
-  // AI_ASSISTANT_V2): 'v2' keeps the prompt, the history (EU Durable Object) and the token
-  // metering on the server; 'legacy' is /api/chat + /api/generate with history in Postgres.
-  // 'unknown' until the server answers either way.
-  const interviewEngineRef = useRef<'unknown' | 'v2' | 'legacy'>('unknown');
-  const interviewConversationIdRef = useRef<string | null>(null);
-  // A reset deletes the server conversation; the next message waits for it, so it can never
-  // land in the conversation that was just reset.
-  const pendingResetRef = useRef<Promise<void>>(Promise.resolve());
+  // The transcript stored before v2 (journey_ai_outputs): on screen only where the server keeps
+  // this account off v2. Under v2 the server's own conversation is the one shown.
+  const storedTranscriptRef = useRef<ChatBubble[]>([]);
+  // A conversation that could not be read shows nothing in its place: the chat says so, with a
+  // button to read it again, and sends nothing meanwhile.
+  const showConversation = (loaded: LoadedConversation | null) => {
+    if (!loaded) return;
+    if ('messages' in loaded) {
+      if (loaded.messages.length > 0) setMessages(loaded.messages);
+    } else if (storedTranscriptRef.current.length > 0) {
+      setMessages(prepTurn.keepPending(storedTranscriptRef.current));
+    }
+  };
 
   // Hydrate the live chat (role/mode/messages) from the DB — it's the durable source of
   // truth across devices/browsers; localStorage above only avoids a blank flash on mount.
   // Role and mode always come from journey_ai_outputs; the messages come from the server
   // conversation when v2 is on (its first read imports the Postgres copy).
   useEffect(() => {
-    if (!user?.id) {
-      chatLoadedRef.current = true;
-      return;
-    }
+    if (!user?.id) return;
     let cancelled = false;
     const stored = supabase
       .from('journey_ai_outputs')
       .select('interview_chat_role, interview_chat_mode, interview_chat_messages')
       .eq('user_id', user.id)
       .maybeSingle();
-    const fromAssistant = getJourneyConversation('interview').catch((error) => {
-      console.warn('Panfilo.ai v2 unavailable, showing the stored simulation:', error);
-      return null;
-    });
-    Promise.all([stored, fromAssistant]).then(([{ data, error }, assistantResult]) => {
+    Promise.all([stored, prepTurn.load()]).then(([{ data, error }, loaded]) => {
       if (cancelled) return;
       if (error) console.error('Error loading chat state:', error);
       if (data) {
@@ -311,34 +309,16 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
         if (data.interview_chat_mode === 'interview' || data.interview_chat_mode === 'doubts') {
           setChatMode(data.interview_chat_mode);
         }
-      }
-      if (assistantResult?.available) {
-        interviewEngineRef.current = 'v2';
-        interviewConversationIdRef.current = assistantResult.conversation?.id ?? null;
-        const serverMessages = (assistantResult.conversation?.messages ?? []).map((m) => ({ id: m.id, role: m.role, content: m.content }));
-        if (serverMessages.length > 0) setMessages(serverMessages);
-      } else {
-        if (assistantResult && !assistantResult.available) interviewEngineRef.current = 'legacy';
-        if (data && Array.isArray(data.interview_chat_messages) && data.interview_chat_messages.length > 0) {
-          setMessages(withMessageIds(data.interview_chat_messages as unknown as Array<Partial<ChatMessage> & { role: 'user' | 'assistant'; content: string }>));
+        if (Array.isArray(data.interview_chat_messages)) {
+          storedTranscriptRef.current = withMessageIds(data.interview_chat_messages as unknown as Array<Partial<ChatBubble> & { role: 'user' | 'assistant'; content: string }>);
         }
       }
-      chatLoadedRef.current = true;
+      showConversation(loaded);
     });
     return () => {
       cancelled = true;
     };
   }, [user?.id]);
-
-  /** Starts a fresh server conversation (v2); the next message waits until the old one is gone. */
-  const resetServerInterview = () => {
-    const conversationId = interviewConversationIdRef.current;
-    interviewConversationIdRef.current = null;
-    if (!conversationId) return;
-    pendingResetRef.current = deleteAssistantConversation(conversationId).catch((error) => {
-      console.error('Error resetting the interview conversation (v2):', error);
-    });
-  };
 
   // Which of this user's messages are starred — real DB rows, loaded once per
   // signed-in user (not per-chat: see the migration's comment on why starring
@@ -432,20 +412,22 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   // Shared by the text chat (streamChat) and the document-analysis call
   // (generateAI) below, so both talk to the candidate as the exact same
   // officer persona instead of the vision call improvising a fresh one.
-  const getSystemInstruction = (mode: 'interview' | 'doubts', role: ChatRole) =>
+  const getSystemInstruction = (mode: 'interview' | 'doubts', role: ChatRole): string =>
     buildInterviewSystemPrompt(mode, role, language, profile, brainFor?.('interview_chat') ?? []);
 
+  // Written when the member changes the persona or the mode, and — on the legacy path only —
+  // after every answer. Under v2 the server stores the exchange: no write per message.
   const persistInterviewChat = async (
-    nextMessages: ChatMessage[],
+    nextMessages: ChatBubble[],
     nextRole: ChatRole = chatRole,
     nextMode: 'interview' | 'doubts' = chatMode,
-  ) => {
+  ): Promise<void> => {
     if (!user?.id) return;
 
     // The persona and mode are preferences, kept here on every path. The messages only on the
     // legacy path: under v2 the server stores them, and while the path is undecided nothing
     // is written (the legacy fallback writes the whole list once it knows).
-    if (interviewEngineRef.current !== 'legacy') {
+    if (prepTurn.engineRef.current !== 'legacy') {
       const { error } = await supabase
         .from('journey_ai_outputs')
         .upsert({
@@ -476,38 +458,6 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
       });
     if (error) throw error;
   };
-
-  // If the user returns while an answer is still streaming, join the existing
-  // task instead of issuing a second model request. Leaving this route never aborts it.
-  useEffect(() => {
-    const activeRequest = getActiveAiRequest<ChatMessage[]>(chatRequestKey);
-    if (!activeRequest) return;
-
-    let mounted = true;
-    sendLockRef.current = true;
-    setIsSendingMessage(true);
-    setAwaitingFirstToken(true);
-
-    activeRequest
-      .then((finalMessages) => {
-        if (mounted) setMessages(finalMessages);
-      })
-      .catch((error) => {
-        if (mounted && error?.name !== 'AbortError') {
-          console.error('Background interview response failed:', error);
-        }
-      })
-      .finally(() => {
-        if (!mounted) return;
-        sendLockRef.current = false;
-        setIsSendingMessage(false);
-        setAwaitingFirstToken(false);
-      });
-
-    return () => {
-      mounted = false;
-    };
-  }, [chatRequestKey]);
 
   // Only non-sensitive display preferences are cached in localStorage.
   useEffect(() => {
@@ -540,13 +490,10 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   }, [interviewContent]);
 
   const handleRoleChange = (role: ChatRole) => {
-    cancelAiRequest(chatRequestKey);
-    sendLockRef.current = false;
-    setIsSendingMessage(false);
-    setAwaitingFirstToken(false);
+    // A new simulation: the answer on its way is cancelled and the server's copy deleted first.
+    void prepTurn.resetConversation();
     setChatRole(role);
-    resetServerInterview();
-    const initialMessages: ChatMessage[] = [{
+    const initialMessages: ChatBubble[] = [{
       id: crypto.randomUUID(),
       role: 'assistant',
       content: getInitialMessage(role, chatMode),
@@ -559,13 +506,9 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   };
 
   const handleModeChange = (mode: 'interview' | 'doubts') => {
-    cancelAiRequest(chatRequestKey);
-    sendLockRef.current = false;
-    setIsSendingMessage(false);
-    setAwaitingFirstToken(false);
+    void prepTurn.resetConversation();
     setChatMode(mode);
-    resetServerInterview();
-    const initialMessages: ChatMessage[] = [{
+    const initialMessages: ChatBubble[] = [{
       id: crypto.randomUUID(),
       role: 'assistant',
       content: getInitialMessage(chatRole, mode),
@@ -587,262 +530,59 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
     hasAutoScrolledRef.current = true;
   }, [messages, interviewContent]);
 
-  const handleSendMessage = async () => {
+  const handleSendMessage = () => {
     const userText = inputMessage.trim();
-    if (
-      !userText
-      || isSendingMessage
-      || sendLockRef.current
-      || hasActiveAiRequest(chatRequestKey)
-    ) return;
-
-    sendLockRef.current = true;
-    setInputMessage('');
-    setAiLimitError(null);
-
-    const updatedMessages: ChatMessage[] = [
-      ...messages,
-      { id: crypto.randomUUID(), role: 'user', content: userText },
-    ];
-    setMessages(updatedMessages);
-    setIsSendingMessage(true);
-    setAwaitingFirstToken(true);
-
-    // Save the question concurrently with the model request. The final answer waits
-    // for this write before its own upsert, which prevents an older write winning.
-    const userPersistence = persistInterviewChat(updatedMessages).catch((error) => {
-      console.error('Error saving interview question:', error);
-    });
-
-    const request = startAiRequest<ChatMessage[]>(chatRequestKey, async (signal) => {
-      let assistantContent = '';
-      let started = false;
-      let renderFrame: number | null = null;
-      // Replaced by the server's ids under v2, so a starred answer keeps its star after a reload.
-      let assistantMessageId: string = crypto.randomUUID();
-      let storedQuestionId: string | null = null;
-
-      const paintAssistantMessage = () => {
-        renderFrame = null;
-        const assistantMessage: ChatMessage = {
-          id: assistantMessageId,
-          role: 'assistant',
-          content: assistantContent,
-        };
-        setMessages((previous) => {
-          const existingIndex = previous.findIndex((message) => message.id === assistantMessageId);
-          if (existingIndex === -1) return [...updatedMessages, assistantMessage];
-          const copy = [...previous];
-          copy[existingIndex] = assistantMessage;
-          return copy;
-        });
-      };
-
-      const onToken = (token: string) => {
-        assistantContent += token;
-        if (!started) {
-          started = true;
-          setAwaitingFirstToken(false);
-          paintAssistantMessage();
-        } else if (renderFrame === null) {
-          renderFrame = window.requestAnimationFrame(paintAssistantMessage);
-        }
-      };
-
-      try {
-        let answeredByAssistant = false;
-        if (interviewEngineRef.current !== 'legacy') {
-          await pendingResetRef.current;
-          try {
-            const turn = await streamAssistantTurn({
-              assistant: 'interview',
-              interview: { role: chatRole, mode: chatMode },
-              message: userText,
-              language,
-              signal,
-              onToken,
-              onStart: (ids) => {
-                assistantMessageId = ids.assistantMessageId;
-                interviewConversationIdRef.current = ids.conversationId;
-              },
-              onUsage: setAiUsage,
-            });
-            interviewEngineRef.current = 'v2';
-            storedQuestionId = turn.userMessageId;
-            answeredByAssistant = true;
-            // Show exactly what the server stored (it may have cut an answer that ran out of
-            // room back to its last complete sentence, or cleaned internal context).
-            if (turn.text && turn.text !== assistantContent) {
-              assistantContent = turn.text;
-              if (!started) {
-                started = true;
-                setAwaitingFirstToken(false);
-              }
-            }
-          } catch (error) {
-            if (!(error instanceof AssistantUnavailableError)) throw error;
-            // v2 is off for this account: this simulation stays on the legacy path.
-            interviewEngineRef.current = 'legacy';
-          }
-        }
-        if (!answeredByAssistant) {
-          await streamChat(updatedMessages, onToken, {
-            system: getSystemInstruction(chatMode, chatRole),
-            temperature: 0.5,
-            maxTokens: 2048,
-            signal,
-            onUsage: setAiUsage,
-          });
-        }
-
-        if (!started) throw new Error('Sem resposta valida do assistente.');
-        if (renderFrame !== null) window.cancelAnimationFrame(renderFrame);
-        paintAssistantMessage();
-
-        const finalMessages: ChatMessage[] = [
-          ...updatedMessages.map((message, index) =>
-            index === updatedMessages.length - 1 && storedQuestionId ? { ...message, id: storedQuestionId } : message,
-          ),
-          { id: assistantMessageId, role: 'assistant', content: assistantContent },
-        ];
-        setMessages(finalMessages);
-        await userPersistence;
-        await persistInterviewChat(finalMessages);
-        return finalMessages;
-      } catch (error) {
-        if (renderFrame !== null) window.cancelAnimationFrame(renderFrame);
-        await userPersistence;
-        throw error;
-      }
-    });
-
-    if (!request.started) {
-      sendLockRef.current = false;
-      setIsSendingMessage(true);
-      return;
-    }
-
-    try {
-      await request.promise;
-    } catch (err: any) {
-      if (err?.name !== 'AbortError') {
-        console.error('Error in chat message transmission:', err);
-        if (err instanceof AiLimitError) {
-          setAiLimitError(err);
-        } else {
-          addToast(err?.message || 'Falha ao enviar mensagem para a simulacao.', 'error');
-        }
-      }
-    } finally {
-      sendLockRef.current = false;
-      setIsSendingMessage(false);
-      setAwaitingFirstToken(false);
-    }
+    if (!userText) return;
+    const question: ChatBubble = { id: crypto.randomUUID(), role: 'user', content: userText };
+    // Refused while an answer is on its way or the conversation is not read: the text stays typed.
+    if (prepTurn.send({ question, conversation: [...messages, question] })) setInputMessage('');
   };
-  // Sends a document the candidate already has in the Documentos tab to the
-  // officer for a reaction, instead of asking them to describe it in words —
-  // this is the vision-capable generateAI() proxy (not the text-only
-  // streamChat used above), since the officer needs to actually look at it.
-  const handleDocumentSelected = async (doc: PickableDocument) => {
-    if (documentLockRef.current || isSendingDocument) return;
-    documentLockRef.current = true;
-    setDocPickerOpenFor(null);
-    setIsSendingDocument(true);
-    setAiLimitError(null);
+  // Hands a document the candidate already has in the Documentos tab to the officer, instead of
+  // asking them to describe it in words — a turn like any other, with the document's id: under
+  // v2 the server reads the file from private storage itself, shows it to the officer and stores
+  // the exchange.
+  const handleDocumentSelected = (doc: PickableDocument) => {
+    const question: ChatBubble = { id: crypto.randomUUID(), role: 'user', content: `📎 ${t('documentSent') || 'Documento enviado'}: ${doc.title}` };
+    if (prepTurn.send({ question, conversation: [...messages, question], documentId: doc.id })) setDocPickerOpenFor(null);
+  };
 
-    const attachmentNote = { id: crypto.randomUUID(), role: 'user' as const, content: `📎 ${t('documentSent') || 'Documento enviado'}: ${doc.title}` };
-    const updatedMessages = [...messages, attachmentNote];
-    setMessages(updatedMessages);
-    const userPersistence = persistInterviewChat(updatedMessages).catch((error) => {
-      console.error('Error saving attached document message:', error);
-    });
-
-    try {
-      // v2: the server reads the document from private storage itself, shows it to the
-      // officer and stores the exchange; the browser path below runs only where v2 is off.
-      if (interviewEngineRef.current !== 'legacy') {
-        await pendingResetRef.current;
-        try {
-          let reaction = '';
-          const turn = await streamAssistantTurn({
-            assistant: 'interview',
-            interview: { role: chatRole, mode: chatMode },
-            message: attachmentNote.content,
-            documentId: doc.id,
-            language,
-            onToken: (token) => { reaction += token; },
-            onStart: (ids) => { interviewConversationIdRef.current = ids.conversationId; },
-            onUsage: setAiUsage,
-          });
-          interviewEngineRef.current = 'v2';
-          if (!turn.text) throw new Error('Sem resposta válida do assistente.');
-          setMessages([
-            ...messages,
-            { ...attachmentNote, id: turn.userMessageId },
-            { id: turn.assistantMessageId, role: 'assistant', content: turn.text || reaction },
-          ]);
-          return;
-        } catch (error) {
-          if (!(error instanceof AssistantUnavailableError)) throw error;
-          interviewEngineRef.current = 'legacy';
-        }
-      }
-
-      let fetchUrl = doc.image_url || '';
-      if (doc.storage_path && !doc.storage_path.startsWith('http')) {
-        fetchUrl = await getSignedUrl(doc.storage_path);
-      }
-      if (!fetchUrl) throw new Error('Documento sem ficheiro associado.');
-
-      const response = await fetch(fetchUrl);
-      if (!response.ok) throw new Error(`HTTP error ${response.status}`);
-      const blob = await response.blob();
-
-      // Shrinks images until they fit what the server accepts, and refuses what the model
-      // cannot read — the officer must never "react" to a document it did not receive.
-      const inlineFile = await prepareAiInlineFile(blob);
-      if ('reason' in inlineFile) throw new Error(t(AI_INLINE_FILE_ERROR_KEYS[inlineFile.reason]));
-      const { mimeType, data: base64Data } = inlineFile;
-
-      // Last 10 turns is enough context for the officer to react coherently
-      // without ballooning the prompt on a long simulation.
-      const transcript = interviewTranscript(updatedMessages);
-
-      const result = await generateAI({
-        model: 'gemini-3.5-flash',
-        contents: [{
-          parts: [
-            {
-              text: buildInterviewDocumentPrompt({ system: getSystemInstruction(chatMode, chatRole), transcript, documentTitle: doc.title })
-            },
-            { inlineData: { mimeType, data: base64Data } }
-          ]
-        }]
-      });
-
-      if (!result.text) throw new Error('Sem resposta válida do assistente.');
-      const assistantMessage: ChatMessage = {
-        id: crypto.randomUUID(),
-        role: 'assistant',
-        content: result.text,
-      };
-      const finalMessages = [...updatedMessages, assistantMessage];
-      setMessages(finalMessages);
-      await userPersistence;
-      await persistInterviewChat(finalMessages);
-      if (result.usage) setAiUsage(result.usage);
-    } catch (err: any) {
-      console.error('Error sending document to interview chat:', err);
-      if (err instanceof AiLimitError) {
-        setAiLimitError(err);
-      } else {
-        addToast(err?.message || 'Falha ao enviar o documento para análise.', 'error');
-      }
-    } finally {
-      await userPersistence;
-      documentLockRef.current = false;
-      setIsSendingDocument(false);
+  // The officer's reaction where the server keeps this account off v2: the browser reads the
+  // file and asks the vision-capable generateAI() proxy, since the officer must actually see it.
+  const legacyDocumentReaction = async (pending: PendingTurn): Promise<string> => {
+    const doc = documents.find((candidate) => candidate.id === pending.documentId);
+    let fetchUrl = doc?.image_url || '';
+    if (doc?.storage_path && !doc.storage_path.startsWith('http')) {
+      fetchUrl = await getSignedUrl(doc.storage_path);
     }
+    if (!doc || !fetchUrl) throw new AssistantError('invalid', { detail: t('aiDocFetchFailed') });
+
+    const response = await fetch(fetchUrl);
+    if (!response.ok) throw new Error(`HTTP error ${response.status}`);
+    const blob = await response.blob();
+
+    // Shrinks images until they fit what the server accepts, and refuses what the model
+    // cannot read — the officer must never "react" to a document it did not receive.
+    const inlineFile = await prepareAiInlineFile(blob);
+    if ('reason' in inlineFile) throw new AssistantError('invalid', { detail: t(AI_INLINE_FILE_ERROR_KEYS[inlineFile.reason]) });
+    const { mimeType, data: base64Data } = inlineFile;
+
+    // Last 10 turns is enough context for the officer to react coherently
+    // without ballooning the prompt on a long simulation.
+    const transcript = interviewTranscript(pending.conversation);
+
+    const result = await generateAI({
+      model: 'gemini-3.5-flash',
+      contents: [{
+        parts: [
+          {
+            text: buildInterviewDocumentPrompt({ system: getSystemInstruction(chatMode, chatRole), transcript, documentTitle: doc.title })
+          },
+          { inlineData: { mimeType, data: base64Data } }
+        ]
+      }]
+    });
+    if (result.usage) setAiUsage(result.usage);
+    return result.text || '';
   };
 
   return (
@@ -934,14 +674,11 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-5 border-t border-border/40 mt-2">
                   <button
                     onClick={() => {
-                      cancelAiRequest(chatRequestKey);
-                      setIsSendingMessage(false);
-                      setAwaitingFirstToken(false);
+                      void prepTurn.resetConversation();
                       if (setInterviewContent) {
                         setInterviewContent(null);
                       }
                       setMessages([]);
-                      resetServerInterview();
                       void persistInterviewChat([]).catch((error) => {
                         console.error('Error clearing interview chat:', error);
                       });
@@ -1030,17 +767,13 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
                   {/* Botão de Reset */}
                   <button
                     onClick={() => {
-                      cancelAiRequest(chatRequestKey);
-                      sendLockRef.current = false;
-                      setIsSendingMessage(false);
-                      setAwaitingFirstToken(false);
-                      const initialMessages: ChatMessage[] = [{
+                      void prepTurn.resetConversation();
+                      const initialMessages: ChatBubble[] = [{
                         id: crypto.randomUUID(),
                         role: 'assistant',
                         content: getInitialMessage(chatRole, chatMode),
                       }];
                       setMessages(initialMessages);
-                      resetServerInterview();
                       void persistInterviewChat(initialMessages).catch((error) => {
                         console.error('Error resetting interview chat:', error);
                       });
@@ -1272,7 +1005,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
                         <div className="mt-3 pt-3 border-t border-border/30">
                           <button
                             onClick={() => setDocPickerOpenFor(docPickerOpenFor === index ? null : index)}
-                            disabled={isSendingDocument}
+                            disabled={isSendingMessage}
                             className="flex items-center gap-1.5 px-3 py-2 bg-accent/10 border border-accent/30 text-accent rounded-sm text-xs font-semibold hover:bg-accent/20 transition-all disabled:opacity-40"
                           >
                             <Paperclip size={12} /> {t('selectDocument')}
@@ -1287,7 +1020,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
                                   <button
                                     key={doc.id}
                                     onClick={() => handleDocumentSelected(doc)}
-                                    disabled={isSendingDocument}
+                                    disabled={isSendingMessage}
                                     className="w-full flex items-center gap-2 px-2 py-2 rounded-sm hover:bg-background text-left text-xs font-semibold text-foreground disabled:opacity-50 transition-colors"
                                   >
                                     <FileText size={12} className="text-accent shrink-0" />
@@ -1320,7 +1053,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
                 </div>
               )}
 
-              {awaitingFirstToken && (
+              {awaitingFirstToken && !isSendingDocument && (
                 <div className="mx-auto flex w-full max-w-3xl animate-pulse items-center gap-3 py-2 text-xs text-muted-foreground">
                   <PanfiloAvatar className="h-7 w-7 shrink-0 border border-border" />
                   <div className="flex items-center gap-2">
@@ -1330,13 +1063,20 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
                 </div>
               )}
 
+              {/* The question did not get its answer, even after the automatic retries (or the
+                  conversation could not be read): why, in red, and what can be done. */}
+              <AssistantTurnNotice
+                failure={prepTurn.loadFailed ? CONVERSATION_LOAD_FAILURE : prepTurn.failure}
+                onRetry={prepTurn.loadFailed ? () => void prepTurn.load().then(showConversation) : prepTurn.retry}
+              />
+
               {/* Stands in for the reply that was refused, right where it would have appeared. */}
-              <AiLimitInlineNotice limitError={aiLimitError} />
+              <AiLimitInlineNotice limitError={prepTurn.limitError} />
 
               <div ref={messagesEndRef} />
             </div>
 
-            <AiUsageBanner usage={aiUsage} limitError={aiLimitError} onDismissLimitError={() => setAiLimitError(null)} />
+            <AiUsageBanner usage={aiUsage} limitError={prepTurn.limitError} onDismissLimitError={prepTurn.dismissLimit} />
 
             {/* Input e envio de mensagens */}
             <div
@@ -1364,7 +1104,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
               />
               <button
                 onClick={handleSendMessage}
-                disabled={isSendingMessage || !inputMessage.trim()}
+                disabled={isSendingMessage || prepTurn.loadFailed || !inputMessage.trim()}
                 title={t('send')}
                 className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-cta text-cta-foreground transition-colors hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-35"
               >

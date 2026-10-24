@@ -2,14 +2,19 @@ import { supabase } from './supabase';
 import { AiLimitError, INSUFFICIENT_CREDITS_MESSAGE, decodeUsageHeader, parseLimitFromBody } from './aiClient';
 import type { AiUsageStatus } from './aiUsageClient';
 import { parseProposalPreview, type BookingProposalPreview } from './relocationClient';
+import { isWireRecord, wireOneOf, type WireRecord } from './schedulingWire';
+import { timeoutSignal } from './timeoutSignal';
 
 /**
  * Browser client for the v2 assistant (/api/ai/*): the journey's Panfilo.ai chat with the
  * prompt, the history and the money owned by the server. The page sends only the new message.
  *
- * Whether v2 is on for this account is the server's call (flag AI_ASSISTANT_V2): every route
- * answers 404 when it is not, surfaced here as `available: false` or AssistantUnavailableError
- * so the page can keep using /api/chat.
+ * Whether v2 is on for this account is the server's call (flag AI_ASSISTANT_V2): while it is off
+ * every route answers 404 with code "assistant_off", surfaced here as `available: false` or an
+ * AssistantError of kind "assistant_off", so the page can keep using /api/chat.
+ *
+ * Every failure is an AssistantError whose `kind` says what happened, and so whether trying again
+ * can help — the journey chats act on it in useAssistantTurn (rules in assistantTurnRetry.ts).
  */
 
 /**
@@ -54,26 +59,172 @@ export interface AssistantTurnIds {
 export interface AssistantTurnResult extends AssistantTurnIds {
   /**
    * The answer as the server stored it — the caller shows this, not its own concatenation of
-   * the deltas, which can differ (see the 'done' event). '' when the model completed with
-   * nothing visible — the caller may retry the turn.
+   * the deltas, which can differ (see the 'done' event). Never empty: a turn that completed
+   * with nothing visible fails as "empty".
    */
   text: string;
 }
 
-export class AssistantUnavailableError extends Error {
-  constructor() {
-    super('O assistente v2 não está ativo para esta conta.');
-    this.name = 'AssistantUnavailableError';
+/**
+ * Why a call to the assistant failed:
+ * - network: the request never reached the server, or the stream broke on the way (offline, 4G ↔ Wi-Fi)
+ * - timeout: no answer in time — our own clock, or the server's deadline for the answer to start
+ * - suspended: the stream died while the page was hidden (a locked phone, another app)
+ * - busy: another answer of this account is still being written (409 + Retry-After)
+ * - limit: too many requests — or, with `limitError`, the plan and the credits ran out
+ * - compliance: the account is locked until the verification the administration asked for
+ * - session: no session, or the server refused it
+ * - invalid: the request cannot succeed as it is (a document that is gone, too large, unreadable)
+ * - unavailable / upstream: the assistant, or every model provider, is down for now
+ * - interrupted / empty: the answer broke off, or the model finished with nothing to show
+ * - assistant_off: v2 is off for this account — the page answers through /api/chat
+ */
+export type AssistantErrorKind =
+  | 'network'
+  | 'timeout'
+  | 'suspended'
+  | 'busy'
+  | 'limit'
+  | 'compliance'
+  | 'session'
+  | 'invalid'
+  | 'unavailable'
+  | 'upstream'
+  | 'interrupted'
+  | 'empty'
+  | 'assistant_off';
+
+const UNAVAILABLE_MESSAGE = 'O assistente de IA está temporariamente indisponível. Tenta novamente em instantes.';
+
+/** For logs and for code that prints `message`; the chats say it in the member's language from the kind. */
+const DEFAULT_MESSAGES: Record<AssistantErrorKind, string> = {
+  network: 'Sem ligação ao assistente de IA.',
+  timeout: 'O assistente demorou demasiado tempo a responder.',
+  suspended: 'A resposta parou enquanto a página estava em segundo plano.',
+  busy: 'Já há uma resposta a ser escrita. Espera que termine e tenta de novo.',
+  limit: 'Limite de mensagens de IA atingido. Tenta novamente em instantes.',
+  compliance: 'Conta bloqueada até concluíres a verificação pedida pela administração.',
+  session: 'Sessão inválida ou expirada. Inicia sessão novamente.',
+  invalid: 'Mensagem inválida.',
+  unavailable: UNAVAILABLE_MESSAGE,
+  upstream: UNAVAILABLE_MESSAGE,
+  interrupted: 'A resposta foi interrompida. Tenta novamente.',
+  empty: 'Sem resposta válida do assistente.',
+  assistant_off: 'O assistente v2 não está ativo para esta conta.',
+};
+
+export class AssistantError extends Error {
+  readonly kind: AssistantErrorKind;
+  /** The HTTP status of a refusal; null for a failure inside the stream or on the network. */
+  readonly status: number | null;
+  /** How long the server asked to wait (Retry-After), when it said. */
+  readonly retryAfterMs: number | null;
+  /** The server's own words (or the page's), when they say what to fix. */
+  readonly detail: string | null;
+  /** A plan or credit limit, with what the usage banner draws; null for any other refusal. */
+  readonly limitError: AiLimitError | null;
+
+  constructor(
+    kind: AssistantErrorKind,
+    details: { status?: number; retryAfterMs?: number | null; detail?: string | null; limitError?: AiLimitError | null } = {},
+  ) {
+    super(details.detail || DEFAULT_MESSAGES[kind]);
+    this.name = 'AssistantError';
+    this.kind = kind;
+    this.status = details.status ?? null;
+    this.retryAfterMs = details.retryAfterMs ?? null;
+    this.detail = details.detail ?? null;
+    this.limitError = details.limitError ?? null;
   }
 }
 
-const UNAVAILABLE_MESSAGE = 'O assistente de IA está temporariamente indisponível. Tenta novamente em instantes.';
+export function isAssistantOff(error: unknown): boolean {
+  return error instanceof AssistantError && error.kind === 'assistant_off';
+}
+
+/**
+ * Any failure of a turn as an AssistantError — the /api/chat path throws its own: a platform
+ * limit keeps its banner data, and a raw fetch failure (a TypeError) is the network.
+ */
+export function toAssistantError(error: unknown): AssistantError {
+  if (error instanceof AssistantError) return error;
+  if (error instanceof AiLimitError) return new AssistantError('limit', { status: 429, detail: error.message, limitError: error });
+  if (error instanceof TypeError) return new AssistantError('network');
+  return new AssistantError('unavailable', { detail: error instanceof Error && error.message ? error.message : null });
+}
 
 async function authHeaders(withJson: boolean): Promise<Record<string, string>> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
-  if (!token) throw new Error('Precisas de iniciar sessão para usar o assistente de IA.');
+  if (!token) throw new AssistantError('session');
   return { Authorization: `Bearer ${token}`, ...(withJson ? { 'Content-Type': 'application/json' } : {}) };
+}
+
+/** One fresh token, for a turn the server refused as signed out (401): true when there is one. */
+export async function refreshAssistantSession(): Promise<boolean> {
+  try {
+    const { data, error } = await supabase.auth.refreshSession();
+    return !error && !!data.session;
+  } catch {
+    return false;
+  }
+}
+
+/** A refusal (any answer that is not a stream or a 2xx) as the AssistantError it means. `body` is its JSON, or null. */
+function errorFromRefusal(response: Response, body: unknown): AssistantError {
+  const fields: WireRecord = isWireRecord(body) ? body : {};
+  const detail = typeof fields.error === 'string' && fields.error ? fields.error : null;
+  const code = typeof fields.code === 'string' ? fields.code : null;
+  const retryAfter = response.headers.get('Retry-After');
+  const retrySeconds = retryAfter === null ? Number.NaN : Number(retryAfter);
+  const details = {
+    status: response.status,
+    detail,
+    retryAfterMs: Number.isFinite(retrySeconds) && retrySeconds >= 0 ? retrySeconds * 1000 : null,
+  };
+  switch (response.status) {
+    case 401:
+      return new AssistantError('session', details);
+    // The flag gate says "assistant_off" (an older Worker only "Not found."); any other 404 is a
+    // thing that is not there, such as a document handed to the officer.
+    case 404:
+      return new AssistantError(code === 'assistant_off' || detail === 'Not found.' ? 'assistant_off' : 'invalid', details);
+    // Busy: another answer of this account is being written, for as long as Retry-After says (an
+    // older Worker sent no code). Any other 409 is about the request itself (a document without a file).
+    case 409:
+      return new AssistantError(code === 'busy' || details.retryAfterMs !== null ? 'busy' : 'invalid', details);
+    case 423:
+      return new AssistantError('compliance', details);
+    case 429: {
+      const limit = parseLimitFromBody(body);
+      return new AssistantError('limit', { ...details, limitError: limit ? new AiLimitError(detail ?? INSUFFICIENT_CREDITS_MESSAGE, limit) : null });
+    }
+    case 502:
+      return new AssistantError('upstream', details);
+    default:
+      return new AssistantError(response.status >= 400 && response.status < 500 ? 'invalid' : 'unavailable', details);
+  }
+}
+
+/** Reads and deletes that must never hang the page. */
+const READ_TIMEOUT_MS = 15_000;
+/** The review reads the file and runs a vision model the server retries once (2 × 25 s). */
+const REVIEW_TIMEOUT_MS = 90_000;
+
+/** A JSON call bounded by `timeoutMs`: past it the call is a "timeout", and one that never arrives the "network". */
+async function requestJson(path: string, init: RequestInit, timeoutMs: number): Promise<{ response: Response; data: unknown }> {
+  const signal = timeoutSignal(timeoutMs);
+  try {
+    const response = await fetch(path, { ...init, signal });
+    // A body that is not JSON (a proxy's error page) is no body; only the clock running out is a failure.
+    const data: unknown = await response.json().catch((error: unknown) => {
+      if (signal.aborted) throw error;
+      return null;
+    });
+    return { response, data };
+  } catch {
+    throw new AssistantError(signal.aborted ? 'timeout' : 'network');
+  }
 }
 
 function toConversation(raw: any): AssistantConversation {
@@ -88,18 +239,6 @@ function toConversation(raw: any): AssistantConversation {
   };
 }
 
-async function errorFromResponse(response: Response): Promise<Error> {
-  const body = await response.json().catch(() => ({}));
-  if (response.status === 404) return new AssistantUnavailableError();
-  if (response.status === 429) {
-    const limit = parseLimitFromBody(body);
-    if (limit) return new AiLimitError(body.error || INSUFFICIENT_CREDITS_MESSAGE, limit);
-    return new Error(body.error || 'Limite de mensagens de IA atingido. Tenta novamente em instantes.');
-  }
-  if (response.status === 401) return new Error('Sessão inválida ou expirada. Inicia sessão novamente.');
-  return new Error(typeof body.error === 'string' && body.error ? body.error : UNAVAILABLE_MESSAGE);
-}
-
 /**
  * The account's journey conversation of one kind. The first read on the server copies the
  * conversation stored before v2 into it, so the page always shows the real history.
@@ -107,32 +246,38 @@ async function errorFromResponse(response: Response): Promise<Error> {
 export async function getJourneyConversation(
   kind: JourneyAssistant,
 ): Promise<{ available: false } | { available: true; conversation: AssistantConversation | null }> {
-  const response = await fetch(`/api/ai/conversation?kind=${encodeURIComponent(kind)}`, {
-    headers: await authHeaders(false),
-  });
-  if (response.status === 404) return { available: false };
-  if (!response.ok) throw await errorFromResponse(response);
-  const data = await response.json();
-  if (data?.status !== 'ok') throw new Error(UNAVAILABLE_MESSAGE);
+  const { response, data } = await requestJson(
+    `/api/ai/conversation?kind=${encodeURIComponent(kind)}`,
+    { headers: await authHeaders(false) },
+    READ_TIMEOUT_MS,
+  );
+  if (!response.ok) {
+    const error = errorFromRefusal(response, data);
+    if (error.kind === 'assistant_off') return { available: false };
+    throw error;
+  }
+  if (!isWireRecord(data) || data.status !== 'ok') throw new AssistantError('unavailable');
   return { available: true, conversation: data.conversation ? toConversation(data.conversation) : null };
 }
 
 export async function deleteAssistantConversation(id: string): Promise<void> {
-  const response = await fetch('/api/ai/conversation/delete', {
-    method: 'POST',
-    headers: await authHeaders(true),
-    body: JSON.stringify({ id }),
-  });
-  if (!response.ok && response.status !== 404) throw await errorFromResponse(response);
+  const { response, data } = await requestJson(
+    '/api/ai/conversation/delete',
+    { method: 'POST', headers: await authHeaders(true), body: JSON.stringify({ id }) },
+    READ_TIMEOUT_MS,
+  );
+  // 404: nothing to delete — the conversation is already gone, or v2 is off for this account.
+  if (!response.ok && response.status !== 404) throw errorFromRefusal(response, data);
 }
 
+const REVIEW_STATUSES = ['approved', 'rejected', 'needs_correction'] as const;
+
 export interface DocumentReviewResult {
-  status: 'approved' | 'rejected' | 'needs_correction';
+  status: (typeof REVIEW_STATUSES)[number];
   feedback: string;
   suggestions: string[];
   /** True only for a verdict the server recorded with its signature. */
   aiVerified: boolean;
-  usage: AiUsageStatus | null;
 }
 
 /**
@@ -140,36 +285,56 @@ export interface DocumentReviewResult {
  * verdict itself; the page only displays what comes back.
  */
 export async function reviewJourneyDocument(documentId: string, language: string): Promise<DocumentReviewResult> {
-  const response = await fetch('/api/ai/document-review', {
-    method: 'POST',
-    headers: await authHeaders(true),
-    body: JSON.stringify({ documentId, language }),
-  });
-  if (!response.ok) throw await errorFromResponse(response);
-  const data = await response.json();
+  const { response, data } = await requestJson(
+    '/api/ai/document-review',
+    { method: 'POST', headers: await authHeaders(true), body: JSON.stringify({ documentId, language }) },
+    REVIEW_TIMEOUT_MS,
+  );
+  if (!response.ok) throw errorFromRefusal(response, data);
+  const review: WireRecord = isWireRecord(data) ? data : {};
+  const status = wireOneOf(REVIEW_STATUSES, review.status);
+  if (!status) throw new AssistantError('unavailable');
   return {
-    status: data.status,
-    feedback: typeof data.feedback === 'string' ? data.feedback : '',
-    suggestions: Array.isArray(data.suggestions) ? data.suggestions.map(String) : [],
-    aiVerified: data.aiVerified === true,
-    usage: data.usage ?? null,
+    status,
+    feedback: typeof review.feedback === 'string' ? review.feedback : '',
+    suggestions: Array.isArray(review.suggestions) ? review.suggestions.map(String) : [],
+    aiVerified: review.aiVerified === true,
   };
 }
 
-// Same stall rule as streamChat(): no byte for this long (the response itself included) means
-// the connection died. The server sends a keep-alive comment while the model is still working.
-let streamIdleTimeoutMs = 20_000;
-export function __setAssistantIdleTimeoutMsForTests(ms: number): void {
-  streamIdleTimeoutMs = ms;
+/**
+ * The stream's two clocks. Before the response arrives the server takes the lock, reads the
+ * context and reserves the money — normally 1–3 s, bounded on its side at about 40 s when the
+ * database is slow. Once it has arrived, no byte for `idleMs` means the connection died: the
+ * server sends a keep-alive comment at most every 5 s for the whole turn.
+ */
+interface StreamWindows {
+  headersMs: number;
+  idleMs: number;
 }
+const STREAM_WINDOWS: Readonly<StreamWindows> = Object.freeze({ headersMs: 45_000, idleMs: 20_000 });
+let streamWindows: StreamWindows = { ...STREAM_WINDOWS };
+export function __setAssistantStreamWindowsForTests(windows: Partial<StreamWindows> = {}): void {
+  streamWindows = { ...STREAM_WINDOWS, ...windows };
+}
+
+/** What a stream's `error` event may say; anything else is the assistant being unavailable. */
+const STREAM_ERROR_KINDS = ['upstream', 'timeout', 'interrupted', 'empty'] as const;
+
+const pageIsHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
 
 export interface AssistantTurnOptions {
   assistant: JourneyAssistant;
   message: string;
+  /**
+   * The question's own id (its bubble's), the same for every retry of it: the server stores the
+   * question under it, and answers a question it already answered with what it stored.
+   */
+  clientMessageId?: string;
   language: string;
   signal?: AbortSignal;
   onToken: (token: string) => void;
-  /** The ids the server gives this exchange, before the first token. */
+  /** The ids the server gives this exchange — the stored ones on a replay — before the first token. */
   onStart?: (ids: AssistantTurnIds) => void;
   /** The usage snapshot: once after the reservation, once more after settling. */
   onUsage?: (usage: AiUsageStatus) => void;
@@ -183,26 +348,54 @@ export interface AssistantTurnOptions {
 
 export async function streamAssistantTurn(options: AssistantTurnOptions): Promise<AssistantTurnResult> {
   const controller = new AbortController();
-  let stalledByUs = false;
   if (options.signal) {
     if (options.signal.aborted) controller.abort();
     else options.signal.addEventListener('abort', () => controller.abort(), { once: true });
   }
-  let idleTimer: ReturnType<typeof setTimeout> | undefined;
-  const armIdleTimer = () => {
-    if (idleTimer !== undefined) clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => { stalledByUs = true; controller.abort(); }, streamIdleTimeoutMs);
+
+  // Our own clock runs only while the page is visible: a hidden page (a locked phone, another app)
+  // runs no timers and may lose its socket, so the clock stops there and restarts in full on the
+  // way back. A stream that fails with no byte since the page was hidden is "suspended" — the page
+  // lost it, not the server — and the chat sends it again.
+  let windowMs = streamWindows.headersMs;
+  let stalledByUs = false;
+  let hiddenSinceLastByte = pageIsHidden();
+  let clock: ReturnType<typeof setTimeout> | undefined;
+  const stopClock = () => {
+    if (clock !== undefined) clearTimeout(clock);
+    clock = undefined;
   };
-  armIdleTimer();
+  const restartClock = () => {
+    stopClock();
+    if (pageIsHidden()) return;
+    clock = setTimeout(() => {
+      stalledByUs = true;
+      controller.abort();
+    }, windowMs);
+  };
+  const onVisibilityChange = () => {
+    if (pageIsHidden()) {
+      hiddenSinceLastByte = true;
+      stopClock();
+    } else {
+      restartClock();
+    }
+  };
+  const watchesVisibility = typeof document !== 'undefined';
+  if (watchesVisibility) document.addEventListener('visibilitychange', onVisibilityChange);
 
   try {
+    // Started only now: reading the session can wait for a token refresh, which is not the server's silence.
+    const headers = await authHeaders(true);
+    restartClock();
     const response = await fetch('/api/ai/turn', {
       method: 'POST',
-      headers: await authHeaders(true),
+      headers,
       signal: controller.signal,
       body: JSON.stringify({
         assistant: options.assistant,
         message: options.message,
+        ...(options.clientMessageId ? { clientMessageId: options.clientMessageId } : {}),
         language: options.language,
         ...(options.interview ? { role: options.interview.role, mode: options.interview.mode } : {}),
         ...(options.documentId ? { documentId: options.documentId } : {}),
@@ -211,7 +404,11 @@ export async function streamAssistantTurn(options: AssistantTurnOptions): Promis
         clientTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       }),
     });
-    if (!response.ok || !response.body) throw await errorFromResponse(response);
+    // The response has arrived: from here every chunk, keep-alive comments included, restarts the idle window.
+    windowMs = streamWindows.idleMs;
+    hiddenSinceLastByte = pageIsHidden();
+    restartClock();
+    if (!response.ok || !response.body) throw errorFromRefusal(response, await response.json().catch(() => null));
 
     const reservedUsage = decodeUsageHeader(response);
     if (reservedUsage) options.onUsage?.(reservedUsage);
@@ -224,13 +421,15 @@ export async function streamAssistantTurn(options: AssistantTurnOptions): Promis
 
     while (true) {
       const { done, value } = await reader.read();
-      armIdleTimer();
+      hiddenSinceLastByte = pageIsHidden();
+      restartClock();
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
       const events = buffer.split('\n\n');
       buffer = events.pop() ?? '';
       for (const raw of events) {
         const line = raw.trim();
+        // A keep-alive comment carries nothing: its bytes have already restarted the clock.
         if (!line.startsWith('data:')) continue;
         let event: any;
         try {
@@ -254,21 +453,30 @@ export async function streamAssistantTurn(options: AssistantTurnOptions): Promis
           options.onToken(event.text);
         } else if (event.type === 'done') {
           if (event.usage) options.onUsage?.(event.usage as AiUsageStatus);
-          if (!ids) throw new Error(UNAVAILABLE_MESSAGE);
+          if (!ids) throw new AssistantError('unavailable');
           // The server's final text wins when it sends one: it cut an answer that ran out of
-          // room back to its last complete sentence, or removed context the model echoed.
-          return { ...ids, text: typeof event.text === 'string' ? event.text : text };
+          // room back to its last complete sentence, or removed context the model echoed. A
+          // replay (a question the server had already answered) arrives the same way.
+          const answer = typeof event.text === 'string' ? event.text : text;
+          if (!answer.trim()) throw new AssistantError('empty');
+          return { ...ids, text: answer };
         } else if (event.type === 'error') {
-          if (event.code === 'empty' && ids) return { ...ids, text: '' };
-          throw new Error(typeof event.message === 'string' && event.message ? event.message : UNAVAILABLE_MESSAGE);
+          const detail = typeof event.message === 'string' && event.message ? event.message : null;
+          throw new AssistantError(wireOneOf(STREAM_ERROR_KINDS, event.code) ?? 'unavailable', { detail });
         }
       }
     }
-    throw new Error('A resposta foi interrompida. Tenta novamente.');
+    throw new AssistantError('interrupted');
   } catch (error) {
-    if (stalledByUs) throw new Error('O assistente demorou demasiado tempo a responder.');
+    if (error instanceof AssistantError) throw error;
+    // The caller's own cancellation stays an AbortError: nothing went wrong.
+    if (options.signal?.aborted) throw error;
+    if (hiddenSinceLastByte) throw new AssistantError('suspended');
+    if (stalledByUs) throw new AssistantError('timeout');
+    if (error instanceof TypeError) throw new AssistantError('network');
     throw error;
   } finally {
-    if (idleTimer !== undefined) clearTimeout(idleTimer);
+    stopClock();
+    if (watchesVisibility) document.removeEventListener('visibilitychange', onVisibilityChange);
   }
 }

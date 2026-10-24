@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import { TEXT_LIMITS } from './textSecurity';
+import { fetchWithin } from './timeoutSignal';
 import type { AiLimitType, AiUsageStatus } from './aiUsageClient';
 
 // The map lives beside the Panfilo prompts, which the Worker shares.
@@ -81,6 +82,10 @@ export function decodeUsageHeader(response: Response): AiUsageStatus | null {
   }
 }
 
+const GENERATE_FAILED_MESSAGE = 'Erro na resposta do servidor de IA.';
+// The server tries two models of 25 s each before it answers: past this the connection is dead.
+const GENERATE_TIMEOUT_MS = 90_000;
+
 // Single entry point for the authenticated Gemini proxy (POST /api/generate).
 // Used for vision-dependent calls (document/photo image analysis) and for the
 // rarer, high-value one-shot generations where the stronger model is worth the
@@ -95,14 +100,14 @@ export async function generateAI(params: GenerateParams): Promise<GenerateResult
     throw new Error('Precisas de iniciar sessão para usar o assistente de IA.');
   }
 
-  const response = await fetch('/api/generate', {
+  const response = await fetchWithin('/api/generate', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify(params),
-  });
+  }, GENERATE_TIMEOUT_MS, () => new Error(GENERATE_FAILED_MESSAGE));
 
   if (response.status === 429) {
     const info = await response.json().catch(() => ({}));
@@ -118,7 +123,7 @@ export async function generateAI(params: GenerateParams): Promise<GenerateResult
 
   if (!response.ok) {
     const errData = await response.json().catch(() => ({}));
-    throw new Error(errData.error || 'Erro na resposta do servidor de IA.');
+    throw new Error(errData.error || GENERATE_FAILED_MESSAGE);
   }
 
   return await response.json();
