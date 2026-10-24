@@ -162,6 +162,16 @@ describe('rankViralShorts (shorts_viral_feed)', () => {
     expect(ranked[0]).toMatchObject({ viewer_liked: true, viewer_saved: false, viewer_following: true });
   });
 
+  // Reposts (2026-10-24): the count from the pool, the viewer's flag from the vector — and a
+  // pool or vector cached before reposts existed reads as none.
+  it('attaches the repost count and the viewer\'s repost, none for an older pool or vector', () => {
+    const [reposted] = rankViralShorts([short(4, { reposts_count: 7 })], vector({ repostedShorts: [uuid(4)] }),
+      SETTINGS, { nowMs: NOW, exclude: [], limit: 6 });
+    expect(reposted).toMatchObject({ reposts_count: 7, viewer_reposted: true });
+    const [older] = rankViralShorts([short(4)], vector(), SETTINGS, { nowMs: NOW, exclude: [], limit: 6 });
+    expect(older).toMatchObject({ reposts_count: 0, viewer_reposted: false });
+  });
+
   it('lets one page take at most viral_max_per_page slots before the others', () => {
     const ranked = rankViralShorts([
       short(1, { business_page_id: uuid(700), quality_score: 0.9 }),

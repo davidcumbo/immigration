@@ -131,6 +131,8 @@ export const socialApi = {
     authedWorkerPost<ToggleResult>('/api/social/short-like', { shortId, desiredState }),
   shortSave: (shortId: string, desiredState: boolean) =>
     authedWorkerPost<ToggleResult>('/api/social/short-save', { shortId, desiredState }),
+  shortRepost: (shortId: string, desiredState: boolean) =>
+    authedWorkerPost<ToggleResult>('/api/social/short-repost', { shortId, desiredState }),
   commentLike: (commentId: string, desiredState: boolean) =>
     authedWorkerPost<ToggleResult>('/api/social/comment-like', { commentId, desiredState }),
   journeyCommentLike: (commentId: string, desiredState: boolean) =>

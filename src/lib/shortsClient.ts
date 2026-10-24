@@ -52,6 +52,9 @@ export interface ShortFeedItem {
   viewer_saved: boolean;
   viewer_following: boolean;
   score: number | null;
+  /** Reposts (2026-10-24). Absent from a page cached before they existed: none, not reposted. */
+  reposts_count?: number;
+  viewer_reposted?: boolean;
 }
 
 export interface ShortStudioItem {
@@ -931,6 +934,10 @@ export async function toggleShortLike(shortId: string, liked: boolean): Promise<
 
 export async function toggleShortSave(shortId: string, saved: boolean): Promise<void> {
   await socialApi.shortSave(shortId, saved);
+}
+
+export async function toggleShortRepost(shortId: string, reposted: boolean): Promise<void> {
+  await socialApi.shortRepost(shortId, reposted);
 }
 
 export async function setShortNotInterested(shortId: string, value = true): Promise<void> {

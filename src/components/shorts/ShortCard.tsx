@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { animate, useMotionValue } from 'motion/react';
 import { Link, useLocation } from 'react-router-dom';
 import {
-  Bookmark, Compass, EyeOff, Flag, Heart, Loader2, MessageCircle, MoreVertical, Plus, Send,
+  Bookmark, Compass, EyeOff, Flag, Heart, Loader2, MessageCircle, MoreVertical, Plus, Repeat2, Send,
   UserPlus, Volume2, VolumeX, X,
 } from 'lucide-react';
 import { ReactionIcon } from '../ui/ReactionIcon';
@@ -22,6 +22,7 @@ import {
   setShortNotInterested,
   shortsErrorMessage,
   toggleShortLike,
+  toggleShortRepost,
   toggleShortSave,
 } from '../../lib/shortsClient';
 import { Avatar } from '../Avatar';
@@ -538,6 +539,24 @@ export function ShortCard({
     });
   }, [requireAuth, short, onCountsChange, addToast]);
 
+  const onRepost = useCallback(() => {
+    if (!requireAuth()) return;
+    const before = !!short.viewer_reposted;
+    const next = !before;
+    const count = short.reposts_count ?? 0;
+    const restore = { viewer_reposted: before, reposts_count: count };
+    onCountsChange(short.id, {
+      viewer_reposted: next,
+      reposts_count: Math.max(0, count + (next ? 1 : -1)),
+    });
+    queueToggleWrite(`repost:${short.id}`, before, next, (state) => toggleShortRepost(short.id, state), {
+      onLatestFailed: (error) => {
+        onCountsChange(short.id, restore);
+        addToast(shortsErrorMessage(error), 'error');
+      },
+    });
+  }, [requireAuth, short, onCountsChange, addToast]);
+
   const onSave = useCallback(() => {
     if (!requireAuth()) return;
     const before = short.viewer_saved;
@@ -750,6 +769,17 @@ export function ShortCard({
           count={short.saves_count}
         >
           <ReactionIcon kind="save" active={short.viewer_saved}><Bookmark size={32} strokeWidth={1.5} className={cn('fill-current', short.viewer_saved && 'text-accent')} /></ReactionIcon>
+        </RailButton>
+
+        {/* Repost (the owner, 2026-10-24: "sistema de repostar no shorts também"): the same toggle
+            as a post's, with its fast turn. */}
+        <RailButton
+          label={short.viewer_reposted ? 'Remover repost' : t('repost') || 'Repostar'}
+          active={!!short.viewer_reposted}
+          onClick={onRepost}
+          count={short.reposts_count ?? 0}
+        >
+          <ReactionIcon kind="repost" active={!!short.viewer_reposted}><Repeat2 size={30} strokeWidth={2.2} className={cn(short.viewer_reposted && 'text-accent')} /></ReactionIcon>
         </RailButton>
 
         <RailButton label="Partilhar" onClick={onShare} count={short.shares_count}>

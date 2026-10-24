@@ -9753,6 +9753,7 @@ export type Database = {
           published_at: string | null
           quality_score: number
           ranking_score: number
+          reposts_count: number
           saves_count: number
           scored_at: string | null
           shares_count: number
@@ -9803,6 +9804,7 @@ export type Database = {
           published_at?: string | null
           quality_score?: number
           ranking_score?: number
+          reposts_count?: number
           saves_count?: number
           scored_at?: string | null
           shares_count?: number
@@ -9853,6 +9855,7 @@ export type Database = {
           published_at?: string | null
           quality_score?: number
           ranking_score?: number
+          reposts_count?: number
           saves_count?: number
           scored_at?: string | null
           shares_count?: number
@@ -14088,6 +14091,7 @@ export type Database = {
           playback_type: string
           poster_path: string
           published_at: string
+          reposts_count: number
           saves_count: number
           score: number
           shares_count: number
@@ -14095,6 +14099,7 @@ export type Database = {
           video_path: string
           viewer_following: boolean
           viewer_liked: boolean
+          viewer_reposted: boolean
           viewer_saved: boolean
           views_count: number
           width: number
@@ -14146,6 +14151,7 @@ export type Database = {
           playback_type: string
           poster_path: string
           published_at: string
+          reposts_count: number
           saves_count: number
           score: number
           shares_count: number
@@ -14153,6 +14159,7 @@ export type Database = {
           video_path: string
           viewer_following: boolean
           viewer_liked: boolean
+          viewer_reposted: boolean
           viewer_saved: boolean
           views_count: number
           width: number
@@ -14181,6 +14188,7 @@ export type Database = {
           playback_type: string
           poster_path: string
           published_at: string
+          reposts_count: number
           saves_count: number
           score: number
           shares_count: number
@@ -14188,6 +14196,7 @@ export type Database = {
           video_path: string
           viewer_following: boolean
           viewer_liked: boolean
+          viewer_reposted: boolean
           viewer_saved: boolean
           views_count: number
           width: number
@@ -14217,6 +14226,7 @@ export type Database = {
           playback_type: string
           poster_path: string
           published_at: string
+          reposts_count: number
           saves_count: number
           score: number
           shares_count: number
@@ -14224,6 +14234,7 @@ export type Database = {
           video_path: string
           viewer_following: boolean
           viewer_liked: boolean
+          viewer_reposted: boolean
           viewer_saved: boolean
           views_count: number
           width: number
@@ -14273,6 +14284,7 @@ export type Database = {
           playback_type: string
           poster_path: string
           published_at: string
+          reposts_count: number
           saves_count: number
           score: number
           shares_count: number
@@ -14280,6 +14292,7 @@ export type Database = {
           video_path: string
           viewer_following: boolean
           viewer_liked: boolean
+          viewer_reposted: boolean
           viewer_saved: boolean
           views_count: number
           width: number
@@ -14354,6 +14367,7 @@ export type Database = {
           playback_type: string
           poster_path: string
           published_at: string
+          reposts_count: number
           saves_count: number
           score: number
           shares_count: number
@@ -14361,6 +14375,7 @@ export type Database = {
           video_path: string
           viewer_following: boolean
           viewer_liked: boolean
+          viewer_reposted: boolean
           viewer_saved: boolean
           views_count: number
           width: number

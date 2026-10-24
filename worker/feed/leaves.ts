@@ -94,6 +94,7 @@ export function isViewerVector(value: unknown): value is ViewerVector {
     && isStringList(value.followedBusinesses) && isStringList(value.followedUsers) && isStringList(value.joinedGroups)
     && isStringList(value.excludedUsers) && isStringList(value.seenPosts) && isStringList(value.seenStories)
     && isStringList(value.shortsHidden) && isStringList(value.likedShorts) && isStringList(value.savedShorts)
+    && (value.repostedShorts === undefined || isStringList(value.repostedShorts))
     && isNumberMap(value.storyAuthorsEngaged);
 }
 

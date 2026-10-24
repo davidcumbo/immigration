@@ -2116,6 +2116,24 @@ describe('Social toggle writes (production hardening)', () => {
     expect(calls.some((c) => c.url.includes('/rest/v1/saved_items'))).toBe(false);
   });
 
+  // A Short's repost (2026-10-24): its own table, the session's user id, the compliance gate.
+  it('reposts a Short into short_reposts as the session user, and refuses one while compliance is pending', async () => {
+    const calls = stubSocialFetch({ userId: 'user-1' });
+    const response = await post('/api/social/short-repost', { shortId: POST_ID, desiredState: true, user_id: 'someone-else' });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ success: true, state: true });
+    const insertCall = calls.find((c) => c.method === 'POST' && c.url.includes('/rest/v1/short_reposts'));
+    expect(JSON.parse(insertCall!.body!)).toEqual({ short_id: POST_ID, user_id: 'user-1' });
+
+    const undo = stubSocialFetch({ userId: 'user-1' });
+    expect((await post('/api/social/short-repost', { shortId: POST_ID, desiredState: false })).status).toBe(200);
+    expect(undo.some((c) => c.method === 'DELETE' && c.url.includes('/rest/v1/short_reposts') && c.url.includes('user_id=eq.user-1'))).toBe(true);
+
+    const gated = stubSocialFetch({ userId: 'user-1', hasPendingCompliance: true });
+    expect((await post('/api/social/short-repost', { shortId: POST_ID, desiredState: true })).status).toBe(423);
+    expect(gated.some((c) => c.url.includes('/rest/v1/short_reposts'))).toBe(false);
+  });
+
   it('does NOT gate a stamp on compliance (stamps carry no compliance RLS, unlike saves)', async () => {
     const calls = stubSocialFetch({ userId: 'user-1', hasPendingCompliance: true });
     const response = await post('/api/social/stamp', { postId: POST_ID, desiredState: true });

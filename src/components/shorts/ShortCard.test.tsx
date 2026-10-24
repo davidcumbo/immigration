@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   paths: { config: { paths_enabled: false, contextual_paths_enabled: false }, known: false },
   like: vi.fn(),
   save: vi.fn(),
+  repost: vi.fn(),
   toast: vi.fn(),
   prompt: vi.fn(),
   dismissPrompt: vi.fn(),
@@ -37,6 +38,7 @@ vi.mock('../../hooks/useAccompanyRelationship', () => ({
 vi.mock('../../lib/shortsClient', () => ({
   toggleShortLike: (...args: unknown[]) => mocks.like(...args),
   toggleShortSave: (...args: unknown[]) => mocks.save(...args),
+  toggleShortRepost: (...args: unknown[]) => mocks.repost(...args),
   recordShortEngagement: (...args: unknown[]) => mocks.engagement(...args),
   reportShort: vi.fn(async () => undefined),
   setShortNotInterested: vi.fn(async () => undefined),
@@ -131,6 +133,7 @@ beforeEach(() => {
   mocks.paths = { config: { paths_enabled: false, contextual_paths_enabled: false }, known: false };
   mocks.like.mockReset().mockResolvedValue(undefined);
   mocks.save.mockReset().mockResolvedValue(undefined);
+  mocks.repost.mockReset().mockResolvedValue(undefined);
   mocks.toast.mockReset();
   mocks.prompt.mockReset();
   mocks.dismissPrompt.mockReset();
@@ -153,8 +156,8 @@ describe('Short card rail: every button stays where the thumb is going', () => {
   it('draws the whole rail from the first frame, even before the card is active or the Paths settings answer', async () => {
     await render({ isActive: false });
     const labels = slotLabels();
-    // Avatar block, sound, like, save, share, the compass's held slot, more.
-    expect(labels).toEqual(['DIV', 'Ativar som', 'Gostar', 'Guardar', 'Partilhar', 'pathsOpenPanel', 'Mais opções']);
+    // Avatar block, sound, like, save, repost, share, the compass's held slot, more.
+    expect(labels).toEqual(['DIV', 'Ativar som', 'Gostar', 'Guardar', 'repost', 'Partilhar', 'pathsOpenPanel', 'Mais opções']);
     const compass = button('pathsOpenPanel')!;
     expect(compass.disabled).toBe(true);
     expect(slot('pathsOpenPanel').getAttribute('aria-hidden')).toBe('true');
@@ -330,6 +333,31 @@ describe('Short card like and save: optimistic, in order', () => {
     expect(mocks.save.mock.calls).toEqual([['short-1', true], ['short-1', false]]);
     expect(mocks.prompt).not.toHaveBeenCalled();
     expect(mocks.dismissPrompt).toHaveBeenCalledWith({ type: 'short', targetId: 'short-1' });
+  });
+
+  // Reposts for Shorts (the owner, 2026-10-24): the same optimistic toggle, its count moving at once.
+  it('reposts at once with its count, and a quick repost → undo reaches the server in tap order', async () => {
+    const first = deferred();
+    mocks.repost.mockReturnValueOnce(first.promise).mockResolvedValueOnce(undefined);
+    await render();
+    act(() => button('repost')!.click());
+    const reposted = button('Remover repost')!;
+    expect(reposted.getAttribute('aria-pressed')).toBe('true');
+    expect(reposted.parentElement!.textContent).toContain('1');
+    act(() => reposted.click());
+    expect(button('repost')!.getAttribute('aria-pressed')).toBe('false');
+    await act(async () => { first.resolve(); await first.promise; });
+    await flush();
+    expect(mocks.repost.mock.calls).toEqual([['short-1', true], ['short-1', false]]);
+  });
+
+  it('puts the repost back, and says so, when the server refuses it', async () => {
+    mocks.repost.mockRejectedValueOnce(new Error('nope'));
+    await render();
+    act(() => button('repost')!.click());
+    await flush();
+    expect(button('repost')!.getAttribute('aria-pressed')).toBe('false');
+    expect(mocks.toast).toHaveBeenCalledWith('falhou', 'error');
   });
 });
 

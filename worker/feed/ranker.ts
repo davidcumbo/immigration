@@ -102,6 +102,8 @@ export interface ViewerVector {
   shortsHidden: string[];
   likedShorts: string[];
   savedShorts: string[];
+  /** The viewer's reposted Shorts (2026-10-24). Absent from a vector cached before then. */
+  repostedShorts?: string[];
   storyAuthorsEngaged: Record<string, number>;
 }
 
@@ -199,6 +201,7 @@ export interface ViewerSets {
   shortsHidden: Set<string>;
   likedShorts: Set<string>;
   savedShorts: Set<string>;
+  repostedShorts: Set<string>;
 }
 
 export function viewerSets(vector: ViewerVector): ViewerSets {
@@ -218,6 +221,7 @@ export function viewerSets(vector: ViewerVector): ViewerSets {
     shortsHidden: set(vector.shortsHidden),
     likedShorts: set(vector.likedShorts),
     savedShorts: set(vector.savedShorts),
+    repostedShorts: set(vector.repostedShorts),
   };
 }
 
@@ -383,6 +387,8 @@ export interface RankedShort extends PoolShort {
   viewer_saved: boolean;
   viewer_following: boolean;
   score: number;
+  reposts_count: number;
+  viewer_reposted: boolean;
 }
 
 export function rankViralShorts(
@@ -432,6 +438,9 @@ export function rankViralShorts(
     viewer_saved: sets.savedShorts.has(short.id),
     viewer_following: sets.followedBusinesses.has(short.business_page_id),
     score: Math.round(score * 1_000_000) / 1_000_000,
+    // A pool cached before reposts existed carries no count: none yet.
+    reposts_count: typeof short.reposts_count === 'number' ? short.reposts_count : 0,
+    viewer_reposted: sets.repostedShorts.has(short.id),
   }));
 }
 

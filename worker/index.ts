@@ -435,6 +435,7 @@ const POST_API_PATHS = new Set([
   "/api/social/save",
   "/api/social/short-like",
   "/api/social/short-save",
+  "/api/social/short-repost",
   "/api/social/comment-like",
   "/api/social/journey-comment-like",
   "/api/social/comment",
@@ -1396,6 +1397,8 @@ const SOCIAL_TOGGLE_LIMITS = {
   save: { burst: [20, 10], sustained: [90, 60] },
   shortLike: { burst: [20, 10], sustained: [90, 60] },
   shortSave: { burst: [20, 10], sustained: [90, 60] },
+  // A Short's repost: the same pace as a post's (2026-10-24).
+  shortRepost: { burst: [15, 10], sustained: [60, 60] },
   commentLike: { burst: [20, 10], sustained: [90, 60] },
   journeyCommentLike: { burst: [20, 10], sustained: [90, 60] },
 } as const satisfies Record<string, { burst: readonly [number, number]; sustained: readonly [number, number] }>;
@@ -1446,6 +1449,8 @@ const TOGGLE_TABLES: Record<SocialToggleKind, ToggleTableConfig> = {
   // saved_items table — same abuse profile as the feed-post equivalents above.
   shortLike: { table: "short_likes", idField: "short_id", ownerField: "user_id", gateCompliance: true },
   shortSave: { table: "saved_items", idField: "short_id", ownerField: "user_id", extraInsertFields: { item_type: "short" }, gateCompliance: true },
+  // A Short's repost (2026-10-24): its own table, the same rules as a Short's like.
+  shortRepost: { table: "short_reposts", idField: "short_id", ownerField: "user_id", gateCompliance: true },
   commentLike: { table: "comment_likes", idField: "comment_id", ownerField: "author_id" },
   journeyCommentLike: { table: "turismo_journey_comment_likes", idField: "comment_id", ownerField: "author_id" },
 };
@@ -1537,7 +1542,7 @@ async function handleSocialToggle(request: Request, env: Env, kind: SocialToggle
   // (worker/feed/leaves.ts). The toggles this Worker handles itself refresh that copy at once,
   // so a Short liked a second ago is shown liked on the next Home page. A follow is the
   // Acompanhar RPC, which this Worker never sees: it reaches the copy when the entry expires.
-  if (kind === "shortLike" || kind === "shortSave") {
+  if (kind === "shortLike" || kind === "shortSave" || kind === "shortRepost") {
     await invalidateViewerVector(env, userId).catch(() => undefined);
   }
 
@@ -1728,6 +1733,7 @@ const handleSocialRepost = (request: Request, env: Env) => handleSocialToggle(re
 const handleSocialSave = (request: Request, env: Env) => handleSocialToggle(request, env, "save", "postId");
 const handleSocialShortLike = (request: Request, env: Env) => handleSocialToggle(request, env, "shortLike", "shortId");
 const handleSocialShortSave = (request: Request, env: Env) => handleSocialToggle(request, env, "shortSave", "shortId");
+const handleSocialShortRepost = (request: Request, env: Env) => handleSocialToggle(request, env, "shortRepost", "shortId");
 const handleSocialCommentLike = (request: Request, env: Env) => handleSocialToggle(request, env, "commentLike", "commentId");
 const handleSocialJourneyCommentLike = (request: Request, env: Env) => handleSocialToggle(request, env, "journeyCommentLike", "commentId");
 
@@ -7167,6 +7173,9 @@ const handlers = {
       }
       if (pathname === "/api/social/short-save" && request.method === "POST") {
         return await handleSocialShortSave(request, env);
+      }
+      if (pathname === "/api/social/short-repost" && request.method === "POST") {
+        return await handleSocialShortRepost(request, env);
       }
       if (pathname === "/api/social/comment-like" && request.method === "POST") {
         return await handleSocialCommentLike(request, env);
