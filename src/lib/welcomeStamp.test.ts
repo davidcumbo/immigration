@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { claimWelcomeStamp, isFirstSignIn } from './welcomeStamp';
 import { readSource } from '../test/readSource';
@@ -47,7 +49,22 @@ describe('claimWelcomeStamp — once per member on a device', () => {
     // After the Google country gate returns early, so a Google member is stamped in the app itself.
     expect(app.indexOf('<WelcomeStamp')).toBeGreaterThan(app.indexOf('<CompleteProfilePage'));
     const host = readSource('src/components/WelcomeStamp.tsx');
-    expect(host).toContain('className="pointer-events-none fixed inset-0 z-[130]" aria-hidden="true"');
+    expect(host).toContain('className="pointer-events-none fixed inset-0 z-[11000]" aria-hidden="true"');
     expect(host).toContain('<ApprovedStamp active={stamped} />');
+  });
+
+  // Seen in production (2026-10-24): a new member's first visit on a phone also opens the install
+  // sheet (z-[200]); under it the stamp came down blurred behind the sheet's backdrop. The owner:
+  // "por sobre tudo" — so it must out-rank every layer the app draws.
+  it('sits over every other layer of the app', () => {
+    const files = readdirSync('src', { recursive: true, encoding: 'utf8' })
+      .filter((file) => /\.(tsx|ts|css)$/.test(file) && !/\.test\.tsx?$/.test(file) && !file.endsWith('WelcomeStamp.tsx'))
+      .map((file) => path.join('src', file));
+    const layers = [...files, 'index.html'].flatMap((file) => {
+      const text = readFileSync(file, 'utf8');
+      return [...text.matchAll(/z-\[(\d+)\]|z-index:\s*(\d+)|zIndex:\s*(\d+)/g)].map((m) => Number(m[1] ?? m[2] ?? m[3]));
+    });
+    expect(layers.length).toBeGreaterThan(100);
+    expect(Math.max(...layers)).toBeLessThan(11000);
   });
 });
