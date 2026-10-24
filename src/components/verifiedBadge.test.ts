@@ -43,14 +43,18 @@ describe('the seal on the profile avatar', () => {
     expect(avatar).toMatch(/height: clamp\(/);
   });
 
-  it('the header draws the shared seal, outlined to lift it off the photo, with a spoken label', () => {
-    expect(HEADER).toContain('<VerifiedBadge ring label={verifiedLabel} />');
+  it('the header draws the shared seal, outlined to lift it off the photo, grey until verified, with a spoken label', () => {
+    expect(HEADER).toContain('{seal && <span className="contact-profile-verified"><VerifiedBadge ring unverified={!seal.verified} label={seal.label} /></span>}');
   });
 
-  it('the profile — a member\'s and a specialist\'s, one page — passes the label, and a verified specialist earns the seal', () => {
+  // The owner, 2026-10-24: "os perfis de especialista devem sempre ter o símbolo de verificação
+  // por padrão, mas de cor cinza, quando ainda não verificado".
+  it('the profile — a member\'s and a specialist\'s, one page — seals a verified profile in blue, a listed specialist in grey, and a member not at all', () => {
     const page = readSource('src/pages/ProfilePage.tsx');
-    expect(page).toContain("verifiedLabel={t('verified') || 'Verificado'}");
-    expect(page).toContain("verified={profile.role === 'admin' || !!specialist?.is_verified}");
+    expect(page).toContain('seal={profileSeal}');
+    const decision = page.slice(page.indexOf('const profileSeal = '), page.indexOf('const rowActions = '));
+    expect(decision).toContain("profile.role === 'admin' || specialist?.is_verified\n    ? { verified: true, label: t('verified') || 'Verificado' }");
+    expect(decision).toContain(": isSpecialist\n      ? { verified: false, label: t('notVerifiedYet') || 'Ainda não verificado' }\n      : undefined;");
   });
 });
 
@@ -62,6 +66,11 @@ describe('the seal itself', () => {
     expect(Number(check.match(/stroke-width: ([\d.]+);/)?.[1])).toBeGreaterThanOrEqual(2.4);
     // The rules only: the file's own comment says "no gradient".
     expect(SEAL_CSS.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/gradient|drop-shadow|box-shadow|filter:/);
+  });
+
+  it('the same seal in the platform\'s secondary grey until HIMMIH verifies the specialist, the check still black', () => {
+    expect(rule(SEAL_CSS, '.verified-badge--unverified .verified-badge-seal')).toContain('fill: #818384;');
+    expect(readSource('src/components/VerifiedBadge.tsx')).toContain("unverified && 'verified-badge--unverified'");
   });
 });
 

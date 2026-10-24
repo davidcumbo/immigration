@@ -143,11 +143,14 @@ describe('AccompanyButton', () => {
     expect(BUTTON_SOURCE).toContain('aria-label={rel.isAccompanying ? stopLabel : accompanyLabel}');
   });
 
-  it('the already-accompanying state opens a menu rather than immediately unfollowing on tap', () => {
-    const idx = BUTTON_SOURCE.indexOf('const handlePrimary');
-    const block = BUTTON_SOURCE.slice(idx, idx + 300);
-    expect(block).toContain('setMenuOpen((open) => !open)');
-    expect(block).not.toContain('unaccompany()');
+  // The owner, 2026-10-24: a second tap stops accompanying ("clicando novamente no botão") — a
+  // toggle, its state announced as pressed; AccompanyButton.test.tsx taps it both ways.
+  it('a tap on the accompanying state stops accompanying, with no menu in between', () => {
+    const idx = BUTTON_SOURCE.indexOf('const toggle = async () => {');
+    const block = BUTTON_SOURCE.slice(idx, BUTTON_SOURCE.indexOf('};', idx));
+    expect(block).toContain('await (rel.isAccompanying ? rel.unaccompany() : rel.accompany());');
+    expect(BUTTON_SOURCE).toContain('aria-pressed={rel.isAccompanying}');
+    expect(BUTTON_SOURCE).not.toContain('role="menu"');
   });
 });
 
@@ -165,7 +168,7 @@ describe('CompanionsListSheet privacy', () => {
 
 describe('ProfilePage wiring', () => {
   it('renders the accompany button, the counters, and both list sheets', () => {
-    expect(PROFILE_PAGE).toContain('<AccompanyButton userId={profile.id}');
+    expect(PROFILE_PAGE).toContain('<AccompanyButton key="accompany" userId={profile.id}');
     expect(PROFILE_PAGE).toContain("setCompanionsSheet('companions')");
     expect(PROFILE_PAGE).toContain("setCompanionsSheet('accompanying')");
     expect(PROFILE_PAGE).toContain('<CompanionsListSheet');

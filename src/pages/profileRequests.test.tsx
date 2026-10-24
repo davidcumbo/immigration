@@ -318,14 +318,45 @@ function publicRequests(): number {
   return answer.mock.calls.filter(([input]) => String(input).startsWith('/api/public/specialist')).length;
 }
 
+/** Every tab a profile can have, by the label each draws (the test's t() answers the key), in order. */
+const TAB_LABELS = ['posts', 'about', 'reposts', 'journey', 'services', 'shorts', 'reviewsLabel', 'menu'];
+
+/** Opens or closes the header's "…" menu. */
+async function toggleOptions() {
+  await act(async () => { host.querySelector<HTMLButtonElement>('.contact-profile-toolbar [aria-expanded]')!.click(); });
+}
+
+/** The tabs the "…" menu offers (the row holds five circles at most; the rest are there). */
+async function menuTabIds(): Promise<string[]> {
+  await toggleOptions();
+  const entries = [...host.querySelectorAll<HTMLButtonElement>('.contact-profile-options-panel > button')].map((entry) => entry.textContent?.trim() ?? '');
+  await toggleOptions();
+  return entries.filter((entry) => TAB_LABELS.includes(entry));
+}
+
+/** Opens a tab from its circle, or from the "…" menu when it has none. */
 async function openTab(label: string) {
-  await act(async () => { host.querySelector<HTMLButtonElement>(`nav button[aria-label="${label}"]`)!.click(); });
+  const circle = host.querySelector<HTMLButtonElement>(`nav button[aria-label="${label}"]`);
+  if (circle) {
+    await act(async () => { circle.click(); });
+  } else {
+    await toggleOptions();
+    const entry = [...host.querySelectorAll<HTMLButtonElement>('.contact-profile-options-panel > button')].find((item) => item.textContent?.trim() === label);
+    await act(async () => { entry!.click(); });
+  }
   await settle(80);
 }
 
 /** The ids of the tabs in the row of circles, in order. */
-function tabIds(): string[] {
+function rowTabIds(): string[] {
   return [...host.querySelectorAll<HTMLButtonElement>('nav .contact-profile-tab')].map((tab) => tab.getAttribute('aria-label') ?? '');
+}
+
+/** Every tab the profile offers — its circles and the "…" menu's — in the tabs' own order. */
+async function tabIds(): Promise<string[]> {
+  const offered = [...rowTabIds(), ...await menuTabIds()];
+  expect(host.querySelectorAll('nav.contact-profile-tabs > div > *').length).toBeLessThanOrEqual(5);
+  return TAB_LABELS.filter((label) => offered.includes(label));
 }
 
 beforeEach(() => {
@@ -381,7 +412,7 @@ describe('your own profile on a phone, default tab', () => {
     // Your own page, once — the Hub's read, one cache entry for the whole session — and nothing
     // of a specialist on a profile that has no page: the four tabs, no Hub, "Tornar-me especialista".
     expect(pageReads(VIEWER)).toHaveLength(1);
-    expect(tabIds()).toEqual(['posts', 'about', 'reposts', 'journey']);
+    expect(await tabIds()).toEqual(['posts', 'about', 'reposts', 'journey']);
     expect(host.querySelector('button[title="hubOpenHub"]')).toBeNull();
   });
 
@@ -445,7 +476,7 @@ describe('your own specialist page', () => {
 
     expect(pageReads(VIEWER)).toHaveLength(1);
     expect(reads('activation_requests')).toHaveLength(0);
-    expect(tabIds()).toEqual(['posts', 'about', 'reposts', 'journey', 'services', 'shorts', 'reviewsLabel', 'menu']);
+    expect(await tabIds()).toEqual(['posts', 'about', 'reposts', 'journey', 'services', 'shorts', 'reviewsLabel', 'menu']);
     expect(host.querySelector('button[title="hubOpenHub"]')).not.toBeNull();
     for (const table of ['reviews', 'interactive_menus', 'menu_services', 'services']) {
       expect(reads(table), table).toHaveLength(0);
@@ -470,7 +501,7 @@ describe('your own specialist page', () => {
 
     expect(host.textContent).toContain('specialistPendingNotice');
     // Not listed: a visitor's tabs stay the four, the Hub is there for the owner.
-    expect(tabIds()).toEqual(['posts', 'about', 'reposts', 'journey']);
+    expect(await tabIds()).toEqual(['posts', 'about', 'reposts', 'journey']);
     expect(host.querySelector('button[title="hubOpenHub"]')).not.toBeNull();
     expect(reads('activation_requests')).toHaveLength(1);
     expect(reads('activation_requests')[0].select).toBe('status');
@@ -525,7 +556,8 @@ describe('someone else\'s profile on a desktop (the sidebar is drawn)', () => {
     expect(read.select).toBe('id, owner_id, public_id, status, categories, category, address, email, phone, continent_id, country_id, is_verified, admin_message, deactivated_until');
     expect(read.calls).toContainEqual(['eq', 'status', 'active']);
     expect(read.single).toBe(true);
-    expect(tabIds()).toEqual(['posts', 'about', 'reposts', 'journey']);
+    // A computer shows "Sobre" in the sidebar: neither a circle nor a menu entry there.
+    expect(await tabIds()).toEqual(['posts', 'reposts', 'journey']);
     expect(host.querySelector('button[title="bookNow"]')).toBeNull();
   });
 });
@@ -537,7 +569,7 @@ describe('someone else\'s specialist profile, signed in', () => {
     await open(`/profile/${OTHER}`);
 
     expect(pageReads(OTHER)).toHaveLength(1);
-    expect(tabIds()).toEqual(['posts', 'about', 'reposts', 'journey', 'services', 'shorts', 'reviewsLabel']);
+    expect(await tabIds()).toEqual(['posts', 'about', 'reposts', 'journey', 'services', 'shorts', 'reviewsLabel']);
     expect(host.querySelector('button[title="bookNow"]')).not.toBeNull();
     expect(host.querySelector('button[title="message"]')).not.toBeNull();
     // The first category under the name; the professional contacts in "Sobre" for a member.
@@ -566,7 +598,7 @@ describe('someone else\'s specialist profile, signed in', () => {
     expect(viewRequests()).toBeGreaterThan(0);
     expect(pageReads(OTHER)).toHaveLength(0);
     expect(net.rpc).not.toContain('get_profile_by_id');
-    expect(tabIds()).toEqual(['posts', 'about', 'reposts', 'journey', 'services', 'shorts', 'reviewsLabel', 'menu']);
+    expect(await tabIds()).toEqual(['posts', 'about', 'reposts', 'journey', 'services', 'shorts', 'reviewsLabel', 'menu']);
     expect(host.querySelector('.contact-profile-toolbar-metrics')?.textContent).toContain('4.5');
   });
 
@@ -599,7 +631,7 @@ describe('a visitor with no session', () => {
     expect(net.rpc).toHaveLength(0);
     expect(host.querySelector('.contact-profile-subtitle')?.textContent).toBe('lawyer');
     expect(host.querySelector('.contact-profile-toolbar-metrics')?.textContent).toContain('7');
-    expect(tabIds()).toEqual(['posts', 'about', 'reposts', 'journey', 'services', 'shorts', 'reviewsLabel']);
+    expect(await tabIds()).toEqual(['posts', 'about', 'reposts', 'journey', 'services', 'shorts', 'reviewsLabel']);
     // The posts tab, and every other, asks to sign in instead of reading.
     expect(host.textContent).toContain('signInToSeeProfileContent');
     await openTab('about');

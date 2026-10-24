@@ -51,7 +51,7 @@ import { useHubBusinessProfile } from '../lib/professionalHub';
 import { fetchPublicSpecialistProfile } from '../lib/publicSeoDetail';
 import { fetchReviewSummaries } from '../lib/specialistsDirectory';
 import {
-  SPECIALIST_SUMMARY_COLUMNS, isActiveSpecialist, isProfileTabId, specialistTabs,
+  SPECIALIST_SUMMARY_COLUMNS, isActiveSpecialist, isProfileTabId, profileRow, specialistTabs,
   type ProfileTabId, type SpecialistStats, type SpecialistSummary,
 } from '../lib/specialistProfile';
 import { parseViewedSpecialist } from '../lib/specialistWire';
@@ -845,6 +845,39 @@ export function ProfilePage() {
   const ownNotice = isOwnProfile && sessionUser && ownPage ? <SpecialistNotice specialist={ownPage} ownerId={sessionUser.id} /> : null;
   const hubDisabled = ownPage?.status === 'deactivated';
 
+  // The seal on the avatar: blue once HIMMIH verified the specialist (and for staff); a listed
+  // specialist not yet verified always carries it in grey (the owner, 2026-10-24); a member, none.
+  const profileSeal = profile.role === 'admin' || specialist?.is_verified
+    ? { verified: true, label: t('verified') || 'Verificado' }
+    : isSpecialist
+      ? { verified: false, label: t('notVerifiedYet') || 'Ainda não verificado' }
+      : undefined;
+
+  // The row's actions for this viewer, as one list, so the row rule below counts exactly what is
+  // drawn: the owner edits (and opens the Hub, with a page); a visitor accompanies (with a session),
+  // writes, and books a listed specialist.
+  const rowActions = (isOwnProfile
+    ? [
+        <ContactProfileAction key="edit" icon={<Pencil />} label={t('editProfile') || 'Editar perfil'} onClick={() => navigate('/profile/edit')} />,
+        ownPage && <ContactProfileAction key="hub" icon={<LayoutDashboard />} label={t('hubOpenHub') || 'Hub Profissional'} disabled={hubDisabled} onClick={() => navigate('/dashboard')} />,
+      ]
+    : [
+        sessionUser && <AccompanyButton key="accompany" userId={profile.id} userName={profile.full_name} surface="profile" appearance="contact" />,
+        <ContactProfileAction key="message" icon={<MessageCircle />} label={t('message') || 'Mensagem'} onClick={openConversation} />,
+        isSpecialist && specialist && (
+          <ContactProfileAction key="book" icon={<Calendar />} label={t('bookNow') || 'Marcar'} onClick={() => (sessionUser ? openBooking(specialist.id) : signIn())} />
+        ),
+      ]).filter(Boolean);
+  // Five circles at most (the owner, 2026-10-24): the actions, then the tabs that earn a place;
+  // the rest open from the "…" menu (lib/specialistProfile.ts profileRow). A computer shows
+  // "Sobre" beside the page, so it is no tab there — neither a circle nor a menu entry.
+  const { row: rowTabs, menu: menuTabs } = profileRow(wide ? tabs.filter((id) => !PROFILE_TAB_VIEW[id].phoneOnly) : tabs, {
+    actions: rowActions.length,
+    isOwner: isOwnProfile,
+    isSpecialist,
+    open: shownTab,
+  });
+
   // Defined before `aboutInfoRows` because that block now renders it: a const
   // referenced inside another const's JSX has to exist by then or it hits the TDZ.
   const specialistCta = isOwnProfile && (
@@ -1427,8 +1460,7 @@ export function ProfilePage() {
               name={profile.full_name || 'Utilizador'}
               avatar={profile.avatar_url}
               backgroundImage={(posterCanvasEntry && resolveCanvasUrl(posterCanvasEntry, 'preview')) || profile.poster_url || profile.avatar_url}
-              verified={profile.role === 'admin' || !!specialist?.is_verified}
-              verifiedLabel={t('verified') || 'Verificado'}
+              seal={profileSeal}
               backLabel={t('back') || 'Voltar'}
               optionsLabel={t('userOptions') || 'Opções'}
               onBack={() => navigate(-1)}
@@ -1490,40 +1522,32 @@ export function ProfilePage() {
                   )}
                 </div>
               }
-              // The "…" menu (the owner, 2026-10-10): "Meu C.V", "Jornada" and "Partilhar" live here,
-              // not in the row of circles; a specialist's "Agenda" (the Hub's schedule) joins them.
+              // The "…" menu: the tabs that did not earn a circle (the owner, 2026-10-24), then the
+              // owner's own places, "Meu C.V" and "Partilhar" (the owner, 2026-10-10); a specialist's
+              // "Agenda" (the Hub's schedule) joins them.
               options={<>
+                {menuTabs.map((id) => {
+                  const tab = PROFILE_TAB_VIEW[id];
+                  return <button key={id} type="button" onClick={() => setActiveTab(id)}><tab.icon size={18} />{t(tab.label) || tab.fallback}</button>;
+                })}
                 {isOwnProfile && <>
                   <button type="button" onClick={() => navigate('/reservations')}><Ticket size={18} />{t('myReservations')}</button>
                   {ownPage && <button type="button" onClick={() => navigate('/dashboard?section=schedule')}><Calendar size={18} />{t('agenda') || 'Agenda'}</button>}
                   <button type="button" onClick={() => navigate('/saved')}><Bookmark size={18} />{t('savedPageTitle')}</button>
                 </>}
                 {cvOption}
-                <button type="button" onClick={() => setActiveTab('journey')}><Compass size={18} />{t('journey') || 'Jornada'}</button>
                 <button type="button" onClick={() => setShowProfileShare(true)}><Share size={18} />{t('share') || 'Partilhar'}</button>
                 {sessionUser && !isOwnProfile && (
                   <button type="button" onClick={() => setShowUserActions(true)}><Shield size={18} />{t('userOptions') || 'Opções'}</button>
                 )}
               </>}
               // ONE row of circles, as on the iOS 26 contact card (the owner, 2026-10-10): the
-              // actions, then the page's tabs — the four every profile has, and a listed
-              // specialist's four after them — and it is this row that stops under the name while
-              // the page scrolls. Past seven circles it slides sideways on a phone (contactProfile.css).
+              // actions, then the tabs that earned a place — five circles at most (the owner,
+              // 2026-10-24) — and it is this row that stops under the name while the page scrolls.
               actionsLabel={t('profileNavigation') || 'Conteúdo do perfil'}
               actions={<>
-                {isOwnProfile ? <>
-                  <ContactProfileAction icon={<Pencil />} label={t('editProfile') || 'Editar perfil'} onClick={() => navigate('/profile/edit')} />
-                  {ownPage && (
-                    <ContactProfileAction icon={<LayoutDashboard />} label={t('hubOpenHub') || 'Hub Profissional'} disabled={hubDisabled} onClick={() => navigate('/dashboard')} />
-                  )}
-                </> : <>
-                  <AccompanyButton userId={profile.id} userName={profile.full_name} surface="profile" appearance="contact" />
-                  <ContactProfileAction icon={<MessageCircle />} label={t('message') || 'Mensagem'} onClick={openConversation} />
-                  {isSpecialist && specialist && (
-                    <ContactProfileAction icon={<Calendar />} label={t('bookNow') || 'Marcar'} onClick={() => (sessionUser ? openBooking(specialist.id) : signIn())} />
-                  )}
-                </>}
-                {tabs.map((id) => {
+                {rowActions}
+                {rowTabs.map((id) => {
                   const tab = PROFILE_TAB_VIEW[id];
                   const label = t(tab.label) || tab.fallback;
                   return (
@@ -1533,7 +1557,7 @@ export function ProfilePage() {
                       title={label}
                       aria-label={label}
                       aria-current={shownTab === id ? 'page' : undefined}
-                      className={cn('contact-profile-tab ui-liquid', tab.phoneOnly && 'contact-profile-tab--phone-only')}
+                      className="contact-profile-tab ui-liquid"
                     >
                       <tab.icon aria-hidden="true" />
                       <span className="contact-profile-tab-label">{label}</span>

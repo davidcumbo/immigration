@@ -105,6 +105,58 @@ export function specialistTabs(
   return tabs;
 }
 
+/**
+ * The row under the name holds five circles at most (the owner, 2026-10-24: "apenas 5 botões
+ * círculos … os outros nos 3 pontinhos"): the viewer's actions first, then the tabs that earn a
+ * place. Every other tab opens from the "…" menu.
+ */
+export const PROFILE_ROW_SIZE = 5;
+
+/**
+ * The order in which tabs earn a circle, by whose profile it is and who is looking: the owner's
+ * own profile leads with the journey it opens on; a visitor to a specialist comes for the
+ * services; a visitor to a member, for the posts. "Sobre" is a phone's tab only — a computer
+ * shows it beside the page — so the caller leaves it out on a computer.
+ */
+const ROW_PRIORITY = {
+  ownSpecialist: ['journey', 'posts', 'services', 'shorts', 'reviews', 'menu', 'reposts', 'about'],
+  visitedSpecialist: ['services', 'posts', 'reviews', 'shorts', 'about', 'menu', 'journey', 'reposts'],
+  ownMember: ['journey', 'posts', 'about', 'reposts'],
+  visitedMember: ['posts', 'about', 'journey', 'reposts'],
+} as const satisfies Record<string, readonly ProfileTabId[]>;
+
+export interface ProfileRow {
+  /** The tabs drawn as circles, in the tabs' own order. */
+  row: ProfileTabId[];
+  /** The tabs the "…" menu opens, in the tabs' own order. */
+  menu: ProfileTabId[];
+}
+
+/**
+ * Splits a profile's tabs between the row and the "…" menu. As many tabs as fit beside the
+ * viewer's actions take a circle, by priority, drawn in the tabs' own order. The open tab is always
+ * in the row: when it is not one that earned a place — chosen from the menu, or a deep link — it
+ * takes the place of the lowest-priority one, so the row never grows past five and always shows
+ * where the person is.
+ */
+export function profileRow(
+  tabs: readonly ProfileTabId[],
+  viewer: { actions: number; isOwner: boolean; isSpecialist: boolean; open: ProfileTabId },
+): ProfileRow {
+  const priority = ROW_PRIORITY[viewer.isOwner
+    ? (viewer.isSpecialist ? 'ownSpecialist' : 'ownMember')
+    : (viewer.isSpecialist ? 'visitedSpecialist' : 'visitedMember')];
+  const slots = Math.max(0, PROFILE_ROW_SIZE - viewer.actions);
+  let earned: ProfileTabId[] = priority.filter((id) => tabs.includes(id)).slice(0, slots);
+  if (earned.length > 0 && tabs.includes(viewer.open) && !earned.includes(viewer.open)) {
+    earned = [...earned.slice(0, -1), viewer.open];
+  }
+  return {
+    row: tabs.filter((id) => earned.includes(id)),
+    menu: tabs.filter((id) => !earned.includes(id)),
+  };
+}
+
 // ── Writes ───────────────────────────────────────────────────────────────────────────────────
 
 /** The keys specialist_update accepts — these and no other (another is refused: invalid_patch). */

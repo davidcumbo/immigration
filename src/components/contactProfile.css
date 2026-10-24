@@ -382,6 +382,12 @@
   fill: none;
   stroke-width: 2;
 }
+/* "Acompanhando" (the owner, 2026-10-24): the person in the circle is blue while you accompany
+   them, and back to the circle's colour when a second tap stops it. Important because the
+   daylight rules below state every circle's icon colour with an id-level selector. */
+.contact-profile-action--on .contact-profile-action-icon svg {
+  color: var(--color-accent) !important;
+}
 /* No words under the circles, as in the reference: the name stays for screen readers (and is
    the tooltip), drawn nowhere. */
 .contact-profile-action-label {
@@ -589,22 +595,6 @@
 }
 #root .contact-profile-tab[aria-current="page"]::before,
 #root .contact-profile-tab[aria-current="page"]::after { content: none; }
-/* A specialist's row (actions plus up to eight tabs) no longer fits a phone: from the eighth circle
-   it slides sideways inside the gutter instead of clipping or shrinking below 44px. */
-#root .contact-profile-tabs > div:has(> :nth-child(8)) {
-  justify-content: safe center; overflow-x: auto; overscroll-behavior-x: contain;
-  scrollbar-width: none; scroll-snap-type: x proximity;
-}
-#root .contact-profile-tabs > div:has(> :nth-child(8))::-webkit-scrollbar { display: none; }
-#root .contact-profile-tabs > div:has(> :nth-child(8)) > * { flex-shrink: 0; scroll-snap-align: center; }
-/* On a computer the column (533px at 1280px, 640px at most) holds nine or ten circles only
-   shrunk, and a mouse has no finger to slide a strip with: from the eighth circle, at lg, the gap
-   is the phone's 8px and the circles shrink first — to the 44px floor above — so the row slides
-   only when even that does not fit (a window just past 1024px). */
-@media (min-width: 1024px) {
-  #root .contact-profile-tabs > div:has(> :nth-child(8)) { gap: 8px; }
-  #root .contact-profile-tabs > div:has(> :nth-child(8)) > * { flex-shrink: 1; }
-}
 /* The tab's name is its accessible name and tooltip, as on the actions; it is drawn nowhere. */
 .contact-profile-tab-label {
   position: absolute;
@@ -616,11 +606,6 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
   border: 0;
-}
-/* A tab whose content the computer already shows beside the page (the user's "Sobre", in the
-   sidebar). The rule above is an id rule, so the markup's `lg:hidden` alone never hid it. */
-@media (min-width: 1024px) {
-  #root .contact-profile-tab--phone-only { display: none; }
 }
 #root .contact-profile-header .bg-cta {
   border-radius: 999px;

@@ -15,38 +15,15 @@ function watchedFrom(line: number): string {
   return `-${line}px 0px 100000px 0px`;
 }
 
-/**
- * Slides a row whose children snap to its centre (`scroll-snap-align: center` — the profile's row
- * of circles, from the eighth) until `child` is whole: to the nearest rest position, a child
- * centred, that shows it, since the row rests nowhere else and a spot between two would leave the
- * browser to choose. Sideways only, never the page (scrollIntoView would move that too). A row
- * that does not slide, or a child that is not drawn, is left alone.
- */
-export function revealSnapped(row: HTMLElement, child: HTMLElement): void {
-  if (row.scrollWidth <= row.clientWidth) return;
-  const box = row.getBoundingClientRect();
-  const target = child.getBoundingClientRect();
-  if (target.width === 0) return;
-  const beyondEnd = target.right - box.right;
-  const beyondStart = box.left - target.left;
-  if (beyondEnd <= 0 && beyondStart <= 0) return;
-  // Each drawn child's rest position, as the scroll that would centre it.
-  const rests = [...row.children]
-    .map((node) => node.getBoundingClientRect())
-    .filter((rect) => rect.width > 0)
-    .map((rect) => rect.left + rect.width / 2 - (box.left + box.width / 2));
-  const showing = beyondEnd > 0 ? rests.filter((rest) => rest >= beyondEnd) : rests.filter((rest) => rest <= -beyondStart);
-  if (!showing.length) return;
-  row.scrollLeft += beyondEnd > 0 ? Math.min(...showing) : Math.max(...showing);
-}
-
 interface ContactProfileHeaderProps {
   name: string;
   avatar?: string | null;
   backgroundImage?: string | null;
-  verified?: boolean;
-  /** What a screen reader says for the seal ("Verificado"). */
-  verifiedLabel?: string;
+  /**
+   * The seal on the avatar: blue for a verified profile, grey for a specialist not yet verified;
+   * none for a member. `label` is what a screen reader says ("Verificado", "Ainda não verificado").
+   */
+  seal?: { verified: boolean; label: string };
   subtitle?: React.ReactNode;
   toolbarContent?: React.ReactNode;
   actions: React.ReactNode;
@@ -64,7 +41,7 @@ interface ContactProfileHeaderProps {
 }
 
 /** Presentation only: callers retain permissions and existing action handlers. */
-export function ContactProfileHeader({ name, avatar, backgroundImage, verified, verifiedLabel, subtitle, toolbarContent, actions, actionsLabel, children, options, optionsLabel, backLabel, onBack }: ContactProfileHeaderProps) {
+export function ContactProfileHeader({ name, avatar, backgroundImage, seal, subtitle, toolbarContent, actions, actionsLabel, children, options, optionsLabel, backLabel, onBack }: ContactProfileHeaderProps) {
   const [open, setOpen] = useState(false);
   const [failedPoster, setFailedPoster] = useState<string | null>(null);
   const visiblePoster = backgroundImage && failedPoster !== backgroundImage ? backgroundImage : null;
@@ -192,7 +169,7 @@ export function ContactProfileHeader({ name, avatar, backgroundImage, verified, 
       <div className="contact-profile-identity">
         <div className="contact-profile-avatar ui-liquid">
           <Avatar key={avatar} src={avatar} alt={name} className="h-full w-full rounded-full object-cover" />
-          {verified && <span className="contact-profile-verified"><VerifiedBadge ring label={verifiedLabel} /></span>}
+          {seal && <span className="contact-profile-verified"><VerifiedBadge ring unverified={!seal.verified} label={seal.label} /></span>}
         </div>
         <h1 ref={title}>{name}</h1>
         {subtitle && <div className="contact-profile-subtitle">{subtitle}</div>}
@@ -217,7 +194,6 @@ export function ContactProfileHeader({ name, avatar, backgroundImage, verified, 
  */
 export function ContactProfileTabs({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   const nav = useRef<HTMLElement>(null);
-  const row = useRef<HTMLDivElement>(null);
   const mark = useRef<HTMLDivElement>(null);
   const [stuck, setStuck] = useState(false);
 
@@ -251,29 +227,11 @@ export function ContactProfileTabs({ label, children, className }: { label: stri
     return () => { delete page.dataset.tabsStuck; };
   }, [stuck]);
 
-  // A listed specialist's row slides sideways (contactProfile.css, from the eighth circle), and
-  // the open tab is never left outside its first screen: the owner's default, Jornada, is the
-  // sixth circle, a deep link's Serviços the eighth. Whenever circles join the row or the open
-  // one changes, the row slides until that circle is whole — the row alone, never the page. A
-  // circle the person tapped is already on screen, so a tap moves nothing.
-  useLayoutEffect(() => {
-    const strip = row.current;
-    if (!strip || typeof MutationObserver === 'undefined') return;
-    const reveal = () => {
-      const current = strip.querySelector<HTMLElement>('[aria-current="page"]');
-      if (current) revealSnapped(strip, current);
-    };
-    reveal();
-    const changes = new MutationObserver(reveal);
-    changes.observe(strip, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-current'] });
-    return () => changes.disconnect();
-  }, []);
-
   return (
     <>
       <div ref={mark} className="contact-profile-tabs-mark" aria-hidden="true" />
       <nav ref={nav} aria-label={label} className={className ? `contact-profile-tabs ${className}` : 'contact-profile-tabs'} data-stuck={stuck ? 'true' : undefined}>
-        <div ref={row}>{children}</div>
+        <div>{children}</div>
       </nav>
     </>
   );
