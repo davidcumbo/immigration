@@ -1,0 +1,15 @@
+-- A new account has no language preference until the member's device gives it one.
+--
+-- The app's rule (src/lib/accountPreferences.ts + components/AccountPreferencesSync.tsx): an account
+-- WITH a stored preferred_language imposes it on the device; an account WITHOUT one keeps the language
+-- the browser detected and saves it to the profile on the first sign-in. The column's DEFAULT 'en'
+-- defeated that rule: every new account, by email or Google, was born "choosing" English, so a member
+-- whose phone is in Portuguese was switched to English right after signing up (seen in production on
+-- 2026-10-24; 20 of 30 profiles hold the default). handle_new_user() never sets this column, so
+-- without the default it starts NULL and the first sign-in stores the device's language.
+--
+-- Readers of a NULL preferred_language already fall back (coalesce to language or 'pt' in
+-- booking_notifications_write, mentoring_provider_health_record, specialist_verification_notify;
+-- business_bootstrap returns null; the app saves the device language). Existing rows are left as
+-- they are: a stored 'en' cannot be told apart from a member who chose English.
+alter table public.profiles alter column preferred_language drop default;
