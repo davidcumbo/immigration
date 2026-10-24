@@ -202,9 +202,9 @@
   margin: 0 7px;
 }
 .contact-profile-toolbar-content { transition: opacity 0.2s, visibility 0.2s; }
-/* Once the name has gone, the toolbar's line is the row of circles': the counts and the
-   visitor's "Mensagem" under "…" leave it, so nothing sits on or under the docked row. */
-.contact-profile-toolbar[data-condensed="true"] :is(.contact-profile-toolbar-content, .contact-profile-side-action) {
+/* Once the name has gone, the toolbar's line is the row of circles': the counts leave it. The
+   visitor's "Mensagem" stays in its place under "…" (the owner, 2026-10-24). */
+.contact-profile-toolbar[data-condensed="true"] .contact-profile-toolbar-content {
   opacity: 0;
   visibility: hidden;
 }
@@ -240,7 +240,6 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .contact-profile-toolbar-content,
-  .contact-profile-side-action,
   .contact-profile-toolbar::before { transition: none; }
 }.contact-profile-options { position: relative; z-index: 45; flex: 0 0 auto; }
 /* A visitor's "Mensagem" (the owner, 2026-10-24): a control of the "…" button's size, right under it. */
@@ -248,8 +247,10 @@
   position: absolute;
   right: 0;
   top: 48px;
-  transition: opacity 0.2s, visibility 0.2s;
 }
+/* The tabs' content is at least a screen tall: a shorter tab (or the instant between two) never
+   pulls the page up from under the docked row. */
+.contact-profile-tab-content { min-height: 100dvh; }
 .contact-profile-options-panel {
   position: absolute;
   right: 0;
@@ -451,9 +452,9 @@
 }
 #root .contact-profile-identity h1 {
   max-width: 100%;
-  /* Lower under the avatar (the owner, 2026-10-24: the name, the title and the circles "devem
-     descer mais, sem mexer no avatar"): 40px here plus the identity's 12px gap. */
-  margin: 40px 0 0;
+  /* Lower under the avatar (the owner, 2026-10-24, twice: the name, the title and the circles
+     "devem descer mais, sem mexer no avatar"): 64px here plus the identity's 12px gap. */
+  margin: 64px 0 0;
   font-size: clamp(28px, 6.4vw, 38px);
   line-height: 1.1;
   font-weight: 800;
@@ -549,6 +550,13 @@
   overflow-wrap: anywhere;
 }
 .contact-profile-card p { margin: 0; line-height: 1.5; }
+/* "Membro da Comunidade Presencial" as low as a line of text can be (the owner, 2026-10-24). */
+#root .contact-profile-card.contact-profile-card--compact {
+  min-height: 0;
+  padding: 7px 14px;
+  font-size: 13px;
+  line-height: 18px;
+}
 /* A tab's cards in the reference format (/profile/edit): section label, card, label, card. The
    first label sits right under the tab bar's own gap instead of adding the label's 24px to it. */
 .contact-profile-tab-cards > .ui-section-label:first-child { margin-top: 0; }

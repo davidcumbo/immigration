@@ -872,6 +872,7 @@ export function ProfilePage() {
     busy: accompanyRel.busy,
     label: `${accompanyRel.isAccompanying ? t('stopAccompanying') || 'Deixar de acompanhar' : t('accompany') || 'Acompanhar'} ${profile.full_name || ''}`.trim(),
     thanks: t('accompanyThanks') || 'Obrigado por acompanhar-me!',
+    farewell: t('accompanyFarewell') || 'Volte quando puder!',
     onToggle: () => {
       (accompanyRel.isAccompanying ? accompanyRel.unaccompany() : accompanyRel.accompany())
         .catch(() => addToast(t('recSaveFailed') || 'Não foi possível guardar', 'error'));
@@ -1467,6 +1468,7 @@ export function ProfilePage() {
               backLabel={t('back') || 'Voltar'}
               // A signed-in visitor accompanies the person by tapping their photo (the owner, 2026-10-24).
               accompany={avatarAccompany}
+              openTab={shownTab}
               // A visitor's "Mensagem": right under the "…" button, the same circle (the owner, 2026-10-24).
               sideAction={!isOwnProfile && (
                 <button type="button" className="contact-profile-control ui-liquid" onClick={openConversation} aria-label={t('message') || 'Mensagem'} title={t('message') || 'Mensagem'}>
@@ -1583,8 +1585,8 @@ export function ProfilePage() {
               {/* A visa is counted at every check-in (trg_event_checkin_visa), so a member who
                   attended has one: the row says it, with no attendance read. */}
               {(profile.community_visas || 0) > 0 && (
-                <button type="button" onClick={() => isOwnProfile && navigate('/profile/community')} disabled={!isOwnProfile} className="contact-profile-card ui-liquid flex items-center justify-center gap-3 text-sm font-bold">
-                  <Users size={20} />{t('inPersonCommunityMember') || 'Membro da Comunidade Presencial'}
+                <button type="button" onClick={() => isOwnProfile && navigate('/profile/community')} disabled={!isOwnProfile} className="contact-profile-card contact-profile-card--compact ui-liquid flex items-center justify-center gap-2 font-bold">
+                  <Users size={15} />{t('inPersonCommunityMember') || 'Membro da Comunidade Presencial'}
                 </button>
               )}
             </ContactProfileHeader>
@@ -1636,8 +1638,9 @@ export function ProfilePage() {
             {/* The owner's notice, above whatever the tab shows. */}
             {ownNotice && <div className="mt-6">{ownNotice}</div>}
 
-            {/* Dynamic Content Area inside Left Column */}
-            <div className="mt-6">
+            {/* Dynamic Content Area inside Left Column — at least a screen tall, so changing tabs
+                while the row is docked never shortens the page under it (contactProfile.css). */}
+            <div className="contact-profile-tab-content mt-6">
               <AnimatePresence mode="wait">
                 <motion.div
                   key={shownTab}

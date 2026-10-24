@@ -142,7 +142,7 @@ describe('contact profile header', () => {
     expect(options).toContain("{ownPage && <button type=\"button\" onClick={() => navigate('/dashboard?section=schedule')}>");
     // The header renders that row as ContactProfileTabs, under the name, docking on the toolbar.
     const header = readSource('src/components/ContactProfileHeader.tsx');
-    expect(header).toContain('<ContactProfileTabs label={actionsLabel} className="contact-profile-tabs--actions" dockOn={toolbar}>{actions}</ContactProfileTabs>');
+    expect(header).toContain('<ContactProfileTabs label={actionsLabel} className="contact-profile-tabs--actions" dockOn={toolbar} openKey={openTab}>{actions}</ContactProfileTabs>');
     const css = readSource('src/components/contactProfile.css');
     expect(css).toContain('.contact-profile-tabs--actions { margin: 22px auto 18px; }');
     expect(css).toMatch(/#root \.contact-profile-tabs \.contact-profile-action \{[^}]*flex: 0 1 var\(--contact-row-size\);/);
@@ -215,9 +215,12 @@ describe('contact profile header', () => {
     expect(css).toMatch(/\.contact-profile-tabs \{[^}]*z-index: 61;[^}]*pointer-events: none;/);
     expect(css).toContain('.contact-profile-tabs > div > * { pointer-events: auto; }');
     expect(css).toContain('.contact-profile-toolbar[data-menu-open="true"] { z-index: 62; }');
-    // The glass band shows only once the name has gone; the counts and "Mensagem" leave the line.
+    // The glass band shows only once the name has gone; the counts leave the line, "Mensagem" stays.
     expect(css).toContain('.contact-profile-toolbar[data-condensed="true"]::before { opacity: 1; }');
-    expect(css).toContain('.contact-profile-toolbar[data-condensed="true"] :is(.contact-profile-toolbar-content, .contact-profile-side-action) {');
+    expect(css).toContain('.contact-profile-toolbar[data-condensed="true"] .contact-profile-toolbar-content {');
+    expect(css).not.toMatch(/data-condensed="true"\][^{]*contact-profile-side-action/);
+    // Changing tabs while docked: the content never shortens the page under the row.
+    expect(css).toContain('.contact-profile-tab-content { min-height: 100dvh; }');
     expect(css).not.toContain('data-stuck');
     expect(css).not.toContain('contact-profile-toolbar-title');
     // Back and "…" are true circles: they never give width to the counts between them.
@@ -467,9 +470,39 @@ describe('contact profile header', () => {
     vi.unstubAllGlobals();
   });
 
+  // The owner, 2026-10-24: tapping a docked circle must move nothing — the row stays docked and
+  // the page never jumps back to the avatar.
+  it('keeps the row docked when a tab opens from it, and moves nothing when it opens from the top', () => {
+    const scrollTo = vi.fn();
+    vi.stubGlobal('scrollTo', scrollTo);
+    let scrollY = 900;
+    Object.defineProperty(window, 'scrollY', { configurable: true, get: () => scrollY });
+    const draw = (openTab: string) => act(() => root.render(React.createElement(ContactProfileHeader, {
+      name: 'Bento Kiala', backLabel: 'Voltar', optionsLabel: 'Opções', onBack: vi.fn(), openTab,
+      actions: React.createElement('button', { type: 'button' }), actionsLabel: 'Conteúdo do perfil', children: null,
+    })));
+    draw('posts');
+    const row = host.querySelector<HTMLElement>('nav.contact-profile-tabs')!;
+    row.style.top = '2.5px';
+    row.style.marginTop = '22px';
+    host.querySelector<HTMLElement>('.contact-profile-tabs-mark')!.getBoundingClientRect = () => ({ top: -300 } as DOMRect);
+    expect(scrollTo).not.toHaveBeenCalled();
+    // Docked (the row docks at 900 - 300 + 22 - 2.5 = 619.5, the next whole pixel): the new tab starts there, under the row.
+    draw('services');
+    expect(scrollTo).toHaveBeenCalledWith({ top: 620, behavior: 'instant' });
+    // Above the docking point nothing scrolls.
+    scrollTo.mockClear();
+    scrollY = 100;
+    host.querySelector<HTMLElement>('.contact-profile-tabs-mark')!.getBoundingClientRect = () => ({ top: 500 } as DOMRect);
+    draw('reviews');
+    expect(scrollTo).not.toHaveBeenCalled();
+    Reflect.deleteProperty(window, 'scrollY');
+    vi.unstubAllGlobals();
+  });
+
   describe('the avatar is the Acompanhar button (the owner, 2026-10-24)', () => {
     const accompany = (overrides: Partial<AvatarAccompany> = {}): AvatarAccompany => ({
-      on: false, busy: false, label: 'Acompanhar Ana Silva', thanks: 'Obrigado por acompanhar-me!', onToggle: vi.fn(), ...overrides,
+      on: false, busy: false, label: 'Acompanhar Ana Silva', thanks: 'Obrigado por acompanhar-me!', farewell: 'Volte quando puder!', onToggle: vi.fn(), ...overrides,
     });
     const draw = (props?: AvatarAccompany) => act(() => root.render(React.createElement(ContactProfileHeader, {
       name: 'Ana Silva', backLabel: 'Voltar', optionsLabel: 'Opções', onBack: vi.fn(), actions: null, children: null, accompany: props,
@@ -506,7 +539,9 @@ describe('contact profile header', () => {
       vi.useRealTimers();
     });
 
-    it('the next tap stops it, with no thanks; arriving already accompanied plays nothing', () => {
+    // The owner, 2026-10-24: the moment plays when stopping too, saying "Volte quando puder!".
+    it('the next tap stops it with the same moment and "Volte quando puder!"; arriving already accompanied plays nothing', () => {
+      vi.useFakeTimers();
       const onToggle = vi.fn();
       draw(accompany({ onToggle, on: true, label: 'Deixar de acompanhar Ana Silva' }));
       expect(host.querySelector('.contact-profile-thanks')).toBeNull();
@@ -515,7 +550,22 @@ describe('contact profile header', () => {
       expect(onToggle).toHaveBeenCalledTimes(1);
       draw(accompany({ onToggle }));
       expect(avatar().className).toBe('contact-profile-avatar ui-liquid');
+      expect(host.querySelector('.contact-profile-thanks')!.textContent).toBe('Volte quando puder!');
+      expect(host.querySelector('.contact-profile-gear')).not.toBeNull();
+      act(() => { vi.advanceTimersByTime(ACCOMPANY_THANKS_MS); });
       expect(host.querySelector('.contact-profile-thanks')).toBeNull();
+      vi.useRealTimers();
+    });
+
+    it('a change the server refuses (the relationship falls back) ends the moment at once', () => {
+      const onToggle = vi.fn();
+      draw(accompany({ onToggle }));
+      act(() => avatar().click());
+      draw(accompany({ onToggle, on: true }));
+      expect(host.querySelector('.contact-profile-thanks')).not.toBeNull();
+      draw(accompany({ onToggle }));
+      expect(host.querySelector('.contact-profile-thanks')).toBeNull();
+      expect(host.querySelector('.contact-profile-gear')).toBeNull();
     });
 
     it('a tap while a change is on its way does nothing', () => {

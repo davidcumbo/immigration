@@ -39,6 +39,8 @@ interface ContactProfileHeaderProps {
    * tap stops.
    */
   accompany?: AvatarAccompany;
+  /** The open tab: changing it while the row is docked keeps the row docked (ContactProfileTabs). */
+  openTab?: string;
   actions: React.ReactNode;
   /**
    * When the action row also carries the page's tabs (the user profile, the owner 2026-10-10:
@@ -54,7 +56,7 @@ interface ContactProfileHeaderProps {
 }
 
 /** Presentation only: callers retain permissions and existing action handlers. */
-export function ContactProfileHeader({ name, avatar, backgroundImage, seal, subtitle, toolbarContent, sideAction, accompany, actions, actionsLabel, children, options, optionsLabel, backLabel, onBack }: ContactProfileHeaderProps) {
+export function ContactProfileHeader({ name, avatar, backgroundImage, seal, subtitle, toolbarContent, sideAction, accompany, openTab, actions, actionsLabel, children, options, optionsLabel, backLabel, onBack }: ContactProfileHeaderProps) {
   const [open, setOpen] = useState(false);
   const [failedPoster, setFailedPoster] = useState<string | null>(null);
   const visiblePoster = backgroundImage && failedPoster !== backgroundImage ? backgroundImage : null;
@@ -187,7 +189,7 @@ export function ContactProfileHeader({ name, avatar, backgroundImage, seal, subt
         {subtitle && <div className="contact-profile-subtitle">{subtitle}</div>}
       </div>
       {actionsLabel
-        ? <ContactProfileTabs label={actionsLabel} className="contact-profile-tabs--actions" dockOn={toolbar}>{actions}</ContactProfileTabs>
+        ? <ContactProfileTabs label={actionsLabel} className="contact-profile-tabs--actions" dockOn={toolbar} openKey={openTab}>{actions}</ContactProfileTabs>
         : <div className="contact-profile-actions">{actions}</div>}
       <div className="contact-profile-details">{children}</div>
     </section>
@@ -204,15 +206,34 @@ export function ContactProfileHeader({ name, avatar, backgroundImage, seal, subt
  * plus the row's own top margin, and it docks when that reaches its sticky `top`. One read and
  * one write per frame, and only while the page scrolls — React is not involved.
  */
-export function ContactProfileTabs({ label, children, className, dockOn }: {
+export function ContactProfileTabs({ label, children, className, dockOn, openKey }: {
   label: string;
   children: React.ReactNode;
   className?: string;
   /** The toolbar to dock on; without one the row only sticks, at its own size. */
   dockOn?: React.RefObject<HTMLElement | null>;
+  /** The open tab. */
+  openKey?: string;
 }) {
   const nav = useRef<HTMLElement>(null);
   const mark = useRef<HTMLDivElement>(null);
+  const openedOnce = useRef(false);
+
+  // A tab opened while the row is docked keeps it docked (the owner, 2026-10-24: "nada pode
+  // mexer"): the page goes back to where the row docked — the new tab from its start, under a row
+  // that has not moved — before anything is painted. Opened from the top, nothing scrolls.
+  useLayoutEffect(() => {
+    if (!openedOnce.current) {
+      openedOnce.current = true;
+      return;
+    }
+    const row = nav.current;
+    const sentinel = mark.current;
+    if (!row || !sentinel || !dockOn) return;
+    const style = getComputedStyle(row);
+    const docked = sentinel.getBoundingClientRect().top + window.scrollY + (parseFloat(style.marginTop) || 0) - (parseFloat(style.top) || 0);
+    if (window.scrollY > docked) window.scrollTo({ top: Math.ceil(docked), behavior: 'instant' });
+  }, [openKey, dockOn]);
 
   useEffect(() => {
     const row = nav.current;
@@ -293,6 +314,8 @@ export interface AvatarAccompany {
   label: string;
   /** "Obrigado por acompanhar-me!" */
   thanks: string;
+  /** "Volte quando puder!" — the same moment when the visitor stops accompanying. */
+  farewell: string;
   /** Starts or stops accompanying; reports its own failure (the page's toast). */
   onToggle: () => void;
 }
@@ -331,17 +354,21 @@ const THANKS_CHECK_PATH = 'm7.4 12.3 3.1 3.1 6.1-6.3';
 
 /**
  * The profile photo in its ring of glass, with the seal. With `accompany`, the photo is the
- * Acompanhar button (the owner, 2026-10-24). The thanks play after the visitor's own tap only —
+ * Acompanhar button (the owner, 2026-10-24). The moment — the gear's turn, the check and "Obrigado
+ * por acompanhar-me!", or "Volte quando puder!" when the next tap stops it — plays after the
+ * visitor's own tap only —
  * never for someone already accompanied on arrival — and leave on a timer, so they leave too where
  * motion is reduced and nothing animates.
  */
 function ProfileAvatar({ name, avatar, seal, accompany }: { name: string; avatar?: string | null; seal?: { verified: boolean; label: string }; accompany?: AvatarAccompany }) {
-  const [thanks, setThanks] = useState(0);
+  // The moment a tap plays — starting ("on") or stopping ("off") — counted, so a second tap
+  // within it plays it afresh. It shows only while the relationship agrees with it.
+  const [moment, setMoment] = useState<{ count: number; on: boolean } | null>(null);
   useEffect(() => {
-    if (!thanks) return;
-    const timer = window.setTimeout(() => setThanks(0), ACCOMPANY_THANKS_MS);
+    if (!moment) return;
+    const timer = window.setTimeout(() => setMoment(null), ACCOMPANY_THANKS_MS);
     return () => window.clearTimeout(timer);
-  }, [thanks]);
+  }, [moment]);
 
   const photo = <Avatar key={avatar} src={avatar} alt={name} className="h-full w-full rounded-full object-cover" />;
   const sealMark = seal && <span className="contact-profile-verified"><VerifiedBadge ring unverified={!seal.verified} label={seal.label} /></span>;
@@ -349,9 +376,10 @@ function ProfileAvatar({ name, avatar, seal, accompany }: { name: string; avatar
 
   const toggle = () => {
     if (accompany.busy) return;
-    if (!accompany.on) setThanks((count) => count + 1);
+    setMoment((previous) => ({ count: (previous?.count ?? 0) + 1, on: !accompany.on }));
     accompany.onToggle();
   };
+  const playing = moment !== null && moment.on === accompany.on;
   return (
     <button
       type="button"
@@ -364,13 +392,13 @@ function ProfileAvatar({ name, avatar, seal, accompany }: { name: string; avatar
     >
       <span className="contact-profile-avatar-tint" aria-hidden="true" />
       {photo}
-      {accompany.on && thanks > 0 && (
-        <svg key={`gear-${thanks}`} className="contact-profile-gear" viewBox="0 0 100 100" aria-hidden="true"><path d={GEAR_PATH} /></svg>
+      {playing && (
+        <svg key={`gear-${moment.count}`} className="contact-profile-gear" viewBox="0 0 100 100" aria-hidden="true"><path d={GEAR_PATH} /></svg>
       )}
-      {accompany.on && thanks > 0 && (
-        <span key={thanks} className="contact-profile-thanks" role="status" style={{ animationDuration: `${ACCOMPANY_THANKS_MS}ms` }}>
+      {playing && (
+        <span key={moment.count} className="contact-profile-thanks" role="status" style={{ animationDuration: `${ACCOMPANY_THANKS_MS}ms` }}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={THANKS_CHECK_PATH} pathLength={1} /></svg>
-          <span>{accompany.thanks}</span>
+          <span>{moment.on ? accompany.thanks : accompany.farewell}</span>
         </span>
       )}
       {sealMark}

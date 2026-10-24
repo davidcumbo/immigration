@@ -5384,7 +5384,8 @@ const pt: Record<string, string> = {
   "settingsLegalTitle": "Legal e informações",
   // A specialist's seal before the verification is approved (the owner, 2026-10-24).
   "notVerifiedYet": "Ainda não verificado",
-  "accompanyThanks": "Obrigado por acompanhar-me!"
+  "accompanyThanks": "Obrigado por acompanhar-me!",
+  "accompanyFarewell": "Volte quando puder!"
 };
 
 export default pt;
