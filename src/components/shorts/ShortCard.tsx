@@ -5,6 +5,7 @@ import {
   Bookmark, Compass, EyeOff, Flag, Heart, Loader2, MessageCircle, MoreVertical, Plus, Send,
   UserPlus, Volume2, VolumeX, X,
 } from 'lucide-react';
+import { ReactionIcon } from '../ui/ReactionIcon';
 import { useAuth } from '../../lib/AuthContext';
 import { useAccompanyRelationship } from '../../hooks/useAccompanyRelationship';
 import { useToast } from '../../lib/ToastContext';
@@ -733,7 +734,7 @@ export function ShortCard({
         >
           {/* Filled, not outlined — the reference's glyphs are solid white shapes, and the
               liked state turns that same solid shape to the accent colour. */}
-          <Heart size={32} strokeWidth={1.5} className={cn('fill-current', short.viewer_liked && 'text-accent')} />
+          <ReactionIcon kind="like" active={short.viewer_liked}><Heart size={32} strokeWidth={1.5} className={cn('fill-current', short.viewer_liked && 'text-accent')} /></ReactionIcon>
         </RailButton>
 
         {/* Comments are NOT here any more — they moved under the caption, where the count
@@ -746,7 +747,7 @@ export function ShortCard({
           onClick={onSave}
           count={short.saves_count}
         >
-          <Bookmark size={32} strokeWidth={1.5} className={cn('fill-current', short.viewer_saved && 'text-accent')} />
+          <ReactionIcon kind="save" active={short.viewer_saved}><Bookmark size={32} strokeWidth={1.5} className={cn('fill-current', short.viewer_saved && 'text-accent')} /></ReactionIcon>
         </RailButton>
 
         <RailButton label="Partilhar" onClick={onShare} count={short.shares_count}>

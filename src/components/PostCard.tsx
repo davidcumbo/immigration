@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { createPortal } from 'react-dom';
 import { MessageCircle, Share2, Bookmark, CheckCircle2, Check, Image as ImageIcon, Send, User, Volume2, VolumeX, X, Loader2, Video, MapPin, Smile, ShoppingBag, Globe, Languages, Clock, MoreHorizontal, Play, Repeat2, BookOpen } from 'lucide-react';
+import { ReactionIcon } from './ui/ReactionIcon';
 import { Avatar } from './Avatar';
 import { motion, AnimatePresence } from 'motion/react';
 import { motionSprings } from '../lib/motion';
@@ -1024,7 +1025,7 @@ const PostCardImpl: React.FC<{
               isStamped && "text-accent"
             )}
           >
-            <CheckCircle2 size={18} className={cn(isStamped && "fill-accent text-black")} />
+            <ReactionIcon kind="like" active={isStamped}><CheckCircle2 size={18} className={cn(isStamped && "fill-accent text-black")} /></ReactionIcon>
             <span className="text-[13px] font-semibold tabular-nums">{stampsCount}</span>
           </button>
 
@@ -1047,7 +1048,7 @@ const PostCardImpl: React.FC<{
               isReposted && "text-accent"
             )}
           >
-            <Repeat2 size={18} />
+            <ReactionIcon kind="repost" active={isReposted}><Repeat2 size={18} /></ReactionIcon>
             <span className="text-[13px] font-semibold tabular-nums">{repostsCount}</span>
           </button>
 
@@ -1083,7 +1084,7 @@ const PostCardImpl: React.FC<{
                 isSaved && "text-accent"
               )}
             >
-              <Bookmark size={18} className={cn(isSaved && "fill-accent")} />
+              <ReactionIcon kind="save" active={isSaved}><Bookmark size={18} className={cn(isSaved && "fill-accent")} /></ReactionIcon>
             </button>
           </div>
         </div>
