@@ -1336,10 +1336,10 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
 
       // Money: reserved before the model ran, settled from the provider's counts (reasoning included).
       expect(rpc.map((c) => c.fn)).toEqual(['relocation_dashboard_v1', 'ai_begin_turn', 'log_ai_instruction_usage', 'ai_settle_turn']);
-      expect(rpc[1].body).toMatchObject({ p_feature: 'glm_chat', p_model_id: JOURNEY_MODEL, p_max_output_tokens: 4096 + 3 * 1024 });
+      expect(rpc[1].body).toMatchObject({ p_feature: 'glm_chat', p_model_id: JOURNEY_MODEL, p_max_output_tokens: 4096 + 4 * 1024 });
       expect(rpc[2].body).toEqual({ p_instruction_ids: [BRAIN_ID], p_feature: 'discovery_chat' });
       expect(rpc[3].body).toMatchObject({
-        p_reservation_id: RESERVATION, p_input_tokens: 800, p_output_tokens: 100, p_model_id: JOURNEY_MODEL, p_tokens_estimated: false, p_prompt_version: 'panel@4',
+        p_reservation_id: RESERVATION, p_input_tokens: 800, p_output_tokens: 100, p_model_id: JOURNEY_MODEL, p_tokens_estimated: false, p_prompt_version: 'panel@5',
       });
 
       // Stored in the user's object: the opening, the question, the answer.
@@ -1367,7 +1367,7 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       expect(system).toContain('ESTADO DO PAINEL DE VIAGEM');
       // The stage steers the chat; it is never part of what the model reads as the profile.
       expect(system).not.toContain('planning_stage":"has_plans"}.');
-      expect(rpc.find((c) => c.fn === 'ai_settle_turn')!.body).toMatchObject({ p_prompt_version: 'panel@4' });
+      expect(rpc.find((c) => c.fn === 'ai_settle_turn')!.body).toMatchObject({ p_prompt_version: 'panel@5' });
 
       const stored = await (await worker.fetch(get('/api/ai/conversation?kind=discovery'), env, ctx)).json() as any;
       expect(stored.conversation.messages[0]).toMatchObject({ role: 'assistant' });

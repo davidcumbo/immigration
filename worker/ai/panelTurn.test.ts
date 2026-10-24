@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { EMPTY_PLATFORM_FINDING, type PlatformFinding } from '../../src/lib/panfiloPlatform';
 import { getDiscoveryOpening } from '../../src/lib/panfiloDiscovery';
-import { PANEL_TOOLS_DOWN_NOTE, getPanelOpening } from '../../src/lib/panfiloDashboard';
+import { PANEL_NO_PROPOSAL_NOTE, PANEL_TOOLS_DOWN_NOTE, getPanelOpening } from '../../src/lib/panfiloDashboard';
 import { AiAssistant, AI_USER_HEADER } from './assistant';
 import type { DiscoveryState } from './journeyContext';
 import { panelPlan, type PanelPlanDeps } from './panelTurn';
@@ -142,7 +142,7 @@ describe('the panel chat: the member watches the answer being written', () => {
     expect(deps.streamRound).toHaveBeenCalledTimes(1);
     expect(roundPrompts).toHaveLength(0);
     expect(finalPrompts).toHaveLength(0);
-    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 9000, outputTokens: 21, promptVersion: 'panel@4' }));
+    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 9000, outputTokens: 21, promptVersion: 'panel@5' }));
     expect((await stored()).at(-1)).toMatchObject({ role: 'assistant', content: 'Tens 3 tarefas em aberto.' });
   });
 
@@ -239,7 +239,7 @@ describe('the panel chat: tools', () => {
     expect(deps.callModelWithTools).not.toHaveBeenCalled();
     // Money: reserved for every possible round, settled from the answer's usage plus the round's.
     expect(turn.usage.begin).toHaveBeenCalledWith(expect.objectContaining({ feature: 'glm_chat', modelId: GLM, maxOutputTokens: 4096 + MAX_TOOL_ROUNDS * 1024 }));
-    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 8200 + 8000, outputTokens: 12 + 30, promptVersion: 'panel@4' }));
+    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 8200 + 8000, outputTokens: 12 + 30, promptVersion: 'panel@5' }));
   });
 
   it('turns a write into a proposal the browser receives before the answer — nothing is written by the model', async () => {
@@ -309,16 +309,12 @@ describe('the panel chat: tools', () => {
 
   it('lets the model ask for more tools after the first answers, up to the round limit, then writes the answer from the last call', async () => {
     const { run, settle, events, deps, ran, finalPrompts } = harness({
-      first: [
-        round([{ name: 'get_pending_tasks', arguments: '{}' }]),
-        round([{ name: 'get_pending_tasks', arguments: '{"limit":1}' }]),
-        round([{ name: 'get_pending_tasks', arguments: '{"limit":2}' }]),
-      ],
+      first: Array.from({ length: MAX_TOOL_ROUNDS }, (_, i) => round([{ name: 'get_pending_tasks', arguments: `{"limit":${i + 1}}` }])),
       outcomes: readsTasks,
     });
     const seen = await events(await run());
     await settle();
-    // Three rounds, all asking for tools: the limit is reached, and a plain streamed call writes the answer.
+    // Every round asks for tools: the limit is reached, and a plain streamed call writes the answer.
     expect(deps.streamRound).toHaveBeenCalledTimes(MAX_TOOL_ROUNDS);
     expect(ran).toHaveLength(MAX_TOOL_ROUNDS);
     expect(finalPrompts).toHaveLength(1);
@@ -387,6 +383,8 @@ describe('the panel chat: tools', () => {
     const [system, ...rest] = continuations[0].conversation;
     expect(system.content).toContain('2026-10-26T10:00:00Z');
     expect(system.content).not.toContain(PANEL_TOOLS_DOWN_NOTE);
+    // Tools ran and none proposed a change: the model is told there is no card to confirm.
+    expect(system.content).toContain(PANEL_NO_PROPOSAL_NOTE);
     // It goes on from what the member already read, instead of starting over.
     expect(rest[rest.length - 1]).toEqual({ role: 'assistant', content: 'Vou ver os horários livres.' });
     expect(seen.filter((e) => e.type === 'delta').map((e) => e.text).join('')).toContain('Segunda às 10h.');
@@ -402,10 +400,14 @@ describe('the panel chat: tools', () => {
       if (call === 1) {
         return { kind: 'answer', upstream: textThenTools(input.continueAfter!, 'Vou marcar.', [{ id: 'b', name: 'book_service', arguments: '{"service_id":"s1"}' }]) };
       }
+      // A proposal exists: the prompt shows it, and never says that none was made.
+      expect(input.conversation[0].content).toContain('ALTERAÇÕES PROPOSTAS, A AGUARDAR A CONFIRMAÇÃO');
+      expect(input.conversation[0].content).not.toContain(PANEL_NO_PROPOSAL_NOTE);
       return { kind: 'answer', upstream: syntheticUpstream('Confirma no cartão.', null) };
     });
     const seen = await events(await run('Marca-me a sessão de segunda às 10h.'));
     await settle();
+    expect(call).toBe(2);
     expect(seen.map((e) => e.type)).toEqual(['start', 'delta', 'delta', 'proposals', 'done']);
     expect(seen[3].items.map((item: { token: string }) => item.token)).toEqual(['tok-late']);
   });

@@ -45,7 +45,8 @@ import {
  * (keepKnownPlatformLinks), exactly as in the discovery chat.
  */
 
-export const MAX_TOOL_ROUNDS = 3;
+/** A booking from scratch is four steps: specialist → services → free times → book_service. */
+export const MAX_TOOL_ROUNDS = 4;
 /** A tool answer the model reads is bounded; the page gets the full result through /api/ai/tools/run. */
 const TOOL_RESULT_MAX_CHARS = 3_500;
 /** The reservation over-estimates the prompt; the settlement estimate does not. */
