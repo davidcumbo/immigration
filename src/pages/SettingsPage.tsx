@@ -20,6 +20,15 @@ import { TwoFactorSettings } from '../components/settings/TwoFactorSettings';
 import { BlockedAccounts } from '../components/settings/BlockedAccounts';
 import { ContentPreferences } from '../components/settings/ContentPreferences';
 
+/** The institutional pages, reachable from Settings so a member never has to hunt for them. */
+const LEGAL_LINKS: ReadonlyArray<{ path: string; labelKey: string }> = [
+  { path: "/about", labelKey: "aboutUs" },
+  { path: "/terms", labelKey: "terms" },
+  { path: "/privacy", labelKey: "privacy" },
+  { path: "/cookies", labelKey: "cookiePolicy" },
+  { path: "/accessibility", labelKey: "accessibilityTitle" },
+];
+
 export function SettingsPage() {
   const { t, setLanguage, language: currentLanguage } = useLanguage();
   const { theme, setTheme } = useTheme();
@@ -265,6 +274,22 @@ export function SettingsPage() {
                 </UiCard>
               </>
             )}
+
+            <UiSectionLabel>{t("settingsLegalTitle")}</UiSectionLabel>
+            <UiCard>
+              {LEGAL_LINKS.map(({ path, labelKey }) => (
+                <UiRow key={path} title={t(labelKey)}>
+                  <button
+                    type="button"
+                    onClick={() => navigate(path)}
+                    aria-label={t(labelKey)}
+                    className="ui-pill"
+                  >
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </button>
+                </UiRow>
+              ))}
+            </UiCard>
           </main>
         </div>
       </UiShell>

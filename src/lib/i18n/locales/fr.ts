@@ -5380,7 +5380,8 @@ const fr: Record<string, string> = {
   "sessionFallbackTitle": "Session",
   "sessionStartsAt": "Commence à {time}",
   "sessionEndsAt": "Se termine à {time}",
-  "sessionChatOpensAt": "Le chat de la session s'ouvre à {time}"
+  "sessionChatOpensAt": "Le chat de la session s'ouvre à {time}",
+  "settingsLegalTitle": "Mentions légales et informations"
 };
 
 export default fr;
