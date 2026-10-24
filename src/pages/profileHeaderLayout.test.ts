@@ -240,7 +240,9 @@ describe('contact profile header', () => {
     expect(css).toContain('.contact-profile-poster img');
     expect(css).toContain('position: sticky');
     expect(css).toContain('object-fit: cover');
-    expect(css).toContain('max-width: 640px');
+    // On a computer the column is as wide as a post card (the owner, 2026-10-24).
+    expect(css).toContain('.contact-profile-columns > main { width: 100%; max-width: 480px; justify-self: center; }');
+    expect(readSource('src/components/PostCard.tsx')).toContain('lg:max-w-[480px]');
     expect(css).toContain('--profile-card-radius: 12px');
     expect(css).toContain('#root .contact-profile-columns > main .bg-surface');
     expect(css).toContain('@supports not ((backdrop-filter: blur(1px))');

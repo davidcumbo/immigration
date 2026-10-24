@@ -789,7 +789,8 @@
     font-family: var(--font-sans) !important;
   }
   .contact-profile-columns { grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 24px; }
-  .contact-profile-columns > main { width: 100%; max-width: 640px; justify-self: center; }
+  /* As wide as a post card (PostCard, lg:max-w-[480px]) — the owner, 2026-10-24. */
+  .contact-profile-columns > main { width: 100%; max-width: 480px; justify-self: center; }
   .contact-profile-actions { width: 100%; margin-right: 0; margin-left: 0; }
   .contact-profile-toolbar { margin-right: 0; margin-bottom: 40px; margin-left: 0; }
 }
