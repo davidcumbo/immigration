@@ -288,10 +288,56 @@ describe('runTool — the one path every caller takes', () => {
     });
     const outcome = await runTool({ name: 'search_mentors', args: {} }, deps) as any;
     expect(outcome.status).toBe('ok');
-    expect(outcome.result).toMatchObject({ source: 'himmih_mentoring', video_bookings_open: true, destination_code: 'PT' });
-    expect(outcome.result.matches).toEqual([expect.objectContaining({ id: JOAO, reasons: ['video_sessions', 'mentoring_listed', 'in_destination'], video_sessions: [{ id: JOB, title: 'Sessão de mentoria', minutes: 60, price: 25, currency: 'EUR', video: 'optional' }], link: `/specialists/${JOAO}?tab=services` })]);
+    // The plan names no goal, visa or purpose: no case is guessed.
+    expect(outcome.result).toMatchObject({ source: 'himmih_mentoring', video_bookings_open: true, destination_code: 'PT', case: null, case_from: null });
+    expect(outcome.result.matches).toEqual([expect.objectContaining({ id: JOAO, reasons: ['video_sessions', 'mentoring_listed', 'immigration_topic', 'in_destination'], video_sessions: [{ id: JOB, title: 'Sessão de mentoria', minutes: 60, price: 25, currency: 'EUR', video: 'optional', fit: 'immigration' }], link: `/specialists/${JOAO}?tab=services` })]);
     const bookings = await runTool({ name: 'get_booking_status', args: {} }, deps) as any;
     expect(bookings.result.mentoring).toMatchObject({ enabled: true, sessions: [expect.objectContaining({ booking_id: JOB, role: 'client', counterpart: 'João Mentor de Carreira' })] });
+  });
+
+  it('suggests the video sessions that fit the member\'s case: read from the plan, or the one asked for', async () => {
+    const MARTA = 'acbd1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f';
+    const LUCAS = 'bdce2f3a-4b5c-4d6e-9f7a-8b9c0d1e2f3a';
+    const STUDY_SESSION = 'cedf3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a5b';
+    const VISA_SESSION = 'dfea4b5c-6d7e-4f8a-9b0c-1d2e3f4a5b6c';
+    const INTERVIEW_SESSION = 'eafb5c6d-7e8f-4a9b-8c1d-2e3f4a5b6c7d';
+    const world = (profile: RpcResult) => ({
+      selects: { 'journey_profiles?': profile },
+      lists: {
+        businesses: [
+          { id: MARTA, business_name: 'Marta Estudos', categories: ['education'], address: 'Lisboa, Portugal', is_verified: true },
+          { id: LUCAS, business_name: 'Lucas Carreiras', categories: ['internationalCareer'], address: 'Madrid, Espanha', is_verified: false },
+        ],
+        services: [
+          { id: VISA_SESSION, business_id: MARTA, title: 'Visto: o que preparar', video_mode: 'only', session_minutes: 30, price: 20, currency: 'EUR' },
+          { id: STUDY_SESSION, business_id: MARTA, title: 'Candidatura à universidade', description: 'Curso, carta de motivação e bolsas.', video_mode: 'optional', session_minutes: 45, price: 35, currency: 'EUR' },
+          { id: INTERVIEW_SESSION, business_id: LUCAS, title: 'Preparar a entrevista de emprego', video_mode: 'only', session_minutes: 60, price: 50, currency: 'EUR' },
+        ],
+      },
+      mentoring: { open: true, upcoming: { enabled: true, available: true, sessions: [] } },
+    });
+
+    // A study plan: the university application first, before the specialist's session about the visa.
+    const study = await runTool({ name: 'search_mentors', args: {} }, harness(world(ok([{ destination_country: 'Portugal', goal_type: 'Estudo' }]))).deps) as any;
+    expect(study.result).toMatchObject({ case: 'study', case_from: 'goal' });
+    expect(study.result.matches[0]).toMatchObject({ id: MARTA, reasons: expect.arrayContaining(['fits_case']) });
+    expect(study.result.matches[0].video_sessions.map((session: any) => [session.title, session.fit])).toEqual([['Candidatura à universidade', 'case'], ['Visto: o que preparar', 'immigration']]);
+
+    // A D1 visa says work: the job interview first, held by video from Madrid.
+    const work = await runTool({ name: 'search_mentors', args: {} }, harness(world(ok([{ destination_country: 'Portugal', goal_type: null, visa_type: 'D1' }]))).deps) as any;
+    expect(work.result).toMatchObject({ case: 'work', case_from: 'visa' });
+    expect(work.result.matches[0]).toMatchObject({ id: LUCAS, video_sessions: [expect.objectContaining({ id: INTERVIEW_SESSION, fit: 'case', video: 'only' })] });
+
+    // The case the member asked for wins over the plan's.
+    const asked = await runTool({ name: 'search_mentors', args: { case: 'work' } }, harness(world(ok([{ destination_country: 'Portugal', goal_type: 'Estudo' }]))).deps) as any;
+    expect(asked.result).toMatchObject({ case: 'work', case_from: 'asked' });
+    expect(asked.result.matches[0].id).toBe(LUCAS);
+
+    // With the country asked, a plan that cannot be read leaves the case unknown, not the search down.
+    const unread = await runTool({ name: 'search_mentors', args: { country: 'Portugal' } }, harness(world(down())).deps) as any;
+    expect(unread.result).toMatchObject({ destination_code: 'PT', case: null, case_from: null });
+    expect(await runTool({ name: 'search_mentors', args: {} }, harness(world(down())).deps)).toMatchObject({ status: 'error', code: 'unavailable' });
+    expect(await runTool({ name: 'search_mentors', args: { case: 'holidays' } }, harness(world(down())).deps)).toMatchObject({ status: 'refused', code: 'invalid_args' });
   });
 
   it('says a travel search is pending while no provider is configured — never an invented option', async () => {

@@ -122,11 +122,15 @@ export function platformItemsFromToolResult(tool: string, result: unknown): Plat
   if (!kind) return [];
   return matches.flatMap((row) => {
     if (!row || typeof row !== "object") return [];
-    const { title, name, link } = row as { title?: unknown; name?: unknown; link?: unknown };
+    const { title, name, link, video_sessions: sessions } = row as { title?: unknown; name?: unknown; link?: unknown; video_sessions?: unknown };
     // Jobs and listings have a title; a group has a name.
     const label = typeof title === "string" ? title : typeof name === "string" ? name : null;
     if (label === null || typeof link !== "string" || !isPlatformItemLink(link)) return [];
-    return [{ kind, title: label, link, facts: [] }];
+    // A mentor's video sessions are booked on the same page (the specialist's services): their titles open it too.
+    const sessionTitles = tool === "search_mentors" && Array.isArray(sessions)
+      ? sessions.flatMap((session) => (session && typeof session === "object" && typeof (session as { title?: unknown }).title === "string" ? [(session as { title: string }).title] : []))
+      : [];
+    return [label, ...sessionTitles].map((itemTitle) => ({ kind, title: itemTitle, link, facts: [] }));
   });
 }
 

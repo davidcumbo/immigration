@@ -141,6 +141,38 @@ drawn in one place; the others summarise it and open it. No function was removed
   `src/components/ai/AssistantProposals.test.tsx`, `src/lib/relocationClient.test.ts` and the booking
   cases in `worker/index.test.ts`. Live booking through the production model has not been exercised.
 
+### Panfilo.ai suggests HIMMIH video sessions for the member's case (2026-10-24)
+The owner's request: Panfilo.ai can also suggest services held by video call — the mentoring sessions
+that already exist on the platform — according to each kind of case.
+- **The case** (`worker/specialists/caseKinds.ts`): work, study, family (reunification), business
+  (investment, own company), nomad (remote work), retirement (own income) or tourism, read from the plan
+  — the goal the member chose (`journey_profiles.goal_type`), then the visa they named (its words, or a
+  Portuguese D1…D8 code), then the purpose they described — in the four app languages. A plan that says
+  none gives no case; nothing is guessed. Panfilo.ai may also pass the case the member states in the
+  conversation (`case`), which wins over the plan's.
+- **The sessions** (`search_mentors`, `worker/specialists/mentoring.ts`): every listed service that books
+  as a HIMMIH video call (`services.video_mode` optional/only) carries `fit`: `"case"` when its title or
+  description is about the case (a job interview or CV for work; the application, a scholarship or the
+  student visa for study; reunification for family; company and taxes for business…), `"immigration"`
+  when it is about emigration in general (visa, residence, consulate, documents), else by the
+  specialist's directory area. A session that fits the case ranks its specialist first — before where
+  they are, since a video session is held from anywhere. The answer says the case and where it came
+  from (`case`, `case_from`), and is shorter by default (6) so it reaches the model whole.
+- **The chat**: a rule of the panel prompt (`panel@3`): when it helps — the member asks for guidance,
+  is stuck, or prepares an interview, an application or the visa — Panfilo.ai suggests up to 3 sessions
+  that fit the case, with the specialist, the length and the price the tool returned, never in every
+  answer; it books one by video (`book_service`, mode `"video"`) on the card the member confirms, which
+  says it is a HIMMIH video call and that the "Entrar" button appears in As minhas marcações 10 minutes
+  before. When video sessions are not open on the platform (`MENTORING_VIDEO`), it says so. A session's
+  title is a link to the page where it is booked (`platformItemsFromToolResult`).
+- **Cache**: the shared services list (`himmi:v2:panfilo:services`) now holds each service's description,
+  cut to 240 characters before it is cached; an entry cached before the deploy has none until it
+  renews (titles are still read), or deleting the key renews it at once.
+- **Tests**: `worker/specialists/caseKinds.test.ts`, `worker/specialists/mentoring.test.ts`, the case
+  cases in `worker/ai/tools/executor.test.ts`, `worker/ai/toolTurn.test.ts`,
+  `worker/cache/panfiloPlatform.test.ts`, `src/lib/panfiloDashboard.test.ts`. Not exercised with the
+  production model.
+
 ### AI Immigration Assessment (Stage C) — `/assessment`
 - `POST /api/ai/assessment` (`worker/ai/assessment.ts`): metered on `glm_chat`, per-tier monthly
   quota (`immitrip_entitlements`), structured JSON output validated twice (TS `parseAssessment`

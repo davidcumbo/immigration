@@ -9,6 +9,7 @@ import { rankGroups, toMatchableGroup, type MatchableGroup } from "../../groups/
 import { foldWords, rankJobs, type MatchProfile, type MatchableJob } from "../../jobs/matching";
 import { HELP_KIND_IDS, kindsAsked, rankSpecialists, toMatchableSpecialist, toSpecialistService, type HelpKind, type MatchableSpecialist, type SpecialistService } from "../../specialists/matching";
 import { rankMentors, toMentoringService, type MentoringService } from "../../specialists/mentoring";
+import { CASE_KINDS, caseOfPlan, isCaseKind, type MemberCase } from "../../specialists/caseKinds";
 import { rankProducts, toMatchableProduct, type MatchableProduct } from "../../products/matching";
 import { EDUCATION_CATEGORIES, loadEducationIndex, rankInstitutions, type EducationCategory } from "../../education/directory";
 import { TRAVEL_PENDING_MESSAGE, type TravelKind, type TravelProvider } from "../../travel/providers";
@@ -1042,11 +1043,12 @@ const DEFINITIONS: ToolDefinition[] = [
   },
   {
     name: "search_mentors",
-    description: "HIMMIH specialists who offer mentoring: a HIMMIH video session (booked on the platform and held in its own video call) or mentoring listed as what they do, ranked for the member's destination and city, verified first. Reasons are codes; each match carries the specialist's services page link and their video sessions with length and price. Says whether video sessions can be booked right now; never promises an outcome.",
+    description: "HIMMIH video-call sessions (mentoring booked on the platform and held in its own video call) and the specialists who offer mentoring, ranked for the member's CASE — work, study, family (reunification), business (investment, own company), nomad (remote work), retirement (own income), tourism — read from their plan (goal, then visa, then purpose) unless case is given; then destination and city, verified first. Each session says fit: 'case' (about this case), 'immigration' (emigration in general) or null. Reasons are codes; each match carries the specialist's services page link and their video sessions with length and price. Book one with get_service_slots and book_service, mode 'video'. Says whether video sessions can be booked right now; never promises an outcome.",
     input: {
       type: "object",
       properties: {
         query: { type: "string", maxLength: 80, description: "Words of the mentor's name or the mentoring wanted ('carreira', 'entrevista')." },
+        case: { type: "string", enum: [...CASE_KINDS], description: "The member's case, when it is not the one their plan says (or the plan says none)." },
         country: { type: "string", minLength: 2, maxLength: 60, description: "Country name or ISO code; the member's destination when omitted." },
         city: { type: "string", maxLength: 80 },
         limit: { type: "integer", minimum: 1, maximum: 20 },
@@ -1055,27 +1057,42 @@ const DEFINITIONS: ToolDefinition[] = [
     kind: "read",
     consequential: false,
     async run(args, deps) {
-      const destinationCode = typeof args.country === "string" ? countryCode(args.country, "country") : countryCodeFromText((await loadJourneyProfile(deps))?.destination_country);
+      const askedCountry = typeof args.country === "string";
+      // The plan gives the destination and the case. With the country asked, a plan that cannot be read
+      // only leaves the case unknown; without it, the search has nothing to rank by and says so.
+      const plan = await loadJourneyProfile(deps).catch((error: unknown) => {
+        if (askedCountry) return null;
+        throw error;
+      });
+      const destinationCode = askedCountry ? countryCode(args.country, "country") : countryCodeFromText(plan?.destination_country);
+      const memberCase: MemberCase | null = isCaseKind(args.case) ? { kind: args.case, source: "asked" } : caseOfPlan(plan);
       const [businesses, services] = await Promise.all([deps.list("businesses"), deps.list("services")]);
       if (businesses === null) throw new ToolError("unavailable", "Specialists are unavailable right now.");
       const matches = rankMentors(
         businesses.map(toMatchableSpecialist).filter((row): row is MatchableSpecialist => row !== null),
         (services ?? []).map(toMentoringService).filter((row): row is MentoringService => row !== null),
-        { destinationCode, cityWords: typeof args.city === "string" ? foldWords(args.city) : [], queryWords: typeof args.query === "string" ? foldWords(args.query) : [] },
-        typeof args.limit === "number" ? args.limit : 10,
+        {
+          destinationCode,
+          cityWords: typeof args.city === "string" ? foldWords(args.city) : [],
+          queryWords: typeof args.query === "string" ? foldWords(args.query) : [],
+          caseKind: memberCase?.kind ?? null,
+        },
+        // Few, so the answer reaches the model whole: the best fits come first.
+        typeof args.limit === "number" ? args.limit : 6,
       );
       return {
         source: "himmih_mentoring",
         video_bookings_open: deps.mentoringVideoOpen(),
         destination_code: destinationCode,
-        matches: matches.map(({ specialist, videoServices, country, score, reasons }) => ({
+        case: memberCase?.kind ?? null,
+        case_from: memberCase?.source ?? null,
+        matches: matches.map(({ specialist, videoServices, country, reasons }) => ({
           id: specialist.id,
           name: specialist.name,
           verified: specialist.verified,
           address: specialist.address,
           country_code: country,
-          video_sessions: videoServices.map((service) => ({ id: service.id, title: service.title, minutes: service.minutes, price: service.price, currency: service.currency, video: service.video_mode })),
-          score,
+          video_sessions: videoServices.map((service) => ({ id: service.id, title: service.title, minutes: service.minutes, price: service.price, currency: service.currency, video: service.video_mode, fit: service.fit })),
           reasons,
           link: `/specialists/${specialist.id}?tab=services`,
         })),

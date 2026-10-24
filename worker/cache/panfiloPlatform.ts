@@ -82,18 +82,26 @@ export const PANFILO_READ = {
   productPage: 48,
 } as const;
 
+/** How much of a service's description is kept: enough to tell what a session is about (search_mentors), no more. */
+export const SERVICE_DESCRIPTION_CACHED = 240;
+
 /**
  * business_is_listed's other half (deactivated_until IS NULL OR < now()), applied to the services
  * read: a service whose business is still deactivated is dropped — an unreadable date too, so a
  * doubt hides rather than shows. The embedded business row goes with it, so the cached list keeps
- * the shape and the key every reader knows: {id, title, name, business_id}.
+ * the shape and the key every reader knows: {id, title, name, business_id, …}. The description is
+ * cut to its first SERVICE_DESCRIPTION_CACHED characters, so the shared entry stays small.
  */
 function listedServices(rows: PlatformRow[]): PlatformRow[] {
   const now = Date.now();
   const listed: PlatformRow[] = [];
   for (const { business_profiles: business, ...service } of rows) {
     const until = typeof business === 'object' && business !== null && 'deactivated_until' in business ? business.deactivated_until : undefined;
-    if (until === null || (typeof until === 'string' && Date.parse(until) < now)) listed.push(service);
+    if (until !== null && !(typeof until === 'string' && Date.parse(until) < now)) continue;
+    if (typeof service.description === 'string' && service.description.length > SERVICE_DESCRIPTION_CACHED) {
+      service.description = service.description.slice(0, SERVICE_DESCRIPTION_CACHED);
+    }
+    listed.push(service);
   }
   return listed;
 }
@@ -135,8 +143,9 @@ const LISTS: Readonly<Record<RestList, {
   services: {
     table: 'services',
     params: {
-      // video_mode, session_minutes, price, currency: what search_mentors reads of a HIMMIH video session.
-      select: 'id,title,name,business_id,video_mode,session_minutes,price,currency,business_profiles!inner(status,deactivated_until)',
+      // video_mode, session_minutes, price, currency: what search_mentors reads of a HIMMIH video session;
+      // description: what it is about, for the member's case (cut before it is cached, see listedServices).
+      select: 'id,title,name,description,business_id,video_mode,session_minutes,price,currency,business_profiles!inner(status,deactivated_until)',
       status: 'eq.active',
       paused: 'is.false',
       archived_at: 'is.null',

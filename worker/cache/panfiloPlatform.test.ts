@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadPanfiloEvents, loadPanfiloJobs, loadPanfiloList } from './panfiloPlatform';
+import { SERVICE_DESCRIPTION_CACHED, loadPanfiloEvents, loadPanfiloJobs, loadPanfiloList } from './panfiloPlatform';
 import { resetCircuitBreaker, resetRedisClient } from './redis';
 import { TTL } from './ttl';
 
@@ -115,7 +115,7 @@ describe('loadPanfiloList', () => {
     expect(query.get('archived_at')).toBe('is.null');
     expect(query.get('business_profiles.status')).toBe('eq.active');
     // !inner: a service whose business the filter refuses is not returned at all, not returned bare.
-    expect(query.get('select')).toBe('id,title,name,business_id,video_mode,session_minutes,price,currency,business_profiles!inner(status,deactivated_until)');
+    expect(query.get('select')).toBe('id,title,name,description,business_id,video_mode,session_minutes,price,currency,business_profiles!inner(status,deactivated_until)');
   });
 
   it('drops a service whose business is still deactivated, and caches the rows without the embedded business', async () => {
@@ -139,6 +139,14 @@ describe('loadPanfiloList', () => {
     const cached = JSON.parse(kvStore.get('himmi:v2:panfilo:services')!);
     expect(cached.value).toEqual(expected);
     expect(JSON.stringify(cached)).not.toContain('business_profiles');
+  });
+
+  it('keeps only the start of a long description — enough to tell what a session is about', async () => {
+    const long = `Sessão por vídeo para preparar a entrevista de emprego. ${'Mais detalhes. '.repeat(40)}`;
+    answer = () => json([{ id: '33333331-3333-4333-8333-333333333333', title: 'Preparar a entrevista', name: null, description: long, business_id: '44444441-4444-4444-8444-444444444444', business_profiles: { status: 'active', deactivated_until: null } }]);
+    const [row] = await loadPanfiloList(ENV, 'token', 'services');
+    expect(row.description).toBe(long.slice(0, SERVICE_DESCRIPTION_CACHED));
+    expect(SERVICE_DESCRIPTION_CACHED).toBe(240);
   });
 
   it('never remembers a failed or reshaped read as "nothing": it throws, caches nothing, and the next message reads again', async () => {

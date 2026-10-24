@@ -97,12 +97,22 @@ describe('the panel prompt: the discovery assistant with the plan\'s tools', () 
     expect(PANEL_TOOL_RULES).toContain('Nunca digas que está marcada antes de ele confirmar');
   });
 
+  it('suggests the HIMMIH video sessions that fit the member\'s case, when they help, and books them by video', () => {
+    expect(PANEL_TOOL_RULES).toContain('SESSÕES POR VÍDEO');
+    expect(PANEL_TOOL_RULES).toContain('usa search_mentors (lê o caso do plano)');
+    expect(PANEL_TOOL_RULES).toContain('sugere até 3 sessões com fit "case" (senão "immigration")');
+    expect(PANEL_TOOL_RULES).toContain('book_service com mode "video"');
+    expect(PANEL_TOOL_RULES).toContain('Se video_bookings_open for falso, diz que ainda não abriram');
+    // Help, not advertising.
+    expect(PANEL_TOOL_RULES).toContain('Não as sugiras em todas as respostas');
+  });
+
   it('asks for every group to be written as a link, so a group that exists opens with a tap', () => {
     expect(PANEL_TOOL_RULES).toContain('escrevendo cada grupo como link [Nome](/chat-group/…)');
   });
 
   it('is versioned apart from the discovery prompt, and keeps the tool rules small enough to carry on every turn', () => {
-    expect(PANEL_PROMPT_VERSION).toBe('panel@2');
+    expect(PANEL_PROMPT_VERSION).toBe('panel@3');
     expect(PANEL_PROMPT_VERSION).not.toBe(DISCOVERY_PROMPT_VERSION);
     expect(PANEL_TOOL_RULES.length).toBeLessThan(4_500);
   });

@@ -95,7 +95,8 @@ para em qualquer passo que falhe. Nunca me peças para colar tokens no chat.
 
 **0. Pré-condições**
 - `git fetch origin && git checkout claude/optimistic-faraday-us4nfd && git pull`. `git log --oneline -6`
-  mostra "Painel de Viagem: cada coisa num só sítio…", "Painel de Viagem: um só chatbot (Panfilo.ai)…",
+  mostra "Panfilo.ai: sugere sessões por vídeo…", "Painel de Viagem: cada coisa num só sítio…",
+  "Painel de Viagem: um só chatbot (Panfilo.ai)…",
   "Painel de Viagem: a página /my-journey deixa de se chamar Minha Jornada" e "Minha Jornada:
   separador Relocação…".
 - Confirma que as migrações de 2026-10-22 estão aplicadas:
@@ -108,6 +109,10 @@ para em qualquer passo que falhe. Nunca me peças para colar tokens no chat.
 - `npm run cf:deploy` (Worker `immigration`).
 - `npm run pages:deploy` (o site).
 - Nada a mudar em segredos, flags ou base de dados.
+- Opcional: a lista partilhada de serviços passou a guardar a descrição de cada serviço (para o
+  Panfilo saber de que trata cada sessão por vídeo). Para a ler já, apaga a chave antiga; senão
+  renova-se sozinha quando expirar:
+  `npx wrangler kv key delete --config wrangler.worker.jsonc --binding CACHE_KV "himmi:v2:panfilo:services"`
 
 **2. Verificação em produção (com a minha conta)**
 - `/my-journey?tab=relocation` abre o separador Relocação. O Plano de ação mostra "Ver todas as
@@ -124,6 +129,11 @@ para em qualquer passo que falhe. Nunca me peças para colar tokens no chat.
   com serviço, especialista, hora, duração, preço e "Depois de confirmares, vês esta marcação em As
   minhas marcações" (link). Nada é marcado antes de Confirmar. Se fizeres a marcação de verdade,
   confirma que aparece em `/reservations` e cancela-a lá a seguir.
+- Com um plano de trabalho (ou estudo), pergunta "Preciso de ajuda para me preparar" — o Panfilo
+  sugere até 3 sessões por vídeo que existem na plataforma e encaixam no caso (cada título é link para
+  a página onde se marca). Ao pedires para marcar uma, o cartão diz "Face-to-Face" e "Videochamada na
+  HIMMIH… o botão Entrar aparece em As minhas marcações 10 minutos antes". Se as sessões por vídeo não
+  estiverem abertas na plataforma, ele diz isso em vez de propor.
 - `wrangler tail` durante dois minutos: nenhum `relocation_dashboard_failed` e nenhum erro novo nas
   linhas `ai_tool_turn` (uma por resposta do Panfilo que usou ferramentas).
 

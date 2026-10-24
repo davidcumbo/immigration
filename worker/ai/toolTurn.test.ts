@@ -203,6 +203,14 @@ describe('platformItemsFromToolResult', () => {
       .toEqual([{ kind: 'specialist', title: 'Ana Advogada', link: `/specialists/${JOB}`, facts: [] }]);
     expect(platformItemsFromToolResult('search_mentors', { matches: [{ name: 'João Mentor', link: `/specialists/${JOB}?tab=services` }] }))
       .toEqual([{ kind: 'specialist', title: 'João Mentor', link: `/specialists/${JOB}?tab=services`, facts: [] }]);
+    // A mentor's video sessions open the page where they are booked, by their own titles.
+    expect(platformItemsFromToolResult('search_mentors', { matches: [{ name: 'João Mentor', link: `/specialists/${JOB}?tab=services`, video_sessions: [{ title: 'Preparar a entrevista de emprego', fit: 'case' }, { title: 7 }] }] }))
+      .toEqual([
+        { kind: 'specialist', title: 'João Mentor', link: `/specialists/${JOB}?tab=services`, facts: [] },
+        { kind: 'specialist', title: 'Preparar a entrevista de emprego', link: `/specialists/${JOB}?tab=services`, facts: [] },
+      ]);
+    // Only a mentor's: another tool's rows carry no sessions to link.
+    expect(platformItemsFromToolResult('search_specialists', { matches: [{ name: 'Ana Advogada', link: `/specialists/${JOB}`, video_sessions: [{ title: 'Consulta de visto' }] }] })).toHaveLength(1);
     expect(platformItemsFromToolResult('search_products', { matches: [{ name: 'Adaptador', link: `/market/${JOB}` }, { name: 'Escola', link: '/education' }] }))
       .toEqual([{ kind: 'product', title: 'Adaptador', link: `/market/${JOB}`, facts: [] }]);
   });
