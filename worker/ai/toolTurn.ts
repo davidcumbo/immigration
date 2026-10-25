@@ -5,7 +5,7 @@ import { stripInternalContext } from "../../src/lib/panfiloText";
 import type { TurnHistoryMessage } from "./assistant";
 import type { ContinueAfter } from "./toolStream";
 import { withServerSafetyRules } from "./safety";
-import { TOOL_DEFINITIONS, type ToolPreview } from "./tools/registry";
+import { TOOL_DEFINITIONS, findTool, type ToolPreview } from "./tools/registry";
 import { toolsForModel, type ToolRunOutcome } from "./tools/executor";
 import type { BeginTurnInput } from "./usage";
 import {
@@ -201,6 +201,11 @@ function previewFacts(preview: ToolPreview): Record<string, unknown> {
   };
 }
 
+/** What a proposed change acts on — the tool's own target, else its exact arguments: one card each in a turn. */
+function proposalTarget(tool: string, args: Record<string, unknown>): string {
+  return findTool(tool)?.target?.(args) ?? JSON.stringify(args);
+}
+
 /** What one turn's tool rounds collect: the tools' answers, the changes proposed, the items they may link. */
 export interface ToolLoopState {
   toolResults: DashboardToolResult[];
@@ -210,6 +215,44 @@ export interface ToolLoopState {
 
 export function newToolLoopState(): ToolLoopState {
   return { toolResults: [], proposals: [], items: [] };
+}
+
+/** Each tool answer kept in an answer's notes: enough for its ids, titles and first free times. */
+const TOOL_NOTE_ENTRY_MAX_CHARS = 1_200;
+/** All of one answer's notes (worker/ai/assistant.ts bounds them again at TOOL_NOTES_MAX_CHARS). */
+const TOOL_NOTES_TOTAL_MAX_CHARS = 3_000;
+/**
+ * Tools whose answer the next turns read fresh anyway (the plan, the dashboard, the budget), or that
+ * carry the member's profile or another member's name: their notes only say they ran.
+ */
+const NOTE_RAN_ONLY = new Set(["get_user_profile", "get_relocation_plan", "get_dashboard_summary", "get_budget_summary", "get_booking_status"]);
+
+/** A tool answer cut for the notes at a comma — never in the middle of an id a later tool call may reuse. */
+function noteOf(result: string): string {
+  if (result.length <= TOOL_NOTE_ENTRY_MAX_CHARS) return result;
+  const cut = result.lastIndexOf(",", TOOL_NOTE_ENTRY_MAX_CHARS - 1);
+  return `${result.slice(0, cut > 0 ? cut : TOOL_NOTE_ENTRY_MAX_CHARS - 1)}…`;
+}
+
+/**
+ * What this turn's tools answered, in short, to be stored with the answer: the next turns see it in the
+ * prompt, so the model reuses ids and times it already has (fewer tool rounds) and never takes back what
+ * it said from them (2026-10-25). The changes come first, then the newest answers — in a booking the
+ * free times come last and matter most — and whatever does not fit is left out, never the rest.
+ */
+export function toolNotesOf(state: ToolLoopState): string | null {
+  // The registry's own names: never a string the model sent, which then rode in later prompts.
+  const name = (tool: string) => (findTool(tool) ? tool : "unknown");
+  const lines = [
+    ...state.proposals.map(({ tool, summary }) => `- ${name(tool)} (proposta nessa resposta; pode já ter sido confirmada, recusada ou ter expirado): ${JSON.stringify(summary)}`),
+    ...[...state.toolResults].reverse().map(({ tool, result }) => `- ${name(tool)}: ${NOTE_RAN_ONLY.has(tool) ? "(lido; os dados de agora estão acima)" : noteOf(result)}`),
+  ];
+  let notes = "";
+  for (const line of lines) {
+    if (notes.length + line.length + 1 > TOOL_NOTES_TOTAL_MAX_CHARS) continue;
+    notes += (notes ? "\n" : "") + line;
+  }
+  return notes || null;
 }
 
 /** How many tool rounds a turn may run: never more than MAX_TOOL_ROUNDS, however the deps ask. */
@@ -278,9 +321,11 @@ export async function runToolRounds(input: {
 
   // The round's calls run together — each is a read, or a proposal that writes nothing — each
   // bounded by TOOL_TIMEOUT_MS; their answers join the prompt in the order the model asked.
-  const runCalls = async (requested: ModelToolCall[]) => {
+  // Answers how many brought something new: all but the changes it had already proposed.
+  const runCalls = async (requested: ModelToolCall[]): Promise<number> => {
     const calls = requested.slice(0, 6);
     const outcomes = await Promise.all(calls.map((call) => runToolCall(call, deps)));
+    let fresh = 0;
     for (const [index, call] of calls.entries()) {
       const outcome = outcomes[index];
       // Which tool ran and how it ended — never its arguments or its answer: what a turn did is then
@@ -297,23 +342,31 @@ export async function runToolRounds(input: {
         ...(typeof bookable === "boolean" ? { bookable } : {}),
       }));
       if (outcome === "invalid_arguments") {
+        fresh += 1;
         state.toolResults.push({ tool: call.name, result: boundedJson({ error: "invalid_arguments" }) });
         continue;
       }
-      if (outcome.status === "ok") {
+      if (outcome.status === "confirmation_required") {
+        // One card per change: asked again for a change it had already proposed — in other words, with
+        // another status, or a continuation re-reading its own promise — the model showed the member
+        // the same card three times (2026-10-25). The first card stands, and the model is told so.
+        const target = proposalTarget(outcome.name, outcome.args);
+        const earlier = state.proposals.find((p) => p.tool === outcome.name && proposalTarget(p.tool, p.args) === target);
+        if (earlier) {
+          state.toolResults.push({ tool: outcome.name, result: boundedJson({ status: "already_awaiting_user_confirmation", summary: earlier.summary, note: "This change is already on the member's screen as a card: do not ask for it again." }) });
+          continue;
+        }
+        state.proposals.push({ tool: outcome.name, summary: outcome.summary, args: outcome.args, token: outcome.token, expiresAt: outcome.expiresAt, ...(outcome.preview ? { preview: outcome.preview } : {}) });
+        state.toolResults.push({ tool: outcome.name, result: boundedJson({ status: "awaiting_user_confirmation", summary: outcome.summary, ...(outcome.preview ? { details: previewFacts(outcome.preview) } : {}) }) });
+      } else if (outcome.status === "ok") {
         state.items.push(...platformItemsFromToolResult(outcome.name, outcome.result));
         state.toolResults.push({ tool: outcome.name, result: boundedJson(outcome.result) });
-      } else if (outcome.status === "confirmation_required") {
-        // A change asked for again (a continuation re-reading its own promise) is the same card, not a second one.
-        const sameArgs = JSON.stringify(outcome.args);
-        if (!state.proposals.some((p) => p.tool === outcome.name && JSON.stringify(p.args) === sameArgs)) {
-          state.proposals.push({ tool: outcome.name, summary: outcome.summary, args: outcome.args, token: outcome.token, expiresAt: outcome.expiresAt, ...(outcome.preview ? { preview: outcome.preview } : {}) });
-        }
-        state.toolResults.push({ tool: outcome.name, result: boundedJson({ status: "awaiting_user_confirmation", summary: outcome.summary, ...(outcome.preview ? { details: previewFacts(outcome.preview) } : {}) }) });
       } else {
         state.toolResults.push({ tool: outcome.name ?? call.name, result: boundedJson({ status: outcome.status, code: outcome.code, message: outcome.message }) });
       }
+      fresh += 1;
     }
+    return fresh;
   };
 
   /** The answer after a streamed text that ended asking for tools: the tools run, then the rounds left (or the answer call) write on. */
@@ -323,8 +376,10 @@ export async function runToolRounds(input: {
     return async ({ calls, text }) => {
       if (signal?.aborted) return null;
       console.log(JSON.stringify({ event: "ai_tool_after_text", round, tools: calls.length }));
-      await runCalls(calls);
-      if (signal?.aborted) return null;
+      const fresh = await runCalls(calls);
+      // Only changes it had already proposed: the text the member read is the whole answer, and a
+      // continuation would only write it again.
+      if (signal?.aborted || fresh === 0) return null;
       // The member already read that text: the model goes on from it instead of starting over.
       const after: ModelMessage[] = text.trim() ? [{ role: "assistant", content: text }] : [];
       const rest = await runToolRounds({
@@ -405,9 +460,10 @@ export async function completeToolTurn(input: {
 }): Promise<TurnModelCall> {
   const { loop, state } = input;
   console.log(JSON.stringify({ event: "ai_tool_turn", tools: state.toolResults.length, proposals: state.proposals.length, direct: loop.direct !== null, streamed: loop.streamed !== null }));
+  // `target`: the browser keeps one card per change across answers too (the newest replaces the older).
   const proposalsEvent = (proposals: ToolProposal[]) => ({
     type: "proposals",
-    items: proposals.map(({ tool, summary, args, token, expiresAt, preview }) => ({ tool, summary, args, token, expiresAt, ...(preview ? { preview } : {}) })),
+    items: proposals.map(({ tool, summary, args, token, expiresAt, preview }) => ({ tool, summary, args, token, expiresAt, target: proposalTarget(tool, args), ...(preview ? { preview } : {}) })),
   });
   const events = state.proposals.length > 0 ? [proposalsEvent(state.proposals)] : [];
   // A streamed round ended in the model's answer: its own tokens (read from the stream) are settled

@@ -169,6 +169,9 @@ export async function readToolStream(
     const continueStream = async (controller: ReadableStreamDefaultController<Uint8Array>): Promise<boolean> => {
       const calls = callsOf(pending);
       if (calls.length === 0 || !options.continueAfter) return false;
+      // The member's page says Panfilo is still working while the tools run (readUpstream: `working`),
+      // instead of a text that stopped for seconds with no sign of life.
+      controller.enqueue(sseData({ choices: [], working: true }));
       const keepAlive = setInterval(() => {
         try { controller.enqueue(encoder.encode(": keep-alive\n\n")); } catch { /* closed */ }
       }, options.keepAliveMs ?? CONTINUATION_KEEPALIVE_MS);

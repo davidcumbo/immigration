@@ -63,8 +63,8 @@ export interface AssistantTurnConfig {
   /** The /api/chat path, for an account the server keeps off v2: the answer, streamed through `onToken`. */
   legacy: (pending: PendingTurn, io: TurnIo) => Promise<string>;
   onUsage: (usage: AiUsageStatus) => void;
-  /** The plan changes Panfilo proposes in the panel chat: the cards the member confirms. */
-  proposals?: { add: (items: AssistantProposal[]) => void; dismiss: (token: string) => void };
+  /** The plan changes Panfilo proposes in the panel chat: the cards the member confirms, under the answer that proposed them. */
+  proposals?: { add: (items: AssistantProposal[], messageId: string) => void };
   /** Once the server says v2 is off for this account, before the /api/chat answer. */
   onLegacy?: (pending: PendingTurn) => Promise<void>;
   /** Once the answer is final and on screen; a failure here never turns the answer into one. */
@@ -141,6 +141,17 @@ interface Answer {
   text: string;
 }
 
+/**
+ * How a streamed answer reaches the screen. Text arrives in bursts — a provider's chunk, the rest of
+ * an answer once its tools ran, a whole answer at once — and painted as it came it jumped forward in
+ * clumps. Each frame shows this share of what arrived and is not on screen yet (at least
+ * REVEAL_MIN_CHARS), so the answer flows at the pace it comes in and catches up within a moment.
+ */
+const REVEAL_SHARE = 1 / 6;
+const REVEAL_MIN_CHARS = 3;
+/** The longest a finished answer waits for its last words to be revealed (a hidden tab has no frames). */
+const REVEAL_FINISH_MS = 1_500;
+
 /** One question, asked until it is answered or the rules stop it. Resolves with how the chat looks once it is over. */
 async function runTurn(session: TurnSession, pending: PendingTurn, generation: number, signal: AbortSignal, asker: RefObject<AssistantTurnConfig>): Promise<Partial<TurnView>> {
   // The chat on screen now (mounted again, perhaps, since the question was asked), else the one
@@ -154,28 +165,77 @@ async function runTurn(session: TurnSession, pending: PendingTurn, generation: n
     if (isCurrent()) setView(session, patch);
   };
 
+  // The plan changes proposed on the way, by any attempt (a replayed answer carries none): shown once,
+  // under the answer, when it is on screen whole — cards that came before its first word pushed it
+  // down as they landed, and a failed attempt's cards flashed away and back.
+  const cards: AssistantProposal[] = [];
+
   const attempt = async (): Promise<Answer> => {
     const config = chat();
     let answerId: string = crypto.randomUUID();
     let text = '';
-    let painted = false;
+    // How much of `text` is on screen (REVEAL_SHARE), and whether a frame is due to show more.
+    let shown = 0;
+    let revealing = false;
     let frame: number | null = null;
-    const proposed: string[] = [];
+    let revealed: (() => void) | null = null;
+    // The server said tools are running after the words written so far: "a pensar" once they are all on screen.
+    let working = false;
     // The officer reading a handed-over document answers in one piece: nothing to paint before it is whole.
     const streams = !pending.documentId;
-    const paintAnswer = () => {
-      frame = null;
-      paint((messages) => withAnswer(messages, pending.conversation, { id: answerId, role: 'assistant', content: text }));
+    const nextFrame = () => {
+      revealing = true;
+      frame = window.requestAnimationFrame(() => {
+        revealing = false;
+        reveal();
+      });
+    };
+    const reveal = () => {
+      shown = Math.min(text.length, shown + Math.max(REVEAL_MIN_CHARS, Math.ceil((text.length - shown) * REVEAL_SHARE)));
+      // Never half of a character written as two code units (an emoji).
+      const last = text.charCodeAt(shown - 1);
+      if (shown < text.length && last >= 0xd800 && last <= 0xdbff) shown += 1;
+      paint((messages) => withAnswer(messages, pending.conversation, { id: answerId, role: 'assistant', content: text.slice(0, shown) }));
+      if (shown < text.length) {
+        nextFrame();
+        return;
+      }
+      if (working) show({ awaitingFirstToken: true });
+      revealed?.();
     };
     const onToken = (token: string) => {
       text += token;
       if (!streams) return;
-      if (!painted) {
-        painted = true;
+      const resumed = working;
+      working = false;
+      // A frame is due: it takes the new text with it.
+      if (revealing) return;
+      if (shown === 0 || resumed) {
+        // The first words — or the first after the tools — take the place of "a pensar" in the same update.
         show({ awaitingFirstToken: false });
-        paintAnswer();
-      } else if (frame === null) {
-        frame = window.requestAnimationFrame(paintAnswer);
+        reveal();
+      } else {
+        nextFrame();
+      }
+    };
+    const onWorking = () => {
+      working = true;
+      if (streams && shown > 0 && !revealing) show({ awaitingFirstToken: true });
+    };
+    // The answer is in: its last words are revealed before it is shown whole, so it never jumps at the end.
+    const finishReveal = async () => {
+      if (revealing) {
+        await new Promise<void>((resolve) => {
+          const timer = window.setTimeout(resolve, REVEAL_FINISH_MS);
+          revealed = () => {
+            window.clearTimeout(timer);
+            resolve();
+          };
+        });
+      }
+      if (working) {
+        working = false;
+        show({ awaitingFirstToken: false });
       }
     };
     show({ awaitingFirstToken: true });
@@ -189,21 +249,18 @@ async function runTurn(session: TurnSession, pending: PendingTurn, generation: n
             language: config.language,
             signal,
             onToken,
+            onWorking,
             onStart: (ids) => {
               answerId = ids.assistantMessageId;
               session.conversationId.current = ids.conversationId;
             },
             onUsage: (usage) => chat().onUsage(usage),
-            ...(config.proposals ? {
-              onProposals: (items: AssistantProposal[]) => {
-                proposed.push(...items.map((item) => item.token));
-                chat().proposals?.add(items);
-              },
-            } : {}),
+            ...(config.proposals ? { onProposals: (items: AssistantProposal[]) => { cards.push(...items); } } : {}),
             ...(config.interview ? { interview: config.interview } : {}),
             ...(pending.documentId ? { documentId: pending.documentId } : {}),
           });
           session.engine.current = 'v2';
+          await finishReveal();
           return { ids: turn, answerId, text: turn.text };
         } catch (error) {
           if (!isAssistantOff(error)) throw error;
@@ -214,14 +271,14 @@ async function runTurn(session: TurnSession, pending: PendingTurn, generation: n
       }
       const legacyText = await config.legacy(pending, { signal, onToken });
       if (!legacyText.trim()) throw new AssistantError('empty');
+      await finishReveal();
       return { ids: null, answerId, text: legacyText };
     } catch (error) {
-      // A failed attempt leaves nothing behind: its half answer goes, and the plan changes it proposed with it.
+      // A failed attempt leaves nothing behind: its half answer goes.
       paint((messages) => messages.filter((message) => message.id !== answerId));
-      proposed.forEach((token) => chat().proposals?.dismiss(token));
       throw error;
     } finally {
-      if (frame !== null) window.cancelAnimationFrame(frame);
+      if (revealing && frame !== null) window.cancelAnimationFrame(frame);
     }
   };
 
@@ -245,6 +302,7 @@ async function runTurn(session: TurnSession, pending: PendingTurn, generation: n
       { id: answerId, role: 'assistant', content: text },
     ];
     paint(messages);
+    if (isCurrent() && cards.length > 0) chat().proposals?.add(cards, answerId);
     try {
       await chat().afterAnswer?.(messages, text, pending);
     } catch (error) {

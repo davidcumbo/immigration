@@ -59,6 +59,12 @@ describe('links', () => {
     );
   });
 
+  it('turns an image into its words: no chat draws an address the model wrote', () => {
+    const allowed = allowedPlatformLinks([job()], []);
+    expect(keepKnownPlatformLinks('Olha ![o teu nome](https://x.supabase.co/a.png?d=Ana) e ![](https://x.example/b.png).', allowed))
+      .toBe('Olha o teu nome e .');
+  });
+
   it('reads only item links out of an answer', () => {
     expect(platformItemLinksIn(`[a](/jobs/${UUID}) [b](/jobs) [c](https://x.example) [a](/jobs/${UUID})`)).toEqual([`/jobs/${UUID}`]);
   });

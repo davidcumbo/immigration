@@ -11,7 +11,9 @@ import { safeExternalHref, safeHref } from '../../lib/safeUrl';
  */
 export function PanfiloLink({ href, children }: { href?: string; children?: React.ReactNode }) {
   const validated = safeHref(href, { allowRelative: true });
-  const className = 'text-accent font-semibold underline underline-offset-2 hover:opacity-80 transition-opacity';
+  // Blue alone marks a link in the chat, never an underline (owner, 2026-10-25); `no-underline` beats
+  // the underline `.prose` gives every link.
+  const className = 'text-accent font-semibold no-underline hover:opacity-80 transition-opacity';
   if (!validated) return <span className={className}>{children}</span>;
   if (validated.startsWith('/')) return <Link to={validated} className={className}>{children}</Link>;
   // Not a platform path, so only an http(s) address safeExternalHref accepts may open — in the

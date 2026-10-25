@@ -117,6 +117,12 @@ export interface ToolDefinition {
   /** What the confirmation card says the tool would do. */
   summarize?(args: Record<string, unknown>, language: string): string;
   /**
+   * What a change acts on (one task, the plan, one service's booking): a turn shows the member one card
+   * per target, whatever else the model varied when it asked again. Without it, only the exact same
+   * arguments are the same card.
+   */
+  target?(args: Record<string, unknown>): string;
+  /**
    * Read from the platform what the arguments would really do — and refuse (ToolError) what could
    * never work, before the member is asked to confirm it. Run again when the member confirms, so what
    * they agreed to is what is booked. Without it the card carries `summarize` alone.
@@ -155,6 +161,10 @@ function rows(result: RpcResult): Array<Record<string, unknown>> {
 function requireOk(result: RpcResult, what: string): void {
   if (!result.ok) throw new ToolError("unavailable", `${what} is unavailable right now.`);
 }
+
+/** The target of a change to one of the member's rows: the row by its id, or a new row by its name. */
+const rowTarget = (name: string) => (args: Record<string, unknown>): string =>
+  typeof args.id === "string" ? args.id.toLowerCase() : `new:${String(args[name] ?? "").trim().toLowerCase()}`;
 
 function text(value: unknown, max = 200): string | null {
   return typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null;
@@ -504,10 +514,22 @@ const DEFINITIONS: ToolDefinition[] = [
     },
     kind: "write",
     consequential: true,
-    summarize(args, language) {
-      const title = typeof args.title === "string" ? args.title : "";
-      if (args.id) return language === "pt" ? `Atualizar a tarefa${title ? ` "${title}"` : ""}` : `Update the task${title ? ` "${title}"` : ""}`;
-      return language === "pt" ? `Criar a tarefa "${title}"` : `Create the task "${title}"`;
+    target: rowTarget("title"),
+    // The card names the task it changes: "Atualizar a tarefa", three times over, told the member
+    // nothing (2026-10-25). An id that is none of their tasks is refused before any card.
+    async prepare(args, deps) {
+      const pt = deps.language === "pt";
+      if (!args.id) {
+        if (!args.title) throw new ToolError("invalid", "A new task needs a title.");
+        return { summary: pt ? `Criar a tarefa "${args.title}"` : `Create the task "${args.title}"` };
+      }
+      const result = await deps.select(`journey_tasks?select=title&id=eq.${encodeURIComponent(String(args.id))}&user_id=eq.${encodeURIComponent(deps.userId)}&limit=1`);
+      requireOk(result, "The action plan");
+      const task = rows(result)[0];
+      if (!task) throw new ToolError("not_found", "No task of the member has that id: use an id get_pending_tasks or get_dashboard_summary returned.");
+      const title = cleanItemText(task.title, 200);
+      if (args.status === "done") return { summary: pt ? `Concluir a tarefa "${title}"` : `Complete the task "${title}"` };
+      return { summary: pt ? `Atualizar a tarefa "${title}"` : `Update the task "${title}"` };
     },
     async run(args, deps) {
       if (!args.id && !args.title) throw new ToolError("invalid", "A new task needs a title.");
@@ -536,6 +558,7 @@ const DEFINITIONS: ToolDefinition[] = [
     },
     kind: "write",
     consequential: true,
+    target: rowTarget("title"),
     summarize(args, language) {
       const title = typeof args.title === "string" ? ` "${args.title}"` : "";
       if (args.id) return language === "pt" ? `Atualizar o marco${title}` : `Update the milestone${title}`;
@@ -569,6 +592,7 @@ const DEFINITIONS: ToolDefinition[] = [
     },
     kind: "write",
     consequential: true,
+    target: rowTarget("label"),
     summarize(args, language) {
       const label = typeof args.label === "string" ? ` "${args.label}"` : "";
       const amount = typeof args.planned_amount === "number" ? ` (${args.planned_amount} ${typeof args.currency === "string" ? args.currency.toUpperCase() : ""})`.replace(/ \)$/, ")") : "";
@@ -1153,6 +1177,8 @@ const DEFINITIONS: ToolDefinition[] = [
     },
     kind: "write",
     consequential: true,
+    // The member has one plan.
+    target: () => "plan",
     summarize(args, language) {
       const destination = typeof args.destination_country === "string" ? args.destination_country : null;
       return language === "pt"
@@ -1283,6 +1309,8 @@ const DEFINITIONS: ToolDefinition[] = [
     },
     kind: "write",
     consequential: true,
+    // One booking card per service: the member picks one time.
+    target: (args) => String(args.service_id ?? "").toLowerCase(),
     summarize(args, language) {
       return language === "pt" ? "Marcar um serviço" : language === "fr" ? "Réserver un service" : language === "es" ? "Reservar un servicio" : "Book a service";
     },

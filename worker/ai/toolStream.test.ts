@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readToolStream } from './toolStream';
+import { readUpstream } from './turn';
 
 const encoder = new TextEncoder();
 const data = (value: unknown) => `data: ${JSON.stringify(value)}\n\n`;
@@ -178,6 +179,15 @@ describe('readToolStream: text first, then a tool (the model says what it is abo
     });
     // 1000 + 40 from the first call; the continuation read about as much and wrote 400 chars ≈ 100 tokens.
     expect(usages[usages.length - 1]).toEqual({ prompt_tokens: 2000, completion_tokens: 140 });
+  });
+
+  it('tells the member\'s page that Panfilo is still working while the tools run, then the answer goes on', async () => {
+    const continueAfter = async () => sse([delta({ content: 'Tenho segunda às 10h.' }), DONE]);
+    const result = await readToolStream(sse(preamble), { continueAfter });
+    if (result.kind !== 'answer') throw new Error('expected an answer');
+    const seen: string[] = [];
+    await readUpstream(result.upstream.body!.getReader(), async (text) => { seen.push(text); }, () => false, { onWorking: async () => { seen.push('[working]'); } });
+    expect(seen.join('')).toBe('Consigo sim. Vou ver os horários livres.[working]\n\nTenho segunda às 10h.');
   });
 
   it('keeps the stream alive while the tools run', async () => {

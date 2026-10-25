@@ -290,6 +290,11 @@ export function formatPlatformFinding(finding: PlatformFinding): string {
 
 /** Internal links an answer already carries — `[words](/path)` with a platform item path. */
 const MARKDOWN_LINK = /\[([^\]\n]{1,300})\]\(([^()\s]{1,400})\)/g;
+/**
+ * An image in an answer, which no chat shows: drawn, it would load an address the model wrote —
+ * text planted in a tool's answer could make it carry the member's data away (review, 2026-10-25).
+ */
+const MARKDOWN_IMAGE = /!\[([^\]\n]{0,300})\]\(([^()\s]{0,400})\)/g;
 
 export function platformItemLinksIn(text: string): string[] {
   const links: string[] = [];
@@ -394,7 +399,7 @@ export function keepKnownPlatformLinks(
 ): string {
   return text.split('\n').flatMap((line) => {
     let madeUp = false;
-    const kept = line.replace(MARKDOWN_LINK, (match, label: string, href: string) => {
+    const kept = line.replace(MARKDOWN_IMAGE, (_match, alt: string) => alt).replace(MARKDOWN_LINK, (match, label: string, href: string) => {
       const target = linkTarget(href);
       if (target.kind === 'outside') return match;
       if (target.kind === 'platform' && allowed.has(target.path)) return target.path === href ? match : `[${label}](${target.path})`;

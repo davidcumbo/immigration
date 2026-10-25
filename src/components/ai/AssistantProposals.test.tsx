@@ -90,7 +90,7 @@ const render = () => act(async () => root.render(
     <MemoryRouter><Chat /></MemoryRouter>
   </QueryClientProvider>,
 ));
-const propose = (...items: AssistantProposal[]) => act(async () => api.add(items));
+const propose = (...items: AssistantProposal[]) => act(async () => api.add(items, 'answer-1'));
 const button = (label: string) => Array.from(host.querySelectorAll('button')).find((candidate) => candidate.textContent?.includes(label)) as HTMLButtonElement;
 const click = (label: string) => act(async () => { button(label).click(); });
 const cards = () => host.querySelectorAll('[role="group"]');
@@ -117,6 +117,15 @@ describe('the changes Panfilo.ai proposes in the Painel de Viagem chat', () => {
     expect(host.textContent).toContain('relocProposalDesc');
   });
 
+  it('keeps one card per change: proposed again in a later answer, the newer card takes the place of the older one', async () => {
+    await render();
+    await propose({ ...TASK, target: 'task-1' }, BUDGET);
+    await act(async () => api.add([{ ...TASK, token: 'tok-newer', summary: 'Concluir a tarefa "Pedir o passaporte"', target: 'task-1' }], 'answer-2'));
+    expect(cards()).toHaveLength(2);
+    expect(host.textContent).toContain('Concluir a tarefa "Pedir o passaporte"');
+    expect(api.proposals.find((card) => card.tool === TASK.tool)).toMatchObject({ token: 'tok-newer', messageId: 'answer-2' });
+  });
+
   it('applies the change only when the member confirms, with the token the server minted for exactly those arguments', async () => {
     mocks.runPanfiloTool.mockResolvedValue({ status: 'ok', name: TASK.tool, kind: 'write', result: { id: 'task-1' } });
     await render();
@@ -128,7 +137,7 @@ describe('the changes Panfilo.ai proposes in the Painel de Viagem chat', () => {
     expect(host.textContent).not.toContain(TASK.summary);
     expect(host.textContent).toContain(BUDGET.summary);
     expect(notice()).toBe('relocProposalDone');
-    expect(onApplied).toHaveBeenCalledWith(TASK);
+    expect(onApplied).toHaveBeenCalledWith({ ...TASK, messageId: 'answer-1' });
   });
 
   it('forgets a dismissed proposal without running anything', async () => {
@@ -245,7 +254,7 @@ describe('a booking Panfilo.ai proposes', () => {
     expect(link.getAttribute('href')).toBe('/reservations');
     expect(mocks.invalidateScheduling).toHaveBeenCalledTimes(1);
     expect(mocks.invalidateScheduling.mock.calls[0][1]).toBe('user-1');
-    expect(onApplied).toHaveBeenCalledWith(BOOKING);
+    expect(onApplied).toHaveBeenCalledWith({ ...BOOKING, messageId: 'answer-1' });
   });
 
   it('says "confirmed" when the service confirms at once', async () => {

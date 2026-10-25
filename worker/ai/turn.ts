@@ -195,6 +195,8 @@ export interface PreparedTurn {
    * may not keep turned back into words (panfiloPlatform.ts keepKnownPlatformLinks).
    */
   finalize?: (text: string) => string;
+  /** What the tools answered in this turn, in short, stored with the answer for the turns that follow (null: nothing). */
+  toolNotes?: () => string | null;
 }
 
 export interface TurnPlan {
@@ -277,18 +279,19 @@ export async function readOrIdle(reader: ReadableStreamDefaultReader<Uint8Array>
 
 /**
  * Reads the provider's OpenAI-compatible SSE: hands every content delta to `onDelta`, keeps
- * the last usage object and finish reason seen, and calls `onActivity` for every chunk the
- * provider sends. `ended` is false when the stream broke, was cancelled, or went silent for
- * `idleMs` (a stalled provider — nothing bounded that before); `finishReason` "length" means
- * the provider stopped because the answer ran out of room.
+ * the last usage object and finish reason seen, calls `onActivity` for every chunk the provider
+ * sends and `onWorking` when tools start running after the text so far (toolStream.ts). `ended` is
+ * false when the stream broke, was cancelled, or went silent for `idleMs` (a stalled provider —
+ * nothing bounded that before); `finishReason` "length" means the provider stopped because the
+ * answer ran out of room.
  */
 export async function readUpstream(
   reader: ReadableStreamDefaultReader<Uint8Array>,
   onDelta: (text: string) => Promise<void>,
   cancelled: () => boolean,
-  onActivity: () => Promise<void> = async () => {},
-  idleMs: number = UPSTREAM_IDLE_MS,
+  hooks: { onActivity?: () => Promise<void>; onWorking?: () => Promise<void>; idleMs?: number } = {},
 ): Promise<{ text: string; usage: ProviderUsage | null; ended: boolean; finishReason: string | null }> {
+  const idleMs = hooks.idleMs ?? UPSTREAM_IDLE_MS;
   const decoder = new TextDecoder();
   let buffer = "";
   let text = "";
@@ -306,6 +309,7 @@ export async function readUpstream(
     } catch {
       return;
     }
+    if (parsed?.working === true) await hooks.onWorking?.();
     const choice = parsed?.choices?.[0];
     // A provider may send whole `message` objects instead of `delta`s; toolStream.ts reads both too.
     const delta = (choice?.delta ?? choice?.message)?.content;
@@ -327,7 +331,7 @@ export async function readUpstream(
       }
       const { done, value } = next;
       if (done) break;
-      await onActivity();
+      await hooks.onActivity?.();
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split("\n");
       buffer = lines.pop() ?? "";
@@ -627,7 +631,7 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
   //      fallback outlasted the browser's 20 s stall timer, and the turn died holding lock and money.)
   const ids = { conversationId, userMessageId, assistantMessageId: crypto.randomUUID() };
   const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
-  const { promptChars, promptVersion, attachments, finalize } = prepared;
+  const { promptChars, promptVersion, attachments, finalize, toolNotes } = prepared;
   const callModel = prepared.call;
   const reservedModel = prepared.reservation.modelId;
 
@@ -721,7 +725,10 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
       upstreamReader = call.upstream.body.getReader();
       if (clientGone || lockLost.signal.aborted) upstreamReader.cancel().catch(() => {});
       // A read cut by a lost lock is NOT a complete answer: it must never be stored as one.
-      const result = await readUpstream(upstreamReader, (text) => send({ type: "delta", text }), () => clientGone || lockLost.signal.aborted, keepAlive);
+      const result = await readUpstream(upstreamReader, (text) => send({ type: "delta", text }), () => clientGone || lockLost.signal.aborted, {
+        onActivity: keepAlive,
+        onWorking: () => send({ type: "working" }),
+      });
       const streamed = result.usage ?? {
         inputTokens: Math.ceil(promptChars / SETTLE_CHARS_PER_TOKEN),
         outputTokens: Math.ceil(result.text.length / SETTLE_CHARS_PER_TOKEN),
@@ -760,6 +767,8 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
             inputTokens: tokens.inputTokens,
             outputTokens: tokens.outputTokens,
             reservationId,
+            // Read now, once the answer has streamed: tools asked for after its text ran meanwhile.
+            ...(toolNotes ? { toolNotes: toolNotes() } : {}),
           },
         });
         // An exchange that could not be stored still frees the member for their next message.

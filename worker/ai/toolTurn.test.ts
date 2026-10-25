@@ -7,6 +7,7 @@ import {
   newToolLoopState,
   platformItemsFromToolResult,
   runToolRounds,
+  toolNotesOf,
   type DashboardPlanDeps,
   type ToolRound,
   type ToolRoundsDeps,
@@ -135,7 +136,7 @@ describe('the dashboard assistant turn', () => {
     const seen = await events(await run('Cria uma tarefa para marcar a consulta'));
     await settle();
     expect(seen.map((e) => e.type)).toEqual(['start', 'proposals', 'delta', 'done']);
-    expect(seen[1].items).toEqual([{ tool: 'create_or_update_task', summary: 'Criar a tarefa "Marcar consulta"', args: { title: 'Marcar consulta' }, token: proposal.token, expiresAt: proposal.expiresAt }]);
+    expect(seen[1].items).toEqual([{ tool: 'create_or_update_task', summary: 'Criar a tarefa "Marcar consulta"', args: { title: 'Marcar consulta' }, token: proposal.token, expiresAt: proposal.expiresAt, target: 'new:marcar consulta' }]);
     expect(streamed[0][0].content).toContain('ALTERAÇÕES PROPOSTAS, A AGUARDAR A CONFIRMAÇÃO');
     expect(streamed[0][0].content).toContain('awaiting_user_confirmation');
   });
@@ -328,18 +329,77 @@ describe('the tool rounds never hold a turn back', () => {
     expect(loop.extra).toEqual({ inputTokens: 800, outputTokens: 25 });
   });
 
-  it('keeps one card for a change asked for twice with the same arguments', async () => {
+  it('keeps one card per change: asked for again with other arguments, the model is told the card is already there', async () => {
+    const TASK = '00000000-0000-4000-8000-0000000000aa';
     const deps = {
       callModelWithTools: vi.fn(),
-      runTool: vi.fn(async (name: string) => ({ status: 'confirmation_required', name, summary: 'Marcar', args: { service_id: 's1' }, token: `tok-${Math.random()}`, expiresAt: 1 })),
+      runTool: vi.fn(async (name: string, args: Record<string, unknown>) => ({ status: 'confirmation_required', name, summary: 'Concluir a tarefa "Pedir o passaporte"', args, token: `tok-${JSON.stringify(args)}`, expiresAt: 1 })),
       streamRound: vi.fn()
-        .mockResolvedValueOnce({ kind: 'round', round: { ok: true, calls: [{ id: '1', name: 'book_service', arguments: '{"service_id":"s1"}' }], text: null, usage: null } })
-        .mockResolvedValueOnce({ kind: 'round', round: { ok: true, calls: [{ id: '2', name: 'book_service', arguments: '{"service_id":"s1"}' }], text: null, usage: null } })
+        .mockResolvedValueOnce({ kind: 'round', round: { ok: true, calls: [{ id: '1', name: 'create_or_update_task', arguments: `{"id":"${TASK}","status":"done"}` }], text: null, usage: null } })
+        .mockResolvedValueOnce({ kind: 'round', round: { ok: true, calls: [{ id: '2', name: 'create_or_update_task', arguments: `{"id":"${TASK.toUpperCase()}","status":"done","priority":"high"}` }], text: null, usage: null } })
         .mockResolvedValue({ kind: 'answer', upstream: answer('Confirma no cartão.') }),
     } as unknown as ToolRoundsDeps;
     const state = newToolLoopState();
     await runToolRounds({ conversation: () => [], tools: [], maxRounds: 3, deps, state });
     expect(state.proposals).toHaveLength(1);
+    expect(state.proposals[0].args).toEqual({ id: TASK, status: 'done' });
+    expect(state.toolResults[1].result).toContain('"status":"already_awaiting_user_confirmation"');
+  });
+
+  it('ends the answer on its own text when the tools asked for after it only repeat a card already sent', async () => {
+    let continueAfter: ContinueAfter | undefined;
+    const deps = {
+      callModelWithTools: vi.fn(),
+      runTool: vi.fn(async (name: string) => ({ status: 'confirmation_required', name, summary: 'Marcar', args: { service_id: 's1' }, token: 'tok', expiresAt: 1 })),
+      streamRound: vi.fn()
+        .mockResolvedValueOnce({ kind: 'round', round: { ok: true, calls: [{ id: '1', name: 'book_service', arguments: '{"service_id":"s1"}' }], text: null, usage: null } })
+        .mockImplementation(async (input: { continueAfter?: ContinueAfter }) => { continueAfter = input.continueAfter; return { kind: 'answer', upstream: answer('Obrigado, David. Confirma no cartão.') }; }),
+    } as unknown as ToolRoundsDeps;
+    const finalAnswer = vi.fn();
+    const state = newToolLoopState();
+    await runToolRounds({ conversation: () => [], tools: [], maxRounds: 3, deps, state, finalAnswer });
+    // "Obrigado, David…" written twice (2026-10-25): nothing new came back, so nothing more is written.
+    expect(await continueAfter!({ calls: [{ id: '2', name: 'book_service', arguments: '{"service_id":"s1"}' }], text: 'Obrigado, David. Confirma no cartão.' })).toBeNull();
+    expect(finalAnswer).not.toHaveBeenCalled();
+    expect(deps.streamRound).toHaveBeenCalledTimes(2);
+    expect(state.proposals).toHaveLength(1);
+  });
+
+  it('keeps an answer\'s tool notes short: each answer cut, the whole bounded, a proposal said to be of that answer', () => {
+    const state = newToolLoopState();
+    expect(toolNotesOf(state)).toBeNull();
+    state.toolResults.push({ tool: 'search_mentors', result: 'm'.repeat(5_000) }, { tool: 'get_service_slots', result: '{"free":3}' });
+    state.proposals.push({ tool: 'book_service', summary: 'Marcar "Agendamento na VFS"', args: {}, token: 't', expiresAt: 1 });
+    const notes = toolNotesOf(state)!;
+    expect(notes.length).toBeLessThanOrEqual(3_000);
+    expect(notes).toContain('- get_service_slots: {"free":3}');
+    expect(notes).toContain('- book_service (proposta nessa resposta; pode já ter sido confirmada, recusada ou ter expirado): "Marcar \\"Agendamento na VFS\\""');
+    expect(notes.split('\n').find((line) => line.startsWith('- search_mentors'))!.length).toBeLessThanOrEqual(1_220);
+  });
+
+  it('keeps the change and the newest answers when not all fit, cuts between items, and only says a profile read ran', () => {
+    const state = newToolLoopState();
+    const items = (name: string) => JSON.stringify({ items: Array.from({ length: 40 }, (_, i) => ({ id: `${name}-${i}-0000-4000-8000-000000000000` })) });
+    state.toolResults.push(
+      { tool: 'search_specialists', result: items('spec') },
+      { tool: 'get_specialist_services', result: items('svc') },
+      { tool: 'search_mentors', result: items('mentor') },
+      { tool: 'get_user_profile', result: '{"legal_status":"asylum_seeker"}' },
+      { tool: 'get_service_slots', result: '{"days":[{"times":["10:00"]}]}' },
+      { tool: 'made_up_tool', result: '{"x":1}' },
+    );
+    state.proposals.push({ tool: 'book_service', summary: 'Marcar "Agendamento na VFS"', args: {}, token: 't', expiresAt: 1 });
+    const notes = toolNotesOf(state)!;
+    expect(notes.length).toBeLessThanOrEqual(3_000);
+    expect(notes.split('\n')[0]).toContain('book_service (proposta nessa resposta');
+    expect(notes).toContain('- get_service_slots: {"days"');
+    expect(notes).toContain('- get_user_profile: (lido');
+    expect(notes).not.toContain('asylum');
+    expect(notes).toContain('- unknown: {"x":1}');
+    expect(notes).not.toContain('made_up_tool');
+    // The oldest answer is the one left out, and every id kept is whole.
+    expect(notes).not.toContain('- search_specialists');
+    for (const id of notes.match(/(svc|mentor)-\d+-[0-9-]*/g) ?? []) expect(id).toMatch(/-0000-4000-8000-000000000000$/);
   });
 
   it('does not run late tools for a turn that was cancelled meanwhile', async () => {

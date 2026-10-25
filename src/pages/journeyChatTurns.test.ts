@@ -30,7 +30,7 @@ describe('both journey chats run their turns through the one shared hook', () =>
 
   it('keeps the typed text when a question is refused: the box is emptied only once it is on its way', () => {
     expect(JOURNEY).toContain("if (!discoveryTurn.send({ question, conversation: [...discoveryMessages, question] })) return;");
-    expect(PREP).toContain('if (prepTurn.send({ question, conversation: [...messages, question] })) setInputMessage(\'\');');
+    expect(PREP).toContain('if (prepTurn.send({ question, conversation: [...messages, question] })) {\n      chatFollow.follow();\n      setInputMessage(\'\');\n    }');
   });
 
   it('sends nothing while the conversation could not be read', () => {

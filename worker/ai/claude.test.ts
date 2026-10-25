@@ -36,10 +36,14 @@ describe('claudeRequest: the chain conversation as Claude takes it', () => {
     expect(request.tools).toEqual([{ name: 'get_service_slots', description: 'Horários livres', input_schema: tools[0].function.parameters, eager_input_streaming: true }]);
   });
 
-  it('never ends on the assistant: a text already shown is told in system, so the model goes on from it', () => {
+  it('never ends on the assistant: a text already shown is a system message right after the question, so the model goes on from it', () => {
     const request = claudeRequest([...conversation, { role: 'assistant', content: 'Vou ver os horários livres.' }])!;
-    expect(request.messages[request.messages.length - 1].role).toBe('user');
-    expect(request.system).toContain('Nesta resposta já escreveste ao utilizador:\n«Vou ver os horários livres.»');
+    const last = request.messages[request.messages.length - 1];
+    expect(last.role).toBe('system');
+    expect(request.messages[request.messages.length - 2].role).toBe('user');
+    expect(String(last.content)).toContain('não repitas, não reformules e não recomeces');
+    expect(String(last.content)).toContain('«Vou ver os horários livres.»');
+    expect(request.system).not.toContain('Vou ver os horários livres.');
   });
 
   it('is null without a message from the member', () => {

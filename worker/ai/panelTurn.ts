@@ -7,7 +7,7 @@ import {
   knownItemTitles,
   linkNamedItems,
 } from "../../src/lib/panfiloPlatform";
-import type { TurnHistoryMessage } from "./assistant";
+import { TURN_TOOL_NOTES, type TurnHistoryMessage } from "./assistant";
 import { withServerSafetyRules } from "./safety";
 import { TOOL_DEFINITIONS } from "./tools/registry";
 import { toolsForModel } from "./tools/executor";
@@ -15,6 +15,7 @@ import {
   completeToolTurn,
   newToolLoopState,
   runToolRounds,
+  toolNotesOf,
   toolRoundLimit,
   toolTurnReservation,
   type ToolRoundsDeps,
@@ -106,8 +107,11 @@ export async function panelPlan(input: { language: string; now: string }, d: Pan
 
       const loop = newToolLoopState();
       let toolsUnavailable = false;
+      // What the tools answered for the last answers, newest last (an answer without tools has none).
+      const earlierToolResults = history.filter((m) => m.role === "assistant").slice(-TURN_TOOL_NOTES).flatMap((m) => (m.toolNotes ? [m.toolNotes] : []));
       const system = () => withServerSafetyRules(buildPanelSystemPrompt({
         toolsUnavailable,
+        earlierToolResults,
         language: input.language,
         conversation,
         profile: state.profile,
@@ -130,6 +134,7 @@ export async function panelPlan(input: { language: string; now: string }, d: Pan
         reservation: toolTurnReservation(basePromptChars, maxRounds, d.modelId),
         promptChars: basePromptChars,
         onReserved: () => d.waitUntil(d.logBrainUsage(brain)),
+        toolNotes: () => toolNotesOf(loop),
         // Only links that exist: the platform's sections, what was found for this message, what the
         // tools returned, and what was already linked earlier — as in the discovery chat.
         finalize: (text) => {

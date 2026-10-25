@@ -29,9 +29,11 @@ export interface ClaudeRequest {
 
 /**
  * The chain's conversation as Claude takes it: every system message joined into `system`, and the
- * user/assistant turns in order. Claude needs the first turn to be the member's and refuses a last
- * turn that is the assistant's own (prefill), so an opening the assistant wrote and a text it
- * already showed in this answer (a continuation after tools) are told in `system` instead.
+ * user/assistant turns in order. Claude needs the first turn to be the member's, so an opening the
+ * assistant wrote is told in `system`. It refuses a last turn that is the assistant's own (prefill),
+ * so a text it already showed in this answer (a continuation after tools) becomes a system message
+ * at the very end, right after the member's question — told only in `system`, Claude wrote the whole
+ * answer again ("Obrigado, David…" twice, 2026-10-25).
  */
 export function claudeRequest(conversation: ReadonlyArray<ModelMessage>, tools: ReadonlyArray<unknown> = []): ClaudeRequest | null {
   const system: string[] = [];
@@ -47,10 +49,16 @@ export function claudeRequest(conversation: ReadonlyArray<ModelMessage>, tools: 
   while (turns.length > 0 && turns[turns.length - 1].role === "assistant") shown.unshift(turns.pop()!.content);
   if (turns.length === 0) return null;
   if (opening.length > 0) system.push(`A conversa começou com esta mensagem tua:\n«${opening.join("\n\n")}»`);
-  if (shown.length > 0) system.push(`Nesta resposta já escreveste ao utilizador:\n«${shown.join("\n\n")}»\nContinua a partir daí, sem repetir o que já disseste.`);
+  const messages: Anthropic.MessageParam[] = [...turns];
+  if (shown.length > 0) {
+    messages.push({
+      role: "system",
+      content: `Nesta resposta já escreveste ao utilizador o texto abaixo, e as ferramentas que pediste depois dele já correram (os resultados estão nas instruções). Continua a resposta a partir da frase seguinte: não repitas, não reformules e não recomeces nada do que já está escrito.\n\n«${shown.join("\n\n")}»`,
+    });
+  }
   return {
     system: system.join("\n\n"),
-    messages: turns,
+    messages,
     tools: tools.flatMap((raw) => {
       const fn = (raw as ChainTool | null)?.function;
       if (!fn || typeof fn.name !== "string") return [];

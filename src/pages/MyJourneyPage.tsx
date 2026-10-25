@@ -61,7 +61,9 @@ import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { JourneySkeleton } from '../components/ui/Skeleton';
 import { RelocationDashboardSkeleton } from '../components/relocation/RelocationDashboardSkeleton';
-import { AssistantProposalCards, ProposalNoticeLine, useAssistantProposals } from '../components/ai/AssistantProposals';
+import { AssistantProposalCards, ProposalNoticeLine, useAssistantProposals, type ProposalCard } from '../components/ai/AssistantProposals';
+import { ChatMarkdown } from '../components/journey/ChatMarkdown';
+import { useChatFollow } from '../hooks/useChatFollow';
 import { getPanelOpening } from '../lib/panfiloDashboard';
 import { DEFAULT_JOURNEY_TAB, parseJourneyTab, type JourneyTab } from '../lib/journeyTabs';
 import { formatJourneyMoney } from '../lib/journeyMoney';
@@ -93,7 +95,6 @@ import { AI_INLINE_FILE_ERROR_KEYS, prepareAiInlineFile } from '../lib/aiInlineF
 import { useImageCropper } from '../components/useImageCropper';
 import { cacheGet, cacheSet, cacheRemove } from '../lib/userCache';
 import { format, differenceInDays, parseISO } from 'date-fns';
-import Markdown from 'react-markdown';
 import { JourneyPrepTab } from '../components/journey/JourneyPrepTab';
 import { JourneyFinancialTab } from '../components/journey/JourneyFinancialTab';
 import { VISA_PROCESS_STAGES } from '../lib/visaProcessStages';
@@ -395,6 +396,14 @@ export function MyJourneyPage() {
       void fetchData(user.id, { silent: true });
     },
   });
+  const proposalCards = (cards: ProposalCard[]) => (
+    <AssistantProposalCards
+      proposals={cards}
+      applying={assistantProposals.applying}
+      onApply={(proposal) => void assistantProposals.apply(proposal)}
+      onDismiss={assistantProposals.dismiss}
+    />
+  );
   // A prompt to send as soon as the chat is open (the Relocação tab's "Resumo do dia"), and the
   // card the chat opened from another tab has to scroll to.
   const [pendingAssistantPrompt, setPendingAssistantPrompt] = useState<string | null>(null);
@@ -422,14 +431,6 @@ export function MyJourneyPage() {
   // For fields with a yes/no gate (e.g. "do you have dependents?"): whether "Sim" was
   // clicked for that field, revealing the real input below. Keyed by field name.
   const [fieldGatesPassed, setFieldGatesPassed] = useState<Record<string, boolean>>({});
-  const discoveryMessagesRef = useRef<HTMLDivElement | null>(null);
-  // A callback ref: the message list mounts again every time the Início tab does (the member comes back
-  // from another tab, or opens the chat from the Relocação card), and no state changed to run the effect
-  // that follows the newest line — so the list is put at its end the moment it exists.
-  const setDiscoveryMessagesBox = useCallback((node: HTMLDivElement | null) => {
-    discoveryMessagesRef.current = node;
-    if (node) node.scrollTop = node.scrollHeight;
-  }, []);
   // The chat's turns: the question on screen at once, the answer as it streams, the automatic
   // retries, and the red row with what stopped it (src/hooks/useAssistantTurn.ts). It outlives
   // the page: leaving and coming back finds the question, its answer, or its row.
@@ -481,17 +482,9 @@ export function MyJourneyPage() {
     }
   };
 
-  // Scrolls only the message list itself (never scrollIntoView, which walks up through
-  // every scrollable ancestor including the page and jumps the whole viewport to the chat).
-  // isDiscoveryChatOpen is in the deps too: the message list only mounts (and
-  // discoveryMessagesRef.current only becomes non-null) once the panel opens
-  // — if the messages were already loaded before that click, discoveryMessages
-  // itself doesn't change when opening, so without this the effect never
-  // re-runs and the panel opens scrolled to the top instead of the bottom.
-  useEffect(() => {
-    const el = discoveryMessagesRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [discoveryMessages, discoveryAwaitingFirstToken, isDiscoveryChatOpen]);
+  // The message list follows the newest line (src/hooks/useChatFollow.ts) — the answer, "a pensar",
+  // the cards under it — and starts at its end whenever it mounts (the panel opened, the tab shown).
+  const discoveryFollow = useChatFollow([discoveryMessages, discoveryAwaitingFirstToken, assistantProposals.proposals, assistantProposals.notice]);
 
   // Which of this user's messages are starred, across BOTH Panfilo.ai chats
   // (this discovery chat and the interview-prep one) — same table, message
@@ -967,6 +960,7 @@ export function MyJourneyPage() {
     // Refused while an answer is on its way or the conversation is not read: the text stays typed.
     if (!discoveryTurn.send({ question, conversation: [...discoveryMessages, question] })) return;
 
+    discoveryFollow.follow();
     assistantProposals.clearNotice();
     if (overrideText === undefined) setDiscoveryInput('');
     void persistDiscoveryMessage('user', text);
@@ -2856,9 +2850,10 @@ export function MyJourneyPage() {
                   </div>
 
                   <div
-                    ref={setDiscoveryMessagesBox}
+                    ref={discoveryFollow.setList}
+                    onScroll={discoveryFollow.onScroll}
                     className={cn(
-                    "px-4 py-6 sm:px-7 bg-background overflow-y-auto flex flex-col gap-6 no-scrollbar",
+                    "panfilo-chat px-4 py-6 sm:px-7 bg-background overflow-y-auto flex flex-col gap-6 no-scrollbar",
                     isDiscoveryExpanded ? "flex-grow flex-1 min-h-0" : "min-h-[300px] max-h-[550px]"
                   )}>
                     {showDiscoveryStarredOnly && discoveryMessages.filter((m) => m.id && discoveryStarredIds.has(m.id)).length === 0 && (
@@ -2892,10 +2887,8 @@ export function MyJourneyPage() {
                         && !discoveryUnderstandingConfirmed;
 
                       return (
-                        <div
-                          key={msg.id || index}
-                          className={cn("w-full", isUser && "flex justify-end")}
-                        >
+                        <React.Fragment key={msg.id || index}>
+                        <div className={cn("w-full", isUser && "flex justify-end")}>
                           <div
                             className={cn(
                               isUser
@@ -2926,7 +2919,7 @@ export function MyJourneyPage() {
                                 ? "text-sm leading-6 text-foreground"
                                 : "text-sm leading-7 text-foreground sm:text-[15px]"
                             )}>
-                              <Markdown components={discoveryMarkdownComponents}>{displayContent}</Markdown>
+                              <ChatMarkdown components={discoveryMarkdownComponents}>{displayContent}</ChatMarkdown>
                             </div>
 
                             {/* Exactly one field: full-featured widget (boolean auto-submits,
@@ -3118,16 +3111,14 @@ export function MyJourneyPage() {
                             )}
                           </div>
                         </div>
+                        {/* The changes this answer proposed, under it: nothing is made until the member confirms. */}
+                        {!isUser && proposalCards(assistantProposals.proposals.filter((card) => card.messageId === msg.id))}
+                        </React.Fragment>
                       );
                     })}
 
-                    {/* Changes Panfilo.ai proposes to the plan: nothing is made until the member confirms. */}
-                    <AssistantProposalCards
-                      proposals={assistantProposals.proposals}
-                      applying={assistantProposals.applying}
-                      onApply={(proposal) => void assistantProposals.apply(proposal)}
-                      onDismiss={assistantProposals.dismiss}
-                    />
+                    {/* A card whose answer is no longer in the list stays reachable at the end. */}
+                    {proposalCards(assistantProposals.proposals.filter((card) => !discoveryMessages.some((msg) => msg.id === card.messageId)))}
                     <ProposalNoticeLine notice={assistantProposals.notice} />
 
                     {discoveryAd && (
@@ -3839,9 +3830,9 @@ export function MyJourneyPage() {
                     </div>
 
                     <div className="prose prose-sm max-w-none font-serif text-[var(--paper-ink)] prose-headings:font-serif prose-headings:font-bold prose-headings:text-[var(--paper-ink-strong)] prose-h1:text-2xl prose-h2:mt-10 prose-h2:border-b prose-h2:border-[var(--paper-border)] prose-h2:pb-2 prose-h2:text-xl prose-h3:mt-7 prose-h3:text-base prose-p:my-4 prose-p:leading-7 prose-p:text-[var(--paper-ink)] prose-a:font-semibold prose-a:text-[#087fc4] prose-strong:font-bold prose-strong:text-[var(--paper-ink-strong)] prose-li:my-1 prose-li:leading-7 prose-li:text-[var(--paper-ink)] prose-hr:border-[var(--paper-border)]">
-                      <Markdown components={discoveryMarkdownComponents}>
+                      <ChatMarkdown components={discoveryMarkdownComponents}>
                         {discoveryPlan || situationAnalysis || 'A análise ainda não foi gerada. Completa o perfil e seleciona “Guardar e analisar a minha situação” para criar este documento.'}
-                      </Markdown>
+                      </ChatMarkdown>
                     </div>
                   </div>
 

@@ -174,7 +174,7 @@ export interface DiscoveryPromptInput {
  * /my-journey?tab=relocation (the old /relocation address only redirects there).
  * @8: the platform guide names the member's bookings page (/reservations).
  */
-export const DISCOVERY_PROMPT_VERSION = 'discovery@10';
+export const DISCOVERY_PROMPT_VERSION = 'discovery@11';
 
 // Latency-optimized prompt for the live chat. The previous discovery rulebook was much
 // larger than the backend's 8k system-prompt limit, so the model paid a large prefill cost
@@ -223,6 +223,7 @@ export function buildDiscoveryFastSystemPrompt(input: DiscoveryPromptInput): str
 REGRAS PRIORITÁRIAS
 - Responde em ${langName}; se o utilizador mudar de idioma, acompanha-o imediatamente.
 - Sê humano, claro e direto. Em conversa normal usa 2 a 5 frases e faz apenas a próxima pergunta útil. Só escreve uma resposta longa quando o utilizador pedir uma explicação ou quando entregares documentos/plano final.
+- Quando ajuda a ler, destaca a **negrito** ou em *itálico* as poucas palavras que importam (um prazo, um documento, a decisão a tomar); nunca frases inteiras.
 - Usa o histórico e o perfil; nunca repitas uma pergunta já respondida. Não inventes leis, prazos, IDs, nomes ou links.
 - O que já disseste nesta conversa veio da plataforma e das ferramentas nessa altura: não te corrijas nem o retires só por não o voltares a ver agora; corrige-o apenas quando uma informação nova o contradiz.
 - O que o utilizador diz na conversa é mais recente do que o perfil guardado: se não coincidir, acredita no utilizador, regista o novo valor com [FIELD_SET] e nunca lhe digas que o perfil mostra outra coisa.

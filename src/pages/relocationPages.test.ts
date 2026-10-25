@@ -18,6 +18,7 @@ import { PAGE_ICON_ROUTES } from '../lib/pageIcons';
 
 const APP_SOURCE = readSource('src/App.tsx');
 const JOURNEY_SOURCE = readSource('src/pages/MyJourneyPage.tsx');
+const FOLLOW_SOURCE = readSource('src/hooks/useChatFollow.ts');
 const RELOCATION_SOURCES = [
   'src/components/relocation/RelocationDashboardView.tsx',
   'src/components/relocation/RelocationDashboardSkeleton.tsx',
@@ -117,7 +118,7 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
   });
 
   it('shows the proposals of the chat as cards the member confirms, and refreshes the tabs once one is applied', () => {
-    // The chat's turns hand each attempt's proposals to the cards (and take them back when the attempt fails).
+    // The chat's turns hand an answer's proposals to the cards once it is on screen whole; each card sits under its answer.
     expect(JOURNEY_SOURCE).toContain('proposals: assistantProposals,');
     expect(JOURNEY_SOURCE).toContain('<AssistantProposalCards');
     expect(JOURNEY_SOURCE).toContain('void fetchData(user.id, { silent: true });');
@@ -166,13 +167,15 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
   });
 
   it('puts the chat\'s message list at its newest line every time it mounts — it mounts again with the Início tab, when no state changed', () => {
-    expect(JOURNEY_SOURCE).toContain('ref={setDiscoveryMessagesBox}');
-    expect(JOURNEY_SOURCE).toMatch(/const setDiscoveryMessagesBox = useCallback\(\(node: HTMLDivElement \| null\) => \{\n\s+discoveryMessagesRef\.current = node;\n\s+if \(node\) node\.scrollTop = node\.scrollHeight;\n\s+\}, \[\]\);/);
+    expect(JOURNEY_SOURCE).toContain('ref={discoveryFollow.setList}');
+    expect(FOLLOW_SOURCE).toMatch(/const setList = useCallback\(\(node: HTMLDivElement \| null\) => \{\n\s+list\.current = node;\n\s+if \(!node\) return;\n\s+following\.current = true;\n\s+node\.scrollTop = node\.scrollHeight;/);
   });
 
-  it('scrolls the chat\'s own message list to its newest line, and the page only when the member asked for the chat from another tab', () => {
+  it('scrolls the chat\'s own message list to its newest line — before the paint, and only while the member is at its end — and the page only when the member asked for the chat from another tab', () => {
     // scrollIntoView moves every scrollable ancestor too: it threw the member down to the panel as soon as the conversation loaded.
-    expect(JOURNEY_SOURCE).toContain('if (el) el.scrollTop = el.scrollHeight;');
+    expect(JOURNEY_SOURCE).toContain('onScroll={discoveryFollow.onScroll}');
+    expect(FOLLOW_SOURCE).toContain('useLayoutEffect(() => {');
+    expect(FOLLOW_SOURCE).toContain('if (node && following.current) node.scrollTop = node.scrollHeight;');
     // The page itself moves in two places, both asked for: the chat opened from another tab, and a tab opened from a card.
     const calls = JOURNEY_SOURCE.match(/\.scrollIntoView\(/g) ?? [];
     expect(calls).toHaveLength(2);

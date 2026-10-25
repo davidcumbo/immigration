@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { EMPTY_PLATFORM_FINDING, type PlatformFinding } from '../../src/lib/panfiloPlatform';
 import { getDiscoveryOpening } from '../../src/lib/panfiloDiscovery';
-import { PANEL_NO_PROPOSAL_NOTE, PANEL_TOOLS_DOWN_NOTE, getPanelOpening } from '../../src/lib/panfiloDashboard';
+import { PANEL_EARLIER_TOOLS_HEADING, PANEL_NO_PROPOSAL_NOTE, PANEL_TOOLS_DOWN_NOTE, getPanelOpening } from '../../src/lib/panfiloDashboard';
 import { AiAssistant, AI_USER_HEADER } from './assistant';
 import type { DiscoveryState } from './journeyContext';
 import { panelPlan, type PanelPlanDeps } from './panelTurn';
@@ -142,7 +142,7 @@ describe('the panel chat: the member watches the answer being written', () => {
     expect(deps.streamRound).toHaveBeenCalledTimes(1);
     expect(roundPrompts).toHaveLength(0);
     expect(finalPrompts).toHaveLength(0);
-    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 9000, outputTokens: 21, promptVersion: 'panel@7' }));
+    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 9000, outputTokens: 21, promptVersion: 'panel@8' }));
     expect((await stored()).at(-1)).toMatchObject({ role: 'assistant', content: 'Tens 3 tarefas em aberto.' });
   });
 
@@ -219,6 +219,33 @@ describe('the panel chat: tools', () => {
     get_pending_tasks: { status: 'ok', name: 'get_pending_tasks', kind: 'read', result: { count: 1, tasks: [{ id: 't1', title: 'Pedir o passaporte' }] } },
   };
 
+  it('remembers what the tools answered: the next turn\'s prompt carries it, through the real conversation object', async () => {
+    // 2026-10-25: without it the model doubted — and took back — what it had said from the tools.
+    const slots: Record<string, ToolRunOutcome> = {
+      get_service_slots: { status: 'ok', name: 'get_service_slots', kind: 'read', result: { service_id: 'svc-vfs-1', bookable: true, days: [{ date: '2026-10-25', times: [{ starts_at: '2026-10-25T18:00:00.000Z', time: '18:00' }] }] } },
+    };
+    const { run, settle, firstPrompts } = harness({
+      first: [
+        round([{ name: 'get_service_slots', arguments: '{"service_id":"svc-vfs-1"}' }]),
+        written('Tem às 18:00.'),
+        written('Marco já.'),
+      ],
+      outcomes: slots,
+    });
+    await (await run('Que horários tem a VFS?')).text();
+    await settle();
+    const secondTurn = firstPrompts.length;
+    await (await run('Marca o das 18:00.')).text();
+    await settle();
+
+    const system = firstPrompts[secondTurn].conversation[0].content;
+    expect(system).toContain(PANEL_EARLIER_TOOLS_HEADING);
+    expect(system).toContain('svc-vfs-1');
+    expect(system).toContain('2026-10-25T18:00:00.000Z');
+    // As data in the system prompt only: the history messages the model reads stay text.
+    expect(firstPrompts[secondTurn].conversation.slice(1).every((m) => !('toolNotes' in m))).toBe(true);
+  });
+
   it('runs what the model asks for, and the NEXT streamed call — which carries the answers — writes the reply: two calls, the member watches it', async () => {
     const { run, settle, events, ran, finalPrompts, firstPrompts, turn, deps } = harness({
       first: [round([{ name: 'get_pending_tasks', arguments: '{"limit": 3}' }]), written('Falta-te pedir o passaporte.', usage(8200, 12))],
@@ -239,7 +266,7 @@ describe('the panel chat: tools', () => {
     expect(deps.callModelWithTools).not.toHaveBeenCalled();
     // Money: reserved for every possible round, settled from the answer's usage plus the round's.
     expect(turn.usage.begin).toHaveBeenCalledWith(expect.objectContaining({ feature: 'glm_chat', modelId: GLM, maxOutputTokens: 4096 + MAX_TOOL_ROUNDS * 1024 }));
-    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 8200 + 8000, outputTokens: 12 + 30, promptVersion: 'panel@7' }));
+    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 8200 + 8000, outputTokens: 12 + 30, promptVersion: 'panel@8' }));
   });
 
   it('turns a write into a proposal the browser receives before the answer — nothing is written by the model', async () => {
@@ -251,7 +278,7 @@ describe('the panel chat: tools', () => {
     const seen = await events(await run('Cria uma tarefa para marcar a consulta'));
     await settle();
     expect(seen.map((e) => e.type)).toEqual(['start', 'proposals', 'delta', 'done']);
-    expect(seen[1].items).toEqual([{ tool: 'create_or_update_task', summary: 'Criar a tarefa "Marcar consulta"', args: { title: 'Marcar consulta' }, token: proposal.token, expiresAt: proposal.expiresAt }]);
+    expect(seen[1].items).toEqual([{ tool: 'create_or_update_task', summary: 'Criar a tarefa "Marcar consulta"', args: { title: 'Marcar consulta' }, token: proposal.token, expiresAt: proposal.expiresAt, target: 'new:marcar consulta' }]);
     expect(firstPrompts[1].conversation[0].content).toContain('ALTERAÇÕES PROPOSTAS, A AGUARDAR A CONFIRMAÇÃO DO UTILIZADOR NA CONVERSA');
     expect(firstPrompts[1].conversation[0].content).toContain('awaiting_user_confirmation');
   });
@@ -273,7 +300,7 @@ describe('the panel chat: tools', () => {
       const seen = await events(await run('Marca a consulta de visto com a Ana para dia 2'));
       await settle();
       expect(seen.map((e) => e.type)).toEqual(['start', 'proposals', 'delta', 'done']);
-      expect(seen[1].items).toEqual([{ tool: 'book_service', summary: (proposal as { summary: string }).summary, args: (proposal as { args: unknown }).args, token: (proposal as { token: string }).token, expiresAt: 1800000600000, preview: BOOKING_PREVIEW }]);
+      expect(seen[1].items).toEqual([{ tool: 'book_service', summary: (proposal as { summary: string }).summary, args: (proposal as { args: unknown }).args, token: (proposal as { token: string }).token, expiresAt: 1800000600000, target: 'svc', preview: BOOKING_PREVIEW }]);
       const prompt = firstPrompts[1].conversation[0].content;
       expect(prompt).toContain('book_service');
       // The model reads the facts of the card — whether it is confirmed at once or by the specialist, the price — not only a title.

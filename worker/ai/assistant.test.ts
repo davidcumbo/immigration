@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AiAssistant, AI_USER_HEADER } from './assistant';
+import { AiAssistant, AI_USER_HEADER, TOOL_NOTES_MAX_CHARS } from './assistant';
 import { sqliteState } from './testSupport';
 
 const OWNER = '11111111-1111-4111-8111-111111111111';
@@ -295,6 +295,75 @@ describe('AiAssistant — turns (begin → finish | abort)', () => {
     const next = await (await begin(post, TURN_B)).json() as any;
     expect(next.created).toBe(false);
     expect(next.history.map((m: any) => m.content)).toEqual(['Olá! Conta-me tudo.', 'Quero estudar em Portugal', 'Ótimo! Que curso?']);
+  });
+
+  it('keeps an answer\'s tool notes for the turns that follow — never in what the browser reads — and erases them with it', async () => {
+    const { post, call } = setupWithPost();
+    const started = await (await begin(post)).json() as any;
+    const notes = '- get_service_slots: {"service_id":"07e2f3a7","days":[{"date":"2026-10-25","times":["18:00"]}]}';
+    await post('/turn/finish', {
+      turnId: TURN_A,
+      conversationId: started.conversationId,
+      user: { id: MSG_USER, content: 'Que horários tem a VFS?' },
+      assistant: { id: MSG_ASSISTANT, content: 'Tem às 18:00.', toolNotes: notes },
+    });
+
+    // The next turn reads them with the answer they belong to; a user message never carries any.
+    const next = await (await begin(post, TURN_B)).json() as any;
+    expect(next.history.at(-1)).toEqual({ role: 'assistant', content: 'Tem às 18:00.', toolNotes: notes });
+    expect(next.history.find((m: any) => m.role === 'user')).not.toHaveProperty('toolNotes');
+
+    // What the browser reads holds the text only; the member's own data export holds the notes too.
+    const shown = await (await call('/conversation/by-kind?kind=discovery')).text();
+    expect(shown).not.toContain('07e2f3a7');
+    expect(shown).not.toContain('toolNotes');
+    const exported = await (await call('/export')).json() as any;
+    expect(exported.conversations[0].messages.find((m: any) => m.id === MSG_ASSISTANT).toolNotes).toBe(notes);
+
+    // Erasing the data erases them too.
+    await post('/turn/abort', { turnId: TURN_B });
+    await post('/erase', {});
+    const after = await (await begin(post, TURN_A)).json() as any;
+    expect(JSON.stringify(after)).not.toContain('07e2f3a7');
+  });
+
+  it('bounds the notes it keeps, and keeps none for a user message', async () => {
+    const { post } = setupWithPost();
+    const started = await (await begin(post)).json() as any;
+    await post('/turn/finish', {
+      turnId: TURN_A,
+      conversationId: started.conversationId,
+      user: { id: MSG_USER, content: 'Olá', toolNotes: 'should never be kept' },
+      assistant: { id: MSG_ASSISTANT, content: 'Olá!', toolNotes: 'x'.repeat(10_000) },
+    });
+    const next = await (await begin(post, TURN_B)).json() as any;
+    expect(next.history.at(-1).toolNotes).toHaveLength(TOOL_NOTES_MAX_CHARS);
+    expect(JSON.stringify(next.history)).not.toContain('should never be kept');
+  });
+
+  it('an object created before tool notes existed gains the column on its next request and keeps every message', async () => {
+    const state = sqliteState();
+    // The schema as it was: messages with no tool_notes column, one conversation already in it.
+    state.storage.sql.exec(`CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`);
+    state.storage.sql.exec(`INSERT INTO meta (key, value) VALUES ('owner', ?)`, OWNER);
+    state.storage.sql.exec(`CREATE TABLE conversations (id TEXT PRIMARY KEY, kind TEXT NOT NULL DEFAULT 'general', title TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, archived INTEGER NOT NULL DEFAULT 0)`);
+    state.storage.sql.exec(`CREATE TABLE messages (id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE, role TEXT NOT NULL CHECK (role IN ('user', 'assistant')), content TEXT NOT NULL, attachments_json TEXT, model TEXT, prompt_version TEXT, input_tokens INTEGER, output_tokens INTEGER, credits INTEGER, reservation_id TEXT, created_at INTEGER NOT NULL)`);
+    const conversationId = '77777777-7777-4777-8777-777777777777';
+    state.storage.sql.exec(`INSERT INTO conversations (id, kind, title, created_at, updated_at) VALUES (?, 'discovery', 'antiga', 1, 1)`, conversationId);
+    state.storage.sql.exec(`INSERT INTO messages (id, conversation_id, role, content, created_at) VALUES ('88888888-8888-4888-8888-888888888888', ?, 'assistant', 'Mensagem antiga', 1)`, conversationId);
+
+    const assistant = new AiAssistant(state);
+    const post = (path: string, body: unknown) => assistant.fetch(new Request(`https://ai-assistant${path}`, {
+      method: 'POST', headers: { [AI_USER_HEADER]: OWNER, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    }));
+    const started = await (await post('/turn/begin', { kind: 'discovery', turnId: TURN_A, historyLimit: 200 })).json() as any;
+    expect(started.history).toEqual([{ role: 'assistant', content: 'Mensagem antiga' }]);
+    expect(await (await post('/turn/finish', {
+      turnId: TURN_A, conversationId, user: { id: MSG_USER, content: 'E agora?' }, assistant: { id: MSG_ASSISTANT, content: 'Agora sim.', toolNotes: '- search_mentors: {"matches":[]}' },
+    })).json()).toEqual({ stored: true });
+    const next = await (await post('/turn/begin', { kind: 'discovery', turnId: TURN_B, historyLimit: 200 })).json() as any;
+    expect(next.history.map((m: any) => m.content)).toEqual(['Mensagem antiga', 'E agora?', 'Agora sim.']);
+    expect(next.history.at(-1).toolNotes).toBe('- search_mentors: {"matches":[]}');
   });
 
   it('stores nothing when the chat was reset during the answer, and still frees the lock', async () => {

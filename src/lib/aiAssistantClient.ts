@@ -32,6 +32,8 @@ export interface AssistantProposal {
   args: Record<string, unknown>;
   token: string;
   expiresAt: number;
+  /** What the change acts on (one task, the plan, one service's booking): one card per target. */
+  target?: string;
   /** What the change would really be, when the server read it (a booking): the card shows it. */
   preview?: BookingProposalPreview;
 }
@@ -334,6 +336,8 @@ export interface AssistantTurnOptions {
   language: string;
   signal?: AbortSignal;
   onToken: (token: string) => void;
+  /** Tools are running after the words written so far: more of the answer follows once they answer. */
+  onWorking?: () => void;
   /** The ids the server gives this exchange — the stored ones on a replay — before the first token. */
   onStart?: (ids: AssistantTurnIds) => void;
   /** The usage snapshot: once after the reservation, once more after settling. */
@@ -446,11 +450,21 @@ export async function streamAssistantTurn(options: AssistantTurnOptions): Promis
             .filter((item: any) => item && typeof item.tool === 'string' && typeof item.token === 'string' && typeof item.summary === 'string')
             .map((item: any) => {
               const preview = parseProposalPreview(item.preview);
-              return { tool: item.tool, summary: item.summary, args: item.args && typeof item.args === 'object' ? item.args : {}, token: item.token, expiresAt: Number(item.expiresAt) || 0, ...(preview ? { preview } : {}) };
+              return {
+                tool: item.tool,
+                summary: item.summary,
+                args: item.args && typeof item.args === 'object' ? item.args : {},
+                token: item.token,
+                expiresAt: Number(item.expiresAt) || 0,
+                ...(typeof item.target === 'string' ? { target: item.target } : {}),
+                ...(preview ? { preview } : {}),
+              };
             }));
         } else if (event.type === 'delta' && typeof event.text === 'string') {
           text += event.text;
           options.onToken(event.text);
+        } else if (event.type === 'working') {
+          options.onWorking?.();
         } else if (event.type === 'done') {
           if (event.usage) options.onUsage?.(event.usage as AiUsageStatus);
           if (!ids) throw new AssistantError('unavailable');

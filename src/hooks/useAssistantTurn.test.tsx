@@ -85,12 +85,15 @@ beforeEach(() => {
   mocks.remove.mockReset().mockImplementation(async () => {});
   mocks.refresh.mockReset().mockImplementation(async () => true);
   shown = [];
+  // Frames run at once here: what a turn does is tested apart from how its text is revealed (below).
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { callback(0); return 0; });
 });
 
 afterEach(() => {
   unmount();
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('useAssistantTurn — an answer', () => {
@@ -141,6 +144,54 @@ describe('useAssistantTurn — an answer', () => {
   });
 });
 
+describe('useAssistantTurn — how an answer reaches the screen', () => {
+  it('reveals a burst over the next frames, says it is still working while tools run, and shows the answer whole only once revealed', async () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { frames.push(callback); return frames.length; });
+    const nextFrame = () => act(() => { frames.shift()?.(0); });
+    const allFrames = () => act(() => { while (frames.length > 0) frames.shift()!(0); });
+    const reply = deferred<AssistantTurnResult>();
+    let io!: AssistantTurnOptions;
+    mocks.stream.mockImplementation((options) => {
+      io = options;
+      options.onStart?.({ conversationId: 'conversation-1', userMessageId: options.clientMessageId, assistantMessageId: 'answer-1' });
+      return reply.promise;
+    });
+    mount({ requestKey: key() });
+    ask(question());
+    await settle();
+    expect(chat.awaitingFirstToken).toBe(true);
+
+    const burst = 'Vou ver os horários livres. '.repeat(10);
+    act(() => io.onToken(burst));
+    // The first words take the place of "a pensar" at once; the rest follows frame by frame.
+    expect(chat.awaitingFirstToken).toBe(false);
+    const first = shown.at(-1)!.content.length;
+    expect(first).toBeGreaterThan(0);
+    expect(first).toBeLessThan(burst.length);
+    nextFrame();
+    expect(shown.at(-1)!.content.length).toBeGreaterThan(first);
+    allFrames();
+    expect(shown.at(-1)!.content).toBe(burst);
+
+    // Tools run after those words: "a pensar" again, until the answer goes on.
+    act(() => io.onWorking?.());
+    expect(chat.awaitingFirstToken).toBe(true);
+    act(() => io.onToken('Tenho segunda às 10h.'));
+    expect(chat.awaitingFirstToken).toBe(false);
+
+    // The answer is in before its last words are on screen: it is shown whole once they are, never in a jump.
+    const whole = `${burst}Tenho segunda às 10h.`;
+    reply.resolve({ conversationId: 'conversation-1', userMessageId: 'stored-question', assistantMessageId: 'answer-1', text: whole });
+    await settle();
+    expect(chat.sending).toBe(true);
+    allFrames();
+    await settle();
+    expect(shown.at(-1)).toEqual({ id: 'answer-1', role: 'assistant', content: whole });
+    expect(chat.sending).toBe(false);
+  });
+});
+
 describe('useAssistantTurn — trying again, by itself', () => {
   it('sends the question again once, quietly, under the same clientMessageId after the connection broke', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -158,7 +209,7 @@ describe('useAssistantTurn — trying again, by itself', () => {
     expect(shown).toEqual([asked, { id: 'answer-1', role: 'assistant', content: 'Cheguei.' }]);
   });
 
-  it('takes back the half answer of a failed attempt, and the plan changes it proposed', async () => {
+  it('takes back the half answer of a failed attempt, and shows the cards it proposed once, under the answer', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const broken = deferred<AssistantTurnResult>();
     const proposal: AssistantProposal = { tool: 'create_or_update_task', summary: 'Criar a tarefa', args: {}, token: 'tok-1', expiresAt: 1 };
@@ -170,21 +221,24 @@ describe('useAssistantTurn — trying again, by itself', () => {
         return broken.promise;
       })
       .mockImplementationOnce(answers('Inteira.'));
-    const proposals = { add: vi.fn(), dismiss: vi.fn() };
+    const proposals = { add: vi.fn() };
     mount({ requestKey: key(), proposals });
     const asked = question();
     ask(asked);
     await elapse(0);
     expect(shown).toEqual([asked, { id: 'half-answer', role: 'assistant', content: 'Meia resp' }]);
-    expect(proposals.add).toHaveBeenCalledWith([proposal]);
+    // Never before the answer is on screen whole: cards that landed first pushed it down.
+    expect(proposals.add).not.toHaveBeenCalled();
 
     broken.reject(new AssistantError('interrupted'));
     await elapse(0);
     expect(shown).toEqual([asked]);
-    expect(proposals.dismiss).toHaveBeenCalledWith('tok-1');
 
     await elapse(TURN_RETRY.quickResendMs);
     expect(shown).toEqual([asked, { id: 'answer-1', role: 'assistant', content: 'Inteira.' }]);
+    // A replayed answer carries no cards: the ones the broken attempt received are the ones shown.
+    expect(proposals.add).toHaveBeenCalledTimes(1);
+    expect(proposals.add).toHaveBeenCalledWith([proposal], 'answer-1');
   });
 
   it('waits what the server says when another answer is being written, then asks again', async () => {

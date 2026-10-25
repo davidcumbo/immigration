@@ -647,6 +647,12 @@ body::-webkit-scrollbar {
   text-wrap: pretty;
 }
 
+/* A Panfilo.ai answer grows word by word: "pretty" balances the lines already written again for
+   every word that arrives, and the words hopped between lines. Plain wrapping leaves them in place. */
+#root .panfilo-chat :where(p, li, blockquote, .prose) {
+  text-wrap: wrap;
+}
+
 /* The group-chat composer provides the input surface itself. Keep the native
    input transparent so the global form background does not create a dark bar. */
 #root input.chat-message-input,

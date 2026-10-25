@@ -22,7 +22,6 @@ import {
   X,
   LifeBuoy
 } from 'lucide-react';
-import Markdown from 'react-markdown';
 import { cn } from '../../lib/utils';
 import { useLanguage } from '../../lib/LanguageContext';
 import { streamChat, generateAI } from '../../lib/aiClient';
@@ -34,6 +33,8 @@ import { INTERVIEW_BLOCK_MARKERS, displayAssistantText } from '../../lib/panfilo
 import { EMPTY_PANFILO_CONVERSATION, isPanfiloClosedFor, readPanfiloConversation, usePanfiloAds } from '../../lib/panfiloAds';
 import { CompactAdCard } from '../ads/CompactAdCard';
 import { PanfiloLink } from './PanfiloLink';
+import { ChatMarkdown } from './ChatMarkdown';
+import { useChatFollow } from '../../hooks/useChatFollow';
 import { AssistantError } from '../../lib/aiAssistantClient';
 import { CONVERSATION_LOAD_FAILURE } from '../../lib/assistantTurnRetry';
 import { useAssistantTurn, type ChatBubble, type LoadedConversation, type PendingTurn } from '../../hooks/useAssistantTurn';
@@ -129,7 +130,7 @@ const FeedbackBar: React.FC<{ correctAnswer: string }> = ({ correctAnswer }) => 
       {isOpen && (
         <div className="pt-3 text-sm text-muted-foreground">
           <div className="prose dark:prose-invert max-w-none text-sm leading-relaxed prose-p:text-foreground prose-li:text-foreground">
-            <Markdown components={markdownComponents}>{correctAnswer}</Markdown>
+            <ChatMarkdown components={markdownComponents}>{correctAnswer}</ChatMarkdown>
           </div>
         </div>
       )}
@@ -201,11 +202,6 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   const [isGuideExpanded, setIsGuideExpanded] = useState(false);
   // Index of the assistant message whose "select a document" picker is open.
   const [docPickerOpenFor, setDocPickerOpenFor] = useState<number | null>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-  // First scroll (mount, or a saved conversation loading in) jumps straight
-  // to the bottom with no visible animation; every scroll after that (a new
-  // message arriving mid-conversation) stays smooth.
-  const hasAutoScrolledRef = useRef(false);
   const [isExpanded, setIsExpanded] = useState(false);
   // Conversation Mode + Interlocutor toggles used to sit inline in the header
   // at all times, adding real height to it — now tucked behind a single
@@ -519,23 +515,20 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
     });
     clearStarredMessages();
   };
-  // interviewContent is in the deps too: the whole chat panel (and
-  // messagesEndRef's element) only mounts once interviewContent is truthy —
-  // if messages had already loaded before that (e.g. from the DB hydration
-  // effect), messages itself doesn't change at the moment the panel mounts,
-  // so without this the scroll effect never re-runs against a real ref and
-  // the panel opens scrolled to the top instead of the last message.
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: hasAutoScrolledRef.current ? 'smooth' : 'auto' });
-    hasAutoScrolledRef.current = true;
-  }, [messages, interviewContent]);
+  // The message list follows the newest line (src/hooks/useChatFollow.ts) and starts at its end when
+  // it mounts — the chat panel only mounts once interviewContent is there. A smooth scrollIntoView on
+  // every streamed frame restarted its animation each time and moved the whole page with the list.
+  const chatFollow = useChatFollow([messages, awaitingFirstToken]);
 
   const handleSendMessage = () => {
     const userText = inputMessage.trim();
     if (!userText) return;
     const question: ChatBubble = { id: crypto.randomUUID(), role: 'user', content: userText };
     // Refused while an answer is on its way or the conversation is not read: the text stays typed.
-    if (prepTurn.send({ question, conversation: [...messages, question] })) setInputMessage('');
+    if (prepTurn.send({ question, conversation: [...messages, question] })) {
+      chatFollow.follow();
+      setInputMessage('');
+    }
   };
   // Hands a document the candidate already has in the Documentos tab to the officer, instead of
   // asking them to describe it in words — a turn like any other, with the document's id: under
@@ -668,7 +661,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
                 className="p-6 sm:p-10 bg-background m-3 rounded-sm border border-border/50 max-h-[600px] overflow-y-auto no-scrollbar flex flex-col gap-6"
               >
                 <div className="prose dark:prose-invert max-w-none text-xs text-muted-foreground leading-relaxed">
-                   <Markdown components={markdownComponents}>{interviewContent}</Markdown>
+                   <ChatMarkdown components={markdownComponents}>{interviewContent}</ChatMarkdown>
                 </div>
 
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-5 border-t border-border/40 mt-2">
@@ -932,7 +925,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
             </AnimatePresence>
 
             {/* Balões da Conversa */}
-            <div className={`flex flex-col gap-6 overflow-y-auto bg-background px-4 py-6 sm:px-7 no-scrollbar ${
+            <div ref={chatFollow.setList} onScroll={chatFollow.onScroll} className={`panfilo-chat flex flex-col gap-6 overflow-y-auto bg-background px-4 py-6 sm:px-7 no-scrollbar ${
               isExpanded ? 'flex-grow flex-1 min-h-0' : 'min-h-[300px] max-h-[450px]'
             }`}>
               {showStarredOnly && messages.filter((m) => starredIds.has(m.id)).length === 0 && (
@@ -991,7 +984,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
                       <div className={`prose dark:prose-invert max-w-none prose-headings:text-foreground prose-strong:text-foreground prose-p:my-0 prose-p:text-foreground prose-li:my-1 prose-li:text-foreground ${
                         isUser ? 'text-sm leading-6 text-foreground' : 'text-sm leading-7 text-foreground sm:text-[15px]'
                       }`}>
-                        <Markdown components={markdownComponents}>{cleanContent}</Markdown>
+                        <ChatMarkdown components={markdownComponents}>{cleanContent}</ChatMarkdown>
                       </div>
 
                       {/* Thin, red, expandable correctness feedback bar */}
@@ -1072,8 +1065,6 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
 
               {/* Stands in for the reply that was refused, right where it would have appeared. */}
               <AiLimitInlineNotice limitError={prepTurn.limitError} />
-
-              <div ref={messagesEndRef} />
             </div>
 
             <AiUsageBanner usage={aiUsage} limitError={prepTurn.limitError} onDismissLimitError={prepTurn.dismissLimit} />

@@ -62,7 +62,8 @@ const SCHEMA: readonly string[] = [
      output_tokens INTEGER,
      credits INTEGER,
      reservation_id TEXT,
-     created_at INTEGER NOT NULL
+     created_at INTEGER NOT NULL,
+     tool_notes TEXT
    )`,
   `CREATE INDEX IF NOT EXISTS messages_conversation_idx ON messages (conversation_id, created_at)`,
   `CREATE TABLE IF NOT EXISTS active_turn (
@@ -116,12 +117,29 @@ export interface NewMessage {
   outputTokens?: number | null;
   credits?: number | null;
   reservationId?: string | null;
+  /** An assistant answer's tool results, in short: what it was based on (see TOOL_NOTES_MAX_CHARS). */
+  toolNotes?: string | null;
 }
 
 export interface TurnHistoryMessage {
   role: "user" | "assistant";
   content: string;
+  /**
+   * What the tools answered for this assistant message, kept for the turns that follow: the model sees
+   * only text in the history, and without these it doubted — and took back — what it had said from them
+   * (2026-10-25). Server-side only: never sent to the browser.
+   */
+  toolNotes?: string;
 }
+
+/** The most an answer's tool notes may hold: enough for a few services, ids and free times. */
+export const TOOL_NOTES_MAX_CHARS = 4_000;
+/**
+ * Whose tool notes a turn reads: the newest two answers' (~6k characters at most), answers the model
+ * still has in its history. Notes picked from further back stayed in every prompt for a hundred
+ * exchanges after their answer had left the model's view (review, 2026-10-25).
+ */
+export const TURN_TOOL_NOTES = 2;
 
 export type TurnStartResult =
   | { status: "needs_import" }
@@ -180,6 +198,7 @@ interface PreparedMessage {
   outputTokens: number | null;
   credits: number | null;
   reservationId: string | null;
+  toolNotes: string | null;
 }
 
 function reply(data: unknown, status = 200): Response {
@@ -484,17 +503,18 @@ export class AiAssistant implements DurableObject {
   }
 
   /** The user's copy of everything stored here (GDPR art. 20). */
-  exportAll(): { exportedAt: string; schemaVersion: number; conversations: Array<ConversationSummary & { messages: StoredMessage[] }> } {
+  exportAll(): { exportedAt: string; schemaVersion: number; conversations: Array<ConversationSummary & { messages: Array<StoredMessage & { toolNotes?: string }> }> } {
     this.ensureSchema();
     const conversations = this.sql(
       `SELECT id, kind, title, created_at, updated_at FROM conversations ORDER BY created_at ASC LIMIT ?`,
       AI_LIMITS.exportConversationsMax,
     ).map((row) => {
+      // The member's copy of everything kept: an answer's tool notes are in it too (never in what the page reads).
       const messages = this.sql(
-        `SELECT id, role, content, attachments_json, model, prompt_version, credits, created_at
+        `SELECT id, role, content, attachments_json, model, prompt_version, credits, tool_notes, created_at
            FROM messages WHERE conversation_id = ? ORDER BY created_at ASC, rowid ASC`,
         String(row.id),
-      ).map((m) => this.toMessage(m));
+      ).map((m) => ({ ...this.toMessage(m), ...(typeof m.tool_notes === "string" && m.tool_notes ? { toolNotes: m.tool_notes } : {}) }));
       return {
         id: String(row.id),
         kind: String(row.kind),
@@ -622,14 +642,22 @@ export class AiAssistant implements DurableObject {
     const toTurnMessage = (row: Row): TurnHistoryMessage => ({
       role: row.role === "assistant" ? "assistant" : "user",
       content: String(row.content ?? ""),
+      ...(row.role === "assistant" && typeof row.tool_notes === "string" && row.tool_notes ? { toolNotes: row.tool_notes } : {}),
     });
     const limit = clampPageSize(input.historyLimit, AI_LIMITS.turnHistoryMax, 20);
-    const history = this.sql(
-      `SELECT role, content FROM messages WHERE conversation_id = ?
+    const rows = this.sql(
+      `SELECT role, content, tool_notes FROM messages WHERE conversation_id = ?
         ORDER BY created_at DESC, rowid DESC
         LIMIT ?`,
       conversationId, limit,
-    ).reverse().map(toTurnMessage);
+    );
+    // Only the newest answers' notes travel — the prompt reads the last TURN_TOOL_NOTES at most.
+    let answers = 0;
+    const history = rows.map((row) => {
+      if (row.role !== "assistant") return row;
+      answers += 1;
+      return answers <= TURN_TOOL_NOTES ? row : { ...row, tool_notes: null };
+    }).reverse().map(toTurnMessage);
 
     // Same order as above, so the head ends exactly where the window starts — never overlapping.
     let head: TurnHistoryMessage[] = [];
@@ -718,6 +746,14 @@ export class AiAssistant implements DurableObject {
   private ensureSchema(): void {
     if (this.schemaReady) return;
     for (const statement of SCHEMA) this.sql(statement);
+    // An object created before tool notes existed gains the column once; its messages are untouched.
+    // Only a missing column is that case: any other failure is not hidden behind an ALTER.
+    try {
+      this.sql(`SELECT tool_notes FROM messages LIMIT 0`);
+    } catch (error) {
+      if (!String(error).includes("no such column")) throw error;
+      this.sql(`ALTER TABLE messages ADD COLUMN tool_notes TEXT`);
+    }
     this.sql(
       `INSERT INTO meta (key, value) VALUES ('schema_version', ?) ON CONFLICT(key) DO NOTHING`,
       String(ASSISTANT_SCHEMA_VERSION),
@@ -774,6 +810,7 @@ export class AiAssistant implements DurableObject {
       outputTokens: optionalCount(message.outputTokens),
       credits: optionalCount(message.credits),
       reservationId: isUuid(message.reservationId) ? message.reservationId : null,
+      toolNotes: message.role === "assistant" ? optionalText(message.toolNotes, TOOL_NOTES_MAX_CHARS) : null,
     };
   }
 
@@ -783,11 +820,11 @@ export class AiAssistant implements DurableObject {
     if (!exists) return false;
     this.sql(
       `INSERT INTO messages (id, conversation_id, role, content, attachments_json, model, prompt_version,
-                             input_tokens, output_tokens, credits, reservation_id, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                             input_tokens, output_tokens, credits, reservation_id, tool_notes, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       message.id, conversationId, message.role, message.content, message.attachments,
       message.model, message.promptVersion, message.inputTokens, message.outputTokens, message.credits,
-      message.reservationId, ts,
+      message.reservationId, message.toolNotes, ts,
     );
     const needsTitle = message.role === "user" && String(exists.title ?? "") === "";
     if (needsTitle) {

@@ -87,6 +87,17 @@ describe('the registry', () => {
     expect(writes.map((tool) => tool.name)).toEqual(['create_or_update_task', 'create_or_update_milestone', 'create_or_update_budget_item', 'create_relocation_plan', 'book_service']);
     expect(writes.every((tool) => tool.consequential)).toBe(true);
   });
+
+  it('says what every change acts on, so a turn shows one card per task, plan or service', () => {
+    const target = (name: string, args: Record<string, unknown>) => TOOL_DEFINITIONS.find((tool) => tool.name === name)!.target!(args);
+    expect(TOOL_DEFINITIONS.filter((tool) => tool.kind === 'write').every((tool) => typeof tool.target === 'function')).toBe(true);
+    expect(target('create_or_update_task', { id: 'ABC-1', status: 'done' })).toBe(target('create_or_update_task', { id: 'abc-1', priority: 'high' }));
+    expect(target('create_or_update_task', { title: 'Pedir o passaporte ' })).toBe(target('create_or_update_task', { title: 'pedir o passaporte', priority: 'high' }));
+    expect(target('create_or_update_task', { title: 'Pedir o passaporte' })).not.toBe(target('create_or_update_task', { title: 'Registo criminal' }));
+    expect(target('create_or_update_budget_item', { label: 'Voo', planned_amount: 400 })).toBe(target('create_or_update_budget_item', { label: 'voo', planned_amount: 450 }));
+    expect(target('create_relocation_plan', { destination_country: 'Portugal' })).toBe(target('create_relocation_plan', { visa_type: 'D7' }));
+    expect(target('book_service', { service_id: 'S1', starts_at: '2026-10-27T10:00:00.000Z' })).toBe(target('book_service', { service_id: 's1', starts_at: '2026-10-27T11:00:00.000Z' }));
+  });
 });
 
 describe('runTool — the one path every caller takes', () => {
@@ -134,9 +145,24 @@ describe('runTool — the one path every caller takes', () => {
     expect(rpcs).toEqual([]);
   });
 
+  it('an update card names the task it changes, and an id that is none of the member\'s tasks gets no card', async () => {
+    const TASK = '00000000-0000-4000-8000-000000000001';
+    const { deps, selects } = harness({ selects: { 'journey_tasks?': ok([{ title: 'Pedir o passaporte' }]) } });
+    expect(await runTool({ name: 'create_or_update_task', args: { id: TASK, status: 'done' } }, deps)).toMatchObject({ status: 'confirmation_required', summary: 'Concluir a tarefa "Pedir o passaporte"' });
+    expect(await runTool({ name: 'create_or_update_task', args: { id: TASK, priority: 'high' } }, deps)).toMatchObject({ status: 'confirmation_required', summary: 'Atualizar a tarefa "Pedir o passaporte"' });
+    expect(selects[0]).toContain(`id=eq.${TASK}`);
+    expect(selects[0]).toContain(`user_id=eq.${USER}`);
+    const none = harness();
+    expect(await runTool({ name: 'create_or_update_task', args: { id: TASK, status: 'done' } }, none.deps)).toMatchObject({ status: 'error', code: 'not_found' });
+    expect(await runTool({ name: 'create_or_update_task', args: { priority: 'high' } }, none.deps)).toMatchObject({ status: 'error', code: 'invalid' });
+  });
+
   it('turns what the database refused into a short message, never a stack', async () => {
     const token = (await mintConfirmation(SECRET, USER, 'create_or_update_task', { id: '00000000-0000-4000-8000-000000000000', status: 'done' }, NOW)).token;
-    const notFound = harness({ rpcs: { journey_task_upsert: { ok: false, status: 400, data: { code: 'P0002', message: 'Tarefa não encontrada.' } } } });
+    const notFound = harness({
+      selects: { 'journey_tasks?': ok([{ title: 'Pedir o passaporte' }]) },
+      rpcs: { journey_task_upsert: { ok: false, status: 400, data: { code: 'P0002', message: 'Tarefa não encontrada.' } } },
+    });
     expect(await runTool({ name: 'create_or_update_task', args: { id: '00000000-0000-4000-8000-000000000000', status: 'done' }, confirmToken: token }, notFound.deps)).toMatchObject({ status: 'error', code: 'not_found' });
     const broken = harness({ selects: { 'journey_tasks?': down() } });
     expect(await runTool({ name: 'get_pending_tasks', args: {} }, broken.deps)).toMatchObject({ status: 'error', code: 'unavailable', message: 'The action plan is unavailable right now.' });

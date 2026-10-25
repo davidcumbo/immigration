@@ -112,7 +112,7 @@ describe('the panel prompt: the discovery assistant with the plan\'s tools', () 
   });
 
   it('is versioned apart from the discovery prompt, and keeps the tool rules small enough to carry on every turn', () => {
-    expect(PANEL_PROMPT_VERSION).toBe('panel@7');
+    expect(PANEL_PROMPT_VERSION).toBe('panel@8');
     expect(PANEL_PROMPT_VERSION).not.toBe(DISCOVERY_PROMPT_VERSION);
     expect(PANEL_TOOL_RULES.length).toBeLessThan(4_500);
   });

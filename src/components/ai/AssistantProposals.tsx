@@ -29,6 +29,9 @@ export interface ProposalNotice {
   link?: { to: string; label: string };
 }
 
+/** A card on screen: the proposal, and the answer it sits under. */
+export type ProposalCard = AssistantProposal & { messageId: string };
+
 /** The booking a successful `book_service` answered with, when it is one. */
 function bookedStatus(result: unknown): 'pending' | 'approved' | null {
   const booking = result && typeof result === 'object' ? (result as { booking?: unknown }).booking : null;
@@ -39,12 +42,17 @@ function bookedStatus(result: unknown): 'pending' | 'approved' | null {
 export function useAssistantProposals({ userId, onApplied }: { userId?: string; onApplied?: (proposal: AssistantProposal) => void }) {
   const { t, language } = useLanguage();
   const queryClient = useQueryClient();
-  const [proposals, setProposals] = useState<AssistantProposal[]>([]);
+  const [proposals, setProposals] = useState<ProposalCard[]>([]);
   const [applying, setApplying] = useState<string | null>(null);
   const [notice, setNotice] = useState<ProposalNotice | null>(null);
 
-  const add = useCallback((items: AssistantProposal[]) => {
-    setProposals((previous) => [...previous, ...items.filter((item) => !previous.some((entry) => entry.token === item.token))]);
+  // One card per change: a change proposed again (a later answer, a retried one) takes the place of its
+  // card — under the newer answer, with the newer token — instead of adding a second one.
+  const add = useCallback((items: AssistantProposal[], messageId: string) => {
+    setProposals((previous) => items.reduce<ProposalCard[]>((cards, item) => {
+      const rest = cards.filter((entry) => entry.token !== item.token && !(item.target && entry.tool === item.tool && entry.target === item.target));
+      return [...rest, { ...item, messageId }];
+    }, previous));
   }, []);
 
   const remove = useCallback((token: string) => {
@@ -103,7 +111,7 @@ export function ProposalNoticeLine({ notice }: { notice: ProposalNotice | null }
       {notice.link && (
         <>
           {' '}
-          <Link to={notice.link.to} className="font-bold text-accent underline underline-offset-2">{notice.link.label}</Link>
+          <Link to={notice.link.to} className="font-bold text-accent no-underline">{notice.link.label}</Link>
         </>
       )}
     </p>
@@ -137,7 +145,7 @@ function BookingDetails({ preview }: { preview: BookingProposalPreview }) {
       {preview.note && <p className="ui-row-desc break-words">{`“${preview.note}”`}</p>}
       <p className="text-xs font-semibold leading-5 text-muted-foreground">
         {t('panfiloBookingWhere')}{' '}
-        <Link to={RESERVATIONS_PATH} className="font-bold text-accent underline underline-offset-2">{t('myReservations')}</Link>
+        <Link to={RESERVATIONS_PATH} className="font-bold text-accent no-underline">{t('myReservations')}</Link>
       </p>
     </div>
   );
