@@ -283,6 +283,19 @@ export async function runToolRounds(input: {
     const outcomes = await Promise.all(calls.map((call) => runToolCall(call, deps)));
     for (const [index, call] of calls.entries()) {
       const outcome = outcomes[index];
+      // Which tool ran and how it ended — never its arguments or its answer: what a turn did is then
+      // read from the logs instead of guessed from the model's words (2026-10-24).
+      const bookable = outcome !== "invalid_arguments" && outcome.status === "ok" && outcome.result && typeof outcome.result === "object"
+        ? (outcome.result as { bookable?: unknown }).bookable
+        : undefined;
+      console.log(JSON.stringify({
+        event: "ai_tool_outcome",
+        // The registry's own name, never whatever string the model sent.
+        tool: TOOL_DEFINITIONS.some((tool) => tool.name === call.name) ? call.name : "unknown",
+        status: outcome === "invalid_arguments" ? "invalid_arguments" : outcome.status,
+        ...(outcome !== "invalid_arguments" && "code" in outcome && outcome.code ? { code: outcome.code } : {}),
+        ...(typeof bookable === "boolean" ? { bookable } : {}),
+      }));
       if (outcome === "invalid_arguments") {
         state.toolResults.push({ tool: call.name, result: boundedJson({ error: "invalid_arguments" }) });
         continue;

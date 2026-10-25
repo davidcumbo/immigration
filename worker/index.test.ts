@@ -1339,7 +1339,7 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       expect(rpc[1].body).toMatchObject({ p_feature: 'glm_chat', p_model_id: JOURNEY_MODEL, p_max_output_tokens: 4096 + 4 * 1024 });
       expect(rpc[2].body).toEqual({ p_instruction_ids: [BRAIN_ID], p_feature: 'discovery_chat' });
       expect(rpc[3].body).toMatchObject({
-        p_reservation_id: RESERVATION, p_input_tokens: 800, p_output_tokens: 100, p_model_id: JOURNEY_MODEL, p_tokens_estimated: false, p_prompt_version: 'panel@6',
+        p_reservation_id: RESERVATION, p_input_tokens: 800, p_output_tokens: 100, p_model_id: JOURNEY_MODEL, p_tokens_estimated: false, p_prompt_version: 'panel@7',
       });
 
       // Stored in the user's object: the opening, the question, the answer.
@@ -1367,7 +1367,7 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       expect(system).toContain('ESTADO DO PAINEL DE VIAGEM');
       // The stage steers the chat; it is never part of what the model reads as the profile.
       expect(system).not.toContain('planning_stage":"has_plans"}.');
-      expect(rpc.find((c) => c.fn === 'ai_settle_turn')!.body).toMatchObject({ p_prompt_version: 'panel@6' });
+      expect(rpc.find((c) => c.fn === 'ai_settle_turn')!.body).toMatchObject({ p_prompt_version: 'panel@7' });
 
       const stored = await (await worker.fetch(get('/api/ai/conversation?kind=discovery'), env, ctx)).json() as any;
       expect(stored.conversation.messages[0]).toMatchObject({ role: 'assistant' });
@@ -2412,7 +2412,9 @@ describe('Social toggle writes (production hardening)', () => {
         expect(new Headers(init.headers).get('Authorization')).toBeNull();
         expect(JSON.parse(String(init.body))).toMatchObject({ functionName: 'booking_slots_shared', body: { p_service_id: SERVICE_ID } });
       }
-      expect(limiterObjects).toEqual(['booking-slots:user-1']);
+      // Charged once, and once more when the window spans a second week (worker/bookings/api.ts): the
+      // 24 h window above crosses Monday 00:00Z on most of a Sunday, and the test then read two weeks.
+      expect(limiterObjects).toEqual(reads > 1 ? ['booking-slots:user-1', 'booking-slots:user-1'] : ['booking-slots:user-1']);
       expect([...kvStore.keys()].length).toBe(reads);
       expect([...kvStore.keys()].every((key) => key.startsWith(`himmi:v2:booking:slots:${SERVICE_ID}:`))).toBe(true);
 

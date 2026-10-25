@@ -1201,7 +1201,7 @@ const DEFINITIONS: ToolDefinition[] = [
   },
   {
     name: "get_service_slots",
-    description: "The real free times of one service, in the member's time zone, grouped by day: each time carries starts_at (pass it unchanged to book_service). service_id is a SERVICE's id, from get_specialist_services or from search_mentors' video_sessions — never the id in a /specialists/… link, which is the specialist's. By default the next 7 days; from_date (YYYY-MM-DD) and days (1-14) look at other days. Never invent a time: offer only what this returns, and ask it again whenever the member wants to book — what an earlier message said about free times is out of date.",
+    description: "The real free times of one service, in the member's time zone, grouped by day: each time carries starts_at (pass it unchanged to book_service). service_id is a SERVICE's id, from get_specialist_services or from search_mentors' video_sessions — never the id in a /specialists/… link, which is the specialist's. By default the next 7 days; from_date (YYYY-MM-DD) and days (1-14) look at other days. Never invent a time: offer only what this returns. Before booking, ask it again — a time shown in an earlier message may have been taken since; this is only a re-check: never tell the member an earlier time was wrong unless this answer shows it is no longer free.",
     input: {
       type: "object",
       properties: {
@@ -1228,11 +1228,21 @@ const DEFINITIONS: ToolDefinition[] = [
       const answer = await deps.bookingSlots(serviceId, fromMs, toMs);
       if (!answer) throw new ToolError("unavailable", bookingSay(deps.language, "timesDown"));
       if (!answer.bookable) {
-        // A specialist's id (the one in their /specialists/… link) is no service: the database calls it
-        // "unavailable", and the member was told a bookable session had no free times (2026-10-24).
-        const businesses = await deps.list("businesses").catch(() => null);
-        if (businesses?.some((row) => typeof row.id === "string" && row.id.toLowerCase() === serviceId)) {
-          throw new ToolError("invalid", "That id is a specialist's, not a service's: call get_specialist_services with it as specialist_id, then get_service_slots with the id of the service the member wants.");
+        // The database answers "unavailable" alike for an id that is no listed service and for a
+        // specialist who takes no bookings. A model that passed the specialist's id (the one in their
+        // /specialists/… link), or mangled the service's, told the member a bookable session had no free
+        // times (2026-10-24): it is told which id to use instead.
+        if (answer.reason === "unavailable") {
+          const businesses = await deps.list("businesses").catch(() => null);
+          if (businesses?.some((row) => typeof row.id === "string" && row.id.toLowerCase() === serviceId)) {
+            throw new ToolError("invalid", "That id is a specialist's, not a service's: call get_specialist_services with it as specialist_id, then get_service_slots with the id of the service the member wants.");
+          }
+          // Read directly, not from the cached services list: that list is capped and minutes old, and
+          // a service created since would be called a wrong id. One read, on this failure path only.
+          const service = await deps.select(`services?select=id&id=eq.${encodeURIComponent(serviceId)}&limit=1`).catch(() => null);
+          if (service?.ok && Array.isArray(service.data) && service.data.length === 0) {
+            throw new ToolError("invalid", "No service the member can book has that id: it is not a service id, or the service was paused or removed. Call get_specialist_services for the specialist and use an id it returns now, exactly as it came; do not tell the member an earlier id was wrong.");
+          }
         }
         return { service_id: serviceId, bookable: false, reason: answer.reason, message: bookingSay(deps.language, answer.reason === "no_schedule" ? "noSchedule" : "notBookable"), days: [] };
       }

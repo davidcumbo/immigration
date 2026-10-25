@@ -463,9 +463,16 @@ describe('booking a service from the chat — the database\'s own rules, as the 
     const outcome = await runTool({ name: 'get_service_slots', args: { service_id: ANA } }, wrongId.deps) as any;
     expect(outcome).toMatchObject({ status: 'error', code: 'invalid' });
     expect(outcome.message).toContain('get_specialist_services');
-    // A real service that takes no bookings is still said to be closed.
-    const paused = harness({ timeZone: 'UTC', lists: { businesses: [{ id: ANA, business_name: 'Ana Advogada' }] }, slots: { bookable: false, reason: 'unavailable', time_zone: 'Europe/Lisbon', session_minutes: 30, horizon_ends_at: null, slots: [] } });
-    expect(await runTool({ name: 'get_service_slots', args: { service_id: PAUSED } }, paused.deps)).toMatchObject({ status: 'ok', result: { bookable: false, message: 'De momento não é possível marcar com este especialista.' } });
+    // An id that is no service at all (a mangled one), read directly: the model is told to use the ids the tools gave.
+    const closedSlots = { bookable: false, reason: 'unavailable' as const, time_zone: null, session_minutes: null, horizon_ends_at: null, slots: [] };
+    const unknown = harness({ timeZone: 'UTC', lists: { businesses: [{ id: ANA, business_name: 'Ana Advogada' }] }, selects: { 'services?': ok([]) }, slots: closedSlots });
+    const mangled = await runTool({ name: 'get_service_slots', args: { service_id: 'c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e50' } }, unknown.deps) as any;
+    expect(mangled).toMatchObject({ status: 'error', code: 'invalid' });
+    expect(mangled.message).toContain('exactly as it came');
+    expect(unknown.selects.some((query) => query.startsWith('services?select=id&id=eq.c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e50'))).toBe(true);
+    // A real service whose specialist takes no bookings now is still said to be closed — that is true.
+    const closedNow = harness({ timeZone: 'UTC', lists: { businesses: [{ id: ANA, business_name: 'Ana Advogada' }] }, selects: { 'services?': ok([{ id: VISTO }]) }, slots: closedSlots });
+    expect(await runTool({ name: 'get_service_slots', args: { service_id: VISTO } }, closedNow.deps)).toMatchObject({ status: 'ok', result: { bookable: false, message: 'De momento não é possível marcar com este especialista.' } });
   });
 
   it('proposes a booking with the service\'s real details — and books nothing until the member confirms', async () => {
