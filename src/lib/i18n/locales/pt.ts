@@ -4877,6 +4877,8 @@ const pt: Record<string, string> = {
   "relocReached": "{reached} de {total} atingidos",
   "relocMarkReached": "Atingido",
   "relocTargetDate": "Data alvo",
+  "relocMilestoneReached": "Atingido",
+  "relocPurpose": "Motivo",
   "relocNotifications": "Notificações",
   "relocUnread": "{n} por ler",
   "relocNoNotifications": "Sem notificações.",

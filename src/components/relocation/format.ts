@@ -38,12 +38,17 @@ export function formatMoney(amount: number, currency: string, language: string):
   }
 }
 
+/** A day without a time (YYYY-MM-DD): the calendar day it names, wherever the member is. */
+const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
 export function formatDate(value: string | null | undefined, language: string, withTime = false): string {
   if (!value) return '';
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return '';
   try {
-    return new Intl.DateTimeFormat(language, withTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' }).format(date);
+    // "2026-11-03" is midnight UTC: read in the member's zone it was 2 November everywhere west of London.
+    const day = CALENDAR_DAY.test(value) ? { timeZone: 'UTC' } : {};
+    return new Intl.DateTimeFormat(language, withTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium', ...day }).format(date);
   } catch {
     return value.slice(0, 10);
   }

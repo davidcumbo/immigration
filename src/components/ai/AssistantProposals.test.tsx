@@ -159,6 +159,50 @@ describe('the changes Panfilo.ai proposes in the Painel de Viagem chat', () => {
     expect(cards()).toHaveLength(0);
   });
 
+  it('shows what came for a card while it was being confirmed once that confirmation did not make the change', async () => {
+    const card = { ...TASK, args: { id: 't1', priority: 'high' }, target: 't1' };
+    const newer = { ...card, token: 'tok-newer', args: { id: 't1', priority: 'urgent' } };
+    for (const [outcome, kept] of [
+      // The card expired: it goes, and the newer one is there instead of nothing.
+      [{ status: 'refused', name: TASK.tool, code: 'confirmation_invalid', message: 'x' }, 'expired'],
+      // The change failed: the newer card takes the stale one's place.
+      [{ status: 'error', name: TASK.tool, code: 'unavailable', message: 'O plano não está disponível agora.' }, 'failed'],
+    ] as const) {
+      let finish: (value: unknown) => void = () => {};
+      mocks.runPanfiloTool.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+      await render();
+      await act(async () => api.clear());
+      await propose(card);
+      act(() => { button('confirm').click(); });
+      await act(async () => api.add([newer], 'answer-2'));
+      expect(api.proposals.map((entry) => entry.token), kept).toEqual([card.token]);
+      await act(async () => { finish(outcome); });
+      expect(api.proposals, kept).toEqual([{ ...newer, messageId: 'answer-2' }]);
+    }
+  });
+
+  it('never brings back, after a reset, what came for a card while it was being confirmed', async () => {
+    let finish: (value: unknown) => void = () => {};
+    mocks.runPanfiloTool.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    const card = { ...TASK, args: { id: 't1', priority: 'high' }, target: 't1' };
+    await render();
+    await propose(card);
+    act(() => { button('confirm').click(); });
+    await act(async () => api.add([{ ...card, token: 'tok-newer', args: { id: 't1', priority: 'urgent' } }], 'answer-2'));
+    await act(async () => api.clear());
+    await act(async () => { finish({ status: 'refused', name: TASK.tool, code: 'confirmation_invalid', message: 'x' }); });
+    expect(cards()).toHaveLength(0);
+  });
+
+  it('shows on the card what the change writes, line by line, read from the arguments its token signs', async () => {
+    await render();
+    await propose({ ...TASK, summary: 'Concluir a tarefa "Pedir o passaporte"', args: { id: 't1', status: 'done', priority: 'high', due_date: '2026-11-03' }, target: 't1' });
+    const text = cards()[0].textContent ?? '';
+    for (const expected of ['Concluir a tarefa "Pedir o passaporte"', 'status', 'relocStatusDone', 'relocTaskPriority', 'relocPriorityHigh', 'relocTaskDue']) {
+      expect(text, expected).toContain(expected);
+    }
+  });
+
   it('writes in red that a change was not made', async () => {
     mocks.runPanfiloTool.mockResolvedValue({ status: 'error', name: TASK.tool, code: 'not_found', message: 'Essa tarefa já não está no teu plano de ação.' });
     await render();

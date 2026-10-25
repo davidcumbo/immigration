@@ -36,6 +36,12 @@ import {
 } from "./turn";
 
 /**
+ * How many of the newest answers' proposals hold a document's validation card back: one proposed
+ * further back, never confirmed, is proposed again.
+ */
+export const PROPOSAL_LOOKBACK_ANSWERS = 10;
+
+/**
  * The Painel de Viagem chat: the ONE general Panfilo.ai of the panel, as one v2 turn.
  *
  * It is the discovery conversation (assistant "discovery", the Início chat) with everything the
@@ -109,9 +115,10 @@ export async function panelPlan(input: { language: string; now: string }, d: Pan
       let toolsUnavailable = false;
       // What the tools answered for the last answers, newest last (an answer without tools has none).
       const earlierToolResults = history.filter((m) => m.role === "assistant").slice(-TURN_TOOL_NOTES).flatMap((m) => (m.toolNotes ? [m.toolNotes] : []));
-      // Every earlier answer's proposals (older answers keep only those lines, worker/ai/assistant.ts): a
-      // validation card the member dismissed is not asked for again in every third answer.
-      const proposalNotes = history.flatMap((m) => (m.role === "assistant" && m.toolNotes ? [m.toolNotes] : []));
+      // The newest answers' proposals (older answers keep only those lines, worker/ai/assistant.ts): a
+      // validation card the member dismissed is not asked for again in every third answer — and one
+      // ignored, or lost with a reload, comes back after PROPOSAL_LOOKBACK_ANSWERS.
+      const proposalNotes = history.filter((m) => m.role === "assistant").slice(-PROPOSAL_LOOKBACK_ANSWERS).flatMap((m) => (m.toolNotes ? [m.toolNotes] : []));
       // withTools false: the answer call, which offers no tools, is never asked for a card.
       const system = (withTools = true) => withServerSafetyRules(buildPanelSystemPrompt({
         toolsUnavailable,
@@ -141,7 +148,7 @@ export async function panelPlan(input: { language: string; now: string }, d: Pan
         reservation: toolTurnReservation(basePromptChars, maxRounds, d.modelId),
         promptChars: basePromptChars,
         onReserved: () => d.waitUntil(d.logBrainUsage(brain)),
-        toolNotes: () => toolNotesOf(loop),
+        toolNotes: () => toolNotesOf(loop, state.documents),
         // Only links that exist: the platform's sections, what was found for this message, what the
         // tools returned, and what was already linked earlier — as in the discovery chat.
         finalize: (text) => {

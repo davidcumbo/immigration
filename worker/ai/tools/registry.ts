@@ -166,6 +166,72 @@ function requireOk(result: RpcResult, what: string): void {
 const rowTarget = (name: string) => (args: Record<string, unknown>): string =>
   typeof args.id === "string" ? args.id.toLowerCase() : `new:${String(args[name] ?? "").trim().toLowerCase()}`;
 
+/** A YYYY-MM-DD that is a day of the calendar: 2026-02-30 passes the schema's pattern, and the database refuses it. */
+function calendarDay(value: string): boolean {
+  const day = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === value;
+}
+
+/** Refuses before any card a date the database would refuse when the member confirms. */
+function requireCalendarDays(args: Record<string, unknown>, keys: readonly string[]): void {
+  for (const key of keys) {
+    const value = args[key];
+    if (typeof value === "string" && !calendarDay(value)) throw new ToolError("invalid", `${key}: ${value} is not a day of the calendar.`);
+  }
+}
+
+/** What a card says about one kind of the member's rows, in the member's words: [pt, en]. */
+interface RowCard {
+  /** Read as the member: journey_tasks, journey_milestones or journey_budget_items. */
+  table: string;
+  /** What is unavailable when that read fails. */
+  what: string;
+  /** The column that names a row, and how long a name is. */
+  name: "title" | "label";
+  max: number;
+  /** What a new row needs: without it the model is told why, and there is no card. */
+  needs: { keys: readonly string[]; message: string };
+  dates: readonly string[];
+  /** A database default a new row would take, made explicit: the card and the notes then say it. */
+  created?: Record<string, unknown>;
+  create: readonly [string, string];
+  update: readonly [string, string];
+  /** A task's own: completing it. */
+  done?: readonly [string, string];
+  /** Read by the member too, when the row went between the card and Confirm. */
+  gone: readonly [string, string];
+}
+
+/**
+ * The card of a change to one of the member's rows names the row — "Atualizar a tarefa", three times
+ * over, told the member nothing (2026-10-25) — and a change that could never be made gets no card: an
+ * id that is none of the member's rows, a new row without what it needs, a day that is not on the
+ * calendar. What each field becomes is on the card too (src/components/ai/proposalFields.ts), read
+ * from the arguments the token signs.
+ */
+function rowCard(card: RowCard): NonNullable<ToolDefinition["prepare"]> {
+  return async (args, deps) => {
+    const say = ([pt, en]: readonly [string, string]) => (deps.language === "pt" ? pt : en);
+    requireCalendarDays(args, card.dates);
+    if (!args.id) {
+      if (card.needs.keys.some((key) => args[key] === undefined)) throw new ToolError("invalid", card.needs.message);
+      const created = Object.entries(card.created ?? {}).filter(([key]) => args[key] === undefined);
+      return {
+        summary: `${say(card.create)} "${cleanItemText(args[card.name], card.max)}"`,
+        ...(created.length > 0 ? { args: { ...args, ...Object.fromEntries(created) } } : {}),
+      };
+    }
+    const result = await deps.select(`${card.table}?select=${card.name}&id=eq.${encodeURIComponent(String(args.id))}&user_id=eq.${encodeURIComponent(deps.userId)}&limit=1`);
+    requireOk(result, card.what);
+    const row = rows(result)[0];
+    if (!row) throw new ToolError("not_found", say(card.gone));
+    const name = cleanItemText(row[card.name], card.max);
+    const renamed = typeof args[card.name] === "string" ? cleanItemText(args[card.name], card.max) : "";
+    const rename = renamed && renamed !== name ? ` → "${renamed}"` : "";
+    return { summary: `${say(card.done && args.status === "done" ? card.done : card.update)} "${name}"${rename}` };
+  };
+}
+
 function text(value: unknown, max = 200): string | null {
   return typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null;
 }
@@ -515,25 +581,18 @@ const DEFINITIONS: ToolDefinition[] = [
     kind: "write",
     consequential: true,
     target: rowTarget("title"),
-    // The card names the task it changes: "Atualizar a tarefa", three times over, told the member
-    // nothing (2026-10-25). An id that is none of their tasks is refused before any card.
-    async prepare(args, deps) {
-      const pt = deps.language === "pt";
-      if (!args.id) {
-        if (!args.title) throw new ToolError("invalid", "A new task needs a title.");
-        return { summary: pt ? `Criar a tarefa "${args.title}"` : `Create the task "${args.title}"` };
-      }
-      const result = await deps.select(`journey_tasks?select=title&id=eq.${encodeURIComponent(String(args.id))}&user_id=eq.${encodeURIComponent(deps.userId)}&limit=1`);
-      requireOk(result, "The action plan");
-      const task = rows(result)[0];
-      // Read by the member too, when the task went between the card and Confirm.
-      if (!task) throw new ToolError("not_found", pt ? "Essa tarefa já não está no teu plano de ação." : "That task is no longer in your action plan.");
-      const title = cleanItemText(task.title, 200);
-      const renamed = typeof args.title === "string" ? cleanItemText(args.title, 200) : "";
-      const rename = renamed && renamed !== title ? ` → "${renamed}"` : "";
-      if (args.status === "done") return { summary: pt ? `Concluir a tarefa "${title}"${rename}` : `Complete the task "${title}"${rename}` };
-      return { summary: pt ? `Atualizar a tarefa "${title}"${rename}` : `Update the task "${title}"${rename}` };
-    },
+    prepare: rowCard({
+      table: "journey_tasks",
+      what: "The action plan",
+      name: "title",
+      max: 200,
+      needs: { keys: ["title"], message: "A new task needs a title." },
+      dates: ["due_date"],
+      create: ["Criar a tarefa", "Create the task"],
+      update: ["Atualizar a tarefa", "Update the task"],
+      done: ["Concluir a tarefa", "Complete the task"],
+      gone: ["Essa tarefa já não está no teu plano de ação.", "That task is no longer in your action plan."],
+    }),
     async run(args, deps) {
       if (!args.id && !args.title) throw new ToolError("invalid", "A new task needs a title.");
       const result = await deps.rpc("journey_task_upsert", { p_task: args, p_actor: "panfilo" });
@@ -562,11 +621,17 @@ const DEFINITIONS: ToolDefinition[] = [
     kind: "write",
     consequential: true,
     target: rowTarget("title"),
-    summarize(args, language) {
-      const title = typeof args.title === "string" ? ` "${args.title}"` : "";
-      if (args.id) return language === "pt" ? `Atualizar o marco${title}` : `Update the milestone${title}`;
-      return language === "pt" ? `Criar o marco${title}` : `Create the milestone${title}`;
-    },
+    prepare: rowCard({
+      table: "journey_milestones",
+      what: "The timeline",
+      name: "title",
+      max: 160,
+      needs: { keys: ["title"], message: "A new milestone needs a title." },
+      dates: ["target_date"],
+      create: ["Criar o marco", "Create the milestone"],
+      update: ["Atualizar o marco", "Update the milestone"],
+      gone: ["Esse marco já não está na tua linha do tempo.", "That milestone is no longer in your timeline."],
+    }),
     async run(args, deps) {
       if (!args.id && !args.title) throw new ToolError("invalid", "A new milestone needs a title.");
       const result = await deps.rpc("journey_milestone_upsert", { p_milestone: args, p_actor: "panfilo" });
@@ -596,12 +661,20 @@ const DEFINITIONS: ToolDefinition[] = [
     kind: "write",
     consequential: true,
     target: rowTarget("label"),
-    summarize(args, language) {
-      const label = typeof args.label === "string" ? ` "${args.label}"` : "";
-      const amount = typeof args.planned_amount === "number" ? ` (${args.planned_amount} ${typeof args.currency === "string" ? args.currency.toUpperCase() : ""})`.replace(/ \)$/, ")") : "";
-      if (args.id) return language === "pt" ? `Atualizar o item de orçamento${label}${amount}` : `Update the budget item${label}${amount}`;
-      return language === "pt" ? `Adicionar ao orçamento${label}${amount}` : `Add to the budget${label}${amount}`;
-    },
+    prepare: rowCard({
+      table: "journey_budget_items",
+      what: "The budget",
+      name: "label",
+      max: 160,
+      // Without both, the card could never be confirmed (journey_budget_item_upsert needs them).
+      needs: { keys: ["label", "planned_amount"], message: "A new budget item needs a label and an amount." },
+      dates: [],
+      // journey_budget_item_upsert's own default: an amount on the card is never without its currency.
+      created: { currency: "EUR" },
+      create: ["Adicionar ao orçamento", "Add to the budget"],
+      update: ["Atualizar o item de orçamento", "Update the budget item"],
+      gone: ["Esse item já não está no teu orçamento.", "That item is no longer in your budget."],
+    }),
     async run(args, deps) {
       if (!args.id && (!args.label || typeof args.planned_amount !== "number")) throw new ToolError("invalid", "A new budget item needs a label and an amount.");
       const item = { ...args, ...(typeof args.currency === "string" ? { currency: args.currency.toUpperCase() } : {}) };
@@ -1227,11 +1300,12 @@ const DEFINITIONS: ToolDefinition[] = [
     consequential: true,
     // The member has one plan.
     target: () => "plan",
-    summarize(args, language) {
-      const destination = typeof args.destination_country === "string" ? args.destination_country : null;
-      return language === "pt"
-        ? `Atualizar o plano de relocação${destination ? ` para ${destination}` : ""}`
-        : `Update the relocation plan${destination ? ` for ${destination}` : ""}`;
+    // What each field becomes is on the card (src/components/ai/proposalFields.ts); a plan change that
+    // could never be made gets none.
+    async prepare(args, deps) {
+      if (Object.keys(args).length === 0) throw new ToolError("invalid", "Nothing to change.");
+      requireCalendarDays(args, ["travel_date"]);
+      return { summary: deps.language === "pt" ? "Atualizar o plano de relocação" : "Update the relocation plan" };
     },
     async run(args, deps) {
       if (Object.keys(args).length === 0) throw new ToolError("invalid", "Nothing to change.");

@@ -5,6 +5,21 @@ import { formatServicePrice, formatSession, type ServiceConfirmation } from '../
 import { localeTag } from '../../lib/i18n/language';
 import { fillCopy } from '../../lib/bookingTime';
 
+/** A review's lines, label and value: what a member reads before confirming — a booking, or a change Panfilo.ai proposes. */
+export function ReviewRows({ rows }: { rows: ReadonlyArray<readonly [string, string]> }) {
+  if (rows.length === 0) return null;
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+      {rows.map(([label, value]) => (
+        <React.Fragment key={label}>
+          <dt className="ui-row-desc">{label}</dt>
+          <dd className="min-w-0 break-words font-semibold">{value}</dd>
+        </React.Fragment>
+      ))}
+    </dl>
+  );
+}
+
 /**
  * What is being booked, line by line, and what the customer should know about payment, the hold and
  * video. The last look before a request made on the specialist's page (ReviewStep) and the card
@@ -40,14 +55,7 @@ export function BookingReviewRows({ title, specialist, mode, when, minutes, pric
 
   return (
     <>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-        {rows.map(([label, value]) => (
-          <React.Fragment key={label}>
-            <dt className="ui-row-desc">{label}</dt>
-            <dd className="font-semibold">{value}</dd>
-          </React.Fragment>
-        ))}
-      </dl>
+      <ReviewRows rows={rows} />
 
       <ul className="ui-row-desc list-disc space-y-1 pl-5">
         {paid && <li>{t('bookingPaymentNote')}</li>}

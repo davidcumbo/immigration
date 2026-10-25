@@ -11,7 +11,8 @@ import { proposalRelation } from '../../lib/panfiloProposals';
 import { cn } from '../../lib/utils';
 import { RESERVATIONS_PATH } from '../../lib/panfiloPlatform';
 import { runPanfiloTool, type BookingProposalPreview } from '../../lib/relocationClient';
-import { BookingReviewRows } from '../booking/BookingReviewRows';
+import { BookingReviewRows, ReviewRows } from '../booking/BookingReviewRows';
+import { proposalFields } from './proposalFields';
 
 /**
  * The changes Panfilo.ai proposes in the Painel de Viagem chat. A write the model asks for (a task,
@@ -52,18 +53,25 @@ export function useAssistantProposals({ userId, onApplied }: { userId?: string; 
   const [applying, setApplying] = useState<string | null>(null);
   // The card being confirmed right now, read by add() (a functional update cannot see the state).
   const applyingRef = useRef<string | null>(null);
+  // What came for that card while it was being confirmed, by token (a functional update may run twice).
+  const heldRef = useRef(new Map<string, ProposalCard>());
   const [notice, setNotice] = useState<ProposalNotice | null>(null);
 
   // One card per change, and no change lost (src/lib/panfiloProposals.ts). Across answers the newest
   // proposal is the member's latest word: it takes the place of every card for the same target that it
   // repeats, narrows or corrects — with its fresh token (a token lives 10 minutes), under its answer. A
-  // different change to the same task keeps its own card. The card being confirmed right now is never
-  // swapped: confirming it would leave its twin on screen, and a second tap would make the change twice.
+  // different change to the same task keeps its own card. What a card writes is on it, field by field
+  // (proposalFields), and the model reads each card's arguments in its notes. The card being confirmed
+  // right now is never swapped — confirming it would leave its twin on screen, and a second tap would
+  // make the change twice: what came for it waits until that confirmation ends (apply).
   const add = useCallback((items: AssistantProposal[], messageId: string) => {
     setProposals((previous) => items.reduce<ProposalCard[]>((cards, item) => {
       const superseded = (entry: ProposalCard) => entry.token === item.token
         || (!!item.target && entry.tool === item.tool && entry.target === item.target && proposalRelation(item.tool, entry.args, item.args) !== 'separate');
-      if (cards.some((entry) => superseded(entry) && entry.token === applyingRef.current)) return cards;
+      if (cards.some((entry) => superseded(entry) && entry.token === applyingRef.current)) {
+        heldRef.current.set(item.token, { ...item, messageId });
+        return cards;
+      }
       return [...cards.filter((entry) => !superseded(entry)), { ...item, messageId }];
     }, previous));
   }, []);
@@ -73,6 +81,8 @@ export function useAssistantProposals({ userId, onApplied }: { userId?: string; 
   }, []);
 
   const clear = useCallback(() => {
+    // Held cards belong to the conversation that just ended: a confirmation still running never brings them back.
+    heldRef.current.clear();
     setProposals([]);
     setNotice(null);
   }, []);
@@ -85,9 +95,11 @@ export function useAssistantProposals({ userId, onApplied }: { userId?: string; 
     applyingRef.current = proposal.token;
     setNotice(null);
     const { messageId } = proposal;
+    let made = false;
     try {
       const outcome = await runPanfiloTool({ tool: proposal.tool, args: proposal.args, confirmToken: proposal.token, language }, userId);
       if (outcome.status === 'ok') {
+        made = true;
         const booked = proposal.preview?.kind === 'booking' ? bookedStatus(outcome.result) : null;
         if (booked) {
           setNotice({
@@ -113,8 +125,13 @@ export function useAssistantProposals({ userId, onApplied }: { userId?: string; 
     } finally {
       setApplying(null);
       applyingRef.current = null;
+      // What came for this card meanwhile: dropped once the change is made (a twin would make it twice),
+      // shown when it was not — an expired or failed card never leaves the member without the newer one.
+      const held = [...heldRef.current.values()];
+      heldRef.current.clear();
+      if (!made) for (const { messageId: heldFor, ...item } of held) add([item], heldFor);
     }
-  }, [language, userId, t, remove, onApplied, queryClient]);
+  }, [language, userId, t, remove, onApplied, queryClient, add]);
 
   return { proposals, applying, notice, add, apply, dismiss: remove, clear, clearNotice };
 }
@@ -174,7 +191,7 @@ export function AssistantProposalCards({ proposals, applying, onApply, onDismiss
   onApply: (proposal: ProposalCard) => void;
   onDismiss: (token: string) => void;
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   if (proposals.length === 0) return null;
   return (
     <>
@@ -190,7 +207,12 @@ export function AssistantProposalCards({ proposals, applying, onApply, onDismiss
             <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{title}</p>
             {proposal.preview?.kind === 'booking'
               ? <BookingDetails preview={proposal.preview} />
-              : <p className="text-sm font-bold leading-6 text-foreground">{proposal.summary}</p>}
+              : (
+                <>
+                  <p className="text-sm font-bold leading-6 text-foreground">{proposal.summary}</p>
+                  <ReviewRows rows={proposalFields(proposal.tool, proposal.args, t, language)} />
+                </>
+              )}
             <p className="text-xs font-medium leading-5 text-muted-foreground">{proposal.preview?.kind === 'booking' ? t('panfiloBookingDesc') : t('relocProposalDesc')}</p>
             <div className="flex gap-2">
               <button

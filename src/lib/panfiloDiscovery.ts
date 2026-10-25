@@ -114,6 +114,8 @@ export interface DiscoveryDocument {
   status: string;
   /** The signed AI review approved the current file: only then can it be validated. */
   ai_verified?: boolean;
+  /** The review of the current file (journey_document_ai_reviews): a new file is a new review. */
+  ai_review_id?: string;
   image_url?: string | null;
   is_completed: boolean;
   ai_feedback?: string | null;

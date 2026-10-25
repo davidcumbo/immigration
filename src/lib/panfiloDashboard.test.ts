@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  PANEL_EARLIER_TOOLS_HEADING,
+  PANEL_NO_PROPOSAL_NOTE,
   PANEL_PROMPT_VERSION,
   PANEL_TO_VALIDATE_HEADING,
   PANEL_TOOL_RULES,
@@ -116,7 +118,7 @@ describe('the panel prompt: the discovery assistant with the plan\'s tools', () 
   });
 
   it('is versioned apart from the discovery prompt, and keeps the tool rules small enough to carry on every turn', () => {
-    expect(PANEL_PROMPT_VERSION).toBe('panel@10');
+    expect(PANEL_PROMPT_VERSION).toBe('panel@11');
     expect(PANEL_PROMPT_VERSION).not.toBe(DISCOVERY_PROMPT_VERSION);
     expect(PANEL_TOOL_RULES.length).toBeLessThan(4_500);
   });
@@ -140,6 +142,29 @@ describe('the panel prompt: the discovery assistant with the plan\'s tools', () 
     expect(buildPanelSystemPrompt({ ...BASE, documents, dashboard: DASHBOARD, hasPlan: true, proposedDocumentIds: [PASSPORT] })).not.toContain(PANEL_TO_VALIDATE_HEADING);
     // A prompt sent without tools never asks for a card it cannot send.
     expect(buildPanelSystemPrompt({ ...BASE, documents, dashboard: DASHBOARD, hasPlan: true, withTools: false })).not.toContain(PANEL_TO_VALIDATE_HEADING);
+  });
+
+  it('holds a validation card back for the file it was proposed for, never for a new file the review approved', () => {
+    const PASSPORT = '00000000-0000-4000-8000-0000000000d1';
+    const FIRST = '00000000-0000-4000-9000-000000000001';
+    const SECOND = '00000000-0000-4000-9000-000000000002';
+    const passport = (review?: string) => [{ id: PASSPORT, title: 'Passaporte', level: 1, status: 'approved', is_completed: true, ai_verified: true, ...(review ? { ai_review_id: review } : {}) }];
+    const noteFor = (review: string) => `- validate_document${PROPOSAL_NOTE_MARK}${proposalNoteLabel('validate_document', { document_id: PASSPORT }, passport(review))}; pode já ter sido confirmada, recusada ou ter expirado): "Validar o documento \\"Passaporte\\""`;
+    expect(noteFor(FIRST)).toContain(`documento ${PASSPORT}, análise ${FIRST};`);
+    // The same file: held back.
+    expect(documentsToValidate(passport(FIRST), [noteFor(FIRST)])).toEqual([]);
+    // A new file, approved by a new review: its own card.
+    expect(documentsToValidate(passport(SECOND), [noteFor(FIRST)])).toEqual([{ id: PASSPORT, title: 'Passaporte' }]);
+    // A note that names no review, or a document whose review is not known, cannot tell files apart: held back.
+    expect(documentsToValidate(passport(SECOND), [`- validate_document${PROPOSAL_NOTE_MARK}, documento ${PASSPORT}; pode já ter sido confirmada, recusada ou ter expirado): "Validar"`])).toEqual([]);
+    expect(documentsToValidate(passport(), [noteFor(FIRST)])).toEqual([]);
+    // The short line a crowded answer keeps (worker/ai/toolTurn.ts toolNotesOf) is read the same way.
+    expect(documentsToValidate(passport(FIRST), [`- validate_document${PROPOSAL_NOTE_MARK}, documento ${PASSPORT}, análise ${FIRST})`])).toEqual([]);
+  });
+
+  it('tells the model a newer proposal takes the card\'s place, so it repeats what the card keeps', () => {
+    expect(PANEL_EARLIER_TOOLS_HEADING).toContain('toma o lugar do cartão anterior: repete nela todos os argumentos desse cartão que o utilizador não pediu para mudar');
+    expect(PANEL_NO_PROPOSAL_NOTE).toContain('propõe a alteração outra vez com a ferramenta e os mesmos argumentos');
   });
 
   it('proposes validating only what the AI review approved, and reads the account profile before asking for a personal fact', () => {

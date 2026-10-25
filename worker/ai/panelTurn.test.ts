@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { EMPTY_PLATFORM_FINDING, type PlatformFinding } from '../../src/lib/panfiloPlatform';
 import { getDiscoveryOpening } from '../../src/lib/panfiloDiscovery';
-import { PANEL_EARLIER_TOOLS_HEADING, PANEL_NO_PROPOSAL_NOTE, PANEL_TOOLS_DOWN_NOTE, getPanelOpening } from '../../src/lib/panfiloDashboard';
+import { PANEL_EARLIER_TOOLS_HEADING, PANEL_NO_PROPOSAL_NOTE, PANEL_TOOLS_DOWN_NOTE, PANEL_TO_VALIDATE_HEADING, getPanelOpening } from '../../src/lib/panfiloDashboard';
 import { AiAssistant, AI_USER_HEADER } from './assistant';
 import type { DiscoveryState } from './journeyContext';
-import { panelPlan, type PanelPlanDeps } from './panelTurn';
+import { PROPOSAL_LOOKBACK_ANSWERS, panelPlan, type PanelPlanDeps } from './panelTurn';
 import { sqliteState } from './testSupport';
 import type { ContinueAfter } from './toolStream';
 import { MAX_TOOL_ROUNDS, type ModelToolCall, type StreamedRound, type ToolRound } from './toolTurn';
@@ -142,7 +142,7 @@ describe('the panel chat: the member watches the answer being written', () => {
     expect(deps.streamRound).toHaveBeenCalledTimes(1);
     expect(roundPrompts).toHaveLength(0);
     expect(finalPrompts).toHaveLength(0);
-    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 9000, outputTokens: 21, promptVersion: 'panel@10' }));
+    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 9000, outputTokens: 21, promptVersion: 'panel@11' }));
     expect((await stored()).at(-1)).toMatchObject({ role: 'assistant', content: 'Tens 3 tarefas em aberto.' });
   });
 
@@ -246,6 +246,29 @@ describe('the panel chat: tools', () => {
     expect(firstPrompts[secondTurn].conversation.slice(1).every((m) => !('toolNotes' in m))).toBe(true);
   });
 
+  it('holds a validation card back for the newest answers only: one never confirmed is proposed again, by the review of its file', async () => {
+    const DOC = '00000000-0000-4000-8000-0000000000d1';
+    const REVIEW = '00000000-0000-4000-9000-000000000001';
+    const state: DiscoveryState = { ...HAS_PLAN, documents: [{ id: DOC, title: 'Passaporte', level: 1, status: 'approved', ai_verified: true, ai_review_id: REVIEW, image_url: 'private/journey/x', is_completed: true }] };
+    const plain = Array.from({ length: PROPOSAL_LOOKBACK_ANSWERS + 1 }, () => written('Combinado.'));
+    const { run, settle, firstPrompts } = harness({
+      state,
+      first: [round([{ name: 'validate_document', arguments: `{"document_id":"${DOC}"}` }]), written('Podes validar o passaporte no cartão.'), ...plain],
+      outcomes: { validate_document: { status: 'confirmation_required', name: 'validate_document', args: { document_id: DOC }, token: 'tok', expiresAt: 1, summary: 'Validar o documento "Passaporte"' } },
+    });
+    // Whether each turn's first prompt asks for the card: the first answer proposes it, the next ones read its notes.
+    const asks: boolean[] = [];
+    for (let turn = 0; turn < PROPOSAL_LOOKBACK_ANSWERS + 2; turn += 1) {
+      const at = firstPrompts.length;
+      await (await run('E agora?')).text();
+      await settle();
+      asks.push(firstPrompts[at].conversation[0].content.includes(PANEL_TO_VALIDATE_HEADING));
+    }
+    // Held back while the answer that proposed it is among the newest PROPOSAL_LOOKBACK_ANSWERS — from
+    // its whole notes, then from the proposal lines the Durable Object keeps — and asked for again after.
+    expect(asks).toEqual([true, ...Array(PROPOSAL_LOOKBACK_ANSWERS).fill(false), true]);
+  });
+
   it('runs what the model asks for, and the NEXT streamed call — which carries the answers — writes the reply: two calls, the member watches it', async () => {
     const { run, settle, events, ran, finalPrompts, firstPrompts, turn, deps } = harness({
       first: [round([{ name: 'get_pending_tasks', arguments: '{"limit": 3}' }]), written('Falta-te pedir o passaporte.', usage(8200, 12))],
@@ -266,7 +289,7 @@ describe('the panel chat: tools', () => {
     expect(deps.callModelWithTools).not.toHaveBeenCalled();
     // Money: reserved for every possible round, settled from the answer's usage plus the round's.
     expect(turn.usage.begin).toHaveBeenCalledWith(expect.objectContaining({ feature: 'glm_chat', modelId: GLM, maxOutputTokens: 4096 + MAX_TOOL_ROUNDS * 1024 }));
-    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 8200 + 8000, outputTokens: 12 + 30, promptVersion: 'panel@10' }));
+    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 8200 + 8000, outputTokens: 12 + 30, promptVersion: 'panel@11' }));
   });
 
   it('turns a write into a proposal the browser receives before the answer — nothing is written by the model', async () => {

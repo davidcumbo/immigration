@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AiAssistant, AI_USER_HEADER } from './assistant';
+import { documentsToValidate } from '../../src/lib/panfiloDashboard';
+import { AiAssistant, AI_USER_HEADER, TOOL_NOTES_MAX_CHARS } from './assistant';
 import { sqliteState } from './testSupport';
 import {
   MAX_TOOL_ROUNDS,
@@ -399,6 +400,40 @@ describe('the tool rounds never hold a turn back', () => {
     const state = newToolLoopState();
     state.proposals.push({ tool: 'validate_document', summary: 'Validar o documento "Passaporte"', args: { document_id: '00000000-0000-4000-8000-0000000000D1' }, token: 't', expiresAt: 1 });
     expect(toolNotesOf(state)).toContain('- validate_document (proposta nessa resposta, documento 00000000-0000-4000-8000-0000000000d1; ');
+  });
+
+  it('keeps each change\'s exact arguments in the notes: a newer proposal takes the card\'s place, and repeats them only if the model has them', () => {
+    const state = newToolLoopState();
+    state.proposals.push({ tool: 'create_or_update_task', summary: 'Criar a tarefa "Traduzir o diploma"', args: { title: 'Traduzir o diploma', priority: 'high', due_date: '2026-11-03' }, token: 't', expiresAt: 1 });
+    expect(toolNotesOf(state)).toBe('- create_or_update_task (proposta nessa resposta; pode já ter sido confirmada, recusada ou ter expirado): "Criar a tarefa \\"Traduzir o diploma\\""; argumentos {"title":"Traduzir o diploma","priority":"high","due_date":"2026-11-03"}');
+  });
+
+  it('names the review of the file a validation was proposed for: a new file the review approves gets its own card', () => {
+    const DOC = '00000000-0000-4000-8000-0000000000d1';
+    const REVIEW = '00000000-0000-4000-8000-00000000000A';
+    const state = newToolLoopState();
+    state.proposals.push({ tool: 'validate_document', summary: 'Validar o documento "Passaporte"', args: { document_id: DOC }, token: 't', expiresAt: 1 });
+    const notes = toolNotesOf(state, [{ id: DOC, title: 'Passaporte', level: 1, status: 'approved', ai_verified: true, ai_review_id: REVIEW, is_completed: true }])!;
+    expect(notes).toContain(`- validate_document (proposta nessa resposta, documento ${DOC}, análise ${REVIEW.toLowerCase()}; `);
+  });
+
+  it('never leaves a change out for want of room: one answer\'s 24 validation cards, long titles and all, are each named within the bound', () => {
+    const documents = Array.from({ length: 24 }, (_, i) => ({
+      id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+      title: `Documento ${i} ${'x'.repeat(200)}`,
+      level: 1,
+      status: 'approved',
+      ai_verified: true,
+      ai_review_id: `00000000-0000-4000-9000-${String(i).padStart(12, '0')}`,
+      is_completed: true,
+    }));
+    const state = newToolLoopState();
+    for (const document of documents) state.proposals.push({ tool: 'validate_document', summary: `Validar o documento "${document.title}"`, args: { document_id: document.id }, token: document.id, expiresAt: 1 });
+    state.toolResults.push({ tool: 'get_document_checklist', result: '{"total":24}' });
+    const notes = toolNotesOf(state, documents)!;
+    expect(notes.length).toBeLessThanOrEqual(TOOL_NOTES_MAX_CHARS);
+    expect(notes.split('\n').filter((line) => line.startsWith('- validate_document'))).toHaveLength(24);
+    expect(documentsToValidate(documents, [notes])).toEqual([]);
   });
 
   it('writes on after a blank text whose tools only repeated a card: stopping there would leave an empty answer', async () => {

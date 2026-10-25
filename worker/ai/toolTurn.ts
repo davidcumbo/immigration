@@ -9,9 +9,10 @@ import {
   type DashboardToolResult,
 } from "../../src/lib/panfiloDashboard";
 import { allowedPlatformLinks, isPlatformItemLink, keepKnownPlatformLinks, knownItemTitles, linkNamedItems, type PlatformItem } from "../../src/lib/panfiloPlatform";
+import type { DiscoveryDocument } from "../../src/lib/panfiloDiscovery";
 import { proposalRelation } from "../../src/lib/panfiloProposals";
 import { stripInternalContext } from "../../src/lib/panfiloText";
-import type { TurnHistoryMessage } from "./assistant";
+import { TOOL_NOTES_MAX_CHARS, type TurnHistoryMessage } from "./assistant";
 import type { ContinueAfter } from "./toolStream";
 import { withServerSafetyRules } from "./safety";
 import { TOOL_DEFINITIONS, findTool, type ToolPreview } from "./tools/registry";
@@ -239,7 +240,7 @@ function readKey(call: ModelToolCall): string | null {
 
 /** Each tool answer kept in an answer's notes: enough for its ids, titles and first free times. */
 const TOOL_NOTE_ENTRY_MAX_CHARS = 1_200;
-/** All of one answer's notes (worker/ai/assistant.ts bounds them again at TOOL_NOTES_MAX_CHARS). */
+/** All of one answer's notes but the short lines of changes (worker/ai/assistant.ts bounds them all at TOOL_NOTES_MAX_CHARS). */
 const TOOL_NOTES_TOTAL_MAX_CHARS = 3_000;
 /**
  * Tools whose answer the next turns' prompt carries fresh anyway (the profile, the plan, the dashboard,
@@ -280,18 +281,32 @@ function noteOf(result: string): string {
  * prompt, so the model reuses ids and times it already has (fewer tool rounds) and never takes back what
  * it said from them (2026-10-25). The changes come first, then the newest answers — in a booking the
  * free times come last and matter most — and whatever does not fit is left out, never the rest.
+ *
+ * Every change is kept. In full it carries its card's summary and its exact arguments: a newer proposal
+ * for the same target takes the card's place on the page, and repeats them only if the model has them.
+ * When the full lines do not all fit, the later ones keep only what names them — the tool, and the
+ * document a validation was for — so a validation is never proposed again for want of room (review,
+ * 2026-10-25). `documents`: the member's documents as the turn read them (the review of each file).
  */
-export function toolNotesOf(state: ToolLoopState): string | null {
+export function toolNotesOf(state: ToolLoopState, documents: ReadonlyArray<DiscoveryDocument> = []): string | null {
   // The registry's own names: never a string the model sent, which then rode in later prompts.
   const name = (tool: string) => (findTool(tool) ? tool : "unknown");
-  const lines = [
-    ...state.proposals.map(({ tool, summary, args }) => `- ${name(tool)}${PROPOSAL_NOTE_MARK}${proposalNoteLabel(tool, args)}; pode já ter sido confirmada, recusada ou ter expirado): ${JSON.stringify(summary)}`),
-    ...[...state.toolResults].reverse().map(({ tool, result }) => `- ${name(tool)}: ${noteFor(tool, result)}`),
-  ];
+  const changes = state.proposals.map(({ tool, summary, args }) => {
+    const head = `- ${name(tool)}${PROPOSAL_NOTE_MARK}${proposalNoteLabel(tool, args, documents)}`;
+    return { full: `${head}; pode já ter sido confirmada, recusada ou ter expirado): ${JSON.stringify(summary)}; argumentos ${JSON.stringify(args)}`, short: `${head})` };
+  });
   let notes = "";
-  for (const line of lines) {
-    if (notes.length + line.length + 1 > TOOL_NOTES_TOTAL_MAX_CHARS) continue;
-    notes += (notes ? "\n" : "") + line;
+  const add = (line: string) => { notes += (notes ? "\n" : "") + line; };
+  // The room the short lines of the changes still to come need.
+  let reserved = changes.reduce((sum, change) => sum + change.short.length + 1, 0);
+  for (const { full, short } of changes) {
+    reserved -= short.length + 1;
+    // Even short, the changes stay under the Durable Object's own bound, which would cut a line.
+    if (notes.length + full.length + 1 + reserved <= TOOL_NOTES_TOTAL_MAX_CHARS) add(full);
+    else if (notes.length + short.length + 1 <= TOOL_NOTES_MAX_CHARS) add(short);
+  }
+  for (const line of [...state.toolResults].reverse().map(({ tool, result }) => `- ${name(tool)}: ${noteFor(tool, result)}`)) {
+    if (notes.length + line.length + 1 <= TOOL_NOTES_TOTAL_MAX_CHARS) add(line);
   }
   return notes || null;
 }

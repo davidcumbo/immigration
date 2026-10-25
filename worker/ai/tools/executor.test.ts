@@ -229,6 +229,53 @@ describe('runTool — the one path every caller takes', () => {
     expect(garbled.selects).toEqual([]);
   });
 
+  it('a milestone or budget item card names its row as the member\'s own, and one that is none of theirs gets no card', async () => {
+    const ROW = '00000000-0000-4000-8000-000000000002';
+    const { deps, selects } = harness({
+      selects: { 'journey_milestones?': ok([{ title: 'Visto aprovado' }]), 'journey_budget_items?': ok([{ label: 'Renda' }]) },
+    });
+    expect(await runTool({ name: 'create_or_update_milestone', args: { id: ROW, reached: true } }, deps)).toMatchObject({ status: 'confirmation_required', summary: 'Atualizar o marco "Visto aprovado"' });
+    expect(await runTool({ name: 'create_or_update_budget_item', args: { id: ROW, label: 'Renda T1', planned_amount: 650 } }, deps))
+      .toMatchObject({ status: 'confirmation_required', summary: 'Atualizar o item de orçamento "Renda" → "Renda T1"' });
+    expect(selects).toEqual([
+      `journey_milestones?select=title&id=eq.${ROW}&user_id=eq.${USER}&limit=1`,
+      `journey_budget_items?select=label&id=eq.${ROW}&user_id=eq.${USER}&limit=1`,
+    ]);
+    const none = harness();
+    expect(await runTool({ name: 'create_or_update_milestone', args: { id: ROW, reached: true } }, none.deps)).toMatchObject({ status: 'error', code: 'not_found', message: 'Esse marco já não está na tua linha do tempo.' });
+    expect(await runTool({ name: 'create_or_update_budget_item', args: { id: ROW, planned_amount: 650 } }, none.deps)).toMatchObject({ status: 'error', code: 'not_found', message: 'Esse item já não está no teu orçamento.' });
+  });
+
+  it('gives no card for a change that could never be confirmed: a new row without what it needs, a day not on the calendar, a plan with nothing', async () => {
+    const { deps, rpcs } = harness();
+    for (const [name, args] of [
+      ['create_or_update_budget_item', { label: 'Renda' }],
+      ['create_or_update_budget_item', { planned_amount: 650 }],
+      ['create_or_update_milestone', { target_date: '2026-12-01' }],
+      ['create_or_update_task', { title: 'Traduzir o diploma', due_date: '2026-02-30' }],
+      ['create_or_update_milestone', { title: 'Chegada', target_date: '2026-13-01' }],
+      ['create_relocation_plan', { travel_date: '2027-02-29' }],
+      ['create_relocation_plan', {}],
+    ] as const) {
+      expect(await runTool({ name, args }, deps), `${name} ${JSON.stringify(args)}`).toMatchObject({ status: 'error', code: 'invalid' });
+    }
+    expect(rpcs).toEqual([]);
+    // A leap day is a day.
+    expect(await runTool({ name: 'create_relocation_plan', args: { travel_date: '2028-02-29' } }, deps)).toMatchObject({ status: 'confirmation_required' });
+  });
+
+  it('a new budget item says the currency it will be written in, and is confirmed with it', async () => {
+    const { deps, rpcs } = harness({ rpcs: { journey_budget_item_upsert: (args) => ok({ id: 'b1', ...(args.p_item as object) }) } });
+    const proposal = await runTool({ name: 'create_or_update_budget_item', args: { label: 'Renda', planned_amount: 650 } }, deps) as any;
+    // journey_budget_item_upsert's own default, on the card and in the token.
+    expect(proposal).toMatchObject({ status: 'confirmation_required', summary: 'Adicionar ao orçamento "Renda"', args: { label: 'Renda', planned_amount: 650, currency: 'EUR' } });
+    expect(await runTool({ name: 'create_or_update_budget_item', args: { label: 'Renda', planned_amount: 650 }, confirmToken: proposal.token }, deps)).toMatchObject({ status: 'refused', code: 'confirmation_invalid' });
+    expect(await runTool({ name: 'create_or_update_budget_item', args: proposal.args, confirmToken: proposal.token }, deps)).toMatchObject({ status: 'ok' });
+    expect(rpcs).toEqual([{ fn: 'journey_budget_item_upsert', args: { p_item: { label: 'Renda', planned_amount: 650, currency: 'EUR' }, p_actor: 'panfilo' } }]);
+    // A currency the model chose stays its own.
+    expect(await runTool({ name: 'create_or_update_budget_item', args: { label: 'Voo', planned_amount: 900, currency: 'BRL' } }, deps)).toMatchObject({ args: { currency: 'BRL' } });
+  });
+
   it('turns what the database refused into a short message, never a stack', async () => {
     const token = (await mintConfirmation(SECRET, USER, 'create_or_update_task', { id: '00000000-0000-4000-8000-000000000000', status: 'done' }, NOW)).token;
     const notFound = harness({
@@ -460,7 +507,8 @@ describe('runTool — the one path every caller takes', () => {
     const { deps, rpcs } = harness({ rpcs: { journey_plan_upsert: (args) => ok({ ...(args.p_plan as object), starter_tasks: 4 }) } });
     const args = { destination_country: 'Canadá', goal_type: 'Estudo', budget_currency: 'cad' };
     const proposal = await runTool({ name: 'create_relocation_plan', args }, deps) as any;
-    expect(proposal).toMatchObject({ status: 'confirmation_required', summary: 'Atualizar o plano de relocação para Canadá' });
+    // The headline; what each field becomes is on the card's own lines (src/components/ai/proposalFields.ts).
+    expect(proposal).toMatchObject({ status: 'confirmation_required', summary: 'Atualizar o plano de relocação', args });
     const done = await runTool({ name: 'create_relocation_plan', args, confirmToken: proposal.token }, deps);
     expect(done).toMatchObject({ status: 'ok', result: { destination_country: 'Canadá', budget_currency: 'CAD', starter_tasks: 4 } });
     expect(rpcs[0]).toEqual({ fn: 'journey_plan_upsert', args: { p_plan: { ...args, budget_currency: 'CAD' }, p_actor: 'panfilo' } });
