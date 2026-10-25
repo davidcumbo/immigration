@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   PANEL_PROMPT_VERSION,
+  PANEL_TO_VALIDATE_HEADING,
   PANEL_TOOL_RULES,
   buildDashboardSystemPrompt,
   buildPanelSystemPrompt,
+  documentsToValidate,
   formatPanelState,
   getPanelOpening,
   linksReservations,
@@ -112,9 +114,25 @@ describe('the panel prompt: the discovery assistant with the plan\'s tools', () 
   });
 
   it('is versioned apart from the discovery prompt, and keeps the tool rules small enough to carry on every turn', () => {
-    expect(PANEL_PROMPT_VERSION).toBe('panel@9');
+    expect(PANEL_PROMPT_VERSION).toBe('panel@10');
     expect(PANEL_PROMPT_VERSION).not.toBe(DISCOVERY_PROMPT_VERSION);
     expect(PANEL_TOOL_RULES.length).toBeLessThan(4_500);
+  });
+
+  it('names in the state the documents the AI review approved and nobody validated yet, so their cards are sent', () => {
+    const documents = [
+      { id: 'd1', title: 'Passaporte', level: 1, status: 'approved', is_completed: true, ai_verified: true },
+      { id: 'd2', title: 'Extrato', level: 1, status: 'approved', is_completed: true, ai_verified: false },
+      { id: 'd3', title: 'Visto', level: 1, status: 'validated', is_completed: true, ai_verified: true },
+      { id: 'd4', title: 'Registo criminal', level: 1, status: 'needs_correction', is_completed: false, ai_verified: false },
+    ];
+    expect(documentsToValidate(documents)).toEqual([{ id: 'd1', title: 'Passaporte' }]);
+    const panel = buildPanelSystemPrompt({ ...BASE, documents, dashboard: DASHBOARD, hasPlan: true });
+    expect(panel).toContain(`${PANEL_TO_VALIDATE_HEADING}\n- "Passaporte" (id d1)`);
+    // Proposed in one of the last answers: a card then, not one under every answer.
+    const earlier = ['- validate_document (proposta nessa resposta; pode já ter sido confirmada, recusada ou ter expirado): "Validar o documento \\"Passaporte\\""'];
+    expect(documentsToValidate(documents, earlier)).toEqual([]);
+    expect(buildPanelSystemPrompt({ ...BASE, documents, dashboard: DASHBOARD, hasPlan: true, earlierToolResults: earlier })).not.toContain(PANEL_TO_VALIDATE_HEADING);
   });
 
   it('proposes validating only what the AI review approved, and reads the account profile before asking for a personal fact', () => {
