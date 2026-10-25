@@ -87,6 +87,9 @@ html,
 body {
   background: var(--ads-bg);
 }
+/* iPhone zooms the page into any field under 16px when it is tapped, and stays zoomed (seen on
+   HIMMIH Business, 2026-10-25). Every field, unlayered so no size utility undoes it. */
+@media (pointer: coarse) { body :is(input, select, textarea) { font-size: 16px; } }
 
 .ads-root {
   min-height: 100vh;

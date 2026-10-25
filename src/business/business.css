@@ -99,6 +99,10 @@ body {
   /* A long word breaks rather than push the page sideways under a large text size or page zoom. */
   overflow-wrap: anywhere;
 }
+/* iPhone zooms the page into any field under 16px when it is tapped, and stays zoomed (the
+   owner's screens, 2026-10-25: the whole app 3x larger and scrolling sideways). Every field,
+   unlayered so no size utility undoes it. */
+@media (pointer: coarse) { body :is(input, select, textarea) { font-size: 16px; } }
 /* Under a large page zoom the bar keeps the mark only, never a name cut to one letter. */
 @media (max-width: 300px) { .biz-brand-name { display: none; } }
 
@@ -177,8 +181,7 @@ body {
     height: 2.5rem;
     font-size: 0.8125rem;
   }
-  .biz-textarea { height: auto; padding: 0.6rem 0.85rem; }
-  .biz-select { padding-right: 2rem; }
+  .biz-textarea { height: auto; padding: 0.6rem 0.85rem; }  .biz-select { padding-right: 2rem; }
   .biz-input:focus,
   .biz-select:focus,
   .biz-textarea:focus { border-color: var(--biz-accent); outline: none; box-shadow: 0 0 0 1px var(--biz-accent); }
