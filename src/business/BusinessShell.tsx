@@ -224,7 +224,7 @@ export function BusinessShell({ children }: { children: ReactNode }) {
           <button type="button" className="biz-icon-btn lg:hidden" onClick={() => setDrawer(true)} aria-label={t('shell.openMenu')}>
             <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
-          <span className="lg:hidden"><BusinessLogo collapsed={Boolean(organization)} /></span>
+          <span className="flex min-w-0 lg:hidden"><BusinessLogo collapsed={Boolean(organization)} /></span>
           <span className="hidden lg:block"><BusinessLogo /></span>
           {organization && (
             <span className="flex min-w-0 items-center gap-2 lg:hidden">

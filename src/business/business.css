@@ -96,7 +96,11 @@ body {
   line-height: 1.45;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
+  /* A long word breaks rather than push the page sideways under a large text size or page zoom. */
+  overflow-wrap: anywhere;
 }
+/* Under a large page zoom the bar keeps the mark only, never a name cut to one letter. */
+@media (max-width: 300px) { .biz-brand-name { display: none; } }
 
 @layer components {
   .biz-root :focus-visible {
@@ -370,7 +374,8 @@ body {
     top: 0;
     z-index: 30;
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    /* The brand column may shrink (its name truncates) so it never runs under the account. */
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
     align-items: center;
     gap: 0.6rem 0.75rem;
     padding: 0.6rem 0.75rem;
@@ -434,7 +439,10 @@ body {
   .biz-skip-link {
     position: absolute;
     left: 0.75rem;
-    top: -3rem;
+    /* Hidden by its own height, not a fixed offset: with a bigger text size it wraps and grew
+       past -3rem, showing as a blue bar above the page. */
+    top: 0;
+    transform: translateY(calc(-100% - 1rem));
     z-index: 60;
     border-radius: 8px;
     background: var(--biz-accent);
@@ -442,7 +450,7 @@ body {
     font-weight: 800;
     padding: 0.5rem 0.9rem;
   }
-  .biz-skip-link:focus { top: 0.75rem; }
+  .biz-skip-link:focus { transform: translateY(0.75rem); }
 
   .biz-dl { display: grid; grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr); gap: 0.6rem 1rem; font-size: 0.8125rem; }
   .biz-dl dt { color: var(--biz-muted); }
