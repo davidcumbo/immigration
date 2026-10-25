@@ -14,8 +14,8 @@
 export type Lang = 'pt' | 'en' | 'fr' | 'es';
 export const LANGS: readonly Lang[] = ['pt', 'en', 'fr', 'es'];
 
-export type SiteSlug = 'about' | 'terms' | 'privacy' | 'cookies' | 'accessibility';
-export const SITE_SLUGS: readonly SiteSlug[] = ['about', 'terms', 'privacy', 'cookies', 'accessibility'];
+export type SiteSlug = 'about' | 'platform' | 'investors' | 'terms' | 'privacy' | 'cookies' | 'accessibility';
+export const SITE_SLUGS: readonly SiteSlug[] = ['about', 'platform', 'investors', 'terms', 'privacy', 'cookies', 'accessibility'];
 
 /** Which address a contact card shows. */
 export type ContactTopic = 'legal' | 'privacy' | 'accessibility' | 'support';
@@ -24,6 +24,8 @@ export interface Card { title: string; text: string }
 export interface Step { title: string; text: string }
 export interface Faq { q: string; a: string }
 export interface Milestone { year: string; title: string; text: string }
+/** A published source a figure on the page comes from: shown with its publisher, date and address. */
+export interface Source { label: string; publisher: string; date: string; url: string }
 
 export interface PersonImage {
   /** Site-relative path, under /people/ (not /about/, which would sit beside the page at /about). */
@@ -46,7 +48,9 @@ export type Block =
   | { type: 'faq'; items: Faq[] }
   | { type: 'timeline'; items: Milestone[] }
   | { type: 'person'; name: string; role: string; text: string; quote?: string; image: PersonImage }
-  | { type: 'contact'; topic: ContactTopic };
+  | { type: 'contact'; topic: ContactTopic }
+  /** Where the page's figures come from: outside links, https only (safeHttpsHref), never an inline mark. */
+  | { type: 'sources'; items: Source[] };
 
 export type BlockType = Block['type'];
 

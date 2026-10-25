@@ -5,13 +5,19 @@
  * bundle the pages' whole text to do so. Change a date together with the text it describes.
  */
 
+import { FEATURES_UPDATED } from './featureDates';
 import type { SiteSlug } from './types';
 
 export const LEGAL_UPDATED = '2026-10-23';
 export const ABOUT_UPDATED = '2026-10-23';
+/** The platform page follows its feature registry (featureDates.ts): a new feature moves it. */
+export const PLATFORM_UPDATED = FEATURES_UPDATED;
+export const INVESTORS_UPDATED = '2026-10-25';
 
 export const PAGE_UPDATED: Readonly<Record<SiteSlug, string>> = Object.freeze({
   about: ABOUT_UPDATED,
+  platform: PLATFORM_UPDATED,
+  investors: INVESTORS_UPDATED,
   terms: LEGAL_UPDATED,
   privacy: LEGAL_UPDATED,
   cookies: LEGAL_UPDATED,

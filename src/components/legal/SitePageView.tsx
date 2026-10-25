@@ -22,7 +22,7 @@ import { readingMinutes } from '../../content/legal/text';
 import { LEGAL_UI, fill, formatPageDate } from '../../content/legal/ui';
 import type { LegalUi } from '../../content/legal/ui';
 import type { Block, SitePage } from '../../content/legal/types';
-import { safeContactHref } from '../../lib/safeUrl';
+import { safeContactHref, safeExternalHref, safeHttpsHref } from '../../lib/safeUrl';
 
 export function Inline({ source }: { source: string }) {
   return (
@@ -177,6 +177,20 @@ function BlockView({ block, ui }: { block: Block; ui: LegalUi }) {
         </div>
       );
     }
+    case 'sources':
+      return (
+        <ol className="lp-sources">
+          {block.items.map((source, index) => (
+            <li key={index}>
+              {/* Outside addresses, so https only and nothing passed on: a source the check refuses is still named, unlinked. */}
+              {safeHttpsHref(source.url)
+                ? <a href={safeExternalHref(source.url)} target="_blank" rel="noopener noreferrer nofollow">{source.label}</a>
+                : <span>{source.label}</span>}
+              <span className="lp-source-meta">{source.publisher} · <time dateTime={source.date}>{source.date}</time></span>
+            </li>
+          ))}
+        </ol>
+      );
     default: {
       const unreachable: never = block;
       return unreachable;

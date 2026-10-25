@@ -9,6 +9,8 @@ import type { SiteSlug } from './types';
 
 export const SITE_PATHS: Readonly<Record<SiteSlug, string>> = Object.freeze({
   about: '/about',
+  platform: '/platform',
+  investors: '/investors',
   terms: '/terms',
   privacy: '/privacy',
   cookies: '/cookies',

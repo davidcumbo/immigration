@@ -76,6 +76,8 @@ const PrivacyPage = lazy(() => import('./pages/PrivacyPage').then(m => ({ defaul
 const CookiePage = lazy(() => import('./pages/CookiePage').then(m => ({ default: m.CookiePage })));
 const AboutPage = lazy(() => import('./pages/AboutPage').then(m => ({ default: m.AboutPage })));
 const AccessibilityPage = lazy(() => import('./pages/AccessibilityPage').then(m => ({ default: m.AccessibilityPage })));
+const PlatformPage = lazy(() => import('./pages/PlatformPage').then(m => ({ default: m.PlatformPage })));
+const InvestorsPage = lazy(() => import('./pages/InvestorsPage').then(m => ({ default: m.InvestorsPage })));
 const MyReservationsPage = lazy(() => import('./pages/MyReservationsPage').then(m => ({ default: m.MyReservationsPage })));
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage').then(m => ({ default: m.NotificationsPage })));
 const SavedPage = lazy(() => import('./pages/SavedPage').then(m => ({ default: m.SavedPage })));
@@ -453,7 +455,7 @@ function AppContent() {
   // this opens is /profile/:id — and ProfilePage decides it, sending a visitor with no session
   // to the Join screen for any profile that is not a listed specialist's.
   const isPublicRoute =
-    ['/auth', '/reset-password', '/mfa-reset', '/terms', '/privacy', '/cookies', '/about', '/accessibility', '/']
+    ['/auth', '/reset-password', '/mfa-reset', '/terms', '/privacy', '/cookies', '/about', '/platform', '/investors', '/accessibility', '/']
       .includes(location.pathname) ||
     ['/specialists/', '/profile/', '/jobs/', '/accommodations/', '/eventos/', '/blog/']
       .some((prefix) => location.pathname.startsWith(prefix)) ||
@@ -608,6 +610,8 @@ function AppContent() {
               <Route path="/cookies" element={<CookiePage />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="/accessibility" element={<AccessibilityPage />} />
+              <Route path="/platform" element={<PlatformPage />} />
+              <Route path="/investors" element={<InvestorsPage />} />
               
               <Route path="*" element={<Navigate to="/" replace />} />
             </RedditNavigationManager>

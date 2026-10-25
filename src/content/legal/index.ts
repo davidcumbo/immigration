@@ -6,6 +6,8 @@
 import { ABOUT } from './about';
 import { ACCESSIBILITY } from './accessibility';
 import { COOKIES } from './cookies';
+import { INVESTORS } from './investors';
+import { PLATFORM } from './platform';
 import { SITE_PATHS, slugForPath } from './paths';
 import { PRIVACY } from './privacy';
 import { TERMS } from './terms';
@@ -17,6 +19,8 @@ export const DEFAULT_LANG: Lang = 'pt';
 
 export const SITE_PAGES: Readonly<Record<SiteSlug, Readonly<Record<Lang, SitePage>>>> = Object.freeze({
   about: ABOUT,
+  platform: PLATFORM,
+  investors: INVESTORS,
   terms: TERMS,
   privacy: PRIVACY,
   cookies: COOKIES,

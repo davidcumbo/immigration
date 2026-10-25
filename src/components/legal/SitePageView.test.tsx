@@ -83,9 +83,9 @@ describe('SitePageView: layouts', () => {
     expect(renderPage('about', 'pt').querySelector('.lp-cards[data-count="4"]')).not.toBeNull();
   });
 
-  it('links to the other four documents in the footer, never to itself', () => {
+  it('links to the other institutional pages in the footer, never to itself', () => {
     const doc = renderPage('cookies', 'es');
-    expect([...doc.querySelectorAll('.lp-related a')].map((a) => a.getAttribute('href'))).toEqual(['/about', '/terms', '/privacy', '/accessibility']);
+    expect([...doc.querySelectorAll('.lp-related a')].map((a) => a.getAttribute('href'))).toEqual(['/about', '/platform', '/investors', '/terms', '/privacy', '/accessibility']);
     expect(doc.querySelector('.lp-copy')?.textContent).toBe('© 2026 HIMMIH. Todos los derechos reservados.');
   });
 });
@@ -148,6 +148,13 @@ describe('SitePageView: links', () => {
           if (href.startsWith('#')) continue;
           if (href.startsWith('mailto:')) {
             expect(CONTACT_ADDRESS_LIST).toContain(href.slice('mailto:'.length));
+            continue;
+          }
+          // The one way out of the site: a figure's published source, https, in a new tab, passing nothing on.
+          if (anchor.closest('.lp-sources')) {
+            expect(href, `${slug}/${lang}`).toMatch(/^https:\/\//);
+            expect(anchor.getAttribute('target'), href).toBe('_blank');
+            expect(anchor.getAttribute('rel'), href).toBe('noopener noreferrer nofollow');
             continue;
           }
           expect(known.has(href.split('#')[0]), `${slug}/${lang}: ${href}`).toBe(true);

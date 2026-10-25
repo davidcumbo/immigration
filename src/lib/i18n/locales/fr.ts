@@ -4725,6 +4725,8 @@ const fr: Record<string, string> = {
   "authFooterPrivacy": "Politique de confidentialité",
   "authFooterCookies": "Utilisation des cookies",
   "authFooterAccessibility": "Accessibilité",
+  "landingPlatform": "La plateforme",
+  "landingInvestors": "Investisseurs",
   "authAppComingSoon": "Application HIMMIH bientôt disponible sur l'App Store et Google Play !",
   "authSupportContact": "Support client : support@immigration7.com",
   "landingJoinTitle": "Rejoindre HIMMIH",

@@ -105,18 +105,19 @@ describe('the institutional pages: coverage', () => {
         expect(page, `${slug}/${lang}`).toBeDefined();
         expect(page.slug).toBe(slug);
         expect(page.lang).toBe(lang);
-        expect(page.layout).toBe(slug === 'about' ? 'about' : 'legal');
+        // About, the platform and the investors' page are articles; the rest are legal documents.
+        expect(page.layout).toBe(['about', 'platform', 'investors'].includes(slug) ? 'about' : 'legal');
       }
     }
   });
 
   it('live at distinct root paths', () => {
-    expect(Object.values(SITE_PATHS)).toEqual(['/about', '/terms', '/privacy', '/cookies', '/accessibility']);
+    expect(Object.values(SITE_PATHS)).toEqual(['/about', '/platform', '/investors', '/terms', '/privacy', '/cookies', '/accessibility']);
     expect(slugForPath('/about')).toBe('about');
     expect(slugForPath('/privacy/')).toBe('privacy');
     expect(slugForPath('/')).toBeNull();
     expect(slugForPath('/jobs/12')).toBeNull();
-    expect(relatedSlugs('terms')).toEqual(['about', 'privacy', 'cookies', 'accessibility']);
+    expect(relatedSlugs('terms')).toEqual(['about', 'platform', 'investors', 'privacy', 'cookies', 'accessibility']);
   });
 
   it('fall back to Portuguese for a language the app does not offer', () => {

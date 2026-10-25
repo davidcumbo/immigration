@@ -21,7 +21,7 @@ export type InlineToken =
 
 /** The pages of this site a content string may link to. */
 export const INTERNAL_LINK_PATHS: readonly string[] = Object.freeze([
-  '/', '/about', '/terms', '/privacy', '/cookies', '/accessibility', '/auth', '/settings',
+  '/', '/about', '/platform', '/investors', '/terms', '/privacy', '/cookies', '/accessibility', '/auth', '/settings',
 ]);
 
 const MARKS = /(\*\*[^*\n]+\*\*|\[[^\]\n]+\]\([^)\s]+\))/g;

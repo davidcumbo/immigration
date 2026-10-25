@@ -27,7 +27,7 @@ describe('buildStaticPages', () => {
   const pages = buildStaticPages(input);
 
   it('writes one file per institutional page, named so that the site serves it without the extension', () => {
-    expect(pages.map((page) => page.fileName)).toEqual(['about.html', 'terms.html', 'privacy.html', 'cookies.html', 'accessibility.html']);
+    expect(pages.map((page) => page.fileName)).toEqual(['about.html', 'platform.html', 'investors.html', 'terms.html', 'privacy.html', 'cookies.html', 'accessibility.html']);
     expect(pages.map((page) => page.slug)).toEqual([...SITE_SLUGS]);
   });
 
@@ -101,6 +101,8 @@ describe('buildStaticPages', () => {
           const href = anchor.getAttribute('href')!;
           if (href.startsWith('#')) expect(ids.has(href.slice(1)), href).toBe(true);
           else if (href.startsWith('mailto:')) expect(CONTACT_ADDRESS_LIST).toContain(href.slice(7));
+          // A figure's published source: the one way out of the site, https, opened apart.
+          else if (anchor.closest('.lp-sources')) expect(href.startsWith('https://') && anchor.rel === 'noopener noreferrer nofollow', href).toBe(true);
           else expect(known.has(href.split('#')[0]), href).toBe(true);
         }
       });

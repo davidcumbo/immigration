@@ -739,6 +739,22 @@ ol.lp-list {
 
 /* ---- Timeline ---------------------------------------------------------------------------- */
 
+.lp-sources {
+  margin: 1rem 0 0.5rem;
+  padding-left: 1.5rem;
+}
+
+.lp-sources li {
+  margin: 0 0 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.lp-source-meta {
+  display: block;
+  font-size: 0.875rem;
+  color: var(--lp-muted);
+}
+
 .lp-timeline {
   margin: 1.25rem 0 0.5rem 0.5rem;
   padding: 0;

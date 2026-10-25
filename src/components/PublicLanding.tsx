@@ -126,6 +126,8 @@ export function PublicLanding() {
 
         <nav className="landing-legal" aria-label={t('authFooterTerms')}>
           <Link to="/about">{t('about')}</Link>
+          <Link to="/platform">{t('landingPlatform')}</Link>
+          <Link to="/investors">{t('landingInvestors')}</Link>
           <Link to="/terms">{t('terms')}</Link>
           <Link to="/privacy">{t('privacy')}</Link>
           <Link to="/cookies">{t('cookiePolicy')}</Link>

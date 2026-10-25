@@ -31,6 +31,8 @@ export function blockTexts(block: Block): string[] {
       return [block.name, block.role, block.text, ...(block.quote ? [block.quote] : [])];
     case 'contact':
       return [];
+    case 'sources':
+      return block.items.flatMap((source) => [source.label, source.publisher]);
     default: {
       const unreachable: never = block;
       return unreachable;

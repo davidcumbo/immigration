@@ -47,6 +47,8 @@ const SITE_URL = "https://immitrip.com";
 const STATIC_ROUTES: { path: string; changefreq: string; priority: string; lastmod?: string }[] = [
   { path: "/", changefreq: "daily", priority: "1.0" },
   { path: "/about", changefreq: "monthly", priority: "0.6", lastmod: PAGE_UPDATED.about },
+  { path: "/platform", changefreq: "weekly", priority: "0.8", lastmod: PAGE_UPDATED.platform },
+  { path: "/investors", changefreq: "monthly", priority: "0.6", lastmod: PAGE_UPDATED.investors },
   { path: "/terms", changefreq: "yearly", priority: "0.3", lastmod: PAGE_UPDATED.terms },
   { path: "/privacy", changefreq: "yearly", priority: "0.3", lastmod: PAGE_UPDATED.privacy },
   { path: "/cookies", changefreq: "yearly", priority: "0.3", lastmod: PAGE_UPDATED.cookies },
