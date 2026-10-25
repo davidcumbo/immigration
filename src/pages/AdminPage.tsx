@@ -17,7 +17,7 @@ import { AdminMenuApprovals } from '../components/AdminMenuApprovals';
 import { AdminAccommodationApprovals } from '../components/AdminAccommodationApprovals';
 import { AdminLeadershipTab } from '../components/AdminLeadershipTab';
 import { AdminFinancialDashboard } from '../components/AdminFinancialDashboard';
-import { WorkerHomeTab } from '../components/WorkerHomeTab';
+import { StaffHome } from '../components/StaffHome';
 import { AdminOverview } from '../components/AdminOverview';
 import { PeopleList } from '../components/console/PeopleList';
 import { BusinessList } from '../components/console/BusinessList';
@@ -1613,7 +1613,7 @@ export function AdminPage() {
             <AdminDashboardSkeleton />
           ) : (
             <>
-          {activeTab === 'home' && <WorkerHomeTab />}
+          {activeTab === 'home' && <StaffHome approvalsHref="/?tab=postapprovals" />}
 
           {activeTab === 'geral' && <AdminOverview onOpenTab={setActiveTab} />}
 
