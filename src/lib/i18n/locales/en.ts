@@ -5491,7 +5491,15 @@ const en: Record<string, string> = {
   "adminDashOfPosts": "{count} of {total} posts",
   "adminDashNoData": "No data yet",
   "adminDashLoadError": "The dashboard could not be loaded.",
-  "adminDashLast30Short": "Last 30 days"
+  "adminDashLast30Short": "Last 30 days",
+  // The staff console's frame: grouped navigation and the phone menu (the owner, 2026-10-25).
+  "consoleMenu": "Console menu",
+  "consoleOpenMenu": "Open the menu",
+  "consoleGroupOverview": "Dashboard",
+  "consoleGroupModeration": "Moderation",
+  "consoleGroupPeople": "People",
+  "consoleGroupContent": "Content",
+  "consoleGroupPlatform": "Platform"
 };
 
 export default en;

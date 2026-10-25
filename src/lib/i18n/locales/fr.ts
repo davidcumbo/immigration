@@ -5491,7 +5491,15 @@ const fr: Record<string, string> = {
   "adminDashOfPosts": "{count} publications sur {total}",
   "adminDashNoData": "Pas encore de données",
   "adminDashLoadError": "Impossible de charger le tableau de bord.",
-  "adminDashLast30Short": "30 derniers jours"
+  "adminDashLast30Short": "30 derniers jours",
+  // The staff console's frame: grouped navigation and the phone menu (the owner, 2026-10-25).
+  "consoleMenu": "Menu de la console",
+  "consoleOpenMenu": "Ouvrir le menu",
+  "consoleGroupOverview": "Tableau de bord",
+  "consoleGroupModeration": "Modération",
+  "consoleGroupPeople": "Personnes",
+  "consoleGroupContent": "Contenu",
+  "consoleGroupPlatform": "Plateforme"
 };
 
 export default fr;

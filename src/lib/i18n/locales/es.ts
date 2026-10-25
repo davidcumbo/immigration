@@ -5491,7 +5491,15 @@ const es: Record<string, string> = {
   "adminDashOfPosts": "{count} de {total} publicaciones",
   "adminDashNoData": "Aún no hay datos",
   "adminDashLoadError": "No se pudo cargar el panel.",
-  "adminDashLast30Short": "Últimos 30 días"
+  "adminDashLast30Short": "Últimos 30 días",
+  // The staff console's frame: grouped navigation and the phone menu (the owner, 2026-10-25).
+  "consoleMenu": "Menú de la consola",
+  "consoleOpenMenu": "Abrir el menú",
+  "consoleGroupOverview": "Panel",
+  "consoleGroupModeration": "Moderación",
+  "consoleGroupPeople": "Personas",
+  "consoleGroupContent": "Contenido",
+  "consoleGroupPlatform": "Plataforma"
 };
 
 export default es;

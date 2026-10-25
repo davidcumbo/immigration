@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { safeExternalHref } from '../lib/safeUrl';
-import { Shield, Users, FileText, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Filter, AlertCircle, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Bed, Bath, Clock, Quote, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp, Briefcase, Crown, Landmark, Wallet, Package, ShoppingCart, Users2, Clapperboard, Compass, Brain, RefreshCw, BadgeCheck } from 'lucide-react';
+import { Shield, Users, FileText, Menu, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, AlertCircle, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Clock, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp, Briefcase, Crown, Landmark, Wallet, Package, ShoppingCart, Users2, Clapperboard, Compass, Brain, RefreshCw, BadgeCheck } from 'lucide-react';
 import { AdminDashboardSkeleton } from '../components/ui/Skeleton';
-import { PageHeader } from '../components/ui/PageHeader';
+import { Modal } from '../components/ui/Modal';
 import { Avatar } from '../components/Avatar';
 import { AdminUserDetail } from '../components/AdminUserDetail';
 import { ShortsAdminPanel } from '../components/shorts/ShortsAdminPanel';
@@ -24,7 +24,9 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { AiModelPricesAdmin } from '../components/ai/AiModelPricesAdmin';
 import { useAuth } from '../lib/AuthContext';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { sensitiveQueryOptions } from '../lib/queryOptions';
+import { fetchAdminDashboardOverview } from '../lib/adminDashboard';
 import { queryKeys } from '../lib/queryKeys';
 import { Stories } from '../components/Stories';
 import { supabase } from '../lib/supabase';
@@ -280,6 +282,53 @@ const WORKER_TAB_PERMISSION: Record<string, WorkerPermission> = {
   // should not come with post approvals or the business list.
   verifications: 'verifications',
 };
+
+/** The console's sections, in the order the menu shows them (the owner, 2026-10-25). */
+const CONSOLE_GROUPS = [
+  { key: 'overview', label: 'consoleGroupOverview' },
+  { key: 'moderation', label: 'consoleGroupModeration' },
+  { key: 'people', label: 'consoleGroupPeople' },
+  { key: 'content', label: 'consoleGroupContent' },
+  { key: 'platform', label: 'consoleGroupPlatform' },
+] as const;
+
+/**
+ * Every tab once: its section, icon, menu label and page heading. The menu, the phone's top bar and
+ * the heading all read this list, so a tab can never be named differently in two places.
+ */
+interface ConsoleTab {
+  id: string;
+  group: typeof CONSOLE_GROUPS[number]['key'];
+  icon: typeof Home;
+  label: string;
+  fallback: string;
+  /** The heading when it differs from the menu label. */
+  title?: string;
+  desc?: string;
+  descFallback?: string;
+}
+const CONSOLE_TABS: readonly ConsoleTab[] = [
+  { id: 'home', group: 'overview', icon: Home, label: 'tabHome', fallback: 'Início' },
+  { id: 'geral', group: 'overview', icon: BarChart3, label: 'tabAnalyticsGeral', fallback: 'Geral' },
+  { id: 'postapprovals', group: 'moderation', icon: CheckCircle2, label: 'tabApprovals', fallback: 'Aprovações', desc: 'adminApprovalsDesc', descFallback: 'Reveja e aprove publicações e páginas de negócio antes de ficarem públicas.' },
+  { id: 'reports', group: 'moderation', icon: AlertTriangle, label: 'tabReports', fallback: 'Denúncias', desc: 'adminReportsDesc' },
+  { id: 'verifications', group: 'moderation', icon: BadgeCheck, label: 'tabVerifications', fallback: 'Verificações', desc: 'verifyAdminTabDesc', descFallback: 'Pedidos de verificação dos especialistas: quem são, de onde pediram, e a decisão.' },
+  { id: 'activations', group: 'moderation', icon: Globe, label: 'tabActivations', fallback: 'Ativações', desc: 'adminActivationsDesc' },
+  { id: 'shorts', group: 'moderation', icon: Clapperboard, label: 'shorts', fallback: 'Shorts' },
+  { id: 'badreviews', group: 'moderation', icon: ThumbsDown, label: 'tabBadReviews', fallback: 'Más avaliações', desc: 'adminBadReviewsDesc' },
+  { id: 'users', group: 'people', icon: Users, label: 'tabUsers', fallback: 'Utilizadores', desc: 'adminUsersDesc' },
+  { id: 'businesses', group: 'people', icon: Building2, label: 'tabBusinesses', fallback: 'Negócios', desc: 'adminBusinessesDesc' },
+  { id: 'leadership', group: 'people', icon: Crown, label: 'tabLeadership', fallback: 'Liderança', desc: 'adminLeadershipDesc' },
+  { id: 'deactivated', group: 'people', icon: Ban, label: 'tabDeactivated', fallback: 'Desativados', desc: 'adminDeactivatedDesc' },
+  { id: 'publicity', group: 'content', icon: FileText, label: 'tabPublicity', fallback: 'Histórias', desc: 'adminPublicityDesc' },
+  { id: 'scholarships', group: 'content', icon: BookOpen, label: 'tabScholarships', fallback: 'Bolsas', desc: 'adminScholarshipsDesc' },
+  { id: 'blog', group: 'content', icon: Edit, label: 'tabBlog', fallback: 'Blog', desc: 'adminBlogDesc' },
+  { id: 'messages', group: 'content', icon: MessageSquare, label: 'tabMessages', fallback: 'Mensagens', desc: 'adminMessagesDesc' },
+  { id: 'panfiloai', group: 'platform', icon: Zap, label: 'tabPanfiloAI', fallback: 'Panfilo.ai', desc: 'adminPanfiloDesc' },
+  { id: 'credits', group: 'platform', icon: Sparkles, label: 'adminCreditsTab', fallback: 'Créditos', title: 'aiCredits', desc: 'adminCreditsSubtitle' },
+  { id: 'paths', group: 'platform', icon: Compass, label: 'pathsTab', fallback: 'Paths', desc: 'pathsTabDesc', descFallback: 'Saúde do motor de intenção, calibração de limiares e cobertura de conteúdo.' },
+  { id: 'financial', group: 'platform', icon: Landmark, label: 'finTab', fallback: 'Financeiro', desc: 'finTabDesc', descFallback: 'Preços, receita, contas bancárias, colaboradores e definições financeiras.' },
+];
 
 /** Unique channel names: a re-subscribe must never be handed the channel still closing. */
 let adminChatChannelSerial = 0;
@@ -914,6 +963,16 @@ export function AdminPage() {
     [worker]
   );
 
+  const [menuOpen, setMenuOpen] = useState(false);
+  // The menu's queue counts come from the dashboard's own read, under the same key as AdminOverview,
+  // so the two never ask twice; only for whoever may read that dashboard.
+  const overview = useQuery({
+    ...sensitiveQueryOptions(),
+    queryKey: queryKeys.admin.overview(session?.user.id),
+    queryFn: fetchAdminDashboardOverview,
+    enabled: access === 'admin' || workerPermittedTabs.includes('geral'),
+  });
+
   // Which tab the state variables below currently hold data for. The
   // snapshot written to the cache is a union of every tab's data, so writing it
   // under the wrong tab's key is not harmless: switching to a tab for the first
@@ -1524,168 +1583,114 @@ export function AdminPage() {
     return new Date(createdAt) < fourMonthsAgo;
   };
 
-  return (
-    <div className="bg-background min-h-screen text-foreground flex flex-col md:flex-row">
-      {/* Admin Sidebar */}
-      <aside className="w-full md:w-64 bg-surface border-b md:border-b-0 md:border-r border-border flex flex-col shrink-0">
-        {/* The reference bar. It sits inside the admin rail (full width on a phone, the
-            256px column on desktop) rather than spanning the whole screen above rail+content
-            — the alternative meant threading a second wrapper through this file's ~3500-line
-            single return block just to give the bar a full-width row of its own. The control
-            pair is 38px either way; only the title's available width changes with the rail. */}
-        <PageHeader
-          backTo="/"
-          title={access === 'worker' ? (t('workerPanelTitle') || 'Painel de Funcionário') : (t('adminDashboard') || 'Painel Admin')}
-        />
+  const panelTitle = access === 'worker' ? (t('workerPanelTitle') || 'Painel de Funcionário') : (t('adminDashboard') || 'Painel Admin');
+  const navTabs = CONSOLE_TABS.filter((tab) => tab.id === 'home' ? access === 'worker' : (access === 'admin' || workerPermittedTabs.includes(tab.id)));
+  const currentTab = CONSOLE_TABS.find((tab) => tab.id === activeTab);
+  const tabLabel = (tab: ConsoleTab) => t(tab.label) || tab.fallback;
+  // What waits in each queue, from the dashboard's own read (shared cache; null for a queue this
+  // person may not open, nothing at all without 'geral').
+  const queues = overview.data?.attention;
+  const queueCount: Partial<Record<string, number | null>> = queues
+    ? { postapprovals: queues.approvals, reports: queues.reports, activations: queues.activations, verifications: queues.verifications }
+    : {};
+  const openTab = (id: string) => {
+    setActiveTab(id as any);
+    setMenuOpen(false);
+  };
 
-        {access === 'worker' && (
-          <div className="px-6 py-4 border-b border-border bg-surface space-y-2">
-            <div className="flex items-center gap-2.5">
-              <Crown size={14} className="text-accent shrink-0" />
-              <p className="text-xs font-semibold text-foreground leading-tight">
-                {t('founderCeoLabel') || 'Fundador e CEO'}: <span className="text-accent">David Cumbo</span>
-              </p>
-            </div>
-            <div className="flex items-center gap-2.5">
-              <Sparkles size={14} className="text-accent shrink-0" />
-              <p className="text-xs font-semibold text-foreground leading-tight">
-                {t('mentorLabel') || 'Sábio Mentor'}: <span className="text-accent">Panfilo Puabo Cumbo</span>
-              </p>
-            </div>
+  const consoleNav = (
+    <nav aria-label={t('consoleMenu')} className="dash-sidenav">
+      {CONSOLE_GROUPS.map((group) => {
+        const tabs = navTabs.filter((tab) => tab.group === group.key);
+        if (tabs.length === 0) return null;
+        return (
+          <div key={group.key} className="dash-nav-group">
+            <p className="dash-nav-heading">{t(group.label)}</p>
+            {tabs.map((tab) => {
+              const count = queueCount[tab.id];
+              return (
+                <button key={tab.id} type="button" className="dash-nav-item" aria-current={activeTab === tab.id ? 'page' : undefined} onClick={() => openTab(tab.id)}>
+                  <tab.icon size={16} aria-hidden="true" />
+                  <span className="truncate">{tabLabel(tab)}</span>
+                  {count ? <span className="dash-nav-count">{count}</span> : null}
+                </button>
+              );
+            })}
           </div>
-        )}
-
-        {/* Navigation Tabs */}
-        <nav className="flex-1 p-4 space-y-2 overflow-y-auto no-scrollbar bg-surface">
-          {[
-            { id: 'home', label: t('tabHome') || 'Início', icon: Home },
-            { id: 'geral', label: t('tabAnalyticsGeral') || 'Geral', icon: BarChart3 },
-            { id: 'postapprovals', label: t('tabApprovals') || 'Aprovações', icon: CheckCircle2 },
-            { id: 'users', label: t('tabUsers') || t('usersPlural'), icon: Users },
-            { id: 'businesses', label: t('tabBusinesses') || t('catBusiness'), icon: Building2 },
-            { id: 'verifications', label: t('tabVerifications') || 'Verificações', icon: BadgeCheck },
-            { id: 'leadership', label: t('tabLeadership'), icon: Crown },
-            { id: 'activations', label: t('tabActivations') || 'Ativações', icon: Globe },
-            { id: 'deactivated', label: t('tabDeactivated') || 'Desativados', icon: Ban },
-            { id: 'publicity', label: t('tabPublicity') || 'Histórias', icon: FileText },
-            { id: 'scholarships', label: t('tabScholarships') || 'Bolsas', icon: BookOpen },
-            { id: 'blog', label: t('tabBlog'), icon: Edit },
-            { id: 'messages', label: t('tabMessages') || 'Mensagens', icon: MessageSquare },
-            { id: 'reports', label: t('tabReports') || 'Denúncias', icon: AlertTriangle },
-            { id: 'panfiloai', label: t('tabPanfiloAI'), icon: Zap },
-            { id: 'badreviews', label: t('tabBadReviews'), icon: ThumbsDown },
-            { id: 'credits', label: t('adminCreditsTab'), icon: Sparkles },
-            { id: 'shorts', label: t('shorts'), icon: Clapperboard },
-            { id: 'paths', label: t('pathsTab') || 'Paths', icon: Compass },
-            { id: 'financial', label: t('finTab') || 'Financeiro', icon: Landmark },
-          ].filter((tab) => tab.id === 'home' ? access === 'worker' : (access === 'admin' || workerPermittedTabs.includes(tab.id))).map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
-                className={cn(
-                  "w-full flex items-center gap-3 px-4 py-3 border rounded-sm transition-all text-left group text-xs font-semibold",
-                  isActive
-                    ? "bg-cta border-cta text-cta-foreground"
-                    : "bg-surface border-border text-muted-foreground hover:bg-accent/10 hover:text-accent hover:border-accent/20"
-                )}
-              >
-                <tab.icon size={16} className={isActive ? "text-foreground" : "text-muted-foreground group-hover:text-slate-300 transition-colors"} />
-                <span className="truncate">{tab.label}</span>
-                {isActive && (
-                  <motion.div
-                    layoutId="activeTabIndicator"
-                    className="ml-auto w-1.5 h-1.5 rounded-full bg-white"
-                  />
-                )}
-              </button>
-            );
-          })}
-
-          {/* Community Management is its own page with its own tabs (Overview,
-              Members, Team...), not one more tab switched inside this panel. It lives
-              on the public site — leaders and organizers use it too — so it opens
-              there, in a new tab. Platform admin only: workers have no role in that
-              RBAC model, and a leader/coordinator already gets this from their own
-              profile badge. */}
-          {access === 'admin' && (
-            <a
-              href={safeExternalHref(publicSiteUrl('/community-management'))}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full flex items-center gap-3 px-4 py-3 border rounded-sm transition-all text-left group text-xs font-semibold bg-surface border-border text-muted-foreground hover:bg-accent/10 hover:text-accent hover:border-accent/20"
-            >
-              <Users2 size={16} className="text-muted-foreground group-hover:text-slate-300 transition-colors" />
-              <span className="truncate">{t('communityManagement')}</span>
-              <ExternalLink size={12} className="ml-auto shrink-0" />
-            </a>
-          )}
-        </nav>
-
-        {/* Footer: ends the console session (this tab's sign-in and the Cloudflare Access session). */}
-        <div className="p-4 border-t border-border bg-surface">
-          <button
-            type="button"
-            onClick={() => void endConsoleSession()}
-            className="w-full flex items-center justify-center gap-3 px-6 py-4 bg-accent/10 text-accent hover:bg-accent/20 border border-accent/20 text-sm font-semibold rounded-sm transition-all"
-          >
-            <LogOut size={16} />
-            <span>{t('consoleSignOut') || 'Terminar sessão'}</span>
-          </button>
+        );
+      })}
+      {/* Community Management is its own page with its own tabs (Overview, Members, Team...), not
+          one more tab switched inside this panel. It lives on the public site — leaders and
+          organizers use it too — so it opens there, in a new tab. Platform admin only: workers have
+          no role in that RBAC model, and a leader/coordinator already gets this from their own
+          profile badge. */}
+      {access === 'admin' && (
+        <div className="dash-nav-group">
+          <a href={safeExternalHref(publicSiteUrl('/community-management'))} target="_blank" rel="noopener noreferrer" className="dash-nav-item">
+            <Users2 size={16} aria-hidden="true" />
+            <span className="truncate">{t('communityManagement')}</span>
+            <ExternalLink size={12} className="ml-auto shrink-0" aria-hidden="true" />
+          </a>
         </div>
+      )}
+    </nav>
+  );
+  // Ends the console session (this tab's sign-in and the Cloudflare Access session).
+  const signOutButton = (
+    <button type="button" onClick={() => void endConsoleSession()} className="dash-btn w-full">
+      <LogOut size={16} aria-hidden="true" />
+      {t('consoleSignOut') || 'Terminar sessão'}
+    </button>
+  );
+  const workerCredits = access === 'worker' && (
+    <div className="space-y-2 px-3 text-xs">
+      <p className="flex items-center gap-2 font-semibold">
+        <Crown size={14} className="shrink-0" aria-hidden="true" />
+        <span>{t('founderCeoLabel') || 'Fundador e CEO'}: David Cumbo</span>
+      </p>
+      <p className="flex items-center gap-2 font-semibold">
+        <Sparkles size={14} className="shrink-0" aria-hidden="true" />
+        <span>{t('mentorLabel') || 'Sábio Mentor'}: Panfilo Puabo Cumbo</span>
+      </p>
+    </div>
+  );
+
+  return (
+    <div className="dash dash-canvas min-h-screen md:flex">
+      <aside className="dash-sidebar hidden md:flex" aria-label={panelTitle}>
+        <p className="dash-sidebar-title">{panelTitle}</p>
+        {workerCredits}
+        {consoleNav}
+        <div className="mt-auto">{signOutButton}</div>
       </aside>
 
-      {/* Admin Main Content Container */}
-      <div className="flex-1 flex flex-col min-w-0 bg-surface">
-        {/* The two dashboards open with their own greeting instead of this title. */}
-        {activeTab !== 'geral' && activeTab !== 'home' && (
-        <header className="bg-surface dark:bg-background border-b border-border p-6 md:p-8 relative overflow-hidden flex flex-col justify-center">
-          <div className="absolute top-0 right-0 w-1/3 h-full bg-gradient-to-l from-accent/5 to-transparent pointer-events-none" />
-          <div className="relative z-10">
-            <h2 className="text-xl md:text-2xl font-semibold text-foreground">
-              {activeTab === 'users' && (t('tabUsers') || t('usersPlural'))}
-              {activeTab === 'businesses' && (t('tabBusinesses') || t('catBusiness'))}
-              {activeTab === 'leadership' && t('tabLeadership')}
-              {activeTab === 'activations' && (t('tabActivations') || 'Ativações')}
-              {activeTab === 'deactivated' && (t('tabDeactivated') || 'Desativados')}
-              {activeTab === 'publicity' && (t('tabPublicity') || 'Histórias')}
-              {activeTab === 'scholarships' && (t('tabScholarships') || 'Bolsas')}
-              {activeTab === 'blog' && t('tabBlog')}
-              {activeTab === 'messages' && (t('tabMessages') || 'Mensagens')}
-              {activeTab === 'reports' && (t('tabReports') || 'Denúncias')}
-              {activeTab === 'postapprovals' && (t('tabApprovals') || 'Aprovações')}
-              {activeTab === 'panfiloai' && t('tabPanfiloAI')}
-              {activeTab === 'badreviews' && t('tabBadReviews')}
-              {activeTab === 'credits' && t('aiCredits')}
-              {activeTab === 'financial' && (t('finTab') || 'Financeiro')}
-              {activeTab === 'paths' && (t('pathsTab') || 'Paths')}
-              {activeTab === 'verifications' && (t('tabVerifications') || 'Verificações')}
-            </h2>
-            <p className="text-muted-foreground text-sm font-semibold tracking-[0.1em] leading-relaxed opacity-90 mt-2">
-              {activeTab === 'users' && t('adminUsersDesc')}
-              {activeTab === 'businesses' && t('adminBusinessesDesc')}
-              {activeTab === 'leadership' && t('adminLeadershipDesc')}
-              {activeTab === 'activations' && t('adminActivationsDesc')}
-              {activeTab === 'deactivated' && t('adminDeactivatedDesc')}
-              {activeTab === 'publicity' && t('adminPublicityDesc')}
-              {activeTab === 'scholarships' && t('adminScholarshipsDesc')}
-              {activeTab === 'blog' && t('adminBlogDesc')}
-              {activeTab === 'messages' && t('adminMessagesDesc')}
-              {activeTab === 'reports' && t('adminReportsDesc')}
-              {activeTab === 'postapprovals' && (t('adminApprovalsDesc') || 'Reveja e aprove publicações e páginas de negócio antes de ficarem públicas.')}
-              {activeTab === 'panfiloai' && t('adminPanfiloDesc')}
-              {activeTab === 'badreviews' && t('adminBadReviewsDesc')}
-              {activeTab === 'credits' && t('adminCreditsSubtitle')}
-              {activeTab === 'financial' && (t('finTabDesc') || 'Preços, receita, contas bancárias, colaboradores e definições financeiras.')}
-              {activeTab === 'paths' && (t('pathsTabDesc') || 'Saúde do motor de intenção, calibração de limiares e cobertura de conteúdo.')}
-              {activeTab === 'verifications' && (t('verifyAdminTabDesc') || 'Pedidos de verificação dos especialistas: quem são, de onde pediram, e a decisão.')}
-            </p>
-          </div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* A phone gets the menu as a sheet instead of twenty buttons above the page. */}
+        <header className="dash-topbar">
+          <button type="button" className="dash-icon-btn" onClick={() => setMenuOpen(true)} aria-label={t('consoleOpenMenu')}>
+            <Menu size={18} aria-hidden="true" />
+          </button>
+          <span className="truncate text-sm font-bold">{currentTab ? tabLabel(currentTab) : panelTitle}</span>
         </header>
+        {menuOpen && (
+          <Modal title={panelTitle} onClose={() => setMenuOpen(false)}>
+            <div className="dash space-y-5">
+              {workerCredits}
+              {consoleNav}
+              {signOutButton}
+            </div>
+          </Modal>
         )}
 
-        <main className={cn('flex-1 p-6 md:p-8 overflow-y-auto', (activeTab === 'geral' || activeTab === 'home') && 'dash dash-canvas')}>
+        {/* The two dashboards open with their own greeting instead of this heading. */}
+        {currentTab && activeTab !== 'geral' && activeTab !== 'home' && (
+          <header key={`head-${activeTab}`} className="dash-pagehead dash-enter">
+            <h1 className="dash-title">{t(currentTab.title ?? currentTab.label) || currentTab.fallback}</h1>
+            {currentTab.desc && <p className="dash-subtitle">{t(currentTab.desc) || currentTab.descFallback}</p>}
+          </header>
+        )}
+
+        <main key={`main-${activeTab}`} className="dash-enter min-w-0 flex-1 p-4 md:p-8">
           {loading ? (
             <AdminDashboardSkeleton />
           ) : (
@@ -4176,19 +4181,19 @@ export function AdminPage() {
               </div>
 
               {approvalSection === 'posts' && (
-                <AdminPostApprovals canModerate={access === 'admin'} onPendingCountChange={(c) => setApprovalPendingCounts((p) => ({ ...p, posts: c }))} />
+                <AdminPostApprovals canModerate={access === 'admin'} onPendingCountChange={(c) => setApprovalPendingCounts((p) => (p.posts === c ? p : { ...p, posts: c }))} />
               )}
               {approvalSection === 'business' && (
-                <AdminBusinessApprovals onPendingCountChange={(c) => setApprovalPendingCounts((p) => ({ ...p, business: c }))} />
+                <AdminBusinessApprovals onPendingCountChange={(c) => setApprovalPendingCounts((p) => (p.business === c ? p : { ...p, business: c }))} />
               )}
               {approvalSection === 'services' && (
-                <AdminServiceApprovals onPendingCountChange={(c) => setApprovalPendingCounts((p) => ({ ...p, services: c }))} />
+                <AdminServiceApprovals onPendingCountChange={(c) => setApprovalPendingCounts((p) => (p.services === c ? p : { ...p, services: c }))} />
               )}
               {approvalSection === 'menus' && (
-                <AdminMenuApprovals onPendingCountChange={(c) => setApprovalPendingCounts((p) => ({ ...p, menus: c }))} />
+                <AdminMenuApprovals onPendingCountChange={(c) => setApprovalPendingCounts((p) => (p.menus === c ? p : { ...p, menus: c }))} />
               )}
               {approvalSection === 'accommodations' && (
-                <AdminAccommodationApprovals onPendingCountChange={(c) => setApprovalPendingCounts((p) => ({ ...p, accommodations: c }))} />
+                <AdminAccommodationApprovals onPendingCountChange={(c) => setApprovalPendingCounts((p) => (p.accommodations === c ? p : { ...p, accommodations: c }))} />
               )}
             </div>
           )}
