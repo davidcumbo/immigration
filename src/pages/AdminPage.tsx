@@ -11,10 +11,9 @@ import { PathsAdminPanel } from '../components/paths/PathsAdminPanel';
 import { AdminSpecialistVerifications } from '../components/AdminSpecialistVerifications';
 import { AdminBusinessDetail } from '../components/AdminBusinessDetail';
 import { AdminPostApprovals } from '../components/AdminPostApprovals';
-import { AdminBusinessApprovals } from '../components/AdminBusinessApprovals';
-import { AdminServiceApprovals } from '../components/AdminServiceApprovals';
-import { AdminMenuApprovals } from '../components/AdminMenuApprovals';
-import { AdminAccommodationApprovals } from '../components/AdminAccommodationApprovals';
+import { ModerationQueue } from '../components/console/ModerationQueue';
+import { ACCOMMODATION_QUEUE, BUSINESS_QUEUE, MENU_QUEUE, SERVICE_QUEUE } from '../components/console/moderationQueues';
+import { AdminMentoringVideoSwitch } from '../components/AdminMentoringVideoSwitch';
 import { AdminLeadershipTab } from '../components/AdminLeadershipTab';
 import { AdminFinancialDashboard } from '../components/AdminFinancialDashboard';
 import { StaffHome } from '../components/StaffHome';
@@ -23,7 +22,7 @@ import { PeopleList } from '../components/console/PeopleList';
 import { BusinessList } from '../components/console/BusinessList';
 import { ConversationMessages } from '../components/console/ConversationMessages';
 import { ReportsList } from '../components/console/ReportsList';
-import { DashCard } from '../dashboard/DashKit';
+import { DashCard, DashTabs } from '../dashboard/DashKit';
 import { fillCopy } from '../lib/bookingTime';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from '../lib/LanguageContext';
@@ -3724,57 +3723,45 @@ export function AdminPage() {
           {activeTab === 'financial' && <AdminFinancialDashboard />}
 
           {activeTab === 'postapprovals' && (
-            <div className="space-y-6">
-              {/* Horizontal tab bar: one approval queue at a time, pending count
-                  badged on each tab so the admin knows where to look first. */}
-              <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide border-b border-border">
-                {([
-                  { id: 'posts', label: t('tabPostApprovals') || 'Publicações', icon: FileText },
-                  { id: 'business', label: t('tabBusinessApprovals') || 'Negócios', icon: Building2 },
-                  { id: 'services', label: t('tabServiceApprovals') || 'Serviços', icon: Briefcase },
-                  { id: 'menus', label: t('tabMenuApprovals') || 'Menus de serviços', icon: BookOpen },
-                  { id: 'accommodations', label: t('tabAccommodationApprovals') || 'Alojamentos', icon: Home },
-                ] as const).map((sec) => {
-                  const count = approvalPendingCounts[sec.id] || 0;
-                  const isActive = approvalSection === sec.id;
-                  return (
-                    <button
-                      key={sec.id}
-                      onClick={() => setApprovalSection(sec.id)}
-                      className={cn(
-                        "shrink-0 flex items-center gap-2 px-4 py-3 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap",
-                        isActive ? "border-accent text-accent" : "border-transparent text-muted-foreground hover:text-foreground"
-                      )}
-                    >
-                      <sec.icon size={14} />
-                      {sec.label}
-                      {count > 0 && (
-                        <span className={cn(
-                          "px-1.5 py-0.5 rounded-sm text-xs font-bold leading-none",
-                          isActive ? "bg-accent text-accent-foreground" : "bg-surface-2 text-muted-foreground"
-                        )}>
-                          {count}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
+            <div className="dash-grid">
+              {/* One approval queue at a time, what waits in each counted on its pill. */}
+              <div className="dash-span-12">
+                <DashTabs label={t('tabApprovals') || 'Aprovações'} role="tablist">
+                  {([
+                    { id: 'posts', label: t('tabPostApprovals') || 'Publicações', icon: FileText },
+                    { id: 'business', label: t('tabBusinessApprovals') || 'Negócios', icon: Building2 },
+                    { id: 'services', label: t('tabServiceApprovals') || 'Serviços', icon: Briefcase },
+                    { id: 'menus', label: t('tabMenuApprovals') || 'Menus de serviços', icon: BookOpen },
+                    { id: 'accommodations', label: t('tabAccommodationApprovals') || 'Alojamentos', icon: Home },
+                  ] as const).map((sec) => {
+                    const count = approvalPendingCounts[sec.id] || 0;
+                    return (
+                      <button key={sec.id} type="button" role="tab" className="dash-tab" aria-selected={approvalSection === sec.id} onClick={() => setApprovalSection(sec.id)}>
+                        <sec.icon size={14} aria-hidden="true" />
+                        {sec.label}
+                        {count > 0 && <span className="dash-nav-count">{count}</span>}
+                      </button>
+                    );
+                  })}
+                </DashTabs>
               </div>
 
               {approvalSection === 'posts' && (
-                <AdminPostApprovals canModerate={access === 'admin'} onPendingCountChange={(c) => setApprovalPendingCounts((p) => (p.posts === c ? p : { ...p, posts: c }))} />
+                <div className="dash-span-12">
+                  <AdminPostApprovals canModerate={access === 'admin'} onPendingCountChange={(c) => setApprovalPendingCounts((p) => (p.posts === c ? p : { ...p, posts: c }))} />
+                </div>
               )}
               {approvalSection === 'business' && (
-                <AdminBusinessApprovals onPendingCountChange={(c) => setApprovalPendingCounts((p) => (p.business === c ? p : { ...p, business: c }))} />
+                <ModerationQueue definition={BUSINESS_QUEUE} onDecided={refreshAfterDecision} />
               )}
               {approvalSection === 'services' && (
-                <AdminServiceApprovals onPendingCountChange={(c) => setApprovalPendingCounts((p) => (p.services === c ? p : { ...p, services: c }))} />
+                <ModerationQueue definition={SERVICE_QUEUE} onDecided={refreshAfterDecision} header={access === 'admin' ? <AdminMentoringVideoSwitch /> : undefined} />
               )}
               {approvalSection === 'menus' && (
-                <AdminMenuApprovals onPendingCountChange={(c) => setApprovalPendingCounts((p) => (p.menus === c ? p : { ...p, menus: c }))} />
+                <ModerationQueue definition={MENU_QUEUE} onDecided={refreshAfterDecision} />
               )}
               {approvalSection === 'accommodations' && (
-                <AdminAccommodationApprovals onPendingCountChange={(c) => setApprovalPendingCounts((p) => (p.accommodations === c ? p : { ...p, accommodations: c }))} />
+                <ModerationQueue definition={ACCOMMODATION_QUEUE} onDecided={refreshAfterDecision} />
               )}
             </div>
           )}

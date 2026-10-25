@@ -482,6 +482,8 @@ export const queryKeys = {
       [...viewerScoped(['admin', 'people'], viewerId), status, search, page] as const,
     businessLists: (viewerId: ViewerId) => viewerScoped(['admin', 'businesses'], viewerId),
     reportLists: (viewerId: ViewerId) => viewerScoped(['admin', 'reports'], viewerId),
+    moderation: (viewerId: ViewerId, queue: string, status: string) =>
+      [...viewerScoped(['admin', 'moderation'], viewerId), queue, status] as const,
     reports: (viewerId: ViewerId, status: string, page: number) =>
       [...viewerScoped(['admin', 'reports'], viewerId), status, page] as const,
     businesses: (viewerId: ViewerId, status: string, search: string, page: number) =>
