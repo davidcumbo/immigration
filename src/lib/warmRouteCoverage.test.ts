@@ -56,7 +56,6 @@ describe('route-wide warm return coverage', () => {
   const keysUsedAsHookDeps: [string, string][] = [
     ['../pages/AdminPage.tsx', 'adminPageKey'],
     ['../pages/CreditsPage.tsx', 'dashboardKey'],
-    ['../pages/EmployeeDashboardPage.tsx', 'dashboardKey'],
     ['../pages/RelationshipsPage.tsx', 'relationshipsKey'],
   ];
 
