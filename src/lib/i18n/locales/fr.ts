@@ -5526,7 +5526,11 @@ const fr: Record<string, string> = {
   "consoleNoBusinesses": "Aucune page d'entreprise trouvée.",
   "consoleRange": "{from}–{to} sur {total}",
   "consoleActionOn": "{action} : {name}",
-  "consoleDeleteConversation": "Supprimer la conversation"
+  "consoleDeleteConversation": "Supprimer la conversation",
+  "consoleReportsAgainst": "{count} signalements contre cette personne",
+  "consoleConfirmBanReported": "Bannir {name} ? La personne ne pourra plus se connecter et le signalement sera résolu.",
+  "resolved": "Résolu",
+  "dismissed": "Classé"
 };
 
 export default fr;

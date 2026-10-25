@@ -5526,7 +5526,11 @@ const pt: Record<string, string> = {
   "consoleNoBusinesses": "Nenhuma página de negócio encontrada.",
   "consoleRange": "{from}–{to} de {total}",
   "consoleActionOn": "{action}: {name}",
-  "consoleDeleteConversation": "Apagar a conversa"
+  "consoleDeleteConversation": "Apagar a conversa",
+  "consoleReportsAgainst": "{count} denúncias contra esta pessoa",
+  "consoleConfirmBanReported": "Banir {name}? Deixa de poder entrar e a denúncia fica resolvida.",
+  "resolved": "Resolvida",
+  "dismissed": "Arquivada"
 };
 
 export default pt;

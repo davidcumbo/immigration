@@ -5526,7 +5526,11 @@ const en: Record<string, string> = {
   "consoleNoBusinesses": "No business page found.",
   "consoleRange": "{from}–{to} of {total}",
   "consoleActionOn": "{action}: {name}",
-  "consoleDeleteConversation": "Delete the conversation"
+  "consoleDeleteConversation": "Delete the conversation",
+  "consoleReportsAgainst": "{count} reports against them",
+  "consoleConfirmBanReported": "Ban {name}? They will no longer be able to sign in, and the report is resolved.",
+  "resolved": "Resolved",
+  "dismissed": "Dismissed"
 };
 
 export default en;

@@ -105,7 +105,10 @@ import path from 'node:path';
 // browser (AdminPage, −8).
 // 2026-10-25: 648 — the console's people and business-page lists come a page at a time
 // (lib/consoleLists.ts, +2) instead of four whole-table downloads (AdminPage, −4).
-const BASELINE = 648;
+// 2026-10-25: 644 — Denúncias a page at a time (+2: the page and the per-person counts) instead of
+// every report with each post's body (−1); the Aprovações badges come from
+// fin_pending_approval_modules instead of five count queries (AdminPage, −5).
+const BASELINE = 644;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.

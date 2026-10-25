@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { safeExternalHref } from '../lib/safeUrl';
-import { Shield, Users, FileText, Menu, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, AlertCircle, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Clock, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp, Briefcase, Crown, Landmark, Wallet, Package, ShoppingCart, Users2, Clapperboard, Compass, Brain, RefreshCw, BadgeCheck } from 'lucide-react';
+import { Shield, Users, FileText, Menu, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Clock, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp, Briefcase, Crown, Landmark, Wallet, Package, ShoppingCart, Users2, Clapperboard, Compass, Brain, RefreshCw, BadgeCheck } from 'lucide-react';
 import { AdminDashboardSkeleton } from '../components/ui/Skeleton';
 import { Modal } from '../components/ui/Modal';
 import { Avatar } from '../components/Avatar';
@@ -22,6 +22,7 @@ import { AdminOverview } from '../components/AdminOverview';
 import { PeopleList } from '../components/console/PeopleList';
 import { BusinessList } from '../components/console/BusinessList';
 import { ConversationMessages } from '../components/console/ConversationMessages';
+import { ReportsList } from '../components/console/ReportsList';
 import { DashCard } from '../dashboard/DashKit';
 import { fillCopy } from '../lib/bookingTime';
 import { motion, AnimatePresence } from 'motion/react';
@@ -32,14 +33,14 @@ import { useAuth } from '../lib/AuthContext';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { fetchAdminDashboardOverview } from '../lib/adminDashboard';
-import { STAFF_REFUSAL_KEYS, resolveReport, reviewActivation, setBusinessStatus, type StaffActionRefusal } from '../lib/staffActions';
+import { STAFF_REFUSAL_KEYS, reviewActivation, setBusinessStatus, type StaffActionRefusal } from '../lib/staffActions';
 import { queryKeys } from '../lib/queryKeys';
 import { Stories } from '../components/Stories';
 import { supabase } from '../lib/supabase';
 import { messageApi } from '../lib/socialApi';
 import { uploadToR2 } from '../lib/storage';
 import { useImageCropper } from '../components/useImageCropper';
-import { manageUser as workerManageUser, type WorkerPermission } from '../lib/financeClient';
+import { getPendingApprovalModules, manageUser as workerManageUser, type WorkerPermission } from '../lib/financeClient';
 import {
   getAllPlansForAdmin,
   getPendingSubscriptionRequests,
@@ -61,7 +62,6 @@ import {
   rejectPurchaseRequest,
   type CreditPurchaseRequest,
 } from '../lib/creditsClient';
-import { reportReasonLabel } from '../lib/reportReasons';
 import { BRAIN_MAX_CHARS, brainInstructionChars, selectBrainInstructions, type BrainFeature, type BrainInstruction } from '../lib/panfiloBrain';
 import { useSearchParams } from 'react-router-dom';
 import { publicSiteUrl } from '../lib/publicSite';
@@ -365,7 +365,6 @@ export function AdminPage() {
   const [activationRequests, setActivationRequests] = useState<any[]>(() => cachedAdminPage?.activationRequests || []);
   const [chatUsers, setChatUsers] = useState<any[]>(() => cachedAdminPage?.chatUsers || []);
   const [scholarships, setScholarships] = useState<any[]>(() => cachedAdminPage?.scholarships || []);
-  const [reports, setReports] = useState<any[]>(() => cachedAdminPage?.reports || []);
   const [aiInstructions, setAiInstructions] = useState<any[]>(() => cachedAdminPage?.aiInstructions || []);
   const [instructionUsage, setInstructionUsage] = useState<any[]>(() => cachedAdminPage?.instructionUsage || []);
 
@@ -399,17 +398,6 @@ export function AdminPage() {
   const brainReadIds = useMemo(() => new Set(brainSelection.included.map((inst) => inst.id)), [brainSelection]);
   const formatCount = (n: number) => n.toLocaleString(language);
 
-  // How many times each reported user/page has been reported across ALL their
-  // reports (post + message), so the admin can spot repeat offenders at a glance.
-  const { reportCountsByUser, maxReportCount } = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const report of reports) {
-      if (!report.reported_user_id) continue;
-      counts.set(report.reported_user_id, (counts.get(report.reported_user_id) || 0) + 1);
-    }
-    const max = counts.size > 0 ? Math.max(...counts.values()) : 0;
-    return { reportCountsByUser: counts, maxReportCount: max };
-  }, [reports]);
 
   const [selectedInstruction, setSelectedInstruction] = useState<any>(null);
   const [showInstructionModal, setShowInstructionModal] = useState(false);
@@ -976,7 +964,6 @@ export function AdminPage() {
         setActivationRequests(warm.activationRequests || []);
         setChatUsers(warm.chatUsers || []);
         setScholarships(warm.scholarships || []);
-        setReports(warm.reports || []);
         setAiInstructions(warm.aiInstructions || []);
         setInstructionUsage(warm.instructionUsage || []);
         setCreditWallets(warm.creditWallets || []);
@@ -1004,7 +991,7 @@ export function AdminPage() {
     if (loadedTabRef.current !== activeTab) return;
     queryClient.setQueryData(adminPageKey, {
       approvalPendingCounts, activationRequests, chatUsers,
-      scholarships, reports, aiInstructions, instructionUsage,
+      scholarships, aiInstructions, instructionUsage,
       creditWallets, creditPackages, creditCosts,
       creditPurchaseRequests, aiPlans, aiPendingRequests, aiActiveSubscriptions,
       blogPosts, badReviewPages,
@@ -1012,7 +999,7 @@ export function AdminPage() {
   }, [
     loading, access, activeTab, adminPageKey, queryClient,
     approvalPendingCounts, activationRequests, chatUsers, scholarships,
-    reports, aiInstructions, instructionUsage, creditWallets,
+    aiInstructions, instructionUsage, creditWallets,
     creditPackages, creditCosts, creditPurchaseRequests, aiPlans,
     aiPendingRequests, aiActiveSubscriptions, blogPosts, badReviewPages,
   ]);
@@ -1174,36 +1161,17 @@ export function AdminPage() {
           setBlogPosts([]);
         }
       } else if (activeTab === 'postapprovals') {
-        // Lightweight counts only — each section badges its own tab with how many
-        // are waiting, so the admin knows where to look before opening one.
-        const [posts, business, services, menus, accommodations] = await Promise.all([
-          supabase.from('posts').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-          supabase.from('business_profiles').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-          supabase.from('services').select('id', { count: 'exact', head: true }).eq('status', 'pending').is('archived_at', null),
-          supabase.from('interactive_menus').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-          supabase.from('accommodations').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-        ]);
+        // Counts only — each section badges its own tab with how many are waiting, so the admin
+        // knows where to look before opening one. One call: fin_pending_approval_modules counts the
+        // five queues the same way the queues themselves filter them.
+        const pending = new Map((await getPendingApprovalModules()).map((row) => [row.module, row.pending_count]));
         setApprovalPendingCounts({
-          posts: posts.count || 0,
-          business: business.count || 0,
-          services: services.count || 0,
-          menus: menus.count || 0,
-          accommodations: accommodations.count || 0,
+          posts: pending.get('posts') ?? 0,
+          business: pending.get('businesses') ?? 0,
+          services: pending.get('services') ?? 0,
+          menus: pending.get('menus') ?? 0,
+          accommodations: pending.get('accommodations') ?? 0,
         });
-      } else if (activeTab === 'reports') {
-        const { data, error } = await supabase
-          .from('reports')
-          .select(`
-            *,
-            message:messages(text, media_url, type),
-            post:posts(id, title, content),
-            pin:geo_pins(id, title, category),
-            reporter:profiles_private!reports_reporter_id_fkey(full_name, email),
-            reported_user:profiles_private!reports_reported_user_id_fkey(full_name, email, status)
-          `)
-          .order('created_at', { ascending: false });
-        if (error) throw error;
-        setReports(data || []);
       } else if (activeTab === 'panfiloai') {
         const { data, error } = await supabase
           .from('journey_ai_instructions')
@@ -1294,22 +1262,6 @@ export function AdminPage() {
     setUsersVersion((v) => v + 1);
     setBusinessesVersion((v) => v + 1);
     fetchData();
-  };
-
-  const handleReportAction = async (reportId: string, action: 'resolve' | 'dismiss' | 'ban') => {
-    setActionLoading(true);
-    try {
-      const result = await resolveReport(reportId, action);
-      if ('refusal' in result) {
-        sayRefusal(result.refusal);
-        return;
-      }
-      const status = action === 'dismiss' ? 'dismissed' : 'resolved';
-      setReports((prev) => prev.map((r) => (r.id === reportId ? { ...r, status } : r)));
-      addToast(t(action === 'ban' ? 'staffReportBanned' : action === 'dismiss' ? 'staffReportDismissed' : 'staffReportResolved'), 'success');
-    } finally {
-      setActionLoading(false);
-    }
   };
 
   const handleUserAction = async (userId: string, action: 'delete' | 'ban' | 'activate' | 'deactivate') => {
@@ -1686,7 +1638,7 @@ export function AdminPage() {
                     {activationRequests.map((req) => {
                       const name = req.user?.full_name || req.full_name || '—';
                       return (
-                        <li key={req.id} className="dash-row">
+                        <li key={req.id} className="dash-row dash-row--wrap">
                           <span className="dash-row-main">
                             <span className="dash-row-title">{name}</span>
                             <span className="dash-row-desc">{req.business?.business_name || t('account')}{req.reason ? ` · ${req.reason}` : ''}</span>
@@ -3828,130 +3780,8 @@ export function AdminPage() {
           )}
 
           {activeTab === 'reports' && (
-            <div className="bg-background border border-border rounded-sm overflow-hidden">
-              <div className="p-8 border-b border-border flex items-center justify-between bg-gradient-to-r from-accent/5 to-transparent">
-                <div>
-                  <h3 className="text-sm font-semibold text-foreground">{t('reportsManagement')}</h3>
-                  <p className="text-xs font-semibold text-muted-foreground mt-1 opacity-70">{t('reportsManagementDesc')}</p>
-                </div>
-                <div className="w-10 h-10 rounded-sm bg-accent/10 flex items-center justify-center text-accent border border-accent/20">
-                  <AlertTriangle size={20} />
-                </div>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="bg-surface/60 text-xs font-semibold text-muted-foreground border-b border-border">
-                      <th className="px-8 py-6">{t('reported')}</th>
-                      <th className="px-8 py-6">{t('messageReason')}</th>
-                      <th className="px-8 py-6">{t('reporter')}</th>
-                      <th className="px-8 py-6">{t('status')}</th>
-                      <th className="px-8 py-6 text-right">{t('actions')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/40 bg-surface/10">
-                    {reports.length === 0 ? (
-                      <tr><td colSpan={5} className="px-8 py-12 text-center text-muted-foreground text-xs">{t('noReportsFound')}</td></tr>
-                    ) : (
-                      reports.map((report) => (
-                        <tr key={report.id} className="hover:bg-white/[0.01] transition-colors group">
-                          <td className="px-8 py-6">
-                            <div className="font-bold text-xs text-foreground group-hover:text-accent transition-colors">{report.reported_user?.full_name}</div>
-                            <div className="text-xs text-muted-foreground font-semibold">{report.reported_user?.email}</div>
-                            <div className="flex items-center gap-1.5 mt-2 flex-wrap">
-                              {(() => {
-                                const count = reportCountsByUser.get(report.reported_user_id) || 0;
-                                const isMostReported = maxReportCount > 1 && count === maxReportCount;
-                                return (
-                                  <span className={cn(
-                                    "text-xs font-semibold px-2 py-0.5 rounded-sm border inline-block",
-                                    isMostReported
-                                      ? "bg-danger/10 text-danger border-danger/30"
-                                      : "bg-surface-2 text-muted-foreground border-border"
-                                  )}>
-                                    {count} {t('reportsCountLabel') || 'denúncias'}{isMostReported ? ` · ${t('mostReportedLabel') || 'Mais denunciado'}` : ''}
-                                  </span>
-                                );
-                              })()}
-                              {report.reported_user?.status === 'banned' && (
-                                <span className="text-xs bg-accent/20 text-accent px-2 py-0.5 rounded-sm border border-accent/30 font-semibold inline-block">
-                                  {t('banned')}
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="px-8 py-6 max-w-xs">
-                            <span className="text-xs font-semibold px-1.5 py-0.5 rounded-sm bg-accent/10 text-accent border border-accent/20 inline-block mb-1.5">
-                              {report.pin_id
-                                ? (t('pinReportLabel') || 'Pin')
-                                : report.post_id
-                                ? (t('postReportLabel') || 'Publicação')
-                                : (t('messageReportLabel') || 'Mensagem')}
-                            </span>
-                            {report.reason && (
-                              <div className="text-xs font-semibold text-foreground mb-1">
-                                {reportReasonLabel(report.reason, t)}
-                              </div>
-                            )}
-                            <div className="text-xs line-clamp-2 text-slate-400 font-medium">
-                              {report.pin
-                                ? report.pin.title
-                                : report.post
-                                ? (report.post.title || report.post.content || '—')
-                                : (report.message?.type === 'text' ? report.message.text : `[${t('mediaLabel')}: ${report.message?.type}]`)}
-                            </div>
-                            <div className="text-xs font-semibold text-muted-foreground mt-2 opacity-50">
-                              {new Date(report.created_at).toLocaleString()}
-                            </div>
-                          </td>
-                          <td className="px-8 py-6">
-                            <div className="text-xs text-foreground font-bold">{report.reporter?.full_name}</div>
-                            <div className="text-xs text-muted-foreground font-semibold">{report.reporter?.email}</div>
-                          </td>
-                          <td className="px-8 py-6">
-                            <span className={cn(
-                              "px-3 py-1 rounded-sm text-xs font-semibold border",
-                              report.status === 'pending' ? "bg-accent/10 text-accent border-accent/20" : 
-                              report.status === 'resolved' ? "bg-blue-600/10 text-blue-500 border-blue-500/20" : "bg-surface border-border text-muted-foreground"
-                            )}>
-                              {t(report.status)}
-                            </span>
-                          </td>
-                          <td className="px-8 py-6 text-right">
-                            <div className="flex items-center justify-end gap-3">
-                              {report.status === 'pending' && (
-                                <>
-                                  <button 
-                                    onClick={() => handleReportAction(report.id, 'resolve')}
-                                    className="p-2 bg-surface hover:bg-blue-500/10 text-blue-500 border border-border rounded-sm transition-all active:scale-90"
-                                    title={t('markAsResolved')}
-                                  >
-                                    <CheckCircle2 size={16} />
-                                  </button>
-                                  <button 
-                                    onClick={() => handleReportAction(report.id, 'ban')}
-                                    className="p-2 bg-surface hover:bg-accent/10 text-accent border border-border rounded-sm transition-all active:scale-90"
-                                    title={t('banUser')}
-                                  >
-                                    <AlertCircle size={16} />
-                                  </button>
-                                  <button 
-                                    onClick={() => handleReportAction(report.id, 'dismiss')}
-                                    className="p-2 bg-surface hover:bg-foreground/5 text-muted-foreground border border-border rounded-sm transition-all active:scale-90"
-                                    title={t('ignore')}
-                                  >
-                                    <XCircle size={16} />
-                                  </button>
-                                </>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
+            <div className="dash-grid">
+              <ReportsList />
             </div>
           )}
         </>

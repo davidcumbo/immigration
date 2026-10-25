@@ -237,6 +237,10 @@ a.dash-tile:active { transform: scale(0.97); }
 .dash-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--dash-muted); }
 .dash-btn:disabled { opacity: 0.45; cursor: default; transform: none; }
 .dash-row-actions { display: flex; flex: none; align-items: center; gap: 6px; }
+/* A row whose actions are words: they go under the text when the row is too narrow for both. */
+.dash-row--wrap { flex-wrap: wrap; }
+.dash-row--wrap > .dash-row-main { flex: 1 1 280px; }
+.dash-row--wrap > .dash-row-actions { flex: 0 1 auto; flex-wrap: wrap; max-width: 100%; }
 /* A conversation: the team's messages in ink (the active control's colour), the person's on a tile. */
 .dash-bubble { display: flex; flex-direction: column; gap: 6px; max-width: 80%; padding: 12px 16px; border-radius: 18px; }
 .dash-bubble--mine { border-top-right-radius: 6px; background: var(--dash-ink); color: var(--dash-ink-text); }

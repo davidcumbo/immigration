@@ -95,6 +95,79 @@ export function parseConsoleBusiness(raw: unknown): ConsoleBusiness {
   };
 }
 
+export const REPORT_STATUSES = ['pending', 'resolved', 'dismissed', 'all'] as const;
+export type ReportStatusFilter = typeof REPORT_STATUSES[number];
+
+export interface ConsoleReport {
+  id: string;
+  reason: string | null;
+  status: string;
+  createdAt: string | null;
+  kind: 'pin' | 'post' | 'short' | 'message';
+  /** What was reported, in a few words: the pin's or post's title, a text message, or nothing. */
+  subject: string | null;
+  reported: { id: string; fullName: string | null; email: string | null; status: string | null } | null;
+  reporter: { fullName: string | null; email: string | null } | null;
+  /** How many reports name the same person, all statuses (null when nobody is named). */
+  reportsAgainst: number | null;
+}
+
+const person = (raw: unknown, parser: string, key: string): { id: string; fullName: string | null; email: string | null; status: string | null } | null => {
+  if (raw === null || raw === undefined) return null;
+  if (!isWireRecord(raw) || typeof raw.id !== 'string') throw wireShapeError(parser, key);
+  return { id: raw.id, fullName: text(raw.full_name, parser, `${key}.full_name`), email: text(raw.email, parser, `${key}.email`), status: text(raw.status ?? null, parser, `${key}.status`) };
+};
+
+export function parseConsoleReport(raw: unknown, counts: ReadonlyMap<string, number>): ConsoleReport {
+  const parser = 'console_reports';
+  if (!isWireRecord(raw) || typeof raw.id !== 'string') throw wireShapeError(parser, 'row');
+  const kind = raw.pin_id ? 'pin' : raw.post_id ? 'post' : raw.short_id ? 'short' : 'message';
+  const pin = isWireRecord(raw.pin) ? text(raw.pin.title, parser, 'pin.title') : null;
+  const post = isWireRecord(raw.post) ? text(raw.post.title, parser, 'post.title') : null;
+  const message = isWireRecord(raw.message) && raw.message.type === 'text' ? text(raw.message.text, parser, 'message.text') : null;
+  const reported = person(raw.reported_user, parser, 'reported_user');
+  const reporter = person(raw.reporter, parser, 'reporter');
+  return {
+    id: raw.id,
+    reason: text(raw.reason, parser, 'reason'),
+    status: text(raw.status, parser, 'status') ?? 'pending',
+    createdAt: text(raw.created_at, parser, 'created_at'),
+    kind,
+    subject: kind === 'pin' ? pin : kind === 'post' ? post : kind === 'message' ? message : null,
+    reported,
+    reporter: reporter ? { fullName: reporter.fullName, email: reporter.email } : null,
+    reportsAgainst: reported ? counts.get(reported.id) ?? 1 : null,
+  };
+}
+
+/**
+ * Reports a page at a time, newest first, held to one status (pending by default). Only what a row
+ * shows travels — a post's title, never its body. How many reports name each person on the page is
+ * counted for those people alone.
+ */
+export async function fetchConsoleReports({ page, status }: { page: number; status: ReportStatusFilter }): Promise<ConsolePage<ConsoleReport>> {
+  const [from, to] = range(page);
+  let query = supabase
+    .from('reports')
+    .select('id, reason, status, created_at, post_id, pin_id, short_id, message_id, reported_user:profiles_private!reports_reported_user_id_fkey(id, full_name, email, status), reporter:profiles_private!reports_reporter_id_fkey(id, full_name, email), post:posts(title), pin:geo_pins(title), message:messages(type, text)', { count: 'exact' })
+    .order('created_at', { ascending: false })
+    .range(from, to);
+  if (status !== 'all') query = query.eq('status', status);
+  const { data, count, error } = await query;
+  if (error) throw error;
+  const rows = data ?? [];
+  const ids = [...new Set(rows.flatMap((row) => (isWireRecord(row) && isWireRecord(row.reported_user) && typeof row.reported_user.id === 'string' ? [row.reported_user.id] : [])))];
+  const counts = new Map<string, number>();
+  if (ids.length > 0) {
+    const { data: named, error: countError } = await supabase.from('reports').select('reported_user_id').in('reported_user_id', ids);
+    if (countError) throw countError;
+    for (const row of named ?? []) {
+      if (typeof row.reported_user_id === 'string') counts.set(row.reported_user_id, (counts.get(row.reported_user_id) ?? 0) + 1);
+    }
+  }
+  return { rows: rows.map((row) => parseConsoleReport(row, counts)), total: count ?? 0 };
+}
+
 export async function fetchConsolePeople({ page, status, search }: ConsoleListQuery<PersonStatusFilter>): Promise<ConsolePage<ConsolePerson>> {
   const [from, to] = range(page);
   let query = supabase
