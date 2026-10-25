@@ -26,6 +26,8 @@ import { ContentPreferences } from '../components/settings/ContentPreferences';
 /** The institutional pages, reachable from Settings so a member never has to hunt for them. */
 const LEGAL_LINKS: ReadonlyArray<{ path: string; labelKey: string }> = [
   { path: "/about", labelKey: "aboutUs" },
+  { path: "/platform", labelKey: "landingPlatform" },
+  { path: "/investors", labelKey: "landingInvestors" },
   { path: "/terms", labelKey: "terms" },
   { path: "/privacy", labelKey: "privacy" },
   { path: "/cookies", labelKey: "cookiePolicy" },
