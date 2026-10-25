@@ -99,7 +99,11 @@ import path from 'node:path';
 // 2026-10-25: 655 — the staff console's "Geral" tab no longer downloads eight whole tables to count
 // them in the browser (AdminPage, −8); one aggregate, admin_dashboard_overview, does it in the
 // database (lib/adminDashboard.ts, +1).
-const BASELINE = 655;
+// 2026-10-25: 650 — the console's report, activation and business decisions go through
+// staff_resolve_report / staff_review_activation / staff_set_business_status (lib/staffActions.ts,
+// +3) instead of writing reports, activation_requests, profiles and business_profiles from the
+// browser (AdminPage, −8).
+const BASELINE = 650;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.

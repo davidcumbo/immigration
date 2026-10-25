@@ -5499,7 +5499,26 @@ const fr: Record<string, string> = {
   "consoleGroupModeration": "Modération",
   "consoleGroupPeople": "Personnes",
   "consoleGroupContent": "Contenu",
-  "consoleGroupPlatform": "Plateforme"
+  "consoleGroupPlatform": "Plateforme",
+  // The staff console's decisions and what each refusal means (the owner, 2026-10-25).
+  "staffErrNotAllowed": "Vous n'avez pas l'autorisation pour cette décision.",
+  "staffErrAlreadyDecided": "Quelqu'un a déjà décidé — la liste a été actualisée.",
+  "staffErrNotFound": "Cela n'existe plus — la liste a été actualisée.",
+  "staffErrInvalid": "Demande non valide.",
+  "staffErrFailed": "Impossible de terminer. Réessayez.",
+  "staffReportResolved": "Signalement résolu.",
+  "staffReportDismissed": "Signalement classé.",
+  "staffReportBanned": "Signalement résolu et compte banni.",
+  "staffActivationApproved": "Demande approuvée.",
+  "staffActivationRejected": "Demande refusée.",
+  "staffBusinessActivated": "Page d'entreprise réactivée.",
+  "staffBusinessDeleted": "Page d'entreprise supprimée.",
+  "staffDeactivated": "Désactivé.",
+  "staffUserBanned": "Compte banni.",
+  "staffUserActivated": "Compte activé.",
+  "staffUserDeleted": "Compte supprimé.",
+  "staffConfirmDeleteUser": "Supprimer ce compte ? C'est irréversible.",
+  "staffConfirmDeleteBusiness": "Supprimer cette page d'entreprise ? C'est irréversible."
 };
 
 export default fr;

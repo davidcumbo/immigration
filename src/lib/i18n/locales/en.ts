@@ -5499,7 +5499,26 @@ const en: Record<string, string> = {
   "consoleGroupModeration": "Moderation",
   "consoleGroupPeople": "People",
   "consoleGroupContent": "Content",
-  "consoleGroupPlatform": "Platform"
+  "consoleGroupPlatform": "Platform",
+  // The staff console's decisions and what each refusal means (the owner, 2026-10-25).
+  "staffErrNotAllowed": "You don't have permission for this decision.",
+  "staffErrAlreadyDecided": "Someone already decided this — the list was refreshed.",
+  "staffErrNotFound": "It no longer exists — the list was refreshed.",
+  "staffErrInvalid": "Invalid request.",
+  "staffErrFailed": "It could not be completed. Try again.",
+  "staffReportResolved": "Report resolved.",
+  "staffReportDismissed": "Report dismissed.",
+  "staffReportBanned": "Report resolved and account banned.",
+  "staffActivationApproved": "Request approved.",
+  "staffActivationRejected": "Request rejected.",
+  "staffBusinessActivated": "Business page reactivated.",
+  "staffBusinessDeleted": "Business page deleted.",
+  "staffDeactivated": "Deactivated.",
+  "staffUserBanned": "Account banned.",
+  "staffUserActivated": "Account activated.",
+  "staffUserDeleted": "Account deleted.",
+  "staffConfirmDeleteUser": "Delete this account? This cannot be undone.",
+  "staffConfirmDeleteBusiness": "Delete this business page? This cannot be undone."
 };
 
 export default en;

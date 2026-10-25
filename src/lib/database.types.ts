@@ -14515,6 +14515,18 @@ export type Database = {
         Args: { p_business_id: string }
         Returns: Json
       }
+      staff_resolve_report: {
+        Args: { p_action: string; p_report_id: string }
+        Returns: Json
+      }
+      staff_review_activation: {
+        Args: { p_action: string; p_request_id: string }
+        Returns: Json
+      }
+      staff_set_business_status: {
+        Args: { p_action: string; p_business_id: string; p_months?: number; p_reason?: string }
+        Returns: Json
+      }
       story_video_abort_upload: {
         Args: { p_reason?: string; p_upload_id: string }
         Returns: Json

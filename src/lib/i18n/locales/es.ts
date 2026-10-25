@@ -5499,7 +5499,26 @@ const es: Record<string, string> = {
   "consoleGroupModeration": "Moderación",
   "consoleGroupPeople": "Personas",
   "consoleGroupContent": "Contenido",
-  "consoleGroupPlatform": "Plataforma"
+  "consoleGroupPlatform": "Plataforma",
+  // The staff console's decisions and what each refusal means (the owner, 2026-10-25).
+  "staffErrNotAllowed": "No tienes permiso para esta decisión.",
+  "staffErrAlreadyDecided": "Alguien ya lo decidió: la lista se actualizó.",
+  "staffErrNotFound": "Ya no existe: la lista se actualizó.",
+  "staffErrInvalid": "Solicitud no válida.",
+  "staffErrFailed": "No se pudo completar. Inténtalo de nuevo.",
+  "staffReportResolved": "Denuncia resuelta.",
+  "staffReportDismissed": "Denuncia archivada.",
+  "staffReportBanned": "Denuncia resuelta y cuenta bloqueada.",
+  "staffActivationApproved": "Solicitud aprobada.",
+  "staffActivationRejected": "Solicitud rechazada.",
+  "staffBusinessActivated": "Página de negocio reactivada.",
+  "staffBusinessDeleted": "Página de negocio eliminada.",
+  "staffDeactivated": "Desactivado.",
+  "staffUserBanned": "Cuenta bloqueada.",
+  "staffUserActivated": "Cuenta activada.",
+  "staffUserDeleted": "Cuenta eliminada.",
+  "staffConfirmDeleteUser": "¿Eliminar esta cuenta? No se puede deshacer.",
+  "staffConfirmDeleteBusiness": "¿Eliminar esta página de negocio? No se puede deshacer."
 };
 
 export default es;

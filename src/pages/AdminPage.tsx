@@ -27,6 +27,7 @@ import { useAuth } from '../lib/AuthContext';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { fetchAdminDashboardOverview } from '../lib/adminDashboard';
+import { STAFF_REFUSAL_KEYS, resolveReport, reviewActivation, setBusinessStatus, type StaffActionRefusal } from '../lib/staffActions';
 import { queryKeys } from '../lib/queryKeys';
 import { Stories } from '../components/Stories';
 import { supabase } from '../lib/supabase';
@@ -1339,37 +1340,31 @@ export function AdminPage() {
   };
 
 
-  const handleReportAction = async (reportId: string, action: 'resolve' | 'dismiss' | 'ban', reportedUserId?: string) => {
+  // Decisions go through the staff_* server functions: they check who may decide, refuse a decision
+  // someone else already took, and log it. A refusal says why; "already decided" reloads the list.
+  const sayRefusal = (refusal: StaffActionRefusal) => {
+    addToast(t(STAFF_REFUSAL_KEYS[refusal]), 'error');
+    if (refusal === 'already_decided' || refusal === 'not_found') fetchData();
+  };
+
+  const handleReportAction = async (reportId: string, action: 'resolve' | 'dismiss' | 'ban') => {
+    setActionLoading(true);
     try {
-      setActionLoading(true);
-      
-      if (action === 'ban' && reportedUserId) {
-        const { error: banError } = await supabase
-          .from('profiles')
-          .update({ status: 'banned', is_banned: true })
-          .eq('id', reportedUserId);
-        if (banError) throw banError;
+      const result = await resolveReport(reportId, action);
+      if ('refusal' in result) {
+        sayRefusal(result.refusal);
+        return;
       }
-
-      const { error } = await supabase
-        .from('reports')
-        .update({ status: action === 'dismiss' ? 'dismissed' : 'resolved' })
-        .eq('id', reportId);
-
-      if (error) throw error;
-
-      setReports(prev => prev.map(r => r.id === reportId ? { ...r, status: action === 'dismiss' ? 'dismissed' : 'resolved' } : r));
-      addToast(`Denúncia ${action === 'ban' ? 'resolvida com banimento' : action === 'dismiss' ? 'rejeitada' : 'resolvida'} com sucesso!`, 'success');
-    } catch (err) {
-      console.error('Error handling report action:', err);
-      addToast(t('toastErrProcessReport'), 'error');
+      const status = action === 'dismiss' ? 'dismissed' : 'resolved';
+      setReports((prev) => prev.map((r) => (r.id === reportId ? { ...r, status } : r)));
+      addToast(t(action === 'ban' ? 'staffReportBanned' : action === 'dismiss' ? 'staffReportDismissed' : 'staffReportResolved'), 'success');
     } finally {
       setActionLoading(false);
     }
   };
 
   const handleUserAction = async (userId: string, action: 'delete' | 'ban' | 'activate' | 'deactivate') => {
-    if (action === 'delete' && !confirm('Are you sure you want to delete this user?')) return;
+    if (action === 'delete' && !confirm(t('staffConfirmDeleteUser'))) return;
 
     if (action === 'deactivate') {
       setDeactivationType('user');
@@ -1387,10 +1382,10 @@ export function AdminPage() {
       // activate/delete actually work, not just what lets workers do it.
       await workerManageUser(userId, action);
       fetchData();
-      addToast(`User ${action}ed successfully!`, 'success');
+      addToast(t(action === 'delete' ? 'staffUserDeleted' : action === 'ban' ? 'staffUserBanned' : 'staffUserActivated'), 'success');
     } catch (err) {
       console.error(`Error performing ${action} on user:`, err);
-      addToast(`Error performing ${action}.`, 'error');
+      addToast(t('staffErrFailed'), 'error');
     } finally {
       setActionLoading(false);
     }
@@ -1404,30 +1399,23 @@ export function AdminPage() {
   };
 
   const handleBusinessAction = async (businessId: string, action: 'delete' | 'activate' | 'deactivate', ownerId?: string) => {
-    if (action === 'delete' && !confirm('Are you sure you want to delete this business?')) return;
-
+    if (action === 'deactivate') {
+      setDeactivationType('business');
+      setTargetId(businessId);
+      setTargetOwnerId(ownerId || null);
+      setShowDeactivateModal(true);
+      return;
+    }
+    if (action === 'delete' && !confirm(t('staffConfirmDeleteBusiness'))) return;
+    setActionLoading(true);
     try {
-      setActionLoading(true);
-      if (action === 'delete') {
-        const { error } = await supabase.from('business_profiles').delete().eq('id', businessId);
-        if (error) throw error;
-      } else if (action === 'activate') {
-        const { error } = await supabase.from('business_profiles').update({ status: 'active', deactivated_until: null }).eq('id', businessId);
-        if (error) throw error;
-      } else if (action === 'deactivate') {
-        setDeactivationType('business');
-        setTargetId(businessId);
-        setTargetOwnerId(ownerId || null);
-        setShowDeactivateModal(true);
-        setActionLoading(false);
+      const result = await setBusinessStatus(businessId, action);
+      if ('refusal' in result) {
+        sayRefusal(result.refusal);
         return;
       }
-      
       fetchData();
-      addToast(`Business ${action}d successfully!`, 'success');
-    } catch (err) {
-      console.error(`Error performing ${action} on business:`, err);
-      addToast(`Error performing ${action}.`, 'error');
+      addToast(t(action === 'delete' ? 'staffBusinessDeleted' : 'staffBusinessActivated'), 'success');
     } finally {
       setActionLoading(false);
     }
@@ -1441,52 +1429,35 @@ export function AdminPage() {
       if (deactivationType === 'user') {
         await workerManageUser(targetId, 'deactivate', adminMessage, deactivationMonths);
       } else {
-        const until = new Date();
-        until.setMonth(until.getMonth() + deactivationMonths);
-        const { error } = await supabase.from('business_profiles').update({
-          status: 'deactivated', 
-          deactivated_until: until.toISOString(),
-          deactivation_reason: adminMessage
-        }).eq('id', targetId);
-        if (error) throw error;
+        const result = await setBusinessStatus(targetId, 'deactivate', adminMessage, deactivationMonths);
+        if ('refusal' in result) {
+          sayRefusal(result.refusal);
+          return;
+        }
       }
-      
+
       setShowDeactivateModal(false);
       setAdminMessage('');
       fetchData();
-      addToast('Deactivated successfully!', 'success');
+      addToast(t('staffDeactivated'), 'success');
     } catch (err) {
       console.error('Error deactivating:', err);
-      addToast('Error deactivating.', 'error');
+      addToast(t('staffErrFailed'), 'error');
     } finally {
       setActionLoading(false);
     }
   };
 
-  const handleActivationRequest = async (requestId: string, userId: string, businessId: string | null, action: 'approve' | 'reject') => {
+  const handleActivationRequest = async (requestId: string, action: 'approve' | 'reject') => {
+    setActionLoading(true);
     try {
-      setActionLoading(true);
-      
-      // Update request status
-      const { error: reqError } = await supabase
-        .from('activation_requests')
-        .update({ status: action === 'approve' ? 'active' : 'rejected' })
-        .eq('id', requestId);
-      if (reqError) throw reqError;
-
-      if (action === 'approve') {
-        if (businessId) {
-          await supabase.from('business_profiles').update({ status: 'active', deactivated_until: null }).eq('id', businessId);
-        } else {
-          await supabase.from('profiles').update({ status: 'active', deactivated_until: null }).eq('id', userId);
-        }
+      const result = await reviewActivation(requestId, action);
+      if ('refusal' in result) {
+        sayRefusal(result.refusal);
+        return;
       }
-
       fetchData();
-      addToast(`Request ${action}d successfully!`, 'success');
-    } catch (err) {
-      console.error('Error handling activation request:', err);
-      addToast('Error handling request.', 'error');
+      addToast(t(action === 'approve' ? 'staffActivationApproved' : 'staffActivationRejected'), 'success');
     } finally {
       setActionLoading(false);
     }
@@ -1904,8 +1875,8 @@ export function AdminPage() {
                         <td className="px-8 py-6 text-right">
                           <div className="flex items-center justify-end gap-2">
                             <button onClick={() => { setSelectedUser(req.user); setAdminMessage(''); setActiveTab('messages'); }} className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all" title={t('sendMessage')}><MessageSquare size={16} /></button>
-                            <button onClick={() => handleActivationRequest(req.id, req.user_id, req.business_id, 'approve')} className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all"><CheckCircle2 size={16} className="fill-accent text-white" /></button>
-                            <button onClick={() => handleActivationRequest(req.id, req.user_id, req.business_id, 'reject')} className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all"><XCircle size={16} /></button>
+                            <button onClick={() => handleActivationRequest(req.id, 'approve')} className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all"><CheckCircle2 size={16} className="fill-accent text-white" /></button>
+                            <button onClick={() => handleActivationRequest(req.id, 'reject')} className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all"><XCircle size={16} /></button>
                           </div>
                         </td>
                       </tr>
@@ -4300,7 +4271,7 @@ export function AdminPage() {
                                     <CheckCircle2 size={16} />
                                   </button>
                                   <button 
-                                    onClick={() => handleReportAction(report.id, 'ban', report.reported_user_id)}
+                                    onClick={() => handleReportAction(report.id, 'ban')}
                                     className="p-2 bg-surface hover:bg-accent/10 text-accent border border-border rounded-sm transition-all active:scale-90"
                                     title={t('banUser')}
                                   >
