@@ -25,6 +25,16 @@ export function containsWebAddress(text: string): boolean {
   return /(https?:\/\/|www\.)/i.test(text);
 }
 
+/**
+ * A search term safe to put inside a PostgREST filter (`.or('name.ilike.%term%,…')`). That filter is a
+ * small language where commas, parentheses, double quotes and backslashes are structure: a term that
+ * kept them could add a clause of its own. They become spaces; control characters go, the rest is
+ * normalised and cut to `maxLength`.
+ */
+export function postgrestSearchTerm(value: unknown, maxLength = 80): string {
+  return normalizeUserText(value, maxLength).replace(/[,()"\\]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
 export function normalizeUserText(value: unknown, maxLength: number = TEXT_LIMITS.message): string {
   if (typeof value !== 'string' || maxLength <= 0) return '';
   let normalized = value.replace(DISALLOWED_TEXT_CONTROLS, '');

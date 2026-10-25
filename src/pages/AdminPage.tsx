@@ -19,6 +19,10 @@ import { AdminLeadershipTab } from '../components/AdminLeadershipTab';
 import { AdminFinancialDashboard } from '../components/AdminFinancialDashboard';
 import { WorkerHomeTab } from '../components/WorkerHomeTab';
 import { AdminOverview } from '../components/AdminOverview';
+import { PeopleList } from '../components/console/PeopleList';
+import { BusinessList } from '../components/console/BusinessList';
+import { DashCard } from '../dashboard/DashKit';
+import { fillCopy } from '../lib/bookingTime';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
@@ -357,12 +361,6 @@ export function AdminPage() {
   };
   const [approvalSection, setApprovalSection] = useState<'posts' | 'business' | 'services' | 'menus' | 'accommodations'>('posts');
   const [approvalPendingCounts, setApprovalPendingCounts] = useState<Record<string, number>>(() => cachedAdminPage?.approvalPendingCounts || {});
-  const [users, setUsers] = useState<any[]>(() => cachedAdminPage?.users || []);
-  const [userSearch, setUserSearch] = useState('');
-  const [userStatusFilter, setUserStatusFilter] = useState<'all' | 'active' | 'deactivated' | 'banned'>('all');
-  const [businesses, setBusinesses] = useState<any[]>(() => cachedAdminPage?.businesses || []);
-  const [oldUsers, setOldUsers] = useState<any[]>(() => cachedAdminPage?.oldUsers || []);
-  const [oldBusinesses, setOldBusinesses] = useState<any[]>(() => cachedAdminPage?.oldBusinesses || []);
   const [activationRequests, setActivationRequests] = useState<any[]>(() => cachedAdminPage?.activationRequests || []);
   const [chatUsers, setChatUsers] = useState<any[]>(() => cachedAdminPage?.chatUsers || []);
   const [scholarships, setScholarships] = useState<any[]>(() => cachedAdminPage?.scholarships || []);
@@ -412,20 +410,6 @@ export function AdminPage() {
     return { reportCountsByUser: counts, maxReportCount: max };
   }, [reports]);
 
-  // Client-side filter for the Users tab — the full roster is already loaded
-  // (small user base), so a round trip per keystroke would be wasted work.
-  const filteredUsers = useMemo(() => {
-    const q = userSearch.trim().toLowerCase();
-    return users.filter((u) => {
-      if (userStatusFilter !== 'all' && u.status !== userStatusFilter) return false;
-      if (!q) return true;
-      return (
-        u.full_name?.toLowerCase().includes(q) ||
-        u.email?.toLowerCase().includes(q) ||
-        u.username?.toLowerCase().includes(q)
-      );
-    });
-  }, [users, userSearch, userStatusFilter]);
   const [selectedInstruction, setSelectedInstruction] = useState<any>(null);
   const [showInstructionModal, setShowInstructionModal] = useState(false);
   const [aiInstructionForm, setAiInstructionForm] = useState({
@@ -496,8 +480,6 @@ export function AdminPage() {
 
   // Same sub-tab treatment for Desativados (users vs. businesses) and Geral
   // (charts grouped by concern instead of one long scroll).
-  type DeactivatedSection = 'users' | 'businesses';
-  const [deactivatedSection, setDeactivatedSection] = useState<DeactivatedSection>('users');
 
   // --- AI plans (Claude-Code-style session/week allowances) + manual subscriptions ---
   const [aiPlans, setAiPlans] = useState<AiPlan[]>(() => cachedAdminPage?.aiPlans || []);
@@ -990,10 +972,6 @@ export function AdminPage() {
       if (warm) {
         loadedTabRef.current = activeTab;
         setApprovalPendingCounts(warm.approvalPendingCounts || {});
-        setUsers(warm.users || []);
-        setBusinesses(warm.businesses || []);
-        setOldUsers(warm.oldUsers || []);
-        setOldBusinesses(warm.oldBusinesses || []);
         setActivationRequests(warm.activationRequests || []);
         setChatUsers(warm.chatUsers || []);
         setScholarships(warm.scholarships || []);
@@ -1024,7 +1002,7 @@ export function AdminPage() {
     // until its own results land.
     if (loadedTabRef.current !== activeTab) return;
     queryClient.setQueryData(adminPageKey, {
-      approvalPendingCounts, users, businesses, oldUsers, oldBusinesses, activationRequests, chatUsers,
+      approvalPendingCounts, activationRequests, chatUsers,
       scholarships, reports, aiInstructions, instructionUsage,
       creditWallets, creditPackages, creditCosts,
       creditPurchaseRequests, aiPlans, aiPendingRequests, aiActiveSubscriptions,
@@ -1032,8 +1010,7 @@ export function AdminPage() {
     });
   }, [
     loading, access, activeTab, adminPageKey, queryClient,
-    approvalPendingCounts, users, businesses, oldUsers,
-    oldBusinesses, activationRequests, chatUsers, scholarships,
+    approvalPendingCounts, activationRequests, chatUsers, scholarships,
     reports, aiInstructions, instructionUsage, creditWallets,
     creditPackages, creditCosts, creditPurchaseRequests, aiPlans,
     aiPendingRequests, aiActiveSubscriptions, blogPosts, badReviewPages,
@@ -1135,25 +1112,7 @@ export function AdminPage() {
   const fetchData = async () => {
     try {
       setLoading(!queryClient.getQueryData(adminPageKey));
-      if (activeTab === 'users') {
-        // profiles_private, not profiles: the users tab shows email and the
-        // moderation fields, which the base table no longer grants to sessions.
-        const { data, error } = await supabase
-          .from('profiles_private')
-          .select('*')
-          .order('created_at', { ascending: false });
-        if (error) throw error;
-        setUsers(data || []);
-        setUsersVersion((v) => v + 1);
-      } else if (activeTab === 'businesses') {
-        const { data, error } = await supabase
-          .from('business_profiles')
-          .select('*, owner:profiles_private!business_profiles_owner_id_fkey(id, full_name, email)')
-          .order('created_at', { ascending: false });
-        if (error) throw error;
-        setBusinesses(data || []);
-        setBusinessesVersion((v) => v + 1);
-      } else if (activeTab === 'activations') {
+      if (activeTab === 'activations') {
         const { data, error } = await supabase
           .from('activation_requests')
           .select('*, user:profiles_private!activation_requests_profiles_user_id_fkey(id, full_name, email), business:business_profiles!activation_requests_business_id_fkey(business_name)')
@@ -1161,28 +1120,6 @@ export function AdminPage() {
           .order('created_at', { ascending: false });
         if (error) throw error;
         setActivationRequests(data || []);
-      } else if (activeTab === 'deactivated') {
-        const fourMonthsAgo = new Date();
-        fourMonthsAgo.setMonth(fourMonthsAgo.getMonth() - 4);
-        const dateStr = fourMonthsAgo.toISOString();
-
-        // Fetch users: either deactivated OR active for > 4 months
-        const { data: userData, error: userError } = await supabase
-          .from('profiles_private')
-          .select('*')
-          .or(`status.eq.deactivated,and(status.eq.active,created_at.lt.${dateStr})`);
-        
-        if (userError) throw userError;
-        setOldUsers(userData || []);
-
-        // Fetch businesses: either deactivated OR active for > 4 months
-        const { data: bizData, error: bizError } = await supabase
-          .from('business_profiles')
-          .select('*, owner:profiles_private!business_profiles_owner_id_fkey(id, full_name, email)')
-          .or(`status.eq.deactivated,and(status.eq.active,created_at.lt.${dateStr})`);
-
-        if (bizError) throw bizError;
-        setOldBusinesses(bizData || []);
       } else if (activeTab === 'messages') {
         // Fetch all unique users who have messages with admin
         const { data: { user: adminUser } } = await supabase.auth.getUser();
@@ -1344,7 +1281,18 @@ export function AdminPage() {
   // someone else already took, and log it. A refusal says why; "already decided" reloads the list.
   const sayRefusal = (refusal: StaffActionRefusal) => {
     addToast(t(STAFF_REFUSAL_KEYS[refusal]), 'error');
-    if (refusal === 'already_decided' || refusal === 'not_found') fetchData();
+    if (refusal === 'already_decided' || refusal === 'not_found') refreshAfterDecision();
+  };
+
+  // After a decision: the paged lists of people and pages, the open detail and the menu's counts
+  // read again, and so does the tab that still loads through fetchData (activations, reports…).
+  const refreshAfterDecision = () => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.admin.peopleLists(session?.user.id) });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.admin.businessLists(session?.user.id) });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.admin.overview(session?.user.id) });
+    setUsersVersion((v) => v + 1);
+    setBusinessesVersion((v) => v + 1);
+    fetchData();
   };
 
   const handleReportAction = async (reportId: string, action: 'resolve' | 'dismiss' | 'ban') => {
@@ -1381,7 +1329,7 @@ export function AdminPage() {
       // at all (only self-update), so this is also what makes admin ban/
       // activate/delete actually work, not just what lets workers do it.
       await workerManageUser(userId, action);
-      fetchData();
+      refreshAfterDecision();
       addToast(t(action === 'delete' ? 'staffUserDeleted' : action === 'ban' ? 'staffUserBanned' : 'staffUserActivated'), 'success');
     } catch (err) {
       console.error(`Error performing ${action} on user:`, err);
@@ -1414,7 +1362,7 @@ export function AdminPage() {
         sayRefusal(result.refusal);
         return;
       }
-      fetchData();
+      refreshAfterDecision();
       addToast(t(action === 'delete' ? 'staffBusinessDeleted' : 'staffBusinessActivated'), 'success');
     } finally {
       setActionLoading(false);
@@ -1438,7 +1386,7 @@ export function AdminPage() {
 
       setShowDeactivateModal(false);
       setAdminMessage('');
-      fetchData();
+      refreshAfterDecision();
       addToast(t('staffDeactivated'), 'success');
     } catch (err) {
       console.error('Error deactivating:', err);
@@ -1456,7 +1404,7 @@ export function AdminPage() {
         sayRefusal(result.refusal);
         return;
       }
-      fetchData();
+      refreshAfterDecision();
       addToast(t(action === 'approve' ? 'staffActivationApproved' : 'staffActivationRejected'), 'success');
     } finally {
       setActionLoading(false);
@@ -1548,10 +1496,9 @@ export function AdminPage() {
     }
   };
 
-  const isOldBusiness = (createdAt: string) => {
-    const fourMonthsAgo = new Date();
-    fourMonthsAgo.setMonth(fourMonthsAgo.getMonth() - 4);
-    return new Date(createdAt) < fourMonthsAgo;
+  const openConversation = (person: { id: string; full_name: string | null; email?: string | null; avatar_url?: string | null }) => {
+    setSelectedUser(person);
+    setAdminMessage('');
   };
 
   const panelTitle = access === 'worker' ? (t('workerPanelTitle') || 'Painel de Funcionário') : (t('adminDashboard') || 'Painel Admin');
@@ -1686,86 +1633,14 @@ export function AdminPage() {
           )}
 
           {activeTab === 'users' && !detailUserId && (
-            <div className="bg-background border border-border rounded-sm overflow-hidden">
-              <div className="p-8 border-b border-border flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
-                <h3 className="text-sm font-semibold text-foreground shrink-0">{t('userManagement')}</h3>
-                <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-                  <div className="relative flex-1 sm:w-64">
-                    <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                    <input
-                      type="text"
-                      value={userSearch}
-                      onChange={(e) => setUserSearch(e.target.value)}
-                      placeholder={t('searchByNameOrEmail') || 'Pesquisar por nome ou email'}
-                      className="w-full pl-9 pr-3 py-2.5 bg-surface-2 border border-border rounded-sm text-xs text-foreground outline-none focus:border-accent transition-colors"
-                    />
-                  </div>
-                  <select
-                    value={userStatusFilter}
-                    onChange={(e) => setUserStatusFilter(e.target.value as typeof userStatusFilter)}
-                    className="bg-surface-2 border border-border rounded-sm px-3 py-2.5 text-xs text-foreground outline-none focus:border-accent transition-colors"
-                  >
-                    <option value="all">{t('allUsersFilter') || 'Todos'}</option>
-                    <option value="active">{t('active')}</option>
-                    <option value="deactivated">{t('deactivated')}</option>
-                    <option value="banned">{t('banned')}</option>
-                  </select>
-                </div>
-              </div>
-              {(userSearch || userStatusFilter !== 'all') && (
-                <div className="px-8 py-3 border-b border-border bg-surface/40 text-xs font-semibold text-muted-foreground">
-                  {filteredUsers.length} {t('resultsFound') || 'resultado(s)'}
-                </div>
-              )}
-              <div className="overflow-x-auto">
-                <table className="w-full text-left">
-                  <thead>
-                    <tr className="bg-surface/60 text-xs font-semibold text-muted-foreground border-b border-border">
-                      <th className="px-8 py-4">{t('name')}</th>
-                      <th className="px-8 py-4">{t('email')}</th>
-                      <th className="px-8 py-4">{t('status')}</th>
-                      <th className="px-8 py-4 text-right">{t('actions')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {filteredUsers.length === 0 && (
-                      <tr><td colSpan={4} className="px-8 py-12 text-center text-xs text-muted-foreground">{t('noResultsFound') || 'Nenhum utilizador encontrado.'}</td></tr>
-                    )}
-                    {filteredUsers.map((user) => (
-                      <tr
-                        key={user.id}
-                        onClick={() => setDetailUserId(user.id)}
-                        className="hover:bg-white/[0.01] transition-colors group cursor-pointer"
-                      >
-                        <td className="px-8 py-6 font-bold text-foreground group-hover:text-accent transition-colors text-sm">{user.full_name}</td>
-                        <td className="px-8 py-6 text-xs text-foreground/80">{user.email}</td>
-                        <td className="px-8 py-6">
-                              <span className={cn(
-                                "px-3 py-1 rounded-sm text-xs font-semibold border",
-                                user.status === 'active' ? "bg-accent/10 text-accent border-accent/20" : 
-                                user.status === 'deactivated' ? "bg-muted-foreground/10 text-muted-foreground border-muted-foreground/20" : "bg-accent/10 text-accent border-accent/20"
-                              )}>
-                                {t(user.status)}
-                              </span>
-                        </td>
-                        <td className="px-8 py-6 text-right">
-                          <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
-                            <button onClick={() => setDetailUserId(user.id)} className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all" title={t('viewUserDetails')}><Eye size={16} /></button>
-                            <button onClick={() => { setSelectedUser(user); setAdminMessage(''); }} className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all" title={t('sendMessage')}><MessageSquare size={16} /></button>
-                            {user.status === 'active' ? (
-                              <button onClick={() => handleUserAction(user.id, 'deactivate')} className="p-2 hover:bg-muted-foreground/10 text-muted-foreground border border-transparent hover:border-muted-foreground/20 rounded-sm active:scale-95 transition-all" title={t('deactivate')}><XCircle size={16} /></button>
-                            ) : (
-                              <button onClick={() => handleUserAction(user.id, 'activate')} className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all" title={t('activate')}><CheckCircle2 size={16} /></button>
-                            )}
-                            <button onClick={() => handleUserAction(user.id, 'ban')} className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all" title={t('ban')}><AlertCircle size={16} /></button>
-                            <button onClick={() => handleUserAction(user.id, 'delete')} className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all" title={t('delete')}><Plus className="rotate-45" size={16} /></button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            <div className="dash-grid">
+              <PeopleList
+                title={t('userManagement')}
+                canDelete={access === 'admin'}
+                onOpen={(person) => setDetailUserId(person.id)}
+                onMessage={(person) => openConversation({ id: person.id, full_name: person.fullName, email: person.email, avatar_url: person.avatarUrl })}
+                onAction={(person, action) => handleUserAction(person.id, action)}
+              />
             </div>
           )}
 
@@ -1789,235 +1664,67 @@ export function AdminPage() {
           )}
 
           {activeTab === 'businesses' && !detailBusinessId && (
-            <div className="bg-background border border-border rounded-sm overflow-hidden">
-              <div className="p-8 border-b border-border">
-                <h3 className="text-sm font-semibold text-foreground">{t('businessManagement')}</h3>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left">
-                  <thead>
-                    <tr className="bg-surface/60 text-xs font-semibold text-muted-foreground border-b border-border">
-                      <th className="px-8 py-4">{t('businessName')}</th>
-                      <th className="px-8 py-4">{t('owner')}</th>
-                      <th className="px-8 py-4">{t('status')}</th>
-                      <th className="px-8 py-4">{t('age')}</th>
-                      <th className="px-8 py-4 text-right">{t('actions')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {businesses.map((biz) => {
-                      const isOld = isOldBusiness(biz.created_at);
-                      return (
-                        <tr
-                          key={biz.id}
-                          onClick={() => setDetailBusinessId(biz.id)}
-                          className={cn("hover:bg-white/[0.01] transition-colors group cursor-pointer", isOld && "bg-accent/[0.02]")}
-                        >
-                          <td className="px-8 py-6 font-bold text-foreground group-hover:text-accent transition-colors text-sm">
-                            {biz.business_name}
-                            {isOld && <span className="ml-2 text-xs bg-accent text-accent-foreground px-2 py-0.5 rounded-sm font-semibold">{t('activeMoreThan4Months')}</span>}
-                          </td>
-                          <td className="px-8 py-6 text-xs text-foreground/90 font-medium">{biz.owner?.full_name}</td>
-                          <td className="px-8 py-6">
-                            <span className={cn(
-                              "px-3 py-1 rounded-sm text-xs font-semibold border",
-                              biz.status === 'active' ? "bg-accent/10 text-accent border-accent/20" : 
-                              biz.status === 'deactivated' ? "bg-muted-foreground/10 text-muted-foreground border-muted-foreground/20" : "bg-accent/10 text-accent border-accent/20"
-                            )}>
-                              {t(biz.status)}
-                            </span>
-                          </td>
-                          <td className="px-8 py-6 text-xs text-muted-foreground font-medium">{new Date(biz.created_at).toLocaleDateString()}</td>
-                          <td className="px-8 py-6 text-right">
-                            <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
-                              <button onClick={() => setDetailBusinessId(biz.id)} className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all" title={t('viewBusinessDetails')}><Eye size={16} /></button>
-                              <button onClick={() => { setSelectedUser(biz.owner); setAdminMessage(''); }} className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all" title={t('contactAdmin')}><MessageSquare size={16} /></button>
-                              {biz.status === 'active' ? (
-                                <button onClick={() => handleBusinessAction(biz.id, 'deactivate', biz.owner?.id)} className="p-2 hover:bg-muted-foreground/10 text-muted-foreground border border-transparent hover:border-muted-foreground/20 rounded-sm active:scale-95 transition-all" title={t('deactivate')}><XCircle size={16} /></button>
-                              ) : (
-                                <button onClick={() => handleBusinessAction(biz.id, 'activate', biz.owner?.id)} className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all" title={t('activate')}><CheckCircle2 size={16} /></button>
-                              )}
-                              <button onClick={() => handleBusinessAction(biz.id, 'delete', biz.owner?.id)} className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all" title={t('delete')}><Plus className="rotate-45" size={16} /></button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+            <div className="dash-grid">
+              <BusinessList
+                title={t('businessManagement')}
+                isAdmin={access === 'admin'}
+                onOpen={(business) => setDetailBusinessId(business.id)}
+                onMessage={(business) => business.owner && openConversation({ id: business.owner.id, full_name: business.owner.fullName, email: business.owner.email })}
+                onAction={(business, action) => handleBusinessAction(business.id, action, business.owner?.id)}
+              />
             </div>
           )}
 
           {activeTab === 'leadership' && <AdminLeadershipTab />}
 
           {activeTab === 'activations' && (
-            <div className="bg-background border border-border rounded-sm overflow-hidden">
-              <div className="p-8 border-b border-border">
-                <h3 className="text-sm font-semibold text-foreground">{t('activationRequests')}</h3>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left">
-                  <thead>
-                    <tr className="bg-surface/60 text-xs font-semibold text-muted-foreground border-b border-border">
-                      <th className="px-8 py-4">{t('user')}</th>
-                      <th className="px-8 py-4">{t('target')}</th>
-                      <th className="px-8 py-4">{t('reason')}</th>
-                      <th className="px-8 py-4 text-right">{t('actions')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {activationRequests.map((req) => (
-                      <tr key={req.id} className="hover:bg-white/[0.01] transition-colors group">
-                        <td className="px-8 py-6 font-bold text-foreground group-hover:text-accent transition-colors text-sm">{req.user?.full_name}</td>
-                        <td className="px-8 py-6 text-xs text-foreground/90 font-medium">{req.business?.business_name || t('account')}</td>
-                        <td className="px-8 py-6 text-xs text-muted-foreground leading-relaxed">{req.reason}</td>
-                        <td className="px-8 py-6 text-right">
-                          <div className="flex items-center justify-end gap-2">
-                            <button onClick={() => { setSelectedUser(req.user); setAdminMessage(''); setActiveTab('messages'); }} className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all" title={t('sendMessage')}><MessageSquare size={16} /></button>
-                            <button onClick={() => handleActivationRequest(req.id, 'approve')} className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all"><CheckCircle2 size={16} className="fill-accent text-white" /></button>
-                            <button onClick={() => handleActivationRequest(req.id, 'reject')} className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all"><XCircle size={16} /></button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            <div className="dash-grid">
+              <DashCard span={12} title={t('activationRequests')}>
+                {activationRequests.length === 0 ? <p className="dash-empty">{t('dashNothingPending')}</p> : (
+                  <ul className="dash-rows">
+                    {activationRequests.map((req) => {
+                      const name = req.user?.full_name || req.full_name || '—';
+                      return (
+                        <li key={req.id} className="dash-row">
+                          <span className="dash-row-main">
+                            <span className="dash-row-title">{name}</span>
+                            <span className="dash-row-desc">{req.business?.business_name || t('account')}{req.reason ? ` · ${req.reason}` : ''}</span>
+                          </span>
+                          <span className="dash-row-actions">
+                            <button type="button" className="dash-icon-btn" aria-label={fillCopy(t('consoleActionOn'), { action: t('sendMessage'), name })} title={t('sendMessage')}
+                              onClick={() => req.user && openConversation(req.user)}>
+                              <MessageSquare size={15} aria-hidden="true" />
+                            </button>
+                            <button type="button" className="dash-btn dash-btn--ink" disabled={actionLoading} onClick={() => handleActivationRequest(req.id, 'approve')}>{t('approve')}</button>
+                            <button type="button" className="dash-btn" disabled={actionLoading} onClick={() => handleActivationRequest(req.id, 'reject')}>{t('reject')}</button>
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </DashCard>
             </div>
           )}
 
           {activeTab === 'deactivated' && (
-            <div className="space-y-6">
-              <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide border-b border-border">
-                {([
-                  { id: 'users', label: t('users') || 'Utilizadores', icon: User, count: oldUsers.length },
-                  { id: 'businesses', label: t('businesses') || 'Negócios', icon: Building2, count: oldBusinesses.length },
-                ] as { id: DeactivatedSection; label: string; icon: typeof User; count: number }[]).map((section) => {
-                  const isActive = deactivatedSection === section.id;
-                  return (
-                    <button
-                      key={section.id}
-                      onClick={() => setDeactivatedSection(section.id)}
-                      className={cn(
-                        "shrink-0 flex items-center gap-2 px-4 py-3 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap",
-                        isActive ? "border-accent text-accent" : "border-transparent text-muted-foreground hover:text-foreground"
-                      )}
-                    >
-                      <section.icon size={14} />
-                      {section.label}
-                      {!!section.count && (
-                        <span className={cn(
-                          "px-1.5 py-0.5 rounded-sm text-xs font-bold leading-none",
-                          isActive ? "bg-accent text-accent-foreground" : "bg-surface-2 text-muted-foreground"
-                        )}>
-                          {section.count}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {deactivatedSection === 'users' && (
-              <div className="bg-background border border-border rounded-sm overflow-hidden">
-                <div className="p-8 border-b border-border">
-                  <h3 className="text-sm font-semibold text-foreground">{t('deactivated')} - {t('users')}</h3>
-                  <p className="text-xs font-semibold text-muted-foreground mt-2 opacity-70">{t('activeMoreThan4Months')}</p>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left">
-                    <thead>
-                      <tr className="bg-surface/60 text-xs font-semibold text-muted-foreground border-b border-border">
-                        <th className="px-8 py-4">{t('name')}</th>
-                        <th className="px-8 py-4">{t('email')}</th>
-                        <th className="px-8 py-4">{t('status')}</th>
-                        <th className="px-8 py-4">{t('submitted')}</th>
-                        <th className="px-8 py-4 text-right">{t('actions')}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {oldUsers.length === 0 ? (
-                        <tr><td colSpan={5} className="px-8 py-12 text-center text-muted-foreground bg-surface/30 text-xs">{t('noOldAccounts')}</td></tr>
-                      ) : (
-                        oldUsers.map((user) => (
-                          <tr key={user.id} className="hover:bg-white/[0.01] transition-colors group">
-                            <td className="px-8 py-6 font-bold text-foreground group-hover:text-accent transition-colors text-sm">{user.full_name}</td>
-                            <td className="px-8 py-6 text-xs text-foreground/80 font-medium">{user.email}</td>
-                            <td className="px-8 py-6">
-                              <span className={cn(
-                                "px-3 py-1 rounded-sm text-xs font-semibold border",
-                                user.status === 'active' ? "bg-accent/10 text-accent border-accent/20" : "bg-muted-foreground/10 text-muted-foreground border-muted-foreground/20"
-                              )}>
-                                {t(user.status)}
-                              </span>
-                            </td>
-                            <td className="px-8 py-6 text-xs text-muted-foreground font-medium">{new Date(user.created_at).toLocaleDateString()}</td>
-                            <td className="px-8 py-6 text-right">
-                              {user.status === 'active' ? (
-                                <button onClick={() => handleUserAction(user.id, 'deactivate')} className="p-2 hover:bg-muted-foreground/10 text-muted-foreground border border-transparent hover:border-muted-foreground/20 rounded-sm active:scale-95 transition-all" title={t('deactivate')}><XCircle size={16} /></button>
-                              ) : (
-                                <button onClick={() => handleUserAction(user.id, 'activate')} className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all" title={t('activate')}><CheckCircle2 size={16} /></button>
-                              )}
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-              )}
-
-              {deactivatedSection === 'businesses' && (
-              <div className="bg-background border border-border rounded-sm overflow-hidden">
-                <div className="p-8 border-b border-border">
-                  <h3 className="text-sm font-semibold text-foreground">{t('deactivated')} - {t('businesses')}</h3>
-                  <p className="text-xs font-semibold text-muted-foreground mt-2 opacity-70">{t('activeMoreThan4Months')}</p>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left">
-                    <thead>
-                      <tr className="bg-surface/60 text-xs font-semibold text-muted-foreground border-b border-border">
-                        <th className="px-8 py-4">{t('businessName')}</th>
-                        <th className="px-8 py-4">{t('owner')}</th>
-                        <th className="px-8 py-4">{t('status')}</th>
-                        <th className="px-8 py-4">{t('submitted')}</th>
-                        <th className="px-8 py-4 text-right">{t('actions')}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {oldBusinesses.length === 0 ? (
-                        <tr><td colSpan={5} className="px-8 py-12 text-center text-muted-foreground bg-surface/30 text-xs">{t('noOldAccounts')}</td></tr>
-                      ) : (
-                        oldBusinesses.map((biz) => (
-                          <tr key={biz.id} className="hover:bg-white/[0.01] transition-colors group">
-                            <td className="px-8 py-6 font-bold text-foreground group-hover:text-accent transition-colors text-sm">{biz.business_name}</td>
-                            <td className="px-8 py-6 text-xs text-foreground/80 font-medium">{biz.owner?.full_name}</td>
-                            <td className="px-8 py-6">
-                              <span className={cn(
-                                "px-3 py-1 rounded-sm text-xs font-semibold border",
-                                biz.status === 'active' ? "bg-accent/10 text-accent border-accent/20" : "bg-muted-foreground/10 text-muted-foreground border-muted-foreground/20"
-                              )}>
-                                {biz.status}
-                              </span>
-                            </td>
-                            <td className="px-8 py-6 text-xs text-muted-foreground font-medium">{new Date(biz.created_at).toLocaleDateString()}</td>
-                            <td className="px-8 py-6 text-right">
-                              {biz.status === 'active' ? (
-                                <button onClick={() => handleBusinessAction(biz.id, 'deactivate', biz.owner?.id)} className="p-2 hover:bg-muted-foreground/10 text-muted-foreground border border-transparent hover:border-muted-foreground/20 rounded-sm active:scale-95 transition-all" title={t('deactivate')}><XCircle size={16} /></button>
-                              ) : (
-                                <button onClick={() => handleBusinessAction(biz.id, 'activate', biz.owner?.id)} className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all" title={t('activate')}><CheckCircle2 size={16} /></button>
-                              )}
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-              )}
+            <div className="dash-grid">
+              <PeopleList
+                title={t('users')}
+                fixedStatus="deactivated"
+                canDelete={access === 'admin'}
+                onOpen={(person) => { setDetailUserId(person.id); setActiveTab('users'); }}
+                onMessage={(person) => openConversation({ id: person.id, full_name: person.fullName, email: person.email, avatar_url: person.avatarUrl })}
+                onAction={(person, action) => handleUserAction(person.id, action)}
+              />
+              <BusinessList
+                title={t('businesses')}
+                fixedStatus="deactivated"
+                isAdmin={access === 'admin'}
+                onOpen={(business) => { setDetailBusinessId(business.id); setActiveTab('businesses'); }}
+                onMessage={(business) => business.owner && openConversation({ id: business.owner.id, full_name: business.owner.fullName, email: business.owner.email })}
+                onAction={(business, action) => handleBusinessAction(business.id, action, business.owner?.id)}
+              />
             </div>
           )}
 

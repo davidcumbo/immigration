@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Search, Loader2, UserCheck, X } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { supabase } from '../lib/supabase';
+import { postgrestSearchTerm } from '../lib/textSecurity';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
@@ -37,7 +38,7 @@ export function LeadershipAssignModal({ mode, countryId, onClose, onSuccess }: L
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    const q = query.trim();
+    const q = postgrestSearchTerm(query);
     if (q.length < 2) {
       setResults([]);
       return;

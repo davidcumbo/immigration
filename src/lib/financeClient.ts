@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { postgrestSearchTerm } from './textSecurity';
 
 // Client for the HIMMIH financial subsystem: pricing, the immutable ledger,
 // bank accounts, payment claims, employee shifts and the reporting/dashboard
@@ -162,9 +163,7 @@ export interface UserSearchResult {
 /** Name/email search for user-picker UIs (e.g. assigning a financial role). RLS
  * already allows any authenticated user to SELECT profiles (profiles_select_public). */
 export async function searchUsers(query: string, limit = 8): Promise<UserSearchResult[]> {
-  // PostgREST's .or() filter is a small DSL where "," and "()" are structural —
-  // strip them so a search term can never inject an extra clause into it.
-  const q = query.trim().replace(/[,()]/g, '');
+  const q = postgrestSearchTerm(query);
   if (!q) return [];
   const { data, error } = await supabase
     .from('profiles_private')

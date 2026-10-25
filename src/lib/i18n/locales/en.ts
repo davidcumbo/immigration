@@ -5518,7 +5518,14 @@ const en: Record<string, string> = {
   "staffUserActivated": "Account activated.",
   "staffUserDeleted": "Account deleted.",
   "staffConfirmDeleteUser": "Delete this account? This cannot be undone.",
-  "staffConfirmDeleteBusiness": "Delete this business page? This cannot be undone."
+  "staffConfirmDeleteBusiness": "Delete this business page? This cannot be undone.",
+  // The staff console's paged lists of people and business pages (the owner, 2026-10-25).
+  "consoleTotalPeople": "{count} accounts",
+  "consoleTotalBusinesses": "{count} business pages",
+  "consoleSearchBusinesses": "Search by name or category",
+  "consoleNoBusinesses": "No business page found.",
+  "consoleRange": "{from}–{to} of {total}",
+  "consoleActionOn": "{action}: {name}"
 };
 
 export default en;

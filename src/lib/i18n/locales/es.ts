@@ -5518,7 +5518,14 @@ const es: Record<string, string> = {
   "staffUserActivated": "Cuenta activada.",
   "staffUserDeleted": "Cuenta eliminada.",
   "staffConfirmDeleteUser": "¿Eliminar esta cuenta? No se puede deshacer.",
-  "staffConfirmDeleteBusiness": "¿Eliminar esta página de negocio? No se puede deshacer."
+  "staffConfirmDeleteBusiness": "¿Eliminar esta página de negocio? No se puede deshacer.",
+  // The staff console's paged lists of people and business pages (the owner, 2026-10-25).
+  "consoleTotalPeople": "{count} cuentas",
+  "consoleTotalBusinesses": "{count} páginas de negocio",
+  "consoleSearchBusinesses": "Buscar por nombre o categoría",
+  "consoleNoBusinesses": "No se encontró ninguna página de negocio.",
+  "consoleRange": "{from}–{to} de {total}",
+  "consoleActionOn": "{action}: {name}"
 };
 
 export default es;

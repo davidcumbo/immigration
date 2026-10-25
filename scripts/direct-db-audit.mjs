@@ -103,7 +103,9 @@ import path from 'node:path';
 // staff_resolve_report / staff_review_activation / staff_set_business_status (lib/staffActions.ts,
 // +3) instead of writing reports, activation_requests, profiles and business_profiles from the
 // browser (AdminPage, −8).
-const BASELINE = 650;
+// 2026-10-25: 648 — the console's people and business-page lists come a page at a time
+// (lib/consoleLists.ts, +2) instead of four whole-table downloads (AdminPage, −4).
+const BASELINE = 648;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.

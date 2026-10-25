@@ -199,6 +199,50 @@ export function DashTabs({ label, children, role }: { label: string; children: R
   );
 }
 
+/** A search field with its magnifier; the label is for screen readers (the placeholder is not one). */
+export function DashSearch({ value, onChange, label, placeholder }: {
+  value: string;
+  onChange: (value: string) => void;
+  label: string;
+  placeholder?: string;
+}) {
+  return (
+    <label className="dash-search">
+      <span className="dash-sr-only">{label}</span>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.5-3.5" />
+      </svg>
+      <input type="search" className="dash-input" value={value} placeholder={placeholder ?? label} onChange={(event) => onChange(event.target.value)} />
+    </label>
+  );
+}
+
+/** Where a long list is: "26–50 of 312", with the previous and next pages. Every word arrives as a prop. */
+export function DashPager({ page, pageSize, total, onPage, previousLabel, nextLabel, rangeLabel }: {
+  page: number;
+  pageSize: number;
+  total: number;
+  onPage: (page: number) => void;
+  previousLabel: string;
+  nextLabel: string;
+  /** Writes "26–50 of 312" in the reader's language. */
+  rangeLabel: (from: number, to: number, total: number) => string;
+}) {
+  if (total <= pageSize && page === 0) return null;
+  const from = total === 0 ? 0 : page * pageSize + 1;
+  const to = Math.min(total, (page + 1) * pageSize);
+  return (
+    <nav className="dash-pager" aria-label={rangeLabel(from, to, total)}>
+      <span>{rangeLabel(from, to, total)}</span>
+      <span className="dash-actions">
+        <button type="button" className="dash-btn" disabled={page === 0} onClick={() => onPage(page - 1)}>{previousLabel}</button>
+        <button type="button" className="dash-btn" disabled={to >= total} onClick={() => onPage(page + 1)}>{nextLabel}</button>
+      </span>
+    </nav>
+  );
+}
+
 /** The video's empty cards while a page loads: the shapes of what is coming. */
 export function DashSkeleton({ blocks }: { blocks: ReadonlyArray<{ span: 3 | 4 | 6 | 8 | 12; height: number }> }) {
   return (

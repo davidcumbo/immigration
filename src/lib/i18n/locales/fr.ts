@@ -5518,7 +5518,14 @@ const fr: Record<string, string> = {
   "staffUserActivated": "Compte activé.",
   "staffUserDeleted": "Compte supprimé.",
   "staffConfirmDeleteUser": "Supprimer ce compte ? C'est irréversible.",
-  "staffConfirmDeleteBusiness": "Supprimer cette page d'entreprise ? C'est irréversible."
+  "staffConfirmDeleteBusiness": "Supprimer cette page d'entreprise ? C'est irréversible.",
+  // The staff console's paged lists of people and business pages (the owner, 2026-10-25).
+  "consoleTotalPeople": "{count} comptes",
+  "consoleTotalBusinesses": "{count} pages d'entreprise",
+  "consoleSearchBusinesses": "Rechercher par nom ou catégorie",
+  "consoleNoBusinesses": "Aucune page d'entreprise trouvée.",
+  "consoleRange": "{from}–{to} sur {total}",
+  "consoleActionOn": "{action} : {name}"
 };
 
 export default fr;

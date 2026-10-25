@@ -4,6 +4,7 @@ import { installTextInputSecurity } from './installTextInputSecurity';
 import {
   AI_INLINE_DATA_MAX_CHARS,
   normalizeUserText,
+  postgrestSearchTerm,
   sanitizeAiContents,
   sanitizeAiContentsWithReport,
   sanitizeAiSystemInstruction,
@@ -17,6 +18,16 @@ describe('text security', () => {
 
   it('caps text without splitting Unicode code points', () => {
     expect(normalizeUserText('A\u{1F600}B', 2)).toBe('A\u{1F600}');
+  });
+
+  it('keeps a search term from adding a clause to a PostgREST filter', () => {
+    // Commas, parentheses, quotes and backslashes are the filter language's structure.
+    expect(postgrestSearchTerm('x%,role.eq.admin')).toBe('x% role.eq.admin');
+    expect(postgrestSearchTerm('a),or(id.neq.0')).toBe('a or id.neq.0');
+    expect(postgrestSearchTerm('"quoted"\\ back')).toBe('quoted back');
+    expect(postgrestSearchTerm('  Ana   Ferreira‮ ')).toBe('Ana Ferreira');
+    expect(postgrestSearchTerm('é'.repeat(200))).toHaveLength(80);
+    expect(postgrestSearchTerm(42)).toBe('');
   });
 
   it('allowlists and bounds AI request structures', () => {

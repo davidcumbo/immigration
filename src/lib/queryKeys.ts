@@ -476,6 +476,13 @@ export const queryKeys = {
     all: ['admin'] as const,
     userStats: (viewerId: ViewerId) => viewerScoped(['admin', 'user-stats'], viewerId),
     overview: (viewerId: ViewerId) => viewerScoped(['admin', 'overview'], viewerId),
+    /** Every page of the console's people list; the prefix the actions invalidate. */
+    peopleLists: (viewerId: ViewerId) => viewerScoped(['admin', 'people'], viewerId),
+    people: (viewerId: ViewerId, status: string, search: string, page: number) =>
+      [...viewerScoped(['admin', 'people'], viewerId), status, search, page] as const,
+    businessLists: (viewerId: ViewerId) => viewerScoped(['admin', 'businesses'], viewerId),
+    businesses: (viewerId: ViewerId, status: string, search: string, page: number) =>
+      [...viewerScoped(['admin', 'businesses'], viewerId), status, search, page] as const,
     employeeDashboard: (viewerId: ViewerId) =>
       viewerScoped(['admin', 'employee-dashboard'], viewerId),
     relationships: (viewerId: ViewerId, language: string) =>
