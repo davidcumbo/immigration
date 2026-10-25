@@ -6,7 +6,7 @@
  */
 import { installTextInputSecurity } from '../lib/installTextInputSecurity';
 import { installChunkRecovery } from '../lib/chunkRecovery';
-import { installNoPageZoom } from '../lib/noPageZoom';
+import { installNoPageZoom, undoBrowserPageZoom } from '../lib/noPageZoom';
 import { hideBootSplash } from '../lib/bootSplash';
 import { surfaceForHostname } from '../surface';
 import { startAdsApp } from './main';
@@ -16,6 +16,7 @@ import { loadAdsDictionary } from './i18n/load';
 installChunkRecovery();
 installTextInputSecurity();
 installNoPageZoom();
+undoBrowserPageZoom();
 
 if (surfaceForHostname(window.location.hostname) === 'ads') {
   // startAdsApp is async (it loads the reader's language before rendering). Anything that still
