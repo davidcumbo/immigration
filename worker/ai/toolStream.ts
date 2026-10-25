@@ -212,6 +212,8 @@ export async function readToolStream(
             if (await continueStream(controller)) return;
           } else {
             continuationLines.end();
+            // A continuation that wrote nothing: the page stops saying Panfilo is still working.
+            if (!continuationText.trim()) controller.enqueue(sseData({ choices: [], working: false }));
             const total = joinedUsage(usage, text, continuationUsage, continuationText);
             if (total) controller.enqueue(sseData({ choices: [], usage: { prompt_tokens: total.inputTokens, completion_tokens: total.outputTokens } }));
           }

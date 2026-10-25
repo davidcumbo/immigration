@@ -3,6 +3,7 @@ import { AiAssistant, AI_USER_HEADER } from './assistant';
 import { sqliteState } from './testSupport';
 import {
   MAX_TOOL_ROUNDS,
+  completeToolTurn,
   dashboardPlan,
   newToolLoopState,
   platformItemsFromToolResult,
@@ -356,6 +357,48 @@ describe('the tool rounds never hold a turn back', () => {
     const different = newToolLoopState();
     await runToolRounds({ conversation: () => [], tools: [], maxRounds: 3, deps: proposing(`{"id":"${TASK}","status":"done"}`, `{"id":"${TASK}","priority":"high"}`), state: different });
     expect(different.proposals).toHaveLength(2);
+  });
+
+  it('lets a proposal that corrects two cards take the place of both, not only the first', async () => {
+    const state = newToolLoopState();
+    await runToolRounds({
+      conversation: () => [], tools: [], maxRounds: 4, state,
+      deps: proposing(`{"id":"${TASK}","status":"done"}`, `{"id":"${TASK}","priority":"high"}`, `{"id":"${TASK}","status":"todo","priority":"low"}`),
+    });
+    expect(state.proposals.map((p) => p.args)).toEqual([{ id: TASK, status: 'todo', priority: 'low' }]);
+  });
+
+  it('tells the model where a right id comes from when a write did not find its row — the message itself is the member\'s', async () => {
+    const deps = {
+      callModelWithTools: vi.fn(),
+      runTool: vi.fn(async (name: string) => ({ status: 'error', name, code: 'not_found', message: 'Essa tarefa já não está no teu plano de ação.' })),
+      streamRound: vi.fn()
+        .mockResolvedValueOnce({ kind: 'round', round: { ok: true, calls: [{ id: '1', name: 'create_or_update_task', arguments: `{"id":"${TASK}","status":"done"}` }], text: null, usage: null } })
+        .mockResolvedValue({ kind: 'answer', upstream: answer('Vou ver as tuas tarefas.') }),
+    } as unknown as ToolRoundsDeps;
+    const state = newToolLoopState();
+    await runToolRounds({ conversation: () => [], tools: [], maxRounds: 2, deps, state });
+    expect(state.toolResults[0].result).toContain('"message":"Essa tarefa já não está no teu plano de ação."');
+    expect(state.toolResults[0].result).toContain('get_pending_tasks or get_dashboard_summary');
+  });
+
+  it('sends the page a card a continuation put in place of an early one: late cards are told by their token', async () => {
+    const state = newToolLoopState();
+    state.proposals.push({ tool: 'create_or_update_task', summary: 'Concluir', args: { id: TASK, status: 'done' }, token: 'tok-1', expiresAt: 1 });
+    const call = await completeToolTurn({
+      loop: { direct: null, streamed: answer('Confirma no cartão.'), extra: { inputTokens: 0, outputTokens: 0 }, toolsUnavailable: false },
+      state, modelId: GLM, finalCall: vi.fn(),
+    });
+    expect(call.events).toEqual([expect.objectContaining({ type: 'proposals', items: [expect.objectContaining({ token: 'tok-1' })] })]);
+    // The continuation corrected it in place: the list is no longer, but the page must get the new card.
+    state.proposals[0] = { tool: 'create_or_update_task', summary: 'Concluir e priorizar', args: { id: TASK, status: 'done', priority: 'high' }, token: 'tok-2', expiresAt: 1 };
+    expect(call.lateEvents!()).toEqual([expect.objectContaining({ type: 'proposals', items: [expect.objectContaining({ token: 'tok-2' })] })]);
+  });
+
+  it('names the document a validation card was for in the notes, so it is not proposed again', () => {
+    const state = newToolLoopState();
+    state.proposals.push({ tool: 'validate_document', summary: 'Validar o documento "Passaporte"', args: { document_id: '00000000-0000-4000-8000-0000000000D1' }, token: 't', expiresAt: 1 });
+    expect(toolNotesOf(state)).toContain('- validate_document (proposta nessa resposta, documento 00000000-0000-4000-8000-0000000000d1; ');
   });
 
   it('writes on after a blank text whose tools only repeated a card: stopping there would leave an empty answer', async () => {

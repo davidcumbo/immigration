@@ -109,9 +109,16 @@ export async function panelPlan(input: { language: string; now: string }, d: Pan
       let toolsUnavailable = false;
       // What the tools answered for the last answers, newest last (an answer without tools has none).
       const earlierToolResults = history.filter((m) => m.role === "assistant").slice(-TURN_TOOL_NOTES).flatMap((m) => (m.toolNotes ? [m.toolNotes] : []));
-      const system = () => withServerSafetyRules(buildPanelSystemPrompt({
+      // Every earlier answer's proposals (older answers keep only those lines, worker/ai/assistant.ts): a
+      // validation card the member dismissed is not asked for again in every third answer.
+      const proposalNotes = history.flatMap((m) => (m.role === "assistant" && m.toolNotes ? [m.toolNotes] : []));
+      // withTools false: the answer call, which offers no tools, is never asked for a card.
+      const system = (withTools = true) => withServerSafetyRules(buildPanelSystemPrompt({
         toolsUnavailable,
+        withTools,
         earlierToolResults,
+        proposalNotes,
+        proposedDocumentIds: loop.proposals.flatMap((p) => (p.tool === "validate_document" && typeof p.args.document_id === "string" ? [p.args.document_id] : [])),
         language: input.language,
         conversation,
         profile: state.profile,
@@ -124,7 +131,7 @@ export async function panelPlan(input: { language: string; now: string }, d: Pan
         toolResults: loop.toolResults,
         proposals: loop.proposals.map(({ tool, summary }) => ({ tool, summary })),
       }));
-      const turnConversation = (): ModelMessage[] => [{ role: "system", content: system() }, ...bounded];
+      const turnConversation = (withTools = true): ModelMessage[] => [{ role: "system", content: system(withTools) }, ...bounded];
       const basePromptChars = turnConversation().reduce((sum, m) => sum + m.content.length, 0);
       const tools = toolsForModel(TOOL_DEFINITIONS);
       const earlier = [...head, ...history].filter((m) => m.role === "assistant").map((m) => m.content);
@@ -152,8 +159,8 @@ export async function panelPlan(input: { language: string; now: string }, d: Pan
             : linked;
         },
         call: async (signal): Promise<TurnModelCall> => {
-          const answerCall = (after: ModelMessage[]) => d.callModel({ conversation: [...turnConversation(), ...after], maxTokens: TURN_MAX_OUTPUT_TOKENS, signal });
-          const rounds = await runToolRounds({ conversation: turnConversation, tools, maxRounds, deps: d, state: loop, allowDirect: false, signal, finalAnswer: answerCall });
+          const answerCall = (after: ModelMessage[]) => d.callModel({ conversation: [...turnConversation(false), ...after], maxTokens: TURN_MAX_OUTPUT_TOKENS, signal });
+          const rounds = await runToolRounds({ conversation: () => turnConversation(), tools, maxRounds, deps: d, state: loop, allowDirect: false, signal, finalAnswer: answerCall });
           toolsUnavailable = rounds.toolsUnavailable;
           return completeToolTurn({ loop: rounds, state: loop, modelId: d.modelId, finalCall: () => answerCall([]) });
         },

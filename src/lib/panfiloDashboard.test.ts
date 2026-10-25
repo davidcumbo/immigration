@@ -3,10 +3,12 @@ import {
   PANEL_PROMPT_VERSION,
   PANEL_TO_VALIDATE_HEADING,
   PANEL_TOOL_RULES,
+  PROPOSAL_NOTE_MARK,
   buildDashboardSystemPrompt,
   buildPanelSystemPrompt,
   documentsToValidate,
   formatPanelState,
+  proposalNoteLabel,
   getPanelOpening,
   linksReservations,
   reservationsNote,
@@ -120,19 +122,24 @@ describe('the panel prompt: the discovery assistant with the plan\'s tools', () 
   });
 
   it('names in the state the documents the AI review approved and nobody validated yet, so their cards are sent', () => {
+    const PASSPORT = '00000000-0000-4000-8000-0000000000d1';
     const documents = [
-      { id: 'd1', title: 'Passaporte', level: 1, status: 'approved', is_completed: true, ai_verified: true },
-      { id: 'd2', title: 'Extrato', level: 1, status: 'approved', is_completed: true, ai_verified: false },
-      { id: 'd3', title: 'Visto', level: 1, status: 'validated', is_completed: true, ai_verified: true },
-      { id: 'd4', title: 'Registo criminal', level: 1, status: 'needs_correction', is_completed: false, ai_verified: false },
+      { id: PASSPORT, title: 'Passaporte "novo" ', level: 1, status: 'approved', is_completed: true, ai_verified: true },
+      { id: '00000000-0000-4000-8000-0000000000d2', title: 'Extrato', level: 1, status: 'approved', is_completed: true, ai_verified: false },
+      { id: '00000000-0000-4000-8000-0000000000d3', title: 'Visto', level: 1, status: 'validated', is_completed: true, ai_verified: true },
+      { id: '00000000-0000-4000-8000-0000000000d4', title: 'Registo criminal', level: 1, status: 'needs_correction', is_completed: false, ai_verified: false },
     ];
-    expect(documentsToValidate(documents)).toEqual([{ id: 'd1', title: 'Passaporte' }]);
+    expect(documentsToValidate(documents)).toEqual([{ id: PASSPORT, title: 'Passaporte "novo" ' }]);
     const panel = buildPanelSystemPrompt({ ...BASE, documents, dashboard: DASHBOARD, hasPlan: true });
-    expect(panel).toContain(`${PANEL_TO_VALIDATE_HEADING}\n- "Passaporte" (id d1)`);
-    // Proposed in one of the last answers: a card then, not one under every answer.
-    const earlier = ['- validate_document (proposta nessa resposta; pode já ter sido confirmada, recusada ou ter expirado): "Validar o documento \\"Passaporte\\""'];
+    expect(panel).toContain(`${PANEL_TO_VALIDATE_HEADING}\n- "Passaporte \\"novo\\" " (id ${PASSPORT})`);
+    // Proposed before (an earlier answer's note names the document by id, whatever its title): not again.
+    const earlier = [`- validate_document${PROPOSAL_NOTE_MARK}${proposalNoteLabel('validate_document', { document_id: PASSPORT.toUpperCase() })}; pode já ter sido confirmada, recusada ou ter expirado): "Validar o documento \\"Passaporte\\""`];
     expect(documentsToValidate(documents, earlier)).toEqual([]);
-    expect(buildPanelSystemPrompt({ ...BASE, documents, dashboard: DASHBOARD, hasPlan: true, earlierToolResults: earlier })).not.toContain(PANEL_TO_VALIDATE_HEADING);
+    expect(buildPanelSystemPrompt({ ...BASE, documents, dashboard: DASHBOARD, hasPlan: true, proposalNotes: earlier })).not.toContain(PANEL_TO_VALIDATE_HEADING);
+    // Proposed in this answer already: the next round is not asked again.
+    expect(buildPanelSystemPrompt({ ...BASE, documents, dashboard: DASHBOARD, hasPlan: true, proposedDocumentIds: [PASSPORT] })).not.toContain(PANEL_TO_VALIDATE_HEADING);
+    // A prompt sent without tools never asks for a card it cannot send.
+    expect(buildPanelSystemPrompt({ ...BASE, documents, dashboard: DASHBOARD, hasPlan: true, withTools: false })).not.toContain(PANEL_TO_VALIDATE_HEADING);
   });
 
   it('proposes validating only what the AI review approved, and reads the account profile before asking for a personal fact', () => {

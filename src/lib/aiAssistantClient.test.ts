@@ -155,6 +155,20 @@ describe('streamAssistantTurn — what it sends and returns', () => {
     expect(body).not.toHaveProperty('messages');
   });
 
+  it('tells the page when tools run after the words so far, and when they ended with nothing more — an older server\'s bare event means running', async () => {
+    vi.stubGlobal('fetch', streamResponse([
+      { type: 'start', ...IDS },
+      { type: 'delta', text: 'Vou ver.' },
+      { type: 'working', active: true },
+      { type: 'working', active: false },
+      { type: 'working' },
+      { type: 'done', ...IDS },
+    ]));
+    const seen: boolean[] = [];
+    await turn({ onWorking: (active) => seen.push(active) });
+    expect(seen).toEqual([true, false, true]);
+  });
+
   it('hands the proposals of a turn to the page before the answer — a booking with the facts the card shows, anything half-formed without them', async () => {
     const preview = {
       kind: 'booking', serviceId: 'svc-1', serviceTitle: 'Consulta de visto', businessName: 'Ana Advogada',

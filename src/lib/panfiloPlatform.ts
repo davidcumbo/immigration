@@ -453,8 +453,9 @@ export function linkNamedItems(
   if (titles.length === 0) return text;
   // Longest first, so "Angolanos em Portugal e Brasil" wins over "Angolanos em Portugal". Built here, not at
   // module level: the file also loads in browsers, and a lookbehind literal would not parse in an old one.
+  // Never right after "!": the link would read as an image ("Junta-te já!Angolanos…" → "![…](…)").
   const named = new RegExp(
-    `(?<![\\p{L}\\p{N}])(?:${titles.sort((a, b) => b.length - a.length).map((title) => title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}\\p{N}])`,
+    `(?<![\\p{L}\\p{N}!])(?:${titles.sort((a, b) => b.length - a.length).map((title) => title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}\\p{N}])`,
     'giu',
   );
 

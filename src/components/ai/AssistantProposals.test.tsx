@@ -127,16 +127,44 @@ describe('the changes Panfilo.ai proposes in the Painel de Viagem chat', () => {
     expect(api.proposals.find((entry) => entry.tool === TASK.tool)).toMatchObject({ token: 'tok-newer', messageId: 'answer-2' });
   });
 
-  it('moves a card proposed again unchanged under the newer answer, and keeps two cards for two different changes', async () => {
+  it('gives a change proposed again its fresh token under the newer answer, and keeps two cards for two different changes', async () => {
     const card = { ...TASK, args: { id: 't1', status: 'done' }, target: 't1' };
     await render();
     await propose(card);
     await act(async () => api.add([{ ...card, token: 'tok-again' }], 'answer-2'));
-    // The same change: its card stays (its token too) and follows the answer that speaks of it.
-    expect(api.proposals).toEqual([{ ...card, messageId: 'answer-2' }]);
+    // The same change: one card, with the newer token (the older one expires sooner), under the answer that speaks of it.
+    expect(api.proposals).toEqual([{ ...card, token: 'tok-again', messageId: 'answer-2' }]);
     // Another change to the same task: a card of its own, or the first change would be lost.
     await act(async () => api.add([{ ...card, token: 'tok-priority', summary: 'Atualizar a tarefa "Pedir o passaporte"', args: { id: 't1', priority: 'high' } }], 'answer-3'));
     expect(cards()).toHaveLength(2);
+  });
+
+  it('lets a narrower proposal in a later answer take the place of the broader card: the member took part of it back', async () => {
+    const broad = { ...TASK, args: { id: 't1', status: 'done', priority: 'high' }, target: 't1' };
+    await render();
+    await propose(broad);
+    await act(async () => api.add([{ ...broad, token: 'tok-narrow', summary: 'Concluir a tarefa', args: { id: 't1', status: 'done' } }], 'answer-2'));
+    expect(api.proposals).toEqual([expect.objectContaining({ token: 'tok-narrow', args: { id: 't1', status: 'done' } })]);
+  });
+
+  it('never swaps the card being confirmed: its twin would stay, and a second tap would make the change twice', async () => {
+    let finish: (value: unknown) => void = () => {};
+    mocks.runPanfiloTool.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    const card = { ...TASK, target: 'new:marcar consulta' };
+    await render();
+    await propose(card);
+    act(() => { button('confirm').click(); });
+    await act(async () => api.add([{ ...card, token: 'tok-again' }], 'answer-2'));
+    await act(async () => { finish({ status: 'ok', name: TASK.tool, kind: 'write', result: { id: 't2' } }); });
+    expect(cards()).toHaveLength(0);
+  });
+
+  it('writes in red that a change was not made', async () => {
+    mocks.runPanfiloTool.mockResolvedValue({ status: 'error', name: TASK.tool, code: 'not_found', message: 'Essa tarefa já não está no teu plano de ação.' });
+    await render();
+    await propose(TASK);
+    await click('confirm');
+    expect(host.querySelector('[role="status"]')?.className).toContain('text-error');
   });
 
   it('says what happened to a card under the answer it belonged to', async () => {

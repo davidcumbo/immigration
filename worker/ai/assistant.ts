@@ -1,3 +1,4 @@
+import { PROPOSAL_NOTE_MARK } from "../../src/lib/panfiloDashboard";
 import { normalizeUserText } from "../../src/lib/textSecurity";
 import { AI_LIMITS, clampPageSize, isConversationKind, isUuid, normalizeTitle, parseCursor } from "./validation";
 
@@ -140,6 +141,13 @@ export const TOOL_NOTES_MAX_CHARS = 4_000;
  * exchanges after their answer had left the model's view (review, 2026-10-25).
  */
 export const TURN_TOOL_NOTES = 2;
+
+/** The lines of an answer's notes that name a change it proposed (worker/ai/toolTurn.ts toolNotesOf), or null. */
+function proposalLines(notes: unknown): string | null {
+  if (typeof notes !== "string") return null;
+  const kept = notes.split("\n").filter((line) => line.startsWith("- ") && line.includes(PROPOSAL_NOTE_MARK));
+  return kept.length > 0 ? kept.join("\n") : null;
+}
 
 export type TurnStartResult =
   | { status: "needs_import" }
@@ -651,12 +659,14 @@ export class AiAssistant implements DurableObject {
         LIMIT ?`,
       conversationId, limit,
     );
-    // Only the newest answers' notes travel — the prompt reads the last TURN_TOOL_NOTES at most.
+    // Only the newest answers' notes travel whole — the prompt reads the last TURN_TOOL_NOTES at most. An
+    // older answer keeps only the lines naming a change it proposed (a few hundred characters): a
+    // validation card the member dismissed is then not proposed again in every third answer.
     let answers = 0;
     const history = rows.map((row) => {
       if (row.role !== "assistant") return row;
       answers += 1;
-      return answers <= TURN_TOOL_NOTES ? row : { ...row, tool_notes: null };
+      return answers <= TURN_TOOL_NOTES ? row : { ...row, tool_notes: proposalLines(row.tool_notes) };
     }).reverse().map(toTurnMessage);
 
     // Same order as above, so the head ends exactly where the window starts — never overlapping.

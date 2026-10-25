@@ -519,9 +519,6 @@ export function MyJourneyPage() {
     }
   };
 
-  // The message list follows the newest line (src/hooks/useChatFollow.ts) — the answer, "a pensar",
-  // the cards under it — and starts at its end whenever it mounts (the panel opened, the tab shown).
-  const discoveryFollow = useChatFollow([discoveryMessages, discoveryAwaitingFirstToken, assistantProposals.proposals, assistantProposals.notice, isDiscoverySending, isDiscoveryExpanded]);
 
   // Which of this user's messages are starred, across BOTH Panfilo.ai chats
   // (this discovery chat and the interview-prep one) — same table, message
@@ -899,6 +896,11 @@ export function MyJourneyPage() {
   const discoveryAd = !isDiscoverySending && !discoveryAwaitingFirstToken && !discoveryTurn.failure
     ? discoveryAds.card
     : undefined;
+
+  // The message list follows the newest line (src/hooks/useChatFollow.ts) — the answer, "a pensar",
+  // the cards under it, the sponsored card — and starts at its end whenever it mounts (the panel
+  // opened, the tab shown).
+  const discoveryFollow = useChatFollow([discoveryMessages, discoveryAwaitingFirstToken, assistantProposals.proposals, assistantProposals.notice, isDiscoverySending, isDiscoveryExpanded, discoveryAd?.slotKey]);
 
   // The prompt itself lives in src/lib/panfiloDiscovery.ts, shared with the Worker's v2 path.
   // This fallback cannot look the platform up (only the server does), so it knows the sections.

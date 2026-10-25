@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
@@ -8,6 +8,7 @@ import { invalidateScheduling } from '../../lib/bookings';
 import { formatBookingWhen, viewerTimeZone } from '../../lib/bookingTime';
 import { localeTag } from '../../lib/i18n/language';
 import { proposalRelation } from '../../lib/panfiloProposals';
+import { cn } from '../../lib/utils';
 import { RESERVATIONS_PATH } from '../../lib/panfiloPlatform';
 import { runPanfiloTool, type BookingProposalPreview } from '../../lib/relocationClient';
 import { BookingReviewRows } from '../booking/BookingReviewRows';
@@ -30,6 +31,8 @@ export interface ProposalNotice {
   link?: { to: string; label: string };
   /** The answer whose card it is about: the line shows where that card was. */
   messageId?: string;
+  /** The change was not made: the line is an error, in red. */
+  failed?: true;
 }
 
 /** A card on screen: the proposal, and the answer it sits under. */
@@ -47,20 +50,21 @@ export function useAssistantProposals({ userId, onApplied }: { userId?: string; 
   const queryClient = useQueryClient();
   const [proposals, setProposals] = useState<ProposalCard[]>([]);
   const [applying, setApplying] = useState<string | null>(null);
+  // The card being confirmed right now, read by add() (a functional update cannot see the state).
+  const applyingRef = useRef<string | null>(null);
   const [notice, setNotice] = useState<ProposalNotice | null>(null);
 
-  // One card per change, and no change lost — the rule the server keeps within an answer
-  // (src/lib/panfiloProposals.ts), kept here across answers: a change proposed again moves its card
-  // under the newer answer; a correction takes the card's place with its newer token; a different
-  // change to the same task gets its own card.
+  // One card per change, and no change lost (src/lib/panfiloProposals.ts). Across answers the newest
+  // proposal is the member's latest word: it takes the place of every card for the same target that it
+  // repeats, narrows or corrects — with its fresh token (a token lives 10 minutes), under its answer. A
+  // different change to the same task keeps its own card. The card being confirmed right now is never
+  // swapped: confirming it would leave its twin on screen, and a second tap would make the change twice.
   const add = useCallback((items: AssistantProposal[], messageId: string) => {
     setProposals((previous) => items.reduce<ProposalCard[]>((cards, item) => {
-      const card: ProposalCard = { ...item, messageId };
-      const sameTarget = (entry: ProposalCard) => !!item.target && entry.tool === item.tool && entry.target === item.target;
-      const covering = cards.find((entry) => entry.token === item.token || (sameTarget(entry) && proposalRelation(item.tool, entry.args, item.args) === 'covered'));
-      if (covering) return [...cards.filter((entry) => entry !== covering), { ...covering, messageId }];
-      const replaced = cards.find((entry) => sameTarget(entry) && proposalRelation(item.tool, entry.args, item.args) === 'replace');
-      return [...cards.filter((entry) => entry !== replaced), card];
+      const superseded = (entry: ProposalCard) => entry.token === item.token
+        || (!!item.target && entry.tool === item.tool && entry.target === item.target && proposalRelation(item.tool, entry.args, item.args) !== 'separate');
+      if (cards.some((entry) => superseded(entry) && entry.token === applyingRef.current)) return cards;
+      return [...cards.filter((entry) => !superseded(entry)), { ...item, messageId }];
     }, previous));
   }, []);
 
@@ -78,6 +82,7 @@ export function useAssistantProposals({ userId, onApplied }: { userId?: string; 
 
   const apply = useCallback(async (proposal: ProposalCard) => {
     setApplying(proposal.token);
+    applyingRef.current = proposal.token;
     setNotice(null);
     const { messageId } = proposal;
     try {
@@ -98,15 +103,16 @@ export function useAssistantProposals({ userId, onApplied }: { userId?: string; 
         remove(proposal.token);
         onApplied?.(proposal);
       } else if (outcome.status === 'refused' && outcome.code === 'confirmation_invalid') {
-        setNotice({ text: t('relocProposalExpired'), messageId });
+        setNotice({ text: t('relocProposalExpired'), messageId, failed: true });
         remove(proposal.token);
       } else {
-        setNotice({ text: 'message' in outcome ? outcome.message : t('relocToolError'), messageId });
+        setNotice({ text: 'message' in outcome ? outcome.message : t('relocToolError'), messageId, failed: true });
       }
     } catch (err) {
-      setNotice({ text: err instanceof Error ? err.message : t('relocToolError'), messageId });
+      setNotice({ text: err instanceof Error ? err.message : t('relocToolError'), messageId, failed: true });
     } finally {
       setApplying(null);
+      applyingRef.current = null;
     }
   }, [language, userId, t, remove, onApplied, queryClient]);
 
@@ -117,7 +123,7 @@ export function useAssistantProposals({ userId, onApplied }: { userId?: string; 
 export function ProposalNoticeLine({ notice }: { notice: ProposalNotice | null }) {
   if (!notice) return null;
   return (
-    <p className="mx-auto w-full max-w-3xl text-xs font-semibold text-muted-foreground" role="status">
+    <p className={cn('mx-auto w-full max-w-3xl text-xs font-semibold', notice.failed ? 'text-error' : 'text-muted-foreground')} role="status">
       {notice.text}
       {notice.link && (
         <>

@@ -1,5 +1,13 @@
 import type { BrainInstruction } from "../../src/lib/panfiloBrain";
-import { DASHBOARD_PROMPT_VERSION, buildDashboardSystemPrompt, getDashboardOpening, type DashboardProposal, type DashboardToolResult } from "../../src/lib/panfiloDashboard";
+import {
+  DASHBOARD_PROMPT_VERSION,
+  PROPOSAL_NOTE_MARK,
+  buildDashboardSystemPrompt,
+  getDashboardOpening,
+  proposalNoteLabel,
+  type DashboardProposal,
+  type DashboardToolResult,
+} from "../../src/lib/panfiloDashboard";
 import { allowedPlatformLinks, isPlatformItemLink, keepKnownPlatformLinks, knownItemTitles, linkNamedItems, type PlatformItem } from "../../src/lib/panfiloPlatform";
 import { proposalRelation } from "../../src/lib/panfiloProposals";
 import { stripInternalContext } from "../../src/lib/panfiloText";
@@ -239,6 +247,19 @@ const TOOL_NOTES_TOTAL_MAX_CHARS = 3_000;
  */
 const NOTE_RAN_ONLY = new Set(["get_user_profile", "get_relocation_plan", "get_dashboard_summary", "get_budget_summary"]);
 
+/**
+ * Where a right id comes from, for the model, when a write tool did not find the one it sent: the tool's
+ * own message is written for the member, who reads it on a card too ("Essa tarefa já não está no teu
+ * plano"), and a model reading only that told the member a task was gone (review, 2026-10-25).
+ */
+const ID_SOURCES: Readonly<Record<string, string>> = {
+  create_or_update_task: "get_pending_tasks or get_dashboard_summary (the plan above)",
+  create_or_update_milestone: "get_dashboard_summary (the plan above)",
+  create_or_update_budget_item: "get_budget_summary",
+  validate_document: "get_document_checklist (the documents above)",
+  book_service: "get_specialist_services",
+};
+
 /** One tool answer as the notes keep it: in short, only that it ran, or that a booking's state is to be read again. */
 function noteFor(tool: string, result: string): string {
   if (NOTE_RAN_ONLY.has(tool)) return "(lido; os dados de agora estão acima)";
@@ -264,7 +285,7 @@ export function toolNotesOf(state: ToolLoopState): string | null {
   // The registry's own names: never a string the model sent, which then rode in later prompts.
   const name = (tool: string) => (findTool(tool) ? tool : "unknown");
   const lines = [
-    ...state.proposals.map(({ tool, summary }) => `- ${name(tool)} (proposta nessa resposta; pode já ter sido confirmada, recusada ou ter expirado): ${JSON.stringify(summary)}`),
+    ...state.proposals.map(({ tool, summary, args }) => `- ${name(tool)}${PROPOSAL_NOTE_MARK}${proposalNoteLabel(tool, args)}; pode já ter sido confirmada, recusada ou ter expirado): ${JSON.stringify(summary)}`),
     ...[...state.toolResults].reverse().map(({ tool, result }) => `- ${name(tool)}: ${noteFor(tool, result)}`),
   ];
   let notes = "";
@@ -388,14 +409,19 @@ export async function runToolRounds(input: {
           state.toolResults.push({ tool: outcome.name, result: boundedJson({ status: "already_awaiting_user_confirmation", summary: covering.summary, note: "This change is already on the member's screen as a card: do not ask for it again." }) });
           continue;
         }
-        const replaced = sameTarget.find((p) => proposalRelation(p.tool, p.args, outcome.args) === "replace");
+        // Every card it supersedes goes, not only the first: the newer one takes the first one's place.
+        const replaced = sameTarget.filter((p) => proposalRelation(p.tool, p.args, outcome.args) === "replace");
         const proposal: ToolProposal = { tool: outcome.name, summary: outcome.summary, args: outcome.args, token: outcome.token, expiresAt: outcome.expiresAt, ...(outcome.preview ? { preview: outcome.preview } : {}) };
-        if (replaced) state.proposals[state.proposals.indexOf(replaced)] = proposal;
-        else state.proposals.push(proposal);
+        if (replaced.length > 0) {
+          state.proposals[state.proposals.indexOf(replaced[0])] = proposal;
+          state.proposals = state.proposals.filter((p) => !replaced.includes(p));
+        } else {
+          state.proposals.push(proposal);
+        }
         state.toolResults.push({ tool: outcome.name, result: boundedJson({
           status: "awaiting_user_confirmation",
           summary: outcome.summary,
-          ...(replaced ? { note: "This card replaces the one you proposed for the same change earlier in this answer." } : {}),
+          ...(replaced.length > 0 ? { note: "This card replaces the one you proposed for the same change earlier in this answer." } : {}),
           ...(outcome.preview ? { details: previewFacts(outcome.preview) } : {}),
         }) });
       } else if (outcome.status === "ok") {
@@ -404,7 +430,9 @@ export async function runToolRounds(input: {
         state.items.push(...platformItemsFromToolResult(outcome.name, outcome.result));
         state.toolResults.push({ tool: outcome.name, result: boundedJson(outcome.result) });
       } else {
-        state.toolResults.push({ tool: outcome.name ?? call.name, result: boundedJson({ status: outcome.status, code: outcome.code, message: outcome.message }) });
+        // The message is the member's (they read it on a card too); where to find a right id is the model's.
+        const source = outcome.code === "not_found" ? ID_SOURCES[outcome.name ?? call.name] : undefined;
+        state.toolResults.push({ tool: outcome.name ?? call.name, result: boundedJson({ status: outcome.status, code: outcome.code, message: outcome.message, ...(source ? { hint: `That id is not the member's: use one ${source} returned, exactly as it came.` } : {}) }) });
       }
       fresh += 1;
     }

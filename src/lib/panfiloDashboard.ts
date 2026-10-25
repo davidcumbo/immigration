@@ -227,15 +227,33 @@ ${formatDashboardState(input.dashboard)}${toValidate ? `\n\n${PANEL_TO_VALIDATE_
  */
 export const PANEL_TO_VALIDATE_HEADING = 'DOCUMENTOS APROVADOS PELA ANÁLISE DA IA, AINDA POR VALIDAR: nesta resposta chama validate_document para cada um, com o id abaixo, mesmo que o utilizador não fale deles, e diz-lhe numa frase que o pode validar no cartão';
 
+/** How an answer's tool notes mark a change it proposed (worker/ai/toolTurn.ts writes it; the Durable Object keeps these lines). */
+export const PROPOSAL_NOTE_MARK = ' (proposta nessa resposta';
+
+/** What a proposal's note line says it acts on, when that is an id: a document validation names its document. */
+export function proposalNoteLabel(tool: string, args: Readonly<Record<string, unknown>>): string {
+  return tool === 'validate_document' && typeof args.document_id === 'string' ? `, documento ${args.document_id.toLowerCase()}` : '';
+}
+
+/** The document a note line says was proposed for validation (by id: a title is cleaned and quoted in the note). */
+const PROPOSED_DOCUMENT = /^- validate_document \(proposta nessa resposta, documento ([0-9a-f-]{36})[;)]/;
+
 /**
  * The documents to propose validating now: the review approved them (approved, ai_verified), they are
- * not validated, and none of the last answers proposed them already (their tool notes say so) — a card
- * then, not one under every answer.
+ * not validated, and no answer proposed them already — not this one (`proposedNow`), not an earlier one
+ * (their tool notes say so). A card then, not one under every answer, nor one back after a dismissal.
  */
-export function documentsToValidate(documents: ReadonlyArray<DiscoveryDocument>, earlierToolResults: ReadonlyArray<string> = []): Array<{ id: string; title: string }> {
-  const proposed = earlierToolResults.flatMap((notes) => notes.split('\n')).filter((line) => line.startsWith('- validate_document (proposta'));
+export function documentsToValidate(
+  documents: ReadonlyArray<DiscoveryDocument>,
+  notes: ReadonlyArray<string> = [],
+  proposedNow: ReadonlyArray<string> = [],
+): Array<{ id: string; title: string }> {
+  const proposed = new Set([
+    ...proposedNow.map((id) => id.toLowerCase()),
+    ...notes.flatMap((entry) => entry.split('\n')).flatMap((line) => PROPOSED_DOCUMENT.exec(line)?.slice(1, 2) ?? []),
+  ]);
   return documents.flatMap((document) => (
-    document.status === 'approved' && document.ai_verified && document.id && !proposed.some((line) => line.includes(document.title))
+    document.status === 'approved' && document.ai_verified && document.id && !proposed.has(document.id.toLowerCase())
       ? [{ id: document.id, title: document.title }]
       : []
   ));
@@ -277,17 +295,25 @@ export interface PanelPromptInput extends Omit<DiscoveryPromptInput, 'panel'> {
   toolsUnavailable?: boolean;
   /** What the tools answered for the last answers that used them (their stored notes), oldest first. */
   earlierToolResults?: ReadonlyArray<string>;
+  /** false: the prompt goes to a call that offers no tools (the answer call). */
+  withTools?: boolean;
+  /** Every earlier answer's notes (older answers keep only their proposal lines): what was proposed before. */
+  proposalNotes?: ReadonlyArray<string>;
+  /** The documents this answer has already proposed validating. */
+  proposedDocumentIds?: ReadonlyArray<string>;
 }
 
 /** The system prompt of the Painel de Viagem chat (assistant "discovery" with the typed tools). */
 export function buildPanelSystemPrompt(input: PanelPromptInput): string {
-  const { dashboard, hasPlan, toolResults, proposals, toolsUnavailable, earlierToolResults, ...discovery } = input;
+  const { dashboard, hasPlan, toolResults, proposals, toolsUnavailable, earlierToolResults, withTools, proposalNotes, proposedDocumentIds, ...discovery } = input;
+  // A prompt sent without tools (the answer call) never asks for a card it cannot send.
+  const toValidate = withTools === false ? [] : documentsToValidate(discovery.documents, proposalNotes ?? earlierToolResults, proposedDocumentIds);
   return buildDiscoveryFastSystemPrompt({
     ...discovery,
     panel: {
       role: PANEL_ROLE,
       rules: PANEL_TOOL_RULES,
-      state: formatPanelState({ dashboard, toolResults, proposals, toolsUnavailable, earlierToolResults, toValidate: documentsToValidate(discovery.documents, earlierToolResults) }),
+      state: formatPanelState({ dashboard, toolResults, proposals, toolsUnavailable, earlierToolResults, toValidate }),
       skipUnderstandingCheck: hasPlan,
     },
   });

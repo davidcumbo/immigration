@@ -224,6 +224,17 @@ describe('linkNamedItems — the real items an answer names in plain words becom
   const group = (title: string, link = `/chat-group/${UUID}`): PlatformItem => ({ kind: 'community_group', title, link, facts: [] });
   const specialist = (title: string, link = `/specialists/${OTHER}`): PlatformItem => ({ kind: 'specialist', title, link, facts: [] });
 
+  it('never links a name right after "!": the link would read as an image, and the name would vanish', () => {
+    const items = [group('Angolanos em Portugal')];
+    const allowed = allowedPlatformLinks(items, []);
+    // The order the finalizers run in: the image strip, then the linker.
+    for (const answer of ['Junta-te já!Angolanos em Portugal hoje.', '!![Angolanos em Portugal](https://x.example/a.png)', '[Aqui](/jobs)!Angolanos em Portugal']) {
+      const out = linkNamedItems(keepKnownPlatformLinks(answer, allowed), items);
+      expect(out).not.toContain('![');
+      expect(out).toContain('Angolanos em Portugal');
+    }
+  });
+
   it('links a group the model only wrote as words — the group exists, so it has to open', () => {
     expect(linkNamedItems('O teu grupo exato é o Angolanos em Portugal, com 1234 membros.', [group('Angolanos em Portugal')]))
       .toBe(`O teu grupo exato é o [Angolanos em Portugal](/chat-group/${UUID}), com 1234 membros.`);

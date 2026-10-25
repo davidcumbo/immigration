@@ -33,6 +33,17 @@ describe('both journey chats run their turns through the one shared hook', () =>
     expect(PREP).toContain('if (prepTurn.send({ question, conversation: [...messages, question] })) {\n      chatFollow.follow();\n      setInputMessage(\'\');\n    }');
   });
 
+  it('brings both chats to their end when a question or a document goes, and follows what changes their height', () => {
+    expect(PREP).toContain('if (prepTurn.send({ question, conversation: [...messages, question], documentId: doc.id })) {\n      chatFollow.follow();\n      setDocPickerOpenFor(null);\n    }');
+    expect(PREP).toContain('useChatFollow([messages, awaitingFirstToken, isExpanded])');
+    expect(JOURNEY).toContain('useChatFollow([discoveryMessages, discoveryAwaitingFirstToken, assistantProposals.proposals, assistantProposals.notice, isDiscoverySending, isDiscoveryExpanded, discoveryAd?.slotKey])');
+  });
+
+  it('says what happened to a card under the answer the card belonged to, and at the end only for a card whose answer is gone', () => {
+    expect(JOURNEY).toContain('{!isUser && assistantProposals.notice?.messageId === msg.id && <ProposalNoticeLine notice={assistantProposals.notice} />}');
+    expect(JOURNEY).toContain('{!discoveryMessages.some((msg) => msg.id === assistantProposals.notice?.messageId) && <ProposalNoticeLine notice={assistantProposals.notice} />}');
+  });
+
   it('sends nothing while the conversation could not be read', () => {
     expect(JOURNEY).toContain('disabled={isDiscoverySending || discoveryTurn.loadFailed || !discoveryInput.trim()}');
     expect(PREP).toContain('disabled={isSendingMessage || prepTurn.loadFailed || !inputMessage.trim()}');

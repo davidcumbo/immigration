@@ -208,8 +208,9 @@ async function runTurn(session: TurnSession, pending: PendingTurn, generation: n
     const onToken = (token: string) => {
       text += token;
       if (!streams) return;
-      // The blank line the server puts before the words that follow the tools is not those words yet.
-      if (working && !token.trim()) return;
+      // Blank text is not the answer yet: neither a provider's leading blank lines (an empty Panfilo.ai
+      // header took the place of "a pensar") nor the one the server puts before the words after the tools.
+      if ((working || shown === 0) && !token.trim()) return;
       const resumed = working;
       working = false;
       // A frame is due: it takes the new text with it.

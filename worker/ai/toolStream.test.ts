@@ -190,6 +190,15 @@ describe('readToolStream: text first, then a tool (the model says what it is abo
     expect(seen.join('')).toBe('Consigo sim. Vou ver os horários livres.[working]\n\nTenho segunda às 10h.');
   });
 
+  it('tells the page the work is over when the answer after the tools writes nothing', async () => {
+    const result = await readToolStream(sse(preamble), { continueAfter: async () => sse([delta({ content: '' }), DONE]) });
+    if (result.kind !== 'answer') throw new Error('expected an answer');
+    const seen: string[] = [];
+    await readUpstream(result.upstream.body!.getReader(), async (text) => { seen.push(text); }, () => false, { onWorking: async (active) => { seen.push(active ? '[working]' : '[done]'); } });
+    expect(seen.join('')).toContain('[working]');
+    expect(seen.join('')).toMatch(/\[done\]$/);
+  });
+
   it('tells the page the work is over when the tools ran and nothing follows them', async () => {
     const result = await readToolStream(sse(preamble), { continueAfter: async () => null });
     if (result.kind !== 'answer') throw new Error('expected an answer');

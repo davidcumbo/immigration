@@ -327,6 +327,22 @@ describe('AiAssistant — turns (begin → finish | abort)', () => {
     expect(JSON.stringify(after)).not.toContain('07e2f3a7');
   });
 
+  it('hands the newest two answers\' notes whole, and of older answers only the lines naming a change they proposed', async () => {
+    const { post } = setupWithPost();
+    const id = (n: number, kind: number) => `${String(n).repeat(8)}-${String(kind).repeat(4)}-4${String(n).repeat(3)}-8${String(n).repeat(3)}-${String(kind).repeat(12)}`;
+    const proposal = '- validate_document (proposta nessa resposta, documento 00000000-0000-4000-8000-0000000000d1; pode já ter sido confirmada, recusada ou ter expirado): "Validar o documento \\"Passaporte\\""';
+    const notes = [`- get_document_checklist: {"total":1}\n${proposal}`, '- search_mentors: {"matches":[]}', '- get_service_slots: {"days":[]}'];
+    for (const [index, toolNotes] of notes.entries()) {
+      const turnId = id(index + 1, 1);
+      const started = await (await begin(post, turnId)).json() as any;
+      await post('/turn/finish', { turnId, conversationId: started.conversationId, user: { id: id(index + 1, 2), content: `Pergunta ${index}` }, assistant: { id: id(index + 1, 3), content: `Resposta ${index}`, toolNotes } });
+    }
+    const next = await (await begin(post, id(7, 1))).json() as any;
+    const answers = next.history.filter((m: any) => m.role === 'assistant' && m.content.startsWith('Resposta'));
+    // The oldest keeps only its proposal (a dismissed validation is not proposed again); the newest two whole.
+    expect(answers.map((m: any) => m.toolNotes)).toEqual([proposal, notes[1], notes[2]]);
+  });
+
   it('bounds the notes it keeps, and keeps none for a user message', async () => {
     const { post } = setupWithPost();
     const started = await (await begin(post)).json() as any;

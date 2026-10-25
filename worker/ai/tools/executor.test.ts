@@ -220,9 +220,12 @@ describe('runTool — the one path every caller takes', () => {
     // The member reads this one too, when the task went between the card and Confirm: never a model's instruction.
     expect(await runTool({ name: 'create_or_update_task', args: { id: TASK, status: 'done' } }, none.deps)).toMatchObject({ status: 'error', code: 'not_found', message: 'Essa tarefa já não está no teu plano de ação.' });
     expect(await runTool({ name: 'create_or_update_task', args: { priority: 'high' } }, none.deps)).toMatchObject({ status: 'error', code: 'invalid' });
-    // A garbled id is refused at the door, not reported as "the action plan is unavailable".
+    // A garbled id is refused at the door, not reported as "the action plan is unavailable": 36 hex digits
+    // without dashes passed the old [0-9a-fA-F-]{36} and reached the database.
     const garbled = harness();
-    expect(await runTool({ name: 'create_or_update_task', args: { id: 'zzzzzzzz-zzzz-4zzz-8zzz-zzzzzzzzzzzz', status: 'done' } }, garbled.deps)).toMatchObject({ status: 'refused', code: 'invalid_args' });
+    for (const name of ['create_or_update_task', 'create_or_update_milestone', 'create_or_update_budget_item']) {
+      expect(await runTool({ name, args: { id: '0'.repeat(36) } }, garbled.deps)).toMatchObject({ status: 'refused', code: 'invalid_args', message: 'id: has an invalid format' });
+    }
     expect(garbled.selects).toEqual([]);
   });
 

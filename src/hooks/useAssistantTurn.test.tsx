@@ -201,6 +201,28 @@ describe('useAssistantTurn — how an answer reaches the screen', () => {
   });
 });
 
+describe('useAssistantTurn — blank text is not the answer yet', () => {
+  it('keeps "a pensar" through a provider\'s leading blank lines, instead of an empty Panfilo.ai header', async () => {
+    const reply = deferred<AssistantTurnResult>();
+    let io!: AssistantTurnOptions;
+    mocks.stream.mockImplementation((options) => {
+      io = options;
+      options.onStart?.({ conversationId: 'conversation-1', userMessageId: options.clientMessageId!, assistantMessageId: 'answer-1' });
+      return reply.promise;
+    });
+    mount({ requestKey: key() });
+    const asked = question();
+    ask(asked);
+    await settle();
+    act(() => io.onToken('\n\n'));
+    expect(chat.awaitingFirstToken).toBe(true);
+    expect(shown).toEqual([asked]);
+    act(() => io.onToken('Olá!'));
+    expect(chat.awaitingFirstToken).toBe(false);
+    expect(shown.at(-1)).toMatchObject({ id: 'answer-1', content: '\n\nOlá!' });
+  });
+});
+
 describe('useAssistantTurn — trying again, by itself', () => {
   it('sends the question again once, quietly, under the same clientMessageId after the connection broke', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
