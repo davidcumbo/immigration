@@ -613,30 +613,74 @@ const DEFINITIONS: ToolDefinition[] = [
   },
   {
     name: "get_document_checklist",
-    description: "The member's document checklist: every document the journey asks for, whether its file was uploaded, its review status (pending, approved, needs_correction, rejected) and whether the AI verdict is signed.",
+    description: "The member's document checklist: every document the journey asks for, whether its file was uploaded, its status (pending, uploaded, approved, needs_correction, rejected, validated), whether the signed AI review approved the current file (ai_verified), and for a document to fix what the review said (review).",
     input: { type: "object", properties: {} },
     kind: "read",
     consequential: false,
     async run(_args, deps) {
-      const result = await deps.select(`journey_documents?select=id,title,description,level,status,is_completed,storage_key,image_url,ai_verified&user_id=eq.${encodeURIComponent(deps.userId)}&order=level.asc,created_at.asc&limit=100`);
+      const result = await deps.select(`journey_documents?select=id,title,description,level,status,is_completed,storage_key,image_url,ai_verified,ai_feedback,ai_suggestions&user_id=eq.${encodeURIComponent(deps.userId)}&order=level.asc,created_at.asc&limit=100`);
       requireOk(result, "The document centre");
-      const documents = rows(result).map((row) => ({
-        id: row.id,
-        title: text(row.title, 160),
-        description: text(row.description, 300),
-        level: number(row.level),
-        status: text(row.status, 40) ?? "pending",
-        uploaded: typeof row.storage_key === "string" && row.storage_key !== "" || typeof row.image_url === "string" && row.image_url !== "",
-        completed: row.is_completed === true,
-        ai_verified: row.ai_verified === true,
-      }));
+      const documents = rows(result).map((row) => {
+        const status = text(row.status, 40) ?? "pending";
+        const toFix = status === "needs_correction" || status === "rejected";
+        return {
+          id: row.id,
+          title: text(row.title, 160),
+          description: text(row.description, 300),
+          level: number(row.level),
+          status,
+          uploaded: typeof row.storage_key === "string" && row.storage_key !== "" || typeof row.image_url === "string" && row.image_url !== "",
+          completed: row.is_completed === true,
+          ai_verified: row.ai_verified === true,
+          // What the review said is wrong, for the member to fix: text the review model wrote about the member's file.
+          ...(toFix ? {
+            review: {
+              feedback: cleanItemText(row.ai_feedback, 400) || null,
+              suggestions: Array.isArray(row.ai_suggestions) ? row.ai_suggestions.slice(0, 3).map((item) => cleanItemText(item, 200)).filter(Boolean) : [],
+            },
+          } : {}),
+        };
+      });
       return {
         total: documents.length,
         uploaded: documents.filter((d) => d.uploaded).length,
         approved: documents.filter((d) => d.status === "approved" || d.completed).length,
+        validated: documents.filter((d) => d.status === "validated").length,
         needs_correction: documents.filter((d) => d.status === "needs_correction" || d.status === "rejected").length,
         documents,
       };
+    },
+  },
+  {
+    name: "validate_document",
+    description: "Validates one of the member's documents that the signed AI review approved (status approved, ai_verified true): after the member confirms the card it shows as Validado in the document centre. document_id is the id get_document_checklist returned. Refused for any document the review did not approve.",
+    input: { type: "object", properties: { document_id: { type: "string", pattern: ID_PATTERN } }, required: ["document_id"] },
+    kind: "write",
+    consequential: true,
+    target: (args) => String(args.document_id ?? "").toLowerCase(),
+    // The card names the document, and only one the review approved gets a card: the database refuses
+    // the rest anyway (journey_document_validate), this only spares the member a card that cannot work.
+    async prepare(args, deps) {
+      const pt = deps.language === "pt";
+      const result = await deps.select(`journey_documents?select=title,status,ai_verified&id=eq.${encodeURIComponent(String(args.document_id))}&user_id=eq.${encodeURIComponent(deps.userId)}&limit=1`);
+      requireOk(result, "The document centre");
+      const document = rows(result)[0];
+      if (!document) throw new ToolError("not_found", "No document of the member has that id: use an id get_document_checklist returned.");
+      if (document.status === "validated") throw new ToolError("invalid", "That document is already validated.");
+      if (document.status !== "approved" || document.ai_verified !== true) {
+        throw new ToolError("invalid", "Only a document the AI review approved can be validated. Tell the member what the review asked to fix, if anything, and to send the file for review.");
+      }
+      const title = cleanItemText(document.title, 200);
+      return { summary: pt ? `Validar o documento "${title}"` : `Validate the document "${title}"` };
+    },
+    async run(args, deps) {
+      const result = await deps.rpc("journey_document_validate", { p_document_id: String(args.document_id).toLowerCase(), p_actor: "panfilo" });
+      if (!result.ok) {
+        if (result.status === 404 || result.data?.code === "P0002") throw new ToolError("not_found", "Document not found.");
+        if (result.data?.code === "22023") throw new ToolError("invalid", String(result.data?.message ?? "This document cannot be validated."));
+        throw new ToolError("unavailable", "The document centre is unavailable right now.");
+      }
+      return result.data;
     },
   },
   {

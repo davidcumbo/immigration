@@ -207,6 +207,31 @@ interface JourneyDocument {
 // Links inside Panfilo.ai's replies: platform pages open in the app, the rest in a new tab.
 const discoveryMarkdownComponents = { a: PanfiloLink };
 
+/** The check over a done document's thumbnail: green once the member validated it (owner, 2026-10-25). */
+function DocumentDoneMark({ validated }: { validated: boolean }) {
+  return (
+    <div className={cn('absolute inset-0 flex items-center justify-center', validated ? 'bg-validated-soft' : 'bg-accent/20')}>
+      <Check size={20} className={validated ? 'text-validated' : 'text-accent'} />
+    </div>
+  );
+}
+
+/**
+ * A document's status chip; a validated document's is green. `uploaded`: what this list calls a sent
+ * file still waiting for its review.
+ */
+function DocumentStatusChip({ status, uploaded }: { status: string; uploaded: string }) {
+  const { t } = useLanguage();
+  const label = status === 'validated' ? t('docStatusValidated')
+    : status === 'approved' ? t('docStatusApproved')
+    : status === 'rejected' ? t('docStatusRejected')
+    : status === 'needs_correction' ? t('docStatusNeedsCorrection')
+    : status === 'analyzing' ? t('docStatusAnalyzing')
+    : status === 'uploaded' ? uploaded
+    : t('docStatusPending');
+  return <span className={cn('ui-chip ui-chip--sm', status === 'validated' ? 'ui-chip--validated' : 'ui-chip--accent')}>{label}</span>;
+}
+
 // Translation keys the discovery chat's loading indicator cycles through while waiting
 // for the first token — mirrors Claude Code's own rotating-verb spinner.
 const DISCOVERY_LOADING_VERB_KEYS = [
@@ -652,12 +677,13 @@ export function MyJourneyPage() {
     return {
       l1,
       l2,
-      l1Approved: l1.filter(d => d.status === 'approved'),
+      // A validated document is an approved one the member confirmed: it counts as approved everywhere.
+      l1Approved: l1.filter(d => d.status === 'approved' || d.status === 'validated'),
       l1Pending: l1.filter(d => !d.is_completed),
       l1NotUploaded: l1.filter(d => !d.image_url),
       l1Rejected: l1.filter(d => d.status === 'rejected'),
-      l1PendingApproval: l1.filter(d => d.status !== 'approved'),
-      l2PendingApproval: l2.filter(d => d.status !== 'approved')
+      l1PendingApproval: l1.filter(d => d.status !== 'approved' && d.status !== 'validated'),
+      l2PendingApproval: l2.filter(d => d.status !== 'approved' && d.status !== 'validated')
     };
   }, [documents]);
 
@@ -4173,11 +4199,7 @@ export function MyJourneyPage() {
                                 <FileText size={20} className="text-muted-foreground group-hover:text-accent/50 transition-colors" />
                               </div>
                             )}
-                            {doc.status === 'approved' && (
-                              <div className="absolute inset-0 bg-accent/20 flex items-center justify-center">
-                                <Check size={20} className="text-accent" />
-                              </div>
-                            )}
+                            {(doc.status === 'approved' || doc.status === 'validated') && <DocumentDoneMark validated={doc.status === 'validated'} />}
                           </div>
 
                           {/* Info */}
@@ -4185,18 +4207,12 @@ export function MyJourneyPage() {
                             <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-2">
                               {doc.status && (
                                 <div className="flex">
-                                  <span className="ui-chip ui-chip--sm ui-chip--accent">
-                                    {doc.status === 'approved' ? t('docStatusApproved') :
-                                     doc.status === 'rejected' ? t('docStatusRejected') :
-                                     doc.status === 'needs_correction' ? t('docStatusNeedsCorrection') :
-                                     doc.status === 'analyzing' ? t('docStatusAnalyzing') :
-                                     doc.status === 'uploaded' ? t('docStatusUploaded') : t('docStatusPending')}
-                                  </span>
+                                  <DocumentStatusChip status={doc.status} uploaded={t('docStatusUploaded')} />
                                 </div>
                               )}
                               <h4 className={cn(
                                 "text-xs font-semibold transition-colors duration-300",
-                                doc.status === 'approved' ? "text-slate-400" : "text-foreground group-hover:text-accent"
+                                doc.status === 'approved' || doc.status === 'validated' ? "text-slate-400" : "text-foreground group-hover:text-accent"
                                 )}>
                                 {doc.title}
                               </h4>
@@ -4415,11 +4431,7 @@ export function MyJourneyPage() {
                                 <FileText size={20} className="text-muted-foreground group-hover:text-accent/50 transition-colors" />
                               </div>
                             )}
-                            {doc.is_completed && (
-                              <div className="absolute inset-0 bg-accent/20 flex items-center justify-center">
-                                <Check size={20} className="text-accent" />
-                              </div>
-                            )}
+                            {doc.is_completed && <DocumentDoneMark validated={doc.status === 'validated'} />}
                           </div>
 
                           {/* Info */}
@@ -4427,12 +4439,7 @@ export function MyJourneyPage() {
                             <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-2">
                               {doc.status && (
                                 <div className="flex">
-                                  <span className="ui-chip ui-chip--sm ui-chip--accent">
-                                    {doc.status === 'approved' ? t('docStatusApproved') :
-                                     doc.status === 'rejected' ? t('docStatusRejected') :
-                                     doc.status === 'needs_correction' ? t('docStatusNeedsCorrection') :
-                                     doc.status === 'uploaded' ? t('docStatusAnalyzing') : t('docStatusPending')}
-                                  </span>
+                                  <DocumentStatusChip status={doc.status} uploaded={t('docStatusAnalyzing')} />
                                 </div>
                               )}
                               <h4 className={cn(

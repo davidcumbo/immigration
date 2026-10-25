@@ -644,6 +644,8 @@ body .ui-chip--on:hover { border-color: #1a8cd8; background: #1a8cd8; }
    row's title, where a 34px control would out-weigh the text it describes. */
 body .ui-chip--sm { height: 26px; padding: 0 10px; font-size: 12px; }
 body .ui-chip--accent { border-color: rgba(29, 155, 240, 0.25); color: #1d9bf0; background: rgba(29, 155, 240, 0.12); }
+/* A validated journey document's status: green, that state only (src/index.css --color-validated). */
+body .ui-chip--validated { border-color: var(--color-validated-soft); color: var(--color-validated); background: var(--color-validated-soft); font-weight: 700; }
 
 /* More views than `.ui-segmented` holds (it is for two or three): a row of tabs, each a
    `.ui-chip`. On a phone the row slides sideways inside the page margin instead of running

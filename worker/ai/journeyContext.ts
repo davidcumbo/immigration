@@ -59,9 +59,11 @@ function rows(data: unknown): Record<string, unknown>[] {
 /** Narrowed exactly like the page's toJourneyDocument(): the prompt must see the same values. */
 function toDiscoveryDocument(row: Record<string, unknown>): DiscoveryDocument {
   return {
+    ...(typeof row.id === "string" ? { id: row.id } : {}),
     title: String(row.title ?? ""),
     level: Number(row.level),
     status: typeof row.status === "string" ? row.status : "pending",
+    ai_verified: row.ai_verified === true,
     // The file key moved to storage_key (image_url could never hold it); either means "uploaded".
     image_url: typeof row.storage_key === "string" && row.storage_key ? row.storage_key : typeof row.image_url === "string" ? row.image_url : null,
     is_completed: row.is_completed === true,
@@ -84,7 +86,7 @@ export async function loadDiscoveryState(token: string, userId: string, env: Sup
       // panel chat reads it to know whether the member is still exploring or already has a plan.
       callUserSelect(`journey_profiles?select=${DISCOVERY_UPDATABLE_FIELDS.join(",")},planning_stage&id=eq.${uid}&limit=1`, token, env),
       callUserSelect(
-        `journey_documents?select=title,level,status,image_url,storage_key,is_completed,ai_feedback,analysis_result,ai_suggestions`
+        `journey_documents?select=id,title,level,status,image_url,storage_key,is_completed,ai_verified,ai_feedback,analysis_result,ai_suggestions`
           + `&user_id=eq.${uid}&order=created_at.asc&limit=${DOCUMENTS_MAX}`,
         token,
         env,

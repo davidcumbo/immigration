@@ -1017,6 +1017,7 @@ const es: Record<string, string> = {
   "originTBD": "Origen por definir",
   "journeyNextAction": "Próxima acción",
   "docStatusApproved": "Aprobado",
+  "docStatusValidated": "Validado",
   "docStatusRejected": "Rechazado",
   "docStatusNeedsCorrection": "Corrección",
   "docStatusAnalyzing": "Analizando",

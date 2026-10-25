@@ -70,6 +70,15 @@ describe('discovery prompt', () => {
     expect(build()).toContain('Documentos existentes: nenhum ainda.');
   });
 
+  it('shows each document by its id with whether the AI review approved it, and has Panfilo raise a document to fix on its own', () => {
+    const prompt = build({
+      documents: [{ id: 'd-1', title: 'Passaporte', level: 1, status: 'approved', image_url: 'k', is_completed: true, ai_verified: true }],
+    });
+    expect(prompt).toContain('{"id":"d-1","title":"Passaporte","level":1,"status":"approved","uploaded":true,"completed":true,"ai_verified":true}');
+    expect(prompt).toContain('é o estado real, mesmo que o utilizador não fale dele');
+    expect(prompt).toContain('Se um documento enviado está needs_correction ou rejected, diz-lho por iniciativa própria, uma vez');
+  });
+
   it('knows the platform from the first message — nothing waits for the check, a destination or a purpose', () => {
     const prompt = build();
     expect(prompt).toContain('[Empregos](/jobs)');

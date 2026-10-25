@@ -107,9 +107,13 @@ export function isDiscoveryUnderstandingConfirmed(conversation: ReadonlyArray<Di
 }
 
 export interface DiscoveryDocument {
+  /** The panel chat proposes changes to a document by its id (validate_document). */
+  id?: string;
   title: string;
   level: number;
   status: string;
+  /** The signed AI review approved the current file: only then can it be validated. */
+  ai_verified?: boolean;
   image_url?: string | null;
   is_completed: boolean;
   ai_feedback?: string | null;
@@ -174,7 +178,7 @@ export interface DiscoveryPromptInput {
  * /my-journey?tab=relocation (the old /relocation address only redirects there).
  * @8: the platform guide names the member's bookings page (/reservations).
  */
-export const DISCOVERY_PROMPT_VERSION = 'discovery@11';
+export const DISCOVERY_PROMPT_VERSION = 'discovery@12';
 
 // Latency-optimized prompt for the live chat. The previous discovery rulebook was much
 // larger than the backend's 8k system-prompt limit, so the model paid a large prefill cost
@@ -197,11 +201,13 @@ export function buildDiscoveryFastSystemPrompt(input: DiscoveryPromptInput): str
   // work — once it's completed, Panfilo only needs to know it exists (so it never
   // re-requests something already satisfied), not what the feedback used to say.
   const currentDocumentsSnapshot = documents.map(document => ({
+    ...(document.id ? { id: document.id } : {}),
     title: document.title,
     level: document.level,
     status: document.status,
     uploaded: !!document.image_url,
     completed: document.is_completed,
+    ...(document.ai_verified ? { ai_verified: true } : {}),
     ...(document.is_completed ? {} : {
       analysis: document.ai_feedback?.slice(0, 180) || document.analysis_result?.slice(0, 180) || undefined,
       corrections: document.ai_suggestions?.slice(0, 3),
@@ -244,7 +250,8 @@ DOCUMENTOS E PLANO
 - Sempre que mencionares, recomendares ou listares um documento que o utilizador precisa de obter, adiciona obrigatoriamente todos os documentos ausentes com [DOCUMENT_REQUEST][{"title":"Nome","description":"Para que serve, onde obter e validações necessárias","level":1}][/DOCUMENT_REQUEST]. Level 1 é origem/antes da viagem e level 2 é destino/após a chegada.
 - Só na resposta em que usares esse marcador, informa claramente que os documentos já foram adicionados à aba Documentos, pede ao utilizador para fazer lá o upload e explica que a plataforma analisará cada ficheiro e indicará aprovação ou correções. Numa resposta sem o marcador nunca digas que adicionaste documentos. Nunca mostres nem expliques o marcador interno.
 - Responde sempre ao que a última mensagem do utilizador pede, lida à luz da tua mensagem anterior: um "sim" ou "não" responde à pergunta que acabaste de fazer — faz isso, não mudes de assunto.
-- Consulta o estado documental abaixo antes de responder: referencia documentos já enviados, aprovados ou a corrigir quando for útil e nunca peças novamente um documento que já exista.
+- Consulta o estado documental abaixo antes de responder — é o estado real, mesmo que o utilizador não fale dele: referencia documentos já enviados, aprovados, validados ou a corrigir quando for útil e nunca peças novamente um documento que já exista.
+- Se um documento enviado está needs_correction ou rejected, diz-lho por iniciativa própria, uma vez: o que a análise apontou e como o corrigir, passo a passo; pede-lhe o ficheiro corrigido na aba Documentos. Nunca digas que um documento está aprovado ou validado sem o estado o dizer.
 - Depois de o utilizador escolher país e via/visto, apresenta todos os documentos necessários por origem/destino e cria todos os ausentes com o marcador.
 - Quando houver informação suficiente, entrega perfil, 2-3 opções justificadas, campos preenchidos/em falta e próximos passos. Envolve todo esse plano em [FINAL_PLAN]...[/FINAL_PLAN].
 ${panel ? `\n${panel.rules}\n` : ''}

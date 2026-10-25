@@ -54,6 +54,11 @@
      `--color-danger`, which means "destructive action" (account deletion, delete buttons) and stays
      grey; never a button fill, accent or decoration. */
   --color-error: var(--theme-error);
+  /* A journey document the member validated after the AI review approved it (owner, 2026-10-25:
+     "o status passa de aprovado para validado (verde)"). Only that state: never an accent, a button
+     or decoration. */
+  --color-validated: var(--theme-validated);
+  --color-validated-soft: var(--theme-validated-soft);
   --color-progress: var(--theme-progress);
   /* Sponsored feed cards only. Deliberately its own token rather than reusing
      `--color-danger`: danger already means "destructive action" here (see the account
@@ -122,6 +127,9 @@
      video or floating over the app stays dark in the light theme too, where #c81e1e would sit
      at ~3:1 on it. Not overridden below, on purpose. */
   --theme-error-on-dark: #ff5a5f;
+  /* 8.2:1 on the black canvas. */
+  --theme-validated: #00ba7c;
+  --theme-validated-soft: rgba(0, 186, 124, 0.12);
   --theme-progress: #1d9bf0;
   --theme-ad: #E0245E;
 }
@@ -152,6 +160,9 @@
   --theme-danger: #818384;
   /* Error/warning messages only — 5.7:1 on white (AA for small text). */
   --theme-error: #c81e1e;
+  /* 4.6:1 on white (AA for small text). */
+  --theme-validated: #00875a;
+  --theme-validated-soft: rgba(0, 135, 90, 0.10);
   --theme-progress: #1d9bf0;
   --theme-ad: #E0245E;
 }

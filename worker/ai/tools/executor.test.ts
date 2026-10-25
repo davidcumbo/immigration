@@ -75,7 +75,7 @@ describe('the registry', () => {
     expect(TOOL_NAMES).toEqual([
       'get_user_profile', 'get_relocation_plan', 'get_dashboard_summary', 'get_pending_tasks', 'create_or_update_task',
       'create_or_update_milestone', 'create_or_update_budget_item',
-      'get_document_checklist', 'get_budget_summary', 'search_immigration_sources', 'compare_destinations', 'search_jobs',
+      'get_document_checklist', 'validate_document', 'get_budget_summary', 'search_immigration_sources', 'compare_destinations', 'search_jobs',
       'search_travel_options', 'search_accommodation', 'search_groups', 'search_specialists', 'search_products', 'search_education', 'search_mentors',
       'get_booking_status', 'create_relocation_plan', 'get_specialist_services', 'get_service_slots', 'book_service',
     ]);
@@ -84,7 +84,7 @@ describe('the registry', () => {
       expect(tool.function.parameters).toMatchObject({ type: 'object', additionalProperties: false });
     }
     const writes = describeTools(TOOL_DEFINITIONS).filter((tool) => tool.kind === 'write');
-    expect(writes.map((tool) => tool.name)).toEqual(['create_or_update_task', 'create_or_update_milestone', 'create_or_update_budget_item', 'create_relocation_plan', 'book_service']);
+    expect(writes.map((tool) => tool.name)).toEqual(['create_or_update_task', 'create_or_update_milestone', 'create_or_update_budget_item', 'validate_document', 'create_relocation_plan', 'book_service']);
     expect(writes.every((tool) => tool.consequential)).toBe(true);
   });
 
@@ -97,6 +97,64 @@ describe('the registry', () => {
     expect(target('create_or_update_budget_item', { label: 'Voo', planned_amount: 400 })).toBe(target('create_or_update_budget_item', { label: 'voo', planned_amount: 450 }));
     expect(target('create_relocation_plan', { destination_country: 'Portugal' })).toBe(target('create_relocation_plan', { visa_type: 'D7' }));
     expect(target('book_service', { service_id: 'S1', starts_at: '2026-10-27T10:00:00.000Z' })).toBe(target('book_service', { service_id: 's1', starts_at: '2026-10-27T11:00:00.000Z' }));
+    expect(target('validate_document', { document_id: 'ABC-1' })).toBe(target('validate_document', { document_id: 'abc-1' }));
+  });
+});
+
+describe('documents — what the review said, and validating what it approved', () => {
+  const DOC = '00000000-0000-4000-8000-0000000000d1';
+
+  it('lists every document with its state, and what the review asked to fix only for a document to fix', async () => {
+    const { deps, selects } = harness({
+      selects: {
+        'journey_documents?': ok([
+          { id: 'd1', title: 'Passaporte', level: 1, status: 'validated', is_completed: true, storage_key: 'k1', ai_verified: true, ai_feedback: 'Válido.', ai_suggestions: [] },
+          { id: 'd2', title: 'Registo criminal', level: 1, status: 'needs_correction', is_completed: false, storage_key: 'k2', ai_verified: false, ai_feedback: 'A data de emissão não se lê.', ai_suggestions: ['Digitaliza de novo, com luz', 'Envia o PDF original', 'x', 'y'] },
+          { id: 'd3', title: 'Extrato', level: 1, status: 'approved', is_completed: true, storage_key: 'k3', ai_verified: true, ai_feedback: 'Bom.', ai_suggestions: [] },
+        ]),
+      },
+    });
+    const outcome = await runTool({ name: 'get_document_checklist', args: {} }, deps);
+    expect(selects[0]).toContain(`user_id=eq.${USER}`);
+    const result = (outcome as { result: { validated: number; approved: number; needs_correction: number; documents: Array<Record<string, unknown>> } }).result;
+    expect(result).toMatchObject({ validated: 1, approved: 2, needs_correction: 1 });
+    expect(result.documents[1]).toMatchObject({ status: 'needs_correction', review: { feedback: 'A data de emissão não se lê.', suggestions: ['Digitaliza de novo, com luz', 'Envia o PDF original', 'x'] } });
+    expect(result.documents[0]).not.toHaveProperty('review');
+    expect(result.documents[2]).not.toHaveProperty('review');
+  });
+
+  it('proposes validating only a document the AI review approved, by its name, and runs it as Panfilo once confirmed', async () => {
+    const { deps, rpcs, selects } = harness({
+      selects: { 'journey_documents?': ok([{ title: 'Passaporte', status: 'approved', ai_verified: true }]) },
+      rpcs: { journey_document_validate: ok({ id: DOC, title: 'Passaporte', status: 'validated' }) },
+    });
+    const proposal = await runTool({ name: 'validate_document', args: { document_id: DOC } }, deps);
+    expect(proposal).toMatchObject({ status: 'confirmation_required', summary: 'Validar o documento "Passaporte"' });
+    expect(selects[0]).toContain(`id=eq.${DOC}`);
+    expect(selects[0]).toContain(`user_id=eq.${USER}`);
+    expect(rpcs).toEqual([]);
+    const done = await runTool({ name: 'validate_document', args: { document_id: DOC }, confirmToken: (proposal as { token: string }).token }, deps);
+    expect(done).toMatchObject({ status: 'ok', result: { status: 'validated' } });
+    expect(rpcs).toEqual([{ fn: 'journey_document_validate', args: { p_document_id: DOC, p_actor: 'panfilo' } }]);
+  });
+
+  it('gives no card for a document the review did not approve, one already validated, or one that is not the member\'s', async () => {
+    for (const row of [{ title: 'Extrato', status: 'approved', ai_verified: false }, { title: 'Extrato', status: 'needs_correction', ai_verified: false }, { title: 'Extrato', status: 'validated', ai_verified: true }]) {
+      const { deps } = harness({ selects: { 'journey_documents?': ok([row]) } });
+      expect(await runTool({ name: 'validate_document', args: { document_id: DOC } }, deps)).toMatchObject({ status: 'error', code: 'invalid' });
+    }
+    const none = harness();
+    expect(await runTool({ name: 'validate_document', args: { document_id: DOC } }, none.deps)).toMatchObject({ status: 'error', code: 'not_found' });
+  });
+
+  it('says what the database refused when the approval no longer holds at confirm time', async () => {
+    const { deps } = harness({
+      selects: { 'journey_documents?': ok([{ title: 'Passaporte', status: 'approved', ai_verified: true }]) },
+      rpcs: { journey_document_validate: { ok: false, status: 400, data: { code: '22023', message: 'Só um documento que a análise da IA aprovou pode ser validado.' } } },
+    });
+    const token = (await mintConfirmation(SECRET, USER, 'validate_document', { document_id: DOC }, NOW)).token;
+    expect(await runTool({ name: 'validate_document', args: { document_id: DOC }, confirmToken: token }, deps))
+      .toMatchObject({ status: 'error', code: 'invalid', message: 'Só um documento que a análise da IA aprovou pode ser validado.' });
   });
 });
 
