@@ -5525,7 +5525,8 @@ const en: Record<string, string> = {
   "consoleSearchBusinesses": "Search by name or category",
   "consoleNoBusinesses": "No business page found.",
   "consoleRange": "{from}–{to} of {total}",
-  "consoleActionOn": "{action}: {name}"
+  "consoleActionOn": "{action}: {name}",
+  "consoleDeleteConversation": "Delete the conversation"
 };
 
 export default en;

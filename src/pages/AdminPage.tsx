@@ -21,6 +21,7 @@ import { StaffHome } from '../components/StaffHome';
 import { AdminOverview } from '../components/AdminOverview';
 import { PeopleList } from '../components/console/PeopleList';
 import { BusinessList } from '../components/console/BusinessList';
+import { ConversationMessages } from '../components/console/ConversationMessages';
 import { DashCard } from '../dashboard/DashKit';
 import { fillCopy } from '../lib/bookingTime';
 import { motion, AnimatePresence } from 'motion/react';
@@ -1772,7 +1773,7 @@ export function AdminPage() {
                       </div>
                       <div className="min-w-0">
                         <div className="font-bold text-xs text-foreground truncate">{selectedUser.full_name}</div>
-                        <div className="text-xs text-accent font-semibold leading-none">{t('online')}</div>
+                        {selectedUser.email && <div className="truncate text-xs text-muted-foreground">{selectedUser.email}</div>}
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -1795,65 +1796,15 @@ export function AdminPage() {
                       <button
                         onClick={() => deleteConversation(selectedUser.id)}
                         className="p-2.5 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm transition-all active:scale-90"
-                        title={t('deleteBookingBtn')}
+                        title={t('consoleDeleteConversation')}
+                        aria-label={t('consoleDeleteConversation')}
                       >
                         <Trash2 size={16} />
                       </button>
                     </div>
                   </div>
                   <div className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide bg-surface/20">
-                    {messages.map((msg) => {
-                      const isMe = msg.sender_id !== selectedUser.id;
-                      const repliedMsg = msg.reply_to_id ? messages.find(m => m.id === msg.reply_to_id) : null;
-
-                      return (
-                        <div key={msg.id} className={cn("flex", isMe ? "justify-end" : "justify-start")}>
-                          <div className={cn(
-                            "max-w-[80%] p-4 rounded-sm space-y-2 group relative",
-                            isMe ? "bg-cta text-cta-foreground rounded-tr-none px-5" : "bg-surface border border-border rounded-tl-none px-5"
-                          )}>
-                            <p className={cn(
-                              "text-xs font-semibold",
-                              isMe ? "text-foreground/70" : "text-accent"
-                            )}>
-                              {isMe ? "Equipe IMMIGRATION" : selectedUser.full_name}
-                            </p>
-
-                            {repliedMsg && (
-                              <div className={cn(
-                                "mb-2 p-3 bg-foreground/5 rounded-sm border-l-4 text-xs",
-                                isMe ? "border-white/30" : "border-accent"
-                              )}>
-                                <p className="font-semibold text-xs mb-1 opacity-70">
-                                  {repliedMsg.sender_id !== selectedUser.id ? 'Equipe IMMIGRATION' : selectedUser.full_name}
-                                </p>
-                                <p className="truncate text-foreground/80">{repliedMsg.message}</p>
-                              </div>
-                            )}
-
-                            {msg.image_url && (
-                              <div className="relative group/img overflow-hidden rounded-sm border border-border bg-black/20">
-                                <img src={msg.image_url} alt={t('sentAlt')} className="max-w-full rounded-sm cursor-pointer hover:scale-105 transition-transform duration-500" onClick={() => openSafeExternalUrl(msg.image_url)} />
-                                <div className="absolute inset-0 bg-black/0 group-hover/img:bg-black/20 transition-all" />
-                              </div>
-                            )}
-                            {msg.message && <p className="text-xs leading-relaxed font-bold text-foreground/90">{msg.message}</p>}
-                            
-                            <div className="flex items-center justify-between gap-6 pt-1">
-                              <p className={cn("text-xs font-semibold opacity-50")}>
-                                {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                              </p>
-                              <button 
-                                onClick={() => setReplyingTo(msg)}
-                                className="opacity-0 group-hover:opacity-100 transition-opacity text-xs font-semibold hover:text-foreground underline decoration-2 underline-offset-4"
-                              >
-                                {t('reply')}
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
+                    <ConversationMessages messages={messages} person={selectedUser} onReply={setReplyingTo} />
                   </div>
                   <div className="p-4 border-t border-border bg-surface/60">
                     <AnimatePresence>
@@ -4179,37 +4130,7 @@ export function AdminPage() {
 
               {/* Chat Area */}
               <div className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide">
-                {messages.length === 0 ? (
-                  <div className="h-full flex flex-col items-center justify-center text-slate-500 space-y-4">
-                    <MessageSquare size={64} className="opacity-10" />
-                    <p className="text-sm font-semibold opacity-50">{t('noMessagesYet')}</p>
-                  </div>
-                ) : (
-                  messages.map((msg) => {
-                    const isMe = msg.sender_id !== selectedUser.id;
-                    return (
-                      <div key={msg.id} className={cn("flex", isMe ? "justify-end" : "justify-start")}>
-                        <div className={cn(
-                          "max-w-[80%] p-4 rounded-2xl space-y-2 relative",
-                          isMe ? "bg-accent text-black rounded-tr-none px-5" : "bg-border border border-border rounded-tl-none px-5"
-                        )}>
-                            <p className={cn("text-xs font-semibold", isMe ? "text-black/70" : "text-accent")}>
-                              {isMe ? t('teamLabel') : selectedUser.full_name}
-                            </p>
-                          {msg.image_url && (
-                             <div className="rounded-xl overflow-hidden border border-border mb-2 bg-foreground/5">
-                              <img src={msg.image_url} alt={t('sentAlt')} className="max-w-full rounded-xl cursor-pointer hover:scale-105 transition-transform duration-500" onClick={() => openSafeExternalUrl(msg.image_url)} />
-                            </div>
-                          )}
-                          {msg.message && <p className="text-sm leading-relaxed font-medium">{msg.message}</p>}
-                          <p className={cn("text-xs font-semibold opacity-50", isMe ? "text-right" : "text-left")}>
-                            {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
+                <ConversationMessages messages={messages} person={selectedUser} />
               </div>
 
               {/* Input Area */}
