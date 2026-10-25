@@ -5465,7 +5465,33 @@ const pt: Record<string, string> = {
   "hubStatistics": "Estatísticas",
   "hubYourTools": "As tuas ferramentas",
   "settingsGroupAccount": "A tua conta",
-  "settingsGroupUse": "Como usas a HIMMIH"
+  "settingsGroupUse": "Como usas a HIMMIH",
+  // The staff dashboards: admin, worker home and employee panel (the owner, 2026-10-24).
+  "dashGreetingMorning": "Bom dia, {name}",
+  "dashGreetingAfternoon": "Boa tarde, {name}",
+  "dashGreetingEvening": "Boa noite, {name}",
+  "dashOpen": "Abrir {name}",
+  "dashLast30": "{count} nos últimos 30 dias",
+  "dashVsPrevious30": "Comparado com os 30 dias anteriores",
+  "dashActions": "Ações",
+  "dashApproved": "Aprovadas",
+  "dashRejected": "Rejeitadas",
+  "dashSignIns": "Sessões iniciadas",
+  "dashPendingTotal": "À espera de aprovação",
+  "dashApprovalsByShift": "Aprovações por turno",
+  "dashNothingPending": "Nada à espera",
+  "adminDashGrowth": "Crescimento por mês",
+  "adminDashSignups": "Inscrições",
+  "adminDashBookings": "Reservas",
+  "adminDashNewSignups": "Inscrições (30 dias)",
+  "adminDashNewPosts": "Publicações (30 dias)",
+  "adminDashNewBookings": "Reservas (30 dias)",
+  "adminDashMembersCount": "{count} membros",
+  "adminDashPostsCount": "{count} publicações",
+  "adminDashOfPosts": "{count} de {total} publicações",
+  "adminDashNoData": "Ainda sem dados",
+  "adminDashLoadError": "Não foi possível carregar o painel.",
+  "adminDashLast30Short": "Últimos 30 dias"
 };
 
 export default pt;

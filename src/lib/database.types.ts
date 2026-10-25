@@ -11706,6 +11706,7 @@ export type Database = {
         }[]
       }
       admin_cancel_compliance: { Args: { p_demand_id: string }; Returns: Json }
+      admin_dashboard_overview: { Args: never; Returns: Json }
       admin_grant_credits: {
         Args: { p_amount: number; p_reason: string; p_user_id: string }
         Returns: Json

@@ -5465,7 +5465,33 @@ const en: Record<string, string> = {
   "hubStatistics": "Statistics",
   "hubYourTools": "Your tools",
   "settingsGroupAccount": "Your account",
-  "settingsGroupUse": "How you use HIMMIH"
+  "settingsGroupUse": "How you use HIMMIH",
+  // The staff dashboards: admin, worker home and employee panel (the owner, 2026-10-24).
+  "dashGreetingMorning": "Good morning, {name}",
+  "dashGreetingAfternoon": "Good afternoon, {name}",
+  "dashGreetingEvening": "Good evening, {name}",
+  "dashOpen": "Open {name}",
+  "dashLast30": "{count} in the last 30 days",
+  "dashVsPrevious30": "Compared with the 30 days before",
+  "dashActions": "Actions",
+  "dashApproved": "Approved",
+  "dashRejected": "Rejected",
+  "dashSignIns": "Sign-ins",
+  "dashPendingTotal": "Waiting for approval",
+  "dashApprovalsByShift": "Approvals per shift",
+  "dashNothingPending": "Nothing is waiting",
+  "adminDashGrowth": "Growth by month",
+  "adminDashSignups": "Sign-ups",
+  "adminDashBookings": "Bookings",
+  "adminDashNewSignups": "Sign-ups (30 days)",
+  "adminDashNewPosts": "Posts (30 days)",
+  "adminDashNewBookings": "Bookings (30 days)",
+  "adminDashMembersCount": "{count} members",
+  "adminDashPostsCount": "{count} posts",
+  "adminDashOfPosts": "{count} of {total} posts",
+  "adminDashNoData": "No data yet",
+  "adminDashLoadError": "The dashboard could not be loaded.",
+  "adminDashLast30Short": "Last 30 days"
 };
 
 export default en;

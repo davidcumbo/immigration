@@ -5465,7 +5465,33 @@ const es: Record<string, string> = {
   "hubStatistics": "Estadísticas",
   "hubYourTools": "Tus herramientas",
   "settingsGroupAccount": "Tu cuenta",
-  "settingsGroupUse": "Cómo usas HIMMIH"
+  "settingsGroupUse": "Cómo usas HIMMIH",
+  // The staff dashboards: admin, worker home and employee panel (the owner, 2026-10-24).
+  "dashGreetingMorning": "Buenos días, {name}",
+  "dashGreetingAfternoon": "Buenas tardes, {name}",
+  "dashGreetingEvening": "Buenas noches, {name}",
+  "dashOpen": "Abrir {name}",
+  "dashLast30": "{count} en los últimos 30 días",
+  "dashVsPrevious30": "Comparado con los 30 días anteriores",
+  "dashActions": "Acciones",
+  "dashApproved": "Aprobadas",
+  "dashRejected": "Rechazadas",
+  "dashSignIns": "Inicios de sesión",
+  "dashPendingTotal": "Esperando aprobación",
+  "dashApprovalsByShift": "Aprobaciones por turno",
+  "dashNothingPending": "Nada pendiente",
+  "adminDashGrowth": "Crecimiento por mes",
+  "adminDashSignups": "Registros",
+  "adminDashBookings": "Reservas",
+  "adminDashNewSignups": "Registros (30 días)",
+  "adminDashNewPosts": "Publicaciones (30 días)",
+  "adminDashNewBookings": "Reservas (30 días)",
+  "adminDashMembersCount": "{count} miembros",
+  "adminDashPostsCount": "{count} publicaciones",
+  "adminDashOfPosts": "{count} de {total} publicaciones",
+  "adminDashNoData": "Aún no hay datos",
+  "adminDashLoadError": "No se pudo cargar el panel.",
+  "adminDashLast30Short": "Últimos 30 días"
 };
 
 export default es;

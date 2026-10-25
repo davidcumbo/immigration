@@ -5465,7 +5465,33 @@ const fr: Record<string, string> = {
   "hubStatistics": "Statistiques",
   "hubYourTools": "Vos outils",
   "settingsGroupAccount": "Votre compte",
-  "settingsGroupUse": "Comment vous utilisez HIMMIH"
+  "settingsGroupUse": "Comment vous utilisez HIMMIH",
+  // The staff dashboards: admin, worker home and employee panel (the owner, 2026-10-24).
+  "dashGreetingMorning": "Bonjour, {name}",
+  "dashGreetingAfternoon": "Bon après-midi, {name}",
+  "dashGreetingEvening": "Bonsoir, {name}",
+  "dashOpen": "Ouvrir {name}",
+  "dashLast30": "{count} ces 30 derniers jours",
+  "dashVsPrevious30": "Par rapport aux 30 jours précédents",
+  "dashActions": "Actions",
+  "dashApproved": "Approuvées",
+  "dashRejected": "Refusées",
+  "dashSignIns": "Connexions",
+  "dashPendingTotal": "En attente d'approbation",
+  "dashApprovalsByShift": "Approbations par service",
+  "dashNothingPending": "Rien n'attend",
+  "adminDashGrowth": "Croissance par mois",
+  "adminDashSignups": "Inscriptions",
+  "adminDashBookings": "Réservations",
+  "adminDashNewSignups": "Inscriptions (30 jours)",
+  "adminDashNewPosts": "Publications (30 jours)",
+  "adminDashNewBookings": "Réservations (30 jours)",
+  "adminDashMembersCount": "{count} membres",
+  "adminDashPostsCount": "{count} publications",
+  "adminDashOfPosts": "{count} publications sur {total}",
+  "adminDashNoData": "Pas encore de données",
+  "adminDashLoadError": "Impossible de charger le tableau de bord.",
+  "adminDashLast30Short": "30 derniers jours"
 };
 
 export default fr;

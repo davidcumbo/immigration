@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { safeExternalHref } from '../lib/safeUrl';
-import { Shield, Users, UserCheck, FileText, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Filter, AlertCircle, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Bed, Bath, Clock, Quote, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp, Briefcase, Crown, Landmark, Wallet, Package, ShoppingCart, Activity, Users2, Clapperboard, Compass, Brain, RefreshCw, BadgeCheck } from 'lucide-react';
+import { Shield, Users, FileText, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Search, Filter, AlertCircle, Image as ImageIcon, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Bed, Bath, Clock, Quote, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, ThumbsUp, Briefcase, Crown, Landmark, Wallet, Package, ShoppingCart, Users2, Clapperboard, Compass, Brain, RefreshCw, BadgeCheck } from 'lucide-react';
 import { AdminDashboardSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Avatar } from '../components/Avatar';
@@ -18,6 +18,7 @@ import { AdminAccommodationApprovals } from '../components/AdminAccommodationApp
 import { AdminLeadershipTab } from '../components/AdminLeadershipTab';
 import { AdminFinancialDashboard } from '../components/AdminFinancialDashboard';
 import { WorkerHomeTab } from '../components/WorkerHomeTab';
+import { AdminOverview } from '../components/AdminOverview';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
@@ -57,10 +58,7 @@ import { BRAIN_MAX_CHARS, brainInstructionChars, selectBrainInstructions, type B
 import { useSearchParams } from 'react-router-dom';
 import { publicSiteUrl } from '../lib/publicSite';
 import { endConsoleSession } from '../console/consoleSession';
-import { 
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, 
-  LineChart, Line, AreaChart, Area, PieChart, Pie, Cell 
-} from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 function cn(...inputs: any[]) {
   return inputs.filter(Boolean).join(' ');
@@ -410,7 +408,6 @@ export function AdminPage() {
       pushedOut: after.omitted.filter((inst) => inst !== draft && brainReadIds.has(inst.id)),
     };
   }, [showInstructionModal, selectedInstruction, aiInstructionForm, aiInstructions, brainReadIds]);
-  const [analyticsData, setAnalyticsData] = useState<any>(() => cachedAdminPage?.analyticsData || null);
 
   // --- AI credits management ---
   const [creditWallets, setCreditWallets] = useState<any[]>(() => cachedAdminPage?.creditWallets || []);
@@ -451,8 +448,6 @@ export function AdminPage() {
   // (charts grouped by concern instead of one long scroll).
   type DeactivatedSection = 'users' | 'businesses';
   const [deactivatedSection, setDeactivatedSection] = useState<DeactivatedSection>('users');
-  type GeralSection = 'charts' | 'insights' | 'activity';
-  const [geralSection, setGeralSection] = useState<GeralSection>('charts');
 
   // --- AI plans (Claude-Code-style session/week allowances) + manual subscriptions ---
   const [aiPlans, setAiPlans] = useState<AiPlan[]>(() => cachedAdminPage?.aiPlans || []);
@@ -945,7 +940,6 @@ export function AdminPage() {
         setReports(warm.reports || []);
         setAiInstructions(warm.aiInstructions || []);
         setInstructionUsage(warm.instructionUsage || []);
-        setAnalyticsData(warm.analyticsData || null);
         setCreditWallets(warm.creditWallets || []);
         setCreditPackages(warm.creditPackages || []);
         setCreditCosts(warm.creditCosts || []);
@@ -972,7 +966,7 @@ export function AdminPage() {
     queryClient.setQueryData(adminPageKey, {
       approvalPendingCounts, users, businesses, oldUsers, oldBusinesses, activationRequests, chatUsers,
       scholarships, reports, aiInstructions, instructionUsage,
-      analyticsData, creditWallets, creditPackages, creditCosts,
+      creditWallets, creditPackages, creditCosts,
       creditPurchaseRequests, aiPlans, aiPendingRequests, aiActiveSubscriptions,
       blogPosts, badReviewPages,
     });
@@ -980,7 +974,7 @@ export function AdminPage() {
     loading, access, activeTab, adminPageKey, queryClient,
     approvalPendingCounts, users, businesses, oldUsers,
     oldBusinesses, activationRequests, chatUsers, scholarships,
-    reports, aiInstructions, instructionUsage, analyticsData, creditWallets,
+    reports, aiInstructions, instructionUsage, creditWallets,
     creditPackages, creditCosts, creditPurchaseRequests, aiPlans,
     aiPendingRequests, aiActiveSubscriptions, blogPosts, badReviewPages,
   ]);
@@ -1081,84 +1075,7 @@ export function AdminPage() {
   const fetchData = async () => {
     try {
       setLoading(!queryClient.getQueryData(adminPageKey));
-      if (activeTab === 'geral') {
-        const [
-          { data: profiles },
-          { data: businesses },
-          { data: posts },
-          { data: services },
-          { data: bookings },
-          { data: groupMembers },
-          { data: messages },
-          { data: groups }
-        ] = await Promise.all([
-          supabase.from('profiles').select('id, created_at, full_name').order('created_at'),
-          supabase.from('business_profiles').select('created_at, category').order('created_at'),
-          supabase.from('posts').select('created_at, author_id, is_turismo').order('created_at'),
-          supabase.from('services').select('created_at, title').order('created_at'),
-          supabase.from('bookings').select('created_at').order('created_at'),
-          supabase.from('group_members').select('group_id'),
-          supabase.from('admin_user_messages').select('created_at').order('created_at'),
-          supabase.from('community_groups').select('id, name')
-        ]);
-
-        const processTimeSeries = (data: any[] | null) => {
-          if (!data) return [];
-          const groups: { [key: string]: number } = {};
-          data.forEach(item => {
-            const date = new Date(item.created_at);
-            const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-            groups[key] = (groups[key] || 0) + 1;
-          });
-          return Object.entries(groups).map(([name, count]) => ({ name, count })).sort((a, b) => a.name.localeCompare(b.name));
-        };
-
-        // Top active profiles
-        const profilePostCounts: { [key: string]: { name: string, count: number } } = {};
-        posts?.forEach(post => {
-          const profile = profiles?.find(p => p.id === post.author_id);
-          if (profile) {
-            const entry = profilePostCounts[post.author_id] || { name: profile.full_name, count: 0 };
-            entry.count++;
-            profilePostCounts[post.author_id] = entry;
-          }
-        });
-        const topProfiles = Object.values(profilePostCounts).sort((a, b) => b.count - a.count).slice(0, 5);
-
-        // Community entries by group
-        const groupCounts: { [key: string]: { name: string, count: number } } = {};
-        groupMembers?.forEach(mb => {
-          const group = groups?.find(g => g.id === mb.group_id);
-          if (group) {
-            const entry = groupCounts[mb.group_id] || { name: group.name, count: 0 };
-            entry.count++;
-            groupCounts[mb.group_id] = entry;
-          }
-        });
-        const communityInsights = Object.values(groupCounts).sort((a, b) => b.count - a.count).slice(0, 6);
-
-        // Tourism incidence
-        const tourismIncidence = posts?.filter(p => p.is_turismo === true).length || 0;
-
-        setAnalyticsData({
-          userRegistrations: processTimeSeries(profiles),
-          businessCreations: processTimeSeries(businesses),
-          postCreations: processTimeSeries(posts),
-          serviceCreations: processTimeSeries(services),
-          serviceReservations: processTimeSeries(bookings),
-          communityEntries: processTimeSeries(groupMembers),
-          messageExchanges: processTimeSeries(messages),
-          topProfiles,
-          communityInsights,
-          tourismIncidence,
-          totalUsers: profiles?.length || 0,
-          totalBusinesses: businesses?.length || 0,
-          totalPosts: posts?.length || 0,
-          totalServices: services?.length || 0,
-          totalReservations: bookings?.length || 0,
-          aiUsage: Math.floor((profiles?.length || 0) * 0.45) // Simulated AI usage until we have a real log table
-        });
-      } else if (activeTab === 'users') {
+      if (activeTab === 'users') {
         // profiles_private, not profiles: the users tab shows email and the
         // moderation fields, which the base table no longer grants to sessions.
         const { data, error } = await supabase
@@ -1721,12 +1638,12 @@ export function AdminPage() {
 
       {/* Admin Main Content Container */}
       <div className="flex-1 flex flex-col min-w-0 bg-surface">
+        {/* The two dashboards open with their own greeting instead of this title. */}
+        {activeTab !== 'geral' && activeTab !== 'home' && (
         <header className="bg-surface dark:bg-background border-b border-border p-6 md:p-8 relative overflow-hidden flex flex-col justify-center">
           <div className="absolute top-0 right-0 w-1/3 h-full bg-gradient-to-l from-accent/5 to-transparent pointer-events-none" />
           <div className="relative z-10">
             <h2 className="text-xl md:text-2xl font-semibold text-foreground">
-              {activeTab === 'home' && (t('tabHome') || 'Início')}
-              {activeTab === 'geral' && (t('tabAnalyticsGeral') || 'Geral')}
               {activeTab === 'users' && (t('tabUsers') || t('usersPlural'))}
               {activeTab === 'businesses' && (t('tabBusinesses') || t('catBusiness'))}
               {activeTab === 'leadership' && t('tabLeadership')}
@@ -1746,8 +1663,6 @@ export function AdminPage() {
               {activeTab === 'verifications' && (t('tabVerifications') || 'Verificações')}
             </h2>
             <p className="text-muted-foreground text-sm font-semibold tracking-[0.1em] leading-relaxed opacity-90 mt-2">
-              {activeTab === 'home' && (t('workerHomeDesc') || 'O teu turno e a tua atividade nesta plataforma.')}
-              {activeTab === 'geral' && t('adminGeralDesc')}
               {activeTab === 'users' && t('adminUsersDesc')}
               {activeTab === 'businesses' && t('adminBusinessesDesc')}
               {activeTab === 'leadership' && t('adminLeadershipDesc')}
@@ -1768,298 +1683,16 @@ export function AdminPage() {
             </p>
           </div>
         </header>
+        )}
 
-        <main className="flex-1 p-6 md:p-8 overflow-y-auto">
+        <main className={cn('flex-1 p-6 md:p-8 overflow-y-auto', (activeTab === 'geral' || activeTab === 'home') && 'dash dash-canvas')}>
           {loading ? (
             <AdminDashboardSkeleton />
           ) : (
             <>
           {activeTab === 'home' && <WorkerHomeTab />}
 
-          {activeTab === 'geral' && analyticsData && (
-            <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-              {/* Stats Overview */}
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-                {[
-                  { label: t('usersPlural'), value: analyticsData.totalUsers, icon: User },
-                  { label: t('catBusiness'), value: analyticsData.totalBusinesses, icon: Building2 },
-                  { label: 'Posts', value: analyticsData.totalPosts, icon: FileText },
-                  { label: t('servicesLabel'), value: analyticsData.totalServices, icon: Globe },
-                  { label: 'Reservas', value: analyticsData.totalReservations, icon: CheckCircle2 },
-                ].map((stat, i) => (
-                  <motion.div 
-                    key={stat.label}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: i * 0.05 }}
-                    className="bg-background p-5 rounded-sm border border-border hover:border-accent/30 transition-all duration-300 flex flex-col justify-between"
-                  >
-                    <div>
-                      <div className="w-10 h-10 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center mb-4 text-accent">
-                        <stat.icon size={18} className="fill-current/10" />
-                      </div>
-                      <p className="text-xs font-semibold text-muted-foreground mb-1">{stat.label}</p>
-                    </div>
-                    <p className="text-2xl font-semibold text-foreground">{stat.value.toLocaleString()}</p>
-                  </motion.div>
-                ))}
-              </div>
-
-              {/* Horizontal tab bar — same underline style as Aprovações. */}
-              <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide border-b border-border">
-                {([
-                  { id: 'charts', label: t('geralTabCharts') || 'Gráficos Principais', icon: BarChart3 },
-                  { id: 'insights', label: t('geralTabInsights') || 'Insights Profundos', icon: TrendingUp },
-                  { id: 'activity', label: t('geralTabActivity') || 'Atividade Recente', icon: Activity },
-                ] as { id: GeralSection; label: string; icon: typeof BarChart3 }[]).map((section) => {
-                  const isActive = geralSection === section.id;
-                  return (
-                    <button
-                      key={section.id}
-                      onClick={() => setGeralSection(section.id)}
-                      className={cn(
-                        "shrink-0 flex items-center gap-2 px-4 py-3 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap",
-                        isActive ? "border-accent text-accent" : "border-transparent text-muted-foreground hover:text-foreground"
-                      )}
-                    >
-                      <section.icon size={14} />
-                      {section.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Main Charts */}
-              {geralSection === 'charts' && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                {/* Registrations Chart */}
-                <div className="bg-background p-6 rounded-sm border border-border h-[400px] flex flex-col hover:border-accent/20 transition-all duration-300">
-                  <div className="flex items-center justify-between mb-6">
-                    <h4 className="text-sm font-semibold text-muted-foreground">{t('userRegistrations')}</h4>
-                    <BarChart3 size={16} className="text-accent" />
-                  </div>
-                  <div className="h-[300px]">
-                    <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                      <AreaChart data={analyticsData.userRegistrations}>
-                        <defs>
-                          <linearGradient id="colorUser" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#1d9bf0" stopOpacity={0.3}/>
-                            <stop offset="95%" stopColor="#1d9bf0" stopOpacity={0}/>
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
-                        <XAxis dataKey="name" stroke="#818384" fontSize={12} tickLine={false} axisLine={false} />
-                        <YAxis stroke="#818384" fontSize={12} tickLine={false} axisLine={false} />
-                        <Tooltip 
-                          contentStyle={{ backgroundColor: '#1a1a1b', border: '1px solid #343536', borderRadius: '2px' }}
-                          itemStyle={{ fontSize: '12px', fontWeight: 'bold', color: '#white' }}
-                        />
-                        <Area type="monotone" dataKey="count" stroke="#1d9bf0" strokeWidth={2} fillOpacity={1} fill="url(#colorUser)" />
-                      </AreaChart>
-                    </ResponsiveContainer>
-                  </div>
-                </div>
-
-                {/* Posts Chart */}
-                <div className="bg-background p-6 rounded-sm border border-border h-[400px] flex flex-col hover:border-accent/20 transition-all duration-300">
-                  <div className="flex items-center justify-between mb-6">
-                    <h4 className="text-sm font-semibold text-muted-foreground">{t('postActivity')}</h4>
-                    <FileText size={16} className="text-accent" />
-                  </div>
-                  <div className="h-[300px]">
-                    <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                      <AreaChart data={analyticsData.postCreations}>
-                        <defs>
-                          <linearGradient id="colorPosts" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#1d9bf0" stopOpacity={0.3}/>
-                            <stop offset="95%" stopColor="#1d9bf0" stopOpacity={0}/>
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
-                        <XAxis dataKey="name" stroke="#818384" fontSize={12} tickLine={false} axisLine={false} />
-                        <YAxis stroke="#818384" fontSize={12} tickLine={false} axisLine={false} />
-                        <Tooltip 
-                          contentStyle={{ backgroundColor: '#1a1a1b', border: '1px solid #343536', borderRadius: '2px' }}
-                          itemStyle={{ fontSize: '12px', fontWeight: 'bold', color: '#white' }}
-                        />
-                        <Area type="monotone" dataKey="count" stroke="#1d9bf0" strokeWidth={2} fillOpacity={1} fill="url(#colorPosts)" />
-                      </AreaChart>
-                    </ResponsiveContainer>
-                  </div>
-                </div>
-
-                {/* Businesses vs Services */}
-                <div className="bg-background p-6 rounded-sm border border-border h-[400px] flex flex-col hover:border-accent/20 transition-all duration-300">
-                  <div className="flex items-center justify-between mb-6">
-                    <h4 className="text-sm font-semibold text-muted-foreground">{t('businessExpansion')}</h4>
-                    <Building2 size={16} className="text-accent" />
-                  </div>
-                  <div className="h-[300px]">
-                    <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                      <BarChart data={analyticsData.businessCreations}>
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
-                        <XAxis dataKey="name" stroke="#818384" fontSize={12} tickLine={false} axisLine={false} />
-                        <YAxis stroke="#818384" fontSize={12} tickLine={false} axisLine={false} />
-                        <Tooltip 
-                          contentStyle={{ backgroundColor: '#1a1a1b', border: '1px solid #343536', borderRadius: '2px' }}
-                          cursor={{ fill: 'rgba(255,255,255,0.05)' }}
-                        />
-                        <Bar dataKey="count" fill="#1d9bf0" radius={[2, 2, 0, 0]} barSize={16} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                </div>
-
-                {/* Reservations Chart */}
-                <div className="bg-background p-6 rounded-sm border border-border h-[400px] flex flex-col hover:border-accent/20 transition-all duration-300">
-                  <div className="flex items-center justify-between mb-6">
-                    <h4 className="text-sm font-semibold text-muted-foreground">{t('bookingDemand')}</h4>
-                    <Clock size={16} className="text-accent" />
-                  </div>
-                  <div className="h-[300px]">
-                    <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                      <LineChart data={analyticsData.serviceReservations}>
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
-                        <XAxis dataKey="name" stroke="#818384" fontSize={12} tickLine={false} axisLine={false} />
-                        <YAxis stroke="#818384" fontSize={12} tickLine={false} axisLine={false} />
-                        <Tooltip 
-                          contentStyle={{ backgroundColor: '#1a1a1b', border: '1px solid #343536', borderRadius: '2px' }}
-                        />
-                        <Line type="stepAfter" dataKey="count" stroke="#1d9bf0" strokeWidth={2} dot={{ r: 3, fill: '#1d9bf0' }} />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </div>
-                </div>
-              </div>
-              )}
-
-              {/* Deep Insights */}
-              {geralSection === 'insights' && (
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                {/* Community Groups Insight */}
-                <div className="bg-background p-6 rounded-sm border border-border h-[400px] flex flex-col hover:border-accent/20 transition-all duration-300">
-                  <div className="flex items-center justify-between mb-6">
-                    <h4 className="text-sm font-semibold text-muted-foreground">{t('engagementByCommunity')}</h4>
-                    <Users size={16} className="text-accent" />
-                  </div>
-                  <div className="h-[300px]">
-                    <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                      <BarChart data={analyticsData.communityInsights} layout="vertical">
-                        <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="rgba(255,255,255,0.05)" />
-                        <XAxis type="number" hide />
-                        <YAxis dataKey="name" type="category" stroke="#818384" fontSize={12} width={80} tickLine={false} axisLine={false} />
-                        <Tooltip 
-                          contentStyle={{ backgroundColor: '#1a1a1b', border: '1px solid #343536', borderRadius: '2px' }}
-                          cursor={{ fill: 'rgba(255,255,255,0.05)' }}
-                        />
-                        <Bar dataKey="count" fill="#1d9bf0" radius={[0, 2, 2, 0]} barSize={16} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                </div>
-
-                {/* Top active profiles */}
-                <div className="bg-background p-6 rounded-sm border border-border h-[400px] flex flex-col hover:border-accent/20 transition-all duration-300">
-                  <div className="flex items-center justify-between mb-6">
-                    <h4 className="text-sm font-semibold text-muted-foreground">{t('mostActiveProfiles')}</h4>
-                    <UserCheck size={16} className="text-accent" />
-                  </div>
-                  <div className="flex-1 space-y-4 overflow-y-auto pr-2">
-                    {analyticsData.topProfiles.map((profile: any, idx: number) => (
-                      <div key={idx} className="flex items-center justify-between p-3 bg-surface/30 rounded-sm border border-border hover:border-accent/30 transition-all">
-                        <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 bg-accent/10 border border-accent/20 rounded-sm flex items-center justify-center font-semibold text-accent text-xs">
-                            {profile.name?.charAt(0)}
-                          </div>
-                          <div>
-                            <p className="text-xs font-bold text-foreground truncate max-w-[120px]">{profile.name}</p>
-                            <p className="text-xs font-semibold text-muted-foreground">{t('featured2')}</p>
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <p className="text-sm font-semibold text-blue-500">{profile.count}</p>
-                          <p className="text-xs font-semibold text-slate-500">{t('postsLabel')}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Tourism and AI Stats */}
-                <div className="bg-background p-8 rounded-sm border border-border h-[400px] flex flex-col gap-6">
-                  <div className="flex flex-1 flex-col justify-center p-6 bg-blue-600/5 rounded-sm border border-blue-500/10 text-center">
-                    <ImageIcon size={32} className="text-blue-500 mx-auto mb-4" />
-                    <p className="text-sm font-semibold text-slate-500 mb-1">{t('tourismIncidence')}</p>
-                    <p className="text-3xl font-semibold text-foreground">{analyticsData.tourismIncidence}</p>
-                    <p className="text-xs font-medium text-slate-500 mt-2">{t('tourismFocusedPosts')}</p>
-                  </div>
-                  <div className="flex flex-1 flex-col justify-center p-6 bg-accent/5 rounded-sm border border-accent/10 text-center">
-                    <ShieldCheck size={32} className="text-accent mx-auto mb-4" />
-                    <p className="text-sm font-semibold text-slate-500 mb-1">{t('aiAnalytics')}</p>
-                    <p className="text-3xl font-semibold text-foreground">{analyticsData.aiUsage}</p>
-                    <p className="text-xs font-medium text-slate-500 mt-2">{t('casesViaGeminiPro')}</p>
-                  </div>
-                </div>
-              </div>
-              )}
-
-              {/* Bottom Row */}
-              {geralSection === 'activity' && (
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                {/* Messages Activity */}
-                <div className="bg-background p-8 rounded-sm border border-border lg:col-span-2 h-[350px] flex flex-col">
-                  <div className="flex items-center justify-between mb-6">
-                    <h4 className="text-sm font-semibold text-foreground">{t('interactionMessages')}</h4>
-                    <MessageSquare size={18} className="text-blue-400" />
-                  </div>
-                  <div className="h-[300px]">
-                    <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                      <LineChart data={analyticsData.messageExchanges}>
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
-                        <XAxis dataKey="name" stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} />
-                        <YAxis stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} />
-                        <Tooltip 
-                          contentStyle={{ backgroundColor: '#18191a', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px' }}
-                        />
-                        <Line type="monotone" dataKey="count" stroke="#60a5fa" strokeWidth={2} dot={false} />
-                      </LineChart>
-                    </ResponsiveContainer>
-                  </div>
-                </div>
-
-                {/* Pie Chart: Status Distribution */}
-                <div className="bg-background p-8 rounded-sm border border-border h-[350px] flex flex-col">
-                  <div className="flex items-center justify-between mb-6">
-                    <h4 className="text-sm font-semibold text-foreground">{t('businessStatus')}</h4>
-                  </div>
-                  <div className="h-[300px] flex items-center justify-center">
-                    <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                      <PieChart>
-                        <Pie
-                          data={[
-                            { name: 'Ativos', value: businesses.filter(b => b.status === 'active').length },
-                            { name: 'Pendentes', value: businesses.filter(b => b.status === 'pending').length },
-                            { name: 'Desativados', value: businesses.filter(b => b.status === 'deactivated').length },
-                          ]}
-                          innerRadius={60}
-                          outerRadius={80}
-                          paddingAngle={5}
-                          dataKey="value"
-                        >
-                          <Cell fill="#3b82f6" />
-                          <Cell fill="#f59e0b" />
-                          <Cell fill="#ef4444" />
-                        </Pie>
-                        <Tooltip />
-                        <Legend verticalAlign="bottom" height={36}/>
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
-                </div>
-              </div>
-              )}
-            </div>
-          )}
+          {activeTab === 'geral' && <AdminOverview onOpenTab={setActiveTab} />}
 
           {activeTab === 'users' && detailUserId && (
             <AdminUserDetail

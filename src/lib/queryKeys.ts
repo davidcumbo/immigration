@@ -475,6 +475,7 @@ export const queryKeys = {
   admin: {
     all: ['admin'] as const,
     userStats: (viewerId: ViewerId) => viewerScoped(['admin', 'user-stats'], viewerId),
+    overview: (viewerId: ViewerId) => viewerScoped(['admin', 'overview'], viewerId),
     employeeDashboard: (viewerId: ViewerId) =>
       viewerScoped(['admin', 'employee-dashboard'], viewerId),
     relationships: (viewerId: ViewerId, language: string) =>

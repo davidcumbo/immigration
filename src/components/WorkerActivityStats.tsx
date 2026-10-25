@@ -4,15 +4,39 @@ import { useLanguage } from '../lib/LanguageContext';
 import { WORKER_PERMISSIONS } from '../lib/workerPermissions';
 import type { WorkerStats } from '../lib/financeClient';
 
+export interface WorkerActivityRow {
+  key: string;
+  labelKey: string;
+  fallback: string;
+  total: number;
+  /** Approvals only: what was approved and what was rejected. */
+  outcomes?: { approved: number; rejected: number };
+}
+
 /**
- * "Quantas aprovou, quantas rejeitou" per permission — shared between the
- * admin viewing a worker's detail (AdminWorkersPanel) and a worker viewing
- * their own activity (WorkerHomeTab), so the two views can never drift.
+ * One row per permission the worker has acted under, approvals first with its two outcomes. The
+ * one reading of `worker_stats` every view draws from (this card, the worker's own dashboard), so
+ * they can never show different numbers.
+ */
+export function workerActivityRows(stats: WorkerStats | null): WorkerActivityRow[] {
+  const counts = stats?.action_counts ?? {};
+  const ordered = [...WORKER_PERMISSIONS.filter((p) => p.key === 'approvals'), ...WORKER_PERMISSIONS.filter((p) => p.key !== 'approvals')];
+  return ordered.flatMap((p) => {
+    const actions = counts[p.key];
+    if (!actions) return [];
+    const total = Object.values(actions).reduce((sum, n) => sum + n, 0);
+    const row: WorkerActivityRow = { key: p.key, labelKey: p.labelKey, fallback: p.fallback, total };
+    return [p.key === 'approvals' ? { ...row, outcomes: { approved: actions.approved || 0, rejected: actions.rejected || 0 } } : row];
+  });
+}
+
+/**
+ * "Quantas aprovou, quantas rejeitou" per permission — shown to the admin viewing a worker's
+ * detail (AdminWorkersPanel); the worker's own dashboard (WorkerHomeTab) draws the same rows.
  */
 export const ActivityByPermissionCard: React.FC<{ stats: WorkerStats | null; loading: boolean }> = ({ stats, loading }) => {
   const { t } = useLanguage();
-  const approvalsCounts = stats?.action_counts?.approvals;
-  const hasAnyActivity = Boolean(approvalsCounts) || Object.keys(stats?.action_counts || {}).length > 0;
+  const rows = workerActivityRows(stats);
 
   return (
     <div className="bg-background border border-border rounded-sm p-6 space-y-4">
@@ -21,27 +45,20 @@ export const ActivityByPermissionCard: React.FC<{ stats: WorkerStats | null; loa
         <div className="flex justify-center py-8"><Loader2 size={20} className="animate-spin text-muted-foreground" /></div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {approvalsCounts && (
-            <div className="bg-surface-2 border border-border rounded-sm p-4 flex items-center justify-between gap-4">
-              <span className="text-xs font-semibold text-muted-foreground">{t('permApprovals') || 'Aprovações'}</span>
-              <div className="flex items-center gap-4">
-                <span className="flex items-center gap-1.5 text-sm font-bold text-accent"><CheckCircle2 size={14} /> {approvalsCounts.approved || 0}</span>
-                <span className="flex items-center gap-1.5 text-sm font-bold text-muted-foreground"><XCircle size={14} /> {approvalsCounts.rejected || 0}</span>
-              </div>
+          {rows.map((row) => (
+            <div key={row.key} className="bg-surface-2 border border-border rounded-sm p-4 flex items-center justify-between gap-4">
+              <span className="text-xs font-semibold text-muted-foreground">{t(row.labelKey) || row.fallback}</span>
+              {row.outcomes ? (
+                <div className="flex items-center gap-4">
+                  <span className="flex items-center gap-1.5 text-sm font-bold text-accent"><CheckCircle2 size={14} /> {row.outcomes.approved}</span>
+                  <span className="flex items-center gap-1.5 text-sm font-bold text-muted-foreground"><XCircle size={14} /> {row.outcomes.rejected}</span>
+                </div>
+              ) : (
+                <span className="text-sm font-bold text-foreground">{row.total} {t('actionsPerformed') || 'ações realizadas'}</span>
+              )}
             </div>
-          )}
-          {WORKER_PERMISSIONS.filter((p) => p.key !== 'approvals').map((p) => {
-            const counts = stats?.action_counts?.[p.key];
-            const total = counts ? Object.values(counts).reduce((sum, n) => sum + n, 0) : 0;
-            if (!counts) return null;
-            return (
-              <div key={p.key} className="bg-surface-2 border border-border rounded-sm p-4 flex items-center justify-between gap-4">
-                <span className="text-xs font-semibold text-muted-foreground">{t(p.labelKey) || p.fallback}</span>
-                <span className="text-sm font-bold text-foreground">{total} {t('actionsPerformed') || 'ações realizadas'}</span>
-              </div>
-            );
-          })}
-          {!hasAnyActivity && (
+          ))}
+          {rows.length === 0 && (
             <p className="text-xs text-muted-foreground sm:col-span-2 text-center py-4">{t('noActivityYet') || 'Ainda sem atividade registada.'}</p>
           )}
         </div>
