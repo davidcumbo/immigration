@@ -164,7 +164,8 @@ describe('the dashboard assistant turn', () => {
   it('stops after the round limit, and a tool call with broken arguments is reported to the model, not run', async () => {
     const call = (name: string, args: string) => ({ ok: true, calls: [{ id: 'c', name, arguments: args }], text: null, usage: usage(100, 5) });
     const { run, settle, toolCalls, ran, streamed } = harness({
-      rounds: [call('get_pending_tasks', '{not json'), call('get_pending_tasks', '{}'), call('get_pending_tasks', '{}'), call('get_pending_tasks', '{}')],
+      // Each round asks something new: the same read asked again is not run again (see below).
+      rounds: [call('get_pending_tasks', '{not json'), call('get_pending_tasks', '{}'), call('get_pending_tasks', '{"limit":5}'), call('get_pending_tasks', '{"stage":"passport"}')],
       outcomes: { get_pending_tasks: { status: 'ok', name: 'get_pending_tasks', kind: 'read', result: { count: 0, tasks: [] } } },
     });
     await (await run()).text();
@@ -344,6 +345,43 @@ describe('the tool rounds never hold a turn back', () => {
     expect(state.proposals).toHaveLength(1);
     expect(state.proposals[0].args).toEqual({ id: TASK, status: 'done' });
     expect(state.toolResults[1].result).toContain('"status":"already_awaiting_user_confirmation"');
+  });
+
+  it('does not run the same read twice in one answer: the model is told to use the result it already has', async () => {
+    const deps = {
+      callModelWithTools: vi.fn(),
+      runTool: vi.fn(async (name: string) => ({ status: 'ok', name, kind: 'read', result: { bookable: true, days: [] } })),
+      streamRound: vi.fn()
+        .mockResolvedValueOnce({ kind: 'round', round: { ok: true, calls: [{ id: '1', name: 'get_service_slots', arguments: '{"service_id":"s1","days":7}' }], text: null, usage: null } })
+        .mockResolvedValueOnce({ kind: 'round', round: { ok: true, calls: [
+          { id: '2', name: 'get_service_slots', arguments: '{"days":7,"service_id":"s1"}' },
+          { id: '3', name: 'get_service_slots', arguments: '{"service_id":"s1","from_date":"2026-11-01"}' },
+        ], text: null, usage: null } })
+        .mockResolvedValue({ kind: 'answer', upstream: answer('Escolhe um horário.') }),
+    } as unknown as ToolRoundsDeps;
+    const state = newToolLoopState();
+    await runToolRounds({ conversation: () => [], tools: [], maxRounds: 3, deps, state });
+    // Four re-checks used up every round and the booking card never came (2026-10-25): the repeat is not run.
+    expect(deps.runTool).toHaveBeenCalledTimes(2);
+    expect(state.toolResults[1].result).toContain('"status":"already_answered_in_this_answer"');
+    expect(state.toolResults[1].result).toContain('call book_service now');
+  });
+
+  it('lets a read that failed be asked again in the same answer', async () => {
+    const outcomes = [
+      { status: 'error', name: 'get_service_slots', code: 'unavailable', message: 'down' },
+      { status: 'ok', name: 'get_service_slots', kind: 'read', result: { bookable: true } },
+    ];
+    const deps = {
+      callModelWithTools: vi.fn(),
+      runTool: vi.fn(async () => outcomes.shift()),
+      streamRound: vi.fn()
+        .mockResolvedValueOnce({ kind: 'round', round: { ok: true, calls: [{ id: '1', name: 'get_service_slots', arguments: '{"service_id":"s1"}' }], text: null, usage: null } })
+        .mockResolvedValueOnce({ kind: 'round', round: { ok: true, calls: [{ id: '2', name: 'get_service_slots', arguments: '{"service_id":"s1"}' }], text: null, usage: null } })
+        .mockResolvedValue({ kind: 'answer', upstream: answer('Aqui estão.') }),
+    } as unknown as ToolRoundsDeps;
+    await runToolRounds({ conversation: () => [], tools: [], maxRounds: 3, deps, state: newToolLoopState() });
+    expect(deps.runTool).toHaveBeenCalledTimes(2);
   });
 
   it('ends the answer on its own text when the tools asked for after it only repeat a card already sent', async () => {

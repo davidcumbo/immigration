@@ -1271,7 +1271,7 @@ const DEFINITIONS: ToolDefinition[] = [
   },
   {
     name: "get_service_slots",
-    description: "The real free times of one service, in the member's time zone, grouped by day: each time carries starts_at (pass it unchanged to book_service). service_id is a SERVICE's id, from get_specialist_services or from search_mentors' video_sessions — never the id in a /specialists/… link, which is the specialist's. By default the next 7 days; from_date (YYYY-MM-DD) and days (1-14) look at other days. Never invent a time: offer only what this returns. Before booking, ask it again — a time shown in an earlier message may have been taken since; this is only a re-check: never tell the member an earlier time was wrong unless this answer shows it is no longer free.",
+    description: "The real free times of one service, in the member's time zone, grouped by day: each time carries starts_at (pass it unchanged to book_service). service_id is a SERVICE's id, from get_specialist_services or from search_mentors' video_sessions — never the id in a /specialists/… link, which is the specialist's. By default the next 7 days; from_date (YYYY-MM-DD) and days (1-14) look at other days. Never invent a time: offer only what this returns. book_service checks the chosen time again by itself: never call this again only to re-check a time before booking, and never tell the member an earlier time was wrong unless book_service says it is no longer free.",
     input: {
       type: "object",
       properties: {

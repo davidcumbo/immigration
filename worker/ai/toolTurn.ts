@@ -211,10 +211,21 @@ export interface ToolLoopState {
   toolResults: DashboardToolResult[];
   proposals: ToolProposal[];
   items: PlatformItem[];
+  /** The reads that answered this turn, by tool and arguments (readKey): asked again, they are not run again. */
+  reads: Set<string>;
 }
 
 export function newToolLoopState(): ToolLoopState {
-  return { toolResults: [], proposals: [], items: [] };
+  return { toolResults: [], proposals: [], items: [], reads: new Set() };
+}
+
+/** A read call's identity in a turn — its tool and its arguments in any order — or null for a write or arguments that do not parse. */
+function readKey(call: ModelToolCall): string | null {
+  if (findTool(call.name)?.kind !== "read") return null;
+  const parsed = parseArguments(call.arguments);
+  if (!parsed.ok || !parsed.value || typeof parsed.value !== "object" || Array.isArray(parsed.value)) return null;
+  const args = parsed.value as Record<string, unknown>;
+  return `${call.name}:${JSON.stringify(Object.keys(args).sort().map((key) => [key, args[key]]))}`;
 }
 
 /** Each tool answer kept in an answer's notes: enough for its ids, titles and first free times. */
@@ -324,10 +335,20 @@ export async function runToolRounds(input: {
   // Answers how many brought something new: all but the changes it had already proposed.
   const runCalls = async (requested: ModelToolCall[]): Promise<number> => {
     const calls = requested.slice(0, 6);
-    const outcomes = await Promise.all(calls.map((call) => runToolCall(call, deps)));
+    // A read that already answered in this turn, asked again with the same arguments, is not run again:
+    // four get_service_slots in one answer used up every round and the booking card never came
+    // (2026-10-25). One that failed may be tried again.
+    const keys = calls.map(readKey);
+    const repeated = keys.map((key, index) => key !== null && (state.reads.has(key) || keys.indexOf(key) < index));
+    const outcomes = await Promise.all(calls.map((call, index) => (repeated[index] ? null : runToolCall(call, deps))));
     let fresh = 0;
     for (const [index, call] of calls.entries()) {
       const outcome = outcomes[index];
+      if (outcome === null) {
+        console.log(JSON.stringify({ event: "ai_tool_outcome", tool: call.name, status: "repeated" }));
+        state.toolResults.push({ tool: call.name, result: boundedJson({ status: "already_answered_in_this_answer", note: "You called this already in this answer, with the same arguments: its result is above. Use it and go on — for a time the member chose, call book_service now." }) });
+        continue;
+      }
       // Which tool ran and how it ended — never its arguments or its answer: what a turn did is then
       // read from the logs instead of guessed from the model's words (2026-10-24).
       const bookable = outcome !== "invalid_arguments" && outcome.status === "ok" && outcome.result && typeof outcome.result === "object"
@@ -359,6 +380,8 @@ export async function runToolRounds(input: {
         state.proposals.push({ tool: outcome.name, summary: outcome.summary, args: outcome.args, token: outcome.token, expiresAt: outcome.expiresAt, ...(outcome.preview ? { preview: outcome.preview } : {}) });
         state.toolResults.push({ tool: outcome.name, result: boundedJson({ status: "awaiting_user_confirmation", summary: outcome.summary, ...(outcome.preview ? { details: previewFacts(outcome.preview) } : {}) }) });
       } else if (outcome.status === "ok") {
+        const key = keys[index];
+        if (key !== null) state.reads.add(key);
         state.items.push(...platformItemsFromToolResult(outcome.name, outcome.result));
         state.toolResults.push({ tool: outcome.name, result: boundedJson(outcome.result) });
       } else {
