@@ -133,7 +133,8 @@ describe('module graph isolation', () => {
       'src/lib/scrollLock.ts',
       'src/lib/textSecurity.ts',
     ]);
-    const outside = adsFiles.filter((file) => !file.startsWith('src/ads/') && !SHARED.has(file));
+    // The dashboard kit, shared with HIMMIH Business and the staff console (React and CSS only).
+    const outside = adsFiles.filter((file) => !file.startsWith('src/ads/') && !file.startsWith('src/dashboard/') && !SHARED.has(file));
     expect(outside).toEqual([]);
   });
 

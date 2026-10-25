@@ -24,7 +24,7 @@ export function TalentHome() {
       {!verified && manage && <Notice tone="info">{t('talent.verifyToPublish')} <Link to="/verification" className="font-bold underline">{t('nav.verification')}</Link></Notice>}
       <ErrorNote message={summary.error ?? jobs.error} onRetry={() => { summary.reload(); jobs.reload(); }} />
       {summary.data && (
-        <div className="grid gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Stat label={t('talent.stat.openJobs')} value={summary.data.jobs.OPEN ?? 0} />
           <Stat label={t('talent.stat.newApplications')} value={active('APPLIED')} />
           <Stat label={t('talent.stat.inProcess')} value={active('SCREENING') + active('INTERVIEW') + active('OFFER')} />

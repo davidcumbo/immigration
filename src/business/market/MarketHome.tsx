@@ -63,7 +63,7 @@ export function MarketHome() {
       <ErrorNote message={error ?? summary.error ?? listings.error} onRetry={() => { summary.reload(); listings.reload(); }} />
 
       {summary.data && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Stat label={t('market.stat.onSale')} value={count('active')} hint={t('market.stat.onSaleHint', { drafts: count('draft'), paused: count('paused') + count('sold_out') })} />
           <Stat label={t('market.stat.toFulfil')} value={summary.data.to_fulfil} hint={t('market.stat.toFulfilHint', { shipped: summary.data.orders.shipped ?? 0 })} />
           <Stat label={t('market.stat.revenue30')} value={coins(summary.data.revenue.last_30_days)} hint={t('market.stat.revenueTotal', { total: coins(summary.data.revenue.total) })} />

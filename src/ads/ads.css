@@ -108,7 +108,7 @@ body {
   .ads-card {
     background: var(--ads-surface);
     border: 1px solid var(--ads-border);
-    border-radius: 10px;
+    border-radius: 20px;
     /* As a grid/flex item a card must shrink to its track; wide tables scroll inside it. */
     min-width: 0;
   }
@@ -119,7 +119,7 @@ body {
     justify-content: center;
     gap: 0.4rem;
     height: 2.25rem;
-    border-radius: 8px;
+    border-radius: 999px;
     background: var(--ads-accent);
     color: #000000;
     font-weight: 800;
@@ -129,6 +129,7 @@ body {
     transition: background-color 120ms ease;
   }
   .ads-btn-primary:hover:not(:disabled) { background: var(--ads-accent-hover); }
+  .ads-btn-primary:active:not(:disabled), .ads-btn:active:not(:disabled) { transform: scale(0.97); }
   .ads-btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
 
   .ads-btn {
@@ -137,7 +138,7 @@ body {
     justify-content: center;
     gap: 0.4rem;
     height: 2.25rem;
-    border-radius: 8px;
+    border-radius: 999px;
     border: 1px solid var(--ads-border);
     background: var(--ads-surface);
     color: var(--ads-text);
@@ -156,7 +157,7 @@ body {
     justify-content: center;
     width: 2.25rem;
     height: 2.25rem;
-    border-radius: 8px;
+    border-radius: 999px;
     color: var(--ads-text-2);
   }
   .ads-icon-btn:hover { background: var(--ads-hover); color: var(--ads-text); }
@@ -167,7 +168,7 @@ body {
     width: 100%;
     background: var(--ads-surface-2);
     border: 1px solid var(--ads-border);
-    border-radius: 8px;
+    border-radius: 12px;
     color: var(--ads-text);
     padding: 0 0.7rem;
     height: 2.25rem;
@@ -238,7 +239,7 @@ body {
 
   .ads-choice {
     border: 1px solid var(--ads-border);
-    border-radius: 10px;
+    border-radius: 16px;
     padding: 0.75rem 0.9rem;
     text-align: left;
     background: var(--ads-surface);
@@ -268,18 +269,18 @@ body {
     padding: 2px;
     gap: 2px;
     border: 1px solid var(--ads-border);
-    border-radius: 8px;
+    border-radius: 999px;
     background: var(--ads-surface-2);
   }
   .ads-segmented > button {
     height: 1.9rem;
     padding: 0 0.7rem;
-    border-radius: 6px;
+    border-radius: 999px;
     font-size: 0.75rem;
     font-weight: 600;
     color: var(--ads-muted);
   }
-  .ads-segmented > button[aria-pressed="true"] { background: var(--ads-surface); color: var(--ads-text); box-shadow: 0 0 0 1px var(--ads-border); }
+  .ads-segmented > button[aria-pressed="true"] { background: var(--ads-text); color: var(--ads-bg); }
 
   .ads-nav-link {
     display: flex;
@@ -287,7 +288,7 @@ body {
     gap: 0.7rem;
     height: 2.25rem;
     padding: 0 0.7rem;
-    border-radius: 8px;
+    border-radius: 12px;
     color: var(--ads-text-2);
     font-weight: 600;
     font-size: 0.8125rem;
@@ -311,7 +312,7 @@ body {
   .ads-popover {
     background: var(--ads-surface);
     border: 1px solid var(--ads-border);
-    border-radius: 10px;
+    border-radius: 16px;
     box-shadow: var(--ads-shadow);
   }
   .ads-menu-item {
@@ -320,7 +321,7 @@ body {
     align-items: center;
     gap: 0.6rem;
     padding: 0.5rem 0.75rem;
-    border-radius: 6px;
+    border-radius: 10px;
     font-size: 0.8125rem;
     color: var(--ads-text-2);
     text-align: left;

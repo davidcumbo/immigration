@@ -49,7 +49,7 @@ export function RelocationHome() {
       <ErrorNote message={summary.error ?? cases.error} onRetry={() => { summary.reload(); cases.reload(); }} />
 
       {summary.data && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Stat label={t('relocation.stat.open')} value={count('open')} hint={t('relocation.stat.openHint', { onHold: count('on_hold'), closed: count('closed') })} />
           <Stat label={t('relocation.stat.linked')} value={summary.data.linked} hint={t('relocation.stat.linkedHint', { invited: summary.data.invited })} />
           <Stat label={t('relocation.stat.tasks')} value={summary.data.open_tasks} hint={t('relocation.stat.tasksHint', { overdue: summary.data.overdue_tasks })} />

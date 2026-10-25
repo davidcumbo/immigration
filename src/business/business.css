@@ -107,7 +107,7 @@ body {
   .biz-card {
     background: var(--biz-surface);
     border: 1px solid var(--biz-border);
-    border-radius: 10px;
+    border-radius: 20px;
     /* As a grid/flex item a card must shrink to its track; wide tables scroll inside it. */
     min-width: 0;
   }
@@ -117,8 +117,8 @@ body {
     align-items: center;
     justify-content: center;
     gap: 0.4rem;
-    height: 2.25rem;
-    border-radius: 8px;
+    height: 2.375rem;
+    border-radius: 999px;
     background: var(--biz-accent);
     color: #000000;
     font-weight: 800;
@@ -128,6 +128,7 @@ body {
     transition: background-color 120ms ease;
   }
   .biz-btn-primary:hover:not(:disabled) { background: var(--biz-accent-hover); }
+  .biz-btn-primary:active:not(:disabled), .biz-btn:active:not(:disabled) { transform: scale(0.97); }
   .biz-btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
 
   .biz-btn {
@@ -135,8 +136,8 @@ body {
     align-items: center;
     justify-content: center;
     gap: 0.4rem;
-    height: 2.25rem;
-    border-radius: 8px;
+    height: 2.375rem;
+    border-radius: 999px;
     border: 1px solid var(--biz-border);
     background: var(--biz-surface);
     color: var(--biz-text);
@@ -144,7 +145,7 @@ body {
     padding: 0 0.8rem;
     font-size: 0.8125rem;
     white-space: nowrap;
-    transition: border-color 120ms ease, background-color 120ms ease;
+    transition: border-color 120ms ease, background-color 120ms ease, transform 120ms ease;
   }
   .biz-btn:hover:not(:disabled) { background: var(--biz-hover); border-color: var(--biz-border-strong); }
   .biz-btn:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -155,7 +156,7 @@ body {
     justify-content: center;
     width: 2.25rem;
     height: 2.25rem;
-    border-radius: 8px;
+    border-radius: 999px;
     color: var(--biz-text-2);
   }
   .biz-icon-btn:hover { background: var(--biz-hover); color: var(--biz-text); }
@@ -166,13 +167,13 @@ body {
     width: 100%;
     background: var(--biz-surface-2);
     border: 1px solid var(--biz-border);
-    border-radius: 8px;
+    border-radius: 12px;
     color: var(--biz-text);
-    padding: 0 0.7rem;
-    height: 2.25rem;
+    padding: 0 0.85rem;
+    height: 2.5rem;
     font-size: 0.8125rem;
   }
-  .biz-textarea { height: auto; padding: 0.5rem 0.7rem; }
+  .biz-textarea { height: auto; padding: 0.6rem 0.85rem; }
   .biz-select { padding-right: 2rem; }
   .biz-input:focus,
   .biz-select:focus,
@@ -237,7 +238,7 @@ body {
 
   .biz-choice {
     border: 1px solid var(--biz-border);
-    border-radius: 10px;
+    border-radius: 16px;
     padding: 0.75rem 0.9rem;
     text-align: left;
     background: var(--biz-surface);
@@ -267,18 +268,18 @@ body {
     padding: 2px;
     gap: 2px;
     border: 1px solid var(--biz-border);
-    border-radius: 8px;
+    border-radius: 999px;
     background: var(--biz-surface-2);
   }
   .biz-segmented > button {
     height: 1.9rem;
-    padding: 0 0.7rem;
-    border-radius: 6px;
+    padding: 0 0.8rem;
+    border-radius: 999px;
     font-size: 0.75rem;
     font-weight: 600;
     color: var(--biz-muted);
   }
-  .biz-segmented > button[aria-pressed="true"] { background: var(--biz-surface); color: var(--biz-text); box-shadow: 0 0 0 1px var(--biz-border); }
+  .biz-segmented > button[aria-pressed="true"] { background: var(--biz-text); color: var(--biz-bg); }
 
   .biz-nav-link {
     display: flex;
@@ -310,7 +311,7 @@ body {
   .biz-popover {
     background: var(--biz-surface);
     border: 1px solid var(--biz-border);
-    border-radius: 10px;
+    border-radius: 16px;
     box-shadow: var(--biz-shadow);
   }
   .biz-menu-item {
@@ -319,7 +320,7 @@ body {
     align-items: center;
     gap: 0.6rem;
     padding: 0.5rem 0.75rem;
-    border-radius: 6px;
+    border-radius: 10px;
     font-size: 0.8125rem;
     color: var(--biz-text-2);
     text-align: left;

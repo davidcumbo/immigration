@@ -3,16 +3,17 @@ import { acquireScrollLock } from '../lib/scrollLock';
 import { BadgeCheck, Ban, CircleAlert, CircleDashed, Clock, Loader2, TriangleAlert, X, XCircle } from 'lucide-react';
 import { useBusinessT } from './i18n';
 import { verificationLabel } from './format';
+import { DashTabs } from '../dashboard/DashKit';
 
 // ── Layout ─────────────────────────────────────────────────────────────────────────────
 
 export function PageHeader({ title, description, actions, eyebrow }: { title: ReactNode; description?: ReactNode; actions?: ReactNode; eyebrow?: ReactNode }) {
   return (
-    <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div className="dash-enter mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         {eyebrow && <p className="mb-1 text-xs font-bold uppercase tracking-wider text-biz-accent-text">{eyebrow}</p>}
-        <h1 className="truncate text-xl font-extrabold tracking-tight text-biz-text sm:text-2xl">{title}</h1>
-        {description && <div className="mt-1 text-sm text-biz-muted">{description}</div>}
+        <h1 className="truncate text-2xl font-bold tracking-tight text-biz-text sm:text-[30px] sm:leading-tight">{title}</h1>
+        {description && <div className="mt-1.5 text-sm text-biz-muted">{description}</div>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -23,26 +24,26 @@ export function Card({ title, actions, children, className = '', flush = false, 
   title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; flush?: boolean; description?: ReactNode;
 }) {
   return (
-    <section className={`biz-card ${className}`}>
+    <section className={`biz-card dash-enter ${className}`}>
       {(title || actions) && (
-        <header className="flex min-h-12 flex-wrap items-center justify-between gap-3 border-b border-biz-border px-4 py-2.5">
+        <header className="flex min-h-12 flex-wrap items-center justify-between gap-3 px-5 pt-4 pb-1">
           <div className="min-w-0">
-            {title && <h2 className="text-sm font-bold text-biz-text">{title}</h2>}
-            {description && <p className="text-xs text-biz-muted">{description}</p>}
+            {title && <h2 className="text-[15px] font-semibold text-biz-text">{title}</h2>}
+            {description && <p className="mt-0.5 text-xs text-biz-muted">{description}</p>}
           </div>
           {actions}
         </header>
       )}
-      <div className={flush ? '' : 'p-4'}>{children}</div>
+      <div className={flush ? '' : 'p-5 pt-3'}>{children}</div>
     </section>
   );
 }
 
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
   return (
-    <div className="biz-card px-4 py-3">
+    <div className="biz-card dash-enter px-5 py-4">
       <p className="text-xs font-semibold text-biz-muted">{label}</p>
-      <p className="mt-1 text-xl font-extrabold text-biz-text">{value}</p>
+      <p className="mt-1.5 text-[26px] font-bold leading-none tracking-tight text-biz-text">{value}</p>
       {hint && <p className="mt-0.5 truncate text-xs text-biz-muted">{hint}</p>}
     </div>
   );
@@ -167,12 +168,15 @@ export function Tabs<T extends string>({ tabs, value, onChange, label }: {
   tabs: ReadonlyArray<{ value: T; label: string }>; value: T; onChange(value: T): void; label: string;
 }) {
   return (
-    <div role="tablist" aria-label={label} className="mb-4 flex gap-5 overflow-x-auto border-b border-biz-border">
-      {tabs.map((tab) => (
-        <button key={tab.value} type="button" role="tab" aria-selected={value === tab.value} className="biz-tab" onClick={() => onChange(tab.value)}>
-          {tab.label}
-        </button>
-      ))}
+    // The dashboard's pill row with the sliding active pill, like the Business top navigation.
+    <div className="dash mb-4 max-w-full">
+      <DashTabs label={label} role="tablist">
+        {tabs.map((tab) => (
+          <button key={tab.value} type="button" role="tab" aria-selected={value === tab.value} className="dash-tab" onClick={() => onChange(tab.value)}>
+            {tab.label}
+          </button>
+        ))}
+      </DashTabs>
     </div>
   );
 }
