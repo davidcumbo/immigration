@@ -30,6 +30,11 @@ export function countryOptions(): Array<{ code: string; name: string }> {
   return options.sort((x, y) => collator.compare(x.name, y.name));
 }
 
+/** A whole number in the reader's language ("1 250", "1,250"). */
+export function formatCount(value: number): string {
+  return new Intl.NumberFormat(activeBusinessLocale(), { maximumFractionDigits: 0 }).format(value);
+}
+
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return '';
   const date = new Date(iso);

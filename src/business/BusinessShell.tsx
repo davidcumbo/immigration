@@ -5,13 +5,38 @@ import { useBusiness } from './BusinessContext';
 import { logout } from './api';
 import { BusinessLogo } from './Brand';
 import { BUSINESS_NAV, type NavItem } from './nav';
-import { useBusinessTheme } from './theme';
+import { useBusinessTheme, type BusinessTheme } from './theme';
 import { Avatar, Dialog, VerificationBadge, usePopover } from './ui';
 import { navigateToTrustedBusinessOrigin, socialOrigin } from '../lib/businessHandoff';
 import { roleLabel } from './format';
 import { useBusinessT } from './i18n';
 import { LanguageMenuItems } from './LanguageSwitcher';
 import { useRouteTransition } from './motion';
+import { DashTabs } from '../dashboard/DashKit';
+
+/** The pages this member may open, by section (the database re-checks every action regardless). */
+function useNavGroups() {
+  const { bootstrap, organization, can } = useBusiness();
+  const group = (section: NavItem['section']) => BUSINESS_NAV.filter((item) => item.section === section && (!item.permission || can(item.permission)));
+  return {
+    primary: organization ? group('primary') : [],
+    products: organization ? group('products') : [],
+    staff: bootstrap?.access.is_staff ? group('staff') : [],
+  };
+}
+
+function useSignOut() {
+  const { markSignedOut } = useBusiness();
+  return async () => {
+    try {
+      await logout();
+    } finally {
+      markSignedOut();
+    }
+  };
+}
+
+const backToHimmih = () => navigateToTrustedBusinessOrigin(`${socialOrigin()}/`);
 
 function SidebarLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
   const { t } = useBusinessT();
@@ -24,34 +49,79 @@ function SidebarLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => v
   );
 }
 
+/** Every section as a list: the menu drawer on narrow screens. */
 function NavSections({ onNavigate }: { onNavigate?: () => void }) {
-  const { bootstrap, organization, can } = useBusiness();
   const { t } = useBusinessT();
-  const visible = (item: NavItem) => !item.permission || can(item.permission);
-  const group = (section: NavItem['section']) => BUSINESS_NAV.filter((item) => item.section === section && visible(item));
+  const { primary, products, staff } = useNavGroups();
   const heading = (label: string) => <p className="px-3 pb-1 pt-4 text-[11px] font-bold uppercase tracking-wider text-biz-muted">{label}</p>;
-  const products = organization ? group('products') : [];
+  const links = (items: NavItem[]) => <div className="flex flex-col gap-0.5">{items.map((item) => <SidebarLink key={item.to} item={item} onNavigate={onNavigate} />)}</div>;
   return (
     <nav aria-label={t('nav.label')} className="flex min-h-0 flex-1 flex-col">
-      {organization && <div className="flex flex-col gap-0.5">{group('primary').map((item) => <SidebarLink key={item.to} item={item} onNavigate={onNavigate} />)}</div>}
-      {products.length > 0 && (
-        <>
-          {heading(t('nav.section.products'))}
-          <div className="flex flex-col gap-0.5">{products.map((item) => <SidebarLink key={item.to} item={item} onNavigate={onNavigate} />)}</div>
-        </>
-      )}
-      {bootstrap?.access.is_staff && (
-        <>
-          {heading(t('nav.section.staff'))}
-          <div className="flex flex-col gap-0.5">{group('staff').map((item) => <SidebarLink key={item.to} item={item} onNavigate={onNavigate} />)}</div>
-        </>
-      )}
+      {primary.length > 0 && links(primary)}
+      {products.length > 0 && <>{heading(t('nav.section.products'))}{links(products)}</>}
+      {staff.length > 0 && <>{heading(t('nav.section.staff'))}{links(staff)}</>}
     </nav>
   );
 }
 
+/** The main pages as pills, the open one under a sliding pill (the reference video's top bar). */
+function TopNav() {
+  const { t } = useBusinessT();
+  const { primary } = useNavGroups();
+  if (primary.length === 0) return null;
+  return (
+    <div className="biz-topbar-nav dash">
+      <DashTabs label={t('nav.label')}>
+        {primary.map((item) => (
+          <NavLink key={item.to} to={item.to} end={item.to === '/'} className="dash-tab">{t(item.label)}</NavLink>
+        ))}
+      </DashTabs>
+    </div>
+  );
+}
+
+/** The icon rail of wide screens: appearance, the products, back to HIMMIH, sign out. */
+function Rail() {
+  const { t } = useBusinessT();
+  const [theme, setTheme] = useBusinessTheme();
+  const { products, staff } = useNavGroups();
+  const signOut = useSignOut();
+  const link = (item: NavItem) => {
+    const Icon = item.icon;
+    return (
+      <NavLink key={item.to} to={item.to} className="biz-rail-btn" aria-label={t(item.label)} title={t(item.label)}>
+        <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+      </NavLink>
+    );
+  };
+  const appearance = (value: BusinessTheme, label: string, Icon: typeof Sun) => (
+    <button type="button" className="biz-rail-btn biz-rail-btn--sm" aria-pressed={theme === value} aria-label={label} title={label}
+      onClick={() => { if (theme !== value) setTheme(value); }}>
+      <Icon className="h-4 w-4" aria-hidden="true" />
+    </button>
+  );
+  return (
+    <aside className="biz-rail" aria-label={t('shell.sidebar')}>
+      <div className="biz-rail-group biz-rail-group--pill" role="group" aria-label={t('shell.appearance')}>
+        {appearance('light', t('account.useLight'), Sun)}
+        {appearance('dark', t('account.useDark'), Moon)}
+      </div>
+      {products.length > 0 && <nav className="biz-rail-group" aria-label={t('nav.section.products')}>{products.map(link)}</nav>}
+      {staff.length > 0 && <nav className="biz-rail-group" aria-label={t('nav.section.staff')}>{staff.map(link)}</nav>}
+      <div className="biz-rail-group mt-auto">
+        <button type="button" className="biz-rail-btn" aria-label={t('account.backToHimmih')} title={t('account.backToHimmih')} onClick={backToHimmih}>
+          <ArrowUpRight className="h-[18px] w-[18px]" aria-hidden="true" />
+        </button>
+        <button type="button" className="biz-rail-btn" aria-label={t('account.signOut')} title={t('account.signOut')} onClick={() => { void signOut(); }}>
+          <LogOut className="h-[18px] w-[18px]" aria-hidden="true" />
+        </button>
+      </div>
+    </aside>
+  );
+}
+
 /** The organization switcher. Lists only the caller's own memberships (from the bootstrap). */
-function OrganizationSwitcher({ onNavigate }: { onNavigate?: () => void }) {
+function OrganizationSwitcher({ onNavigate, chip = false }: { onNavigate?: () => void; chip?: boolean }) {
   const { bootstrap, organization, selectOrganization } = useBusiness();
   const { t } = useBusinessT();
   const navigate = useNavigate();
@@ -60,7 +130,7 @@ function OrganizationSwitcher({ onNavigate }: { onNavigate?: () => void }) {
   if (!organization) return null;
   return (
     <div className="relative" ref={menu.ref}>
-      <button type="button" className="biz-switcher" aria-haspopup="menu" aria-expanded={menu.open} onClick={menu.toggle}
+      <button type="button" className={chip ? 'biz-switcher biz-switcher--chip' : 'biz-switcher'} aria-haspopup="menu" aria-expanded={menu.open} onClick={menu.toggle}
         aria-label={t('switcher.label', { name: organization.name })}>
         <span className="min-w-0 flex-1 text-left">
           <span className="block truncate text-sm font-bold text-biz-text">{organization.name}</span>
@@ -69,7 +139,7 @@ function OrganizationSwitcher({ onNavigate }: { onNavigate?: () => void }) {
         <ChevronDown className="h-4 w-4 shrink-0 text-biz-muted" aria-hidden="true" />
       </button>
       {menu.open && (
-        <div role="menu" className="biz-popover absolute left-0 right-0 top-14 z-40 max-h-80 overflow-y-auto p-1">
+        <div role="menu" className={`biz-popover absolute z-40 max-h-80 overflow-y-auto p-1 ${chip ? 'right-0 top-12 w-72' : 'left-0 right-0 top-14'}`}>
           {organizations.map((org) => (
             <button key={org.id} type="button" role="menuitemradio" aria-checked={org.id === organization.id} className="biz-menu-item"
               onClick={() => { selectOrganization(org.id); menu.setOpen(false); onNavigate?.(); navigate('/'); }}>
@@ -93,29 +163,23 @@ function OrganizationSwitcher({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 function AccountMenu() {
-  const { bootstrap, markSignedOut } = useBusiness();
+  const { bootstrap } = useBusiness();
   const { t } = useBusinessT();
   const [theme, setTheme] = useBusinessTheme();
+  const signOut = useSignOut();
   const menu = usePopover();
   const name = bootstrap?.access.display_name ?? t('account.you');
 
-  async function signOut() {
-    menu.setOpen(false);
-    try {
-      await logout();
-    } finally {
-      markSignedOut();
-    }
-  }
-
   return (
     <div className="relative" ref={menu.ref}>
-      <button type="button" className="biz-icon-btn h-9 w-9 rounded-full p-0" aria-haspopup="menu" aria-expanded={menu.open}
+      <button type="button" className="biz-account-chip" aria-haspopup="menu" aria-expanded={menu.open}
         onClick={menu.toggle} aria-label={t('account.menu')}>
         <Avatar name={name} url={bootstrap?.access.avatar_url} size={32} />
+        <span className="hidden max-w-[140px] truncate text-sm font-bold lg:block">{name}</span>
+        <ChevronDown className="hidden h-4 w-4 shrink-0 text-biz-muted lg:block" aria-hidden="true" />
       </button>
       {menu.open && (
-        <div role="menu" className="biz-popover absolute right-0 top-11 z-40 w-64 p-1">
+        <div role="menu" className="biz-popover absolute right-0 top-12 z-40 w-64 p-1">
           <div className="border-b border-biz-border px-3 py-2.5">
             <p className="truncate text-sm font-bold text-biz-text">{name}</p>
             <p className="text-xs text-biz-muted">{t('account.oneIdentity')}</p>
@@ -126,10 +190,10 @@ function AccountMenu() {
             {theme === 'dark' ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
             {theme === 'dark' ? t('account.useLight') : t('account.useDark')}
           </button>
-          <button type="button" role="menuitem" className="biz-menu-item" onClick={() => navigateToTrustedBusinessOrigin(`${socialOrigin()}/`)}>
+          <button type="button" role="menuitem" className="biz-menu-item" onClick={backToHimmih}>
             <ArrowUpRight className="h-4 w-4" aria-hidden="true" />{t('account.backToHimmih')}
           </button>
-          <button type="button" role="menuitem" className="biz-menu-item" onClick={signOut}>
+          <button type="button" role="menuitem" className="biz-menu-item" onClick={() => { menu.setOpen(false); void signOut(); }}>
             <LogOut className="h-4 w-4" aria-hidden="true" />{t('account.signOut')}
           </button>
         </div>
@@ -138,6 +202,11 @@ function AccountMenu() {
   );
 }
 
+/**
+ * The Business frame, after the reference video the owner chose for the dashboards (2026-10-24):
+ * a top bar with the main pages as sliding pills, the organization and the account; on wide
+ * screens an icon rail with appearance and the products. Narrow screens keep the menu drawer.
+ */
 export function BusinessShell({ children }: { children: ReactNode }) {
   const { organization } = useBusiness();
   const { t } = useBusinessT();
@@ -145,43 +214,42 @@ export function BusinessShell({ children }: { children: ReactNode }) {
   const main = useRef<HTMLElement>(null);
   useRouteTransition(main, location.pathname);
   const [drawer, setDrawer] = useState(false);
-
-  const sidebar = (onNavigate?: () => void) => (
-    <div className="flex h-full min-h-0 flex-col gap-3 p-3">
-      <div className="hidden px-2 pt-1 lg:block"><BusinessLogo /></div>
-      <OrganizationSwitcher onNavigate={onNavigate} />
-      <NavSections onNavigate={onNavigate} />
-    </div>
-  );
+  const closeDrawer = () => setDrawer(false);
 
   return (
-    <div className="biz-root flex min-h-screen" data-testid="business-shell">
+    <div className="biz-root min-h-screen" data-testid="business-shell">
       <a href="#biz-main" className="biz-skip-link">{t('shell.skip')}</a>
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-biz-border bg-biz-sidebar lg:block" aria-label={t('shell.sidebar')}>
-        {sidebar()}
-      </aside>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-biz-border bg-biz-bg/95 px-3 backdrop-blur sm:px-5">
-          <div className="flex min-w-0 items-center gap-2">
-            <button type="button" className="biz-icon-btn lg:hidden" onClick={() => setDrawer(true)} aria-label={t('shell.openMenu')}>
-              <Menu className="h-5 w-5" aria-hidden="true" />
-            </button>
-            <span className="lg:hidden"><BusinessLogo collapsed={Boolean(organization)} /></span>
-            {organization && (
-              <span className="flex min-w-0 items-center gap-2">
-                <span className="truncate text-sm font-bold text-biz-text">{organization.name}</span>
-                <VerificationBadge status={organization.verification_status} />
-              </span>
-            )}
-          </div>
+      <header className="biz-topbar">
+        <div className="biz-topbar-brand">
+          <button type="button" className="biz-icon-btn lg:hidden" onClick={() => setDrawer(true)} aria-label={t('shell.openMenu')}>
+            <Menu className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <span className="lg:hidden"><BusinessLogo collapsed={Boolean(organization)} /></span>
+          <span className="hidden lg:block"><BusinessLogo /></span>
+          {organization && (
+            <span className="flex min-w-0 items-center gap-2 lg:hidden">
+              <span className="truncate text-sm font-bold text-biz-text">{organization.name}</span>
+              <VerificationBadge status={organization.verification_status} />
+            </span>
+          )}
+        </div>
+        <TopNav />
+        <div className="biz-topbar-account">
+          <span className="hidden lg:block"><OrganizationSwitcher chip /></span>
           <AccountMenu />
-        </header>
-        <main ref={main} id="biz-main" className="mx-auto w-full max-w-6xl flex-1 px-3 py-5 sm:px-6 sm:py-7" tabIndex={-1}>
+        </div>
+      </header>
+      <div className="flex">
+        <Rail />
+        <main ref={main} id="biz-main" className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-3 py-5 sm:px-6 sm:py-7" tabIndex={-1}>
           {children}
         </main>
       </div>
-      <Dialog open={drawer} title={t('shell.menu')} onClose={() => setDrawer(false)} side>
-        {sidebar(() => setDrawer(false))}
+      <Dialog open={drawer} title={t('shell.menu')} onClose={closeDrawer} side>
+        <div className="flex h-full min-h-0 flex-col gap-3 p-3">
+          <OrganizationSwitcher onNavigate={closeDrawer} />
+          <NavSections onNavigate={closeDrawer} />
+        </div>
       </Dialog>
     </div>
   );

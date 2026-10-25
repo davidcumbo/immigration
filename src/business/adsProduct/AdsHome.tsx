@@ -7,7 +7,7 @@ import { useBusinessT } from '../i18n';
 import { safeExternalHref } from '../../lib/safeUrl';
 import { adsAccountUrl, formatMoney } from './adsLink';
 
-interface LinkedAccount {
+export interface LinkedAccount {
   id: string;
   name: string;
   status: string;
@@ -19,7 +19,7 @@ interface LinkedAccount {
   spend_month_cents: number;
 }
 
-interface AdsOverview {
+export interface AdsOverview {
   accounts: LinkedAccount[];
   linkable: Array<{ id: string; name: string; currency: string }>;
 }

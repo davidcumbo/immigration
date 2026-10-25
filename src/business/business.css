@@ -360,6 +360,74 @@ body {
     background: var(--biz-surface);
   }
   .biz-switcher:hover { border-color: var(--biz-border-strong); background: var(--biz-hover); }
+  .biz-switcher--chip { width: auto; max-width: 16rem; min-height: 2.5rem; padding: 0.25rem 0.75rem 0.25rem 1rem; border-radius: 9999px; }
+
+  /* The frame of the reference video (BusinessShell): a top bar with the main pages as pills,
+     then the organization and the account; under it on narrow screens, the pills on their own row. */
+  .biz-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.6rem 0.75rem;
+    padding: 0.6rem 0.75rem;
+    background: color-mix(in srgb, var(--biz-bg) 92%, transparent);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
+  .biz-topbar-brand { grid-column: 1; grid-row: 1; display: flex; min-width: 0; align-items: center; gap: 0.5rem; }
+  .biz-topbar-nav { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
+  .biz-topbar-account { grid-column: 3; grid-row: 1; display: flex; align-items: center; gap: 0.5rem; }
+  @media (min-width: 1024px) {
+    .biz-topbar { height: 4rem; padding: 0 1.25rem; column-gap: 1.25rem; }
+    .biz-topbar-nav { grid-column: 2; grid-row: 1; }
+  }
+
+  .biz-account-chip {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+    padding: 3px;
+    border: 1px solid var(--biz-border);
+    border-radius: 9999px;
+    background: var(--biz-surface);
+    color: var(--biz-text);
+  }
+  .biz-account-chip:hover { border-color: var(--biz-border-strong); background: var(--biz-hover); }
+  @media (min-width: 1024px) { .biz-account-chip { padding-right: 0.75rem; } }
+
+  /* The icon rail: round buttons; the open page and the chosen appearance are filled with the text colour. */
+  .biz-rail {
+    position: sticky;
+    top: 4rem;
+    display: none;
+    height: calc(100dvh - 4rem);
+    width: 4.25rem;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.5rem 0 1rem;
+  }
+  @media (min-width: 1024px) { .biz-rail { display: flex; } }
+  .biz-rail-group { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; }
+  .biz-rail-group--pill { padding: 4px; border: 1px solid var(--biz-border); border-radius: 9999px; background: var(--biz-surface); }
+  .biz-rail-btn {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 9999px;
+    color: var(--biz-muted);
+    transition: background-color 200ms ease, color 200ms ease, transform 160ms ease;
+  }
+  .biz-rail-btn--sm { width: 2rem; height: 2rem; }
+  .biz-rail-btn:hover { background: var(--biz-hover); color: var(--biz-text); }
+  .biz-rail-btn:active { transform: scale(0.94); }
+  .biz-rail-btn.active, .biz-rail-btn[aria-pressed="true"] { background: var(--biz-text); color: var(--biz-bg); }
 
   /* Visible only when focused from the keyboard. */
   .biz-skip-link {

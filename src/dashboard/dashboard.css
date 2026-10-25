@@ -1,0 +1,246 @@
+/* The platform's dashboard kit (the owner, 2026-10-24: "o Dashboard … exatamente assim como neste
+   vídeo e com essas todas animações … sem pesar a plataforma"). One look for the HIMMIH Business
+   organization dashboard and the staff console's admin and employee dashboards.
+
+   Colours: the reference video's, by the owner's explicit exception to AGENTS.md for dashboards
+   ("essas cores indicam uma informação"): orange marks what needs attention or the main figure,
+   black/white the active control, green a rise, red a fall. Light and dark follow the app's own
+   `data-theme` on <html>, like the rest of each app.
+
+   Motion: entrance blur → sharp with a stagger, numbers counting up (countUp.ts), bars growing,
+   rings filling, the active tab sliding. Only transform, opacity and a short filter run, once,
+   when something appears; nothing loops but the loading placeholder; everything stops under
+   prefers-reduced-motion. No library: CSS and one requestAnimationFrame per number. */
+
+.dash {
+  --dash-canvas: #000000;
+  --dash-card: #131315;
+  --dash-tile: #1c1c1f;
+  --dash-border: #2a2a2e;
+  --dash-text: #ffffff;
+  --dash-muted: #9a9ca3;
+  --dash-accent: #f26b3a;
+  --dash-accent-ink: #ffffff;
+  --dash-accent-soft: rgba(242, 107, 58, 0.16);
+  --dash-ink: #ffffff;
+  --dash-ink-text: #000000;
+  --dash-good: #3dd68c;
+  --dash-good-soft: rgba(61, 214, 140, 0.14);
+  --dash-bad: #ff5a5f;
+  --dash-bad-soft: rgba(255, 90, 95, 0.14);
+  --dash-bar: #3a3a40;
+  --dash-skeleton: #1c1c1f;
+  --dash-radius: 20px;
+  --dash-radius-sm: 14px;
+  color: var(--dash-text);
+}
+:root[data-theme="light"] .dash {
+  --dash-canvas: #f0f0f2;
+  --dash-card: #ffffff;
+  --dash-tile: #f6f6f7;
+  --dash-border: #e6e6e9;
+  --dash-text: #111113;
+  --dash-muted: #85858c;
+  --dash-accent: #f26b3a;
+  --dash-accent-ink: #ffffff;
+  --dash-accent-soft: rgba(242, 107, 58, 0.12);
+  --dash-ink: #111113;
+  --dash-ink-text: #ffffff;
+  --dash-good: #1f9d55;
+  --dash-good-soft: rgba(31, 157, 85, 0.12);
+  --dash-bad: #d93a3f;
+  --dash-bad-soft: rgba(217, 58, 63, 0.12);
+  --dash-bar: #111113;
+  --dash-skeleton: #e9e9ec;
+}
+
+/* ── The page ───────────────────────────────────────────────────────────────────────────── */
+.dash-page { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.dash-min0 { min-width: 0; }
+.dash-greeting { margin: 0; font-size: clamp(24px, 3.4vw, 34px); font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; color: var(--dash-text); }
+.dash-greeting-word { display: inline-block; white-space: pre; }
+.dash-subtitle { margin: 6px 0 0; font-size: 14px; line-height: 1.45; color: var(--dash-muted); }
+.dash-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+
+/* ── Grid and cards ─────────────────────────────────────────────────────────────────────── */
+.dash-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
+.dash-span-3 { grid-column: span 3; }
+.dash-span-4 { grid-column: span 4; }
+.dash-span-6 { grid-column: span 6; }
+.dash-span-8 { grid-column: span 8; }
+.dash-span-12 { grid-column: span 12; }
+@media (max-width: 1100px) {
+  .dash-span-3 { grid-column: span 6; }
+  .dash-span-4 { grid-column: span 6; }
+  .dash-span-8 { grid-column: span 12; }
+}
+@media (max-width: 640px) {
+  .dash-grid { gap: 10px; }
+  .dash-span-3, .dash-span-4, .dash-span-6, .dash-span-8 { grid-column: span 12; }
+  .dash-span-3.dash-pair { grid-column: span 6; }
+}
+/* Four small cards in the room of one (the video's 2 × 2 block beside the main card). */
+.dash-cluster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; min-width: 0; }
+.dash-cluster > .dash-card { padding: 14px; }
+/* Titles of one or two lines: the figures still line up across the block. */
+.dash-cluster .dash-card-head { align-items: flex-start; min-height: 36px; }
+.dash-cluster .dash-card-title { font-size: 13px; }
+/* An odd card out takes the whole row rather than leaving a hole. */
+.dash-cluster > .dash-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (max-width: 640px) { .dash-cluster { gap: 10px; } }
+
+.dash-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--dash-border);
+  border-radius: var(--dash-radius);
+  background: var(--dash-card);
+  color: var(--dash-text);
+  transition: transform 220ms ease, border-color 220ms ease;
+}
+.dash-card--accent { border-color: transparent; background: var(--dash-accent); color: var(--dash-accent-ink); }
+.dash-card--accent .dash-muted-text, .dash-card--accent .dash-card-title { color: var(--dash-accent-ink); }
+.dash-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+.dash-card-title { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--dash-text); }
+.dash-card-desc { margin: 2px 0 0; font-size: 12px; line-height: 1.4; color: var(--dash-muted); }
+.dash-muted-text { color: var(--dash-muted); }
+.dash-good-text { color: var(--dash-good); }
+.dash-tile {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; padding: 10px 12px;
+  border-radius: var(--dash-radius-sm); background: var(--dash-tile); color: inherit; text-decoration: none;
+  transition: transform 160ms ease;
+}
+a.dash-tile:active { transform: scale(0.97); }
+.dash-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.dash-tile-label { display: block; font-size: 11px; font-weight: 600; color: var(--dash-muted); }
+.dash-tile-value { display: block; max-width: 100%; overflow: hidden; font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+@media (hover: hover) and (pointer: fine) {
+  .dash-card--lift:hover { transform: translateY(-4px); }
+}
+
+/* ── Figures ────────────────────────────────────────────────────────────────────────────── */
+.dash-figure { margin: 0; font-size: clamp(26px, 3vw, 32px); font-weight: 700; line-height: 1.05; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.dash-figure--sm { font-size: 22px; }
+.dash-figure--text { font-size: 17px; line-height: 1.25; letter-spacing: -0.01em; }
+.dash-delta {
+  display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 999px;
+  font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.dash-delta--up { color: var(--dash-good); background: var(--dash-good-soft); }
+.dash-delta--down { color: var(--dash-bad); background: var(--dash-bad-soft); }
+.dash-delta--flat { color: var(--dash-muted); background: var(--dash-tile); }
+.dash-card--accent .dash-delta { color: #ffffff; background: rgba(255, 255, 255, 0.2); }
+
+/* ── Controls ───────────────────────────────────────────────────────────────────────────── */
+.dash-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.dash-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 14px;
+  border: 1px solid var(--dash-border); border-radius: 999px; background: transparent; color: var(--dash-text);
+  font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; transition: background 160ms ease, transform 160ms ease;
+}
+.dash-btn:hover { background: var(--dash-tile); }
+.dash-btn:active { transform: scale(0.97); }
+.dash-btn--ink { border-color: var(--dash-ink); background: var(--dash-ink); color: var(--dash-ink-text); }
+.dash-btn--ink:hover { background: var(--dash-ink); opacity: 0.88; }
+.dash-btn--accent { border-color: var(--dash-accent); background: var(--dash-accent); color: var(--dash-accent-ink); }
+/* The small round arrow in a card's corner (the video's figure cards). */
+.dash-icon-btn {
+  display: inline-grid; place-items: center; flex: none; width: 30px; height: 30px; border: 1px solid var(--dash-border);
+  border-radius: 999px; color: var(--dash-text); transition: background 160ms ease, transform 160ms ease;
+}
+.dash-icon-btn:hover { background: var(--dash-tile); }
+.dash-icon-btn:active { transform: scale(0.94); }
+.dash-card--accent .dash-icon-btn { border-color: rgba(255, 255, 255, 0.4); color: var(--dash-accent-ink); }
+.dash-card--accent .dash-icon-btn:hover { background: rgba(255, 255, 255, 0.18); }
+.dash-btn:focus-visible, .dash-tab:focus-visible, .dash-icon-btn:focus-visible, .dash-row:focus-visible, .dash-tile:focus-visible {
+  outline: 2px solid var(--dash-accent); outline-offset: 2px;
+}
+
+/* Pill tabs with a sliding active pill (the video's top navigation). */
+.dash-tabs {
+  position: relative; display: inline-flex; max-width: 100%; gap: 2px; padding: 4px; overflow-x: auto;
+  border: 1px solid var(--dash-border); border-radius: 999px; background: var(--dash-card); scrollbar-width: none;
+}
+.dash-tabs::-webkit-scrollbar { display: none; }
+.dash-tab-indicator {
+  position: absolute; top: 4px; bottom: 4px; left: 0; width: 0; border-radius: 999px; background: var(--dash-ink);
+  transition: transform 380ms cubic-bezier(0.2, 0.8, 0.2, 1), width 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.dash-tab {
+  position: relative; z-index: 1; flex: none; min-height: 32px; padding: 0 14px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--dash-muted); font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer;
+  text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: color 240ms ease;
+}
+.dash-tab:hover { color: var(--dash-text); }
+.dash-tab[aria-current="page"], .dash-tab[aria-selected="true"] { color: var(--dash-ink-text); }
+
+/* ── Charts ─────────────────────────────────────────────────────────────────────────────── */
+/* The chart fills what its card leaves (at least 170px); a bar's column is its share of the tallest,
+   with the value riding on top of it. */
+.dash-bars { display: flex; flex: 1 1 auto; align-items: stretch; gap: 10px; min-height: 170px; margin: 0; padding: 0; list-style: none; }
+.dash-bar { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
+.dash-bar-track { display: flex; flex: 1 1 auto; align-items: flex-end; justify-content: center; width: 100%; padding-top: 22px; }
+.dash-bar-column { position: relative; display: flex; width: 100%; max-width: 40px; min-height: 4px; }
+.dash-bar-fill { flex: 1 1 auto; border-radius: 10px 10px 6px 6px; background: var(--dash-bar); transform-origin: bottom; }
+.dash-bar--hot .dash-bar-fill { background: var(--dash-accent); }
+.dash-bar-label { max-width: 100%; overflow: hidden; font-size: 11px; font-weight: 600; color: var(--dash-muted); text-overflow: ellipsis; white-space: nowrap; }
+.dash-bar-value {
+  position: absolute; right: 0; bottom: 100%; left: 0; margin-bottom: 4px; text-align: center;
+  font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--dash-text);
+}
+
+.dash-ring { position: relative; display: inline-grid; place-items: center; flex: none; }
+.dash-ring svg { transform: rotate(-90deg); }
+.dash-ring-track { stroke: var(--dash-tile); }
+.dash-ring-fill { stroke: var(--dash-accent); stroke-linecap: round; }
+.dash-ring-value { position: absolute; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.dash-meter { position: relative; height: 8px; overflow: hidden; border-radius: 999px; background: var(--dash-tile); }
+.dash-meter > span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--dash-accent); transform-origin: left; }
+
+/* ── Lists ──────────────────────────────────────────────────────────────────────────────── */
+.dash-rows { display: flex; flex-direction: column; margin: 0 -6px; padding: 0; list-style: none; }
+.dash-row { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px 6px; border-radius: 12px; color: inherit; text-decoration: none; }
+.dash-rows > * + * { border-top: 1px solid var(--dash-border); }
+a.dash-row:hover, button.dash-row:hover { background: var(--dash-tile); }
+.dash-row-main { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; gap: 2px; }
+.dash-row-title { overflow: hidden; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.dash-row-desc { overflow: hidden; font-size: 12px; color: var(--dash-muted); text-overflow: ellipsis; white-space: nowrap; }
+.dash-row-value { flex: none; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dash-row-meta { flex: none; font-size: 12px; color: var(--dash-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dash-avatar {
+  display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 999px;
+  color: #ffffff; font-size: 12px; font-weight: 700; letter-spacing: 0.02em;
+}
+.dash-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; background: var(--dash-tile); color: var(--dash-muted); font-size: 11px; font-weight: 700; white-space: nowrap; }
+.dash-chip--accent { background: var(--dash-accent-soft); color: var(--dash-accent); }
+.dash-chip--good { background: var(--dash-good-soft); color: var(--dash-good); }
+.dash-chip--bad { background: var(--dash-bad-soft); color: var(--dash-bad); }
+.dash-empty { margin: 0; padding: 18px 0; font-size: 13px; text-align: center; color: var(--dash-muted); }
+
+/* ── Motion ─────────────────────────────────────────────────────────────────────────────── */
+@keyframes dash-in {
+  from { opacity: 0; filter: blur(8px); transform: translateY(8px); }
+  to { opacity: 1; filter: blur(0); transform: none; }
+}
+@keyframes dash-grow { from { transform: scaleY(0); } }
+@keyframes dash-fill { from { transform: scaleX(0); } }
+@keyframes dash-pulse { 50% { opacity: 0.5; } }
+
+/* Each piece's delay (its place in the stagger) is set by DashKit on the element itself; the ring
+   fills through its own SVG <animate>, which starts from empty. */
+.dash-enter { animation: dash-in 560ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.dash-greeting-word { animation: dash-in 620ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.dash-bar-fill { animation: dash-grow 760ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.dash-bar-value { animation: dash-in 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.dash-meter > span { animation: dash-fill 820ms cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: 260ms; }
+
+/* The video's empty cards while a page loads. */
+.dash-skeleton { border-radius: var(--dash-radius); background: var(--dash-skeleton); animation: dash-pulse 1400ms ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dash, .dash * { animation: none !important; transition: none !important; }
+}

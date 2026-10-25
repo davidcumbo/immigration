@@ -15,6 +15,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { dayPart } from '../dashboard/DashKit';
 
 const foreignImports = vi.hoisted(() => [] as string[]);
 vi.mock('../App', () => { foreignImports.push('App'); return {}; });
@@ -95,7 +96,8 @@ describe('module graph isolation', () => {
     ]);
     // The Professional Profile CV templates and HIMMIH BUY's vocabulary are shared with immitrip.com
     // on purpose: framework-free (no Supabase client, no app dictionary), and held to this same graph rule.
-    const SHARED_DIRS = ['src/business/', 'src/talentProfile/', 'src/market/'];
+    // So is the dashboard kit, shared with the staff console's dashboards (React and CSS only).
+    const SHARED_DIRS = ['src/business/', 'src/talentProfile/', 'src/market/', 'src/dashboard/'];
     expect(business.files.filter((file) => !SHARED_DIRS.some((dir) => file.startsWith(dir)) && !SHARED.has(file))).toEqual([]);
   });
 
@@ -147,9 +149,9 @@ const RESPONSES: Record<string, unknown> = {
 };
 
 // Talent's flag is off here, so Jobs and Talents (and the old /talent address, which now lands on
-// Jobs) all show the product's "coming soon" page.
+// Jobs) all show the product's "coming soon" page. The overview greets the member by first name.
 const HEADINGS: Record<string, string> = {
-  '/': 'Escola Lisboa', '/members': 'Team', '/organization': 'Organization', '/jobs': 'HIMMIH Talent', '/talents': 'HIMMIH Talent', '/talent': 'HIMMIH Talent',
+  '/': `Good ${dayPart()}, Ana`, '/members': 'Team', '/organization': 'Organization', '/jobs': 'HIMMIH Talent', '/talents': 'HIMMIH Talent', '/talent': 'HIMMIH Talent',
 };
 let root: Root | null = null;
 let container: HTMLDivElement | null = null;
