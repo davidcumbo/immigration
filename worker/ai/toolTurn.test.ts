@@ -126,7 +126,7 @@ describe('the dashboard assistant turn', () => {
 
     // Money: reserved for every round, settled from the streamed answer's usage plus the rounds'.
     expect(turn.usage.begin).toHaveBeenCalledWith(expect.objectContaining({ feature: 'glm_chat', modelId: GLM, maxOutputTokens: 4096 + MAX_TOOL_ROUNDS * 1024 }));
-    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 500 + 1000 + 1100, outputTokens: 60 + 30 + 20, promptVersion: 'dashboard@2' }));
+    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 500 + 1000 + 1100, outputTokens: 60 + 30 + 20, promptVersion: 'dashboard@3' }));
   });
 
   it('turns a write into a proposal the browser receives before the answer — nothing is written by the model', async () => {
@@ -406,6 +406,27 @@ describe('the tool rounds never hold a turn back', () => {
     const state = newToolLoopState();
     state.proposals.push({ tool: 'create_or_update_task', summary: 'Criar a tarefa "Traduzir o diploma"', args: { title: 'Traduzir o diploma', priority: 'high', due_date: '2026-11-03' }, token: 't', expiresAt: 1 });
     expect(toolNotesOf(state)).toBe('- create_or_update_task (proposta nessa resposta; pode já ter sido confirmada, recusada ou ter expirado): "Criar a tarefa \\"Traduzir o diploma\\""; argumentos {"title":"Traduzir o diploma","priority":"high","due_date":"2026-11-03"}');
+  });
+
+  it('relates a repeat by what the model asked: a booking asked again without its mode keeps the video card the member chose', async () => {
+    const VIDEO = { specialist_id: 'sp', service_id: 's1', starts_at: '2026-11-03T10:00:00.000Z', mode: 'video' };
+    const outcomes = [
+      { status: 'confirmation_required', name: 'book_service', args: VIDEO, token: 'tok-video', expiresAt: 1, summary: 'Marcar (vídeo)' },
+      // The repeat sent no mode: the tool wrote its own default into the arguments it signs.
+      { status: 'confirmation_required', name: 'book_service', args: { ...VIDEO, mode: 'standard' }, token: 'tok-repeat', expiresAt: 1, summary: 'Marcar' },
+    ];
+    const deps = {
+      callModelWithTools: vi.fn(),
+      runTool: vi.fn(async () => outcomes.shift()),
+      streamRound: vi.fn()
+        .mockResolvedValueOnce({ kind: 'round', round: { ok: true, calls: [{ id: '1', name: 'book_service', arguments: JSON.stringify(VIDEO) }], text: null, usage: null } })
+        .mockResolvedValueOnce({ kind: 'round', round: { ok: true, calls: [{ id: '2', name: 'book_service', arguments: '{"specialist_id":"sp","service_id":"s1","starts_at":"2026-11-03T10:00:00.000Z"}' }], text: null, usage: null } })
+        .mockResolvedValue({ kind: 'answer', upstream: answer('Confirma no cartão.') }),
+    } as unknown as ToolRoundsDeps;
+    const state = newToolLoopState();
+    await runToolRounds({ conversation: () => [], tools: [], maxRounds: 3, deps, state });
+    expect(state.proposals).toEqual([expect.objectContaining({ token: 'tok-video', args: VIDEO })]);
+    expect(state.toolResults[1].result).toContain('already_awaiting_user_confirmation');
   });
 
   it('names the review of the file a validation was proposed for: a new file the review approves gets its own card', () => {

@@ -216,6 +216,9 @@ describe('runTool — the one path every caller takes', () => {
     expect(selects[0]).toContain(`user_id=eq.${USER}`);
     // A rename shows on the card: the stored name, then the new one.
     expect(await runTool({ name: 'create_or_update_task', args: { id: TASK, title: 'Pedir o passaporte novo' } }, deps)).toMatchObject({ summary: 'Atualizar a tarefa "Pedir o passaporte" → "Pedir o passaporte novo"' });
+    // A rename only in characters the cleaned headline drops is still a rename.
+    expect(await runTool({ name: 'create_or_update_task', args: { id: TASK, title: '**Pedir o passaporte**' } }, deps)).toMatchObject({ summary: 'Atualizar a tarefa "Pedir o passaporte" → "Pedir o passaporte"' });
+    expect(await runTool({ name: 'create_or_update_task', args: { id: TASK, title: ' Pedir o passaporte ' } }, deps)).toMatchObject({ summary: 'Atualizar a tarefa "Pedir o passaporte"' });
     const none = harness();
     // The member reads this one too, when the task went between the card and Confirm: never a model's instruction.
     expect(await runTool({ name: 'create_or_update_task', args: { id: TASK, status: 'done' } }, none.deps)).toMatchObject({ status: 'error', code: 'not_found', message: 'Essa tarefa já não está no teu plano de ação.' });
@@ -264,16 +267,20 @@ describe('runTool — the one path every caller takes', () => {
     expect(await runTool({ name: 'create_relocation_plan', args: { travel_date: '2028-02-29' } }, deps)).toMatchObject({ status: 'confirmation_required' });
   });
 
-  it('a new budget item says the currency it will be written in, and is confirmed with it', async () => {
+  it('a new budget item says its currency: without one there is no card, never an amount written in a currency nobody saw', async () => {
     const { deps, rpcs } = harness({ rpcs: { journey_budget_item_upsert: (args) => ok({ id: 'b1', ...(args.p_item as object) }) } });
-    const proposal = await runTool({ name: 'create_or_update_budget_item', args: { label: 'Renda', planned_amount: 650 } }, deps) as any;
-    // journey_budget_item_upsert's own default, on the card and in the token.
-    expect(proposal).toMatchObject({ status: 'confirmation_required', summary: 'Adicionar ao orçamento "Renda"', args: { label: 'Renda', planned_amount: 650, currency: 'EUR' } });
-    expect(await runTool({ name: 'create_or_update_budget_item', args: { label: 'Renda', planned_amount: 650 }, confirmToken: proposal.token }, deps)).toMatchObject({ status: 'refused', code: 'confirmation_invalid' });
-    expect(await runTool({ name: 'create_or_update_budget_item', args: proposal.args, confirmToken: proposal.token }, deps)).toMatchObject({ status: 'ok' });
-    expect(rpcs).toEqual([{ fn: 'journey_budget_item_upsert', args: { p_item: { label: 'Renda', planned_amount: 650, currency: 'EUR' }, p_actor: 'panfilo' } }]);
-    // A currency the model chose stays its own.
-    expect(await runTool({ name: 'create_or_update_budget_item', args: { label: 'Voo', planned_amount: 900, currency: 'BRL' } }, deps)).toMatchObject({ args: { currency: 'BRL' } });
+    // journey_budget_item_upsert would write EUR: the model is told to say the currency instead.
+    expect(await runTool({ name: 'create_or_update_budget_item', args: { label: 'Renda', planned_amount: 650 } }, deps))
+      .toMatchObject({ status: 'error', code: 'invalid', message: 'A new budget item needs a label, an amount and its currency (an ISO code such as EUR).' });
+    const args = { label: 'Renda', planned_amount: 650, currency: 'BRL' };
+    const proposal = await runTool({ name: 'create_or_update_budget_item', args }, deps) as any;
+    expect(proposal).toMatchObject({ status: 'confirmation_required', summary: 'Adicionar ao orçamento "Renda"', args });
+    expect(await runTool({ name: 'create_or_update_budget_item', args, confirmToken: proposal.token }, deps)).toMatchObject({ status: 'ok' });
+    expect(rpcs).toEqual([{ fn: 'journey_budget_item_upsert', args: { p_item: args, p_actor: 'panfilo' } }]);
+    // An item that exists keeps its own currency when a change leaves it out.
+    const ROW = '00000000-0000-4000-8000-000000000002';
+    const existing = harness({ selects: { 'journey_budget_items?': ok([{ label: 'Renda' }]) } });
+    expect(await runTool({ name: 'create_or_update_budget_item', args: { id: ROW, planned_amount: 700 } }, existing.deps)).toMatchObject({ status: 'confirmation_required', args: { id: ROW, planned_amount: 700 } });
   });
 
   it('turns what the database refused into a short message, never a stack', async () => {

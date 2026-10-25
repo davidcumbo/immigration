@@ -229,6 +229,12 @@ export function newToolLoopState(): ToolLoopState {
   return { toolResults: [], proposals: [], items: [], reads: new Set() };
 }
 
+/** The argument names a call sent, before any tool made a default explicit. */
+function sentKeys(call: ModelToolCall): ReadonlySet<string> {
+  const parsed = parseArguments(call.arguments);
+  return new Set(parsed.ok && parsed.value && typeof parsed.value === "object" && !Array.isArray(parsed.value) ? Object.keys(parsed.value) : []);
+}
+
 /** A read call's identity in a turn — its tool and its arguments in any order — or null for a write or arguments that do not parse. */
 function readKey(call: ModelToolCall): string | null {
   if (findTool(call.name)?.kind !== "read") return null;
@@ -419,13 +425,17 @@ export async function runToolRounds(input: {
         // place; a different change to the same task gets a card of its own.
         const target = proposalTarget(outcome.name, outcome.args);
         const sameTarget = state.proposals.filter((p) => p.tool === outcome.name && proposalTarget(p.tool, p.args) === target);
-        const covering = sameTarget.find((p) => proposalRelation(p.tool, p.args, outcome.args) === "covered");
+        // Related by what the model asked for: a default the tool made explicit in the arguments it signs
+        // (a booking's mode) is no correction of a card that says otherwise (review, 2026-10-25).
+        const sent = sentKeys(call);
+        const asked = Object.fromEntries(Object.entries(outcome.args).filter(([key]) => sent.has(key)));
+        const covering = sameTarget.find((p) => proposalRelation(p.tool, p.args, asked) === "covered");
         if (covering) {
           state.toolResults.push({ tool: outcome.name, result: boundedJson({ status: "already_awaiting_user_confirmation", summary: covering.summary, note: "This change is already on the member's screen as a card: do not ask for it again." }) });
           continue;
         }
         // Every card it supersedes goes, not only the first: the newer one takes the first one's place.
-        const replaced = sameTarget.filter((p) => proposalRelation(p.tool, p.args, outcome.args) === "replace");
+        const replaced = sameTarget.filter((p) => proposalRelation(p.tool, p.args, asked) === "replace");
         const proposal: ToolProposal = { tool: outcome.name, summary: outcome.summary, args: outcome.args, token: outcome.token, expiresAt: outcome.expiresAt, ...(outcome.preview ? { preview: outcome.preview } : {}) };
         if (replaced.length > 0) {
           state.proposals[state.proposals.indexOf(replaced[0])] = proposal;
@@ -596,7 +606,7 @@ export function dashboardPlan(input: { language: string; now: string }, d: Dashb
         brain,
         now: input.now,
         toolResults: state.toolResults,
-        proposals: state.proposals.map(({ tool, summary }) => ({ tool, summary })),
+        proposals: state.proposals.map(({ tool, summary, args }) => ({ tool, summary, args })),
       }));
       const conversation = (): ModelMessage[] => [{ role: "system", content: system() }, ...bounded];
       const basePromptChars = conversation().reduce((sum, m) => sum + m.content.length, 0);

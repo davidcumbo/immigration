@@ -86,7 +86,7 @@ export async function runTool(call: ToolCallRequest, deps: ExecutorDeps): Promis
         args: proposed,
         token: confirmation.token,
         expiresAt: confirmation.expiresAt,
-        summary: prepared?.summary ?? (tool.summarize ? tool.summarize(args, deps.tools.language) : tool.name),
+        summary: prepared?.summary ?? tool.name,
         ...(prepared?.preview ? { preview: prepared.preview } : {}),
       };
     }

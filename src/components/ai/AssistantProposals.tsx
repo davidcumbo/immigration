@@ -7,7 +7,7 @@ import type { AssistantProposal } from '../../lib/aiAssistantClient';
 import { invalidateScheduling } from '../../lib/bookings';
 import { formatBookingWhen, viewerTimeZone } from '../../lib/bookingTime';
 import { localeTag } from '../../lib/i18n/language';
-import { proposalRelation } from '../../lib/panfiloProposals';
+import { makesNew, proposalRelation } from '../../lib/panfiloProposals';
 import { cn } from '../../lib/utils';
 import { RESERVATIONS_PATH } from '../../lib/panfiloPlatform';
 import { runPanfiloTool, type BookingProposalPreview } from '../../lib/relocationClient';
@@ -68,6 +68,8 @@ export function useAssistantProposals({ userId, onApplied }: { userId?: string; 
     setProposals((previous) => items.reduce<ProposalCard[]>((cards, item) => {
       const superseded = (entry: ProposalCard) => entry.token === item.token
         || (!!item.target && entry.tool === item.tool && entry.target === item.target && proposalRelation(item.tool, entry.args, item.args) !== 'separate');
+      // A newer word for a held card takes its place there too: the replay never brings back what it replaced.
+      for (const held of [...heldRef.current.values()]) if (held.token !== item.token && superseded(held)) heldRef.current.delete(held.token);
       if (cards.some((entry) => superseded(entry) && entry.token === applyingRef.current)) {
         heldRef.current.set(item.token, { ...item, messageId });
         return cards;
@@ -96,6 +98,7 @@ export function useAssistantProposals({ userId, onApplied }: { userId?: string; 
     setNotice(null);
     const { messageId } = proposal;
     let made = false;
+    let expired = false;
     try {
       const outcome = await runPanfiloTool({ tool: proposal.tool, args: proposal.args, confirmToken: proposal.token, language }, userId);
       if (outcome.status === 'ok') {
@@ -115,6 +118,7 @@ export function useAssistantProposals({ userId, onApplied }: { userId?: string; 
         remove(proposal.token);
         onApplied?.(proposal);
       } else if (outcome.status === 'refused' && outcome.code === 'confirmation_invalid') {
+        expired = true;
         setNotice({ text: t('relocProposalExpired'), messageId, failed: true });
         remove(proposal.token);
       } else {
@@ -125,11 +129,16 @@ export function useAssistantProposals({ userId, onApplied }: { userId?: string; 
     } finally {
       setApplying(null);
       applyingRef.current = null;
-      // What came for this card meanwhile: dropped once the change is made (a twin would make it twice),
-      // shown when it was not — an expired or failed card never leaves the member without the newer one.
-      const held = [...heldRef.current.values()];
+      // What came for this card meanwhile: shown when the change was not made — an expired or failed card
+      // never leaves the member without the newer one — and after it was made whenever it still changes
+      // something (a correction, or more for the same row). Dropped only when it would be made twice: a new
+      // row or a booking, or what the confirmed card already made.
+      const held = [...heldRef.current.values()]
+        .filter((item) => !made || (!makesNew(item.tool, item.args) && proposalRelation(item.tool, proposal.args, item.args) !== 'covered'));
       heldRef.current.clear();
-      if (!made) for (const { messageId: heldFor, ...item } of held) add([item], heldFor);
+      // The newer card stands in for the expired one: "ask again" would be wrong with it on screen.
+      if (expired && held.length > 0) setNotice(null);
+      for (const { messageId: heldFor, ...item } of held) add([item], heldFor);
     }
   }, [language, userId, t, remove, onApplied, queryClient, add]);
 

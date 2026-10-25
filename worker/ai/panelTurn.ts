@@ -136,7 +136,7 @@ export async function panelPlan(input: { language: string; now: string }, d: Pan
         dashboard,
         hasPlan,
         toolResults: loop.toolResults,
-        proposals: loop.proposals.map(({ tool, summary }) => ({ tool, summary })),
+        proposals: loop.proposals.map(({ tool, summary, args }) => ({ tool, summary, args })),
       }));
       const turnConversation = (withTools = true): ModelMessage[] => [{ role: "system", content: system(withTools) }, ...bounded];
       const basePromptChars = turnConversation().reduce((sum, m) => sum + m.content.length, 0);

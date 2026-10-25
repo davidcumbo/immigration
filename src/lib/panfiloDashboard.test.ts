@@ -79,8 +79,10 @@ describe('the panel prompt: the discovery assistant with the plan\'s tools', () 
     const state = formatPanelState({
       dashboard: DASHBOARD,
       toolResults: [{ tool: 'get_pending_tasks', result: '{"count":1}' }],
-      proposals: [{ tool: 'create_or_update_task', summary: 'Criar a tarefa "Marcar consulta"' }],
+      proposals: [{ tool: 'create_or_update_task', summary: 'Criar a tarefa "Marcar consulta"', args: { title: 'Marcar consulta', priority: 'high' } }],
     });
+    // What the card writes, so the answer says the same as the card.
+    expect(state).toContain('- create_or_update_task: Criar a tarefa "Marcar consulta"; escreve {"title":"Marcar consulta","priority":"high"}');
     expect(state).toContain('ESTADO DO PAINEL DE VIAGEM');
     expect(state).toContain('"progress_percent":25');
     expect(state).toContain('"unread":2');

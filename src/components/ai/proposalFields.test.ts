@@ -41,6 +41,20 @@ describe('what a card writes, line by line (src/components/ai/AssistantProposals
     expect(fields('create_or_update_milestone', { id: '00000000-0000-4000-8000-000000000003', reached: true })).toEqual([['Atingido', 'Sim']]);
   });
 
+  it('says when a change leaves a description or notes blank: on a row that exists, Confirm erases what was there', () => {
+    const ID = '00000000-0000-4000-8000-000000000001';
+    expect(fields('create_or_update_task', { id: ID, status: 'done', description: '' })).toEqual([['Estado', pt.relocStatusDone], ['Descrição', 'Em branco']]);
+    expect(fields('create_or_update_milestone', { id: ID, description: ' ' })).toEqual([['Descrição', 'Em branco']]);
+    expect(fields('create_or_update_budget_item', { id: ID, notes: '' })).toEqual([['Notas', 'Em branco']]);
+    // A new row with nothing in it writes nothing there: no line.
+    expect(fields('create_or_update_task', { title: 'Traduzir o diploma', description: '' })).toEqual([]);
+  });
+
+  it('gives the name exactly as it is written when the headline\'s cleaned form shows it otherwise', () => {
+    expect(fields('create_or_update_task', { title: 'Pagar a taxa #2' })).toEqual([['Título', 'Pagar a taxa #2']]);
+    expect(fields('create_or_update_budget_item', { id: '00000000-0000-4000-8000-000000000002', label: '**Renda**' })).toEqual([['Descrição', '**Renda**']]);
+  });
+
   it('adds nothing for a card whose headline says it all, or a tool it does not know', () => {
     expect(fields('validate_document', { document_id: '00000000-0000-4000-8000-0000000000d1' })).toEqual([]);
     expect(fields('create_or_update_task', { title: 'Traduzir o diploma' })).toEqual([]);

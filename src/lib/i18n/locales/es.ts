@@ -4878,6 +4878,7 @@ const es: Record<string, string> = {
   "relocMarkReached": "Alcanzado",
   "relocTargetDate": "Fecha objetivo",
   "relocMilestoneReached": "Alcanzado",
+  "relocFieldCleared": "En blanco",
   "relocPurpose": "Motivo",
   "relocNotifications": "Notificaciones",
   "relocUnread": "{n} sin leer",

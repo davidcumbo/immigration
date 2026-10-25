@@ -15,6 +15,11 @@ export type ProposalRelation = 'covered' | 'replace' | 'separate';
 /** The tools that create a new row when they carry no id (journey_*_upsert inserts whenever there is none). */
 const ROW_TOOLS: ReadonlySet<string> = new Set(['create_or_update_task', 'create_or_update_milestone', 'create_or_update_budget_item']);
 
+/** A change that makes something new each time it is confirmed: a booking, or a row with no id (journey_*_upsert inserts it again). */
+export function makesNew(tool: string, args: Readonly<Record<string, unknown>>): boolean {
+  return tool === 'book_service' || (ROW_TOOLS.has(tool) && typeof args.id !== 'string');
+}
+
 /** One argument as compared: an id in lower case (a model writes them either way). */
 function comparable(key: string, value: unknown): string {
   return JSON.stringify(typeof value === 'string' && (key === 'id' || key.endsWith('_id')) ? value.toLowerCase() : value);

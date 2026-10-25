@@ -178,7 +178,35 @@ describe('the changes Panfilo.ai proposes in the Painel de Viagem chat', () => {
       expect(api.proposals.map((entry) => entry.token), kept).toEqual([card.token]);
       await act(async () => { finish(outcome); });
       expect(api.proposals, kept).toEqual([{ ...newer, messageId: 'answer-2' }]);
+      // An expired card's "ask again" would be wrong with the newer card on screen; a failure still says why.
+      expect(notice(), kept).toBe(kept === 'expired' ? null : 'O plano não está disponível agora.');
     }
+  });
+
+  it('shows a correction that came during a confirmation that worked, but never a second creation of what was just made', async () => {
+    let finish: (value: unknown) => void = () => {};
+    mocks.runPanfiloTool.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    const card = { ...TASK, args: { id: 't1', priority: 'high' }, target: 't1' };
+    const newer = { ...card, token: 'tok-newer', args: { id: 't1', priority: 'urgent' } };
+    await render();
+    await propose(card);
+    act(() => { button('confirm').click(); });
+    await act(async () => api.add([newer], 'answer-2'));
+    await act(async () => { finish({ status: 'ok', name: TASK.tool, kind: 'write', result: {} }); });
+    expect(api.proposals).toEqual([{ ...newer, messageId: 'answer-2' }]);
+  });
+
+  it('replays only the newest of what came during a confirmation: a later word replaces an earlier held one', async () => {
+    let finish: (value: unknown) => void = () => {};
+    mocks.runPanfiloTool.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    const card = { ...TASK, args: { id: 't1', priority: 'high' }, target: 't1' };
+    await render();
+    await propose(card);
+    act(() => { button('confirm').click(); });
+    await act(async () => api.add([{ ...card, token: 'tok-b', args: { id: 't1', priority: 'urgent' } }], 'answer-2'));
+    await act(async () => api.add([{ ...card, token: 'tok-c', args: { id: 't1', priority: 'low' } }], 'answer-3'));
+    await act(async () => { finish({ status: 'error', name: TASK.tool, code: 'unavailable', message: 'x' }); });
+    expect(api.proposals.map((entry) => entry.token)).toEqual(['tok-c']);
   });
 
   it('never brings back, after a reset, what came for a card while it was being confirmed', async () => {

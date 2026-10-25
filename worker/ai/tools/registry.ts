@@ -114,8 +114,6 @@ export interface ToolDefinition {
   consequential: boolean;
   /** The entitlement feature that must be on for this tool (immitrip_entitlements().features). */
   feature?: "job_matching" | "dashboard_assistant" | "ai_briefing";
-  /** What the confirmation card says the tool would do. */
-  summarize?(args: Record<string, unknown>, language: string): string;
   /**
    * What a change acts on (one task, the plan, one service's booking): a turn shows the member one card
    * per target, whatever else the model varied when it asked again. Without it, only the exact same
@@ -125,7 +123,7 @@ export interface ToolDefinition {
   /**
    * Read from the platform what the arguments would really do — and refuse (ToolError) what could
    * never work, before the member is asked to confirm it. Run again when the member confirms, so what
-   * they agreed to is what is booked. Without it the card carries `summarize` alone.
+   * they agreed to is what is booked. Every consequential tool has one: its summary is the card's headline.
    */
   prepare?(args: Record<string, unknown>, deps: ToolDeps): Promise<ToolConfirmation>;
   run(args: Record<string, unknown>, deps: ToolDeps): Promise<unknown>;
@@ -192,8 +190,6 @@ interface RowCard {
   /** What a new row needs: without it the model is told why, and there is no card. */
   needs: { keys: readonly string[]; message: string };
   dates: readonly string[];
-  /** A database default a new row would take, made explicit: the card and the notes then say it. */
-  created?: Record<string, unknown>;
   create: readonly [string, string];
   update: readonly [string, string];
   /** A task's own: completing it. */
@@ -215,19 +211,16 @@ function rowCard(card: RowCard): NonNullable<ToolDefinition["prepare"]> {
     requireCalendarDays(args, card.dates);
     if (!args.id) {
       if (card.needs.keys.some((key) => args[key] === undefined)) throw new ToolError("invalid", card.needs.message);
-      const created = Object.entries(card.created ?? {}).filter(([key]) => args[key] === undefined);
-      return {
-        summary: `${say(card.create)} "${cleanItemText(args[card.name], card.max)}"`,
-        ...(created.length > 0 ? { args: { ...args, ...Object.fromEntries(created) } } : {}),
-      };
+      return { summary: `${say(card.create)} "${cleanItemText(args[card.name], card.max)}"` };
     }
     const result = await deps.select(`${card.table}?select=${card.name}&id=eq.${encodeURIComponent(String(args.id))}&user_id=eq.${encodeURIComponent(deps.userId)}&limit=1`);
     requireOk(result, card.what);
     const row = rows(result)[0];
     if (!row) throw new ToolError("not_found", say(card.gone));
     const name = cleanItemText(row[card.name], card.max);
-    const renamed = typeof args[card.name] === "string" ? cleanItemText(args[card.name], card.max) : "";
-    const rename = renamed && renamed !== name ? ` → "${renamed}"` : "";
+    const written = args[card.name];
+    // A rename is any change the database writes (it only trims) — also one in a '*' or '#' the cleaned names drop.
+    const rename = typeof written === "string" && written.trim() !== String(row[card.name] ?? "").trim() ? ` → "${cleanItemText(written, card.max)}"` : "";
     return { summary: `${say(card.done && args.status === "done" ? card.done : card.update)} "${name}"${rename}` };
   };
 }
@@ -645,7 +638,7 @@ const DEFINITIONS: ToolDefinition[] = [
   },
   {
     name: "create_or_update_budget_item",
-    description: "Adds a planned item to the member's relocation budget, or updates one by id (label, category, planned amount, currency, stage). Needs the member's confirmation.",
+    description: "Adds a planned item to the member's relocation budget, or updates one by id (label, category, planned amount, currency, stage). A new item needs its label, planned amount and currency. Needs the member's confirmation.",
     input: {
       type: "object",
       properties: {
@@ -666,11 +659,10 @@ const DEFINITIONS: ToolDefinition[] = [
       what: "The budget",
       name: "label",
       max: 160,
-      // Without both, the card could never be confirmed (journey_budget_item_upsert needs them).
-      needs: { keys: ["label", "planned_amount"], message: "A new budget item needs a label and an amount." },
+      // Without the label and the amount the card could never be confirmed; without the currency it would
+      // be written in EUR, journey_budget_item_upsert's default, which no card would have said.
+      needs: { keys: ["label", "planned_amount", "currency"], message: "A new budget item needs a label, an amount and its currency (an ISO code such as EUR)." },
       dates: [],
-      // journey_budget_item_upsert's own default: an amount on the card is never without its currency.
-      created: { currency: "EUR" },
       create: ["Adicionar ao orçamento", "Add to the budget"],
       update: ["Atualizar o item de orçamento", "Update the budget item"],
       gone: ["Esse item já não está no teu orçamento.", "That item is no longer in your budget."],
@@ -1433,9 +1425,6 @@ const DEFINITIONS: ToolDefinition[] = [
     consequential: true,
     // One booking card per service: the member picks one time.
     target: (args) => String(args.service_id ?? "").toLowerCase(),
-    summarize(args, language) {
-      return language === "pt" ? "Marcar um serviço" : language === "fr" ? "Réserver un service" : language === "es" ? "Reservar un servicio" : "Book a service";
-    },
     async prepare(args, deps) {
       const language = deps.language;
       const specialistId = String(args.specialist_id).toLowerCase();

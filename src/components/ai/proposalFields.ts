@@ -1,4 +1,5 @@
 import { localeTag } from '../../lib/i18n/language';
+import { cleanItemText } from '../../lib/panfiloPlatform';
 import { formatMoney } from '../../lib/money';
 import { budgetCategoryKey, categoryKey, formatDate, priorityKey, stageTitleKey, statusKey } from '../relocation/format';
 
@@ -14,6 +15,17 @@ type Translate = (key: string) => string;
 type Show = (value: unknown, args: Readonly<Record<string, unknown>>, t: Translate, language: string) => string | null;
 
 const words: Show = (value) => (typeof value === 'string' && value.trim() ? value.trim() : null);
+/** A row's name exactly as Confirm writes it, when the headline's cleaned form (cleanItemText) shows it otherwise. */
+const exactName = (max: number): Show => (value) => {
+  if (typeof value !== 'string') return null;
+  const name = value.trim();
+  return name && name !== cleanItemText(name, max) ? name : null;
+};
+/** A text the change writes. On a row that exists an empty one erases what was there (journey_*_upsert writes NULL): the card says so. */
+const prose: Show = (value, args, t) => {
+  if (typeof value !== 'string') return null;
+  return value.trim() || (typeof args.id === 'string' ? t('relocFieldCleared') : null);
+};
 const day: Show = (value, _args, _t, language) => (typeof value === 'string' ? formatDate(value, language) || value : null);
 const yesNo: Show = (value, _args, t) => (typeof value === 'boolean' ? t(value ? 'yes' : 'no') : null);
 const named = (keyOf: (value: string) => string | null): Show => (value, _args, t) => {
@@ -37,25 +49,28 @@ const currencyAlone = (amountKey: string): Show => (value, args) => (typeof valu
 /** Per tool: the argument, its label, how its value reads — in the order of the dashboard's own forms. */
 const FIELDS: Readonly<Record<string, ReadonlyArray<readonly [key: string, label: string, show: Show]>>> = {
   create_or_update_task: [
+    ['title', 'title', exactName(200)],
     ['status', 'status', named(statusKey)],
     ['priority', 'relocTaskPriority', named(priorityKey)],
     ['category', 'relocTaskCategory', named(categoryKey)],
     ['stage', 'relocTaskStage', stage],
     ['due_date', 'relocTaskDue', day],
-    ['description', 'description', words],
+    ['description', 'description', prose],
   ],
   create_or_update_milestone: [
+    ['title', 'title', exactName(160)],
     ['stage', 'relocTaskStage', stage],
     ['target_date', 'relocTargetDate', day],
     ['reached', 'relocMilestoneReached', yesNo],
-    ['description', 'description', words],
+    ['description', 'description', prose],
   ],
   create_or_update_budget_item: [
+    ['label', 'relocBudgetLabel', exactName(160)],
     ['planned_amount', 'relocBudgetAmount', money('currency')],
     ['currency', 'relocCurrency', currencyAlone('planned_amount')],
     ['category', 'relocBudgetCategory', named(budgetCategoryKey)],
     ['stage', 'relocTaskStage', stage],
-    ['notes', 'notes', words],
+    ['notes', 'notes', prose],
   ],
   create_relocation_plan: [
     ['destination_country', 'relocDestination', words],
