@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from './database.types';
+import { authUrlPrefix, boundTokenRefresh } from './authBoundedFetch';
 import { realtimeReconnectAfterMs } from './reconnectBackoff';
 
 export const AUTH_STORAGE_KEY = 'edx-immigration-auth-token';
@@ -110,6 +111,10 @@ export const supabase = createClient<Database>(
     // and again; this spreads each attempt across a growing window instead (reconnectBackoff.ts).
     realtime: {
       reconnectAfterMs: (tries: number) => realtimeReconnectAfterMs(tries),
+    },
+    // The token refresh auth-js sends on its own gets a deadline (authBoundedFetch.ts); every other request is untouched.
+    global: {
+      fetch: boundTokenRefresh((input, init) => fetch(input, init), authUrlPrefix(import.meta.env.VITE_SUPABASE_URL!)),
     },
   }
 )
