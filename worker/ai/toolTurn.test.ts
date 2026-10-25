@@ -330,21 +330,48 @@ describe('the tool rounds never hold a turn back', () => {
     expect(loop.extra).toEqual({ inputTokens: 800, outputTokens: 25 });
   });
 
-  it('keeps one card per change: asked for again with other arguments, the model is told the card is already there', async () => {
-    const TASK = '00000000-0000-4000-8000-0000000000aa';
-    const deps = {
-      callModelWithTools: vi.fn(),
-      runTool: vi.fn(async (name: string, args: Record<string, unknown>) => ({ status: 'confirmation_required', name, summary: 'Concluir a tarefa "Pedir o passaporte"', args, token: `tok-${JSON.stringify(args)}`, expiresAt: 1 })),
-      streamRound: vi.fn()
-        .mockResolvedValueOnce({ kind: 'round', round: { ok: true, calls: [{ id: '1', name: 'create_or_update_task', arguments: `{"id":"${TASK}","status":"done"}` }], text: null, usage: null } })
-        .mockResolvedValueOnce({ kind: 'round', round: { ok: true, calls: [{ id: '2', name: 'create_or_update_task', arguments: `{"id":"${TASK.toUpperCase()}","status":"done","priority":"high"}` }], text: null, usage: null } })
-        .mockResolvedValue({ kind: 'answer', upstream: answer('Confirma no cartão.') }),
-    } as unknown as ToolRoundsDeps;
+  /** The model proposing changes to one task, round after round, each with the arguments given. */
+  const proposing = (...rounds: string[]) => ({
+    callModelWithTools: vi.fn(),
+    runTool: vi.fn(async (name: string, args: Record<string, unknown>) => ({ status: 'confirmation_required', name, summary: `Atualizar a tarefa ${JSON.stringify(args)}`, args, token: `tok-${JSON.stringify(args)}`, expiresAt: 1 })),
+    streamRound: rounds.reduce((mock, args, index) => mock.mockResolvedValueOnce({ kind: 'round', round: { ok: true, calls: [{ id: String(index), name: 'create_or_update_task', arguments: args }], text: null, usage: null } }), vi.fn())
+      .mockResolvedValue({ kind: 'answer', upstream: answer('Confirma no cartão.') }),
+  }) as unknown as ToolRoundsDeps;
+  const TASK = '00000000-0000-4000-8000-0000000000aa';
+
+  it('keeps one card for a change asked for again — the same, whatever the case of the id: the model is told the card is there', async () => {
     const state = newToolLoopState();
-    await runToolRounds({ conversation: () => [], tools: [], maxRounds: 3, deps, state });
+    await runToolRounds({ conversation: () => [], tools: [], maxRounds: 3, deps: proposing(`{"id":"${TASK}","status":"done"}`, `{"id":"${TASK.toUpperCase()}","status":"done"}`), state });
     expect(state.proposals).toHaveLength(1);
     expect(state.proposals[0].args).toEqual({ id: TASK, status: 'done' });
     expect(state.toolResults[1].result).toContain('"status":"already_awaiting_user_confirmation"');
+  });
+
+  it('lets a correction take the card\'s place, and gives a different change to the same task a card of its own', async () => {
+    const corrected = newToolLoopState();
+    await runToolRounds({ conversation: () => [], tools: [], maxRounds: 3, deps: proposing(`{"id":"${TASK}","status":"done"}`, `{"id":"${TASK}","status":"done","priority":"high"}`), state: corrected });
+    expect(corrected.proposals.map((p) => p.args)).toEqual([{ id: TASK, status: 'done', priority: 'high' }]);
+    expect(corrected.toolResults[1].result).toContain('replaces the one you proposed');
+    // A priority card in place of a status card would lose the status change (review, 2026-10-25).
+    const different = newToolLoopState();
+    await runToolRounds({ conversation: () => [], tools: [], maxRounds: 3, deps: proposing(`{"id":"${TASK}","status":"done"}`, `{"id":"${TASK}","priority":"high"}`), state: different });
+    expect(different.proposals).toHaveLength(2);
+  });
+
+  it('writes on after a blank text whose tools only repeated a card: stopping there would leave an empty answer', async () => {
+    let continueAfter: ContinueAfter | undefined;
+    const finalAnswer = vi.fn(async () => ({ upstream: answer('Confirma no cartão.'), stage: 'primary:journey', modelId: GLM }));
+    const deps = {
+      callModelWithTools: vi.fn(),
+      runTool: vi.fn(async (name: string) => ({ status: 'confirmation_required', name, summary: 'Marcar', args: { service_id: 's1', starts_at: 'x' }, token: 'tok', expiresAt: 1 })),
+      streamRound: vi.fn()
+        .mockResolvedValueOnce({ kind: 'round', round: { ok: true, calls: [{ id: '1', name: 'book_service', arguments: '{"service_id":"s1"}' }], text: null, usage: null } })
+        .mockImplementation(async (input: { continueAfter?: ContinueAfter }) => { continueAfter = input.continueAfter; return { kind: 'answer', upstream: answer(' ') }; }),
+    } as unknown as ToolRoundsDeps;
+    await runToolRounds({ conversation: () => [], tools: [], maxRounds: 2, deps, state: newToolLoopState(), finalAnswer });
+    const tail = await continueAfter!({ calls: [{ id: '2', name: 'book_service', arguments: '{"service_id":"s1"}' }], text: '  ' });
+    expect(tail).not.toBeNull();
+    expect(finalAnswer).toHaveBeenCalled();
   });
 
   it('does not run the same read twice in one answer: the model is told to use the result it already has', async () => {
@@ -413,6 +440,14 @@ describe('the tool rounds never hold a turn back', () => {
     expect(notes).toContain('- get_service_slots: {"free":3}');
     expect(notes).toContain('- book_service (proposta nessa resposta; pode já ter sido confirmada, recusada ou ter expirado): "Marcar \\"Agendamento na VFS\\""');
     expect(notes.split('\n').find((line) => line.startsWith('- search_mentors'))!.length).toBeLessThanOrEqual(1_220);
+  });
+
+  it('never keeps a booking\'s state, which changes and names other members: the next turn reads it again', () => {
+    const state = newToolLoopState();
+    state.toolResults.push({ tool: 'get_booking_status', result: '{"consultations":[{"counterpart":"Ana Advogada","status":"approved"}]}' });
+    const notes = toolNotesOf(state)!;
+    expect(notes).toContain('- get_booking_status: (lido; o estado pode ter mudado: chama get_booking_status de novo antes de o afirmar)');
+    expect(notes).not.toContain('Ana');
   });
 
   it('keeps the change and the newest answers when not all fit, cuts between items, and only says a profile read ran', () => {

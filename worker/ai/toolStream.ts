@@ -185,6 +185,8 @@ export async function readToolStream(
       }
       if (!next?.ok || !next.body) {
         try { await next?.body?.cancel(); } catch { /* best effort */ }
+        // Nothing follows the tools: the page stops saying Panfilo is still working.
+        controller.enqueue(sseData({ choices: [], working: false }));
         return false;
       }
       if (text.trim()) controller.enqueue(sseData({ choices: [{ delta: { content: "\n\n" } }] }));

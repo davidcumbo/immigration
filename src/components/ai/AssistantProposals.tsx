@@ -7,6 +7,7 @@ import type { AssistantProposal } from '../../lib/aiAssistantClient';
 import { invalidateScheduling } from '../../lib/bookings';
 import { formatBookingWhen, viewerTimeZone } from '../../lib/bookingTime';
 import { localeTag } from '../../lib/i18n/language';
+import { proposalRelation } from '../../lib/panfiloProposals';
 import { RESERVATIONS_PATH } from '../../lib/panfiloPlatform';
 import { runPanfiloTool, type BookingProposalPreview } from '../../lib/relocationClient';
 import { BookingReviewRows } from '../booking/BookingReviewRows';
@@ -27,6 +28,8 @@ import { BookingReviewRows } from '../booking/BookingReviewRows';
 export interface ProposalNotice {
   text: string;
   link?: { to: string; label: string };
+  /** The answer whose card it is about: the line shows where that card was. */
+  messageId?: string;
 }
 
 /** A card on screen: the proposal, and the answer it sits under. */
@@ -46,12 +49,18 @@ export function useAssistantProposals({ userId, onApplied }: { userId?: string; 
   const [applying, setApplying] = useState<string | null>(null);
   const [notice, setNotice] = useState<ProposalNotice | null>(null);
 
-  // One card per change: a change proposed again (a later answer, a retried one) takes the place of its
-  // card — under the newer answer, with the newer token — instead of adding a second one.
+  // One card per change, and no change lost — the rule the server keeps within an answer
+  // (src/lib/panfiloProposals.ts), kept here across answers: a change proposed again moves its card
+  // under the newer answer; a correction takes the card's place with its newer token; a different
+  // change to the same task gets its own card.
   const add = useCallback((items: AssistantProposal[], messageId: string) => {
     setProposals((previous) => items.reduce<ProposalCard[]>((cards, item) => {
-      const rest = cards.filter((entry) => entry.token !== item.token && !(item.target && entry.tool === item.tool && entry.target === item.target));
-      return [...rest, { ...item, messageId }];
+      const card: ProposalCard = { ...item, messageId };
+      const sameTarget = (entry: ProposalCard) => !!item.target && entry.tool === item.tool && entry.target === item.target;
+      const covering = cards.find((entry) => entry.token === item.token || (sameTarget(entry) && proposalRelation(item.tool, entry.args, item.args) === 'covered'));
+      if (covering) return [...cards.filter((entry) => entry !== covering), { ...covering, messageId }];
+      const replaced = cards.find((entry) => sameTarget(entry) && proposalRelation(item.tool, entry.args, item.args) === 'replace');
+      return [...cards.filter((entry) => entry !== replaced), card];
     }, previous));
   }, []);
 
@@ -67,9 +76,10 @@ export function useAssistantProposals({ userId, onApplied }: { userId?: string; 
   /** The line under the cards ("Alteração aplicada.") belongs to the moment it was said: the next message of the member ends it. */
   const clearNotice = useCallback(() => setNotice(null), []);
 
-  const apply = useCallback(async (proposal: AssistantProposal) => {
+  const apply = useCallback(async (proposal: ProposalCard) => {
     setApplying(proposal.token);
     setNotice(null);
+    const { messageId } = proposal;
     try {
       const outcome = await runPanfiloTool({ tool: proposal.tool, args: proposal.args, confirmToken: proposal.token, language }, userId);
       if (outcome.status === 'ok') {
@@ -78,22 +88,23 @@ export function useAssistantProposals({ userId, onApplied }: { userId?: string; 
           setNotice({
             text: booked === 'pending' ? `${t('bookingSentTitle')}. ${t('bookingNotifyLine')}` : `${t('bookingConfirmedTitle')}.`,
             link: { to: RESERVATIONS_PATH, label: t('bookingSeeMine') },
+            messageId,
           });
           // The bookings page is up to date the moment the member opens it.
           if (userId) void invalidateScheduling(queryClient, userId);
         } else {
-          setNotice({ text: t('relocProposalDone') });
+          setNotice({ text: t('relocProposalDone'), messageId });
         }
         remove(proposal.token);
         onApplied?.(proposal);
       } else if (outcome.status === 'refused' && outcome.code === 'confirmation_invalid') {
-        setNotice({ text: t('relocProposalExpired') });
+        setNotice({ text: t('relocProposalExpired'), messageId });
         remove(proposal.token);
       } else {
-        setNotice({ text: 'message' in outcome ? outcome.message : t('relocToolError') });
+        setNotice({ text: 'message' in outcome ? outcome.message : t('relocToolError'), messageId });
       }
     } catch (err) {
-      setNotice({ text: err instanceof Error ? err.message : t('relocToolError') });
+      setNotice({ text: err instanceof Error ? err.message : t('relocToolError'), messageId });
     } finally {
       setApplying(null);
     }
@@ -152,9 +163,9 @@ function BookingDetails({ preview }: { preview: BookingProposalPreview }) {
 }
 
 export function AssistantProposalCards({ proposals, applying, onApply, onDismiss }: {
-  proposals: AssistantProposal[];
+  proposals: ProposalCard[];
   applying: string | null;
-  onApply: (proposal: AssistantProposal) => void;
+  onApply: (proposal: ProposalCard) => void;
   onDismiss: (token: string) => void;
 }) {
   const { t } = useLanguage();

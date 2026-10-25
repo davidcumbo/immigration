@@ -165,10 +165,12 @@ async function runTurn(session: TurnSession, pending: PendingTurn, generation: n
     if (isCurrent()) setView(session, patch);
   };
 
-  // The plan changes proposed on the way, by any attempt (a replayed answer carries none): shown once,
-  // under the answer, when it is on screen whole — cards that came before its first word pushed it
-  // down as they landed, and a failed attempt's cards flashed away and back.
-  const cards: AssistantProposal[] = [];
+  // The plan changes proposed on the way, by the server answer that proposed them: shown once, under that
+  // answer, when it is on screen whole — cards that came before its first word pushed it down as they
+  // landed. A replayed answer carries the id it was stored under, and so finds the cards a broken attempt
+  // received for it; a re-run answer (nothing was stored) has an id of its own, and only its own cards —
+  // a failed attempt's tokens stay valid for minutes, and showing them too made two of one change.
+  const cardsByAnswer = new Map<string, AssistantProposal[]>();
 
   const attempt = async (): Promise<Answer> => {
     const config = chat();
@@ -206,6 +208,8 @@ async function runTurn(session: TurnSession, pending: PendingTurn, generation: n
     const onToken = (token: string) => {
       text += token;
       if (!streams) return;
+      // The blank line the server puts before the words that follow the tools is not those words yet.
+      if (working && !token.trim()) return;
       const resumed = working;
       working = false;
       // A frame is due: it takes the new text with it.
@@ -218,9 +222,10 @@ async function runTurn(session: TurnSession, pending: PendingTurn, generation: n
         nextFrame();
       }
     };
-    const onWorking = () => {
-      working = true;
-      if (streams && shown > 0 && !revealing) show({ awaitingFirstToken: true });
+    // `active` false: the tools ran and nothing more is written (the answer ends on the words above).
+    const onWorking = (active: boolean) => {
+      working = active;
+      if (streams && shown > 0 && !revealing) show({ awaitingFirstToken: active });
     };
     // The answer is in: its last words are revealed before it is shown whole, so it never jumps at the end.
     const finishReveal = async () => {
@@ -255,7 +260,8 @@ async function runTurn(session: TurnSession, pending: PendingTurn, generation: n
               session.conversationId.current = ids.conversationId;
             },
             onUsage: (usage) => chat().onUsage(usage),
-            ...(config.proposals ? { onProposals: (items: AssistantProposal[]) => { cards.push(...items); } } : {}),
+            // `start` always comes before any proposal: answerId is this server answer's own id here.
+            ...(config.proposals ? { onProposals: (items: AssistantProposal[]) => { cardsByAnswer.set(answerId, [...(cardsByAnswer.get(answerId) ?? []), ...items]); } } : {}),
             ...(config.interview ? { interview: config.interview } : {}),
             ...(pending.documentId ? { documentId: pending.documentId } : {}),
           });
@@ -294,6 +300,8 @@ async function runTurn(session: TurnSession, pending: PendingTurn, generation: n
     // A reset deletes the server's conversation first: a question never lands in the one being deleted.
     await session.pendingReset;
     const outcome = await runWithRetries(attempt, { signal, refreshSession: refreshAssistantSession });
+    // A reset or a new conversation while the last words were being revealed: this answer is over.
+    if (signal.aborted || !isCurrent()) return { ...finished, pending: null };
     if (!('answer' in outcome)) return stop(outcome.error);
     const { ids, answerId, text } = outcome.answer;
     // The ids the server stored: the bubbles' own on a first answer, the original ones on a replay.
@@ -302,7 +310,8 @@ async function runTurn(session: TurnSession, pending: PendingTurn, generation: n
       { id: answerId, role: 'assistant', content: text },
     ];
     paint(messages);
-    if (isCurrent() && cards.length > 0) chat().proposals?.add(cards, answerId);
+    const cards = cardsByAnswer.get(answerId) ?? [];
+    if (cards.length > 0) chat().proposals?.add(cards, answerId);
     try {
       await chat().afterAnswer?.(messages, text, pending);
     } catch (error) {

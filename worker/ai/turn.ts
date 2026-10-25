@@ -280,7 +280,8 @@ export async function readOrIdle(reader: ReadableStreamDefaultReader<Uint8Array>
 /**
  * Reads the provider's OpenAI-compatible SSE: hands every content delta to `onDelta`, keeps
  * the last usage object and finish reason seen, calls `onActivity` for every chunk the provider
- * sends and `onWorking` when tools start running after the text so far (toolStream.ts). `ended` is
+ * sends, and `onWorking(true)` when tools start running after the text so far, `onWorking(false)`
+ * when they ran and nothing more follows (toolStream.ts). `ended` is
  * false when the stream broke, was cancelled, or went silent for `idleMs` (a stalled provider —
  * nothing bounded that before); `finishReason` "length" means the provider stopped because the
  * answer ran out of room.
@@ -289,7 +290,7 @@ export async function readUpstream(
   reader: ReadableStreamDefaultReader<Uint8Array>,
   onDelta: (text: string) => Promise<void>,
   cancelled: () => boolean,
-  hooks: { onActivity?: () => Promise<void>; onWorking?: () => Promise<void>; idleMs?: number } = {},
+  hooks: { onActivity?: () => Promise<void>; onWorking?: (active: boolean) => Promise<void>; idleMs?: number } = {},
 ): Promise<{ text: string; usage: ProviderUsage | null; ended: boolean; finishReason: string | null }> {
   const idleMs = hooks.idleMs ?? UPSTREAM_IDLE_MS;
   const decoder = new TextDecoder();
@@ -309,7 +310,7 @@ export async function readUpstream(
     } catch {
       return;
     }
-    if (parsed?.working === true) await hooks.onWorking?.();
+    if (typeof parsed?.working === "boolean") await hooks.onWorking?.(parsed.working);
     const choice = parsed?.choices?.[0];
     // A provider may send whole `message` objects instead of `delta`s; toolStream.ts reads both too.
     const delta = (choice?.delta ?? choice?.message)?.content;
@@ -727,7 +728,7 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
       // A read cut by a lost lock is NOT a complete answer: it must never be stored as one.
       const result = await readUpstream(upstreamReader, (text) => send({ type: "delta", text }), () => clientGone || lockLost.signal.aborted, {
         onActivity: keepAlive,
-        onWorking: () => send({ type: "working" }),
+        onWorking: (active) => send({ type: "working", active }),
       });
       const streamed = result.usage ?? {
         inputTokens: Math.ceil(promptChars / SETTLE_CHARS_PER_TOKEN),

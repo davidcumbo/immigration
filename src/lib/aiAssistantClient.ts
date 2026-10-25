@@ -336,8 +336,8 @@ export interface AssistantTurnOptions {
   language: string;
   signal?: AbortSignal;
   onToken: (token: string) => void;
-  /** Tools are running after the words written so far: more of the answer follows once they answer. */
-  onWorking?: () => void;
+  /** Tools are running after the words written so far (true), or they ran and nothing more follows (false). */
+  onWorking?: (active: boolean) => void;
   /** The ids the server gives this exchange — the stored ones on a replay — before the first token. */
   onStart?: (ids: AssistantTurnIds) => void;
   /** The usage snapshot: once after the reservation, once more after settling. */
@@ -464,7 +464,7 @@ export async function streamAssistantTurn(options: AssistantTurnOptions): Promis
           text += event.text;
           options.onToken(event.text);
         } else if (event.type === 'working') {
-          options.onWorking?.();
+          options.onWorking?.(event.active !== false);
         } else if (event.type === 'done') {
           if (event.usage) options.onUsage?.(event.usage as AiUsageStatus);
           if (!ids) throw new AssistantError('unavailable');

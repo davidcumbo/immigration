@@ -409,7 +409,9 @@ export function keepKnownPlatformLinks(
       return label;
     });
     return madeUp && LIST_LINK_LINE.test(line) ? [] : [kept];
-  }).join('\n');
+  }).join('\n')
+    // Whatever an image was written like (a title, a reference, split lines), no "![" is left to draw one.
+    .replace(/!+(?=\[)/g, '');
 }
 
 /** Less than this, or one word, is an ordinary phrase more often than the name of one item ("Lisboa", "Pedreiro"). */

@@ -255,7 +255,7 @@ export const PANEL_EARLIER_TOOLS_HEADING = 'O QUE AS FERRAMENTAS TE DERAM NAS RE
  * Only this answer's: read as a verdict on the earlier ones, it made the model take back a card it
  * really had sent ("disse que tinha preparado a conclusão da tarefa… mas ainda não o fiz", 2026-10-25).
  */
-export const PANEL_NO_PROPOSAL_NOTE = 'NESTA RESPOSTA NÃO PROPUSESTE NENHUMA ALTERAÇÃO NOVA: nenhum cartão novo vai aparecer agora. Não digas que preparaste agora uma marcação, tarefa ou alteração, nem peças para confirmar um cartão novo. Os cartões das tuas respostas anteriores existiram: nunca digas que não os fizeste. Se ainda falta um passo (por exemplo marcar o horário escolhido), diz qual é e pergunta-lhe se avanças.';
+export const PANEL_NO_PROPOSAL_NOTE = 'NESTA RESPOSTA NÃO PROPUSESTE NENHUMA ALTERAÇÃO NOVA: nenhum cartão novo vai aparecer agora. Não digas que preparaste agora uma marcação, tarefa ou alteração, nem peças para confirmar um cartão novo. Os cartões que as notas acima mostram como propostos existiram: nunca digas que não os fizeste. Se o utilizador diz que não vê um cartão, propõe a alteração outra vez com a ferramenta. Se ainda falta um passo (por exemplo marcar o horário escolhido), diz qual é e pergunta-lhe se avanças.';
 
 /**
  * Said to the model that writes an answer when the tools could not be reached this turn: it still

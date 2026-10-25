@@ -63,6 +63,13 @@ describe('links', () => {
     const allowed = allowedPlatformLinks([job()], []);
     expect(keepKnownPlatformLinks('Olha ![o teu nome](https://x.supabase.co/a.png?d=Ana) e ![](https://x.example/b.png).', allowed))
       .toBe('Olha o teu nome e .');
+    // Written any other way — a title, a reference, split lines — no "![" is left to draw one.
+    for (const answer of [
+      '![x](https://x.example/a.png "t")',
+      '![x][ref]\n\n[ref]: https://x.example/a.png',
+      '![x\ny](https://x.example/a.png)',
+      '!![x](https://x.example/a.png)',
+    ]) expect(keepKnownPlatformLinks(answer, allowed)).not.toContain('![');
   });
 
   it('reads only item links out of an answer', () => {

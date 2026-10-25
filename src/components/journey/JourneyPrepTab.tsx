@@ -518,7 +518,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   // The message list follows the newest line (src/hooks/useChatFollow.ts) and starts at its end when
   // it mounts — the chat panel only mounts once interviewContent is there. A smooth scrollIntoView on
   // every streamed frame restarted its animation each time and moved the whole page with the list.
-  const chatFollow = useChatFollow([messages, awaitingFirstToken]);
+  const chatFollow = useChatFollow([messages, awaitingFirstToken, isExpanded]);
 
   const handleSendMessage = () => {
     const userText = inputMessage.trim();
@@ -536,7 +536,10 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   // the exchange.
   const handleDocumentSelected = (doc: PickableDocument) => {
     const question: ChatBubble = { id: crypto.randomUUID(), role: 'user', content: `📎 ${t('documentSent') || 'Documento enviado'}: ${doc.title}` };
-    if (prepTurn.send({ question, conversation: [...messages, question], documentId: doc.id })) setDocPickerOpenFor(null);
+    if (prepTurn.send({ question, conversation: [...messages, question], documentId: doc.id })) {
+      chatFollow.follow();
+      setDocPickerOpenFor(null);
+    }
   };
 
   // The officer's reaction where the server keeps this account off v2: the browser reads the

@@ -139,12 +139,16 @@ describe('documents — what the review said, and validating what it approved', 
   });
 
   it('gives no card for a document the review did not approve, one already validated, or one that is not the member\'s', async () => {
-    for (const row of [{ title: 'Extrato', status: 'approved', ai_verified: false }, { title: 'Extrato', status: 'needs_correction', ai_verified: false }, { title: 'Extrato', status: 'validated', ai_verified: true }]) {
+    for (const [row, message] of [
+      [{ title: 'Extrato', status: 'approved', ai_verified: false }, 'Só um documento aprovado pela análise da IA pode ser validado.'],
+      [{ title: 'Extrato', status: 'needs_correction', ai_verified: false }, 'Só um documento aprovado pela análise da IA pode ser validado.'],
+      [{ title: 'Extrato', status: 'validated', ai_verified: true }, 'Esse documento já está validado.'],
+    ] as const) {
       const { deps } = harness({ selects: { 'journey_documents?': ok([row]) } });
-      expect(await runTool({ name: 'validate_document', args: { document_id: DOC } }, deps)).toMatchObject({ status: 'error', code: 'invalid' });
+      expect(await runTool({ name: 'validate_document', args: { document_id: DOC } }, deps)).toMatchObject({ status: 'error', code: 'invalid', message });
     }
     const none = harness();
-    expect(await runTool({ name: 'validate_document', args: { document_id: DOC } }, none.deps)).toMatchObject({ status: 'error', code: 'not_found' });
+    expect(await runTool({ name: 'validate_document', args: { document_id: DOC } }, none.deps)).toMatchObject({ status: 'error', code: 'not_found', message: 'Esse documento já não está na tua lista de documentos.' });
   });
 
   it('says what the database refused when the approval no longer holds at confirm time', async () => {
@@ -210,9 +214,16 @@ describe('runTool — the one path every caller takes', () => {
     expect(await runTool({ name: 'create_or_update_task', args: { id: TASK, priority: 'high' } }, deps)).toMatchObject({ status: 'confirmation_required', summary: 'Atualizar a tarefa "Pedir o passaporte"' });
     expect(selects[0]).toContain(`id=eq.${TASK}`);
     expect(selects[0]).toContain(`user_id=eq.${USER}`);
+    // A rename shows on the card: the stored name, then the new one.
+    expect(await runTool({ name: 'create_or_update_task', args: { id: TASK, title: 'Pedir o passaporte novo' } }, deps)).toMatchObject({ summary: 'Atualizar a tarefa "Pedir o passaporte" → "Pedir o passaporte novo"' });
     const none = harness();
-    expect(await runTool({ name: 'create_or_update_task', args: { id: TASK, status: 'done' } }, none.deps)).toMatchObject({ status: 'error', code: 'not_found' });
+    // The member reads this one too, when the task went between the card and Confirm: never a model's instruction.
+    expect(await runTool({ name: 'create_or_update_task', args: { id: TASK, status: 'done' } }, none.deps)).toMatchObject({ status: 'error', code: 'not_found', message: 'Essa tarefa já não está no teu plano de ação.' });
     expect(await runTool({ name: 'create_or_update_task', args: { priority: 'high' } }, none.deps)).toMatchObject({ status: 'error', code: 'invalid' });
+    // A garbled id is refused at the door, not reported as "the action plan is unavailable".
+    const garbled = harness();
+    expect(await runTool({ name: 'create_or_update_task', args: { id: 'zzzzzzzz-zzzz-4zzz-8zzz-zzzzzzzzzzzz', status: 'done' } }, garbled.deps)).toMatchObject({ status: 'refused', code: 'invalid_args' });
+    expect(garbled.selects).toEqual([]);
   });
 
   it('turns what the database refused into a short message, never a stack', async () => {

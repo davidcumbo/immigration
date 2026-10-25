@@ -1,6 +1,7 @@
 import type { BrainInstruction } from "../../src/lib/panfiloBrain";
 import { DASHBOARD_PROMPT_VERSION, buildDashboardSystemPrompt, getDashboardOpening, type DashboardProposal, type DashboardToolResult } from "../../src/lib/panfiloDashboard";
 import { allowedPlatformLinks, isPlatformItemLink, keepKnownPlatformLinks, knownItemTitles, linkNamedItems, type PlatformItem } from "../../src/lib/panfiloPlatform";
+import { proposalRelation } from "../../src/lib/panfiloProposals";
 import { stripInternalContext } from "../../src/lib/panfiloText";
 import type { TurnHistoryMessage } from "./assistant";
 import type { ContinueAfter } from "./toolStream";
@@ -233,10 +234,18 @@ const TOOL_NOTE_ENTRY_MAX_CHARS = 1_200;
 /** All of one answer's notes (worker/ai/assistant.ts bounds them again at TOOL_NOTES_MAX_CHARS). */
 const TOOL_NOTES_TOTAL_MAX_CHARS = 3_000;
 /**
- * Tools whose answer the next turns read fresh anyway (the plan, the dashboard, the budget), or that
- * carry the member's profile or another member's name: their notes only say they ran.
+ * Tools whose answer the next turns' prompt carries fresh anyway (the profile, the plan, the dashboard,
+ * the budget): their notes only say they ran — the member's profile is not kept a second time.
  */
-const NOTE_RAN_ONLY = new Set(["get_user_profile", "get_relocation_plan", "get_dashboard_summary", "get_budget_summary", "get_booking_status"]);
+const NOTE_RAN_ONLY = new Set(["get_user_profile", "get_relocation_plan", "get_dashboard_summary", "get_budget_summary"]);
+
+/** One tool answer as the notes keep it: in short, only that it ran, or that a booking's state is to be read again. */
+function noteFor(tool: string, result: string): string {
+  if (NOTE_RAN_ONLY.has(tool)) return "(lido; os dados de agora estão acima)";
+  // Bookings are not in the prompt, and they change: never told as they were, and no other member's name kept.
+  if (tool === "get_booking_status") return "(lido; o estado pode ter mudado: chama get_booking_status de novo antes de o afirmar)";
+  return noteOf(result);
+}
 
 /** A tool answer cut for the notes at a comma — never in the middle of an id a later tool call may reuse. */
 function noteOf(result: string): string {
@@ -256,7 +265,7 @@ export function toolNotesOf(state: ToolLoopState): string | null {
   const name = (tool: string) => (findTool(tool) ? tool : "unknown");
   const lines = [
     ...state.proposals.map(({ tool, summary }) => `- ${name(tool)} (proposta nessa resposta; pode já ter sido confirmada, recusada ou ter expirado): ${JSON.stringify(summary)}`),
-    ...[...state.toolResults].reverse().map(({ tool, result }) => `- ${name(tool)}: ${NOTE_RAN_ONLY.has(tool) ? "(lido; os dados de agora estão acima)" : noteOf(result)}`),
+    ...[...state.toolResults].reverse().map(({ tool, result }) => `- ${name(tool)}: ${noteFor(tool, result)}`),
   ];
   let notes = "";
   for (const line of lines) {
@@ -368,17 +377,27 @@ export async function runToolRounds(input: {
         continue;
       }
       if (outcome.status === "confirmation_required") {
-        // One card per change: asked again for a change it had already proposed — in other words, with
-        // another status, or a continuation re-reading its own promise — the model showed the member
-        // the same card three times (2026-10-25). The first card stands, and the model is told so.
+        // One card per change, and no change lost (src/lib/panfiloProposals.ts). Asked again for a change
+        // it had proposed — the same, or part of it — the model showed the member the same card three
+        // times (2026-10-25): that card stands, and the model is told so. A correction takes the card's
+        // place; a different change to the same task gets a card of its own.
         const target = proposalTarget(outcome.name, outcome.args);
-        const earlier = state.proposals.find((p) => p.tool === outcome.name && proposalTarget(p.tool, p.args) === target);
-        if (earlier) {
-          state.toolResults.push({ tool: outcome.name, result: boundedJson({ status: "already_awaiting_user_confirmation", summary: earlier.summary, note: "This change is already on the member's screen as a card: do not ask for it again." }) });
+        const sameTarget = state.proposals.filter((p) => p.tool === outcome.name && proposalTarget(p.tool, p.args) === target);
+        const covering = sameTarget.find((p) => proposalRelation(p.tool, p.args, outcome.args) === "covered");
+        if (covering) {
+          state.toolResults.push({ tool: outcome.name, result: boundedJson({ status: "already_awaiting_user_confirmation", summary: covering.summary, note: "This change is already on the member's screen as a card: do not ask for it again." }) });
           continue;
         }
-        state.proposals.push({ tool: outcome.name, summary: outcome.summary, args: outcome.args, token: outcome.token, expiresAt: outcome.expiresAt, ...(outcome.preview ? { preview: outcome.preview } : {}) });
-        state.toolResults.push({ tool: outcome.name, result: boundedJson({ status: "awaiting_user_confirmation", summary: outcome.summary, ...(outcome.preview ? { details: previewFacts(outcome.preview) } : {}) }) });
+        const replaced = sameTarget.find((p) => proposalRelation(p.tool, p.args, outcome.args) === "replace");
+        const proposal: ToolProposal = { tool: outcome.name, summary: outcome.summary, args: outcome.args, token: outcome.token, expiresAt: outcome.expiresAt, ...(outcome.preview ? { preview: outcome.preview } : {}) };
+        if (replaced) state.proposals[state.proposals.indexOf(replaced)] = proposal;
+        else state.proposals.push(proposal);
+        state.toolResults.push({ tool: outcome.name, result: boundedJson({
+          status: "awaiting_user_confirmation",
+          summary: outcome.summary,
+          ...(replaced ? { note: "This card replaces the one you proposed for the same change earlier in this answer." } : {}),
+          ...(outcome.preview ? { details: previewFacts(outcome.preview) } : {}),
+        }) });
       } else if (outcome.status === "ok") {
         const key = keys[index];
         if (key !== null) state.reads.add(key);
@@ -400,9 +419,10 @@ export async function runToolRounds(input: {
       if (signal?.aborted) return null;
       console.log(JSON.stringify({ event: "ai_tool_after_text", round, tools: calls.length }));
       const fresh = await runCalls(calls);
-      // Only changes it had already proposed: the text the member read is the whole answer, and a
-      // continuation would only write it again.
-      if (signal?.aborted || fresh === 0) return null;
+      // Nothing new came back (changes it had already proposed, reads it already had): the text the
+      // member read is the whole answer, and a continuation would only write it again — unless there
+      // is no text, when stopping here would leave the member with an empty answer.
+      if (signal?.aborted || (fresh === 0 && text.trim())) return null;
       // The member already read that text: the model goes on from it instead of starting over.
       const after: ModelMessage[] = text.trim() ? [{ role: "assistant", content: text }] : [];
       const rest = await runToolRounds({
@@ -494,8 +514,12 @@ export async function completeToolTurn(input: {
   // browser before the first word. `loop.extra` is the rounds' own record, so what a continuation
   // spends (tools asked for after the text) is settled too; what it proposes follows the answer.
   if (loop.streamed) {
-    const sent = state.proposals.length;
-    const lateEvents = () => (state.proposals.length > sent ? [proposalsEvent(state.proposals.slice(sent))] : []);
+    // By token: a card the continuation replaced (src/lib/panfiloProposals.ts) is new to the page too.
+    const sent = new Set(state.proposals.map((proposal) => proposal.token));
+    const lateEvents = () => {
+      const late = state.proposals.filter((proposal) => !sent.has(proposal.token));
+      return late.length > 0 ? [proposalsEvent(late)] : [];
+    };
     return { upstream: loop.streamed, stage: "tools:streamed", modelId: loop.streamedModel ?? input.modelId, events, lateEvents, extraUsage: loop.extra };
   }
   if (loop.direct) {

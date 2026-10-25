@@ -117,13 +117,34 @@ describe('the changes Panfilo.ai proposes in the Painel de Viagem chat', () => {
     expect(host.textContent).toContain('relocProposalDesc');
   });
 
-  it('keeps one card per change: proposed again in a later answer, the newer card takes the place of the older one', async () => {
+  it('keeps one card per change: a correction in a later answer takes the place of the card, under that answer', async () => {
+    const card = { ...TASK, args: { id: 't1', status: 'todo' }, target: 't1' };
     await render();
-    await propose({ ...TASK, target: 'task-1' }, BUDGET);
-    await act(async () => api.add([{ ...TASK, token: 'tok-newer', summary: 'Concluir a tarefa "Pedir o passaporte"', target: 'task-1' }], 'answer-2'));
+    await propose(card, BUDGET);
+    await act(async () => api.add([{ ...card, token: 'tok-newer', summary: 'Concluir a tarefa "Pedir o passaporte"', args: { id: 't1', status: 'done' } }], 'answer-2'));
     expect(cards()).toHaveLength(2);
     expect(host.textContent).toContain('Concluir a tarefa "Pedir o passaporte"');
-    expect(api.proposals.find((card) => card.tool === TASK.tool)).toMatchObject({ token: 'tok-newer', messageId: 'answer-2' });
+    expect(api.proposals.find((entry) => entry.tool === TASK.tool)).toMatchObject({ token: 'tok-newer', messageId: 'answer-2' });
+  });
+
+  it('moves a card proposed again unchanged under the newer answer, and keeps two cards for two different changes', async () => {
+    const card = { ...TASK, args: { id: 't1', status: 'done' }, target: 't1' };
+    await render();
+    await propose(card);
+    await act(async () => api.add([{ ...card, token: 'tok-again' }], 'answer-2'));
+    // The same change: its card stays (its token too) and follows the answer that speaks of it.
+    expect(api.proposals).toEqual([{ ...card, messageId: 'answer-2' }]);
+    // Another change to the same task: a card of its own, or the first change would be lost.
+    await act(async () => api.add([{ ...card, token: 'tok-priority', summary: 'Atualizar a tarefa "Pedir o passaporte"', args: { id: 't1', priority: 'high' } }], 'answer-3'));
+    expect(cards()).toHaveLength(2);
+  });
+
+  it('says what happened to a card under the answer it belonged to', async () => {
+    mocks.runPanfiloTool.mockResolvedValue({ status: 'ok', name: TASK.tool, kind: 'write', result: { id: 't2' } });
+    await render();
+    await propose(TASK);
+    await click('confirm');
+    expect(api.notice).toMatchObject({ text: 'relocProposalDone', messageId: 'answer-1' });
   });
 
   it('applies the change only when the member confirms, with the token the server minted for exactly those arguments', async () => {

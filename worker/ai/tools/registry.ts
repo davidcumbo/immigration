@@ -502,7 +502,7 @@ const DEFINITIONS: ToolDefinition[] = [
     input: {
       type: "object",
       properties: {
-        id: { type: "string", pattern: "[0-9a-fA-F-]{36}", description: "Only when updating an existing task." },
+        id: { type: "string", pattern: ID_PATTERN, description: "Only when updating an existing task: an id get_pending_tasks or get_dashboard_summary returned, exactly as it came." },
         title: { type: "string", minLength: 1, maxLength: 200 },
         description: { type: "string", maxLength: 2000 },
         status: { type: "string", enum: TASK_STATUSES },
@@ -526,10 +526,13 @@ const DEFINITIONS: ToolDefinition[] = [
       const result = await deps.select(`journey_tasks?select=title&id=eq.${encodeURIComponent(String(args.id))}&user_id=eq.${encodeURIComponent(deps.userId)}&limit=1`);
       requireOk(result, "The action plan");
       const task = rows(result)[0];
-      if (!task) throw new ToolError("not_found", "No task of the member has that id: use an id get_pending_tasks or get_dashboard_summary returned.");
+      // Read by the member too, when the task went between the card and Confirm.
+      if (!task) throw new ToolError("not_found", pt ? "Essa tarefa já não está no teu plano de ação." : "That task is no longer in your action plan.");
       const title = cleanItemText(task.title, 200);
-      if (args.status === "done") return { summary: pt ? `Concluir a tarefa "${title}"` : `Complete the task "${title}"` };
-      return { summary: pt ? `Atualizar a tarefa "${title}"` : `Update the task "${title}"` };
+      const renamed = typeof args.title === "string" ? cleanItemText(args.title, 200) : "";
+      const rename = renamed && renamed !== title ? ` → "${renamed}"` : "";
+      if (args.status === "done") return { summary: pt ? `Concluir a tarefa "${title}"${rename}` : `Complete the task "${title}"${rename}` };
+      return { summary: pt ? `Atualizar a tarefa "${title}"${rename}` : `Update the task "${title}"${rename}` };
     },
     async run(args, deps) {
       if (!args.id && !args.title) throw new ToolError("invalid", "A new task needs a title.");
@@ -548,7 +551,7 @@ const DEFINITIONS: ToolDefinition[] = [
     input: {
       type: "object",
       properties: {
-        id: { type: "string", pattern: "[0-9a-fA-F-]{36}", description: "Only when updating an existing milestone." },
+        id: { type: "string", pattern: ID_PATTERN, description: "Only when updating an existing milestone." },
         title: { type: "string", minLength: 1, maxLength: 160 },
         description: { type: "string", maxLength: 1000 },
         stage: { type: "string", enum: STAGES },
@@ -581,7 +584,7 @@ const DEFINITIONS: ToolDefinition[] = [
     input: {
       type: "object",
       properties: {
-        id: { type: "string", pattern: "[0-9a-fA-F-]{36}", description: "Only when updating an existing item." },
+        id: { type: "string", pattern: ID_PATTERN, description: "Only when updating an existing item." },
         label: { type: "string", minLength: 1, maxLength: 160 },
         category: { type: "string", enum: ["visa_fees", "documents", "translation", "travel", "housing", "insurance", "education", "living", "legal", "other"] },
         planned_amount: { type: "number", minimum: 0, maximum: 100000000 },
@@ -665,10 +668,11 @@ const DEFINITIONS: ToolDefinition[] = [
       const result = await deps.select(`journey_documents?select=title,status,ai_verified&id=eq.${encodeURIComponent(String(args.document_id))}&user_id=eq.${encodeURIComponent(deps.userId)}&limit=1`);
       requireOk(result, "The document centre");
       const document = rows(result)[0];
-      if (!document) throw new ToolError("not_found", "No document of the member has that id: use an id get_document_checklist returned.");
-      if (document.status === "validated") throw new ToolError("invalid", "That document is already validated.");
+      // Read by the member too, when the document changed between the card and Confirm.
+      if (!document) throw new ToolError("not_found", pt ? "Esse documento já não está na tua lista de documentos." : "That document is no longer in your document list.");
+      if (document.status === "validated") throw new ToolError("invalid", pt ? "Esse documento já está validado." : "That document is already validated.");
       if (document.status !== "approved" || document.ai_verified !== true) {
-        throw new ToolError("invalid", "Only a document the AI review approved can be validated. Tell the member what the review asked to fix, if anything, and to send the file for review.");
+        throw new ToolError("invalid", pt ? "Só um documento aprovado pela análise da IA pode ser validado." : "Only a document the AI review approved can be validated.");
       }
       const title = cleanItemText(document.title, 200);
       return { summary: pt ? `Validar o documento "${title}"` : `Validate the document "${title}"` };

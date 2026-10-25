@@ -521,7 +521,7 @@ export function MyJourneyPage() {
 
   // The message list follows the newest line (src/hooks/useChatFollow.ts) — the answer, "a pensar",
   // the cards under it — and starts at its end whenever it mounts (the panel opened, the tab shown).
-  const discoveryFollow = useChatFollow([discoveryMessages, discoveryAwaitingFirstToken, assistantProposals.proposals, assistantProposals.notice]);
+  const discoveryFollow = useChatFollow([discoveryMessages, discoveryAwaitingFirstToken, assistantProposals.proposals, assistantProposals.notice, isDiscoverySending, isDiscoveryExpanded]);
 
   // Which of this user's messages are starred, across BOTH Panfilo.ai chats
   // (this discovery chat and the interview-prep one) — same table, message
@@ -3153,13 +3153,14 @@ export function MyJourneyPage() {
                         </div>
                         {/* The changes this answer proposed, under it: nothing is made until the member confirms. */}
                         {!isUser && proposalCards(assistantProposals.proposals.filter((card) => card.messageId === msg.id))}
+                        {!isUser && assistantProposals.notice?.messageId === msg.id && <ProposalNoticeLine notice={assistantProposals.notice} />}
                         </React.Fragment>
                       );
                     })}
 
                     {/* A card whose answer is no longer in the list stays reachable at the end. */}
                     {proposalCards(assistantProposals.proposals.filter((card) => !discoveryMessages.some((msg) => msg.id === card.messageId)))}
-                    <ProposalNoticeLine notice={assistantProposals.notice} />
+                    {!discoveryMessages.some((msg) => msg.id === assistantProposals.notice?.messageId) && <ProposalNoticeLine notice={assistantProposals.notice} />}
 
                     {discoveryAd && (
                       <div className="mx-auto w-full max-w-3xl">
