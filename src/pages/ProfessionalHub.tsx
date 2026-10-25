@@ -9,6 +9,7 @@ import {
 import { HUB_SECTION_META } from '../components/hub/hubSections';
 import { PageHeader } from '../components/ui/PageHeader';
 import '../components/ui/listRows.css';
+import '../dashboard/dashboard.css';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 
 // Sections are code-split: opening the Hub loads Overview, not Analytics,
@@ -146,7 +147,7 @@ export function ProfessionalHub({ business }: { business: HubBusinessProfile }) 
           onConfirm={leaveUnsavedSection}
           onCancel={() => setPendingSection(null)}
         />
-        <main className="pt-3 min-w-0">
+        <main className={onPanel ? 'pt-3 min-w-0' : 'hub-dash pt-3 min-w-0'}>
           <Suspense fallback={<SectionFallback />}>
             {onPanel && (
               <OverviewSection

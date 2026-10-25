@@ -325,5 +325,5 @@ a.dash-row:hover, button.dash-row:hover { background: var(--dash-tile); }
 .dash-skeleton { border-radius: var(--dash-radius); background: var(--dash-skeleton); animation: dash-pulse 1400ms ease-in-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
-  .dash, .dash * { animation: none !important; transition: none !important; }
+  .dash, .dash *, .dash-enter { animation: none !important; transition: none !important; }
 }

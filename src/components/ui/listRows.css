@@ -4,6 +4,11 @@
    black bold on blue (AGENTS.md). */
 
 .hub-shell, .settings-shell { max-width: 640px; }
+/* A specialist tool's own screen (the owner, 2026-10-25: the panel's sub-pages like the dashboard):
+   the dashboard's rounder cards, sentence-case titles and entrance (dash-in, src/dashboard). */
+.hub-dash .ui-card { border-radius: 20px; animation: dash-in 560ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+:is(#root, body) .hub-dash .ui-section-label { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; text-transform: none; }
+@media (prefers-reduced-motion: reduce) { .hub-dash .ui-card { animation: none; } }
 .ui-list-page { display: flex; flex-direction: column; gap: 22px; padding-top: 12px; }
 .ui-list-page .ui-card { margin-bottom: 0; }
 .ui-list-value--quiet { font-size: 15px; font-weight: 500; color: var(--color-muted-foreground); }
