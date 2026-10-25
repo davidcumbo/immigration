@@ -129,6 +129,7 @@ describe('module graph isolation', () => {
       'src/lib/shortsConfig.ts',
       'src/lib/videoFile.ts',
       'src/lib/installTextInputSecurity.ts',
+      'src/lib/noPageZoom.ts',
       'src/lib/safeUrl.ts',
       'src/lib/scrollLock.ts',
       'src/lib/textSecurity.ts',
@@ -167,7 +168,7 @@ describe('module graph isolation', () => {
   it('the host router imports no application module statically', () => {
     const main = fs.readFileSync(path.join(ROOT, 'src/main.tsx'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     const staticImports = [...main.matchAll(/^import\s[^;]*?from\s*['"]([^'"]+)['"]/gm)].map((m) => m[1]);
-    expect(staticImports.sort()).toEqual(['./lib/bootSplash', './lib/chunkRecovery', './lib/installTextInputSecurity', './surface']);
+    expect(staticImports.sort()).toEqual(['./lib/bootSplash', './lib/chunkRecovery', './lib/installTextInputSecurity', './lib/noPageZoom', './surface']);
     expect(main).toContain("import('./socialMain')");
     expect(main).toContain("import('./ads/main')");
   });

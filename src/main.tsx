@@ -18,10 +18,12 @@
 import { installTextInputSecurity } from './lib/installTextInputSecurity';
 import { hideBootSplash } from './lib/bootSplash';
 import { installChunkRecovery } from './lib/chunkRecovery';
+import { installNoPageZoom } from './lib/noPageZoom';
 import { loadSurface, surfaceForHostname } from './surface';
 
 installChunkRecovery();
 installTextInputSecurity();
+installNoPageZoom();
 
 void loadSurface(surfaceForHostname(window.location.hostname), {
   social: () => import('./socialMain'),

@@ -90,6 +90,7 @@ describe('module graph isolation', () => {
       // On-device image compression before a product photo is uploaded (the Worker measures it regardless).
       'src/lib/imageCompression.ts',
       'src/lib/installTextInputSecurity.ts',
+      'src/lib/noPageZoom.ts',
       'src/lib/safeUrl.ts',
       'src/lib/scrollLock.ts',
       'src/lib/textSecurity.ts',
@@ -121,7 +122,7 @@ describe('module graph isolation', () => {
   it('the host router still imports no application module statically', () => {
     const main = fs.readFileSync(path.join(ROOT, 'src/main.tsx'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     const staticImports = [...main.matchAll(/^import\s[^;]*?from\s*['"]([^'"]+)['"]/gm)].map((m) => m[1]);
-    expect(staticImports.sort()).toEqual(['./lib/bootSplash', './lib/chunkRecovery', './lib/installTextInputSecurity', './surface']);
+    expect(staticImports.sort()).toEqual(['./lib/bootSplash', './lib/chunkRecovery', './lib/installTextInputSecurity', './lib/noPageZoom', './surface']);
     expect(main).toContain("import('./business/main')");
   });
 });

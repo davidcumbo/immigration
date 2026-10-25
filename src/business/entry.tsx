@@ -6,6 +6,7 @@
  */
 import { installTextInputSecurity } from '../lib/installTextInputSecurity';
 import { installChunkRecovery } from '../lib/chunkRecovery';
+import { installNoPageZoom } from '../lib/noPageZoom';
 import { hideBootSplash } from '../lib/bootSplash';
 import { surfaceForHostname } from '../surface';
 import { startBusinessApp } from './main';
@@ -14,6 +15,7 @@ import { loadBusinessDictionary } from './i18n/load';
 
 installChunkRecovery();
 installTextInputSecurity();
+installNoPageZoom();
 
 if (surfaceForHostname(window.location.hostname) === 'business') {
   startBusinessApp().catch((error: unknown) => {
