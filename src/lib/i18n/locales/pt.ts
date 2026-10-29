@@ -3304,7 +3304,6 @@ const pt: Record<string, string> = {
   "catPhonesPlain": "Telemóveis & Tecnologia",
   "catBusiness": "Negócios",
   "marketEcosystemDescLong": "Adquira guias de mobilidade e imigração, agende consultorias de vistos, contrate serviços de tradução certificada de documentos, ou anuncie as suas próprias soluções profissionais utilizando a moeda simulada de apoio **PanfiloCoins (PpC)**.",
-  "exploreMarket": "Explorar Mercado",
   "mySellerPanel": "Meu Painel Vendedor",
   "myPurchases": "Minhas Compras",
   "pinnedUpper": "FIXADOS",
