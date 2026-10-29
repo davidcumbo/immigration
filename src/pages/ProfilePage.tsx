@@ -27,6 +27,7 @@ import { pendingModerationNote, POST_MODERATION_SELECT } from '../lib/postModera
 import { CreatePostModal } from '../components/CreatePostModal';
 import { getCachedCanvasEntry, getCanvasCategory, getCanvasManifest, resolveCanvasUrl } from '../lib/canvas/catalog';
 import { useCanvasEntry } from '../hooks/useCanvasCatalog';
+import { posterCanvasId } from '../lib/canvas/defaultPosters';
 import { PostCarousel } from '../components/PostCarousel';
 import { ShareMenu } from '../components/ShareMenu';
 import { UserActionMenu } from '../components/UserActionMenu';
@@ -286,8 +287,9 @@ export function ProfilePage() {
   const sidebarCardsShown = !!profile && !!sessionUser && (wide || activeTab === 'about');
 
   // The cartaz can be a Canvas photo instead of an upload — resolved client-side
-  // against the static catalog, never a database query.
-  const { data: posterCanvasEntry } = useCanvasEntry(profile?.poster_background_id ?? null);
+  // against the static catalog, never a database query. With neither chosen, the profile's
+  // default Canvas photo (defaultPosters.ts) — never the avatar a second time behind the avatar.
+  const { data: posterCanvasEntry } = useCanvasEntry(posterCanvasId(profile));
 
   // The counters are the profile's own row, read by the hook for a member; a visitor with no
   // session has them in the public envelope instead.
@@ -1500,7 +1502,7 @@ export function ProfilePage() {
             <ContactProfileHeader
               name={profile.full_name || 'Utilizador'}
               avatar={profile.avatar_url}
-              backgroundImage={(posterCanvasEntry && resolveCanvasUrl(posterCanvasEntry, 'preview')) || profile.poster_url || profile.avatar_url}
+              backgroundImage={(posterCanvasEntry && resolveCanvasUrl(posterCanvasEntry, 'preview')) || profile.poster_url || null}
               seal={profileSeal}
               backLabel={t('back') || 'Voltar'}
               // A signed-in visitor accompanies the person by tapping their photo (the owner, 2026-10-24).

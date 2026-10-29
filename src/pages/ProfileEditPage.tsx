@@ -17,6 +17,7 @@ import { cn } from '../lib/utils';
 import { UiField, UiChips } from '../components/ui/Surface';
 import { CanvasPicker } from '../components/canvas/CanvasPicker';
 import { useCanvasEntry } from '../hooks/useCanvasCatalog';
+import { posterCanvasId } from '../lib/canvas/defaultPosters';
 import { resolveCanvasUrl } from '../lib/canvas/catalog';
 import {
   EMPTY_PROFILE_EDIT_FORM,
@@ -95,7 +96,12 @@ export function ProfileEditPage() {
   const [picker, setPicker] = useState<ImageKind | null>(null);
   const [uploading, setUploading] = useState<ImageKind | null>(null);
   const [showCanvasPicker, setShowCanvasPicker] = useState(false);
-  const { data: posterCanvasEntry } = useCanvasEntry(form.poster_background_id || null);
+  // The cartaz shown is the one the member chose, or — with none chosen — their profile's default
+  // Canvas photo (defaultPosters.ts), so the editor shows what the profile shows. Only once the
+  // form holds the saved row: an empty form is not "no cartaz".
+  const { data: posterCanvasEntry } = useCanvasEntry(
+    loaded ? posterCanvasId({ id: user?.id, poster_url: form.poster_url, poster_background_id: form.poster_background_id }) : null,
+  );
   // Pictures uploaded during this visit that the profile row does not point at yet.
   const unsaved = useRef(new Set<string>());
   // The form is seeded exactly once per visit (see below), from one read.
