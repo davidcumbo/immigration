@@ -321,6 +321,13 @@
     background-color: var(--color-input) !important;
   }
 
+  /* The filled search field (SearchField variant="filled", Instagram's search) is the one input
+     drawn on a fill of its own: the text colour at 12 %, a lighter grey than the page in dark mode
+     and a darker one in light mode (the owner, 2026-10-29). */
+  #root input.ui-search-filled {
+    background-color: color-mix(in srgb, var(--color-foreground) 12%, transparent) !important;
+  }
+
   select option {
     background-color: var(--color-input);
     color: var(--color-foreground);

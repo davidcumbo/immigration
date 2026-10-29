@@ -14,7 +14,7 @@ import { AccompanyButton } from '../components/AccompanyButton';
 import { useAccompanyStatusBatch } from '../hooks/useAccompanyRelationship';
 import { SearchResultSkeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
-import { PageFilterBar, SearchField, filterSelectClassName } from '../components/ui/PageFilters';
+import { SearchField, filterSelectClassName } from '../components/ui/PageFilters';
 import { ShortsBrowseGrid } from '../components/shorts/ShortsBrowseGrid';
 import { CompactAdCard } from '../components/ads/CompactAdCard';
 import { useSearchAd } from '../lib/searchAds';
@@ -425,43 +425,20 @@ export function SearchPage() {
 
       <div className={cn('bg-background z-40', hasQuery && 'border-b border-border')}>
         <div className={cn('max-w-5xl mx-auto px-4', hasQuery ? 'py-6' : 'pb-2 pt-2')}>
-          {hasQuery ? (
-            <PageFilterBar
-              label={t('filters') || 'Filtrar por:'}
-              searchValue={inputValue}
-              onSearchChange={setInputValue}
-              searchPlaceholder={t('searchPlaceholder')}
-              onSearchKeyDown={(event) => { if (event.key === 'Enter') submit(inputValue); }}
-              searchAutoFocus
-              onSearchSubmit={() => submit(inputValue)}
-              searchActionLabel={t('search')}
-              className="mb-6"
-            >
-              <select
-                value={sortBy}
-                onChange={(event) => setSortBy(event.target.value as 'relevance' | 'new')}
-                className={filterSelectClassName}
-                aria-label={t('sortBy') || 'Ordenar'}
-              >
-                <option value="relevance">{t('relevance')}</option>
-                <option value="new">{t('new')}</option>
-              </select>
-            </PageFilterBar>
-          ) : (
-            // The bare field, not PageFilterBar: the explore state has nothing to filter or
-            // sort yet, and the card + "Pesquisar" button + filter funnel that bar brings
-            // are three controls the reference screen does not have. Enter runs the search
-            // (onKeyDown below), which is how that reference submits too. SearchField is the
-            // design system's own primitive, so this is the same input, just unwrapped.
-            <SearchField
-              value={inputValue}
-              onValueChange={setInputValue}
-              placeholder={t('searchPlaceholder')}
-              onKeyDown={(event) => { if (event.key === 'Enter') submit(inputValue); }}
-              autoFocus
-              wrapperClassName="md:w-full"
-            />
-          )}
+          {/* One field, before and after a search, as Instagram draws it (the owner, 2026-10-29): a
+              filled pill with no outline, no card around it and no "Pesquisar" button — Enter, or
+              the keyboard's search key, runs the search. The sort sits at the end of the chips. */}
+          <SearchField
+            variant="filled"
+            value={inputValue}
+            onValueChange={setInputValue}
+            placeholder={t('searchPlaceholder')}
+            onKeyDown={(event) => { if (event.key === 'Enter') submit(inputValue); }}
+            enterKeyHint="search"
+            aria-label={t('search')}
+            autoFocus
+            wrapperClassName={cn('md:w-full', hasQuery && 'mb-4')}
+          />
 
           {/* Only once there is something to narrow. Before a query `visibleTabs` is a
               single lone "Todos" pill — a control that filters nothing, sitting exactly
@@ -482,6 +459,15 @@ export function SearchPage() {
                 {t(tab.labelKey) || tab.labelKey}
               </button>
             ))}
+            <select
+              value={sortBy}
+              onChange={(event) => setSortBy(event.target.value as 'relevance' | 'new')}
+              className={cn(filterSelectClassName, 'ml-auto h-9 w-auto shrink-0 border-0 bg-surface text-xs font-bold text-muted-foreground focus:ring-0')}
+              aria-label={t('sortBy') || 'Ordenar'}
+            >
+              <option value="relevance">{t('relevance')}</option>
+              <option value="new">{t('new')}</option>
+            </select>
           </div>
         </div>
       </div>

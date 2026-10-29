@@ -1,0 +1,22 @@
+import { describe, expect, it } from 'vitest';
+import { readSource } from '../test/readSource';
+
+/** The search page's field is Instagram's (the owner, 2026-10-29): a filled pill, no outline, no card, no button. */
+describe('the search page field', () => {
+  const page = readSource('src/pages/SearchPage.tsx');
+  const field = readSource('src/components/ui/PageFilters.tsx');
+
+  it('is one filled field before and after a search — no filter card, no "Pesquisar" button', () => {
+    expect(page).toContain('variant="filled"');
+    expect(page).not.toContain('<PageFilterBar');
+    expect(page).toContain('enterKeyHint="search"');
+    expect(page.match(/<SearchField/g)).toHaveLength(1);
+  });
+
+  it('draws no outline in any state, and the other filter bars keep theirs', () => {
+    expect(field).toContain("filled && 'ui-search-filled h-10 rounded-xl border-0 hover:border-0 focus:border-0 focus:ring-0'");
+    expect(field).toContain("variant = 'outlined'");
+    expect(readSource('src/index.css')).toContain('#root input.ui-search-filled {');
+    expect(readSource('src/components/ui/surface.css')).toContain('body .ui-page input.ui-search-filled:focus-visible');
+  });
+});

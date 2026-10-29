@@ -515,6 +515,12 @@ body .ui-field textarea,
 body textarea.ui-input { resize: vertical; }
 body .ui-field :is(input, textarea, select):focus,
 body .ui-input:focus { outline: none; }
+/* The filled search field (SearchField variant="filled", Instagram's): no outline in any state —
+   the caret shows where the typing goes (the owner, 2026-10-29). */
+body input.ui-search-filled:focus,
+body input.ui-search-filled:focus-visible,
+body .ui-page input.ui-search-filled:focus-visible,
+#root form input.ui-search-filled:focus-visible { outline: none; }
 body .ui-field :is(input, textarea)::placeholder,
 body .ui-input::placeholder { color: var(--color-muted-foreground); opacity: 0.7; }
 body .ui-field select:disabled { opacity: 0.45; }

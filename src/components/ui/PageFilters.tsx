@@ -13,6 +13,11 @@ type SearchFieldProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value
   onClear?: () => void;
   icon?: LucideIcon;
   wrapperClassName?: string;
+  /**
+   * `filled`: the Instagram search field — a rounded, filled pill with no outline in any state
+   * (the owner, 2026-10-29). The default keeps the outlined field every filter bar uses.
+   */
+  variant?: 'outlined' | 'filled';
 };
 
 export function SearchField({
@@ -22,12 +27,14 @@ export function SearchField({
   icon: Icon = Search,
   wrapperClassName,
   className,
+  variant = 'outlined',
   ...inputProps
 }: SearchFieldProps) {
+  const filled = variant === 'filled';
   return (
     <div className={cn('relative w-full shrink-0 md:w-80', wrapperClassName)}>
       <Icon
-        size={14}
+        size={filled ? 16 : 14}
         aria-hidden="true"
         className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
       />
@@ -40,6 +47,7 @@ export function SearchField({
           'h-11 w-full rounded-[var(--ui-radius)] border border-border bg-background pl-10 pr-9 text-[15px] font-medium text-foreground outline-none transition-colors',
           'placeholder:text-muted-foreground hover:border-muted-foreground focus:border-accent focus:ring-1 focus:ring-accent/40',
           '[&::-webkit-search-cancel-button]:appearance-none',
+          filled && 'ui-search-filled h-10 rounded-xl border-0 hover:border-0 focus:border-0 focus:ring-0',
           className,
         )}
       />
@@ -48,9 +56,12 @@ export function SearchField({
           type="button"
           onClick={onClear || (() => onValueChange(''))}
           aria-label="Clear search"
-          className="absolute right-0.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground"
+          className={cn(
+            'absolute right-0.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground',
+            filled && 'right-1.5 h-5 w-5 rounded-full bg-muted-foreground/40 text-background hover:bg-muted-foreground/60 hover:text-background',
+          )}
         >
-          <X size={12} />
+          <X size={filled ? 11 : 12} strokeWidth={filled ? 3 : 2} />
         </button>
       )}
     </div>
