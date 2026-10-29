@@ -140,9 +140,11 @@ T('the owner reads and changes only their own page; one event per change; switch
   ${back}
   insert into t_out values
     ('row', (select business_id::text || ':' || weekly_capacity || ':' || enabled::text || ':' || (updated_by = '${A.o}')::text from public.panfilo_mode_settings where business_id = '${A.p}')),
-    ('events', (select count(*) from public.panfilo_mode_events where business_id = '${A.p}' and actor_id = '${A.o}')::text);`,
+    ('events', (select count(*) from public.panfilo_mode_events where business_id = '${A.p}' and actor_id = '${A.o}')::text),
+    ('verified', (select coalesce(is_verified, false)::text from public.business_profiles where id = '${A.p}'));`,
+  // The whole mode is for verified specialists: switched off, an unverified page still reads 'unverified' first.
   (r) => out(r).read === 'true:false' && out(r).capacity === '7' && out(r).unknown_key === 'ERROR PGRST panfilo_settings_invalid'
-    && out(r).off === 'off' && out(r).row === `${A.p}:7:false:true` && out(r).events === '2');
+    && out(r).off === (out(r).verified === 'true' ? 'off' : 'unverified') && out(r).row === `${A.p}:7:false:true` && out(r).events === '2');
 
 T('a member with no page, a session with no subject, and anon are refused', `
   ${as(A.n)}
@@ -158,6 +160,28 @@ T('a member with no page, a session with no subject, and anon are refused', `
   ${back}`,
   (r) => out(r).no_page_read === 'ERROR PGRST business_required' && out(r).no_page_set === 'ERROR PGRST business_required'
     && out(r).no_subject === 'ERROR PGRST auth_required' && out(r).anon_read === 'ERROR 42501' && out(r).anon_set === 'ERROR 42501');
+
+T('the notice: postgres alone queues it, one per active page whose owner is not blocked, never e-mailed, read by its owner; a second run adds nothing', `
+  insert into t_out values
+    ('callers', (select string_agg(coalesce(r.rolname::text, 'public'), ',' order by coalesce(r.rolname::text, 'public'))
+                   from pg_proc p cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+                   left join pg_roles r on r.oid = a.grantee
+                  where p.oid = 'public.panfilo_mode_intro_queue(timestamptz)'::regprocedure and a.privilege_type = 'EXECUTE')),
+    ('expected', (select count(*) from public.business_profiles bp where bp.status = 'active' and bp.owner_id is not null and not public.business_account_blocked(bp.owner_id))::text);
+  insert into t_out values ('queued', public.panfilo_mode_intro_queue(now())::text);
+  insert into t_out values
+    ('rows', (select count(*) from public.notifications where type = 'panfilo_mode_intro')::text),
+    ('shape', (select bool_and(email_status = 'skip' and scheduled_for <= now() and link_path = '/dashboard?section=panfilo' and title <> '' and content <> '')
+                 from public.notifications where type = 'panfilo_mode_intro')::text),
+    ('ledger', (select count(*) from public.panfilo_mode_events where action = 'intro_notice_queued')::text),
+    ('again', public.panfilo_mode_intro_queue(now())::text);
+  ${as(A.o)}
+  insert into t_out values ('owner_reads', (select count(*) from public.notifications where type = 'panfilo_mode_intro')::text);
+  ${attempt('owner_queues', 'perform public.panfilo_mode_intro_queue(now())')}
+  ${back}`,
+  (r) => out(r).callers === 'postgres' && out(r).queued === out(r).expected && Number(out(r).expected) > 0
+    && out(r).rows === out(r).expected && out(r).shape === 'true' && out(r).ledger === out(r).expected
+    && out(r).again === '0' && out(r).owner_reads === '1' && out(r).owner_queues === 'ERROR 42501');
 
 let failures = 0;
 for (const c of cases) {

@@ -3,9 +3,9 @@
 -- WHY. Panfilo.ai will ask specialists, for a member, the price and length of a consultation for a
 -- case only a person can handle (a service the platform does not list, the human review of a
 -- document, a legal situation). The owner, 2026-10-25: the mode comes ON for every specialist, who
--- may switch it off; it opens after a 7-day notice, to a pilot list first; legal cases go only to
--- verified specialists. Phase 1 ships the switch and nothing that sends requests: members see no
--- change, and the platform switch stays closed.
+-- may switch it off; it opens to a pilot list first; the owner, 2026-10-29: the whole mode is for
+-- VERIFIED specialists only, and it starts as soon as it is ready. Phase 1 ships the switch and
+-- nothing that sends requests: members see no change, and the platform switch stays closed.
 --
 -- WHAT.
 --   - panfilo_mode_settings: a specialist page's choices. No row means the defaults (on, both
@@ -130,7 +130,9 @@ revoke all on function public.panfilo_negotiation_open(uuid) from public, anon, 
 grant execute on function public.panfilo_negotiation_open(uuid) to service_role;
 
 -- A page's mode as its owner reads it: the choices (the defaults when never saved), a pause only
--- while it lasts, and why requests can or cannot reach the page — decided here, never by the client.
+-- while it lasts, and why requests can or cannot reach the page — decided here, never by the client:
+-- unavailable (the page is not listed, or its owner is blocked), unverified (the mode is for verified
+-- specialists), off, paused, no_schedule, ready. An unverified page keeps its choices for the day it is.
 create or replace function public.panfilo_mode_state_of(p_business_id uuid)
 returns jsonb
 language sql
@@ -147,6 +149,8 @@ as $$
     'updated_at', s.updated_at,
     'readiness', case
       when b.state = 'unavailable' then 'unavailable'
+      -- The whole mode is for verified specialists (the owner, 2026-10-29), whatever the switch says.
+      when not s.verified then 'unverified'
       when not s.enabled then 'off'
       when s.paused_through is not null then 'paused'
       when b.state = 'no_schedule' then 'no_schedule'

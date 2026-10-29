@@ -9,8 +9,12 @@
 --   SET        each key typed and bounded; a pause from today to 90 days; one format while on;
 --              a change that changes nothing writes nothing; one event per change
 --   OFF        switching off works throttled, blocked or with compliance pending; nothing else does
---   READINESS  unavailable, off, paused (only while it lasts), no_schedule, ready
+--   READINESS  unavailable, unverified (the mode is for verified specialists), off, paused (only
+--              while it lasts), no_schedule, ready
 --   OPEN       closed by default; an empty pilot is closed; the pilot's pages; "all"
+--   NOTICE     the one-time in-app notice (20261029101000): postgres alone queues it; one row per
+--              active page whose owner is not blocked, in the owner's language, never e-mailed,
+--              visible at once; a second run adds nothing
 --   LEDGER     events are append-only (update, delete, truncate); deleting a page keeps them
 
 \set QUIET on
@@ -96,11 +100,11 @@ begin
   return v;
 end $$;
 -- A page; with a zone and one weekly interval it has a schedule.
-create function pg_temp.page(p_key text, p_owner text, p_status text default 'active', p_scheduled boolean default true) returns uuid language plpgsql as $$
+create function pg_temp.page(p_key text, p_owner text, p_status text default 'active', p_scheduled boolean default true, p_verified boolean default true) returns uuid language plpgsql as $$
 declare v uuid;
 begin
-  insert into public.business_profiles (owner_id, business_name, name, status, timezone)
-  values (pg_temp.id(p_owner), 'Pagina ' || p_key, 'Pagina ' || p_key, p_status, case when p_scheduled then 'Europe/Lisbon' end)
+  insert into public.business_profiles (owner_id, business_name, name, status, timezone, is_verified)
+  values (pg_temp.id(p_owner), 'Pagina ' || p_key, 'Pagina ' || p_key, p_status, case when p_scheduled then 'Europe/Lisbon' end, p_verified)
   returning id into v;
   if p_scheduled then
     insert into public.availability_rules (business_id, weekday, start_minute, end_minute) values (v, 1, 540, 1020);
@@ -112,7 +116,8 @@ grant execute on all functions in schema pg_temp to anon, authenticated, service
 
 -- OW owns P (active, with a schedule). O2 owns P2 (active, no schedule), O3 owns P3 (pending),
 -- OB owns PB and is banned, OC owns PC (compliance tests), RL owns PR (the limiter), OX owns PX
--- (deleted at the end). NP has no page.
+-- (deleted at the end), OU owns PU, the one page NOT verified (the mode is for verified specialists).
+-- NP has no page.
 select pg_temp.act_none();
 do $$
 begin
@@ -123,6 +128,7 @@ begin
   perform pg_temp.usr('OC', 'Osvaldo Conforme');
   perform pg_temp.usr('RL', 'Rui Limite');
   perform pg_temp.usr('OX', 'Otilia Apagada');
+  perform pg_temp.usr('OU', 'Ursula Por Verificar');
   perform pg_temp.usr('NP', 'Nuno Sem Pagina');
   perform pg_temp.page('P', 'OW');
   perform pg_temp.page('P2', 'O2', 'active', false);
@@ -131,6 +137,7 @@ begin
   perform pg_temp.page('PC', 'OC');
   perform pg_temp.page('PR', 'RL');
   perform pg_temp.page('PX', 'OX');
+  perform pg_temp.page('PU', 'OU', 'active', true, false);
 end $$;
 
 -- ── ACL ────────────────────────────────────────────────────────────────────────────────────
@@ -181,7 +188,7 @@ reset role;
 select pg_temp.act('OW'); set local role authenticated;
 select pg_temp.check(public.panfilo_mode_state() = jsonb_build_object(
   'enabled', true, 'accepts_consultations', true, 'accepts_document_reviews', true, 'weekly_capacity', 5,
-  'paused_through', null, 'updated_at', null, 'readiness', 'ready', 'verified', false, 'requests_open', false,
+  'paused_through', null, 'updated_at', null, 'readiness', 'ready', 'verified', true, 'requests_open', false,
   'limits', jsonb_build_object('weekly_capacity_min', 1, 'weekly_capacity_max', 20, 'pause_max_days', 90)),
   'a page never saved has the defaults: on, both formats, 5 a week, ready, closed');
 reset role;
@@ -310,10 +317,20 @@ select pg_temp.act('OW'); set local role authenticated;
 select pg_temp.check(public.panfilo_mode_state() -> 'paused_through' = 'null'::jsonb and public.panfilo_mode_state() ->> 'readiness' = 'ready',
   'a pause that ended yesterday is over');
 reset role;
+-- The whole mode is for verified specialists: an unverified page is 'unverified' whatever its switch
+-- says — and keeps its choices for the day it is verified.
+select pg_temp.act('OU'); set local role authenticated;
+select pg_temp.check(public.panfilo_mode_state() ->> 'readiness' = 'unverified' and (public.panfilo_mode_state() ->> 'verified')::boolean = false,
+  'an unverified page: unverified');
+select pg_temp.set_mode('{"enabled": false, "weekly_capacity": 2}');
+select pg_temp.check(public.panfilo_mode_state() ->> 'readiness' = 'unverified', 'switched off and unverified: unverified comes first');
+select pg_temp.set_mode('{"enabled": true}');
+reset role;
 select pg_temp.act_none();
-update public.business_profiles set is_verified = true where id = pg_temp.id('P');
-select pg_temp.act('OW'); set local role authenticated;
-select pg_temp.check((public.panfilo_mode_state() ->> 'verified')::boolean, 'a verified page says so');
+update public.business_profiles set is_verified = true where id = pg_temp.id('PU');
+select pg_temp.act('OU'); set local role authenticated;
+select pg_temp.check(public.panfilo_mode_state() ->> 'readiness' = 'ready' and (public.panfilo_mode_state() ->> 'weekly_capacity')::integer = 2,
+  'once verified: ready, with the choices it kept');
 reset role;
 
 -- ── OPEN ───────────────────────────────────────────────────────────────────────────────────
@@ -336,6 +353,50 @@ select pg_temp.act_none();
 update public.platform_settings set bool_value = false where key = 'panfilo_negotiation';
 select pg_temp.check(not public.panfilo_negotiation_open(pg_temp.id('P')), 'the switch off closes it whatever the audience');
 
+-- ── NOTICE ─────────────────────────────────────────────────────────────────────────────────
+select pg_temp.act_none();
+do $$
+declare n integer; expected integer;
+begin
+  perform pg_temp.fn_is('public.panfilo_mode_intro_queue(timestamp with time zone)', array['postgres'], 'v');
+  perform pg_temp.check(not has_function_privilege('service_role', 'public.panfilo_mode_intro_queue(timestamp with time zone)', 'execute'),
+    'the service role cannot queue the notice');
+  -- Other fixtures leave committed pages in this database: the count is whatever is active and not blocked.
+  select count(*) into expected from public.business_profiles bp
+   where bp.status = 'active' and bp.owner_id is not null and not public.business_account_blocked(bp.owner_id);
+  perform pg_temp.check(expected >= 6, 'at least this suite''s six active pages whose owner is not blocked');
+  update public.profiles set preferred_language = 'fr' where id = pg_temp.id('OW');
+  update public.profiles set preferred_language = null, language = 'es' where id = pg_temp.id('O2');
+  update public.profiles set preferred_language = 'de' where id = pg_temp.id('OU');
+  perform pg_temp.expect_state($q$select public.panfilo_mode_intro_queue(now() - interval '1 day')$q$, '22023');
+  n := public.panfilo_mode_intro_queue(now());
+  perform pg_temp.check(n = expected, 'one notice per page: ' || n || ' of ' || expected);
+  perform pg_temp.check((select count(*) from public.notifications where type = 'panfilo_mode_intro') = expected, 'the rows are there');
+  perform pg_temp.check((select count(*) from public.notifications where type = 'panfilo_mode_intro'
+                           and business_id in (pg_temp.id('P'), pg_temp.id('P2'), pg_temp.id('PC'), pg_temp.id('PR'), pg_temp.id('PX'), pg_temp.id('PU'))) = 6,
+    'each of this suite''s six pages got exactly one');
+  perform pg_temp.check((select bool_and(email_status = 'skip' and status = 'pending' and scheduled_for <= now()
+                                         and link_path = '/dashboard?section=panfilo' and dedupe_key = 'panfilo_mode_intro:' || business_id::text)
+                           from public.notifications where type = 'panfilo_mode_intro'),
+    'never e-mailed, visible at once, linking the section');
+  perform pg_temp.check((select title from public.notifications where type = 'panfilo_mode_intro' and user_id = pg_temp.id('OW')) like 'Modo Panfilo.ai : %',
+    'OW reads it in French');
+  perform pg_temp.check((select title from public.notifications where type = 'panfilo_mode_intro' and user_id = pg_temp.id('O2')) like '%su página'
+                    and (select content from public.notifications where type = 'panfilo_mode_intro' and user_id = pg_temp.id('O2')) like '%especialistas verificados%',
+    'O2 reads it in Spanish, from the second language column');
+  perform pg_temp.check((select title from public.notifications where type = 'panfilo_mode_intro' and user_id = pg_temp.id('OU')) like '%na sua página',
+    'a language the app does not speak falls back to Portuguese');
+  perform pg_temp.check(not exists (select 1 from public.notifications where type = 'panfilo_mode_intro' and user_id in (pg_temp.id('OB'), pg_temp.id('O3'))),
+    'a blocked owner and a pending page get none');
+  perform pg_temp.check((select count(*) from public.panfilo_mode_events where action = 'intro_notice_queued' and actor_kind = 'system') = expected,
+    'each notice is in the ledger');
+  perform pg_temp.check(public.panfilo_mode_intro_queue(now()) = 0, 'a second run adds nothing');
+end $$;
+select pg_temp.act('OW'); set local role authenticated;
+select pg_temp.check((select count(*) from public.notifications where type = 'panfilo_mode_intro') = 1, 'the owner sees their own notice, and only theirs');
+select pg_temp.expect_state('select public.panfilo_mode_intro_queue(now())', '42501');
+reset role;
+
 -- ── LEDGER ─────────────────────────────────────────────────────────────────────────────────
 select pg_temp.expect_state('update public.panfilo_mode_events set action = action', '42501');
 select pg_temp.expect_state('delete from public.panfilo_mode_events', '42501');
@@ -346,8 +407,9 @@ reset role;
 select pg_temp.act_none();
 delete from public.availability_rules where business_id = pg_temp.id('PX');
 delete from public.business_profiles where id = pg_temp.id('PX');
+-- PX's ledger: its one settings change, and its notice.
 select pg_temp.check(not exists (select 1 from public.panfilo_mode_settings where business_id = pg_temp.id('PX'))
-                 and pg_temp.events('PX') = 1,
+                 and pg_temp.events('PX') = 2,
   'deleting a page deletes its settings and keeps its ledger');
 
 select 'ALL PANFILO MODE TESTS PASSED';

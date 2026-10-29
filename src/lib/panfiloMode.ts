@@ -12,7 +12,8 @@ import { sharedSchedulingErrorKey } from './serviceCatalog';
  *   - panfilo_mode_set(p_payload): changes any of the five settings; switching off always works.
  */
 
-export const PANFILO_READINESS = ['ready', 'off', 'paused', 'no_schedule', 'unavailable'] as const;
+/** Why requests can or cannot reach the page, as the server decides it (in its order of precedence, reversed). */
+export const PANFILO_READINESS = ['ready', 'no_schedule', 'paused', 'off', 'unverified', 'unavailable'] as const;
 export type PanfiloReadiness = (typeof PANFILO_READINESS)[number];
 
 export interface PanfiloMode {

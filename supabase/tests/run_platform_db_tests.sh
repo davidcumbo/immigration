@@ -204,6 +204,9 @@ run_suite specialist_reviews.sql "ALL SPECIALIST REVIEWS TESTS PASSED"
 echo "applying 20261029100000_panfilo_mode.sql"
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261029100000_panfilo_mode.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261029100000_panfilo_mode.sql" >/dev/null
+echo "applying 20261029101000_panfilo_mode_intro.sql"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261029101000_panfilo_mode_intro.sql" >/dev/null
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261029101000_panfilo_mode_intro.sql" >/dev/null
 run_suite panfilo_mode.sql "ALL PANFILO MODE TESTS PASSED"
 # A platform settings policy someone changed since is never overwritten: with the policy drifted (in
 # the same transaction, rolled back), the migration refuses to run.

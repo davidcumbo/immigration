@@ -20,8 +20,9 @@ import { localDateIn } from './availability/availabilityDraft';
 /**
  * Hub › Panfilo.ai: the specialist's Modo PANFILO.ai — on by default, theirs to switch off, limit or
  * pause (supabase/migrations/20261029100000_panfilo_mode.sql). Panfilo.ai will ask them, for a
- * member, the price and length of a consultation only a person can give; until the platform opens
- * requests, the inbox says so.
+ * member, the price and length of a consultation only a person can give. The mode is for verified
+ * specialists (the owner, 2026-10-29): an unverified page is told so and sent to ask for the seal;
+ * until the platform opens requests, the inbox says so.
  *
  * What it shows is the server's: why requests can or cannot reach the page (readiness), and every
  * value after a save is the server's answer — never an optimistic flip. The switches save at once;
@@ -31,6 +32,7 @@ import { localDateIn } from './availability/availabilityDraft';
 
 const READINESS_KEYS: Readonly<Record<PanfiloReadiness, string>> = {
   ready: 'panfiloReadyBody',
+  unverified: 'panfiloUnverifiedBody',
   off: 'panfiloOffBody',
   paused: 'panfiloPausedBody',
   no_schedule: 'panfiloNoScheduleBody',
@@ -109,10 +111,10 @@ export default function PanfiloSection({ onDirtyChange }: { onDirtyChange: (dirt
       <SectionHeading title={t('hubNavPanfilo')} description={t('panfiloModeDesc')} />
 
       <HubCard className="flex flex-wrap items-center gap-3 p-3 sm:p-4">
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className="text-sm font-semibold text-foreground" role="status">{readiness}</p>
-          {!data.verified && <p className="text-xs font-semibold text-muted-foreground">{t('panfiloLegalVerifiedOnly')}</p>}
-        </div>
+        <p className="min-w-0 flex-1 text-sm font-semibold text-foreground" role="status">{readiness}</p>
+        {data.readiness === 'unverified' && (
+          <Link to="/dashboard?section=mypage" className="ui-pill ui-pill--primary">{t('verifyRequest')}</Link>
+        )}
         {data.readiness === 'no_schedule' && (
           <Link to="/dashboard?section=availability" className="ui-pill ui-pill--primary">{t('agendaSetupAction')}</Link>
         )}

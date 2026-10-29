@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { PAGE_UPDATED } from './dates';
+import { PAGE_UPDATED, PLATFORM_TEXT_UPDATED } from './dates';
 import { FEATURE_IDS, FEATURE_SINCE, FEATURES_UPDATED } from './featureDates';
 import { featureNews } from './features';
 import { SITE_PAGES } from './index';
 import { LANGS } from './types';
 
 describe('the platform page follows its feature registry', () => {
-  it('is dated by the newest feature: a new feature moves the page, its schema date and the sitemap', () => {
+  it('is dated by the newest feature or its last edit, whichever is newer: either moves the page, its schema date and the sitemap', () => {
     const newest = [...Object.values(FEATURE_SINCE)].sort().at(-1);
     expect(FEATURES_UPDATED).toBe(newest);
-    expect(PAGE_UPDATED.platform).toBe(newest);
-    for (const lang of LANGS) expect(SITE_PAGES.platform[lang].updated).toBe(newest);
+    expect(PAGE_UPDATED.platform).toBe([FEATURES_UPDATED, PLATFORM_TEXT_UPDATED].sort().at(-1));
+    for (const lang of LANGS) expect(SITE_PAGES.platform[lang].updated).toBe(PAGE_UPDATED.platform);
   });
 
   it('lists every feature in "What\'s new", newest first, in every language', () => {

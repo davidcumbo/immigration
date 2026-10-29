@@ -1,4 +1,4 @@
-import { LEGAL_UPDATED } from './dates';
+import { TERMS_UPDATED } from './dates';
 import { governingLawText, operatorBlocks } from './operator';
 import type { Lang, SitePage } from './types';
 
@@ -15,7 +15,7 @@ const pt: SitePage = {
     title: 'Termos de Serviço | HIMMIH',
     description: 'Os Termos de Serviço da HIMMIH: como usar a plataforma de imigração, regras da comunidade, serviços de terceiros, pagamentos, IA e limites de responsabilidade.',
   },
-  updated: LEGAL_UPDATED,
+  updated: TERMS_UPDATED,
   summary: {
     title: 'Em resumo',
     points: [
@@ -117,6 +117,7 @@ const pt: SitePage = {
             '**Consultas.** Ao marcar uma consulta, o preço e a forma de pagamento são combinados diretamente com o especialista. A HIMMIH não processa o pagamento das consultas. Nas sessões por vídeo, a HIMMIH fornece a sala de chamada.',
             '**Selo de verificação.** O selo indica que a nossa equipa analisou os elementos que a página ou a organização submeteu (por exemplo, identificação legal, número de registo profissional, website e localização, conforme as regras em vigor). Não é uma garantia de qualidade nem de resultados, nem de que o profissional está habilitado a exercer em cada país: confirme sempre as credenciais.',
             '**Empregos, alojamento e produtos** são publicados por organizações e membros. Verifique a informação antes de se candidatar, assinar ou pagar.',
+            '**Modo Panfilo.ai.** O Modo Panfilo.ai está disponível apenas para especialistas com página verificada e vem ligado por defeito. Com ele, o Panfilo.ai poderá pedir ao especialista, em nome de um membro, o preço e a duração de uma consulta para casos que precisam de uma pessoa. O especialista pode desligá-lo, limitar os pedidos por semana ou pausá-lo a qualquer momento no seu painel profissional. Os pedidos começam assim que a funcionalidade estiver disponível, e os especialistas serão informados.',
           ],
         },
       ],
@@ -219,7 +220,7 @@ const en: SitePage = {
     title: 'Terms of Service | HIMMIH',
     description: "HIMMIH's Terms of Service: how to use the immigration platform, community rules, third-party services, payments, AI and limits of liability.",
   },
-  updated: LEGAL_UPDATED,
+  updated: TERMS_UPDATED,
   summary: {
     title: 'At a glance',
     points: [
@@ -321,6 +322,7 @@ const en: SitePage = {
             '**Consultations.** When you book a consultation, the price and the way of paying are agreed directly with the specialist. HIMMIH does not process payment for consultations. For video sessions, HIMMIH provides the call room.',
             '**Verification badge.** The badge means our team reviewed the details the page or organization submitted (for example, legal identification, professional registration number, website and location, under the rules in force). It is not a guarantee of quality or of results, nor that the professional is licensed to practice in each country: always confirm credentials.',
             '**Jobs, housing and products** are posted by organizations and members. Check the information before you apply, sign or pay.',
+            '**Modo Panfilo.ai.** Modo Panfilo.ai is available only to specialists with a verified page and comes on by default. With it, Panfilo.ai will be able to ask the specialist, on a member\'s behalf, the price and length of a consultation for cases that need a person. The specialist can switch it off, limit the requests per week or pause it at any time in their professional dashboard. Requests begin as soon as the feature is available, and specialists will be informed.',
           ],
         },
       ],
@@ -423,7 +425,7 @@ const fr: SitePage = {
     title: "Conditions d'utilisation | HIMMIH",
     description: "Les Conditions d'utilisation de HIMMIH : utilisation de la plateforme d'immigration, règles de la communauté, services tiers, paiements, IA et limites de responsabilité.",
   },
-  updated: LEGAL_UPDATED,
+  updated: TERMS_UPDATED,
   summary: {
     title: 'En bref',
     points: [
@@ -525,6 +527,7 @@ const fr: SitePage = {
             "**Consultations.** Lorsque vous réservez une consultation, le prix et le mode de paiement se conviennent directement avec le spécialiste. HIMMIH ne traite pas le paiement des consultations. Pour les séances en visio, HIMMIH fournit la salle d'appel.",
             "**Badge de vérification.** Le badge signifie que notre équipe a examiné les éléments soumis par la page ou l'organisation (par exemple identité légale, numéro d'inscription professionnelle, site web et localisation, selon les règles en vigueur). Ce n'est ni une garantie de qualité ou de résultats, ni la preuve que le professionnel est habilité à exercer dans chaque pays : vérifiez toujours les qualifications.",
             "**Emplois, logements et produits** sont publiés par des organisations et des membres. Vérifiez les informations avant de postuler, de signer ou de payer.",
+            "**Modo Panfilo.ai.** Le Modo Panfilo.ai est disponible uniquement pour les spécialistes dont la page est vérifiée et il est activé par défaut. Avec lui, Panfilo.ai pourra demander au spécialiste, au nom d'un membre, le prix et la durée d'une consultation pour des cas qui demandent une personne. Le spécialiste peut le désactiver, limiter les demandes par semaine ou le mettre en pause à tout moment dans son espace professionnel. Les demandes commencent dès que la fonctionnalité est disponible, et les spécialistes en seront informés.",
           ],
         },
       ],
@@ -627,7 +630,7 @@ const es: SitePage = {
     title: 'Términos de servicio | HIMMIH',
     description: 'Los Términos de servicio de HIMMIH: cómo usar la plataforma de inmigración, reglas de la comunidad, servicios de terceros, pagos, IA y límites de responsabilidad.',
   },
-  updated: LEGAL_UPDATED,
+  updated: TERMS_UPDATED,
   summary: {
     title: 'En resumen',
     points: [
@@ -729,6 +732,7 @@ const es: SitePage = {
             '**Consultas.** Al reservar una consulta, el precio y la forma de pago se acuerdan directamente con el especialista. HIMMIH no procesa el pago de las consultas. En las sesiones por vídeo, HIMMIH proporciona la sala de la llamada.',
             '**Sello de verificación.** El sello indica que nuestro equipo revisó los datos que la página o la organización presentó (por ejemplo, identificación legal, número de colegiación o registro profesional, sitio web y ubicación, según las reglas vigentes). No es una garantía de calidad ni de resultados, ni de que el profesional esté habilitado para ejercer en cada país: confirme siempre las credenciales.',
             '**Empleos, alojamiento y productos** los publican organizaciones y miembros. Compruebe la información antes de postularse, firmar o pagar.',
+            '**Modo Panfilo.ai.** El Modo Panfilo.ai está disponible solo para especialistas con página verificada y viene activado por defecto. Con él, Panfilo.ai podrá pedir al especialista, en nombre de un miembro, el precio y la duración de una consulta para casos que necesitan a una persona. El especialista puede desactivarlo, limitar las solicitudes por semana o pausarlo en cualquier momento en su panel profesional. Las solicitudes empiezan en cuanto la funcionalidad esté disponible, y se informará a los especialistas.',
           ],
         },
       ],

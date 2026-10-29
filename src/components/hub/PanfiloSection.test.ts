@@ -40,7 +40,7 @@ function mode(overrides: Partial<PanfiloMode> = {}): PanfiloMode {
     pausedThrough: null,
     updatedAt: null,
     readiness: 'ready',
-    verified: false,
+    verified: true,
     requestsOpen: false,
     limits: { weeklyCapacityMin: 1, weeklyCapacityMax: 20, pauseMaxDays: 90 },
     ...overrides,
@@ -113,22 +113,31 @@ afterEach(() => {
 });
 
 describe('Hub › Panfilo.ai', () => {
-  it('says what the server says about the page, the legal rule for an unverified page, and that requests come soon', async () => {
+  it('says what the server says about the page, and that requests come soon', async () => {
     harness.fetchPanfiloMode.mockResolvedValue(mode());
     await renderSection();
     expect(host!.querySelector('[role="status"]')?.textContent).toBe('panfiloReadyBody');
-    expect(text()).toContain('panfiloLegalVerifiedOnly');
     expect(text()).toContain('panfiloInboxEmptyTitle');
-    expect(host!.querySelector('a[href="/dashboard?section=availability"]')).toBeNull();
+    expect(host!.querySelectorAll('a[href^="/dashboard?section="]')).toHaveLength(0);
     expect(switchOf('panfiloModeTitle').getAttribute('aria-checked')).toBe('true');
   });
 
-  it('sends a page with no schedule to the schedule, and says nothing about legal requests for a verified page', async () => {
-    harness.fetchPanfiloMode.mockResolvedValue(mode({ readiness: 'no_schedule', verified: true }));
+  it('tells an unverified page the mode is for verified specialists, and sends it to ask for the seal', async () => {
+    harness.fetchPanfiloMode.mockResolvedValue(mode({ readiness: 'unverified', verified: false }));
+    await renderSection();
+    expect(host!.querySelector('[role="status"]')?.textContent).toBe('panfiloUnverifiedBody');
+    expect(host!.querySelector('a[href="/dashboard?section=mypage"]')?.textContent).toBe('verifyRequest');
+    expect(host!.querySelector('a[href="/dashboard?section=availability"]')).toBeNull();
+    // Its choices are still its own to make, for the day it is verified.
+    expect(switchOf('panfiloModeTitle').disabled).toBe(false);
+  });
+
+  it('sends a page with no schedule to the schedule', async () => {
+    harness.fetchPanfiloMode.mockResolvedValue(mode({ readiness: 'no_schedule' }));
     await renderSection();
     expect(host!.querySelector('[role="status"]')?.textContent).toBe('panfiloNoScheduleBody');
     expect(host!.querySelector('a[href="/dashboard?section=availability"]')?.textContent).toBe('agendaSetupAction');
-    expect(text()).not.toContain('panfiloLegalVerifiedOnly');
+    expect(host!.querySelector('a[href="/dashboard?section=mypage"]')).toBeNull();
   });
 
   it('switches off at once with only that setting, and shows what the server answered', async () => {
