@@ -19,6 +19,7 @@ export const HUB_SECTIONS = [
   'schedule',
   'availability',
   'services',
+  'panfilo',
   'messages',
   'content',
   'finance',

@@ -199,3 +199,18 @@ echo "applying 20261024140000_verified_specialist_reviews.sql"
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261024140000_verified_specialist_reviews.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261024140000_verified_specialist_reviews.sql" >/dev/null
 run_suite specialist_reviews.sql "ALL SPECIALIST REVIEWS TESTS PASSED"
+# Modo Panfilo.ai (phase 1): the specialist's switch and the platform's, after the scheduling release
+# whose refusals and page state it reads. It must also be safe to apply twice.
+echo "applying 20261029100000_panfilo_mode.sql"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261029100000_panfilo_mode.sql" >/dev/null
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261029100000_panfilo_mode.sql" >/dev/null
+run_suite panfilo_mode.sql "ALL PANFILO MODE TESTS PASSED"
+# A platform settings policy someone changed since is never overwritten: with the policy drifted (in
+# the same transaction, rolled back), the migration refuses to run.
+echo "applying 20261029100000_panfilo_mode.sql over a drifted platform_settings policy"
+if "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -1 -c "alter policy platform_settings_select on public.platform_settings using (true)" \
+     -f "$MIG/20261029100000_panfilo_mode.sql" >"$WORK/drift.log" 2>&1; then
+  echo "20261029100000 replaced a drifted platform_settings policy" >&2
+  exit 1
+fi
+grep -q "refusing to replace it" "$WORK/drift.log"

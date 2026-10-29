@@ -19,6 +19,7 @@ const ClientsSection = lazy(() => import('../components/hub/ClientsSection'));
 const ScheduleSection = lazy(() => import('../components/hub/ScheduleSection'));
 const AvailabilitySection = lazy(() => import('../components/hub/AvailabilitySection'));
 const ServicesSection = lazy(() => import('../components/hub/ServicesSection'));
+const PanfiloSection = lazy(() => import('../components/hub/PanfiloSection'));
 const MessagesSection = lazy(() => import('../components/hub/MessagesSection'));
 const ContentSection = lazy(() => import('../components/hub/ContentSection'));
 const FinanceSection = lazy(() => import('../components/hub/FinanceSection'));
@@ -161,6 +162,7 @@ export function ProfessionalHub({ business }: { business: HubBusinessProfile }) 
             {section === 'schedule' && <ScheduleSection />}
             {section === 'availability' && <AvailabilitySection onDirtyChange={setSectionUnsaved} />}
             {section === 'services' && <ServicesSection />}
+            {section === 'panfilo' && <PanfiloSection onDirtyChange={setSectionUnsaved} />}
             {section === 'messages' && <MessagesSection />}
             {section === 'content' && <ContentSection />}
             {section === 'finance' && <FinanceSection />}

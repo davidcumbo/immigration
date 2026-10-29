@@ -13510,6 +13510,8 @@ export type Database = {
         Args: { p_follower_id: string; p_target_id: string }
         Returns: undefined
       }
+      panfilo_mode_set: { Args: { p_payload: Json }; Returns: Json }
+      panfilo_mode_state: { Args: never; Returns: Json }
       paths_admin_classify_pending_shorts: {
         Args: { p_limit?: number }
         Returns: Json

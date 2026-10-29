@@ -231,6 +231,8 @@ export const queryKeys = {
       viewerScoped(['bookings', 'slots', serviceId, weekFromIso], viewerId),
     myServices: (viewerId: ViewerId) => viewerScoped(['bookings', 'my-services'], viewerId),
     availability: (viewerId: ViewerId) => viewerScoped(['bookings', 'availability'], viewerId),
+    /** Modo PANFILO.ai: its readiness follows the schedule, so a scheduling write refreshes it too. */
+    panfiloMode: (viewerId: ViewerId) => viewerScoped(['bookings', 'panfilo-mode'], viewerId),
     eventReservations: (viewerId: ViewerId) =>
       viewerScoped(['bookings', 'event-reservations'], viewerId),
   },
