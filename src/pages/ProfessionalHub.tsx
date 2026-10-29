@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Loader2, Settings } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
+import { fillCopy } from '../lib/bookingTime';
 import {
   isHubSection, useHubBusinessProfile,
   type HubSection, type HubBusinessProfile,
@@ -87,8 +88,8 @@ export function ProfessionalHub({ business }: { business: HubBusinessProfile }) 
     [searchParams, setSearchParams],
   );
 
-  // A section with edits it has not saved (the Horário editor) reports them, and leaving asks first:
-  // the section unmounts on the move, and its edits would go with it without a word.
+  // A section with edits it has not saved (the Horário editor, Panfilo.ai) reports them, and leaving
+  // asks first, naming the section: it unmounts on the move, and its edits would go with it without a word.
   const [sectionUnsaved, setSectionUnsaved] = useState(false);
   const [pendingSection, setPendingSection] = useState<HubSection | null>(null);
   const goToSection = useCallback(
@@ -142,9 +143,9 @@ export function ProfessionalHub({ business }: { business: HubBusinessProfile }) 
 
         <ConfirmDialog
           open={pendingSection !== null}
-          title={t('availabilityLeaveTitle')}
-          message={t('availabilityLeaveMessage')}
-          confirmLabel={t('availabilityLeaveConfirm')}
+          title={t('hubLeaveTitle')}
+          message={fillCopy(t('hubLeaveMessage'), { section: t(meta.labelKey) || meta.fallback })}
+          confirmLabel={t('hubLeaveConfirm')}
           onConfirm={leaveUnsavedSection}
           onCancel={() => setPendingSection(null)}
         />

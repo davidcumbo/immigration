@@ -276,6 +276,23 @@ describe('Hub › Panfilo.ai', () => {
     expect(harness.savePanfiloMode).not.toHaveBeenCalled();
   });
 
+  it('locks the draft fields while a save is in flight, so nothing typed meanwhile is lost', async () => {
+    harness.fetchPanfiloMode.mockResolvedValue(mode());
+    let answer: (state: PanfiloMode) => void;
+    harness.savePanfiloMode.mockReturnValue(new Promise<PanfiloMode>((resolve) => { answer = resolve; }));
+    await renderSection();
+    await setValue(fieldOf('panfiloCapacityLabel'), '7');
+    await click(buttonWith('save'));
+    expect(fieldOf('panfiloCapacityLabel').disabled).toBe(true);
+    expect(fieldOf('panfiloPauseLabel').disabled).toBe(true);
+    await act(async () => { answer(mode({ weeklyCapacity: 7 })); });
+    await settle();
+    expect(fieldOf('panfiloCapacityLabel').disabled).toBe(false);
+    expect(fieldOf('panfiloPauseLabel').disabled).toBe(false);
+    expect(fieldOf('panfiloCapacityLabel').value).toBe('7');
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+  });
+
   it('says in red when the state cannot be read', async () => {
     harness.fetchPanfiloMode.mockRejectedValue(new Error('down'));
     await renderSection();

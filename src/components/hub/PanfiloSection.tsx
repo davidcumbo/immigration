@@ -159,6 +159,7 @@ export default function PanfiloSection({ onDirtyChange, onNavigate }: {
             step={1}
             value={capacityText}
             aria-invalid={!capacityValid}
+            disabled={busy}
             onChange={(event) => { setRefusal(null); setCapacityDraft(event.target.value); }}
           />
         </UiField>
@@ -173,6 +174,7 @@ export default function PanfiloSection({ onDirtyChange, onNavigate }: {
             max={lastPauseDay}
             value={pauseText}
             aria-invalid={!pauseValid}
+            disabled={busy}
             onChange={(event) => { setRefusal(null); setPauseDraft(event.target.value); }}
           />
         </UiField>
