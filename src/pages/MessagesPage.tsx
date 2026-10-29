@@ -1259,7 +1259,7 @@ export function MessagesPage({
     if (loading) {
       return (
         <div className={cn('imsg mx-auto flex w-full overflow-hidden', isDock ? 'h-full' : 'h-[calc(100vh-32px)]')}>
-          <div className={cn('imsg imsg-inbox relative z-20 w-full', !isDock && 'border-r border-border md:w-[360px] lg:w-[390px]')}>
+          <div className={cn('imsg imsg-inbox relative z-20 w-full', !isDock && 'border-border md:w-[360px] md:border-r lg:w-[390px]')}>
             <header className="ui-bar imsg-uibar">
               <div className="ui-bar-side" />
               <h1>{isDock ? (t('conversations') || 'Conversas') : t('messages')}</h1>
@@ -1296,14 +1296,16 @@ export function MessagesPage({
   return (
     <div className={cn(
       'imsg mx-auto flex w-full overflow-hidden',
-      isDock ? 'h-full' : 'h-[calc(100vh-32px)] max-w-[1440px] border-x border-border',
+      // The side lines frame the two panes on a computer; on a phone the inbox is the whole
+      // screen and a line at each edge is only a stray light bar (the owner, 2026-10-29).
+      isDock ? 'h-full' : 'h-[calc(100vh-32px)] max-w-[1440px] border-border md:border-x',
     )}>
       {/* Sidebar — the inbox, drawn as Apple's Messages draws it: a large title, rows with no
           cards, and glass controls floating over the scroll (Editar, filter, and a search pill
           at the bottom) instead of a header bar and a search box in the flow. */}
       <div className={cn(
         'imsg imsg-inbox relative z-20 w-full',
-        isDock ? 'border-r-0' : 'border-r border-border md:w-[360px] lg:w-[390px]',
+        isDock ? 'border-r-0' : 'border-border md:w-[360px] md:border-r lg:w-[390px]',
         selectedConv && (isDock ? 'hidden' : 'hidden md:flex')
       )}>
         {/* The header is the Edit Profile page's own: `.ui-bar` with the title between two
