@@ -4261,7 +4261,6 @@ const en: Record<string, string> = {
   "tpDismiss": "OK",
   "tpRetry": "Try again",
   "tpBackToJob": "Back to the job",
-  "tpPrint": "Print / Save as PDF",
   "tpEditTab": "Edit",
   "tpPreviewTab": "Preview",
   "tpPreviewHint": "Recruiters see this layout. Contact details you keep hidden are never shown to them.",

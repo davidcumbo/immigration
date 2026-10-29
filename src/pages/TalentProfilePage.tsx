@@ -2,7 +2,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, ty
 import { Link, useLocation } from 'react-router-dom';
 import {
   Award, Briefcase, Check, ChevronLeft, ChevronRight, Cloud, CloudOff, Copy, Eye, EyeOff, FileText, Globe, GraduationCap,
-  IdCard, Languages, Loader2, Lock, Palette, Plane, Printer, RefreshCw, Sparkles, Trash2, UserRound, Users, Wrench, Heart, Smile, Info,
+  IdCard, Languages, Loader2, Lock, Palette, Plane, RefreshCw, Sparkles, Trash2, UserRound, Users, Wrench, Heart, Smile, Info,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import type { Json } from '../lib/database.types';
@@ -24,7 +24,6 @@ import {
 } from '../components/talentProfile/sections';
 import { CvDocument } from '../talentProfile/CvDocument';
 import { CvFrame } from '../talentProfile/CvFrame';
-import { PrintCopy } from '../talentProfile/PrintCopy';
 import { ConflictError, createAutosave, headerOf, type Autosave, type SaveStatus } from '../talentProfile/autosave';
 import { LIST_SECTIONS, meaningful, profileStrength, STRENGTH_PARTS, type ListSection, type TalentProfile } from '../talentProfile/model';
 import { profileIssues, savableSections } from '../talentProfile/validate';
@@ -309,9 +308,6 @@ function Editor({ initial, himmihAvatar, accountEmail, prefilled, onDismissPrefi
               <Briefcase size={15} aria-hidden="true" />{t('tpBackToJob')}
             </Link>
           )}
-          <button type="button" className="ui-pill ui-pill--keep-label" onClick={() => { void autosave.current?.flush(); window.print(); }}>
-            <Printer size={15} aria-hidden="true" /><span className="ui-pill-label">{t('tpPrint')}</span>
-          </button>
         </div>
       </div>
 
@@ -372,7 +368,6 @@ function Editor({ initial, himmihAvatar, accountEmail, prefilled, onDismissPrefi
         </aside>
       </div>
 
-      <PrintCopy><CvDocument profile={preview} labels={labels} locale={locale} /></PrintCopy>
     </div>
   );
 }

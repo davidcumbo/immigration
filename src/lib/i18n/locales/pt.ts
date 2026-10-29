@@ -4261,7 +4261,6 @@ const pt: Record<string, string> = {
   "tpDismiss": "OK",
   "tpRetry": "Tentar novamente",
   "tpBackToJob": "Voltar à vaga",
-  "tpPrint": "Imprimir / Guardar PDF",
   "tpEditTab": "Editar",
   "tpPreviewTab": "Pré-visualizar",
   "tpPreviewHint": "Os recrutadores veem este formato. Os contactos que mantém ocultos nunca lhes são mostrados.",

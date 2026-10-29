@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { IdCard, Pencil, Printer } from 'lucide-react';
+import { IdCard, Pencil } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useLanguage } from '../lib/LanguageContext';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -9,7 +9,6 @@ import { JobCardSkeleton } from '../components/ui/Skeleton';
 import { useCvLabels } from '../components/talentProfile/useCvLabels';
 import { CvDocument } from '../talentProfile/CvDocument';
 import { CvFrame } from '../talentProfile/CvFrame';
-import { PrintCopy } from '../talentProfile/PrintCopy';
 import type { TalentProfile } from '../talentProfile/model';
 import '../talentProfile/cv.css';
 
@@ -52,18 +51,15 @@ export function TalentProfileViewPage() {
   return (
     <div className="ui-shell ui-shell--wide">
       <PageHeader title={profile.full_name || t('tpTitle')} backTo="/jobs" />
-      <div className="mb-4 flex flex-wrap justify-end gap-2">
-        {own && (
+      {/* No print / PDF button on the member's CV (the owner, 2026-10-29): the CV is read here. */}
+      {own && (
+        <div className="mb-4 flex flex-wrap justify-end gap-2">
           <Link to="/jobs/profile" className="ui-pill ui-pill--keep-label"><Pencil size={15} aria-hidden="true" /><span className="ui-pill-label">{t('tpEditProfile')}</span></Link>
-        )}
-        <button type="button" className="ui-pill ui-pill--keep-label" onClick={() => window.print()}>
-          <Printer size={15} aria-hidden="true" /><span className="ui-pill-label">{t('tpPrint')}</span>
-        </button>
-      </div>
+        </div>
+      )}
       <div className="mx-auto max-w-[820px] overflow-hidden rounded-2xl border border-border bg-[#e9ecef] p-2 sm:p-3">
         <CvFrame><CvDocument profile={profile} labels={labels} locale={locale} /></CvFrame>
       </div>
-      <PrintCopy><CvDocument profile={profile} labels={labels} locale={locale} /></PrintCopy>
     </div>
   );
 }

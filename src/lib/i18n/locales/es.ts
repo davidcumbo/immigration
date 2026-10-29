@@ -4261,7 +4261,6 @@ const es: Record<string, string> = {
   "tpDismiss": "Entendido",
   "tpRetry": "Reintentar",
   "tpBackToJob": "Volver a la oferta",
-  "tpPrint": "Imprimir / Guardar PDF",
   "tpEditTab": "Editar",
   "tpPreviewTab": "Vista previa",
   "tpPreviewHint": "Los reclutadores ven este formato. Los datos de contacto que mantienes ocultos nunca se les muestran.",

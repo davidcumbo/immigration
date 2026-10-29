@@ -4261,7 +4261,6 @@ const fr: Record<string, string> = {
   "tpDismiss": "OK",
   "tpRetry": "Réessayer",
   "tpBackToJob": "Retour à l'offre",
-  "tpPrint": "Imprimer / PDF",
   "tpEditTab": "Modifier",
   "tpPreviewTab": "Aperçu",
   "tpPreviewHint": "Les recruteurs voient cette mise en page. Les coordonnées que vous gardez masquées ne leur sont jamais montrées.",
