@@ -26,6 +26,20 @@ import { cn } from '../../lib/utils';
  */
 interface CardBase {
   videoOpen: boolean;
+  /**
+   * Drawn inside a dialog whose title is already the service's (the profile's service list opens
+   * one): no card of its own, no title line, and the whole description instead of three lines.
+   */
+  plain?: boolean;
+}
+
+/** "30 min · Grátis · 3 dias": the line every list and card of services shows under the title. */
+export function serviceFacts(service: ServicePublic | ServiceOwner, t: (key: string) => string, locale: string): string {
+  return [
+    formatSession(service.sessionMinutes, locale),
+    formatServicePrice(service.price, service.currency, locale, t('serviceFree')),
+    formatTurnaround(service.turnaroundValue, service.turnaroundUnit, t),
+  ].filter(Boolean).join(' · ');
 }
 
 export type ServiceCardProps =
@@ -62,11 +76,9 @@ export function ServiceCard(props: ServiceCardProps) {
   const { t, language } = useLanguage();
   const locale = localeTag(language);
   const { service } = props;
-  const facts = [
-    formatSession(service.sessionMinutes, locale),
-    formatServicePrice(service.price, service.currency, locale, t('serviceFree')),
-    formatTurnaround(service.turnaroundValue, service.turnaroundUnit, t),
-  ].filter(Boolean).join(' · ');
+  const facts = serviceFacts(service, t, locale);
+  const plain = props.plain === true;
+  const shell = plain ? 'flex flex-col gap-3' : 'ui-card ui-card--padded flex flex-col gap-3';
 
   const badges = (
     <>
@@ -82,7 +94,7 @@ export function ServiceCard(props: ServiceCardProps) {
 
   const header = (
     <div className="min-w-0">
-      <p className="ui-row-title">{service.title}</p>
+      {!plain && <p className="ui-row-title">{service.title}</p>}
       <p className="ui-row-desc">{facts}</p>
     </div>
   );
@@ -90,7 +102,7 @@ export function ServiceCard(props: ServiceCardProps) {
   // What the customer reads before booking. Plain text, as typed (React escapes it; line breaks kept),
   // clamped to a few lines. The owner's card stays compact: the editor shows the whole text.
   const description = service.description.trim() !== '' && (
-    <p className="ui-row-desc line-clamp-3 whitespace-pre-line break-words">{service.description}</p>
+    <p className={cn('ui-row-desc whitespace-pre-line break-words', !plain && 'line-clamp-3')}>{service.description}</p>
   );
 
   if (props.variant === 'select') {
@@ -111,7 +123,7 @@ export function ServiceCard(props: ServiceCardProps) {
   if (props.variant === 'public') {
     const canBook = service.bookable !== false;
     return (
-      <article className="ui-card ui-card--padded flex flex-col gap-3">
+      <article className={shell}>
         {header}
         {description}
         <div className="flex flex-wrap gap-2">{badges}</div>
@@ -143,8 +155,9 @@ export function ServiceCard(props: ServiceCardProps) {
     { count: String(owned.upcomingCount) },
   );
   return (
-    <article className="ui-card ui-card--padded flex flex-col gap-3">
+    <article className={shell}>
       {header}
+      {plain && description}
       <div className="flex flex-wrap items-center gap-2">
         <span className="ui-chip">{t(serviceStatusKey(owned))}</span>
         {badges}
