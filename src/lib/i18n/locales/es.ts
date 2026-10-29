@@ -1735,7 +1735,6 @@ const es: Record<string, string> = {
   "manageAppointments": "Gestionar Citas",
   "contactClient": "Contactar al Cliente",
   "startSearching": "Empieza a buscar",
-  "searchEverythingDesc": "Busca en publicaciones, personas, negocios y más.",
   "noResultsFor": "Sin resultados para",
   "tryDifferentKeywords": "Prueba con otras palabras clave.",
   "tryDifferentSearchDesc": "Intenta ajustar tu búsqueda o filtros.",

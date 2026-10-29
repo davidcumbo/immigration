@@ -1735,7 +1735,6 @@ const pt: Record<string, string> = {
   "manageAppointments": "Gerir Agendamentos",
   "contactClient": "Contactar Cliente",
   "startSearching": "Comece a pesquisar",
-  "searchEverythingDesc": "Pesquise em publicações, pessoas, negócios e mais.",
   "noResultsFor": "Sem resultados para",
   "tryDifferentKeywords": "Tente palavras-chave diferentes.",
   "tryDifferentSearchDesc": "Tente ajustar a sua pesquisa ou filtros.",
