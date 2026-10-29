@@ -65,6 +65,9 @@ describe('Destinos: the list', () => {
     expect(portugal.textContent).toContain('Portugal');
     expect(portugal.textContent).toContain('Lisboa · Europa do Sul');
     expect(portugal.querySelector('.ui-list-badge')?.textContent).toBe('Guia');
+    // Its flag, not its letters.
+    expect(portugal.querySelector('.my-group-flag img')?.getAttribute('src')).toBe('https://flagcdn.com/w40/pt.png');
+    expect(portugal.querySelector('.my-group-flag')?.textContent).toBe('');
     expect(host.textContent).not.toMatch(/85%|successRate|hubStatistics/);
   });
 
@@ -99,6 +102,10 @@ describe('Destinos: a country\'s page', () => {
   it('is a page of its own, organized: the country\'s header, an index of its sections, then the sections', () => {
     render('/countries/pt');
     expect(host.querySelector('.country-hero .country-hero-name')?.textContent).toBe('Portugal');
+    const flag = host.querySelector('.country-hero-flag img')!;
+    expect(flag.getAttribute('src')).toBe('https://flagcdn.com/w80/pt.png');
+    expect(flag.getAttribute('srcset')).toBe('https://flagcdn.com/w160/pt.png 2x');
+    expect(host.querySelector('.country-hero-flag')?.textContent).toBe('');
     expect(Array.from(host.querySelectorAll('.country-quick dt')).map((term) => term.textContent)).toEqual(['Capital', 'Línguas oficiais', 'Moeda', 'Indicativo telefónico']);
     const index = Array.from(host.querySelectorAll('nav.country-index a'));
     expect(index.map((link) => link.textContent)).toEqual(['Essenciais', 'Acordos', 'Guia prático', 'Recomendações', 'Fontes oficiais', 'Na HIMMIH']);

@@ -4,7 +4,7 @@ import { COUNTRY_FACTS } from './geo/countryFacts.generated';
 import { COUNTRY_GUIDES } from '../data/countryGuides';
 import { COUNTRY_GUIDE_CODES } from '../data/countryGuideCodes';
 import {
-  BLOCS, capitalName, countryBlocs, countryFacts, countryGuideText, countryRecommendations, currencyNames,
+  BLOCS, capitalName, flagEmoji, countryBlocs, countryFacts, countryGuideText, countryRecommendations, currencyNames,
   languageNames, officialPortals, subregionName,
 } from './countryGuide';
 import type { GeoLanguage } from './geo/types';
@@ -40,6 +40,12 @@ describe('Destinos holds the platform\'s ISO countries, and only them', () => {
 
   it('the list\'s "Guia" badge marks exactly the countries that have a guide', () => {
     expect([...COUNTRY_GUIDE_CODES].sort()).toEqual(Object.keys(COUNTRY_GUIDES).sort());
+  });
+
+  it('builds the flag emoji that stands in when the flag image cannot load', () => {
+    expect(flagEmoji('pt')).toBe('🇵🇹');
+    expect(flagEmoji('AO')).toBe('🇦🇴');
+    expect(flagEmoji('../x')).toBe('🌍');
   });
 
   it('the guide no longer carries invented scores', () => {

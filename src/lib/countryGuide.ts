@@ -26,6 +26,12 @@ export const CONTINENT_LABEL: Readonly<Record<GeoContinent, string>> = {
   europe: 'geoContinentEurope', oceania: 'geoContinentOceania',
 };
 
+/** A country's flag emoji, built from its code — the stand-in when the flag image cannot load. */
+export function flagEmoji(code: string): string {
+  const iso = code.toUpperCase();
+  return /^[A-Z]{2}$/.test(iso) ? String.fromCodePoint(...[...iso].map((letter) => 0x1f1e6 + letter.charCodeAt(0) - 65)) : '🌍';
+}
+
 export function countryFacts(code: string | null | undefined): CountryFacts | null {
   return code ? COUNTRY_FACTS[code.toUpperCase()] ?? null : null;
 }

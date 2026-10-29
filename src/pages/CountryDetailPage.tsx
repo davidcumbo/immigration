@@ -5,12 +5,13 @@ import { useLanguage } from '../lib/LanguageContext';
 import { PageHeader } from '../components/ui/PageHeader';
 import { countryByCode, geoLanguage } from '../lib/geo/countries';
 import {
-  CONTINENT_LABEL, capitalName, countryBlocs, countryFacts, countryGuideText, countryRecommendations, currencyNames,
+  CONTINENT_LABEL, capitalName, flagEmoji, countryBlocs, countryFacts, countryGuideText, countryRecommendations, currencyNames,
   fill, joinList, languageNames, officialPortals, subregionName,
 } from '../lib/countryGuide';
 import { COUNTRY_GUIDES, type CountryGuide } from '../data/countryGuides';
 import { safeExternalHref } from '../lib/safeUrl';
 import { CountryCommunity } from '../components/countries/CountryCommunity';
+import { CountryFlag } from '../components/ui/CountryFlag';
 import '../components/ui/listRows.css';
 import './countryDetail.css';
 
@@ -161,7 +162,7 @@ export function CountryDetailPage() {
 
         <header className="ui-card country-hero">
           <div className="country-hero-head">
-            <span className="country-hero-code" aria-hidden="true">{code}</span>
+            <span className="country-hero-flag" aria-hidden="true"><CountryFlag code={code} emoji={flagEmoji(code)} size="lg" /></span>
             <div className="min-w-0">
               <p className="country-hero-name">{name}</p>
               <p className="country-hero-region">{[region, continentLabel].filter(Boolean).join(' · ')}</p>

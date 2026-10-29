@@ -7,8 +7,9 @@ import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilte
 import { GEO_COUNTRIES } from '../lib/geo/countries.generated';
 import { GEO_CONTINENTS, geoLanguage } from '../lib/geo/countries';
 import type { GeoContinent } from '../lib/geo/types';
-import { CONTINENT_LABEL, capitalName, countryFacts, countryGuideText, fill, subregionName } from '../lib/countryGuide';
+import { CONTINENT_LABEL, capitalName, countryFacts, countryGuideText, fill, flagEmoji, subregionName } from '../lib/countryGuide';
 import { COUNTRY_GUIDE_CODES } from '../data/countryGuideCodes';
+import { CountryFlag } from '../components/ui/CountryFlag';
 import '../components/ui/listRows.css';
 
 /**
@@ -78,7 +79,7 @@ export function CountriesPage() {
                   const region = facts ? subregionName(facts, language) : null;
                   return (
                     <Link key={country.code} to={`/countries/${country.code.toLowerCase()}`} className="ui-list-row">
-                      <span className="my-group-flag text-sm font-bold" aria-hidden="true">{country.code}</span>
+                      <span className="my-group-flag" aria-hidden="true"><CountryFlag code={country.code} emoji={flagEmoji(country.code)} size="md" /></span>
                       <span className="ui-list-main">
                         <span className="ui-list-title">{country.names[language]}</span>
                         <span className="ui-list-desc">{[capital, region].filter(Boolean).join(' · ')}</span>
