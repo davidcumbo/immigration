@@ -4,6 +4,26 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const community = vi.hoisted(() => ({
+  data: {
+    totalUsers: 10,
+    countries: [
+      {
+        id: 'PT', name: 'PT', flag: '🇵🇹', members: 1530, groups: 3, eventsOrganized: 0, nextEvent: null,
+        leader: { id: 'leader-1', full_name: 'Joana Líder', avatar_url: null },
+        subGroups: [
+          { id: 'g1', name: 'Brasileiros em Portugal', flag: '🇧🇷', member_count: 30 },
+          { id: 'g2', name: 'Angolanos em Portugal', flag: '🇦🇴', member_count: 1200 },
+          { id: 'g3', name: 'Cabo-verdianos em Portugal', flag: '🇨🇻', member_count: 300 },
+        ],
+      },
+      { id: 'FR', name: 'FR', flag: '🇫🇷', members: 5, groups: 1, eventsOrganized: 0, nextEvent: null, leader: null, subGroups: [{ id: 'g9', name: 'Angolanos em França', flag: '🇦🇴', member_count: 5 }] },
+    ],
+  },
+}));
+vi.mock('../hooks/queries/useCommunity', () => ({ useCommunityData: () => ({ data: community.data, isLoading: false, isError: false }) }));
+vi.mock('../hooks/useMyGroupIds', () => ({ useMyGroupIds: () => new Set(['g1']) }));
+vi.mock('../components/Avatar', () => ({ Avatar: () => <span data-testid="avatar" /> }));
 vi.mock('../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
 // The shared search bar reads the session for its avatar; here only its field matters.
 vi.mock('../components/ui/PageFilters', () => ({
@@ -99,6 +119,35 @@ describe('Destinos: a country\'s page', () => {
     expect(first.querySelector('.country-step-body')?.textContent).toContain('Se é cidadão da UE');
     act(() => { (first.querySelector('summary') as HTMLElement).click(); });
     expect(first.open).toBe(true);
+  });
+
+  it('has two tabs, Visão geral and Comunidade; the Comunidade tab lists every group of the country', () => {
+    render('/countries/pt');
+    const tabs = Array.from(host.querySelectorAll('[role="tab"]'));
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Visão geral', 'Comunidade']);
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+    expect(host.querySelector('[data-testid="country-community-group"]')).toBeNull();
+
+    act(() => { (tabs[1] as HTMLButtonElement).click(); });
+    expect(host.querySelectorAll('[role="tab"]')[1].getAttribute('aria-selected')).toBe('true');
+    const groups = Array.from(host.querySelectorAll('[data-testid="country-community-group"]'));
+    expect(groups.map((row) => row.querySelector('.ui-list-title')?.textContent)).toEqual(['Angolanos em Portugal', 'Cabo-verdianos em Portugal', 'Brasileiros em Portugal']);
+    expect(host.textContent).not.toContain('Angolanos em França');
+    expect(host.textContent).toContain('Joana Líder');
+    expect(groups[2].querySelector('button')?.textContent).toContain('groupOpen');
+    expect(groups[0].querySelector('button')?.textContent).toContain('enterGroup');
+    expect(host.querySelector('#country-recommendations')).toBeNull();
+  });
+
+  it('opens straight on the Comunidade tab from its link, and says so when a country has no group yet', () => {
+    render('/countries/pt');
+    expect(host.querySelector('a[href="/countries/pt?tab=comunidade"]')).not.toBeNull();
+    act(() => root.unmount());
+    root = createRoot(host);
+    render('/countries/jp?tab=comunidade');
+    expect(host.querySelectorAll('[role="tab"]')[1].getAttribute('aria-selected')).toBe('true');
+    expect(host.textContent).toContain('Ainda não há grupos na Comunidade para este país.');
+    expect(host.querySelector('a[href="/community"]')).not.toBeNull();
   });
 
   it('the list and the country page are two routes, two pages', () => {

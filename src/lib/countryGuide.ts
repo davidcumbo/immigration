@@ -197,6 +197,8 @@ export function subregionName(facts: CountryFacts, language: GeoLanguage): strin
 // ── The page's words ───────────────────────────────────────────────────────────────────────────
 
 export interface CountryGuideText {
+  tabsLabel: string; tabOverview: string; tabCommunity: string;
+  communityEmpty: string; communityEmptyHint: string; communityError: string; communitySeeAll: string; communityGroupsOf: string;
   sectionsNav: string; navEssentials: string; navAgreements: string; navGuide: string; navRecommendations: string; navSources: string; navHimmih: string;
   countriesCount: string; continentsCount: string; guideBadge: string; notFound: string; backToList: string;
   essentials: string; capital: string; noCapital: string; officialLanguages: string; currency: string; callingCode: string;
@@ -271,6 +273,7 @@ const BLOC_TEXT: Record<GeoLanguage, CountryGuideText['blocs']> = {
 
 const TEXT: Record<GeoLanguage, Omit<CountryGuideText, 'blocs'>> = {
   pt: {
+    tabsLabel: 'Separadores do país', tabOverview: 'Visão geral', tabCommunity: 'Comunidade', communityEmpty: 'Ainda não há grupos na Comunidade para este país.', communityEmptyHint: 'Os grupos aparecem aqui assim que forem criados na Comunidade.', communityError: 'Não foi possível carregar os grupos. Tente de novo dentro de momentos.', communitySeeAll: 'Ver toda a Comunidade', communityGroupsOf: 'Grupos — {country}',
     sectionsNav: 'Secções da página', navEssentials: 'Essenciais', navAgreements: 'Acordos', navGuide: 'Guia prático', navRecommendations: 'Recomendações', navSources: 'Fontes oficiais', navHimmih: 'Na HIMMIH',
     countriesCount: '{n} países', continentsCount: '{n} continentes', guideBadge: 'Guia', notFound: 'Este país não existe na lista ISO da plataforma.', backToList: 'Ver todos os países',
     essentials: 'Dados essenciais', capital: 'Capital', noCapital: 'Sem capital (cidade-estado ou região)', officialLanguages: 'Línguas oficiais', currency: 'Moeda', callingCode: 'Indicativo telefónico',
@@ -291,6 +294,7 @@ const TEXT: Record<GeoLanguage, Omit<CountryGuideText, 'blocs'>> = {
     sources: 'Dados do país: mledoze/countries (ODbL), Unicode CLDR e GeoNames. Acordos revistos em outubro de 2026.',
   },
   en: {
+    tabsLabel: 'Country tabs', tabOverview: 'Overview', tabCommunity: 'Community', communityEmpty: 'There are no Community groups for this country yet.', communityEmptyHint: 'Groups appear here as soon as they are created in the Community.', communityError: 'The groups could not be loaded. Please try again shortly.', communitySeeAll: 'See the whole Community', communityGroupsOf: 'Groups — {country}',
     sectionsNav: 'Page sections', navEssentials: 'Key facts', navAgreements: 'Agreements', navGuide: 'Practical guide', navRecommendations: 'Recommendations', navSources: 'Official sources', navHimmih: 'On HIMMIH',
     countriesCount: '{n} countries', continentsCount: '{n} continents', guideBadge: 'Guide', notFound: 'This country is not in the platform\'s ISO list.', backToList: 'See all countries',
     essentials: 'Key facts', capital: 'Capital', noCapital: 'No capital (city-state or territory)', officialLanguages: 'Official languages', currency: 'Currency', callingCode: 'Calling code',
@@ -311,6 +315,7 @@ const TEXT: Record<GeoLanguage, Omit<CountryGuideText, 'blocs'>> = {
     sources: 'Country data: mledoze/countries (ODbL), Unicode CLDR and GeoNames. Agreements reviewed in October 2026.',
   },
   es: {
+    tabsLabel: 'Pestañas del país', tabOverview: 'Resumen', tabCommunity: 'Comunidad', communityEmpty: 'Todavía no hay grupos de la Comunidad para este país.', communityEmptyHint: 'Los grupos aparecen aquí en cuanto se crean en la Comunidad.', communityError: 'No se pudieron cargar los grupos. Inténtelo de nuevo en unos momentos.', communitySeeAll: 'Ver toda la Comunidad', communityGroupsOf: 'Grupos — {country}',
     sectionsNav: 'Secciones de la página', navEssentials: 'Esenciales', navAgreements: 'Acuerdos', navGuide: 'Guía práctica', navRecommendations: 'Recomendaciones', navSources: 'Fuentes oficiales', navHimmih: 'En HIMMIH',
     countriesCount: '{n} países', continentsCount: '{n} continentes', guideBadge: 'Guía', notFound: 'Este país no está en la lista ISO de la plataforma.', backToList: 'Ver todos los países',
     essentials: 'Datos esenciales', capital: 'Capital', noCapital: 'Sin capital (ciudad-estado o territorio)', officialLanguages: 'Lenguas oficiales', currency: 'Moneda', callingCode: 'Prefijo telefónico',
@@ -331,6 +336,7 @@ const TEXT: Record<GeoLanguage, Omit<CountryGuideText, 'blocs'>> = {
     sources: 'Datos del país: mledoze/countries (ODbL), Unicode CLDR y GeoNames. Acuerdos revisados en octubre de 2026.',
   },
   fr: {
+    tabsLabel: 'Onglets du pays', tabOverview: 'Vue d\'ensemble', tabCommunity: 'Communauté', communityEmpty: 'Il n\'y a pas encore de groupes de la Communauté pour ce pays.', communityEmptyHint: 'Les groupes apparaissent ici dès leur création dans la Communauté.', communityError: 'Impossible de charger les groupes. Réessayez dans quelques instants.', communitySeeAll: 'Voir toute la Communauté', communityGroupsOf: 'Groupes — {country}',
     sectionsNav: 'Sections de la page', navEssentials: 'L\'essentiel', navAgreements: 'Accords', navGuide: 'Guide pratique', navRecommendations: 'Recommandations', navSources: 'Sources officielles', navHimmih: 'Sur HIMMIH',
     countriesCount: '{n} pays', continentsCount: '{n} continents', guideBadge: 'Guide', notFound: 'Ce pays ne figure pas dans la liste ISO de la plateforme.', backToList: 'Voir tous les pays',
     essentials: 'L\'essentiel', capital: 'Capitale', noCapital: 'Pas de capitale (cité-État ou territoire)', officialLanguages: 'Langues officielles', currency: 'Monnaie', callingCode: 'Indicatif téléphonique',

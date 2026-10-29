@@ -65,3 +65,9 @@
 }
 
 .country-sources { margin: 28px 4px 0; font-size: 12px; font-weight: 500; line-height: 1.5; color: var(--color-muted-foreground); }
+
+/* The two tabs: Visão geral | Comunidade. The chosen one is the accent, black bold on blue (AGENTS.md). */
+.country-tabs { margin-top: 16px; }
+body .country-tabs > button[aria-selected="true"] { background: #1d9bf0; color: #000000; font-weight: 800; }
+.country-community { max-width: 42rem; padding-top: 18px; }
+.country-community-all { color: #1d9bf0; font-weight: 700; }

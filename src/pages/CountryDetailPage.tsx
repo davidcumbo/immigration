@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { BadgeCheck, Briefcase, ChevronDown, ChevronRight, ExternalLink, Home, Route, Users } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -10,6 +10,7 @@ import {
 } from '../lib/countryGuide';
 import { COUNTRY_GUIDES, type CountryGuide } from '../data/countryGuides';
 import { safeExternalHref } from '../lib/safeUrl';
+import { CountryCommunity } from '../components/countries/CountryCommunity';
 import '../components/ui/listRows.css';
 import './countryDetail.css';
 
@@ -63,6 +64,8 @@ const GUIDE_VALUE_KEYS: Readonly<Record<string, string>> = {
   'Ritmo acelerado': 'fastPace', 'Calor extremo': 'extremeSummerHeat',
 };
 
+const COMMUNITY_TAB = 'comunidade';
+
 type SectionId = 'essentials' | 'agreements' | 'guide' | 'recommendations' | 'sources' | 'himmih';
 
 function FactRow({ label, children }: { label: string; children: React.ReactNode }) {
@@ -97,6 +100,10 @@ function GuideCard({ title, children }: { title: string; children: React.ReactNo
 
 export function CountryDetailPage() {
   const { id = '' } = useParams();
+  // Two tabs: the overview, and the country's Comunidade groups — in the address (`?tab=comunidade`)
+  // so a link can open the groups and Back leaves the tab where it was.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const communityTab = searchParams.get('tab') === COMMUNITY_TAB;
   const code = id.toUpperCase();
   const { t, language: appLanguage } = useLanguage();
   const language = geoLanguage(appLanguage);
@@ -168,151 +175,176 @@ export function CountryDetailPage() {
           </dl>
         </header>
 
-        <nav className="country-index" aria-label={text.sectionsNav}>
-          {index.map(([section, label]) => (
-            <a key={section} href={`#country-${section}`} onClick={goTo(section)} className="country-index-link">{label}</a>
-          ))}
-        </nav>
+        <div className="ui-segmented ui-segmented--fill country-tabs" role="tablist" aria-label={text.tabsLabel}>
+          <button
+            type="button" role="tab" id="country-tab-overview" aria-controls="country-panel"
+            aria-selected={!communityTab} onClick={() => setSearchParams({}, { replace: true })}
+          >
+            {text.tabOverview}
+          </button>
+          <button
+            type="button" role="tab" id="country-tab-community" aria-controls="country-panel"
+            aria-selected={communityTab} onClick={() => setSearchParams({ tab: COMMUNITY_TAB }, { replace: true })}
+          >
+            {text.tabCommunity}
+          </button>
+        </div>
 
-        <div className="country-layout">
-          <div className="country-main">
-            {guide && (
-              <Section id="guide" title={text.practicalGuide} note={text.practicalGuideNote}>
-                <div className="country-guide-grid">
-                  <GuideCard title={text.costOfLiving}>
-                    <FactRow label={text.monthlySingle}>{guide.costOfLiving.monthlySingle}</FactRow>
-                    <FactRow label={text.monthlyFamily}>{guide.costOfLiving.monthlyFamily}</FactRow>
-                    <FactRow label={text.rentCenter}>{guide.costOfLiving.rentCenter}</FactRow>
-                    <FactRow label={text.rentOutside}>{guide.costOfLiving.rentOutside}</FactRow>
-                  </GuideCard>
-                  <GuideCard title={text.visas}>
-                    <FactRow label={text.visaTypes}>{list(guide.immigrationEase.visaTypes)}</FactRow>
-                    <FactRow label={text.visaDifficulty}>{value(guide.immigrationEase.level)}</FactRow>
-                    <FactRow label={text.processingTime}>{guide.immigrationEase.averageTime}</FactRow>
-                    <FactRow label={text.firstSteps}>{list(guide.immigrationEase.basicRequirements)}</FactRow>
-                  </GuideCard>
-                  <GuideCard title={text.work}>
-                    <FactRow label={text.jobMarket}>{value(guide.jobMarket.ease)}</FactRow>
-                    <FactRow label={text.inDemand}>{list(guide.jobMarket.topAreas)}</FactRow>
-                    <FactRow label={text.salaryRange}>{guide.jobMarket.averageSalary}</FactRow>
-                    <FactRow label={text.workLanguage}>{guide.jobMarket.requiredLanguage}</FactRow>
-                  </GuideCard>
-                  <GuideCard title={text.housing}>
-                    <FactRow label={text.housingAccess}>{value(guide.housing.ease)}</FactRow>
-                    <FactRow label={text.typicalRent}>{guide.housing.averagePrice}</FactRow>
-                    <FactRow label={text.housingHurdles}>{list(guide.housing.mainDifficulties)}</FactRow>
-                  </GuideCard>
-                  <GuideCard title={text.health}>
-                    <FactRow label={text.healthQuality}>{value(guide.healthSystem.quality)}</FactRow>
-                    <FactRow label={text.foreignerAccess}>{guide.healthSystem.foreignerAccess}</FactRow>
-                    <FactRow label={text.insurance}>{guide.healthSystem.needsInsurance ? text.insuranceNeeded : text.insuranceAdvised}</FactRow>
-                  </GuideCard>
-                  <GuideCard title={text.life}>
-                    <FactRow label={text.lifestyle}>{value(guide.qualityOfLife.lifestyle)}</FactRow>
-                    <FactRow label={text.climate}>{value(guide.qualityOfLife.climate)} · {value(guide.weather)}</FactRow>
-                    <FactRow label={text.integration}>{guide.qualityOfLife.integration}</FactRow>
-                    <FactRow label={text.challenges}>{list(guide.realChallenges)}</FactRow>
-                  </GuideCard>
-                </div>
-              </Section>
-            )}
+        <div id="country-panel" role="tabpanel" aria-labelledby={communityTab ? 'country-tab-community' : 'country-tab-overview'}>
+          {communityTab ? (
+            <div className="country-community">
+              <CountryCommunity code={code} countryName={name} text={text} />
+            </div>
+          ) : (
+          <>
+            <nav className="country-index" aria-label={text.sectionsNav}>
+              {index.map(([section, label]) => (
+                <a key={section} href={`#country-${section}`} onClick={goTo(section)} className="country-index-link">{label}</a>
+              ))}
+            </nav>
 
-            <Section id="recommendations" title={text.recommendations} note={text.recommendationsNote}>
-              {/* Expandable (the owner, 2026-10-29): the titles read as a checklist; a tap opens the advice. */}
-              <ol className="ui-card">
-                {recommendations.map((item, step) => (
-                  <li key={item.id} className="country-step">
-                    <details>
-                      <summary className="ui-list-row country-step-summary">
-                        <span className="country-step-number" aria-hidden="true">{step + 1}</span>
-                        <span className="ui-list-main ui-list-title font-semibold">{item.title}</span>
-                        <ChevronDown className="country-step-chevron" aria-hidden="true" />
-                      </summary>
-                      <p className="country-step-body">{item.body}</p>
-                    </details>
-                  </li>
-                ))}
-              </ol>
-            </Section>
-          </div>
+            <div className="country-layout">
+              <div className="country-main">
+                {guide && (
+                  <Section id="guide" title={text.practicalGuide} note={text.practicalGuideNote}>
+                    <div className="country-guide-grid">
+                      <GuideCard title={text.costOfLiving}>
+                        <FactRow label={text.monthlySingle}>{guide.costOfLiving.monthlySingle}</FactRow>
+                        <FactRow label={text.monthlyFamily}>{guide.costOfLiving.monthlyFamily}</FactRow>
+                        <FactRow label={text.rentCenter}>{guide.costOfLiving.rentCenter}</FactRow>
+                        <FactRow label={text.rentOutside}>{guide.costOfLiving.rentOutside}</FactRow>
+                      </GuideCard>
+                      <GuideCard title={text.visas}>
+                        <FactRow label={text.visaTypes}>{list(guide.immigrationEase.visaTypes)}</FactRow>
+                        <FactRow label={text.visaDifficulty}>{value(guide.immigrationEase.level)}</FactRow>
+                        <FactRow label={text.processingTime}>{guide.immigrationEase.averageTime}</FactRow>
+                        <FactRow label={text.firstSteps}>{list(guide.immigrationEase.basicRequirements)}</FactRow>
+                      </GuideCard>
+                      <GuideCard title={text.work}>
+                        <FactRow label={text.jobMarket}>{value(guide.jobMarket.ease)}</FactRow>
+                        <FactRow label={text.inDemand}>{list(guide.jobMarket.topAreas)}</FactRow>
+                        <FactRow label={text.salaryRange}>{guide.jobMarket.averageSalary}</FactRow>
+                        <FactRow label={text.workLanguage}>{guide.jobMarket.requiredLanguage}</FactRow>
+                      </GuideCard>
+                      <GuideCard title={text.housing}>
+                        <FactRow label={text.housingAccess}>{value(guide.housing.ease)}</FactRow>
+                        <FactRow label={text.typicalRent}>{guide.housing.averagePrice}</FactRow>
+                        <FactRow label={text.housingHurdles}>{list(guide.housing.mainDifficulties)}</FactRow>
+                      </GuideCard>
+                      <GuideCard title={text.health}>
+                        <FactRow label={text.healthQuality}>{value(guide.healthSystem.quality)}</FactRow>
+                        <FactRow label={text.foreignerAccess}>{guide.healthSystem.foreignerAccess}</FactRow>
+                        <FactRow label={text.insurance}>{guide.healthSystem.needsInsurance ? text.insuranceNeeded : text.insuranceAdvised}</FactRow>
+                      </GuideCard>
+                      <GuideCard title={text.life}>
+                        <FactRow label={text.lifestyle}>{value(guide.qualityOfLife.lifestyle)}</FactRow>
+                        <FactRow label={text.climate}>{value(guide.qualityOfLife.climate)} · {value(guide.weather)}</FactRow>
+                        <FactRow label={text.integration}>{guide.qualityOfLife.integration}</FactRow>
+                        <FactRow label={text.challenges}>{list(guide.realChallenges)}</FactRow>
+                      </GuideCard>
+                    </div>
+                  </Section>
+                )}
 
-          <aside className="country-aside">
-            <Section id="essentials" title={text.essentials}>
-              <div className="ui-card">
-                <FactRow label={text.capital}>{capital ?? text.noCapital}</FactRow>
-                {languages && <FactRow label={text.officialLanguages}>{languages}</FactRow>}
-                {currencies && <FactRow label={text.currency}>{currencies}</FactRow>}
-                {facts.callingCode && <FactRow label={text.callingCode}>{facts.callingCode}</FactRow>}
-                {facts.tld && <FactRow label={text.internetDomain}>{facts.tld}</FactRow>}
-                {facts.area && <FactRow label={text.area}>{numberFormat.format(facts.area)} km²</FactRow>}
-                {region && <FactRow label={text.region}>{[region, continentLabel].filter(Boolean).join(' · ')}</FactRow>}
-                <FactRow label={text.landBorders}>
-                  {facts.borders.length === 0 ? text.noLandBorders : facts.borders.map((neighbour, position) => (
-                    <React.Fragment key={neighbour}>
-                      {position > 0 && ', '}
-                      <Link to={`/countries/${neighbour.toLowerCase()}`} className="font-semibold text-[#1d9bf0] hover:text-[#1a8cd8]">
-                        {countryByCode(neighbour)?.names[language] ?? neighbour}
-                      </Link>
-                    </React.Fragment>
-                  ))}
-                  {facts.landlocked && <span className="text-muted-foreground"> · {text.landlocked}</span>}
-                </FactRow>
-                <FactRow label={text.unMember}>{facts.unMember ? text.yes : text.no}</FactRow>
+                <Section id="recommendations" title={text.recommendations} note={text.recommendationsNote}>
+                  {/* Expandable (the owner, 2026-10-29): the titles read as a checklist; a tap opens the advice. */}
+                  <ol className="ui-card">
+                    {recommendations.map((item, step) => (
+                      <li key={item.id} className="country-step">
+                        <details>
+                          <summary className="ui-list-row country-step-summary">
+                            <span className="country-step-number" aria-hidden="true">{step + 1}</span>
+                            <span className="ui-list-main ui-list-title font-semibold">{item.title}</span>
+                            <ChevronDown className="country-step-chevron" aria-hidden="true" />
+                          </summary>
+                          <p className="country-step-body">{item.body}</p>
+                        </details>
+                      </li>
+                    ))}
+                  </ol>
+                </Section>
               </div>
-            </Section>
 
-            <Section id="agreements" title={text.agreements}>
-              <div className="ui-card">
-                {blocs.length === 0 ? (
-                  <div className="ui-list-row"><span className="ui-list-desc">{text.noAgreements}</span></div>
-                ) : blocs.map((bloc) => (
-                  <div key={bloc} className="ui-list-row">
-                    <span className="ui-list-main">
-                      <span className="ui-list-title font-semibold">{text.blocs[bloc].name}</span>
-                      <span className="ui-list-desc">{text.blocs[bloc].body}</span>
-                    </span>
+              <aside className="country-aside">
+                <Section id="essentials" title={text.essentials}>
+                  <div className="ui-card">
+                    <FactRow label={text.capital}>{capital ?? text.noCapital}</FactRow>
+                    {languages && <FactRow label={text.officialLanguages}>{languages}</FactRow>}
+                    {currencies && <FactRow label={text.currency}>{currencies}</FactRow>}
+                    {facts.callingCode && <FactRow label={text.callingCode}>{facts.callingCode}</FactRow>}
+                    {facts.tld && <FactRow label={text.internetDomain}>{facts.tld}</FactRow>}
+                    {facts.area && <FactRow label={text.area}>{numberFormat.format(facts.area)} km²</FactRow>}
+                    {region && <FactRow label={text.region}>{[region, continentLabel].filter(Boolean).join(' · ')}</FactRow>}
+                    <FactRow label={text.landBorders}>
+                      {facts.borders.length === 0 ? text.noLandBorders : facts.borders.map((neighbour, position) => (
+                        <React.Fragment key={neighbour}>
+                          {position > 0 && ', '}
+                          <Link to={`/countries/${neighbour.toLowerCase()}`} className="font-semibold text-[#1d9bf0] hover:text-[#1a8cd8]">
+                            {countryByCode(neighbour)?.names[language] ?? neighbour}
+                          </Link>
+                        </React.Fragment>
+                      ))}
+                      {facts.landlocked && <span className="text-muted-foreground"> · {text.landlocked}</span>}
+                    </FactRow>
+                    <FactRow label={text.unMember}>{facts.unMember ? text.yes : text.no}</FactRow>
                   </div>
-                ))}
-              </div>
-            </Section>
+                </Section>
 
-            <Section id="sources" title={text.officialSources} note={fill(text.officialSourcesNote, { country: name })}>
-              {portals.length > 0 && (
-                <div className="ui-card">
-                  {portals.map((portal) => (
-                    <a key={portal.url} href={safeExternalHref(portal.url)} target="_blank" rel="noopener noreferrer" className="ui-list-row">
-                      <ExternalLink className="ui-list-icon ui-list-icon--accent" aria-hidden="true" />
-                      <span className="ui-list-main">
-                        <span className="ui-list-title">{portal.label}</span>
-                        <span className="ui-list-desc">{portal.url.replace(/^https:\/\//, '').replace(/\/$/, '')}</span>
-                      </span>
-                    </a>
-                  ))}
-                </div>
-              )}
-            </Section>
+                <Section id="agreements" title={text.agreements}>
+                  <div className="ui-card">
+                    {blocs.length === 0 ? (
+                      <div className="ui-list-row"><span className="ui-list-desc">{text.noAgreements}</span></div>
+                    ) : blocs.map((bloc) => (
+                      <div key={bloc} className="ui-list-row">
+                        <span className="ui-list-main">
+                          <span className="ui-list-title font-semibold">{text.blocs[bloc].name}</span>
+                          <span className="ui-list-desc">{text.blocs[bloc].body}</span>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </Section>
 
-            <Section id="himmih" title={text.onHimmih}>
-              <div className="ui-card">
-                {[
-                  { to: '/community', icon: Users, label: text.communities, desc: fill(text.communitiesDesc, { country: name }) },
-                  { to: '/specialists', icon: BadgeCheck, label: text.specialists, desc: text.specialistsDesc },
-                  { to: `/jobs?location=${encodeURIComponent(storedName)}`, icon: Briefcase, label: text.jobs, desc: text.jobsDesc },
-                  { to: `/accommodations?q=${encodeURIComponent(storedName)}`, icon: Home, label: text.accommodation, desc: text.accommodationDesc },
-                  { to: '/my-journey', icon: Route, label: text.myJourney, desc: text.myJourneyDesc },
-                ].map(({ to, icon: Icon, label, desc }) => (
-                  <Link key={label} to={to} className="ui-list-row">
-                    <Icon className="ui-list-icon" aria-hidden="true" />
-                    <span className="ui-list-main">
-                      <span className="ui-list-title">{label}</span>
-                      <span className="ui-list-desc">{desc}</span>
-                    </span>
-                    <ChevronRight className="ui-list-chevron" aria-hidden="true" />
-                  </Link>
-                ))}
-              </div>
-            </Section>
-          </aside>
+                <Section id="sources" title={text.officialSources} note={fill(text.officialSourcesNote, { country: name })}>
+                  {portals.length > 0 && (
+                    <div className="ui-card">
+                      {portals.map((portal) => (
+                        <a key={portal.url} href={safeExternalHref(portal.url)} target="_blank" rel="noopener noreferrer" className="ui-list-row">
+                          <ExternalLink className="ui-list-icon ui-list-icon--accent" aria-hidden="true" />
+                          <span className="ui-list-main">
+                            <span className="ui-list-title">{portal.label}</span>
+                            <span className="ui-list-desc">{portal.url.replace(/^https:\/\//, '').replace(/\/$/, '')}</span>
+                          </span>
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </Section>
+
+                <Section id="himmih" title={text.onHimmih}>
+                  <div className="ui-card">
+                    {[
+                      { to: `/countries/${code.toLowerCase()}?tab=${COMMUNITY_TAB}`, icon: Users, label: text.communities, desc: fill(text.communitiesDesc, { country: name }) },
+                      { to: '/specialists', icon: BadgeCheck, label: text.specialists, desc: text.specialistsDesc },
+                      { to: `/jobs?location=${encodeURIComponent(storedName)}`, icon: Briefcase, label: text.jobs, desc: text.jobsDesc },
+                      { to: `/accommodations?q=${encodeURIComponent(storedName)}`, icon: Home, label: text.accommodation, desc: text.accommodationDesc },
+                      { to: '/my-journey', icon: Route, label: text.myJourney, desc: text.myJourneyDesc },
+                    ].map(({ to, icon: Icon, label, desc }) => (
+                      <Link key={label} to={to} className="ui-list-row">
+                        <Icon className="ui-list-icon" aria-hidden="true" />
+                        <span className="ui-list-main">
+                          <span className="ui-list-title">{label}</span>
+                          <span className="ui-list-desc">{desc}</span>
+                        </span>
+                        <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+                      </Link>
+                    ))}
+                  </div>
+                </Section>
+              </aside>
+            </div>
+          </>
+          )}
         </div>
 
         <p className="country-sources">{text.sources}</p>
