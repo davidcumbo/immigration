@@ -327,13 +327,24 @@ body .market-cell--tile .market-cell-body { align-items: center; gap: 4px; paddi
   }
   .market-detail > .ui-card { margin-bottom: 14px; }
 }
+/* The product page shows the photo whole (the owner, 2026-10-29): the box takes the photo's own
+   shape — no crop, no bars — up to 75% of the screen's height, where a very tall photo is then
+   fitted inside (contain). Before the photo arrives the box keeps a square, so nothing jumps. */
 .market-hero {
   position: relative;
-  aspect-ratio: 1;
   overflow: hidden;
   background: var(--color-surface-2);
 }
-.market-hero > img { transition: none; }
+.market-hero > img {
+  position: static;
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 200px;
+  max-height: 75vh;
+  object-fit: contain;
+  transition: none;
+}
 .market-hero .market-cell-tags { top: 12px; left: 12px; }
 /* A row's control may be a pill the width of the row: the buy box's two actions. */
 .market-buy-actions { display: grid; gap: 8px; padding: 13px 16px; }

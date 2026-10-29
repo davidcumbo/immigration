@@ -192,4 +192,10 @@ describe('the product list\'s pictures', () => {
     expect(css).not.toContain('.market-cell-media > img { object-fit: contain; }');
     expect(css).toMatch(/\.market-cell-media > img,\n\.market-hero > img \{[^}]*object-fit: cover;/);
   });
+  it('the product page shows the photo whole, in its own shape (owner, 2026-10-29)', () => {
+    const css = readSource('src/components/market/market.css');
+    const hero = css.slice(css.indexOf('.market-hero > img {\n  position: static;'));
+    expect(hero).toMatch(/^\.market-hero > img \{[^}]*height: auto;[^}]*object-fit: contain;/);
+    expect(css).not.toMatch(/\.market-hero \{[^}]*aspect-ratio: 1;/);
+  });
 });
