@@ -9,7 +9,8 @@ import { uploadToR2 } from '../lib/storage';
 import { fetchPublicJob } from '../lib/publicSeoDetail';
 import { useEntityView } from '../lib/recommendations/useEntityView';
 import { PageHeader } from '../components/ui/PageHeader';
-import { filterInputClassName, filterSelectClassName, PageFilterBar } from '../components/ui/PageFilters';
+import { FilterDialog, filterInputClassName, filterSelectClassName } from '../components/ui/PageFilters';
+import { DirectorySearchBar } from '../components/ui/DirectorySearchBar';
 import { UiEmptyState } from '../components/ui/Surface';
 import { JobCardSkeleton } from '../components/ui/Skeleton';
 import { TalentTabs } from '../components/talentProfile/TalentTabs';
@@ -217,6 +218,8 @@ function JobsList() {
     return () => window.clearTimeout(timer);
   }, [query, workplace]);
 
+  // Where a submitted search sends the focus: the results, which puts a phone's keyboard away.
+  const jobResults = useRef<HTMLDivElement>(null);
   const term = location.toLowerCase();
   const visible = (jobs ?? []).filter((job) => !term || place(job, f.country).toLowerCase().includes(term));
 
@@ -225,15 +228,24 @@ function JobsList() {
       <div className="ui-shell ui-shell--wide">
         <PageHeader title={t('talentJobsTitle')} subtitle={t('talentJobsSubtitle')} />
         <TalentTabs signedIn={Boolean(session)} />
-        <PageFilterBar label={t('filters')} searchValue={query} onSearchChange={setQuery} searchPlaceholder={t('talentSearch')} className="mb-6">
-          <input className={`${filterInputClassName} w-full sm:w-48`} value={location} onChange={(e) => setLocation(e.target.value)} placeholder={t('talentLocation')} aria-label={t('talentLocation')} />
-          <select className={`${filterSelectClassName} w-full sm:w-44`} value={workplace} onChange={(e) => setWorkplace(e.target.value)} aria-label={t('talentAnyWorkplace')}>
+        {/* The search is the Especialistas page's own (the owner, 2026-10-29): the reader's avatar,
+            the field and the round blue control (DirectorySearchBar); the place and the workplace
+            are the filters behind the funnel in the bar, as there. */}
+        <FilterDialog title={t('filters')} triggerLabel={t('filters')}>
+          <input className={`${filterInputClassName} w-full`} value={location} onChange={(e) => setLocation(e.target.value)} placeholder={t('talentLocation')} aria-label={t('talentLocation')} />
+          <select className={`${filterSelectClassName} w-full`} value={workplace} onChange={(e) => setWorkplace(e.target.value)} aria-label={t('talentAnyWorkplace')}>
             <option value="">{t('talentAnyWorkplace')}</option>
             {WORKPLACES.map((w) => <option key={w} value={w}>{t(`talentWorkplace${w}`)}</option>)}
           </select>
-        </PageFilterBar>
+        </FilterDialog>
+        <DirectorySearchBar
+          value={query}
+          onChange={setQuery}
+          onSubmit={() => jobResults.current?.focus({ preventScroll: true })}
+          label={t('talentSearch')}
+        />
       </div>
-      <div className="ui-shell ui-shell--wide">
+      <div ref={jobResults} tabIndex={-1} className="ui-shell ui-shell--wide outline-none">
         {jobs === null ? (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <JobCardSkeleton key={i} />)}</div>
         ) : !enabled ? (
