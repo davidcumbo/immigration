@@ -105,6 +105,8 @@ body .saved-collection {
 /* On a page the grid sits in its card, which already clips to the radius. */
 .ui-card > .saved-grid { border-radius: 0; }
 @media (min-width: 1024px) { .saved-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* The profile's posts and Shorts (ProfileContentGrid): three columns at every width — the profile is a narrow column. */
+@media (min-width: 1024px) { .saved-grid.saved-grid--profile { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 body .saved-tile {
   position: relative;

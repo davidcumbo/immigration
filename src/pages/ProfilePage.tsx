@@ -25,7 +25,7 @@ import { mapPollRow, POLL_SELECT } from '../lib/pollDraft';
 import { mapReferencedArticle, POST_REFERENCE_SELECT } from '../lib/postReference';
 import { pendingModerationNote, POST_MODERATION_SELECT } from '../lib/postModeration';
 import { CreatePostModal } from '../components/CreatePostModal';
-import { getCachedCanvasEntry, getCanvasCategory, getCanvasManifest, resolveCanvasUrl } from '../lib/canvas/catalog';
+import { resolveCanvasUrl } from '../lib/canvas/catalog';
 import { useCanvasEntry } from '../hooks/useCanvasCatalog';
 import { posterCanvasId } from '../lib/canvas/defaultPosters';
 import { PostCarousel } from '../components/PostCarousel';
@@ -45,9 +45,10 @@ import { CoinAmount } from '../components/CoinAmount';
 import { useBooking } from '../lib/BookingContext';
 import { BusinessServices } from '../components/booking/BusinessServices';
 import { BusinessShortsTab } from '../components/shorts/BusinessShortsTab';
-import { ShortTile, useShortPosterTokens } from '../components/shorts/ShortTile';
+import { useShortPosterTokens } from '../components/shorts/ShortTile';
 import { ShortViewerModal } from '../components/shorts/ShortViewerModal';
-import { fetchRepostedShorts, type RepostedShort } from '../lib/shortsClient';
+import { fetchPageShorts, fetchRepostedShorts, type RepostedShort, type ShortFeedItem, type ShortPlaybackToken } from '../lib/shortsClient';
+import { ProfileContentGrid, ProfilePostTile, ProfileShortGridTile } from '../components/profile/ProfileContentGrid';
 import { newestFirst, type ProfileGridTile } from '../lib/profileGrid';
 import { InteractiveMenu } from '../components/InteractiveMenu';
 import { interactiveMenuQueryOptions } from '../lib/interactiveMenuQuery';
@@ -558,7 +559,8 @@ export function ProfilePage() {
   });
   const repostedShortItems = useMemo(() => repostedShorts.map((reposted) => reposted.short), [repostedShorts]);
   const repostedShortTokens = useShortPosterTokens(repostedShortItems);
-  const [openRepostedShort, setOpenRepostedShort] = useState<string | null>(null);
+  // The Short opened from a grid (Posts or Reposts), with the token its poster was drawn with.
+  const [openGridShort, setOpenGridShort] = useState<{ id: string; token: ShortPlaybackToken | undefined } | null>(null);
 
   const [olderReposts, setOlderReposts] = useState<any[]>([]);
   const [olderRepostsDone, setOlderRepostsDone] = useState(false);
@@ -598,36 +600,16 @@ export function ProfilePage() {
     }
   };
 
-  // Warms the Canvas catalog's per-category shard cache for whichever categories this
-  // profile's posts/reposts actually use, so renderProfilePostGrid's synchronous
-  // getCachedCanvasEntry lookup below has something to find. Imperative (not the
-  // useCanvasCategory hook) because the set of categories to load is itself derived
-  // from query data that only exists after render, and the grid function isn't a
-  // component — only the category shards actually referenced are fetched, never the
-  // whole catalog.
-  const [, forceCanvasCacheRerender] = useState(0);
-  useEffect(() => {
-    const ids = [...(userPosts ?? []), ...(userReposts ?? [])]
-      .map((p: any) => p.backgroundId as string | null | undefined)
-      .filter((id): id is string => !!id);
-    if (ids.length === 0) return;
-    let cancelled = false;
-    void getCanvasManifest().then(async (manifest) => {
-      // Category ids can themselves contain hyphens (e.g. "travel-airports"), so the
-      // real category list has to be matched against, not guessed from split('-')[0].
-      const categories = new Set(
-        ids
-          .map((id) => manifest.categories.find((c) => id.startsWith(`${c.id}-`))?.id)
-          .filter((c): c is string => !!c)
-      );
-      await Promise.all([...categories].map((category) => getCanvasCategory(category)));
-      // getCanvasCategory populates the module-level entry cache as a side effect,
-      // which getCachedCanvasEntry below reads synchronously — this tick is what
-      // makes the grid actually re-render and pick the now-cached photos up.
-      if (!cancelled) forceCanvasCacheRerender((n) => n + 1);
-    });
-    return () => { cancelled = true; };
-  }, [userPosts, userReposts]);
+  // A specialist's published Shorts, beside its posts in the Posts tab (the Guardados grid's
+  // order: everything together, newest first). The same query, key and page size as the Shorts
+  // tab (BusinessShortsTab), so opening either reads them once; read only when the Posts tab is open.
+  const { data: pageShorts = [] } = useQuery({
+    queryKey: ['business-shorts-live', specialist?.id ?? ''],
+    queryFn: (): Promise<ShortFeedItem[]> => fetchPageShorts(specialist!.id, 30, null),
+    enabled: !!specialist?.id && !!sessionUser && shownTab === 'posts',
+    staleTime: 1000 * 60,
+  });
+  const pageShortTokens = useShortPosterTokens(pageShorts);
 
   const { data: userJourneys, isLoading: loadingJourneys } = useQuery({
     ...publicContentQueryOptions(),
@@ -1270,62 +1252,34 @@ export function ProfilePage() {
     </>
   );
 
-  const PROFILE_GRID_CLASS = 'grid grid-cols-3 gap-[2px] bg-background sm:gap-1';
+  // Posts and Shorts are drawn as the Guardados grid draws them (ProfileContentGrid): one look
+  // for every grid of contents (the owner, 2026-10-29).
+  const postLabel = t('savedTypePost') || 'Publicação';
+  const shortLabel = t('savedTypeShort') || 'Short';
+  const renderProfilePostTile = (post: any) => <ProfilePostTile key={`post-${post.id}`} post={post} fallbackLabel={postLabel} />;
+  // The Posts tab: the profile's posts and — a specialist's — its published Shorts, together,
+  // newest first, as the Guardados grid mixes them.
   const renderProfilePostGrid = (posts: any[]) => (
-    <div className={PROFILE_GRID_CLASS}>{posts.map(renderProfilePostTile)}</div>
+    <ProfileContentGrid>
+      {newestFirst<ProfileGridTile<any, ShortFeedItem>>(
+        posts.map((post: any) => ({ kind: 'post' as const, id: post.id as string, at: post.timestamp as string, post })),
+        pageShorts.map((short) => ({ kind: 'short' as const, id: short.id, at: short.published_at ?? '', short })),
+      ).map((tile) => (tile.kind === 'post'
+        ? renderProfilePostTile(tile.post)
+        : <ProfileShortGridTile key={`short-${tile.id}`} item={tile.short} token={pageShortTokens[tile.id]} label={shortLabel} onOpen={() => setOpenGridShort({ id: tile.id, token: pageShortTokens[tile.id] })} />))}
+    </ProfileContentGrid>
   );
   // The Reposts tab: reposted posts and reposted Shorts together, newest repost first.
   const renderRepostsGrid = () => (
-    <div className={PROFILE_GRID_CLASS}>
+    <ProfileContentGrid>
       {newestFirst<ProfileGridTile<any, RepostedShort['short']>>(
         (userReposts ?? []).map((post: any) => ({ kind: 'post' as const, id: post.id as string, at: post.repostedAt as string, post })),
         repostedShorts.map((reposted) => ({ kind: 'short' as const, id: reposted.short.id, at: reposted.repostedAt, short: reposted.short })),
       ).map((tile) => (tile.kind === 'post'
         ? renderProfilePostTile(tile.post)
-        : <ShortTile key={`short-${tile.id}`} item={tile.short} token={repostedShortTokens[tile.id]} onOpen={() => setOpenRepostedShort(tile.id)} />))}
-    </div>
+        : <ProfileShortGridTile key={`short-${tile.id}`} item={tile.short} token={repostedShortTokens[tile.id]} label={shortLabel} onOpen={() => setOpenGridShort({ id: tile.id, token: repostedShortTokens[tile.id] })} />))}
+    </ProfileContentGrid>
   );
-  function renderProfilePostTile(post: any) {
-    // Best-effort synchronous lookup (no hook — this is a plain function, not
-    // a component): resolves instantly if the Canvas catalog is already warm from
-    // elsewhere in this session, otherwise this tile falls back to the plain-text
-    // treatment below until a full visit re-renders it with the photo.
-    const cachedCanvasEntry = post.backgroundId ? getCachedCanvasEntry(post.backgroundId) : null;
-    const coverImage = post.image || post.cover_image || (cachedCanvasEntry ? resolveCanvasUrl(cachedCanvasEntry, 'thumb') : '');
-    const plainText = String(post.poll?.question || post.title || post.content || 'Publicação')
-      .replace(/<[^>]*>/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-
-    return (
-      <Link
-        key={post.id}
-        to={`/post/${post.id}`}
-        aria-label={plainText || 'Abrir publicação'}
-        className="group relative aspect-square min-w-0 overflow-hidden bg-surface-2 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-accent"
-      >
-        {coverImage ? (
-          <img src={coverImage} alt="" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" loading="lazy" referrerPolicy="no-referrer" />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center p-3 text-center">
-            <span className="line-clamp-5 text-[11px] font-bold leading-relaxed text-foreground sm:text-sm">
-              {plainText || 'Publicação'}
-            </span>
-          </div>
-        )}
-
-        {(post.youtube_url || post.poll || (post.slides?.length || 0) > 1) && (
-          <span className="absolute right-2 top-2 rounded-sm bg-black/70 p-1.5 text-white">
-            {post.youtube_url ? <Video size={14} /> : post.poll ? <BarChart3 size={14} /> : <Grid size={14} />}
-          </span>
-        )}
-
-        <span className="absolute inset-x-0 bottom-0 translate-y-full bg-black/80 px-3 py-2 text-xs font-bold text-white transition-transform duration-200 group-hover:translate-y-0 group-focus:translate-y-0">
-          <span className="line-clamp-1">{plainText || 'Publicação'}</span>
-        </span>
-      </Link>
-    );
-  }
 
   // Sidebar cards. Rendered in the desktop-only <aside> and — below lg, where that aside
   // never renders — inside the "Sobre" tab, so nothing is lost on mobile.
@@ -1913,14 +1867,14 @@ export function ProfilePage() {
         </div>
       </div>
 
-      {openRepostedShort && (
+      {openGridShort && (
         <ShortViewerModal
-          shortId={openRepostedShort}
+          shortId={openGridShort.id}
           surface="direct"
           loadPage={noFurtherShorts}
-          resetKey={`reposted-${openRepostedShort}`}
-          initialToken={repostedShortTokens[openRepostedShort]}
-          onClose={() => setOpenRepostedShort(null)}
+          resetKey={`grid-${openGridShort.id}`}
+          initialToken={openGridShort.token}
+          onClose={() => setOpenGridShort(null)}
         />
       )}
       {showCreatePost && (
