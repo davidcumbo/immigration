@@ -1,0 +1,60 @@
+/* A country's own page (CountryDetailPage). The platform's dark surfaces and its one accent,
+   #1d9bf0 with black bold on it (AGENTS.md). */
+
+.country-page { max-width: 42rem; }
+@media (min-width: 1024px) { .country-page { max-width: 68rem; } }
+
+.country-hero { margin-top: 12px; padding: 20px; }
+.country-hero-head { display: flex; align-items: center; gap: 16px; }
+.country-hero-code {
+  display: flex; flex: none; width: 64px; height: 64px; align-items: center; justify-content: center;
+  border-radius: 16px; background: var(--color-surface-2); font-size: 22px; font-weight: 800; letter-spacing: 0.02em;
+}
+.country-hero-name { font-size: 1.75rem; font-weight: 800; line-height: 1.15; color: var(--color-foreground); overflow-wrap: anywhere; }
+.country-hero-region { margin-top: 4px; font-size: 14px; font-weight: 500; color: var(--color-muted-foreground); }
+.country-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin-top: 18px; overflow: hidden; border-radius: 14px; background: var(--color-border); }
+@media (min-width: 640px) { .country-quick { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.country-quick > div { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; background: var(--color-surface-2); }
+.country-quick dt { font-size: 12px; font-weight: 600; color: var(--color-muted-foreground); }
+.country-quick dd { font-size: 15px; font-weight: 700; line-height: 1.3; color: var(--color-foreground); overflow-wrap: anywhere; }
+
+/* The index of the sections: one row of chips that scrolls sideways on a phone. */
+.country-index { display: flex; gap: 8px; margin: 16px 0 6px; padding: 2px 2px 6px; overflow-x: auto; scrollbar-width: none; }
+.country-index::-webkit-scrollbar { display: none; }
+.country-index-link {
+  flex: none; padding: 8px 14px; border: 1px solid var(--color-border); border-radius: 999px;
+  background: var(--color-surface); color: var(--color-foreground); font-size: 14px; font-weight: 600; white-space: nowrap;
+}
+.country-index-link:hover { border-color: #1d9bf0; }
+.country-index-link:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 2px; }
+
+/* Phone: one column in reading order (the two columns' wrappers step aside). Computer: two columns. */
+.country-layout { display: flex; flex-direction: column; gap: 28px; padding-top: 12px; }
+.country-main, .country-aside { display: contents; }
+.country-section { scroll-margin-top: 84px; }
+.country-section .ui-card { margin-bottom: 0; }
+.country-section--essentials { order: 1; }
+.country-section--agreements { order: 2; }
+.country-section--guide { order: 3; }
+.country-section--recommendations { order: 4; }
+.country-section--sources { order: 5; }
+.country-section--himmih { order: 6; }
+@media (min-width: 1024px) {
+  .country-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; align-items: start; gap: 32px; }
+  .country-main, .country-aside { display: flex; flex-direction: column; gap: 28px; }
+  .country-section { order: 0; }
+}
+
+.country-note { margin: 0 4px 12px; font-size: 14px; font-weight: 500; line-height: 1.5; color: var(--color-muted-foreground); }
+
+.country-guide-grid { display: grid; gap: 14px; }
+@media (min-width: 640px) { .country-guide-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+:is(#root, body) .country-guide-title { padding: 14px 16px 4px; font-size: 16px; font-weight: 700; letter-spacing: normal; text-transform: none; color: var(--color-foreground); }
+
+.country-step { align-items: flex-start; }
+.country-step-number {
+  display: flex; flex: none; width: 28px; height: 28px; margin-top: 1px; align-items: center; justify-content: center;
+  border-radius: 999px; background: #1d9bf0; color: #000000; font-size: 14px; font-weight: 900;
+}
+
+.country-sources { margin: 28px 4px 0; font-size: 12px; font-weight: 500; line-height: 1.5; color: var(--color-muted-foreground); }

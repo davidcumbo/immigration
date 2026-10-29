@@ -1,0 +1,318 @@
+import React from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { BadgeCheck, Briefcase, ChevronRight, ExternalLink, Home, Route, Users } from 'lucide-react';
+import { useLanguage } from '../lib/LanguageContext';
+import { PageHeader } from '../components/ui/PageHeader';
+import { countryByCode, geoLanguage } from '../lib/geo/countries';
+import {
+  CONTINENT_LABEL, capitalName, countryBlocs, countryFacts, countryGuideText, countryRecommendations, currencyNames,
+  fill, joinList, languageNames, officialPortals, subregionName,
+} from '../lib/countryGuide';
+import { COUNTRY_GUIDES, type CountryGuide } from '../data/countryGuides';
+import { safeExternalHref } from '../lib/safeUrl';
+import '../components/ui/listRows.css';
+import './countryDetail.css';
+
+/**
+ * A country's own page (the owner, 2026-10-29: "os detalhes dos países deve ser dentro duma página
+ * própria e organizada"), at `/countries/:id` — the ISO code in either case (old links used `pt`).
+ *
+ * Organized as a reference page: the country's header with its four quick facts, an index of the
+ * sections, then the sections. On a phone they follow one another in reading order (facts,
+ * agreements, guide, recommendations, sources, HIMMIH); on a computer the guide and the
+ * recommendations take the main column and the facts, agreements and sources the side column.
+ */
+
+/** The guide's values that have a translation key; the others are shown as written. */
+const GUIDE_VALUE_KEYS: Readonly<Record<string, string>> = {
+  'Médio': 'costMedium', 'Alto': 'costHigh', 'Muito Alto': 'costVeryHigh', 'Extremo': 'costExtreme', 'Baixo': 'costLow',
+  'médio': 'costMedium', 'alto': 'costHigh', 'baixo': 'costLow',
+  'Ensolarado': 'weatherSunny', 'Temperado': 'weatherTemperate', 'Frio/Temperado': 'weatherColdTemperate', 'Chuvoso': 'weatherRainy',
+  'Frio/Alpino': 'weatherColdAlpine', 'Variável': 'weatherVariable', 'Diverso': 'weatherDiverse', 'Frio': 'weatherCold',
+  'Tropical': 'weatherTropical', 'Desértico': 'weatherDesert',
+  'média': 'moderate', 'difícil': 'difficult', 'muito difícil': 'veryDifficult', 'fácil': 'easy', 'fácil (com emprego)': 'easy',
+  'Moderada': 'moderate', 'Muito difícil/Caro': 'housingExtremelyDifficult',
+  'alta': 'healthHigh', 'excelente': 'healthExcellent', 'boa': 'healthGood', 'melhor do mundo': 'healthBestInWorld',
+  'boa (NHS)': 'healthGood', 'alta (privada)': 'healthHigh', 'média (SUS)': 'healthAverageSUS', 'topo mundial': 'healthHigh',
+  'Relaxado': 'lifestyleRelaxed', 'Vibrante, social': 'lifestyleVibrantSocial', 'Cultural, gastronómico': 'lifestyleCulturalGastronomic',
+  'Organizado': 'lifestyleOrganized', 'La Dolce Vita': 'lifestyleDolceVita', 'Equilibrado, bicicletas': 'lifestyleBalancedBikes',
+  'Natureza, luxo, ordem': 'lifestyleNatureLuxury', 'Amigável, pubs, natureza': 'lifestyleFriendlyPubs',
+  'Cosmopolita, histórico': 'lifestyleCosmopolitanHistoric', 'Consumista, dinâmico': 'lifestyleDynamic',
+  'Natureza, equilíbrio': 'lifestyleNatureBalance', 'Praia, outdoor, relaxado': 'lifestyleBeachOutdoor', 'Social, vibrante': 'lifestyleSocialVibrant',
+  'Visto D7': 'vistoD7', 'Visto D2': 'vistoD2', 'Procura de Trabalho': 'procuraTrabalho', 'Nómada Digital': 'nomadaDigital',
+  'Residência Não Lucrativa': 'residenciaNaoLucrativa', 'Trabalho': 'vistoTrabalho', 'Passeport Talent': 'passeportTalent',
+  'Estudante': 'vistoEstudante', 'Blue Card': 'blueCard', 'Busca de Emprego': 'buscaEmprego', 'Chancenkarte': 'chancenkarte',
+  'Trabalho Autónomo': 'trabalhoAutonomo', 'Investidor': 'investidor', 'Highly Skilled Migrant': 'highlySkilledMigrant', 'DAFT': 'daft',
+  'Critical Skills': 'criticalSkills', 'Skilled Worker': 'skilledWorker', 'Health and Care': 'healthAndCare', 'H1-B': 'h1b', 'L1': 'l1',
+  'EB-2 NIW': 'eb2niw', 'Green Card': 'greenCard', 'Express Entry': 'expressEntry', 'PNP': 'pnp', 'Estudo': 'vistoEstudo',
+  'Skilled Independent': 'skilledIndependent', 'Employer Sponsored': 'employerSponsored', 'Working Holiday': 'workingHoliday',
+  'Mercosul': 'mercosul', 'Golden Visa': 'goldenVisa', 'Work Visa': 'vistoTrabalho', 'Freelance': 'freelance',
+  'Highly Skilled': 'highlySkilledMigrant', 'Student': 'vistoEstudante',
+  'Burocracia lenta': 'slowBureaucracy', 'Salários baixos': 'lowSalaries', 'Custo de habitação': 'housingCost',
+  'Desemprego jovem': 'youthUnemployment', 'Burocracia': 'bureaucracy', 'Calor extremo no verão': 'extremeSummerHeat',
+  'Idioma difícil': 'difficultLanguage', 'Custo em Paris': 'costInParis', 'Greves frequentes': 'frequentStrikes',
+  'Burocracia extrema': 'extremeBureaucracy', 'Idioma': 'language', 'Economia estagnada': 'stagnantEconomy',
+  'Crise de habitação': 'housingCrisis', 'Custo de vida': 'costOfLiving', 'Clima cinzento': 'greyWeather',
+  'Custo de vida extremo': 'extremeCostOfLiving', 'Integração social': 'socialIntegration', 'Regras rígidas': 'strictRules',
+  'Transportes públicos': 'publicTransport', 'Processo de visto caro': 'expensiveVisaProcess', 'Clima': 'climate',
+  'Custo de saúde': 'healthcareCost', 'Vistos complexos': 'complexVisas', 'Distâncias longas': 'longDistances',
+  'Clima extremo': 'extremeClimate', 'Competição imigração': 'immigrationCompetition', 'Distância geográfica': 'geographicDistance',
+  'Rigor imigratório': 'immigrationRigor', 'Insegurança': 'insecurity', 'Instabilidade económica': 'economicInstability',
+  'Serviços públicos': 'publicServices', 'Leis locais rigorosas': 'strictLocalLaws', 'Idioma complexo': 'complexLanguage',
+  'Cultura de trabalho exaustiva': 'exhaustingWorkCulture', 'Desastres naturais': 'naturalDisasters', 'Leis muito rígidas': 'veryStrictLaws',
+  'Ritmo acelerado': 'fastPace', 'Calor extremo': 'extremeSummerHeat',
+};
+
+type SectionId = 'essentials' | 'agreements' | 'guide' | 'recommendations' | 'sources' | 'himmih';
+
+function FactRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="ui-list-row">
+      <span className="ui-list-main">
+        <span className="ui-list-desc">{label}</span>
+        <span className="ui-list-title">{children}</span>
+      </span>
+    </div>
+  );
+}
+
+function Section({ id, title, note, children }: { id: SectionId; title: string; note?: string; children: React.ReactNode }) {
+  return (
+    <section id={`country-${id}`} className={`country-section country-section--${id}`} aria-labelledby={`country-${id}-title`}>
+      <h2 id={`country-${id}-title`} className="ui-list-heading">{title}</h2>
+      {note && <p className="country-note">{note}</p>}
+      {children}
+    </section>
+  );
+}
+
+function GuideCard({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="ui-card country-guide-card">
+      <h3 className="country-guide-title">{title}</h3>
+      {children}
+    </div>
+  );
+}
+
+export function CountryDetailPage() {
+  const { id = '' } = useParams();
+  const code = id.toUpperCase();
+  const { t, language: appLanguage } = useLanguage();
+  const language = geoLanguage(appLanguage);
+  const text = countryGuideText(language);
+  const country = countryByCode(code);
+  const facts = countryFacts(code);
+
+  if (!country || !facts) {
+    return (
+      <div className="ui-page min-h-screen bg-background text-foreground">
+        <div className="relative z-10 mx-auto max-w-2xl px-1 pb-32 sm:px-4">
+          <PageHeader backTo="/countries" title={t('destinationCountries')} />
+          <div className="ui-list-page">
+            <p className="px-1 text-base font-medium text-muted-foreground">{text.notFound}</p>
+            <Link to="/countries" className="ui-list-link">{text.backToList}</Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const name = country.names[language];
+  const guide: CountryGuide | undefined = COUNTRY_GUIDES[code];
+  const blocs = countryBlocs(code);
+  const portals = officialPortals(code);
+  const recommendations = countryRecommendations({ code, country: name, facts, language, needsInsurance: guide?.healthSystem.needsInsurance });
+  const capital = capitalName(facts, language);
+  const region = subregionName(facts, language);
+  const continentLabel = country.continent ? t(CONTINENT_LABEL[country.continent]) : null;
+  const languages = joinList(languageNames(facts, language), language);
+  const currencies = joinList(currencyNames(facts, language), language);
+  const numberFormat = new Intl.NumberFormat(language === 'pt' ? 'pt-PT' : language);
+  const value = (raw: string) => (GUIDE_VALUE_KEYS[raw] ? t(GUIDE_VALUE_KEYS[raw]) || raw : raw);
+  const list = (raw: string[]) => joinList(raw.map(value), language);
+  // The databases keep country names in Portuguese (jobs, accommodation), so the searches use it.
+  const storedName = country.names.pt;
+
+  const index: Array<[SectionId, string]> = [
+    ['essentials', text.navEssentials],
+    ['agreements', text.navAgreements],
+    ...(guide ? [['guide', text.navGuide] as [SectionId, string]] : []),
+    ['recommendations', text.navRecommendations],
+    ['sources', text.navSources],
+    ['himmih', text.navHimmih],
+  ];
+  const goTo = (section: SectionId) => (event: React.MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+    document.getElementById(`country-${section}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  return (
+    <div className="ui-page min-h-screen bg-background text-foreground">
+      <div className="country-page relative z-10 mx-auto px-1 pb-32 sm:px-4">
+        <PageHeader backTo="/countries" title={name} />
+
+        <header className="ui-card country-hero">
+          <div className="country-hero-head">
+            <span className="country-hero-code" aria-hidden="true">{code}</span>
+            <div className="min-w-0">
+              <p className="country-hero-name">{name}</p>
+              <p className="country-hero-region">{[region, continentLabel].filter(Boolean).join(' · ')}</p>
+            </div>
+          </div>
+          <dl className="country-quick">
+            <div><dt>{text.capital}</dt><dd>{capital ?? '—'}</dd></div>
+            <div><dt>{text.officialLanguages}</dt><dd>{languages || '—'}</dd></div>
+            <div><dt>{text.currency}</dt><dd>{facts.currencies.map(([iso, symbol]) => (symbol ? `${iso} ${symbol}` : iso)).join(' · ') || '—'}</dd></div>
+            <div><dt>{text.callingCode}</dt><dd>{facts.callingCode ?? '—'}</dd></div>
+          </dl>
+        </header>
+
+        <nav className="country-index" aria-label={text.sectionsNav}>
+          {index.map(([section, label]) => (
+            <a key={section} href={`#country-${section}`} onClick={goTo(section)} className="country-index-link">{label}</a>
+          ))}
+        </nav>
+
+        <div className="country-layout">
+          <div className="country-main">
+            {guide && (
+              <Section id="guide" title={text.practicalGuide} note={text.practicalGuideNote}>
+                <div className="country-guide-grid">
+                  <GuideCard title={text.costOfLiving}>
+                    <FactRow label={text.monthlySingle}>{guide.costOfLiving.monthlySingle}</FactRow>
+                    <FactRow label={text.monthlyFamily}>{guide.costOfLiving.monthlyFamily}</FactRow>
+                    <FactRow label={text.rentCenter}>{guide.costOfLiving.rentCenter}</FactRow>
+                    <FactRow label={text.rentOutside}>{guide.costOfLiving.rentOutside}</FactRow>
+                  </GuideCard>
+                  <GuideCard title={text.visas}>
+                    <FactRow label={text.visaTypes}>{list(guide.immigrationEase.visaTypes)}</FactRow>
+                    <FactRow label={text.visaDifficulty}>{value(guide.immigrationEase.level)}</FactRow>
+                    <FactRow label={text.processingTime}>{guide.immigrationEase.averageTime}</FactRow>
+                    <FactRow label={text.firstSteps}>{list(guide.immigrationEase.basicRequirements)}</FactRow>
+                  </GuideCard>
+                  <GuideCard title={text.work}>
+                    <FactRow label={text.jobMarket}>{value(guide.jobMarket.ease)}</FactRow>
+                    <FactRow label={text.inDemand}>{list(guide.jobMarket.topAreas)}</FactRow>
+                    <FactRow label={text.salaryRange}>{guide.jobMarket.averageSalary}</FactRow>
+                    <FactRow label={text.workLanguage}>{guide.jobMarket.requiredLanguage}</FactRow>
+                  </GuideCard>
+                  <GuideCard title={text.housing}>
+                    <FactRow label={text.housingAccess}>{value(guide.housing.ease)}</FactRow>
+                    <FactRow label={text.typicalRent}>{guide.housing.averagePrice}</FactRow>
+                    <FactRow label={text.housingHurdles}>{list(guide.housing.mainDifficulties)}</FactRow>
+                  </GuideCard>
+                  <GuideCard title={text.health}>
+                    <FactRow label={text.healthQuality}>{value(guide.healthSystem.quality)}</FactRow>
+                    <FactRow label={text.foreignerAccess}>{guide.healthSystem.foreignerAccess}</FactRow>
+                    <FactRow label={text.insurance}>{guide.healthSystem.needsInsurance ? text.insuranceNeeded : text.insuranceAdvised}</FactRow>
+                  </GuideCard>
+                  <GuideCard title={text.life}>
+                    <FactRow label={text.lifestyle}>{value(guide.qualityOfLife.lifestyle)}</FactRow>
+                    <FactRow label={text.climate}>{value(guide.qualityOfLife.climate)} · {value(guide.weather)}</FactRow>
+                    <FactRow label={text.integration}>{guide.qualityOfLife.integration}</FactRow>
+                    <FactRow label={text.challenges}>{list(guide.realChallenges)}</FactRow>
+                  </GuideCard>
+                </div>
+              </Section>
+            )}
+
+            <Section id="recommendations" title={text.recommendations} note={text.recommendationsNote}>
+              <ol className="ui-card">
+                {recommendations.map((item, step) => (
+                  <li key={item.id} className="ui-list-row country-step">
+                    <span className="country-step-number" aria-hidden="true">{step + 1}</span>
+                    <span className="ui-list-main">
+                      <span className="ui-list-title font-semibold">{item.title}</span>
+                      <span className="ui-list-desc leading-relaxed">{item.body}</span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </Section>
+          </div>
+
+          <aside className="country-aside">
+            <Section id="essentials" title={text.essentials}>
+              <div className="ui-card">
+                <FactRow label={text.capital}>{capital ?? text.noCapital}</FactRow>
+                {languages && <FactRow label={text.officialLanguages}>{languages}</FactRow>}
+                {currencies && <FactRow label={text.currency}>{currencies}</FactRow>}
+                {facts.callingCode && <FactRow label={text.callingCode}>{facts.callingCode}</FactRow>}
+                {facts.tld && <FactRow label={text.internetDomain}>{facts.tld}</FactRow>}
+                {facts.area && <FactRow label={text.area}>{numberFormat.format(facts.area)} km²</FactRow>}
+                {region && <FactRow label={text.region}>{[region, continentLabel].filter(Boolean).join(' · ')}</FactRow>}
+                <FactRow label={text.landBorders}>
+                  {facts.borders.length === 0 ? text.noLandBorders : facts.borders.map((neighbour, position) => (
+                    <React.Fragment key={neighbour}>
+                      {position > 0 && ', '}
+                      <Link to={`/countries/${neighbour.toLowerCase()}`} className="font-semibold text-[#1d9bf0] hover:text-[#1a8cd8]">
+                        {countryByCode(neighbour)?.names[language] ?? neighbour}
+                      </Link>
+                    </React.Fragment>
+                  ))}
+                  {facts.landlocked && <span className="text-muted-foreground"> · {text.landlocked}</span>}
+                </FactRow>
+                <FactRow label={text.unMember}>{facts.unMember ? text.yes : text.no}</FactRow>
+              </div>
+            </Section>
+
+            <Section id="agreements" title={text.agreements}>
+              <div className="ui-card">
+                {blocs.length === 0 ? (
+                  <div className="ui-list-row"><span className="ui-list-desc">{text.noAgreements}</span></div>
+                ) : blocs.map((bloc) => (
+                  <div key={bloc} className="ui-list-row">
+                    <span className="ui-list-main">
+                      <span className="ui-list-title font-semibold">{text.blocs[bloc].name}</span>
+                      <span className="ui-list-desc">{text.blocs[bloc].body}</span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </Section>
+
+            <Section id="sources" title={text.officialSources} note={fill(text.officialSourcesNote, { country: name })}>
+              {portals.length > 0 && (
+                <div className="ui-card">
+                  {portals.map((portal) => (
+                    <a key={portal.url} href={safeExternalHref(portal.url)} target="_blank" rel="noopener noreferrer" className="ui-list-row">
+                      <ExternalLink className="ui-list-icon ui-list-icon--accent" aria-hidden="true" />
+                      <span className="ui-list-main">
+                        <span className="ui-list-title">{portal.label}</span>
+                        <span className="ui-list-desc">{portal.url.replace(/^https:\/\//, '').replace(/\/$/, '')}</span>
+                      </span>
+                    </a>
+                  ))}
+                </div>
+              )}
+            </Section>
+
+            <Section id="himmih" title={text.onHimmih}>
+              <div className="ui-card">
+                {[
+                  { to: '/community', icon: Users, label: text.communities, desc: fill(text.communitiesDesc, { country: name }) },
+                  { to: '/specialists', icon: BadgeCheck, label: text.specialists, desc: text.specialistsDesc },
+                  { to: `/jobs?location=${encodeURIComponent(storedName)}`, icon: Briefcase, label: text.jobs, desc: text.jobsDesc },
+                  { to: `/accommodations?q=${encodeURIComponent(storedName)}`, icon: Home, label: text.accommodation, desc: text.accommodationDesc },
+                  { to: '/my-journey', icon: Route, label: text.myJourney, desc: text.myJourneyDesc },
+                ].map(({ to, icon: Icon, label, desc }) => (
+                  <Link key={label} to={to} className="ui-list-row">
+                    <Icon className="ui-list-icon" aria-hidden="true" />
+                    <span className="ui-list-main">
+                      <span className="ui-list-title">{label}</span>
+                      <span className="ui-list-desc">{desc}</span>
+                    </span>
+                    <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+                  </Link>
+                ))}
+              </div>
+            </Section>
+          </aside>
+        </div>
+
+        <p className="country-sources">{text.sources}</p>
+      </div>
+    </div>
+  );
+}

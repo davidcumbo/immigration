@@ -14,6 +14,8 @@ vi.mock('../components/ui/PageFilters', () => ({
 }));
 
 import { CountriesPage } from './CountriesPage';
+import { CountryDetailPage } from './CountryDetailPage';
+import { readSource } from '../test/readSource';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -27,7 +29,7 @@ function render(path: string) {
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/countries" element={<CountriesPage />} />
-        <Route path="/countries/:id" element={<CountriesPage />} />
+        <Route path="/countries/:id" element={<CountryDetailPage />} />
       </Routes>
     </MemoryRouter>,
   ));
@@ -74,12 +76,31 @@ describe('Destinos: a country\'s page', () => {
     expect(host.querySelector('a[href="/jobs?location=Portugal"]')).not.toBeNull();
   });
 
+  it('is a page of its own, organized: the country\'s header, an index of its sections, then the sections', () => {
+    render('/countries/pt');
+    expect(host.querySelector('.country-hero .country-hero-name')?.textContent).toBe('Portugal');
+    expect(Array.from(host.querySelectorAll('.country-quick dt')).map((term) => term.textContent)).toEqual(['Capital', 'Línguas oficiais', 'Moeda', 'Indicativo telefónico']);
+    const index = Array.from(host.querySelectorAll('nav.country-index a'));
+    expect(index.map((link) => link.textContent)).toEqual(['Essenciais', 'Acordos', 'Guia prático', 'Recomendações', 'Fontes oficiais', 'Na HIMMIH']);
+    for (const link of index) expect(host.querySelector(link.getAttribute('href')!), link.getAttribute('href')!).not.toBeNull();
+    expect(host.querySelector('.country-main #country-recommendations')).not.toBeNull();
+    expect(host.querySelector('.country-aside #country-essentials')).not.toBeNull();
+  });
+
+  it('the list and the country page are two routes, two pages', () => {
+    const app = readSource('src/App.tsx');
+    expect(app).toContain('<Route path="/countries" element={<CountriesPage />} />');
+    expect(app).toContain('<Route path="/countries/:id" element={<CountryDetailPage />} />');
+    expect(readSource('src/pages/CountriesPage.tsx')).not.toContain('countryGuides');
+  });
+
   it('a country without a written guide still gets facts and recommendations', () => {
     render('/countries/AO');
     const text = host.textContent ?? '';
     expect(text).toContain('Luanda');
     expect(text).toContain('SADC');
     expect(text).not.toContain('Guia prático');
+    expect(Array.from(host.querySelectorAll('nav.country-index a')).map((link) => link.textContent)).not.toContain('Guia prático');
     expect(host.querySelectorAll('ol.ui-card > li').length).toBeGreaterThanOrEqual(8);
   });
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GEO_COUNTRIES } from './geo/countries.generated';
 import { COUNTRY_FACTS } from './geo/countryFacts.generated';
 import { COUNTRY_GUIDES } from '../data/countryGuides';
+import { COUNTRY_GUIDE_CODES } from '../data/countryGuideCodes';
 import {
   BLOCS, capitalName, countryBlocs, countryFacts, countryGuideText, countryRecommendations, currencyNames,
   languageNames, officialPortals, subregionName,
@@ -35,6 +36,10 @@ describe('Destinos holds the platform\'s ISO countries, and only them', () => {
     expect(subregionName(pt, 'pt')).toBe('Europa do Sul');
     expect(capitalName(countryFacts('BR')!, 'pt')).toBe('Brasília');
     expect(countryFacts('JP')!.callingCode).toBe('+81');
+  });
+
+  it('the list\'s "Guia" badge marks exactly the countries that have a guide', () => {
+    expect([...COUNTRY_GUIDE_CODES].sort()).toEqual(Object.keys(COUNTRY_GUIDES).sort());
   });
 
   it('the guide no longer carries invented scores', () => {

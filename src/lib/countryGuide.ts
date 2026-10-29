@@ -1,6 +1,6 @@
 import { COUNTRY_FACTS } from './geo/countryFacts.generated';
 import type { CountryFacts } from './geo/countryFactsTypes';
-import type { GeoLanguage } from './geo/types';
+import type { GeoContinent, GeoLanguage } from './geo/types';
 
 /**
  * The Destinos page's knowledge of a country (the owner, 2026-10-29: "devem ser países reais do
@@ -19,6 +19,12 @@ import type { GeoLanguage } from './geo/types';
  */
 
 export type { CountryFacts };
+
+/** The translation keys of the platform's five continents. */
+export const CONTINENT_LABEL: Readonly<Record<GeoContinent, string>> = {
+  africa: 'geoContinentAfrica', america: 'geoContinentAmerica', asia: 'geoContinentAsia',
+  europe: 'geoContinentEurope', oceania: 'geoContinentOceania',
+};
 
 export function countryFacts(code: string | null | undefined): CountryFacts | null {
   return code ? COUNTRY_FACTS[code.toUpperCase()] ?? null : null;
@@ -191,6 +197,7 @@ export function subregionName(facts: CountryFacts, language: GeoLanguage): strin
 // ── The page's words ───────────────────────────────────────────────────────────────────────────
 
 export interface CountryGuideText {
+  sectionsNav: string; navEssentials: string; navAgreements: string; navGuide: string; navRecommendations: string; navSources: string; navHimmih: string;
   countriesCount: string; continentsCount: string; guideBadge: string; notFound: string; backToList: string;
   essentials: string; capital: string; noCapital: string; officialLanguages: string; currency: string; callingCode: string;
   internetDomain: string; area: string; region: string; landBorders: string; noLandBorders: string; landlocked: string;
@@ -264,6 +271,7 @@ const BLOC_TEXT: Record<GeoLanguage, CountryGuideText['blocs']> = {
 
 const TEXT: Record<GeoLanguage, Omit<CountryGuideText, 'blocs'>> = {
   pt: {
+    sectionsNav: 'Secções da página', navEssentials: 'Essenciais', navAgreements: 'Acordos', navGuide: 'Guia prático', navRecommendations: 'Recomendações', navSources: 'Fontes oficiais', navHimmih: 'Na HIMMIH',
     countriesCount: '{n} países', continentsCount: '{n} continentes', guideBadge: 'Guia', notFound: 'Este país não existe na lista ISO da plataforma.', backToList: 'Ver todos os países',
     essentials: 'Dados essenciais', capital: 'Capital', noCapital: 'Sem capital (cidade-estado ou região)', officialLanguages: 'Línguas oficiais', currency: 'Moeda', callingCode: 'Indicativo telefónico',
     internetDomain: 'Domínio de internet', area: 'Área', region: 'Região', landBorders: 'Fronteiras terrestres', noLandBorders: 'Sem fronteiras terrestres', landlocked: 'Sem acesso ao mar',
@@ -283,6 +291,7 @@ const TEXT: Record<GeoLanguage, Omit<CountryGuideText, 'blocs'>> = {
     sources: 'Dados do país: mledoze/countries (ODbL), Unicode CLDR e GeoNames. Acordos revistos em outubro de 2026.',
   },
   en: {
+    sectionsNav: 'Page sections', navEssentials: 'Key facts', navAgreements: 'Agreements', navGuide: 'Practical guide', navRecommendations: 'Recommendations', navSources: 'Official sources', navHimmih: 'On HIMMIH',
     countriesCount: '{n} countries', continentsCount: '{n} continents', guideBadge: 'Guide', notFound: 'This country is not in the platform\'s ISO list.', backToList: 'See all countries',
     essentials: 'Key facts', capital: 'Capital', noCapital: 'No capital (city-state or territory)', officialLanguages: 'Official languages', currency: 'Currency', callingCode: 'Calling code',
     internetDomain: 'Internet domain', area: 'Area', region: 'Region', landBorders: 'Land borders', noLandBorders: 'No land borders', landlocked: 'Landlocked',
@@ -302,6 +311,7 @@ const TEXT: Record<GeoLanguage, Omit<CountryGuideText, 'blocs'>> = {
     sources: 'Country data: mledoze/countries (ODbL), Unicode CLDR and GeoNames. Agreements reviewed in October 2026.',
   },
   es: {
+    sectionsNav: 'Secciones de la página', navEssentials: 'Esenciales', navAgreements: 'Acuerdos', navGuide: 'Guía práctica', navRecommendations: 'Recomendaciones', navSources: 'Fuentes oficiales', navHimmih: 'En HIMMIH',
     countriesCount: '{n} países', continentsCount: '{n} continentes', guideBadge: 'Guía', notFound: 'Este país no está en la lista ISO de la plataforma.', backToList: 'Ver todos los países',
     essentials: 'Datos esenciales', capital: 'Capital', noCapital: 'Sin capital (ciudad-estado o territorio)', officialLanguages: 'Lenguas oficiales', currency: 'Moneda', callingCode: 'Prefijo telefónico',
     internetDomain: 'Dominio de internet', area: 'Superficie', region: 'Región', landBorders: 'Fronteras terrestres', noLandBorders: 'Sin fronteras terrestres', landlocked: 'Sin salida al mar',
@@ -321,6 +331,7 @@ const TEXT: Record<GeoLanguage, Omit<CountryGuideText, 'blocs'>> = {
     sources: 'Datos del país: mledoze/countries (ODbL), Unicode CLDR y GeoNames. Acuerdos revisados en octubre de 2026.',
   },
   fr: {
+    sectionsNav: 'Sections de la page', navEssentials: 'L\'essentiel', navAgreements: 'Accords', navGuide: 'Guide pratique', navRecommendations: 'Recommandations', navSources: 'Sources officielles', navHimmih: 'Sur HIMMIH',
     countriesCount: '{n} pays', continentsCount: '{n} continents', guideBadge: 'Guide', notFound: 'Ce pays ne figure pas dans la liste ISO de la plateforme.', backToList: 'Voir tous les pays',
     essentials: 'L\'essentiel', capital: 'Capitale', noCapital: 'Pas de capitale (cité-État ou territoire)', officialLanguages: 'Langues officielles', currency: 'Monnaie', callingCode: 'Indicatif téléphonique',
     internetDomain: 'Domaine internet', area: 'Superficie', region: 'Région', landBorders: 'Frontières terrestres', noLandBorders: 'Aucune frontière terrestre', landlocked: 'Sans accès à la mer',
