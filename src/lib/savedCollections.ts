@@ -41,6 +41,8 @@ export interface SavedCollection {
 
 /** The route the market's cart button opens; SavedCollectionPage resolves it to the cart. */
 export const CART_COLLECTION_ROUTE = '/saved/cart';
+/** The buyer's orders in HIMMIH BUY, opened from inside the cart (the owner, 2026-10-29). */
+export const MARKET_PURCHASES_ROUTE = '/market?view=purchases';
 
 export function findCartCollection<T extends Pick<SavedCollection, 'kind'>>(collections: readonly T[] | undefined): T | null {
   return collections?.find((c) => c.kind === 'cart') ?? null;

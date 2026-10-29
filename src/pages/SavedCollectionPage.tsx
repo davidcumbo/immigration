@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Bookmark, Loader2, MoreHorizontal, ShoppingCart, X } from 'lucide-react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, Bookmark, ChevronRight, Loader2, MoreHorizontal, Package, ShoppingCart, X } from 'lucide-react';
 import { UiEmptyState, UiSectionLabel } from '../components/ui/Surface';
 import { SavedGridSkeleton, SavedItemsGrid } from '../components/saved/SavedItemsGrid';
 import {
@@ -16,7 +16,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { useAuth } from '../lib/AuthContext';
 import { openMessages } from '../lib/desktopMessages';
-import { canCreateCollection, findCartCollection } from '../lib/savedCollections';
+import { MARKET_PURCHASES_ROUTE, canCreateCollection, findCartCollection } from '../lib/savedCollections';
 import {
   SAVED_FILTERS,
   isSavedFilter,
@@ -336,6 +336,18 @@ export function SavedCollectionPage() {
           </button>
         )}
       </header>
+
+      {/* The buyer's orders live inside the cart (the owner, 2026-10-29), not as a tab of the market:
+          one row at the top of the cart, empty or not, that opens them. */}
+      {(isCart || isCartCollection) && !selecting && (
+        <Link to={MARKET_PURCHASES_ROUTE} className="ui-card ui-row cart-purchases-link mb-[14px] transition-colors hover:bg-foreground/5">
+          <span className="flex min-w-0 items-center gap-3">
+            <Package size={18} aria-hidden="true" className="shrink-0 text-muted-foreground" />
+            <span className="ui-row-title truncate">{t('myPurchases')}</span>
+          </span>
+          <ChevronRight size={16} aria-hidden="true" className="text-muted-foreground" />
+        </Link>
+      )}
 
       {missing && isCart ? (
         <UiEmptyState

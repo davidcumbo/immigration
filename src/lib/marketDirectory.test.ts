@@ -153,13 +153,22 @@ describe('the market page', () => {
     expect(readSource('src/App.tsx')).toContain('<Route path="/market/category/:categoryId" element={<MarketPage />} />');
     // The search answers for every category: an empty page of results with more behind it is no verdict.
     expect(PAGE).toContain('!(directory.searching && directory.hasMore)');
-    // A purchase confirmed over a category (the dialog survives Back) still shows the buyer the order.
-    expect(PAGE).toContain("if (itemId || categoryId) navigate('/market');");
+    // A purchase confirmed anywhere in the market shows the buyer the order: the orders view.
+    expect(PAGE).toContain('navigate(MARKET_PURCHASES_ROUTE);');
   });
   it('the shop sits beside Back on every market screen, the cart alone on the right (owner, 2026-10-09)', () => {
     expect(PAGE).toContain('const leftControl = <SellControl />;');
     expect(PAGE).toContain('const bar = <CartControl count={saving.savedCount} />;');
     expect(PAGE.match(/left=\{leftControl\} right=\{bar\}/g)).toHaveLength(4);
+  });
+  it('the buyer\'s orders live in the cart, not as a tab of the market (owner, 2026-10-29)', () => {
+    expect(PAGE).not.toContain('UiTabStrip');
+    expect(PAGE).toContain("const purchasesOpen = marketSearch.get('view') === 'purchases';");
+    expect(PAGE).toContain('backTo={CART_COLLECTION_ROUTE} title={t(\'myPurchases\')}');
+    expect(readSource('src/lib/savedCollections.ts')).toContain("export const MARKET_PURCHASES_ROUTE = '/market?view=purchases';");
+    const cart = readSource('src/pages/SavedCollectionPage.tsx');
+    expect(cart).toContain('{(isCart || isCartCollection) && !selecting && (');
+    expect(cart).toContain('<Link to={MARKET_PURCHASES_ROUTE}');
   });
   it('a category page asks for its own rows, never shows another category\'s, and an unknown id leads back', () => {
     expect(PAGE).toContain('queryKey: [...queryKeys.market.list(), categoryFilters.subcategory,');

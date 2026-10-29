@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { CART_COLLECTION_ROUTE, MARKET_PURCHASES_ROUTE } from '../lib/savedCollections';
 import { AnimatePresence, motion } from 'motion/react';
 import { Building2, ChevronRight, CircleAlert, Download, Loader2, Package, ShoppingBag, ShoppingCart, Store, X } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -9,7 +10,7 @@ import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
 import { PageHeader } from '../components/ui/PageHeader';
-import { UiEmptyState, UiField, UiSectionLabel, UiTabStrip } from '../components/ui/Surface';
+import { UiEmptyState, UiField, UiSectionLabel } from '../components/ui/Surface';
 import { Skeleton } from '../components/ui/Skeleton';
 import { FilterDialog, filterSelectClassName } from '../components/ui/PageFilters';
 import { DirectoryFooter } from '../components/ui/DirectoryFooter';
@@ -18,7 +19,6 @@ import { queryKeys } from '../lib/queryKeys';
 import { publicContentQueryOptions, sensitiveQueryOptions } from '../lib/queryOptions';
 import { useDirectoryList } from '../hooks/useDirectoryList';
 import { useGoBack } from '../hooks/useGoBack';
-import { useRouteUiState } from '../hooks/useRouteUiState';
 import { businessOrigin, navigateToTrustedBusinessOrigin } from '../lib/businessHandoff';
 import { fetchMarketItem, fetchMarketItemsByIds, fetchMarketPage, fetchMarketWallet, fetchMyPurchases, type MarketItem } from '../lib/marketDirectory';
 import {
@@ -44,9 +44,6 @@ import '../components/market/market.css';
  * (that category's products and its search) and `/market/:id` (one product). React Router keeps this
  * one component mounted between them, so the search survives a visit to a product and back.
  */
-type MarketTab = 'browse' | 'purchases';
-const MARKET_TABS: readonly MarketTab[] = ['browse', 'purchases'];
-const isMarketTab = (value: unknown): value is MarketTab => typeof value === 'string' && (MARKET_TABS as readonly string[]).includes(value);
 
 const fallbackImage = MARKET_FALLBACK_IMAGE;
 
@@ -88,7 +85,10 @@ export function MarketPage() {
   const resultsHeading = useRef<HTMLHeadingElement>(null);
   const myId = session?.user?.id ?? null;
 
-  const [activeTab, setActiveTab] = useRouteUiState<MarketTab>(myId, '/market', 'tab', 'browse', isMarketTab);
+  // The buyer's orders are a view of /market opened from the cart (`?view=purchases`, the owner,
+  // 2026-10-29): the market's front page is the categories alone, with no tabs.
+  const [marketSearch] = useSearchParams();
+  const purchasesOpen = marketSearch.get('view') === 'purchases';
   const [searchQuery, setSearchQuery] = useState('');
   const [filters, setFilters] = useState<MarketBrowseFilters>(DEFAULT_MARKET_FILTERS);
   const setFilter = <K extends keyof MarketBrowseFilters>(key: K, value: MarketBrowseFilters[K]) =>
@@ -121,7 +121,7 @@ export function MarketPage() {
     ...sensitiveQueryOptions(),
     queryKey: [...queryKeys.market.list(), 'purchases', myId],
     queryFn: () => fetchMyPurchases(fallbackImage),
-    enabled: Boolean(myId) && activeTab === 'purchases' && !itemId && !categoryId,
+    enabled: Boolean(myId) && purchasesOpen && !itemId && !categoryId,
   });
   // One listing's page, read by its id — whatever page of the market was loaded.
   const listing = useQuery({
@@ -202,8 +202,7 @@ export function MarketPage() {
       addToast(`${t('purchaseCompletePrefix')} ${checkoutItem.name}`, 'success');
       void refreshMarket();
       setCheckoutItem(null);
-      if (itemId || categoryId) navigate('/market');
-      setActiveTab('purchases');
+      navigate(MARKET_PURCHASES_ROUTE);
     } catch (error) {
       console.error('Exceção ao efetuar checkout:', error);
       addToast(t('toastErrConnection'), 'error');
@@ -612,26 +611,23 @@ export function MarketPage() {
     );
   }
 
-  // ── the market's front page: the categories, and the buyer's orders ─────────────────────
+  // ── the market's front page: the categories ─────────────────────────────────────────────────
+  if (!purchasesOpen) {
+    return (
+      <div className="ui-shell ui-shell--wide">
+        <PageHeader className="market-bar" backTo="/" title={t('migrantMarketTitle')} left={leftControl} right={bar} />
+        <MarketCategoryGrid label={t('marketCategories')} />
+        {checkoutModal}
+      </div>
+    );
+  }
+
+  // ── the buyer's orders, opened from the cart ───────────────────────────────────────────────
   return (
     <div className="ui-shell ui-shell--wide">
-      <PageHeader className="market-bar" backTo="/" title={t('migrantMarketTitle')} left={leftControl} right={bar} />
+      <PageHeader className="market-bar" backTo={CART_COLLECTION_ROUTE} title={t('myPurchases')} right={bar} />
 
-      <UiTabStrip<MarketTab>
-        className="mb-[14px]"
-        label={t('migrantMarketTitle')}
-        value={activeTab}
-        onChange={setActiveTab}
-        tabs={[
-          { id: 'browse', label: t('exploreMarket'), icon: Store },
-          { id: 'purchases', label: t('myPurchases'), icon: Package },
-        ]}
-      />
-
-      {activeTab === 'browse' && <MarketCategoryGrid label={t('marketCategories')} />}
-
-      {activeTab === 'purchases' && (
-        !myId ? (
+      {!myId ? (
           <UiEmptyState icon={<Package size={26} />} title={t('toastLoginToBuy')} />
         ) : (
           <>
@@ -652,7 +648,7 @@ export function MarketPage() {
                 title={t('noPurchasesMade')}
                 desc={t('noPurchasesDesc')}
                 action={
-                  <button type="button" onClick={() => setActiveTab('browse')} className="ui-pill ui-pill--primary ui-pill--keep-label">
+                  <button type="button" onClick={() => navigate('/market')} className="ui-pill ui-pill--primary ui-pill--keep-label">
                     {t('goToMarket')}
                   </button>
                 }
@@ -692,8 +688,7 @@ export function MarketPage() {
               </section>
             )}
           </>
-        )
-      )}
+        )}
 
       {checkoutModal}
     </div>
