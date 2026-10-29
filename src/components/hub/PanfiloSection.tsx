@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Inbox } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
-import { fillCopy, viewerTimeZone } from '../../lib/bookingTime';
+import { addLocalDays, fillCopy } from '../../lib/bookingTime';
 import {
   fetchPanfiloMode, panfiloModeErrorKey, savePanfiloMode, type PanfiloMode, type PanfiloModePatch, type PanfiloReadiness,
 } from '../../lib/panfiloMode';
+import type { HubSection } from '../../lib/professionalHub';
 import { queryKeys } from '../../lib/queryKeys';
 import { sensitiveQueryOptions } from '../../lib/queryOptions';
 import { Switch } from '../ui/Switch';
@@ -15,7 +15,6 @@ import { UiCard, UiEmptyState, UiField, UiRow } from '../ui/Surface';
 import { formatDate } from '../relocation/format';
 import { HubButton, HubCard, RowSkeletons, SectionHeading } from './HubPrimitives';
 import { FormError } from './FormError';
-import { localDateIn } from './availability/availabilityDraft';
 
 /**
  * Hub › Panfilo.ai: the specialist's Modo PANFILO.ai — on by default, theirs to switch off, limit or
@@ -24,10 +23,11 @@ import { localDateIn } from './availability/availabilityDraft';
  * specialists (the owner, 2026-10-29): an unverified page is told so and sent to ask for the seal;
  * until the platform opens requests, the inbox says so.
  *
- * What it shows is the server's: why requests can or cannot reach the page (readiness), and every
- * value after a save is the server's answer — never an optimistic flip. The switches save at once;
- * the weekly capacity and the pause are a draft with a Save button, reported through
- * `onDirtyChange` so the Hub asks before leaving them unsaved.
+ * What it shows is the server's: why requests can or cannot reach the page (readiness), the day the
+ * pause window starts on (the page's own, not the device's), and every value after a save is the
+ * server's answer — never an optimistic flip. The switches save at once; the weekly capacity and the
+ * pause are a draft with a Save button, reported through `onDirtyChange` so the Hub asks before
+ * leaving them unsaved — which is why the readiness actions move through the Hub (`onNavigate`) too.
  */
 
 const READINESS_KEYS: Readonly<Record<PanfiloReadiness, string>> = {
@@ -39,9 +39,11 @@ const READINESS_KEYS: Readonly<Record<PanfiloReadiness, string>> = {
   unavailable: 'panfiloUnavailableBody',
 };
 
-const DAY_MS = 86_400_000;
-
-export default function PanfiloSection({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
+export default function PanfiloSection({ onDirtyChange, onNavigate }: {
+  onDirtyChange: (dirty: boolean) => void;
+  /** Moves to another Hub section through the Hub, so an unsaved draft is asked about first. */
+  onNavigate: (section: HubSection) => void;
+}) {
   const { t, language } = useLanguage();
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -61,19 +63,23 @@ export default function PanfiloSection({ onDirtyChange }: { onDirtyChange: (dirt
   const save = useMutation({
     mutationFn: (patch: PanfiloModePatch) => savePanfiloMode(patch),
     onMutate: () => setRefusal(null),
-    onSuccess: (state) => {
+    onSuccess: (state, patch) => {
       queryClient.setQueryData(queryKeys.bookings.panfiloMode(viewerId), state);
-      setCapacityDraft(null);
-      setPauseDraft(null);
+      // Only the drafts this save carried are settled; a switch save leaves an unsaved edit alone.
+      if (patch.weeklyCapacity !== undefined) setCapacityDraft(null);
+      if (patch.pausedThrough !== undefined) setPauseDraft(null);
     },
     onError: (error) => setRefusal(panfiloModeErrorKey(error)),
   });
 
   const capacityText = capacityDraft ?? (data ? String(data.weeklyCapacity) : '');
   const pauseText = pauseDraft ?? data?.pausedThrough ?? '';
-  const dirty = data !== undefined
-    && ((capacityDraft !== null && capacityDraft !== String(data.weeklyCapacity))
-      || (pauseDraft !== null && pauseDraft !== (data.pausedThrough ?? '')));
+  // Parsed once, so "unsaved" and "what to send" agree: "05" over 5 changes nothing, and a draft
+  // that does not parse (NaN) is still unsaved.
+  const capacity = /^\d{1,2}$/.test(capacityText) ? Number(capacityText) : NaN;
+  const capacityChanged = capacityDraft !== null && capacity !== data?.weeklyCapacity;
+  const pauseChanged = pauseDraft !== null && pauseDraft !== (data?.pausedThrough ?? '');
+  const dirty = data !== undefined && (capacityChanged || pauseChanged);
 
   useEffect(() => {
     onDirtyChange(dirty);
@@ -87,18 +93,18 @@ export default function PanfiloSection({ onDirtyChange }: { onDirtyChange: (dirt
     return <RowSkeletons count={3} />;
   }
 
-  const zone = viewerTimeZone();
-  const today = localDateIn(zone, new Date());
-  const lastPauseDay = localDateIn(zone, new Date(Date.now() + data.limits.pauseMaxDays * DAY_MS));
-  const capacity = /^\d{1,2}$/.test(capacityText) ? Number(capacityText) : NaN;
+  // The pause window is the server's: the page's own day and the limit counted in days on it,
+  // never the device's clock or zone.
+  const today = data.today;
+  const lastPauseDay = addLocalDays(today, data.limits.pauseMaxDays);
   const capacityValid = capacity >= data.limits.weeklyCapacityMin && capacity <= data.limits.weeklyCapacityMax;
   const pauseValid = pauseText === '' || (pauseText >= today && pauseText <= lastPauseDay);
   const busy = save.isPending;
 
   const saveDraft = () => {
     const patch: PanfiloModePatch = {};
-    if (capacityDraft !== null && capacity !== data.weeklyCapacity) patch.weeklyCapacity = capacity;
-    if (pauseDraft !== null && pauseDraft !== (data.pausedThrough ?? '')) patch.pausedThrough = pauseDraft === '' ? null : pauseDraft;
+    if (capacityChanged) patch.weeklyCapacity = capacity;
+    if (pauseChanged) patch.pausedThrough = pauseDraft === '' ? null : pauseDraft;
     save.mutate(patch);
   };
 
@@ -113,10 +119,10 @@ export default function PanfiloSection({ onDirtyChange }: { onDirtyChange: (dirt
       <HubCard className="flex flex-wrap items-center gap-3 p-3 sm:p-4">
         <p className="min-w-0 flex-1 text-sm font-semibold text-foreground" role="status">{readiness}</p>
         {data.readiness === 'unverified' && (
-          <Link to="/dashboard?section=mypage" className="ui-pill ui-pill--primary">{t('verifyRequest')}</Link>
+          <HubButton variant="primary" onClick={() => onNavigate('mypage')}>{t('verifyRequest')}</HubButton>
         )}
         {data.readiness === 'no_schedule' && (
-          <Link to="/dashboard?section=availability" className="ui-pill ui-pill--primary">{t('agendaSetupAction')}</Link>
+          <HubButton variant="primary" onClick={() => onNavigate('availability')}>{t('agendaSetupAction')}</HubButton>
         )}
       </HubCard>
 
@@ -187,7 +193,10 @@ export default function PanfiloSection({ onDirtyChange }: { onDirtyChange: (dirt
 
       <FormError message={refusal ? t(refusal) : null} />
 
-      <UiEmptyState icon={<Inbox size={20} />} title={t('panfiloInboxEmptyTitle')} desc={t('panfiloInboxEmptyDesc')} />
+      {/* The other states already say, in the status line, that no request reaches the page. */}
+      {data.readiness === 'ready' && (
+        <UiEmptyState icon={<Inbox size={20} />} title={t('panfiloInboxEmptyTitle')} desc={t('panfiloInboxEmptyDesc')} />
+      )}
     </div>
   );
 }

@@ -188,9 +188,10 @@ reset role;
 select pg_temp.act('OW'); set local role authenticated;
 select pg_temp.check(public.panfilo_mode_state() = jsonb_build_object(
   'enabled', true, 'accepts_consultations', true, 'accepts_document_reviews', true, 'weekly_capacity', 5,
-  'paused_through', null, 'updated_at', null, 'readiness', 'ready', 'verified', true, 'requests_open', false,
+  'paused_through', null, 'today', (now() at time zone 'Europe/Lisbon')::date, 'updated_at', null,
+  'readiness', 'ready', 'verified', true, 'requests_open', false,
   'limits', jsonb_build_object('weekly_capacity_min', 1, 'weekly_capacity_max', 20, 'pause_max_days', 90)),
-  'a page never saved has the defaults: on, both formats, 5 a week, ready, closed');
+  'a page never saved has the defaults: on, both formats, 5 a week, ready, closed, its own day');
 reset role;
 select pg_temp.act('NP'); set local role authenticated;
 select pg_temp.check(pg_temp.refusal('select public.panfilo_mode_state()') = 'business_required', 'no page: 404 business_required');
@@ -306,7 +307,13 @@ reset role;
 -- ── READINESS ──────────────────────────────────────────────────────────────────────────────
 select pg_temp.act('O2'); set local role authenticated;
 select pg_temp.check(public.panfilo_mode_state() ->> 'readiness' = 'no_schedule', 'no schedule yet: no_schedule');
+select pg_temp.check(public.panfilo_mode_state() ->> 'today' = (now() at time zone 'UTC')::date::text, 'a page with no zone counts its days in UTC');
 reset role;
+-- The day is the page's own: two zones 25 hours apart never share a calendar day, whatever the hour.
+update public.business_profiles set timezone = 'Pacific/Kiritimati' where id = pg_temp.id('PR');
+update public.business_profiles set timezone = 'Pacific/Pago_Pago' where id = pg_temp.id('PX');
+select pg_temp.check(public.panfilo_mode_state_of(pg_temp.id('PR')) ->> 'today' <> public.panfilo_mode_state_of(pg_temp.id('PX')) ->> 'today',
+  'today is counted in the page''s own zone');
 select pg_temp.act('O3'); set local role authenticated;
 select pg_temp.check(public.panfilo_mode_state() ->> 'readiness' = 'unavailable', 'a pending page is unavailable');
 reset role;

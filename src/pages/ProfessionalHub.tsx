@@ -162,7 +162,7 @@ export function ProfessionalHub({ business }: { business: HubBusinessProfile }) 
             {section === 'schedule' && <ScheduleSection />}
             {section === 'availability' && <AvailabilitySection onDirtyChange={setSectionUnsaved} />}
             {section === 'services' && <ServicesSection />}
-            {section === 'panfilo' && <PanfiloSection onDirtyChange={setSectionUnsaved} />}
+            {section === 'panfilo' && <PanfiloSection onDirtyChange={setSectionUnsaved} onNavigate={goToSection} />}
             {section === 'messages' && <MessagesSection />}
             {section === 'content' && <ContentSection />}
             {section === 'finance' && <FinanceSection />}

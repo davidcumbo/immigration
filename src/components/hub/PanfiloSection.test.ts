@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PanfiloMode } from '../../lib/panfiloMode';
@@ -17,10 +17,6 @@ vi.mock('../../lib/LanguageContext', () => ({
   useLanguage: () => ({ t: (key: string) => (key === 'panfiloPausedBody' ? 'paused until {date}' : key), language: 'en' }),
 }));
 vi.mock('../../lib/AuthContext', () => ({ useAuth: () => ({ user: { id: 'viewer' } }) }));
-vi.mock('../../lib/bookingTime', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../lib/bookingTime')>()),
-  viewerTimeZone: () => 'Europe/Lisbon',
-}));
 vi.mock('../../lib/panfiloMode', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/panfiloMode')>()),
   fetchPanfiloMode: harness.fetchPanfiloMode,
@@ -38,6 +34,7 @@ function mode(overrides: Partial<PanfiloMode> = {}): PanfiloMode {
     acceptsDocumentReviews: true,
     weeklyCapacity: 5,
     pausedThrough: null,
+    today: '2026-10-29',
     updatedAt: null,
     readiness: 'ready',
     verified: true,
@@ -50,6 +47,15 @@ function mode(overrides: Partial<PanfiloMode> = {}): PanfiloMode {
 let root: ReturnType<typeof createRoot> | undefined;
 let host: HTMLDivElement | undefined;
 const onDirtyChange = vi.fn();
+const onNavigate = vi.fn();
+
+// Where the router stands: the section moves through the Hub, never on its own.
+const seen = { href: '' };
+function Probe() {
+  const location = useLocation();
+  seen.href = location.pathname + location.search;
+  return null;
+}
 
 async function settle() {
   await act(async () => {
@@ -64,7 +70,9 @@ async function renderSection() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   await act(async () => {
     root!.render(React.createElement(QueryClientProvider, { client },
-      React.createElement(MemoryRouter, null, React.createElement(PanfiloSection, { onDirtyChange }))));
+      React.createElement(MemoryRouter, null,
+        React.createElement(PanfiloSection, { onDirtyChange, onNavigate }),
+        React.createElement(Probe))));
   });
   await settle();
 }
@@ -75,6 +83,7 @@ const switchOf = (label: string) => {
   if (!node) throw new Error(`no switch ${label}`);
   return node;
 };
+const buttonLabels = () => Array.from(host!.querySelectorAll('button')).map((button) => button.textContent?.trim());
 const buttonWith = (label: string) => {
   const node = Array.from(host!.querySelectorAll('button')).find((button) => button.textContent?.trim() === label);
   if (!node) throw new Error(`no button ${label}`);
@@ -103,6 +112,8 @@ beforeEach(() => {
   harness.fetchPanfiloMode.mockReset();
   harness.savePanfiloMode.mockReset();
   onDirtyChange.mockReset();
+  onNavigate.mockReset();
+  seen.href = '';
 });
 
 afterEach(() => {
@@ -113,12 +124,13 @@ afterEach(() => {
 });
 
 describe('Hub › Panfilo.ai', () => {
-  it('says what the server says about the page, and that requests come soon', async () => {
+  it('says what the server says about the page, and where requests will appear', async () => {
     harness.fetchPanfiloMode.mockResolvedValue(mode());
     await renderSection();
     expect(host!.querySelector('[role="status"]')?.textContent).toBe('panfiloReadyBody');
     expect(text()).toContain('panfiloInboxEmptyTitle');
-    expect(host!.querySelectorAll('a[href^="/dashboard?section="]')).toHaveLength(0);
+    expect(buttonLabels()).not.toContain('verifyRequest');
+    expect(buttonLabels()).not.toContain('agendaSetupAction');
     expect(switchOf('panfiloModeTitle').getAttribute('aria-checked')).toBe('true');
   });
 
@@ -126,18 +138,36 @@ describe('Hub › Panfilo.ai', () => {
     harness.fetchPanfiloMode.mockResolvedValue(mode({ readiness: 'unverified', verified: false }));
     await renderSection();
     expect(host!.querySelector('[role="status"]')?.textContent).toBe('panfiloUnverifiedBody');
-    expect(host!.querySelector('a[href="/dashboard?section=mypage"]')?.textContent).toBe('verifyRequest');
-    expect(host!.querySelector('a[href="/dashboard?section=availability"]')).toBeNull();
+    expect(buttonLabels()).not.toContain('agendaSetupAction');
+    // No request reaches it, so no inbox is promised.
+    expect(text()).not.toContain('panfiloInboxEmptyTitle');
     // Its choices are still its own to make, for the day it is verified.
     expect(switchOf('panfiloModeTitle').disabled).toBe(false);
+    await click(buttonWith('verifyRequest'));
+    expect(onNavigate).toHaveBeenCalledWith('mypage');
   });
 
   it('sends a page with no schedule to the schedule', async () => {
     harness.fetchPanfiloMode.mockResolvedValue(mode({ readiness: 'no_schedule' }));
     await renderSection();
     expect(host!.querySelector('[role="status"]')?.textContent).toBe('panfiloNoScheduleBody');
-    expect(host!.querySelector('a[href="/dashboard?section=availability"]')?.textContent).toBe('agendaSetupAction');
-    expect(host!.querySelector('a[href="/dashboard?section=mypage"]')).toBeNull();
+    expect(buttonLabels()).not.toContain('verifyRequest');
+    expect(text()).not.toContain('panfiloInboxEmptyTitle');
+    await click(buttonWith('agendaSetupAction'));
+    expect(onNavigate).toHaveBeenCalledWith('availability');
+  });
+
+  it('leaves for My Page through the Hub, so an unsaved draft is asked about first', async () => {
+    harness.fetchPanfiloMode.mockResolvedValue(mode({ readiness: 'unverified', verified: false }));
+    await renderSection();
+    await setValue(fieldOf('panfiloCapacityLabel'), '7');
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    await click(buttonWith('verifyRequest'));
+    expect(onNavigate).toHaveBeenCalledWith('mypage');
+    expect(seen.href).toBe('/'); // the section itself moved nothing
+    expect(harness.savePanfiloMode).not.toHaveBeenCalled();
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true); // not reset: the Hub decides
+    expect(fieldOf('panfiloCapacityLabel').value).toBe('7');
   });
 
   it('switches off at once with only that setting, and shows what the server answered', async () => {
@@ -148,6 +178,7 @@ describe('Hub › Panfilo.ai', () => {
     expect(harness.savePanfiloMode).toHaveBeenCalledWith({ enabled: false });
     expect(switchOf('panfiloModeTitle').getAttribute('aria-checked')).toBe('false');
     expect(host!.querySelector('[role="status"]')?.textContent).toBe('panfiloOffBody');
+    expect(text()).not.toContain('panfiloInboxEmptyTitle');
   });
 
   it('writes a refusal in red, as an alert, and keeps what the server holds', async () => {
@@ -177,6 +208,44 @@ describe('Hub › Panfilo.ai', () => {
     expect(onDirtyChange).toHaveBeenLastCalledWith(false);
   });
 
+  it('does not offer to save a leading zero that changes nothing', async () => {
+    harness.fetchPanfiloMode.mockResolvedValue(mode());
+    await renderSection();
+    await setValue(fieldOf('panfiloCapacityLabel'), '05');
+    expect(text()).not.toContain('panfiloCapacityInvalid');
+    expect(buttonWith('save').disabled).toBe(true);
+    expect(onDirtyChange).not.toHaveBeenCalledWith(true);
+    expect(harness.savePanfiloMode).not.toHaveBeenCalled();
+  });
+
+  it('keeps an unsaved capacity and pause edit when a switch is flipped', async () => {
+    harness.fetchPanfiloMode.mockResolvedValue(mode());
+    harness.savePanfiloMode.mockResolvedValue(mode({ acceptsDocumentReviews: false }));
+    await renderSection();
+    await setValue(fieldOf('panfiloCapacityLabel'), '7');
+    await setValue(fieldOf('panfiloPauseLabel'), '2026-11-20');
+    await click(switchOf('panfiloAcceptsDocumentReviews'));
+    expect(harness.savePanfiloMode).toHaveBeenCalledWith({ acceptsDocumentReviews: false });
+    expect(switchOf('panfiloAcceptsDocumentReviews').getAttribute('aria-checked')).toBe('false');
+    expect(fieldOf('panfiloCapacityLabel').value).toBe('7');
+    expect(fieldOf('panfiloPauseLabel').value).toBe('2026-11-20');
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    expect(buttonWith('save').disabled).toBe(false);
+  });
+
+  it('settles only the draft a save carried: resuming clears the pause draft, not the capacity one', async () => {
+    harness.fetchPanfiloMode.mockResolvedValue(mode({ readiness: 'paused', pausedThrough: '2026-11-20' }));
+    harness.savePanfiloMode.mockResolvedValue(mode());
+    await renderSection();
+    await setValue(fieldOf('panfiloCapacityLabel'), '7');
+    await setValue(fieldOf('panfiloPauseLabel'), '2026-12-01');
+    await click(buttonWith('panfiloPauseClear'));
+    expect(harness.savePanfiloMode).toHaveBeenCalledWith({ pausedThrough: null });
+    expect(fieldOf('panfiloPauseLabel').value).toBe('');
+    expect(fieldOf('panfiloCapacityLabel').value).toBe('7');
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+  });
+
   it('says until when a page is paused, and resumes it at once', async () => {
     harness.fetchPanfiloMode.mockResolvedValue(mode({ readiness: 'paused', pausedThrough: '2026-11-20' }));
     harness.savePanfiloMode.mockResolvedValue(mode());
@@ -190,12 +259,20 @@ describe('Hub › Panfilo.ai', () => {
     expect(host!.querySelector('[role="status"]')?.textContent).toBe('panfiloReadyBody');
   });
 
-  it('refuses a pause beyond its limit before sending anything', async () => {
-    harness.fetchPanfiloMode.mockResolvedValue(mode());
+  it('bounds the pause by the page\'s own day as the server sent it, counted in days', async () => {
+    harness.fetchPanfiloMode.mockResolvedValue(mode({ today: '2026-02-01' }));
     await renderSection();
-    await setValue(fieldOf('panfiloPauseLabel'), '2099-01-01');
+    const field = fieldOf('panfiloPauseLabel');
+    expect(field.min).toBe('2026-02-01');
+    expect(field.max).toBe('2026-05-02'); // 90 calendar days, across the March clock change
+    await setValue(field, '2026-05-03');
     expect(text()).toContain('panfiloPauseInvalid');
     expect(buttonWith('save').disabled).toBe(true);
+    await setValue(field, '2026-01-31');
+    expect(text()).toContain('panfiloPauseInvalid');
+    await setValue(field, '2026-05-02');
+    expect(text()).not.toContain('panfiloPauseInvalid');
+    expect(buttonWith('save').disabled).toBe(false);
     expect(harness.savePanfiloMode).not.toHaveBeenCalled();
   });
 

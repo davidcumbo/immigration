@@ -23,6 +23,8 @@ export interface PanfiloMode {
   weeklyCapacity: number;
   /** The last day of a pause still running, YYYY-MM-DD in the page's own calendar; null when not paused. */
   pausedThrough: string | null;
+  /** The page's own calendar day, YYYY-MM-DD, as the server sees it: the first day a pause may end. */
+  today: string;
   updatedAt: string | null;
   readiness: PanfiloReadiness;
   verified: boolean;
@@ -52,6 +54,7 @@ export function parsePanfiloMode(raw: unknown): PanfiloMode {
   if (!isWireStringOrNull(raw.paused_through) || (raw.paused_through !== null && !DAY.test(raw.paused_through))) {
     throw wireShapeError(parser, 'paused_through');
   }
+  if (typeof raw.today !== 'string' || !DAY.test(raw.today)) throw wireShapeError(parser, 'today');
   if (!isWireInstantOrNull(raw.updated_at)) throw wireShapeError(parser, 'updated_at');
   const readiness = wireOneOf(PANFILO_READINESS, raw.readiness);
   if (!readiness) throw wireShapeError(parser, 'readiness');
@@ -65,6 +68,7 @@ export function parsePanfiloMode(raw: unknown): PanfiloMode {
     acceptsDocumentReviews: raw.accepts_document_reviews === true,
     weeklyCapacity: raw.weekly_capacity,
     pausedThrough: raw.paused_through,
+    today: raw.today,
     updatedAt: raw.updated_at,
     readiness,
     verified: raw.verified === true,

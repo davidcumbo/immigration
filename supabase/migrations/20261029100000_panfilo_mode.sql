@@ -133,6 +133,8 @@ grant execute on function public.panfilo_negotiation_open(uuid) to service_role;
 -- while it lasts, and why requests can or cannot reach the page — decided here, never by the client:
 -- unavailable (the page is not listed, or its owner is blocked), unverified (the mode is for verified
 -- specialists), off, paused, no_schedule, ready. An unverified page keeps its choices for the day it is.
+-- `today` is the page's own calendar day — the one panfilo_mode_set judges a pause against — so the
+-- Hub's pause window is the server's, whatever the device's clock or zone.
 create or replace function public.panfilo_mode_state_of(p_business_id uuid)
 returns jsonb
 language sql
@@ -146,6 +148,7 @@ as $$
     'accepts_document_reviews', s.accepts_document_reviews,
     'weekly_capacity', s.weekly_capacity,
     'paused_through', s.paused_through,
+    'today', s.today,
     'updated_at', s.updated_at,
     'readiness', case
       when b.state = 'unavailable' then 'unavailable'
@@ -164,12 +167,14 @@ as $$
            coalesce(m.accepts_consultations, true) as accepts_consultations,
            coalesce(m.accepts_document_reviews, true) as accepts_document_reviews,
            coalesce(m.weekly_capacity, 5) as weekly_capacity,
-           case when m.paused_through >= (now() at time zone coalesce(bp.timezone, 'UTC'))::date then m.paused_through end as paused_through,
+           case when m.paused_through >= d.today then m.paused_through end as paused_through,
+           d.today,
            m.updated_at,
            coalesce(bp.is_verified, false) as verified
       from (select 1) as one
       left join public.business_profiles bp on bp.id = p_business_id
       left join public.panfilo_mode_settings m on m.business_id = p_business_id
+      cross join lateral (select (now() at time zone coalesce(bp.timezone, 'UTC'))::date as today) as d
   ) as s
   cross join lateral (select public.booking_business_state(p_business_id) as state) as b;
 $$;

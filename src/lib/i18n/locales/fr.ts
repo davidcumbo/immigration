@@ -4091,7 +4091,7 @@ const fr: Record<string, string> = {
   "panfiloNoScheduleBody": "Définissez vos horaires pour recevoir des demandes.",
   "panfiloUnavailableBody": "Votre page n'est pas disponible pour le moment : aucune demande ne l'atteint.",
   "panfiloUnverifiedBody": "Page non vérifiée : le Modo Panfilo.ai est disponible uniquement pour les spécialistes vérifiés.",
-  "panfiloInboxEmptyTitle": "Les demandes arriveront bientôt",
+  "panfiloInboxEmptyTitle": "Pas encore de demandes",
   "panfiloInboxEmptyDesc": "Quand les demandes ouvriront, elles apparaîtront ici.",
   "panfiloFormatRequired": "Gardez les consultations ou l'analyse de documents activées tant que le mode est activé.",
   "panfiloErrorInvalid": "Cette valeur n'est pas valide.",
