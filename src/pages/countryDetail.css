@@ -51,7 +51,14 @@
 @media (min-width: 640px) { .country-guide-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 :is(#root, body) .country-guide-title { padding: 14px 16px 4px; font-size: 16px; font-weight: 700; letter-spacing: normal; text-transform: none; color: var(--color-foreground); }
 
-.country-step { align-items: flex-start; }
+.country-step + .country-step { border-top: 1px solid var(--color-border); }
+.country-step-summary { cursor: pointer; list-style: none; }
+.country-step-summary::-webkit-details-marker { display: none; }
+.country-step-summary:focus-visible { outline: 2px solid #1d9bf0; outline-offset: -2px; }
+.country-step-chevron { flex: none; width: 20px; height: 20px; color: var(--color-muted-foreground); transition: transform 180ms ease; }
+.country-step details[open] .country-step-chevron { transform: rotate(180deg); }
+.country-step-body { margin: -4px 16px 0 58px; padding-bottom: 14px; font-size: 14px; font-weight: 500; line-height: 1.55; color: var(--color-muted-foreground); }
+@media (prefers-reduced-motion: reduce) { .country-step-chevron { transition: none; } }
 .country-step-number {
   display: flex; flex: none; width: 28px; height: 28px; margin-top: 1px; align-items: center; justify-content: center;
   border-radius: 999px; background: #1d9bf0; color: #000000; font-size: 14px; font-weight: 900;

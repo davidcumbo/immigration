@@ -87,6 +87,20 @@ describe('Destinos: a country\'s page', () => {
     expect(host.querySelector('.country-aside #country-essentials')).not.toBeNull();
   });
 
+  it('each recommendation is expandable: its title shows, its advice opens on a tap', () => {
+    render('/countries/pt');
+    const items = Array.from(host.querySelectorAll('#country-recommendations ol > li > details')) as HTMLDetailsElement[];
+    expect(items.length).toBeGreaterThanOrEqual(8);
+    expect(items.every((item) => !item.open)).toBe(true);
+    const first = items[0];
+    expect(first.querySelector('summary')?.textContent).toContain('1');
+    expect(first.querySelector('summary')?.textContent).toContain('Saiba se precisa de visto');
+    expect(first.querySelector('summary')?.textContent).not.toContain('Se é cidadão da UE');
+    expect(first.querySelector('.country-step-body')?.textContent).toContain('Se é cidadão da UE');
+    act(() => { (first.querySelector('summary') as HTMLElement).click(); });
+    expect(first.open).toBe(true);
+  });
+
   it('the list and the country page are two routes, two pages', () => {
     const app = readSource('src/App.tsx');
     expect(app).toContain('<Route path="/countries" element={<CountriesPage />} />');

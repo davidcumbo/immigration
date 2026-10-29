@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { BadgeCheck, Briefcase, ChevronRight, ExternalLink, Home, Route, Users } from 'lucide-react';
+import { BadgeCheck, Briefcase, ChevronDown, ChevronRight, ExternalLink, Home, Route, Users } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { PageHeader } from '../components/ui/PageHeader';
 import { countryByCode, geoLanguage } from '../lib/geo/countries';
@@ -218,14 +218,18 @@ export function CountryDetailPage() {
             )}
 
             <Section id="recommendations" title={text.recommendations} note={text.recommendationsNote}>
+              {/* Expandable (the owner, 2026-10-29): the titles read as a checklist; a tap opens the advice. */}
               <ol className="ui-card">
                 {recommendations.map((item, step) => (
-                  <li key={item.id} className="ui-list-row country-step">
-                    <span className="country-step-number" aria-hidden="true">{step + 1}</span>
-                    <span className="ui-list-main">
-                      <span className="ui-list-title font-semibold">{item.title}</span>
-                      <span className="ui-list-desc leading-relaxed">{item.body}</span>
-                    </span>
+                  <li key={item.id} className="country-step">
+                    <details>
+                      <summary className="ui-list-row country-step-summary">
+                        <span className="country-step-number" aria-hidden="true">{step + 1}</span>
+                        <span className="ui-list-main ui-list-title font-semibold">{item.title}</span>
+                        <ChevronDown className="country-step-chevron" aria-hidden="true" />
+                      </summary>
+                      <p className="country-step-body">{item.body}</p>
+                    </details>
                   </li>
                 ))}
               </ol>
