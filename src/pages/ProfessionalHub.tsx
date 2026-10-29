@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Loader2, Settings } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
+import { fillCopy } from '../lib/bookingTime';
 import {
   isHubSection, useHubBusinessProfile,
   type HubSection, type HubBusinessProfile,
@@ -19,6 +20,7 @@ const ClientsSection = lazy(() => import('../components/hub/ClientsSection'));
 const ScheduleSection = lazy(() => import('../components/hub/ScheduleSection'));
 const AvailabilitySection = lazy(() => import('../components/hub/AvailabilitySection'));
 const ServicesSection = lazy(() => import('../components/hub/ServicesSection'));
+const PanfiloSection = lazy(() => import('../components/hub/PanfiloSection'));
 const MessagesSection = lazy(() => import('../components/hub/MessagesSection'));
 const ContentSection = lazy(() => import('../components/hub/ContentSection'));
 const FinanceSection = lazy(() => import('../components/hub/FinanceSection'));
@@ -86,8 +88,8 @@ export function ProfessionalHub({ business }: { business: HubBusinessProfile }) 
     [searchParams, setSearchParams],
   );
 
-  // A section with edits it has not saved (the Horário editor) reports them, and leaving asks first:
-  // the section unmounts on the move, and its edits would go with it without a word.
+  // A section with edits it has not saved (the Horário editor, Panfilo.ai) reports them, and leaving
+  // asks first, naming the section: it unmounts on the move, and its edits would go with it without a word.
   const [sectionUnsaved, setSectionUnsaved] = useState(false);
   const [pendingSection, setPendingSection] = useState<HubSection | null>(null);
   const goToSection = useCallback(
@@ -141,9 +143,9 @@ export function ProfessionalHub({ business }: { business: HubBusinessProfile }) 
 
         <ConfirmDialog
           open={pendingSection !== null}
-          title={t('availabilityLeaveTitle')}
-          message={t('availabilityLeaveMessage')}
-          confirmLabel={t('availabilityLeaveConfirm')}
+          title={t('hubLeaveTitle')}
+          message={fillCopy(t('hubLeaveMessage'), { section: t(meta.labelKey) || meta.fallback })}
+          confirmLabel={t('hubLeaveConfirm')}
           onConfirm={leaveUnsavedSection}
           onCancel={() => setPendingSection(null)}
         />
@@ -161,6 +163,7 @@ export function ProfessionalHub({ business }: { business: HubBusinessProfile }) 
             {section === 'schedule' && <ScheduleSection />}
             {section === 'availability' && <AvailabilitySection onDirtyChange={setSectionUnsaved} />}
             {section === 'services' && <ServicesSection />}
+            {section === 'panfilo' && <PanfiloSection onDirtyChange={setSectionUnsaved} onNavigate={goToSection} />}
             {section === 'messages' && <MessagesSection />}
             {section === 'content' && <ContentSection />}
             {section === 'finance' && <FinanceSection />}

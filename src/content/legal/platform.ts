@@ -83,7 +83,7 @@ const pt: SitePage = {
       heading: 'Modo Panfilo.ai: em preparação',
       blocks: [
         { type: 'p', text: 'O **Modo Panfilo.ai** está a ser preparado para os casos que só um especialista humano pode resolver: um serviço que não existe na plataforma, a análise humana de um documento ou uma situação jurídica que precisa de aprovação. Com ele, o Panfilo.ai vai poder pedir a especialistas o preço e a duração de uma consulta para aquele caso, e apresentar ao membro uma proposta ou comparar três.' },
-        { type: 'p', text: 'O membro confirma cada passo, os especialistas podem desligar o modo quando quiserem e os casos jurídicos vão só para especialistas verificados. Os especialistas serão avisados antes da abertura.' },
+        { type: 'p', text: 'O Modo Panfilo.ai está disponível apenas para especialistas verificados, que o podem desligar, limitar ou pausar quando quiserem no seu painel profissional. O membro confirma cada passo. Os pedidos começam assim que a funcionalidade estiver pronta.' },
       ],
     },
     {
@@ -209,7 +209,7 @@ const en: SitePage = {
       heading: 'Modo Panfilo.ai: in preparation',
       blocks: [
         { type: 'p', text: '**Modo Panfilo.ai** is being prepared for the cases only a human specialist can solve: a service the platform does not list, the human review of a document or a legal situation that needs approval. With it, Panfilo.ai will be able to ask specialists for the price and length of a consultation for that case, and present the member with one proposal or compare three.' },
-        { type: 'p', text: 'The member confirms every step, specialists can switch the mode off whenever they want and legal cases go only to verified specialists. Specialists will be told before it opens.' },
+        { type: 'p', text: 'Modo Panfilo.ai is available only to verified specialists, who can switch it off, limit or pause it whenever they want in their professional dashboard. The member confirms every step. Requests begin as soon as the feature is ready.' },
       ],
     },
     {
@@ -335,7 +335,7 @@ const fr: SitePage = {
       heading: 'Modo Panfilo.ai : en préparation',
       blocks: [
         { type: 'p', text: 'Le **Modo Panfilo.ai** est en préparation pour les cas que seul un spécialiste humain peut résoudre : un service que la plateforme ne propose pas, l\'analyse humaine d\'un document ou une situation juridique qui demande une validation. Avec lui, Panfilo.ai pourra demander à des spécialistes le prix et la durée d\'une consultation pour ce cas, et présenter au membre une proposition ou en comparer trois.' },
-        { type: 'p', text: 'Le membre confirme chaque étape, les spécialistes peuvent désactiver le mode quand ils le souhaitent et les cas juridiques ne vont qu\'à des spécialistes vérifiés. Les spécialistes seront prévenus avant l\'ouverture.' },
+        { type: 'p', text: 'Le Modo Panfilo.ai est disponible uniquement pour les spécialistes vérifiés, qui peuvent le désactiver, le limiter ou le mettre en pause quand ils le souhaitent dans leur espace professionnel. Le membre confirme chaque étape. Les demandes commencent dès que la fonctionnalité est prête.' },
       ],
     },
     {
@@ -461,7 +461,7 @@ const es: SitePage = {
       heading: 'Modo Panfilo.ai: en preparación',
       blocks: [
         { type: 'p', text: 'El **Modo Panfilo.ai** se está preparando para los casos que solo un especialista humano puede resolver: un servicio que la plataforma no ofrece, el análisis humano de un documento o una situación jurídica que necesita aprobación. Con él, Panfilo.ai podrá pedir a especialistas el precio y la duración de una consulta para ese caso, y presentar al miembro una propuesta o comparar tres.' },
-        { type: 'p', text: 'El miembro confirma cada paso, los especialistas pueden desactivar el modo cuando quieran y los casos jurídicos van solo a especialistas verificados. Se avisará a los especialistas antes de la apertura.' },
+        { type: 'p', text: 'El Modo Panfilo.ai está disponible solo para especialistas verificados, que pueden desactivarlo, limitarlo o pausarlo cuando quieran en su panel profesional. El miembro confirma cada paso. Las solicitudes empiezan en cuanto la funcionalidad esté lista.' },
       ],
     },
     {

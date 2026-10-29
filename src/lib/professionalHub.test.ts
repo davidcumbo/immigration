@@ -4,6 +4,11 @@ import {
   type HubBusinessProfile,
 } from './professionalHub';
 import { SPECIALIST_SUMMARY_COLUMNS } from './specialistProfile';
+import { fillCopy } from './bookingTime';
+import en from './i18n/locales/en';
+import pt from './i18n/locales/pt';
+import fr from './i18n/locales/fr';
+import es from './i18n/locales/es';
 import { legacySection } from '../pages/ProfessionalHub';
 import { readSource } from '../test/readSource';
 
@@ -38,11 +43,15 @@ describe('the owner’s page row', () => {
 });
 
 describe('hub sections', () => {
-  it('exposes exactly the ten workspace sections, with Horário beside Agenda', () => {
+  it('exposes exactly the eleven workspace sections, with Horário beside Agenda and Panfilo.ai after Serviços', () => {
     expect([...HUB_SECTIONS]).toEqual([
-      'overview', 'clients', 'schedule', 'availability', 'services', 'messages',
+      'overview', 'clients', 'schedule', 'availability', 'services', 'panfilo', 'messages',
       'content', 'finance', 'analytics', 'mypage',
     ]);
+  });
+
+  it('opens Modo PANFILO.ai from the URL, as ?section=panfilo', () => {
+    expect(isHubSection('panfilo')).toBe(true);
   });
 
   it('opens Horário from the URL, as ?section=availability', () => {
@@ -117,5 +126,20 @@ describe('query keys', () => {
     expect(hubQueryKeys.clients('u', null, 'ana')).not.toEqual(
       hubQueryKeys.clients('u', null, 'bea'),
     );
+  });
+});
+
+describe('leaving a section with unsaved edits', () => {
+  it('names the section that holds the edits, in every language — the Horário and Panfilo.ai share the dialog', () => {
+    for (const [language, dictionary] of Object.entries({ en, pt, fr, es })) {
+      expect(dictionary.hubLeaveMessage, language).toContain('{section}');
+      const filled = fillCopy(dictionary.hubLeaveMessage, { section: 'Panfilo.ai' });
+      expect(filled, language).toContain('Panfilo.ai');
+      expect(filled, language).not.toContain('{');
+      expect(filled, language).not.toMatch(/hor[áa]rio|availability|horaire/i);
+    }
+    // The Hub fills it with the section it is leaving: the one that reported the edits.
+    expect(readSource('src/pages/ProfessionalHub.tsx'))
+      .toContain("message={fillCopy(t('hubLeaveMessage'), { section: t(meta.labelKey) || meta.fallback })}");
   });
 });

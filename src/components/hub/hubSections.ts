@@ -1,7 +1,7 @@
 import type React from 'react';
 import {
   LayoutDashboard, Users, Calendar, CalendarClock, Package, MessageSquare, Image as ImageIcon,
-  Wallet, BarChart2, Building2,
+  Wallet, BarChart2, Building2, Sparkles,
 } from 'lucide-react';
 import type { HubSection } from '../../lib/professionalHub';
 
@@ -16,6 +16,7 @@ export const HUB_SECTION_META: Record<HubSection, {
   schedule: { icon: Calendar, labelKey: 'hubNavSchedule', fallback: 'Agenda' },
   availability: { icon: CalendarClock, labelKey: 'hubNavAvailability', fallback: 'Horário' },
   services: { icon: Package, labelKey: 'hubNavServices', fallback: 'Serviços' },
+  panfilo: { icon: Sparkles, labelKey: 'hubNavPanfilo', fallback: 'Panfilo.ai' },
   messages: { icon: MessageSquare, labelKey: 'hubNavMessages', fallback: 'Mensagens' },
   content: { icon: ImageIcon, labelKey: 'hubNavContent', fallback: 'Conteúdo' },
   finance: { icon: Wallet, labelKey: 'hubNavFinance', fallback: 'Finanças' },
