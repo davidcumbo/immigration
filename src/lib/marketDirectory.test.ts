@@ -199,3 +199,15 @@ describe('the product list\'s pictures', () => {
     expect(css).not.toMatch(/\.market-hero \{[^}]*aspect-ratio: 1;/);
   });
 });
+
+describe('similar products on a product\'s page (owner, 2026-10-29)', () => {
+  it('reads the product\'s own category once, ranks it against the product, and shows them beside it on a computer', () => {
+    const PAGE = readSource('src/pages/MarketPage.tsx');
+    expect(PAGE).toContain("queryKey: [...queryKeys.market.list(), 'similar', similarCategory]");
+    expect(PAGE).toContain('rankSimilarProducts(listing.data, similarPool.data, 6)');
+    expect(PAGE).toContain('{similarProducts.length > 0 && (');
+    const css = readSource('src/components/market/market.css');
+    expect(css).toContain('.market-detail-info { grid-column: 2; grid-row: 1 / span 2; }');
+    expect(css).toContain('.market-detail-similar { grid-column: 1; grid-row: 2; }');
+  });
+});

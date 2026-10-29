@@ -152,6 +152,7 @@ const fr: Record<string, string> = {
   "marketCartOpen": "Voir le panier",
   "marketSellOnBusiness": "Vendre sur HIMMIH BUY",
   "marketSoldBy": "Vendu par",
+  "marketSimilarProducts": "Produits similaires",
   "marketVerifiedOrg": "Organisation vérifiée",
   "marketOrgOnBusiness": "Organisation sur HIMMIH Business",
   "marketOwnOrganization": "Produit de votre organisation",

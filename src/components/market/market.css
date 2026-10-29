@@ -326,6 +326,16 @@ body .market-cell--tile .market-cell-body { align-items: center; gap: 4px; paddi
     align-items: start;
   }
   .market-detail > .ui-card { margin-bottom: 14px; }
+  /* The product's facts take the right column from top to bottom; the similar products sit
+     under the photo, beside them (the owner, 2026-10-29). */
+  .market-detail-info { grid-column: 2; grid-row: 1 / span 2; }
+  .market-detail-similar { grid-column: 1; grid-row: 2; }
+}
+/* Similar products: two to a row everywhere — under the photo on a computer the column is half
+   the page; on a phone, the market's own two. */
+.market-grid.market-grid--similar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 640px) and (max-width: 1023px) {
+  .market-grid.market-grid--similar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 /* The product page shows the photo whole (the owner, 2026-10-29): the box takes the photo's own
    shape — no crop, no bars — up to 75% of the screen's height, where a very tall photo is then

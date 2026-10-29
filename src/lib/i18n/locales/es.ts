@@ -152,6 +152,7 @@ const es: Record<string, string> = {
   "marketCartOpen": "Ver el carrito",
   "marketSellOnBusiness": "Vender en HIMMIH BUY",
   "marketSoldBy": "Vendido por",
+  "marketSimilarProducts": "Productos similares",
   "marketVerifiedOrg": "Organización verificada",
   "marketOrgOnBusiness": "Organización en HIMMIH Business",
   "marketOwnOrganization": "Producto de tu organización",

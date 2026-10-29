@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, useMemo } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CART_COLLECTION_ROUTE, MARKET_PURCHASES_ROUTE } from '../lib/savedCollections';
 import { AnimatePresence, motion } from 'motion/react';
@@ -24,8 +24,9 @@ import { fetchMarketItem, fetchMarketItemsByIds, fetchMarketPage, fetchMarketWal
 import {
   CONDITION_LABEL_KEY, DEFAULT_MARKET_FILTERS, MARKET_CATEGORIES, MARKET_CONDITIONS, MARKET_FALLBACK_IMAGE, MARKET_KINDS,
   MARKET_ORDER_QUANTITY_MAX, MARKET_SORTS, ORDER_STATUS_LABEL_KEY, SORT_LABEL_KEY, formatListingPrice, isMarketCondition, isMarketKind,
-  isMarketSort, marketCategoryPath, matchesMarketFilters, stripLeadingEmoji, type MarketBrowseFilters,
+  isMarketSort, legacySubcategory, marketCategoryPath, matchesMarketFilters, stripLeadingEmoji, type MarketBrowseFilters,
 } from '../lib/marketListing';
+import { rankSimilarProducts } from '../lib/marketSimilar';
 import { CoinAmount } from '../components/CoinAmount';
 import { MarketProductCard } from '../components/market/MarketProductCard';
 import { MarketCategoryGrid } from '../components/market/MarketCategoryGrid';
@@ -130,6 +131,22 @@ export function MarketPage() {
     queryFn: () => fetchMarketItem(itemId!, fallbackImage),
     enabled: Boolean(itemId),
   });
+  // "Produtos semelhantes": the product's own category, one page of it (newest first, what the
+  // category's page reads), ranked against this product (lib/marketSimilar.ts). Asked once the
+  // product is known, and kept for the visit: going from one product to a similar one asks nothing.
+  const similarCategory = listing.data ? (listing.data.displayCategory || legacySubcategory(listing.data.category)) : null;
+  const similarPool = useQuery({
+    ...publicContentQueryOptions(),
+    queryKey: [...queryKeys.market.list(), 'similar', similarCategory],
+    queryFn: () => fetchMarketPage({ from: 0, to: 47 }, { ...DEFAULT_MARKET_FILTERS, subcategory: similarCategory as string }, fallbackImage),
+    enabled: Boolean(itemId && similarCategory),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+  const similarProducts = useMemo(
+    () => (listing.data && similarPool.data ? rankSimilarProducts(listing.data, similarPool.data, 6).map((entry) => entry.item) : []),
+    [listing.data, similarPool.data],
+  );
   const refreshMarket = () => queryClient.invalidateQueries({ queryKey: queryKeys.market.list() });
   // Back on a category or a product is the browser's (the page left keeps its place); opened from
   // a link, a product falls back to its category and a category to the categories.
@@ -418,7 +435,7 @@ export function MarketPage() {
             </div>
           </section>
 
-          <div>
+          <div className="market-detail-info">
             <section className="ui-card ui-card--padded">
               <p className="ui-row-desc">{text.category(item)}</p>
               <p className="ui-row-title mt-1 break-words">{item.name}</p>
@@ -492,13 +509,34 @@ export function MarketPage() {
                 </section>
               </>
             )}
-          </div>
-        </div>
 
-        <UiSectionLabel>{t('productServiceDescription')}</UiSectionLabel>
-        <section className="ui-card ui-card--padded">
-          <p className="market-description">{item.description}</p>
-        </section>
+            <UiSectionLabel>{t('productServiceDescription')}</UiSectionLabel>
+            <section className="ui-card ui-card--padded">
+              <p className="market-description">{item.description}</p>
+            </section>
+          </div>
+
+          {/* Below everything on a phone; on a computer under the photo, beside the product's
+              facts (market.css). Shown only when the category has others to suggest. */}
+          {similarProducts.length > 0 && (
+            <section className="market-detail-similar" aria-label={t('marketSimilarProducts')}>
+              <UiSectionLabel>{t('marketSimilarProducts')}</UiSectionLabel>
+              <div className="market-grid market-grid--similar">
+                {similarProducts.map((similar) => (
+                  <MarketProductCard
+                    key={similar.id}
+                    item={similar}
+                    isOwn={similar.isMine}
+                    saved={saving.savedIds.has(similar.id)}
+                    canSave={saving.canSave}
+                    saving={saving.pendingId === similar.id}
+                    onToggleSave={(target, source) => void saving.toggleSaved(target, source)}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
 
         {checkoutModal}
       </div>
