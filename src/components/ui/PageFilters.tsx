@@ -47,7 +47,7 @@ export function SearchField({
           'h-11 w-full rounded-[var(--ui-radius)] border border-border bg-background pl-10 pr-9 text-[15px] font-medium text-foreground outline-none transition-colors',
           'placeholder:text-muted-foreground hover:border-muted-foreground focus:border-accent focus:ring-1 focus:ring-accent/40',
           '[&::-webkit-search-cancel-button]:appearance-none',
-          filled && 'ui-search-filled h-10 rounded-xl border-0 hover:border-0 focus:border-0 focus:ring-0',
+          filled && 'ui-search-filled h-[38px] rounded-full border-0 hover:border-0 focus:border-0 focus:ring-0',
           className,
         )}
       />

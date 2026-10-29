@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Search as SearchIcon, Users, Briefcase, ArrowRight, FileText, GraduationCap, Home, User,
+  Search as SearchIcon, Users, Briefcase, ArrowLeft, ArrowRight, FileText, GraduationCap, Home, User,
   MapPin, ShoppingBag, Calendar, Globe, Video, HeartHandshake, Newspaper, Compass, Loader2,
   AlertTriangle, ThumbsUp, Eye, MessageCircle, Clapperboard, Play,
 } from 'lucide-react';
@@ -13,7 +13,6 @@ import { Avatar } from '../components/Avatar';
 import { AccompanyButton } from '../components/AccompanyButton';
 import { useAccompanyStatusBatch } from '../hooks/useAccompanyRelationship';
 import { SearchResultSkeleton } from '../components/ui/Skeleton';
-import { PageHeader } from '../components/ui/PageHeader';
 import { SearchField, filterSelectClassName } from '../components/ui/PageFilters';
 import { ShortsBrowseGrid } from '../components/shorts/ShortsBrowseGrid';
 import { CompactAdCard } from '../components/ads/CompactAdCard';
@@ -406,28 +405,17 @@ export function SearchPage() {
 
   return (
     <div className="ui-page min-h-screen bg-background text-foreground">
-      {/* The header stays on both states, by the owner's call: unlike the explore tab this
-          screen is modelled on, /search is not a bottom-nav destination here — it is opened
-          from the feed's search control — so the back arrow is the way out, and every other
-          page on the platform carries this same bar. What the explore state drops is only
-          what sits BELOW it: the explanatory copy, the card around the search field with its
-          submit button, and the category pills. */}
+      {/* The field IS the header, as on Instagram (the owner, 2026-10-29: "mais profissional, não
+          fugindo do cabeçalho"): the back circle and the search pill on the bar's one line, the pill
+          the same height and roundness as the bar's circles, filled, with no outline — and nothing
+          between the bar and the results but the type chips. Enter, or the keyboard's search key,
+          runs the search; the page's name is the bar's heading for screen readers. */}
       <div className="max-w-5xl mx-auto px-4">
-        <PageHeader
-          backTo="/"
-          icon={<SearchIcon className="text-accent shrink-0" size={28} />}
-          title={t('search')}
-        />
-        {hasQuery && (
-          <p className="text-sm font-semibold text-muted-foreground mb-6">{t('searchEverythingDesc')}</p>
-        )}
-      </div>
-
-      <div className={cn('bg-background z-40', hasQuery && 'border-b border-border')}>
-        <div className={cn('max-w-5xl mx-auto px-4', hasQuery ? 'py-6' : 'pb-2 pt-2')}>
-          {/* One field, before and after a search, as Instagram draws it (the owner, 2026-10-29): a
-              filled pill with no outline, no card around it and no "Pesquisar" button — Enter, or
-              the keyboard's search key, runs the search. The sort sits at the end of the chips. */}
+        <header className="ui-bar search-bar">
+          <Link to="/" className="ui-control" aria-label={t('back') || 'Voltar'}>
+            <ArrowLeft size={20} />
+          </Link>
+          <h1 className="sr-only">{t('search')}</h1>
           <SearchField
             variant="filled"
             value={inputValue}
@@ -437,9 +425,13 @@ export function SearchPage() {
             enterKeyHint="search"
             aria-label={t('search')}
             autoFocus
-            wrapperClassName={cn('md:w-full', hasQuery && 'mb-4')}
+            wrapperClassName="min-w-0 flex-1 md:w-auto"
           />
+        </header>
+      </div>
 
+      <div className={cn('bg-background z-40', hasQuery && 'border-b border-border')}>
+        <div className={cn('max-w-5xl mx-auto px-4', hasQuery ? 'pb-4' : 'pb-2')}>
           {/* Only once there is something to narrow. Before a query `visibleTabs` is a
               single lone "Todos" pill — a control that filters nothing, sitting exactly
               where the reference screen has the first row of tiles. */}
