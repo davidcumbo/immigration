@@ -3125,6 +3125,8 @@ const es: Record<string, string> = {
   "interestAccommodation": "Alojamiento",
   "interestIntegration": "Integración y cultura",
   "otherCommunities": "Otras Comunidades",
+  "communityCountryPage": "Página de {country}",
+  "communityCountryPageDesc": "Datos, guía práctica, recomendaciones y los grupos del país",
   "events": "Eventos",
   "createEvent": "Crear Evento",
   "eventGeneralInfo": "Información General",

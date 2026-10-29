@@ -76,3 +76,12 @@ describe('nothing on the Comunidade page is invented', () => {
     expect(GROUP_PAGE).toContain("const displayName = data.name || nationalityLabel");
   });
 });
+
+describe('each country of the Comunidade leads to its own Destinos page', () => {
+  it('an opened country starts with a link to /countries/<code>; "Outras comunidades" has none', () => {
+    expect(COMMUNITY).toContain("{/^[A-Z]{2}$/.test(country.id) && (");
+    expect(COMMUNITY).toContain('<Link to={`/countries/${country.id.toLowerCase()}`} className="ui-list-row" data-testid="community-country-page">');
+    expect(COMMUNITY).toContain("t('communityCountryPage').replace('{country}', country.name)");
+    expect(COMMUNITY.indexOf('data-testid="community-country-page"')).toBeLessThan(COMMUNITY.indexOf('country.subGroups.map('));
+  });
+});

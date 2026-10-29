@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Users, MessageSquare, ChevronDown, UserPlus, PlusCircle, Crown, ArrowRight, Globe } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Users, MessageSquare, ChevronDown, ChevronRight, UserPlus, PlusCircle, Crown, ArrowRight, Globe } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { useCommunityData } from '../hooks/queries/useCommunity';
@@ -156,6 +156,18 @@ export function CommunityPage() {
                     </button>
                     {open && (
                       <div className="community-groups">
+                        {/* The country's own page on Destinos (the owner, 2026-10-29: "a página do país
+                            deve estar ligada com este nome") — its facts, guide and these same groups. */}
+                        {/^[A-Z]{2}$/.test(country.id) && (
+                          <Link to={`/countries/${country.id.toLowerCase()}`} className="ui-list-row" data-testid="community-country-page">
+                            <Globe className="ui-list-icon ui-list-icon--accent" aria-hidden="true" />
+                            <span className="ui-list-main">
+                              <span className="ui-list-title font-semibold">{t('communityCountryPage').replace('{country}', country.name)}</span>
+                              <span className="ui-list-desc">{t('communityCountryPageDesc')}</span>
+                            </span>
+                            <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+                          </Link>
+                        )}
                         {country.leader && (
                           <button type="button" onClick={() => navigate(`/profile/${country.leader!.id}`)} className="ui-list-row">
                             <Avatar src={country.leader.avatar_url} className="w-10 h-10 rounded-full shrink-0" iconClassName="w-5 h-5" />
