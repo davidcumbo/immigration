@@ -5,6 +5,7 @@ import { Filter, Search, X, type LucideIcon } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { usePlatformReducedMotion } from './PlatformMotion';
 import { cn } from '../../lib/utils';
+import { DirectorySearchBar } from './DirectorySearchBar';
 import { motionDurations, motionSprings } from '../../lib/motion';
 
 type SearchFieldProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & {
@@ -74,11 +75,13 @@ type PageFilterBarProps = {
   searchValue: string;
   onSearchChange: (value: string) => void;
   searchPlaceholder: string;
+  /** No longer drawn (the bar has no clear button); kept so callers need not change. */
   onSearchClear?: () => void;
   onSearchKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
   searchAutoFocus?: boolean;
   searchClassName?: string;
   onSearchSubmit?: () => void;
+  /** No longer drawn (the bar's control is the round blue search); kept so callers need not change. */
   searchActionLabel?: React.ReactNode;
   className?: string;
 };
@@ -219,52 +222,35 @@ export function PageFilterBar({
   searchValue,
   onSearchChange,
   searchPlaceholder,
-  onSearchClear,
   onSearchKeyDown,
   searchAutoFocus,
   searchClassName,
   onSearchSubmit,
-  searchActionLabel,
   className,
 }: PageFilterBarProps) {
   const hasFilters = React.Children.count(children) > 0;
 
+  // Every page's search is the Especialistas one (the owner, 2026-10-29: "todas as páginas … exactamente
+  // assim, excepto a página de pesquisa"): the reader's avatar, the field and the round blue control —
+  // DirectorySearchBar — with no card around it. The filters stay behind the funnel in the page's bar.
+  // Submitting runs the page's own search when it has one; otherwise it puts the keyboard away, as
+  // the list already follows the typing.
+  const submit = onSearchSubmit ?? (() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
   return (
-    <section
-      aria-label={typeof label === 'string' ? label : 'Search and filters'}
-      className={cn(
-        // A plain card, not `--flush`: standing alone above a list it needs the card gap
-        // below it (a caller's `mb-*` utility cannot add it — `.ui-card` is unlayered and
-        // out-ranks utilities), and inside a stack or grid surface.css already hands the
-        // gap to the parent. `--flush` made it touch the card that followed.
-        'ui-card flex flex-col gap-3 p-4',
-        'md:flex-row md:items-center md:justify-between md:p-5',
-        className,
-      )}
-    >
-      <div className={cn('flex w-full items-center gap-2', !hasFilters && !onSearchSubmit && 'md:w-96', hasFilters && 'md:flex-1')}>
-        <SearchField
-          value={searchValue}
-          onValueChange={onSearchChange}
-          onClear={onSearchClear}
-          placeholder={searchPlaceholder}
-          onKeyDown={onSearchKeyDown}
-          autoFocus={searchAutoFocus}
-          wrapperClassName={cn('flex-1', !hasFilters && !onSearchSubmit && 'md:w-96', searchClassName)}
-        />
-        {onSearchSubmit && (
-          <SearchButton onClick={onSearchSubmit}>
-            {searchActionLabel || 'Search'}
-          </SearchButton>
-        )}
-      </div>
-      {/* Filters live only in the "Filtros" dialog (its trigger sits in the
-          page header, parallel to the page title) — they used to also render
-          inline here on desktop, which duplicated that button and, on a page
-          with enough filters to wrap, visually collided with the search
-          field above it. */}
+    <>
+      <DirectorySearchBar
+        value={searchValue}
+        onChange={onSearchChange}
+        onSubmit={submit}
+        label={searchPlaceholder}
+        onKeyDown={onSearchKeyDown}
+        autoFocus={searchAutoFocus}
+        className={cn(searchClassName, className)}
+      />
       {hasFilters && <FilterDialog title={label} triggerLabel={typeof label === 'string' ? label : 'Filtros'}>{children}</FilterDialog>}
-    </section>
+    </>
   );
 }
 

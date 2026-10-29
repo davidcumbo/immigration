@@ -1,3 +1,4 @@
+import type React from 'react';
 import { Search } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useAuth } from '../../lib/AuthContext';
@@ -10,11 +11,20 @@ import './directorySearch.css';
  * blue control. The list follows the typing; the control (or the keyboard's search key) hands the focus
  * to the results, which puts a phone's keyboard away. The text is cut at the search index's limit.
  */
-export function DirectorySearchBar({ value, onChange, onSubmit, label }: { value: string; onChange: (value: string) => void; onSubmit: () => void; label: string }) {
+export function DirectorySearchBar({ value, onChange, onSubmit, label, onKeyDown, autoFocus, className }: {
+  value: string;
+  onChange: (value: string) => void;
+  onSubmit: () => void;
+  label: string;
+  /** A page's own key handling (it still submits on Enter). */
+  onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
+  autoFocus?: boolean;
+  className?: string;
+}) {
   const { t } = useLanguage();
   const { session } = useAuth();
   return (
-    <div role="search" className="directory-search">
+    <div role="search" className={className ? `directory-search ${className}` : 'directory-search'}>
       <div className="directory-search-avatar" aria-hidden="true">
         <Avatar src={session?.user.user_metadata.avatar_url} className="w-full h-full" />
       </div>
@@ -24,7 +34,11 @@ export function DirectorySearchBar({ value, onChange, onSubmit, label }: { value
         maxLength={SEARCH_MAX_QUERY_LENGTH}
         value={value}
         onChange={(event) => onChange(event.target.value.slice(0, SEARCH_MAX_QUERY_LENGTH))}
-        onKeyDown={(event) => event.key === 'Enter' && onSubmit()}
+        onKeyDown={(event) => {
+          onKeyDown?.(event);
+          if (event.key === 'Enter' && !event.defaultPrevented) onSubmit();
+        }}
+        autoFocus={autoFocus}
         placeholder={label}
         aria-label={label}
         className="ui-input min-w-0 flex-1"
