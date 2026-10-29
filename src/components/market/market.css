@@ -164,8 +164,8 @@ body .market-search > .ui-input:focus-visible { outline: 2px solid #1d9bf0; outl
   gap: 10px;
   min-width: 0;
 }
-/* The picture box: a rounded square on the recessed surface. The product shows whole (contain),
-   as eBay draws it, whatever shape the photo has. */
+/* The picture box: a rounded square the product's photo fills edge to edge (cover, the owner
+   2026-10-29: no grey bars beside a tall or wide photo), as the product page already does. */
 body .market-cell-media {
   position: relative;
   display: block;
@@ -187,7 +187,6 @@ body .market-cell-media {
   object-fit: cover;
   transition: transform 300ms;
 }
-.market-cell-media > img { object-fit: contain; }
 @media (hover: hover) {
   .market-cell-media:hover > img { transform: scale(1.03); }
 }

@@ -185,3 +185,11 @@ describe('the market page', () => {
     expect(PAGE).toContain('disabled={processing || walletBalance === null || walletBalance < total}');
   });
 });
+
+describe('the product list\'s pictures', () => {
+  it('fill their square edge to edge (owner, 2026-10-29): no grey bars beside the photo', () => {
+    const css = readSource('src/components/market/market.css');
+    expect(css).not.toContain('.market-cell-media > img { object-fit: contain; }');
+    expect(css).toMatch(/\.market-cell-media > img,\n\.market-hero > img \{[^}]*object-fit: cover;/);
+  });
+});
