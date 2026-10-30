@@ -30,6 +30,7 @@
 .country-main, .country-aside { display: contents; }
 .country-section { scroll-margin-top: 84px; }
 .country-section .ui-card { margin-bottom: 0; }
+.country-section--map { order: 0; }
 .country-section--essentials { order: 1; }
 .country-section--agreements { order: 2; }
 .country-section--guide { order: 3; }
@@ -68,3 +69,12 @@
 body .country-tabs > button[aria-selected="true"] { background: #1d9bf0; color: #000000; font-weight: 800; }
 .country-community { max-width: 42rem; padding-top: 18px; }
 .country-community-all { color: #1d9bf0; font-weight: 700; }
+
+/* The country on its map: the sea is the recessed field, the land around it the hairline grey, the
+   country a solid dark blue with the accent as its outline — no gradient, no glow (AGENTS.md). */
+.country-map { display: block; margin: 0; width: 100%; overflow: hidden; border-radius: 20px; background: #0A0A0B; }
+.country-map--loading { aspect-ratio: 400 / 260; background: var(--color-surface); }
+.country-map svg { display: block; width: 100%; height: 100%; }
+.country-map-land { fill: #34353A; }
+.country-map-country { fill: color-mix(in srgb, #1d9bf0 34%, #0A0A0B); stroke: #1d9bf0; stroke-width: 1.2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.country-map-ring { fill: none; stroke: #1d9bf0; stroke-width: 2; vector-effect: non-scaling-stroke; }

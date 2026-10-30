@@ -205,6 +205,7 @@ export function subregionName(facts: CountryFacts, language: GeoLanguage): strin
 export interface CountryGuideText {
   tabsLabel: string; tabOverview: string; tabCommunity: string;
   communityEmpty: string; communityEmptyHint: string; communityError: string; communitySeeAll: string; communityGroupsOf: string;
+  mapLabel: string;
   sectionsNav: string; navEssentials: string; navAgreements: string; navGuide: string; navRecommendations: string; navSources: string; navHimmih: string;
   countriesCount: string; continentsCount: string; guideBadge: string; notFound: string; backToList: string;
   essentials: string; capital: string; noCapital: string; officialLanguages: string; currency: string; callingCode: string;
@@ -279,6 +280,7 @@ const BLOC_TEXT: Record<GeoLanguage, CountryGuideText['blocs']> = {
 
 const TEXT: Record<GeoLanguage, Omit<CountryGuideText, 'blocs'>> = {
   pt: {
+    mapLabel: 'Mapa de {country}',
     tabsLabel: 'Separadores do país', tabOverview: 'Visão geral', tabCommunity: 'Comunidade', communityEmpty: 'Ainda não há grupos na Comunidade para este país.', communityEmptyHint: 'Os grupos aparecem aqui assim que forem criados na Comunidade.', communityError: 'Não foi possível carregar os grupos. Tente de novo dentro de momentos.', communitySeeAll: 'Ver toda a Comunidade', communityGroupsOf: 'Grupos — {country}',
     sectionsNav: 'Secções da página', navEssentials: 'Essenciais', navAgreements: 'Acordos', navGuide: 'Guia prático', navRecommendations: 'Recomendações', navSources: 'Fontes oficiais', navHimmih: 'Na HIMMIH',
     countriesCount: '{n} países', continentsCount: '{n} continentes', guideBadge: 'Guia', notFound: 'Este país não existe na lista ISO da plataforma.', backToList: 'Ver todos os países',
@@ -297,9 +299,10 @@ const TEXT: Record<GeoLanguage, Omit<CountryGuideText, 'blocs'>> = {
     officialSources: 'Fontes oficiais', officialSourcesNote: 'Os requisitos e as taxas mudam. Antes de pagar ou enviar documentos, confirme no portal oficial ou na embaixada ou no consulado deste país onde vive.',
     onHimmih: 'Na HIMMIH', communities: 'Comunidades', specialists: 'Especialistas', jobs: 'Empregos', accommodation: 'Alojamento', myJourney: 'A minha jornada',
     communitiesDesc: 'Fale com quem já vive neste país', specialistsDesc: 'Advogados e consultores verificados', jobsDesc: 'Vagas publicadas por organizações na HIMMIH', accommodationDesc: 'Onde ficar ao chegar', myJourneyDesc: 'Planeie a mudança passo a passo',
-    sources: 'Dados do país: mledoze/countries (ODbL), Unicode CLDR e GeoNames. Acordos revistos em outubro de 2026.',
+    sources: 'Dados do país: mledoze/countries (ODbL), Unicode CLDR e GeoNames; mapa: Natural Earth. Acordos revistos em outubro de 2026.',
   },
   en: {
+    mapLabel: 'Map of {country}',
     tabsLabel: 'Country tabs', tabOverview: 'Overview', tabCommunity: 'Community', communityEmpty: 'There are no Community groups for this country yet.', communityEmptyHint: 'Groups appear here as soon as they are created in the Community.', communityError: 'The groups could not be loaded. Please try again shortly.', communitySeeAll: 'See the whole Community', communityGroupsOf: 'Groups — {country}',
     sectionsNav: 'Page sections', navEssentials: 'Key facts', navAgreements: 'Agreements', navGuide: 'Practical guide', navRecommendations: 'Recommendations', navSources: 'Official sources', navHimmih: 'On HIMMIH',
     countriesCount: '{n} countries', continentsCount: '{n} continents', guideBadge: 'Guide', notFound: 'This country is not in the platform\'s ISO list.', backToList: 'See all countries',
@@ -318,9 +321,10 @@ const TEXT: Record<GeoLanguage, Omit<CountryGuideText, 'blocs'>> = {
     officialSources: 'Official sources', officialSourcesNote: 'Requirements and fees change. Before paying or sending documents, check the official portal or the embassy or consulate of {country} in your country.',
     onHimmih: 'On HIMMIH', communities: 'Communities', specialists: 'Specialists', jobs: 'Jobs', accommodation: 'Accommodation', myJourney: 'My journey',
     communitiesDesc: 'Talk to people already living in {country}', specialistsDesc: 'Verified lawyers and advisers', jobsDesc: 'Openings posted by organizations on HIMMIH', accommodationDesc: 'Where to stay when you arrive', myJourneyDesc: 'Plan the move step by step',
-    sources: 'Country data: mledoze/countries (ODbL), Unicode CLDR and GeoNames. Agreements reviewed in October 2026.',
+    sources: 'Country data: mledoze/countries (ODbL), Unicode CLDR and GeoNames; map: Natural Earth. Agreements reviewed in October 2026.',
   },
   es: {
+    mapLabel: 'Mapa de {country}',
     tabsLabel: 'Pestañas del país', tabOverview: 'Resumen', tabCommunity: 'Comunidad', communityEmpty: 'Todavía no hay grupos de la Comunidad para este país.', communityEmptyHint: 'Los grupos aparecen aquí en cuanto se crean en la Comunidad.', communityError: 'No se pudieron cargar los grupos. Inténtelo de nuevo en unos momentos.', communitySeeAll: 'Ver toda la Comunidad', communityGroupsOf: 'Grupos — {country}',
     sectionsNav: 'Secciones de la página', navEssentials: 'Esenciales', navAgreements: 'Acuerdos', navGuide: 'Guía práctica', navRecommendations: 'Recomendaciones', navSources: 'Fuentes oficiales', navHimmih: 'En HIMMIH',
     countriesCount: '{n} países', continentsCount: '{n} continentes', guideBadge: 'Guía', notFound: 'Este país no está en la lista ISO de la plataforma.', backToList: 'Ver todos los países',
@@ -339,9 +343,10 @@ const TEXT: Record<GeoLanguage, Omit<CountryGuideText, 'blocs'>> = {
     officialSources: 'Fuentes oficiales', officialSourcesNote: 'Los requisitos y las tasas cambian. Antes de pagar o enviar documentos, confirme en el portal oficial o en la embajada o consulado de {country} en su país.',
     onHimmih: 'En HIMMIH', communities: 'Comunidades', specialists: 'Especialistas', jobs: 'Empleos', accommodation: 'Alojamiento', myJourney: 'Mi trayecto',
     communitiesDesc: 'Hable con quien ya vive en {country}', specialistsDesc: 'Abogados y asesores verificados', jobsDesc: 'Ofertas publicadas por organizaciones en HIMMIH', accommodationDesc: 'Dónde quedarse al llegar', myJourneyDesc: 'Planifique la mudanza paso a paso',
-    sources: 'Datos del país: mledoze/countries (ODbL), Unicode CLDR y GeoNames. Acuerdos revisados en octubre de 2026.',
+    sources: 'Datos del país: mledoze/countries (ODbL), Unicode CLDR y GeoNames; mapa: Natural Earth. Acuerdos revisados en octubre de 2026.',
   },
   fr: {
+    mapLabel: 'Carte : {country}',
     tabsLabel: 'Onglets du pays', tabOverview: 'Vue d\'ensemble', tabCommunity: 'Communauté', communityEmpty: 'Il n\'y a pas encore de groupes de la Communauté pour ce pays.', communityEmptyHint: 'Les groupes apparaissent ici dès leur création dans la Communauté.', communityError: 'Impossible de charger les groupes. Réessayez dans quelques instants.', communitySeeAll: 'Voir toute la Communauté', communityGroupsOf: 'Groupes — {country}',
     sectionsNav: 'Sections de la page', navEssentials: 'L\'essentiel', navAgreements: 'Accords', navGuide: 'Guide pratique', navRecommendations: 'Recommandations', navSources: 'Sources officielles', navHimmih: 'Sur HIMMIH',
     countriesCount: '{n} pays', continentsCount: '{n} continents', guideBadge: 'Guide', notFound: 'Ce pays ne figure pas dans la liste ISO de la plateforme.', backToList: 'Voir tous les pays',
@@ -360,7 +365,7 @@ const TEXT: Record<GeoLanguage, Omit<CountryGuideText, 'blocs'>> = {
     officialSources: 'Sources officielles', officialSourcesNote: 'Les conditions et les frais changent. Avant de payer ou d\'envoyer des documents, vérifiez sur le portail officiel ou auprès de l\'ambassade ou du consulat de ce pays là où vous vivez.',
     onHimmih: 'Sur HIMMIH', communities: 'Communautés', specialists: 'Spécialistes', jobs: 'Emplois', accommodation: 'Hébergement', myJourney: 'Mon parcours',
     communitiesDesc: 'Parlez avec ceux qui vivent déjà dans ce pays', specialistsDesc: 'Avocats et conseillers vérifiés', jobsDesc: 'Offres publiées par des organisations sur HIMMIH', accommodationDesc: 'Où loger à l\'arrivée', myJourneyDesc: 'Planifiez le départ étape par étape',
-    sources: 'Données du pays : mledoze/countries (ODbL), Unicode CLDR et GeoNames. Accords revus en octobre 2026.',
+    sources: 'Données du pays : mledoze/countries (ODbL), Unicode CLDR et GeoNames ; carte : Natural Earth. Accords revus en octobre 2026.',
   },
 };
 

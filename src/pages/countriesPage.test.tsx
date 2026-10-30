@@ -2,6 +2,8 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import fs from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const community = vi.hoisted(() => ({
@@ -44,14 +46,30 @@ let root: ReturnType<typeof createRoot>;
 beforeEach(() => { host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host); });
 afterEach(() => { act(() => root.unmount()); host.remove(); });
 
+// The map files are static: serve them from public/, as the site does.
+vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+  const file = `public${url}`;
+  return fs.existsSync(file) ? new Response(fs.readFileSync(file, 'utf8')) : new Response('', { status: 404 });
+}));
+
+/** Waits for the map file to be read and drawn (a static fetch, then a render). */
+async function waitFor(selector: string) {
+  for (let attempt = 0; attempt < 50 && !host.querySelector(selector); attempt++) {
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
+  }
+}
+
 function render(path: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   act(() => root.render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/countries" element={<CountriesPage />} />
-        <Route path="/countries/:id" element={<CountryDetailPage />} />
-      </Routes>
-    </MemoryRouter>,
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/countries" element={<CountriesPage />} />
+          <Route path="/countries/:id" element={<CountryDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   ));
 }
 
@@ -168,6 +186,25 @@ describe('Destinos: a country\'s page', () => {
     expect(app).toContain('<Route path="/countries" element={<CountriesPage />} />');
     expect(app).toContain('<Route path="/countries/:id" element={<CountryDetailPage />} />');
     expect(readSource('src/pages/CountriesPage.tsx')).not.toContain('countryGuides');
+  });
+
+  it('the overview starts with the country on its map, from its own small file', async () => {
+    render('/countries/pt');
+    await waitFor('.country-map svg');
+    expect(fetch).toHaveBeenCalledWith('/geo/v1/maps/PT.json');
+    const svg = host.querySelector('.country-main .country-map svg')!;
+    expect(svg.getAttribute('aria-label')).toBe('Mapa de Portugal');
+    expect(svg.querySelector('.country-map-country')?.getAttribute('d')?.length).toBeGreaterThan(50);
+    expect(svg.querySelector('.country-map-land')?.getAttribute('d')?.length).toBeGreaterThan(50);
+    // Not on the Comunidade tab.
+    act(() => { (host.querySelectorAll('[role="tab"]')[1] as HTMLButtonElement).click(); });
+    expect(host.querySelector('.country-map')).toBeNull();
+  });
+
+  it('a microstate is drawn with a ring around it', async () => {
+    render('/countries/va');
+    await waitFor('.country-map svg');
+    expect(host.querySelector('.country-map .country-map-ring')).not.toBeNull();
   });
 
   it('a country without a written guide still gets facts and recommendations', () => {

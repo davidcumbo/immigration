@@ -323,6 +323,8 @@ export const queryKeys = {
     geo: () => ['reference', 'geo'] as const,
     /** One country of the geography reference (lib/referenceGeo.ts), by `countries.id`. */
     country: (countryId: string) => ['reference', 'country', countryId] as const,
+    /** A country's map on its Destinos page (lib/geo/countryMap.ts), by ISO code — a static file. */
+    countryMap: (code: string) => ['reference', 'country-map', code] as const,
   },
 
   credits: {

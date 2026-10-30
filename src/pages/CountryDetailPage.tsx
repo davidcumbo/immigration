@@ -11,6 +11,7 @@ import {
 import { COUNTRY_GUIDES, type CountryGuide } from '../data/countryGuides';
 import { safeExternalHref } from '../lib/safeUrl';
 import { CountryCommunity } from '../components/countries/CountryCommunity';
+import { CountryMap } from '../components/countries/CountryMap';
 import { CountryFlag } from '../components/ui/CountryFlag';
 import '../components/ui/listRows.css';
 import './countryDetail.css';
@@ -206,6 +207,9 @@ export function CountryDetailPage() {
 
             <div className="country-layout">
               <div className="country-main">
+                <section className="country-section country-section--map" aria-label={fill(text.mapLabel, { country: name })}>
+                  <CountryMap code={code} label={fill(text.mapLabel, { country: name })} />
+                </section>
                 {guide && (
                   <Section id="guide" title={text.practicalGuide} note={text.practicalGuideNote}>
                     <div className="country-guide-grid">
