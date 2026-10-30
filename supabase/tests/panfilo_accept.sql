@@ -594,8 +594,13 @@ begin
   perform pg_temp.usr('MT', 'Tiago Tarde');
   perform pg_temp.usr('MR', 'Rui Revisto');
   perform pg_temp.usr('ML', 'Lia Lapso');
+  perform pg_temp.usr('MD', 'Dora Folga');
+  perform pg_temp.usr('MV', 'Vera Video');
   perform pg_temp.usr('O5', 'Dono Cinco');
   perform pg_temp.page('S5', 'O5');
+  -- S5 takes five requests a week; the video case gets a page of its own.
+  perform pg_temp.usr('O6', 'Dono Seis');
+  perform pg_temp.page('S6', 'O6');
 end $$;
 -- MK: a proposal about to expire is not kept, by the button nor by the composer; a new one answers.
 select pg_temp.act('MK'); set local role authenticated;
@@ -681,6 +686,62 @@ select pg_temp.check((select r ->> 'status' = 'quoted' and r -> 'adj' ->> 'answe
 reset role;
 select pg_temp.check((select count(*) from public.panfilo_quotes q where q.recipient_id = pg_temp.recipient(pg_temp.id('R_KL'), 'S5')) = 1,
   'nothing was proposed after the clock closed the round');
+-- ...and once the request itself closed, a keep says it is closed, never that the proposal stands.
+select pg_temp.act('ML'); set local role authenticated;
+select public.panfilo_request_withdraw(pg_temp.id('R_KL'));
+reset role;
+select pg_temp.act('O5'); set local role authenticated;
+select pg_temp.expect_hint(format('select public.panfilo_adjustment_keep(%L)', pg_temp.recipient(pg_temp.id('R_KL'), 'S5')), 'panfilo_request_closed', '409');
+reset role;
+-- MR again: version 1, replaced by version 2, says it was replaced when an adjustment is asked of it.
+select pg_temp.act_none();
+select pg_temp.reg('QKR1', (select q.id from public.panfilo_quotes q where q.recipient_id = pg_temp.recipient(pg_temp.id('R_KR'), 'S5') and q.version = 1));
+select pg_temp.act('MR'); set local role authenticated;
+select pg_temp.expect_hint(format('select public.panfilo_adjustment_ask(%L, 60)', pg_temp.id('QKR1')), 'panfilo_quote_replaced', '409');
+reset role;
+-- MD: a day off saved after the proposal — the terms and the acceptance read the agenda as it is now.
+select pg_temp.act('MD'); set local role authenticated;
+select pg_temp.reg('R_KD', pg_temp.req_of(pg_temp.create_req(pg_temp.payload(array[pg_temp.id('S5')], '{"title": "Pedido cujo dia ficou de folga"}'))));
+reset role;
+select pg_temp.act('O5'); set local role authenticated;
+select pg_temp.quote(pg_temp.recipient(pg_temp.id('R_KD'), 'S5'), pg_temp.terms(array[pg_temp.slot(6, '10:00')], '{"panfilo_may_book": true}'));
+reset role;
+select pg_temp.reg('QKD', pg_temp.quote_of(pg_temp.recipient(pg_temp.id('R_KD'), 'S5')));
+select pg_temp.act_none();
+insert into public.availability_time_off (business_id, starts_on, ends_on)
+values (pg_temp.id('S5'), (pg_temp.slot(6, '10:00') at time zone 'Europe/Lisbon')::date, (pg_temp.slot(6, '10:00') at time zone 'Europe/Lisbon')::date);
+select pg_temp.act('MD'); set local role authenticated;
+select pg_temp.check(pg_temp.try_terms(pg_temp.id('QKD'), pg_temp.slot(6, '10:00')) -> 'body' ->> 'hint' = 'panfilo_slot_invalid', 'a proposed time on a day off saved since: the terms refuse it');
+select pg_temp.check(pg_temp.try_accept(pg_temp.id('QKD'), pg_temp.slot(6, '10:00')) -> 'body' ->> 'hint' = 'panfilo_slot_invalid', 'and the acceptance books nothing');
+reset role;
+select pg_temp.check(not exists (select 1 from public.bookings b where b.user_id = pg_temp.id('MD')), 'no booking on the day off');
+select pg_temp.act_none();
+delete from public.availability_time_off where business_id = pg_temp.id('S5');
+select pg_temp.act('MD'); set local role authenticated;
+select pg_temp.check((select b ->> 'status' = 'approved' from pg_temp.accept(pg_temp.id('QKD'), pg_temp.slot(6, '10:00')) b), 'the day open again, the same time books, approved at once');
+reset role;
+-- MV: a video proposal is not kept once video closed for the page; a standard version 2 answers.
+select pg_temp.act('MV'); set local role authenticated;
+select pg_temp.reg('R_KV', pg_temp.req_of(pg_temp.create_req(pg_temp.payload(array[pg_temp.id('S6')], '{"title": "Pedido em video que fecha"}'))));
+reset role;
+select pg_temp.act('O6'); set local role authenticated;
+select pg_temp.quote(pg_temp.recipient(pg_temp.id('R_KV'), 'S6'), pg_temp.terms(array[pg_temp.slot(7, '10:00')], '{"mode": "video"}'));
+reset role;
+select pg_temp.reg('QKV', pg_temp.quote_of(pg_temp.recipient(pg_temp.id('R_KV'), 'S6')));
+select pg_temp.act('MV'); set local role authenticated;
+select public.panfilo_adjustment_ask(pg_temp.id('QKV'), 60);
+reset role;
+select pg_temp.act_none();
+update public.platform_settings set bool_value = false where key = 'mentoring_video_bookings';
+select pg_temp.act('O6'); set local role authenticated;
+select pg_temp.expect_hint(format('select public.panfilo_adjustment_keep(%L)', pg_temp.recipient(pg_temp.id('R_KV'), 'S6')), 'booking_mode_invalid', '422');
+select pg_temp.check(pg_temp.recipient_status(pg_temp.recipient(pg_temp.id('R_KV'), 'S6')) = 'adjustment_requested', 'refused, the round stays open');
+select pg_temp.check((select (r -> 'quote' ->> 'version')::integer = 2 and r -> 'adj' ->> 'answer' = 'revised'
+                        from pg_temp.quote(pg_temp.recipient(pg_temp.id('R_KV'), 'S6'), pg_temp.terms(array[pg_temp.slot(7, '10:00')], '{"price": 60, "mode": "standard", "answers_adjustment": true}')) r),
+  'a standard version 2 answers it');
+reset role;
+select pg_temp.act_none();
+update public.platform_settings set bool_value = true where key = 'mentoring_video_bookings';
 
 -- ── RETENTION of a booked request ──────────────────────────────────────────────────────────
 select pg_temp.act_none();

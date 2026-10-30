@@ -68,8 +68,15 @@ describe('text security', () => {
     expect(stripContactDetails('Kanzlei 0171/1234567')).toBe('Kanzlei');
     expect(stripContactDetails('Ana ９１２ ３４５ ６７８')).toBe('Ana');
     expect(stripContactDetails('Ana ٩١٢٣٤٥٦٧٨')).toBe('Ana');
-    // Fewer than nine digits is a date or an amount, and stays.
+    expect(stripContactDetails('Ana ⁹¹² ³⁴⁵ ⁶⁷⁸')).toBe('Ana');
+    // Fewer than nine digits is a date or an amount, and stays — and a year range or a date never
+    // counts toward a phone number ("D7 2025/2026" stays a visa for a school year).
     expect(stripContactDetails('Consulta 12/03/2024')).toBe('Consulta 12/03/2024');
+    expect(stripContactDetails('Visto D7 2025/2026')).toBe('Visto D7 2025/2026');
+    expect(stripContactDetails('Visto de estudante D4 2025/2026')).toBe('Visto de estudante D4 2025/2026');
+    expect(stripContactDetails('Consulta 12/03/2024 10h')).toBe('Consulta 12/03/2024 10h');
+    // A date in front of a number does not shield it.
+    expect(stripContactDetails('Ana 2025/2026 912 345 678')).toBe('Ana');
     // The refusal rule stays the database's, rule for rule: only the taking-out is wider.
     expect(containsContactDetails('Kanzlei 0171/1234567')).toBe(false);
   });

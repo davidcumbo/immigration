@@ -630,7 +630,7 @@ const PANFILO_MESSAGES = {
     quoteSpecialistUnavailable: "Essa proposta já não pode ser aceite: o especialista deixou de estar disponível.",
     quoteVideoClosed: "As sessões por vídeo deste especialista não estão abertas de momento: essa proposta não pode ser aceite.",
     specialist: "um especialista",
-    slotInvalid: "Esse horário não é um dos propostos ou já passou: escolhe outro dos propostos ou pede outros horários.",
+    slotInvalid: "Esse horário já não pode ser marcado (não é um dos propostos, já passou ou saiu da agenda do especialista): escolhe outro dos propostos ou pede outros horários.",
     adjustDone: "Já pediste um ajuste a este especialista; só há uma ronda.",
     adjustRevised: "Este especialista já reviu a proposta uma vez: podes aceitá-la, mas já não pedir um ajuste.",
     adjustInvalid: "O ajuste não é válido: um preço-alvo na moeda da proposta (não numa proposta gratuita), uma das durações possíveis ou outros horários.",
@@ -662,7 +662,7 @@ const PANFILO_MESSAGES = {
     quoteSpecialistUnavailable: "That quote can no longer be accepted: the specialist is no longer available.",
     quoteVideoClosed: "This specialist's video sessions are not open at the moment: that quote cannot be accepted.",
     specialist: "a specialist",
-    slotInvalid: "That time is not one of those proposed or has passed: choose another proposed time or ask for other times.",
+    slotInvalid: "That time can no longer be booked (not one of those proposed, past, or out of the specialist's schedule): choose another proposed time or ask for other times.",
     adjustDone: "You already asked this specialist for an adjustment; there is only one round.",
     adjustRevised: "This specialist already revised the proposal once: you can accept it, but no longer ask for an adjustment.",
     adjustInvalid: "The adjustment is not valid: a target price in the quote's currency (not on a free quote), one of the possible lengths, or other times.",
@@ -694,7 +694,7 @@ const PANFILO_MESSAGES = {
     quoteSpecialistUnavailable: "Cette proposition ne peut plus être acceptée : le spécialiste n'est plus disponible.",
     quoteVideoClosed: "Les séances en visio de ce spécialiste ne sont pas ouvertes pour le moment : cette proposition ne peut pas être acceptée.",
     specialist: "un spécialiste",
-    slotInvalid: "Cet horaire ne fait pas partie de ceux proposés ou est passé : choisissez-en un autre ou demandez d'autres horaires.",
+    slotInvalid: "Cet horaire ne peut plus être réservé (pas parmi ceux proposés, passé ou sorti de l'agenda du spécialiste) : choisissez-en un autre ou demandez d'autres horaires.",
     adjustDone: "Vous avez déjà demandé un ajustement à ce spécialiste ; il n'y a qu'un seul tour.",
     adjustRevised: "Ce spécialiste a déjà révisé sa proposition une fois : vous pouvez l'accepter, mais plus demander d'ajustement.",
     adjustInvalid: "L'ajustement n'est pas valide : un prix cible dans la devise de la proposition (pas sur une proposition gratuite), une des durées possibles ou d'autres horaires.",
@@ -726,7 +726,7 @@ const PANFILO_MESSAGES = {
     quoteSpecialistUnavailable: "Esa propuesta ya no se puede aceptar: el especialista ya no está disponible.",
     quoteVideoClosed: "Las sesiones por vídeo de este especialista no están abiertas en este momento: esa propuesta no se puede aceptar.",
     specialist: "un especialista",
-    slotInvalid: "Ese horario no es uno de los propuestos o ya pasó: elige otro de los propuestos o pide otros horarios.",
+    slotInvalid: "Ese horario ya no se puede reservar (no es uno de los propuestos, ya pasó o salió de la agenda del especialista): elige otro de los propuestos o pide otros horarios.",
     adjustDone: "Ya pediste un ajuste a este especialista; solo hay una ronda.",
     adjustRevised: "Este especialista ya revisó la propuesta una vez: puedes aceptarla, pero ya no pedir un ajuste.",
     adjustInvalid: "El ajuste no es válido: un precio objetivo en la moneda de la propuesta (no en una propuesta gratuita), una de las duraciones posibles u otros horarios.",
@@ -1095,7 +1095,10 @@ const MARKER_WORDS = new RegExp(`\\b(?:${[...DISCOVERY_BLOCK_MARKERS, "FINAL_PLA
  */
 function modelName(value: unknown): string | null {
   if (typeof value !== "string") return null;
-  const name = cleanItemText(stripContactDetails(value).replace(MARKER_WORDS, " "), 120);
+  // Markers, symbols and invisible characters become spaces BEFORE the strip ("912#345#678", a soft
+  // hyphen, a marker word between the groups): a number split by them is still one run to take out.
+  const spaced = cleanItemText(value.replace(MARKER_WORDS, " "), Number.MAX_SAFE_INTEGER);
+  const name = cleanItemText(stripContactDetails(spaced), 120);
   // What is left of a name that was only ways to reach someone ("-", "/") names nobody.
   return /[\p{L}\p{N}]/u.test(name) ? name : null;
 }
@@ -1971,7 +1974,9 @@ const DEFINITIONS: ToolDefinition[] = [
       if (businesses === null) throw new ToolError("unavailable", "Specialists are unavailable right now.");
       const matches = rankMentors(
         businesses.map(toMatchableSpecialist).filter((row): row is MatchableSpecialist => row !== null),
-        (services ?? []).map(toMentoringService).filter((row): row is MentoringService => row !== null),
+        // A session whose title cleans to nothing could never be named or booked: it is not ranked either,
+        // so no reason ("video_sessions", "fits_case") rests on a session the answer leaves out.
+        (services ?? []).map(toMentoringService).filter((row): row is MentoringService => row !== null && cleanItemText(row.title, 120) !== ""),
         {
           destinationCode,
           cityWords: typeof args.city === "string" ? foldWords(args.city) : [],
@@ -1993,11 +1998,8 @@ const DEFINITIONS: ToolDefinition[] = [
           verified: specialist.verified,
           address: specialist.address,
           country_code: country,
-          // Cleaned as every title the model reads; one with nothing left to name it could never be booked.
-          video_sessions: videoServices.flatMap((service) => {
-            const title = cleanItemText(service.title, 120);
-            return title ? [{ id: service.id, title, minutes: service.minutes, price: service.price, currency: service.currency, video: service.video_mode, fit: service.fit }] : [];
-          }),
+          // Cleaned as every title the model reads (the nameless ones never reached the ranking).
+          video_sessions: videoServices.map((service) => ({ id: service.id, title: cleanItemText(service.title, 120), minutes: service.minutes, price: service.price, currency: service.currency, video: service.video_mode, fit: service.fit })),
           reasons,
           link: `/specialists/${specialist.id}?tab=services`,
         })),
@@ -2273,18 +2275,18 @@ const DEFINITIONS: ToolDefinition[] = [
   },
   {
     name: "find_case_specialists",
-    description: "Modo PANFILO.ai: the specialists who may receive the member's request for quotes now, the most qualified first, with reason codes. Only for a case no listed service covers, a document a person must analyse, or a legal review; need, case_type and country come from the conversation, never the profile.",
+    description: "Modo PANFILO.ai: who may receive the member's request for quotes now, most qualified first, with reason codes. Only for a case no listed service covers, a document to analyse or a legal review. need, case_type, kind, country come from this conversation, never the profile; the request reuses them.",
     input: {
       type: "object",
       properties: {
         need: { type: "string", minLength: 1, maxLength: 120, description: "The help asked for, in the member's words." },
         case_type: { type: "string", enum: PANFILO_CASE_TYPES },
-        kind: { type: "string", enum: HELP_KIND_IDS, description: "The kind of help, when known." },
+        kind: { type: "string", enum: HELP_KIND_IDS, description: "The kind of help; ask the member when it is not clear." },
         country: { type: "string", minLength: 2, maxLength: 60, description: "The case's country (name or ISO code), as said in this conversation." },
         city: { type: "string", maxLength: 80 },
         limit: { type: "integer", minimum: 1, maximum: CASE_MATCHES_DEFAULT },
       },
-      required: ["need", "case_type", "country"],
+      required: ["need", "case_type", "kind", "country"],
     },
     kind: "read",
     consequential: false,
@@ -2330,7 +2332,7 @@ const DEFINITIONS: ToolDefinition[] = [
         title: { type: "string", minLength: 3, maxLength: 80 },
         brief: { type: "string", minLength: 20, maxLength: 1200, description: "The case as the member described it, for the specialists to read." },
         case_type: { type: "string", enum: PANFILO_CASE_TYPES },
-        kind: { type: "string", enum: HELP_KIND_IDS },
+        kind: { type: "string", enum: HELP_KIND_IDS, description: "The kind given to find_case_specialists, exactly." },
         country: { type: "string", minLength: 2, maxLength: 60, description: "The case's country (name or ISO code), from this conversation." },
         need: { type: "string", minLength: 1, maxLength: 120, description: "The need exactly as given to find_case_specialists: the card ranks the specialists the same way." },
         city: { type: "string", maxLength: 80, description: "The city given to find_case_specialists, if one was." },

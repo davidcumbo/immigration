@@ -368,7 +368,8 @@ describe('QuoteComposer: what it sends', () => {
     harness.sendPanfiloQuote.mockResolvedValue(item({ status: 'quoted', quote: SENT_QUOTE, adj: { ...ADJUSTMENT, answer: 'expired' } }));
     await render(item({ status: 'adjustment_requested', quote: SENT_QUOTE, adj: ADJUSTMENT }));
     await click(buttonWith('panfiloQuoteSendRevised'));
-    expect(harness.addToast).toHaveBeenCalledWith('panfiloAdjustLapsed', 'info');
+    // A warning, red like every action that did not count.
+    expect(harness.addToast).toHaveBeenCalledWith('panfiloAdjustLapsed', 'warning');
     expect(harness.addToast).not.toHaveBeenCalledWith('panfiloQuoteSent', 'success');
     expect(onClose).toHaveBeenCalledTimes(1);
   });
@@ -406,23 +407,29 @@ describe('QuoteComposer: what it sends', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('lands the server\'s refusal under the term it names, or at the top when it is about the request', async () => {
+  it('lands a refused term under the field it names, in red, and keeps the dialog open', async () => {
     harness.sendPanfiloQuote.mockRejectedValueOnce({ code: '422', hint: 'panfilo_quote_invalid', details: 'proposed_times', message: 'x' });
     await render();
     await click(pills()[0]);
     await click(buttonWith('panfiloQuoteSend'));
     expect(alerts()).toEqual(['panfiloErrorQuoteInvalid']);
+    expect(host!.querySelector('[role="alert"]')?.className).toContain('text-error');
     expect(onClose).not.toHaveBeenCalled();
     // A term refused: the request did not move, nothing is read again.
     expect(harness.invalidateScheduling).not.toHaveBeenCalled();
-    harness.sendPanfiloQuote.mockRejectedValueOnce({ code: '409', hint: 'panfilo_request_closed', details: null, message: 'x' });
-    await click(buttonWith('panfiloQuoteSend'));
-    expect(alerts()).toEqual(['panfiloErrorRequestClosed']);
-    expect(host!.querySelector('[role="alert"]')?.className).toContain('text-error');
-    // The request moved under the dialog: the card behind it is read again.
-    expect(harness.invalidateScheduling).toHaveBeenCalledTimes(1);
-    harness.sendPanfiloQuote.mockRejectedValueOnce({ code: '409', hint: 'panfilo_adjust_expired', details: null, message: 'x' });
-    await click(buttonWith('panfiloQuoteSend'));
-    expect(alerts()).toEqual(['panfiloAdjustLapsed']);
+  });
+
+  it('when the request moved under the dialog, says why in a red toast that outlives the card, closes, and reads the list again', async () => {
+    for (const [hint, key] of [['panfilo_request_closed', 'panfiloErrorRequestClosed'], ['panfilo_adjust_expired', 'panfiloAdjustLapsed']]) {
+      harness.sendPanfiloQuote.mockRejectedValueOnce({ code: '409', hint, details: null, message: 'x' });
+      await render();
+      await click(pills()[0]);
+      await click(buttonWith('panfiloQuoteSend'));
+      expect(harness.addToast, hint).toHaveBeenCalledWith(key, 'error');
+      act(() => root?.unmount());
+      host?.remove();
+    }
+    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(harness.invalidateScheduling).toHaveBeenCalledTimes(2);
   });
 });

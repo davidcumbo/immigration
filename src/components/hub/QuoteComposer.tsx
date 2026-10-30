@@ -218,14 +218,22 @@ export function QuoteComposer({ item, onClose }: { item: PanfiloInboxItem; onClo
       // the proposal ("kept"), or meet a round the clock already closed ("expired": the proposal stands,
       // nothing was sent). Otherwise a proposal went out.
       const round = answersAdjustment ? answer.adj?.answer : undefined;
-      if (round === 'expired') addToast(t('panfiloAdjustLapsed'), 'info');
+      // A lapsed round is a warning, red like every failed action: the keep did not count.
+      if (round === 'expired') addToast(t('panfiloAdjustLapsed'), 'warning');
       else addToast(t(round === 'kept' ? 'panfiloQuoteKept' : 'panfiloQuoteSent'), 'success');
       onClose();
     },
     onError: (error) => {
-      setRefusal(panfiloQuoteRefusal(error));
-      // The request moved under the open dialog: the card behind it is read again.
-      if (panfiloStateMoved(error)) void invalidateScheduling(queryClient, viewerId);
+      const refused = panfiloQuoteRefusal(error);
+      // The request moved under the open dialog (closed, lapsed, already answered): re-read, it leaves this
+      // list and takes the dialog with it — so the reason goes where it outlives the card, and the dialog closes.
+      if (panfiloStateMoved(error)) {
+        addToast(t(refused.key), 'error');
+        onClose();
+        void invalidateScheduling(queryClient, viewerId);
+        return;
+      }
+      setRefusal(refused);
     },
   });
 

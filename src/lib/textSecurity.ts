@@ -62,12 +62,14 @@ export function containsContactDetails(text: string): boolean {
 
 const WEB_ADDRESS_RUN = /(?:https?:\/\/|www\.)\S+/gi;
 /**
- * A phone number as people actually write one, for taking it OUT of a text: digits of any script
- * (full-width, Arabic-Indic…), grouped with any space (no-break ones included), dots, dashes,
- * brackets or slashes. Wider than DIGIT_RUN on purpose — stripping more of a third party's name
- * costs nothing, while DIGIT_RUN must refuse exactly what the database refuses (panfilo_text_ok).
+ * A phone number as people actually write one, for taking it OUT of a text: digits of any script and
+ * kind (full-width, Arabic-Indic, superscript…), grouped with any space (no-break ones included),
+ * dots, dashes, brackets or slashes. Wider than DIGIT_RUN on purpose — stripping more of a third
+ * party's name costs little, while DIGIT_RUN must refuse exactly what the database refuses.
  */
-const DIGIT_RUN_WRITTEN = /\+?\p{Nd}[\p{Nd}\s().\/-]{7,}\p{Nd}/gu;
+const DIGIT_RUN_WRITTEN = /\+?\p{N}[\p{N}\s().\/-]{7,}\p{N}/gu;
+/** A year range or a date inside such a run ("D7 2025/2026", "12/03/2024 10h") is not a phone number's digits. */
+const DATE_IN_RUN = /(?:19|20)\d\d\s*\/\s*(?:19|20)\d\d|\d{1,2}\/\d{1,2}\/(?:\d{4}|\d{2})/g;
 
 /**
  * The same text with every way to reach or pay someone taken out — web addresses, e-mails, phone
@@ -80,7 +82,7 @@ export function stripContactDetails(text: string): string {
     .replace(new RegExp(EMAIL.source, 'gu'), ' ')
     // The IBAN before the digit runs: its digits would otherwise read as a phone number and leave its country letters behind.
     .replace(new RegExp(IBAN_WRITTEN.source, 'giu'), (match) => (/^[\p{L}\p{N}]/u.test(match) ? ' ' : `${match[0]} `))
-    .replace(DIGIT_RUN_WRITTEN, (run) => ((run.match(/\p{Nd}/gu) ?? []).length >= PHONE_DIGITS_MIN ? ' ' : run))
+    .replace(DIGIT_RUN_WRITTEN, (run) => ((run.replace(DATE_IN_RUN, ' ').match(/\p{N}/gu) ?? []).length >= PHONE_DIGITS_MIN ? ' ' : run))
     .replace(/\s+/g, ' ')
     .trim();
 }

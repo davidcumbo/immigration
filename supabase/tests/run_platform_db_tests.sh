@@ -227,6 +227,9 @@ echo "applying 20261030100000_panfilo_negotiation.sql"
 echo "applying 20261030101000_panfilo_accept.sql"
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261030101000_panfilo_accept.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261030101000_panfilo_accept.sql" >/dev/null
+echo "applying 20261030104000_panfilo_review3_fixes.sql"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261030104000_panfilo_review3_fixes.sql" >/dev/null
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261030104000_panfilo_review3_fixes.sql" >/dev/null
 run_suite panfilo_negotiation.sql "ALL PANFILO NEGOTIATION TESTS PASSED"
 run_suite panfilo_accept.sql "ALL PANFILO ACCEPT TESTS PASSED"
 # A function someone changed since is never overwritten: with booking_items or hub_overview drifted

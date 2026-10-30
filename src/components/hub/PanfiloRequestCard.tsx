@@ -8,6 +8,7 @@ import { fillCopy } from '../../lib/bookingTime';
 import { localeTag } from '../../lib/i18n/language';
 import { serverNow } from '../../lib/mentoring';
 import { panfiloErrorKey, panfiloStateMoved } from '../../lib/panfiloHints';
+import { rpcRefusal } from '../../lib/rpcFallback';
 import {
   PANFILO_MODE_LABEL_KEYS, formatProposedTime, keepPanfiloQuote, openPanfiloRequest,
   type PanfiloInboxItem, type PanfiloInboxPage, type PanfiloInboxQuote, type PanfiloInboxView, type PanfiloOpenedRequest,
@@ -33,6 +34,16 @@ import { QuoteComposer } from './QuoteComposer';
  * decline after an adjustment; read the quote once answered; nothing once closed. A refusal is red;
  * a status is grey information.
  */
+
+/**
+ * What "Manter" was refused for, said for this card: the composer's sentences for the same hints point
+ * at a time or a validity to pick, and the card has neither — the way out is "Enviar nova proposta".
+ */
+const KEEP_REFUSAL_KEYS: Readonly<Record<string, string>> = {
+  panfilo_times_invalid: 'panfiloKeepNoTime',
+  panfilo_validity_invalid: 'panfiloKeepExpiring',
+  booking_mode_invalid: 'panfiloKeepVideoClosed',
+};
 
 const STATUS_KEYS: Readonly<Record<PanfiloRecipientStatus, string>> = {
   sent: 'panfiloRequestStatusSent',
@@ -122,9 +133,15 @@ export function PanfiloRequestCard({ item, view }: {
       addToast(t('panfiloQuoteKept'), 'success');
     },
     onError: (error) => {
-      setRefusal(panfiloErrorKey(error));
-      // The request moved (the round lapsed, the request closed): the card is read again, its line stays.
-      if (panfiloStateMoved(error)) void invalidateScheduling(queryClient, viewerId);
+      // The request moved (the round lapsed, the request closed): re-read, the card leaves this list, so
+      // the reason goes where it outlives the card.
+      if (panfiloStateMoved(error)) {
+        addToast(t(panfiloErrorKey(error)), 'error');
+        void invalidateScheduling(queryClient, viewerId);
+        return;
+      }
+      // Kept, the round would close on what the member cannot accept: the way out is a new proposal.
+      setRefusal(KEEP_REFUSAL_KEYS[rpcRefusal(error)?.hint ?? ''] ?? panfiloErrorKey(error));
     },
   });
 

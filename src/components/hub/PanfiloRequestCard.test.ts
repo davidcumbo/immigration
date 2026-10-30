@@ -249,7 +249,7 @@ describe('a Panfilo.ai request on the specialist\'s side', () => {
     expect(harness.addToast).toHaveBeenCalledWith('panfiloQuoteKept', 'success');
   });
 
-  it('when the round lapsed before the keep, says so in red and reads the card again', async () => {
+  it('when the round lapsed before the keep, says so in a red toast — the re-read takes the card away — and reads the list again', async () => {
     harness.keepPanfiloQuote.mockRejectedValue({ code: '409', hint: 'panfilo_adjust_expired', details: null, message: 'x' });
     await render(item({
       status: 'adjustment_requested',
@@ -257,11 +257,28 @@ describe('a Panfilo.ai request on the specialist\'s side', () => {
       adj: { targetPrice: 60, targetMinutes: null, otherTimes: false, requestedAt: '2026-10-31T09:00:00+00:00', answer: null },
     }));
     await click(buttonWith('panfiloQuoteKeep'));
-    const alert = host!.querySelector('[role="alert"]');
-    expect(alert?.textContent).toBe('panfiloAdjustLapsed');
-    expect(alert?.className).toContain('text-error');
+    expect(harness.addToast).toHaveBeenCalledWith('panfiloAdjustLapsed', 'error');
     expect(harness.invalidateScheduling).toHaveBeenCalledTimes(1);
-    expect(harness.addToast).not.toHaveBeenCalled();
+  });
+
+  it('when the keep is refused for what the member could not accept, says on the card how to answer instead', async () => {
+    const adjusting = item({
+      status: 'adjustment_requested',
+      quote: QUOTE,
+      adj: { targetPrice: 60, targetMinutes: null, otherTimes: false, requestedAt: '2026-10-31T09:00:00+00:00', answer: null },
+    });
+    for (const [hint, key] of [['panfilo_times_invalid', 'panfiloKeepNoTime'], ['panfilo_validity_invalid', 'panfiloKeepExpiring'], ['booking_mode_invalid', 'panfiloKeepVideoClosed']]) {
+      harness.keepPanfiloQuote.mockRejectedValueOnce({ code: '422', hint, details: null, message: 'x' });
+      await render(adjusting);
+      await click(buttonWith('panfiloQuoteKeep'));
+      const alert = host!.querySelector('[role="alert"]');
+      expect(alert?.textContent, hint).toBe(key);
+      expect(alert?.className).toContain('text-error');
+      act(() => root?.unmount());
+      host?.remove();
+    }
+    // The card stays (the round is still open): nothing is read again.
+    expect(harness.invalidateScheduling).not.toHaveBeenCalled();
   });
 
   it('once answered, shows the quote line by line as text, says the terms are frozen, and offers nothing to tap', async () => {
