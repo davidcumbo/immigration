@@ -27,9 +27,18 @@ const RELOCATION_SOURCES = [
   'src/components/relocation/QuickActions.tsx',
   'src/components/relocation/dialogs.tsx',
   'src/components/ai/AssistantProposals.tsx',
+  // Modo PANFILO.ai's member screens act only through the Worker's tools; their one read is lib/panfiloRequests.ts.
+  'src/components/panfilo/PanfiloRequestTracker.tsx',
+  'src/components/panfilo/QuoteRow.tsx',
+  'src/components/panfilo/PanfiloAdjustDialog.tsx',
+  'src/components/panfilo/QuoteRequestDetails.tsx',
+  'src/components/panfilo/QuoteAcceptDetails.tsx',
+  'src/components/panfilo/QuoteAdjustDetails.tsx',
+  'src/components/panfilo/requestFacts.ts',
   'src/lib/relocationClient.ts',
   'src/lib/assessmentClient.ts',
 ].map((file) => [file, readSource(file)] as const);
+const PREP_SOURCE = readSource('src/components/journey/JourneyPrepTab.tsx');
 
 const exists = (file: string) => fs.existsSync(path.join(process.cwd(), file));
 
@@ -186,6 +195,37 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
     expect(calls).toHaveLength(2);
     expect(JOURNEY_SOURCE).toContain("discoveryChatCardRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });");
     expect(JOURNEY_SOURCE).toContain("tabStripRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })");
+  });
+});
+
+describe('Modo PANFILO.ai in the panel: the tracker, the closed ads and the links that open the chat', () => {
+  it('closes the sponsored card on both Panfilo surfaces while a request is open, from the one shared read', () => {
+    expect(JOURNEY_SOURCE).toContain('closed: isPanfiloClosedFor(profile) || panfiloRequests.hasOpen,');
+    expect(PREP_SOURCE).toContain("closed: chatRole === 'asylum_agent' || isPanfiloClosedFor(profile) || panfiloRequests.hasOpen,");
+    for (const source of [JOURNEY_SOURCE, PREP_SOURCE]) expect(source).toContain('const panfiloRequests = usePanfiloRequests();');
+  });
+
+  it('pins the request in progress between the chat\'s header and its message list, outside what the list follows', () => {
+    const tracker = JOURNEY_SOURCE.indexOf('<PanfiloRequestTracker variant="chat" onPropose={assistantProposals.propose} />');
+    expect(tracker).toBeGreaterThan(JOURNEY_SOURCE.indexOf('ref={discoveryChatCardRef}'));
+    expect(tracker).toBeLessThan(JOURNEY_SOURCE.indexOf('ref={discoveryFollow.setList}'));
+    const follow = JOURNEY_SOURCE.slice(JOURNEY_SOURCE.indexOf('const discoveryFollow = useChatFollow('), JOURNEY_SOURCE.indexOf(');', JOURNEY_SOURCE.indexOf('const discoveryFollow = useChatFollow(')));
+    expect(follow).not.toContain('panfiloRequests');
+    // A card the tracker minted has no message of its own: it stays reachable at the end of the list (the orphan branch).
+    expect(JOURNEY_SOURCE).toContain('{proposalCards(assistantProposals.proposals.filter((card) => !discoveryMessages.some((msg) => msg.id === card.messageId)))}');
+  });
+
+  it('opens Panfilo.ai from a notification (?pedido=) or a directory (?panfilo=) once the conversation was read, drops the flags, and never reads a prompt from the address', () => {
+    const effect = JOURNEY_SOURCE.slice(JOURNEY_SOURCE.indexOf("if (!discoveryLoaded || (!searchParams.has('pedido') && !searchParams.has('panfilo'))) return;"));
+    expect(effect.slice(0, 400)).toContain('openAssistant();');
+    expect(effect.slice(0, 400)).toContain("next.delete('pedido');");
+    expect(effect.slice(0, 400)).toContain("next.delete('panfilo');");
+    expect(effect.slice(0, 400)).toContain('}, { replace: true });');
+    expect(JOURNEY_SOURCE).toContain('setDiscoveryLoaded(true);');
+    expect(JOURNEY_SOURCE).not.toMatch(/searchParams\.get\(['"](prompt|message|q|text)['"]\)/);
+    for (const file of ['src/pages/SpecialistsPage.tsx', 'src/pages/ServicesPage.tsx']) {
+      expect(readSource(file), file).toContain('to="/my-journey?tab=overview&panfilo=1"');
+    }
   });
 });
 

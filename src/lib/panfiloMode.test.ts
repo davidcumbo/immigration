@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('./supabase', () => ({ supabase: { rpc: vi.fn(), from: vi.fn() } }));
 
-import { panfiloModeErrorKey, panfiloModePayload, parsePanfiloMode } from './panfiloMode';
+import { panfiloModePayload, parsePanfiloMode } from './panfiloMode';
 
 const WIRE = {
   enabled: true,
@@ -66,22 +66,4 @@ describe('Modo PANFILO.ai: what a change sends', () => {
   });
 });
 
-describe('Modo PANFILO.ai: what a refusal says', () => {
-  const refusal = (hint: string, code = '422') => ({ code, hint, details: null, message: 'x' });
-
-  it('reads the gates every scheduling RPC shares the same way', () => {
-    expect(panfiloModeErrorKey({ code: '53400', message: 'Too many requests.' })).toBe('schedulingRateLimited');
-    expect(panfiloModeErrorKey(refusal('compliance_pending', '423'))).toBe('schedulingErrorCompliance');
-    expect(panfiloModeErrorKey(refusal('account_blocked', '403'))).toBe('schedulingErrorAccountBlocked');
-    expect(panfiloModeErrorKey(refusal('auth_required', '401'))).toBe('schedulingErrorAuth');
-  });
-
-  it('says what this switch refused, and never the server\'s own text', () => {
-    expect(panfiloModeErrorKey(refusal('panfilo_format_required'))).toBe('panfiloFormatRequired');
-    expect(panfiloModeErrorKey(refusal('panfilo_pause_invalid'))).toBe('panfiloPauseInvalid');
-    expect(panfiloModeErrorKey(refusal('panfilo_settings_invalid'))).toBe('panfiloErrorInvalid');
-    expect(panfiloModeErrorKey(refusal('business_required', '404'))).toBe('serviceErrorBusinessRequired');
-    expect(panfiloModeErrorKey(new Error('network down'))).toBe('panfiloErrorGeneric');
-    expect(panfiloModeErrorKey(refusal('something_new'))).toBe('panfiloErrorGeneric');
-  });
-});
+// What a refusal says is panfiloHints.test.ts: one map for every Panfilo call, the switch included.

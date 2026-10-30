@@ -146,6 +146,8 @@ export interface HubUpcomingAppointment {
 export interface HubOverview {
   todayAppointments: number;
   pendingRequests: number;
+  /** Modo PANFILO.ai requests still waiting for this page's answer (sent, seen or asked to adjust). */
+  panfiloOpen: number;
   upcomingAppointments: HubUpcomingAppointment[];
   activeClients: number;
   newLeads: number;
@@ -340,6 +342,7 @@ export function parseHubOverview(raw: unknown): HubOverview {
   if (!isWireRecord(raw)) throw wireShapeError(name, 'row');
   if (!isWireInteger(raw.today_appointments)) throw wireShapeError(name, 'today_appointments');
   if (!isWireInteger(raw.pending_requests)) throw wireShapeError(name, 'pending_requests');
+  if (!isWireInteger(raw.panfilo_open)) throw wireShapeError(name, 'panfilo_open');
   if (!isWireInteger(raw.active_clients)) throw wireShapeError(name, 'active_clients');
   if (!isWireInteger(raw.new_leads)) throw wireShapeError(name, 'new_leads');
   if (!isWireInteger(raw.services_count)) throw wireShapeError(name, 'services_count');
@@ -349,6 +352,7 @@ export function parseHubOverview(raw: unknown): HubOverview {
   return {
     todayAppointments: raw.today_appointments,
     pendingRequests: raw.pending_requests,
+    panfiloOpen: raw.panfilo_open,
     upcomingAppointments: raw.upcoming_appointments.map(parseUpcomingAppointment),
     activeClients: raw.active_clients,
     newLeads: raw.new_leads,

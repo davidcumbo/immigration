@@ -1,7 +1,5 @@
 import { supabase } from './supabase';
-import { rpcRefusal } from './rpcFallback';
 import { isWireInstantOrNull, isWireInteger, isWireRecord, isWireStringOrNull, wireOneOf, wireShapeError } from './schedulingWire';
-import { sharedSchedulingErrorKey } from './serviceCatalog';
 
 /**
  * Modo PANFILO.ai for the specialist (Professional Hub › Panfilo.ai). Two RPCs, both resolving the
@@ -10,6 +8,7 @@ import { sharedSchedulingErrorKey } from './serviceCatalog';
  *   - panfilo_mode_state(): the page's choices (the defaults when never saved), and why requests can
  *     or cannot reach it — the server decides that, the screen only says it;
  *   - panfilo_mode_set(p_payload): changes any of the five settings; switching off always works.
+ * A refusal is read by panfiloErrorKey (lib/panfiloHints.ts), the one map every Panfilo call shares.
  */
 
 /** Why requests can or cannot reach the page, as the server decides it (in its order of precedence, reversed). */
@@ -99,16 +98,4 @@ export async function savePanfiloMode(patch: PanfiloModePatch): Promise<PanfiloM
   const { data, error } = await supabase.rpc('panfilo_mode_set', { p_payload: panfiloModePayload(patch) });
   if (error) throw error;
   return parsePanfiloMode(data);
-}
-
-const PANFILO_HINT_KEYS: Readonly<Record<string, string>> = {
-  panfilo_settings_invalid: 'panfiloErrorInvalid',
-  panfilo_pause_invalid: 'panfiloPauseInvalid',
-  panfilo_format_required: 'panfiloFormatRequired',
-  business_required: 'serviceErrorBusinessRequired',
-};
-
-/** What to tell the specialist about a refused change: the gates every scheduling RPC shares, then this one's. */
-export function panfiloModeErrorKey(error: unknown): string {
-  return sharedSchedulingErrorKey(error) ?? PANFILO_HINT_KEYS[rpcRefusal(error)?.hint ?? ''] ?? 'panfiloErrorGeneric';
 }

@@ -6,20 +6,22 @@ import { useToast } from '../../lib/ToastContext';
 import { invalidateScheduling } from '../../lib/bookings';
 import { localeTag } from '../../lib/i18n/language';
 import {
-  CONFIRMATION_LABEL_KEYS, SESSION_MINUTE_OPTIONS, VIDEO_MODE_LABEL_KEYS, formatSession, saveService, serviceErrorMessageKey,
-  type MyServices, type ServiceConfirmation, type ServiceFields, type ServiceOwner, type TurnaroundUnit,
+  CONFIRMATION_LABEL_KEYS, VIDEO_MODE_LABEL_KEYS, saveService, serviceErrorMessageKey,
+  type MyServices, type ServiceConfirmation, type ServiceFields, type ServiceOwner,
 } from '../../lib/serviceCatalog';
 import { Modal } from '../ui/Modal';
 import { Switch } from '../ui/Switch';
-import { UiChips, UiField, UiRow, UiSegmented } from '../ui/Surface';
+import { UiField, UiRow, UiSegmented } from '../ui/Surface';
 import { HubButton } from './HubPrimitives';
 import { FormError } from './FormError';
+import { ServiceTermsFields } from './ServiceTermsFields';
 import { blankDraft, draftFromService, reviewDraft, setFree, type ServiceDraft } from './serviceDraft';
 
 // The owner's service form: what the client sees (title, description), how long a session lasts and
-// how long the specialist takes to deliver, what it costs, how a booking is confirmed, and whether it
-// is a face-to-face video session. The form is a presentational shell over serviceDraft.ts, which says
-// what to send; the server still judges every value and its refusal lands on the field it names.
+// how long the specialist takes to deliver, what it costs (the terms, shared with a Panfilo.ai quote
+// through ServiceTermsFields), how a booking is confirmed, and whether it is a face-to-face video
+// session. The form is a presentational shell over serviceDraft.ts, which says what to send; the
+// server still judges every value and its refusal lands on the field it names.
 
 const CONFIRMATIONS: readonly ServiceConfirmation[] = ['manual', 'auto'];
 const CONFIRMATION_HINT_KEYS: Record<ServiceConfirmation, string> = {
@@ -28,12 +30,6 @@ const CONFIRMATION_HINT_KEYS: Record<ServiceConfirmation, string> = {
 };
 /** The two video choices a service can offer; "off" is the switch being off. */
 const VIDEO_CHOICES = ['optional', 'only'] as const;
-const TURNAROUND_UNITS: readonly TurnaroundUnit[] = ['days', 'weeks', 'months'];
-const TURNAROUND_UNIT_KEYS: Record<TurnaroundUnit, string> = {
-  days: 'serviceUnitDays',
-  weeks: 'serviceUnitWeeks',
-  months: 'serviceUnitMonths',
-};
 const DESCRIPTION_MAX = 2000;
 
 type Refusal = { key: string; field?: keyof ServiceFields };
@@ -164,78 +160,7 @@ export function ServiceEditor({ service, myServices, onClose }: {
           <FormError message={messageFor('description')} />
         </fieldset>
 
-        <fieldset className="space-y-3">
-          <legend className="ui-row-title mb-2">{t('serviceSectionSession')}</legend>
-          <UiChips
-            mode="single"
-            label={t('serviceSessionLength')}
-            options={SESSION_MINUTE_OPTIONS.map(String)}
-            selected={[String(draft.sessionMinutes)]}
-            renderLabel={(value) => formatSession(Number(value), locale)}
-            onToggle={(value) => {
-              const minutes = SESSION_MINUTE_OPTIONS.find((option) => String(option) === value);
-              if (minutes) edit({ sessionMinutes: minutes });
-            }}
-          />
-          <FormError message={messageFor('sessionMinutes')} />
-          <UiField label={t('serviceTurnaround')}>
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                inputMode="numeric"
-                aria-label={t('serviceTurnaround')}
-                aria-invalid={messageFor('turnaroundValue') ? true : undefined}
-                value={draft.turnaroundValue}
-                placeholder="—"
-                onChange={(event) => edit({ turnaroundValue: event.target.value })}
-              />
-              <select
-                aria-label={t('serviceTurnaroundUnit')}
-                value={draft.turnaroundUnit}
-                onChange={(event) => {
-                  const unit = TURNAROUND_UNITS.find((option) => option === event.target.value);
-                  if (unit) edit({ turnaroundUnit: unit });
-                }}
-              >
-                {TURNAROUND_UNITS.map((unit) => (
-                  <option key={unit} value={unit}>{t(TURNAROUND_UNIT_KEYS[unit])}</option>
-                ))}
-              </select>
-            </div>
-          </UiField>
-          <FormError message={messageFor('turnaroundValue') ?? messageFor('turnaroundUnit')} />
-        </fieldset>
-
-        <fieldset className="space-y-3">
-          <legend className="ui-row-title mb-2">{t('serviceSectionPrice')}</legend>
-          <UiRow title={t('serviceFree')} desc={t('serviceFreeHint')}>
-            <Switch checked={draft.free} label={t('serviceFree')} onChange={setPriceFree} />
-          </UiRow>
-          {!draft.free && (
-            <div className="grid grid-cols-2 gap-2">
-              <UiField label={t('serviceValue')}>
-                <input
-                  inputMode="decimal"
-                  aria-invalid={messageFor('price') ? true : undefined}
-                  value={draft.price}
-                  onChange={(event) => edit({ price: event.target.value })}
-                />
-              </UiField>
-              <UiField label={t('serviceCurrency')}>
-                <select
-                  aria-invalid={messageFor('currency') ? true : undefined}
-                  value={draft.currency ?? ''}
-                  onChange={(event) => edit({ currency: event.target.value === '' ? null : event.target.value })}
-                >
-                  {draft.currency === null && <option value="">{t('serviceChooseCurrency')}</option>}
-                  {currencies.map((currency) => (
-                    <option key={currency.code} value={currency.code}>{`${currency.code} · ${currency.name}`}</option>
-                  ))}
-                </select>
-              </UiField>
-            </div>
-          )}
-          <FormError message={messageFor('price') ?? messageFor('currency')} />
-        </fieldset>
+        <ServiceTermsFields draft={draft} onEdit={edit} onFree={setPriceFree} currencies={currencies} messageFor={messageFor} locale={locale} />
 
         <fieldset className="space-y-3">
           <legend className="ui-row-title mb-2">{t('serviceSectionBooking')}</legend>

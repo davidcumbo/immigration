@@ -1,0 +1,90 @@
+import { useLanguage } from '../../lib/LanguageContext';
+import { fillCopy } from '../../lib/bookingTime';
+import type { QuoteRequestProposalPreview, QuoteRequestRecipientPreview } from '../../lib/relocationClient';
+import { VerifiedBadge } from '../VerifiedBadge';
+import { ReviewRows } from '../booking/BookingReviewRows';
+import { UiSegmented } from '../ui/Surface';
+import { REASON_KEYS, requestFactRows } from './requestFacts';
+
+/** How many specialists the request goes to: the most qualified one alone, or up to three to compare. */
+type Reach = 'one' | 'three';
+
+/** The specialists the request would go to for each reach, in the server's ranked order, each once. */
+export function recipientsFor(preview: QuoteRequestProposalPreview, reach: Reach): QuoteRequestRecipientPreview[] {
+  const ranked = [...preview.recipients, ...preview.alternatives].filter((entry, index, all) => all.findIndex((other) => other.id === entry.id) === index);
+  return ranked.slice(0, reach === 'one' ? 1 : 3);
+}
+
+/**
+ * The request for quotes Panfilo.ai asks the member to send (Modo PANFILO.ai): who receives it, with
+ * the reasons each was ranked, the exact text — as plain text, never markup — the facts, and what the
+ * specialists are asked for. Nothing leaves before the member presses Send on the card; the 1-or-3
+ * choice re-prepares the card on the server (POST /api/ai/tools/run) without a model turn, and the new
+ * card takes this one's place because a chat holds one request card at a time.
+ */
+export function QuoteRequestDetails({ preview, busy, onChooseRecipients }: {
+  preview: QuoteRequestProposalPreview;
+  busy: boolean;
+  onChooseRecipients: (ids: string[]) => void;
+}) {
+  const { t, language } = useLanguage();
+  const reach: Reach = preview.recipients.length === 1 ? 'one' : 'three';
+  const widest = recipientsFor(preview, 'three');
+  const choose = (next: Reach) => {
+    if (next === reach) return;
+    onChooseRecipients(recipientsFor(preview, next).map((recipient) => recipient.id));
+  };
+
+  return (
+    <div className="space-y-3">
+      <div>
+        <p className="ui-row-desc">{t('panfiloQuoteRequestRecipients')}</p>
+        <ul className="mt-1 space-y-2">
+          {preview.recipients.map((recipient) => (
+            <li key={recipient.id} className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="font-semibold text-foreground">{recipient.name}</span>
+              {recipient.verified && <VerifiedBadge label={t('verified')} />}
+              {recipient.reasons.map((reason) => (
+                <span key={reason} className="ui-chip ui-chip--sm">{t(REASON_KEYS[reason])}</span>
+              ))}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {widest.length >= 2 && (
+        <UiSegmented
+          semantics="radiogroup"
+          label={t('panfiloQuoteRequestRecipients')}
+          options={['one', 'three'] as const}
+          value={reach}
+          onChange={choose}
+          renderLabel={(option) => (option === 'one'
+            ? t('panfiloQuoteRequestOne')
+            : fillCopy(t('panfiloQuoteRequestThree'), { n: String(widest.length) }))}
+          className={busy ? 'pointer-events-none opacity-50' : undefined}
+        />
+      )}
+
+      <div>
+        <p className="ui-row-desc">{t('panfiloQuoteRequestBrief')}</p>
+        <p className="mt-1 text-sm font-bold leading-6 text-foreground">{preview.title}</p>
+        {/* The member's words exactly as they will be sent: text, never HTML, never a link. */}
+        <blockquote className="mt-1 whitespace-pre-line break-words border-l-2 border-border pl-3 text-sm leading-6 text-foreground">{preview.brief}</blockquote>
+      </div>
+
+      <ReviewRows rows={requestFactRows(preview, t, language)} />
+
+      <ul className="ui-row-desc list-disc space-y-1 pl-5">
+        <li>{t('panfiloQuoteRequestAsks')}</li>
+        <li>{t('panfiloQuoteRequestAnonymous')}</li>
+        <li>{fillCopy(t('panfiloQuoteRequestAnswerHours'), { hours: String(preview.answerHours) })}</li>
+        <li>{t('panfiloQuoteRequestNoCommitment')}</li>
+      </ul>
+
+      {preview.sensitive && (
+        <p role="note" className="text-xs font-semibold leading-5 text-foreground">{t('panfiloQuoteRequestSensitive')}</p>
+      )}
+    </div>
+  );
+}

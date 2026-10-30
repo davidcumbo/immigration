@@ -29,6 +29,7 @@ vi.mock('../../lib/bookings', () => ({
   cancelBooking: mocks.cancelBooking,
   invalidateScheduling: mocks.invalidateScheduling,
   bookingErrorMessageKey: mocks.bookingErrorMessageKey,
+  bookingTitle: (item: BookingItem) => item.service?.title ?? item.panfilo?.title ?? null,
 }));
 vi.mock('../../lib/calendar', () => ({
   toBookingCalendarEvent: mocks.toBookingCalendarEvent,
@@ -149,6 +150,26 @@ describe('the customer view', () => {
     render(bookingFixture({ mode: 'video' }), 'customer');
     expect(host.querySelector('[aria-label="serviceFaceAria"]')?.textContent).toContain('bookingFaceBadge');
     expect(host.textContent).toContain('join-b-1');
+  });
+
+  it('names a booking Panfilo.ai negotiated by its request and says where it came from, with no "Book again" for a service it never had', () => {
+    render(bookingFixture({ service: null, panfilo: { quoteId: 'q-1', requestRef: 'P-7KQ2AB', title: 'Análise de contrato' }, can: { ...NO_ACTIONS, bookAgain: true } }), 'customer');
+    expect(host.textContent).toContain('Análise de contrato');
+    expect(host.textContent).not.toContain('hubNoService');
+    expect(host.querySelector('[aria-label="bookingPanfiloChip"]')?.textContent).toContain('bookingPanfiloChip');
+    expect(button('bookingActionBookAgain')).toBeUndefined();
+    act(() => root.unmount());
+    host.remove();
+    // A redacted request: the fixed words for a negotiated consultation, never "no service".
+    render(bookingFixture({ service: null, panfilo: { quoteId: 'q-1', requestRef: 'P-7KQ2AB', title: null } }), 'customer');
+    expect(host.textContent).toContain('bookingPanfiloTitleFallback');
+    expect(host.textContent).not.toContain('hubNoService');
+  });
+
+  it('draws no Panfilo.ai chip on a booking made from the specialist\'s page', () => {
+    render(bookingFixture(), 'customer');
+    expect(host.querySelector('[aria-label="bookingPanfiloChip"]')).toBeNull();
+    expect(host.textContent).toContain('Consulta');
   });
 });
 

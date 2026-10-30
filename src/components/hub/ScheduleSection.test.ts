@@ -28,7 +28,10 @@ vi.mock('../../lib/professionalHub', () => ({
   hubQueryKeys: { overview: (userId: string) => ['professional-hub', 'overview', userId] },
 }));
 vi.mock('../../lib/availability', () => ({ fetchAvailability: mocks.fetchAvailability }));
-vi.mock('../../lib/bookings', () => ({
+vi.mock('../../lib/supabase', () => ({ supabase: { rpc: vi.fn(), from: vi.fn() } }));
+// The pure helpers (bookingTitle) stay real; only the calls are stubbed.
+vi.mock('../../lib/bookings', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/bookings')>()),
   listBookings: mocks.listBookings,
   decideBooking: mocks.decideBooking,
   cancelBooking: mocks.cancelBooking,
@@ -65,6 +68,7 @@ function overview(pendingRequests: number) {
   return {
     todayAppointments: 0,
     pendingRequests,
+    panfiloOpen: 0,
     upcomingAppointments: [],
     activeClients: 0,
     newLeads: 0,

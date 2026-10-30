@@ -1,7 +1,7 @@
 import { supabase } from './supabase';
 import { AiLimitError, INSUFFICIENT_CREDITS_MESSAGE, decodeUsageHeader, parseLimitFromBody } from './aiClient';
 import type { AiUsageStatus } from './aiUsageClient';
-import { parseProposalPreview, type BookingProposalPreview } from './relocationClient';
+import { parseProposalPreview, type ProposalPreview } from './relocationClient';
 import { isWireRecord, wireOneOf, type WireRecord } from './schedulingWire';
 import { timeoutSignal } from './timeoutSignal';
 
@@ -34,8 +34,8 @@ export interface AssistantProposal {
   expiresAt: number;
   /** What the change acts on (one task, the plan, one service's booking): one card per target. */
   target?: string;
-  /** What the change would really be, when the server read it (a booking): the card shows it. */
-  preview?: BookingProposalPreview;
+  /** What the change would really be, when the server read it (a booking, a request for quotes, a quote): the card shows it. */
+  preview?: ProposalPreview;
 }
 
 export interface AssistantMessage {

@@ -4,6 +4,7 @@ import { parseHubClientDetail, parseHubFinanceSummary, parseHubOverview } from '
 const OVERVIEW = {
   today_appointments: 1,
   pending_requests: 2,
+  panfilo_open: 0,
   active_clients: 3,
   new_leads: 4,
   services_count: 5,
@@ -72,6 +73,7 @@ describe('parseHubOverview', () => {
     expect(parseHubOverview(OVERVIEW)).toEqual({
       todayAppointments: 1,
       pendingRequests: 2,
+      panfiloOpen: 0,
       activeClients: 3,
       newLeads: 4,
       servicesCount: 5,
@@ -97,6 +99,8 @@ describe('parseHubOverview', () => {
 
   it('names the parser and the key when the contract is broken, never half-data', () => {
     expect(() => parseHubOverview({ ...OVERVIEW, pending_requests: '2' })).toThrow('parseHubOverview: unexpected pending_requests');
+    // The Panfilo count is part of the contract (20261030101000_panfilo_accept.sql): an overview without it is the old function.
+    expect(() => parseHubOverview({ ...OVERVIEW, panfilo_open: undefined })).toThrow('parseHubOverview: unexpected panfilo_open');
     expect(() => parseHubOverview({ ...OVERVIEW, upcoming_appointments: [{ ...OVERVIEW.upcoming_appointments[0], starts_at: 'amanhã' }] }))
       .toThrow('parseHubOverview: unexpected starts_at');
   });

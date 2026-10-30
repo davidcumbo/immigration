@@ -50,6 +50,7 @@ const BUSINESS = {
 const OVERVIEW = {
   todayAppointments: 0,
   pendingRequests: 0,
+  panfiloOpen: 0,
   upcomingAppointments: [],
   activeClients: 0,
   newLeads: 0,
@@ -125,6 +126,31 @@ describe('the figures and the upcoming bookings', () => {
     mocks.fetchMyServices.mockResolvedValue(myServices(true, 'active'));
     await renderOverview();
     expect(host.textContent).toContain('2 hubPendingRequestMany');
+    expect(host.textContent).not.toContain('panfiloInboxPending');
+  });
+
+  it('counts the Panfilo.ai requests waiting too, as a row that opens the section and a badge on its tool', async () => {
+    mocks.fetchHubOverview.mockResolvedValue({ ...OVERVIEW, panfiloOpen: 2 });
+    mocks.fetchMyServices.mockResolvedValue(myServices(true, 'active'));
+    const navigated: HubSection[] = [];
+    await renderOverview((section) => navigated.push(section));
+    expect(host.textContent).toContain('2 panfiloInboxPendingMany');
+    const tools = Array.from(host.querySelectorAll('nav button'));
+    expect(tools.find((node) => node.textContent?.startsWith('hubNavPanfilo'))?.textContent).toBe('hubNavPanfilo2');
+    // The Agenda's own badge stays about booking requests.
+    expect(tools.find((node) => node.textContent?.startsWith('hubNavSchedule'))?.textContent).toBe('hubNavSchedule');
+    const row = Array.from(host.querySelectorAll('button')).find((node) => node.textContent?.includes('panfiloInboxPendingMany'));
+    await act(async () => {
+      row?.click();
+    });
+    expect(navigated).toEqual(['panfilo']);
+  });
+
+  it('says one request in the singular', async () => {
+    mocks.fetchHubOverview.mockResolvedValue({ ...OVERVIEW, panfiloOpen: 1 });
+    mocks.fetchMyServices.mockResolvedValue(myServices(true, 'active'));
+    await renderOverview();
+    expect(host.textContent).toContain('1 panfiloInboxPendingOne');
   });
 
   it('names the client and the service of each upcoming booking, with its time', async () => {

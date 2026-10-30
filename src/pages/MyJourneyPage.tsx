@@ -86,6 +86,8 @@ import {
 import { formatBrainInstructions, selectBrainInstructions, type BrainFeature, type BrainInstruction } from '../lib/panfiloBrain';
 import { displayAssistantText, formatPromptToday } from '../lib/panfiloText';
 import { EMPTY_PANFILO_CONVERSATION, isPanfiloClosedFor, readPanfiloConversation, usePanfiloAds } from '../lib/panfiloAds';
+import { usePanfiloRequests } from '../lib/panfiloRequests';
+import { PanfiloRequestTracker } from '../components/panfilo/PanfiloRequestTracker';
 import { CompactAdCard } from '../components/ads/CompactAdCard';
 import { buildDocumentReviewPrompt } from '../lib/panfiloDocumentReview';
 import { AssistantError, isAssistantOff, reviewJourneyDocument } from '../lib/aiAssistantClient';
@@ -443,8 +445,12 @@ export function MyJourneyPage() {
       applying={assistantProposals.applying}
       onApply={(proposal) => void assistantProposals.apply(proposal)}
       onDismiss={assistantProposals.dismiss}
+      onReprepare={(proposal, args) => void assistantProposals.reprepare(proposal, args)}
     />
   );
+  // Modo PANFILO.ai: the requests Panfilo.ai sent for the member (src/lib/panfiloRequests.ts). While one
+  // is open the tracker sits above the chat's messages and the sponsored card stays closed.
+  const panfiloRequests = usePanfiloRequests();
   // A prompt to send as soon as the chat is open (the Relocação tab's "Resumo do dia"), and the
   // card the chat opened from another tab has to scroll to.
   const [pendingAssistantPrompt, setPendingAssistantPrompt] = useState<string | null>(null);
@@ -522,7 +528,8 @@ export function MyJourneyPage() {
     }
   };
   // Read apart from the page's data, so a slow assistant never holds the page. When it cannot be
-  // read the chat says so, with a button to read it again, and sends nothing meanwhile.
+  // read the chat says so, with a button to read it again, and sends nothing meanwhile. The flag says
+  // the read came back (with a conversation or not): what opens the chat from a link waits for it.
   const loadDiscoveryConversation = async () => {
     const loaded = await discoveryTurn.load();
     setDiscoveryHistoryReady(true);
@@ -906,7 +913,7 @@ export function MyJourneyPage() {
     enabled: isDiscoveryChatOpen && !showDiscoveryStarredOnly,
     surfaceKey: 'PANFILO:discovery',
     conversation: discoveryAdConversation,
-    closed: isPanfiloClosedFor(profile),
+    closed: isPanfiloClosedFor(profile) || panfiloRequests.hasOpen,
     destination: profile?.destination_country ?? null,
   });
   const discoveryAd = !isDiscoverySending && !discoveryAwaitingFirstToken && !discoveryTurn.failure
@@ -1179,6 +1186,20 @@ export function MyJourneyPage() {
     });
     return () => window.cancelAnimationFrame(frame);
   }, [scrollToChat, isDiscoveryChatOpen, activeTab, discoveryMessages.length]);
+
+  // Modo PANFILO.ai: a notification's link (?pedido=<id>) or a directory's empty state (?panfilo=1) opens
+  // Panfilo.ai once the stored conversation has been read, and the flags leave the address. They are
+  // flags only: no text from a URL is ever sent to the chat.
+  useEffect(() => {
+    if (!discoveryHistoryReady || (!searchParams.has('pedido') && !searchParams.has('panfilo'))) return;
+    openAssistant();
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.delete('pedido');
+      next.delete('panfilo');
+      return next;
+    }, { replace: true });
+  }, [discoveryHistoryReady, searchParams, setSearchParams]);
 
   // Full process reset — wipes every piece of journey data this user filled in and returns
   // them to the opening "how is your situation right now?" question. Destructive and
@@ -2903,6 +2924,15 @@ export function MyJourneyPage() {
                       },
                     ]}
                   />
+
+                  {/* Modo PANFILO.ai: the request in progress stays in view above the messages while it is open —
+                      outside the list, so following the newest line never scrolls because of it, and bounded,
+                      so it never takes the whole chat on a phone. */}
+                  {panfiloRequests.hasOpen && (
+                    <div className="max-h-[45dvh] shrink-0 overflow-y-auto border-b border-border/70 bg-background px-4 py-3 sm:px-7">
+                      <PanfiloRequestTracker variant="chat" onPropose={assistantProposals.propose} />
+                    </div>
+                  )}
 
                   <div
                     ref={discoveryFollow.setList}

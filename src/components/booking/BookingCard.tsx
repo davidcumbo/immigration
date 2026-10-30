@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Video } from 'lucide-react';
+import { Sparkles, Video } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { localeTag } from '../../lib/i18n/language';
 import { useBooking } from '../../lib/BookingContext';
-import { bookingErrorMessageKey, type BookingItem } from '../../lib/bookings';
+import { bookingErrorMessageKey, bookingTitle, type BookingItem } from '../../lib/bookings';
 import { formatBookingWhen, viewerTimeZone } from '../../lib/bookingTime';
 import { CalendarError, toBookingCalendarEvent, type CalendarEvent } from '../../lib/calendar';
 import { openMessages } from '../../lib/desktopMessages';
@@ -73,7 +73,7 @@ export function BookingCard({ item, variant, onBookAgain }: {
         <div className="min-w-0 flex-1">
           <p className="break-words text-sm font-semibold text-foreground">{counterpart.name || counterpart.fallback}</p>
           <p className="break-words text-xs font-semibold text-muted-foreground">
-            {service?.title || t('hubNoService')}
+            {bookingTitle(item) ?? t(item.panfilo ? 'bookingPanfiloTitleFallback' : 'hubNoService')}
           </p>
           <p className="break-words text-xs font-semibold text-muted-foreground">
             {formatBookingWhen(item, role, viewerTimeZone(), localeTag(language), t)}
@@ -88,6 +88,14 @@ export function BookingCard({ item, variant, onBookAgain }: {
         <span role="img" aria-label={t('serviceFaceAria')} className="ui-chip ui-chip--sm ui-chip--accent w-fit">
           <Video size={12} aria-hidden="true" />
           {t('bookingFaceBadge')}
+        </span>
+      )}
+
+      {/* A booking Panfilo.ai negotiated from a quote (Modo PANFILO.ai): both sides see where it came from. */}
+      {item.panfilo && (
+        <span role="img" aria-label={t('bookingPanfiloChip')} className="ui-chip ui-chip--sm ui-chip--accent w-fit">
+          <Sparkles size={12} aria-hidden="true" />
+          {t('bookingPanfiloChip')}
         </span>
       )}
 

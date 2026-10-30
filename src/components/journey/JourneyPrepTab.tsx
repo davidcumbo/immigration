@@ -31,6 +31,7 @@ import { buildInterviewDocumentPrompt, buildInterviewSystemPrompt, getInterviewO
 import type { BrainFeature, BrainInstruction } from '../../lib/panfiloBrain';
 import { INTERVIEW_BLOCK_MARKERS, displayAssistantText } from '../../lib/panfiloText';
 import { EMPTY_PANFILO_CONVERSATION, isPanfiloClosedFor, readPanfiloConversation, usePanfiloAds } from '../../lib/panfiloAds';
+import { usePanfiloRequests } from '../../lib/panfiloRequests';
 import { CompactAdCard } from '../ads/CompactAdCard';
 import { PanfiloLink } from './PanfiloLink';
 import { ChatMarkdown } from './ChatMarkdown';
@@ -249,11 +250,14 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
     })),
     [chatMode, isSendingMessage, messages],
   );
+  // Modo PANFILO.ai: no sponsored card on either Panfilo surface while a request for quotes is open
+  // (the same read the Painel's chat makes: one query, shared through its key).
+  const panfiloRequests = usePanfiloRequests();
   const prepAds = usePanfiloAds({
     enabled: chatMode !== 'interview' && !showStarredOnly,
     surfaceKey: 'PANFILO:prep',
     conversation: prepAdConversation,
-    closed: chatRole === 'asylum_agent' || isPanfiloClosedFor(profile),
+    closed: chatRole === 'asylum_agent' || isPanfiloClosedFor(profile) || panfiloRequests.hasOpen,
   });
   const prepAd = chatMode !== 'interview' && !isSendingMessage && !awaitingFirstToken && !isSendingDocument
     ? prepAds.card

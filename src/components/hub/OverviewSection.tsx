@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, BadgeCheck, Calendar, CheckCircle2, ChevronRight, Circle } from 'lucide-react';
+import { AlertCircle, BadgeCheck, Calendar, CheckCircle2, ChevronRight, Circle, Sparkles } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { localeTag } from '../../lib/i18n/language';
@@ -60,6 +60,7 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate 
   const data = overview.isError ? undefined : overview.data;
   const upcoming = data?.upcomingAppointments ?? [];
   const pending = data?.pendingRequests ?? 0;
+  const panfiloOpen = data?.panfiloOpen ?? 0;
   const unverified = business.is_verified === false;
   const steps = services.data ? setupSteps(services.data) : null;
   const setupDone = steps !== null && steps.schedule && steps.approved;
@@ -99,12 +100,20 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate 
         </section>
       )}
 
-      {(pending > 0 || unverified) && (
+      {(pending > 0 || panfiloOpen > 0 || unverified) && (
         <section className="ui-card">
           {pending > 0 && (
             <button type="button" className="ui-list-row" onClick={() => onNavigate('schedule')}>
               <AlertCircle className="ui-list-icon ui-list-icon--accent" aria-hidden="true" />
               <span className="ui-list-main ui-list-title">{pending} {pending === 1 ? t('hubPendingRequestOne') : t('hubPendingRequestMany')}</span>
+              <span className="ui-list-badge">{t('hubReview')}</span>
+              <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+            </button>
+          )}
+          {panfiloOpen > 0 && (
+            <button type="button" className="ui-list-row" onClick={() => onNavigate('panfilo')}>
+              <Sparkles className="ui-list-icon ui-list-icon--accent" aria-hidden="true" />
+              <span className="ui-list-main ui-list-title">{panfiloOpen} {panfiloOpen === 1 ? t('panfiloInboxPendingOne') : t('panfiloInboxPendingMany')}</span>
               <span className="ui-list-badge">{t('hubReview')}</span>
               <ChevronRight className="ui-list-chevron" aria-hidden="true" />
             </button>
@@ -143,11 +152,13 @@ export function OverviewSection({ business, displayName, publicHref, onNavigate 
           {HUB_SECTIONS.filter((id) => id !== 'overview').map((id) => {
             const meta = HUB_SECTION_META[id];
             const Icon = meta.icon;
+            // What waits in a section, on its row: booking requests on the Agenda, Panfilo.ai requests on Panfilo.ai.
+            const waiting = id === 'schedule' ? pending : id === 'panfilo' ? panfiloOpen : 0;
             return (
               <button key={id} type="button" className="ui-list-row" onClick={() => onNavigate(id)}>
                 <Icon className="ui-list-icon" aria-hidden />
                 <span className="ui-list-main ui-list-title">{t(meta.labelKey) || meta.fallback}</span>
-                {id === 'schedule' && pending > 0 && <span className="ui-list-badge">{pending}</span>}
+                {waiting > 0 && <span className="ui-list-badge">{waiting}</span>}
                 <ChevronRight className="ui-list-chevron" aria-hidden="true" />
               </button>
             );

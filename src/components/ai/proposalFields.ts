@@ -11,7 +11,7 @@ import { budgetCategoryKey, categoryKey, formatDate, priorityKey, stageTitleKey,
  * rename — so the name is not repeated here. A booking has its own review (BookingReviewRows).
  */
 
-type Translate = (key: string) => string;
+export type Translate = (key: string) => string;
 type Show = (value: unknown, args: Readonly<Record<string, unknown>>, t: Translate, language: string) => string | null;
 
 const words: Show = (value) => (typeof value === 'string' && value.trim() ? value.trim() : null);

@@ -146,6 +146,7 @@ const BOOKED: BookingItem = {
   decidedAt: null,
   viewerRole: 'customer',
   service: { id: 'svc-1', title: 'Consulta' },
+  panfilo: null,
   business: { id: 'biz-1', name: 'Ana', logoUrl: null, ownerId: 'owner-1' },
   customer: null,
   can: { cancel: true, approve: false, reject: false, calendar: false, message: true, bookAgain: false },

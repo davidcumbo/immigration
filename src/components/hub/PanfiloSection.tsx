@@ -1,33 +1,40 @@
 import React, { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Inbox } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { addLocalDays, fillCopy } from '../../lib/bookingTime';
+import { invalidateScheduling } from '../../lib/bookings';
+import { panfiloErrorKey } from '../../lib/panfiloHints';
+import { declineOpenPanfiloRequests } from '../../lib/panfiloHub';
 import {
-  fetchPanfiloMode, panfiloModeErrorKey, savePanfiloMode, type PanfiloMode, type PanfiloModePatch, type PanfiloReadiness,
+  fetchPanfiloMode, savePanfiloMode, type PanfiloMode, type PanfiloModePatch, type PanfiloReadiness,
 } from '../../lib/panfiloMode';
 import type { HubSection } from '../../lib/professionalHub';
 import { queryKeys } from '../../lib/queryKeys';
 import { sensitiveQueryOptions } from '../../lib/queryOptions';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Switch } from '../ui/Switch';
-import { UiCard, UiEmptyState, UiField, UiRow } from '../ui/Surface';
+import { UiCard, UiField, UiRow } from '../ui/Surface';
 import { formatDate } from '../relocation/format';
 import { HubButton, HubCard, RowSkeletons, SectionHeading } from './HubPrimitives';
 import { FormError } from './FormError';
+import { PanfiloInbox } from './PanfiloInbox';
 
 /**
  * Hub › Panfilo.ai: the specialist's Modo PANFILO.ai — on by default, theirs to switch off, limit or
- * pause (supabase/migrations/20261029100000_panfilo_mode.sql). Panfilo.ai will ask them, for a
- * member, the price and length of a consultation only a person can give. The mode is for verified
- * specialists (the owner, 2026-10-29): an unverified page is told so and sent to ask for the seal;
- * until the platform opens requests, the inbox says so.
+ * pause (supabase/migrations/20261029100000_panfilo_mode.sql) — and, under it, the requests
+ * Panfilo.ai sent them for a member (PanfiloInbox). The mode is for verified specialists (the
+ * owner, 2026-10-29): an unverified page is told so and sent to ask for the seal; a page that cannot
+ * take bookings is told why; every other page sees its inbox, because a request already received
+ * stays answerable while the mode is paused or off.
  *
  * What it shows is the server's: why requests can or cannot reach the page (readiness), the day the
  * pause window starts on (the page's own, not the device's), and every value after a save is the
  * server's answer — never an optimistic flip. The switches save at once; the weekly capacity and the
  * pause are a draft with a Save button, reported through `onDirtyChange` so the Hub asks before
  * leaving them unsaved — which is why the readiness actions move through the Hub (`onNavigate`) too.
+ * Switching the mode off leaves the open requests answerable; the server's count of them is offered
+ * for declining at once, and that is a second, explicit call the specialist confirms.
  */
 
 const READINESS_KEYS: Readonly<Record<PanfiloReadiness, string>> = {
@@ -52,6 +59,10 @@ export default function PanfiloSection({ onDirtyChange, onNavigate }: {
   const [capacityDraft, setCapacityDraft] = useState<string | null>(null);
   const [pauseDraft, setPauseDraft] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
+  // How many requests wait for an answer, as the inbox last read them from the server.
+  const [openCount, setOpenCount] = useState(0);
+  // The count offered for declining after the mode went off; null while nothing is offered.
+  const [declinePrompt, setDeclinePrompt] = useState<number | null>(null);
 
   const { data, isError } = useQuery<PanfiloMode>({
     queryKey: queryKeys.bookings.panfiloMode(viewerId),
@@ -68,8 +79,22 @@ export default function PanfiloSection({ onDirtyChange, onNavigate }: {
       // Only the drafts this save carried are settled; a switch save leaves an unsaved edit alone.
       if (patch.weeklyCapacity !== undefined) setCapacityDraft(null);
       if (patch.pausedThrough !== undefined) setPauseDraft(null);
+      if (patch.enabled === false && openCount > 0) setDeclinePrompt(openCount);
     },
-    onError: (error) => setRefusal(panfiloModeErrorKey(error)),
+    onError: (error) => setRefusal(panfiloErrorKey(error)),
+  });
+
+  const declineOpen = useMutation({
+    mutationFn: declineOpenPanfiloRequests,
+    onMutate: () => setRefusal(null),
+    onSuccess: () => {
+      setDeclinePrompt(null);
+      void invalidateScheduling(queryClient, viewerId);
+    },
+    onError: (error) => {
+      setDeclinePrompt(null);
+      setRefusal(panfiloErrorKey(error));
+    },
   });
 
   const capacityText = capacityDraft ?? (data ? String(data.weeklyCapacity) : '');
@@ -111,6 +136,9 @@ export default function PanfiloSection({ onDirtyChange, onNavigate }: {
   const readiness = data.readiness === 'paused' && data.pausedThrough
     ? fillCopy(t(READINESS_KEYS.paused), { date: formatDate(data.pausedThrough, language) })
     : t(READINESS_KEYS[data.readiness]);
+  // A request already received stays answerable while the mode is paused or off; only a page the
+  // mode is not for (unverified) or that cannot take bookings has nothing to answer.
+  const inboxShown = data.readiness !== 'unverified' && data.readiness !== 'unavailable';
 
   return (
     <div className="space-y-4">
@@ -195,10 +223,18 @@ export default function PanfiloSection({ onDirtyChange, onNavigate }: {
 
       <FormError message={refusal ? t(refusal) : null} />
 
-      {/* The other states already say, in the status line, that no request reaches the page. */}
-      {data.readiness === 'ready' && (
-        <UiEmptyState icon={<Inbox size={20} />} title={t('panfiloInboxEmptyTitle')} desc={t('panfiloInboxEmptyDesc')} />
-      )}
+      {inboxShown && <PanfiloInbox requestsOpen={data.requestsOpen} onOpenCount={setOpenCount} />}
+
+      <ConfirmDialog
+        open={declinePrompt !== null}
+        title={t('panfiloModeOffTitle')}
+        message={fillCopy(t('panfiloModeOffDeclineOpen'), { n: String(declinePrompt ?? 0) })}
+        confirmLabel={t('panfiloModeOffDeclineAll')}
+        cancelLabel={t('panfiloModeOffKeepOpen')}
+        busy={declineOpen.isPending}
+        onConfirm={() => declineOpen.mutate()}
+        onCancel={() => setDeclinePrompt(null)}
+      />
     </div>
   );
 }

@@ -449,6 +449,7 @@ describe('toBookingCalendarEvent', () => {
     decidedAt: '2026-09-01T11:00:00.000Z',
     viewerRole: 'customer',
     service: { id: 'svc-1', title: 'Consulta de Vistos' },
+    panfilo: null,
     business: { id: 'biz-1', name: 'IMMIH Legal', logoUrl: null, ownerId: 'owner-1' },
     customer: null,
     can: { cancel: false, approve: false, reject: false, calendar: true, message: true, bookAgain: false },
@@ -474,6 +475,16 @@ describe('toBookingCalendarEvent', () => {
   it('falls back to whichever of the service and business names is present', () => {
     expect(toBookingCalendarEvent({ ...booking, service: null }, { t }).title).toBe('IMMIH Legal');
     expect(toBookingCalendarEvent({ ...booking, business: { ...booking.business, name: null } }, { t }).title).toBe('Consulta de Vistos');
+  });
+
+  it('names a booking Panfilo.ai negotiated by its request, as the booking card does, and keeps the quote out of the export', () => {
+    const negotiated = { ...booking, service: null, panfilo: { quoteId: 'q-1', requestRef: 'P-7KQ2AB', title: 'Análise de contrato de arrendamento' } };
+    const event = toBookingCalendarEvent(negotiated, { t });
+    expect(event.title).toBe('Análise de contrato de arrendamento — IMMIH Legal');
+    expect(JSON.stringify(event)).not.toContain('q-1');
+    expect(JSON.stringify(event)).not.toContain('P-7KQ2AB');
+    // A redacted request leaves the business name alone to name the event.
+    expect(toBookingCalendarEvent({ ...negotiated, panfilo: { ...negotiated.panfilo, title: null } }, { t }).title).toBe('IMMIH Legal');
   });
 
   it('exports a UTC instant with the Z suffix and no zone, so every reader sees the same moment', () => {

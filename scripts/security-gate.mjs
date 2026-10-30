@@ -522,6 +522,39 @@ requireText('src/lib/postModeration.ts', [
 ]);
 
 // ---------------------------------------------------------------------------
+// Modo PANFILO.ai (phases 2–3): a member's requests for quotes are written only through the
+// Worker's consequential tools (a signed card the member confirms) and read through ONE RPC in
+// ONE module; the request and tracker components never talk to the database themselves.
+// ---------------------------------------------------------------------------
+requireText('src/lib/panfiloRequests.ts', ["rpc('panfilo_requests_mine'"]);
+for (const relative of sourceFiles) {
+  if (!relative.startsWith('src/components/panfilo/')) continue;
+  const text = fs.readFileSync(path.join(ROOT, relative), 'utf8');
+  if (/supabase\.(from|rpc)\(/.test(text)) {
+    fail(`${relative}: a Panfilo component reads through src/lib/panfiloRequests.ts, never the database`);
+  }
+}
+// What a specialist writes (a note, a name) is data the model never reads: quotes reach the model
+// only through forModel, and the tool's notes are never carried forward between turns.
+requireText('worker/ai/toolTurn.ts', [
+  'const NOTE_RAN_ONLY = new Set(["get_user_profile", "get_relocation_plan", "get_dashboard_summary", "get_budget_summary", "get_quote_requests"]);',
+  'tool?.forModel ? tool.forModel(outcome.result) : outcome.result',
+]);
+requireText('worker/ai/tools/registry.ts', [
+  'name: "request_specialist_quotes"', 'name: "withdraw_quote_request"', 'name: "accept_specialist_quote"', 'name: "ask_quote_adjustment"', 'forModel(result',
+]);
+{
+  // Every write tool is consequential: a signed card the member confirms, re-read at confirmation.
+  const text = fs.readFileSync(path.join(ROOT, 'worker/ai/tools/registry.ts'), 'utf8');
+  const writes = (text.match(/kind: "write"/g) ?? []).length;
+  const consequential = (text.match(/kind: "write",\s*\n\s*consequential: true/g) ?? []).length;
+  if (writes === 0 || writes !== consequential) {
+    fail(`worker/ai/tools/registry.ts: every write tool must be consequential (${consequential} of ${writes} are)`);
+  }
+}
+requireCount('supabase/migrations/20261030100000_panfilo_negotiation.sql', 'enable row level security;', 5, 'every Panfilo table is closed');
+
+// ---------------------------------------------------------------------------
 // The request log: one payload-free line per API request.
 //
 // Cloudflare's automatic invocation logs stay OFF because a URL on this platform can carry a

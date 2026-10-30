@@ -5,25 +5,61 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PanfiloMode } from '../../lib/panfiloMode';
+import type { PanfiloInboxPage } from '../../lib/panfiloHub';
 
 const harness = vi.hoisted(() => ({
   fetchPanfiloMode: vi.fn(),
   savePanfiloMode: vi.fn(),
+  fetchPanfiloInbox: vi.fn(),
+  declineOpenPanfiloRequests: vi.fn(),
+  invalidateScheduling: vi.fn(async () => undefined),
+  addToast: vi.fn(),
+}));
+
+/** Copy the assertions read: every other key comes back as its own name, so a filled slot is visible. */
+const COPY: Record<string, string> = vi.hoisted(() => ({
+  panfiloPausedBody: 'paused until {date}',
+  panfiloModeOffDeclineOpen: 'decline the {n} open requests too?',
 }));
 
 vi.mock('../../lib/supabase', () => ({ supabase: { rpc: vi.fn(), from: vi.fn() } }));
-// Every key comes back as its own name; a {date} slot keeps its braces so the filled copy is visible.
 vi.mock('../../lib/LanguageContext', () => ({
-  useLanguage: () => ({ t: (key: string) => (key === 'panfiloPausedBody' ? 'paused until {date}' : key), language: 'en' }),
+  useLanguage: () => ({ t: (key: string) => COPY[key] ?? key, language: 'en' }),
 }));
 vi.mock('../../lib/AuthContext', () => ({ useAuth: () => ({ user: { id: 'viewer' } }) }));
+vi.mock('../../lib/ToastContext', () => ({ useToast: () => ({ addToast: harness.addToast }) }));
+vi.mock('../../lib/bookings', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/bookings')>()),
+  invalidateScheduling: harness.invalidateScheduling,
+}));
 vi.mock('../../lib/panfiloMode', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/panfiloMode')>()),
   fetchPanfiloMode: harness.fetchPanfiloMode,
   savePanfiloMode: harness.savePanfiloMode,
 }));
+vi.mock('../../lib/panfiloHub', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/panfiloHub')>()),
+  fetchPanfiloInbox: harness.fetchPanfiloInbox,
+  declineOpenPanfiloRequests: harness.declineOpenPanfiloRequests,
+}));
+// The dialog's own motion is covered by ConfirmDialog.test.ts; here it is a plain block with its message and buttons.
+vi.mock('../ui/ConfirmDialog', async () => {
+  const React = await import('react');
+  return {
+    ConfirmDialog: (props: { open: boolean; message: string; confirmLabel: string; busy?: boolean; onConfirm: () => void; onCancel: () => void }) =>
+      props.open ? React.createElement('div', { role: 'alertdialog' },
+        React.createElement('p', null, props.message),
+        React.createElement('button', { type: 'button', disabled: props.busy, onClick: props.onConfirm }, props.confirmLabel),
+        React.createElement('button', { type: 'button', disabled: props.busy, onClick: props.onCancel }, 'dialog-cancel')) : null,
+  };
+});
 
 import PanfiloSection from './PanfiloSection';
+
+/** An inbox page with nothing but its counts: what the section needs from it. */
+function inbox(open: number): PanfiloInboxPage {
+  return { items: [], nextCursor: null, counts: { new: open, answered: 0 }, capacity: { used: open, max: 5 } };
+}
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -74,7 +110,8 @@ async function renderSection() {
         React.createElement(PanfiloSection, { onDirtyChange, onNavigate }),
         React.createElement(Probe))));
   });
-  await settle();
+  // The inbox is read once the state has answered: two reads, settled in turn.
+  for (let turn = 0; turn < 4; turn += 1) await settle();
 }
 
 const text = () => host!.textContent ?? '';
@@ -111,6 +148,10 @@ async function click(button: HTMLButtonElement) {
 beforeEach(() => {
   harness.fetchPanfiloMode.mockReset();
   harness.savePanfiloMode.mockReset();
+  harness.fetchPanfiloInbox.mockReset();
+  harness.declineOpenPanfiloRequests.mockReset();
+  harness.invalidateScheduling.mockClear();
+  harness.fetchPanfiloInbox.mockResolvedValue(inbox(0));
   onDirtyChange.mockReset();
   onNavigate.mockReset();
   seen.href = '';
@@ -124,11 +165,14 @@ afterEach(() => {
 });
 
 describe('Hub › Panfilo.ai', () => {
-  it('says what the server says about the page, and where requests will appear', async () => {
+  it('says what the server says about the page, and where requests appear', async () => {
     harness.fetchPanfiloMode.mockResolvedValue(mode());
     await renderSection();
     expect(host!.querySelector('[role="status"]')?.textContent).toBe('panfiloReadyBody');
+    expect(text()).toContain('panfiloInboxTabNew');
     expect(text()).toContain('panfiloInboxEmptyTitle');
+    // The platform has not opened requests yet: the empty inbox says so.
+    expect(text()).toContain('panfiloInboxEmptyDesc');
     expect(buttonLabels()).not.toContain('verifyRequest');
     expect(buttonLabels()).not.toContain('agendaSetupAction');
     expect(switchOf('panfiloModeTitle').getAttribute('aria-checked')).toBe('true');
@@ -139,22 +183,31 @@ describe('Hub › Panfilo.ai', () => {
     await renderSection();
     expect(host!.querySelector('[role="status"]')?.textContent).toBe('panfiloUnverifiedBody');
     expect(buttonLabels()).not.toContain('agendaSetupAction');
-    // No request reaches it, so no inbox is promised.
-    expect(text()).not.toContain('panfiloInboxEmptyTitle');
+    // No request reaches it, so no inbox is read or promised.
+    expect(text()).not.toContain('panfiloInboxTabNew');
+    expect(harness.fetchPanfiloInbox).not.toHaveBeenCalled();
     // Its choices are still its own to make, for the day it is verified.
     expect(switchOf('panfiloModeTitle').disabled).toBe(false);
     await click(buttonWith('verifyRequest'));
     expect(onNavigate).toHaveBeenCalledWith('mypage');
   });
 
-  it('sends a page with no schedule to the schedule', async () => {
+  it('sends a page with no schedule to the schedule, and still shows what it already received', async () => {
     harness.fetchPanfiloMode.mockResolvedValue(mode({ readiness: 'no_schedule' }));
     await renderSection();
     expect(host!.querySelector('[role="status"]')?.textContent).toBe('panfiloNoScheduleBody');
     expect(buttonLabels()).not.toContain('verifyRequest');
-    expect(text()).not.toContain('panfiloInboxEmptyTitle');
+    expect(text()).toContain('panfiloInboxTabNew');
     await click(buttonWith('agendaSetupAction'));
     expect(onNavigate).toHaveBeenCalledWith('availability');
+  });
+
+  it('shows no inbox to a page that cannot take bookings', async () => {
+    harness.fetchPanfiloMode.mockResolvedValue(mode({ readiness: 'unavailable' }));
+    await renderSection();
+    expect(host!.querySelector('[role="status"]')?.textContent).toBe('panfiloUnavailableBody');
+    expect(text()).not.toContain('panfiloInboxTabNew');
+    expect(harness.fetchPanfiloInbox).not.toHaveBeenCalled();
   });
 
   it('leaves for My Page through the Hub, so an unsaved draft is asked about first', async () => {
@@ -170,7 +223,7 @@ describe('Hub › Panfilo.ai', () => {
     expect(fieldOf('panfiloCapacityLabel').value).toBe('7');
   });
 
-  it('switches off at once with only that setting, and shows what the server answered', async () => {
+  it('switches off at once with only that setting, shows what the server answered, and keeps the inbox', async () => {
     harness.fetchPanfiloMode.mockResolvedValue(mode());
     harness.savePanfiloMode.mockResolvedValue(mode({ enabled: false, readiness: 'off' }));
     await renderSection();
@@ -178,7 +231,49 @@ describe('Hub › Panfilo.ai', () => {
     expect(harness.savePanfiloMode).toHaveBeenCalledWith({ enabled: false });
     expect(switchOf('panfiloModeTitle').getAttribute('aria-checked')).toBe('false');
     expect(host!.querySelector('[role="status"]')?.textContent).toBe('panfiloOffBody');
-    expect(text()).not.toContain('panfiloInboxEmptyTitle');
+    // A request already received stays answerable; with none open, nothing is offered.
+    expect(text()).toContain('panfiloInboxTabNew');
+    expect(host!.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(harness.declineOpenPanfiloRequests).not.toHaveBeenCalled();
+  });
+
+  it('after switching off with requests open, offers to decline them all — a second call, only on confirmation', async () => {
+    harness.fetchPanfiloMode.mockResolvedValue(mode());
+    harness.fetchPanfiloInbox.mockResolvedValue(inbox(2));
+    harness.savePanfiloMode.mockResolvedValue(mode({ enabled: false, readiness: 'off' }));
+    harness.declineOpenPanfiloRequests.mockResolvedValue(2);
+    await renderSection();
+    expect(text()).toContain('panfiloInboxTabNew (2)');
+    await click(switchOf('panfiloModeTitle'));
+    const dialog = host!.querySelector('[role="alertdialog"]');
+    expect(dialog?.textContent).toContain('decline the 2 open requests too?');
+    expect(harness.declineOpenPanfiloRequests).not.toHaveBeenCalled();
+    await click(buttonWith('panfiloModeOffDeclineAll'));
+    expect(harness.declineOpenPanfiloRequests).toHaveBeenCalledTimes(1);
+    expect(harness.invalidateScheduling).toHaveBeenCalledTimes(1);
+    expect(host!.querySelector('[role="alertdialog"]')).toBeNull();
+  });
+
+  it('keeps the open requests answerable when the offer is declined, and says in red when declining them fails', async () => {
+    harness.fetchPanfiloMode.mockResolvedValue(mode());
+    harness.fetchPanfiloInbox.mockResolvedValue(inbox(1));
+    harness.savePanfiloMode.mockResolvedValue(mode({ enabled: false, readiness: 'off' }));
+    await renderSection();
+    await click(switchOf('panfiloModeTitle'));
+    await click(buttonWith('dialog-cancel'));
+    expect(host!.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(harness.declineOpenPanfiloRequests).not.toHaveBeenCalled();
+
+    // Switching on and off again offers it again; a refusal of the second call is red, under the section.
+    harness.savePanfiloMode.mockResolvedValueOnce(mode());
+    await click(switchOf('panfiloModeTitle'));
+    harness.savePanfiloMode.mockResolvedValueOnce(mode({ enabled: false, readiness: 'off' }));
+    harness.declineOpenPanfiloRequests.mockRejectedValue({ code: '53400', message: 'Too many requests.' });
+    await click(switchOf('panfiloModeTitle'));
+    await click(buttonWith('panfiloModeOffDeclineAll'));
+    expect(host!.querySelector('[role="alertdialog"]')).toBeNull();
+    const alert = Array.from(host!.querySelectorAll('[role="alert"]')).find((node) => node.textContent === 'schedulingRateLimited');
+    expect(alert?.className).toContain('text-error');
   });
 
   it('writes a refusal in red, as an alert, and keeps what the server holds', async () => {

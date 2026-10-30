@@ -66,6 +66,8 @@ export interface BookingItem {
   decidedAt: string | null;
   viewerRole: BookingViewerRole;
   service: { id: string; title: string } | null;
+  /** The quote this booking came from when Panfilo.ai negotiated it (Modo PANFILO.ai): the request's title stands in for a service's. */
+  panfilo: { quoteId: string; requestRef: string; title: string | null } | null;
   business: { id: string; name: string | null; logoUrl: string | null; ownerId: string | null };
   customer: { id: string; name: string | null; avatarUrl: string | null } | null;
   can: BookingCan;
@@ -132,6 +134,14 @@ function parseServiceRef(raw: unknown): BookingItem['service'] {
     throw wireShapeError('parseBookingItem', 'service');
   }
   return { id: raw.id, title: raw.title };
+}
+
+function parsePanfiloRef(raw: unknown): BookingItem['panfilo'] {
+  if (raw === null) return null;
+  if (!isWireRecord(raw) || typeof raw.quote_id !== 'string' || typeof raw.request_ref !== 'string' || !isWireStringOrNull(raw.title)) {
+    throw wireShapeError('parseBookingItem', 'panfilo');
+  }
+  return { quoteId: raw.quote_id, requestRef: raw.request_ref, title: raw.title };
 }
 
 function parseBusinessRef(raw: unknown, parser: string): BookingItem['business'] {
@@ -205,10 +215,20 @@ export function parseBookingItem(raw: unknown): BookingItem {
     decidedAt: raw.decided_at,
     viewerRole,
     service: parseServiceRef(raw.service),
+    panfilo: parsePanfiloRef(raw.panfilo),
     business: parseBusinessRef(raw.business, name),
     customer: parseCustomerRef(raw.customer),
     can: parseCan(raw.can),
   };
+}
+
+/**
+ * What a booking is for, as every screen names it: the service's title, or the request's title when
+ * Panfilo.ai negotiated the booking from a quote; null when neither is known (an old booking whose
+ * service is gone). The screen chooses its own words for null — this module holds none.
+ */
+export function bookingTitle(item: BookingItem): string | null {
+  return item.service?.title ?? item.panfilo?.title ?? null;
 }
 
 export function parseBookingMenu(raw: unknown): BookingMenu {

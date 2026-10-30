@@ -1,4 +1,9 @@
 import { freshAccessToken } from './freshAccessToken';
+import {
+  PANFILO_CASE_TYPES, PANFILO_HELP_KINDS, PANFILO_MODES_WANTED, PANFILO_REQUEST_REF, PANFILO_TIME_WINDOWS,
+  type PanfiloCaseType, type PanfiloHelpKind, type PanfiloModeWanted, type PanfiloTimeWindow,
+} from './panfiloQuotes';
+import { isWireRecord, wireOneOf } from './schedulingWire';
 import { fetchWithin } from './timeoutSignal';
 
 /**
@@ -230,14 +235,103 @@ export interface BookingProposalPreview {
   note: string | null;
 }
 
-/** The preview as the browser accepts it: every field of the contract, or nothing (a card never draws half a booking). */
-export function parseProposalPreview(raw: unknown): BookingProposalPreview | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const p = raw as Record<string, unknown>;
-  const text = (value: unknown, max = 200): value is string => typeof value === 'string' && value.length > 0 && value.length <= max;
-  const instant = (value: unknown): value is string => typeof value === 'string' && Number.isFinite(Date.parse(value));
-  if (p.kind !== 'booking' || !text(p.serviceId, 64) || !text(p.serviceTitle) || !instant(p.startsAt) || !instant(p.endsAt) || !text(p.timeZone, 64)) return null;
-  if (typeof p.minutes !== 'number' || !Number.isFinite(p.minutes) || p.minutes <= 0) return null;
+/**
+ * Modo PANFILO.ai: the three cards of a request for quotes (worker/ai/tools/registry.ts
+ * QuoteRequestPreview, QuoteAcceptPreview, QuoteAdjustPreview). What the server read is what the
+ * member confirms: the request card shows the exact text and who receives it, the acceptance card the
+ * terms of the quote as the database holds them, the adjustment card the targets that will be asked.
+ * The vocabulary of a request (case types, kinds of help, modes, windows, the reference) is the
+ * payload's own, in src/lib/panfiloQuotes.ts; only the ranking's reasons are the card's.
+ */
+/** Why a specialist was ranked (worker/specialists/qualification.ts): codes the page translates, never prose from a model. */
+export const PANFILO_REASONS = ['exact_kind', 'verified', 'rating', 'country', 'language'] as const;
+export type PanfiloReason = (typeof PANFILO_REASONS)[number];
+
+/** A specialist the request card names: the ranked facts the member chooses on, never a profile. */
+export interface QuoteRequestRecipientPreview {
+  id: string;
+  name: string;
+  verified: boolean;
+  reasons: PanfiloReason[];
+}
+
+export interface QuoteRequestProposalPreview {
+  kind: 'quote_request';
+  recipients: QuoteRequestRecipientPreview[];
+  /** The next ranked specialists, so the member can widen the request to three without a model turn. */
+  alternatives: QuoteRequestRecipientPreview[];
+  title: string;
+  brief: string;
+  caseType: PanfiloCaseType;
+  helpKind: PanfiloHelpKind;
+  country: string;
+  language: string;
+  mode: PanfiloModeWanted;
+  window: PanfiloTimeWindow;
+  sensitive: boolean;
+  answerHours: number;
+}
+
+export interface QuoteAcceptProposalPreview {
+  kind: 'quote_accept';
+  quoteId: string;
+  requestId: string;
+  requestRef: string;
+  /** The request's title, or null once it was redacted. */
+  title: string | null;
+  specialist: string;
+  startsAt: string;
+  endsAt: string;
+  timeZone: string;
+  minutes: number;
+  price: number;
+  currency: string | null;
+  includesTaxes: boolean;
+  mode: 'standard' | 'video';
+  confirmation: 'auto' | 'manual';
+  validUntil: string;
+  version: number;
+}
+
+export interface QuoteAdjustProposalPreview {
+  kind: 'quote_adjust';
+  quoteId: string;
+  requestRef: string;
+  specialist: string;
+  currency: string | null;
+  targetPrice: number | null;
+  targetMinutes: number | null;
+  otherTimes: boolean;
+}
+
+export type ProposalPreview = BookingProposalPreview | QuoteRequestProposalPreview | QuoteAcceptProposalPreview | QuoteAdjustProposalPreview;
+
+const text = (value: unknown, max = 200): value is string => typeof value === 'string' && value.length > 0 && value.length <= max;
+const instant = (value: unknown): value is string => typeof value === 'string' && Number.isFinite(Date.parse(value));
+const amount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+const count = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value > 0;
+
+/** At most `max` recipients, each whole; a list with one broken entry is no list. */
+function parseRecipients(raw: unknown, max: number): QuoteRequestRecipientPreview[] | null {
+  if (!Array.isArray(raw) || raw.length > max) return null;
+  const recipients: QuoteRequestRecipientPreview[] = [];
+  for (const entry of raw) {
+    if (!isWireRecord(entry) || !text(entry.id, 64) || !text(entry.name) || typeof entry.verified !== 'boolean') return null;
+    if (!Array.isArray(entry.reasons) || entry.reasons.length > 6) return null;
+    const reasons: PanfiloReason[] = [];
+    for (const reason of entry.reasons) {
+      const known = wireOneOf(PANFILO_REASONS, reason);
+      if (!known) return null;
+      reasons.push(known);
+    }
+    recipients.push({ id: entry.id, name: entry.name, verified: entry.verified, reasons });
+  }
+  return recipients;
+}
+
+function parseBookingPreview(p: Record<string, unknown>): BookingProposalPreview | null {
+  if (!text(p.serviceId, 64) || !text(p.serviceTitle) || !instant(p.startsAt) || !instant(p.endsAt) || !text(p.timeZone, 64)) return null;
+  if (!count(p.minutes)) return null;
   if (p.confirmation !== 'auto' && p.confirmation !== 'manual') return null;
   if (p.mode !== 'standard' && p.mode !== 'video') return null;
   return {
@@ -257,9 +351,116 @@ export function parseProposalPreview(raw: unknown): BookingProposalPreview | nul
   };
 }
 
+function parseQuoteRequestPreview(p: Record<string, unknown>): QuoteRequestProposalPreview | null {
+  const recipients = parseRecipients(p.recipients, 3);
+  const alternatives = parseRecipients(p.alternatives, 3);
+  const caseType = wireOneOf(PANFILO_CASE_TYPES, p.caseType);
+  const helpKind = wireOneOf(PANFILO_HELP_KINDS, p.helpKind);
+  const mode = wireOneOf(PANFILO_MODES_WANTED, p.mode);
+  const window = wireOneOf(PANFILO_TIME_WINDOWS, p.window);
+  if (!recipients || recipients.length === 0 || !alternatives || !caseType || !helpKind || !mode || !window) return null;
+  if (!text(p.title, 80) || !text(p.brief, 1200) || typeof p.country !== 'string' || !/^[A-Z]{2}$/.test(p.country) || !text(p.language, 8)) return null;
+  if (typeof p.sensitive !== 'boolean' || !count(p.answerHours)) return null;
+  return {
+    kind: 'quote_request',
+    recipients,
+    alternatives,
+    title: p.title,
+    brief: p.brief,
+    caseType,
+    helpKind,
+    country: p.country,
+    language: p.language,
+    mode,
+    window,
+    sensitive: p.sensitive,
+    answerHours: p.answerHours,
+  };
+}
+
+function parseQuoteAcceptPreview(p: Record<string, unknown>): QuoteAcceptProposalPreview | null {
+  if (!text(p.quoteId, 64) || !text(p.requestId, 64) || typeof p.requestRef !== 'string' || !PANFILO_REQUEST_REF.test(p.requestRef)) return null;
+  // Nullable fields are read into a local: null stays null, a value must pass its guard, anything else refuses.
+  const title = p.title === null ? null : text(p.title, 80) ? p.title : undefined;
+  const currency = p.currency === null ? null : text(p.currency, 5) ? p.currency : undefined;
+  if (title === undefined || currency === undefined) return null;
+  if (!text(p.specialist) || !instant(p.startsAt) || !instant(p.endsAt) || !text(p.timeZone, 64) || !instant(p.validUntil)) return null;
+  if (!count(p.minutes) || !amount(p.price) || !count(p.version)) return null;
+  // A paid quote names its currency and a free one has none: the database's own rule (panfilo_quotes_price_currency).
+  if ((p.price === 0) !== (currency === null)) return null;
+  if (typeof p.includesTaxes !== 'boolean') return null;
+  if (p.mode !== 'standard' && p.mode !== 'video') return null;
+  if (p.confirmation !== 'auto' && p.confirmation !== 'manual') return null;
+  return {
+    kind: 'quote_accept',
+    quoteId: p.quoteId,
+    requestId: p.requestId,
+    requestRef: p.requestRef,
+    title,
+    specialist: p.specialist,
+    startsAt: p.startsAt,
+    endsAt: p.endsAt,
+    timeZone: p.timeZone,
+    minutes: p.minutes,
+    price: p.price,
+    currency,
+    includesTaxes: p.includesTaxes,
+    mode: p.mode,
+    confirmation: p.confirmation,
+    validUntil: p.validUntil,
+    version: p.version,
+  };
+}
+
+function parseQuoteAdjustPreview(p: Record<string, unknown>): QuoteAdjustProposalPreview | null {
+  if (!text(p.quoteId, 64) || typeof p.requestRef !== 'string' || !PANFILO_REQUEST_REF.test(p.requestRef) || !text(p.specialist)) return null;
+  const currency = p.currency === null ? null : text(p.currency, 5) ? p.currency : undefined;
+  const targetPrice = p.targetPrice === null ? null : amount(p.targetPrice) ? p.targetPrice : undefined;
+  const targetMinutes = p.targetMinutes === null ? null : count(p.targetMinutes) ? p.targetMinutes : undefined;
+  if (currency === undefined || targetPrice === undefined || targetMinutes === undefined) return null;
+  if (typeof p.otherTimes !== 'boolean') return null;
+  // An adjustment asks for something: a card with no target would confirm nothing.
+  if (targetPrice === null && targetMinutes === null && !p.otherTimes) return null;
+  return {
+    kind: 'quote_adjust',
+    quoteId: p.quoteId,
+    requestRef: p.requestRef,
+    specialist: p.specialist,
+    currency,
+    targetPrice,
+    targetMinutes,
+    otherTimes: p.otherTimes,
+  };
+}
+
+/**
+ * The preview as the browser accepts it, by its kind: every field of that kind's contract, or nothing
+ * (a card never draws half a booking, half a request or half a quote).
+ */
+export function parseProposalPreview(raw: unknown): ProposalPreview | null {
+  if (!isWireRecord(raw)) return null;
+  switch (raw.kind) {
+    case 'booking': return parseBookingPreview(raw);
+    case 'quote_request': return parseQuoteRequestPreview(raw);
+    case 'quote_accept': return parseQuoteAcceptPreview(raw);
+    case 'quote_adjust': return parseQuoteAdjustPreview(raw);
+    default: return null;
+  }
+}
+
 export type ToolOutcome =
   | { status: 'ok'; name: string; kind: 'read' | 'write'; result: unknown }
-  | { status: 'confirmation_required'; name: string; args: Record<string, unknown>; token: string; expiresAt: number; summary: string; preview?: BookingProposalPreview }
+  | {
+    status: 'confirmation_required';
+    name: string;
+    args: Record<string, unknown>;
+    token: string;
+    expiresAt: number;
+    summary: string;
+    /** What the change acts on (one task, one request, one quote): one card per target. */
+    target?: string;
+    preview?: ProposalPreview;
+  }
   | { status: 'refused'; name: string | null; code: 'unknown_tool' | 'invalid_args' | 'entitlement' | 'rate_limited' | 'confirmation_invalid'; message: string }
   | { status: 'error'; name: string; code: 'unavailable' | 'not_found' | 'invalid'; message: string };
 
@@ -269,7 +470,23 @@ export interface ToolProposal {
   args: Record<string, unknown>;
   token: string;
   expiresAt: number;
-  preview?: BookingProposalPreview;
+  target?: string;
+  preview?: ProposalPreview;
+}
+
+/**
+ * The tools route is off for this account (flag AI_ASSISTANT_V2, answered as 404 "assistant_off"):
+ * a screen that acts through the tools says so, instead of "unavailable for now".
+ */
+export class PanfiloToolsOffError extends Error {
+  constructor() {
+    super('O Panfilo.ai não está ativo nesta conta.');
+    this.name = 'PanfiloToolsOffError';
+  }
+}
+
+export function isPanfiloToolsOff(error: unknown): error is PanfiloToolsOffError {
+  return error instanceof PanfiloToolsOffError;
 }
 
 /** One tool call as the member. A consequential tool answers `confirmation_required` first; call again with its token after the member confirmed. */
@@ -282,11 +499,16 @@ export async function runPanfiloTool(input: { tool: string; args?: Record<string
   }, REQUEST_TIMEOUT_MS, unavailable);
   if (response.status === 401) throw new Error('Sessão inválida ou expirada. Inicia sessão novamente.');
   if (response.status === 404 && !response.headers.get('Content-Type')?.includes('json')) throw new Error(UNAVAILABLE);
-  const body = await response.json().catch(() => null) as ToolOutcome | { error?: string } | null;
+  const body = await response.json().catch(() => null) as ToolOutcome | { error?: string; code?: string } | null;
+  if (response.status === 404 && body && 'code' in body && body.code === 'assistant_off') throw new PanfiloToolsOffError();
   if (!body || typeof body !== 'object' || !('status' in body)) {
     throw new Error(body && typeof (body as { error?: string }).error === 'string' ? (body as { error: string }).error : UNAVAILABLE);
   }
-  return body as ToolOutcome;
+  if (body.status !== 'confirmation_required') return body;
+  // The preview is read like the one a chat turn streams: whole for its kind, or left out.
+  const { preview: rawPreview, ...outcome } = body;
+  const preview = parseProposalPreview(rawPreview);
+  return preview ? { ...outcome, preview } : outcome;
 }
 
 /** Runs a consequential tool end to end: asks for the proposal, hands it to `confirm`, runs it when the member agreed. */
@@ -297,7 +519,7 @@ export async function runConfirmedTool(
 ): Promise<ToolOutcome | null> {
   const first = await runPanfiloTool(input, userId);
   if (first.status !== 'confirmation_required') return first;
-  const agreed = await confirm({ tool: first.name, summary: first.summary, args: first.args, token: first.token, expiresAt: first.expiresAt });
+  const agreed = await confirm({ tool: first.name, summary: first.summary, args: first.args, token: first.token, expiresAt: first.expiresAt, target: first.target, preview: first.preview });
   if (!agreed) return null;
   return runPanfiloTool({ ...input, args: first.args, confirmToken: first.token }, userId);
 }

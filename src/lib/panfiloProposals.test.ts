@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { proposalRelation, sameProposal } from './panfiloProposals';
+import { makesNew, proposalRelation, sameProposal } from './panfiloProposals';
 
 const TASK = '00000000-0000-4000-8000-0000000000aa';
+const QUOTE = '00000000-0000-4000-8000-0000000000bb';
 
 describe('proposalRelation: one card per change, and no change lost', () => {
   it('keeps the card for an exact repeat, or for part of what it already asks — whatever the case of the id', () => {
@@ -37,5 +38,39 @@ describe('proposalRelation: one card per change, and no change lost', () => {
   it('tells the very same change from a part of it', () => {
     expect(sameProposal({ id: TASK, status: 'done' }, { id: TASK.toUpperCase(), status: 'done' })).toBe(true);
     expect(sameProposal({ id: TASK, status: 'done', priority: 'high' }, { id: TASK, status: 'done' })).toBe(false);
+  });
+});
+
+describe('Modo PANFILO.ai: one request card per chat, one acceptance per quote and time', () => {
+  const request = { specialist_ids: ['S-A', 'S-B'], title: 'Visto D7', brief: 'Preciso de ajuda com o visto D7 para Portugal.', case_type: 'no_listed_service', kind: 'lawyer', country: 'PT' };
+
+  it('keeps the request card for the same text to the same specialists, in any order and case of the ids', () => {
+    expect(proposalRelation('request_specialist_quotes', request, { ...request, specialist_ids: ['s-b', 's-a'] })).toBe('covered');
+  });
+
+  it('lets a request to other specialists, or with another text, take the card\'s place: one open request card per chat', () => {
+    expect(proposalRelation('request_specialist_quotes', request, { ...request, specialist_ids: ['S-A'] })).toBe('replace');
+    expect(proposalRelation('request_specialist_quotes', request, { ...request, brief: 'Preciso de ajuda com o visto D7 e o NIF.' })).toBe('replace');
+    expect(proposalRelation('request_specialist_quotes', request, { ...request, title: 'Visto D7 e NIF' })).toBe('replace');
+    // Narrower facts with the same text and specialists are still the same request.
+    expect(proposalRelation('request_specialist_quotes', request, { specialist_ids: ['S-A', 'S-B'], title: 'Visto D7', brief: request.brief })).toBe('covered');
+  });
+
+  it('treats accepting a quote as one quote at one time, and another time or another quote as a replacement', () => {
+    const accept = { quote_id: QUOTE, starts_at: '2026-11-05T10:00:00.000Z', request_id: 'r-1' };
+    expect(proposalRelation('accept_specialist_quote', accept, { quote_id: QUOTE.toUpperCase(), starts_at: '2026-11-05T10:00:00.000Z' })).toBe('covered');
+    expect(proposalRelation('accept_specialist_quote', accept, { ...accept, starts_at: '2026-11-06T10:00:00.000Z' })).toBe('replace');
+    expect(proposalRelation('accept_specialist_quote', accept, { ...accept, quote_id: TASK })).toBe('replace');
+  });
+
+  it('knows which changes make something new on every confirmation, so a held twin is never replayed after one succeeded', () => {
+    expect(makesNew('request_specialist_quotes', request)).toBe(true);
+    expect(makesNew('accept_specialist_quote', { quote_id: QUOTE, starts_at: '2026-11-05T10:00:00.000Z' })).toBe(true);
+    expect(makesNew('book_service', { service_id: 'V' })).toBe(true);
+    // An adjustment and a withdrawal act on a row that exists: a repeat is the same change, not a second one.
+    expect(makesNew('ask_quote_adjustment', { quote_id: QUOTE, target_price: 80 })).toBe(false);
+    expect(makesNew('withdraw_quote_request', { request_id: 'r-1' })).toBe(false);
+    expect(makesNew('create_or_update_task', { id: TASK, status: 'done' })).toBe(false);
+    expect(makesNew('create_or_update_task', { title: 'Nova' })).toBe(true);
   });
 });

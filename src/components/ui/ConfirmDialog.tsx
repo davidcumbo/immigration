@@ -10,6 +10,8 @@ interface ConfirmDialogProps {
   /** What happens, in one or two sentences — the consequence, not a question repeated. */
   message: string;
   confirmLabel: string;
+  /** What declining does, when "Cancelar" would not say it (e.g. "Manter em aberto"). */
+  cancelLabel?: string;
   /** A destructive action (delete, remove, leave): the platform's danger pill. */
   destructive?: boolean;
   /** The action is running: both buttons wait, and the dialog cannot be dismissed. */
@@ -25,7 +27,7 @@ interface ConfirmDialogProps {
  * so Enter never confirms by accident, and closes on Escape or a tap outside unless busy.
  */
 export function ConfirmDialog({
-  open, title, message, confirmLabel, destructive = false, busy = false, onConfirm, onCancel,
+  open, title, message, confirmLabel, cancelLabel, destructive = false, busy = false, onConfirm, onCancel,
 }: ConfirmDialogProps) {
   const { t } = useLanguage();
   const titleId = useId();
@@ -69,7 +71,7 @@ export function ConfirmDialog({
                 disabled={busy}
                 className="ui-pill ui-pill--keep-label flex-1 disabled:opacity-50"
               >
-                {t('cancel') || 'Cancelar'}
+                {cancelLabel ?? (t('cancel') || 'Cancelar')}
               </button>
               <button
                 type="button"

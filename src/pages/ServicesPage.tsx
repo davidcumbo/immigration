@@ -135,6 +135,9 @@ export function ServicesPage() {
             </div>
             <h3 className="text-xl font-semibold text-foreground mb-2">{t('noServicesFound')}</h3>
             <p className="text-muted-foreground text-sm font-semibold opacity-70">{t('tryDifferentSearchDesc')}</p>
+            {/* Modo PANFILO.ai: no listed service fits — Panfilo.ai can ask specialists for quotes, in the member's
+                own chat, from what they tell it there (the flag opens the chat; no search text travels). */}
+            <Link to="/my-journey?tab=overview&panfilo=1" className="ui-pill ui-pill--primary mt-8">{t('servicesEmptyAskPanfilo')}</Link>
           </div>
         ) : (
           // A list of short cards (owner, 2026-10-17: "os serviços devem estar em forma duma lista com cards de

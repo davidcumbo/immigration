@@ -1,0 +1,368 @@
+// @vitest-environment jsdom
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PanfiloInboxItem } from '../../lib/panfiloHub';
+import type { MyServices, ServiceOwner } from '../../lib/serviceCatalog';
+import { localMidnightIso, viewerTimeZone, weekDays, weekRange } from '../../lib/bookingTime';
+
+const harness = vi.hoisted(() => ({
+  fetchMyServices: vi.fn(),
+  fetchPanfiloSlots: vi.fn(),
+  sendPanfiloQuote: vi.fn(),
+  invalidateScheduling: vi.fn(async () => undefined),
+  addToast: vi.fn(),
+}));
+
+vi.mock('../../lib/supabase', () => ({ supabase: { rpc: vi.fn(), from: vi.fn() } }));
+vi.mock('../../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
+vi.mock('../../lib/AuthContext', () => ({ useAuth: () => ({ user: { id: 'viewer' } }) }));
+vi.mock('../../lib/ToastContext', () => ({ useToast: () => ({ addToast: harness.addToast }) }));
+vi.mock('../../lib/bookings', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/bookings')>()),
+  invalidateScheduling: harness.invalidateScheduling,
+}));
+vi.mock('../../lib/panfiloHub', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/panfiloHub')>()),
+  fetchPanfiloSlots: harness.fetchPanfiloSlots,
+  sendPanfiloQuote: harness.sendPanfiloQuote,
+}));
+vi.mock('../../lib/serviceCatalog', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/serviceCatalog')>()),
+  fetchMyServices: harness.fetchMyServices,
+}));
+vi.mock('../ui/Modal', async () => {
+  const React = await import('react');
+  return {
+    Modal: ({ title, children, footer }: { title: string; children: React.ReactNode; footer: React.ReactNode }) =>
+      React.createElement('section', { role: 'dialog', 'aria-label': title },
+        React.createElement('h3', null, title), children, React.createElement('footer', null, footer)),
+  };
+});
+
+import { QuoteComposer } from './QuoteComposer';
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+const CURRENCIES: MyServices['currencies'] = [
+  { code: 'EUR', name: 'Euro', symbol: '€', minor_units: 2 },
+  { code: 'XOF', name: 'Franco CFA', symbol: 'F CFA', minor_units: 0 },
+];
+
+function myServices(videoAvailable = true, services: ServiceOwner[] = []): MyServices {
+  return { businessId: 'b1', ready: true, videoAvailable, services, currencies: CURRENCIES };
+}
+
+const SERVICE: ServiceOwner = {
+  id: '11111111-1111-4111-8111-111111111111',
+  title: 'Consulta de vistos',
+  description: 'Análise do processo',
+  sessionMinutes: 60,
+  turnaroundValue: 2,
+  turnaroundUnit: 'weeks',
+  price: 49.9,
+  currency: 'EUR',
+  confirmation: 'manual',
+  videoMode: 'off',
+  status: 'active',
+  paused: false,
+  bookable: true,
+  adminMessage: null,
+  createdAt: '2026-10-01T10:00:00+00:00',
+  updatedAt: '2026-10-02T10:00:00+00:00',
+  upcomingCount: 0,
+};
+
+function item(overrides: Partial<PanfiloInboxItem> = {}): PanfiloInboxItem {
+  return {
+    recipientId: 'r1',
+    requestRef: 'P-7KQ2AB',
+    status: 'seen',
+    caseType: 'legal_review',
+    helpKind: 'lawyer',
+    countryCode: 'PT',
+    language: 'pt',
+    modeWanted: 'any',
+    timeWindow: 'two_weeks',
+    comparison: false,
+    sensitive: false,
+    title: 'Recurso de visto D7',
+    createdAt: '2026-10-30T09:00:00+00:00',
+    answerDueAt: '2026-11-01T09:00:00+00:00',
+    seenAt: '2026-10-30T10:00:00+00:00',
+    answeredAt: null,
+    closedAt: null,
+    adj: null,
+    quote: null,
+    ...overrides,
+  };
+}
+
+// The page's free times fall on the last day of the current local week, so the picker opens on them whatever today is.
+const ZONE = viewerTimeZone();
+const SUNDAY = weekDays(weekRange(Date.now(), ZONE).fromIso, ZONE)[6];
+const slotAt = (hour: number) => new Date(Date.parse(localMidnightIso(SUNDAY, ZONE)) + hour * 3_600_000).toISOString();
+const SLOTS = [slotAt(9), slotAt(10), slotAt(11), slotAt(12)];
+
+let root: ReturnType<typeof createRoot> | undefined;
+let host: HTMLDivElement | undefined;
+const onClose = vi.fn();
+
+async function settle() {
+  for (let turn = 0; turn < 5; turn += 1) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  }
+}
+
+async function render(request: PanfiloInboxItem = item(), services: MyServices = myServices()) {
+  harness.fetchMyServices.mockResolvedValue(services);
+  host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  act(() => root!.render(React.createElement(QueryClientProvider, { client },
+    React.createElement(QuoteComposer, { item: request, onClose }))));
+  await settle();
+}
+
+const text = () => host!.textContent ?? '';
+const alerts = () => Array.from(host!.querySelectorAll('[role="alert"]')).map((node) => node.textContent);
+function fieldOf(labelKey: string): HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement {
+  const label = Array.from(host!.querySelectorAll('label')).find((node) => node.textContent?.includes(labelKey));
+  const control = label?.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea');
+  if (!control) throw new Error(`no field labelled ${labelKey}`);
+  return control;
+}
+function buttonWith(label: string): HTMLButtonElement {
+  const button = Array.from(host!.querySelectorAll('button')).find((node) => node.textContent?.trim() === label);
+  if (!button) throw new Error(`no button ${label}`);
+  return button;
+}
+function switchWith(label: string): HTMLButtonElement {
+  const control = host!.querySelector<HTMLButtonElement>(`button[role="switch"][aria-label="${label}"]`);
+  if (!control) throw new Error(`no switch ${label}`);
+  return control;
+}
+const radios = () => Array.from(host!.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
+/** The picker's time pills: the only pressable chips named by a clock time. */
+const pills = () => Array.from(host!.querySelectorAll<HTMLButtonElement>('button[aria-pressed]'))
+  .filter((pill) => /^\d\d:\d\d/.test(pill.getAttribute('aria-label') ?? ''));
+const chosenChips = () => Array.from(host!.querySelectorAll('[role="group"][aria-label="panfiloQuoteTimes"] button'));
+function setValue(control: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement, value: string) {
+  const prototype = control instanceof HTMLSelectElement ? HTMLSelectElement.prototype
+    : control instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(control, value);
+  control.dispatchEvent(new Event(control instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }));
+}
+async function click(button: HTMLButtonElement) {
+  await act(async () => {
+    button.click();
+  });
+}
+/** A paid quote in euros, the common case of the tests below. */
+async function priceInEuros(amount: string) {
+  await click(switchWith('serviceFree'));
+  act(() => setValue(fieldOf('serviceCurrency'), 'EUR'));
+  act(() => setValue(fieldOf('serviceValue'), amount));
+}
+
+beforeEach(() => {
+  harness.fetchMyServices.mockReset();
+  harness.fetchPanfiloSlots.mockReset();
+  harness.sendPanfiloQuote.mockReset();
+  harness.invalidateScheduling.mockClear();
+  harness.addToast.mockReset();
+  onClose.mockReset();
+  harness.fetchPanfiloSlots.mockResolvedValue({ timeZone: ZONE, sessionMinutes: 60, slots: SLOTS, now: new Date().toISOString() });
+});
+
+afterEach(() => {
+  act(() => root?.unmount());
+  host?.remove();
+  root = undefined;
+  host = undefined;
+});
+
+describe('QuoteComposer: what it asks of the page', () => {
+  it('reads the free times for the chosen session length, one week at a time, and offers them as pills', async () => {
+    await render();
+    expect(harness.fetchPanfiloSlots).toHaveBeenCalledTimes(1);
+    const [minutes, from, to] = harness.fetchPanfiloSlots.mock.calls[0];
+    expect(minutes).toBe(60);
+    expect(Date.parse(to) - Date.parse(from)).toBeLessThanOrEqual(8 * 86_400_000);
+    expect(pills()).toHaveLength(4);
+    expect(text()).toContain('panfiloQuoteTimesHint');
+  });
+
+  it('asks the server again when the session length changes, and drops the times chosen for the old one', async () => {
+    await render();
+    await click(pills()[0]);
+    expect(chosenChips()).toHaveLength(1);
+    await click(radios().find((radio) => radio.textContent?.startsWith('45'))!);
+    await settle();
+    expect(harness.fetchPanfiloSlots).toHaveBeenLastCalledWith(45, expect.any(String), expect.any(String));
+    expect(chosenChips()).toHaveLength(0);
+  });
+});
+
+describe('QuoteComposer: the mirror of the server\'s rules', () => {
+  it('refuses a price the currency cannot hold before sending, and clears once the price is readable', async () => {
+    await render();
+    await click(pills()[0]);
+    await click(switchWith('serviceFree'));
+    act(() => setValue(fieldOf('serviceCurrency'), 'XOF'));
+    act(() => setValue(fieldOf('serviceValue'), '1500,5'));
+    expect(alerts()).toContain('serviceErrorPrice');
+    expect(buttonWith('panfiloQuoteSend').disabled).toBe(true);
+    act(() => setValue(fieldOf('serviceCurrency'), 'EUR'));
+    act(() => setValue(fieldOf('serviceValue'), '49,9'));
+    expect(alerts()).not.toContain('serviceErrorPrice');
+    expect(buttonWith('panfiloQuoteSend').disabled).toBe(false);
+  });
+
+  it('holds at most three times: the fourth pill is closed and a tap on it changes nothing', async () => {
+    await render();
+    for (const pill of pills().slice(0, 3)) await click(pill);
+    expect(pills().map((pill) => pill.getAttribute('aria-pressed'))).toEqual(['true', 'true', 'true', 'false']);
+    expect(pills()[3].disabled).toBe(true);
+    await click(pills()[3]);
+    expect(chosenChips()).toHaveLength(3);
+    expect(text()).toContain('panfiloQuoteTimesMax');
+    // A chosen time taps off again, from the pill or from its chip.
+    await click(chosenChips()[0] as HTMLButtonElement);
+    expect(chosenChips()).toHaveLength(2);
+    expect(pills()[3].disabled).toBe(false);
+  });
+
+  it('offers video only while the page has it, and says so when it does not', async () => {
+    await render(item(), myServices(false));
+    expect(radios().some((radio) => radio.textContent === 'bookingModeVideo')).toBe(false);
+    expect(text()).toContain('bookingModeStandard');
+    expect(text()).toContain('panfiloQuoteModeVideoClosed');
+    act(() => root?.unmount());
+    host?.remove();
+    await render(item(), myServices(true));
+    expect(radios().map((radio) => radio.textContent)).toEqual(expect.arrayContaining(['bookingModeStandard', 'bookingModeVideo']));
+  });
+
+  it('cannot answer a request for video alone from a page without video, and says why in red', async () => {
+    await render(item({ modeWanted: 'video' }), myServices(false));
+    await click(pills()[0]);
+    expect(alerts()).toContain('panfiloQuoteModeVideoClosed');
+    expect(buttonWith('panfiloQuoteSend').disabled).toBe(true);
+  });
+
+  it('refuses a note that carries a phone number or a link, in red, until it is gone', async () => {
+    await render();
+    await click(pills()[0]);
+    act(() => setValue(fieldOf('panfiloQuoteNote'), 'Ligue-me para o 912 345 678'));
+    expect(alerts()).toContain('panfiloQuoteNoteInvalid');
+    expect(buttonWith('panfiloQuoteSend').disabled).toBe(true);
+    act(() => setValue(fieldOf('panfiloQuoteNote'), 'Veja www.exemplo.pt'));
+    expect(alerts()).toContain('panfiloQuoteNoteInvalid');
+    act(() => setValue(fieldOf('panfiloQuoteNote'), 'Trago o processo.'));
+    expect(alerts()).not.toContain('panfiloQuoteNoteInvalid');
+    expect(buttonWith('panfiloQuoteSend').disabled).toBe(false);
+  });
+
+  it('waits for at least one time', async () => {
+    await render();
+    expect(buttonWith('panfiloQuoteSend').disabled).toBe(true);
+    await click(pills()[1]);
+    expect(buttonWith('panfiloQuoteSend').disabled).toBe(false);
+  });
+});
+
+describe('QuoteComposer: what it sends', () => {
+  it('sends every term under its name, then refreshes the schedule, says so and closes', async () => {
+    harness.sendPanfiloQuote.mockResolvedValue(item({ status: 'quoted' }));
+    await render();
+    await click(pills()[1]);
+    await priceInEuros('80');
+    await click(switchWith('panfiloQuoteIncludesTaxes'));
+    await click(switchWith('panfiloQuoteMayBook'));
+    await click(radios().find((radio) => radio.textContent === 'panfiloQuoteValidity24h')!);
+    act(() => setValue(fieldOf('panfiloQuoteNote'), '  Trago o processo.  '));
+    await click(buttonWith('panfiloQuoteSend'));
+    expect(harness.sendPanfiloQuote).toHaveBeenCalledWith('r1', {
+      price: 80,
+      currency: 'EUR',
+      priceIncludesTaxes: true,
+      durationMinutes: 60,
+      mode: 'standard',
+      proposedTimes: [SLOTS[1]],
+      panfiloMayBook: true,
+      validityHours: 24,
+      turnaroundValue: null,
+      turnaroundUnit: null,
+      note: 'Trago o processo.',
+    });
+    expect(harness.invalidateScheduling).toHaveBeenCalledTimes(1);
+    expect(harness.addToast).toHaveBeenCalledWith('panfiloQuoteSent', 'success');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('a free quote carries no currency, no tax flag and no note; the validity defaults to three days', async () => {
+    harness.sendPanfiloQuote.mockResolvedValue(item({ status: 'quoted' }));
+    await render();
+    await click(pills()[2]);
+    await click(pills()[0]);
+    await click(buttonWith('panfiloQuoteSend'));
+    expect(harness.sendPanfiloQuote).toHaveBeenCalledWith('r1', expect.objectContaining({
+      price: 0, currency: null, priceIncludesTaxes: false, proposedTimes: [SLOTS[0], SLOTS[2]], validityHours: 72, note: null, panfiloMayBook: false,
+    }));
+  });
+
+  it('copies a service\'s terms as the base of the quote', async () => {
+    await render(item(), myServices(true, [SERVICE]));
+    act(() => setValue(fieldOf('panfiloQuoteBaseService'), SERVICE.id));
+    expect(fieldOf('serviceValue').value).toBe('49.9');
+    expect(fieldOf('serviceCurrency').value).toBe('EUR');
+    expect(host!.querySelector<HTMLInputElement>('input[aria-label="serviceTurnaround"]')?.value).toBe('2');
+  });
+
+  it('a revision opens on the terms the member saw and sends the second version', async () => {
+    const quote = {
+      id: 'q1', version: 1, status: 'active' as const, price: 80, currency: 'EUR', priceIncludesTaxes: true, durationMinutes: 60 as const,
+      mode: 'standard' as const, proposedTimes: [SLOTS[0], SLOTS[2]], timeZone: ZONE, panfiloMayBook: false, validUntil: '2026-11-02T10:00:00+00:00',
+      turnaroundValue: null, turnaroundUnit: null, note: 'Trago o processo.',
+    };
+    harness.sendPanfiloQuote.mockResolvedValue(item({ status: 'quoted' }));
+    await render(item({ status: 'adjustment_requested', quote }));
+    expect(fieldOf('serviceValue').value).toBe('80');
+    expect(chosenChips()).toHaveLength(2);
+    expect(fieldOf('panfiloQuoteNote').value).toBe('Trago o processo.');
+    act(() => setValue(fieldOf('serviceValue'), '60'));
+    await click(buttonWith('panfiloQuoteSendRevised'));
+    expect(harness.sendPanfiloQuote).toHaveBeenCalledWith('r1', expect.objectContaining({ price: 60, currency: 'EUR', proposedTimes: [SLOTS[0], SLOTS[2]], note: 'Trago o processo.' }));
+  });
+
+  it('waits while a send is in flight, so a second tap sends nothing', async () => {
+    let finish: (value: PanfiloInboxItem) => void = () => {};
+    harness.sendPanfiloQuote.mockReturnValue(new Promise<PanfiloInboxItem>((resolve) => { finish = resolve; }));
+    await render();
+    await click(pills()[0]);
+    await click(buttonWith('panfiloQuoteSend'));
+    expect(buttonWith('panfiloQuoteSend').disabled).toBe(true);
+    expect(fieldOf('panfiloQuoteNote')).toBeTruthy();
+    await act(async () => finish(item({ status: 'quoted' })));
+    expect(harness.sendPanfiloQuote).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('lands the server\'s refusal under the term it names, or at the top when it is about the request', async () => {
+    harness.sendPanfiloQuote.mockRejectedValueOnce({ code: '422', hint: 'panfilo_quote_invalid', details: 'proposed_times', message: 'x' });
+    await render();
+    await click(pills()[0]);
+    await click(buttonWith('panfiloQuoteSend'));
+    expect(alerts()).toEqual(['panfiloErrorQuoteInvalid']);
+    expect(onClose).not.toHaveBeenCalled();
+    harness.sendPanfiloQuote.mockRejectedValueOnce({ code: '409', hint: 'panfilo_request_closed', details: null, message: 'x' });
+    await click(buttonWith('panfiloQuoteSend'));
+    expect(alerts()).toEqual(['panfiloErrorRequestClosed']);
+    expect(host!.querySelector('[role="alert"]')?.className).toContain('text-error');
+  });
+});

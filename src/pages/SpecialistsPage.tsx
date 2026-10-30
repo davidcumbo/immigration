@@ -158,7 +158,14 @@ export function SpecialistsPage() {
           ))}
         </div>
       ) : orderedSpecialists.length === 0 && !directory.isError ? (
-        <UiEmptyState icon={<User size={26} />} title={t('noSpecialistsFound')} desc={t('tryDifferentSearchDesc')} />
+        <UiEmptyState
+          icon={<User size={26} />}
+          title={t('noSpecialistsFound')}
+          desc={t('tryDifferentSearchDesc')}
+          // Modo PANFILO.ai: when the directory has nobody, Panfilo.ai can ask specialists for quotes — in the
+          // member's own chat, from what they tell it there (the flag opens the chat; no search text travels).
+          action={<Link to="/my-journey?tab=overview&panfilo=1" className="ui-pill ui-pill--primary">{t('specialistsEmptyAskPanfilo')}</Link>}
+        />
       ) : (
         // Dimmed while the answer for new text or filters is on its way; the cards stay put.
         <div aria-busy={directory.isUpdating} className={cn('specialist-grid transition-opacity', directory.isUpdating && 'opacity-60')}>
