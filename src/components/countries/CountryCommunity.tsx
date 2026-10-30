@@ -77,7 +77,13 @@ export function CountryCommunity({ code, countryName, text }: { code: string; co
             <Avatar src={community.leader.avatar_url} className="h-10 w-10 shrink-0 rounded-full" iconClassName="h-5 w-5" />
             <span className="ui-list-main">
               <span className="ui-list-title">{community.leader.full_name || '—'}</span>
-              <span className="ui-list-desc flex items-center gap-1.5"><Crown size={12} aria-hidden="true" /> {t('officialNationalLeaderBadge')}</span>
+              <span className="ui-list-desc flex items-center gap-1.5"><Crown size={12} className="text-accent" aria-hidden="true" /> {t('officialNationalLeaderBadge')}</span>
+              <span className="ui-list-desc">
+                {community.eventsOrganized} {t('eventsOrganizedCount')}
+                {community.nextEvent
+                  ? <> — {t('nextCommunityEvent')}: {community.nextEvent.title}, {new Date(community.nextEvent.event_date).toLocaleDateString(language)}</>
+                  : <> — {t('noUpcomingCommunityEvent')}</>}
+              </span>
             </span>
           </button>
         </div>

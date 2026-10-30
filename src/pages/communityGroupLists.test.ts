@@ -35,7 +35,7 @@ describe('"Abrir" for the groups a person belongs to', () => {
 describe('the groups are shown inside their communities', () => {
   it('builds the communities from the groups, each group under one of them', () => {
     expect(COMMUNITY_DATA).toContain('grouped[key].subGroups.push({');
-    expect(COMMUNITY).toContain('country.subGroups.map((group: any) => {');
+    expect(COMMUNITY).toContain('country.subGroups.map(renderGroup)');
   });
 
   it('shows each group as a compact card: its name, then its members beside a small pill', () => {
@@ -77,11 +77,22 @@ describe('nothing on the Comunidade page is invented', () => {
   });
 });
 
-describe('each country of the Comunidade leads to its own Destinos page', () => {
-  it('an opened country starts with a link to /countries/<code>; "Outras comunidades" has none', () => {
-    expect(COMMUNITY).toContain("{/^[A-Z]{2}$/.test(country.id) && (");
-    expect(COMMUNITY).toContain('<Link to={`/countries/${country.id.toLowerCase()}`} className="ui-list-row" data-testid="community-country-page">');
-    expect(COMMUNITY).toContain("t('communityCountryPage').replace('{country}', country.name)");
-    expect(COMMUNITY.indexOf('data-testid="community-country-page"')).toBeLessThan(COMMUNITY.indexOf('country.subGroups.map('));
+describe('each country of the Comunidade opens its own page; its leader lives there', () => {
+  it('a country row is a link to /countries/<code> on its Comunidade tab; "Outras comunidades" still opens in place', () => {
+    expect(COMMUNITY).toContain('const hasPage = /^[A-Z]{2}$/.test(country.id);');
+    expect(COMMUNITY).toContain('<Link to={`/countries/${country.id.toLowerCase()}?tab=comunidade`} className="ui-list-row" data-testid="community-country-row">');
+    expect(COMMUNITY).toContain('aria-expanded={open}');
+  });
+
+  it('a search still shows the groups it matches, under their country', () => {
+    expect(COMMUNITY).toContain('countryHasSubgroupMatch(country) ? country.subGroups.filter(groupMatches) : []');
+  });
+
+  it('the national leader is no longer on the Comunidade page — only on the country page\'s Comunidade tab', () => {
+    expect(COMMUNITY).not.toContain('officialNationalLeaderBadge');
+    expect(COMMUNITY).not.toContain('country.leader');
+    const tab = readSource('src/components/countries/CountryCommunity.tsx');
+    expect(tab).toContain("t('officialNationalLeaderBadge')");
+    expect(tab).toContain('community.eventsOrganized');
   });
 });

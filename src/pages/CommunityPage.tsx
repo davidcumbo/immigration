@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Users, MessageSquare, ChevronDown, ChevronRight, UserPlus, PlusCircle, Crown, ArrowRight, Globe } from 'lucide-react';
+import { Users, MessageSquare, ChevronDown, ChevronRight, UserPlus, PlusCircle, ArrowRight, Globe } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { useCommunityData } from '../hooks/queries/useCommunity';
@@ -10,7 +10,6 @@ import { OTHER_DESTINATION_KEY, getDestinationLabel } from '../lib/communityGeo'
 import { PageHeader } from '../components/ui/PageHeader';
 import '../components/ui/listRows.css';
 import { PageFilterBar } from '../components/ui/PageFilters';
-import { Avatar } from '../components/Avatar';
 import { CommunityHelpSection } from '../components/community/CommunityHelpSection';
 
 export function CommunityPage() {
@@ -68,24 +67,41 @@ export function CommunityPage() {
     }));
   }, [data, t]);
 
+  const groupMatches = (g: any) => {
+    const query = searchQuery.trim().toLowerCase();
+    return getSubGroupLabel('', g).toLowerCase().includes(query) || g.name.toLowerCase().includes(query);
+  };
+
   const countryHasSubgroupMatch = (country: { id: string; name: string; subGroups: any[] }) => {
     const query = searchQuery.trim().toLowerCase();
     if (!query || country.name.toLowerCase().includes(query)) return false;
-    return country.subGroups.some((g: any) => {
-      const label = getSubGroupLabel(country.id, g);
-      return label.toLowerCase().includes(query) || g.name.toLowerCase().includes(query);
-    });
+    return country.subGroups.some(groupMatches);
   };
+
+  const renderGroup = (group: any) => (
+    <div key={group.id} data-testid="community-group-card" className="ui-list-row">
+      <span className="ui-list-main">
+        <span className="ui-list-title">{getSubGroupLabel('', group)}</span>
+        <span className="ui-list-desc flex items-center gap-1"><Users size={12} className="shrink-0" /> {membersLabel(Number(group.member_count || 0))}</span>
+      </span>
+      <button
+        type="button"
+        onClick={() => navigate(`/chat-group/${group.id}`, { state: { name: group.name } })}
+        className={myGroupIds.has(group.id) ? 'ui-pill ui-pill--keep-label' : 'ui-pill ui-pill--primary ui-pill--keep-label'}
+      >
+        {myGroupIds.has(group.id)
+          ? <><ArrowRight size={14} /> {t('groupOpen') || 'Abrir'}</>
+          : <><UserPlus size={14} /> {t('enterGroup')}</>}
+      </button>
+    </div>
+  );
 
   const filteredCountries = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     if (!query) return countriesWithNames;
     return countriesWithNames.filter(c => {
       if (c.name.toLowerCase().includes(query)) return true;
-      return c.subGroups.some((g: any) => {
-        const label = getSubGroupLabel(c.id, g);
-        return label.toLowerCase().includes(query) || g.name.toLowerCase().includes(query);
-      });
+      return c.subGroups.some(groupMatches);
     });
   }, [countriesWithNames, searchQuery]);
 
@@ -138,6 +154,33 @@ export function CommunityPage() {
           ) : (
             <div className="ui-card">
               {filteredCountries.map((country) => {
+                const hasPage = /^[A-Z]{2}$/.test(country.id);
+                const rowContent = (
+                  <>
+                    <span className="my-group-flag" aria-hidden="true">{country.flag}</span>
+                    <span className="ui-list-main">
+                      <span className="ui-list-title">{country.name}</span>
+                      <span className="ui-list-desc">{membersLabel(country.members)} — {groupsLabel(country.groups)}</span>
+                    </span>
+                  </>
+                );
+                // A country opens its own page, on its Comunidade tab — its groups and its national
+                // leader live there now (the owner, 2026-10-29: "quando se clica no país, abra a página
+                // do país"; "o líder nacional ... apenas dentro da página do país, na aba comunidade").
+                // While a search matches some of its groups, those groups show under it here too.
+                // "Outras comunidades" has no country, so it still opens in place.
+                if (hasPage) {
+                  const matches = countryHasSubgroupMatch(country) ? country.subGroups.filter(groupMatches) : [];
+                  return (
+                    <div key={country.id}>
+                      <Link to={`/countries/${country.id.toLowerCase()}?tab=comunidade`} className="ui-list-row" data-testid="community-country-row">
+                        {rowContent}
+                        <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+                      </Link>
+                      {matches.length > 0 && <div className="community-groups">{matches.map(renderGroup)}</div>}
+                    </div>
+                  );
+                }
                 const open = isCountryExpanded(country);
                 return (
                   <div key={country.id}>
@@ -147,64 +190,10 @@ export function CommunityPage() {
                       onClick={() => setExpandedCountry(expandedCountry === country.id ? null : country.id)}
                       className="ui-list-row"
                     >
-                      <span className="my-group-flag" aria-hidden="true">{country.flag}</span>
-                      <span className="ui-list-main">
-                        <span className="ui-list-title">{country.name}</span>
-                        <span className="ui-list-desc">{membersLabel(country.members)} — {groupsLabel(country.groups)}</span>
-                      </span>
+                      {rowContent}
                       <ChevronDown className={`ui-list-chevron transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
                     </button>
-                    {open && (
-                      <div className="community-groups">
-                        {/* The country's own page on Destinos (the owner, 2026-10-29: "a página do país
-                            deve estar ligada com este nome") — its facts, guide and these same groups. */}
-                        {/^[A-Z]{2}$/.test(country.id) && (
-                          <Link to={`/countries/${country.id.toLowerCase()}`} className="ui-list-row" data-testid="community-country-page">
-                            <Globe className="ui-list-icon ui-list-icon--accent" aria-hidden="true" />
-                            <span className="ui-list-main">
-                              <span className="ui-list-title font-semibold">{t('communityCountryPage').replace('{country}', country.name)}</span>
-                              <span className="ui-list-desc">{t('communityCountryPageDesc')}</span>
-                            </span>
-                            <ChevronRight className="ui-list-chevron" aria-hidden="true" />
-                          </Link>
-                        )}
-                        {country.leader && (
-                          <button type="button" onClick={() => navigate(`/profile/${country.leader!.id}`)} className="ui-list-row">
-                            <Avatar src={country.leader.avatar_url} className="w-10 h-10 rounded-full shrink-0" iconClassName="w-5 h-5" />
-                            <span className="ui-list-main">
-                              <span className="ui-list-title">{country.leader.full_name || '—'}</span>
-                              <span className="ui-list-desc flex items-center gap-1.5"><Crown size={12} className="text-accent" /> {t('officialNationalLeaderBadge')}</span>
-                              <span className="ui-list-desc">
-                                {country.eventsOrganized} {t('eventsOrganizedCount')}
-                                {country.nextEvent
-                                  ? <> — {t('nextCommunityEvent')}: {country.nextEvent.title}, {new Date(country.nextEvent.event_date).toLocaleDateString()}</>
-                                  : <> — {t('noUpcomingCommunityEvent')}</>}
-                              </span>
-                            </span>
-                          </button>
-                        )}
-                        {country.subGroups.map((group: any) => {
-                          const subGroupLabel = getSubGroupLabel(country.id, group);
-                          return (
-                            <div key={group.id} data-testid="community-group-card" className="ui-list-row">
-                              <span className="ui-list-main">
-                                <span className="ui-list-title">{subGroupLabel}</span>
-                                <span className="ui-list-desc flex items-center gap-1"><Users size={12} className="shrink-0" /> {membersLabel(Number(group.member_count || 0))}</span>
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => navigate(`/chat-group/${group.id}`, { state: { name: group.name } })}
-                                className={myGroupIds.has(group.id) ? 'ui-pill ui-pill--keep-label' : 'ui-pill ui-pill--primary ui-pill--keep-label'}
-                              >
-                                {myGroupIds.has(group.id)
-                                  ? <><ArrowRight size={14} /> {t('groupOpen') || 'Abrir'}</>
-                                  : <><UserPlus size={14} /> {t('enterGroup')}</>}
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
+                    {open && <div className="community-groups">{country.subGroups.map(renderGroup)}</div>}
                   </div>
                 );
               })}

@@ -141,6 +141,8 @@ describe('Destinos: a country\'s page', () => {
     expect(groups.map((row) => row.querySelector('.ui-list-title')?.textContent)).toEqual(['Angolanos em Portugal', 'Cabo-verdianos em Portugal', 'Brasileiros em Portugal']);
     expect(host.textContent).not.toContain('Angolanos em França');
     expect(host.textContent).toContain('Joana Líder');
+    expect(host.textContent).toContain('officialNationalLeaderBadge');
+    expect(host.textContent).toContain('0 eventsOrganizedCount — noUpcomingCommunityEvent');
     expect(groups[2].querySelector('button')?.textContent).toContain('groupOpen');
     expect(groups[0].querySelector('button')?.textContent).toContain('enterGroup');
     expect(host.querySelector('#country-recommendations')).toBeNull();
