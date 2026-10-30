@@ -13,6 +13,8 @@ import { useHeaderScrollVisibility } from '../hooks/useHeaderScrollVisibility';
 import { PullToRefresh } from './ui/PullToRefresh';
 import { PostCard } from './PostCard';
 import { ViewportFeedItem } from './ViewportFeedItem';
+import { FeedToTopButton } from './FeedToTopButton';
+import { lapKey, maxExtraLaps, withLaps } from '../lib/feedLaps';
 import { openingItems } from '../lib/openingMedia';
 import { StoriesCoverflow } from './StoriesCoverflow';
 import { StoryComposer } from './StoryComposer';
@@ -359,6 +361,16 @@ export function Feed() {
    * discovery slot has not been seen by anybody, and counting it would teach the budget that this
    * reader ignores stories it never showed them. (signals.ts de-duplicates.)
    */
+  // Laps: when the feed has no more pages it goes on with another lap of itself (lib/feedLaps.ts)
+  // instead of ending. A refreshed feed starts over from its own first lap.
+  const [laps, setLaps] = useState(0);
+  const extraLapsAllowed = maxExtraLaps(visibleItems.length);
+  useEffect(() => { setLaps(0); }, [feed.generation]);
+  const lappedItems = useMemo(() => withLaps(visibleItems, laps), [visibleItems, laps]);
+  // The only end: no more pages, every lap drawn, and nothing on its way.
+  const feedEnded = !feed.hasMore && !feed.isFetchingMore && feed.status === 'ready'
+    && visibleItems.length > 0 && laps >= extraLapsAllowed;
+
   const firstItems = useMemo(() => openingItems(visibleItems), [visibleItems]);
   const firstItemIds = useMemo(() => new Set(firstItems.map(item => item.id)), [firstItems]);
   // Intervening cards receive the same opening priority. Media is anticipated inside
@@ -439,8 +451,10 @@ export function Feed() {
       if (hasNextYoutubePage && !isFetchingNextYoutubePage) void fetchNextYoutubePage({ cancelRefetch: false });
       return;
     }
-    feed.loadMore();
-  }, [feedMode, hasNextYoutubePage, isFetchingNextYoutubePage, fetchNextYoutubePage, feed.loadMore]);
+    // Pages first; once the feed has none, the next lap of it.
+    if (feed.hasMore) { feed.loadMore(); return; }
+    if (feed.status === 'ready' && !feed.isFetchingMore) setLaps((current) => (current < extraLapsAllowed ? current + 1 : current));
+  }, [feedMode, hasNextYoutubePage, isFetchingNextYoutubePage, fetchNextYoutubePage, feed.loadMore, feed.hasMore, feed.status, feed.isFetchingMore, extraLapsAllowed]);
 
   // The next page starts loading well before the reader reaches the end (PREFETCH_MARGIN).
   // Re-created whenever what "load more" means changes — after every page, and on a tab switch
@@ -698,8 +712,8 @@ export function Feed() {
                       {t('retry') || 'Tentar novamente'}
                     </button>
                   </div>
-                ) : visibleItems.map((item) => {
-                  const priority = firstItemIds.has(item.id);
+                ) : lappedItems.map(({ item, lap }) => {
+                  const priority = lap === 0 && firstItemIds.has(item.id);
                   const content = (() => {
                   // Match each type explicitly. A catch-all `else` here is what made a
                   // stale cached item render as the wrong card entirely — an unknown
@@ -802,12 +816,15 @@ export function Feed() {
                   return null;
                   })();
                   if (!content) return null;
-                  return <ViewportFeedItem key={item.id} initial={priority} retain={item.type === 'ad'}
-                    onVisible={() => reportItemVisible(item)}>{content}</ViewportFeedItem>;
+                  // A repeated lap is not a new view: only the feed itself counts impressions.
+                  return <ViewportFeedItem key={lapKey(item.id, lap)} initial={priority} retain={item.type === 'ad'}
+                    onVisible={() => { if (lap === 0) reportItemVisible(item); }}>{content}</ViewportFeedItem>;
                 })}
               </div>
             </div>
             )}
+
+            {feedMode === 'text' && <FeedToTopButton />}
 
             {/* Infinite scroll. Shared by both tabs — `active*` resolves to whichever is on
                 screen. While a page is on its way, one post-card skeleton stands where its
@@ -818,7 +835,7 @@ export function Feed() {
                   <PostSkeleton />
                 </div>
               )}
-              {feedMode === 'text' && feed.caughtUp && (
+              {feedMode === 'text' && feedEnded && (
                 <div className="flex flex-col items-center gap-3 text-center">
                   <p className="text-muted-foreground text-sm">{t('noMorePosts') || 'Você chegou ao fim do feed.'}</p>
                   <button
@@ -831,8 +848,7 @@ export function Feed() {
                   </button>
                 </div>
               )}
-              {!activeHasNextPage && !activeIsFetchingNextPage && !(feedMode === 'text' && feed.caughtUp)
-                && (feedMode === 'video' ? youtubeVideos.length > 0 : feed.status === 'ready' && visibleItems.length > 0) && (
+              {feedMode === 'video' && !activeHasNextPage && !activeIsFetchingNextPage && youtubeVideos.length > 0 && (
                 <p className="text-muted-foreground text-sm">{t('noMorePosts') || 'Você chegou ao fim do feed.'}</p>
               )}
             </div>

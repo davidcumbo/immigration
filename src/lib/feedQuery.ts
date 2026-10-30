@@ -60,6 +60,9 @@ import { QUERY_TIMING } from './queryPolicy';
  */
 export const FEED_QUERY_KEY = ['feed', 'v6-stable-view'] as const;
 
+/** The most pages of the feed written to the device: the first screens, not a whole long scroll. */
+export const PERSISTED_FEED_PAGES = 5;
+
 /**
  * Whether the feed query's data may be written to the device: only while every page it holds is
  * the shared page (HomeFeedPage.shared, set in hooks/useHomeFeed.ts). A page the Home aggregator
@@ -75,7 +78,7 @@ export const FEED_QUERY_KEY = ['feed', 'v6-stable-view'] as const;
 export function holdsOnlySharedFeedPages(data: unknown): boolean {
   if (typeof data !== 'object' || data === null || !('pages' in data)) return false;
   const { pages } = data;
-  return Array.isArray(pages) && pages.length > 0 && pages.every(
+  return Array.isArray(pages) && pages.length > 0 && pages.length <= PERSISTED_FEED_PAGES && pages.every(
     (page: unknown) => typeof page === 'object' && page !== null && 'shared' in page && page.shared === true,
   );
 }

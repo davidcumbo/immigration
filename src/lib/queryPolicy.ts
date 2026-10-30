@@ -31,7 +31,13 @@ export const QUERY_TIMING = Object.freeze({
  * set a lower one, never a higher.
  */
 export const INFINITE_QUERY_MAX_PAGES = Object.freeze({
-  feed: 5,
+  /**
+   * The Home feed: 20 pages of 5 posts (plus the cards between them) is what a reader can scroll
+   * through before the feed starts another lap of itself (lib/feedLaps.ts; the owner, 2026-10-30:
+   * "o feed deve ser infinito"). Held in memory only — ViewportFeedItem unmounts the cards far from
+   * the screen — and never more than PERSISTED_FEED_PAGES of it is written to the device.
+   */
+  feed: 20,
   shorts: 5,
   stories: 5,
   /**

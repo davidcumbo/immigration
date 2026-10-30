@@ -1257,3 +1257,26 @@ body .ui-pill--liquid:not(.ui-pill--primary) {
     backdrop-filter: none;
   }
 }
+
+/* The feed's way back to the top (FeedToTopButton): a round button in the bottom-right corner, the
+   platform's blue with a black arrow (AGENTS.md), above the phone's bottom navigation. */
+.feed-to-top {
+  position: fixed;
+  right: 16px;
+  bottom: calc(88px + env(safe-area-inset-bottom));
+  z-index: 40;
+  display: inline-flex;
+  width: 48px;
+  height: 48px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: #1d9bf0;
+  color: #000000;
+  animation: feed-to-top-in 180ms ease-out both;
+}
+.feed-to-top:hover { background: #1a8cd8; }
+.feed-to-top:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
+@media (min-width: 768px) { .feed-to-top { bottom: 24px; right: 24px; } }
+@keyframes feed-to-top-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .feed-to-top { animation: none; } }

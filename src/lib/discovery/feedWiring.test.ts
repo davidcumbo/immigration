@@ -61,6 +61,7 @@ describe('the Home Feed asks for a suggestion rail only when it may show one', (
     expect(callback).toContain('if (isAnonymous) return;');
     expect(callback).toContain("if (item.type === 'post') recordImpressions('post', [item.id], 'home_feed');");
     expect(callback).toContain("if (item.type === 'turismo_group') recordImpressions('story', (item.posts ?? []).map((story: any) => story.id), 'stories');");
-    expect(FEED).toMatch(/<ViewportFeedItem\b[^>]*\bonVisible=\{\(\) => reportItemVisible\(item\)\}/);
+    // Only the feed itself counts: a repeated lap (lib/feedLaps.ts) is not a new view.
+    expect(FEED).toMatch(/<ViewportFeedItem\b[^>]*\bonVisible=\{\(\) => \{ if \(lap === 0\) reportItemVisible\(item\); \}\}/);
   });
 });
