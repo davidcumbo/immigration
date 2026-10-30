@@ -23,6 +23,7 @@ const QUOTE = {
   proposed_times: ['2026-11-03T10:00:00+00:00', '2026-11-04T15:00:00+00:00'],
   time_zone: 'Europe/Lisbon',
   panfilo_may_book: false,
+  validity_hours: 168,
   valid_until: '2026-11-02T10:00:00+00:00',
   turnaround_value: null,
   turnaround_unit: null,
@@ -111,7 +112,7 @@ describe('the inbox, as the server sends it', () => {
       quote: QUOTE,
       adj: { target_price: 60, target_minutes: null, other_times: true, requested_at: '2026-10-31T09:00:00+00:00', answer: null },
     });
-    expect(item.quote).toMatchObject({ id: 'q1', version: 1, price: 80, currency: 'EUR', priceIncludesTaxes: true, durationMinutes: 60, mode: 'video', panfiloMayBook: false, timeZone: 'Europe/Lisbon' });
+    expect(item.quote).toMatchObject({ id: 'q1', version: 1, price: 80, currency: 'EUR', priceIncludesTaxes: true, durationMinutes: 60, mode: 'video', panfiloMayBook: false, timeZone: 'Europe/Lisbon', validityHours: 168 });
     expect(item.quote?.proposedTimes).toHaveLength(2);
     expect(item.adj).toEqual({ targetPrice: 60, targetMinutes: null, otherTimes: true, requestedAt: '2026-10-31T09:00:00+00:00', answer: null });
   });
@@ -133,6 +134,8 @@ describe('the inbox, as the server sends it', () => {
       { ...ITEM, quote: { ...QUOTE, price: -1 } },
       { ...ITEM, quote: { ...QUOTE, turnaround_value: 3 } },
       { ...ITEM, quote: { ...QUOTE, proposed_times: ['tomorrow'] } },
+      { ...ITEM, quote: { ...QUOTE, validity_hours: 48 } },
+      { ...ITEM, quote: { ...QUOTE, validity_hours: undefined } },
       { ...ITEM, adj: { target_price: null, target_minutes: null, other_times: null, requested_at: '2026-10-31T09:00:00+00:00', answer: 'later' } },
     ]) {
       expect(() => parsePanfiloInboxItem(broken), JSON.stringify(broken)).toThrow(/parsePanfiloInboxItem: unexpected/);

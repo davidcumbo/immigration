@@ -100,7 +100,7 @@ function openingDraft(item: PanfiloInboxItem): QuoteDraft {
       includesTaxes: quote.priceIncludesTaxes,
       mode: quote.mode,
       mayBook: quote.panfiloMayBook,
-      validityHours: DEFAULT_VALIDITY,
+      validityHours: quote.validityHours,
       times: quote.proposedTimes,
       note: quote.note ?? '',
     };

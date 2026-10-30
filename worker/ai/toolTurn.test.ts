@@ -360,6 +360,28 @@ describe('the tool rounds never hold a turn back', () => {
     expect(different.proposals).toHaveLength(2);
   });
 
+  it('lets a request card with the same text and specialists but another term take the first one\'s place — never "already on screen"', async () => {
+    const base = { specialist_ids: ['a', 's'], title: 'Visto D7', brief: 'Preciso de ajuda com o visto D7 para Portugal.', case_type: 'legal_review', kind: 'lawyer', country: 'Portugal' };
+    const round = (id: string, args: Record<string, unknown>) => ({ kind: 'round', round: { ok: true, calls: [{ id, name: 'request_specialist_quotes', arguments: JSON.stringify(args) }], text: null, usage: null } });
+    const deps = {
+      callModelWithTools: vi.fn(),
+      // The tool signs every term with its default written in, as prepare does.
+      runTool: vi.fn(async (name: string, args: Record<string, unknown>) => {
+        const signed = { ...args, country: 'PT', mode_wanted: args.mode_wanted ?? 'any', window: args.window ?? 'flexible', sensitive: args.sensitive === true };
+        return { status: 'confirmation_required', name, summary: 'Pedir propostas a 2 especialistas', args: signed, token: `tok-${String(signed.mode_wanted)}`, expiresAt: 1 };
+      }),
+      streamRound: vi.fn()
+        .mockResolvedValueOnce(round('1', base))
+        .mockResolvedValueOnce(round('2', { ...base, mode_wanted: 'video' }))
+        .mockResolvedValue({ kind: 'answer', upstream: answer('Confirma no cartão.') }),
+    } as unknown as ToolRoundsDeps;
+    const state = newToolLoopState();
+    await runToolRounds({ conversation: () => [], tools: [], maxRounds: 3, deps, state });
+    expect(state.proposals).toHaveLength(1);
+    expect(state.proposals[0]).toMatchObject({ token: 'tok-video', args: { mode_wanted: 'video' } });
+    expect(state.toolResults[1].result).toContain('replaces the one you proposed');
+  });
+
   it('lets a proposal that corrects two cards take the place of both, not only the first', async () => {
     const state = newToolLoopState();
     await runToolRounds({
@@ -624,7 +646,7 @@ describe('the tool rounds never hold a turn back', () => {
     it('tells the model the facts of a request, acceptance or adjustment card — never the brief the specialists will read', async () => {
       const preview = {
         quote_request: {
-          kind: 'quote_request' as const, recipients: [{ id: 'a', name: 'Ana Advogada', verified: true, reasons: ['exact_kind'] }, { id: 's', name: 'Silva & Associados', verified: false, reasons: [] }], alternatives: [],
+          kind: 'quote_request' as const, recipients: [{ id: 'a', name: 'Ana Advogada', verified: true, reasons: ['exact_kind'] }, { id: 's', name: 'Silva & Associados', verified: false, reasons: [] }], alternatives: [], mostQualifiedId: 'a',
           title: 'Visto D7', brief: BRIEF, caseType: 'legal_review', helpKind: 'lawyer', country: 'PT', language: 'pt', mode: 'any', window: 'flexible', sensitive: true, answerHours: 48,
         },
         quote_accept: {

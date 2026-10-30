@@ -258,9 +258,12 @@ export interface QuoteRequestRecipientPreview {
 
 export interface QuoteRequestProposalPreview {
   kind: 'quote_request';
+  /** Who the request goes to, in the server's ranked order. */
   recipients: QuoteRequestRecipientPreview[];
-  /** The next ranked specialists, so the member can widen the request to three without a model turn. */
+  /** The other eligible specialists, ranked, so the member can widen the request to three without a model turn. */
   alternatives: QuoteRequestRecipientPreview[];
+  /** The one the server ranks first of all, among the recipients or the alternatives: "only the most qualified". */
+  mostQualifiedId: string;
   title: string;
   brief: string;
   caseType: PanfiloCaseType;
@@ -366,10 +369,14 @@ function parseQuoteRequestPreview(p: Record<string, unknown>): QuoteRequestPropo
   if (!recipients || recipients.length === 0 || !alternatives || !caseType || !helpKind || !mode || !window) return null;
   if (!text(p.title, 80) || !text(p.brief, 1200) || typeof p.country !== 'string' || !/^[A-Z]{2}$/.test(p.country) || !text(p.language, 8)) return null;
   if (typeof p.sensitive !== 'boolean' || !count(p.answerHours)) return null;
+  // The most qualified is the first of one of the two ranked lists, or the card is not the server's.
+  const mostQualifiedId = p.mostQualifiedId;
+  if (typeof mostQualifiedId !== 'string' || (recipients[0].id !== mostQualifiedId && alternatives[0]?.id !== mostQualifiedId)) return null;
   return {
     kind: 'quote_request',
     recipients,
     alternatives,
+    mostQualifiedId,
     title: p.title,
     brief: p.brief,
     caseType,

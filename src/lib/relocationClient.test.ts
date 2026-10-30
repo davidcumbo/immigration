@@ -16,6 +16,7 @@ const QUOTE_REQUEST = {
   kind: 'quote_request',
   recipients: [RECIPIENT, { id: 'biz-2', name: 'Bruno Consultor', verified: false, reasons: ['country'] }],
   alternatives: [{ id: 'biz-3', name: 'Carla Jurista', verified: true, reasons: ['language'] }],
+  mostQualifiedId: 'biz-1',
   title: 'Visto D7',
   brief: 'Quero pedir o visto D7 para Portugal e preciso de saber que rendimentos contam.',
   caseType: 'legal_review', helpKind: 'lawyer', country: 'PT', language: 'pt', mode: 'any', window: 'two_weeks', sensitive: false, answerHours: 48,
@@ -69,6 +70,14 @@ describe('parseProposalPreview — the request for quotes Panfilo.ai asks the me
   it('takes the whole card: who receives it, the exact text, the facts, the alternatives', () => {
     expect(parseProposalPreview(QUOTE_REQUEST)).toEqual(QUOTE_REQUEST);
     expect(parseProposalPreview({ ...QUOTE_REQUEST, alternatives: [], sensitive: true })).toMatchObject({ alternatives: [], sensitive: true });
+  });
+
+  it('knows who the server ranks first — a recipient or the first alternative, and nobody else', () => {
+    expect(parseProposalPreview({ ...QUOTE_REQUEST, mostQualifiedId: 'biz-3' })).toMatchObject({ mostQualifiedId: 'biz-3' });
+    for (const mostQualifiedId of ['biz-2', 'biz-9', '', null, undefined]) {
+      expect(parseProposalPreview({ ...QUOTE_REQUEST, mostQualifiedId }), String(mostQualifiedId)).toBeNull();
+    }
+    expect(parseProposalPreview({ ...QUOTE_REQUEST, alternatives: [], mostQualifiedId: 'biz-3' })).toBeNull();
   });
 
   it('takes a page whose name was only a way to reach it as unnamed — and nothing else for a name', () => {

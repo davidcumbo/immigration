@@ -528,7 +528,8 @@ select pg_temp.check((select b ->> 'status' = 'pending' and (b ->> 'duration_min
 reset role;
 -- Unchanged terms sent in answer to an adjustment are the answer "keep", never a silent no-op that
 -- leaves the member waiting out the deadline — but only from a composer opened on the adjustment
--- (answers_adjustment): a retry of the first send that lands after the member asked stays a retry.
+-- (answers_adjustment true): the browser's plain send (false) that lands after the member asked stays
+-- a retry. "Unchanged" is what the specialist chose, never the instant it gave: hours later is the same.
 select pg_temp.act('M3'); set local role authenticated;
 select pg_temp.reg('R_K', pg_temp.req_of(pg_temp.create_req(pg_temp.payload(array[pg_temp.id('S4')], '{"title": "Terceiro pedido, ajuste mantido"}'))));
 reset role;
@@ -539,20 +540,34 @@ select pg_temp.reg('QK', pg_temp.quote_of(pg_temp.recipient(pg_temp.id('R_K'), '
 select pg_temp.act('M3'); set local role authenticated;
 select public.panfilo_adjustment_ask(pg_temp.id('QK'), 60);
 reset role;
+-- As if version 1 went out six hours ago: the instant it gave moved, the validity chosen did not.
+select pg_temp.act_none();
+select pg_temp.age(format($q$update public.panfilo_quotes set valid_until = valid_until - interval '6 hours', created_at = created_at - interval '6 hours' where id = %L$q$, pg_temp.id('QK')));
 select pg_temp.act('O4'); set local role authenticated;
 select pg_temp.check((select r ->> 'status' = 'adjustment_requested' and r -> 'adj' ->> 'answer' is null and (r -> 'quote' ->> 'version')::integer = 1
+                        from pg_temp.quote(pg_temp.recipient(pg_temp.id('R_K'), 'S4'), pg_temp.terms(array[pg_temp.slot(3, '12:00')], '{"answers_adjustment": false}')) r),
+  'the browser''s plain send of the same terms (answers_adjustment false) is only a retry: the adjustment stays open for the specialist to read');
+select pg_temp.check((select r ->> 'status' = 'adjustment_requested' and r -> 'adj' ->> 'answer' is null
                         from pg_temp.quote(pg_temp.recipient(pg_temp.id('R_K'), 'S4'), pg_temp.terms(array[pg_temp.slot(3, '12:00')])) r),
-  'the same terms without the flag are only a retry: the adjustment stays open for the specialist to read');
+  'and so is a send that says nothing about it');
 select pg_temp.expect_hint(format('select public.panfilo_quote_send(%L, %L::jsonb)', pg_temp.recipient(pg_temp.id('R_K'), 'S4'),
                                   pg_temp.terms(array[pg_temp.slot(3, '12:00')], '{"answers_adjustment": "yes"}')),
                            'panfilo_quote_invalid', '422', 'answers_adjustment');
 select pg_temp.check((select r ->> 'status' = 'quoted' and r -> 'adj' ->> 'answer' = 'kept' and (r -> 'quote' ->> 'version')::integer = 1
                         from pg_temp.quote(pg_temp.recipient(pg_temp.id('R_K'), 'S4'), pg_temp.terms(array[pg_temp.slot(3, '12:00')], '{"answers_adjustment": true}')) r),
-  'the same terms from a composer opened on the adjustment keep the proposal: quoted, kept, still version 1');
+  'the same terms from a composer opened on the adjustment keep the proposal, hours after it was sent: quoted, kept, still version 1');
+-- The round is answered: the keep sent again changes nothing, and other terms are no second version.
+select pg_temp.check((select r ->> 'status' = 'quoted' and r -> 'adj' ->> 'answer' = 'kept' and (r -> 'quote' ->> 'version')::integer = 1
+                        from pg_temp.quote(pg_temp.recipient(pg_temp.id('R_K'), 'S4'), pg_temp.terms(array[pg_temp.slot(3, '12:00')], '{"answers_adjustment": true}')) r),
+  'the keep sent again changes nothing');
+select pg_temp.expect_hint(format('select public.panfilo_quote_send(%L, %L::jsonb)', pg_temp.recipient(pg_temp.id('R_K'), 'S4'),
+                                  pg_temp.terms(array[pg_temp.slot(3, '12:00')], '{"price": 70, "answers_adjustment": true}')),
+                           'panfilo_already_answered', '409');
 reset role;
 select pg_temp.check(pg_temp.notices('panfilo_adjustment_kept', 'M3') = 2 and pg_temp.events(pg_temp.id('R_K'), 'adjust_kept') = 1
+                 and pg_temp.notices('panfilo_quote_revised', 'M3') = 1
                  and (select count(*) from public.panfilo_quotes q where q.recipient_id = pg_temp.recipient(pg_temp.id('R_K'), 'S4')) = 1,
-  'the member hears the proposal is kept; no second proposal is made');
+  'the member hears once that the proposal is kept; no second proposal is made or announced');
 -- An expired proposal cannot be accepted (QV: its validity is aged).
 select pg_temp.act_none();
 select pg_temp.age(format($q$update public.panfilo_quotes set valid_until = now() - interval '1 minute' where id = %L$q$, pg_temp.id('QV')));

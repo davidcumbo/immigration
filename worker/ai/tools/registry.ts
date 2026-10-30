@@ -128,6 +128,8 @@ export interface QuoteRequestPreview {
   kind: "quote_request";
   recipients: QuoteRequestCandidate[];
   alternatives: QuoteRequestCandidate[];
+  /** The one ranked first of all, one of the recipients or the first alternative: the card's "only the most qualified". */
+  mostQualifiedId: string;
   title: string;
   brief: string;
   caseType: string;
@@ -698,7 +700,7 @@ const PANFILO_MESSAGES = {
     cardRequest: "Demander des propositions à {n} spécialistes : {names}",
     cardRequestOne: "Demander une proposition à {names}",
     cardWithdraw: "Retirer la demande {ref}",
-    cardAccept: "Accepter la proposition de {name} et réserver : {when} · {price}",
+    cardAccept: "Accepter la proposition faite par {name} et réserver : {when} · {price}",
     cardAdjust: "Demander un ajustement à {name} : {targets}",
     free: "Gratuit",
     otherTimes: "d'autres horaires",
@@ -895,6 +897,8 @@ interface QuoteRequestFacts {
   recipients: RankedCandidate[];
   /** Other eligible specialists, by rank: what the card's 1-or-3 control may swap in. */
   alternatives: RankedCandidate[];
+  /** The specialist ranked first among all of them, asked or not: who "only the most qualified" means. */
+  mostQualifiedId: string;
   country: string;
 }
 
@@ -924,7 +928,8 @@ async function readQuoteRequest(args: Record<string, unknown>, deps: ToolDeps): 
   const recipients = ranked.filter((entry) => asked.includes(entry.candidate.id));
   // Every specialist the member named must still be eligible — one who is not makes the whole request impossible, and nobody is told why.
   if (recipients.length !== asked.length) throw new ToolError("not_found", panfiloSay(deps.language, "recipientUnavailable"));
-  return { recipients, alternatives: ranked.filter((entry) => !asked.includes(entry.candidate.id)).slice(0, QUOTE_RECIPIENTS_MAX), country };
+  // Both lists keep the ranking's order, so the first of all is the first of one of them.
+  return { recipients, alternatives: ranked.filter((entry) => !asked.includes(entry.candidate.id)).slice(0, QUOTE_RECIPIENTS_MAX), mostQualifiedId: ranked[0].candidate.id, country };
 }
 
 function cardCandidate(entry: RankedCandidate): QuoteRequestCandidate {
@@ -1071,7 +1076,10 @@ const MARKER_WORDS = new RegExp(`\\b(?:${[...DISCOVERY_BLOCK_MARKERS, "FINAL_PLA
  * goes through it, the cards' too: what the member confirms names nobody's contact either.
  */
 function modelName(value: unknown): string | null {
-  return typeof value === "string" ? cleanItemText(stripContactDetails(value).replace(MARKER_WORDS, " "), 120) || null : null;
+  if (typeof value !== "string") return null;
+  const name = cleanItemText(stripContactDetails(value).replace(MARKER_WORDS, " "), 120);
+  // What is left of a name that was only ways to reach someone ("-", "/") names nobody.
+  return /[\p{L}\p{N}]/u.test(name) ? name : null;
 }
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -2195,10 +2203,14 @@ const DEFINITIONS: ToolDefinition[] = [
       const startsAt = new Date(startsMs).toISOString();
       const endsAt = new Date(startsMs + minutes * 60_000).toISOString();
       const note = typeof args.note === "string" && args.note.trim() ? args.note.trim() : null;
+      // The card names the service. A title made only of symbols the page never draws leaves nothing to
+      // name, and a card the page cannot draw could never be confirmed: such a service is not offered.
+      const serviceTitle = cleanItemText(service.title, 120);
+      if (!serviceTitle) throw new ToolError("invalid", bookingSay(language, "notFound"));
       const preview: BookingPreview = {
         kind: "booking",
         serviceId,
-        serviceTitle: cleanItemText(service.title, 120),
+        serviceTitle,
         businessName: cleanItemText(business.name, 120) || null,
         startsAt,
         endsAt,
@@ -2319,6 +2331,7 @@ const DEFINITIONS: ToolDefinition[] = [
         kind: "quote_request",
         recipients: facts.recipients.map(cardCandidate),
         alternatives: facts.alternatives.map(cardCandidate),
+        mostQualifiedId: facts.mostQualifiedId,
         title,
         brief,
         caseType: String(args.case_type),

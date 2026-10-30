@@ -8,11 +8,15 @@
  *     everything it said, or creates the same new row (two cards would insert it twice);
  *   - "separate": two different changes to one existing row: both cards stay, or one would be lost.
  * A booking is one time of one service: the same time, mode and note (no new note) is covered; any
- * other replaces it. A request for quotes is one text to one set of specialists: the same text to the
- * same specialists is covered, anything else replaces it (one open card per chat). Accepting a quote
- * is one quote at one time: the same pair is covered, another time or another quote replaces it.
+ * other replaces it. A request for quotes is one text to one set of specialists on stated terms: the
+ * same text to the same specialists, with every term the proposal states the same, is covered; anything
+ * else replaces it (one open card per chat). Accepting a quote is one quote at one time: the same pair
+ * is covered, another time or another quote replaces it.
  */
 export type ProposalRelation = 'covered' | 'replace' | 'separate';
+
+/** The terms a request card states besides its text and specialists: one that differs is a correction, never a repeat. */
+const REQUEST_TERMS = ['case_type', 'kind', 'country', 'mode_wanted', 'window', 'sensitive'] as const;
 
 /** The tools that create a new row when they carry no id (journey_*_upsert inserts whenever there is none). */
 const ROW_TOOLS: ReadonlySet<string> = new Set(['create_or_update_task', 'create_or_update_milestone', 'create_or_update_budget_item']);
@@ -40,7 +44,9 @@ export function proposalRelation(tool: string, card: Readonly<Record<string, unk
     return equal('starts_at') && (!('mode' in proposal) || equal('mode')) && (!('note' in proposal) || equal('note')) ? 'covered' : 'replace';
   }
   if (tool === 'request_specialist_quotes') {
-    return equal('specialist_ids') && equal('title') && equal('brief') ? 'covered' : 'replace';
+    // A term the proposal leaves out is narrower, not another value.
+    const sameTerms = REQUEST_TERMS.every((key) => !(key in proposal) || equal(key));
+    return equal('specialist_ids') && equal('title') && equal('brief') && sameTerms ? 'covered' : 'replace';
   }
   if (tool === 'accept_specialist_quote') {
     return equal('quote_id') && equal('starts_at') ? 'covered' : 'replace';

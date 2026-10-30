@@ -740,6 +740,14 @@ select pg_temp.act('O3'); set local role authenticated;
 select pg_temp.check((select r -> 'quote' ->> 'currency' is null and (r -> 'quote' ->> 'price')::numeric = 0
                         from pg_temp.quote(pg_temp.recipient(pg_temp.id('R_A'), 'S3'), pg_temp.terms(array[pg_temp.slot(2, '15:00')], '{"price": 0, "currency": "EUR", "panfilo_may_book": true}')) r),
   'free stores no currency');
+-- What the specialist chose is the proposal: the same terms are the one made, another validity is a new
+-- one, even when both give the same instant (each capped by the first time minus the notice).
+select pg_temp.check((select (r -> 'quote' ->> 'version')::integer = 1 and (r -> 'quote' ->> 'validity_hours')::integer = 72
+                        from pg_temp.quote(pg_temp.recipient(pg_temp.id('R_A'), 'S3'), pg_temp.terms(array[pg_temp.slot(2, '15:00')], '{"price": 0, "currency": "EUR", "panfilo_may_book": true}')) r),
+  'the same terms are the proposal already made, which says the validity chosen');
+select pg_temp.check((select (r -> 'quote' ->> 'version')::integer = 2 and (r -> 'quote' ->> 'validity_hours')::integer = 168
+                        from pg_temp.quote(pg_temp.recipient(pg_temp.id('R_A'), 'S3'), pg_temp.terms(array[pg_temp.slot(2, '15:00')], '{"price": 0, "currency": "EUR", "panfilo_may_book": true, "validity_hours": 168}')) r),
+  'another validity is another proposal: version 2');
 reset role;
 select pg_temp.act('M1'); set local role authenticated;
 select pg_temp.check((select jsonb_array_length(rec -> 'quotes') = 2 and rec -> 'quotes' -> 1 ->> 'status' = 'active' and rec ->> 'status' = 'quoted'
@@ -943,8 +951,8 @@ begin
   rec_h4 := pg_temp.recipient(pg_temp.id('R_H4'), 'SH4');
   rec_h2 := pg_temp.seed('S6', 'adjustment_requested', now() - interval '3 days', now() - interval '1 hour');
   update public.panfilo_request_recipients set adj_target_minutes = 30, adj_requested_at = now() - interval '2 days' where id = rec_h2;
-  insert into public.panfilo_quotes (recipient_id, business_id, version, price, currency, price_includes_taxes, duration_minutes, mode, panfilo_may_book, proposed_times, time_zone, valid_until)
-  values (rec_h2, pg_temp.id('S6'), 1, 50, 'EUR', true, 60, 'standard', false, array[pg_temp.slot(5, '10:00')], 'Europe/Lisbon', now() + interval '2 days');
+  insert into public.panfilo_quotes (recipient_id, business_id, version, price, currency, price_includes_taxes, duration_minutes, mode, panfilo_may_book, proposed_times, time_zone, validity_hours, valid_until)
+  values (rec_h2, pg_temp.id('S6'), 1, 50, 'EUR', true, 60, 'standard', false, array[pg_temp.slot(5, '10:00')], 'Europe/Lisbon', 72, now() + interval '2 days');
   for i in 1 .. 501 loop perform pg_temp.seed('SB', 'sent', now() - interval '3 days' - make_interval(mins => i)); end loop;
   -- The seed is volatile: taken once each, never inside a WHERE (it would seed a row per row compared).
   rec_30 := pg_temp.seed('S9', 'sent', now() - interval '40 days');

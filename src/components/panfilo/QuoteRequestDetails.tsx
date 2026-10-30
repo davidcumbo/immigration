@@ -9,10 +9,13 @@ import { REASON_KEYS, requestFactRows } from './requestFacts';
 /** How many specialists the request goes to: the most qualified one alone, or up to three to compare. */
 type Reach = 'one' | 'three';
 
-/** The specialists the request would go to for each reach, in the server's ranked order, each once. */
+/**
+ * The specialists the request would go to for each reach, each once: the one the server ranks first of
+ * all, or the recipients the card holds and then the ranked alternatives, three at most.
+ */
 export function recipientsFor(preview: QuoteRequestProposalPreview, reach: Reach): QuoteRequestRecipientPreview[] {
-  const ranked = [...preview.recipients, ...preview.alternatives].filter((entry, index, all) => all.findIndex((other) => other.id === entry.id) === index);
-  return ranked.slice(0, reach === 'one' ? 1 : 3);
+  const candidates = [...preview.recipients, ...preview.alternatives].filter((entry, index, all) => all.findIndex((other) => other.id === entry.id) === index);
+  return reach === 'one' ? candidates.filter((entry) => entry.id === preview.mostQualifiedId) : candidates.slice(0, 3);
 }
 
 /**
@@ -29,8 +32,9 @@ export function QuoteRequestDetails({ preview, busy, onChooseRecipients }: {
 }) {
   const { t, language } = useLanguage();
   const widest = recipientsFor(preview, 'three');
-  // The option checked is the card's real state: one specialist, or all N; two of three is neither.
-  const reach: Reach | null = preview.recipients.length === 1 ? 'one'
+  // The option checked is the card's real state: the most qualified alone, or all N. Someone else alone,
+  // or two of three, is neither.
+  const reach: Reach | null = preview.recipients.length === 1 && preview.recipients[0].id === preview.mostQualifiedId ? 'one'
     : preview.recipients.length >= widest.length ? 'three' : null;
   const choose = (next: Reach) => {
     const current = new Set(preview.recipients.map((recipient) => recipient.id));

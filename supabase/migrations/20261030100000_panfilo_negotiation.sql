@@ -156,6 +156,9 @@ create table if not exists public.panfilo_quotes (
   turnaround_value smallint check (turnaround_value is null or turnaround_value between 1 and 365),
   turnaround_unit text check (turnaround_unit in ('days', 'weeks', 'months')),
   note text check (note is null or char_length(note) <= 300),
+  -- The validity the specialist chose: what "the same terms" compares and what a revision starts from.
+  -- valid_until is the instant it gave when sent, capped by the first time minus the page's notice.
+  validity_hours smallint not null check (validity_hours in (24, 72, 168)),
   valid_until timestamptz not null,
   status text not null default 'active' check (status in ('active', 'superseded', 'accepted', 'expired', 'withdrawn', 'not_chosen')),
   -- The booking the member accepted this proposal into. The link lives here: bookings is not altered.
@@ -828,7 +831,8 @@ as $$
                        'id', q.id, 'version', q.version, 'status', q.status, 'price', q.price, 'currency', q.currency,
                        'price_includes_taxes', q.price_includes_taxes, 'duration_minutes', q.duration_minutes, 'mode', q.mode,
                        'proposed_times', to_jsonb(q.proposed_times), 'time_zone', q.time_zone, 'panfilo_may_book', q.panfilo_may_book,
-                       'valid_until', q.valid_until, 'turnaround_value', q.turnaround_value, 'turnaround_unit', q.turnaround_unit, 'note', q.note)
+                       'validity_hours', q.validity_hours, 'valid_until', q.valid_until,
+                       'turnaround_value', q.turnaround_value, 'turnaround_unit', q.turnaround_unit, 'note', q.note)
                        from public.panfilo_quotes q where q.recipient_id = r.id order by q.version desc limit 1))
          || case when p_with_brief then jsonb_build_object('brief', case when w.member_text then req.brief end) else '{}'::jsonb end
     from public.panfilo_request_recipients r
@@ -1478,10 +1482,11 @@ grant execute on function public.panfilo_slots(integer, timestamptz, timestamptz
 -- is open for the page, one to three distinct times that are free in the page's own agenda for this
 -- length (under the agenda's lock, as a booking is), a validity of 24 hours, 72 hours or 7 days that
 -- never outlives the first proposed time minus the notice, an optional note with no link or
--- contact. Version 1 once; version 2 replaces it once, before the member decides. The same terms
--- sent again answer the proposal already made, with no new version and no new notice — and the
--- answer "I keep my proposal" to an adjustment only when the composer says it was opened on that
--- adjustment (answers_adjustment), never because a retry happened to arrive after the member asked.
+-- contact. Version 1 once; version 2 replaces it once, before the member decides and before an
+-- adjustment is answered. The same terms (the validity chosen, not the instant it gives) sent again
+-- answer the proposal already made, with no new version and no new notice — and the answer "I keep my
+-- proposal" to an adjustment only when the composer says it was opened on that adjustment
+-- (answers_adjustment), never because a retry happened to arrive after the member asked.
 create or replace function public.panfilo_quote_send(p_recipient_id uuid, p_terms jsonb)
 returns jsonb
 language plpgsql
@@ -1550,10 +1555,12 @@ begin
   select count(*) into v_quotes from public.panfilo_quotes q where q.recipient_id = p_recipient_id;
   select * into v_active from public.panfilo_quotes q where q.recipient_id = p_recipient_id and q.status = 'active';
   -- Null when no further proposal may be sent; refused only after the terms are read, so that the
-  -- proposal already made, sent again, is answered as such (below) rather than refused.
+  -- proposal already made, sent again, is answered as such (below) rather than refused. An adjustment
+  -- answered once ("kept", or left to expire) closes the one round: the record holds one answer, and
+  -- the member was told it.
   v_version := case
     when v_quotes = 0 then 1
-    when v_quotes = 1 and v_active.id is not null and v_r.status in ('quoted', 'adjustment_requested') then 2
+    when v_quotes = 1 and v_active.id is not null and v_r.status in ('quoted', 'adjustment_requested') and v_r.adj_answer is null then 2
   end;
   if public.has_pending_compliance() is true then
     perform public.booking_refuse(423, 'compliance_pending', 'Complete the pending compliance request first.');
@@ -1647,6 +1654,27 @@ begin
     perform public.booking_refuse(422, 'panfilo_quote_invalid', 'Say whether this answers an adjustment.', 'answers_adjustment');
   end if;
 
+  -- The same terms sent again are the proposal already made: a double tap, a retry, a tab left open,
+  -- of the first proposal or of the second, at any time. "The same" is what the specialist chose, the
+  -- validity included, never the instant it gives (that moves with the clock). From a composer opened
+  -- on an adjustment they are the answer "I keep my proposal" (panfilo_adjustment_keep, 20261030101000):
+  -- never a silent no-op that leaves the member waiting. A retry that arrives after the member asked is
+  -- still only a retry: the adjustment stays open for the specialist to read. Decided before the
+  -- agenda: what stands is not proposed again, so its times are not read again either.
+  if v_active.id is not null
+     and (v_active.price, v_active.currency, v_active.price_includes_taxes, v_active.duration_minutes, v_active.mode, v_active.panfilo_may_book,
+          v_active.validity_hours, v_active.turnaround_value, v_active.turnaround_unit, v_active.note)
+         is not distinct from (v_price, v_currency, v_taxes, v_minutes, v_mode, v_may_book, v_validity, v_turnaround_value, v_turnaround_unit, v_note)
+     and (select array_agg(t order by t) from unnest(v_active.proposed_times) t) = (select array_agg(t order by t) from unnest(v_times) t) then
+    if v_r.status = 'adjustment_requested' and coalesce((p_terms ->> 'answers_adjustment')::boolean, false) then
+      return public.panfilo_adjustment_keep(p_recipient_id);
+    end if;
+    return public.panfilo_inbox_item(p_recipient_id, false);
+  end if;
+  if v_version is null then
+    perform public.booking_refuse(409, 'panfilo_already_answered', 'A proposal may be replaced once.');
+  end if;
+
   -- The times, in the page's own agenda, under its lock: each a free slot for this length, with the
   -- notice and the horizon the page set (a slot too soon is simply not offered).
   perform pg_advisory_xact_lock(hashtextextended('booking:' || v_business::text, 0));
@@ -1663,33 +1691,15 @@ begin
   end if;
   select bp.timezone into v_zone from public.business_profiles bp where bp.id = v_business;
 
-  -- The same terms sent again are the proposal already made: a double tap or a retry, of the first
-  -- proposal or of the second. From a composer opened on an adjustment they are the answer "I keep
-  -- my proposal" (panfilo_adjustment_keep, 20261030101000) — never a silent no-op that leaves the
-  -- member waiting. A retry that arrives after the member asked is still only a retry: the adjustment
-  -- stays open for the specialist to read.
-  if v_active.id is not null
-     and (v_active.price, v_active.currency, v_active.price_includes_taxes, v_active.duration_minutes, v_active.mode, v_active.panfilo_may_book,
-          v_active.turnaround_value, v_active.turnaround_unit, v_active.note)
-         is not distinct from (v_price, v_currency, v_taxes, v_minutes, v_mode, v_may_book, v_turnaround_value, v_turnaround_unit, v_note)
-     and (select array_agg(t order by t) from unnest(v_active.proposed_times) t) = (select array_agg(t order by t) from unnest(v_times) t)
-     and abs(extract(epoch from (v_active.valid_until - v_valid_until))) < 3600 then
-    if v_r.status = 'adjustment_requested' and coalesce((p_terms ->> 'answers_adjustment')::boolean, false) then
-      return public.panfilo_adjustment_keep(p_recipient_id);
-    end if;
-    return public.panfilo_inbox_item(p_recipient_id, false);
-  end if;
-  if v_version is null then
-    perform public.booking_refuse(409, 'panfilo_already_answered', 'A proposal may be replaced once.');
-  end if;
-
   if v_version = 2 then
     update public.panfilo_quotes set status = 'superseded' where id = v_active.id;
   end if;
   insert into public.panfilo_quotes (recipient_id, business_id, version, price, currency, price_includes_taxes, duration_minutes, mode,
-                                     panfilo_may_book, proposed_times, time_zone, turnaround_value, turnaround_unit, note, valid_until)
+                                     panfilo_may_book, proposed_times, time_zone, turnaround_value, turnaround_unit, note,
+                                     validity_hours, valid_until)
   values (p_recipient_id, v_business, v_version, v_price, v_currency, v_taxes, v_minutes, v_mode,
-          v_may_book, (select array_agg(t order by t) from unnest(v_times) t), v_zone, v_turnaround_value, v_turnaround_unit, v_note, v_valid_until)
+          v_may_book, (select array_agg(t order by t) from unnest(v_times) t), v_zone, v_turnaround_value, v_turnaround_unit, v_note,
+          v_validity, v_valid_until)
   returning id into v_quote_id;
   update public.panfilo_request_recipients
      set status = 'quoted', answered_at = now(),

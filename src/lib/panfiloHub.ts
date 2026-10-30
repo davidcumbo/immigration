@@ -76,6 +76,9 @@ export interface PanfiloInboxQuote {
   /** The page's zone when the quote was sent: the times were chosen on that clock. */
   timeZone: string;
   panfiloMayBook: boolean;
+  /** The validity the specialist chose: what a revision starts from, and part of "the same terms". */
+  validityHours: PanfiloValidityHours;
+  /** The instant that validity gave when sent, capped by the first time minus the page's notice. */
   validUntil: string;
   turnaroundValue: number | null;
   turnaroundUnit: TurnaroundUnit | null;
@@ -161,6 +164,10 @@ function isSessionMinutes(raw: unknown): raw is SessionMinutes {
   return SESSION_MINUTE_OPTIONS.some((minutes) => minutes === raw);
 }
 
+function isValidityHours(raw: unknown): raw is PanfiloValidityHours {
+  return PANFILO_VALIDITY_HOURS.some((hours) => hours === raw);
+}
+
 function parseQuote(raw: unknown, parser: string): PanfiloInboxQuote | null {
   if (raw === null) return null;
   if (!isWireRecord(raw)) throw wireShapeError(parser, 'quote');
@@ -178,6 +185,7 @@ function parseQuote(raw: unknown, parser: string): PanfiloInboxQuote | null {
   if (!Array.isArray(raw.proposed_times) || !raw.proposed_times.every(isWireInstant)) throw wireShapeError(parser, 'quote.proposed_times');
   if (typeof raw.time_zone !== 'string') throw wireShapeError(parser, 'quote.time_zone');
   if (typeof raw.panfilo_may_book !== 'boolean') throw wireShapeError(parser, 'quote.panfilo_may_book');
+  if (!isValidityHours(raw.validity_hours)) throw wireShapeError(parser, 'quote.validity_hours');
   if (!isWireInstant(raw.valid_until)) throw wireShapeError(parser, 'quote.valid_until');
   if (!isWireIntegerOrNull(raw.turnaround_value)) throw wireShapeError(parser, 'quote.turnaround_value');
   if (turnaroundUnit === undefined || (raw.turnaround_value === null) !== (turnaroundUnit === null)) throw wireShapeError(parser, 'quote.turnaround');
@@ -194,6 +202,7 @@ function parseQuote(raw: unknown, parser: string): PanfiloInboxQuote | null {
     proposedTimes: raw.proposed_times,
     timeZone: raw.time_zone,
     panfiloMayBook: raw.panfilo_may_book,
+    validityHours: raw.validity_hours,
     validUntil: raw.valid_until,
     turnaroundValue: raw.turnaround_value,
     turnaroundUnit,

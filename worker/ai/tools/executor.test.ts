@@ -727,6 +727,9 @@ describe('booking a service from the chat — the database\'s own rules, as the 
     expect(await runTool({ name: 'book_service', args: bookArgs }, own.deps)).toMatchObject({ status: 'error', code: 'invalid', message: 'Não podes marcar um serviço teu.' });
     const unreadable = harness({ rpcs: { booking_menu: ok(menu()) }, slots: null });
     expect(await runTool({ name: 'book_service', args: bookArgs }, unreadable.deps)).toMatchObject({ status: 'error', code: 'unavailable' });
+    // A title made only of symbols the page never draws leaves the card nothing to name: no card the page could never confirm.
+    const symbols = harness({ rpcs: { booking_menu: ok(menu({ services: [{ ...menu().services[0], title: '###' }] })) }, slots: week([START]) });
+    expect(await runTool({ name: 'book_service', args: bookArgs }, symbols.deps)).toMatchObject({ status: 'error', code: 'invalid', message: 'Esse serviço não existe ou não aceita marcações.' });
   });
 
   it('keeps to the modes a service offers: video only when it is offered and open, standard unless it is video-only', async () => {
@@ -908,6 +911,7 @@ describe('Modo PANFILO.ai — asking specialists for quotes, as the member', () 
         { id: SILVA, name: 'Silva & Associados', verified: false, reasons: ['exact_kind', 'country', 'language'] },
       ],
       alternatives: [{ id: BRUNO, name: 'Bruno Jurista', verified: false, reasons: ['exact_kind', 'country', 'language'] }],
+      mostQualifiedId: ANA,
       title: TITLE,
       brief: BRIEF,
       caseType: 'legal_review',
@@ -925,7 +929,10 @@ describe('Modo PANFILO.ai — asking specialists for quotes, as the member', () 
     const one = await runTool({ name: 'request_specialist_quotes', args: { ...requestArgs, specialist_ids: [ANA], mode_wanted: 'video', window: 'this_week', sensitive: true } }, deps) as any;
     expect(one.summary).toBe('Pedir proposta a Ana Advogada');
     expect(one.args).toMatchObject({ specialist_ids: [ANA], mode_wanted: 'video', window: 'this_week', sensitive: true });
-    expect(one.preview).toMatchObject({ recipients: [{ id: ANA }], alternatives: [{ id: SILVA }, { id: BRUNO }], sensitive: true });
+    expect(one.preview).toMatchObject({ recipients: [{ id: ANA }], alternatives: [{ id: SILVA }, { id: BRUNO }], mostQualifiedId: ANA, sensitive: true });
+    // Asked of someone the ranking puts second, the card still knows who comes first: the first alternative.
+    const silva = await runTool({ name: 'request_specialist_quotes', args: { ...requestArgs, specialist_ids: [SILVA] } }, deps) as any;
+    expect(silva.preview).toMatchObject({ recipients: [{ id: SILVA }], alternatives: [{ id: ANA }, { id: BRUNO }], mostQualifiedId: ANA });
   });
 
   it('gives no card for a text that reaches past the platform, or that names the member', async () => {
@@ -1086,6 +1093,13 @@ describe('Modo PANFILO.ai — asking specialists for quotes, as the member', () 
     expect(asked.preview.recipients.find((recipient: { id: string }) => recipient.id === ANA).name).toBeNull();
     expect(asked.summary).toBe('Pedir propostas a 2 especialistas: um especialista, Silva & Associados');
     expect(JSON.stringify(asked)).not.toContain('vistos-portugal');
+    // Two ways to reach the page joined by a mark leave only the mark: that names nobody either.
+    for (const name of ['www.vistos-portugal.pt - 912 345 678', 'geral@vistos.pt / 912 345 678']) {
+      const joined = harness(world({ panfilo_case_candidates: gate(GATE.map((row) => (row.id === ANA ? { ...row, name } : row))) }));
+      const card = await runTool({ name: 'request_specialist_quotes', args: requestArgs }, joined.deps) as any;
+      expect(card.preview.recipients.find((recipient: { id: string }) => recipient.id === ANA).name, name).toBeNull();
+      expect(card.summary, name).toBe('Pedir propostas a 2 especialistas: um especialista, Silva & Associados');
+    }
   });
 
   it('lets no page name or service title carry a marker, a number or a link to the model — in what find_case_specialists lists, and in the card, summary and result of each write', async () => {
@@ -1173,6 +1187,15 @@ describe('Modo PANFILO.ai — asking specialists for quotes, as the member', () 
       expect(await runTool({ name: 'accept_specialist_quote', args: acceptArgs }, taken.deps)).toMatchObject({ status: 'error', code: 'invalid', message: 'Esse horário acabou de ser reservado por outra pessoa. Escolhe outro.' });
       const free = harness(world({ panfilo_quote_terms: ok(terms({ price: 0, currency: null })) }));
       expect(await runTool({ name: 'accept_specialist_quote', args: acceptArgs }, free.deps)).toMatchObject({ summary: 'Aceitar a proposta de Ana Advogada e marcar: terça-feira, 3 de novembro, 10:00–10:45 (Europe/Lisbon) · Gratuito' });
+    });
+
+    it('says in French whose quote it is, named or not, without a "de" that would need eliding', async () => {
+      for (const [businessName, who] of [['Ana Advogada', 'Ana Advogada'], ['www.vistos-portugal.pt', 'un spécialiste']]) {
+        const { deps } = harness(world({ panfilo_quote_terms: ok(terms({ business_name: businessName })) }));
+        deps.tools.language = 'fr';
+        const proposal = await runTool({ name: 'accept_specialist_quote', args: acceptArgs }, deps) as any;
+        expect(proposal.summary.startsWith(`Accepter la proposition faite par ${who} et réserver : `), proposal.summary).toBe(true);
+      }
     });
 
     it('books through panfilo_quote_accept as the member, with their zone, only with the confirmation — and answers like book_service', async () => {
@@ -1335,16 +1358,26 @@ describe('Modo PANFILO.ai — asking specialists for quotes, as the member', () 
       expect(rpcs.filter((call) => call.fn === 'panfilo_request_create')).toHaveLength(1);
     });
 
-    it('never takes another card with the same text and specialists for the one already sent: other terms are refused as they always were', async () => {
+    // One signed term changed at a time: each alone makes another request, never the one already sent.
+    const OTHER_TERMS: Array<[string, Record<string, unknown>]> = [
+      ['case type', { case_type: 'document_review' }],
+      ['kind of help', { kind: 'consultant' }],
+      ['country', { country: 'ES' }],
+      ['mode', { mode_wanted: 'video' }],
+      ['window', { window: 'this_week' }],
+      ['sensitive', { sensitive: true }],
+    ];
+    it.each(OTHER_TERMS)('never takes another card with the same text and specialists for the one already sent — another %s is refused as it always was', async (_term, other) => {
       let made = false;
       const { deps, rpcs } = harness(world({
         panfilo_case_candidates: (args: Record<string, unknown>) => gate(made ? GATE.filter((row) => row.id === BRUNO) : GATE)(args),
         panfilo_request_create: () => { made = true; return payload([sent]); },
         panfilo_requests_mine: () => payload(made ? [sent] : []),
       }));
-      // Both cards minted before anything was sent: the member changed the mode and the window in between.
+      // Both cards minted before anything was sent: the member changed one term in between.
       const cardA = await runTool({ name: 'request_specialist_quotes', args: requestArgs }, deps) as any;
-      const cardB = await runTool({ name: 'request_specialist_quotes', args: { ...requestArgs, mode_wanted: 'video', window: 'this_week' } }, deps) as any;
+      const cardB = await runTool({ name: 'request_specialist_quotes', args: { ...requestArgs, ...other } }, deps) as any;
+      expect(cardB.status).toBe('confirmation_required');
       expect(await runTool(confirmOf('request_specialist_quotes', cardA), deps)).toMatchObject({ status: 'ok' });
       expect(await runTool(confirmOf('request_specialist_quotes', cardB), deps)).toMatchObject({ status: 'error', code: 'not_found' });
       expect(rpcs.filter((call) => call.fn === 'panfilo_request_create')).toHaveLength(1);

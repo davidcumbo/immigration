@@ -79,6 +79,7 @@ const REQUEST_PREVIEW = {
   kind: 'quote_request' as const,
   recipients: [{ ...RECIPIENT, reasons: [...RECIPIENT.reasons] }, { ...BRUNO, reasons: [...BRUNO.reasons] }],
   alternatives: [{ ...CARLA, reasons: [...CARLA.reasons] }],
+  mostQualifiedId: 'biz-1',
   title: 'Visto D7',
   brief: 'Quero pedir o visto D7 para Portugal. <a href="https://evil.example">clica</a>',
   caseType: 'legal_review' as const, helpKind: 'lawyer' as const, country: 'PT', language: 'pt', mode: 'any' as const, window: 'two_weeks' as const, sensitive: true, answerHours: 48,
@@ -544,6 +545,21 @@ describe('the request for quotes Panfilo.ai asks the member to send (Modo PANFIL
     // The three are already the card's: choosing them again asks the server for nothing.
     await click('3 para comparar');
     expect(mocks.runPanfiloTool).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks "only the most qualified" only for the one the server ranks first: someone else alone is neither, and the option asks for the first', async () => {
+    const [ana, bruno] = REQUEST_PREVIEW.recipients;
+    const toBruno = { ...REQUEST, token: 'token-bruno', args: { ...REQUEST.args, specialist_ids: ['biz-2'] }, preview: { ...REQUEST_PREVIEW, recipients: [bruno], alternatives: [ana, ...REQUEST_PREVIEW.alternatives] } };
+    const toAna = { status: 'confirmation_required', name: 'request_specialist_quotes', args: { ...REQUEST.args, specialist_ids: ['biz-1'] }, token: 'token-ana', expiresAt: 1_900_000_000_000, summary: 'Pedir proposta a Ana Advogada', target: 'quote_request', preview: { ...REQUEST_PREVIEW, recipients: [ana], alternatives: [bruno, ...REQUEST_PREVIEW.alternatives] } };
+    mocks.runPanfiloTool.mockResolvedValue(toAna);
+    await render();
+    await propose(toBruno);
+    expect(button('panfiloQuoteRequestOne').getAttribute('aria-checked')).toBe('false');
+    expect(button('3 para comparar').getAttribute('aria-checked')).toBe('false');
+    await click('panfiloQuoteRequestOne');
+    expect(mocks.runPanfiloTool).toHaveBeenCalledWith({ tool: 'request_specialist_quotes', args: { ...REQUEST.args, specialist_ids: ['biz-1'] }, language: 'pt' }, 'user-1');
+    expect(api.proposals[0]).toMatchObject({ token: 'token-ana' });
+    expect(button('panfiloQuoteRequestOne').getAttribute('aria-checked')).toBe('true');
   });
 
   it('sends only when the member presses Send — then says so, points to the Propostas tab and brings it up to date', async () => {

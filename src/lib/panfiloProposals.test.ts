@@ -56,6 +56,14 @@ describe('Modo PANFILO.ai: one request card per chat, one acceptance per quote a
     expect(proposalRelation('request_specialist_quotes', request, { specialist_ids: ['S-A', 'S-B'], title: 'Visto D7', brief: request.brief })).toBe('covered');
   });
 
+  it('lets the same text to the same specialists on another term take the card\'s place: a correction is never dropped as a repeat', () => {
+    const card = { ...request, mode_wanted: 'any', window: 'flexible', sensitive: false };
+    for (const other of [{ case_type: 'document_review' }, { kind: 'consultant' }, { country: 'ES' }, { mode_wanted: 'video' }, { window: 'this_week' }, { sensitive: true }]) {
+      expect(proposalRelation('request_specialist_quotes', card, { ...card, ...other }), JSON.stringify(other)).toBe('replace');
+    }
+    expect(proposalRelation('request_specialist_quotes', card, { ...card })).toBe('covered');
+  });
+
   it('treats accepting a quote as one quote at one time, and another time or another quote as a replacement', () => {
     const accept = { quote_id: QUOTE, starts_at: '2026-11-05T10:00:00.000Z', request_id: 'r-1' };
     expect(proposalRelation('accept_specialist_quote', accept, { quote_id: QUOTE.toUpperCase(), starts_at: '2026-11-05T10:00:00.000Z' })).toBe('covered');

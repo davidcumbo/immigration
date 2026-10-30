@@ -64,6 +64,7 @@ const QUOTE: PanfiloInboxQuote = {
   proposedTimes: ['2026-11-03T10:00:00+00:00', '2026-11-04T15:00:00+00:00'],
   timeZone: 'Europe/Lisbon',
   panfiloMayBook: false,
+  validityHours: 72,
   validUntil: '2026-11-02T10:00:00+00:00',
   turnaroundValue: 2,
   turnaroundUnit: 'weeks',

@@ -108,7 +108,7 @@ const SLOTS = [slotAt(9), slotAt(10), slotAt(11), slotAt(12)];
 /** The proposal the member already saw, and the one adjustment they asked of it. */
 const SENT_QUOTE: PanfiloInboxQuote = {
   id: 'q1', version: 1, status: 'active', price: 80, currency: 'EUR', priceIncludesTaxes: true, durationMinutes: 60,
-  mode: 'standard', proposedTimes: [SLOTS[0], SLOTS[2]], timeZone: ZONE, panfiloMayBook: false, validUntil: '2026-11-02T10:00:00+00:00',
+  mode: 'standard', proposedTimes: [SLOTS[0], SLOTS[2]], timeZone: ZONE, panfiloMayBook: false, validityHours: 168, validUntil: '2026-11-02T10:00:00+00:00',
   turnaroundValue: null, turnaroundUnit: null, note: 'Trago o processo.',
 };
 const ADJUSTMENT: PanfiloAdjustment = { targetPrice: 60, targetMinutes: null, otherTimes: false, requestedAt: '2026-10-31T09:00:00+00:00', answer: null };
@@ -338,22 +338,26 @@ describe('QuoteComposer: what it sends', () => {
     expect(host!.querySelector<HTMLInputElement>('input[aria-label="serviceTurnaround"]')?.value).toBe('2');
   });
 
-  it('a revision opens on the terms the member saw and sends the second version', async () => {
+  it('a revision opens on the terms the member saw, its validity included, and sends the second version', async () => {
     harness.sendPanfiloQuote.mockResolvedValue(item({ status: 'quoted' }));
     await render(item({ status: 'adjustment_requested', quote: SENT_QUOTE }));
     expect(fieldOf('serviceValue').value).toBe('80');
     expect(chosenChips()).toHaveLength(2);
     expect(fieldOf('panfiloQuoteNote').value).toBe('Trago o processo.');
+    // Seven days, as the specialist chose them: never reset to the three-day default.
+    const validity = radios().filter((radio) => radio.textContent?.startsWith('panfiloQuoteValidity'));
+    expect(validity.find((radio) => radio.getAttribute('aria-checked') === 'true')?.textContent).toBe('panfiloQuoteValidity7d');
     act(() => setValue(fieldOf('serviceValue'), '60'));
     await click(buttonWith('panfiloQuoteSendRevised'));
-    expect(harness.sendPanfiloQuote).toHaveBeenCalledWith('r1', expect.objectContaining({ price: 60, currency: 'EUR', proposedTimes: [SLOTS[0], SLOTS[2]], note: 'Trago o processo.' }), true);
+    expect(harness.sendPanfiloQuote).toHaveBeenCalledWith('r1', expect.objectContaining({ price: 60, currency: 'EUR', proposedTimes: [SLOTS[0], SLOTS[2]], note: 'Trago o processo.', validityHours: 168 }), true);
   });
 
   it('in answer to an adjustment, the terms sent unchanged keep the proposal (the server says "kept") and the toast says so', async () => {
     harness.sendPanfiloQuote.mockResolvedValue(item({ status: 'quoted', quote: SENT_QUOTE, adj: { ...ADJUSTMENT, answer: 'kept' } }));
     await render(item({ status: 'adjustment_requested', quote: SENT_QUOTE, adj: ADJUSTMENT }));
     await click(buttonWith('panfiloQuoteSendRevised'));
-    expect(harness.sendPanfiloQuote).toHaveBeenCalledWith('r1', expect.objectContaining({ price: 80, proposedTimes: [SLOTS[0], SLOTS[2]] }), true);
+    // Unchanged is every term as sent, the validity chosen included: what the server compares.
+    expect(harness.sendPanfiloQuote).toHaveBeenCalledWith('r1', expect.objectContaining({ price: 80, proposedTimes: [SLOTS[0], SLOTS[2]], validityHours: 168 }), true);
     expect(harness.addToast).toHaveBeenCalledWith('panfiloQuoteKept', 'success');
     expect(harness.addToast).not.toHaveBeenCalledWith('panfiloQuoteSent', 'success');
     expect(harness.invalidateScheduling).toHaveBeenCalledTimes(1);
