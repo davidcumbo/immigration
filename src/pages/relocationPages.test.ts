@@ -166,7 +166,9 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
     expect(header).toContain("onSelect: () => void handleSendDiscoveryMessage(t('relocBriefingPrompt'))");
     const composer = JOURNEY_SOURCE.slice(JOURNEY_SOURCE.indexOf('<PanfiloComposer'), JOURNEY_SOURCE.indexOf('<PanfiloComposer') + 900);
     expect(composer).not.toContain('plusItems');
-    expect(composer).not.toContain('usage=');
+    // The usage is a thin line left of the microphone (PanfiloUsageLine), never a figure in the header.
+    expect(composer).toContain('usage={discoveryAiUsage}');
+    expect(header).not.toContain('usage');
   });
 
   it('puts the chat\'s message list at its newest line every time it mounts — it mounts again with the Início tab, when no state changed', () => {
