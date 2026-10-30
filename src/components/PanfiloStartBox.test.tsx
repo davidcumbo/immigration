@@ -84,6 +84,13 @@ describe('Panfilo.ai\'s entry in the create menu', () => {
     expect(button.getAttribute('aria-expanded')).toBe('true');
     expect(host.querySelector('.pf-composer.pf-composer--flush textarea.pf-composer-field')).not.toBeNull();
     expect(host.querySelector('.pf-composer-wrap--flush')).not.toBeNull();
+    // Panfilo.ai, avatar and name, first in the row — left of the microphone (a browser with dictation
+    // draws it between this and send; jsdom has none).
+    const row = Array.from(host.querySelector('.pf-composer-row')!.children).map((child) => child.className.split(' ')[0]);
+    expect(row[0]).toBe('pf-identity');
+    expect(row[row.length - 1]).toBe('pf-send');
+    expect(host.querySelector('.pf-identity [data-testid="avatar"]')).not.toBeNull();
+    expect(host.querySelector('.pf-identity-name')?.textContent).toBe('Panfilo.ai');
     expect(document.activeElement).toBe(host.querySelector('textarea'));
     act(() => button.click());
     expect(host.querySelector('textarea')).toBeNull();

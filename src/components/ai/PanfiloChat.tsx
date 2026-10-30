@@ -297,7 +297,7 @@ export function PanfiloUsageLine({ usage }: { usage: AiUsageStatus | null | unde
   );
 }
 
-export function PanfiloComposer({ value, onChange, onSend, sending, sendDisabled, placeholder, status, usage, safeAreaBottom, flush = false, autoFocus = false }: {
+export function PanfiloComposer({ value, onChange, onSend, sending, sendDisabled, placeholder, status, usage, safeAreaBottom, flush = false, autoFocus = false, identity = false }: {
   value: string;
   onChange: (value: string) => void;
   onSend: () => void;
@@ -316,6 +316,8 @@ export function PanfiloComposer({ value, onChange, onSend, sending, sendDisabled
   flush?: boolean;
   /** Focus the field when the composer appears. */
   autoFocus?: boolean;
+  /** Panfilo.ai's avatar and name left of the microphone, where the chat draws its usage line. */
+  identity?: boolean;
 }) {
   const { t, language } = useLanguage();
   const field = useRef<HTMLTextAreaElement>(null);
@@ -351,7 +353,12 @@ export function PanfiloComposer({ value, onChange, onSend, sending, sendDisabled
           className="pf-composer-field"
         />
         <div className="pf-composer-row">
-          {usage?.plan ? <PanfiloUsageLine usage={usage} /> : <span className="flex-1" />}
+          {usage?.plan ? <PanfiloUsageLine usage={usage} /> : identity ? (
+            <span className="pf-identity">
+              <PanfiloAvatar className="h-8 w-8" />
+              <span className="pf-identity-name">Panfilo.ai</span>
+            </span>
+          ) : <span className="flex-1" />}
           {dictation.supported && (
             <button
               type="button"

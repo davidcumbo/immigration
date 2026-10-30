@@ -75,6 +75,7 @@ export function PanfiloStartBox({ open, onOpenChange, onLaunch }: {
             <PanfiloComposer
               flush
               autoFocus
+              identity
               value={text}
               onChange={(value) => setText(value.slice(0, PANFILO_START_MAX_LENGTH))}
               onSend={send}
