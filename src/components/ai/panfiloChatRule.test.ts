@@ -28,6 +28,8 @@ describe('every Panfilo.ai chat uses the shared chat interface', () => {
       }
       expect(source, file).toContain('title="Panfilo.ai"');
       expect(source, file).not.toContain('<AiUsagePill');
+      // The usage line lives in the composer, left of the microphone.
+      expect(source.slice(source.indexOf('<PanfiloComposer'), source.indexOf('<PanfiloComposer') + 900), file).toMatch(/usage=\{\w+\}/);
     }
   });
 

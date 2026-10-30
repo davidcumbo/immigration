@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ArrowUp, Check, ChevronLeft, Copy, Loader2, Mic, MoreHorizontal, Square, Star, Volume2 } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { cn } from '../../lib/utils';
 import { PanfiloAvatar } from '../PanfiloAvatar';
+import { formatResetCountdown, type AiUsageStatus } from '../../lib/aiUsageClient';
 import './panfiloChat.css';
 
 /**
@@ -15,8 +17,9 @@ import './panfiloChat.css';
  *  - each answer under Panfilo.ai's avatar and name, as plain text, large and readable, with copy /
  *    read aloud / star under it;
  *  - a blue status line while it writes;
- *  - one rounded composer: the text on top, dictation and send under it — send in the platform's
- *    blue with a black arrow (AGENTS.md). No "+" and no AI-allowance figure (the owner, 2026-10-30).
+ *  - one rounded composer: the text on top; under it the usage line (how much of the AI allowance
+ *    is used, as a thin bar left of the microphone — the owner, 2026-10-30), dictation and send —
+ *    send in the platform's blue with a black arrow (AGENTS.md). No "+".
  *
  * Both of the panel's chats use it: Panfilo.ai and the interview simulator.
  *
@@ -269,7 +272,28 @@ function useDictation(language: string, onText: (text: string) => void) {
 
 // ── Composer ─────────────────────────────────────────────────────────────────────────────────
 
-export function PanfiloComposer({ value, onChange, onSend, sending, sendDisabled, placeholder, status, safeAreaBottom }: {
+/**
+ * How much of the AI allowance is used, as a thin line left of the microphone: the fuller of the
+ * session and the week, in the accent; red past 80 % (a warning, AGENTS.md). The words are its
+ * label and tooltip; a tap opens the credits page. Without a plan there is no allowance to draw.
+ */
+export function PanfiloUsageLine({ usage }: { usage: AiUsageStatus | null | undefined }) {
+  const { t } = useLanguage();
+  if (!usage?.plan || !usage.session || !usage.week) return null;
+  const fuller = usage.week.percent > usage.session.percent ? usage.week : usage.session;
+  const percent = Math.max(0, Math.min(100, Math.round(fuller.percent)));
+  const resets = formatResetCountdown(fuller.resets_at);
+  const label = `${t('aiUsageUsedPrefix')} ${percent}%${resets ? ` · ${t('aiUsageResetsIn')} ${resets}` : ''}`;
+  return (
+    <Link to="/credits" className="pf-usage" aria-label={label} title={label}>
+      <span className="pf-usage-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+        <span className={cn('pf-usage-fill', percent >= 80 && 'pf-usage-fill--hot')} style={{ width: `${percent}%` }} />
+      </span>
+    </Link>
+  );
+}
+
+export function PanfiloComposer({ value, onChange, onSend, sending, sendDisabled, placeholder, status, usage, safeAreaBottom }: {
   value: string;
   onChange: (value: string) => void;
   onSend: () => void;
@@ -278,6 +302,8 @@ export function PanfiloComposer({ value, onChange, onSend, sending, sendDisabled
   placeholder: string;
   /** The blue line above the composer while Panfilo.ai writes. */
   status: string | null;
+  /** Drawn as the usage line left of the microphone. */
+  usage?: AiUsageStatus | null;
   safeAreaBottom: boolean;
 }) {
   const { t, language } = useLanguage();
@@ -314,6 +340,7 @@ export function PanfiloComposer({ value, onChange, onSend, sending, sendDisabled
         />
         <div className="pf-composer-row">
           <span className="flex-1" />
+          <PanfiloUsageLine usage={usage} />
           {dictation.supported && (
             <button
               type="button"

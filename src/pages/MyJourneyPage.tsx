@@ -3178,6 +3178,7 @@ export function MyJourneyPage() {
                     sendDisabled={isDiscoverySending || discoveryTurn.loadFailed || !discoveryInput.trim()}
                     placeholder={profile?.planning_stage === 'exploring' ? t('writeYourAnswer') : t('relocAssistantPlaceholder')}
                     status={isDiscoverySending ? t('panfiloWritingStatus') : null}
+                    usage={discoveryAiUsage}
                     safeAreaBottom={isDiscoveryExpanded}
                   />
                 </motion.div>

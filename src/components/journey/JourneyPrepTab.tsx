@@ -1035,6 +1035,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
                   : 'Escreva a sua pergunta ou dúvida sobre o processo...'
               }
               status={isSendingMessage ? t('panfiloWritingStatus') : null}
+              usage={aiUsage}
               safeAreaBottom={isExpanded}
             />
           </motion.div>

@@ -76,6 +76,24 @@ describe('the composer: the text on top, dictation and send under it — no "+",
     expect(host.querySelector('.pf-status')?.textContent).toBe('panfiloWritingStatus');
   });
 
+  it('draws the usage line just left of the microphone: a bar, no number on screen', () => {
+    Object.assign(window, { webkitSpeechRecognition: class {} });
+    const usage = {
+      plan: { id: 'p' }, session: { used: 3, limit: 20, remaining: 17, percent: 15, resets_at: null },
+      week: { used: 85, limit: 100, remaining: 15, percent: 85, resets_at: null }, credits: { balance: 0 },
+    } as never;
+    render(<PanfiloComposer value="" onChange={vi.fn()} onSend={vi.fn()} sending={false} sendDisabled placeholder="…" status={null} usage={usage} safeAreaBottom={false} />);
+    const row = Array.from(host.querySelector('.pf-composer-row')!.children).map((child) => child.className.split(' ')[0]);
+    expect(row.slice(-3)).toEqual(['pf-usage', 'pf-round', 'pf-send']);
+    const bar = host.querySelector('.pf-usage [role="progressbar"]')!;
+    expect(bar.getAttribute('aria-valuenow')).toBe('85');
+    expect((host.querySelector('.pf-usage-fill') as HTMLElement).style.width).toBe('85%');
+    expect(host.querySelector('.pf-usage-fill--hot')).not.toBeNull();
+    expect(host.querySelector('.pf-usage')?.getAttribute('href')).toBe('/credits');
+    expect(host.querySelector('.pf-composer-row')?.textContent).not.toMatch(/%/);
+    delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
+  });
+
   it('send is the platform\'s blue with a black arrow', () => {
     expect(readSource('src/components/ai/panfiloChat.css')).toMatch(/\.pf-send \{[^}]*background: #1d9bf0; color: #000000;/);
   });
