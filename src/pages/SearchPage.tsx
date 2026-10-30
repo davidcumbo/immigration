@@ -493,10 +493,10 @@ export function SearchPage() {
           // Instagram's own Explore/search tab is never a blank "type something" prompt —
           // it opens straight into a full grid to browse. This is that surface here: the
           // same infinite Shorts browse grid /videos mounts (fetchBrowseFeed, tokenized
-          // posters, the real full-screen player on tap), reused rather than forked, filling
-          // the page edge-to-edge (`-mx-4` cancels this container's own gutter for just this
-          // block) the way the reference screenshot showed it.
-          <div className="-mx-4">
+          // posters, the real full-screen player on tap), reused rather than forked. It is framed
+          // like the Guardados cart's grid (the owner, 2026-10-30), at the gutter the page's own bar
+          // keeps: `-mx-3` takes this container's 16px down to the bar's 4px for just this block.
+          <div className="-mx-3">
             <ShortsBrowseGrid
               enabled={Boolean(session)}
               // The Explore grid carries sponsored tiles (HIMMIH Ads, placement EXPLORE).
@@ -519,14 +519,14 @@ export function SearchPage() {
 
             {topGridResults.length > 0 && (
               <section>
-                {/* Edge-to-edge, no per-tile border/padding — the same tight grid every
-                    poster grid on this platform uses (ShortsGrid.tsx). Identification
+                {/* No per-tile border/padding, in the card every grid of contents wears (the
+                    Guardados cart's, ShortsGrid.tsx). Identification
                     lives on the tile the tap lands on, not on a caption card; a search
                     result exists to be opened, and a Short in this grid carries its own
                     play badge so it still reads as video, Instagram's own convention for
                     mixing Reels into a single results grid instead of a section of their
                     own. */}
-                <div className="grid grid-cols-2 gap-[2px] bg-background sm:grid-cols-3">
+                <div className="ui-card ui-card--flush grid grid-cols-2 gap-[2px] sm:grid-cols-3">
                   {topGridResults.map((result, index) => (
                     <MediaTile
                       key={`${result.type}-${result.id}`}

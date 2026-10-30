@@ -450,11 +450,11 @@ export const textBar = (width: string) => <SkeletonBar className={cn("inline-blo
 
 /**
  * A profile's posts while they load, in the grid the profile draws them in (ProfilePage's
- * renderProfilePostGrid): three columns of square tiles, 2px apart.
+ * renderProfilePostGrid): three columns of square tiles, 2px apart, in the card that frames them.
  */
 export function PostGridSkeleton() {
   return (
-    <div className="grid grid-cols-3 gap-[2px] bg-background sm:gap-1">
+    <div className="ui-card ui-card--flush grid grid-cols-3 gap-[2px] sm:gap-1">
       {Array.from({ length: 9 }, (_, index) => (
         <SkeletonBar key={index} className="aspect-square rounded-none" />
       ))}

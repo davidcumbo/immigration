@@ -35,6 +35,8 @@ describe('the profile grid draws contents as the Guardados grid does', () => {
       </ProfileContentGrid>,
     );
     const grid = host.querySelector('.saved-grid.saved-grid--profile')!;
+    // In the cart's frame: the same card draws the hairline and the corners (the owner, 2026-10-30).
+    expect(grid.classList.contains('ui-card')).toBe(true);
     const tiles = Array.from(grid.children) as HTMLElement[];
     expect(tiles).toHaveLength(5);
     expect(tiles.every((tile) => tile.classList.contains('saved-tile'))).toBe(true);

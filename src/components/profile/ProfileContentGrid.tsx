@@ -16,11 +16,14 @@ import '../saved/saved.css';
  * no photo shows its words; a video, a poll, a carousel and a Short carry a round badge in the
  * corner. The styles are saved.css's — one look for both grids.
  *
+ * In the same frame as the Guardados page (the owner, 2026-10-30: "o mesmo contorno e cantos"): the
+ * grid is its own `.ui-card`, which draws the hairline and the rounded corners.
+ *
  * Always three columns, also on a computer: the profile is a narrow column (unlike the Guardados
  * page, which goes to four).
  */
 export function ProfileContentGrid({ children }: { children: React.ReactNode }) {
-  return <div className="saved-grid saved-grid--profile">{children}</div>;
+  return <div className="ui-card ui-card--flush saved-grid saved-grid--profile">{children}</div>;
 }
 
 /** What a post tile reads of a grid post (ProfilePage's toGridPost). */

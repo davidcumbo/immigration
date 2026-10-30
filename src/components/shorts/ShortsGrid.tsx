@@ -49,8 +49,10 @@ export function ShortsGrid({ items, tokens, loading, emptyMessage, onSelect, ren
     );
   }
 
+  // In the Guardados cart's frame (the owner, 2026-10-30: "o mesmo contorno e cantos"): `.ui-card` draws
+  // the hairline and the rounded corners, clips the tiles to them, and shows its surface in the gaps.
   return (
-    <div className="grid grid-cols-3 gap-[2px] bg-background sm:gap-1">
+    <div className="ui-card ui-card--flush grid grid-cols-3 gap-[2px] sm:gap-1">
       {items.map((short, index) => {
         const posterUrl = shortMediaUrl(short.id, short.poster_path, tokens[short.id]);
         return (
