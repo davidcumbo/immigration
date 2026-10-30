@@ -920,7 +920,6 @@ const PostCardImpl: React.FC<{
             activeIndex={slideIndex}
             onIndexChange={handleSlideChange}
             showIndicator={false}
-            showProgress
             enableKeyboard
             staticHeight
             className="h-full"

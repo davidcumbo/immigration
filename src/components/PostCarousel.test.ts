@@ -30,3 +30,21 @@ describe('PostCarousel indicator', () => {
     expect(renderCarousel()).toMatch(/>1\/2<\/span>/);
   });
 });
+
+describe('the post card in the feed has no bar across its top', () => {
+  it('does not ask the carousel for the thin progress bar (the owner, 2026-10-30)', async () => {
+    const { readSource } = await import('../test/readSource');
+    const card = readSource('src/components/PostCard.tsx');
+    expect(card).toContain('showIndicator={false}');
+    expect(card).not.toContain('showProgress');
+  });
+
+  it('the carousel still draws the bar only where a caller asks for it', () => {
+    const render = (showProgress: boolean) => renderToStaticMarkup(React.createElement(PostCarousel, {
+      showProgress,
+      children: [React.createElement('div', { key: 'a' }, 'A'), React.createElement('div', { key: 'b' }, 'B')],
+    }));
+    expect(render(false)).not.toContain('h-0.5');
+    expect(render(true)).toContain('h-0.5');
+  });
+});
