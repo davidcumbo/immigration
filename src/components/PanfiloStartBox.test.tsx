@@ -132,6 +132,10 @@ describe('the Home\'s create menu', () => {
     expect(box).toBeGreaterThan(bar);
   });
 
+  it('draws the "+" of the create button very thick, to draw the eye', () => {
+    expect(feed).toContain('<Plus size={22} strokeWidth={4.5} aria-hidden="true" />');
+  });
+
   it('folds the buttons above away while Panfilo.ai\'s input is open, and forgets that when the menu closes', () => {
     expect(feed).toContain('{isCreateMenuOpen && !isPanfiloInputOpen && (');
     expect(feed).toContain('useEffect(() => { if (!isCreateMenuOpen) setIsPanfiloInputOpen(false); }, [isCreateMenuOpen]);');

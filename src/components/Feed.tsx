@@ -599,7 +599,9 @@ export function Feed() {
                     transition={reduceMotion ? { duration: 0 } : motionSprings.control}
                     className="flex"
                   >
-                    <Plus size={18} strokeWidth={3} />
+                    {/* Very thick, to draw the reader's eye to the one button that creates (the owner,
+                        2026-10-30). It turns into an X when the menu opens, as thick. */}
+                    <Plus size={22} strokeWidth={4.5} aria-hidden="true" />
                   </motion.span>
                 </button>
 
