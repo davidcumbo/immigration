@@ -30,6 +30,22 @@ Always respect the following design instructions to maintain a cohesive, profess
   - Always ensure a professional, highly readable contrast between black text and blue backgrounds (`#1d9bf0`). All lettering/icons on blue backgrounds must be black (`text-black`).
   - Use thick, bold weights (`font-bold`, `font-black`) for letters above the blue accent color to guarantee readability.
 
+# Panfilo.ai chats
+
+- **Every Panfilo.ai chat looks the same** (owner's rule, 2026-10-30: "todo chat de Panfilo será
+  assim"). Build it from `src/components/ai/PanfiloChat.tsx` — `PanfiloChatHeader`,
+  `PanfiloAnswerHeader`, `PanfiloMessageActions`, `PanfiloComposer` — never a chat UI of its own.
+  Today: the Painel de Viagem chat (`MyJourneyPage`) and the interview simulator (`JourneyPrepTab`).
+  - Header: round glass controls; back on the left (when there is somewhere to go back to);
+    **"Panfilo.ai" exactly in the centre**, with what the chat is about under it; on the right the
+    avatar (a spinner while it writes) and "…" holding every other action.
+  - Each answer: **Panfilo.ai's avatar and name above it** (or the agent it plays in an
+    interview), plain large text, then copy / read aloud / star under it.
+  - A blue status line while it writes.
+  - Composer: one rounded box, the text on top, dictation and send under it. **Send is the
+    platform's blue `#1d9bf0` with a black arrow. No "+" button and no AI-usage figure** in the
+    chat (the usage banner still warns near and at the limit).
+
 # Jobs
 
 - **HIMMIH Talent only** (owner's rule, 2026-10-22, "para evitar burlas"): every job a member or
