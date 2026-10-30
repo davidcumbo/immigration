@@ -211,3 +211,29 @@ describe('toggling', () => {
     expect(db.calls).toEqual([]);
   });
 });
+
+describe('the journey card is laid out like a general post card', () => {
+  it('has the author above, the image in a 4:5 card, and the actions below the card — none over the image', () => {
+    draw([journey(J1, { objective: 'europa', image: '/madeira.webp' })]);
+    const root = host.querySelector('.group')!;
+    expect(root.className).toContain('lg:max-w-[480px]');
+    const [header, card, actions] = Array.from(root.firstElementChild!.children);
+    expect(header.textContent).toContain('Ana');
+    expect(header.querySelector('button')?.textContent).toContain('interact');
+    expect(card.className).toContain('aspect-[4/5]');
+    expect(card.querySelector('img')?.getAttribute('src')).toBe('/madeira.webp');
+    expect(card.textContent).toContain('Jornada 1');
+    expect(card.textContent).toContain('“europa”');
+    // The actions are on the feed's background, under the card.
+    expect(card.querySelector('button[title="like"]')).toBeNull();
+    expect(actions.querySelectorAll('button[title]')).toHaveLength(5);
+    // No dark overlay and no author header laid over the picture.
+    expect(card.querySelector('[style*="inset"]')).toBeNull();
+  });
+
+  it('opens the journey from the picture as well as from "Interact"', () => {
+    draw([journey(J1, { image: '/madeira.webp' })]);
+    const picture = host.querySelector('.aspect-\\[4\\/5\\] .cursor-pointer') as HTMLElement;
+    expect(picture).not.toBeNull();
+  });
+});

@@ -17,6 +17,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { turismoJourneyDetailQueryOptions } from '../lib/turismoJourneyQuery';
 import { writeJourneyState, type JourneyCounts } from '../lib/journeyViewerState';
 import { VerifiedBadge } from './VerifiedBadge';
+import { ReactionIcon } from './ui/ReactionIcon';
 
 interface TurismoJourneyFeedCardProps {
   journey: {
@@ -164,10 +165,10 @@ export function TurismoJourneyFeedCard({ journey, session, className, priority =
   // below), matching how PostCard's own handleAuthorClick is wired.
   const handleAuthorClick = () => navigate(`/profile/${journey.author.id}`);
 
-  // Mobile-only height reduction below (owner's request, matching PostCard's
-  // own) — md:h-[600px] is untouched. Safe to shrink: the header/footer
-  // overlays are absolutely positioned over the media, the only flexible part
-  // of this fixed-height box, so it just shows less image, nothing clips.
+  // The same card as a general post (PostCard; the owner, 2026-10-30: "deve ser como card post
+  // geral do feed"): the author above, the image in a 4:5 card with the journey's title and goal
+  // over it, and the actions below the card, on the feed's own background. "Interact" keeps the
+  // header slot where a post has its menu.
   return (
     <motion.div
       data-motion-reveal="managed"
@@ -179,161 +180,141 @@ export function TurismoJourneyFeedCard({ journey, session, className, priority =
       transition={reduceMotion ? { duration: 0 } : motionSprings.card}
       onPointerEnter={prefetchJourney}
       onTouchStart={prefetchJourney}
-      className={cn('h-[480px] md:h-[600px] bg-surface border border-border rounded-sm overflow-hidden mb-4 flex flex-col group hover:border-muted-foreground transition-colors', className)}
+      className={cn('w-full min-w-0 lg:max-w-[480px] lg:mx-auto group', className)}
     >
-      <div className="flex-1 min-h-0 min-w-0 flex flex-col">
-        {/* Media Content — same fixed-height, overlaid-chrome treatment as
-            PostCard's non-slide, non-video cover. */}
-        <div className="relative flex-1 min-h-0 overflow-hidden">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-10"
-            style={{
-              backgroundColor: 'rgba(0, 0, 0, 0.06)',
-              boxShadow: [
-                'inset 0 92px 58px -46px rgba(0, 0, 0, 0.92)',
-                'inset 0 -108px 66px -50px rgba(0, 0, 0, 0.94)',
-              ].join(', '),
-            }}
-          />
-          <div className="absolute inset-x-0 top-0 z-10 p-3 flex items-center justify-between">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="relative shrink-0">
-                <div
-                  className="w-8 h-8 rounded-full overflow-hidden border border-white/50 cursor-pointer bg-surface-2 shadow-[0_2px_8px_rgba(0,0,0,0.75)]"
-                  onClick={handleAuthorClick}
-                >
-                  <Avatar src={journey.author.avatar} className="w-full h-full" iconClassName="text-muted-foreground" />
-                </div>
-              </div>
-              <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
-                <span
-                  className="font-bold text-sm text-white hover:underline cursor-pointer truncate drop-shadow-sm"
-                  onClick={handleAuthorClick}
-                >
-                  {journey.author.name}
-                </span>
-                {journey.author.isVerified && <VerifiedBadge size={15} label={t('verified') || 'Verificado'} />}
-                <span className="text-white/70 text-sm shrink-0">•</span>
-                <span className="text-sm text-white/70 shrink-0 drop-shadow-sm">
-                  {formatRelativeTime(journey.timestamp, language)}
-                </span>
+      <div className="min-w-0">
+        <div className="mx-auto mb-0.5 flex w-fit max-w-full items-center justify-center gap-2 px-2">
+          <div className="flex h-6 min-w-0 items-center gap-2 overflow-hidden">
+            <div className="relative h-6 w-6 shrink-0 self-center">
+              <div
+                className="h-6 w-6 overflow-hidden rounded-full border border-border bg-surface-2 cursor-pointer"
+                onClick={handleAuthorClick}
+              >
+                <Avatar src={journey.author.avatar} className="w-full h-full rounded-full" iconClassName="w-3 h-3 text-muted-foreground" />
               </div>
             </div>
-
-            {/* Same header slot PostCard keeps for its actions — a journey's own
-                CTA lives here now instead of the big floating button that used
-                to sit over the bottom-right of the image. The label never hides
-                on mobile: this is the only control in the slot, so there's no
-                crowding to save space from. */}
-            <div className="flex items-center gap-1 shrink-0">
-              <button
-                onClick={(e) => { e.stopPropagation(); handleCardClick(); }}
-                className="px-2.5 md:px-4 py-1.5 md:py-1 bg-cta text-cta-foreground font-bold rounded-full text-sm hover:bg-cta-hover transition-colors flex items-center justify-center gap-1 active:scale-95 transition-all shadow-[0_2px_8px_rgba(0,0,0,0.65)]"
+            <div className="flex h-6 min-w-0 items-center gap-1.5 leading-none">
+              <span
+                className="inline-flex h-6 items-center truncate text-[15px] font-semibold leading-none text-foreground cursor-pointer hover:underline"
+                onClick={handleAuthorClick}
               >
-                {t('interact')}
-                <ArrowRight size={14} className="shrink-0" />
-              </button>
+                {journey.author.name}
+              </span>
+              {journey.author.isVerified && <VerifiedBadge size={15} label={t('verified') || 'Verificado'} />}
+              <span className="text-muted-foreground text-xs shrink-0">•</span>
+              <span className="text-xs font-medium text-muted-foreground shrink-0">
+                {formatRelativeTime(journey.timestamp, language)}
+              </span>
             </div>
           </div>
 
-          {journey.image ? (
-            <img
-              src={journey.image}
-              alt={journey.title}
-              loading={priority ? 'eager' : 'lazy'}
-              fetchPriority={priority ? 'high' : 'auto'}
-              decoding="async"
-              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.01]"
-              referrerPolicy="no-referrer"
-            />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center bg-surface-2">
-              <Compass size={72} className="text-muted-foreground/30" />
-            </div>
-          )}
-
-          {/* Title + objective, centred over the image — the journey's own
-              equivalent of a post's caption. A post's title sits above the
-              media instead, but a journey has no separate caption slot to put
-              the objective in, so both stay together here as a single
-              centred panel rather than being split across two places. */}
-          <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-6">
-            <div className="ui-card ui-card--flush ui-card--padded pointer-events-auto max-w-[80%] bg-background/90 text-center backdrop-blur-sm sm:max-w-md">
-              <p className="ui-row-title line-clamp-1 font-semibold leading-tight">
-                {journey.title}
-              </p>
-              {journey.objective && (
-                <div className="mt-2 border-t border-border pt-2">
-                  <span className="mb-1 block text-xs font-semibold text-accent">{t('mainGoal')}</span>
-                  <p className="line-clamp-2 text-sm font-bold leading-snug text-foreground">“{journey.objective}”</p>
-                </div>
-              )}
-            </div>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); handleCardClick(); }}
+              className="inline-flex h-6 items-center justify-center gap-1 rounded-full bg-cta px-3 text-xs font-bold text-cta-foreground transition-colors hover:bg-cta-hover active:scale-95"
+            >
+              {t('interact')}
+              <ArrowRight size={12} className="shrink-0" />
+            </button>
           </div>
+        </div>
 
-          {/* One compact social bar over the media — identical markup to
-              PostCard's, minus the slide-dot indicator (a journey card is
-              never a carousel). */}
-          <div className="absolute inset-x-0 bottom-0 z-30 flex h-12 items-center gap-0.5 px-1 text-white sm:px-2">
-            <button
-              type="button"
-              onClick={handleStamp}
-              title={t('like') || 'Gostar'}
-              className={cn(
-                "inline-flex h-[38px] items-center gap-1.5 rounded-full px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2 drop-shadow-sm",
-                isStamped && "text-accent"
-              )}
-            >
-              <CheckCircle2 size={18} className={cn(isStamped && "fill-accent text-black")} />
-              <span className="text-sm font-bold tabular-nums">{stampsCount}</span>
-            </button>
+        <div className="ui-card ui-card--flush aspect-[4/5] flex flex-col relative isolate">
+          <div className="relative flex-1 min-h-0 overflow-hidden cursor-pointer" onClick={handleCardClick}>
+            {journey.image ? (
+              <img
+                src={journey.image}
+                alt={journey.title}
+                loading={priority ? 'eager' : 'lazy'}
+                fetchPriority={priority ? 'high' : 'auto'}
+                decoding="async"
+                className="h-full w-full object-cover"
+                referrerPolicy="no-referrer"
+              />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center bg-surface-2">
+                <Compass size={72} className="text-muted-foreground/30" />
+              </div>
+            )}
 
-            <button
-              type="button"
-              onClick={() => setShowComments(true)}
-              title={t('comments') || 'Comentários'}
-              className="inline-flex h-[38px] items-center gap-1.5 rounded-full px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2 drop-shadow-sm"
-            >
-              <MessageCircle size={18} />
-              <span className="text-sm font-bold tabular-nums">{commentsCount}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleRepost}
-              title={t('repost') || 'Repostar'}
-              className={cn(
-                "inline-flex h-[38px] items-center gap-1.5 rounded-full px-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:px-2 drop-shadow-sm",
-                isReposted && "text-accent"
-              )}
-            >
-              <Repeat2 size={18} />
-              <span className="text-sm font-bold tabular-nums">{repostsCount}</span>
-            </button>
-
-            <div className="ml-auto flex min-w-0 items-center gap-0.5">
-              <button
-                type="button"
-                onClick={() => setShowShareMenu(true)}
-                title={t('share') || 'Partilhar'}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-sm text-white/80 transition-colors hover:bg-white/10 hover:text-white drop-shadow-sm"
-              >
-                <Share2 size={18} />
-              </button>
-
-              <button
-                type="button"
-                onClick={handleToggleSave}
-                title={t('save') || 'Guardar'}
-                className={cn(
-                  "inline-flex h-9 w-9 items-center justify-center rounded-sm text-white/80 transition-colors hover:bg-white/10 hover:text-white drop-shadow-sm",
-                  isSaved && "text-accent"
+            {/* Title + objective, centred over the image — the journey's own equivalent of a post's
+                caption: it has no separate caption slot, so both stay together in one panel. */}
+            <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-6">
+              <div className="ui-card ui-card--flush ui-card--padded pointer-events-auto max-w-[80%] bg-background/90 text-center backdrop-blur-sm sm:max-w-md">
+                <p className="ui-row-title line-clamp-1 font-semibold leading-tight">
+                  {journey.title}
+                </p>
+                {journey.objective && (
+                  <div className="mt-2 border-t border-border pt-2">
+                    <span className="mb-1 block text-xs font-semibold text-accent">{t('mainGoal')}</span>
+                    <p className="line-clamp-2 text-sm font-bold leading-snug text-foreground">“{journey.objective}”</p>
+                  </div>
                 )}
-              >
-                <Bookmark size={18} className={cn(isSaved && "fill-accent")} />
-              </button>
+              </div>
             </div>
+          </div>
+        </div>
+
+        {/* Actions stay directly on the feed background, below the card — as on a post. */}
+        <div className="mt-0.5 flex min-h-6 flex-wrap items-center justify-center gap-0.5 px-1 text-foreground sm:px-2">
+          <button
+            type="button"
+            onClick={handleStamp}
+            title={t('like') || 'Gostar'}
+            className={cn(
+              "inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground sm:px-2",
+              isStamped && "text-accent"
+            )}
+          >
+            <ReactionIcon kind="like" active={isStamped}><CheckCircle2 size={18} className={cn(isStamped && "fill-accent text-black")} /></ReactionIcon>
+            <span className="text-[13px] font-semibold tabular-nums">{stampsCount}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowComments(true)}
+            title={t('comments') || 'Comentários'}
+            className="inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground sm:px-2"
+          >
+            <MessageCircle size={18} />
+            <span className="text-[13px] font-semibold tabular-nums">{commentsCount}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleRepost}
+            title={t('repost') || 'Repostar'}
+            className={cn(
+              "inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground sm:px-2",
+              isReposted && "text-accent"
+            )}
+          >
+            <ReactionIcon kind="repost" active={isReposted}><Repeat2 size={18} /></ReactionIcon>
+            <span className="text-[13px] font-semibold tabular-nums">{repostsCount}</span>
+          </button>
+
+          <div className="flex min-w-0 items-center gap-0.5">
+            <button
+              type="button"
+              onClick={() => setShowShareMenu(true)}
+              title={t('share') || 'Partilhar'}
+              className="inline-flex h-6 w-[38px] items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
+            >
+              <Share2 size={18} />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleToggleSave}
+              title={t('save') || 'Guardar'}
+              className={cn(
+                "inline-flex h-6 w-[38px] items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground",
+                isSaved && "text-accent"
+              )}
+            >
+              <ReactionIcon kind="save" active={isSaved}><Bookmark size={18} className={cn(isSaved && "fill-accent")} /></ReactionIcon>
+            </button>
           </div>
         </div>
       </div>
