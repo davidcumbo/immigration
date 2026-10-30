@@ -160,6 +160,9 @@ export function Feed() {
   // The + expands into two options anchored to the mode bar itself — a story
   // action above, a post action below.
   const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false);
+  // Panfilo.ai's input, open under the create menu: while it is, the buttons above it fold away.
+  const [isPanfiloInputOpen, setIsPanfiloInputOpen] = useState(false);
+  useEffect(() => { if (!isCreateMenuOpen) setIsPanfiloInputOpen(false); }, [isCreateMenuOpen]);
   const [showCreatePost, setShowCreatePost] = useState(false);
   const navigate = useNavigate();
 
@@ -530,7 +533,7 @@ export function Feed() {
               MODE_BAR_TOP_DESKTOP,
             )}>
               <AnimatePresence initial={false}>
-                {isCreateMenuOpen && (
+                {isCreateMenuOpen && !isPanfiloInputOpen && (
                   <motion.div
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: 'auto', opacity: 1 }}
@@ -629,7 +632,7 @@ export function Feed() {
                     transition={reduceMotion ? { duration: 0 } : motionSprings.panel}
                     className="overflow-hidden"
                   >
-                    <PanfiloStartBox onLaunch={() => setIsCreateMenuOpen(false)} />
+                    <PanfiloStartBox open={isPanfiloInputOpen} onOpenChange={setIsPanfiloInputOpen} onLaunch={() => setIsCreateMenuOpen(false)} />
                   </motion.div>
                 )}
               </AnimatePresence>

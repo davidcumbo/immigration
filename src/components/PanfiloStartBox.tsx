@@ -1,27 +1,32 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowUp, Route } from 'lucide-react';
+import { Route } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from '../lib/LanguageContext';
 import { motionSprings } from '../lib/motion';
 import { panfiloStartState, PANFILO_START_MAX_LENGTH } from '../lib/panfiloLaunch';
-import { PanfiloAvatar } from './PanfiloAvatar';
+import { usePanfiloConversationStarted } from '../hooks/usePanfiloConversationStarted';
+import { PanfiloComposer } from './ai/PanfiloChat';
 import { usePlatformReducedMotion } from './ui/PlatformMotion';
 
 /**
- * "Organizar o meu processo de viagem", under the Home's create menu. A tap opens Panfilo.ai's own
- * input in place; sending takes the member straight to the Painel de Viagem's chat, which starts
- * with what they wrote (lib/panfiloLaunch.ts).
+ * Panfilo.ai's entry in the Home's create menu, under the bar. The button says "Organizar o meu
+ * processo de viagem" — "Continuar a organizar o processo" once a conversation has begun — and a
+ * tap opens, right there, the same input the chat has, flush with the bar so it follows the bar's
+ * side curves. Sending takes the member straight to the Painel de Viagem's chat, which carries on
+ * with what they wrote (lib/panfiloLaunch.ts). The open state belongs to the menu, which closes
+ * the buttons above while the input is open.
  */
-export function PanfiloStartBox({ onLaunch }: { onLaunch?: () => void }) {
+export function PanfiloStartBox({ open, onOpenChange, onLaunch }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onLaunch?: () => void;
+}) {
   const { t } = useLanguage();
   const navigate = useNavigate();
   const reduceMotion = usePlatformReducedMotion();
-  const [open, setOpen] = useState(false);
+  const started = usePanfiloConversationStarted(true);
   const [text, setText] = useState('');
-  const field = useRef<HTMLTextAreaElement>(null);
-
-  useEffect(() => { if (open) field.current?.focus(); }, [open]);
 
   const send = () => {
     const message = text.trim();
@@ -30,17 +35,33 @@ export function PanfiloStartBox({ onLaunch }: { onLaunch?: () => void }) {
     navigate('/my-journey', { state: panfiloStartState(message) });
   };
 
+  const transition = reduceMotion ? { duration: 0 } : motionSprings.panel;
+  const label = started ? t('feedContinueJourney') : t('feedOrganizeJourney');
+
   return (
-    <div className="p-2 pt-0">
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        aria-expanded={open}
-        className="ui-pill ui-pill--keep-label w-full"
-      >
-        <Route size={14} className="text-accent shrink-0" aria-hidden="true" />
-        {t('feedOrganizeJourney')}
-      </button>
+    <div>
+      <div className="p-2 pt-0">
+        <button
+          type="button"
+          onClick={() => onOpenChange(!open)}
+          aria-expanded={open}
+          className="ui-pill ui-pill--keep-label w-full"
+        >
+          <Route size={14} className="text-accent shrink-0" aria-hidden="true" />
+          {/* The label changes once the check answers: a soft cross-fade, never a jump. */}
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={label}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={reduceMotion ? { duration: 0 } : { duration: 0.14 }}
+            >
+              {label}
+            </motion.span>
+          </AnimatePresence>
+        </button>
+      </div>
 
       <AnimatePresence initial={false}>
         {open && (
@@ -48,38 +69,21 @@ export function PanfiloStartBox({ onLaunch }: { onLaunch?: () => void }) {
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={reduceMotion ? { duration: 0 } : motionSprings.panel}
+            transition={transition}
             className="overflow-hidden"
           >
-            <div className="pf-start mt-2 flex items-end gap-2 rounded-[20px] border border-border bg-surface px-3 py-2">
-              <PanfiloAvatar className="mb-0.5 h-8 w-8" />
-              <textarea
-                ref={field}
-                rows={1}
-                value={text}
-                maxLength={PANFILO_START_MAX_LENGTH}
-                onChange={(event) => setText(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-                    event.preventDefault();
-                    send();
-                  }
-                }}
-                placeholder={t('feedOrganizeJourneyPlaceholder')}
-                aria-label={t('feedOrganizeJourneyPlaceholder')}
-                className="pf-start-field min-w-0 flex-1 resize-none bg-transparent py-1.5 text-[15px] font-medium leading-snug text-foreground outline-none placeholder:text-muted-foreground"
-              />
-              <button
-                type="button"
-                onClick={send}
-                disabled={!text.trim()}
-                aria-label={t('send')}
-                title={t('send')}
-                className="pf-start-send"
-              >
-                <ArrowUp size={20} strokeWidth={2.5} aria-hidden="true" />
-              </button>
-            </div>
+            <PanfiloComposer
+              flush
+              autoFocus
+              value={text}
+              onChange={(value) => setText(value.slice(0, PANFILO_START_MAX_LENGTH))}
+              onSend={send}
+              sending={false}
+              sendDisabled={!text.trim()}
+              placeholder={t('feedOrganizeJourneyPlaceholder')}
+              status={null}
+              safeAreaBottom={false}
+            />
           </motion.div>
         )}
       </AnimatePresence>

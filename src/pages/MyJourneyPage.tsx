@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 
 import { useScrollLock } from '../lib/scrollLock';
 import { safeExternalHref } from '../lib/safeUrl';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '../lib/queryKeys';
 import { readPanfiloStart } from '../lib/panfiloLaunch';
 import { PanfiloLink } from '../components/journey/PanfiloLink';
 import { useAuth } from '../lib/AuthContext';
@@ -452,6 +454,11 @@ export function MyJourneyPage() {
   const navigate = useNavigate();
   const [discoveryHistoryReady, setDiscoveryHistoryReady] = useState(false);
   const launchStageAsked = useRef(false);
+  // Leaving the panel: the Home's "Continuar a organizar o processo" is checked again next time.
+  const panfiloQueryClient = useQueryClient();
+  useEffect(() => () => {
+    void panfiloQueryClient.invalidateQueries({ queryKey: queryKeys.panfilo.all });
+  }, [panfiloQueryClient]);
   const [scrollToChat, setScrollToChat] = useState(false);
   const discoveryChatCardRef = useRef<HTMLDivElement>(null);
 

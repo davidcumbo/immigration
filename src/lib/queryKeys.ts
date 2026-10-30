@@ -105,6 +105,7 @@ export const QUERY_ROOTS = Object.freeze([
   'polls',
   'saved-items',
   'dating',
+  'panfilo',
 ] as const);
 
 export type QueryRoot = (typeof QUERY_ROOTS)[number];
@@ -476,6 +477,16 @@ export const queryKeys = {
     participating: (viewerId: ViewerId) => viewerScoped(['dating', 'participating'], viewerId),
   },
 
+  /**
+   * Panfilo.ai. What the Home needs to know of the viewer's own conversation (has it begun?) is
+   * theirs alone: the key is viewer-scoped, the root is on PRIVATE_QUERY_ROOTS below, never
+   * persisted, and the sign-out purge clears it with the rest of the cache.
+   */
+  panfilo: {
+    all: ['panfilo'] as const,
+    conversationStarted: (viewerId: ViewerId) => viewerScoped(['panfilo', 'conversation-started'], viewerId),
+  },
+
   admin: {
     all: ['admin'] as const,
     userStats: (viewerId: ViewerId) => viewerScoped(['admin', 'user-stats'], viewerId),
@@ -530,4 +541,6 @@ export const PRIVATE_QUERY_ROOTS = Object.freeze([
   'saved-items',
   // Whether a person is discoverable in Namoro & Amizade — see the dating key factory.
   'dating',
+  // Whether the viewer has begun a conversation with Panfilo.ai — see the panfilo key factory.
+  'panfilo',
 ] as const);

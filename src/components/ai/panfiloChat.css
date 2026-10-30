@@ -73,6 +73,12 @@ button.pf-round:hover { background: rgba(255, 255, 255, 0.1); }
   transition: border-color 150ms ease;
 }
 .pf-composer:focus-within { border-color: rgba(29, 155, 240, 0.6); }
+/* Flush: the bottom of a bar with its own shape — edge to edge, a hairline above, no frame. */
+.pf-composer-wrap--flush { padding: 0; background: transparent; }
+.pf-composer--flush, .pf-composer--flush:focus-within {
+  max-width: none; border-width: 1px 0 0; border-style: solid; border-color: var(--color-border);
+  border-radius: 0; background: transparent;
+}
 /* One box, not a box inside a box: the platform's field look (fill, frame, focus ring) stays off. */
 :is(#root, body) textarea.pf-composer-field,
 :is(#root, body) textarea.pf-composer-field:focus {

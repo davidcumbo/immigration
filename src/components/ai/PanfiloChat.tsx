@@ -297,7 +297,7 @@ export function PanfiloUsageLine({ usage }: { usage: AiUsageStatus | null | unde
   );
 }
 
-export function PanfiloComposer({ value, onChange, onSend, sending, sendDisabled, placeholder, status, usage, safeAreaBottom }: {
+export function PanfiloComposer({ value, onChange, onSend, sending, sendDisabled, placeholder, status, usage, safeAreaBottom, flush = false, autoFocus = false }: {
   value: string;
   onChange: (value: string) => void;
   onSend: () => void;
@@ -309,10 +309,18 @@ export function PanfiloComposer({ value, onChange, onSend, sending, sendDisabled
   /** Drawn as the usage line left of the microphone. */
   usage?: AiUsageStatus | null;
   safeAreaBottom: boolean;
+  /**
+   * The composer as the bottom of a bar that already has its own rounded shape (the Home's create
+   * menu): edge to edge, no frame of its own, so the bar's side curves are its curves.
+   */
+  flush?: boolean;
+  /** Focus the field when the composer appears. */
+  autoFocus?: boolean;
 }) {
   const { t, language } = useLanguage();
   const field = useRef<HTMLTextAreaElement>(null);
   const dictation = useDictation(language, (text) => onChange(value.trim() ? `${value.trimEnd()} ${text}` : text));
+  useEffect(() => { if (autoFocus) field.current?.focus(); }, [autoFocus]);
 
   // The field grows with what is written, up to six lines, then scrolls.
   useLayoutEffect(() => {
@@ -323,9 +331,9 @@ export function PanfiloComposer({ value, onChange, onSend, sending, sendDisabled
   }, [value]);
 
   return (
-    <div className="pf-composer-wrap" style={safeAreaBottom ? { paddingBottom: 'max(12px, env(safe-area-inset-bottom))' } : undefined}>
+    <div className={cn('pf-composer-wrap', flush && 'pf-composer-wrap--flush')} style={safeAreaBottom ? { paddingBottom: 'max(12px, env(safe-area-inset-bottom))' } : undefined}>
       {status && <p className="pf-status" aria-live="polite">{status}</p>}
-      <div className="pf-composer">
+      <div className={cn('pf-composer', flush && 'pf-composer--flush')}>
         <textarea
           ref={field}
           rows={1}

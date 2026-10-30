@@ -247,9 +247,12 @@ function toConversation(raw: any): AssistantConversation {
  */
 export async function getJourneyConversation(
   kind: JourneyAssistant,
+  /** `messages: 1` asks for no more than the oldest line — enough to know a conversation exists. */
+  options: { messages?: number } = {},
 ): Promise<{ available: false } | { available: true; conversation: AssistantConversation | null }> {
+  const limit = options.messages ? `&limit=${Math.min(Math.max(Math.floor(options.messages), 1), 999)}` : '';
   const { response, data } = await requestJson(
-    `/api/ai/conversation?kind=${encodeURIComponent(kind)}`,
+    `/api/ai/conversation?kind=${encodeURIComponent(kind)}${limit}`,
     { headers: await authHeaders(false) },
     READ_TIMEOUT_MS,
   );

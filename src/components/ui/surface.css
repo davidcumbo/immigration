@@ -1280,18 +1280,3 @@ body .ui-pill--liquid:not(.ui-pill--primary) {
 @media (min-width: 768px) { .feed-to-top { bottom: 24px; right: 24px; } }
 @keyframes feed-to-top-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .feed-to-top { animation: none; } }
-
-/* Panfilo.ai's input under the Home's create menu (PanfiloStartBox): one rounded box, the text
-   field without a box of its own, send in the platform's blue with a black arrow (AGENTS.md). */
-:is(#root, body) textarea.pf-start-field,
-:is(#root, body) textarea.pf-start-field:focus {
-  border: 0 !important; box-shadow: none !important; outline: none !important; border-radius: 0;
-}
-.pf-start:focus-within { border-color: rgba(29, 155, 240, 0.6); }
-.pf-start-send {
-  display: inline-flex; flex: none; width: 36px; height: 36px; align-items: center; justify-content: center;
-  border-radius: 999px; background: #1d9bf0; color: #000000; transition: background-color 150ms ease;
-}
-.pf-start-send:hover:not(:disabled) { background: #1a8cd8; }
-.pf-start-send:disabled { background: var(--color-surface-2); color: var(--color-muted-foreground); }
-.pf-start-send:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 2px; }
