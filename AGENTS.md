@@ -42,9 +42,10 @@ Always respect the following design instructions to maintain a cohesive, profess
   - Each answer: **Panfilo.ai's avatar and name above it** (or the agent it plays in an
     interview), plain large text, then copy / read aloud / star under it.
   - A blue status line while it writes.
-  - Composer: one rounded box, the text on top; under it the **usage line** (a thin bar of the AI
-    allowance used, no number on screen — `PanfiloUsageLine`) **just left of the microphone**, then
-    dictation and send. **Send is the platform's blue `#1d9bf0` with a black arrow. No "+" button.**
+  - Composer: one rounded box, the text on top; under it the **usage line of the current session**
+    (not the week) — a thin bar, no number on screen (`PanfiloUsageLine`) — running **from the box's
+    left edge to the microphone**, its colour moving **from the blue to red as it fills** (one colour
+    at a time, never a gradient along the bar); then dictation and send. **Send is the platform's blue `#1d9bf0` with a black arrow. No "+" button.**
     (The usage banner still warns near and at the limit.)
 
 # Jobs
