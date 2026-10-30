@@ -76,6 +76,10 @@ describe('queryKeys factory', () => {
       queryKeys.bookings.slots(USER_A, 'svc-1', '2026-10-19'),
       queryKeys.bookings.myServices(USER_A),
       queryKeys.bookings.availability(USER_A),
+      queryKeys.bookings.panfiloMode(USER_A),
+      queryKeys.bookings.panfiloInbox(USER_A, 'new'),
+      queryKeys.bookings.panfiloSlots(USER_A, 60, '2026-10-19'),
+      queryKeys.bookings.panfiloRequests(USER_A),
       queryKeys.bookings.eventReservations(USER_A),
     ];
     for (const key of keys) expect(key.slice(0, 1)).toEqual(queryKeys.bookings.all);
@@ -109,6 +113,10 @@ describe('queryKeys factory', () => {
       [queryKeys.bookings.slots(USER_A, 'svc-1', '2026-10-19'), queryKeys.bookings.slots(USER_B, 'svc-1', '2026-10-19')],
       [queryKeys.bookings.myServices(USER_A), queryKeys.bookings.myServices(USER_B)],
       [queryKeys.bookings.availability(USER_A), queryKeys.bookings.availability(USER_B)],
+      [queryKeys.bookings.panfiloMode(USER_A), queryKeys.bookings.panfiloMode(USER_B)],
+      [queryKeys.bookings.panfiloInbox(USER_A, 'new'), queryKeys.bookings.panfiloInbox(USER_B, 'new')],
+      [queryKeys.bookings.panfiloSlots(USER_A, 60, '2026-10-19'), queryKeys.bookings.panfiloSlots(USER_B, 60, '2026-10-19')],
+      [queryKeys.bookings.panfiloRequests(USER_A), queryKeys.bookings.panfiloRequests(USER_B)],
       [queryKeys.bookings.eventReservations(USER_A), queryKeys.bookings.eventReservations(USER_B)],
       [queryKeys.community.myInPerson(USER_A), queryKeys.community.myInPerson(USER_B)],
       [queryKeys.community.myGroups(USER_A), queryKeys.community.myGroups(USER_B)],
