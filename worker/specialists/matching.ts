@@ -32,10 +32,11 @@ export const HELP_KINDS: Readonly<Record<HelpKind, readonly string[]>> = {
 export const HELP_KIND_IDS: readonly HelpKind[] = Object.keys(HELP_KINDS) as HelpKind[];
 
 /** The directory's category keys (src/lib/specialistCategories.ts) that mean each kind of help. */
-const KIND_CATEGORIES: Readonly<Record<HelpKind, readonly string[]>> = {
+export const KIND_CATEGORIES: Readonly<Record<HelpKind, readonly string[]>> = {
   lawyer: ["lawyer", "legalAdvisory"],
-  visa: ["visaSpecialist", "relocation"],
-  consultant: ["consultant", "expatCoaching", "mentorshipCategory", "culturalIntegration"],
+  // Citizenship and golden-visa pages answer a visa case: a member asking for "visto" or "nacionalidade" means them too.
+  visa: ["visaSpecialist", "relocation", "citizenship", "goldenVisa"],
+  consultant: ["consultant", "expatCoaching", "mentorshipCategory", "culturalIntegration", "compliance"],
   translator: ["translation"],
   agency: ["travelAgency", "recruitment", "expatConcierge", "logistics"],
   language: ["education"],

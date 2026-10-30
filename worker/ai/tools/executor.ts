@@ -15,7 +15,7 @@ import { toJsonSchema, validateInput } from "./schema";
 
 export type ToolRunOutcome =
   | { status: "ok"; name: string; kind: ToolKind; result: unknown }
-  | { status: "confirmation_required"; name: string; args: Record<string, unknown>; token: string; expiresAt: number; summary: string; preview?: ToolPreview }
+  | { status: "confirmation_required"; name: string; args: Record<string, unknown>; token: string; expiresAt: number; summary: string; preview?: ToolPreview; target?: string }
   | { status: "refused"; name: string | null; code: "unknown_tool" | "invalid_args" | "entitlement" | "rate_limited" | "confirmation_invalid"; message: string }
   | { status: "error"; name: string; code: "unavailable" | "not_found" | "invalid"; message: string };
 
@@ -88,6 +88,8 @@ export async function runTool(call: ToolCallRequest, deps: ExecutorDeps): Promis
         expiresAt: confirmation.expiresAt,
         summary: prepared?.summary ?? tool.name,
         ...(prepared?.preview ? { preview: prepared.preview } : {}),
+        // What the change acts on, so the page keeps one card per target across answers too (worker/ai/toolTurn.ts computes the same for the model's proposals).
+        ...(tool.target ? { target: tool.target(proposed) } : {}),
       };
     }
   }

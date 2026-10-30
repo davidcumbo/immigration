@@ -25,6 +25,59 @@ export function containsWebAddress(text: string): boolean {
   return /(https?:\/\/|www\.)/i.test(text);
 }
 
+/** An e-mail address: letters and digits of any script, as the database's [[:alnum:]] reads them. */
+const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.\p{L}{2,}/u;
+/** A run of digits with the spaces, dots, dashes and brackets a phone number is written with. */
+const DIGIT_RUN = /\+?[0-9][0-9 ().-]{7,}[0-9]/g;
+/** Fewer digits in one run is a date, an amount or a postcode; a phone number has at least this many. */
+const PHONE_DIGITS_MIN = 9;
+/**
+ * An IBAN as the database reads one (panfilo_text_ok): with the spaces taken out and the text in
+ * capitals, a country, check digits and eleven to thirty more characters — and at least this many
+ * digits among them, so that "EM2024FUIPARALISBOA" (a sentence with its spaces removed) or
+ * "COVID19 vaccination certificate" is not one.
+ */
+const IBAN_TOKEN = /[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}/g;
+const IBAN_DIGITS_MIN = 10;
+/** An IBAN as people write one — groups of four, spaced or not — for taking one OUT of a text. */
+const IBAN_WRITTEN = /(?:^|[^\p{L}\p{N}])[A-Z]{2}[0-9]{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?(?![\p{L}\p{N}])/iu;
+
+/**
+ * A way to reach or pay someone written into free text — an e-mail, a phone number (nine digits
+ * or more in one run, however spaced), an IBAN. The rule the database applies (panfilo_text_ok)
+ * to what Panfilo.ai sends a specialist and to what a specialist answers, mirrored here rule for
+ * rule so a screen refuses exactly what the server refuses, and nothing else. A web address is
+ * containsWebAddress's: the two are checked together wherever text may not send people elsewhere.
+ */
+export function containsContactDetails(text: string): boolean {
+  if (EMAIL.test(text)) return true;
+  for (const run of text.match(DIGIT_RUN) ?? []) {
+    if (run.replace(/[^0-9]/g, '').length >= PHONE_DIGITS_MIN) return true;
+  }
+  for (const token of text.replace(/ /g, '').toUpperCase().match(IBAN_TOKEN) ?? []) {
+    if (token.replace(/[^0-9]/g, '').length >= IBAN_DIGITS_MIN) return true;
+  }
+  return false;
+}
+
+const WEB_ADDRESS_RUN = /(?:https?:\/\/|www\.)\S+/gi;
+
+/**
+ * The same text with every way to reach or pay someone taken out — web addresses, e-mails, phone
+ * numbers, IBANs — for a third party's words a model will read as data (a specialist's display name
+ * in a tool result): what is left can name them, never send anyone elsewhere.
+ */
+export function stripContactDetails(text: string): string {
+  return text
+    .replace(WEB_ADDRESS_RUN, ' ')
+    .replace(new RegExp(EMAIL.source, 'gu'), ' ')
+    // The IBAN before the digit runs: its digits would otherwise read as a phone number and leave its country letters behind.
+    .replace(new RegExp(IBAN_WRITTEN.source, 'giu'), (match) => (/^[\p{L}\p{N}]/u.test(match) ? ' ' : `${match[0]} `))
+    .replace(DIGIT_RUN, (run) => (run.replace(/[^0-9]/g, '').length >= PHONE_DIGITS_MIN ? ' ' : run))
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 /**
  * A search term safe to put inside a PostgREST filter (`.or('name.ilike.%term%,…')`). That filter is a
  * small language where commas, parentheses, double quotes and backslashes are structure: a term that

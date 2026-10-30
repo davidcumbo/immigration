@@ -171,6 +171,11 @@ describe('discovery prompt', () => {
     expect(getAiLanguageName('de')).toBe('English');
     expect(getDiscoveryOpening('es')).toContain('Soy Panfilo.ai');
     expect(getDiscoveryOpening('de')).toContain('Eu sou o Panfilo.ai');
+    // Modo PANFILO.ai: the opening says Panfilo asks specialists for quotes — only with the member's confirmation.
+    expect(getDiscoveryOpening('pt')).toContain('peço-lhe propostas por ti, sempre com a tua confirmação');
+    expect(getDiscoveryOpening('en')).toContain('I ask specialists for quotes on your behalf, always with your confirmation');
+    expect(getDiscoveryOpening('fr')).toContain('je lui demande des propositions pour vous, toujours avec votre confirmation');
+    expect(getDiscoveryOpening('es')).toContain('le pido propuestas por ti, siempre con tu confirmación');
     expect(isPanfiloLanguage('es')).toBe(true);
     expect(isPanfiloLanguage('toString')).toBe(false);
   });

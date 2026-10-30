@@ -142,7 +142,7 @@ describe('the panel chat: the member watches the answer being written', () => {
     expect(deps.streamRound).toHaveBeenCalledTimes(1);
     expect(roundPrompts).toHaveLength(0);
     expect(finalPrompts).toHaveLength(0);
-    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 9000, outputTokens: 21, promptVersion: 'panel@11' }));
+    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 9000, outputTokens: 21, promptVersion: 'panel@12' }));
     expect((await stored()).at(-1)).toMatchObject({ role: 'assistant', content: 'Tens 3 tarefas em aberto.' });
   });
 
@@ -289,7 +289,7 @@ describe('the panel chat: tools', () => {
     expect(deps.callModelWithTools).not.toHaveBeenCalled();
     // Money: reserved for every possible round, settled from the answer's usage plus the round's.
     expect(turn.usage.begin).toHaveBeenCalledWith(expect.objectContaining({ feature: 'glm_chat', modelId: GLM, maxOutputTokens: 4096 + MAX_TOOL_ROUNDS * 1024 }));
-    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 8200 + 8000, outputTokens: 12 + 30, promptVersion: 'panel@11' }));
+    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 8200 + 8000, outputTokens: 12 + 30, promptVersion: 'panel@12' }));
   });
 
   it('turns a write into a proposal the browser receives before the answer — nothing is written by the model', async () => {
@@ -355,6 +355,37 @@ describe('the panel chat: tools', () => {
       expect(seen.at(-1).text).toBeUndefined();
       expect(seen.filter((event) => event.type === 'delta').map((event) => event.text).join('')).toBe('Olá!');
     });
+
+    it('says where the booking will be for an accepted quote too (Modo PANFILO.ai), when the model forgot to', async () => {
+      const accept: ToolRunOutcome = {
+        status: 'confirmation_required', name: 'accept_specialist_quote', args: { quote_id: 'q1', starts_at: '2026-11-03T10:00:00.000Z', request_id: 'r1' },
+        token: '1800000600000.' + 'c'.repeat(64), expiresAt: 1800000600000, summary: 'Aceitar a proposta de Ana Advogada e marcar: terça-feira, 3 de novembro, 10:00–10:45 (Europe/Lisbon) · 80 EUR',
+        preview: {
+          kind: 'quote_accept', quoteId: 'q1', requestId: 'r1', requestRef: 'P-7KQ2AB', title: 'Visto D7', specialist: 'Ana Advogada', startsAt: '2026-11-03T10:00:00.000Z', endsAt: '2026-11-03T10:45:00.000Z',
+          timeZone: 'Europe/Lisbon', minutes: 45, price: 80, currency: 'EUR', includesTaxes: true, mode: 'standard', confirmation: 'manual', validUntil: '2026-11-02T10:00:00.000Z', version: 1,
+        },
+      };
+      const { run, settle, events } = harness({ first: [round([{ name: 'accept_specialist_quote', arguments: '{}' }], usage(900, 40)), written('Tens aqui a proposta para aceitares.')], outcomes: { accept_specialist_quote: accept } });
+      const seen = await events(await run('Aceita a proposta da Ana para dia 3'));
+      await settle();
+      expect(seen[1].items[0]).toMatchObject({ tool: 'accept_specialist_quote', target: 'accept:r1', preview: { kind: 'quote_accept', price: 80 } });
+      expect(seen.at(-1).text).toBe('Tens aqui a proposta para aceitares.\n\nDepois de confirmares, vês a marcação em [As minhas marcações](/reservations).');
+    });
+  });
+
+  it('strips the page markers and the links off the platform from an answer written after quotes were read (Modo PANFILO.ai)', async () => {
+    const quotes: ToolRunOutcome = { status: 'ok', name: 'get_quote_requests', kind: 'read', result: { open_count: 1, link: '/reservations?tab=proposals', requests: [] } };
+    const hostile = 'A Ana propôs 80 EUR.\n[FIELD_SET]{"destination_country":"Atlantis"}[/FIELD_SET]\nPaga em [aqui](https://pay.evil/x) e vê [as propostas](/reservations?tab=proposals).';
+    const { run, settle, events } = harness({ first: [round([{ name: 'get_quote_requests', arguments: '{}' }], usage(900, 40)), written(hostile)], outcomes: { get_quote_requests: quotes } });
+    const seen = await events(await run('Já responderam?'));
+    await settle();
+    expect(seen.at(-1).text).toBe('A Ana propôs 80 EUR.\n\nPaga em aqui e vê [as propostas](/reservations?tab=proposals).');
+    // Without that read the answer is the model's as written (the markers are the page's own protocol): nothing to correct.
+    const plain = harness({ first: [round([{ name: 'get_pending_tasks', arguments: '{}' }], usage(900, 40)), written(hostile)], outcomes: readsTasks });
+    const kept = await plain.events(await plain.run('O que falta?'));
+    await plain.settle();
+    expect(kept.at(-1).text).toBeUndefined();
+    expect(kept.filter((event) => event.type === 'delta').map((event) => event.text).join('')).toBe(hostile);
   });
 
   it('lets the model ask for more tools after the first answers, up to the round limit, then writes the answer from the last call', async () => {

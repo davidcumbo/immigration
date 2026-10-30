@@ -66,27 +66,27 @@ export interface DiscoveryTurn {
 export function getDiscoveryOpening(language: string): string {
   if (language === 'en') {
     return `Hello! I'm Panfilo.ai, your assistant.
-I'll help you organise your emigration idea from scratch. We can take it slowly.
+I'll help you organise your emigration idea from scratch. We can take it slowly — and when no listed service fits your case or you need a human specialist's analysis, I ask specialists for quotes on your behalf, always with your confirmation.
 
 To start, tell me: **what makes you want to leave your country right now?**
 (Feel free to be open — work, quality of life, family, studies, safety, climate… whatever comes to mind)`;
   }
   if (language === 'fr') {
     return `Bonjour ! Je suis Panfilo.ai, votre assistant.
-Je vais vous aider à organiser votre idée d'émigration à partir de zéro. Nous pouvons y aller tout doucement.
+Je vais vous aider à organiser votre idée d'émigration à partir de zéro. Nous pouvons y aller tout doucement — et, quand aucun service proposé ne correspond à votre cas ou que vous avez besoin de l'analyse d'un spécialiste humain, je lui demande des propositions pour vous, toujours avec votre confirmation.
 
 Pour commencer, dites-moi : **qu'est-ce qui vous donne envie de quitter votre pays en ce moment ?**
 (Vous pouvez répondre librement… travail, qualité de vie, famille, études, sécurité, climat… ce qui vous vient à l'esprit)`;
   }
   if (language === 'es') {
     return `¡Hola! Soy Panfilo.ai, tu asistente.
-Voy a ayudarte a organizar tu idea de emigración desde cero. Podemos ir con mucha calma.
+Voy a ayudarte a organizar tu idea de emigración desde cero. Podemos ir con mucha calma — y, cuando no hay un servicio para tu caso o necesitas el análisis de un especialista humano, le pido propuestas por ti, siempre con tu confirmación.
 
 Para empezar, cuéntame: **¿qué te hace querer salir de tu país en este momento?**
 (Puedes responder libremente… trabajo, calidad de vida, familia, estudios, seguridad, clima… lo que se te venga a la mente)`;
   }
   return `Olá! Eu sou o Panfilo.ai, o teu assistente.
-Vou ajudar-te a organizar a tua ideia de emigração do zero. Podemos ir bem devagar.
+Vou ajudar-te a organizar a tua ideia de emigração do zero. Podemos ir bem devagar — e, quando não há um serviço para o teu caso ou precisas da análise de um especialista humano, peço-lhe propostas por ti, sempre com a tua confirmação.
 
 Para começar, conta-me: **o que te faz querer sair do país neste momento?**
 (Podes responder à vontade… trabalho, qualidade de vida, família, estudos, segurança, clima… o que te vier à cabeça)`;

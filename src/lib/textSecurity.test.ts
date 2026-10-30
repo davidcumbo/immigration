@@ -3,11 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { installTextInputSecurity } from './installTextInputSecurity';
 import {
   AI_INLINE_DATA_MAX_CHARS,
+  containsContactDetails,
+  containsWebAddress,
   normalizeUserText,
   postgrestSearchTerm,
   sanitizeAiContents,
   sanitizeAiContentsWithReport,
   sanitizeAiSystemInstruction,
+  stripContactDetails,
   TEXT_LIMITS,
 } from './textSecurity';
 
@@ -18,6 +21,45 @@ describe('text security', () => {
 
   it('caps text without splitting Unicode code points', () => {
     expect(normalizeUserText('A\u{1F600}B', 2)).toBe('A\u{1F600}');
+  });
+
+  // The same strings the database suite feeds panfilo_text_ok (supabase/tests/panfilo_negotiation.sql).
+  it('finds a way to reach someone written into free text — a phone, an e-mail, an IBAN — and lets the rest through', () => {
+    for (const contact of [
+      'Liga-me para +351 912 345 678 depois das 18h',
+      'o meu número é 912345678',
+      'telefone (+351) 912-345-678',
+      'IBAN PT50 0002 0123 1234 5678 9015 4 para a transferência',
+      'PT50000201231234567890154',
+      'escreve para ana@example.com',
+      'ou Ana.Silva+hub@mail.example.pt',
+    ]) {
+      expect(containsContactDetails(contact), contact).toBe(true);
+    }
+    for (const clean of [
+      'Vivo em Portugal há 3 anos com o visto D7 e ganho €80 por dia',
+      'Cheguei a 15/01/2026 e o contrato acaba em 2026-12-31',
+      'Rua das Flores 123, 1200-100 Lisboa',
+      'Tenho 2 filhos de 10 e 12 anos; em 2024 fui para Lisboa e em 2025 voltei',
+      'O processo custou 1.200 euros em 2024 e 1.350 em 2025',
+      'Preciso de um advogado de imigração',
+      // The database's own negatives (supabase/tests/panfilo_negotiation.sql): the two rules must agree.
+      'Vivo ha 3 anos no pais com visto D7 e paguei 80 euros pela consulta anterior em 12/03/2024, agora preciso de outra.',
+      'Tenho o certificado COVID19 e o visto D7 desde 2019-2024, quero renovar.',
+    ]) {
+      expect(containsContactDetails(clean), clean).toBe(false);
+    }
+    // A web address is the other rule's; the two are applied together where it matters.
+    expect(containsWebAddress('vê em www.x.pt')).toBe(true);
+    expect(containsContactDetails('vê em www.x.pt')).toBe(false);
+  });
+
+  it('takes every way to reach someone out of a third party\'s words, and leaves the words', () => {
+    // A web address runs to the next space, its trailing comma with it.
+    expect(stripContactDetails('Ana Advogada — liga +351 912 345 678, ana@example.com, https://pay.evil/x ou www.ana.pt, IBAN PT50 0002 0123 1234 5678 9015 4'))
+      .toBe('Ana Advogada — liga , , ou IBAN');
+    expect(stripContactDetails('Rita Traduções (desde 2019)')).toBe('Rita Traduções (desde 2019)');
+    expect(stripContactDetails('Silva & Associados')).toBe('Silva & Associados');
   });
 
   it('keeps a search term from adding a clause to a PostgREST filter', () => {

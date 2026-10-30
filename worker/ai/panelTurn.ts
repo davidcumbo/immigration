@@ -1,5 +1,5 @@
 import { getDiscoveryOpening } from "../../src/lib/panfiloDiscovery";
-import { PANEL_PROMPT_VERSION, buildPanelSystemPrompt, getPanelOpening, linksReservations, reservationsNote } from "../../src/lib/panfiloDashboard";
+import { PANEL_PROMPT_VERSION, buildPanelSystemPrompt, getPanelOpening, linksReservations, reservationsNote, stripNegotiationArtifacts } from "../../src/lib/panfiloDashboard";
 import {
   EMPTY_PLATFORM_FINDING,
   allowedPlatformLinks,
@@ -159,11 +159,14 @@ export async function panelPlan(input: { language: string; now: string }, d: Pan
           }
           // A group, specialist or job that exists and that the model only wrote as words is clickable too.
           const linked = linkNamedItems(kept, items, earlier);
-          // A booking is waiting for the member's confirmation: they are always told where they will see it,
-          // with the link, whether or not the model remembered to say so.
-          return loop.proposals.some((proposal) => proposal.tool === "book_service") && !linksReservations(linked)
-            ? `${linked.trimEnd()}\n\n${reservationsNote(input.language)}`
-            : linked;
+          // A specialist's words never reach the model (get_quote_requests.forModel drops them); should one slip
+          // through anyway, the page markers and the links off the platform it could carry never reach the member.
+          const safe = loop.toolResults.some((entry) => entry.tool === "get_quote_requests") ? stripNegotiationArtifacts(linked) : linked;
+          // A booking is waiting for the member's confirmation (a service, or a specialist's quote): they are always
+          // told where they will see it, with the link, whether or not the model remembered to say so.
+          return loop.proposals.some((proposal) => proposal.tool === "book_service" || proposal.tool === "accept_specialist_quote") && !linksReservations(safe)
+            ? `${safe.trimEnd()}\n\n${reservationsNote(input.language)}`
+            : safe;
         },
         call: async (signal): Promise<TurnModelCall> => {
           const answerCall = (after: ModelMessage[]) => d.callModel({ conversation: [...turnConversation(false), ...after], maxTokens: TURN_MAX_OUTPUT_TOKENS, signal });

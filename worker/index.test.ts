@@ -917,10 +917,12 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
     } as any;
   }
 
-  function stubAuth(opts: { canManage?: boolean; legacyEraseOk?: boolean } = {}) {
+  function stubAuth(opts: { canManage?: boolean; legacyEraseOk?: boolean; panfiloExportOk?: boolean; panfiloEraseOk?: boolean } = {}) {
     const rpcCalls: string[] = [];
     const authCalls: string[] = [];
     const legacyCalls: Array<{ method: string; url: string }> = [];
+    /** The Modo PANFILO.ai data-rights RPCs (export, erase), with the token they carried. */
+    const panfiloCalls: Array<{ fn: string; method: string; authorization: string | null }> = [];
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.includes('/auth/v1/user')) { authCalls.push(url); return Response.json({ id: USER }); }
@@ -929,9 +931,17 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
         legacyCalls.push({ method: init?.method ?? 'GET', url });
         return new Response(null, { status: opts.legacyEraseOk === false ? 500 : 204 });
       }
+      if (url.includes('/rest/v1/rpc/panfilo_requests_export_mine')) {
+        panfiloCalls.push({ fn: 'panfilo_requests_export_mine', method: init?.method ?? 'GET', authorization: new Headers(init?.headers).get('Authorization') });
+        return opts.panfiloExportOk === false ? new Response('boom', { status: 500 }) : Response.json({ requests: [{ ref: 'P-7KQ2AB' }], events: [] });
+      }
+      if (url.includes('/rest/v1/rpc/panfilo_requests_erase_mine')) {
+        panfiloCalls.push({ fn: 'panfilo_requests_erase_mine', method: init?.method ?? 'GET', authorization: new Headers(init?.headers).get('Authorization') });
+        return opts.panfiloEraseOk === false ? new Response('boom', { status: 500 }) : Response.json({ withdrawn: 1, deleted: 2, redacted: 0 });
+      }
       throw new Error(`Unexpected fetch: ${url}`);
     }));
-    return { rpcCalls, authCalls, legacyCalls };
+    return { rpcCalls, authCalls, legacyCalls, panfiloCalls };
   }
 
   const get = (path: string) => new Request(`https://example.test${path}`, { headers: { Authorization: `Bearer ${TEST_JWT}` } });
@@ -991,15 +1001,16 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
     expect(response.status).toBe(404);
   });
 
-  it('erases data only with the explicit confirmation, the pre-v2 Postgres copies included', async () => {
+  it('erases data only with the explicit confirmation, the pre-v2 Postgres copies and the Modo PANFILO.ai requests included', async () => {
     const { namespace, calls } = fakeAssistantNamespace(() => Response.json({ erased: true }));
-    const { legacyCalls } = stubAuth();
+    const { legacyCalls, panfiloCalls } = stubAuth();
     const env = aiEnv({ AI_ASSISTANT: namespace, AI_ASSISTANT_V2: 'on' });
 
     expect((await worker.fetch(post('/api/ai/data/delete', {}), env, ctx)).status).toBe(400);
     expect((await worker.fetch(post('/api/ai/data/delete', { confirm: true }), env, ctx)).status).toBe(400);
     expect(calls).toHaveLength(0);
     expect(legacyCalls).toHaveLength(0);
+    expect(panfiloCalls).toHaveLength(0);
 
     const response = await worker.fetch(post('/api/ai/data/delete', { confirm: 'delete-all-ai-data' }), env, ctx);
     expect(response.status).toBe(200);
@@ -1010,6 +1021,8 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       ['PATCH', '/rest/v1/journey_ai_outputs'],
     ]);
     expect(legacyCalls.every((c) => c.url.includes(`user_id=eq.${USER}`))).toBe(true);
+    // The requests for quotes go through their own function, as the member: withdrawn, deleted or redacted on the server.
+    expect(panfiloCalls).toEqual([{ fn: 'panfilo_requests_erase_mine', method: 'POST', authorization: `Bearer ${TEST_JWT}` }]);
   });
 
   it('says so when the pre-v2 copies could not be erased, so the request can be repeated', async () => {
@@ -1017,6 +1030,15 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
     stubAuth({ legacyEraseOk: false });
     const response = await worker.fetch(post('/api/ai/data/delete', { confirm: 'delete-all-ai-data' }), aiEnv({ AI_ASSISTANT: namespace, AI_ASSISTANT_V2: 'on' }), ctx);
     expect(response.status).toBe(503);
+  });
+
+  it('says so when the Modo PANFILO.ai requests could not be erased, so the (idempotent) request can be repeated', async () => {
+    const { namespace } = fakeAssistantNamespace(() => Response.json({ erased: true }));
+    stubAuth({ panfiloEraseOk: false });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const response = await worker.fetch(post('/api/ai/data/delete', { confirm: 'delete-all-ai-data' }), aiEnv({ AI_ASSISTANT: namespace, AI_ASSISTANT_V2: 'on' }), ctx);
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: 'Não foi possível apagar todos os pedidos a especialistas. Tenta novamente.' });
   });
 
   describe('GET /api/relocation/dashboard — the plan and the whole action plan', () => {
@@ -1175,6 +1197,69 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       const response = await worker.fetch(post('/api/ai/tools/run', { tool: 'book_service', args: { specialist_id: SPECIALIST, service_id: SERVICE, starts_at: start }, language: 'pt' }), env, ctx);
       expect(response.status).toBe(400);
       expect(await response.json()).toMatchObject({ status: 'error', code: 'invalid', message: 'Esse horário já não está disponível. Pede os horários livres outra vez.' });
+    });
+  });
+
+  describe('asking specialists for quotes through POST /api/ai/tools/run (Modo PANFILO.ai), as the member', () => {
+    const SPECIALIST = '6f5e4d3c-2b1a-4f9e-8d7c-6b5a4f3e2d1c';
+    const OWNER = '00000001-0000-4000-8000-00000000000a';
+    const REQUEST = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
+    const BRIEF = 'Tenho rendimentos de duas fontes e preciso de saber se chegam para o visto D7 antes de entregar o pedido.';
+    const requestWire = {
+      id: REQUEST, ref: 'P-7KQ2AB', status: 'open', title: 'Visto D7 com rendimentos mistos', brief: BRIEF, case_type: 'legal_review', help_kind: 'lawyer', country_code: 'PT', language: 'pt',
+      mode_wanted: 'any', time_window: 'flexible', strategy: 'single', sensitive: false, created_at: '2026-10-30T08:00:00+00:00', expires_at: '2026-11-13T08:00:00+00:00', closed_at: null,
+      recipients: [{
+        id: 'b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e', business_id: SPECIALIST, business_name: 'Ana Advogada', owner_id: OWNER, verified: true, rank: 1, reasons: ['exact_kind'], status: 'sent',
+        seen_at: null, answer_due_at: '2026-11-01T08:00:00+00:00', adj_target_price: null, adj_target_minutes: null, adj_other_times: null, adj_requested_at: null, adj_answer: null, quotes: [],
+      }],
+    };
+
+    it('proposes the card with the exact text and the eligible specialist, creates the request only on the confirmation, through the member\'s own function', async () => {
+      const seen: Array<{ fn: string; authorization: string | null; body: any }> = [];
+      vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.includes('/auth/v1/user')) return Response.json({ id: USER });
+        // The member's own profile (their name must not be in the text) and the cached catalogue, read as the member.
+        if (url.includes('/rest/v1/profiles?')) return Response.json([{ full_name: 'Maria Silva' }]);
+        if (url.includes('/rest/v1/business_profiles?')) return Response.json([{ id: SPECIALIST, business_name: 'Ana Advogada', categories: ['lawyer'], address: 'Lisboa, Portugal', is_verified: true }]);
+        if (url.includes('/rest/v1/services?')) return Response.json([]);
+        const fn = url.match(/\/rest\/v1\/rpc\/([a-z0-9_]+)/)?.[1];
+        if (!fn) return new Response(null, { status: 404 });
+        seen.push({ fn, authorization: new Headers(init?.headers).get('Authorization'), body: init?.body ? JSON.parse(String(init.body)) : null });
+        if (fn === 'panfilo_case_candidates') {
+          return Response.json({ open: true, candidates: [{ id: SPECIALIST, owner_id: OWNER, name: 'Ana Advogada', avatar_url: null, verified: true, country: 'PT', languages: ['Português'], rating_avg: null, rating_count: 0, created_at: '2025-06-01T00:00:00Z' }] });
+        }
+        if (fn === 'panfilo_request_create') return Response.json({ requests: [requestWire], open_count: 1 });
+        throw new Error(`Unexpected fetch: ${url}`);
+      }));
+      const { namespace } = fakeAssistantNamespace();
+      const env = aiEnv({ AI_ASSISTANT: namespace, AI_ASSISTANT_V2: 'on' });
+      const run = async (body: Record<string, unknown>) => {
+        const response = await worker.fetch(post('/api/ai/tools/run', { language: 'pt', timeZone: 'Europe/Lisbon', ...body }), env, ctx);
+        return { status: response.status, body: await response.json() as any };
+      };
+
+      const args = { specialist_ids: [SPECIALIST], title: 'Visto D7 com rendimentos mistos', brief: BRIEF, case_type: 'legal_review', kind: 'lawyer', country: 'Portugal' };
+      const proposal = await run({ tool: 'request_specialist_quotes', args });
+      expect(proposal.status).toBe(200);
+      expect(proposal.body).toMatchObject({ status: 'confirmation_required', name: 'request_specialist_quotes', target: 'quote_request', summary: 'Pedir proposta a Ana Advogada' });
+      expect(proposal.body.preview).toMatchObject({ kind: 'quote_request', recipients: [{ id: SPECIALIST, name: 'Ana Advogada', verified: true, reasons: ['exact_kind', 'country', 'verified', 'language'] }], alternatives: [], brief: BRIEF, country: 'PT', language: 'pt', answerHours: 48 });
+      // Only the gate was read — as the member — and nothing was created.
+      expect(seen).toEqual([{ fn: 'panfilo_case_candidates', authorization: `Bearer ${TEST_JWT}`, body: { p_business_ids: [SPECIALIST], p_case_type: 'legal_review' } }]);
+
+      const done = await run({ tool: 'request_specialist_quotes', args: proposal.body.args, confirmToken: proposal.body.token });
+      expect(done.status).toBe(200);
+      expect(done.body).toMatchObject({ status: 'ok', kind: 'write', result: { request: { id: REQUEST, ref: 'P-7KQ2AB', status: 'open' }, link: '/reservations?tab=proposals' } });
+      const created = seen.filter((call) => call.fn === 'panfilo_request_create');
+      expect(created).toHaveLength(1);
+      expect(created[0].authorization).toBe(`Bearer ${TEST_JWT}`);
+      expect(created[0].body.p_payload).toMatchObject({ specialist_ids: [SPECIALIST], title: args.title, brief: BRIEF, case_type: 'legal_review', help_kind: 'lawyer', country_code: 'PT', language: 'pt', mode_wanted: 'any', time_window: 'flexible', sensitive: false, card_version: 'quote_request@1' });
+      expect(created[0].body.p_payload.client_key).toMatch(/^[0-9a-f]{64}$/);
+
+      // Another text with the same token: refused, nothing created.
+      const forged = await run({ tool: 'request_specialist_quotes', args: { ...proposal.body.args, brief: `${BRIEF} E mais isto.` }, confirmToken: proposal.body.token });
+      expect(forged.body).toMatchObject({ status: 'refused', code: 'confirmation_invalid' });
+      expect(seen.filter((call) => call.fn === 'panfilo_request_create')).toHaveLength(1);
     });
   });
 
@@ -1339,7 +1424,7 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       expect(rpc[1].body).toMatchObject({ p_feature: 'glm_chat', p_model_id: JOURNEY_MODEL, p_max_output_tokens: 4096 + 4 * 1024 });
       expect(rpc[2].body).toEqual({ p_instruction_ids: [BRAIN_ID], p_feature: 'discovery_chat' });
       expect(rpc[3].body).toMatchObject({
-        p_reservation_id: RESERVATION, p_input_tokens: 800, p_output_tokens: 100, p_model_id: JOURNEY_MODEL, p_tokens_estimated: false, p_prompt_version: 'panel@11',
+        p_reservation_id: RESERVATION, p_input_tokens: 800, p_output_tokens: 100, p_model_id: JOURNEY_MODEL, p_tokens_estimated: false, p_prompt_version: 'panel@12',
       });
 
       // Stored in the user's object: the opening, the question, the answer.
@@ -1367,7 +1452,7 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       expect(system).toContain('ESTADO DO PAINEL DE VIAGEM');
       // The stage steers the chat; it is never part of what the model reads as the profile.
       expect(system).not.toContain('planning_stage":"has_plans"}.');
-      expect(rpc.find((c) => c.fn === 'ai_settle_turn')!.body).toMatchObject({ p_prompt_version: 'panel@11' });
+      expect(rpc.find((c) => c.fn === 'ai_settle_turn')!.body).toMatchObject({ p_prompt_version: 'panel@12' });
 
       const stored = await (await worker.fetch(get('/api/ai/conversation?kind=discovery'), env, ctx)).json() as any;
       expect(stored.conversation.messages[0]).toMatchObject({ role: 'assistant' });
@@ -1655,12 +1740,22 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
     expect(calls).toEqual([expect.objectContaining({ path: '/conversation/delete', search: `?id=${USER}`, method: 'POST' })]);
   });
 
-  it('downloads the export as a file', async () => {
+  it('downloads the export as a file: the conversations and the Modo PANFILO.ai requests, read as the member', async () => {
     const { namespace } = fakeAssistantNamespace(() => Response.json({ schemaVersion: 1, conversations: [] }));
-    stubAuth();
+    const { panfiloCalls } = stubAuth();
     const response = await worker.fetch(get('/api/ai/export'), aiEnv({ AI_ASSISTANT: namespace, AI_ASSISTANT_V2: 'on' }), ctx);
     expect(response.status).toBe(200);
     expect(response.headers.get('Content-Disposition')).toMatch(/^attachment; filename="panfilo-conversas-\d{4}-\d{2}-\d{2}\.json"$/);
+    expect(await response.json()).toEqual({ schemaVersion: 1, conversations: [], panfilo_requests: { requests: [{ ref: 'P-7KQ2AB' }], events: [] } });
+    expect(panfiloCalls).toEqual([{ fn: 'panfilo_requests_export_mine', method: 'POST', authorization: `Bearer ${TEST_JWT}` }]);
+  });
+
+  it('still exports the conversations when the requests cannot be read, and says that part was unavailable', async () => {
+    const { namespace } = fakeAssistantNamespace(() => Response.json({ schemaVersion: 1, conversations: [] }));
+    stubAuth({ panfiloExportOk: false });
+    const response = await worker.fetch(get('/api/ai/export'), aiEnv({ AI_ASSISTANT: namespace, AI_ASSISTANT_V2: 'on' }), ctx);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ schemaVersion: 1, conversations: [], panfilo_requests: { unavailable: true } });
   });
 
   it('refuses an unauthenticated caller, and reports a missing binding as unavailable', async () => {

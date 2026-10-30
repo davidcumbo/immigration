@@ -84,6 +84,8 @@ export interface PlatformSection {
 
 /** Where a member sees their bookings with specialists: the page every booking lands on, from the specialist's page or from the chat. */
 export const RESERVATIONS_PATH = '/reservations';
+/** Where a member follows the quotes Panfilo.ai asked specialists for: the Propostas tab of the same page. */
+export const PROPOSALS_PATH = '/reservations?tab=proposals';
 
 /** Every section Panfilo may send someone to — names and paths exactly as the app has them. */
 export const PLATFORM_SECTIONS: readonly PlatformSection[] = Object.freeze([
@@ -96,6 +98,7 @@ export const PLATFORM_SECTIONS: readonly PlatformSection[] = Object.freeze([
   { path: '/specialists', name: 'Especialistas', what: 'advogados de imigração, consultores, tradutores, agências e escolas' },
   { path: '/services', name: 'Serviços', what: 'serviços dos especialistas: vistos, documentos, agendamentos' },
   { path: RESERVATIONS_PATH, name: 'As minhas marcações', what: 'as marcações do utilizador com especialistas (pedidos, confirmadas e passadas), as sessões por vídeo e os eventos em que se inscreveu' },
+  { path: PROPOSALS_PATH, name: 'Propostas dos especialistas', what: 'as propostas que o Panfilo.ai pediu a especialistas pelo utilizador, lado a lado, e o estado de cada pedido' },
   { path: '/statistics', name: 'Bolsas de Estudo', what: 'bolsas e financiamento para estudar' },
   { path: '/education', name: 'Educação', what: 'escolas e instituições de ensino em vários países' },
   { path: '/blog', name: 'Centro de Notícias', what: 'artigos e notícias sobre imigração e viagens' },

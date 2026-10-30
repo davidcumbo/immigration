@@ -3423,14 +3423,24 @@ async function handleAiConversationDelete(request: Request, env: Env): Promise<R
   return relayAssistant(await callAssistant(env, access.userId, "/conversation/delete", { id: body.id }, "POST"));
 }
 
-/** The user's copy of their conversations (GDPR art. 20), as a file download. */
+/** The user's copy of their conversations and of their Modo PANFILO.ai requests (GDPR art. 20), as a file download. */
 async function handleAiExport(request: Request, env: Env): Promise<Response> {
   const access = await aiAssistantAccess(request, env);
   if (access instanceof Response) return access;
   if (!(await allowRateLimit(access.userId, "ai-export", 3600, 10, env))) return aiTooManyRequests(3600);
 
+  // The conversations from the user's object; the requests for quotes from Postgres, as the user
+  // (panfilo_requests_export_mine). One file. A request read that fails never fails the export:
+  // the file says that part was unavailable, so the user can ask again.
+  const [conversations, requests] = await Promise.all([
+    callAssistant(env, access.userId, "/export"),
+    callUserRpc("panfilo_requests_export_mine", {}, access.token, env).catch(() => null),
+  ]);
+  if (!conversations.ok) return relayAssistant(conversations);
+  const exported = await conversations.json().catch(() => null);
+  if (!exported || typeof exported !== "object") return json({ error: "O assistente de IA está temporariamente indisponível." }, 503);
   const date = new Date().toISOString().slice(0, 10);
-  return relayAssistant(await callAssistant(env, access.userId, "/export"), {
+  return json({ ...(exported as Record<string, unknown>), panfilo_requests: requests?.ok ? requests.data : { unavailable: true } }, 200, {
     "Content-Disposition": `attachment; filename="panfilo-conversas-${date}.json"`,
   });
 }
@@ -3460,6 +3470,14 @@ async function handleAiDataDelete(request: Request, env: Env): Promise<Response>
   if (!(await eraseLegacyConversations(access.token, access.userId, env))) {
     console.error("ai_legacy_erase_failed");
     return json({ error: "Não foi possível apagar todo o histórico antigo do assistente. Tenta novamente." }, 503);
+  }
+  // The requests for quotes Panfilo made for the user (panfilo_requests_erase_mine, as the user):
+  // open ones withdrawn, unbooked ones deleted, booked ones redacted. Idempotent, so when it fails
+  // the user is told and simply repeats the request.
+  const erasedRequests = await callUserRpc("panfilo_requests_erase_mine", {}, access.token, env).catch(() => null);
+  if (!erasedRequests?.ok) {
+    console.error("panfilo_requests_erase_failed");
+    return json({ error: "Não foi possível apagar todos os pedidos a especialistas. Tenta novamente." }, 503);
   }
   return relayAssistant(erased);
 }
