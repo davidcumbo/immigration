@@ -281,6 +281,20 @@ describe('a Panfilo.ai request on the specialist\'s side', () => {
     expect(harness.invalidateScheduling).not.toHaveBeenCalled();
   });
 
+  it('when video closed on a request for video only, says to decline: no new proposal can be sent either', async () => {
+    harness.keepPanfiloQuote.mockRejectedValueOnce({ code: '422', hint: 'booking_mode_invalid', details: null, message: 'x' });
+    await render(item({
+      status: 'adjustment_requested',
+      modeWanted: 'video',
+      quote: { ...QUOTE, mode: 'video' },
+      adj: { targetPrice: 60, targetMinutes: null, otherTimes: false, requestedAt: '2026-10-31T09:00:00+00:00', answer: null },
+    }));
+    await click(buttonWith('panfiloQuoteKeep'));
+    const alert = host!.querySelector('[role="alert"]');
+    expect(alert?.textContent).toBe('panfiloKeepVideoOnly');
+    expect(alert?.className).toContain('text-error');
+  });
+
   it('once answered, shows the quote line by line as text, says the terms are frozen, and offers nothing to tap', async () => {
     await render(item({ status: 'quoted', quote: QUOTE, answeredAt: '2026-10-30T11:00:00+00:00' }));
     expect(text()).toContain('panfiloRequestStatusQuoted');

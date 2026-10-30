@@ -4182,6 +4182,7 @@ const en: Record<string, string> = {
   "panfiloKeepNoTime": "None of the proposed times is free in your schedule any more. Use \"Send a new proposal\" with other times.",
   "panfiloKeepExpiring": "The proposal expires in less than 1 hour. Use \"Send a new proposal\" to give it another validity.",
   "panfiloKeepVideoClosed": "Face-to-Face is no longer available for this proposal. Use \"Send a new proposal\" in Chat.",
+  "panfiloKeepVideoOnly": "This request is for Face-to-Face only, which is not active on your page. Until it is, the proposal can be neither kept nor replaced: use \"Decline\".",
   "panfiloDeclineTitle": "Decline request",
   "panfiloDeclineConsequence": "The member reads only “Cannot accept”. The reason is recorded and not shown to them. For 7 days you receive no requests from this member.",
   "panfiloDeclineNotMyArea": "Outside my area",

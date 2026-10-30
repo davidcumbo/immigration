@@ -596,6 +596,7 @@ begin
   perform pg_temp.usr('ML', 'Lia Lapso');
   perform pg_temp.usr('MD', 'Dora Folga');
   perform pg_temp.usr('MV', 'Vera Video');
+  perform pg_temp.usr('MG', 'Gil Grelha');
   perform pg_temp.usr('O5', 'Dono Cinco');
   perform pg_temp.page('S5', 'O5');
   -- S5 takes five requests a week; the video case gets a page of its own.
@@ -742,6 +743,64 @@ select pg_temp.check((select (r -> 'quote' ->> 'version')::integer = 2 and r -> 
 reset role;
 select pg_temp.act_none();
 update public.platform_settings set bool_value = true where key = 'mentoring_video_bookings';
+-- MG: the grid moved since the proposal (the day now starts at 08:45, so the slots run 08:45, 09:15,
+-- 09:45, 10:15…): 10:00 is still inside the hours, on no day off and free — the specialist keeps it, the
+-- terms offer it and it books. The grid chooses new times only.
+select pg_temp.act('MG'); set local role authenticated;
+select pg_temp.reg('R_KG', pg_temp.req_of(pg_temp.create_req(pg_temp.payload(array[pg_temp.id('S6')], '{"title": "Pedido cuja grelha mudou"}'))));
+reset role;
+select pg_temp.act('O6'); set local role authenticated;
+select pg_temp.quote(pg_temp.recipient(pg_temp.id('R_KG'), 'S6'), pg_temp.terms(array[pg_temp.slot(8, '10:00')], '{"panfilo_may_book": true}'));
+reset role;
+select pg_temp.reg('QKG', pg_temp.quote_of(pg_temp.recipient(pg_temp.id('R_KG'), 'S6')));
+select pg_temp.act('MG'); set local role authenticated;
+select public.panfilo_adjustment_ask(pg_temp.id('QKG'), 60);
+reset role;
+select pg_temp.act_none();
+update public.availability_rules set start_minute = 525 where business_id = pg_temp.id('S6');
+select pg_temp.check(not exists (select 1 from public.panfilo_slot_candidates(pg_temp.id('S6'), 60, pg_temp.slot(8, '10:00'), pg_temp.slot(8, '10:00') + interval '1 minute')),
+  'the moved grid no longer offers 10:00');
+select pg_temp.act('O6'); set local role authenticated;
+select public.panfilo_adjustment_keep(pg_temp.recipient(pg_temp.id('R_KG'), 'S6'));
+reset role;
+select pg_temp.check((select r.status = 'quoted' and r.adj_answer = 'kept' from public.panfilo_request_recipients r where r.id = pg_temp.recipient(pg_temp.id('R_KG'), 'S6')),
+  'the specialist keeps the proposal: 10:00 is still in the hours');
+select pg_temp.act('MG'); set local role authenticated;
+select pg_temp.check((public.panfilo_quote_terms(pg_temp.id('QKG'), pg_temp.slot(8, '10:00')) ->> 'slot_free')::boolean, 'the terms still offer it');
+select pg_temp.check((select b ->> 'status' = 'approved' from pg_temp.accept(pg_temp.id('QKG'), pg_temp.slot(8, '10:00')) b), 'and it books, approved at once');
+reset role;
+select pg_temp.act_none();
+update public.availability_rules set start_minute = 540 where business_id = pg_temp.id('S6');
+-- panfilo_time_fits_agenda itself, clause by clause, on S6 (09:00–18:00 every day, notice 4 h, horizon 90 days).
+select pg_temp.check(public.panfilo_time_fits_agenda(pg_temp.id('S6'), 60, pg_temp.slot(9, '10:00')), 'a time inside the hours fits');
+select pg_temp.check(public.panfilo_time_fits_agenda(pg_temp.id('S6'), 60, pg_temp.slot(9, '10:10')), 'off the grid, still inside the hours: it fits');
+select pg_temp.check(not public.panfilo_time_fits_agenda(pg_temp.id('S6'), 60, pg_temp.slot(9, '17:30')), 'a session that would end after the hours does not');
+select pg_temp.check(public.panfilo_time_fits_agenda(pg_temp.id('S6'), 60, pg_temp.slot(9, '17:00'))
+                     and not public.panfilo_time_fits_agenda(pg_temp.id('S6'), 60, pg_temp.slot(9, '17:00') + interval '30 seconds'),
+  'ending at the close fits; half a minute after it does not');
+select pg_temp.check(not public.panfilo_time_fits_agenda(pg_temp.id('S6'), 60, pg_temp.slot(9, '08:30')), 'nor one that starts before them');
+select pg_temp.check(not public.panfilo_time_fits_agenda(pg_temp.id('S6'), 60, pg_temp.slot(9, '10:00'), pg_temp.slot(9, '10:00') - interval '239 minutes')
+                     and public.panfilo_time_fits_agenda(pg_temp.id('S6'), 60, pg_temp.slot(9, '10:00'), pg_temp.slot(9, '10:00') - interval '240 minutes'),
+  'the notice: four hours ahead fits, less does not');
+select pg_temp.check(not public.panfilo_time_fits_agenda(pg_temp.id('S6'), 60, pg_temp.slot(9, '10:00'), pg_temp.slot(9, '10:00') - interval '90 days')
+                     and public.panfilo_time_fits_agenda(pg_temp.id('S6'), 60, pg_temp.slot(9, '10:00'), pg_temp.slot(9, '10:00') - interval '90 days' + interval '1 minute'),
+  'the horizon: inside ninety days fits, at ninety days it does not');
+insert into public.availability_time_off (business_id, starts_on, ends_on)
+values (pg_temp.id('S6'), (pg_temp.slot(9, '10:00') at time zone 'Europe/Lisbon')::date, (pg_temp.slot(9, '10:00') at time zone 'Europe/Lisbon')::date);
+select pg_temp.check(not public.panfilo_time_fits_agenda(pg_temp.id('S6'), 60, pg_temp.slot(9, '10:00')), 'a day off does not');
+delete from public.availability_time_off where business_id = pg_temp.id('S6');
+update public.business_profiles set deactivated_until = now() + interval '1 day' where id = pg_temp.id('S6');
+select pg_temp.check(not public.panfilo_time_fits_agenda(pg_temp.id('S6'), 60, pg_temp.slot(9, '10:00')), 'a page that takes no bookings gives no time');
+update public.business_profiles set deactivated_until = null where id = pg_temp.id('S6');
+-- The night summer time ends in Lisbon (2027-10-31), 01:30 is read twice: given once, the reading the candidates give.
+update public.availability_rules set start_minute = 0 where business_id = pg_temp.id('S6') and weekday = 7;
+select pg_temp.check((timestamptz '2027-10-31 00:30+00' at time zone 'Europe/Lisbon') = (timestamptz '2027-10-31 01:30+00' at time zone 'Europe/Lisbon')
+                     and (select count(*) filter (where x.fits) = 1 and bool_and(x.fits = x.offered)
+                            from (select public.panfilo_time_fits_agenda(pg_temp.id('S6'), 60, v.t, timestamptz '2027-10-25 12:00+00') as fits,
+                                         exists (select 1 from public.panfilo_slot_candidates(pg_temp.id('S6'), 60, v.t, v.t + interval '1 minute', timestamptz '2027-10-25 12:00+00')) as offered
+                                    from (values (timestamptz '2027-10-31 00:30+00'), (timestamptz '2027-10-31 01:30+00')) as v(t)) x),
+  'a local time the clock repeats is given once, the reading the candidates give');
+update public.availability_rules set start_minute = 540 where business_id = pg_temp.id('S6') and weekday = 7;
 
 -- ── RETENTION of a booked request ──────────────────────────────────────────────────────────
 select pg_temp.act_none();

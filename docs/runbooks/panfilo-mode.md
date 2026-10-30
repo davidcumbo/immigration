@@ -73,6 +73,13 @@ it: `delete from public.notifications where type = 'panfilo_mode_intro';` (the l
    the six tool names and `db_job_failed` for `panfilo_housekeeping`.
 7. Open (the owner wants no waiting): the notice, then the switch.
 
+The review fixes go the same way, migration first, with the switch closed or open:
+`20261030104000_panfilo_review3_fixes.sql` (applied 2026-10-30; five bodies replaced as `20261030100000`
+and `20261030101000` applied them, with no guard — the lead compared the live bodies with those files
+first) and `20261030105000_panfilo_agenda_fit.sql` (guarded like `20261030101000`: the md5s in its header;
+it saves what it replaces in `panfilo_rollback_20261030105000`). Rehearse a file not yet applied with
+the live suite, `--with-migration` naming only the unapplied files, in order.
+
 ## The opening notice and the opening (as `postgres`: SQL editor or Management API)
 
 The Terms owe the specialists a word when requests open ("os especialistas serão informados"). One
@@ -193,10 +200,22 @@ Order (the lead's decision, 2026-10-30):
 ```sql
 do $$ declare d jsonb; begin for d in select definition from public.panfilo_rollback_20261030 loop execute d #>> '{}'; end loop; end $$;
 drop function if exists public.panfilo_adjustment_keep(uuid), public.panfilo_adjustment_ask(uuid, numeric, integer, boolean),
-  public.panfilo_quote_accept(uuid, timestamptz, text), public.panfilo_quote_terms(uuid, timestamptz);
-drop table if exists public.panfilo_rollback_20261030;
-delete from supabase_migrations.schema_migrations where version = '20261030101000';
+  public.panfilo_quote_accept(uuid, timestamptz, text), public.panfilo_quote_terms(uuid, timestamptz),
+  public.panfilo_time_fits_agenda(uuid, integer, timestamptz, timestamptz);
+drop table if exists public.panfilo_rollback_20261030, public.panfilo_rollback_20261030105000;
+delete from supabase_migrations.schema_migrations where version in ('20261030105000', '20261030104000', '20261030101000');
 ```
+
+Only the review fixes, newest first (a fix that misfires is closed with the kill switch first; fixing
+forward is the usual way):
+
+- `20261030105000` (the agenda test): the ROLLBACK in its header — the three bodies it replaced come
+  back from `panfilo_rollback_20261030105000`, the helper and the table go, its row is deleted.
+- `20261030104000` (no copies saved): run, as `postgres`, the `create or replace function` blocks with
+  their `revoke` and `grant` lines of `panfilo_quote_terms`, `panfilo_quote_accept`,
+  `panfilo_adjustment_ask` and `panfilo_adjustment_keep` from `20261030101000`, and of
+  `panfilo_recipients_decline_open` from `20261030100000`; then
+  `delete from supabase_migrations.schema_migrations where version = '20261030104000';`.
 
 The phase-2 rollback (functions, tables, the `reports` column, the `panfilo_*` notifications) is in the
 header of `20261030100000_panfilo_negotiation.sql`; run it only after the one above. Bookings already
@@ -206,10 +225,11 @@ made from proposals stay: they are ordinary bookings.
 
 - `supabase/tests/panfilo_mode.sql`, `panfilo_negotiation.sql`, `panfilo_accept.sql` (disposable
   database, `run_platform_db_tests.sh`): the rules above, every migration applied twice, the refusal
-  over a drifted `platform_settings_select` policy, `booking_items` or `hub_overview`.
+  over a drifted `platform_settings_select` policy, `booking_items`, `hub_overview` or
+  `panfilo_quote_terms` (`20261030105000`).
   `supabase/tests/panfilo_local_shim.sql` stands in for the live `reports` table.
 - The PGlite runner (the lead's scratchpad `pgl/platform-suites.mjs`) runs the same files on a machine
   without psql; `pgl/panfilo-mutate.mjs` breaks one rule at a time and requires a suite to fail.
 - `supabase/tests/panfilo_mode_authorization.mjs` and `panfilo_negotiation_authorization.mjs` (live,
-  inside rolled-back transactions; `--with-migration <a> <b>` rehearses the two unapplied files): who
-  may read and change what, with real accounts.
+  inside rolled-back transactions; `--with-migration <file>…` rehearses the files not yet applied, in
+  order): who may read and change what, with real accounts.

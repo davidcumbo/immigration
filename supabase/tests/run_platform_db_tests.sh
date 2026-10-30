@@ -230,6 +230,9 @@ echo "applying 20261030101000_panfilo_accept.sql"
 echo "applying 20261030104000_panfilo_review3_fixes.sql"
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261030104000_panfilo_review3_fixes.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261030104000_panfilo_review3_fixes.sql" >/dev/null
+echo "applying 20261030105000_panfilo_agenda_fit.sql"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261030105000_panfilo_agenda_fit.sql" >/dev/null
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261030105000_panfilo_agenda_fit.sql" >/dev/null
 run_suite panfilo_negotiation.sql "ALL PANFILO NEGOTIATION TESTS PASSED"
 run_suite panfilo_accept.sql "ALL PANFILO ACCEPT TESTS PASSED"
 # A function someone changed since is never overwritten: with booking_items or hub_overview drifted
@@ -245,6 +248,13 @@ echo "applying 20261030101000_panfilo_accept.sql over a drifted hub_overview"
 if "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -1 -c "alter function public.hub_overview() cost 101" \
      -f "$MIG/20261030101000_panfilo_accept.sql" >"$WORK/drift.log" 2>&1; then
   echo "20261030101000 replaced a drifted hub_overview" >&2
+  exit 1
+fi
+grep -q "refusing to replace it" "$WORK/drift.log"
+echo "applying 20261030105000_panfilo_agenda_fit.sql over a drifted panfilo_quote_terms"
+if "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -1 -c "alter function public.panfilo_quote_terms(uuid, timestamptz) cost 101" \
+     -f "$MIG/20261030105000_panfilo_agenda_fit.sql" >"$WORK/drift.log" 2>&1; then
+  echo "20261030105000 replaced a drifted panfilo_quote_terms" >&2
   exit 1
 fi
 grep -q "refusing to replace it" "$WORK/drift.log"

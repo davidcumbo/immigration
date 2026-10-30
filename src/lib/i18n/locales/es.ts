@@ -4182,6 +4182,7 @@ const es: Record<string, string> = {
   "panfiloKeepNoTime": "Ninguno de los horarios propuestos está libre en su agenda. Use «Enviar nueva propuesta» con otros horarios.",
   "panfiloKeepExpiring": "La propuesta vence en menos de 1 hora. Use «Enviar nueva propuesta» para darle otra validez.",
   "panfiloKeepVideoClosed": "El Face-to-Face ya no está disponible para esta propuesta. Use «Enviar nueva propuesta» en Chat.",
+  "panfiloKeepVideoOnly": "Esta solicitud es solo por Face-to-Face, que no está activo en su página. Mientras no lo esté, la propuesta no puede mantenerse ni sustituirse: use «Rechazar».",
   "panfiloDeclineTitle": "Rechazar solicitud",
   "panfiloDeclineConsequence": "El miembro lee solo «No puede aceptar». El motivo queda registrado y no se le muestra. Durante 7 días no recibe solicitudes de este miembro.",
   "panfiloDeclineNotMyArea": "Fuera de mi área",

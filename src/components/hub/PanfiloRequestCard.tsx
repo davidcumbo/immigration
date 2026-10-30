@@ -45,6 +45,13 @@ const KEEP_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   booking_mode_invalid: 'panfiloKeepVideoClosed',
 };
 
+/** A request for video only, with video closed, takes no new proposal either: the way out is "Recusar". */
+function keepRefusalKey(error: unknown, modeWanted: PanfiloInboxItem['modeWanted']): string {
+  const hint = rpcRefusal(error)?.hint ?? '';
+  if (hint === 'booking_mode_invalid' && modeWanted === 'video') return 'panfiloKeepVideoOnly';
+  return KEEP_REFUSAL_KEYS[hint] ?? panfiloErrorKey(error);
+}
+
 const STATUS_KEYS: Readonly<Record<PanfiloRecipientStatus, string>> = {
   sent: 'panfiloRequestStatusSent',
   seen: 'panfiloRequestStatusSeen',
@@ -141,7 +148,7 @@ export function PanfiloRequestCard({ item, view }: {
         return;
       }
       // Kept, the round would close on what the member cannot accept: the way out is a new proposal.
-      setRefusal(KEEP_REFUSAL_KEYS[rpcRefusal(error)?.hint ?? ''] ?? panfiloErrorKey(error));
+      setRefusal(keepRefusalKey(error, item.modeWanted));
     },
   });
 
