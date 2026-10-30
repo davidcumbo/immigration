@@ -161,26 +161,33 @@ T('a member with no page, a session with no subject, and anon are refused', `
   (r) => out(r).no_page_read === 'ERROR PGRST business_required' && out(r).no_page_set === 'ERROR PGRST business_required'
     && out(r).no_subject === 'ERROR PGRST auth_required' && out(r).anon_read === 'ERROR 42501' && out(r).anon_set === 'ERROR 42501');
 
-T('the notice: postgres alone queues it, one per active page whose owner is not blocked, never e-mailed, read by its owner; a second run adds nothing', `
+// True before and after the notice really went out (2026-10-29): the run tells exactly the eligible pages
+// not told yet, so every eligible page ends with one notice and one ledger row, and a second run adds nothing.
+const ELIGIBLE = `from public.business_profiles bp join public.profiles pr on pr.id = bp.owner_id
+                   where bp.status = 'active' and not public.business_account_blocked(bp.owner_id)`;
+const TOLD = `exists (select 1 from public.notifications n where n.dedupe_key = 'panfilo_mode_intro:' || bp.id::text)`;
+T('the notice: postgres alone queues it, once per active page whose owner is not blocked, never e-mailed, read by its owner; a page already told is never told again', `
   insert into t_out values
     ('callers', (select string_agg(coalesce(r.rolname::text, 'public'), ',' order by coalesce(r.rolname::text, 'public'))
                    from pg_proc p cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
                    left join pg_roles r on r.oid = a.grantee
                   where p.oid = 'public.panfilo_mode_intro_queue(timestamptz)'::regprocedure and a.privilege_type = 'EXECUTE')),
-    ('expected', (select count(*) from public.business_profiles bp where bp.status = 'active' and bp.owner_id is not null and not public.business_account_blocked(bp.owner_id))::text);
+    ('expected', (select count(*) ${ELIGIBLE})::text),
+    ('already', (select count(*) ${ELIGIBLE} and ${TOLD})::text);
   insert into t_out values ('queued', public.panfilo_mode_intro_queue(now())::text);
   insert into t_out values
-    ('rows', (select count(*) from public.notifications where type = 'panfilo_mode_intro')::text),
+    ('told', (select count(*) ${ELIGIBLE} and ${TOLD})::text),
     ('shape', (select bool_and(email_status = 'skip' and scheduled_for <= now() and link_path = '/dashboard?section=panfilo' and title <> '' and content <> '')
                  from public.notifications where type = 'panfilo_mode_intro')::text),
-    ('ledger', (select count(*) from public.panfilo_mode_events where action = 'intro_notice_queued')::text),
+    ('logged', (select count(*) ${ELIGIBLE} and exists (select 1 from public.panfilo_mode_events e where e.business_id = bp.id and e.action = 'intro_notice_queued'))::text),
     ('again', public.panfilo_mode_intro_queue(now())::text);
   ${as(A.o)}
   insert into t_out values ('owner_reads', (select count(*) from public.notifications where type = 'panfilo_mode_intro')::text);
   ${attempt('owner_queues', 'perform public.panfilo_mode_intro_queue(now())')}
   ${back}`,
-  (r) => out(r).callers === 'postgres' && out(r).queued === out(r).expected && Number(out(r).expected) > 0
-    && out(r).rows === out(r).expected && out(r).shape === 'true' && out(r).ledger === out(r).expected
+  (r) => out(r).callers === 'postgres' && Number(out(r).expected) > 0
+    && Number(out(r).queued) + Number(out(r).already) === Number(out(r).expected)
+    && out(r).told === out(r).expected && out(r).logged === out(r).expected && out(r).shape === 'true'
     && out(r).again === '0' && out(r).owner_reads === '1' && out(r).owner_queues === 'ERROR 42501');
 
 let failures = 0;
