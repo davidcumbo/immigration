@@ -3648,6 +3648,7 @@ const pt: Record<string, string> = {
   "cmHelpStatusCancelled": "Cancelado",
   "cmHelpSectionTitle": "Ajuda da Comunidade",
   "cmHelpFeedLabel": "Ajuda Comunitária",
+  "eventFeedLabel": "Evento",
   "cmHelpSectionEmpty": "Ainda não há pedidos de ajuda aprovados.",
   "cmHelpCreateCta": "Pedir Ajuda",
   "cmHelpCreateTitle": "Criar Pedido de Ajuda",

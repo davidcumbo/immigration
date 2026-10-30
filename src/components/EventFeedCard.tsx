@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Calendar, MapPin, Clock } from 'lucide-react';
+import { MapPin, Clock } from 'lucide-react';
 import { motion } from 'motion/react';
 import { motionSprings } from '../lib/motion';
 import { usePlatformReducedMotion } from './ui/PlatformMotion';
 import { cn, formatRelativeTime } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { PostCarousel } from './PostCarousel';
+import { feedLocation } from '../lib/feedLocation';
 
 interface EventItem {
   id: string;
@@ -33,7 +34,7 @@ interface EventFeedCardProps {
 export function EventFeedCard({ events, className, priority = false }: EventFeedCardProps) {
   const reduceMotion = usePlatformReducedMotion();
   const navigate = useNavigate();
-  const { language } = useLanguage();
+  const { t, language } = useLanguage();
   const [activeIndex, setActiveIndex] = useState(0);
 
   if (!events || events.length === 0) return null;
@@ -63,16 +64,21 @@ export function EventFeedCard({ events, className, priority = false }: EventFeed
               {formatRelativeTime(event.timestamp, language)}
             </span>
 
-            <div className="flex items-center gap-1.5 max-w-full px-8">
-              <Calendar size={14} className="text-accent shrink-0" />
-              <p className="ui-row-title truncate min-w-0">{event.title}</p>
-            </div>
+            {/* The card's kind in bold at the top, then the title and the purpose, the whole place and
+                the date — no calendar icon (the owner, 2026-10-30; same as the community-help card). */}
+            <p className="max-w-full px-8 text-sm font-bold text-foreground">{t('eventFeedLabel')}</p>
+            <p className="ui-row-title max-w-full px-8 break-words">{event.title}</p>
+            {event.description?.trim() && (
+              <p className="max-w-full px-6 text-xs font-medium leading-relaxed text-muted-foreground line-clamp-3 break-words">{event.description.trim()}</p>
+            )}
 
-            <div className="flex items-center justify-center gap-3 text-xs text-muted-foreground max-w-full px-8">
-              <span className="flex items-center gap-1 min-w-0">
-                <MapPin size={11} className="text-accent shrink-0" />
-                <span className="truncate">{event.city}{event.country_name ? `, ${event.country_name}` : ''}</span>
-              </span>
+            <div className="flex max-w-full flex-wrap items-start justify-center gap-x-3 gap-y-1 px-8 text-xs text-muted-foreground">
+              {feedLocation(event) && (
+                <span className="flex items-start gap-1">
+                  <MapPin size={11} className="mt-0.5 text-accent shrink-0" />
+                  <span className="break-words">{feedLocation(event)}</span>
+                </span>
+              )}
               <span className="flex items-center gap-1 shrink-0">
                 <Clock size={11} className="text-accent" />
                 {new Date(event.event_date).toLocaleDateString()}

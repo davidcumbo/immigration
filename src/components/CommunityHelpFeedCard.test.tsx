@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => ({ cmHelpFeedLabel: 'Ajuda Comunitária' }[key] ?? key), language: 'pt' }) }));
 vi.mock('./ui/PlatformMotion', () => ({ usePlatformReducedMotion: () => true }));
 
-import { CommunityHelpFeedCard, location } from './CommunityHelpFeedCard';
+import { CommunityHelpFeedCard } from './CommunityHelpFeedCard';
+import { feedLocation as location } from '../lib/feedLocation';
 
 Object.assign(globalThis, {
   IS_REACT_ACT_ENVIRONMENT: true,

@@ -7,6 +7,7 @@ import { usePlatformReducedMotion } from './ui/PlatformMotion';
 import { cn, formatRelativeTime } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { PostCarousel } from './PostCarousel';
+import { feedLocation } from '../lib/feedLocation';
 
 interface HelpItem {
   id: string;
@@ -36,11 +37,6 @@ interface CommunityHelpFeedCardProps {
  * not. Financial values are display-only: confirmed_gross/progress_pct come
  * straight from community_help_public_list, never computed here.
  */
-/** "Porto, Portugal", "Portugal" or "Porto" — never a leading or trailing comma. */
-export function location(row: Pick<HelpItem, 'city' | 'country_name'>): string {
-  return [row.city, row.country_name].map((part) => part?.trim()).filter(Boolean).join(', ');
-}
-
 export function CommunityHelpFeedCard({ requests, className, priority = false }: CommunityHelpFeedCardProps) {
   const reduceMotion = usePlatformReducedMotion();
   const navigate = useNavigate();
@@ -87,10 +83,10 @@ export function CommunityHelpFeedCard({ requests, className, priority = false }:
 
               {/* The whole location, never cut short: the city and the country, with no stray comma
                   when one of them is missing. */}
-              {location(row) && (
+              {feedLocation(row) && (
                 <div className="flex max-w-full items-start justify-center gap-1 px-8 text-xs text-muted-foreground">
                   <MapPin size={11} className="mt-0.5 text-accent shrink-0" />
-                  <span className="break-words">{location(row)}</span>
+                  <span className="break-words">{feedLocation(row)}</span>
                 </div>
               )}
 
