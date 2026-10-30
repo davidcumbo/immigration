@@ -367,6 +367,16 @@ select pg_temp.check(pg_temp.try_accept(pg_temp.id('QBL'), pg_temp.slot(2, '09:0
 reset role;
 select pg_temp.act_none();
 update public.business_profiles set status = 'active' where id = pg_temp.id('S3');
+-- The whole mode is for verified specialists: a page that lost its seal after quoting cannot be
+-- accepted, even before housekeeping closes what it held.
+update public.business_profiles set is_verified = false where id = pg_temp.id('S3');
+select pg_temp.act('BL'); set local role authenticated;
+select pg_temp.check(pg_temp.try_terms(pg_temp.id('QBL'), pg_temp.slot(2, '09:00')) -> 'body' ->> 'hint' = 'booking_unavailable'
+                 and pg_temp.try_accept(pg_temp.id('QBL'), pg_temp.slot(2, '09:00')) -> 'body' ->> 'hint' = 'booking_unavailable',
+  'a page that lost its seal after quoting: terms and accept answer 404 booking_unavailable');
+reset role;
+select pg_temp.act_none();
+update public.business_profiles set is_verified = true where id = pg_temp.id('S3');
 
 -- ACCEPT: Q1 at 11:00 with a supported customer zone (manual: pending), and what follows.
 select pg_temp.act('M1'); set local role authenticated;
@@ -420,6 +430,13 @@ select pg_temp.check((select (o ->> 'panfilo_open')::integer = 0 and o -> 'upcom
 select pg_temp.check((select l -> 'items' -> 0 -> 'customer' ->> 'name' = 'Marta Silva' and l -> 'items' -> 0 -> 'panfilo' ->> 'request_ref' ~ '^P-'
                         from public.booking_list('specialist', 'requests') l), 'the specialist''s list shows the member and the proposal');
 select pg_temp.check(position('Marta' in public.panfilo_inbox('archive')::text) = 0, 'the inbox still names nobody');
+select pg_temp.check((public.panfilo_request_open(pg_temp.recipient(pg_temp.id('R_A'), 'S1')) ->> 'brief') like 'Tenho uma proposta de emprego%',
+  'the chosen specialist still reads the brief of the booking it became');
+reset role;
+select pg_temp.act('O3'); set local role authenticated;
+select pg_temp.check((select r ->> 'status' = 'not_chosen' and r -> 'title' = 'null'::jsonb and r -> 'brief' = 'null'::jsonb
+                        from public.panfilo_request_open(pg_temp.recipient(pg_temp.id('R_A'), 'S3')) r),
+  'a specialist not chosen keeps neither the title nor the brief');
 reset role;
 select pg_temp.act('M1'); set local role authenticated;
 select pg_temp.check((select (b.item -> 'can' ->> 'cancel')::boolean from public.booking_list('customer', 'upcoming') l, jsonb_array_elements(l -> 'items') as b(item) where b.item ->> 'id' = pg_temp.id('B1')::text),
@@ -509,6 +526,26 @@ select pg_temp.check((select b ->> 'status' = 'pending' and (b ->> 'duration_min
                         from pg_temp.accept(pg_temp.quote_of(pg_temp.recipient(pg_temp.id('R_W'), 'S4')), pg_temp.slot(2, '12:00')) b),
   'version 2 is accepted: a free half-hour, pending');
 reset role;
+-- Unchanged terms sent in answer to an adjustment are the answer "keep", never a silent no-op that
+-- leaves the member waiting out the deadline.
+select pg_temp.act('M3'); set local role authenticated;
+select pg_temp.reg('R_K', pg_temp.req_of(pg_temp.create_req(pg_temp.payload(array[pg_temp.id('S4')], '{"title": "Terceiro pedido, ajuste mantido"}'))));
+reset role;
+select pg_temp.act('O4'); set local role authenticated;
+select pg_temp.quote(pg_temp.recipient(pg_temp.id('R_K'), 'S4'), pg_temp.terms(array[pg_temp.slot(3, '12:00')]));
+reset role;
+select pg_temp.reg('QK', pg_temp.quote_of(pg_temp.recipient(pg_temp.id('R_K'), 'S4')));
+select pg_temp.act('M3'); set local role authenticated;
+select public.panfilo_adjustment_ask(pg_temp.id('QK'), 60);
+reset role;
+select pg_temp.act('O4'); set local role authenticated;
+select pg_temp.check((select r ->> 'status' = 'quoted' and r -> 'adj' ->> 'answer' = 'kept' and (r -> 'quote' ->> 'version')::integer = 1
+                        from pg_temp.quote(pg_temp.recipient(pg_temp.id('R_K'), 'S4'), pg_temp.terms(array[pg_temp.slot(3, '12:00')])) r),
+  'the same terms in answer to an adjustment keep the proposal: quoted, kept, still version 1');
+reset role;
+select pg_temp.check(pg_temp.notices('panfilo_adjustment_kept', 'M3') = 2 and pg_temp.events(pg_temp.id('R_K'), 'adjust_kept') = 1
+                 and (select count(*) from public.panfilo_quotes q where q.recipient_id = pg_temp.recipient(pg_temp.id('R_K'), 'S4')) = 1,
+  'the member hears the proposal is kept; no second proposal is made');
 -- An expired proposal cannot be accepted (QV: its validity is aged).
 select pg_temp.act_none();
 select pg_temp.age(format($q$update public.panfilo_quotes set valid_until = now() - interval '1 minute' where id = %L$q$, pg_temp.id('QV')));

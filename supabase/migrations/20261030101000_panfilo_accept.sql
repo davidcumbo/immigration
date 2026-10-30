@@ -306,7 +306,9 @@ begin
   if p_starts_at < now() + make_interval(mins => v_settings.min_notice_minutes) then
     perform public.booking_refuse(422, 'panfilo_slot_invalid', 'That time is too soon.');
   end if;
-  if public.booking_business_state(v_r.business_id) is not null
+  -- The whole mode is for verified specialists: a page that lost its seal (or stopped taking
+  -- bookings) since it quoted is refused here, before housekeeping closes what it held.
+  if public.panfilo_page_answers(v_r.business_id) is not true
      or v_bp.owner_id is null
      or public.business_account_blocked(v_bp.owner_id)
      or public.users_are_blocked(v_uid, v_bp.owner_id) then

@@ -635,15 +635,15 @@ as $$
                end as title,
                case e.kind
                  when 'panfilo_request' then case l.lang
-                   when 'en' then 'Reply by ' || f.due || ' in your Professional Dashboard, under Panfilo.ai.'
-                   when 'fr' then 'Répondez avant le ' || f.due || ' dans votre tableau de bord professionnel, sous Panfilo.ai.'
-                   when 'es' then 'Responda antes del ' || f.due || ' en su Panel Profesional, en Panfilo.ai.'
-                   else 'Responda até ' || f.due || ' no seu Painel Profissional, em Panfilo.ai.' end
+                   when 'en' then 'Reply by ' || f.due || ' in your Professional Hub, under Panfilo.ai.'
+                   when 'fr' then 'Répondez avant le ' || f.due || ' dans votre Hub Professionnel, sous Panfilo.ai.'
+                   when 'es' then 'Responda antes del ' || f.due || ' en su Hub Profesional, en Panfilo.ai.'
+                   else 'Responda até ' || f.due || ' no seu Hub Profissional, em Panfilo.ai.' end
                  when 'panfilo_request_reminder' then case l.lang
-                   when 'en' then 'The request closes at ' || f.due || '. Send a proposal or decline it in your Professional Dashboard.'
-                   when 'fr' then 'La demande se ferme le ' || f.due || '. Envoyez une proposition ou refusez-la dans votre tableau de bord professionnel.'
-                   when 'es' then 'La solicitud se cierra el ' || f.due || '. Envíe una propuesta o rechácela en su Panel Profesional.'
-                   else 'O pedido fecha às ' || f.due || '. Envie uma proposta ou recuse-o no seu Painel Profissional.' end
+                   when 'en' then 'The request closes at ' || f.due || '. Send a proposal or decline it in your Professional Hub.'
+                   when 'fr' then 'La demande se ferme le ' || f.due || '. Envoyez une proposition ou refusez-la dans votre Hub Professionnel.'
+                   when 'es' then 'La solicitud se cierra el ' || f.due || '. Envíe una propuesta o rechácela en su Hub Profesional.'
+                   else 'O pedido fecha às ' || f.due || '. Envie uma proposta ou recuse-o no seu Hub Profissional.' end
                  when 'panfilo_request_closed' then case l.lang
                    when 'en' then 'The request no longer needs an answer. It stays in your archive without the member''s text.'
                    when 'fr' then 'La demande n''a plus besoin de réponse. Elle reste dans vos archives, sans le texte du membre.'
@@ -656,19 +656,20 @@ as $$
                    else 'Responda até ' || f.due || ': envie uma nova proposta, mantenha a sua ou recuse.' end
                  when 'panfilo_quote' then case l.lang
                    when 'en' then f.price || ' · ' || f.length || ', valid until ' || f.valid || '. Compare the proposals under My bookings, Proposals.'
-                   when 'fr' then f.price || ' · ' || f.length || ', valable jusqu''au ' || f.valid || '. Comparez les propositions dans Mes rendez-vous, Propositions.'
-                   when 'es' then f.price || ' · ' || f.length || ', válida hasta el ' || f.valid || '. Compare las propuestas en Mis citas, Propuestas.'
+                   when 'fr' then f.price || ' · ' || f.length || ', valable jusqu''au ' || f.valid || '. Comparez les propositions dans Mes réservations, Propositions.'
+                   when 'es' then f.price || ' · ' || f.length || ', válida hasta el ' || f.valid || '. Compare las propuestas en Mis reservas, Propuestas.'
                    else f.price || ' · ' || f.length || ', válida até ' || f.valid || '. Compare as propostas em As minhas marcações, Propostas.' end
                  when 'panfilo_quote_revised' then case l.lang
                    when 'en' then f.price || ' · ' || f.length || ', valid until ' || f.valid || '. It replaces the previous one.'
                    when 'fr' then f.price || ' · ' || f.length || ', valable jusqu''au ' || f.valid || '. Elle remplace la précédente.'
                    when 'es' then f.price || ' · ' || f.length || ', válida hasta el ' || f.valid || '. Sustituye a la anterior.'
                    else f.price || ' · ' || f.length || ', válida até ' || f.valid || '. Substitui a anterior.' end
+                 -- Never "the request stays open": the last decline also closes it, and that notice follows.
                  when 'panfilo_recipient_declined' then case l.lang
-                   when 'en' then 'The request stays open for the other specialists. You can ask Panfilo.ai for others.'
-                   when 'fr' then 'La demande reste ouverte pour les autres spécialistes. Vous pouvez demander d''autres spécialistes à Panfilo.ai.'
-                   when 'es' then 'La solicitud sigue abierta para los demás especialistas. Puede pedir otros especialistas a Panfilo.ai.'
-                   else 'O pedido continua aberto para os outros especialistas. Pode pedir ao Panfilo.ai outros especialistas.' end
+                   when 'en' then 'You can ask Panfilo.ai for other specialists.'
+                   when 'fr' then 'Vous pouvez demander d''autres spécialistes à Panfilo.ai.'
+                   when 'es' then 'Puede pedir otros especialistas a Panfilo.ai.'
+                   else 'Pode pedir ao Panfilo.ai outros especialistas.' end
                  when 'panfilo_quote_expired' then case l.lang
                    when 'en' then 'The proposal from ' || f.who || ' can no longer be accepted. You can ask Panfilo.ai for other specialists.'
                    when 'fr' then 'La proposition de ' || f.who || ' ne peut plus être acceptée. Vous pouvez demander d''autres spécialistes à Panfilo.ai.'
@@ -683,7 +684,7 @@ as $$
                    when 'en' then 'You can ask Panfilo.ai for other specialists.'
                    when 'fr' then 'Vous pouvez demander d''autres spécialistes à Panfilo.ai.'
                    when 'es' then 'Puede pedir otros especialistas a Panfilo.ai.'
-                   else 'Podes pedir ao Panfilo.ai outros especialistas.' end
+                   else 'Pode pedir ao Panfilo.ai outros especialistas.' end
                end as content
       ) t
      where t.title is not null
@@ -804,7 +805,9 @@ grant execute on function public.panfilo_requests_of(uuid, uuid, integer, boolea
 -- A request as the specialist's inbox shows it: the pseudonym, the case, the member's title, the
 -- deadline, their own answer. Never the member — no id, name, photo or e-mail — and the brief only
 -- when the request is opened (p_with_brief), never in a list. "comparison" says other specialists
--- were asked, never who.
+-- were asked, never who. The member's words (title and brief) only while the specialist may still
+-- act on the request, or holds the booking it became: once withdrawn, declined, expired or booked
+-- elsewhere it stays in the archive without them, as the closing notice says.
 create or replace function public.panfilo_inbox_item(p_recipient_id uuid, p_with_brief boolean)
 returns jsonb
 language sql
@@ -816,7 +819,7 @@ as $$
            'recipient_id', r.id, 'request_ref', req.ref, 'status', r.status,
            'case_type', req.case_type, 'help_kind', req.help_kind, 'country_code', req.country_code, 'language', req.language,
            'mode_wanted', req.mode_wanted, 'time_window', req.time_window, 'comparison', req.strategy = 'compare', 'sensitive', req.sensitive,
-           'title', req.title, 'created_at', r.created_at, 'answer_due_at', r.answer_due_at,
+           'title', case when w.member_text then req.title end, 'created_at', r.created_at, 'answer_due_at', r.answer_due_at,
            'seen_at', r.seen_at, 'answered_at', r.answered_at, 'closed_at', r.closed_at,
            'adj', case when r.adj_requested_at is not null then jsonb_build_object(
                     'target_price', r.adj_target_price, 'target_minutes', r.adj_target_minutes, 'other_times', r.adj_other_times,
@@ -827,9 +830,12 @@ as $$
                        'proposed_times', to_jsonb(q.proposed_times), 'time_zone', q.time_zone, 'panfilo_may_book', q.panfilo_may_book,
                        'valid_until', q.valid_until, 'turnaround_value', q.turnaround_value, 'turnaround_unit', q.turnaround_unit, 'note', q.note)
                        from public.panfilo_quotes q where q.recipient_id = r.id order by q.version desc limit 1))
-         || case when p_with_brief then jsonb_build_object('brief', req.brief) else '{}'::jsonb end
+         || case when p_with_brief then jsonb_build_object('brief', case when w.member_text then req.brief end) else '{}'::jsonb end
     from public.panfilo_request_recipients r
     join public.panfilo_requests req on req.id = r.request_id
+    cross join lateral (
+      select r.status in ('sent', 'seen', 'quoted', 'adjustment_requested', 'accepted') as member_text
+    ) w
    where r.id = p_recipient_id;
 $$;
 revoke all on function public.panfilo_inbox_item(uuid, boolean) from public, anon, authenticated;
@@ -872,10 +878,10 @@ begin
              else 'Os pedidos do Panfilo.ai estão abertos'
            end,
            case r.lang
-             when 'en' then 'Members can now ask you for proposals through Panfilo.ai. Each request reaches your Professional Dashboard, under Panfilo.ai, in the app, with 48 hours to send a proposal or decline. You can switch the mode off, choose the formats, limit the requests per week or pause it there.'
-             when 'fr' then 'Les membres peuvent désormais vous demander des propositions via Panfilo.ai. Chaque demande arrive dans votre tableau de bord professionnel, sous Panfilo.ai, dans l''application, avec 48 heures pour envoyer une proposition ou refuser. Vous pouvez y désactiver le mode, choisir les formats, limiter les demandes par semaine ou le mettre en pause.'
-             when 'es' then 'Los miembros ya pueden pedirle propuestas a través de Panfilo.ai. Cada solicitud llega a su Panel Profesional, en Panfilo.ai, en la app, con 48 horas para enviar una propuesta o rechazar. Allí puede desactivar el modo, elegir los formatos, limitar las solicitudes por semana o pausarlo.'
-             else 'Os membros já podem pedir-lhe propostas através do Panfilo.ai. Cada pedido chega ao seu Painel Profissional, em Panfilo.ai, na app, com 48 horas para enviar uma proposta ou recusar. Aí pode desligar o modo, escolher os formatos, limitar os pedidos por semana ou pausá-lo.'
+             when 'en' then 'Members can now ask you for proposals through Panfilo.ai. Each request reaches your Professional Hub, under Panfilo.ai, in the app, with 48 hours to send a proposal or decline. You can switch the mode off, choose the formats, limit the requests per week or pause it there.'
+             when 'fr' then 'Les membres peuvent désormais vous demander des propositions via Panfilo.ai. Chaque demande arrive dans votre Hub Professionnel, sous Panfilo.ai, dans l''application, avec 48 heures pour envoyer une proposition ou refuser. Vous pouvez y désactiver le mode, choisir les formats, limiter les demandes par semaine ou le mettre en pause.'
+             when 'es' then 'Los miembros ya pueden pedirle propuestas a través de Panfilo.ai. Cada solicitud llega a su Hub Profesional, en Panfilo.ai, en la app, con 48 horas para enviar una propuesta o rechazar. Allí puede desactivar el modo, elegir los formatos, limitar las solicitudes por semana o pausarlo.'
+             else 'Os membros já podem pedir-lhe propostas através do Panfilo.ai. Cada pedido chega ao seu Hub Profissional, em Panfilo.ai, na app, com 48 horas para enviar uma proposta ou recusar. Aí pode desligar o modo, escolher os formatos, limitar os pedidos por semana ou pausá-lo.'
            end,
            'pending', p_send_at, 'panfilo_mode_open:' || r.business_id::text, 'skip', '/dashboard?section=panfilo'
       from recipients r
@@ -1235,6 +1241,8 @@ begin
   if v_uid is null then
     perform public.booking_refuse(401, 'auth_required', 'Sign in to export your requests.');
   end if;
+  -- The member's own actions and what the system did to the request as a whole (expired). What the
+  -- system did to one specialist's part of it stays out: it would say why that specialist left.
   return jsonb_build_object(
     'requests', public.panfilo_requests_of(v_uid, null, null, false),
     'events', coalesce((
@@ -1242,7 +1250,7 @@ begin
                        order by e.id)
         from public.panfilo_case_events e
         join public.panfilo_requests req on req.id = e.request_id
-       where req.member_id = v_uid and (e.actor_id = v_uid or e.actor_kind = 'system')), '[]'::jsonb));
+       where req.member_id = v_uid and (e.actor_id = v_uid or (e.actor_kind = 'system' and e.recipient_id is null))), '[]'::jsonb));
 end;
 $$;
 revoke all on function public.panfilo_requests_export_mine() from public, anon, authenticated;
@@ -1538,13 +1546,12 @@ begin
   end if;
   select count(*) into v_quotes from public.panfilo_quotes q where q.recipient_id = p_recipient_id;
   select * into v_active from public.panfilo_quotes q where q.recipient_id = p_recipient_id and q.status = 'active';
+  -- Null when no further proposal may be sent; refused only after the terms are read, so that the
+  -- proposal already made, sent again, is answered as such (below) rather than refused.
   v_version := case
     when v_quotes = 0 then 1
     when v_quotes = 1 and v_active.id is not null and v_r.status in ('quoted', 'adjustment_requested') then 2
   end;
-  if v_version is null then
-    perform public.booking_refuse(409, 'panfilo_already_answered', 'A proposal may be replaced once.');
-  end if;
   if public.has_pending_compliance() is true then
     perform public.booking_refuse(423, 'compliance_pending', 'Complete the pending compliance request first.');
   end if;
@@ -1649,14 +1656,22 @@ begin
   end if;
   select bp.timezone into v_zone from public.business_profiles bp where bp.id = v_business;
 
-  -- The same terms sent again (a double tap, a retry) are the proposal already made.
+  -- The same terms sent again are the proposal already made: a double tap or a retry, of the first
+  -- proposal or of the second. In answer to an adjustment they are the answer "I keep my proposal"
+  -- (panfilo_adjustment_keep, 20261030101000) — never a silent no-op that leaves the member waiting.
   if v_active.id is not null
      and (v_active.price, v_active.currency, v_active.price_includes_taxes, v_active.duration_minutes, v_active.mode, v_active.panfilo_may_book,
           v_active.turnaround_value, v_active.turnaround_unit, v_active.note)
          is not distinct from (v_price, v_currency, v_taxes, v_minutes, v_mode, v_may_book, v_turnaround_value, v_turnaround_unit, v_note)
      and (select array_agg(t order by t) from unnest(v_active.proposed_times) t) = (select array_agg(t order by t) from unnest(v_times) t)
      and abs(extract(epoch from (v_active.valid_until - v_valid_until))) < 3600 then
+    if v_r.status = 'adjustment_requested' then
+      return public.panfilo_adjustment_keep(p_recipient_id);
+    end if;
     return public.panfilo_inbox_item(p_recipient_id, false);
+  end if;
+  if v_version is null then
+    perform public.booking_refuse(409, 'panfilo_already_answered', 'A proposal may be replaced once.');
   end if;
 
   if v_version = 2 then

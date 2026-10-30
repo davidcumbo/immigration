@@ -612,6 +612,12 @@ begin
   perform pg_temp.check(public.panfilo_inbox('answered') -> 'items' = '[]'::jsonb
                         and (select count(*) = 1 and bool_and(i ->> 'status' = 'withdrawn') from jsonb_array_elements(public.panfilo_inbox('archive') -> 'items') i),
     'nothing answered yet; the archive holds the request M2 withdrew');
+  -- Closed, it stays without the member's words, even opened: what the closing notice tells the specialist.
+  item := (select i from jsonb_array_elements(public.panfilo_inbox('archive') -> 'items') i);
+  perform pg_temp.check(item ->> 'status' = 'withdrawn' and item -> 'title' = 'null'::jsonb, 'the archive keeps the withdrawn request without its title');
+  item := public.panfilo_request_open((item ->> 'recipient_id')::uuid);
+  perform pg_temp.check(item ->> 'status' = 'withdrawn' and item -> 'title' = 'null'::jsonb and item -> 'brief' = 'null'::jsonb,
+    'opening a withdrawn request gives neither its title nor its brief');
   perform pg_temp.expect_hint($q$select public.panfilo_inbox('all')$q$, 'panfilo_request_invalid', '422', 'view');
   perform pg_temp.expect_hint($q$select public.panfilo_inbox('new', 30, 'yesterday|x')$q$, 'panfilo_request_invalid', '422', 'cursor');
   -- Opening shows the brief and marks it seen, once.
@@ -712,6 +718,10 @@ begin
   r := pg_temp.quote(rec, pg_temp.terms(t, '{"price": 70}'));
   perform pg_temp.check((r -> 'quote' ->> 'version')::integer = 2 and (r -> 'quote' ->> 'price')::numeric = 70 and r -> 'quote' ->> 'status' = 'active' and pg_temp.quotes(rec) = 2,
     'version 2 replaces version 1');
+  -- Version 2 sent again (a retry after a lost answer) is the proposal already made, not a refusal.
+  r := pg_temp.quote(rec, pg_temp.terms(t, '{"price": 70}'));
+  perform pg_temp.check((r -> 'quote' ->> 'version')::integer = 2 and pg_temp.quotes(rec) = 2 and pg_temp.notices('panfilo_quote_revised', 'M1') = 1,
+    'version 2 sent again is the proposal already made: no third row, one notice');
   perform pg_temp.check(pg_temp.try_quote(rec, pg_temp.terms(t, '{"price": 60}')) -> 'body' ->> 'hint' = 'panfilo_already_answered', 'a third proposal: 409 panfilo_already_answered');
   perform pg_temp.check(pg_temp.refusal(format('select pg_temp.quote(%L::uuid, %L::jsonb)', pg_temp.recipient(pg_temp.id('R_A'), 'S2'), pg_temp.terms(t))) -> 'body' ->> 'hint' = 'panfilo_request_unavailable',
     'another page''s recipient: 404');
@@ -814,6 +824,9 @@ reset role;
 select pg_temp.check((select r.decline_reason = 'not_my_area' and r.answered_at is not null from public.panfilo_request_recipients r where r.id = pg_temp.recipient(pg_temp.id('R_A'), 'S2')),
   'the first reason stays');
 select pg_temp.check(pg_temp.events(pg_temp.id('R_A'), 'declined') = 1 and pg_temp.notices('panfilo_recipient_declined', 'M1') = 1, 'one decline in the trail, one neutral notice');
+select pg_temp.check((select bool_and(position('continua aberto' in n.content) = 0 and position('stays open' in n.content) = 0)
+                        from public.notifications n where n.type = 'panfilo_recipient_declined'),
+  'a decline never says the request stays open: the last one closes it');
 select pg_temp.check((select n.content not like '%not_my_area%' and position('Pagina S2' in n.title || n.content) = 0 from public.notifications n where n.type = 'panfilo_recipient_declined' and n.user_id = pg_temp.id('M1')),
   'the member reads neither the reason nor who declined');
 select pg_temp.check(pg_temp.request_status(pg_temp.id('R_A')) = 'open', 'the request stays open for the others');
@@ -985,6 +998,15 @@ begin
                         and (hk ->> 'withdrawn')::integer = 0 and (hk ->> 'declined')::integer = 0 and (hk ->> 'redacted')::integer = 0 and (hk ->> 'deleted')::integer = 0,
     'the third run finds nothing: ' || hk::text);
 end $$;
+-- M3's export says what happened to the request (it expired), never why one specialist left it
+-- (S7's page lost its seal): the system's step on one recipient stays out.
+select pg_temp.act('M3'); set local role authenticated;
+select pg_temp.check((select position('page_closed' in x::text) = 0
+                             and not exists (select 1 from jsonb_array_elements(x -> 'events') e where e ->> 'actor_kind' = 'system' and e ->> 'event' = 'declined')
+                             and exists (select 1 from jsonb_array_elements(x -> 'events') e where e ->> 'actor_kind' = 'system' and e ->> 'event' = 'expired')
+                        from public.panfilo_requests_export_mine() x),
+  'the export keeps the request''s expiry and leaves out the page closure behind one specialist''s exit');
+reset role;
 
 -- ── DELETION ───────────────────────────────────────────────────────────────────────────────
 select pg_temp.act('MX'); set local role authenticated;
