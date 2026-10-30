@@ -7,7 +7,7 @@ import { invalidateScheduling } from '../../lib/bookings';
 import { fillCopy } from '../../lib/bookingTime';
 import { localeTag } from '../../lib/i18n/language';
 import { serverNow } from '../../lib/mentoring';
-import { panfiloErrorKey } from '../../lib/panfiloHints';
+import { panfiloErrorKey, panfiloStateMoved } from '../../lib/panfiloHints';
 import {
   PANFILO_MODE_LABEL_KEYS, formatProposedTime, keepPanfiloQuote, openPanfiloRequest,
   type PanfiloInboxItem, type PanfiloInboxPage, type PanfiloInboxQuote, type PanfiloInboxView, type PanfiloOpenedRequest,
@@ -121,7 +121,11 @@ export function PanfiloRequestCard({ item, view }: {
       void invalidateScheduling(queryClient, viewerId);
       addToast(t('panfiloQuoteKept'), 'success');
     },
-    onError: (error) => setRefusal(panfiloErrorKey(error)),
+    onError: (error) => {
+      setRefusal(panfiloErrorKey(error));
+      // The request moved (the round lapsed, the request closed): the card is read again, its line stays.
+      if (panfiloStateMoved(error)) void invalidateScheduling(queryClient, viewerId);
+    },
   });
 
   const waiting = item.status === 'sent' || item.status === 'seen';

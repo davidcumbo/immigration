@@ -7,7 +7,7 @@ import { invalidateScheduling } from '../../lib/bookings';
 import { shiftWeek, viewerTimeZone, weekRange } from '../../lib/bookingTime';
 import { localeTag } from '../../lib/i18n/language';
 import { serverNow } from '../../lib/mentoring';
-import { panfiloErrorKey } from '../../lib/panfiloHints';
+import { panfiloErrorKey, panfiloStateMoved } from '../../lib/panfiloHints';
 import {
   PANFILO_MODE_LABEL_KEYS, PANFILO_VALIDITY_HOURS, fetchPanfiloSlots, formatProposedTime, panfiloQuoteRefusal, sendPanfiloQuote,
   type PanfiloInboxItem, type PanfiloQuoteMode, type PanfiloQuoteTerms, type PanfiloValidityHours,
@@ -214,12 +214,19 @@ export function QuoteComposer({ item, onClose }: { item: PanfiloInboxItem; onClo
     onMutate: () => setRefusal(null),
     onSuccess: (answer) => {
       void invalidateScheduling(queryClient, viewerId);
-      // The terms sent unchanged in answer to an adjustment keep the proposal: the server answers "kept", and so does the toast.
-      const kept = answersAdjustment && answer.adj?.answer === 'kept';
-      addToast(t(kept ? 'panfiloQuoteKept' : 'panfiloQuoteSent'), 'success');
+      // What the send did, in the server's words: in answer to an adjustment, the terms sent unchanged keep
+      // the proposal ("kept"), or meet a round the clock already closed ("expired": the proposal stands,
+      // nothing was sent). Otherwise a proposal went out.
+      const round = answersAdjustment ? answer.adj?.answer : undefined;
+      if (round === 'expired') addToast(t('panfiloAdjustLapsed'), 'info');
+      else addToast(t(round === 'kept' ? 'panfiloQuoteKept' : 'panfiloQuoteSent'), 'success');
       onClose();
     },
-    onError: (error) => setRefusal(panfiloQuoteRefusal(error)),
+    onError: (error) => {
+      setRefusal(panfiloQuoteRefusal(error));
+      // The request moved under the open dialog: the card behind it is read again.
+      if (panfiloStateMoved(error)) void invalidateScheduling(queryClient, viewerId);
+    },
   });
 
   // The mirror of the server's rules: the service terms through the service editor's own validator,

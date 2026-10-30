@@ -251,6 +251,13 @@ describe('the requests Panfilo.ai sent for the member', () => {
     expect(buttonWith('panfiloQuoteChoose')).toBeDefined();
   });
 
+  it('offers no adjustment on a revised proposal — the specialist already used the one change — and keeps it choosable', async () => {
+    show([request({ recipients: [recipient({ quotes: [quote({ id: 'q-1', version: 1, status: 'superseded' }), quote({ id: 'q-2', version: 2 })] })] })]);
+    await render();
+    expect(buttonWith('panfiloQuoteAskAdjust')).toBeUndefined();
+    expect(buttonWith('panfiloQuoteChoose')).toBeDefined();
+  });
+
   it('withdraws only after the member confirms the server\'s own summary of the withdrawal', async () => {
     mocks.runConfirmedTool.mockImplementation(async (input: { tool: string; args: Record<string, unknown> }, confirm: (proposal: unknown) => Promise<boolean>) => {
       const agreed = await confirm({ tool: input.tool, summary: 'Retirar o pedido P-7KQ2AB', args: input.args, token: 't', expiresAt: 1 });

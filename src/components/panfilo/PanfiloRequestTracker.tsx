@@ -191,7 +191,8 @@ function RequestCard({ request, onPropose }: { request: PanfiloRequest; onPropos
                   cheapest={comparison.cheapestQuoteId === quote.id}
                   busy={busy}
                   onChoose={mayChoose && quote.status === 'active' ? choose : undefined}
-                  onAskAdjust={mayAdjust && quote.status === 'active' ? setAdjusting : undefined}
+                  // A revised proposal already used the specialist's one change: accepted, never adjusted.
+                  onAskAdjust={mayAdjust && quote.status === 'active' && quote.version === 1 ? setAdjusting : undefined}
                 />
               ))}
             </li>

@@ -342,11 +342,11 @@ as $$
 begin
   if (new.id, new.recipient_id, new.business_id, new.version, new.price, new.currency, new.price_includes_taxes, new.duration_minutes,
       new.mode, new.panfilo_may_book, new.proposed_times, new.time_zone, new.turnaround_value, new.turnaround_unit, new.note,
-      new.valid_until, new.created_at)
+      new.validity_hours, new.valid_until, new.created_at)
      is distinct from
      (old.id, old.recipient_id, old.business_id, old.version, old.price, old.currency, old.price_includes_taxes, old.duration_minutes,
       old.mode, old.panfilo_may_book, old.proposed_times, old.time_zone, old.turnaround_value, old.turnaround_unit, old.note,
-      old.valid_until, old.created_at) then
+      old.validity_hours, old.valid_until, old.created_at) then
     perform public.booking_refuse(409, 'panfilo_state_invalid', 'A proposal''s terms never change.');
   end if;
   if new.status is distinct from old.status
@@ -1669,9 +1669,15 @@ begin
     if v_r.status = 'adjustment_requested' and coalesce((p_terms ->> 'answers_adjustment')::boolean, false) then
       return public.panfilo_adjustment_keep(p_recipient_id);
     end if;
+    -- Anything else is the proposal that stands; the item says how the round ended (an adjustment
+    -- that lapsed reads 'expired'), and the composer says that, never "sent".
     return public.panfilo_inbox_item(p_recipient_id, false);
   end if;
   if v_version is null then
+    -- Closed by the clock, not by an answer: the specialist hears which.
+    if v_r.adj_answer = 'expired' then
+      perform public.booking_refuse(409, 'panfilo_adjust_expired', 'The time to answer the adjustment has passed.');
+    end if;
     perform public.booking_refuse(409, 'panfilo_already_answered', 'A proposal may be replaced once.');
   end if;
 

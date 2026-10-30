@@ -364,6 +364,15 @@ describe('QuoteComposer: what it sends', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('says a lapsed adjustment for what it is: the proposal stands and nothing was sent — never "sent"', async () => {
+    harness.sendPanfiloQuote.mockResolvedValue(item({ status: 'quoted', quote: SENT_QUOTE, adj: { ...ADJUSTMENT, answer: 'expired' } }));
+    await render(item({ status: 'adjustment_requested', quote: SENT_QUOTE, adj: ADJUSTMENT }));
+    await click(buttonWith('panfiloQuoteSendRevised'));
+    expect(harness.addToast).toHaveBeenCalledWith('panfiloAdjustLapsed', 'info');
+    expect(harness.addToast).not.toHaveBeenCalledWith('panfiloQuoteSent', 'success');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('answers an adjustment only when it was opened on one: an adjustment that arrives while the specialist writes is left for them to read', async () => {
     harness.sendPanfiloQuote.mockResolvedValue(item({ status: 'adjustment_requested', quote: SENT_QUOTE, adj: ADJUSTMENT }));
     await render(item({ status: 'quoted', quote: SENT_QUOTE }));
@@ -404,9 +413,16 @@ describe('QuoteComposer: what it sends', () => {
     await click(buttonWith('panfiloQuoteSend'));
     expect(alerts()).toEqual(['panfiloErrorQuoteInvalid']);
     expect(onClose).not.toHaveBeenCalled();
+    // A term refused: the request did not move, nothing is read again.
+    expect(harness.invalidateScheduling).not.toHaveBeenCalled();
     harness.sendPanfiloQuote.mockRejectedValueOnce({ code: '409', hint: 'panfilo_request_closed', details: null, message: 'x' });
     await click(buttonWith('panfiloQuoteSend'));
     expect(alerts()).toEqual(['panfiloErrorRequestClosed']);
     expect(host!.querySelector('[role="alert"]')?.className).toContain('text-error');
+    // The request moved under the dialog: the card behind it is read again.
+    expect(harness.invalidateScheduling).toHaveBeenCalledTimes(1);
+    harness.sendPanfiloQuote.mockRejectedValueOnce({ code: '409', hint: 'panfilo_adjust_expired', details: null, message: 'x' });
+    await click(buttonWith('panfiloQuoteSend'));
+    expect(alerts()).toEqual(['panfiloAdjustLapsed']);
   });
 });

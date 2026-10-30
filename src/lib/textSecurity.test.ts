@@ -62,6 +62,18 @@ describe('text security', () => {
     expect(stripContactDetails('Silva & Associados')).toBe('Silva & Associados');
   });
 
+  it('takes out a phone number however it was written: no-break spaces, slashes, digits of any script', () => {
+    expect(stripContactDetails('Ana 912 345 678')).toBe('Ana');
+    expect(stripContactDetails('Ana 912 345 678')).toBe('Ana');
+    expect(stripContactDetails('Kanzlei 0171/1234567')).toBe('Kanzlei');
+    expect(stripContactDetails('Ana ９１２ ３４５ ６７８')).toBe('Ana');
+    expect(stripContactDetails('Ana ٩١٢٣٤٥٦٧٨')).toBe('Ana');
+    // Fewer than nine digits is a date or an amount, and stays.
+    expect(stripContactDetails('Consulta 12/03/2024')).toBe('Consulta 12/03/2024');
+    // The refusal rule stays the database's, rule for rule: only the taking-out is wider.
+    expect(containsContactDetails('Kanzlei 0171/1234567')).toBe(false);
+  });
+
   it('keeps a search term from adding a clause to a PostgREST filter', () => {
     // Commas, parentheses, quotes and backslashes are the filter language's structure.
     expect(postgrestSearchTerm('x%,role.eq.admin')).toBe('x% role.eq.admin');

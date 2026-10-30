@@ -919,6 +919,8 @@ update public.panfilo_request_recipients set status = 'adjustment_requested', ad
 select pg_temp.expect_hint(format($q$update public.panfilo_request_recipients set adj_target_minutes = 45 where id = %L$q$, pg_temp.recipient(pg_temp.id('R_A'), 'S1')), 'panfilo_state_invalid', '409');
 select pg_temp.expect_hint(format($q$update public.panfilo_request_recipients set adj_requested_at = null, adj_target_minutes = null where id = %L$q$, pg_temp.recipient(pg_temp.id('R_A'), 'S1')), 'panfilo_state_invalid', '409');
 select pg_temp.expect_hint(format($q$update public.panfilo_quotes set price = 1 where recipient_id = %L and status = 'active'$q$, pg_temp.recipient(pg_temp.id('R_A'), 'S1')), 'panfilo_state_invalid', '409');
+-- The validity chosen is a term like the price: what "the same terms" and a revision read (72 here).
+select pg_temp.expect_hint(format($q$update public.panfilo_quotes set validity_hours = 168 where recipient_id = %L and status = 'active'$q$, pg_temp.recipient(pg_temp.id('R_A'), 'S1')), 'panfilo_state_invalid', '409');
 select pg_temp.expect_hint(format($q$update public.panfilo_quotes set status = 'active' where recipient_id = %L and version = 1$q$, pg_temp.recipient(pg_temp.id('R_A'), 'S1')), 'panfilo_state_invalid', '409');
 select pg_temp.expect_hint(format($q$update public.panfilo_quotes set booking_id = %L where recipient_id = %L and status = 'active'$q$, (select id from public.bookings limit 1), pg_temp.recipient(pg_temp.id('R_A'), 'S1')), 'panfilo_state_invalid', '409');
 select pg_temp.expect_state('update public.panfilo_case_events set event = event', '42501');

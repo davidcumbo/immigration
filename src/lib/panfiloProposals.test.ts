@@ -58,7 +58,8 @@ describe('Modo PANFILO.ai: one request card per chat, one acceptance per quote a
 
   it('lets the same text to the same specialists on another term take the card\'s place: a correction is never dropped as a repeat', () => {
     const card = { ...request, mode_wanted: 'any', window: 'flexible', sensitive: false };
-    for (const other of [{ case_type: 'document_review' }, { kind: 'consultant' }, { country: 'ES' }, { mode_wanted: 'video' }, { window: 'this_week' }, { sensitive: true }]) {
+    for (const other of [{ case_type: 'document_review' }, { kind: 'consultant' }, { country: 'ES' }, { mode_wanted: 'video' }, { window: 'this_week' }, { sensitive: true },
+      { need: 'advogado de imigração' }, { city: 'Porto' }]) {
       expect(proposalRelation('request_specialist_quotes', card, { ...card, ...other }), JSON.stringify(other)).toBe('replace');
     }
     expect(proposalRelation('request_specialist_quotes', card, { ...card })).toBe('covered');

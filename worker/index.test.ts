@@ -1239,7 +1239,7 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
         return { status: response.status, body: await response.json() as any };
       };
 
-      const args = { specialist_ids: [SPECIALIST], title: 'Visto D7 com rendimentos mistos', brief: BRIEF, case_type: 'legal_review', kind: 'lawyer', country: 'Portugal' };
+      const args = { specialist_ids: [SPECIALIST], title: 'Visto D7 com rendimentos mistos', brief: BRIEF, case_type: 'legal_review', kind: 'lawyer', country: 'Portugal', need: 'advogado' };
       const proposal = await run({ tool: 'request_specialist_quotes', args });
       expect(proposal.status).toBe(200);
       expect(proposal.body).toMatchObject({ status: 'confirmation_required', name: 'request_specialist_quotes', target: 'quote_request', summary: 'Pedir proposta a Ana Advogada' });

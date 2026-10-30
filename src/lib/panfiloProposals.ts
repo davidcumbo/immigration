@@ -15,8 +15,11 @@
  */
 export type ProposalRelation = 'covered' | 'replace' | 'separate';
 
-/** The terms a request card states besides its text and specialists: one that differs is a correction, never a repeat. */
-const REQUEST_TERMS = ['case_type', 'kind', 'country', 'mode_wanted', 'window', 'sensitive'] as const;
+/**
+ * What a request card states besides its text and specialists — the terms sent, and the need and city
+ * its ranking reads: one that differs is a correction, never a repeat.
+ */
+const REQUEST_TERMS = ['case_type', 'kind', 'country', 'mode_wanted', 'window', 'sensitive', 'need', 'city'] as const;
 
 /** The tools that create a new row when they carry no id (journey_*_upsert inserts whenever there is none). */
 const ROW_TOOLS: ReadonlySet<string> = new Set(['create_or_update_task', 'create_or_update_milestone', 'create_or_update_budget_item']);

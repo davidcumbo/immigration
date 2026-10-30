@@ -24,8 +24,9 @@ export const PANFILO_HINT_KEYS: Readonly<Record<string, string>> = {
   // Not found and not yours read the same (every specialist RPC, the member's withdraw).
   panfilo_request_unavailable: 'panfiloErrorRequestUnavailable',
   panfilo_request_closed: 'panfiloErrorRequestClosed',
-  // The specialist's answer (panfilo_quote_send, panfilo_recipient_decline, panfilo_request_report, panfilo_slots).
+  // The specialist's answer (panfilo_quote_send, panfilo_adjustment_keep, panfilo_recipient_decline, panfilo_request_report, panfilo_slots).
   panfilo_already_answered: 'panfiloErrorAlreadyAnswered',
+  panfilo_adjust_expired: 'panfiloAdjustLapsed',
   panfilo_quote_invalid: 'panfiloErrorQuoteInvalid',
   panfilo_times_invalid: 'panfiloErrorTimesInvalid',
   panfilo_validity_invalid: 'panfiloErrorValidityInvalid',
@@ -38,6 +39,7 @@ export const PANFILO_HINT_KEYS: Readonly<Record<string, string>> = {
   panfilo_quote_expired: 'panfiloErrorQuoteExpired',
   panfilo_quote_replaced: 'panfiloErrorQuoteReplaced',
   panfilo_adjust_done: 'panfiloErrorAdjustDone',
+  panfilo_adjust_revised: 'panfiloErrorAdjustRevised',
   panfilo_slot_invalid: 'panfiloErrorSlotInvalid',
   panfilo_adjust_invalid: 'panfiloErrorInvalid',
   // The transition triggers: the row moved under the caller, whoever they are.
@@ -56,4 +58,9 @@ export const PANFILO_HINT_KEYS: Readonly<Record<string, string>> = {
  */
 export function panfiloErrorKey(error: unknown): string {
   return sharedSchedulingErrorKey(error) ?? PANFILO_HINT_KEYS[rpcRefusal(error)?.hint ?? ''] ?? 'panfiloErrorGeneric';
+}
+
+/** A refusal about the request's state (409): what is on screen is out of date and is read again. */
+export function panfiloStateMoved(error: unknown): boolean {
+  return rpcRefusal(error)?.status === 409;
 }

@@ -249,6 +249,21 @@ describe('a Panfilo.ai request on the specialist\'s side', () => {
     expect(harness.addToast).toHaveBeenCalledWith('panfiloQuoteKept', 'success');
   });
 
+  it('when the round lapsed before the keep, says so in red and reads the card again', async () => {
+    harness.keepPanfiloQuote.mockRejectedValue({ code: '409', hint: 'panfilo_adjust_expired', details: null, message: 'x' });
+    await render(item({
+      status: 'adjustment_requested',
+      quote: QUOTE,
+      adj: { targetPrice: 60, targetMinutes: null, otherTimes: false, requestedAt: '2026-10-31T09:00:00+00:00', answer: null },
+    }));
+    await click(buttonWith('panfiloQuoteKeep'));
+    const alert = host!.querySelector('[role="alert"]');
+    expect(alert?.textContent).toBe('panfiloAdjustLapsed');
+    expect(alert?.className).toContain('text-error');
+    expect(harness.invalidateScheduling).toHaveBeenCalledTimes(1);
+    expect(harness.addToast).not.toHaveBeenCalled();
+  });
+
   it('once answered, shows the quote line by line as text, says the terms are frozen, and offers nothing to tap', async () => {
     await render(item({ status: 'quoted', quote: QUOTE, answeredAt: '2026-10-30T11:00:00+00:00' }));
     expect(text()).toContain('panfiloRequestStatusQuoted');

@@ -61,6 +61,13 @@ export function containsContactDetails(text: string): boolean {
 }
 
 const WEB_ADDRESS_RUN = /(?:https?:\/\/|www\.)\S+/gi;
+/**
+ * A phone number as people actually write one, for taking it OUT of a text: digits of any script
+ * (full-width, Arabic-Indic…), grouped with any space (no-break ones included), dots, dashes,
+ * brackets or slashes. Wider than DIGIT_RUN on purpose — stripping more of a third party's name
+ * costs nothing, while DIGIT_RUN must refuse exactly what the database refuses (panfilo_text_ok).
+ */
+const DIGIT_RUN_WRITTEN = /\+?\p{Nd}[\p{Nd}\s().\/-]{7,}\p{Nd}/gu;
 
 /**
  * The same text with every way to reach or pay someone taken out — web addresses, e-mails, phone
@@ -73,7 +80,7 @@ export function stripContactDetails(text: string): string {
     .replace(new RegExp(EMAIL.source, 'gu'), ' ')
     // The IBAN before the digit runs: its digits would otherwise read as a phone number and leave its country letters behind.
     .replace(new RegExp(IBAN_WRITTEN.source, 'giu'), (match) => (/^[\p{L}\p{N}]/u.test(match) ? ' ' : `${match[0]} `))
-    .replace(DIGIT_RUN, (run) => (run.replace(/[^0-9]/g, '').length >= PHONE_DIGITS_MIN ? ' ' : run))
+    .replace(DIGIT_RUN_WRITTEN, (run) => ((run.match(/\p{Nd}/gu) ?? []).length >= PHONE_DIGITS_MIN ? ' ' : run))
     .replace(/\s+/g, ' ')
     .trim();
 }

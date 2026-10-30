@@ -583,6 +583,105 @@ reset role;
 select pg_temp.act_none();
 update public.business_profiles set is_verified = true where id = pg_temp.id('S2');
 
+-- ── THE ROUND, TO ITS END ──────────────────────────────────────────────────────────────────
+-- A keep closes the one round, so it keeps only what the member can still accept; a round the clock
+-- closed says so; a revised proposal is never adjusted. A page and members of their own (S5; MK, MT,
+-- MR, ML), so no count above moves.
+select pg_temp.act_none();
+do $$
+begin
+  perform pg_temp.usr('MK', 'Katia Mantem');
+  perform pg_temp.usr('MT', 'Tiago Tarde');
+  perform pg_temp.usr('MR', 'Rui Revisto');
+  perform pg_temp.usr('ML', 'Lia Lapso');
+  perform pg_temp.usr('O5', 'Dono Cinco');
+  perform pg_temp.page('S5', 'O5');
+end $$;
+-- MK: a proposal about to expire is not kept, by the button nor by the composer; a new one answers.
+select pg_temp.act('MK'); set local role authenticated;
+select pg_temp.reg('R_KX', pg_temp.req_of(pg_temp.create_req(pg_temp.payload(array[pg_temp.id('S5')], '{"title": "Pedido cuja proposta caduca"}'))));
+reset role;
+select pg_temp.act('O5'); set local role authenticated;
+select pg_temp.quote(pg_temp.recipient(pg_temp.id('R_KX'), 'S5'), pg_temp.terms(array[pg_temp.slot(4, '10:00')]));
+reset role;
+select pg_temp.reg('QKX', pg_temp.quote_of(pg_temp.recipient(pg_temp.id('R_KX'), 'S5')));
+select pg_temp.act('MK'); set local role authenticated;
+select public.panfilo_adjustment_ask(pg_temp.id('QKX'), 60);
+reset role;
+select pg_temp.act_none();
+select pg_temp.age(format($q$update public.panfilo_quotes set valid_until = now() + interval '30 minutes' where id = %L$q$, pg_temp.id('QKX')));
+select pg_temp.act('O5'); set local role authenticated;
+select pg_temp.expect_hint(format('select public.panfilo_adjustment_keep(%L)', pg_temp.recipient(pg_temp.id('R_KX'), 'S5')), 'panfilo_validity_invalid', '422');
+select pg_temp.expect_hint(format('select public.panfilo_quote_send(%L, %L::jsonb)', pg_temp.recipient(pg_temp.id('R_KX'), 'S5'),
+                                  pg_temp.terms(array[pg_temp.slot(4, '10:00')], '{"answers_adjustment": true}')),
+                           'panfilo_validity_invalid', '422');
+select pg_temp.check(pg_temp.recipient_status(pg_temp.recipient(pg_temp.id('R_KX'), 'S5')) = 'adjustment_requested', 'refused, the round stays open');
+select pg_temp.check((select (r -> 'quote' ->> 'version')::integer = 2 and r -> 'adj' ->> 'answer' = 'revised'
+                        from pg_temp.quote(pg_temp.recipient(pg_temp.id('R_KX'), 'S5'), pg_temp.terms(array[pg_temp.slot(4, '10:00')], '{"price": 60, "answers_adjustment": true}')) r),
+  'and a new proposal answers it: version 2, revised');
+reset role;
+-- MT: a proposal whose only time was booked since is not kept; a new time answers.
+select pg_temp.act('MT'); set local role authenticated;
+select pg_temp.reg('R_KT', pg_temp.req_of(pg_temp.create_req(pg_temp.payload(array[pg_temp.id('S5')], '{"title": "Pedido cujo horario foi ocupado"}'))));
+reset role;
+select pg_temp.act('O5'); set local role authenticated;
+select pg_temp.quote(pg_temp.recipient(pg_temp.id('R_KT'), 'S5'), pg_temp.terms(array[pg_temp.slot(4, '15:00')]));
+reset role;
+select pg_temp.reg('QKT', pg_temp.quote_of(pg_temp.recipient(pg_temp.id('R_KT'), 'S5')));
+select pg_temp.act('MT'); set local role authenticated;
+select public.panfilo_adjustment_ask(pg_temp.id('QKT'), 60);
+reset role;
+select pg_temp.act_none();
+select pg_temp.mk_booking('B_TAKEN', 'M1', 'S5', 'approved', pg_temp.slot(4, '15:00'));
+select pg_temp.act('O5'); set local role authenticated;
+select pg_temp.expect_hint(format('select public.panfilo_adjustment_keep(%L)', pg_temp.recipient(pg_temp.id('R_KT'), 'S5')), 'panfilo_times_invalid', '422');
+select pg_temp.check((select (r -> 'quote' ->> 'version')::integer = 2 and r -> 'adj' ->> 'answer' = 'revised'
+                        from pg_temp.quote(pg_temp.recipient(pg_temp.id('R_KT'), 'S5'), pg_temp.terms(array[pg_temp.slot(4, '17:00')], '{"answers_adjustment": true}')) r),
+  'a free time answers it: version 2, revised');
+reset role;
+-- MR: a proposal revised before any adjustment already used the one change: never adjusted.
+select pg_temp.act('MR'); set local role authenticated;
+select pg_temp.reg('R_KR', pg_temp.req_of(pg_temp.create_req(pg_temp.payload(array[pg_temp.id('S5')], '{"title": "Pedido com proposta revista"}'))));
+reset role;
+select pg_temp.act('O5'); set local role authenticated;
+select pg_temp.quote(pg_temp.recipient(pg_temp.id('R_KR'), 'S5'), pg_temp.terms(array[pg_temp.slot(5, '10:00')]));
+select pg_temp.quote(pg_temp.recipient(pg_temp.id('R_KR'), 'S5'), pg_temp.terms(array[pg_temp.slot(5, '10:00')], '{"price": 70}'));
+reset role;
+select pg_temp.act('MR'); set local role authenticated;
+select pg_temp.expect_hint(format('select public.panfilo_adjustment_ask(%L, 60)', pg_temp.quote_of(pg_temp.recipient(pg_temp.id('R_KR'), 'S5'))), 'panfilo_adjust_revised', '409');
+select pg_temp.check(pg_temp.recipient_status(pg_temp.recipient(pg_temp.id('R_KR'), 'S5')) = 'quoted', 'nothing was asked');
+reset role;
+-- ML: a round the clock closed says so, to the Keep button and to the composer; a plain retry stays a retry.
+select pg_temp.act('ML'); set local role authenticated;
+select pg_temp.reg('R_KL', pg_temp.req_of(pg_temp.create_req(pg_temp.payload(array[pg_temp.id('S5')], '{"title": "Pedido com ajuste caducado"}'))));
+reset role;
+select pg_temp.act('O5'); set local role authenticated;
+select pg_temp.quote(pg_temp.recipient(pg_temp.id('R_KL'), 'S5'), pg_temp.terms(array[pg_temp.slot(5, '15:00')]));
+reset role;
+select pg_temp.reg('QKL', pg_temp.quote_of(pg_temp.recipient(pg_temp.id('R_KL'), 'S5')));
+select pg_temp.act('ML'); set local role authenticated;
+select public.panfilo_adjustment_ask(pg_temp.id('QKL'), 60);
+reset role;
+-- What housekeeping does to an adjustment past its deadline (step 2).
+select pg_temp.act_none();
+select pg_temp.age(format($q$update public.panfilo_request_recipients set status = 'quoted', adj_answer = 'expired' where id = %L$q$, pg_temp.recipient(pg_temp.id('R_KL'), 'S5')));
+select pg_temp.act('O5'); set local role authenticated;
+select pg_temp.expect_hint(format('select public.panfilo_adjustment_keep(%L)', pg_temp.recipient(pg_temp.id('R_KL'), 'S5')), 'panfilo_adjust_expired', '409');
+select pg_temp.expect_hint(format('select public.panfilo_quote_send(%L, %L::jsonb)', pg_temp.recipient(pg_temp.id('R_KL'), 'S5'),
+                                  pg_temp.terms(array[pg_temp.slot(5, '15:00')], '{"price": 60, "answers_adjustment": true}')),
+                           'panfilo_adjust_expired', '409');
+-- The same terms, from the composer opened on the adjustment or not: the proposal that stands, and the
+-- item says the round lapsed — what the composer tells the specialist instead of "sent".
+select pg_temp.check((select r ->> 'status' = 'quoted' and r -> 'adj' ->> 'answer' = 'expired' and (r -> 'quote' ->> 'version')::integer = 1
+                        from pg_temp.quote(pg_temp.recipient(pg_temp.id('R_KL'), 'S5'), pg_temp.terms(array[pg_temp.slot(5, '15:00')], '{"answers_adjustment": true}')) r),
+  'the same terms after the round lapsed: the proposal that stands, read as expired');
+select pg_temp.check((select r ->> 'status' = 'quoted' and r -> 'adj' ->> 'answer' = 'expired' and (r -> 'quote' ->> 'version')::integer = 1
+                        from pg_temp.quote(pg_temp.recipient(pg_temp.id('R_KL'), 'S5'), pg_temp.terms(array[pg_temp.slot(5, '15:00')], '{"answers_adjustment": false}')) r),
+  'and a plain retry of them, the same');
+reset role;
+select pg_temp.check((select count(*) from public.panfilo_quotes q where q.recipient_id = pg_temp.recipient(pg_temp.id('R_KL'), 'S5')) = 1,
+  'nothing was proposed after the clock closed the round');
+
 -- ── RETENTION of a booked request ──────────────────────────────────────────────────────────
 select pg_temp.act_none();
 do $$

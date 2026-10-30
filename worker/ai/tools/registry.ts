@@ -632,6 +632,7 @@ const PANFILO_MESSAGES = {
     specialist: "um especialista",
     slotInvalid: "Esse horário não é um dos propostos ou já passou: escolhe outro dos propostos ou pede outros horários.",
     adjustDone: "Já pediste um ajuste a este especialista; só há uma ronda.",
+    adjustRevised: "Este especialista já reviu a proposta uma vez: podes aceitá-la, mas já não pedir um ajuste.",
     adjustInvalid: "O ajuste não é válido: um preço-alvo na moeda da proposta (não numa proposta gratuita), uma das durações possíveis ou outros horários.",
     nothingToChange: "Diz o que pedir: um preço-alvo, outra duração ou outros horários.",
     generic: "Não foi possível concluir o pedido. Tenta de novo.",
@@ -663,6 +664,7 @@ const PANFILO_MESSAGES = {
     specialist: "a specialist",
     slotInvalid: "That time is not one of those proposed or has passed: choose another proposed time or ask for other times.",
     adjustDone: "You already asked this specialist for an adjustment; there is only one round.",
+    adjustRevised: "This specialist already revised the proposal once: you can accept it, but no longer ask for an adjustment.",
     adjustInvalid: "The adjustment is not valid: a target price in the quote's currency (not on a free quote), one of the possible lengths, or other times.",
     nothingToChange: "Say what to ask for: a target price, another length or other times.",
     generic: "The request could not be completed. Try again.",
@@ -694,6 +696,7 @@ const PANFILO_MESSAGES = {
     specialist: "un spécialiste",
     slotInvalid: "Cet horaire ne fait pas partie de ceux proposés ou est passé : choisissez-en un autre ou demandez d'autres horaires.",
     adjustDone: "Vous avez déjà demandé un ajustement à ce spécialiste ; il n'y a qu'un seul tour.",
+    adjustRevised: "Ce spécialiste a déjà révisé sa proposition une fois : vous pouvez l'accepter, mais plus demander d'ajustement.",
     adjustInvalid: "L'ajustement n'est pas valide : un prix cible dans la devise de la proposition (pas sur une proposition gratuite), une des durées possibles ou d'autres horaires.",
     nothingToChange: "Dites ce qu'il faut demander : un prix cible, une autre durée ou d'autres horaires.",
     generic: "La demande n'a pas pu être terminée. Réessayez.",
@@ -725,6 +728,7 @@ const PANFILO_MESSAGES = {
     specialist: "un especialista",
     slotInvalid: "Ese horario no es uno de los propuestos o ya pasó: elige otro de los propuestos o pide otros horarios.",
     adjustDone: "Ya pediste un ajuste a este especialista; solo hay una ronda.",
+    adjustRevised: "Este especialista ya revisó la propuesta una vez: puedes aceptarla, pero ya no pedir un ajuste.",
     adjustInvalid: "El ajuste no es válido: un precio objetivo en la moneda de la propuesta (no en una propuesta gratuita), una de las duraciones posibles u otros horarios.",
     nothingToChange: "Di qué pedir: un precio objetivo, otra duración u otros horarios.",
     generic: "No se pudo completar la solicitud. Inténtalo de nuevo.",
@@ -772,6 +776,7 @@ function panfiloFailure(result: RpcResult, language: string): ToolError {
     case "panfilo_quote_replaced": return new ToolError("invalid", panfiloSay(language, "quoteReplaced"));
     case "panfilo_slot_invalid": return new ToolError("invalid", panfiloSay(language, "slotInvalid"));
     case "panfilo_adjust_done": return new ToolError("invalid", panfiloSay(language, "adjustDone"));
+    case "panfilo_adjust_revised": return new ToolError("invalid", panfiloSay(language, "adjustRevised"));
     case "panfilo_adjust_invalid": return new ToolError("invalid", panfiloSay(language, "adjustInvalid"));
     // Whether the page stopped taking bookings or a block stands between the two, nobody is told which.
     // "invalid", not "not_found": the quote's id is right, so the model is not sent looking for another.
@@ -846,6 +851,19 @@ interface CaseCatalogue {
 }
 
 /** The cached catalogue's say on who offers the kind of help asked (matching.ts); null when the lists cannot be read. */
+/**
+ * The kinds a case is ranked on: the kind asked for and those the member's own words name. One rule for
+ * find_case_specialists and the request card, so "the most qualified" is the same person in both.
+ */
+function caseKinds(kind: unknown, need: unknown): HelpKind[] {
+  return [...new Set<HelpKind>([...HELP_KIND_IDS.filter((id) => id === kind), ...kindsAsked(foldWords(String(need ?? "")))])];
+}
+
+/** The city a case names, as the catalogue ranks it: none when the member named none. */
+function cityWordsOf(city: unknown): string[] {
+  return typeof city === "string" ? foldWords(city) : [];
+}
+
 async function rankCaseCatalogue(deps: ToolDeps, kinds: readonly HelpKind[], country: string, cityWords: readonly string[]): Promise<CaseCatalogue | null> {
   const [businesses, services] = await Promise.all([deps.list("businesses"), deps.list("services")]);
   if (businesses === null) return null;
@@ -913,14 +931,14 @@ async function readQuoteRequest(args: Record<string, unknown>, deps: ToolDeps): 
   const asked = [...new Set((Array.isArray(args.specialist_ids) ? args.specialist_ids : []).map((id) => String(id).toLowerCase()))];
   if (asked.length === 0) throw new ToolError("invalid", "Name at least one specialist, by an id find_case_specialists returned.");
   const country = countryCode(args.country, "country");
-  const kind = String(args.kind);
   const written = `${String(args.title)}\n${String(args.brief)}`;
   if (containsWebAddress(written) || containsContactDetails(written)) throw new ToolError("invalid", panfiloSay(deps.language, "textContact"));
   const account = await loadAccountProfile(deps);
   const fullName = text(account?.full_name, 120);
   if (fullName && namesPerson(written, fullName)) throw new ToolError("invalid", panfiloSay(deps.language, "textContact"));
 
-  const catalogue = await rankCaseCatalogue(deps, HELP_KIND_IDS.filter((id) => id === kind), country, []);
+  // Ranked exactly as find_case_specialists ranked it for the member: the same kinds, the same city.
+  const catalogue = await rankCaseCatalogue(deps, caseKinds(args.kind, args.need), country, cityWordsOf(args.city));
   const ids = [...asked, ...(catalogue?.ids ?? []).filter((id) => !asked.includes(id))].slice(0, CASE_CANDIDATES_MAX);
   const gate = await readCaseCandidates(deps, ids, String(args.case_type));
   if (gate.open === false) throw new ToolError("invalid", panfiloSay(deps.language, "closed"));
@@ -1975,7 +1993,11 @@ const DEFINITIONS: ToolDefinition[] = [
           verified: specialist.verified,
           address: specialist.address,
           country_code: country,
-          video_sessions: videoServices.map((service) => ({ id: service.id, title: service.title, minutes: service.minutes, price: service.price, currency: service.currency, video: service.video_mode, fit: service.fit })),
+          // Cleaned as every title the model reads; one with nothing left to name it could never be booked.
+          video_sessions: videoServices.flatMap((service) => {
+            const title = cleanItemText(service.title, 120);
+            return title ? [{ id: service.id, title, minutes: service.minutes, price: service.price, currency: service.currency, video: service.video_mode, fit: service.fit }] : [];
+          }),
           reasons,
           link: `/specialists/${specialist.id}?tab=services`,
         })),
@@ -2070,17 +2092,21 @@ const DEFINITIONS: ToolDefinition[] = [
         bookable: menu.bookable === true,
         reason: text(menu.reason, 20),
         video_available: menu.video_available === true,
-        services: menuServices(menu).slice(0, 30).map((service) => ({
-          id: text(service.id, 36),
-          title: cleanItemText(service.title, 120),
-          description: cleanItemText(service.description, 160) || null,
-          minutes: number(service.session_minutes),
-          price: number(service.price),
-          currency: text(service.currency, 5),
-          confirmation: service.confirmation === "auto" ? "auto" : "manual",
-          video_mode: text(service.video_mode, 10),
-          bookable: service.bookable === true,
-        })),
+        services: menuServices(menu).slice(0, 30).map((service) => {
+          const title = cleanItemText(service.title, 120);
+          return {
+            id: text(service.id, 36),
+            title,
+            description: cleanItemText(service.description, 160) || null,
+            minutes: number(service.session_minutes),
+            price: number(service.price),
+            currency: text(service.currency, 5),
+            confirmation: service.confirmation === "auto" ? "auto" : "manual",
+            video_mode: text(service.video_mode, 10),
+            // A title with nothing left to name it leaves book_service no card to draw: never offered as bookable.
+            bookable: service.bookable === true && title !== "",
+          };
+        }),
         link: `/specialists/${String(business.id ?? args.specialist_id)}?tab=services`,
       };
     },
@@ -2264,11 +2290,7 @@ const DEFINITIONS: ToolDefinition[] = [
     consequential: false,
     async run(args, deps) {
       const country = countryCode(args.country, "country");
-      const kinds = [...new Set<HelpKind>([
-        ...(typeof args.kind === "string" ? [args.kind as HelpKind] : []),
-        ...kindsAsked(foldWords(String(args.need))),
-      ])];
-      const catalogue = await rankCaseCatalogue(deps, kinds, country, typeof args.city === "string" ? foldWords(args.city) : []);
+      const catalogue = await rankCaseCatalogue(deps, caseKinds(args.kind, args.need), country, cityWordsOf(args.city));
       if (catalogue === null) throw new ToolError("unavailable", panfiloSay(deps.language, "unavailable"));
       // The database decides who is eligible (switch, mode, capacity, blocks, bans): the catalogue only says who to ask about.
       const gate = await readCaseCandidates(deps, catalogue.ids, String(args.case_type));
@@ -2310,11 +2332,13 @@ const DEFINITIONS: ToolDefinition[] = [
         case_type: { type: "string", enum: PANFILO_CASE_TYPES },
         kind: { type: "string", enum: HELP_KIND_IDS },
         country: { type: "string", minLength: 2, maxLength: 60, description: "The case's country (name or ISO code), from this conversation." },
+        need: { type: "string", minLength: 1, maxLength: 120, description: "The need exactly as given to find_case_specialists: the card ranks the specialists the same way." },
+        city: { type: "string", maxLength: 80, description: "The city given to find_case_specialists, if one was." },
         mode_wanted: { type: "string", enum: PANFILO_MODES_WANTED },
         window: { type: "string", enum: PANFILO_TIME_WINDOWS },
         sensitive: { type: "boolean", description: "True only when the member chose to share health, criminal-record or persecution facts." },
       },
-      required: ["specialist_ids", "title", "brief", "case_type", "kind", "country"],
+      required: ["specialist_ids", "title", "brief", "case_type", "kind", "country", "need"],
     },
     kind: "write",
     consequential: true,
@@ -2346,7 +2370,11 @@ const DEFINITIONS: ToolDefinition[] = [
       const names = preview.recipients.map((recipient) => recipient.name ?? panfiloSay(deps.language, "specialist")).join(", ");
       return {
         summary: panfiloSay(deps.language, preview.recipients.length === 1 ? "cardRequestOne" : "cardRequest", { n: String(preview.recipients.length), names }),
-        args: { specialist_ids: facts.recipients.map((entry) => entry.candidate.id), title, brief, case_type: preview.caseType, kind: preview.helpKind, country: facts.country, mode_wanted: mode, window: timeWindow, sensitive },
+        // The need and the city ride along, signed, so the card's 1-or-3 choice is ranked as this card was.
+        args: {
+          specialist_ids: facts.recipients.map((entry) => entry.candidate.id), title, brief, case_type: preview.caseType, kind: preview.helpKind, country: facts.country,
+          need: String(args.need), ...(typeof args.city === "string" ? { city: args.city } : {}), mode_wanted: mode, window: timeWindow, sensitive,
+        },
         preview,
       };
     },
@@ -2553,6 +2581,8 @@ const DEFINITIONS: ToolDefinition[] = [
       if (quote.status === "expired") throw new ToolError("invalid", panfiloSay(language, "quoteExpired"));
       if (recipient.adjRequestedAt !== null || recipient.status === "adjustment_requested") throw new ToolError("invalid", panfiloSay(language, "adjustDone"));
       if (quote.status !== "active" || request.status !== "open" || recipient.status !== "quoted") throw new ToolError("invalid", panfiloSay(language, "requestClosed"));
+      // A revised proposal already used the specialist's one change (panfilo_adjustment_ask refuses it too).
+      if (quote.version === 2) throw new ToolError("invalid", panfiloSay(language, "adjustRevised"));
       // A target price on a free quote asks for nothing the specialist can give.
       if (targetPrice !== null && (quote.price === 0 || quote.currency === null)) throw new ToolError("invalid", panfiloSay(language, "adjustInvalid"));
       const specialist = modelName(recipient.businessName);

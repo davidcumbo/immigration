@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PANFILO_HINT_KEYS, panfiloErrorKey } from './panfiloHints';
+import { PANFILO_HINT_KEYS, panfiloErrorKey, panfiloStateMoved } from './panfiloHints';
 
 const refusal = (hint: string, code = '422') => ({ code, hint, details: null, message: 'x' });
 
@@ -24,6 +24,8 @@ describe('Modo PANFILO.ai: what a refusal says, on either side', () => {
     expect(panfiloErrorKey(refusal('panfilo_request_closed', '409'))).toBe('panfiloErrorRequestClosed');
     expect(panfiloErrorKey(refusal('panfilo_request_unavailable', '404'))).toBe('panfiloErrorRequestUnavailable');
     expect(panfiloErrorKey(refusal('panfilo_already_answered', '409'))).toBe('panfiloErrorAlreadyAnswered');
+    // A round the clock closed is not an answer the specialist gave.
+    expect(panfiloErrorKey(refusal('panfilo_adjust_expired', '409'))).toBe('panfiloAdjustLapsed');
     expect(panfiloErrorKey({ ...refusal('panfilo_quote_invalid'), details: 'price' })).toBe('panfiloErrorQuoteInvalid');
     expect(panfiloErrorKey(refusal('panfilo_times_invalid'))).toBe('panfiloErrorTimesInvalid');
     expect(panfiloErrorKey(refusal('panfilo_validity_invalid'))).toBe('panfiloErrorValidityInvalid');
@@ -43,6 +45,7 @@ describe('Modo PANFILO.ai: what a refusal says, on either side', () => {
     expect(panfiloErrorKey(refusal('panfilo_quote_expired', '409'))).toBe('panfiloErrorQuoteExpired');
     expect(panfiloErrorKey(refusal('panfilo_quote_replaced', '409'))).toBe('panfiloErrorQuoteReplaced');
     expect(panfiloErrorKey(refusal('panfilo_adjust_done', '409'))).toBe('panfiloErrorAdjustDone');
+    expect(panfiloErrorKey(refusal('panfilo_adjust_revised', '409'))).toBe('panfiloErrorAdjustRevised');
     expect(panfiloErrorKey(refusal('panfilo_slot_invalid'))).toBe('panfiloErrorSlotInvalid');
     expect(panfiloErrorKey(refusal('panfilo_state_invalid', '409'))).toBe('panfiloErrorStateInvalid');
     expect(panfiloErrorKey(refusal('booking_slot_taken', '409'))).toBe('bookingErrorSlotTaken');
@@ -57,12 +60,19 @@ describe('Modo PANFILO.ai: what a refusal says, on either side', () => {
       'panfilo_quote_invalid', 'panfilo_times_invalid', 'panfilo_validity_invalid', 'panfilo_note_invalid',
       'panfilo_slots_range_invalid', 'panfilo_decline_invalid', 'panfilo_report_invalid', 'panfilo_quote_unavailable',
       'panfilo_quote_expired', 'panfilo_quote_replaced', 'panfilo_adjust_done', 'panfilo_slot_invalid',
-      'panfilo_adjust_invalid', 'panfilo_state_invalid',
+      'panfilo_adjust_invalid', 'panfilo_state_invalid', 'panfilo_adjust_expired', 'panfilo_adjust_revised',
     ];
     for (const hint of raised) {
       expect(PANFILO_HINT_KEYS[hint], hint).toMatch(/^(panfilo|booking|service)[A-Z]\w+$/);
     }
     // No hint ever maps to the server's own words.
     expect(Object.values(PANFILO_HINT_KEYS).some((key) => key.includes('_'))).toBe(false);
+  });
+
+  it('knows a refusal about the request\'s state (409) from one about what was typed', () => {
+    expect(panfiloStateMoved(refusal('panfilo_adjust_expired', '409'))).toBe(true);
+    expect(panfiloStateMoved(refusal('panfilo_request_closed', '409'))).toBe(true);
+    expect(panfiloStateMoved(refusal('panfilo_times_invalid', '422'))).toBe(false);
+    expect(panfiloStateMoved(new Error('network down'))).toBe(false);
   });
 });

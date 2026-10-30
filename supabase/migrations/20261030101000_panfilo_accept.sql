@@ -502,6 +502,10 @@ begin
   if v_q.status <> 'active' or v_r.status <> 'quoted' or v_req.status <> 'open' then
     perform public.booking_refuse(409, 'panfilo_request_closed', 'This proposal can no longer be adjusted.');
   end if;
+  -- A revised proposal already used the specialist's one change: it can be accepted, never adjusted.
+  if v_q.version = 2 then
+    perform public.booking_refuse(409, 'panfilo_adjust_revised', 'A revised proposal is not adjusted.');
+  end if;
   if p_target_price is null and p_target_minutes is null and p_other_times is not true then
     perform public.booking_refuse(422, 'panfilo_adjust_invalid', 'Ask for a price, a length or other times.');
   end if;
@@ -533,7 +537,9 @@ grant execute on function public.panfilo_adjustment_ask(uuid, numeric, integer, 
 
 -- ── 4. The specialist's function ───────────────────────────────────────────────────────────────
 -- The specialist keeps the proposal as it is; the member hears it. Never gated. A new proposal is
--- panfilo_quote_send (version 2); a refusal is panfilo_recipient_decline.
+-- panfilo_quote_send (version 2); a refusal is panfilo_recipient_decline. Kept, the one round closes,
+-- so what is kept must still be acceptable: not about to expire, and with a proposed time still free.
+-- Refused for either, the round stays open and the specialist sends a new proposal instead.
 create or replace function public.panfilo_adjustment_keep(p_recipient_id uuid)
 returns jsonb
 language plpgsql
@@ -547,6 +553,7 @@ declare
   v_request_id uuid;
   v_req public.panfilo_requests;
   v_r public.panfilo_request_recipients;
+  v_q public.panfilo_quotes;
 begin
   if v_uid is null then
     perform public.booking_refuse(401, 'auth_required', 'Sign in to answer a request.');
@@ -567,8 +574,25 @@ begin
   if v_r.status = 'quoted' and v_r.adj_answer = 'kept' then
     return public.panfilo_inbox_item(p_recipient_id, false);
   end if;
+  -- Left unanswered past its deadline, the adjustment closed by itself: the proposal stands as sent.
+  if v_r.adj_answer = 'expired' then
+    perform public.booking_refuse(409, 'panfilo_adjust_expired', 'The time to answer the adjustment has passed.');
+  end if;
   if v_r.status <> 'adjustment_requested' or v_req.status <> 'open' then
     perform public.booking_refuse(409, 'panfilo_request_closed', 'There is no adjustment to answer.');
+  end if;
+  select * into v_q from public.panfilo_quotes q where q.recipient_id = p_recipient_id and q.status = 'active';
+  if v_q.id is null then
+    perform public.booking_refuse(409, 'panfilo_request_closed', 'There is no proposal to keep.');
+  end if;
+  if v_q.valid_until <= now() + interval '1 hour' then
+    perform public.booking_refuse(422, 'panfilo_validity_invalid', 'The proposal would expire before the member can read it.');
+  end if;
+  -- The agenda's lock after the rows', as a send and an acceptance take it; one free time is enough to accept.
+  perform pg_advisory_xact_lock(hashtextextended('booking:' || v_business::text, 0));
+  if not exists (select 1 from unnest(v_q.proposed_times) t
+                  where exists (select 1 from public.panfilo_slot_candidates(v_business, v_q.duration_minutes, t, t + interval '1 minute'))) then
+    perform public.booking_refuse(422, 'panfilo_times_invalid', 'No proposed time is free in your agenda any more.');
   end if;
   update public.panfilo_request_recipients set status = 'quoted', adj_answer = 'kept', answered_at = now() where id = p_recipient_id;
   insert into public.panfilo_case_events (request_id, recipient_id, actor_kind, actor_id, event)
