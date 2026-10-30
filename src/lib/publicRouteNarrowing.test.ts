@@ -73,8 +73,10 @@ describe('strategic SEO surface stays public', () => {
     expect(block).toContain("'/countries/'");
     expect(block).not.toMatch(/\[\s*'\/countries'[\s,]/);
     const page = readSource('src/pages/CountryDetailPage.tsx');
-    expect(page).toContain("Boolean(session) && searchParams.get('tab') === COMMUNITY_TAB");
-    expect(page).toContain('{session && (');
+    // Drawn only with a session; without one the tab and a shared ?tab=comunidade address ask for the login.
+    expect(page).toContain('const communityTab = Boolean(session) && communityRequested;');
+    expect(page).toContain('if (!session && communityRequested) return <Navigate to="/auth" replace state={{ from: location }} />;');
+    expect(page).toContain("navigate('/auth', { state: { from: location } })");
     expect(page).toContain("backTo={session ? '/countries' : '/'}");
   });
 

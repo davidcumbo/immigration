@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { BadgeCheck, Briefcase, ChevronDown, ChevronRight, ExternalLink, Home, Route, Users } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
@@ -109,10 +109,14 @@ export function CountryDetailPage() {
   // Two tabs: the overview, and the country's Comunidade groups — in the address (`?tab=comunidade`)
   // so a link can open the groups and Back leaves the tab where it was.
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   // The page is public (it is what search engines index), but the groups are members' business: the
-  // Comunidade tab — the only part that reads the database — exists only with a session.
+  // Comunidade tab — the only part that reads the database — is drawn only with a session. Without one,
+  // the tab and every link to it ask for the login instead (the way every other members' page does).
   const { session } = useAuth();
-  const communityTab = Boolean(session) && searchParams.get('tab') === COMMUNITY_TAB;
+  const communityRequested = searchParams.get('tab') === COMMUNITY_TAB;
+  const communityTab = Boolean(session) && communityRequested;
   const code = id.toUpperCase();
   const { t, language: appLanguage } = useLanguage();
   const language = geoLanguage(appLanguage);
@@ -130,6 +134,8 @@ export function CountryDetailPage() {
     const frame = requestAnimationFrame(() => requestAnimationFrame(removeSeoStatic));
     return () => cancelAnimationFrame(frame);
   }, [code, language, country, facts]);
+
+  if (!session && communityRequested) return <Navigate to="/auth" replace state={{ from: location }} />;
 
   if (!country || !facts) {
     return (
@@ -195,24 +201,23 @@ export function CountryDetailPage() {
           </dl>
         </header>
 
-        {session && (
-          <div className="ui-segmented ui-segmented--fill country-tabs" role="tablist" aria-label={text.tabsLabel}>
-            <button
-              type="button" role="tab" id="country-tab-overview" aria-controls="country-panel"
-              aria-selected={!communityTab} onClick={() => setSearchParams({}, { replace: true })}
-            >
-              {text.tabOverview}
-            </button>
-            <button
-              type="button" role="tab" id="country-tab-community" aria-controls="country-panel"
-              aria-selected={communityTab} onClick={() => setSearchParams({ tab: COMMUNITY_TAB }, { replace: true })}
-            >
-              {text.tabCommunity}
-            </button>
-          </div>
-        )}
+        <div className="ui-segmented ui-segmented--fill country-tabs" role="tablist" aria-label={text.tabsLabel}>
+          <button
+            type="button" role="tab" id="country-tab-overview" aria-controls="country-panel"
+            aria-selected={!communityTab} onClick={() => setSearchParams({}, { replace: true })}
+          >
+            {text.tabOverview}
+          </button>
+          <button
+            type="button" role="tab" id="country-tab-community" aria-controls="country-panel"
+            aria-selected={communityTab}
+            onClick={() => (session ? setSearchParams({ tab: COMMUNITY_TAB }, { replace: true }) : navigate('/auth', { state: { from: location } }))}
+          >
+            {text.tabCommunity}
+          </button>
+        </div>
 
-        <div id="country-panel" role={session ? 'tabpanel' : undefined} aria-labelledby={session ? (communityTab ? 'country-tab-community' : 'country-tab-overview') : undefined}>
+        <div id="country-panel" role="tabpanel" aria-labelledby={communityTab ? 'country-tab-community' : 'country-tab-overview'}>
           {communityTab ? (
             <div className="country-community">
               <CountryCommunity code={code} countryName={name} text={text} />
@@ -349,7 +354,7 @@ export function CountryDetailPage() {
                 <Section id="himmih" title={text.onHimmih}>
                   <div className="ui-card">
                     {[
-                      ...(session ? [{ to: `/countries/${code.toLowerCase()}?tab=${COMMUNITY_TAB}`, icon: Users, label: text.communities, desc: fill(text.communitiesDesc, { country: name }) }] : []),
+                      { to: `/countries/${code.toLowerCase()}?tab=${COMMUNITY_TAB}`, icon: Users, label: text.communities, desc: fill(text.communitiesDesc, { country: name }) },
                       { to: '/specialists', icon: BadgeCheck, label: text.specialists, desc: text.specialistsDesc },
                       { to: `/jobs?location=${encodeURIComponent(storedName)}`, icon: Briefcase, label: text.jobs, desc: text.jobsDesc },
                       { to: `/accommodations?q=${encodeURIComponent(storedName)}`, icon: Home, label: text.accommodation, desc: text.accommodationDesc },

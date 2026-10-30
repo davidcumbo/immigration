@@ -73,6 +73,7 @@ function render(path: string) {
         <Routes>
           <Route path="/countries" element={<CountriesPage />} />
           <Route path="/countries/:id" element={<CountryDetailPage />} />
+          <Route path="/auth" element={<div data-testid="login" />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -187,17 +188,38 @@ describe('Destinos: a country\'s page', () => {
     expect(host.querySelector('a[href="/community"]')).not.toBeNull();
   });
 
-  it('without a session the page is the overview alone: no Comunidade tab or link, and Back goes home', () => {
+  // The owner, 2026-10-30: the bars are there for everyone, and a visitor without a session who taps the
+  // groups is asked to log in. The facts and the guide are the page — they are what search engines index.
+  it('without a session the page keeps both tabs, and Comunidade asks for the login instead of reading the groups', () => {
     auth.session = null;
-    render('/countries/pt?tab=comunidade');
-    expect(host.querySelector('[role="tab"]')).toBeNull();
-    expect(host.querySelector('[data-testid="country-community-group"]')).toBeNull();
-    expect(host.querySelector('a[href="/countries/pt?tab=comunidade"]')).toBeNull();
-    // The facts and the guide are the page — they are what search engines index.
+    render('/countries/pt');
+    const tabs = Array.from(host.querySelectorAll('[role="tab"]'));
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Visão geral', 'Comunidade']);
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
     expect(host.textContent).toContain('Lisboa');
     expect(host.textContent).toContain('Guia prático');
     expect(host.querySelector('#country-recommendations')).not.toBeNull();
     expect(host.querySelector('a[aria-label="Back"]')?.getAttribute('href')).toBe('/');
+    expect(host.querySelector('[data-testid="login"]')).toBeNull();
+
+    act(() => { (tabs[1] as HTMLButtonElement).click(); });
+    expect(host.querySelector('[data-testid="login"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="country-community-group"]')).toBeNull();
+  });
+
+  it('without a session, the link to the groups and a shared ?tab=comunidade address both lead to the login', () => {
+    auth.session = null;
+    render('/countries/pt');
+    expect(host.querySelector('a[href="/countries/pt?tab=comunidade"]')).not.toBeNull();
+    act(() => { (host.querySelector('a[href="/countries/pt?tab=comunidade"]') as HTMLAnchorElement).click(); });
+    expect(host.querySelector('[data-testid="login"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="country-community-group"]')).toBeNull();
+
+    act(() => root.unmount());
+    root = createRoot(host);
+    render('/countries/jp?tab=comunidade');
+    expect(host.querySelector('[data-testid="login"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="country-community-group"]')).toBeNull();
   });
 
   it('owns the head on its path: the same title the server wrote, and the static layer goes once drawn', async () => {
