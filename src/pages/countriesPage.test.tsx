@@ -23,6 +23,9 @@ const community = vi.hoisted(() => ({
     ],
   },
 }));
+// A country's page is public: the Comunidade tab (the only part that reads the database) needs a session.
+const auth = vi.hoisted(() => ({ session: { user: { id: 'u1' } } as { user: { id: string } } | null }));
+vi.mock('../lib/AuthContext', () => ({ useAuth: () => ({ session: auth.session }) }));
 vi.mock('../hooks/queries/useCommunity', () => ({ useCommunityData: () => ({ data: community.data, isLoading: false, isError: false }) }));
 vi.mock('../hooks/useMyGroupIds', () => ({ useMyGroupIds: () => new Set(['g1']) }));
 vi.mock('../components/Avatar', () => ({ Avatar: () => <span data-testid="avatar" /> }));
@@ -43,7 +46,10 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
-beforeEach(() => { host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host); });
+beforeEach(() => {
+  auth.session = { user: { id: 'u1' } };
+  host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host);
+});
 afterEach(() => { act(() => root.unmount()); host.remove(); });
 
 // The map files are static: serve them from public/, as the site does.
@@ -179,6 +185,32 @@ describe('Destinos: a country\'s page', () => {
     expect(host.querySelectorAll('[role="tab"]')[1].getAttribute('aria-selected')).toBe('true');
     expect(host.textContent).toContain('Ainda não há grupos na Comunidade para este país.');
     expect(host.querySelector('a[href="/community"]')).not.toBeNull();
+  });
+
+  it('without a session the page is the overview alone: no Comunidade tab or link, and Back goes home', () => {
+    auth.session = null;
+    render('/countries/pt?tab=comunidade');
+    expect(host.querySelector('[role="tab"]')).toBeNull();
+    expect(host.querySelector('[data-testid="country-community-group"]')).toBeNull();
+    expect(host.querySelector('a[href="/countries/pt?tab=comunidade"]')).toBeNull();
+    // The facts and the guide are the page — they are what search engines index.
+    expect(host.textContent).toContain('Lisboa');
+    expect(host.textContent).toContain('Guia prático');
+    expect(host.querySelector('#country-recommendations')).not.toBeNull();
+    expect(host.querySelector('a[aria-label="Back"]')?.getAttribute('href')).toBe('/');
+  });
+
+  it('owns the head on its path: the same title the server wrote, and the static layer goes once drawn', async () => {
+    document.body.insertAdjacentHTML('beforeend', '<div id="seo-static"></div>');
+    render('/countries/pt');
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 80)); });
+    expect(document.title).toBe('Portugal: guia para imigrar | HIMMIH');
+    expect(document.getElementById('seo-static')).toBeNull();
+  });
+
+  // The public-route list itself (and that the bare list is not in it) is pinned by publicRouteNarrowing.test.ts.
+  it('the page owns its head on its path, which App\'s title hook leaves alone', () => {
+    expect(readSource('src/App.tsx')).toContain("location.pathname.startsWith('/countries/')) return undefined;");
   });
 
   it('the list and the country page are two routes, two pages', () => {

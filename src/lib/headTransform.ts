@@ -15,6 +15,14 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+/** `value` cut to at most `max` characters at a word boundary, with an ellipsis when it was cut. */
+export function clip(value: string, max: number): string {
+  if (value.length <= max) return value;
+  const cut = value.slice(0, max - 1);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,.;:–-]+$/, '')}…`;
+}
+
 /** Replaces `pattern` in `html`, which must occur exactly once. */
 export function replaceOnce(html: string, pattern: string | RegExp, replacement: string, label: string): string {
   const matches = typeof pattern === 'string'

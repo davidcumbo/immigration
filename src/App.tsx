@@ -248,8 +248,8 @@ function usePageTitle() {
   const { t, language } = useLanguage();
 
   useEffect(() => {
-    // An article's page owns its own head (BlogPage applies it once the article is loaded).
-    if (location.pathname.startsWith('/blog/')) return undefined;
+    // An article's page, and a country's, own their head (BlogPage and CountryDetailPage apply it).
+    if (location.pathname.startsWith('/blog/') || location.pathname.startsWith('/countries/')) return undefined;
 
     const titleKey = getPageTitleKey(location.pathname);
 
@@ -455,10 +455,15 @@ function AppContent() {
   // their own `session ? … : <Navigate to="/auth">` in the route tree below, so the only route
   // this opens is /profile/:id — and ProfilePage decides it, sending a visitor with no session
   // to the Join screen for any profile that is not a listed specialist's.
+  //
+  // A country's own page, /countries/<code>, is public so the 244 of them can be indexed (the owner,
+  // 2026-10-30: "indexe todos países"): it is FULLY STATIC (the ISO list, the facts and the guides ship
+  // with the app) — the one part that queries the database, the Comunidade tab, is not drawn without a
+  // session (CountryDetailPage). The bare list, `/countries`, stays behind the login.
   const isPublicRoute =
     ['/auth', '/reset-password', '/mfa-reset', '/terms', '/privacy', '/cookies', '/about', '/platform', '/investors', '/accessibility', '/']
       .includes(location.pathname) ||
-    ['/specialists/', '/profile/', '/jobs/', '/accommodations/', '/eventos/', '/blog/']
+    ['/specialists/', '/profile/', '/jobs/', '/accommodations/', '/eventos/', '/blog/', '/countries/']
       .some((prefix) => location.pathname.startsWith(prefix)) ||
     isBlogArticleDeepLink;
 

@@ -2,6 +2,10 @@ import React from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { BadgeCheck, Briefcase, ChevronDown, ChevronRight, ExternalLink, Home, Route, Users } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
+import { useAuth } from '../lib/AuthContext';
+import { applyHeadSeo } from '../lib/pageHead';
+import { removeSeoStatic } from '../lib/bootSplash';
+import { buildCountryHeadSeo } from '../lib/countryPage';
 import { PageHeader } from '../components/ui/PageHeader';
 import { countryByCode, geoLanguage } from '../lib/geo/countries';
 import {
@@ -105,13 +109,27 @@ export function CountryDetailPage() {
   // Two tabs: the overview, and the country's Comunidade groups — in the address (`?tab=comunidade`)
   // so a link can open the groups and Back leaves the tab where it was.
   const [searchParams, setSearchParams] = useSearchParams();
-  const communityTab = searchParams.get('tab') === COMMUNITY_TAB;
+  // The page is public (it is what search engines index), but the groups are members' business: the
+  // Comunidade tab — the only part that reads the database — exists only with a session.
+  const { session } = useAuth();
+  const communityTab = Boolean(session) && searchParams.get('tab') === COMMUNITY_TAB;
   const code = id.toUpperCase();
   const { t, language: appLanguage } = useLanguage();
   const language = geoLanguage(appLanguage);
   const text = countryGuideText(language);
   const country = countryByCode(code);
   const facts = countryFacts(code);
+
+  // On its own path the page owns the head (App's usePageTitle leaves /countries/<code> alone): the
+  // same title, canonical, share card and Country data the server wrote into the static page, in the
+  // reader's language. The static layer the server drew over the empty #root goes once this page is on
+  // screen — or once it is known there is no such country.
+  React.useEffect(() => {
+    if (country && facts) applyHeadSeo(buildCountryHeadSeo(code, language));
+    else applyHeadSeo(null);
+    const frame = requestAnimationFrame(() => requestAnimationFrame(removeSeoStatic));
+    return () => cancelAnimationFrame(frame);
+  }, [code, language, country, facts]);
 
   if (!country || !facts) {
     return (
@@ -159,7 +177,7 @@ export function CountryDetailPage() {
   return (
     <div className="ui-page min-h-screen bg-background text-foreground">
       <div className="country-page relative z-10 mx-auto px-1 pb-32 sm:px-4">
-        <PageHeader backTo="/countries" title={name} />
+        <PageHeader backTo={session ? '/countries' : '/'} title={name} />
 
         <header className="ui-card country-hero">
           <div className="country-hero-head">
@@ -177,22 +195,24 @@ export function CountryDetailPage() {
           </dl>
         </header>
 
-        <div className="ui-segmented ui-segmented--fill country-tabs" role="tablist" aria-label={text.tabsLabel}>
-          <button
-            type="button" role="tab" id="country-tab-overview" aria-controls="country-panel"
-            aria-selected={!communityTab} onClick={() => setSearchParams({}, { replace: true })}
-          >
-            {text.tabOverview}
-          </button>
-          <button
-            type="button" role="tab" id="country-tab-community" aria-controls="country-panel"
-            aria-selected={communityTab} onClick={() => setSearchParams({ tab: COMMUNITY_TAB }, { replace: true })}
-          >
-            {text.tabCommunity}
-          </button>
-        </div>
+        {session && (
+          <div className="ui-segmented ui-segmented--fill country-tabs" role="tablist" aria-label={text.tabsLabel}>
+            <button
+              type="button" role="tab" id="country-tab-overview" aria-controls="country-panel"
+              aria-selected={!communityTab} onClick={() => setSearchParams({}, { replace: true })}
+            >
+              {text.tabOverview}
+            </button>
+            <button
+              type="button" role="tab" id="country-tab-community" aria-controls="country-panel"
+              aria-selected={communityTab} onClick={() => setSearchParams({ tab: COMMUNITY_TAB }, { replace: true })}
+            >
+              {text.tabCommunity}
+            </button>
+          </div>
+        )}
 
-        <div id="country-panel" role="tabpanel" aria-labelledby={communityTab ? 'country-tab-community' : 'country-tab-overview'}>
+        <div id="country-panel" role={session ? 'tabpanel' : undefined} aria-labelledby={session ? (communityTab ? 'country-tab-community' : 'country-tab-overview') : undefined}>
           {communityTab ? (
             <div className="country-community">
               <CountryCommunity code={code} countryName={name} text={text} />
@@ -329,7 +349,7 @@ export function CountryDetailPage() {
                 <Section id="himmih" title={text.onHimmih}>
                   <div className="ui-card">
                     {[
-                      { to: `/countries/${code.toLowerCase()}?tab=${COMMUNITY_TAB}`, icon: Users, label: text.communities, desc: fill(text.communitiesDesc, { country: name }) },
+                      ...(session ? [{ to: `/countries/${code.toLowerCase()}?tab=${COMMUNITY_TAB}`, icon: Users, label: text.communities, desc: fill(text.communitiesDesc, { country: name }) }] : []),
                       { to: '/specialists', icon: BadgeCheck, label: text.specialists, desc: text.specialistsDesc },
                       { to: `/jobs?location=${encodeURIComponent(storedName)}`, icon: Briefcase, label: text.jobs, desc: text.jobsDesc },
                       { to: `/accommodations?q=${encodeURIComponent(storedName)}`, icon: Home, label: text.accommodation, desc: text.accommodationDesc },

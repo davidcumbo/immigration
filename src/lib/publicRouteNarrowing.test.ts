@@ -65,6 +65,19 @@ describe('strategic SEO surface stays public', () => {
     expect(block).not.toMatch(/\[\s*'\/eventos'[\s,]/);
   });
 
+  // The owner, 2026-10-30: "indexe todos países". A country's page is FULLY STATIC (the ISO list, the facts
+  // and the guides ship with the app), so unlike the list pages above it opens no database read — except
+  // the Comunidade tab, which CountryDetailPage draws only with a session. The bare list stays behind the
+  // login (the "removed" list below). Both halves are pinned: the prefix, and the session gate on the tab.
+  it('keeps a country\'s own page public via prefix, never the bare list — and the groups need a session', () => {
+    expect(block).toContain("'/countries/'");
+    expect(block).not.toMatch(/\[\s*'\/countries'[\s,]/);
+    const page = readSource('src/pages/CountryDetailPage.tsx');
+    expect(page).toContain("Boolean(session) && searchParams.get('tab') === COMMUNITY_TAB");
+    expect(page).toContain('{session && (');
+    expect(page).toContain("backTo={session ? '/countries' : '/'}");
+  });
+
   it('keeps the blog article deep link public via its own slug check, not the bare list path', () => {
     expect(block).toMatch(/pathname === '\/blog'/);
     expect(block).toMatch(/search/);
@@ -87,7 +100,7 @@ describe('non-public social surfaces were removed from the allowlist', () => {
     "'/specialists'", "'/services'", "'/jobs'", "'/accommodations'", "'/education'",
     "'/countries'", "'/market'", "'/turismo'", "'/eventos'", "'/statistics'", "'/process'",
     "'/community'", "'/community-groups'", "'/register-business'", "'/shorts'",
-    "'/post/'", "'/countries/'", "'/statistics/'", "'/turismo/jornada/'", "'/shorts/'",
+    "'/post/'", "'/statistics/'", "'/turismo/jornada/'", "'/shorts/'",
   ];
 
   it.each(removed)('does not list %s as public', (token) => {
