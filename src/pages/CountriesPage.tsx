@@ -79,7 +79,7 @@ export function CountriesPage() {
                   const region = facts ? subregionName(facts, language) : null;
                   return (
                     <Link key={country.code} to={`/countries/${country.code.toLowerCase()}`} className="ui-list-row">
-                      <span className="my-group-flag" aria-hidden="true"><CountryFlag code={country.code} emoji={flagEmoji(country.code)} size="md" /></span>
+                      <CountryFlag code={country.code} emoji={flagEmoji(country.code)} size="avatar" />
                       <span className="ui-list-main">
                         <span className="ui-list-title">{country.names[language]}</span>
                         <span className="ui-list-desc">{[capital, region].filter(Boolean).join(' · ')}</span>

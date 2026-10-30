@@ -6,10 +6,7 @@
 
 .country-hero { margin-top: 12px; padding: 20px; }
 .country-hero-head { display: flex; align-items: center; gap: 16px; }
-.country-hero-flag {
-  display: flex; flex: none; width: 64px; height: 64px; align-items: center; justify-content: center;
-  border-radius: 16px; background: var(--color-surface-2); font-size: 36px; line-height: 1;
-}
+.country-hero-flag { display: flex; flex: none; }
 .country-hero-name { font-size: 1.75rem; font-weight: 800; line-height: 1.15; color: var(--color-foreground); overflow-wrap: anywhere; }
 .country-hero-region { margin-top: 4px; font-size: 14px; font-weight: 500; color: var(--color-muted-foreground); }
 .country-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin-top: 18px; overflow: hidden; border-radius: 14px; background: var(--color-border); }

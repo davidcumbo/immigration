@@ -8,6 +8,7 @@ import { useMyGroupIds } from '../hooks/useMyGroupIds';
 import { Skeleton, CardSkeleton } from '../components/ui/Skeleton';
 import { OTHER_DESTINATION_KEY, getDestinationLabel } from '../lib/communityGeo';
 import { PageHeader } from '../components/ui/PageHeader';
+import { CountryFlag } from '../components/ui/CountryFlag';
 import '../components/ui/listRows.css';
 import { PageFilterBar } from '../components/ui/PageFilters';
 import { CommunityHelpSection } from '../components/community/CommunityHelpSection';
@@ -157,7 +158,9 @@ export function CommunityPage() {
                 const hasPage = /^[A-Z]{2}$/.test(country.id);
                 const rowContent = (
                   <>
-                    <span className="my-group-flag" aria-hidden="true">{country.flag}</span>
+                    {hasPage
+                      ? <CountryFlag code={country.id} emoji={country.flag} size="avatar" />
+                      : <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center text-[26px] leading-none" aria-hidden="true">{country.flag}</span>}
                     <span className="ui-list-main">
                       <span className="ui-list-title">{country.name}</span>
                       <span className="ui-list-desc">{membersLabel(country.members)} — {groupsLabel(country.groups)}</span>

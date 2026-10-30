@@ -84,6 +84,11 @@ describe('each country of the Comunidade opens its own page; its leader lives th
     expect(COMMUNITY).toContain('aria-expanded={open}');
   });
 
+  it('a country\'s avatar is its flag in a circle, with no frame', () => {
+    expect(COMMUNITY).toContain('<CountryFlag code={country.id} emoji={country.flag} size="avatar" />');
+    expect(readSource('src/components/ui/CountryFlag.tsx')).toContain("className: 'h-10 w-10 rounded-full'");
+  });
+
   it('a search still shows the groups it matches, under their country', () => {
     expect(COMMUNITY).toContain('countryHasSubgroupMatch(country) ? country.subGroups.filter(groupMatches) : []');
   });

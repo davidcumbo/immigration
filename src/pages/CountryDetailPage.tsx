@@ -162,7 +162,7 @@ export function CountryDetailPage() {
 
         <header className="ui-card country-hero">
           <div className="country-hero-head">
-            <span className="country-hero-flag" aria-hidden="true"><CountryFlag code={code} emoji={flagEmoji(code)} size="lg" /></span>
+            <span className="country-hero-flag" aria-hidden="true"><CountryFlag code={code} emoji={flagEmoji(code)} size="avatarLg" /></span>
             <div className="min-w-0">
               <p className="country-hero-name">{name}</p>
               <p className="country-hero-region">{[region, continentLabel].filter(Boolean).join(' · ')}</p>

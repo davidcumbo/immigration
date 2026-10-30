@@ -7,10 +7,12 @@ import React, { useState } from 'react';
  * If it cannot be fetched, the emoji stands in.
  */
 const SIZES = {
-  sm: { file: 'w40', file2x: 'w80', width: 20, height: 15, className: 'h-[15px] w-5 rounded-[2px]' },
-  // A country's row and page on Destinos (the owner, 2026-10-29: "a sua bandeira invés de letras").
-  md: { file: 'w40', file2x: 'w80', width: 28, height: 21, className: 'h-[21px] w-7 rounded-[3px]' },
-  lg: { file: 'w80', file2x: 'w160', width: 48, height: 36, className: 'h-9 w-12 rounded-[4px]' },
+  sm: { file: 'w40', file2x: 'w80', width: 20, height: 15, className: 'h-[15px] w-5 rounded-[2px]', emojiClassName: '' },
+  // A country's avatar (the owner, 2026-10-29: "a sua bandeira invés de letras", "circular e sem
+  // contornos"): the flag fills a circle, cropped at its centre, with no frame or background. The
+  // file is tall enough to fill the circle's height on a dense screen.
+  avatar: { file: 'w80', file2x: 'w160', width: 40, height: 40, className: 'h-10 w-10 rounded-full', emojiClassName: 'h-10 w-10 text-[26px]' },
+  avatarLg: { file: 'w160', file2x: 'w320', width: 64, height: 64, className: 'h-16 w-16 rounded-full', emojiClassName: 'h-16 w-16 text-[42px]' },
 } as const;
 
 export function CountryFlag({ code, emoji, size = 'sm' }: { code: string; emoji: string; size?: keyof typeof SIZES }) {
@@ -18,7 +20,7 @@ export function CountryFlag({ code, emoji, size = 'sm' }: { code: string; emoji:
   const spec = SIZES[size];
   const [failedCode, setFailedCode] = useState<string | null>(null);
   if (!/^[a-z]{2}$/.test(iso) || failedCode === iso) {
-    return <span aria-hidden="true" className="shrink-0 leading-none">{emoji}</span>;
+    return <span aria-hidden="true" className={`${spec.emojiClassName} inline-flex shrink-0 items-center justify-center leading-none`}>{emoji}</span>;
   }
   return (
     <img
