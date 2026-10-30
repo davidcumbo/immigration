@@ -155,8 +155,11 @@ describe('runPanfiloTool', () => {
   it('sends the confirmed card back with its token, so a confirm whose answer was lost reads back as done — and never a card without one', async () => {
     const fetchMock = vi.fn(async () => Response.json({ status: 'ok', name: 'accept_specialist_quote', kind: 'write', result: {} }));
     vi.stubGlobal('fetch', fetchMock);
-    await runPanfiloTool({ tool: 'accept_specialist_quote', args: { quote_id: 'q-1' }, confirmToken: 'tok', preview: QUOTE_ACCEPT, language: 'pt' }, 'user-1');
-    await runPanfiloTool({ tool: 'accept_specialist_quote', args: { quote_id: 'q-1' }, preview: QUOTE_ACCEPT, language: 'pt' }, 'user-1');
+    // The card as the page holds it: parsed from what the Worker sent, every field as it came.
+    const preview = parseProposalPreview(QUOTE_ACCEPT);
+    expect(preview).toEqual(QUOTE_ACCEPT);
+    await runPanfiloTool({ tool: 'accept_specialist_quote', args: { quote_id: 'q-1' }, confirmToken: 'tok', preview, language: 'pt' }, 'user-1');
+    await runPanfiloTool({ tool: 'accept_specialist_quote', args: { quote_id: 'q-1' }, preview, language: 'pt' }, 'user-1');
     const [first, second] = fetchMock.mock.calls.map((call) => JSON.parse(String((call as unknown as [string, RequestInit])[1].body)));
     expect(first).toMatchObject({ confirmToken: 'tok', preview: QUOTE_ACCEPT });
     expect(second.preview).toBeUndefined();
