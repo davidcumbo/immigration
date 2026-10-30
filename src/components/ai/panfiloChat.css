@@ -1,0 +1,92 @@
+/* Panfilo.ai's chat, laid out like the Claude app (PanfiloChat.tsx). The platform's ultra-dark
+   surfaces; the accent blue only for the status line and focus; no gradient, no glow (AGENTS.md). */
+
+/* Header: round glass controls, the name in the middle. */
+.pf-header { display: flex; flex: none; align-items: center; gap: 10px; padding: 10px 12px; background: var(--color-background); }
+.pf-header--floating { padding-top: calc(10px + env(safe-area-inset-top)); }
+.pf-header-title { display: flex; flex: 1 1 auto; min-width: 0; flex-direction: column; align-items: center; text-align: center; line-height: 1.2; }
+.pf-header-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 700; color: var(--color-foreground); }
+.pf-header-subtitle { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500; color: var(--color-muted-foreground); }
+.pf-header-side { display: flex; flex: none; align-items: center; gap: 8px; }
+
+.pf-round {
+  display: inline-flex; flex: none; width: 44px; height: 44px; align-items: center; justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 999px; background: rgba(255, 255, 255, 0.06);
+  color: var(--color-foreground); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  transition: background-color 150ms ease;
+}
+button.pf-round:hover { background: rgba(255, 255, 255, 0.1); }
+.pf-round:focus-visible, .pf-send:focus-visible, .pf-action:focus-visible, .pf-model-pill:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 2px; }
+.pf-round:disabled { opacity: 0.4; }
+.pf-round--status { overflow: hidden; }
+.pf-round--busy { color: #1d9bf0; }
+.pf-round--small { width: 40px; height: 40px; border: 0; background: var(--color-surface-2); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.pf-round--listening { background: #1d9bf0; color: #000000; }
+.pf-spin { animation: pf-spin 900ms linear infinite; }
+@keyframes pf-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pf-spin { animation-duration: 2.4s; } }
+
+/* Menus under "…" and over "+". */
+.pf-menu-anchor { position: relative; display: inline-flex; }
+.pf-menu {
+  position: absolute; z-index: 30; top: calc(100% + 8px); min-width: 230px; padding: 6px;
+  border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+.pf-menu--end { right: 0; }
+.pf-menu--start { left: 0; }
+.pf-menu--above { top: auto; bottom: calc(100% + 8px); }
+.pf-menu-item {
+  display: flex; width: 100%; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 10px;
+  color: var(--color-foreground); font-size: 15px; font-weight: 600; text-align: left;
+}
+.pf-menu-item:hover { background: var(--color-surface-2); }
+.pf-menu-item:disabled { opacity: 0.4; }
+.pf-menu-item--active .pf-menu-icon { color: #1d9bf0; }
+.pf-menu-icon { display: inline-flex; color: var(--color-muted-foreground); }
+
+/* An answer: plain, large text, and its actions under it. The selectors out-rank the prose
+   utilities on the same element (their size and the zero paragraph margins). */
+:is(#root, body) .pf-answer, :is(#root, body) .pf-answer :is(p, li) { font-size: 17px; line-height: 1.62; }
+:is(#root, body) .pf-question, :is(#root, body) .pf-question :is(p, li) { font-size: 17px; line-height: 1.5; }
+:is(#root, body) .pf-answer :is(p, ul, ol) + :is(p, ul, ol) { margin-top: 0.9em; }
+@media (min-width: 640px) { :is(#root, body) .pf-answer, :is(#root, body) .pf-answer :is(p, li) { font-size: 16px; } }
+.pf-actions { display: flex; align-items: center; gap: 6px; margin-top: 14px; margin-left: -8px; }
+.pf-action { display: inline-flex; width: 38px; height: 38px; align-items: center; justify-content: center; border-radius: 10px; color: var(--color-muted-foreground); }
+.pf-action:hover { background: var(--color-surface-2); color: var(--color-foreground); }
+.pf-action--on { color: #1d9bf0; }
+
+/* The composer: the text on top, the controls under it, all in one rounded box. */
+.pf-composer-wrap { flex: none; padding: 8px 12px 12px; background: var(--color-background); }
+@media (min-width: 640px) { .pf-composer-wrap { padding: 8px 24px 16px; } }
+.pf-status { width: 100%; max-width: 48rem; margin: 0 auto 10px; padding: 0 8px; font-size: 16px; font-weight: 600; color: #1d9bf0; }
+.pf-composer {
+  width: 100%; max-width: 48rem; margin: 0 auto; padding: 14px 12px 10px 12px;
+  border: 1px solid var(--color-border); border-radius: 28px; background: var(--color-surface);
+  transition: border-color 150ms ease;
+}
+.pf-composer:focus-within { border-color: rgba(29, 155, 240, 0.6); }
+/* One box, not a box inside a box: the platform's field look (fill, frame, focus ring) stays off. */
+:is(#root, body) textarea.pf-composer-field,
+:is(#root, body) textarea.pf-composer-field:focus {
+  background: transparent !important; border: 0 !important; box-shadow: none !important; outline: none !important; border-radius: 0;
+}
+.pf-composer-field {
+  display: block; width: 100%; min-height: 28px; max-height: 168px; resize: none; padding: 2px 8px 10px;
+  background: transparent; border: 0; outline: none; color: var(--color-foreground);
+  font-size: 17px; font-weight: 500; line-height: 1.5;
+}
+.pf-composer-field::placeholder { color: var(--color-muted-foreground); }
+.pf-composer-field:disabled { opacity: 0.6; }
+.pf-composer-row { display: flex; align-items: center; gap: 8px; }
+.pf-model-pill {
+  display: inline-flex; height: 40px; align-items: center; gap: 6px; padding: 0 16px; border-radius: 999px;
+  background: var(--color-surface-2); font-size: 15px; white-space: nowrap;
+}
+.pf-model-name { font-weight: 700; color: var(--color-foreground); }
+.pf-model-usage { font-weight: 600; color: var(--color-muted-foreground); }
+.pf-send {
+  display: inline-flex; flex: none; width: 40px; height: 40px; align-items: center; justify-content: center;
+  border-radius: 999px; background: #ffffff; color: #000000; transition: opacity 150ms ease;
+}
+.pf-send:disabled { background: var(--color-surface-2); color: var(--color-muted-foreground); }

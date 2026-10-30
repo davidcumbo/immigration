@@ -45,7 +45,7 @@ describe('both journey chats run their turns through the one shared hook', () =>
   });
 
   it('sends nothing while the conversation could not be read', () => {
-    expect(JOURNEY).toContain('disabled={isDiscoverySending || discoveryTurn.loadFailed || !discoveryInput.trim()}');
+    expect(JOURNEY).toContain('sendDisabled={isDiscoverySending || discoveryTurn.loadFailed || !discoveryInput.trim()}');
     expect(PREP).toContain('disabled={isSendingMessage || prepTurn.loadFailed || !inputMessage.trim()}');
     expect(JOURNEY).toContain('failure={discoveryTurn.loadFailed ? CONVERSATION_LOAD_FAILURE : discoveryTurn.failure}');
     expect(PREP).toContain('failure={prepTurn.loadFailed ? CONVERSATION_LOAD_FAILURE : prepTurn.failure}');

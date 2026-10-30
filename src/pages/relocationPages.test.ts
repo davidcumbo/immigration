@@ -160,10 +160,12 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
     expect(JOURNEY_SOURCE).toContain("profile?.planning_stage === 'has_plans' && panelChatAvailable && !isDiscoveryChatOpen");
   });
 
-  it('keeps the name of the chat readable on a phone: the summary button joins the header from the sm breakpoint up', () => {
-    const header = JOURNEY_SOURCE.slice(JOURNEY_SOURCE.indexOf("onClick={() => void handleSendDiscoveryMessage(t('relocBriefingPrompt'))}"));
-    expect(header.slice(0, 400)).toContain('className="hidden h-8 w-8 items-center justify-center');
-    expect(header.slice(0, 400)).toContain('sm:flex sm:h-9 sm:w-9"');
+  it('keeps the name of the chat readable on a phone: the header holds back, the name, the status and "…"; the summary is under "+" in the composer', () => {
+    const header = JOURNEY_SOURCE.slice(JOURNEY_SOURCE.indexOf('<PanfiloChatHeader'), JOURNEY_SOURCE.indexOf('ref={discoveryFollow.setList}'));
+    expect(header).toContain('title="Panfilo.ai"');
+    expect(header).not.toContain('relocBriefingPrompt');
+    const composer = JOURNEY_SOURCE.slice(JOURNEY_SOURCE.indexOf('<PanfiloComposer'));
+    expect(composer.slice(0, 1400)).toContain("onSelect: () => void handleSendDiscoveryMessage(t('relocBriefingPrompt'))");
   });
 
   it('puts the chat\'s message list at its newest line every time it mounts — it mounts again with the Início tab, when no state changed', () => {

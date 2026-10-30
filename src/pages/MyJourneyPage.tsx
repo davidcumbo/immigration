@@ -63,6 +63,7 @@ import { JourneySkeleton } from '../components/ui/Skeleton';
 import { RelocationDashboardSkeleton } from '../components/relocation/RelocationDashboardSkeleton';
 import { AssistantProposalCards, ProposalNoticeLine, useAssistantProposals, type ProposalCard } from '../components/ai/AssistantProposals';
 import { ChatMarkdown } from '../components/journey/ChatMarkdown';
+import { PanfiloChatHeader, PanfiloComposer, PanfiloMessageActions } from '../components/ai/PanfiloChat';
 import { useChatFollow } from '../hooks/useChatFollow';
 import { getPanelOpening } from '../lib/panfiloDashboard';
 import { DEFAULT_JOURNEY_TAB, parseJourneyTab, type JourneyTab } from '../lib/journeyTabs';
@@ -2830,66 +2831,37 @@ export function MyJourneyPage() {
                     : "scroll-mt-20 bg-background border border-border rounded-xl overflow-hidden"
                   }
                 >
-                  <div className={cn(
-                    "px-4 py-3.5 sm:px-5 border-b border-border/70 bg-background flex items-center justify-between gap-4 shrink-0",
-                    // Only the expanded (mobile fixed inset-0) mode needs this: the
-                    // compact inline-card mode below isn't pinned to the screen edge,
-                    // so it has nothing to clear.
-                    isDiscoveryExpanded && "pt-[calc(0.875rem+env(safe-area-inset-top))]"
-                  )}>
-                    <div className="flex items-center gap-3 min-w-0">
-                      <PanfiloAvatar className="w-9 h-9 border border-accent/20 shrink-0" />
-                      <span className="text-sm font-semibold text-foreground truncate">Panfilo.ai</span>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <AiUsagePill usage={discoveryAiUsage} />
-                      {/* From sm up only: on a phone this sixth control would squeeze the name of the chat to a letter;
-                          the same summary is one tap away on the card (closed chat) and in the Relocação tab. */}
-                      {profile?.planning_stage !== 'exploring' && (
-                        <button
-                          onClick={() => void handleSendDiscoveryMessage(t('relocBriefingPrompt'))}
-                          disabled={isDiscoverySending}
-                          className="hidden h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground disabled:opacity-40 sm:flex sm:h-9 sm:w-9"
-                          title={t('relocBriefingButton')}
-                          aria-label={t('relocBriefingButton')}
-                        >
-                          <Sparkles size={14} />
-                        </button>
-                      )}
-                      <button
-                        onClick={() => setShowDiscoveryStarredOnly((v) => !v)}
-                        className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors sm:h-9 sm:w-9 ${
-                          showDiscoveryStarredOnly
-                            ? 'bg-accent/10 text-accent'
-                            : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'
-                        }`}
-                        title={showDiscoveryStarredOnly ? (t('showAllMessages') || 'Mostrar todas as mensagens') : (t('showStarredOnly') || 'Mostrar só marcadas com estrela')}
-                      >
-                        <Star size={14} className={showDiscoveryStarredOnly ? 'fill-accent' : ''} />
-                      </button>
-                      <button
-                        onClick={() => setIsDiscoveryExpanded(v => !v)}
-                        className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground sm:h-9 sm:w-9"
-                        title={isDiscoveryExpanded ? t('minimize') : t('expand')}
-                      >
-                        {isDiscoveryExpanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-                      </button>
-                      <button
-                        onClick={handleResetDiscoveryChat}
-                        className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground sm:h-9 sm:w-9"
-                        title={t('restartConversation')}
-                      >
-                        <RotateCcw size={14} />
-                      </button>
-                      <button
-                        onClick={() => { setIsDiscoveryChatOpen(false); setIsDiscoveryExpanded(false); }}
-                        className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground sm:h-9 sm:w-9"
-                        title={t('close')}
-                      >
-                        <X size={14} />
-                      </button>
-                    </div>
-                  </div>
+                  <PanfiloChatHeader
+                    title="Panfilo.ai"
+                    subtitle={t('myJourney')}
+                    busy={isDiscoverySending}
+                    floating={isDiscoveryExpanded}
+                    onBack={() => { setIsDiscoveryChatOpen(false); setIsDiscoveryExpanded(false); }}
+                    backLabel={t('close')}
+                    menuLabel={t('moreOptions')}
+                    menuItems={[
+                      {
+                        key: 'starred',
+                        label: showDiscoveryStarredOnly ? (t('showAllMessages') || 'Mostrar todas as mensagens') : (t('showStarredOnly') || 'Mostrar só marcadas com estrela'),
+                        icon: <Star size={18} className={showDiscoveryStarredOnly ? 'fill-current' : ''} />,
+                        active: showDiscoveryStarredOnly,
+                        onSelect: () => setShowDiscoveryStarredOnly((v) => !v),
+                      },
+                      {
+                        key: 'expand',
+                        label: isDiscoveryExpanded ? t('minimize') : t('expand'),
+                        icon: isDiscoveryExpanded ? <Minimize2 size={18} /> : <Maximize2 size={18} />,
+                        onSelect: () => setIsDiscoveryExpanded((v) => !v),
+                      },
+                      {
+                        key: 'restart',
+                        label: t('restartConversation'),
+                        icon: <RotateCcw size={18} />,
+                        onSelect: handleResetDiscoveryChat,
+                        disabled: isDiscoverySending,
+                      },
+                    ]}
+                  />
 
                   <div
                     ref={discoveryFollow.setList}
@@ -2938,28 +2910,11 @@ export function MyJourneyPage() {
                                 : "group relative mx-auto w-full max-w-3xl text-foreground"
                             )}
                           >
-                            {!isUser && (
-                              <div className="mb-3 flex items-center justify-between gap-3">
-                                <div className="flex min-w-0 items-center gap-2.5">
-                                  <PanfiloAvatar className="h-7 w-7 shrink-0 border border-border" />
-                                  <span className="truncate text-xs font-bold text-foreground">Panfilo.ai</span>
-                                </div>
-                              {!isUser && msg.id && (
-                                <button
-                                  onClick={() => handleToggleDiscoveryStar(msg.id!)}
-                                  title={isStarred ? (t('unstarMessage') || 'Remover estrela') : (t('starMessage') || 'Marcar com estrela')}
-                                  className="shrink-0 rounded-full p-1.5 text-muted-foreground opacity-0 transition-all hover:bg-surface-2 hover:text-accent focus:opacity-100 group-hover:opacity-100"
-                                >
-                                  <Star size={13} className={isStarred ? 'fill-accent text-accent' : ''} />
-                                </button>
-                              )}
-                              </div>
-                            )}
                             <div className={cn(
                               "prose dark:prose-invert max-w-none prose-headings:text-foreground prose-strong:text-foreground prose-p:my-0 prose-p:text-foreground prose-li:my-1 prose-li:text-foreground",
                               isUser
-                                ? "text-sm leading-6 text-foreground"
-                                : "text-sm leading-7 text-foreground sm:text-[15px]"
+                                ? "pf-question text-foreground"
+                                : "pf-answer text-foreground"
                             )}>
                               <ChatMarkdown components={discoveryMarkdownComponents}>{displayContent}</ChatMarkdown>
                             </div>
@@ -3151,6 +3106,15 @@ export function MyJourneyPage() {
                                 </button>
                               </div>
                             )}
+                            {/* Copy, read aloud, star — under each answer, once it is written. */}
+                            {!isUser && msg.id && !(isDiscoverySending && isLastMessage) && (
+                              <PanfiloMessageActions
+                                id={msg.id}
+                                text={displayContent}
+                                starred={isStarred}
+                                onToggleStar={() => handleToggleDiscoveryStar(msg.id!)}
+                              />
+                            )}
                           </div>
                         </div>
                         {/* The changes this answer proposed, under it: nothing is made until the member confirms. */}
@@ -3198,35 +3162,24 @@ export function MyJourneyPage() {
                     onDismissLimitError={discoveryTurn.dismissLimit}
                   />
 
-                  <div
-                    className="shrink-0 border-t border-border/70 bg-background px-3 py-3 sm:px-6"
-                    style={isDiscoveryExpanded ? { paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' } : undefined}
-                  >
-                    <div className="mx-auto flex w-full max-w-3xl items-center gap-2 rounded-2xl border border-border bg-surface px-3 py-2 transition-colors focus-within:border-accent">
-                    <input
-                      type="text"
-                      value={discoveryInput}
-                      onChange={(e) => setDiscoveryInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && !e.shiftKey) {
-                          e.preventDefault();
-                          handleSendDiscoveryMessage();
-                        }
-                      }}
-                      disabled={isDiscoverySending}
-                      placeholder={profile?.planning_stage === 'exploring' ? t('writeYourAnswer') : t('relocAssistantPlaceholder')}
-                      className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm font-medium text-foreground outline-none placeholder:text-muted-foreground disabled:opacity-50"
-                    />
-                    <button
-                      onClick={() => handleSendDiscoveryMessage()}
-                      disabled={isDiscoverySending || discoveryTurn.loadFailed || !discoveryInput.trim()}
-                      title={t('send')}
-                      className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-cta text-cta-foreground transition-colors hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-35"
-                    >
-                      <Send size={14} />
-                    </button>
-                    </div>
-                  </div>
+                  <PanfiloComposer
+                    value={discoveryInput}
+                    onChange={setDiscoveryInput}
+                    onSend={() => void handleSendDiscoveryMessage()}
+                    sending={isDiscoverySending}
+                    sendDisabled={isDiscoverySending || discoveryTurn.loadFailed || !discoveryInput.trim()}
+                    placeholder={profile?.planning_stage === 'exploring' ? t('writeYourAnswer') : t('relocAssistantPlaceholder')}
+                    status={isDiscoverySending ? t('panfiloWritingStatus') : null}
+                    usage={discoveryAiUsage}
+                    safeAreaBottom={isDiscoveryExpanded}
+                    plusItems={profile?.planning_stage !== 'exploring' ? [{
+                      key: 'briefing',
+                      label: t('relocBriefingButton'),
+                      icon: <Sparkles size={18} />,
+                      onSelect: () => void handleSendDiscoveryMessage(t('relocBriefingPrompt')),
+                      disabled: isDiscoverySending,
+                    }] : []}
+                  />
                 </motion.div>
               )}
 
