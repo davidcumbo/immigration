@@ -4180,7 +4180,7 @@ const es: Record<string, string> = {
   "panfiloQuoteKept": "Propuesta mantenida.",
   "panfiloAdjustLapsed": "El plazo para responder al ajuste terminó: la propuesta original se mantiene.",
   "panfiloKeepNoTime": "Ninguno de los horarios propuestos está libre en su agenda. Use «Enviar nueva propuesta» con otros horarios.",
-  "panfiloKeepExpiring": "La propuesta vence en menos de 1 hora. Use «Enviar nueva propuesta» para darle otra validez.",
+  "panfiloKeepExpiring": "La propuesta vence en menos de 1 hora. Use «Enviar nueva propuesta» con horarios más lejanos u otra validez.",
   "panfiloKeepVideoClosed": "El Face-to-Face ya no está disponible para esta propuesta. Use «Enviar nueva propuesta» en Chat.",
   "panfiloKeepVideoOnly": "Esta solicitud es solo por Face-to-Face, que no está activo en su página. Mientras no lo esté, la propuesta no puede mantenerse ni sustituirse: use «Rechazar».",
   "panfiloDeclineTitle": "Rechazar solicitud",

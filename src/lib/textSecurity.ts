@@ -39,8 +39,11 @@ const PHONE_DIGITS_MIN = 9;
  */
 const IBAN_TOKEN = /[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}/g;
 const IBAN_DIGITS_MIN = 10;
-/** An IBAN as people write one — groups of four, spaced or not — for taking one OUT of a text. */
-const IBAN_WRITTEN = /(?:^|[^\p{L}\p{N}])[A-Z]{2}[0-9]{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?(?![\p{L}\p{N}])/iu;
+/**
+ * An IBAN as people write one — groups of four, run together or split by any one character that is
+ * not a letter or a digit — for taking one OUT of a text.
+ */
+const IBAN_WRITTEN = /(?:^|[^\p{L}\p{N}])[A-Z]{2}[0-9]{2}(?:[^\p{L}\p{N}]?[A-Z0-9]{4}){2,7}(?:[^\p{L}\p{N}]?[A-Z0-9]{1,4})?(?![\p{L}\p{N}])/iu;
 
 /**
  * A way to reach or pay someone written into free text — an e-mail, a phone number (nine digits
@@ -63,30 +66,66 @@ export function containsContactDetails(text: string): boolean {
 const WEB_ADDRESS_RUN = /(?:https?:\/\/|www\.)\S+/gi;
 /**
  * A phone number as people actually write one, for taking it OUT of a text: digits of any script and
- * kind (full-width, Arabic-Indic, superscript…), grouped with any space (no-break ones included),
- * dots, dashes, brackets or slashes. Wider than DIGIT_RUN on purpose — stripping more of a third
- * party's name costs little, while DIGIT_RUN must refuse exactly what the database refuses.
+ * kind (full-width, Arabic-Indic, superscript…) grouped with anything that is not a letter — spaces of
+ * any kind, dots, dashes, slashes, brackets, underscores, middle dots, commas, colons, marks (the
+ * last digit's too: a keycap "8️⃣"). Wider than DIGIT_RUN on purpose: stripping more of a third party's
+ * name costs little, while DIGIT_RUN must refuse exactly what the database refuses.
  */
-const DIGIT_RUN_WRITTEN = /\+?\p{N}[\p{N}\s().\/-]{7,}\p{N}/gu;
+const DIGIT_RUN_WRITTEN = /\+?\p{N}[^\p{L}]{7,}\p{N}\p{M}*/gu;
 /**
- * A year range or a full date standing alone inside such a run ("D7 2025/2026", "12/03/2024 10h"): its
- * digits are not a phone number's. Four-digit years only, and only a group the run's spaces delimit —
- * "06/12/34/56/78" or "06/11/2034/5678" is a phone number written with slashes, never a date.
+ * A school or fiscal year (consecutive years: "2025/2026", "2025-2026") or a full date ("12/03/2024",
+ * "12.03.2024"), set off in its run by spaces or brackets.
  */
-const DATE_IN_RUN = /(^|\s)(?:(?:19|20)\d\d\s*\/\s*(?:19|20)\d\d|(?:0?[1-9]|[12]\d|3[01])\/(?:0?[1-9]|1[0-2])\/(?:19|20)\d\d)(?=\s|$)/g;
+const RUN_DATE = /(^|[\s()])(?:((?:19|20)\d\d)\s*[\/-]\s*((?:19|20)\d\d)|(?:0?[1-9]|[12]\d|3[01])([\/.])(?:0?[1-9]|1[0-2])\4(?:19|20)\d\d)(?=[\s()]|$)/g;
+/** Characters that show nothing (soft hyphen, zero-width ones, joiners, variation selectors…). */
+const IGNORABLE = /\p{Default_Ignorable_Code_Point}/gu;
+
+const digitCount = (text: string): number => (text.match(/\p{N}/gu) ?? []).length;
 
 /**
- * The same text with every way to reach or pay someone taken out — web addresses, e-mails, phone
- * numbers, IBANs — for a third party's words a model will read as data (a specialist's display name
- * in a tool result): what is left can name them, never send anyone elsewhere.
+ * Whether a run of nine digits or more is dates, not a phone number: its dates and school years taken
+ * out, what is left is nothing, a code's one digit glued to the letter before the run ("Visto D7
+ * 2025/2026"), or an hour after the dates ("12/03/2024 10h", "12/03/2024 10:30"). Anything else
+ * counts: "06/11/2034 56" is a phone number written to look like a date.
  */
-export function stripContactDetails(text: string): string {
+function isDateRun(run: string, before: string, after: string): boolean {
+  let dates = 0;
+  const left = run
+    .replace(RUN_DATE, (match: string, lead: string, from?: string, to?: string) => {
+      if (from !== undefined && Number(to) !== Number(from) + 1) return match;
+      dates += 1;
+      return `${lead} `;
+    })
+    .replace(/[^\p{N}:]+/gu, ' ')
+    .trim();
+  if (dates === 0) return false;
+  if (left === '') return true;
+  if (/^\p{N}$/u.test(left)) return run.startsWith(left) && /\p{L}$/u.test(before);
+  const hour = /^(\d{1,2})(?::(\d{2}))?$/.exec(left);
+  if (!hour || !run.endsWith(left) || Number(hour[1]) > 23) return false;
+  return hour[2] !== undefined ? Number(hour[2]) <= 59 : /^[hH]/.test(after);
+}
+
+function stripOnce(text: string): string {
   return text
     .replace(WEB_ADDRESS_RUN, ' ')
     .replace(new RegExp(EMAIL.source, 'gu'), ' ')
     // The IBAN before the digit runs: its digits would otherwise read as a phone number and leave its country letters behind.
-    .replace(new RegExp(IBAN_WRITTEN.source, 'giu'), (match) => (/^[\p{L}\p{N}]/u.test(match) ? ' ' : `${match[0]} `))
-    .replace(DIGIT_RUN_WRITTEN, (run) => ((run.replace(DATE_IN_RUN, ' ').match(/\p{N}/gu) ?? []).length >= PHONE_DIGITS_MIN ? ' ' : run))
+    .replace(new RegExp(IBAN_WRITTEN.source, 'giu'), (match: string) => (
+      digitCount(match) < IBAN_DIGITS_MIN ? match : /^[\p{L}\p{N}]/u.test(match) ? ' ' : `${match[0]} `))
+    .replace(DIGIT_RUN_WRITTEN, (run: string, offset: number, whole: string) => (
+      digitCount(run) < PHONE_DIGITS_MIN || isDateRun(run, whole.slice(0, offset), whole.slice(offset + run.length)) ? run : ' '));
+}
+
+/**
+ * The same text with every way to reach or pay someone taken out — web addresses, e-mails, phone
+ * numbers, IBANs — for a third party's words a model will read as data (a specialist's display name
+ * in a tool result): what is left can name them, never send anyone elsewhere. Read twice: as written
+ * (an address with an invisible character inside is still one unbroken run), then with the invisible
+ * characters deleted (what they split — "ana​@x.pt", "912​345​678" — joins up again).
+ */
+export function stripContactDetails(text: string): string {
+  return stripOnce(stripOnce(text.normalize('NFC')).replace(IGNORABLE, ''))
     .replace(/\s+/g, ' ')
     .trim();
 }

@@ -1095,10 +1095,12 @@ const MARKER_WORDS = new RegExp(`\\b(?:${[...DISCOVERY_BLOCK_MARKERS, "FINAL_PLA
  */
 function modelName(value: unknown): string | null {
   if (typeof value !== "string") return null;
-  // Markers, symbols and invisible characters become spaces BEFORE the strip ("912#345#678", a soft
-  // hyphen, a marker word between the groups): a number split by them is still one run to take out.
-  const spaced = cleanItemText(value.replace(MARKER_WORDS, " "), Number.MAX_SAFE_INTEGER);
-  const name = cleanItemText(stripContactDetails(spaced), 120);
+  // Stripped as written first (an address with a symbol or an invisible character inside is still one
+  // run there; the strip also reads the text with the invisible characters deleted). Then cleaned and
+  // the markers taken out — a marker glued to a number stands alone once the number is gone — and
+  // stripped again: cleaning only turns characters into spaces.
+  const cleaned = cleanItemText(stripContactDetails(value), Number.MAX_SAFE_INTEGER).replace(MARKER_WORDS, " ");
+  const name = cleanItemText(stripContactDetails(cleaned), 120);
   // What is left of a name that was only ways to reach someone ("-", "/") names nobody.
   return /[\p{L}\p{N}]/u.test(name) ? name : null;
 }

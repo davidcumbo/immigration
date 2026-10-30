@@ -83,8 +83,38 @@ describe('text security', () => {
     expect(stripContactDetails('Ana 91/23/45/678')).toBe('Ana');
     expect(stripContactDetails('Ana 06/12/34 56 78')).toBe('Ana');
     expect(stripContactDetails('Ana 06/11/2034/5678')).toBe('Ana');
+    // A date-shaped start does not shield a number: beside its dates a run may hold only a code's digit
+    // glued to the letter before it, or an hour.
+    expect(stripContactDetails('Ana 06/11/2034 56')).toBe('Ana');
+    expect(stripContactDetails('Ana +351 9/12/2034 56')).toBe('Ana');
+    expect(stripContactDetails('Ana 2/12/2034 567')).toBe('Ana');
+    expect(stripContactDetails('Ana A06 11/12/2034')).toBe('Ana A');
+    expect(stripContactDetails('Ana 11 2034-2099')).toBe('Ana');
+    expect(stripContactDetails('Visto D7 2025-2026')).toBe('Visto D7 2025-2026');
+    expect(stripContactDetails('Visto D7 (2025/2026)')).toBe('Visto D7 (2025/2026)');
+    expect(stripContactDetails('Consulta 12.03.2024 10h')).toBe('Consulta 12.03.2024 10h');
+    expect(stripContactDetails('Consulta 12/03/2024 10:30')).toBe('Consulta 12/03/2024 10:30');
+    expect(stripContactDetails('Bolsas 2025/2026 2026/2027')).toBe('Bolsas 2025/2026 2026/2027');
     // The refusal rule stays the database's, rule for rule: only the taking-out is wider.
     expect(containsContactDetails('Kanzlei 0171/1234567')).toBe(false);
+  });
+
+  it('joins up what invisible characters and any separator split, before taking it out', () => {
+    // Anything that is not a letter groups a phone number's digits.
+    for (const name of [
+      'Ana 912_345_678', 'Ana 912·345·678', 'Ana 912,345,678', 'Ana 912:345:678', 'Ana 912;345;678',
+      'Ana 912–345–678', 'Ana 912‑345‑678', 'Ana 912͏345͏678', 'Ana 912᠎345᠎678',
+      'Ana 912​345​678', 'Ana ０９０－１２３４－５６７８',
+      'Ana 9️⃣1️⃣2️⃣3️⃣4️⃣5️⃣6️⃣7️⃣8️⃣',
+    ]) {
+      expect(stripContactDetails(name), JSON.stringify(name)).toBe('Ana');
+    }
+    // An address or an e-mail with an invisible character inside goes whole.
+    expect(stripContactDetails('Ana Advogada www.­vistos-portugal.pt')).toBe('Ana Advogada');
+    expect(stripContactDetails('Ana ana​@vistos.pt')).toBe('Ana');
+    // An IBAN with any separator goes; letters and digits that only look like one stay.
+    expect(stripContactDetails('Ana PT50_0002_0123_1234_5678_9015_4')).toBe('Ana');
+    expect(stripContactDetails('PT50 visa test')).toBe('PT50 visa test');
   });
 
   it('keeps a search term from adding a clause to a PostgREST filter', () => {
