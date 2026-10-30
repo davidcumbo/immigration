@@ -650,6 +650,8 @@ export function useHomeFeed({
     const formattedHelp = (helpData || []).map((h: any) => ({
       id: h.id,
       title: h.title,
+      // What the request is for; the feed's cached page carries it from 20261030090000.
+      description: typeof h.description === 'string' ? h.description : null,
       city: h.city,
       country_name: h.country_name,
       currency: h.currency,

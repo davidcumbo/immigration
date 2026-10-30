@@ -36,6 +36,16 @@ describe('the community-help card in the feed', () => {
     expect(host.textContent).toContain('100%');
   });
 
+  it('shows the purpose under the title, and nothing extra when the request has none', () => {
+    act(() => root.render(<MemoryRouter><CommunityHelpFeedCard requests={[row({ description: '  Preciso de ajuda para pagar a legalização da minha família.  ' })]} /></MemoryRouter>));
+    const title = host.querySelector('.ui-row-title')!;
+    const purpose = title.nextElementSibling!;
+    expect(purpose.textContent).toBe('Preciso de ajuda para pagar a legalização da minha família.');
+    expect(purpose.className).toContain('line-clamp-3');
+    act(() => root.render(<MemoryRouter><CommunityHelpFeedCard requests={[row({ description: '   ' })]} /></MemoryRouter>));
+    expect(host.querySelector('.ui-row-title')!.nextElementSibling?.className ?? '').not.toContain('line-clamp-3');
+  });
+
   it('shows the whole location, with no leading comma and no cut-off', () => {
     act(() => root.render(<MemoryRouter><CommunityHelpFeedCard requests={[row()]} /></MemoryRouter>));
     const place = host.querySelector('.lucide-map-pin')!.nextElementSibling!;

@@ -11,6 +11,8 @@ import { PostCarousel } from './PostCarousel';
 interface HelpItem {
   id: string;
   title: string;
+  /** What the request is for. */
+  description?: string | null;
   city: string | null;
   country_name?: string;
   currency: string;
@@ -74,10 +76,14 @@ export function CommunityHelpFeedCard({ requests, className, priority = false }:
                 {formatRelativeTime(row.timestamp, language)}
               </span>
 
-              {/* The card's kind, in bold at the top (the owner, 2026-10-30), then the request's title —
-                  no hands icon. */}
+              {/* The card's kind, in bold at the top (the owner, 2026-10-30), then the request's title and
+                  its purpose — no hands icon. */}
               <p className="max-w-full px-8 text-sm font-bold text-foreground">{t('cmHelpFeedLabel')}</p>
               <p className="ui-row-title max-w-full px-8 break-words">{row.title}</p>
+              {/* The purpose, under the title: a few lines, in full on the request's page. */}
+              {row.description?.trim() && (
+                <p className="max-w-full px-6 text-xs font-medium leading-relaxed text-muted-foreground line-clamp-3 break-words">{row.description.trim()}</p>
+              )}
 
               {/* The whole location, never cut short: the city and the country, with no stray comma
                   when one of them is missing. */}
