@@ -14,6 +14,7 @@ import { PullToRefresh } from './ui/PullToRefresh';
 import { PostCard } from './PostCard';
 import { ViewportFeedItem } from './ViewportFeedItem';
 import { FeedToTopButton } from './FeedToTopButton';
+import { PanfiloStartBox } from './PanfiloStartBox';
 import { lapKey, maxExtraLaps, withLaps } from '../lib/feedLaps';
 import { openingItems } from '../lib/openingMedia';
 import { StoriesCoverflow } from './StoriesCoverflow';
@@ -537,13 +538,22 @@ export function Feed() {
                     transition={reduceMotion ? { duration: 0 } : motionSprings.panel}
                     className="overflow-hidden"
                   >
-                    <div className="p-2 pb-0">
+                    {/* "Postar story" and "Criar publicação" side by side above the bar (the owner,
+                        2026-10-30); Panfilo.ai's "Organizar o meu processo de viagem" is below it. */}
+                    <div className="grid grid-cols-2 gap-2 p-2 pb-0">
                       <button
                         onClick={() => { setIsComposingStory(true); setIsCreateMenuOpen(false); }}
-                        className="ui-pill ui-pill--keep-label w-full"
+                        className="ui-pill ui-pill--keep-label w-full min-w-0"
                       >
                         <ImageIcon size={14} className="text-accent shrink-0" />
-                        {t('postStoryBtn') || 'Postar Story'}
+                        <span className="truncate">{t('postStoryBtn') || 'Postar Story'}</span>
+                      </button>
+                      <button
+                        onClick={() => { setIsCreateMenuOpen(false); setShowCreatePost(true); }}
+                        className="ui-pill ui-pill--keep-label w-full min-w-0"
+                      >
+                        <FileText size={14} className="text-accent shrink-0" />
+                        <span className="truncate">{t('createPost') || 'Criar Publicação'}</span>
                       </button>
                     </div>
                   </motion.div>
@@ -619,15 +629,7 @@ export function Feed() {
                     transition={reduceMotion ? { duration: 0 } : motionSprings.panel}
                     className="overflow-hidden"
                   >
-                    <div className="p-2 pt-0">
-                      <button
-                        onClick={() => { setIsCreateMenuOpen(false); setShowCreatePost(true); }}
-                        className="ui-pill ui-pill--keep-label w-full"
-                      >
-                        <FileText size={14} className="text-accent shrink-0" />
-                        {t('createPost') || 'Criar Publicação'}
-                      </button>
-                    </div>
+                    <PanfiloStartBox onLaunch={() => setIsCreateMenuOpen(false)} />
                   </motion.div>
                 )}
               </AnimatePresence>

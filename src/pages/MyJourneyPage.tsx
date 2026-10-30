@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { useScrollLock } from '../lib/scrollLock';
 import { safeExternalHref } from '../lib/safeUrl';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { readPanfiloStart } from '../lib/panfiloLaunch';
 import { PanfiloLink } from '../components/journey/PanfiloLink';
 import { useAuth } from '../lib/AuthContext';
 import {
@@ -445,6 +446,12 @@ export function MyJourneyPage() {
   // A prompt to send as soon as the chat is open (the Relocação tab's "Resumo do dia"), and the
   // card the chat opened from another tab has to scroll to.
   const [pendingAssistantPrompt, setPendingAssistantPrompt] = useState<string | null>(null);
+  // The member's words from the Home's "Organizar o meu processo de viagem" (lib/panfiloLaunch.ts):
+  // taken once the page and the chat's history are read, then cleared from the navigation.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [discoveryHistoryReady, setDiscoveryHistoryReady] = useState(false);
+  const launchStageAsked = useRef(false);
   const [scrollToChat, setScrollToChat] = useState(false);
   const discoveryChatCardRef = useRef<HTMLDivElement>(null);
 
@@ -511,6 +518,7 @@ export function MyJourneyPage() {
   // read the chat says so, with a button to read it again, and sends nothing meanwhile.
   const loadDiscoveryConversation = async () => {
     const loaded = await discoveryTurn.load();
+    setDiscoveryHistoryReady(true);
     if (!loaded) return;
     if ('messages' in loaded) {
       // An account with no conversation yet keeps what is on screen (an opening it just started).
@@ -1127,6 +1135,25 @@ export function MyJourneyPage() {
     setScrollToChat(true);
     if (prompt) setPendingAssistantPrompt(prompt);
   };
+
+  // From the Home: someone with no plan yet (or still exploring) lands in the conversation for
+  // "ainda não tenho uma ideia" — the profile is put on that path first — and someone who has one in
+  // the panel's chat. Either way the chat opens full screen and starts with their words.
+  useEffect(() => {
+    const message = readPanfiloStart(location.state);
+    if (!message || loading || !profile || !user?.id || !discoveryHistoryReady) return;
+    if (!profile.planning_stage) {
+      if (!launchStageAsked.current) {
+        launchStageAsked.current = true;
+        void handleUpdateProfile({ planning_stage: 'exploring' });
+      }
+      return;
+    }
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+    setIsDiscoveryExpanded(true);
+    openAssistant(discoveryTurn.loadFailed ? undefined : message);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.state, loading, profile, user?.id, discoveryHistoryReady]);
 
   useEffect(() => {
     if (!pendingAssistantPrompt || !isDiscoveryChatOpen || discoveryMessages.length === 0 || isDiscoverySending) return;

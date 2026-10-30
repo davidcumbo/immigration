@@ -3649,6 +3649,8 @@ const pt: Record<string, string> = {
   "cmHelpSectionTitle": "Ajuda da Comunidade",
   "cmHelpFeedLabel": "Ajuda Comunitária",
   "eventFeedLabel": "Evento",
+  "feedOrganizeJourney": "Organizar o meu processo de viagem",
+  "feedOrganizeJourneyPlaceholder": "Conte ao Panfilo.ai…",
   "cmHelpSectionEmpty": "Ainda não há pedidos de ajuda aprovados.",
   "cmHelpCreateCta": "Pedir Ajuda",
   "cmHelpCreateTitle": "Criar Pedido de Ajuda",

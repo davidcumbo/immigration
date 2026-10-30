@@ -1,0 +1,26 @@
+/**
+ * "Organizar o meu processo de viagem" on the Home (the owner, 2026-10-30): the member types their
+ * first words into Panfilo.ai's box right there, and sending takes them straight to the chat, which
+ * starts with those words.
+ *
+ * The words travel as the navigation's own state — in memory, never in the address — and the
+ * Painel de Viagem reads them once and clears them (MyJourneyPage). Whatever arrives there is
+ * untrusted: it is a string, trimmed, and bounded.
+ */
+
+export const PANFILO_START_STATE_KEY = 'panfiloStart';
+/** The longest first message sent this way. */
+export const PANFILO_START_MAX_LENGTH = 2000;
+
+export function panfiloStartState(message: string): { [PANFILO_START_STATE_KEY]: string } {
+  return { [PANFILO_START_STATE_KEY]: message.trim().slice(0, PANFILO_START_MAX_LENGTH) };
+}
+
+/** The first message a navigation carries, or null when it carries none (or something else). */
+export function readPanfiloStart(state: unknown): string | null {
+  if (typeof state !== 'object' || state === null) return null;
+  const value = (state as Record<string, unknown>)[PANFILO_START_STATE_KEY];
+  if (typeof value !== 'string') return null;
+  const message = value.trim().slice(0, PANFILO_START_MAX_LENGTH);
+  return message || null;
+}
