@@ -13,7 +13,7 @@ import { Avatar } from '../components/Avatar';
 import { AccompanyButton } from '../components/AccompanyButton';
 import { useAccompanyStatusBatch } from '../hooks/useAccompanyRelationship';
 import { SearchResultSkeleton } from '../components/ui/Skeleton';
-import { SearchField, filterSelectClassName } from '../components/ui/PageFilters';
+import { FilterDialog, SearchField, filterSelectClassName, filterToggleClassName } from '../components/ui/PageFilters';
 import { ShortsBrowseGrid } from '../components/shorts/ShortsBrowseGrid';
 import { CompactAdCard } from '../components/ads/CompactAdCard';
 import { useSearchAd } from '../lib/searchAds';
@@ -408,8 +408,11 @@ export function SearchPage() {
       {/* The field IS the header, as on Instagram (the owner, 2026-10-29: "mais profissional, não
           fugindo do cabeçalho"): the back circle and the search pill on the bar's one line, the pill
           the same height and roundness as the bar's circles, filled, with no outline — and nothing
-          between the bar and the results but the type chips. Enter, or the keyboard's search key,
-          runs the search; the page's name is the bar's heading for screen readers. */}
+          between the bar and the results. Once a search has run, the types and the order are the
+          funnel's, in the bar's corner, in the sheet every page's filters open in (the owner,
+          2026-10-30: "no canto superior dentro do botão de filtro e abrir em modal como os outros").
+          Enter, or the keyboard's search key, runs the search; the page's name is the bar's heading
+          for screen readers. */}
       <div className="max-w-5xl mx-auto px-4">
         <header className="ui-bar search-bar">
           <Link to="/" className="ui-control" aria-label={t('back') || 'Voltar'}>
@@ -427,41 +430,38 @@ export function SearchPage() {
             autoFocus
             wrapperClassName="min-w-0 flex-1 md:w-auto"
           />
+          {/* Only once there is something to narrow: before a query the funnel would open onto a lone
+              "Todos". The slot is PageHeader's own, where FilterDialog seats its trigger. */}
+          {hasQuery && (
+            <>
+              <div id="page-header-filter-actions" className="flex items-center" />
+              <FilterDialog title={t('filters')} triggerLabel={t('filters')}>
+                <div role="group" aria-label={t('category') || 'Categoria'} className="flex flex-wrap gap-2">
+                  {visibleTabs.map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      aria-pressed={activeCategory === tab.id}
+                      onClick={() => setActiveCategory(tab.id)}
+                      className={filterToggleClassName(activeCategory === tab.id)}
+                    >
+                      {t(tab.labelKey) || tab.labelKey}
+                    </button>
+                  ))}
+                </div>
+                <select
+                  value={sortBy}
+                  onChange={(event) => setSortBy(event.target.value as 'relevance' | 'new')}
+                  className={filterSelectClassName}
+                  aria-label={t('sortBy') || 'Ordenar'}
+                >
+                  <option value="relevance">{t('relevance')}</option>
+                  <option value="new">{t('new')}</option>
+                </select>
+              </FilterDialog>
+            </>
+          )}
         </header>
-      </div>
-
-      <div className={cn('bg-background z-40', hasQuery && 'border-b border-border')}>
-        <div className={cn('max-w-5xl mx-auto px-4', hasQuery ? 'pb-4' : 'pb-2')}>
-          {/* Only once there is something to narrow. Before a query `visibleTabs` is a
-              single lone "Todos" pill — a control that filters nothing, sitting exactly
-              where the reference screen has the first row of tiles. */}
-          <div className={cn('flex items-center gap-2 overflow-x-auto scrollbar-hide pb-2', !hasQuery && 'hidden')}>
-            {visibleTabs.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveCategory(tab.id)}
-                className={cn(
-                  'px-5 py-2.5 rounded-sm text-xs font-bold whitespace-nowrap transition-all border',
-                  activeCategory === tab.id
-                    ? 'bg-cta border-cta text-cta-foreground'
-                    : 'bg-surface border-border text-muted-foreground hover:bg-surface-2 active:scale-95',
-                )}
-              >
-                {t(tab.labelKey) || tab.labelKey}
-              </button>
-            ))}
-            <select
-              value={sortBy}
-              onChange={(event) => setSortBy(event.target.value as 'relevance' | 'new')}
-              className={cn(filterSelectClassName, 'ml-auto h-9 w-auto shrink-0 border-0 bg-surface text-xs font-bold text-muted-foreground focus:ring-0')}
-              aria-label={t('sortBy') || 'Ordenar'}
-            >
-              <option value="relevance">{t('relevance')}</option>
-              <option value="new">{t('new')}</option>
-            </select>
-          </div>
-        </div>
       </div>
 
       {/* No top padding before the browse grid: in the reference the first row of tiles
