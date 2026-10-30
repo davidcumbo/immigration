@@ -111,6 +111,18 @@ T('ALLOW admin reading another user email', A.admin,
   'ok', r => r[0].n === 1);
 T('ALLOW admin doing select * through the view', A.admin,
   `select * from public.profiles_private limit 1;`, 'ok');
+// The view reads the private columns with its OWNER's rights; its WHERE is the gate. Switched to the
+// caller's rights (the Security Advisor's "Security Definer View" fix), every member's own-account read
+// failed with 42501 and their own profile page showed an error — production, 2026-10-30. The flag is
+// expected for this view and must never be "fixed".
+T('the view runs with its owner\'s rights, security_barrier on', A.member,
+  `select coalesce('security_invoker=true' = any (c.reloptions), false) as invoker, 'security_barrier=true' = any (c.reloptions) as barrier
+     from pg_class c where c.oid = 'public.profiles_private'::regclass;`,
+  'ok', r => r[0].invoker === false && r[0].barrier === true);
+T('ALLOW member loading their own account in one read (session_bootstrap), their own row only', A.member,
+  `select (b -> 'profile' ->> 'id') = '${A.member}' as own, (b -> 'profile' ->> 'email') is not null as has_email
+     from (select public.session_bootstrap() as b) s;`,
+  'ok', r => r[0].own === true && r[0].has_email === true);
 
 // --- staff: any active worker, not only the 'users' permission -----------
 // The approvals/activations/credit queues all render the owner's email, so a
