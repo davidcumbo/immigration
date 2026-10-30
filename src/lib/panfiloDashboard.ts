@@ -209,11 +209,12 @@ const WEB_ADDRESS = /https?:\/\/[^\s)\]]+/gi;
 const PLATFORM_WEB_HOST = /^https?:\/\/(?:[a-z0-9-]+\.)*immitrip\.com(?:[/?#]|$)/i;
 
 /**
- * Defence in depth for an answer written after get_quote_requests ran: the model never reads a
- * specialist's words (the tool's forModel projection drops every note), yet should one slip in,
- * the page markers it could carry ([FIELD_SET] writes the profile, [DOCUMENT_REQUEST] adds
- * documents, [FINAL_PLAN]) and any link off the platform are removed from what the member reads.
- * Platform links stay; a web link becomes its words.
+ * Defence in depth for an answer written after a Modo PANFILO.ai tool ran or was proposed: the model
+ * never reads a specialist's words (get_quote_requests' forModel drops every note; a page's name or a
+ * service's title comes cleared of markers, numbers and links), yet should one slip in, the page
+ * markers it could carry ([FIELD_SET] writes the profile, [DOCUMENT_REQUEST] adds documents,
+ * [FINAL_PLAN]) and any link off the platform are removed from what the member reads. Platform links
+ * stay; a web link becomes its words.
  */
 export function stripNegotiationArtifacts(text: string): string {
   const stripped = text

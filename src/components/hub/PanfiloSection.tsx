@@ -33,8 +33,9 @@ import { PanfiloInbox } from './PanfiloInbox';
  * server's answer — never an optimistic flip. The switches save at once; the weekly capacity and the
  * pause are a draft with a Save button, reported through `onDirtyChange` so the Hub asks before
  * leaving them unsaved — which is why the readiness actions move through the Hub (`onNavigate`) too.
- * Switching the mode off leaves the open requests answerable; the server's count of them is offered
- * for declining at once, and that is a second, explicit call the specialist confirms.
+ * Switching the mode off leaves the live requests answerable and the proposals already sent standing;
+ * the server's count of them — new and answered — is offered for declining at once, which also
+ * withdraws those proposals: a second, explicit call the specialist confirms.
  */
 
 const READINESS_KEYS: Readonly<Record<PanfiloReadiness, string>> = {
@@ -59,7 +60,7 @@ export default function PanfiloSection({ onDirtyChange, onNavigate }: {
   const [capacityDraft, setCapacityDraft] = useState<string | null>(null);
   const [pauseDraft, setPauseDraft] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
-  // How many requests wait for an answer, as the inbox last read them from the server.
+  // How many requests are still live (new and answered), as the inbox last read them from the server.
   const [openCount, setOpenCount] = useState(0);
   // The count offered for declining after the mode went off; null while nothing is offered.
   const [declinePrompt, setDeclinePrompt] = useState<number | null>(null);
@@ -228,8 +229,8 @@ export default function PanfiloSection({ onDirtyChange, onNavigate }: {
       <ConfirmDialog
         open={declinePrompt !== null}
         title={t('panfiloModeOffTitle')}
-        message={fillCopy(t('panfiloModeOffDeclineOpen'), { n: String(declinePrompt ?? 0) })}
-        confirmLabel={t('panfiloModeOffDeclineAll')}
+        message={fillCopy(t(declinePrompt === 1 ? 'panfiloModeOffDeclineOpenOne' : 'panfiloModeOffDeclineOpenMany'), { n: String(declinePrompt ?? 0) })}
+        confirmLabel={t(declinePrompt === 1 ? 'panfiloRequestDecline' : 'panfiloModeOffDeclineAll')}
         cancelLabel={t('panfiloModeOffKeepOpen')}
         busy={declineOpen.isPending}
         onConfirm={() => declineOpen.mutate()}

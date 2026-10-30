@@ -238,6 +238,8 @@ describe('a Panfilo.ai request on the specialist\'s side', () => {
     expect(text()).toContain('45 min');
     expect(text()).toContain('panfiloRequestAdjustOtherTimes');
     expect(text()).toContain('panfiloRequestAdjustDeadline');
+    // An answer is due again: the deadline and what is left of it.
+    expect(text()).toMatch(/\b3[56] h left/);
     expect(buttonLabels()).toEqual(expect.arrayContaining(['panfiloQuoteSendRevised', 'panfiloQuoteKeep', 'panfiloRequestDecline']));
     expect(buttonLabels()).not.toContain('panfiloRequestAnswer');
     await click(buttonWith('panfiloQuoteKeep'));
@@ -258,6 +260,13 @@ describe('a Panfilo.ai request on the specialist\'s side', () => {
     expect(host!.querySelector('b')).toBeNull();
     expect(text()).toContain('panfiloQuoteFrozen');
     expect(buttonLabels().filter((label) => label !== 'panfiloRequestShow')).toEqual([]);
+  });
+
+  it('once answered, shows no deadline: a proposal sent days ago never reads "0 min left"', async () => {
+    await render(item({ status: 'quoted', quote: QUOTE, answeredAt: '2026-10-28T11:00:00+00:00', answerDueAt: '2026-10-29T10:00:00+00:00' }));
+    expect(text()).toContain('panfiloRequestStatusQuoted');
+    expect(text()).not.toContain('left');
+    expect(text()).not.toContain('by ');
   });
 
   it('a closed request shows its status and nothing to do, with no deadline', async () => {

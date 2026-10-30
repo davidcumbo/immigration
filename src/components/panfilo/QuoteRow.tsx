@@ -84,7 +84,7 @@ export function QuoteRow({ quote, cheapest, busy, onChoose, onAskAdjust }: {
               aria-pressed={chosenTime === iso}
               disabled={busy}
               onClick={() => setChosenTime(iso)}
-              className={cn('ui-chip', chosenTime === iso && 'ui-chip--on')}
+              className={cn('ui-chip ui-chip--touch', chosenTime === iso && 'ui-chip--on')}
             >
               {timeLabel(iso)}
             </button>

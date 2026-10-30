@@ -3,7 +3,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PanfiloInboxItem } from '../../lib/panfiloHub';
+import type { PanfiloAdjustment, PanfiloInboxItem, PanfiloInboxQuote } from '../../lib/panfiloHub';
 import type { MyServices, ServiceOwner } from '../../lib/serviceCatalog';
 import { localMidnightIso, viewerTimeZone, weekDays, weekRange } from '../../lib/bookingTime';
 
@@ -104,6 +104,14 @@ const ZONE = viewerTimeZone();
 const SUNDAY = weekDays(weekRange(Date.now(), ZONE).fromIso, ZONE)[6];
 const slotAt = (hour: number) => new Date(Date.parse(localMidnightIso(SUNDAY, ZONE)) + hour * 3_600_000).toISOString();
 const SLOTS = [slotAt(9), slotAt(10), slotAt(11), slotAt(12)];
+
+/** The proposal the member already saw, and the one adjustment they asked of it. */
+const SENT_QUOTE: PanfiloInboxQuote = {
+  id: 'q1', version: 1, status: 'active', price: 80, currency: 'EUR', priceIncludesTaxes: true, durationMinutes: 60,
+  mode: 'standard', proposedTimes: [SLOTS[0], SLOTS[2]], timeZone: ZONE, panfiloMayBook: false, validUntil: '2026-11-02T10:00:00+00:00',
+  turnaroundValue: null, turnaroundUnit: null, note: 'Trago o processo.',
+};
+const ADJUSTMENT: PanfiloAdjustment = { targetPrice: 60, targetMinutes: null, otherTimes: false, requestedAt: '2026-10-31T09:00:00+00:00', answer: null };
 
 let root: ReturnType<typeof createRoot> | undefined;
 let host: HTMLDivElement | undefined;
@@ -325,19 +333,35 @@ describe('QuoteComposer: what it sends', () => {
   });
 
   it('a revision opens on the terms the member saw and sends the second version', async () => {
-    const quote = {
-      id: 'q1', version: 1, status: 'active' as const, price: 80, currency: 'EUR', priceIncludesTaxes: true, durationMinutes: 60 as const,
-      mode: 'standard' as const, proposedTimes: [SLOTS[0], SLOTS[2]], timeZone: ZONE, panfiloMayBook: false, validUntil: '2026-11-02T10:00:00+00:00',
-      turnaroundValue: null, turnaroundUnit: null, note: 'Trago o processo.',
-    };
     harness.sendPanfiloQuote.mockResolvedValue(item({ status: 'quoted' }));
-    await render(item({ status: 'adjustment_requested', quote }));
+    await render(item({ status: 'adjustment_requested', quote: SENT_QUOTE }));
     expect(fieldOf('serviceValue').value).toBe('80');
     expect(chosenChips()).toHaveLength(2);
     expect(fieldOf('panfiloQuoteNote').value).toBe('Trago o processo.');
     act(() => setValue(fieldOf('serviceValue'), '60'));
     await click(buttonWith('panfiloQuoteSendRevised'));
     expect(harness.sendPanfiloQuote).toHaveBeenCalledWith('r1', expect.objectContaining({ price: 60, currency: 'EUR', proposedTimes: [SLOTS[0], SLOTS[2]], note: 'Trago o processo.' }));
+  });
+
+  it('in answer to an adjustment, the terms sent unchanged keep the proposal (the server says "kept") and the toast says so', async () => {
+    harness.sendPanfiloQuote.mockResolvedValue(item({ status: 'quoted', quote: SENT_QUOTE, adj: { ...ADJUSTMENT, answer: 'kept' } }));
+    await render(item({ status: 'adjustment_requested', quote: SENT_QUOTE, adj: ADJUSTMENT }));
+    await click(buttonWith('panfiloQuoteSendRevised'));
+    expect(harness.sendPanfiloQuote).toHaveBeenCalledWith('r1', expect.objectContaining({ price: 80, proposedTimes: [SLOTS[0], SLOTS[2]] }));
+    expect(harness.addToast).toHaveBeenCalledWith('panfiloQuoteKept', 'success');
+    expect(harness.addToast).not.toHaveBeenCalledWith('panfiloQuoteSent', 'success');
+    expect(harness.invalidateScheduling).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('in answer to an adjustment, new terms are a new proposal (the server says "revised") and the toast says it was sent', async () => {
+    harness.sendPanfiloQuote.mockResolvedValue(item({ status: 'quoted', quote: { ...SENT_QUOTE, version: 2, price: 60 }, adj: { ...ADJUSTMENT, answer: 'revised' } }));
+    await render(item({ status: 'adjustment_requested', quote: SENT_QUOTE, adj: ADJUSTMENT }));
+    act(() => setValue(fieldOf('serviceValue'), '60'));
+    await click(buttonWith('panfiloQuoteSendRevised'));
+    expect(harness.addToast).toHaveBeenCalledWith('panfiloQuoteSent', 'success');
+    expect(harness.addToast).not.toHaveBeenCalledWith('panfiloQuoteKept', 'success');
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('waits while a send is in flight, so a second tap sends nothing', async () => {

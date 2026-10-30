@@ -18,8 +18,9 @@ import { PanfiloRequestCard } from './PanfiloRequestCard';
 /**
  * The specialist's Panfilo.ai requests: the new ones waiting for an answer, the answered ones and
  * the archive, each page by page. The view lives in `?view=`, beside the Hub's `section`, the way
- * the Agenda keeps its own. It also tells the section how many requests wait, so switching the mode
- * off can offer to decline them. A failed read is red; an empty view says what it waits for.
+ * the Agenda keeps its own. It also tells the section how many are still live — new or answered —
+ * so switching the mode off can offer to decline them. A failed read is red; an empty view says
+ * what it waits for.
  */
 
 const EMPTY_KEYS: Readonly<Record<PanfiloInboxView, string>> = {
@@ -39,7 +40,10 @@ function parseView(value: string | null): PanfiloInboxView | null {
 export function PanfiloInbox({ requestsOpen, onOpenCount }: {
   /** Whether the platform lets member requests reach pages yet: an empty inbox says so while it does not. */
   requestsOpen: boolean;
-  /** How many requests wait for an answer, as the server counts them. */
+  /**
+   * How many requests are still live, as the server counts them: the new ones and the answered ones,
+   * which is what declining them all acts on (panfilo_recipients_decline_open).
+   */
   onOpenCount: (count: number) => void;
 }) {
   const { t } = useLanguage();
@@ -59,7 +63,7 @@ export function PanfiloInbox({ requestsOpen, onOpenCount }: {
   });
 
   const first = pages.data?.pages[0];
-  const openCount = first?.counts.new;
+  const openCount = first ? first.counts.new + first.counts.answered : undefined;
   useEffect(() => {
     if (openCount !== undefined) onOpenCount(openCount);
   }, [openCount, onOpenCount]);

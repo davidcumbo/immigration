@@ -155,7 +155,7 @@ function RequestCard({ request, onPropose }: { request: PanfiloRequest; onPropos
           <p className="break-words text-sm font-semibold text-foreground">{request.title ?? t('bookingPanfiloTitleFallback')}</p>
           <p className="break-words text-xs font-semibold text-muted-foreground">
             {fillCopy(t('panfiloTrackerRef'), { ref: request.ref })}
-            {open && ` · ${fillCopy(t('panfiloTrackerTimeLeft'), { date: formatDate(request.expiresAt, locale, true) })}`}
+            {open && ` · ${fillCopy(t('panfiloTrackerOpenUntil'), { date: formatDate(request.expiresAt, locale, true) })}`}
           </p>
         </div>
         <span className="ui-chip ui-chip--sm shrink-0">{t(REQUEST_STATUS_KEYS[request.status])}</span>

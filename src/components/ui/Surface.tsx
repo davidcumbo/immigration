@@ -170,14 +170,16 @@ export function UiTabStrip<T extends string>({ tabs, value, onChange, label, cla
 /**
  * A row of chips. 'multiple' (the default): each chip toggles on its own. 'single': one answer,
  * a radio group — arrow keys move it, and only the chosen chip (or the first) is a Tab stop.
+ * `touch`: the chips are the only way to give this answer, so each is a 44px target under a finger.
  */
-export function UiChips({ options, selected, onToggle, renderLabel, mode = 'multiple', label }: {
+export function UiChips({ options, selected, onToggle, renderLabel, mode = 'multiple', label, touch = false }: {
   options: string[];
   selected: string[];
   onToggle: (value: string) => void;
   renderLabel: (value: string) => string;
   mode?: 'multiple' | 'single';
   label?: string;
+  touch?: boolean;
 }) {
   const single = mode === 'single';
   const current = single ? options.find((value) => selected.includes(value)) ?? options[0] : undefined;
@@ -199,7 +201,7 @@ export function UiChips({ options, selected, onToggle, renderLabel, mode = 'mult
             aria-pressed={single ? undefined : on}
             tabIndex={single ? (value === current ? 0 : -1) : undefined}
             onClick={() => onToggle(value)}
-            className={cn('ui-chip', on && 'ui-chip--on')}
+            className={cn('ui-chip', touch && 'ui-chip--touch', on && 'ui-chip--on')}
           >
             {renderLabel(value)}
             {on && <Check size={13} />}

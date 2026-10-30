@@ -28,11 +28,15 @@ export function QuoteRequestDetails({ preview, busy, onChooseRecipients }: {
   onChooseRecipients: (ids: string[]) => void;
 }) {
   const { t, language } = useLanguage();
-  const reach: Reach = preview.recipients.length === 1 ? 'one' : 'three';
   const widest = recipientsFor(preview, 'three');
+  // "N para comparar" is the card's state only once it lists all N; a shorter list (two of three) is not.
+  const reach: Reach = preview.recipients.length >= widest.length ? 'three' : 'one';
   const choose = (next: Reach) => {
-    if (next === reach) return;
-    onChooseRecipients(recipientsFor(preview, next).map((recipient) => recipient.id));
+    const current = new Set(preview.recipients.map((recipient) => recipient.id));
+    const ids = recipientsFor(preview, next).map((recipient) => recipient.id);
+    // Prepared again for another set of specialists only: the set the card holds asks the server for nothing.
+    if (ids.length === current.size && ids.every((id) => current.has(id))) return;
+    onChooseRecipients(ids);
   };
 
   return (

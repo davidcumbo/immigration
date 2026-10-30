@@ -32,8 +32,6 @@ export const PANFILO_RECIPIENT_STATUSES = [
   'sent', 'seen', 'quoted', 'adjustment_requested', 'declined', 'expired', 'withdrawn', 'accepted', 'not_chosen',
 ] as const;
 export type PanfiloRecipientStatus = (typeof PANFILO_RECIPIENT_STATUSES)[number];
-/** The statuses a specialist can still act on: answer, revise, keep or decline. */
-export const PANFILO_LIVE_STATUSES: readonly PanfiloRecipientStatus[] = ['sent', 'seen', 'quoted', 'adjustment_requested'];
 
 // The request vocabulary is defined once, in panfiloQuotes.ts (shared with the Worker's tools and the
 // member's cards); the Hub re-exports it so its components read one source.

@@ -9,7 +9,7 @@ import {
 } from "../../src/lib/panfiloPlatform";
 import { TURN_TOOL_NOTES, type TurnHistoryMessage } from "./assistant";
 import { withServerSafetyRules } from "./safety";
-import { TOOL_DEFINITIONS } from "./tools/registry";
+import { PANFILO_TOOL_NAMES, TOOL_DEFINITIONS } from "./tools/registry";
 import { toolsForModel } from "./tools/executor";
 import {
   completeToolTurn,
@@ -159,9 +159,10 @@ export async function panelPlan(input: { language: string; now: string }, d: Pan
           }
           // A group, specialist or job that exists and that the model only wrote as words is clickable too.
           const linked = linkNamedItems(kept, items, earlier);
-          // A specialist's words never reach the model (get_quote_requests.forModel drops them); should one slip
-          // through anyway, the page markers and the links off the platform it could carry never reach the member.
-          const safe = loop.toolResults.some((entry) => entry.tool === "get_quote_requests") ? stripNegotiationArtifacts(linked) : linked;
+          // A specialist's words never reach the model (forModel drops them; a name or a title comes cleared of
+          // markers, numbers and links); should one slip through anyway, after any of the mode's tools — read or
+          // proposed — the page markers and the links off the platform it could carry never reach the member.
+          const safe = [...loop.toolResults, ...loop.proposals].some((entry) => PANFILO_TOOL_NAMES.has(entry.tool)) ? stripNegotiationArtifacts(linked) : linked;
           // A booking is waiting for the member's confirmation (a service, or a specialist's quote): they are always
           // told where they will see it, with the link, whether or not the model remembered to say so.
           return loop.proposals.some((proposal) => proposal.tool === "book_service" || proposal.tool === "accept_specialist_quote") && !linksReservations(safe)

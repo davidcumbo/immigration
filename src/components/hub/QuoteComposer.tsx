@@ -37,7 +37,8 @@ import { blankTermsDraft, readTermsDraft, setFree, termsDraftFromService, type S
  * server still judges every term and its refusal lands on the field it names. Times are read from
  * the page's own schedule for this session length and are not held until the member accepts. The
  * same terms sent twice are one quote on the server, so the button only waits while a send is in
- * flight. No specialist text ever reaches the model: the note goes to the member alone.
+ * flight; sent unchanged in answer to an adjustment, they are the answer "I keep my proposal". No
+ * specialist text ever reaches the model: the note goes to the member alone.
  */
 
 const MAX_TIMES = 3;
@@ -207,9 +208,11 @@ export function QuoteComposer({ item, onClose }: { item: PanfiloInboxItem; onClo
   const send = useMutation({
     mutationFn: (terms: PanfiloQuoteTerms) => sendPanfiloQuote(item.recipientId, terms),
     onMutate: () => setRefusal(null),
-    onSuccess: () => {
+    onSuccess: (answer) => {
       void invalidateScheduling(queryClient, viewerId);
-      addToast(t('panfiloQuoteSent'), 'success');
+      // The terms sent unchanged in answer to an adjustment keep the proposal: the server answers "kept", and so does the toast.
+      const kept = item.status === 'adjustment_requested' && answer.adj?.answer === 'kept';
+      addToast(t(kept ? 'panfiloQuoteKept' : 'panfiloQuoteSent'), 'success');
       onClose();
     },
     onError: (error) => setRefusal(panfiloQuoteRefusal(error)),
@@ -334,6 +337,7 @@ export function QuoteComposer({ item, onClose }: { item: PanfiloInboxItem; onClo
               selected={draft.times}
               onSelect={toggleTime}
               max={MAX_TIMES}
+              touch
               viewerZone={viewerZone}
               businessZone={slots.data?.timeZone ?? null}
               locale={locale}

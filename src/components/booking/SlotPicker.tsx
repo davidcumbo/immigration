@@ -28,6 +28,8 @@ export interface SlotPickerProps {
   onSelect: (instant: string) => void;
   /** How many instants may be held at once. One by default; above one, a full choice disables the rest. */
   max?: number;
+  /** The time pills at a finger's size (44 px on a touch screen), where choosing them is the only way on. */
+  touch?: boolean;
   viewerZone: string;
   /** The business's zone, once the answer names it. */
   businessZone: string | null;
@@ -134,7 +136,7 @@ export function SlotPicker(props: SlotPickerProps) {
                 aria-label={specialistTime ? `${time}, ${t('bookingSpecialistTime')} ${specialistTime}` : time}
                 disabled={full && !on}
                 onClick={() => props.onSelect(instant)}
-                className={cn('ui-chip disabled:opacity-40', on && 'ui-chip--on')}
+                className={cn('ui-chip disabled:opacity-40', props.touch && 'ui-chip--touch', on && 'ui-chip--on')}
               >
                 {time}
               </button>

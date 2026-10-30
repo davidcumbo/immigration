@@ -98,6 +98,7 @@ export function PanfiloAdjustDialog({ quote, onClose }: { quote: PanfiloQuote; o
           <p className="ui-row-desc mb-2">{t('panfiloQuoteAdjustMinutes')}</p>
           <UiChips
             mode="single"
+            touch
             label={t('panfiloQuoteAdjustMinutes')}
             options={SESSION_MINUTE_OPTIONS.map(String)}
             selected={minutes === null ? [] : [String(minutes)]}

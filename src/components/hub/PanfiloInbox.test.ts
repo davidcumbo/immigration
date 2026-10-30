@@ -113,7 +113,7 @@ afterEach(() => {
 });
 
 describe('the Panfilo.ai inbox', () => {
-  it('opens on the new requests, counts them on the tabs, shows the week\'s capacity and reports the count upward', async () => {
+  it('opens on the new requests, counts them on the tabs, shows the week\'s capacity and reports upward every request still live', async () => {
     harness.fetchPanfiloInbox.mockResolvedValue(page([item('P-AAAAAA'), item('P-BBBBBB')]));
     await renderAt('/dashboard?section=panfilo');
     expect(viewsRequested()).toEqual(['new:']);
@@ -123,7 +123,8 @@ describe('the Panfilo.ai inbox', () => {
     expect(text()).toContain('1 of 5');
     expect(text()).toContain('Pedido P-AAAAAA');
     expect(text()).toContain('Pedido P-BBBBBB');
-    expect(onOpenCount).toHaveBeenLastCalledWith(2);
+    // What switching the mode off would decline (panfilo_recipients_decline_open): the new requests AND the answered ones.
+    expect(onOpenCount).toHaveBeenLastCalledWith(3);
   });
 
   it('follows the view in the address, and keeps the Hub section when the view changes', async () => {

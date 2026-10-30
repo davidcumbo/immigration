@@ -48,12 +48,14 @@ describe('the review of a booking', () => {
   });
 
   it('adds the lines and the rules of a negotiated quote after the booking\'s own, so the two reviews never disagree on the booking itself', () => {
+    // As the acceptance card composes it (QuoteAcceptDetails): the taxes as a line, until when the offer stands as a filled sentence.
+    const validity = 'Proposta negociada pelo Panfilo.ai · válida até 30/01/2027, 10:00';
     render({
-      extraRows: [['panfiloQuoteAcceptNegotiated', 'válida até 30 jan'], ['panfiloQuoteRowTaxes', 'panfiloQuoteAcceptTaxesYes']],
-      extraNotes: ['panfiloQuoteAcceptPayment', 'panfiloQuoteAcceptReveal'],
+      extraRows: [['panfiloQuoteRowTaxes', 'panfiloQuoteAcceptTaxesYes']],
+      extraNotes: [validity, 'panfiloQuoteAcceptPayment', 'panfiloQuoteAcceptReveal'],
     });
-    expect(labels().slice(-2)).toEqual(['panfiloQuoteAcceptNegotiated', 'panfiloQuoteRowTaxes']);
-    expect(host.textContent).toContain('válida até 30 jan');
-    expect(notes()).toEqual(['bookingPaymentNote', 'bookingHoldNote', 'bookingZoneShared', 'panfiloQuoteAcceptPayment', 'panfiloQuoteAcceptReveal']);
+    expect(labels()).toEqual(['bookingReviewService', 'specialist', 'bookingReviewMode', 'bookingReviewWhen', 'bookingReviewDuration', 'bookingReviewPrice', 'bookingReviewConfirmation', 'panfiloQuoteRowTaxes']);
+    expect(host.textContent).toContain('panfiloQuoteAcceptTaxesYes');
+    expect(notes()).toEqual(['bookingPaymentNote', 'bookingHoldNote', 'bookingZoneShared', validity, 'panfiloQuoteAcceptPayment', 'panfiloQuoteAcceptReveal']);
   });
 });

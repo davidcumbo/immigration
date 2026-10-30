@@ -25,7 +25,8 @@ export function ReviewRows({ rows }: { rows: ReadonlyArray<readonly [string, str
  * video. The last look before a request made on the specialist's page (ReviewStep) and the card
  * Panfilo.ai shows before it books for the member (AssistantProposals) are this same block, so the
  * two can never say different things. Every line states a rule the server enforces. A booking that
- * comes from a negotiated quote adds its own lines (the validity, the taxes) and notes after these.
+ * comes from a negotiated quote adds its own line (the taxes) and notes (until when it stands, the
+ * payment, the name) after these.
  */
 export function BookingReviewRows({ title, specialist, mode, when, minutes, price, currency, confirmation, customerZone, extraRows = [], extraNotes = [] }: {
   title: string;

@@ -652,6 +652,12 @@ body .ui-chip--sm { height: 26px; padding: 0 10px; font-size: 12px; }
 body .ui-chip--accent { border-color: rgba(29, 155, 240, 0.25); color: #1d9bf0; background: rgba(29, 155, 240, 0.12); }
 /* A validated journey document's status: green, that state only (src/index.css --color-validated). */
 body .ui-chip--validated { border-color: var(--color-validated-soft); color: var(--color-validated); background: var(--color-validated-soft); font-weight: 700; }
+/* A chip that is the only way to act — the time a quote is accepted at, the length an adjustment
+   asks for — is a 44px target under a finger; a mouse keeps the chip's 34px. A modifier, not an
+   `h-11` beside the class: this file is unlayered, so the utility would lose (the layering trap). */
+@media (pointer: coarse) {
+  body .ui-chip--touch { min-height: 44px; }
+}
 
 /* More views than `.ui-segmented` holds (it is for two or three): a row of tabs, each a
    `.ui-chip`. On a phone the row slides sideways inside the page margin instead of running

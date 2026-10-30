@@ -9,10 +9,11 @@ import { formatDate } from '../relocation/format';
 
 /**
  * The quote Panfilo.ai asks the member to accept (Modo PANFILO.ai): the booking's own review — what,
- * with whom, when in the member's zone, how long, how much, how it is confirmed — plus what is
- * particular to a negotiated quote: how long the offer stands, whether the price includes taxes, that
- * the payment is agreed with the specialist, that accepting reveals the member's name and closes the
- * other quotes of the request. The terms come from the quote row the server signed, never from a model.
+ * with whom (when the page has a name), when in the member's zone, how long, how much, how it is
+ * confirmed — plus what is particular to a negotiated quote: whether the price includes taxes, until
+ * when the offer stands, that the payment is agreed with the specialist, that accepting reveals the
+ * member's name and closes the other quotes of the request. The terms come from the quote row the
+ * server signed, never from a model.
  */
 export function QuoteAcceptDetails({ preview }: { preview: QuoteAcceptProposalPreview }) {
   const { t, language } = useLanguage();
@@ -37,11 +38,13 @@ export function QuoteAcceptDetails({ preview }: { preview: QuoteAcceptProposalPr
         currency={preview.currency}
         confirmation={preview.confirmation}
         customerZone={zone}
-        extraRows={[
-          [t('panfiloQuoteAcceptNegotiated'), fillCopy(t('panfiloQuoteRowValidUntil'), { date: formatDate(preview.validUntil, locale, true) })],
-          [t('panfiloQuoteRowTaxes'), t(preview.includesTaxes ? 'panfiloQuoteAcceptTaxesYes' : 'panfiloQuoteAcceptTaxesNo')],
+        extraRows={[[t('panfiloQuoteRowTaxes'), t(preview.includesTaxes ? 'panfiloQuoteAcceptTaxesYes' : 'panfiloQuoteAcceptTaxesNo')]]}
+        extraNotes={[
+          fillCopy(t('panfiloQuoteAcceptNegotiated'), { date: formatDate(preview.validUntil, locale, true) }),
+          t('panfiloQuoteAcceptPayment'),
+          t('panfiloQuoteAcceptReveal'),
+          t('panfiloQuoteAcceptCloses'),
         ]}
-        extraNotes={[t('panfiloQuoteAcceptPayment'), t('panfiloQuoteAcceptReveal'), t('panfiloQuoteAcceptCloses')]}
       />
       <p className="text-xs font-semibold leading-5 text-muted-foreground">
         {t('panfiloBookingWhere')}{' '}

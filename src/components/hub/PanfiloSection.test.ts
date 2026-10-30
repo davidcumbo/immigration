@@ -4,6 +4,10 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import en from '../../lib/i18n/locales/en';
+import es from '../../lib/i18n/locales/es';
+import fr from '../../lib/i18n/locales/fr';
+import pt from '../../lib/i18n/locales/pt';
 import type { PanfiloMode } from '../../lib/panfiloMode';
 import type { PanfiloInboxPage } from '../../lib/panfiloHub';
 
@@ -19,7 +23,8 @@ const harness = vi.hoisted(() => ({
 /** Copy the assertions read: every other key comes back as its own name, so a filled slot is visible. */
 const COPY: Record<string, string> = vi.hoisted(() => ({
   panfiloPausedBody: 'paused until {date}',
-  panfiloModeOffDeclineOpen: 'decline the {n} open requests too?',
+  panfiloModeOffDeclineOpenOne: 'decline the open request too, and withdraw a proposal sent?',
+  panfiloModeOffDeclineOpenMany: 'decline the {n} open requests too, and withdraw the proposals sent?',
 }));
 
 vi.mock('../../lib/supabase', () => ({ supabase: { rpc: vi.fn(), from: vi.fn() } }));
@@ -57,8 +62,8 @@ vi.mock('../ui/ConfirmDialog', async () => {
 import PanfiloSection from './PanfiloSection';
 
 /** An inbox page with nothing but its counts: what the section needs from it. */
-function inbox(open: number): PanfiloInboxPage {
-  return { items: [], nextCursor: null, counts: { new: open, answered: 0 }, capacity: { used: open, max: 5 } };
+function inbox(open: number, answered = 0): PanfiloInboxPage {
+  return { items: [], nextCursor: null, counts: { new: open, answered }, capacity: { used: open + answered, max: 5 } };
 }
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -246,12 +251,53 @@ describe('Hub › Panfilo.ai', () => {
     expect(text()).toContain('panfiloInboxTabNew (2)');
     await click(switchOf('panfiloModeTitle'));
     const dialog = host!.querySelector('[role="alertdialog"]');
-    expect(dialog?.textContent).toContain('decline the 2 open requests too?');
+    expect(dialog?.textContent).toContain('decline the 2 open requests too, and withdraw the proposals sent?');
     expect(harness.declineOpenPanfiloRequests).not.toHaveBeenCalled();
     await click(buttonWith('panfiloModeOffDeclineAll'));
     expect(harness.declineOpenPanfiloRequests).toHaveBeenCalledTimes(1);
     expect(harness.invalidateScheduling).toHaveBeenCalledTimes(1);
     expect(host!.querySelector('[role="alertdialog"]')).toBeNull();
+  });
+
+  it('counts the answered requests too: declining all also withdraws the proposals already sent', async () => {
+    harness.fetchPanfiloMode.mockResolvedValue(mode());
+    harness.fetchPanfiloInbox.mockResolvedValue(inbox(0, 2));
+    harness.savePanfiloMode.mockResolvedValue(mode({ enabled: false, readiness: 'off' }));
+    harness.declineOpenPanfiloRequests.mockResolvedValue(2);
+    await renderSection();
+    await click(switchOf('panfiloModeTitle'));
+    const dialog = host!.querySelector('[role="alertdialog"]');
+    expect(dialog).not.toBeNull();
+    expect(dialog?.textContent).toContain('decline the 2 open requests too, and withdraw the proposals sent?');
+    await click(buttonWith('panfiloModeOffDeclineAll'));
+    expect(harness.declineOpenPanfiloRequests).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks about a single request in the singular, whether it waits for an answer or was answered', async () => {
+    harness.fetchPanfiloMode.mockResolvedValue(mode());
+    harness.savePanfiloMode.mockResolvedValue(mode({ enabled: false, readiness: 'off' }));
+    for (const [open, answered] of [[1, 0], [0, 1]]) {
+      harness.fetchPanfiloInbox.mockResolvedValue(inbox(open, answered));
+      await renderSection();
+      await click(switchOf('panfiloModeTitle'));
+      expect(host!.querySelector('[role="alertdialog"] p')?.textContent).toBe('decline the open request too, and withdraw a proposal sent?');
+      // One request is declined with "Recusar", not "Recusar todos".
+      expect(buttonWith('panfiloRequestDecline')).toBeTruthy();
+      act(() => root?.unmount());
+      host?.remove();
+    }
+  });
+
+  it('words the question in every language for one and for many, and says the proposals already sent are withdrawn', () => {
+    for (const [language, words] of Object.entries({ pt, en, fr, es })) {
+      expect(words.panfiloModeOffDeclineOpenOne, language).not.toContain('{');
+      expect(words.panfiloModeOffDeclineOpenMany, language).toContain('{n}');
+      expect(words.panfiloModeOffDeclineOpen, language).toBeUndefined();
+    }
+    for (const [words, withdraw] of [[pt, 'retirar'], [en, 'withdraw'], [fr, 'retirer'], [es, 'retirar']] as const) {
+      expect(words.panfiloModeOffDeclineOpenOne).toContain(withdraw);
+      expect(words.panfiloModeOffDeclineOpenMany).toContain(withdraw);
+    }
   });
 
   it('keeps the open requests answerable when the offer is declined, and says in red when declining them fails', async () => {
@@ -270,7 +316,8 @@ describe('Hub › Panfilo.ai', () => {
     harness.savePanfiloMode.mockResolvedValueOnce(mode({ enabled: false, readiness: 'off' }));
     harness.declineOpenPanfiloRequests.mockRejectedValue({ code: '53400', message: 'Too many requests.' });
     await click(switchOf('panfiloModeTitle'));
-    await click(buttonWith('panfiloModeOffDeclineAll'));
+    // One request: "Recusar", not "Recusar todos".
+    await click(buttonWith('panfiloRequestDecline'));
     expect(host!.querySelector('[role="alertdialog"]')).toBeNull();
     const alert = Array.from(host!.querySelectorAll('[role="alert"]')).find((node) => node.textContent === 'schedulingRateLimited');
     expect(alert?.className).toContain('text-error');

@@ -3802,9 +3802,11 @@ async function handleAiToolsList(request: Request, env: Env): Promise<Response> 
 }
 
 /**
- * POST /api/ai/tools/run { tool, args, confirmToken?, language? } — one tool call from the
+ * POST /api/ai/tools/run { tool, args, confirmToken?, preview?, language? } — one tool call from the
  * dashboard's own buttons, through the same executor the model uses: validated, entitlement- and
- * rate-checked, and a consequential tool runs only with the confirmation the member gave.
+ * rate-checked, and a consequential tool runs only with the confirmation the member gave. `preview`
+ * is the card the member confirmed, sent back with the token: the executor checks it against the
+ * token's signature before reading back a confirm already carried out, and trusts it for nothing else.
  */
 async function handleAiToolsRun(request: Request, env: Env): Promise<Response> {
   const access = await aiAssistantAccess(request, env);
@@ -3812,7 +3814,7 @@ async function handleAiToolsRun(request: Request, env: Env): Promise<Response> {
   const { userId, token } = access;
   if (!(await allowRateLimit(userId, "ai-tools-burst", 60, 60, env))) return aiTooManyRequests(60);
 
-  let body: { tool?: unknown; args?: unknown; confirmToken?: unknown; language?: unknown; timeZone?: unknown };
+  let body: { tool?: unknown; args?: unknown; confirmToken?: unknown; preview?: unknown; language?: unknown; timeZone?: unknown };
   try {
     body = await readBoundedJson<typeof body>(request, 32 * 1024);
   } catch (error) {
@@ -3822,7 +3824,7 @@ async function handleAiToolsRun(request: Request, env: Env): Promise<Response> {
   const language = isPanfiloLanguage(body?.language) ? body.language : "pt";
   const timeZone = typeof body?.timeZone === "string" ? normalizeUserText(body.timeZone, 64) : null;
   const outcome: ToolRunOutcome = await runTool(
-    { name: body?.tool, args: body?.args ?? {}, confirmToken: body?.confirmToken },
+    { name: body?.tool, args: body?.args ?? {}, confirmToken: body?.confirmToken, preview: body?.preview },
     toolExecutorDeps(userId, token, language, env, timeZone),
   );
   const status = outcome.status === "ok" || outcome.status === "confirmation_required" ? 200

@@ -96,9 +96,11 @@ describe('parseProposalPreview — the request for quotes Panfilo.ai asks the me
 });
 
 describe('parseProposalPreview — the quote Panfilo.ai asks the member to accept', () => {
-  it('takes the whole quote, free or paid, titled or redacted', () => {
+  it('takes the whole quote, free or paid, titled or redacted, from a page with a name or without one', () => {
     expect(parseProposalPreview(QUOTE_ACCEPT)).toEqual(QUOTE_ACCEPT);
     expect(parseProposalPreview({ ...QUOTE_ACCEPT, price: 0, currency: null, title: null })).toMatchObject({ price: 0, currency: null, title: null });
+    // The Worker names the specialist as the page names itself, or null (registry.ts QuoteAcceptPreview).
+    expect(parseProposalPreview({ ...QUOTE_ACCEPT, specialist: null })).toEqual({ ...QUOTE_ACCEPT, specialist: null });
   });
 
   it('refuses terms the database would not hold: a price without its currency, a reference that is not one, a version of nothing', () => {
@@ -112,12 +114,14 @@ describe('parseProposalPreview — the quote Panfilo.ai asks the member to accep
     expect(parseProposalPreview({ ...QUOTE_ACCEPT, includesTaxes: undefined })).toBeNull();
     expect(parseProposalPreview({ ...QUOTE_ACCEPT, confirmation: 'maybe' })).toBeNull();
     expect(parseProposalPreview({ ...QUOTE_ACCEPT, specialist: '' })).toBeNull();
+    expect(parseProposalPreview({ ...QUOTE_ACCEPT, specialist: undefined })).toBeNull();
   });
 });
 
 describe('parseProposalPreview — the adjustment Panfilo.ai asks the member to send', () => {
-  it('takes a card that asks for at least one thing', () => {
+  it('takes a card that asks for at least one thing, of a page with a name or without one', () => {
     expect(parseProposalPreview(QUOTE_ADJUST)).toEqual(QUOTE_ADJUST);
+    expect(parseProposalPreview({ ...QUOTE_ADJUST, specialist: null })).toEqual({ ...QUOTE_ADJUST, specialist: null });
     expect(parseProposalPreview({ ...QUOTE_ADJUST, targetPrice: null, targetMinutes: 45 })).toMatchObject({ targetMinutes: 45 });
     expect(parseProposalPreview({ ...QUOTE_ADJUST, targetPrice: null, otherTimes: true })).toMatchObject({ otherTimes: true });
   });
@@ -128,6 +132,8 @@ describe('parseProposalPreview — the adjustment Panfilo.ai asks the member to 
     expect(parseProposalPreview({ ...QUOTE_ADJUST, targetMinutes: 0, targetPrice: null })).toBeNull();
     expect(parseProposalPreview({ ...QUOTE_ADJUST, otherTimes: 'yes' })).toBeNull();
     expect(parseProposalPreview({ ...QUOTE_ADJUST, requestRef: 'r-1' })).toBeNull();
+    expect(parseProposalPreview({ ...QUOTE_ADJUST, specialist: '' })).toBeNull();
+    expect(parseProposalPreview({ ...QUOTE_ADJUST, specialist: undefined })).toBeNull();
   });
 });
 
@@ -144,6 +150,17 @@ describe('runPanfiloTool', () => {
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer test-token');
     // A tool call never hangs the card that asked for it.
     expect(init.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('sends the confirmed card back with its token, so a confirm whose answer was lost reads back as done — and never a card without one', async () => {
+    const fetchMock = vi.fn(async () => Response.json({ status: 'ok', name: 'accept_specialist_quote', kind: 'write', result: {} }));
+    vi.stubGlobal('fetch', fetchMock);
+    await runPanfiloTool({ tool: 'accept_specialist_quote', args: { quote_id: 'q-1' }, confirmToken: 'tok', preview: QUOTE_ACCEPT, language: 'pt' }, 'user-1');
+    await runPanfiloTool({ tool: 'accept_specialist_quote', args: { quote_id: 'q-1' }, preview: QUOTE_ACCEPT, language: 'pt' }, 'user-1');
+    const [first, second] = fetchMock.mock.calls.map((call) => JSON.parse(String((call as unknown as [string, RequestInit])[1].body)));
+    expect(first).toMatchObject({ confirmToken: 'tok', preview: QUOTE_ACCEPT });
+    expect(second.preview).toBeUndefined();
+    expect(second.confirmToken).toBeUndefined();
   });
 
   it('says the panel is unavailable when the call never arrives, instead of the engine\'s own words', async () => {

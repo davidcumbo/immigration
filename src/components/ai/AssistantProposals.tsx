@@ -136,19 +136,20 @@ export function useAssistantProposals({ userId, onApplied }: { userId?: string; 
     let made = false;
     let expired = false;
     try {
-      const outcome = await runPanfiloTool({ tool: proposal.tool, args: proposal.args, confirmToken: proposal.token, language }, userId);
+      const outcome = await runPanfiloTool({ tool: proposal.tool, args: proposal.args, confirmToken: proposal.token, preview: proposal.preview, language }, userId);
       if (outcome.status === 'ok') {
         made = true;
-        const kind = proposal.preview?.kind;
-        // A booking was made (from a service or from an accepted quote): what the specialist does next, and where it is.
-        const booked = kind === 'booking' || kind === 'quote_accept' ? bookedStatus(outcome.result) : null;
+        // What was made is the tool's to say, never the preview's: a card that came without one still says
+        // what happened and brings the pages up to date. A booking (from a service or from an accepted
+        // quote) says what the specialist does next, and where it is.
+        const booked = proposal.tool === 'book_service' || proposal.tool === 'accept_specialist_quote' ? bookedStatus(outcome.result) : null;
         if (booked) {
           setNotice({
             text: booked === 'pending' ? `${t('bookingSentTitle')}. ${t('bookingNotifyLine')}` : `${t('bookingConfirmedTitle')}.`,
             link: { to: RESERVATIONS_PATH, label: t('bookingSeeMine') },
             messageId,
           });
-        } else if (kind === 'quote_request') {
+        } else if (proposal.tool === 'request_specialist_quotes') {
           setNotice({ text: t('panfiloQuoteRequestSent'), link: { to: PROPOSALS_PATH, label: t('panfiloTrackerSee') }, messageId });
         } else if (proposal.tool === 'withdraw_quote_request') {
           setNotice({ text: t('panfiloWithdrawn'), messageId });
@@ -158,7 +159,7 @@ export function useAssistantProposals({ userId, onApplied }: { userId?: string; 
           setNotice({ text: t('relocProposalDone'), messageId });
         }
         // The bookings page and the tracker are up to date the moment the member opens them.
-        if (userId && (booked || kind === 'quote_request' || proposal.tool === 'withdraw_quote_request' || proposal.tool === 'ask_quote_adjustment')) {
+        if (userId && (booked || proposal.tool === 'request_specialist_quotes' || proposal.tool === 'withdraw_quote_request' || proposal.tool === 'ask_quote_adjustment')) {
           void invalidateScheduling(queryClient, userId);
         }
         remove(proposal.token);

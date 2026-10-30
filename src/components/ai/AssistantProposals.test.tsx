@@ -5,12 +5,18 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AssistantProposal } from '../../lib/aiAssistantClient';
+import { fillCopy } from '../../lib/bookingTime';
+import { localeTag } from '../../lib/i18n/language';
+import pt from '../../lib/i18n/locales/pt';
+import { formatDate } from '../relocation/format';
 
 // A few keys keep their placeholders, so the filled copy is visible; every other key comes back as its own name.
 const COPY: Record<string, string> = {
   panfiloQuoteRequestSend: 'Enviar pedido a {n} especialistas',
   panfiloQuoteRequestThree: '{n} para comparar',
   panfiloQuoteAcceptButton: 'Aceitar e marcar · {price}',
+  // The member's real words: the placeholder the sentence holds must be the one the card fills.
+  panfiloQuoteAcceptNegotiated: pt.panfiloQuoteAcceptNegotiated,
 };
 // Stable across renders, as the real context is: the hook's callbacks depend on t.
 const mocks = vi.hoisted(() => ({ runPanfiloTool: vi.fn(), invalidateScheduling: vi.fn(), t: (key: string) => COPY[key] ?? key }));
@@ -86,6 +92,11 @@ const REQUEST: AssistantProposal = {
   target: 'quote_request',
   preview: REQUEST_PREVIEW,
 };
+const ACCEPT_PREVIEW = {
+  kind: 'quote_accept' as const, quoteId: 'q-1', requestId: 'r-1', requestRef: 'P-7KQ2AB', title: 'Visto D7', specialist: 'Ana Advogada',
+  startsAt: '2027-02-02T10:00:00.000Z', endsAt: '2027-02-02T10:45:00.000Z', timeZone: 'Europe/Lisbon', minutes: 45,
+  price: 120, currency: 'EUR', includesTaxes: true, mode: 'video' as const, confirmation: 'auto' as const, validUntil: '2027-01-30T10:00:00.000Z', version: 1,
+};
 const ACCEPT: AssistantProposal = {
   tool: 'accept_specialist_quote',
   summary: 'Aceitar a proposta de Ana Advogada',
@@ -93,12 +104,9 @@ const ACCEPT: AssistantProposal = {
   token: 'token-accept',
   expiresAt: 1_900_000_000_000,
   target: 'accept:r-1',
-  preview: {
-    kind: 'quote_accept', quoteId: 'q-1', requestId: 'r-1', requestRef: 'P-7KQ2AB', title: 'Visto D7', specialist: 'Ana Advogada',
-    startsAt: '2027-02-02T10:00:00.000Z', endsAt: '2027-02-02T10:45:00.000Z', timeZone: 'Europe/Lisbon', minutes: 45,
-    price: 120, currency: 'EUR', includesTaxes: true, mode: 'video', confirmation: 'auto', validUntil: '2027-01-30T10:00:00.000Z', version: 1,
-  },
+  preview: ACCEPT_PREVIEW,
 };
+const ADJUST_PREVIEW = { kind: 'quote_adjust' as const, quoteId: 'q-1', requestRef: 'P-7KQ2AB', specialist: 'Ana Advogada', currency: 'EUR', targetPrice: 80, targetMinutes: null, otherTimes: false };
 const ADJUST: AssistantProposal = {
   tool: 'ask_quote_adjustment',
   summary: 'Pedir 80 EUR a Ana Advogada',
@@ -106,7 +114,7 @@ const ADJUST: AssistantProposal = {
   token: 'token-adjust',
   expiresAt: 1_900_000_000_000,
   target: 'adjust:q-1',
-  preview: { kind: 'quote_adjust', quoteId: 'q-1', requestRef: 'P-7KQ2AB', specialist: 'Ana Advogada', currency: 'EUR', targetPrice: 80, targetMinutes: null, otherTimes: false },
+  preview: ADJUST_PREVIEW,
 };
 const WITHDRAW: AssistantProposal = {
   tool: 'withdraw_quote_request',
@@ -432,7 +440,7 @@ describe('a booking Panfilo.ai proposes', () => {
     await render();
     await propose(BOOKING);
     await click('confirm');
-    expect(mocks.runPanfiloTool).toHaveBeenCalledWith({ tool: 'book_service', args: BOOKING.args, confirmToken: 'token-booking', language: 'pt' }, 'user-1');
+    expect(mocks.runPanfiloTool).toHaveBeenCalledWith({ tool: 'book_service', args: BOOKING.args, confirmToken: 'token-booking', preview: BOOKING.preview, language: 'pt' }, 'user-1');
     expect(cards()).toHaveLength(0);
     expect(notice()).toBe('bookingSentTitle. bookingNotifyLine bookingSeeMine');
     const link = host.querySelector('[role="status"] a') as HTMLAnchorElement;
@@ -517,12 +525,31 @@ describe('the request for quotes Panfilo.ai asks the member to send (Modo PANFIL
     expect(button('panfiloQuoteRequestSendOne')).toBeDefined();
   });
 
+  it('widens a request the model made for two to the three the server ranked — and never says three are chosen while two are listed', async () => {
+    const three = [...REQUEST_PREVIEW.recipients, ...REQUEST_PREVIEW.alternatives];
+    const widened = { status: 'confirmation_required', name: 'request_specialist_quotes', args: { ...REQUEST.args, specialist_ids: ['biz-1', 'biz-2', 'biz-3'] }, token: 'token-three', expiresAt: 1_900_000_000_000, summary: 'Pedir propostas a três especialistas', target: 'quote_request', preview: { ...REQUEST_PREVIEW, recipients: three, alternatives: [] } };
+    mocks.runPanfiloTool.mockResolvedValue(widened);
+    await render();
+    await propose(REQUEST);
+    expect(button('3 para comparar').getAttribute('aria-checked')).toBe('false');
+    await click('3 para comparar');
+    expect(mocks.runPanfiloTool).toHaveBeenCalledWith({ tool: 'request_specialist_quotes', args: { ...REQUEST.args, specialist_ids: ['biz-1', 'biz-2', 'biz-3'] }, language: 'pt' }, 'user-1');
+    expect(cards()).toHaveLength(1);
+    expect(host.textContent).toContain('Carla Jurista');
+    expect(button('Enviar pedido a 3 especialistas')).toBeDefined();
+    expect(button('3 para comparar').getAttribute('aria-checked')).toBe('true');
+    // The three are already the card's: choosing them again asks the server for nothing.
+    await click('3 para comparar');
+    expect(mocks.runPanfiloTool).toHaveBeenCalledTimes(1);
+  });
+
   it('sends only when the member presses Send — then says so, points to the Propostas tab and brings it up to date', async () => {
     mocks.runPanfiloTool.mockResolvedValue({ status: 'ok', name: 'request_specialist_quotes', kind: 'write', result: { request: { id: 'r-1', ref: 'P-7KQ2AB', status: 'open' }, link: '/reservations?tab=proposals' } });
     await render();
     await propose(REQUEST);
     await click('Enviar pedido a 2 especialistas');
-    expect(mocks.runPanfiloTool).toHaveBeenCalledWith({ tool: REQUEST.tool, args: REQUEST.args, confirmToken: 'token-request', language: 'pt' }, 'user-1');
+    // The card goes back with its token: a confirm whose answer is lost is read back as done.
+    expect(mocks.runPanfiloTool).toHaveBeenCalledWith({ tool: REQUEST.tool, args: REQUEST.args, confirmToken: 'token-request', preview: REQUEST.preview, language: 'pt' }, 'user-1');
     expect(cards()).toHaveLength(0);
     expect(notice()).toBe('panfiloQuoteRequestSent panfiloTrackerSee');
     expect(host.querySelector('[role="status"] a')?.getAttribute('href')).toBe('/reservations?tab=proposals');
@@ -538,12 +565,45 @@ describe('the quote Panfilo.ai asks the member to accept, and the adjustment and
     expect(card.getAttribute('aria-label')).toBe('panfiloQuoteAcceptTitle');
     const content = card.textContent ?? '';
     for (const expected of ['Visto D7', 'Ana Advogada', 'bookingReviewService', 'bookingReviewWhen', 'bookingReviewPrice', 'bookingConfirmImmediate',
-      'panfiloQuoteAcceptNegotiated', 'panfiloQuoteRowValidUntil', 'panfiloQuoteRowTaxes', 'panfiloQuoteAcceptTaxesYes',
+      'panfiloQuoteRowTaxes', 'panfiloQuoteAcceptTaxesYes',
       'panfiloQuoteAcceptPayment', 'panfiloQuoteAcceptReveal', 'panfiloQuoteAcceptCloses', 'panfiloQuoteAcceptDesc', 'panfiloBookingWhere']) {
       expect(content, expected).toContain(expected);
     }
+    // Until when the offer stands, once, in the member's words with the date in them — never a raw "{date}".
+    const validUntil = formatDate(ACCEPT_PREVIEW.validUntil, localeTag('pt'), true);
+    expect(content).toContain(fillCopy(pt.panfiloQuoteAcceptNegotiated, { date: validUntil }));
+    expect(content.split(validUntil)).toHaveLength(2);
+    expect(content).not.toContain('{');
     const accept = button('Aceitar e marcar ·');
     expect(accept?.textContent).toContain('120');
+  });
+
+  it('draws the acceptance and the adjustment of a page that has no name: the terms, without a line for the name', async () => {
+    await render();
+    await propose({ ...ACCEPT, preview: { ...ACCEPT_PREVIEW, specialist: null } }, { ...ADJUST, preview: { ...ADJUST_PREVIEW, specialist: null } });
+    const [accept, adjust] = Array.from(cards());
+    const labels = (card: Element) => Array.from(card.querySelectorAll('dt')).map((node) => node.textContent);
+    expect(accept.getAttribute('aria-label')).toBe('panfiloQuoteAcceptTitle');
+    expect(labels(accept)).toEqual(expect.arrayContaining(['bookingReviewService', 'bookingReviewWhen', 'bookingReviewPrice', 'panfiloQuoteRowTaxes']));
+    expect(labels(accept)).not.toContain('specialist');
+    expect(button('Aceitar e marcar ·')?.textContent).toContain('120');
+    expect(adjust.getAttribute('aria-label')).toBe('panfiloQuoteAdjustTitle');
+    expect(labels(adjust)).toEqual(['panfiloQuoteAdjustPrice']);
+    expect(adjust.textContent).toContain('80');
+  });
+
+  it('says what a confirmed acceptance or request made, and refreshes, even when its card came without a preview', async () => {
+    mocks.runPanfiloTool.mockResolvedValueOnce({ status: 'ok', name: 'accept_specialist_quote', kind: 'write', result: { booking: { id: 'b1', status: 'approved', service: null }, link: '/reservations' } });
+    mocks.runPanfiloTool.mockResolvedValueOnce({ status: 'ok', name: 'request_specialist_quotes', kind: 'write', result: { request: { id: 'r-2', ref: 'P-9ZZ9ZZ', status: 'open' }, link: '/reservations?tab=proposals' } });
+    await render();
+    await propose({ ...ACCEPT, preview: undefined }, { ...REQUEST, preview: undefined });
+    await click('confirm');
+    expect(notice()).toBe('bookingConfirmedTitle. bookingSeeMine');
+    expect(mocks.invalidateScheduling).toHaveBeenCalledTimes(1);
+    await click('confirm');
+    expect(notice()).toBe('panfiloQuoteRequestSent panfiloTrackerSee');
+    expect(mocks.invalidateScheduling).toHaveBeenCalledTimes(2);
+    expect(cards()).toHaveLength(0);
   });
 
   it('books the negotiated consultation only on that press, then says it is confirmed and refreshes the bookings once', async () => {
@@ -551,7 +611,7 @@ describe('the quote Panfilo.ai asks the member to accept, and the adjustment and
     await render();
     await propose(ACCEPT);
     await click('Aceitar e marcar ·');
-    expect(mocks.runPanfiloTool).toHaveBeenCalledWith({ tool: ACCEPT.tool, args: ACCEPT.args, confirmToken: 'token-accept', language: 'pt' }, 'user-1');
+    expect(mocks.runPanfiloTool).toHaveBeenCalledWith({ tool: ACCEPT.tool, args: ACCEPT.args, confirmToken: 'token-accept', preview: ACCEPT.preview, language: 'pt' }, 'user-1');
     expect(cards()).toHaveLength(0);
     expect(notice()).toBe('bookingConfirmedTitle. bookingSeeMine');
     expect(mocks.invalidateScheduling).toHaveBeenCalledTimes(1);

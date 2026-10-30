@@ -9,7 +9,7 @@ import { localeTag } from '../../lib/i18n/language';
 import { serverNow } from '../../lib/mentoring';
 import { panfiloErrorKey } from '../../lib/panfiloHints';
 import {
-  PANFILO_LIVE_STATUSES, PANFILO_MODE_LABEL_KEYS, formatProposedTime, keepPanfiloQuote, openPanfiloRequest,
+  PANFILO_MODE_LABEL_KEYS, formatProposedTime, keepPanfiloQuote, openPanfiloRequest,
   type PanfiloInboxItem, type PanfiloInboxPage, type PanfiloInboxQuote, type PanfiloInboxView, type PanfiloOpenedRequest,
   type PanfiloRecipientStatus,
 } from '../../lib/panfiloHub';
@@ -124,7 +124,6 @@ export function PanfiloRequestCard({ item, view }: {
     onError: (error) => setRefusal(panfiloErrorKey(error)),
   });
 
-  const live = PANFILO_LIVE_STATUSES.includes(item.status);
   const waiting = item.status === 'sent' || item.status === 'seen';
   const adjusting = item.status === 'adjustment_requested';
   const quoted = item.quote !== null && (item.status === 'quoted' || adjusting || item.status === 'accepted');
@@ -168,7 +167,8 @@ export function PanfiloRequestCard({ item, view }: {
         brief !== null && <p className="whitespace-pre-line break-words text-sm">{brief}</p>
       )}
 
-      {live && (
+      {/* The deadline only while an answer is due: a proposal already sent keeps no clock running. */}
+      {(waiting || adjusting) && (
         <p className="ui-row-desc">
           {fillCopy(t('panfiloRequestAnswerBy'), { date: formatDate(item.answerDueAt, language, true) })}
           {' · '}

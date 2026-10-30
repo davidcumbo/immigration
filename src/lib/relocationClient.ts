@@ -279,7 +279,8 @@ export interface QuoteAcceptProposalPreview {
   requestRef: string;
   /** The request's title, or null once it was redacted. */
   title: string | null;
-  specialist: string;
+  /** The page's name, or null when it has none. */
+  specialist: string | null;
   startsAt: string;
   endsAt: string;
   timeZone: string;
@@ -297,7 +298,8 @@ export interface QuoteAdjustProposalPreview {
   kind: 'quote_adjust';
   quoteId: string;
   requestRef: string;
-  specialist: string;
+  /** The page's name, or null when it has none. */
+  specialist: string | null;
   currency: string | null;
   targetPrice: number | null;
   targetMinutes: number | null;
@@ -382,9 +384,10 @@ function parseQuoteAcceptPreview(p: Record<string, unknown>): QuoteAcceptProposa
   if (!text(p.quoteId, 64) || !text(p.requestId, 64) || typeof p.requestRef !== 'string' || !PANFILO_REQUEST_REF.test(p.requestRef)) return null;
   // Nullable fields are read into a local: null stays null, a value must pass its guard, anything else refuses.
   const title = p.title === null ? null : text(p.title, 80) ? p.title : undefined;
+  const specialist = p.specialist === null ? null : text(p.specialist) ? p.specialist : undefined;
   const currency = p.currency === null ? null : text(p.currency, 5) ? p.currency : undefined;
-  if (title === undefined || currency === undefined) return null;
-  if (!text(p.specialist) || !instant(p.startsAt) || !instant(p.endsAt) || !text(p.timeZone, 64) || !instant(p.validUntil)) return null;
+  if (title === undefined || specialist === undefined || currency === undefined) return null;
+  if (!instant(p.startsAt) || !instant(p.endsAt) || !text(p.timeZone, 64) || !instant(p.validUntil)) return null;
   if (!count(p.minutes) || !amount(p.price) || !count(p.version)) return null;
   // A paid quote names its currency and a free one has none: the database's own rule (panfilo_quotes_price_currency).
   if ((p.price === 0) !== (currency === null)) return null;
@@ -397,7 +400,7 @@ function parseQuoteAcceptPreview(p: Record<string, unknown>): QuoteAcceptProposa
     requestId: p.requestId,
     requestRef: p.requestRef,
     title,
-    specialist: p.specialist,
+    specialist,
     startsAt: p.startsAt,
     endsAt: p.endsAt,
     timeZone: p.timeZone,
@@ -413,11 +416,12 @@ function parseQuoteAcceptPreview(p: Record<string, unknown>): QuoteAcceptProposa
 }
 
 function parseQuoteAdjustPreview(p: Record<string, unknown>): QuoteAdjustProposalPreview | null {
-  if (!text(p.quoteId, 64) || typeof p.requestRef !== 'string' || !PANFILO_REQUEST_REF.test(p.requestRef) || !text(p.specialist)) return null;
+  if (!text(p.quoteId, 64) || typeof p.requestRef !== 'string' || !PANFILO_REQUEST_REF.test(p.requestRef)) return null;
+  const specialist = p.specialist === null ? null : text(p.specialist) ? p.specialist : undefined;
   const currency = p.currency === null ? null : text(p.currency, 5) ? p.currency : undefined;
   const targetPrice = p.targetPrice === null ? null : amount(p.targetPrice) ? p.targetPrice : undefined;
   const targetMinutes = p.targetMinutes === null ? null : count(p.targetMinutes) ? p.targetMinutes : undefined;
-  if (currency === undefined || targetPrice === undefined || targetMinutes === undefined) return null;
+  if (specialist === undefined || currency === undefined || targetPrice === undefined || targetMinutes === undefined) return null;
   if (typeof p.otherTimes !== 'boolean') return null;
   // An adjustment asks for something: a card with no target would confirm nothing.
   if (targetPrice === null && targetMinutes === null && !p.otherTimes) return null;
@@ -425,7 +429,7 @@ function parseQuoteAdjustPreview(p: Record<string, unknown>): QuoteAdjustProposa
     kind: 'quote_adjust',
     quoteId: p.quoteId,
     requestRef: p.requestRef,
-    specialist: p.specialist,
+    specialist,
     currency,
     targetPrice,
     targetMinutes,
@@ -489,13 +493,21 @@ export function isPanfiloToolsOff(error: unknown): error is PanfiloToolsOffError
   return error instanceof PanfiloToolsOffError;
 }
 
-/** One tool call as the member. A consequential tool answers `confirmation_required` first; call again with its token after the member confirmed. */
-export async function runPanfiloTool(input: { tool: string; args?: Record<string, unknown>; confirmToken?: string; language: string }, userId?: string): Promise<ToolOutcome> {
+/**
+ * One tool call as the member. A consequential tool answers `confirmation_required` first; call again
+ * with its token after the member confirmed — and with the card it showed (`preview`), which the token
+ * signs: a confirm whose first answer was lost is then read back as done, never made twice.
+ */
+export async function runPanfiloTool(
+  input: { tool: string; args?: Record<string, unknown>; confirmToken?: string; preview?: ProposalPreview | null; language: string },
+  userId?: string,
+): Promise<ToolOutcome> {
+  const confirmation = input.confirmToken ? { confirmToken: input.confirmToken, ...(input.preview ? { preview: input.preview } : {}) } : {};
   const response = await fetchWithin('/api/ai/tools/run', {
     method: 'POST',
     headers: await authHeaders(userId, true),
     // The device's zone: a booking is read, and shown to the specialist, in it too.
-    body: JSON.stringify({ tool: input.tool, args: input.args ?? {}, ...(input.confirmToken ? { confirmToken: input.confirmToken } : {}), language: input.language, timeZone: deviceTimeZone() }),
+    body: JSON.stringify({ tool: input.tool, args: input.args ?? {}, ...confirmation, language: input.language, timeZone: deviceTimeZone() }),
   }, REQUEST_TIMEOUT_MS, unavailable);
   if (response.status === 401) throw new Error('Sessão inválida ou expirada. Inicia sessão novamente.');
   if (response.status === 404 && !response.headers.get('Content-Type')?.includes('json')) throw new Error(UNAVAILABLE);
@@ -521,5 +533,5 @@ export async function runConfirmedTool(
   if (first.status !== 'confirmation_required') return first;
   const agreed = await confirm({ tool: first.name, summary: first.summary, args: first.args, token: first.token, expiresAt: first.expiresAt, target: first.target, preview: first.preview });
   if (!agreed) return null;
-  return runPanfiloTool({ ...input, args: first.args, confirmToken: first.token }, userId);
+  return runPanfiloTool({ ...input, args: first.args, confirmToken: first.token, preview: first.preview }, userId);
 }
