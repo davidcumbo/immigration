@@ -217,3 +217,31 @@ if "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -1 -c "alter policy platform_setti
   exit 1
 fi
 grep -q "refusing to replace it" "$WORK/drift.log"
+# Modo Panfilo.ai (phases 2 and 3): the requests, the proposals and the acceptance that books, on top
+# of phase 1. reports, which only the live database has, comes from its shim first. Both migrations
+# must be safe to apply twice.
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/panfilo_local_shim.sql" >/dev/null
+echo "applying 20261030100000_panfilo_negotiation.sql"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261030100000_panfilo_negotiation.sql" >/dev/null
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261030100000_panfilo_negotiation.sql" >/dev/null
+echo "applying 20261030101000_panfilo_accept.sql"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261030101000_panfilo_accept.sql" >/dev/null
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261030101000_panfilo_accept.sql" >/dev/null
+run_suite panfilo_negotiation.sql "ALL PANFILO NEGOTIATION TESTS PASSED"
+run_suite panfilo_accept.sql "ALL PANFILO ACCEPT TESTS PASSED"
+# A function someone changed since is never overwritten: with booking_items or hub_overview drifted
+# (in the same transaction, rolled back), the acceptance migration refuses to run.
+echo "applying 20261030101000_panfilo_accept.sql over a drifted booking_items"
+if "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -1 -c "alter function public.booking_items(uuid[], uuid, text) cost 101" \
+     -f "$MIG/20261030101000_panfilo_accept.sql" >"$WORK/drift.log" 2>&1; then
+  echo "20261030101000 replaced a drifted booking_items" >&2
+  exit 1
+fi
+grep -q "refusing to replace it" "$WORK/drift.log"
+echo "applying 20261030101000_panfilo_accept.sql over a drifted hub_overview"
+if "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -1 -c "alter function public.hub_overview() cost 101" \
+     -f "$MIG/20261030101000_panfilo_accept.sql" >"$WORK/drift.log" 2>&1; then
+  echo "20261030101000 replaced a drifted hub_overview" >&2
+  exit 1
+fi
+grep -q "refusing to replace it" "$WORK/drift.log"
