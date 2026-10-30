@@ -29,8 +29,9 @@ export function QuoteRequestDetails({ preview, busy, onChooseRecipients }: {
 }) {
   const { t, language } = useLanguage();
   const widest = recipientsFor(preview, 'three');
-  // "N para comparar" is the card's state only once it lists all N; a shorter list (two of three) is not.
-  const reach: Reach = preview.recipients.length >= widest.length ? 'three' : 'one';
+  // The option checked is the card's real state: one specialist, or all N; two of three is neither.
+  const reach: Reach | null = preview.recipients.length === 1 ? 'one'
+    : preview.recipients.length >= widest.length ? 'three' : null;
   const choose = (next: Reach) => {
     const current = new Set(preview.recipients.map((recipient) => recipient.id));
     const ids = recipientsFor(preview, next).map((recipient) => recipient.id);
@@ -46,7 +47,8 @@ export function QuoteRequestDetails({ preview, busy, onChooseRecipients }: {
         <ul className="mt-1 space-y-2">
           {preview.recipients.map((recipient) => (
             <li key={recipient.id} className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="font-semibold text-foreground">{recipient.name}</span>
+              {/* A page whose name held only a way to reach it arrives unnamed: it is "a specialist". */}
+              <span className="font-semibold text-foreground">{recipient.name ?? t('specialist')}</span>
               {recipient.verified && <VerifiedBadge label={t('verified')} />}
               {recipient.reasons.map((reason) => (
                 <span key={reason} className="ui-chip ui-chip--sm">{t(REASON_KEYS[reason])}</span>

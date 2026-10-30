@@ -231,7 +231,7 @@ export default function PanfiloSection({ onDirtyChange, onNavigate }: {
         title={t('panfiloModeOffTitle')}
         message={fillCopy(t(declinePrompt === 1 ? 'panfiloModeOffDeclineOpenOne' : 'panfiloModeOffDeclineOpenMany'), { n: String(declinePrompt ?? 0) })}
         confirmLabel={t(declinePrompt === 1 ? 'panfiloRequestDecline' : 'panfiloModeOffDeclineAll')}
-        cancelLabel={t('panfiloModeOffKeepOpen')}
+        cancelLabel={t(declinePrompt === 1 ? 'panfiloModeOffKeepOpenOne' : 'panfiloModeOffKeepOpen')}
         busy={declineOpen.isPending}
         onConfirm={() => declineOpen.mutate()}
         onCancel={() => setDeclinePrompt(null)}

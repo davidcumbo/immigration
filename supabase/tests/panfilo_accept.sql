@@ -527,7 +527,8 @@ select pg_temp.check((select b ->> 'status' = 'pending' and (b ->> 'duration_min
   'version 2 is accepted: a free half-hour, pending');
 reset role;
 -- Unchanged terms sent in answer to an adjustment are the answer "keep", never a silent no-op that
--- leaves the member waiting out the deadline.
+-- leaves the member waiting out the deadline — but only from a composer opened on the adjustment
+-- (answers_adjustment): a retry of the first send that lands after the member asked stays a retry.
 select pg_temp.act('M3'); set local role authenticated;
 select pg_temp.reg('R_K', pg_temp.req_of(pg_temp.create_req(pg_temp.payload(array[pg_temp.id('S4')], '{"title": "Terceiro pedido, ajuste mantido"}'))));
 reset role;
@@ -539,9 +540,15 @@ select pg_temp.act('M3'); set local role authenticated;
 select public.panfilo_adjustment_ask(pg_temp.id('QK'), 60);
 reset role;
 select pg_temp.act('O4'); set local role authenticated;
-select pg_temp.check((select r ->> 'status' = 'quoted' and r -> 'adj' ->> 'answer' = 'kept' and (r -> 'quote' ->> 'version')::integer = 1
+select pg_temp.check((select r ->> 'status' = 'adjustment_requested' and r -> 'adj' ->> 'answer' is null and (r -> 'quote' ->> 'version')::integer = 1
                         from pg_temp.quote(pg_temp.recipient(pg_temp.id('R_K'), 'S4'), pg_temp.terms(array[pg_temp.slot(3, '12:00')])) r),
-  'the same terms in answer to an adjustment keep the proposal: quoted, kept, still version 1');
+  'the same terms without the flag are only a retry: the adjustment stays open for the specialist to read');
+select pg_temp.expect_hint(format('select public.panfilo_quote_send(%L, %L::jsonb)', pg_temp.recipient(pg_temp.id('R_K'), 'S4'),
+                                  pg_temp.terms(array[pg_temp.slot(3, '12:00')], '{"answers_adjustment": "yes"}')),
+                           'panfilo_quote_invalid', '422', 'answers_adjustment');
+select pg_temp.check((select r ->> 'status' = 'quoted' and r -> 'adj' ->> 'answer' = 'kept' and (r -> 'quote' ->> 'version')::integer = 1
+                        from pg_temp.quote(pg_temp.recipient(pg_temp.id('R_K'), 'S4'), pg_temp.terms(array[pg_temp.slot(3, '12:00')], '{"answers_adjustment": true}')) r),
+  'the same terms from a composer opened on the adjustment keep the proposal: quoted, kept, still version 1');
 reset role;
 select pg_temp.check(pg_temp.notices('panfilo_adjustment_kept', 'M3') = 2 and pg_temp.events(pg_temp.id('R_K'), 'adjust_kept') = 1
                  and (select count(*) from public.panfilo_quotes q where q.recipient_id = pg_temp.recipient(pg_temp.id('R_K'), 'S4')) = 1,

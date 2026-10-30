@@ -51,11 +51,11 @@ vi.mock('../../lib/panfiloHub', async (importOriginal) => ({
 vi.mock('../ui/ConfirmDialog', async () => {
   const React = await import('react');
   return {
-    ConfirmDialog: (props: { open: boolean; message: string; confirmLabel: string; busy?: boolean; onConfirm: () => void; onCancel: () => void }) =>
+    ConfirmDialog: (props: { open: boolean; message: string; confirmLabel: string; cancelLabel?: string; busy?: boolean; onConfirm: () => void; onCancel: () => void }) =>
       props.open ? React.createElement('div', { role: 'alertdialog' },
         React.createElement('p', null, props.message),
         React.createElement('button', { type: 'button', disabled: props.busy, onClick: props.onConfirm }, props.confirmLabel),
-        React.createElement('button', { type: 'button', disabled: props.busy, onClick: props.onCancel }, 'dialog-cancel')) : null,
+        React.createElement('button', { type: 'button', disabled: props.busy, onClick: props.onCancel, 'data-label': props.cancelLabel }, 'dialog-cancel')) : null,
   };
 });
 
@@ -252,6 +252,7 @@ describe('Hub › Panfilo.ai', () => {
     await click(switchOf('panfiloModeTitle'));
     const dialog = host!.querySelector('[role="alertdialog"]');
     expect(dialog?.textContent).toContain('decline the 2 open requests too, and withdraw the proposals sent?');
+    expect(buttonWith('dialog-cancel').getAttribute('data-label')).toBe('panfiloModeOffKeepOpen');
     expect(harness.declineOpenPanfiloRequests).not.toHaveBeenCalled();
     await click(buttonWith('panfiloModeOffDeclineAll'));
     expect(harness.declineOpenPanfiloRequests).toHaveBeenCalledTimes(1);
@@ -281,8 +282,9 @@ describe('Hub › Panfilo.ai', () => {
       await renderSection();
       await click(switchOf('panfiloModeTitle'));
       expect(host!.querySelector('[role="alertdialog"] p')?.textContent).toBe('decline the open request too, and withdraw a proposal sent?');
-      // One request is declined with "Recusar", not "Recusar todos".
+      // One request is declined with "Recusar", not "Recusar todos", and kept with "Keep it open", not "them".
       expect(buttonWith('panfiloRequestDecline')).toBeTruthy();
+      expect(buttonWith('dialog-cancel').getAttribute('data-label')).toBe('panfiloModeOffKeepOpenOne');
       act(() => root?.unmount());
       host?.remove();
     }

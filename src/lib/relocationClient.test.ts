@@ -71,6 +71,14 @@ describe('parseProposalPreview — the request for quotes Panfilo.ai asks the me
     expect(parseProposalPreview({ ...QUOTE_REQUEST, alternatives: [], sensitive: true })).toMatchObject({ alternatives: [], sensitive: true });
   });
 
+  it('takes a page whose name was only a way to reach it as unnamed — and nothing else for a name', () => {
+    const unnamed = { ...QUOTE_REQUEST, recipients: [{ ...RECIPIENT, name: null }] };
+    expect(parseProposalPreview(unnamed)).toEqual(unnamed);
+    expect(parseProposalPreview({ ...QUOTE_REQUEST, recipients: [{ ...RECIPIENT, name: '' }] })).toBeNull();
+    expect(parseProposalPreview({ ...QUOTE_REQUEST, recipients: [{ ...RECIPIENT, name: 7 }] })).toBeNull();
+    expect(parseProposalPreview({ ...QUOTE_REQUEST, recipients: [{ ...RECIPIENT, name: undefined }] })).toBeNull();
+  });
+
   it('refuses a card with nobody to send to, more than three, or a recipient the contract does not describe', () => {
     expect(parseProposalPreview({ ...QUOTE_REQUEST, recipients: [] })).toBeNull();
     expect(parseProposalPreview({ ...QUOTE_REQUEST, recipients: [RECIPIENT, RECIPIENT, RECIPIENT, RECIPIENT] })).toBeNull();

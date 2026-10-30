@@ -109,8 +109,11 @@ export interface BookingPreview {
 /** One specialist on the request card: who, whether the platform verified them, and why Panfilo ranked them. */
 export interface QuoteRequestCandidate {
   id: string;
-  /** The page's name as the model may read it too (modelName): nothing in it reaches anyone. */
-  name: string;
+  /**
+   * The page's name as the model may read it too (modelName): nothing in it reaches anyone. Null when
+   * the name was nothing but a way to reach the page: the card then says "a specialist".
+   */
+  name: string | null;
   verified: boolean;
   /** Reason codes the page translates (worker/specialists/qualification.ts). */
   reasons: string[];
@@ -624,6 +627,7 @@ const PANFILO_MESSAGES = {
     quoteReplaced: "O especialista substituiu essa proposta: vê a nova.",
     quoteSpecialistUnavailable: "Essa proposta já não pode ser aceite: o especialista deixou de estar disponível.",
     quoteVideoClosed: "As sessões por vídeo deste especialista não estão abertas de momento: essa proposta não pode ser aceite.",
+    specialist: "um especialista",
     slotInvalid: "Esse horário não é um dos propostos ou já passou: escolhe outro dos propostos ou pede outros horários.",
     adjustDone: "Já pediste um ajuste a este especialista; só há uma ronda.",
     adjustInvalid: "O ajuste não é válido: um preço-alvo na moeda da proposta (não numa proposta gratuita), uma das durações possíveis ou outros horários.",
@@ -654,6 +658,7 @@ const PANFILO_MESSAGES = {
     quoteReplaced: "The specialist replaced that quote: see the new one.",
     quoteSpecialistUnavailable: "That quote can no longer be accepted: the specialist is no longer available.",
     quoteVideoClosed: "This specialist's video sessions are not open at the moment: that quote cannot be accepted.",
+    specialist: "a specialist",
     slotInvalid: "That time is not one of those proposed or has passed: choose another proposed time or ask for other times.",
     adjustDone: "You already asked this specialist for an adjustment; there is only one round.",
     adjustInvalid: "The adjustment is not valid: a target price in the quote's currency (not on a free quote), one of the possible lengths, or other times.",
@@ -684,6 +689,7 @@ const PANFILO_MESSAGES = {
     quoteReplaced: "Le spécialiste a remplacé cette proposition : voyez la nouvelle.",
     quoteSpecialistUnavailable: "Cette proposition ne peut plus être acceptée : le spécialiste n'est plus disponible.",
     quoteVideoClosed: "Les séances en visio de ce spécialiste ne sont pas ouvertes pour le moment : cette proposition ne peut pas être acceptée.",
+    specialist: "un spécialiste",
     slotInvalid: "Cet horaire ne fait pas partie de ceux proposés ou est passé : choisissez-en un autre ou demandez d'autres horaires.",
     adjustDone: "Vous avez déjà demandé un ajustement à ce spécialiste ; il n'y a qu'un seul tour.",
     adjustInvalid: "L'ajustement n'est pas valide : un prix cible dans la devise de la proposition (pas sur une proposition gratuite), une des durées possibles ou d'autres horaires.",
@@ -714,6 +720,7 @@ const PANFILO_MESSAGES = {
     quoteReplaced: "El especialista reemplazó esa propuesta: mira la nueva.",
     quoteSpecialistUnavailable: "Esa propuesta ya no se puede aceptar: el especialista ya no está disponible.",
     quoteVideoClosed: "Las sesiones por vídeo de este especialista no están abiertas en este momento: esa propuesta no se puede aceptar.",
+    specialist: "un especialista",
     slotInvalid: "Ese horario no es uno de los propuestos o ya pasó: elige otro de los propuestos o pide otros horarios.",
     adjustDone: "Ya pediste un ajuste a este especialista; solo hay una ronda.",
     adjustInvalid: "El ajuste no es válido: un precio objetivo en la moneda de la propuesta (no en una propuesta gratuita), una de las duraciones posibles u otros horarios.",
@@ -921,7 +928,7 @@ async function readQuoteRequest(args: Record<string, unknown>, deps: ToolDeps): 
 }
 
 function cardCandidate(entry: RankedCandidate): QuoteRequestCandidate {
-  return { id: entry.candidate.id, name: modelName(entry.candidate.name) ?? "", verified: entry.candidate.verified, reasons: entry.reasons };
+  return { id: entry.candidate.id, name: modelName(entry.candidate.name), verified: entry.candidate.verified, reasons: entry.reasons };
 }
 
 /** The terms of a quote the member is about to accept, as panfilo_quote_terms states them. */
@@ -2323,20 +2330,28 @@ const DEFINITIONS: ToolDefinition[] = [
         sensitive,
         answerHours: QUOTE_ANSWER_HOURS,
       };
-      const names = preview.recipients.map((recipient) => recipient.name).join(", ");
+      const names = preview.recipients.map((recipient) => recipient.name ?? panfiloSay(deps.language, "specialist")).join(", ");
       return {
         summary: panfiloSay(deps.language, preview.recipients.length === 1 ? "cardRequestOne" : "cardRequest", { n: String(preview.recipients.length), names }),
         args: { specialist_ids: facts.recipients.map((entry) => entry.candidate.id), title, brief, case_type: preview.caseType, kind: preview.helpKind, country: facts.country, mode_wanted: mode, window: timeWindow, sensitive },
         preview,
       };
     },
-    // Sent already: the member's open request to exactly these specialists, with this text, is the one this confirm made (the database admits no second).
+    // Sent already: the member's open request to exactly these specialists, with every term this card
+    // signs, is the one this confirm made (the database admits no second). Another card with the same
+    // text but another mode, window or case is not it: it is refused as it always was.
     async replayed(args, deps) {
       const asked = new Set(strings(args.specialist_ids, QUOTE_RECIPIENTS_MAX).map((id) => id.toLowerCase()));
       const sent = (await readQuoteRequests(deps, null, QUOTE_REQUESTS_DEFAULT)).requests.find((request) =>
         request.status === "open"
         && request.title === String(args.title).trim()
         && request.brief === String(args.brief).trim()
+        && request.caseType === String(args.case_type)
+        && request.helpKind === String(args.kind)
+        && request.countryCode === String(args.country)
+        && request.modeWanted === (typeof args.mode_wanted === "string" ? args.mode_wanted : "any")
+        && request.timeWindow === (typeof args.window === "string" ? args.window : "flexible")
+        && request.sensitive === (args.sensitive === true)
         && request.recipients.length === asked.size
         && request.recipients.every((recipient) => asked.has(recipient.businessId.toLowerCase())));
       return sent ? quoteRequestSent(sent) : null;
@@ -2472,7 +2487,7 @@ const DEFINITIONS: ToolDefinition[] = [
       };
       const when = bookingWhen(Date.parse(terms.startsAt), Date.parse(terms.endsAt), knownZone(deps.timeZone) ?? terms.timeZone, language);
       return {
-        summary: panfiloSay(language, "cardAccept", { name: terms.businessName ?? "", when, price: priceText(terms.price, terms.currency, language) }),
+        summary: panfiloSay(language, "cardAccept", { name: terms.businessName ?? panfiloSay(language, "specialist"), when, price: priceText(terms.price, terms.currency, language) }),
         args: { quote_id: terms.quoteId, starts_at: startsAt, request_id: terms.requestId },
         preview,
       };
@@ -2535,7 +2550,7 @@ const DEFINITIONS: ToolDefinition[] = [
         ...(otherTimes ? [panfiloSay(language, "otherTimes")] : []),
       ].join(" · ");
       return {
-        summary: panfiloSay(language, "cardAdjust", { name: specialist ?? "", targets }),
+        summary: panfiloSay(language, "cardAdjust", { name: specialist ?? panfiloSay(language, "specialist"), targets }),
         args: { quote_id: quoteId, ...(targetPrice !== null ? { target_price: targetPrice } : {}), ...(targetMinutes !== null ? { target_minutes: targetMinutes } : {}), ...(otherTimes ? { other_times: true } : {}) },
         preview,
       };

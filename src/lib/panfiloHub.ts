@@ -378,9 +378,16 @@ export async function fetchPanfiloSlots(minutes: SessionMinutes, fromIso: string
   return slots;
 }
 
-/** Sends the quote (or its one revision). The same terms sent twice are one quote: asking again is safe. */
-export async function sendPanfiloQuote(recipientId: string, terms: PanfiloQuoteTerms): Promise<PanfiloInboxItem> {
-  const { data, error } = await supabase.rpc('panfilo_quote_send', { p_recipient_id: recipientId, p_terms: panfiloQuotePayload(terms) });
+/**
+ * Sends the quote (or its one revision). The same terms sent twice are one quote: asking again is safe.
+ * `answersAdjustment` says the composer was opened on the member's adjustment: only then do unchanged
+ * terms answer "I keep my proposal" — a retry that lands after the member asked never does.
+ */
+export async function sendPanfiloQuote(recipientId: string, terms: PanfiloQuoteTerms, answersAdjustment: boolean): Promise<PanfiloInboxItem> {
+  const { data, error } = await supabase.rpc('panfilo_quote_send', {
+    p_recipient_id: recipientId,
+    p_terms: { ...panfiloQuotePayload(terms), answers_adjustment: answersAdjustment },
+  });
   if (error) throw error;
   return parsePanfiloInboxItem(data);
 }

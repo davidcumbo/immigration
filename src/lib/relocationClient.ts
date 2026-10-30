@@ -250,7 +250,8 @@ export type PanfiloReason = (typeof PANFILO_REASONS)[number];
 /** A specialist the request card names: the ranked facts the member chooses on, never a profile. */
 export interface QuoteRequestRecipientPreview {
   id: string;
-  name: string;
+  /** Null when the page's name was only a way to reach it (the Worker strips that): the card says "a specialist". */
+  name: string | null;
   verified: boolean;
   reasons: PanfiloReason[];
 }
@@ -318,7 +319,9 @@ function parseRecipients(raw: unknown, max: number): QuoteRequestRecipientPrevie
   if (!Array.isArray(raw) || raw.length > max) return null;
   const recipients: QuoteRequestRecipientPreview[] = [];
   for (const entry of raw) {
-    if (!isWireRecord(entry) || !text(entry.id, 64) || !text(entry.name) || typeof entry.verified !== 'boolean') return null;
+    if (!isWireRecord(entry) || !text(entry.id, 64) || typeof entry.verified !== 'boolean') return null;
+    const name = entry.name === null ? null : text(entry.name) ? entry.name : undefined;
+    if (name === undefined) return null;
     if (!Array.isArray(entry.reasons) || entry.reasons.length > 6) return null;
     const reasons: PanfiloReason[] = [];
     for (const reason of entry.reasons) {
@@ -326,7 +329,7 @@ function parseRecipients(raw: unknown, max: number): QuoteRequestRecipientPrevie
       if (!known) return null;
       reasons.push(known);
     }
-    recipients.push({ id: entry.id, name: entry.name, verified: entry.verified, reasons });
+    recipients.push({ id: entry.id, name, verified: entry.verified, reasons });
   }
   return recipients;
 }

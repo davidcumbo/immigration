@@ -1479,7 +1479,9 @@ grant execute on function public.panfilo_slots(integer, timestamptz, timestamptz
 -- length (under the agenda's lock, as a booking is), a validity of 24 hours, 72 hours or 7 days that
 -- never outlives the first proposed time minus the notice, an optional note with no link or
 -- contact. Version 1 once; version 2 replaces it once, before the member decides. The same terms
--- sent again answer the proposal already made, with no new version and no new notice.
+-- sent again answer the proposal already made, with no new version and no new notice — and the
+-- answer "I keep my proposal" to an adjustment only when the composer says it was opened on that
+-- adjustment (answers_adjustment), never because a retry happened to arrive after the member asked.
 create or replace function public.panfilo_quote_send(p_recipient_id uuid, p_terms jsonb)
 returns jsonb
 language plpgsql
@@ -1489,7 +1491,8 @@ set search_path = pg_catalog, public
 as $$
 declare
   c_keys constant text[] := array['price', 'currency', 'price_includes_taxes', 'duration_minutes', 'mode', 'proposed_times',
-                                  'panfilo_may_book', 'validity_hours', 'turnaround_value', 'turnaround_unit', 'note'];
+                                  'panfilo_may_book', 'validity_hours', 'turnaround_value', 'turnaround_unit', 'note',
+                                  'answers_adjustment'];
   v_uid uuid := auth.uid();
   v_business uuid;
   v_key text;
@@ -1639,6 +1642,10 @@ begin
   if v_note is not null and public.panfilo_text_ok(v_note, 1, 300) is not true then
     perform public.booking_refuse(422, 'panfilo_note_invalid', 'The note has a link, a contact or an invalid character.', 'note');
   end if;
+  -- Said by the composer, never inferred: true only when it was opened on an adjustment.
+  if coalesce(jsonb_typeof(p_terms -> 'answers_adjustment'), 'boolean') <> 'boolean' then
+    perform public.booking_refuse(422, 'panfilo_quote_invalid', 'Say whether this answers an adjustment.', 'answers_adjustment');
+  end if;
 
   -- The times, in the page's own agenda, under its lock: each a free slot for this length, with the
   -- notice and the horizon the page set (a slot too soon is simply not offered).
@@ -1657,15 +1664,17 @@ begin
   select bp.timezone into v_zone from public.business_profiles bp where bp.id = v_business;
 
   -- The same terms sent again are the proposal already made: a double tap or a retry, of the first
-  -- proposal or of the second. In answer to an adjustment they are the answer "I keep my proposal"
-  -- (panfilo_adjustment_keep, 20261030101000) — never a silent no-op that leaves the member waiting.
+  -- proposal or of the second. From a composer opened on an adjustment they are the answer "I keep
+  -- my proposal" (panfilo_adjustment_keep, 20261030101000) — never a silent no-op that leaves the
+  -- member waiting. A retry that arrives after the member asked is still only a retry: the adjustment
+  -- stays open for the specialist to read.
   if v_active.id is not null
      and (v_active.price, v_active.currency, v_active.price_includes_taxes, v_active.duration_minutes, v_active.mode, v_active.panfilo_may_book,
           v_active.turnaround_value, v_active.turnaround_unit, v_active.note)
          is not distinct from (v_price, v_currency, v_taxes, v_minutes, v_mode, v_may_book, v_turnaround_value, v_turnaround_unit, v_note)
      and (select array_agg(t order by t) from unnest(v_active.proposed_times) t) = (select array_agg(t order by t) from unnest(v_times) t)
      and abs(extract(epoch from (v_active.valid_until - v_valid_until))) < 3600 then
-    if v_r.status = 'adjustment_requested' then
+    if v_r.status = 'adjustment_requested' and coalesce((p_terms ->> 'answers_adjustment')::boolean, false) then
       return public.panfilo_adjustment_keep(p_recipient_id);
     end if;
     return public.panfilo_inbox_item(p_recipient_id, false);

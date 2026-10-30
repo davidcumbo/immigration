@@ -115,6 +115,7 @@ const ADJUSTMENT: PanfiloAdjustment = { targetPrice: 60, targetMinutes: null, ot
 
 let root: ReturnType<typeof createRoot> | undefined;
 let host: HTMLDivElement | undefined;
+let client: QueryClient | undefined;
 const onClose = vi.fn();
 
 async function settle() {
@@ -130,10 +131,15 @@ async function render(request: PanfiloInboxItem = item(), services: MyServices =
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  act(() => root!.render(React.createElement(QueryClientProvider, { client },
-    React.createElement(QuoteComposer, { item: request, onClose }))));
+  client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  rerender(request);
   await settle();
+}
+
+/** The composer already open, given the item as a refetch brought it. */
+function rerender(request: PanfiloInboxItem) {
+  act(() => root!.render(React.createElement(QueryClientProvider, { client: client! },
+    React.createElement(QuoteComposer, { item: request, onClose }))));
 }
 
 const text = () => host!.textContent ?? '';
@@ -307,7 +313,7 @@ describe('QuoteComposer: what it sends', () => {
       turnaroundValue: null,
       turnaroundUnit: null,
       note: 'Trago o processo.',
-    });
+    }, false);
     expect(harness.invalidateScheduling).toHaveBeenCalledTimes(1);
     expect(harness.addToast).toHaveBeenCalledWith('panfiloQuoteSent', 'success');
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -321,7 +327,7 @@ describe('QuoteComposer: what it sends', () => {
     await click(buttonWith('panfiloQuoteSend'));
     expect(harness.sendPanfiloQuote).toHaveBeenCalledWith('r1', expect.objectContaining({
       price: 0, currency: null, priceIncludesTaxes: false, proposedTimes: [SLOTS[0], SLOTS[2]], validityHours: 72, note: null, panfiloMayBook: false,
-    }));
+    }), false);
   });
 
   it('copies a service\'s terms as the base of the quote', async () => {
@@ -340,18 +346,28 @@ describe('QuoteComposer: what it sends', () => {
     expect(fieldOf('panfiloQuoteNote').value).toBe('Trago o processo.');
     act(() => setValue(fieldOf('serviceValue'), '60'));
     await click(buttonWith('panfiloQuoteSendRevised'));
-    expect(harness.sendPanfiloQuote).toHaveBeenCalledWith('r1', expect.objectContaining({ price: 60, currency: 'EUR', proposedTimes: [SLOTS[0], SLOTS[2]], note: 'Trago o processo.' }));
+    expect(harness.sendPanfiloQuote).toHaveBeenCalledWith('r1', expect.objectContaining({ price: 60, currency: 'EUR', proposedTimes: [SLOTS[0], SLOTS[2]], note: 'Trago o processo.' }), true);
   });
 
   it('in answer to an adjustment, the terms sent unchanged keep the proposal (the server says "kept") and the toast says so', async () => {
     harness.sendPanfiloQuote.mockResolvedValue(item({ status: 'quoted', quote: SENT_QUOTE, adj: { ...ADJUSTMENT, answer: 'kept' } }));
     await render(item({ status: 'adjustment_requested', quote: SENT_QUOTE, adj: ADJUSTMENT }));
     await click(buttonWith('panfiloQuoteSendRevised'));
-    expect(harness.sendPanfiloQuote).toHaveBeenCalledWith('r1', expect.objectContaining({ price: 80, proposedTimes: [SLOTS[0], SLOTS[2]] }));
+    expect(harness.sendPanfiloQuote).toHaveBeenCalledWith('r1', expect.objectContaining({ price: 80, proposedTimes: [SLOTS[0], SLOTS[2]] }), true);
     expect(harness.addToast).toHaveBeenCalledWith('panfiloQuoteKept', 'success');
     expect(harness.addToast).not.toHaveBeenCalledWith('panfiloQuoteSent', 'success');
     expect(harness.invalidateScheduling).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers an adjustment only when it was opened on one: an adjustment that arrives while the specialist writes is left for them to read', async () => {
+    harness.sendPanfiloQuote.mockResolvedValue(item({ status: 'adjustment_requested', quote: SENT_QUOTE, adj: ADJUSTMENT }));
+    await render(item({ status: 'quoted', quote: SENT_QUOTE }));
+    rerender(item({ status: 'adjustment_requested', quote: SENT_QUOTE, adj: ADJUSTMENT }));
+    await click(buttonWith('panfiloQuoteSendRevised'));
+    expect(harness.sendPanfiloQuote).toHaveBeenCalledWith('r1', expect.objectContaining({ price: 80, proposedTimes: [SLOTS[0], SLOTS[2]] }), false);
+    expect(harness.addToast).toHaveBeenCalledWith('panfiloQuoteSent', 'success');
+    expect(harness.addToast).not.toHaveBeenCalledWith('panfiloQuoteKept', 'success');
   });
 
   it('in answer to an adjustment, new terms are a new proposal (the server says "revised") and the toast says it was sent', async () => {

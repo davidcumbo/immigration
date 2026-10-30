@@ -188,9 +188,9 @@ describe('what the Hub asks the server', () => {
     expect(serverOffset()).toBeGreaterThan(60_000);
   });
 
-  it('sends every term under the server\'s own names, nulls included', async () => {
+  it('sends every term under the server\'s own names, nulls included, and says whether it answers an adjustment', async () => {
     rpc.mockResolvedValue({ data: { ...ITEM, status: 'quoted', quote: QUOTE }, error: null });
-    const item = await sendPanfiloQuote('r1', TERMS);
+    const item = await sendPanfiloQuote('r1', TERMS, false);
     expect(rpc).toHaveBeenCalledWith('panfilo_quote_send', {
       p_recipient_id: 'r1',
       p_terms: {
@@ -205,10 +205,13 @@ describe('what the Hub asks the server', () => {
         turnaround_value: null,
         turnaround_unit: null,
         note: null,
+        answers_adjustment: false,
       },
     });
     expect(item.status).toBe('quoted');
     expect(Object.keys(panfiloQuotePayload({ ...TERMS, price: 0, currency: null }))).toHaveLength(11);
+    await sendPanfiloQuote('r1', TERMS, true);
+    expect(rpc).toHaveBeenLastCalledWith('panfilo_quote_send', { p_recipient_id: 'r1', p_terms: expect.objectContaining({ price: 80, answers_adjustment: true }) });
   });
 
   it('declines with a reason code and the block choice, keeps a quote, and reports by code', async () => {
@@ -237,7 +240,7 @@ describe('what the Hub asks the server', () => {
   it('throws the server\'s refusal as it came, so the screen maps the hint', async () => {
     const refusal = { code: '409', hint: 'panfilo_request_closed', details: null, message: 'closed' };
     rpc.mockResolvedValue({ data: null, error: refusal });
-    await expect(sendPanfiloQuote('r1', TERMS)).rejects.toBe(refusal);
+    await expect(sendPanfiloQuote('r1', TERMS, false)).rejects.toBe(refusal);
   });
 
   it('offers only the closed report codes: no "other", no typed text', () => {

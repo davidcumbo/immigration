@@ -531,7 +531,10 @@ describe('the request for quotes Panfilo.ai asks the member to send (Modo PANFIL
     mocks.runPanfiloTool.mockResolvedValue(widened);
     await render();
     await propose(REQUEST);
+    // Two of three listed is neither option: nothing is checked, and the first radio is the Tab stop.
     expect(button('3 para comparar').getAttribute('aria-checked')).toBe('false');
+    expect(button('panfiloQuoteRequestOne').getAttribute('aria-checked')).toBe('false');
+    expect(button('panfiloQuoteRequestOne').tabIndex).toBe(0);
     await click('3 para comparar');
     expect(mocks.runPanfiloTool).toHaveBeenCalledWith({ tool: 'request_specialist_quotes', args: { ...REQUEST.args, specialist_ids: ['biz-1', 'biz-2', 'biz-3'] }, language: 'pt' }, 'user-1');
     expect(cards()).toHaveLength(1);
@@ -592,18 +595,24 @@ describe('the quote Panfilo.ai asks the member to accept, and the adjustment and
     expect(adjust.textContent).toContain('80');
   });
 
-  it('says what a confirmed acceptance or request made, and refreshes, even when its card came without a preview', async () => {
-    mocks.runPanfiloTool.mockResolvedValueOnce({ status: 'ok', name: 'accept_specialist_quote', kind: 'write', result: { booking: { id: 'b1', status: 'approved', service: null }, link: '/reservations' } });
-    mocks.runPanfiloTool.mockResolvedValueOnce({ status: 'ok', name: 'request_specialist_quotes', kind: 'write', result: { request: { id: 'r-2', ref: 'P-9ZZ9ZZ', status: 'open' }, link: '/reservations?tab=proposals' } });
+  it('never lets the member confirm a booking, request, acceptance or adjustment whose details could not be read: the card says so in red, and Atualizar prepares it again', async () => {
+    mocks.runPanfiloTool.mockResolvedValue({ status: 'confirmation_required', name: ACCEPT.tool, args: ACCEPT.args, token: 'token-accept-again', expiresAt: 1_900_000_000_000, summary: ACCEPT.summary, target: 'accept:r-1', preview: ACCEPT_PREVIEW });
     await render();
-    await propose({ ...ACCEPT, preview: undefined }, { ...REQUEST, preview: undefined });
-    await click('confirm');
-    expect(notice()).toBe('bookingConfirmedTitle. bookingSeeMine');
-    expect(mocks.invalidateScheduling).toHaveBeenCalledTimes(1);
-    await click('confirm');
-    expect(notice()).toBe('panfiloQuoteRequestSent panfiloTrackerSee');
-    expect(mocks.invalidateScheduling).toHaveBeenCalledTimes(2);
-    expect(cards()).toHaveLength(0);
+    await propose({ ...ACCEPT, preview: undefined }, { ...REQUEST, preview: undefined }, { ...BOOKING, preview: undefined }, { ...ADJUST, preview: undefined }, WITHDRAW);
+    expect(cards()).toHaveLength(5);
+    // A red line on each of the four, and Atualizar where Confirm was: no button agrees to what was never shown.
+    const alerts = Array.from(host.querySelectorAll('[role="alert"]'));
+    expect(alerts.map((alert) => alert.textContent)).toEqual(Array(4).fill('panfiloCardUnreadable'));
+    for (const alert of alerts) expect(alert.className).toContain('text-error');
+    expect(button('confirm')).toBeUndefined();
+    expect(Array.from(host.querySelectorAll('button')).filter((candidate) => candidate.textContent === 'refresh')).toHaveLength(4);
+    // A withdrawal has no details to read: its own button stays.
+    expect(button('panfiloWithdrawButton')).toBeDefined();
+    await click('refresh');
+    expect(mocks.runPanfiloTool).toHaveBeenCalledWith({ tool: ACCEPT.tool, args: ACCEPT.args, language: 'pt' }, 'user-1');
+    expect(api.proposals.find((entry) => entry.tool === ACCEPT.tool)).toMatchObject({ token: 'token-accept-again', preview: ACCEPT_PREVIEW });
+    expect(host.querySelectorAll('[role="alert"]')).toHaveLength(3);
+    expect(button('Aceitar e marcar ·')?.textContent).toContain('120');
   });
 
   it('books the negotiated consultation only on that press, then says it is confirmed and refreshes the bookings once', async () => {

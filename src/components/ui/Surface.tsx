@@ -76,11 +76,12 @@ function moveRadio<T>(event: React.KeyboardEvent<HTMLElement>, options: readonly
 
 /**
  * Two or three options in one track. As a tab list (the default) it switches what the page
- * shows; as a radio group it is one answer inside a form.
+ * shows; as a radio group it is one answer inside a form — or none yet (`value` null), when what
+ * the page holds is none of the options: nothing is checked and the first radio is the Tab stop.
  */
 export function UiSegmented<T extends string>({ options, value, onChange, renderLabel, className, semantics = 'tablist', label }: {
   options: readonly T[];
-  value: T;
+  value: T | null;
   onChange: (value: T) => void;
   renderLabel: (value: T) => React.ReactNode;
   className?: string;
@@ -93,7 +94,7 @@ export function UiSegmented<T extends string>({ options, value, onChange, render
       className={cn('ui-segmented', className)}
       role={semantics}
       aria-label={label}
-      onKeyDown={radio ? (event) => moveRadio(event, options, value, onChange) : undefined}
+      onKeyDown={radio ? (event) => moveRadio(event, options, value ?? undefined, onChange) : undefined}
     >
       {options.map((option) => (
         <button
@@ -102,7 +103,7 @@ export function UiSegmented<T extends string>({ options, value, onChange, render
           role={radio ? 'radio' : 'tab'}
           aria-checked={radio ? value === option : undefined}
           aria-selected={radio ? undefined : value === option}
-          tabIndex={radio ? (value === option ? 0 : -1) : undefined}
+          tabIndex={radio ? (option === (value ?? options[0]) ? 0 : -1) : undefined}
           onClick={() => onChange(option)}
         >
           {renderLabel(option)}

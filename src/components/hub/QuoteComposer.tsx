@@ -37,7 +37,8 @@ import { blankTermsDraft, readTermsDraft, setFree, termsDraftFromService, type S
  * server still judges every term and its refusal lands on the field it names. Times are read from
  * the page's own schedule for this session length and are not held until the member accepts. The
  * same terms sent twice are one quote on the server, so the button only waits while a send is in
- * flight; sent unchanged in answer to an adjustment, they are the answer "I keep my proposal". No
+ * flight; sent unchanged from a composer opened on an adjustment, they are the answer "I keep my
+ * proposal" — the composer says so (answersAdjustment), the server never guesses it from a retry. No
  * specialist text ever reaches the model: the note goes to the member alone.
  */
 
@@ -147,6 +148,9 @@ export function QuoteComposer({ item, onClose }: { item: PanfiloInboxItem; onClo
   const modes = allowedModes(item, videoAvailable);
 
   const [draft, setDraft] = useState<QuoteDraft>(() => openingDraft(item));
+  // Opened on the member's adjustment or not, read once: a refetch while the specialist writes never
+  // turns a plain send into the answer "I keep my proposal".
+  const [answersAdjustment] = useState(() => item.status === 'adjustment_requested');
   const [baseId, setBaseId] = useState('');
   // A field says what is wrong with it once the specialist has been there; a revision's values are shown as they are.
   const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set());
@@ -206,12 +210,12 @@ export function QuoteComposer({ item, onClose }: { item: PanfiloInboxItem; onClo
   const canForward = Date.parse(shiftWeek(week.fromIso, viewerZone, 1).fromIso) < Date.parse(thisWeek.fromIso) + WEEKS_AHEAD * WEEK_MS;
 
   const send = useMutation({
-    mutationFn: (terms: PanfiloQuoteTerms) => sendPanfiloQuote(item.recipientId, terms),
+    mutationFn: (terms: PanfiloQuoteTerms) => sendPanfiloQuote(item.recipientId, terms, answersAdjustment),
     onMutate: () => setRefusal(null),
     onSuccess: (answer) => {
       void invalidateScheduling(queryClient, viewerId);
       // The terms sent unchanged in answer to an adjustment keep the proposal: the server answers "kept", and so does the toast.
-      const kept = item.status === 'adjustment_requested' && answer.adj?.answer === 'kept';
+      const kept = answersAdjustment && answer.adj?.answer === 'kept';
       addToast(t(kept ? 'panfiloQuoteKept' : 'panfiloQuoteSent'), 'success');
       onClose();
     },

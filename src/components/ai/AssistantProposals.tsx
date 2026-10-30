@@ -13,6 +13,7 @@ import { RESERVATIONS_PATH } from '../../lib/panfiloPlatform';
 import { isPanfiloToolsOff, runPanfiloTool, type BookingProposalPreview, type ToolOutcome } from '../../lib/relocationClient';
 import { formatServicePrice } from '../../lib/serviceCatalog';
 import { BookingReviewRows, ReviewRows } from '../booking/BookingReviewRows';
+import { FormError } from '../hub/FormError';
 import { QuoteAcceptDetails } from '../panfilo/QuoteAcceptDetails';
 import { QuoteAdjustDetails } from '../panfilo/QuoteAdjustDetails';
 import { QuoteRequestDetails } from '../panfilo/QuoteRequestDetails';
@@ -139,9 +140,9 @@ export function useAssistantProposals({ userId, onApplied }: { userId?: string; 
       const outcome = await runPanfiloTool({ tool: proposal.tool, args: proposal.args, confirmToken: proposal.token, preview: proposal.preview, language }, userId);
       if (outcome.status === 'ok') {
         made = true;
-        // What was made is the tool's to say, never the preview's: a card that came without one still says
-        // what happened and brings the pages up to date. A booking (from a service or from an accepted
-        // quote) says what the specialist does next, and where it is.
+        // What was made is the tool's to say, never the preview's: the line and the refresh follow the tool
+        // and its answer. A booking (from a service or from an accepted quote) says what the specialist does
+        // next, and where it is.
         const booked = proposal.tool === 'book_service' || proposal.tool === 'accept_specialist_quote' ? bookedStatus(outcome.result) : null;
         if (booked) {
           setNotice({
@@ -266,6 +267,13 @@ function BookingDetails({ preview }: { preview: BookingProposalPreview }) {
   );
 }
 
+/**
+ * The tools whose card is what the server read — a booking, a request for quotes, a quote's terms, an
+ * adjustment — and always comes with it. Without it the member would agree to a price, a time or a list
+ * of specialists they never saw: such a card is refreshed, never confirmed.
+ */
+const READ_BY_THE_SERVER: ReadonlySet<string> = new Set(['book_service', 'request_specialist_quotes', 'accept_specialist_quote', 'ask_quote_adjustment']);
+
 /** The words of a card by what it proposes: its heading, what its button does, and the line that says nothing happens before that button. */
 function cardCopy(proposal: ProposalCard, t: Translate, locale: string): { title: string; desc: string; confirm: string; dismiss: string } {
   const preview = proposal.preview;
@@ -357,6 +365,9 @@ export function AssistantProposalCards({ proposals, applying, onApply, onDismiss
       {proposals.map((proposal) => {
         const copy = cardCopy(proposal, t, locale);
         const stale = proposal.expiresAt > 0 && proposal.expiresAt <= now;
+        // Details that did not arrive whole (an older page, a damaged answer) are never confirmed blind.
+        const unreadable = READ_BY_THE_SERVER.has(proposal.tool) && !proposal.preview;
+        const refresh = stale || unreadable;
         return (
           <div
             key={proposal.token}
@@ -366,16 +377,18 @@ export function AssistantProposalCards({ proposals, applying, onApply, onDismiss
           >
             <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{copy.title}</p>
             <CardDetails proposal={proposal} busy={applying !== null} onReprepare={onReprepare} />
-            <p className="text-xs font-medium leading-5 text-muted-foreground">{stale ? t('relocProposalExpired') : copy.desc}</p>
+            {unreadable
+              ? <FormError message={t('panfiloCardUnreadable')} />
+              : <p className="text-xs font-medium leading-5 text-muted-foreground">{stale ? t('relocProposalExpired') : copy.desc}</p>}
             <div className="flex gap-2">
               <button
                 type="button"
                 className="ui-pill ui-pill--primary ui-pill--keep-label flex-1"
                 disabled={applying !== null}
-                onClick={() => (stale ? onReprepare(proposal) : onApply(proposal))}
+                onClick={() => (refresh ? onReprepare(proposal) : onApply(proposal))}
               >
                 {applying === proposal.token ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : null}
-                {stale ? t('refresh') : copy.confirm}
+                {refresh ? t('refresh') : copy.confirm}
               </button>
               <button
                 type="button"
