@@ -216,12 +216,15 @@ describe('Modo PANFILO.ai in the panel: the tracker, the closed ads and the link
   });
 
   it('opens Panfilo.ai from a notification (?pedido=) or a directory (?panfilo=) once the conversation was read, drops the flags, and never reads a prompt from the address', () => {
-    const effect = JOURNEY_SOURCE.slice(JOURNEY_SOURCE.indexOf("if (!discoveryLoaded || (!searchParams.has('pedido') && !searchParams.has('panfilo'))) return;"));
+    // The effect waits for the one flag that says the conversation was read (set once by loadDiscoveryConversation).
+    const anchor = "if (!discoveryHistoryReady || (!searchParams.has('pedido') && !searchParams.has('panfilo'))) return;";
+    expect(JOURNEY_SOURCE).toContain(anchor);
+    const effect = JOURNEY_SOURCE.slice(JOURNEY_SOURCE.indexOf(anchor));
     expect(effect.slice(0, 400)).toContain('openAssistant();');
     expect(effect.slice(0, 400)).toContain("next.delete('pedido');");
     expect(effect.slice(0, 400)).toContain("next.delete('panfilo');");
     expect(effect.slice(0, 400)).toContain('}, { replace: true });');
-    expect(JOURNEY_SOURCE).toContain('setDiscoveryLoaded(true);');
+    expect(JOURNEY_SOURCE).toContain('setDiscoveryHistoryReady(true);');
     expect(JOURNEY_SOURCE).not.toMatch(/searchParams\.get\(['"](prompt|message|q|text)['"]\)/);
     for (const file of ['src/pages/SpecialistsPage.tsx', 'src/pages/ServicesPage.tsx']) {
       expect(readSource(file), file).toContain('to="/my-journey?tab=overview&panfilo=1"');
