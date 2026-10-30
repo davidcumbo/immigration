@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { HandHeart, MapPin, Users } from 'lucide-react';
+import { MapPin, Users } from 'lucide-react';
 import { motion } from 'motion/react';
 import { motionSprings } from '../lib/motion';
 import { usePlatformReducedMotion } from './ui/PlatformMotion';
@@ -34,6 +34,11 @@ interface CommunityHelpFeedCardProps {
  * not. Financial values are display-only: confirmed_gross/progress_pct come
  * straight from community_help_public_list, never computed here.
  */
+/** "Porto, Portugal", "Portugal" or "Porto" — never a leading or trailing comma. */
+export function location(row: Pick<HelpItem, 'city' | 'country_name'>): string {
+  return [row.city, row.country_name].map((part) => part?.trim()).filter(Boolean).join(', ');
+}
+
 export function CommunityHelpFeedCard({ requests, className, priority = false }: CommunityHelpFeedCardProps) {
   const reduceMotion = usePlatformReducedMotion();
   const navigate = useNavigate();
@@ -69,19 +74,19 @@ export function CommunityHelpFeedCard({ requests, className, priority = false }:
                 {formatRelativeTime(row.timestamp, language)}
               </span>
 
-              <div className="flex items-center gap-1.5 max-w-full px-8">
-                <HandHeart size={14} className="text-accent shrink-0" />
-                <p className="ui-row-title truncate min-w-0">{row.title}</p>
-              </div>
+              {/* The card's kind, in bold at the top (the owner, 2026-10-30), then the request's title —
+                  no hands icon. */}
+              <p className="max-w-full px-8 text-sm font-bold text-foreground">{t('cmHelpFeedLabel')}</p>
+              <p className="ui-row-title max-w-full px-8 break-words">{row.title}</p>
 
-              <div className="flex items-center justify-center gap-3 text-xs text-muted-foreground max-w-full px-8">
-                {(row.city || row.country_name) && (
-                  <span className="flex items-center gap-1 min-w-0">
-                    <MapPin size={11} className="text-accent shrink-0" />
-                    <span className="truncate">{row.city}{row.country_name ? `, ${row.country_name}` : ''}</span>
-                  </span>
-                )}
-              </div>
+              {/* The whole location, never cut short: the city and the country, with no stray comma
+                  when one of them is missing. */}
+              {location(row) && (
+                <div className="flex max-w-full items-start justify-center gap-1 px-8 text-xs text-muted-foreground">
+                  <MapPin size={11} className="mt-0.5 text-accent shrink-0" />
+                  <span className="break-words">{location(row)}</span>
+                </div>
+              )}
 
               {/* The extra row EventFeedCard doesn't need — a fundraising card's
                   reason to exist is showing how close it is to its target. */}
@@ -95,7 +100,6 @@ export function CommunityHelpFeedCard({ requests, className, priority = false }:
                 <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-muted-foreground">
                   <Users size={11} className="text-accent shrink-0" />
                   <span className={reachedGoal ? 'text-green-500' : 'text-accent'}>{row.progress_pct}%</span>
-                  <span>· {t('cmHelpSectionTitle')}</span>
                 </div>
               </div>
             </div>

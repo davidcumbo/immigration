@@ -1,0 +1,48 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => ({ cmHelpFeedLabel: 'Ajuda Comunitária' }[key] ?? key), language: 'pt' }) }));
+vi.mock('./ui/PlatformMotion', () => ({ usePlatformReducedMotion: () => true }));
+
+import { CommunityHelpFeedCard, location } from './CommunityHelpFeedCard';
+
+Object.assign(globalThis, {
+  IS_REACT_ACT_ENVIRONMENT: true,
+  // The card's entrance animation watches the viewport; jsdom has no IntersectionObserver.
+  IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} takeRecords() { return []; } },
+  ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
+});
+
+let host: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+beforeEach(() => { host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host); });
+afterEach(() => { act(() => root.unmount()); host.remove(); });
+
+const row = (extra: Record<string, unknown> = {}) => ({
+  id: 'h1', title: 'Legalização', city: null, country_name: 'Portugal', currency: 'EUR', target_amount: 100, confirmed_gross: 100, progress_pct: 100, timestamp: new Date().toISOString(), ...extra,
+});
+
+describe('the community-help card in the feed', () => {
+  it('says "Ajuda Comunitária" in bold at the top, shows the title, and has no hands icon', () => {
+    act(() => root.render(<MemoryRouter><CommunityHelpFeedCard requests={[row()]} /></MemoryRouter>));
+    const label = host.querySelector('p.font-bold');
+    expect(label?.textContent).toBe('Ajuda Comunitária');
+    expect(host.querySelector('.ui-row-title')?.textContent).toBe('Legalização');
+    expect(host.querySelector('.lucide-hand-heart')).toBeNull();
+    expect(host.textContent).not.toContain('cmHelpSectionTitle');
+    expect(host.textContent).toContain('100%');
+  });
+
+  it('shows the whole location, with no leading comma and no cut-off', () => {
+    act(() => root.render(<MemoryRouter><CommunityHelpFeedCard requests={[row()]} /></MemoryRouter>));
+    const place = host.querySelector('.lucide-map-pin')!.nextElementSibling!;
+    expect(place.textContent).toBe('Portugal');
+    expect(place.className).not.toContain('truncate');
+    expect(location({ city: 'Porto', country_name: 'Portugal' })).toBe('Porto, Portugal');
+    expect(location({ city: ' Porto ', country_name: undefined })).toBe('Porto');
+    expect(location({ city: null, country_name: undefined })).toBe('');
+  });
+});
