@@ -46,7 +46,7 @@ describe('both journey chats run their turns through the one shared hook', () =>
 
   it('sends nothing while the conversation could not be read', () => {
     expect(JOURNEY).toContain('sendDisabled={isDiscoverySending || discoveryTurn.loadFailed || !discoveryInput.trim()}');
-    expect(PREP).toContain('disabled={isSendingMessage || prepTurn.loadFailed || !inputMessage.trim()}');
+    expect(PREP).toContain('sendDisabled={isSendingMessage || prepTurn.loadFailed || !inputMessage.trim()}');
     expect(JOURNEY).toContain('failure={discoveryTurn.loadFailed ? CONVERSATION_LOAD_FAILURE : discoveryTurn.failure}');
     expect(PREP).toContain('failure={prepTurn.loadFailed ? CONVERSATION_LOAD_FAILURE : prepTurn.failure}');
   });
@@ -76,6 +76,9 @@ describe('the interview simulation', () => {
     expect(PREP).toContain('prepTurn.send({ question, conversation: [...messages, question], documentId: doc.id })');
     expect(PREP).toContain('const isSendingMessage = prepTurn.sending;');
     // The text box and the document picker are both closed while either kind of turn runs.
-    expect(PREP.match(/disabled=\{isSendingMessage\}/g)).toHaveLength(3);
+    // The document picker's two buttons, and the composer's field (PanfiloComposer disables it while sending).
+    expect(PREP.match(/disabled=\{isSendingMessage\}/g)).toHaveLength(2);
+    expect(PREP).toContain('sending={isSendingMessage}');
+    expect(readSource('src/components/ai/PanfiloChat.tsx')).toContain('disabled={sending}');
   });
 });

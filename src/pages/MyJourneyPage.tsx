@@ -63,7 +63,7 @@ import { JourneySkeleton } from '../components/ui/Skeleton';
 import { RelocationDashboardSkeleton } from '../components/relocation/RelocationDashboardSkeleton';
 import { AssistantProposalCards, ProposalNoticeLine, useAssistantProposals, type ProposalCard } from '../components/ai/AssistantProposals';
 import { ChatMarkdown } from '../components/journey/ChatMarkdown';
-import { PanfiloChatHeader, PanfiloComposer, PanfiloMessageActions } from '../components/ai/PanfiloChat';
+import { PanfiloAnswerHeader, PanfiloChatHeader, PanfiloComposer, PanfiloMessageActions } from '../components/ai/PanfiloChat';
 import { useChatFollow } from '../hooks/useChatFollow';
 import { getPanelOpening } from '../lib/panfiloDashboard';
 import { DEFAULT_JOURNEY_TAB, parseJourneyTab, type JourneyTab } from '../lib/journeyTabs';
@@ -2840,6 +2840,13 @@ export function MyJourneyPage() {
                     backLabel={t('close')}
                     menuLabel={t('moreOptions')}
                     menuItems={[
+                      ...(profile?.planning_stage !== 'exploring' ? [{
+                        key: 'briefing',
+                        label: t('relocBriefingButton'),
+                        icon: <Sparkles size={18} />,
+                        onSelect: () => void handleSendDiscoveryMessage(t('relocBriefingPrompt')),
+                        disabled: isDiscoverySending,
+                      }] : []),
                       {
                         key: 'starred',
                         label: showDiscoveryStarredOnly ? (t('showAllMessages') || 'Mostrar todas as mensagens') : (t('showStarredOnly') || 'Mostrar só marcadas com estrela'),
@@ -2910,6 +2917,7 @@ export function MyJourneyPage() {
                                 : "group relative mx-auto w-full max-w-3xl text-foreground"
                             )}
                           >
+                            {!isUser && <PanfiloAnswerHeader name="Panfilo.ai" />}
                             <div className={cn(
                               "prose dark:prose-invert max-w-none prose-headings:text-foreground prose-strong:text-foreground prose-p:my-0 prose-p:text-foreground prose-li:my-1 prose-li:text-foreground",
                               isUser
@@ -3170,15 +3178,7 @@ export function MyJourneyPage() {
                     sendDisabled={isDiscoverySending || discoveryTurn.loadFailed || !discoveryInput.trim()}
                     placeholder={profile?.planning_stage === 'exploring' ? t('writeYourAnswer') : t('relocAssistantPlaceholder')}
                     status={isDiscoverySending ? t('panfiloWritingStatus') : null}
-                    usage={discoveryAiUsage}
                     safeAreaBottom={isDiscoveryExpanded}
-                    plusItems={profile?.planning_stage !== 'exploring' ? [{
-                      key: 'briefing',
-                      label: t('relocBriefingButton'),
-                      icon: <Sparkles size={18} />,
-                      onSelect: () => void handleSendDiscoveryMessage(t('relocBriefingPrompt')),
-                      disabled: isDiscoverySending,
-                    }] : []}
                   />
                 </motion.div>
               )}

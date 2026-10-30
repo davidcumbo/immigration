@@ -43,7 +43,7 @@ import { supabase } from '../../lib/supabase';
 import type { Json } from '../../lib/database.types';
 import { PanfiloAvatar } from '../PanfiloAvatar';
 import { AiUsageBanner, AiLimitInlineNotice } from '../ai/AiUsageBanner';
-import { AiUsagePill } from '../ai/AiUsagePill';
+import { PanfiloAnswerHeader, PanfiloChatHeader, PanfiloComposer, PanfiloMessageActions } from '../ai/PanfiloChat';
 import { AssistantTurnNotice } from '../ai/AssistantTurnNotice';
 
 interface PickableDocument {
@@ -712,103 +712,61 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
               : "mt-10 overflow-hidden rounded-xl border border-border bg-background"
             }
           >
-            {/* Header com os seletores de Personagem e Modo — kept as tight as
-                possible (minimal padding/gaps) so the message list below gets
-                the most vertical room. pt grows by the safe-area inset only
-                when isExpanded (mobile fixed inset-0, screen's physical top
-                edge/notch) — the compact inline mode isn't pinned there. */}
-            <div className={cn(
-              "flex shrink-0 flex-col gap-1.5 border-b border-border/70 bg-background px-4 py-3",
-              isExpanded && "pt-[calc(0.75rem+env(safe-area-inset-top))] md:pt-3"
-            )}>
-              {/* Identity and the action buttons always share this one row —
-                  they used to only line up from xl: up, stacking under the
-                  name on every narrower width. */}
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0 leading-none">
-                  <h3 className="text-xs font-semibold text-foreground truncate leading-none">
-                    {chatMode === 'interview'
-                      ? `${t('interviewMode')} ${chatRole === 'emigration_agent' ? t('immigration') : chatRole === 'embassy_agent' ? t('embassy') : t('asylum')}`
-                      : t('questionsMode')}
-                    <span className="text-muted-foreground font-medium"> · Panfilo.ai</span>
-                  </h3>
-                </div>
-
-                {/* Botões de Ação (Estrela, Expandir e Reiniciar) */}
-                <div className="flex items-center gap-1 shrink-0">
-                  <AiUsagePill usage={aiUsage} className="px-1.5 py-0.5 h-6" />
-
-                  {/* Filtra a conversa para mostrar só as mensagens marcadas com estrela */}
-                  <button
-                    onClick={() => setShowStarredOnly((v) => !v)}
-                    className={`flex h-7 w-7 items-center justify-center rounded-full transition-colors ${
-                      showStarredOnly
-                        ? 'bg-accent/10 text-accent'
-                        : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'
-                    }`}
-                    title={showStarredOnly ? (t('showAllMessages') || 'Mostrar todas as mensagens') : (t('showStarredOnly') || 'Mostrar só marcadas com estrela')}
-                  >
-                    <Star size={11} className={showStarredOnly ? 'fill-accent' : ''} />
-                  </button>
-
-                  {/* Botão de Expandir */}
-                  <button
-                    onClick={() => setIsExpanded(!isExpanded)}
-                    className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
-                    title={isExpanded ? "Sair da Tela Cheia" : "Expandir para Tela Cheia"}
-                  >
-                    {isExpanded ? <Minimize2 size={11} /> : <Maximize2 size={11} />}
-                  </button>
-
-                  {/* Botão de Reset */}
-                  <button
-                    onClick={() => {
-                      void prepTurn.resetConversation();
-                      const initialMessages: ChatBubble[] = [{
-                        id: crypto.randomUUID(),
-                        role: 'assistant',
-                        content: getInitialMessage(chatRole, chatMode),
-                      }];
-                      setMessages(initialMessages);
-                      void persistInterviewChat(initialMessages).catch((error) => {
-                        console.error('Error resetting interview chat:', error);
-                      });
-                      clearStarredMessages();
-                      addToast(t('toastSimulationRestarted'), 'info');
-                    }}
-                    className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
-                    title={t('restartSimulationShort')}
-                  >
-                    <RotateCcw size={11} />
-                  </button>
-                </div>
-              </div>
-
-              {/* Mode + interlocutor pickers used to sit inline here (two full
-                  rows of toggles) — collapsed into one button that opens them
-                  in a modal instead, on its own row below identity/actions. */}
-              <button
-                onClick={() => setShowConversationSettings(true)}
-                className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1 text-[11px] font-semibold leading-tight text-foreground transition-colors hover:bg-surface-2 sm:w-auto sm:self-start"
-              >
-                <span className="flex items-center gap-1 text-muted-foreground shrink-0">
-                  <Sparkles size={10} />
-                  {t('conversationMode')}
-                </span>
-                <span className="flex items-center gap-1 shrink-0">
-                  {chatMode === 'interview' ? <Mic size={9} /> : <MessageSquare size={9} />}
-                  {chatMode === 'interview' ? t('interviewMode') : t('questionsMode')}
-                  {chatMode === 'interview' && (
-                    <>
-                      <span className="text-muted-foreground">·</span>
-                      {chatRole === 'emigration_agent' ? <Shield size={9} /> : chatRole === 'embassy_agent' ? <Building size={9} /> : <LifeBuoy size={9} />}
-                      {chatRole === 'emigration_agent' ? t('immigration') : chatRole === 'embassy_agent' ? t('embassy') : t('asylum')}
-                    </>
-                  )}
-                  <ChevronDown size={10} className="text-muted-foreground" />
-                </span>
-              </button>
-            </div>
+            {/* The header of the panel's two chats (components/ai/PanfiloChat): Panfilo.ai in the centre,
+                the mode under it, and "…" for the mode picker, the starred filter, full screen and restart.
+                Back appears in full screen, to leave it. */}
+            <PanfiloChatHeader
+              title="Panfilo.ai"
+              subtitle={chatMode === 'interview'
+                ? `${t('interviewMode')} · ${chatRole === 'emigration_agent' ? t('immigration') : chatRole === 'embassy_agent' ? t('embassy') : t('asylum')}`
+                : t('questionsMode')}
+              busy={isSendingMessage}
+              floating={isExpanded}
+              onBack={isExpanded ? () => setIsExpanded(false) : undefined}
+              backLabel={t('minimize')}
+              menuLabel={t('moreOptions')}
+              menuItems={[
+                {
+                  key: 'mode',
+                  label: t('conversationMode'),
+                  icon: <Sparkles size={18} />,
+                  onSelect: () => setShowConversationSettings(true),
+                },
+                {
+                  key: 'starred',
+                  label: showStarredOnly ? (t('showAllMessages') || 'Mostrar todas as mensagens') : (t('showStarredOnly') || 'Mostrar só marcadas com estrela'),
+                  icon: <Star size={18} className={showStarredOnly ? 'fill-current' : ''} />,
+                  active: showStarredOnly,
+                  onSelect: () => setShowStarredOnly((v) => !v),
+                },
+                {
+                  key: 'expand',
+                  label: isExpanded ? t('minimize') : t('expand'),
+                  icon: isExpanded ? <Minimize2 size={18} /> : <Maximize2 size={18} />,
+                  onSelect: () => setIsExpanded(!isExpanded),
+                },
+                {
+                  key: 'restart',
+                  label: t('restartSimulationShort'),
+                  icon: <RotateCcw size={18} />,
+                  disabled: isSendingMessage,
+                  onSelect: () => {
+                    void prepTurn.resetConversation();
+                    const initialMessages: ChatBubble[] = [{
+                      id: crypto.randomUUID(),
+                      role: 'assistant',
+                      content: getInitialMessage(chatRole, chatMode),
+                    }];
+                    setMessages(initialMessages);
+                    void persistInterviewChat(initialMessages).catch((error) => {
+                      console.error('Error resetting interview chat:', error);
+                    });
+                    clearStarredMessages();
+                    addToast(t('toastSimulationRestarted'), 'info');
+                  },
+                },
+              ]}
+            />
 
             {/* Conversation Mode + Interlocutor — same toggles that used to sit
                 inline in the header, now in a modal opened from the button there. */}
@@ -962,30 +920,18 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
                       }`}
                     >
                       {!isUser && (
-                        <div className="mb-3 flex items-center justify-between gap-3">
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            <PanfiloAvatar className="h-7 w-7 shrink-0 border border-border" />
-                            <span className="truncate text-xs font-bold text-foreground">
-                              {chatMode === 'interview'
+                        <PanfiloAnswerHeader
+                          name={chatMode === 'interview'
                             ? chatRole === 'emigration_agent'
                               ? 'Agente de Imigração'
                               : chatRole === 'embassy_agent'
                                 ? 'Agente Consular'
                                 : 'Oficial de Asilo'
-                              : 'Panfilo.ai'}
-                            </span>
-                          </div>
-                          <button
-                            onClick={() => handleToggleStar(msg.id)}
-                            title={isStarred ? (t('unstarMessage') || 'Remover estrela') : (t('starMessage') || 'Marcar com estrela')}
-                            className="shrink-0 rounded-full p-1.5 text-muted-foreground opacity-0 transition-all hover:bg-surface-2 hover:text-accent focus:opacity-100 group-hover:opacity-100"
-                          >
-                            <Star size={13} className={isStarred ? 'fill-accent text-accent' : ''} />
-                          </button>
-                        </div>
+                            : 'Panfilo.ai'}
+                        />
                       )}
                       <div className={`prose dark:prose-invert max-w-none prose-headings:text-foreground prose-strong:text-foreground prose-p:my-0 prose-p:text-foreground prose-li:my-1 prose-li:text-foreground ${
-                        isUser ? 'text-sm leading-6 text-foreground' : 'text-sm leading-7 text-foreground sm:text-[15px]'
+                        isUser ? 'pf-question text-foreground' : 'pf-answer text-foreground'
                       }`}>
                         <ChatMarkdown components={markdownComponents}>{cleanContent}</ChatMarkdown>
                       </div>
@@ -1027,6 +973,11 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
                             </div>
                           )}
                         </div>
+                      )}
+
+                      {/* Copy, read aloud, star — under each answer, once it is written. */}
+                      {!isUser && !(isSendingMessage && index === messages.length - 1) && (
+                        <PanfiloMessageActions id={msg.id} text={cleanContent} starred={isStarred} onToggleStar={() => handleToggleStar(msg.id)} />
                       )}
                     </div>
                   </div>
@@ -1072,40 +1023,20 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
 
             <AiUsageBanner usage={aiUsage} limitError={prepTurn.limitError} onDismissLimitError={prepTurn.dismissLimit} />
 
-            {/* Input e envio de mensagens */}
-            <div
-              className="shrink-0 border-t border-border/70 bg-background px-3 py-3 sm:px-6"
-              style={isExpanded ? { paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' } : undefined}
-            >
-              <div className="mx-auto flex w-full max-w-3xl items-center gap-2 rounded-2xl border border-border bg-surface px-3 py-2 transition-colors focus-within:border-accent">
-              <input
-                type="text"
-                value={inputMessage}
-                onChange={(e) => setInputMessage(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    handleSendMessage();
-                  }
-                }}
-                disabled={isSendingMessage}
-                placeholder={
-                  chatMode === 'interview'
-                    ? 'Escreva a sua resposta à pergunta do agente...'
-                    : 'Escreva a sua pergunta ou dúvida sobre o processo...'
-                }
-                className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm font-medium text-foreground outline-none placeholder:text-muted-foreground disabled:opacity-50"
-              />
-              <button
-                onClick={handleSendMessage}
-                disabled={isSendingMessage || prepTurn.loadFailed || !inputMessage.trim()}
-                title={t('send')}
-                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-cta text-cta-foreground transition-colors hover:bg-[#1a8cd8] disabled:cursor-not-allowed disabled:opacity-35"
-              >
-                <Send size={14} />
-              </button>
-              </div>
-            </div>
+            <PanfiloComposer
+              value={inputMessage}
+              onChange={setInputMessage}
+              onSend={() => void handleSendMessage()}
+              sending={isSendingMessage}
+              sendDisabled={isSendingMessage || prepTurn.loadFailed || !inputMessage.trim()}
+              placeholder={
+                chatMode === 'interview'
+                  ? 'Escreva a sua resposta à pergunta do agente...'
+                  : 'Escreva a sua pergunta ou dúvida sobre o processo...'
+              }
+              status={isSendingMessage ? t('panfiloWritingStatus') : null}
+              safeAreaBottom={isExpanded}
+            />
           </motion.div>
         </>
       )}

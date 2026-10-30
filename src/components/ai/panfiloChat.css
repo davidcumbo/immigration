@@ -2,12 +2,15 @@
    surfaces; the accent blue only for the status line and focus; no gradient, no glow (AGENTS.md). */
 
 /* Header: round glass controls, the name in the middle. */
-.pf-header { display: flex; flex: none; align-items: center; gap: 10px; padding: 10px 12px; background: var(--color-background); }
+/* Three columns, the outer two of equal width: the name sits in the exact centre whatever the
+   controls on either side. */
+.pf-header { display: grid; flex: none; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 10px 12px; background: var(--color-background); }
+.pf-header-start { display: flex; justify-content: flex-start; }
 .pf-header--floating { padding-top: calc(10px + env(safe-area-inset-top)); }
-.pf-header-title { display: flex; flex: 1 1 auto; min-width: 0; flex-direction: column; align-items: center; text-align: center; line-height: 1.2; }
+.pf-header-title { display: flex; min-width: 0; max-width: 52vw; flex-direction: column; align-items: center; text-align: center; line-height: 1.2; }
 .pf-header-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 700; color: var(--color-foreground); }
 .pf-header-subtitle { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500; color: var(--color-muted-foreground); }
-.pf-header-side { display: flex; flex: none; align-items: center; gap: 8px; }
+.pf-header-side { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
 
 .pf-round {
   display: inline-flex; flex: none; width: 44px; height: 44px; align-items: center; justify-content: center;
@@ -16,7 +19,7 @@
   transition: background-color 150ms ease;
 }
 button.pf-round:hover { background: rgba(255, 255, 255, 0.1); }
-.pf-round:focus-visible, .pf-send:focus-visible, .pf-action:focus-visible, .pf-model-pill:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 2px; }
+.pf-round:focus-visible, .pf-send:focus-visible, .pf-action:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 2px; }
 .pf-round:disabled { opacity: 0.4; }
 .pf-round--status { overflow: hidden; }
 .pf-round--busy { color: #1d9bf0; }
@@ -44,6 +47,10 @@ button.pf-round:hover { background: rgba(255, 255, 255, 0.1); }
 .pf-menu-item:disabled { opacity: 0.4; }
 .pf-menu-item--active .pf-menu-icon { color: #1d9bf0; }
 .pf-menu-icon { display: inline-flex; color: var(--color-muted-foreground); }
+
+/* Who answers, above the answer. */
+.pf-answer-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.pf-answer-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 700; color: var(--color-foreground); }
 
 /* An answer: plain, large text, and its actions under it. The selectors out-rank the prose
    utilities on the same element (their size and the zero paragraph margins). */
@@ -79,14 +86,9 @@ button.pf-round:hover { background: rgba(255, 255, 255, 0.1); }
 .pf-composer-field::placeholder { color: var(--color-muted-foreground); }
 .pf-composer-field:disabled { opacity: 0.6; }
 .pf-composer-row { display: flex; align-items: center; gap: 8px; }
-.pf-model-pill {
-  display: inline-flex; height: 40px; align-items: center; gap: 6px; padding: 0 16px; border-radius: 999px;
-  background: var(--color-surface-2); font-size: 15px; white-space: nowrap;
-}
-.pf-model-name { font-weight: 700; color: var(--color-foreground); }
-.pf-model-usage { font-weight: 600; color: var(--color-muted-foreground); }
 .pf-send {
   display: inline-flex; flex: none; width: 40px; height: 40px; align-items: center; justify-content: center;
-  border-radius: 999px; background: #ffffff; color: #000000; transition: opacity 150ms ease;
+  border-radius: 999px; background: #1d9bf0; color: #000000; transition: background-color 150ms ease;
 }
+.pf-send:hover:not(:disabled) { background: #1a8cd8; }
 .pf-send:disabled { background: var(--color-surface-2); color: var(--color-muted-foreground); }

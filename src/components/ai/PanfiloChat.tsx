@@ -1,9 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowUp, Check, ChevronLeft, Copy, Loader2, Mic, MoreHorizontal, Plus, Square, Star, Volume2 } from 'lucide-react';
+import { ArrowUp, Check, ChevronLeft, Copy, Loader2, Mic, MoreHorizontal, Square, Star, Volume2 } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { cn } from '../../lib/utils';
-import type { AiUsageStatus } from '../../lib/aiUsageClient';
 import { PanfiloAvatar } from '../PanfiloAvatar';
 import './panfiloChat.css';
 
@@ -11,12 +9,16 @@ import './panfiloChat.css';
  * Panfilo.ai's chat, laid out like the Claude app (the owner, 2026-10-30: "a interface de chat de
  * Panfilo.ai seja exactamente assim"):
  *
- *  - a header of round glass controls — back on the left; the name and what the chat is about in the
- *    middle; on the right Panfilo.ai's avatar (a spinner while it writes) and "…" for the rest;
- *  - the answers as plain text, large and readable, with copy / read aloud / star under each;
+ *  - a header of round glass controls — back on the left; the name exactly in the centre (the
+ *    owner: "o nome do Panfilo deve aparecer no centro do cabeçalho"); on the right Panfilo.ai's
+ *    avatar (a spinner while it writes) and "…" for the rest;
+ *  - each answer under Panfilo.ai's avatar and name, as plain text, large and readable, with copy /
+ *    read aloud / star under it;
  *  - a blue status line while it writes;
- *  - one rounded composer: the text on top, and under it "+", the Panfilo.ai pill (with the AI
- *    allowance used), dictation and send.
+ *  - one rounded composer: the text on top, dictation and send under it — send in the platform's
+ *    blue with a black arrow (AGENTS.md). No "+" and no AI-allowance figure (the owner, 2026-10-30).
+ *
+ * Both of the panel's chats use it: Panfilo.ai and the interview simulator.
  *
  * Only the look moves here: what is sent, stored and proposed stays in MyJourneyPage.
  */
@@ -94,7 +96,8 @@ export function PanfiloChatHeader({ title, subtitle, busy, onBack, backLabel, me
   title: string;
   subtitle?: string;
   busy: boolean;
-  onBack: () => void;
+  /** Without it the left of the header stays empty, and the name stays in the centre. */
+  onBack?: () => void;
   backLabel: string;
   menuItems: PanfiloMenuItem[];
   menuLabel: string;
@@ -103,9 +106,13 @@ export function PanfiloChatHeader({ title, subtitle, busy, onBack, backLabel, me
 }) {
   return (
     <div className={cn('pf-header', floating && 'pf-header--floating')}>
-      <button type="button" className="pf-round" onClick={onBack} aria-label={backLabel} title={backLabel}>
-        <ChevronLeft size={24} aria-hidden="true" />
-      </button>
+      <div className="pf-header-start">
+        {onBack && (
+          <button type="button" className="pf-round" onClick={onBack} aria-label={backLabel} title={backLabel}>
+            <ChevronLeft size={24} aria-hidden="true" />
+          </button>
+        )}
+      </div>
       <div className="pf-header-title">
         <span className="pf-header-name">{title}</span>
         {subtitle && <span className="pf-header-subtitle">{subtitle}</span>}
@@ -116,6 +123,16 @@ export function PanfiloChatHeader({ title, subtitle, busy, onBack, backLabel, me
         </span>
         <RoundMenu label={menuLabel} icon={<MoreHorizontal size={22} aria-hidden="true" />} items={menuItems} className="pf-round" />
       </div>
+    </div>
+  );
+}
+
+/** Above each answer: who is answering — Panfilo.ai, or the agent it plays in an interview. */
+export function PanfiloAnswerHeader({ name }: { name: string }) {
+  return (
+    <div className="pf-answer-head">
+      <PanfiloAvatar className="h-8 w-8 shrink-0" />
+      <span className="pf-answer-name">{name}</span>
     </div>
   );
 }
@@ -252,17 +269,7 @@ function useDictation(language: string, onText: (text: string) => void) {
 
 // ── Composer ─────────────────────────────────────────────────────────────────────────────────
 
-/** "12%" of the AI allowance used, or the credit balance without a plan — as the usage pill shows. */
-function usageLabel(usage: AiUsageStatus | null): { text: string; hot: boolean } | null {
-  if (!usage) return null;
-  if (usage.plan) {
-    const percent = Math.max(usage.session.percent, usage.week.percent);
-    return { text: `${percent}%`, hot: percent >= 80 };
-  }
-  return { text: String(usage.credits.balance ?? '—'), hot: false };
-}
-
-export function PanfiloComposer({ value, onChange, onSend, sending, sendDisabled, placeholder, status, plusItems, usage, safeAreaBottom }: {
+export function PanfiloComposer({ value, onChange, onSend, sending, sendDisabled, placeholder, status, safeAreaBottom }: {
   value: string;
   onChange: (value: string) => void;
   onSend: () => void;
@@ -271,14 +278,11 @@ export function PanfiloComposer({ value, onChange, onSend, sending, sendDisabled
   placeholder: string;
   /** The blue line above the composer while Panfilo.ai writes. */
   status: string | null;
-  plusItems: PanfiloMenuItem[];
-  usage: AiUsageStatus | null;
   safeAreaBottom: boolean;
 }) {
   const { t, language } = useLanguage();
   const field = useRef<HTMLTextAreaElement>(null);
   const dictation = useDictation(language, (text) => onChange(value.trim() ? `${value.trimEnd()} ${text}` : text));
-  const used = usageLabel(usage);
 
   // The field grows with what is written, up to six lines, then scrolls.
   useLayoutEffect(() => {
@@ -309,13 +313,6 @@ export function PanfiloComposer({ value, onChange, onSend, sending, sendDisabled
           className="pf-composer-field"
         />
         <div className="pf-composer-row">
-          {plusItems.length > 0 && (
-            <RoundMenu label={t('moreOptions')} icon={<Plus size={22} aria-hidden="true" />} items={plusItems} className="pf-round pf-round--small" align="start" placement="above" />
-          )}
-          <Link to="/credits" className="pf-model-pill" title={t('aiCredits')}>
-            <span className="pf-model-name">Panfilo.ai</span>
-            {used && <span className={cn('pf-model-usage', used.hot && 'text-error')}>{used.text}</span>}
-          </Link>
           <span className="flex-1" />
           {dictation.supported && (
             <button

@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
 vi.mock('../PanfiloAvatar', () => ({ PanfiloAvatar: () => <span data-testid="panfilo-avatar" /> }));
 
-import { PanfiloChatHeader, PanfiloComposer, PanfiloMessageActions, plainAnswerText } from './PanfiloChat';
+import { PanfiloAnswerHeader, PanfiloChatHeader, PanfiloComposer, PanfiloMessageActions, plainAnswerText } from './PanfiloChat';
+import { readSource } from '../../test/readSource';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -36,24 +37,47 @@ describe('the header: back, the name, the status and "…"', () => {
   });
 });
 
-describe('the composer: the text on top, "+", the Panfilo.ai pill, dictation and send under it', () => {
+describe('the header keeps the name in the centre, with or without back', () => {
+  it('without back, the left column is still there, so the name does not move', () => {
+    render(<PanfiloChatHeader title="Panfilo.ai" busy={false} backLabel="minimize" menuLabel="moreOptions" floating={false} menuItems={[]} />);
+    const columns = Array.from(host.querySelector('.pf-header')!.children);
+    expect(columns.map((column) => column.className.split(' ')[0])).toEqual(['pf-header-start', 'pf-header-title', 'pf-header-side']);
+    expect(host.querySelector('[aria-label="minimize"]')).toBeNull();
+    expect(host.querySelector('[data-testid="panfilo-avatar"]')).not.toBeNull();
+    expect(readSource('src/components/ai/panfiloChat.css')).toContain('grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr)');
+  });
+});
+
+describe('each answer under Panfilo.ai\'s avatar and name', () => {
+  it('shows the avatar and the name of who answers', () => {
+    render(<PanfiloAnswerHeader name="Agente Consular" />);
+    expect(host.querySelector('.pf-answer-head [data-testid="panfilo-avatar"]')).not.toBeNull();
+    expect(host.querySelector('.pf-answer-name')?.textContent).toBe('Agente Consular');
+  });
+});
+
+describe('the composer: the text on top, dictation and send under it — no "+", no AI-allowance figure', () => {
   it('sends with the button or Enter, never when sending is not allowed, and shows the blue status line', () => {
     const onSend = vi.fn();
-    const props = { value: 'Olá', onChange: vi.fn(), onSend, sending: false, placeholder: 'Pergunta…', status: null, plusItems: [], usage: null, safeAreaBottom: false };
+    const props = { value: 'Olá', onChange: vi.fn(), onSend, sending: false, placeholder: 'Pergunta…', status: null, safeAreaBottom: false };
     render(<PanfiloComposer {...props} sendDisabled={false} />);
     act(() => (host.querySelector('.pf-send') as HTMLButtonElement).click());
     const field = host.querySelector('textarea')!;
     act(() => { field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
     expect(onSend).toHaveBeenCalledTimes(2);
-    expect(host.querySelector('.pf-model-name')?.textContent).toBe('Panfilo.ai');
-    expect(host.querySelector('[aria-label="moreOptions"]')).toBeNull();
+    expect(host.querySelector('.pf-composer [aria-label="moreOptions"]')).toBeNull();
+    expect(host.querySelector('.pf-composer a[href="/credits"]')).toBeNull();
+    expect(host.querySelector('.pf-composer')?.textContent).not.toMatch(/%/);
 
-    render(<PanfiloComposer {...props} sendDisabled sending status="panfiloWritingStatus" plusItems={[{ key: 'b', label: 'relocBriefingButton', icon: null, onSelect: vi.fn() }]} />);
+    render(<PanfiloComposer {...props} sendDisabled sending status="panfiloWritingStatus" />);
     expect((host.querySelector('.pf-send') as HTMLButtonElement).disabled).toBe(true);
     act(() => { host.querySelector('textarea')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
     expect(onSend).toHaveBeenCalledTimes(2);
     expect(host.querySelector('.pf-status')?.textContent).toBe('panfiloWritingStatus');
-    expect(host.querySelector('[aria-label="moreOptions"]')).not.toBeNull();
+  });
+
+  it('send is the platform\'s blue with a black arrow', () => {
+    expect(readSource('src/components/ai/panfiloChat.css')).toMatch(/\.pf-send \{[^}]*background: #1d9bf0; color: #000000;/);
   });
 });
 
