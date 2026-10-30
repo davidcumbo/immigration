@@ -62,10 +62,11 @@ describe('every grid of contents wears the cart\'s frame', () => {
     expect(tab).not.toContain('border-b border-border px-3 py-3 sm:px-0');
   });
 
-  it('Search frames its Explore grid at the bar\'s own gutter and its results grid in the same card', () => {
+  it('Search frames its Explore grid at the page\'s own gutter (no negative margin) and its results grid in the same card', () => {
     const search = readSource('src/pages/SearchPage.tsx');
-    expect(search).toContain('<div className="-mx-3">');
-    expect(search).not.toContain('<div className="-mx-4">');
+    // The container already keeps the cart's gutter (4px on a phone, 16px from 640px): a negative margin
+    // would push the card out past the screen, as `-mx-4` and `-mx-3` both did.
+    expect(search).not.toMatch(/-mx-[0-9]/);
     expect(search).toContain('className="ui-card ui-card--flush grid grid-cols-2 gap-[2px] sm:grid-cols-3"');
     expect(search).not.toContain('gap-[2px] bg-background');
   });

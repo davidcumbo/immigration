@@ -494,17 +494,15 @@ export function SearchPage() {
           // it opens straight into a full grid to browse. This is that surface here: the
           // same infinite Shorts browse grid /videos mounts (fetchBrowseFeed, tokenized
           // posters, the real full-screen player on tap), reused rather than forked. It is framed
-          // like the Guardados cart's grid (the owner, 2026-10-30), at the gutter the page's own bar
-          // keeps: `-mx-3` takes this container's 16px down to the bar's 4px for just this block.
-          <div className="-mx-3">
-            <ShortsBrowseGrid
-              enabled={Boolean(session)}
-              // The Explore grid carries sponsored tiles (HIMMIH Ads, placement EXPLORE).
-              sponsored
-              emptyMessage={t('noShortsYet') || 'Ainda não há Shorts para mostrar.'}
-              endMessage={t('noMoreShorts') || 'Viste todos os Shorts por agora.'}
-            />
-          </div>
+          // like the Guardados cart's grid (the owner, 2026-10-30), at this container's own gutter:
+          // the 4px the bar and the cart keep on a phone (platform-mobile-card-gutter), 16px from 640px.
+          <ShortsBrowseGrid
+            enabled={Boolean(session)}
+            // The Explore grid carries sponsored tiles (HIMMIH Ads, placement EXPLORE).
+            sponsored
+            emptyMessage={t('noShortsYet') || 'Ainda não há Shorts para mostrar.'}
+            endMessage={t('noMoreShorts') || 'Viste todos os Shorts por agora.'}
+          />
         ) : results.length === 0 ? (
           <EmptyState
             icon={<SearchIcon size={32} className="text-muted-foreground" />}
