@@ -18,7 +18,7 @@ function sourceFiles(dir: string): string[] {
 describe('every Panfilo.ai chat uses the shared chat interface', () => {
   it('a screen that runs a Panfilo.ai conversation draws it with PanfiloChat', () => {
     const chats = sourceFiles(path.join(process.cwd(), 'src'))
-      .map((file) => path.relative(process.cwd(), file))
+      .map((file) => path.relative(process.cwd(), file).split(path.sep).join('/'))
       .filter((file) => /useAssistantTurn\(/.test(readSource(file)));
     expect(chats.sort()).toEqual(['src/components/journey/JourneyPrepTab.tsx', 'src/pages/MyJourneyPage.tsx']);
     for (const file of chats) {
