@@ -88,10 +88,13 @@ button.pf-round:hover { background: rgba(255, 255, 255, 0.1); }
 .pf-composer-row { display: flex; align-items: center; gap: 8px; }
 /* The session's usage line, from the box's left edge to the microphone. Its colour is set inline:
    the accent blue mixed towards the error red by how full it is (one colour, no gradient). */
-.pf-usage { display: flex; flex: 1 1 auto; min-width: 0; align-items: center; height: 40px; padding: 0 8px; border-radius: 999px; }
+/* It starts at the box's own left border (the owner: "deve chegar até no lado esquerdo"): the
+   negative margin cancels the box's 12px inner padding, and the left end is square against the
+   border. The line sits 30px above the bottom, above where the box's 28px corner starts to curve. */
+.pf-usage { display: flex; flex: 1 1 auto; min-width: 0; align-items: center; height: 40px; margin-left: -12px; padding: 0 8px 0 0; border-radius: 0 999px 999px 0; }
 .pf-usage:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 2px; }
-.pf-usage-track { position: relative; display: block; width: 100%; height: 4px; overflow: hidden; border-radius: 999px; background: var(--color-border); }
-.pf-usage-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background-color: #1d9bf0; transition: width 300ms ease, background-color 300ms ease; }
+.pf-usage-track { position: relative; display: block; width: 100%; height: 4px; overflow: hidden; border-radius: 0 999px 999px 0; background: var(--color-border); }
+.pf-usage-fill { position: absolute; inset: 0 auto 0 0; border-radius: 0 999px 999px 0; background-color: #1d9bf0; transition: width 300ms ease, background-color 300ms ease; }
 @media (prefers-reduced-motion: reduce) { .pf-usage-fill { transition: none; } }
 .pf-send {
   display: inline-flex; flex: none; width: 40px; height: 40px; align-items: center; justify-content: center;

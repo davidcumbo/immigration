@@ -96,7 +96,7 @@ describe('the composer: the text on top, dictation and send under it — no "+",
 
     draw(usageAt(90, 10));
     expect((host.querySelector('.pf-usage-fill') as HTMLElement).getAttribute('style')).toContain('var(--color-error) 90%');
-    expect(readSource('src/components/ai/panfiloChat.css')).toMatch(/\.pf-usage \{[^}]*flex: 1 1 auto;/);
+    expect(readSource('src/components/ai/panfiloChat.css')).toMatch(/\.pf-usage \{[^}]*flex: 1 1 auto;[^}]*margin-left: -12px;/);
     delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
   });
 
