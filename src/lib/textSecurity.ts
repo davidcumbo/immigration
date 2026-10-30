@@ -68,8 +68,12 @@ const WEB_ADDRESS_RUN = /(?:https?:\/\/|www\.)\S+/gi;
  * party's name costs little, while DIGIT_RUN must refuse exactly what the database refuses.
  */
 const DIGIT_RUN_WRITTEN = /\+?\p{N}[\p{N}\s().\/-]{7,}\p{N}/gu;
-/** A year range or a date inside such a run ("D7 2025/2026", "12/03/2024 10h") is not a phone number's digits. */
-const DATE_IN_RUN = /(?:19|20)\d\d\s*\/\s*(?:19|20)\d\d|\d{1,2}\/\d{1,2}\/(?:\d{4}|\d{2})/g;
+/**
+ * A year range or a full date standing alone inside such a run ("D7 2025/2026", "12/03/2024 10h"): its
+ * digits are not a phone number's. Four-digit years only, and only a group the run's spaces delimit —
+ * "06/12/34/56/78" or "06/11/2034/5678" is a phone number written with slashes, never a date.
+ */
+const DATE_IN_RUN = /(^|\s)(?:(?:19|20)\d\d\s*\/\s*(?:19|20)\d\d|(?:0?[1-9]|[12]\d|3[01])\/(?:0?[1-9]|1[0-2])\/(?:19|20)\d\d)(?=\s|$)/g;
 
 /**
  * The same text with every way to reach or pay someone taken out — web addresses, e-mails, phone

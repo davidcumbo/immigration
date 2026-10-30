@@ -77,6 +77,12 @@ describe('text security', () => {
     expect(stripContactDetails('Consulta 12/03/2024 10h')).toBe('Consulta 12/03/2024 10h');
     // A date in front of a number does not shield it.
     expect(stripContactDetails('Ana 2025/2026 912 345 678')).toBe('Ana');
+    expect(stripContactDetails('Ana 12/03/2024 912 345 678')).toBe('Ana');
+    // Nor does a phone number written with slashes read as a date.
+    expect(stripContactDetails('Ana 06/12/34/56/78')).toBe('Ana');
+    expect(stripContactDetails('Ana 91/23/45/678')).toBe('Ana');
+    expect(stripContactDetails('Ana 06/12/34 56 78')).toBe('Ana');
+    expect(stripContactDetails('Ana 06/11/2034/5678')).toBe('Ana');
     // The refusal rule stays the database's, rule for rule: only the taking-out is wider.
     expect(containsContactDetails('Kanzlei 0171/1234567')).toBe(false);
   });
