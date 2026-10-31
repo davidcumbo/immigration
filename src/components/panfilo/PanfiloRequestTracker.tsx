@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Sparkles } from 'lucide-react';
+import { ChevronDown, Sparkles } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { invalidateScheduling } from '../../lib/bookings';
@@ -80,7 +80,7 @@ export function PanfiloRequestTracker({ variant, onPropose }: {
   }
   return (
     <div className="space-y-4">
-      {shown.map((request) => <RequestCard key={request.id} request={request} onPropose={onPropose} />)}
+      {shown.map((request) => <RequestCard key={request.id} request={request} onPropose={onPropose} folded={variant === 'chat'} />)}
     </div>
   );
 }
@@ -94,11 +94,17 @@ function adjustmentAsked(recipient: PanfiloRecipient, currency: string | null, t
   ].filter((part): part is string => part !== null).join(' · ');
 }
 
-function RequestCard({ request, onPropose }: { request: PanfiloRequest; onPropose: (outcome: ToolOutcome, messageId: string) => void }) {
+function RequestCard({ request, onPropose, folded }: {
+  request: PanfiloRequest;
+  onPropose: (outcome: ToolOutcome, messageId: string) => void;
+  /** Above the chat the card starts folded to one line per specialist: the messages stay in view. */
+  folded: boolean;
+}) {
   const { t, language } = useLanguage();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const locale = localeTag(language);
+  const [expanded, setExpanded] = useState(!folded);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [adjusting, setAdjusting] = useState<PanfiloQuote | null>(null);
@@ -159,51 +165,75 @@ function RequestCard({ request, onPropose }: { request: PanfiloRequest; onPropos
           </p>
         </div>
         <span className="ui-chip ui-chip--sm shrink-0">{t(REQUEST_STATUS_KEYS[request.status])}</span>
+        {folded && (
+          <button type="button" className="ui-chip ui-chip--sm shrink-0" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>
+            <ChevronDown size={14} aria-hidden="true" className={expanded ? 'rotate-180' : undefined} />
+            {t(expanded ? 'collapse' : 'expand')}
+          </button>
+        )}
       </div>
 
-      {offers >= 2 && !comparison.sameBasis && <p className="ui-row-desc">{t('panfiloNotComparable')}</p>}
-
-      <ul className="space-y-3">
-        {request.recipients.map((recipient) => {
-          const awaiting = AWAITING.includes(recipient.status);
-          const mayChoose = open && (recipient.status === 'quoted' || recipient.status === 'adjustment_requested');
-          const mayAdjust = open && recipient.status === 'quoted' && recipient.adjRequestedAt === null;
-          return (
-            <li key={recipient.id} className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2 text-sm">
+      {!expanded ? (
+        <ul className="space-y-1">
+          {request.recipients.map((recipient) => {
+            const active = recipient.quotes.find((quote) => quote.status === 'active');
+            return (
+              <li key={recipient.id} className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="font-semibold text-foreground">{recipient.businessName ?? t('specialist')}</span>
                 {recipient.verified && <VerifiedBadge label={t('verified')} />}
-                {request.recipients.length > 1 && recipient.rank === 1 && <span className="ui-chip ui-chip--sm">{t('panfiloMostQualified')}</span>}
                 <span className="ui-chip ui-chip--sm">{t(RECIPIENT_STATUS_KEYS[recipient.status])}</span>
-                {awaiting && <span className="ui-row-desc">{fillCopy(t('panfiloRecipientAnswerBy'), { date: formatDate(recipient.answerDueAt, locale, true) })}</span>}
-              </div>
-              {recipient.adjRequestedAt !== null && (
-                <p className="ui-row-desc">
-                  {`${t('panfiloRecipientAdjustAsked')} ${adjustmentAsked(recipient, recipient.quotes.find((quote) => quote.status === 'active')?.currency ?? recipient.quotes[0]?.currency ?? null, t, locale)}`}
-                  {recipient.adjAnswer === 'kept' && ` · ${t('panfiloRecipientAdjustKept')}`}
-                  {recipient.adjAnswer === 'expired' && ` · ${t('panfiloRecipientAdjustExpired')}`}
-                </p>
-              )}
-              {[...recipient.quotes].sort((a, b) => b.version - a.version).map((quote) => (
-                <QuoteRow
-                  key={quote.id}
-                  quote={quote}
-                  cheapest={comparison.cheapestQuoteId === quote.id}
-                  busy={busy}
-                  onChoose={mayChoose && quote.status === 'active' ? choose : undefined}
-                  // A revised proposal already used the specialist's one change: accepted, never adjusted.
-                  onAskAdjust={mayAdjust && quote.status === 'active' && quote.version === 1 ? setAdjusting : undefined}
-                />
-              ))}
-            </li>
-          );
-        })}
-      </ul>
+                {active && <span className="ui-row-desc">{`${formatServicePrice(active.price, active.currency, locale, t('serviceFree'))} · ${formatSession(active.durationMinutes, locale)}`}</span>}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <>
+          {offers >= 2 && !comparison.sameBasis && <p className="ui-row-desc">{t('panfiloNotComparable')}</p>}
 
-      {open && (
-        <div className="flex flex-wrap items-center gap-2">
-          <HubButton disabled={busy} onClick={() => void withdraw()}>{t('panfiloRequestWithdraw')}</HubButton>
-        </div>
+          <ul className="space-y-3">
+            {request.recipients.map((recipient) => {
+              const awaiting = AWAITING.includes(recipient.status);
+              const mayChoose = open && (recipient.status === 'quoted' || recipient.status === 'adjustment_requested');
+              const mayAdjust = open && recipient.status === 'quoted' && recipient.adjRequestedAt === null;
+              return (
+                <li key={recipient.id} className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="font-semibold text-foreground">{recipient.businessName ?? t('specialist')}</span>
+                    {recipient.verified && <VerifiedBadge label={t('verified')} />}
+                    {request.recipients.length > 1 && recipient.rank === 1 && <span className="ui-chip ui-chip--sm">{t('panfiloMostQualified')}</span>}
+                    <span className="ui-chip ui-chip--sm">{t(RECIPIENT_STATUS_KEYS[recipient.status])}</span>
+                    {awaiting && <span className="ui-row-desc">{fillCopy(t('panfiloRecipientAnswerBy'), { date: formatDate(recipient.answerDueAt, locale, true) })}</span>}
+                  </div>
+                  {recipient.adjRequestedAt !== null && (
+                    <p className="ui-row-desc">
+                      {`${t('panfiloRecipientAdjustAsked')} ${adjustmentAsked(recipient, recipient.quotes.find((quote) => quote.status === 'active')?.currency ?? recipient.quotes[0]?.currency ?? null, t, locale)}`}
+                      {recipient.adjAnswer === 'kept' && ` · ${t('panfiloRecipientAdjustKept')}`}
+                      {recipient.adjAnswer === 'expired' && ` · ${t('panfiloRecipientAdjustExpired')}`}
+                    </p>
+                  )}
+                  {[...recipient.quotes].sort((a, b) => b.version - a.version).map((quote) => (
+                    <QuoteRow
+                      key={quote.id}
+                      quote={quote}
+                      cheapest={comparison.cheapestQuoteId === quote.id}
+                      busy={busy}
+                      onChoose={mayChoose && quote.status === 'active' ? choose : undefined}
+                      // A revised proposal already used the specialist's one change: accepted, never adjusted.
+                      onAskAdjust={mayAdjust && quote.status === 'active' && quote.version === 1 ? setAdjusting : undefined}
+                    />
+                  ))}
+                </li>
+              );
+            })}
+          </ul>
+
+          {open && (
+            <div className="flex flex-wrap items-center gap-2">
+              <HubButton disabled={busy} onClick={() => void withdraw()}>{t('panfiloRequestWithdraw')}</HubButton>
+            </div>
+          )}
+        </>
       )}
 
       <FormError message={failure} />

@@ -314,6 +314,24 @@ describe('the requests Panfilo.ai sent for the member', () => {
     expect(host.innerHTML).toBe('');
   });
 
+  it('starts folded above the chat — one line per specialist with the proposal\'s price — and unfolds on demand; the Propostas tab is never folded', async () => {
+    await render('chat');
+    expect(buttonWith('expand')?.getAttribute('aria-expanded')).toBe('false');
+    expect(text()).toContain('Ana Advogada');
+    expect(text()).toContain('Bruno Consultor');
+    expect(text()).toContain('120,00');
+    expect(text()).toContain('45 min');
+    expect(buttonWith('panfiloRequestWithdraw')).toBeUndefined();
+    await press('expand');
+    expect(buttonWith('collapse')?.getAttribute('aria-expanded')).toBe('true');
+    expect(buttonWith('panfiloRequestWithdraw')).toBeDefined();
+    act(() => root.unmount());
+    host.remove();
+    await render('page');
+    expect(buttonWith('expand')).toBeUndefined();
+    expect(buttonWith('panfiloRequestWithdraw')).toBeDefined();
+  });
+
   it('draws a skeleton while reading, and a red line when the read failed', async () => {
     mocks.requests = { data: undefined, isPending: true, isError: false, error: null, hasOpen: false };
     await render();
