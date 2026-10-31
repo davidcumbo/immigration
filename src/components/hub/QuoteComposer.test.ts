@@ -88,6 +88,8 @@ function item(overrides: Partial<PanfiloInboxItem> = {}): PanfiloInboxItem {
     comparison: false,
     sensitive: false,
     title: 'Recurso de visto D7',
+    translatedFrom: null,
+    titleOriginal: null,
     createdAt: '2026-10-30T09:00:00+00:00',
     answerDueAt: '2026-11-01T09:00:00+00:00',
     seenAt: '2026-10-30T10:00:00+00:00',

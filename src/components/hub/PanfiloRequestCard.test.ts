@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider, type InfiniteData } from '@tanstack/r
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PanfiloInboxItem, PanfiloInboxPage, PanfiloInboxQuote } from '../../lib/panfiloHub';
 import { queryKeys } from '../../lib/queryKeys';
+import { readSource } from '../../test/readSource';
 
 const harness = vi.hoisted(() => ({
   openPanfiloRequest: vi.fn(),
@@ -85,6 +86,8 @@ function item(overrides: Partial<PanfiloInboxItem> = {}): PanfiloInboxItem {
     comparison: true,
     sensitive: false,
     title: 'Recurso de visto D7',
+    translatedFrom: null,
+    titleOriginal: null,
     createdAt: '2026-10-30T09:00:00+00:00',
     answerDueAt: new Date(Date.now() + 36 * 3_600_000).toISOString(),
     seenAt: null,
@@ -194,6 +197,51 @@ describe('a Panfilo.ai request on the specialist\'s side', () => {
     // The list the card came from now holds the server's answer.
     const cached = client.getQueryData<InfiniteData<PanfiloInboxPage, string | null>>(queryKeys.bookings.panfiloInbox('viewer', 'new'));
     expect(cached?.pages[0].items[0]).toMatchObject({ status: 'seen', brief: hostile });
+  });
+
+  it('reads a request Panfilo.ai translated into the specialist\'s language, says so with the original\'s language, and shows the member\'s own words on demand', async () => {
+    const english = item({ title: 'D7 visa appeal', translatedFrom: 'pt', titleOriginal: 'Recurso de visto D7' });
+    harness.openPanfiloRequest.mockResolvedValue({
+      ...english, status: 'seen', seenAt: '2026-10-30T10:00:00+00:00',
+      brief: 'My D7 visa was refused and I need to know whether to appeal.', briefOriginal: 'O meu visto D7 foi recusado e preciso de saber se recorro.',
+    });
+    await render(english);
+    expect(text()).toContain('D7 visa appeal');
+    expect(text()).not.toContain('Recurso de visto D7');
+    expect(text()).toContain('panfiloRequestTranslated');
+    await click(buttonWith('panfiloRequestShow'));
+    expect(text()).toContain('My D7 visa was refused');
+    const toggle = buttonWith('panfiloRequestShowOriginal');
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    await click(toggle);
+    expect(text()).toContain('Recurso de visto D7');
+    expect(text()).toContain('O meu visto D7 foi recusado');
+    expect(text()).not.toContain('My D7 visa was refused');
+    expect(buttonWith('panfiloRequestShowTranslation').getAttribute('aria-pressed')).toBe('true');
+    await click(buttonWith('panfiloRequestShowTranslation'));
+    expect(text()).toContain('D7 visa appeal');
+    // A request in the reader's own language says nothing of a translation.
+    act(() => root?.unmount());
+    host?.remove();
+    await render(item());
+    expect(text()).not.toContain('panfiloRequestTranslated');
+    expect(buttonLabels()).not.toContain('panfiloRequestShowOriginal');
+  });
+
+  it('names the language the member wrote in, in the reader\'s words, in every language of the platform', async () => {
+    COPY.panfiloRequestTranslated = 'Traduzido pelo Panfilo.ai · original em {language}';
+    try {
+      await render(item({ title: 'D7 visa appeal', translatedFrom: 'pt', titleOriginal: 'Recurso de visto D7' }));
+      expect(text()).toContain('Traduzido pelo Panfilo.ai · original em português');
+    } finally {
+      delete COPY.panfiloRequestTranslated;
+    }
+    for (const [file, words] of [['pt', 'original em'], ['en', 'original in'], ['fr', 'original en'], ['es', 'original en']] as const) {
+      const locale = readSource(`src/lib/i18n/locales/${file}.ts`);
+      expect(locale).toMatch(new RegExp(`"panfiloRequestTranslated": "[^"]*${words} \\{language\\}"`));
+      expect(locale).toContain('"panfiloRequestShowOriginal": ');
+      expect(locale).toContain('"panfiloRequestShowTranslation": ');
+    }
   });
 
   it('shows a brief it already holds without asking again, and nothing when the text was redacted', async () => {

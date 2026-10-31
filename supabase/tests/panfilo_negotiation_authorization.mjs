@@ -129,14 +129,16 @@ const CLIENT = [
   'public.panfilo_quote_send(uuid, jsonb)', 'public.panfilo_recipient_decline(uuid, text, boolean)', 'public.panfilo_recipients_decline_open()',
   'public.panfilo_request_report(uuid, text)', 'public.panfilo_quote_terms(uuid, timestamptz)', 'public.panfilo_quote_accept(uuid, timestamptz, text)',
   'public.panfilo_adjustment_ask(uuid, numeric, integer, boolean)', 'public.panfilo_adjustment_keep(uuid)',
+  'public.panfilo_recipient_languages(uuid[], text)', 'public.panfilo_request_texts_add(uuid, jsonb)',
 ];
 const SERVER = [
   'public.panfilo_text_ok(text, integer, integer)', 'public.panfilo_page_answers(uuid)', 'public.panfilo_specialist_eligible(uuid, uuid, text)',
   'public.panfilo_slot_candidates(uuid, integer, timestamptz, timestamptz, timestamptz)', 'public.panfilo_request_close(uuid, text, text, uuid)',
   'public.panfilo_notifications_write(text[], uuid[], uuid[])', 'public.panfilo_requests_of(uuid, uuid, integer, boolean)',
   'public.panfilo_inbox_item(uuid, boolean)', 'public.panfilo_housekeeping()', 'public.booking_items(uuid[], uuid, text)',
+  'public.panfilo_account_language(uuid)', 'public.panfilo_request_texts_frozen()', 'public.panfilo_request_texts_redact()',
 ];
-const TABLES = ['public.panfilo_requests', 'public.panfilo_request_recipients', 'public.panfilo_quotes', 'public.panfilo_case_events', 'public.panfilo_member_blocks'];
+const TABLES = ['public.panfilo_requests', 'public.panfilo_request_recipients', 'public.panfilo_quotes', 'public.panfilo_case_events', 'public.panfilo_member_blocks', 'public.panfilo_request_texts'];
 
 T('privileges: members call the client functions, nobody else anything; postgres alone opens the notice; definer with a pinned search_path', `
   insert into t_out values
@@ -155,7 +157,7 @@ T('privileges: members call the client functions, nobody else anything; postgres
 T('tables: row security on, no policy, no privilege for members or anon; reports keeps its live policies and its new link', `
   insert into t_out values
     ('rls', (select bool_and(c.relrowsecurity) from pg_class c where c.oid in (${TABLES.map((t) => `'${t}'::regclass`).join(', ')}))::text),
-    ('policies', (select count(*) from pg_policies where schemaname = 'public' and tablename in ('panfilo_requests', 'panfilo_request_recipients', 'panfilo_quotes', 'panfilo_case_events', 'panfilo_member_blocks'))::text),
+    ('policies', (select count(*) from pg_policies where schemaname = 'public' and tablename in ('panfilo_requests', 'panfilo_request_recipients', 'panfilo_quotes', 'panfilo_case_events', 'panfilo_member_blocks', 'panfilo_request_texts'))::text),
     ('client_privileges', (${TABLES.map((t) => `has_table_privilege('authenticated', '${t}', 'select,insert,update,delete,truncate,references,trigger') or has_table_privilege('anon', '${t}', 'select,insert,update,delete,truncate,references,trigger')`).join(' or ')})::text),
     ('reports_policies', (select string_agg(policyname, ',' order by policyname) from pg_policies where schemaname = 'public' and tablename = 'reports')),
     ('reports_link', (exists (select 1 from pg_constraint where conname = 'reports_panfilo_request_id_fkey') and exists (select 1 from pg_indexes where indexname = 'reports_reporter_panfilo_uidx'))::text);
@@ -206,7 +208,9 @@ T('the flow: N1 asks O1 and nobody else sees it; O2 cannot touch it; the special
   insert into t_out values
     ('report_row', (select count(*) from public.reports where reporter_id = '${A.o1}' and reported_user_id = '${A.n1}' and panfilo_request_id = req and status = 'pending')::text),
     ('in_app_only', (select bool_and(email_status = 'skip') from public.notifications where type like 'panfilo\\_%' and type <> 'panfilo_mode_intro')::text),
+    -- This request's notice only (its dedupe key names the recipient row): real requests to the same page exist since the opening.
     ('request_notice', (select count(*) from public.notifications where type = 'panfilo_request' and user_id = '${A.o1}' and business_id = '${A.p1}'
+                          and dedupe_key = 'panfilo:' || rec::text || ':panfilo_request'
                           and position('Visto de trabalho' in title || content) = 0)::text);`,
   (r) => out(r).candidate === 'true' && out(r).created === 'open:sent' && out(r).replay === 'true' && out(r).n2_reads === '[]'
     && out(r).n2_withdraws === 'ERROR PGRST panfilo_request_unavailable'
@@ -215,6 +219,45 @@ T('the flow: N1 asks O1 and nobody else sees it; O2 cannot touch it; the special
     && out(r).n2_reads_reports === '0'
     && out(r).report_row === '1' && out(r).in_app_only === 'true' && out(r).request_notice === '1',
   'req uuid; rec uuid;');
+
+T('translations: the member\'s request is written in the language of the specialist\'s account, the specialist reads it with the original beside, and nobody touches the table', `
+  ${OPEN}
+  ${as(A.n1)}
+  -- Read before sending, as the Worker does: once the request exists the page takes no second one from N1.
+  insert into t_out values ('languages', array_to_string(public.panfilo_recipient_languages(array['${A.p1}'::uuid], 'no_listed_service'), ','));
+  r := public.panfilo_request_create(${PAYLOAD([A.p1])});
+  req := (r -> 'requests' -> 0 ->> 'id')::uuid;
+  rec := (r -> 'requests' -> 0 -> 'recipients' -> 0 ->> 'id')::uuid;
+  ${back}
+  -- The live owner reads English or Portuguese: the case proves whichever is true, never assumes it.
+  lang := public.panfilo_account_language('${A.o1}');
+  insert into t_out values ('lang', lang);
+  ${as(A.n1)}
+  ${attempt('read_table', 'perform count(*) from public.panfilo_request_texts')}
+  ${attempt('own_language', `perform public.panfilo_request_texts_add(req, jsonb_build_array(jsonb_build_object('language', 'pt', 'title', 'Visto de trabalho', 'brief', 'Tenho uma proposta de emprego em Lisboa e preciso de ajuda.')))`)}
+  if lang <> 'pt' then
+    insert into t_out values ('added', public.panfilo_request_texts_add(req, jsonb_build_array(jsonb_build_object(
+      'language', lang, 'title', 'Work visa in Portugal',
+      'brief', 'I have a job offer in Lisbon and need to understand which visa to apply for and which documents to gather.')))::text);
+  end if;
+  ${back}
+  ${as(A.o2)}
+  ${attempt('o2_adds', `perform public.panfilo_request_texts_add(req, jsonb_build_array(jsonb_build_object('language', 'en', 'title', 'Work visa', 'brief', 'I have a job offer in Lisbon and need help with the visa.')))`)}
+  ${back}
+  ${as(A.o1)}
+  r := public.panfilo_request_open(rec);
+  insert into t_out values ('o1_reads', coalesce(r ->> 'title', '') || '|' || coalesce(r ->> 'translated_from', '-') || '|' || coalesce(r ->> 'title_original', '-')
+                                        || '|' || (coalesce(r ->> 'brief', '') like 'I have a job offer%')::text || '|' || (coalesce(r ->> 'brief_original', '') like 'Tenho uma proposta%')::text);
+  ${back}`,
+  (r) => {
+    const o = out(r);
+    const common = ['pt', 'en', 'fr', 'es'].includes(o.lang) && o.languages === o.lang && o.read_table === 'ERROR 42501'
+      && o.own_language === 'ERROR PGRST panfilo_request_invalid' && o.o2_adds === 'ERROR PGRST panfilo_request_unavailable';
+    return o.lang === 'pt'
+      ? common && o.o1_reads === 'Visto de trabalho em Portugal|-|-|false|false'
+      : common && o.added === '1' && o.o1_reads === 'Work visa in Portugal|pt|Visto de trabalho em Portugal|true|true';
+  },
+  'req uuid; rec uuid; lang text;');
 
 T('a block either way: the page leaves the candidates, and a proposal already made cannot be accepted', `
   ${OPEN}
@@ -295,7 +338,7 @@ for (const c of cases) {
     let rows = [];
     try { rows = JSON.parse(text); } catch { /* no result set */ }
     pass = !!c.check(rows);
-    if (!pass) detail = 'got ' + JSON.stringify(out(rows)).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '<uuid>').slice(0, 300);
+    if (!pass) detail = 'got ' + JSON.stringify(out(rows)).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '<uuid>').slice(0, 1200);
   }
   if (!pass) failures += 1;
   console.log(`${pass ? 'PASS' : 'FAIL'}  ${c.name}${detail ? '  -- ' + detail : ''}`);

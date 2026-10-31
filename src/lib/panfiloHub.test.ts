@@ -94,6 +94,8 @@ describe('the inbox, as the server sends it', () => {
       comparison: true,
       sensitive: false,
       title: 'Recurso de visto D7',
+      translatedFrom: null,
+      titleOriginal: null,
       createdAt: '2026-10-30T09:00:00+00:00',
       answerDueAt: '2026-11-01T09:00:00+00:00',
       seenAt: null,
@@ -103,6 +105,18 @@ describe('the inbox, as the server sends it', () => {
       quote: null,
     });
     expect(item).not.toHaveProperty('brief');
+  });
+
+  it('reads a translation into the reader\'s language with the original beside it — and an older answer, which translated nothing', () => {
+    const translated = parsePanfiloInboxItem({ ...ITEM, title: 'D7 visa appeal', translated_from: 'pt', title_original: 'Recurso de visto D7' });
+    expect(translated).toMatchObject({ title: 'D7 visa appeal', translatedFrom: 'pt', titleOriginal: 'Recurso de visto D7' });
+    expect(parsePanfiloInboxItem({ ...ITEM, translated_from: null, title_original: null })).toMatchObject({ translatedFrom: null, titleOriginal: null });
+    const opened = parsePanfiloOpenedRequest({ ...ITEM, translated_from: 'pt', title_original: 'Recurso', brief: 'My visa was refused.', brief_original: 'O meu visto foi recusado.' });
+    expect(opened).toMatchObject({ brief: 'My visa was refused.', briefOriginal: 'O meu visto foi recusado.' });
+    expect(parsePanfiloOpenedRequest({ ...ITEM, brief: 'Texto.' }).briefOriginal).toBeNull();
+    expect(() => parsePanfiloInboxItem({ ...ITEM, translated_from: 'de' })).toThrow('parsePanfiloInboxItem: unexpected translated_from');
+    expect(() => parsePanfiloInboxItem({ ...ITEM, title_original: 7 })).toThrow('parsePanfiloInboxItem: unexpected title_original');
+    expect(() => parsePanfiloOpenedRequest({ ...ITEM, brief: 'Texto.', brief_original: ['x'] })).toThrow('parsePanfiloOpenedRequest: unexpected brief_original');
   });
 
   it('reads the newest quote and the adjustment the member asked for', () => {

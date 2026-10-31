@@ -24,6 +24,8 @@ interface World {
   mentoring?: { open: boolean; upcoming: MentoringUpcoming };
   /** The member's browser time zone, when it said. */
   timeZone?: string | null;
+  /** The Worker's translator of a request's text; absent, nothing is translated. */
+  translate?: ToolDeps['translate'];
   /** What the shared weekly cache holds for a service; a function sees the window asked. */
   slots?: SlotsAnswer | null | ((serviceId: string, from: number, to: number) => SlotsAnswer | null);
 }
@@ -54,6 +56,7 @@ function harness(world: World = {}) {
     mentoringVideoOpen: () => world.mentoring?.open ?? false,
     mentoringUpcoming: async () => world.mentoring?.upcoming ?? { enabled: false, available: true, sessions: [] },
     timeZone: world.timeZone === undefined ? null : world.timeZone,
+    ...(world.translate ? { translate: world.translate } : {}),
     bookingSlots: async (serviceId, from, to) => {
       slotReads.push({ serviceId, from, to });
       const slots = world.slots === undefined ? null : world.slots;
@@ -1033,6 +1036,48 @@ describe('Modo PANFILO.ai — asking specialists for quotes, as the member', () 
     const keys = rpcs.filter((call) => call.fn === 'panfilo_request_create').map((call) => (call.args.p_payload as { client_key: string }).client_key);
     expect(keys).toHaveLength(2);
     expect(keys[0]).toBe(keys[1]);
+  });
+
+  it('sends each specialist the request in their account\'s language: translated after the confirmation and before the request exists, stored the moment it does — and a translation that fails or is refused never stops the request', async () => {
+    const ENGLISH = { title: 'D7 visa with mixed income', brief: 'I have income from two sources and need to know whether it is enough for the D7 visa before I apply.' };
+    const translate = vi.fn(async () => ENGLISH);
+    const sent = () => payload([requestWire({ recipients: [recipientWire({ business_name: 'Ana Advogada', status: 'sent', quotes: [] })] })]);
+    const confirmed = async (rpcs: Record<string, unknown>, translator: ToolDeps['translate'] | undefined) => {
+      const run = harness({ ...world(rpcs), ...(translator ? { translate: translator } : {}) });
+      const proposal = await runTool({ name: 'request_specialist_quotes', args: requestArgs }, run.deps) as any;
+      const done = await runTool({ name: 'request_specialist_quotes', args: proposal.args, confirmToken: proposal.token }, run.deps) as any;
+      return { ...run, done };
+    };
+
+    const first = await confirmed({ panfilo_recipient_languages: ok(['en', 'pt']), panfilo_request_create: sent(), panfilo_request_texts_add: ok(1) }, translate);
+    expect(first.done).toMatchObject({ status: 'ok', kind: 'write' });
+    // Past the eligibility reads (the card, then its confirmation): the languages, the request, its texts.
+    const writes = (rpcs: Array<{ fn: string; args: Record<string, unknown> }>) => rpcs.filter((call) => call.fn !== 'panfilo_case_candidates');
+    expect(writes(first.rpcs).map((call) => call.fn)).toEqual(['panfilo_recipient_languages', 'panfilo_request_create', 'panfilo_request_texts_add']);
+    expect(writes(first.rpcs)[0].args).toEqual({ p_business_ids: [ANA, SILVA], p_case_type: 'legal_review' });
+    // Only the language the member did not write in, from the text the member confirmed.
+    expect(translate).toHaveBeenCalledTimes(1);
+    expect(translate).toHaveBeenCalledWith({ title: TITLE, brief: BRIEF }, 'pt', 'en');
+    expect(writes(first.rpcs)[2].args).toEqual({ p_request_id: REQUEST, p_texts: [{ language: 'en', ...ENGLISH }] });
+
+    // Refused by the database, the languages unreadable, the model failing: the request is sent all the same.
+    const refused = await confirmed({ panfilo_recipient_languages: ok(['en']), panfilo_request_create: sent(), panfilo_request_texts_add: { ok: false, status: 422, data: { hint: 'panfilo_text_contact' } } }, translate);
+    expect(refused.done).toMatchObject({ status: 'ok' });
+    const unreadable = await confirmed({ panfilo_request_create: sent() }, translate);
+    expect(unreadable.done).toMatchObject({ status: 'ok' });
+    expect(unreadable.rpcs.map((call) => call.fn)).not.toContain('panfilo_request_texts_add');
+    const failing = await confirmed({ panfilo_recipient_languages: ok(['en']), panfilo_request_create: sent() }, async () => null);
+    expect(failing.done).toMatchObject({ status: 'ok' });
+    expect(failing.rpcs.map((call) => call.fn)).not.toContain('panfilo_request_texts_add');
+    // Everyone reads the member's language: nothing to translate, nothing stored.
+    translate.mockClear();
+    const same = await confirmed({ panfilo_recipient_languages: ok(['pt']), panfilo_request_create: sent() }, translate);
+    expect(same.done).toMatchObject({ status: 'ok' });
+    expect(translate).not.toHaveBeenCalled();
+    expect(same.rpcs.map((call) => call.fn)).not.toContain('panfilo_request_texts_add');
+    // A Worker without a translator asks for no languages at all.
+    const plain = await confirmed({ panfilo_request_create: sent() }, undefined);
+    expect(writes(plain.rpcs).map((call) => call.fn)).toEqual(['panfilo_request_create']);
   });
 
   it('voids the card when who may receive the request changed between the card and Confirm — a page no longer verified, one no longer eligible', async () => {

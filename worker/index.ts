@@ -108,6 +108,7 @@ import { findPlatformItemsWithin, platformSources, readPlatformQuery } from './a
 import { dashboardPlan, type StreamedRound, type ToolRound } from './ai/toolTurn';
 import { panelPlan } from './ai/panelTurn';
 import { panfiloUpdateTurn, readPanfiloEvent } from './ai/panfiloUpdate';
+import { translateRequestText } from './ai/panfiloTranslate';
 import { isPanfiloUpdateMessage } from '../src/lib/panfiloUpdates';
 import { readToolStream, type ContinueAfter } from './ai/toolStream';
 import { CLAUDE_CHAT_MODEL, streamClaude } from './ai/claude';
@@ -3554,6 +3555,14 @@ function toolDepsFor(userId: string, token: string, language: string, env: Env, 
       from,
       to,
     ),
+    // Modo PANFILO.ai: a request's text in its specialists' languages, by the journey model (worker/ai/panfiloTranslate.ts).
+    translate: async (text, from, to) => {
+      const affinity = await chatSessionAffinity(userId, env);
+      return translateRequestText(text, from, to, async (messages) => {
+        const call = await callJourneyModelText(messages, env, affinity, 1500);
+        return call.ok ? call.text : null;
+      });
+    },
   };
 }
 

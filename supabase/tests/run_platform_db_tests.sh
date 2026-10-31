@@ -233,8 +233,12 @@ echo "applying 20261030104000_panfilo_review3_fixes.sql"
 echo "applying 20261030105000_panfilo_agenda_fit.sql"
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261030105000_panfilo_agenda_fit.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261030105000_panfilo_agenda_fit.sql" >/dev/null
+echo "applying 20261031100000_panfilo_request_texts.sql"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261031100000_panfilo_request_texts.sql" >/dev/null
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261031100000_panfilo_request_texts.sql" >/dev/null
 run_suite panfilo_negotiation.sql "ALL PANFILO NEGOTIATION TESTS PASSED"
 run_suite panfilo_accept.sql "ALL PANFILO ACCEPT TESTS PASSED"
+run_suite panfilo_texts.sql "ALL PANFILO TEXTS TESTS PASSED"
 # A function someone changed since is never overwritten: with booking_items or hub_overview drifted
 # (in the same transaction, rolled back), the acceptance migration refuses to run.
 echo "applying 20261030101000_panfilo_accept.sql over a drifted booking_items"
@@ -255,6 +259,13 @@ echo "applying 20261030105000_panfilo_agenda_fit.sql over a drifted panfilo_quot
 if "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -1 -c "alter function public.panfilo_quote_terms(uuid, timestamptz) cost 101" \
      -f "$MIG/20261030105000_panfilo_agenda_fit.sql" >"$WORK/drift.log" 2>&1; then
   echo "20261030105000 replaced a drifted panfilo_quote_terms" >&2
+  exit 1
+fi
+grep -q "refusing to replace it" "$WORK/drift.log"
+echo "applying 20261031100000_panfilo_request_texts.sql over a drifted panfilo_inbox_item"
+if "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -1 -c "alter function public.panfilo_inbox_item(uuid, boolean) cost 101" \
+     -f "$MIG/20261031100000_panfilo_request_texts.sql" >"$WORK/drift.log" 2>&1; then
+  echo "20261031100000 replaced a drifted panfilo_inbox_item" >&2
   exit 1
 fi
 grep -q "refusing to replace it" "$WORK/drift.log"

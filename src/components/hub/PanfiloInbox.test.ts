@@ -45,6 +45,8 @@ function item(ref: string, overrides: Partial<PanfiloInboxItem> = {}): PanfiloIn
     comparison: false,
     sensitive: false,
     title: `Pedido ${ref}`,
+    translatedFrom: null,
+    titleOriginal: null,
     createdAt: '2026-10-30T09:00:00+00:00',
     answerDueAt: '2026-11-01T09:00:00+00:00',
     seenAt: null,

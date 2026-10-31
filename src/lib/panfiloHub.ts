@@ -108,8 +108,12 @@ export interface PanfiloInboxItem {
   /** Other specialists were asked too; who they are is never said. */
   comparison: boolean;
   sensitive: boolean;
-  /** Null once the text was redacted. */
+  /** Null once the text was redacted. In the reader's account language when Panfilo.ai translated it. */
   title: string | null;
+  /** The language the member wrote in when `title` (and the brief) are Panfilo.ai's translation; else null. */
+  translatedFrom: (typeof PANFILO_LANGUAGES)[number] | null;
+  /** The member's own title, beside a translation; null when nothing was translated. */
+  titleOriginal: string | null;
   createdAt: string;
   answerDueAt: string;
   seenAt: string | null;
@@ -120,11 +124,14 @@ export interface PanfiloInboxItem {
   quote: PanfiloInboxQuote | null;
   /** The case text: carried only by an opened request (panfilo_request_open), never by the list; null once redacted. */
   brief?: string | null;
+  /** The member's own brief beside a translated one, on an opened request. */
+  briefOriginal?: string | null;
 }
 
 /** An inbox item once opened: the brief is part of the contract. */
 export interface PanfiloOpenedRequest extends PanfiloInboxItem {
   brief: string | null;
+  briefOriginal: string | null;
 }
 
 export interface PanfiloInboxPage {
@@ -249,6 +256,11 @@ export function parsePanfiloInboxItem(raw: unknown): PanfiloInboxItem {
   if (typeof raw.comparison !== 'boolean') throw wireShapeError(parser, 'comparison');
   if (typeof raw.sensitive !== 'boolean') throw wireShapeError(parser, 'sensitive');
   if (!isWireStringOrNull(raw.title)) throw wireShapeError(parser, 'title');
+  // A translation's fields (20261031100000): absent from an older answer, which translated nothing.
+  const translatedFrom = raw.translated_from === undefined || raw.translated_from === null ? null : wireOneOf(PANFILO_LANGUAGES, raw.translated_from);
+  if (translatedFrom === undefined) throw wireShapeError(parser, 'translated_from');
+  const titleOriginal = raw.title_original === undefined ? null : raw.title_original;
+  if (!isWireStringOrNull(titleOriginal)) throw wireShapeError(parser, 'title_original');
   if (!isWireInstant(raw.created_at)) throw wireShapeError(parser, 'created_at');
   if (!isWireInstant(raw.answer_due_at)) throw wireShapeError(parser, 'answer_due_at');
   if (!isWireInstantOrNull(raw.seen_at)) throw wireShapeError(parser, 'seen_at');
@@ -269,6 +281,8 @@ export function parsePanfiloInboxItem(raw: unknown): PanfiloInboxItem {
     comparison: raw.comparison,
     sensitive: raw.sensitive,
     title: raw.title,
+    translatedFrom,
+    titleOriginal,
     createdAt: raw.created_at,
     answerDueAt: raw.answer_due_at,
     seenAt: raw.seen_at,
@@ -283,7 +297,9 @@ export function parsePanfiloInboxItem(raw: unknown): PanfiloInboxItem {
 export function parsePanfiloOpenedRequest(raw: unknown): PanfiloOpenedRequest {
   const item = parsePanfiloInboxItem(raw);
   if (!isWireRecord(raw) || !isWireStringOrNull(raw.brief)) throw wireShapeError('parsePanfiloOpenedRequest', 'brief');
-  return { ...item, brief: raw.brief };
+  const briefOriginal = raw.brief_original === undefined ? null : raw.brief_original;
+  if (!isWireStringOrNull(briefOriginal)) throw wireShapeError('parsePanfiloOpenedRequest', 'brief_original');
+  return { ...item, brief: raw.brief, briefOriginal };
 }
 
 export function parsePanfiloInboxPage(raw: unknown): PanfiloInboxPage {

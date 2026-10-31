@@ -1,6 +1,6 @@
 import { countryCodeFromText } from "../../../src/lib/ads/geoNames";
 import { addLocalDays, fillCopy, groupByLocalDay, localDayOf, localMidnightIso } from "../../../src/lib/bookingTime";
-import { isPanfiloLanguage } from "../../../src/lib/panfiloDiscovery";
+import { isPanfiloLanguage, type PanfiloLanguage } from "../../../src/lib/panfiloDiscovery";
 import { PROPOSALS_PATH, RESERVATIONS_PATH, cleanItemText } from "../../../src/lib/panfiloPlatform";
 import {
   PANFILO_CASE_TYPES, PANFILO_MODES_WANTED, PANFILO_REQUEST_REF, PANFILO_TIME_WINDOWS,
@@ -24,6 +24,7 @@ import { rankProducts, toMatchableProduct, type MatchableProduct } from "../../p
 import { EDUCATION_CATEGORIES, loadEducationIndex, rankInstitutions, type EducationCategory } from "../../education/directory";
 import { TRAVEL_PENDING_MESSAGE, type TravelKind, type TravelProvider } from "../../travel/providers";
 import { sha256Hex } from "../documentReview";
+import { requestTranslations, type RequestText } from "../panfiloTranslate";
 import { canonicalJson, type ObjectSchema } from "./schema";
 
 /**
@@ -66,6 +67,8 @@ export interface ToolDeps {
   timeZone: string | null;
   /** A service's free times in [from, to) (epoch ms) from the platform's shared weekly cache; null when a week cannot be read. */
   bookingSlots(serviceId: string, from: number, to: number): Promise<SlotsAnswer | null>;
+  /** A request's title and brief in another language (worker/ai/panfiloTranslate.ts); null when it could not be written. */
+  translate?(text: RequestText, from: PanfiloLanguage, to: PanfiloLanguage): Promise<RequestText | null>;
 }
 
 export interface MentoringUpcoming {
@@ -809,8 +812,19 @@ function instantIn(ms: number, zone: string, language: string): string {
 }
 
 /** The conversation's language, one of the four the database accepts for a request. */
-function requestLanguage(deps: ToolDeps): string {
+function requestLanguage(deps: ToolDeps): PanfiloLanguage {
   return isPanfiloLanguage(deps.language) ? deps.language : "pt";
+}
+
+/**
+ * The request's title and brief in each language its specialists' accounts read, other than the member's
+ * (worker/ai/panfiloTranslate.ts). None when the Worker cannot translate or the languages cannot be read:
+ * the request then goes in the member's words.
+ */
+async function quoteRequestTexts(deps: ToolDeps, specialistIds: string[], caseType: string, text: RequestText): Promise<Array<{ language: PanfiloLanguage } & RequestText>> {
+  if (!deps.translate) return [];
+  const languages = await deps.rpc("panfilo_recipient_languages", { p_business_ids: specialistIds, p_case_type: caseType });
+  return languages.ok ? requestTranslations(text, requestLanguage(deps), languages.data, deps.translate) : [];
 }
 
 interface CaseGate {
@@ -2406,13 +2420,18 @@ const DEFINITIONS: ToolDefinition[] = [
     },
     async run(args, deps) {
       const facts = await readQuoteRequest(args, deps);
+      const specialistIds = facts.recipients.map((entry) => entry.candidate.id);
+      const text = { title: String(args.title).trim(), brief: String(args.brief).trim() };
+      // Each specialist reads it in their account's language (worker/ai/panfiloTranslate.ts): written now, stored
+      // the moment the request exists, so no specialist opens it before its translation is there.
+      const texts = await quoteRequestTexts(deps, specialistIds, String(args.case_type), text);
       // The same arguments always make the same request: a token replayed within its ten minutes creates nothing twice.
       const clientKey = await sha256Hex(canonicalJson(args));
       const result = await deps.rpc("panfilo_request_create", {
         p_payload: {
-          specialist_ids: facts.recipients.map((entry) => entry.candidate.id),
-          title: String(args.title).trim(),
-          brief: String(args.brief).trim(),
+          specialist_ids: specialistIds,
+          title: text.title,
+          brief: text.brief,
           case_type: String(args.case_type),
           help_kind: String(args.kind),
           country_code: facts.country,
@@ -2428,8 +2447,10 @@ const DEFINITIONS: ToolDefinition[] = [
       if (!result.ok) throw quoteRequestFailure(result, deps.language);
       const request = parsePanfiloRequestsPayload(result.data).requests[0];
       if (!request) throw new ToolError("unavailable", panfiloSay(deps.language, "generic"));
+      // A translation that cannot be stored leaves the request in the member's words: it was sent all the same.
+      const stored = texts.length > 0 ? await deps.rpc("panfilo_request_texts_add", { p_request_id: request.id, p_texts: texts }) : null;
       // What happened, never to whom or what was written.
-      console.log(JSON.stringify({ event: "panfilo_request_created", recipients: request.recipients.length }));
+      console.log(JSON.stringify({ event: "panfilo_request_created", recipients: request.recipients.length, translations: texts.length, stored: stored ? stored.ok : null }));
       return quoteRequestSent(request);
     },
   },

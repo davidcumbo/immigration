@@ -80,6 +80,17 @@ first) and `20261030105000_panfilo_agenda_fit.sql` (guarded like `20261030101000
 it saves what it replaces in `panfilo_rollback_20261030105000`). Rehearse a file not yet applied with
 the live suite, `--with-migration` naming only the unapplied files, in order.
 
+The request in the specialist's language (`20261031100000_panfilo_request_texts.sql`, guarded on
+`panfilo_inbox_item` and `panfilo_requests_export_mine`, copies in `panfilo_rollback_20261031100000`):
+1. Apply the migration. The old frontend ignores the inbox item's new keys; nothing is translated yet.
+2. `npm run pages:deploy -- --branch=main`: the Hub reads `translated_from`, `title_original`,
+   `brief_original` (absent = nothing translated) and says «Traduzido pelo Panfilo.ai · original em …»
+   with «Ver original».
+3. `npm run cf:deploy`: `request_specialist_quotes` asks `panfilo_recipient_languages` before sending,
+   has the journey model translate (12 s at most; a failure sends the request in the member's words) and
+   stores the texts with `panfilo_request_texts_add` the moment the request exists. Watch the
+   `panfilo_request_created` log line: `translations` and `stored`.
+
 ## The opening notice and the opening (as `postgres`: SQL editor or Management API)
 
 The Terms owe the specialists a word when requests open ("os especialistas serão informados"). One
@@ -211,6 +222,10 @@ delete from supabase_migrations.schema_migrations where version in ('20261030105
 Only the review fixes, newest first (a fix that misfires is closed with the kill switch first; fixing
 forward is the usual way):
 
+- `20261031100000` (the translations): the Worker first (`wrangler rollback`: no more texts written),
+  then the ROLLBACK in the file's header — the two readers come back from
+  `panfilo_rollback_20261031100000`, the table (and every translation with it), the triggers and the
+  three functions go, its row is deleted. The originals are untouched.
 - `20261030105000` (the agenda test): the ROLLBACK in its header — the four bodies it replaced
   (`panfilo_quote_terms`, `panfilo_quote_accept`, `panfilo_adjustment_keep`, `panfilo_quote_send`) come
   back from `panfilo_rollback_20261030105000`, the helper and the table go, its row is deleted.
@@ -226,10 +241,10 @@ made from proposals stay: they are ordinary bookings.
 
 ## Tests
 
-- `supabase/tests/panfilo_mode.sql`, `panfilo_negotiation.sql`, `panfilo_accept.sql` (disposable
-  database, `run_platform_db_tests.sh`): the rules above, every migration applied twice, the refusal
-  over a drifted `platform_settings_select` policy, `booking_items`, `hub_overview` or
-  `panfilo_quote_terms` (`20261030105000`).
+- `supabase/tests/panfilo_mode.sql`, `panfilo_negotiation.sql`, `panfilo_accept.sql`, `panfilo_texts.sql`
+  (disposable database, `run_platform_db_tests.sh`): the rules above, every migration applied twice, the
+  refusal over a drifted `platform_settings_select` policy, `booking_items`, `hub_overview`,
+  `panfilo_quote_terms` (`20261030105000`) or `panfilo_inbox_item` (`20261031100000`).
   `supabase/tests/panfilo_local_shim.sql` stands in for the live `reports` table.
 - The PGlite runner (the lead's scratchpad `pgl/platform-suites.mjs`) runs the same files on a machine
   without psql; `pgl/panfilo-mutate.mjs` breaks one rule at a time and requires a suite to fail.

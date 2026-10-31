@@ -109,6 +109,9 @@ export function PanfiloRequestCard({ item, view }: {
   const locale = localeTag(language);
   // The brief, once the request was opened here or before (an opened item carries it); undefined until then.
   const [brief, setBrief] = useState<string | null | undefined>(item.brief);
+  // Beside a translation into the reader's language, the member's own words, on demand.
+  const [briefOriginal, setBriefOriginal] = useState<string | null | undefined>(item.briefOriginal);
+  const [showOriginal, setShowOriginal] = useState(false);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
 
@@ -117,6 +120,7 @@ export function PanfiloRequestCard({ item, view }: {
     onMutate: () => setRefusal(null),
     onSuccess: (opened: PanfiloOpenedRequest) => {
       setBrief(opened.brief);
+      setBriefOriginal(opened.briefOriginal);
       // The list now holds what the server answered (seen, and the brief), without a refetch.
       queryClient.setQueryData<InfiniteData<PanfiloInboxPage, string | null>>(
         queryKeys.bookings.panfiloInbox(viewerId, view),
@@ -179,7 +183,16 @@ export function PanfiloRequestCard({ item, view }: {
         <StatusBadge label={t(STATUS_KEYS[item.status])} />
       </div>
       <p className="ui-card-hint">{t('panfiloRequestAiNotice')}</p>
-      {item.title !== null && <p className="break-words text-sm font-semibold">{item.title}</p>}
+      {item.title !== null && <p className="break-words text-sm font-semibold">{showOriginal ? item.titleOriginal : item.title}</p>}
+      {/* Panfilo.ai wrote it in the reader's language: says so, and shows the member's own words on demand. */}
+      {item.translatedFrom !== null && item.title !== null && (
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="ui-row-desc">{fillCopy(t('panfiloRequestTranslated'), { language: languageName(item.translatedFrom, locale) })}</p>
+          <button type="button" className="ui-chip ui-chip--sm" aria-pressed={showOriginal} onClick={() => setShowOriginal((value) => !value)}>
+            {t(showOriginal ? 'panfiloRequestShowTranslation' : 'panfiloRequestShowOriginal')}
+          </button>
+        </div>
+      )}
 
       <ReviewRows rows={facts} />
       {item.comparison && <p className="ui-row-desc">{t('panfiloRequestComparison')}</p>}
@@ -192,7 +205,7 @@ export function PanfiloRequestCard({ item, view }: {
           <HubButton disabled={busy} onClick={() => open.mutate()}>{t('panfiloRequestShow')}</HubButton>
         )
       ) : (
-        brief !== null && <p className="whitespace-pre-line break-words text-sm">{brief}</p>
+        brief !== null && <p className="whitespace-pre-line break-words text-sm">{showOriginal && briefOriginal ? briefOriginal : brief}</p>
       )}
 
       {/* The deadline only while an answer is due: a proposal already sent keeps no clock running. */}
