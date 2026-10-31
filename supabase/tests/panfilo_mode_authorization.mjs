@@ -126,7 +126,8 @@ T('platform settings: members no longer read the Panfilo switch, and still read 
     ('public_switches', (select count(*) > 0 from public.platform_settings)::text);
   ${back}
   insert into t_out values ('switch', (select bool_value::text || ':' || coalesce(jsonb_value ->> 'audience', '') from public.platform_settings where key = 'panfilo_negotiation'));`,
-  (r) => out(r).panfilo === '0' && out(r).public_switches === 'true' && out(r).switch === 'false:pilot');
+  // The switch is whatever the owner set (closed with a pilot until 2026-10-31, open to all since): members never read it.
+  (r) => out(r).panfilo === '0' && out(r).public_switches === 'true' && /^(true|false):(pilot|all)$/.test(out(r).switch));
 
 T('the owner reads and changes only their own page; one event per change; switching off always works', `
   ${as(A.o)}
@@ -141,9 +142,11 @@ T('the owner reads and changes only their own page; one event per change; switch
   insert into t_out values
     ('row', (select business_id::text || ':' || weekly_capacity || ':' || enabled::text || ':' || (updated_by = '${A.o}')::text from public.panfilo_mode_settings where business_id = '${A.p}')),
     ('events', (select count(*) from public.panfilo_mode_events where business_id = '${A.p}' and actor_id = '${A.o}')::text),
-    ('verified', (select coalesce(is_verified, false)::text from public.business_profiles where id = '${A.p}'));`,
+    ('verified', (select coalesce(is_verified, false)::text from public.business_profiles where id = '${A.p}')),
+    -- Whether requests can reach this page at all, as the platform's switch says now (the state reads it back).
+    ('open', coalesce(public.panfilo_negotiation_open('${A.p}'), false)::text);`,
   // The whole mode is for verified specialists: switched off, an unverified page still reads 'unverified' first.
-  (r) => out(r).read === 'true:false' && out(r).capacity === '7' && out(r).unknown_key === 'ERROR PGRST panfilo_settings_invalid'
+  (r) => out(r).read === `true:${out(r).open}` && out(r).capacity === '7' && out(r).unknown_key === 'ERROR PGRST panfilo_settings_invalid'
     && out(r).off === (out(r).verified === 'true' ? 'off' : 'unverified') && out(r).row === `${A.p}:7:false:true` && out(r).events === '2');
 
 T('a member with no page, a session with no subject, and anon are refused', `
