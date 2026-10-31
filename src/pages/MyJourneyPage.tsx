@@ -2971,7 +2971,9 @@ export function MyJourneyPage() {
                       screen, so the input stays in view on a phone too — and folding gives it back. */}
                   {panfiloRequests.hasOpen && (
                     <div className={cn(
-                      "overflow-y-auto border-b border-border/70 bg-background px-4 sm:px-6",
+                      // In full screen its line under the bar ends where the composer does.
+                      "overflow-y-auto border-b border-border/70 bg-background px-4",
+                      isDiscoveryExpanded ? "sm:mx-6 sm:px-0" : "sm:px-6",
                       !discoveryTrackerExpanded ? "max-h-[45dvh] shrink-0 py-1"
                         : isDiscoveryExpanded ? "flex-1 min-h-0 py-3" : "min-h-[300px] max-h-[calc(100dvh_-_20rem)] py-3"
                     )}>

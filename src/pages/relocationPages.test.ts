@@ -247,7 +247,7 @@ describe('Modo PANFILO.ai in the panel: the tracker, the closed ads and the link
     expect(readSource('src/components/ai/panfiloChat.css')).toMatch(/\.pf-composer \{\s*width: 100%; max-width: 48rem; margin: 0 auto;/);
     // The list and the tracker keep the composer's 24px sides, so the four edges are one.
     expect(JOURNEY_SOURCE).toContain('"panfilo-chat px-4 py-6 sm:px-6 bg-background');
-    expect(JOURNEY_SOURCE).toContain('"overflow-y-auto border-b border-border/70 bg-background px-4 sm:px-6"');
+    expect(JOURNEY_SOURCE).toContain('"overflow-y-auto border-b border-border/70 bg-background px-4",\n                      isDiscoveryExpanded ? "sm:mx-6 sm:px-0" : "sm:px-6",');
     expect(JOURNEY_SOURCE).toContain('<div className={cn(isDiscoveryExpanded && "mx-auto w-full max-w-3xl")}>');
     expect(JOURNEY_SOURCE).toContain('isUser && isDiscoveryExpanded && "mx-auto max-w-3xl"');
     expect(PREP_SOURCE).toContain("isUser && isExpanded ? 'mx-auto max-w-3xl' : ''");
