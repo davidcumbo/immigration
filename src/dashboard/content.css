@@ -56,11 +56,6 @@
 
 /* ── The shared on/off switch in the dashboard's own colours: ink when on, the line's colour when
    off (the active control is black/white, like the tabs). The component stays the platform's. ─ */
-.dc-switch [role="switch"] { background: var(--dash-border); }
-.dc-switch [role="switch"] > span { background: var(--dash-muted); }
-.dc-switch [role="switch"][aria-checked="true"] { background: var(--dash-ink); }
-.dc-switch [role="switch"][aria-checked="true"] > span { background: var(--dash-ink-text); }
-.dc-switch [role="switch"]:focus-visible { outline: 2px solid var(--dash-accent); outline-offset: 2px; }
 
 /* ── A dialog's panel over the scrim (the scrim is the dialog's, black either way) ─────────── */
 .dc-dialog .dash-card-title:not(#dash) { font-size: 16px; }

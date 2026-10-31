@@ -1083,7 +1083,8 @@ export function AdminPage() {
         try {
           const { data, error } = await supabase
             .from('blog_posts')
-            .select('*')
+            // The list never needs an article's whole text: it is read when one is opened to edit.
+            .select('id, title, slug, summary, cover_image, category, author_name, read_time, is_published, created_at')
             .order('created_at', { ascending: false });
           if (!error) {
             setBlogPosts(data || []);
@@ -1777,13 +1778,18 @@ export function AdminPage() {
                         </span>
                         <span className="dash-row-actions">
                           <button type="button" className="dash-icon-btn" title={t('editArticle')} aria-label={t('editArticle')}
-                          onClick={() => {
+                          onClick={async () => {
+                            const { data: body, error } = await supabase.from('blog_posts').select('content').eq('id', post.id).maybeSingle();
+                            if (error) {
+                              addToast(t('errSaveToDbPrefix') + error.message, 'error');
+                              return;
+                            }
                             setEditingBlogPost(post);
                             setBlogForm({
                               title: post.title,
                               slug: post.slug,
                               summary: post.summary || '',
-                              content: post.content || '',
+                              content: body?.content || '',
                               cover_image: post.cover_image || '',
                               category: post.category || 'Geral',
                               author_name: post.author_name || 'Equipe HIMMIH',

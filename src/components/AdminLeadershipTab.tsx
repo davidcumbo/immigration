@@ -98,7 +98,7 @@ export function AdminLeadershipTab() {
 
       <DashCard span={12} index={0} title={t('countries')}>
         <div className="dash-toolbar">
-          <DashSearch value={search} onChange={setSearch} label={t('searchUserPlaceholder')} />
+          <DashSearch value={search} onChange={setSearch} label={t('searchCountries')} />
         </div>
 
         {loading ? (

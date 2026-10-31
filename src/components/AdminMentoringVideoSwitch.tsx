@@ -104,7 +104,7 @@ export function AdminMentoringVideoSwitch() {
     : null;
 
   return (
-    <section className="fin-switch">
+    <section className="fin-switch dash-switch">
       <div className="fin-switch-main">
         <h3 className="fin-switch-title">
           <Video size={16} aria-hidden="true" />

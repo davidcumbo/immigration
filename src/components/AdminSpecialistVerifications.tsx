@@ -241,7 +241,7 @@ function PolicyList({ policies, canChange }: { policies: VerificationPolicies; c
             <span className="dash-row-main">
               <span className="dash-row-title dc-wrap">{t(POLICY_LABEL_KEYS[key])}</span>
             </span>
-            <span className="dash-row-actions dc-switch">
+            <span className="dash-row-actions dash-switch">
               {busy === key && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
               <span className="dash-row-meta">
                 {policies[key] ? t('verifyAdminOn') : t('verifyAdminOff')}

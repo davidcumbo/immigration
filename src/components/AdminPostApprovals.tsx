@@ -11,8 +11,6 @@ import {
   BookOpen,
   Image as ImageIcon,
   Video,
-  AlertCircle,
-  KeyRound,
   BarChart3,
   Link2,
 } from 'lucide-react';
@@ -22,6 +20,7 @@ import { sanitizeHtml } from '../lib/sanitize';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { DashAvatar, DashCard, DashTabs } from '../dashboard/DashKit';
+import { SecurityCodeGate } from './console/SecurityCodeGate';
 import '../dashboard/finance.css';
 import { POST_SLIDES_SELECT, mapSlideRows } from '../lib/postSlides';
 import { POLL_SELECT } from '../lib/pollDraft';
@@ -87,11 +86,7 @@ export const AdminPostApprovals: React.FC<AdminPostApprovalsProps> = ({ onPendin
 
   // Moderation kill switch
   const [moderationEnabled, setModerationEnabled] = useState(true);
-  const [hasSecurityCode, setHasSecurityCode] = useState<boolean | null>(null);
   const [showToggle, setShowToggle] = useState(false);
-  const [code, setCode] = useState('');
-  const [newCode, setNewCode] = useState('');
-  const [currentCode, setCurrentCode] = useState('');
   const [savingToggle, setSavingToggle] = useState(false);
 
   const loadSetting = useCallback(async () => {
@@ -148,19 +143,6 @@ export const AdminPostApprovals: React.FC<AdminPostApprovalsProps> = ({ onPendin
   useEffect(() => { loadPosts(); }, [loadPosts]);
   useEffect(() => { loadSetting(); }, [loadSetting]);
 
-  useEffect(() => {
-    // The hash itself is unreadable by design; this only reports whether one exists.
-    supabase
-      .from('platform_settings')
-      .select('key')
-      .eq('key', 'post_moderation_enabled')
-      .maybeSingle()
-      .then(async () => {
-        const { data } = await supabase.rpc('admin_has_security_code', { p_key: 'post_moderation_enabled' });
-        setHasSecurityCode(Boolean(data));
-      });
-  }, []);
-
   const moderate = async (post: QueuePost, status: 'approved' | 'rejected') => {
     setBusyId(post.id);
     try {
@@ -187,7 +169,8 @@ export const AdminPostApprovals: React.FC<AdminPostApprovalsProps> = ({ onPendin
     }
   };
 
-  const saveToggle = async (enabled: boolean) => {
+  // The shared gate asks for the code and shows a refusal's sentence; this runs the switch itself.
+  const saveToggle = async (enabled: boolean, code: string): Promise<{ ok: boolean; reason?: string }> => {
     setSavingToggle(true);
     try {
       const { data, error } = await supabase.rpc('admin_set_post_moderation', {
@@ -196,17 +179,8 @@ export const AdminPostApprovals: React.FC<AdminPostApprovalsProps> = ({ onPendin
       });
       if (error) throw error;
       const result = data as { ok: boolean; reason?: string };
-      if (!result?.ok) {
-        const messages: Record<string, string> = {
-          locked: t('adminCodeLocked') || 'Demasiadas tentativas falhadas. Tente de novo em 15 minutos.',
-          no_code: t('adminNoCodeSet') || 'Defina primeiro um código de segurança.',
-          invalid_code: t('adminInvalidCode') || 'Código de segurança inválido.',
-        };
-        addToast(messages[result?.reason || ''] || t('adminModerationError') || 'Não foi possível alterar.', 'error');
-        return;
-      }
+      if (!result?.ok) return { ok: false, reason: result?.reason };
       setModerationEnabled(enabled);
-      setCode('');
       setShowToggle(false);
       addToast(
         enabled
@@ -214,40 +188,10 @@ export const AdminPostApprovals: React.FC<AdminPostApprovalsProps> = ({ onPendin
           : (t('adminModerationOff') || 'Aprovação desativada — publicações vão diretas para o feed.'),
         'success'
       );
+      return { ok: true };
     } catch (err: any) {
       console.error('Error toggling moderation:', err);
-      addToast(err?.message || t('adminModerationError') || 'Erro ao alterar a definição.', 'error');
-    } finally {
-      setSavingToggle(false);
-    }
-  };
-
-  const saveCode = async () => {
-    setSavingToggle(true);
-    try {
-      const { data, error } = await supabase.rpc('admin_set_security_code', {
-        p_key: 'post_moderation_enabled',
-        p_new_code: newCode,
-        p_current_code: currentCode || null,
-      });
-      if (error) throw error;
-      const result = data as { ok: boolean; reason?: string };
-      if (!result?.ok) {
-        const messages: Record<string, string> = {
-          too_short: t('adminCodeTooShort') || 'O código deve ter pelo menos 8 caracteres.',
-          locked: t('adminCodeLocked') || 'Demasiadas tentativas falhadas. Tente de novo em 15 minutos.',
-          invalid_current_code: t('adminInvalidCurrentCode') || 'O código atual está incorreto.',
-        };
-        addToast(messages[result?.reason || ''] || t('adminModerationError') || 'Não foi possível guardar.', 'error');
-        return;
-      }
-      setHasSecurityCode(true);
-      setNewCode('');
-      setCurrentCode('');
-      addToast(t('adminCodeSaved') || 'Código de segurança guardado.', 'success');
-    } catch (err: any) {
-      console.error('Error saving security code:', err);
-      addToast(err?.message || t('adminModerationError') || 'Erro ao guardar o código.', 'error');
+      return { ok: false, reason: 'error' };
     } finally {
       setSavingToggle(false);
     }
@@ -264,11 +208,10 @@ export const AdminPostApprovals: React.FC<AdminPostApprovalsProps> = ({ onPendin
     return text.length > 220 ? `${text.slice(0, 220)}…` : text;
   };
 
-  const newCodePlaceholder = t('adminNewCodePlaceholder') || 'Novo código (mín. 8 caracteres)';
-
   return (
     <div className="dash-grid">
-      {/* ── Kill switch ─────────────────────────────────────────────────── */}
+      {/* ── Kill switch (only for who may change it: the server refuses anyone else) ───────────── */}
+      {canModerate && (
       <DashCard
         span={12}
         index={0}
@@ -296,96 +239,16 @@ export const AdminPostApprovals: React.FC<AdminPostApprovalsProps> = ({ onPendin
         )}
       >
         {showToggle && (
-          <div className="fin-gate">
-            {hasSecurityCode === false ? (
-              <>
-                <p className="fin-gate-note">
-                  <AlertCircle size={14} aria-hidden="true" />
-                  <span>{t('adminNoCodeSet') || 'Ainda não existe código de segurança. Defina um para poder alterar esta definição.'}</span>
-                </p>
-                <div className="fin-gate-row">
-                  <input
-                    type="password"
-                    className="dash-input"
-                    value={newCode}
-                    onChange={(e) => setNewCode(e.target.value)}
-                    placeholder={newCodePlaceholder}
-                    aria-label={newCodePlaceholder}
-                    autoComplete="new-password"
-                  />
-                  <button
-                    type="button"
-                    onClick={saveCode}
-                    disabled={savingToggle || newCode.trim().length < 8}
-                    className="dash-btn dash-btn--ink"
-                  >
-                    {savingToggle ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <KeyRound size={14} aria-hidden="true" />}
-                    {t('adminSaveCode') || 'Guardar código'}
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <p className="fin-gate-note">
-                  {t('adminToggleCodePrompt') || 'Introduza o código de segurança para confirmar. O código é validado pela base de dados e 5 tentativas falhadas bloqueiam esta operação durante 15 minutos.'}
-                </p>
-                <div className="fin-gate-row">
-                  <input
-                    type="password"
-                    className="dash-input"
-                    value={code}
-                    onChange={(e) => setCode(e.target.value)}
-                    placeholder={t('adminSecurityCode') || 'Código de segurança'}
-                    aria-label={t('adminSecurityCode') || 'Código de segurança'}
-                    autoComplete="off"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => saveToggle(!moderationEnabled)}
-                    disabled={savingToggle || !code}
-                    className="dash-btn dash-btn--ink"
-                  >
-                    {savingToggle ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <ShieldCheck size={14} aria-hidden="true" />}
-                    {t('confirm') || 'Confirmar'}
-                  </button>
-                </div>
-
-                <details>
-                  <summary>{t('adminRotateCode') || 'Alterar o código de segurança'}</summary>
-                  <div className="fin-gate-row">
-                    <input
-                      type="password"
-                      className="dash-input"
-                      value={currentCode}
-                      onChange={(e) => setCurrentCode(e.target.value)}
-                      placeholder={t('adminCurrentCode') || 'Código atual'}
-                      aria-label={t('adminCurrentCode') || 'Código atual'}
-                      autoComplete="off"
-                    />
-                    <input
-                      type="password"
-                      className="dash-input"
-                      value={newCode}
-                      onChange={(e) => setNewCode(e.target.value)}
-                      placeholder={newCodePlaceholder}
-                      aria-label={newCodePlaceholder}
-                      autoComplete="new-password"
-                    />
-                    <button
-                      type="button"
-                      onClick={saveCode}
-                      disabled={savingToggle || newCode.trim().length < 8}
-                      className="dash-btn"
-                    >
-                      {t('adminSaveCode') || 'Guardar'}
-                    </button>
-                  </div>
-                </details>
-              </>
-            )}
-          </div>
+          <SecurityCodeGate
+            securityKey="post_moderation_enabled"
+            prompt={t('adminToggleCodePrompt') || 'Introduza o código de segurança para confirmar. O código é validado pela base de dados e 5 tentativas falhadas bloqueiam esta operação durante 15 minutos.'}
+            confirmLabel={t('confirm') || 'Confirmar'}
+            busy={savingToggle}
+            onConfirm={(code) => saveToggle(!moderationEnabled, code)}
+          />
         )}
       </DashCard>
+      )}
 
       {/* ── Queue ───────────────────────────────────────────────────────── */}
       <DashCard
