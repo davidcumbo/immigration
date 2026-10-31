@@ -1045,6 +1045,9 @@ function recipientFacts(recipient: PanfiloRecipient, memberZone: string | null, 
     id: recipient.id,
     specialist_id: recipient.businessId,
     specialist: cleanItemText(recipient.businessName, 120) || null,
+    // What the model reads of the name, through modelName from the name as written: the page's cleaned copy
+    // turns invisible characters into spaces, and an address split by one would then read as two words.
+    specialist_for_model: modelName(recipient.businessName),
     verified: recipient.verified,
     rank: recipient.rank,
     reasons: recipient.reasons,
@@ -1119,7 +1122,7 @@ function strings(value: unknown, max: number): string[] {
 
 /**
  * get_quote_requests as the MODEL reads it — built field by field from the result, an allowlist: typed
- * values, the proposed times as the Worker wrote them, specialists' names through cleanItemText, and
+ * values, the proposed times as the Worker wrote them, specialists' names through modelName, and
  * of a specialist's note only whether there is one. Nothing a specialist typed is in it.
  */
 function quoteRequestsForModel(result: unknown): unknown {
@@ -1150,7 +1153,7 @@ function quoteRequestsForModel(result: unknown): unknown {
         return {
           id: text(recipient.id, 36),
           specialist_id: text(recipient.specialist_id, 36),
-          specialist: modelName(recipient.specialist),
+          specialist: text(recipient.specialist_for_model, 120),
           verified: recipient.verified === true,
           rank: number(recipient.rank),
           reasons: strings(recipient.reasons, 6).filter((reason) => CANDIDATE_REASONS.has(reason)),

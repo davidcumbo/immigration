@@ -96,8 +96,14 @@ export interface SpecialistMatch {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SERVICES_SHOWN = 3;
 
-function cleanText(value: unknown, max: number): string | null {
-  return typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null;
+/** Trimmed and at most `max` long, cut between words: half an address or a number left at the cut would still read as one. */
+export function cleanText(value: unknown, max: number): string | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const text = value.trim();
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max + 1);
+  const atWord = cut.replace(/\s+\S*$/u, "");
+  return atWord !== cut ? atWord : text.slice(0, max);
 }
 
 /** A cached business_profiles row → the shape the ranking reads; null when it is not a specialist. */

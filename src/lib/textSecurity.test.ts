@@ -95,6 +95,12 @@ describe('text security', () => {
     expect(stripContactDetails('Consulta 12.03.2024 10h')).toBe('Consulta 12.03.2024 10h');
     expect(stripContactDetails('Consulta 12/03/2024 10:30')).toBe('Consulta 12/03/2024 10:30');
     expect(stripContactDetails('Bolsas 2025/2026 2026/2027')).toBe('Bolsas 2025/2026 2026/2027');
+    // The ways dates and hours are written stay too: dashes, commas, "horas", a time span.
+    for (const kept of ['Visto D7 2025–2026', 'Bolsas 2025/2026, 2026/2027', 'Sessão 12/03/2024, 10h',
+      'Consulta 12/03/2024 10 horas', 'Sessão 12/03/2024 10:00 - 11:00']) {
+      expect(stripContactDetails(kept), kept).toBe(kept);
+    }
+    expect(stripContactDetails('Ana 06/11/2034 56h')).toBe('Ana h');
     // The refusal rule stays the database's, rule for rule: only the taking-out is wider.
     expect(containsContactDetails('Kanzlei 0171/1234567')).toBe(false);
   });
@@ -103,18 +109,29 @@ describe('text security', () => {
     // Anything that is not a letter groups a phone number's digits.
     for (const name of [
       'Ana 912_345_678', 'Ana 912·345·678', 'Ana 912,345,678', 'Ana 912:345:678', 'Ana 912;345;678',
-      'Ana 912–345–678', 'Ana 912‑345‑678', 'Ana 912͏345͏678', 'Ana 912᠎345᠎678',
-      'Ana 912​345​678', 'Ana ０９０－１２３４－５６７８',
-      'Ana 9️⃣1️⃣2️⃣3️⃣4️⃣5️⃣6️⃣7️⃣8️⃣',
+      'Ana 912–345–678', 'Ana 912‑345‑678', 'Ana 912\u034F345\u034F678', 'Ana 912\u180E345\u180E678',
+      'Ana 912\u200B345\u200B678', 'Ana ０９０－１２３４－５６７８',
+      'Ana 9\uFE0F\u20E31\uFE0F\u20E32\uFE0F\u20E33\uFE0F\u20E34\uFE0F\u20E35\uFE0F\u20E36\uFE0F\u20E37\uFE0F\u20E38\uFE0F\u20E3',
     ]) {
       expect(stripContactDetails(name), JSON.stringify(name)).toBe('Ana');
     }
     // An address or an e-mail with an invisible character inside goes whole.
-    expect(stripContactDetails('Ana Advogada www.­vistos-portugal.pt')).toBe('Ana Advogada');
-    expect(stripContactDetails('Ana ana​@vistos.pt')).toBe('Ana');
+    expect(stripContactDetails('Ana Advogada www.\u00ADvistos-portugal.pt')).toBe('Ana Advogada');
+    expect(stripContactDetails('Ana ana\u200B@vistos.pt')).toBe('Ana');
     // An IBAN with any separator goes; letters and digits that only look like one stay.
     expect(stripContactDetails('Ana PT50_0002_0123_1234_5678_9015_4')).toBe('Ana');
     expect(stripContactDetails('PT50 visa test')).toBe('PT50 visa test');
+  });
+
+  it('reads letters that only stand in among digits as what they stand for, and leaves every other letter', () => {
+    for (const name of ['Ana 912ˍ345ˍ678', 'Ana 912ʼ345ʼ678', 'Ana 090ー1234ー5678', 'Ana 9l2 345 678',
+      'Ana +1 (212) 555-O123', 'Ana 九一二三四五六七八']) {
+      expect(stripContactDetails(name), JSON.stringify(name)).toBe('Ana');
+    }
+    // Nothing is folded in the text itself: a letter beside a digit inside a word, or alone, stays.
+    for (const kept of ['Hawaiʻi Consultoria', 'CO2 Consultoria', 'Rua O 12', 'Lote I-12', 'Escritório 1O de Maio']) {
+      expect(stripContactDetails(kept), kept).toBe(kept);
+    }
   });
 
   it('keeps a search term from adding a clause to a PostgREST filter', () => {

@@ -84,6 +84,8 @@ describe('toCandidateFacts — the gate\'s rows, read strictly', () => {
     // No reviews: no average, whatever the row says; an unreadable country or owner is null.
     expect(toCandidateFacts({ id: id(3), owner_id: 'owner', name: 'Rita', verified: 'yes', country: 'Portugal', languages: null, rating_avg: 5, rating_count: 0 }))
       .toEqual({ id: id(3), ownerId: null, name: 'Rita', verified: false, country: null, languages: [], ratingAvg: null, ratingCount: 0, createdAt: null });
+    // A long name is cut between words: half an address at the cut never reads as one.
+    expect(toCandidateFacts({ id: id(5), name: `${'Consultoria '.repeat(9)}geral@vistos.pt` })?.name).toBe('Consultoria '.repeat(9).trim());
     expect(toCandidateFacts({ id: 'nope', name: 'x' })).toBeNull();
     expect(toCandidateFacts({ id: id(4), name: '' })).toBeNull();
   });

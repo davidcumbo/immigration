@@ -1107,6 +1107,14 @@ describe('Modo PANFILO.ai — asking specialists for quotes, as the member', () 
     expect(forModel).toContain('"specialist":"Ana Advogada"');
     expect(forModel).toContain('"proposed_times_text":["terça-feira, 3 de novembro, 10:00 (Europe/Lisbon)"');
     expect(forModel).toContain(`"title":"${TITLE}"`);
+    // The model's name is read from the name as written: an address split by an invisible character is still one.
+    for (const name of ['Ana Advogada www.\u00ADvistos-portugal.pt', 'Ana ana\u200B@vistos.pt', 'Ana 912ˍ345ˍ678']) {
+      const hidden = harness(world({ panfilo_requests_mine: payload([requestWire({ recipients: [recipientWire({ business_name: name }), requestWire().recipients[1]] })]) }));
+      const read = await runTool({ name: 'get_quote_requests', args: {} }, hidden.deps) as any;
+      const view = JSON.stringify(tool.forModel!(read.result));
+      expect(view, JSON.stringify(name)).not.toMatch(/vistos|345/);
+      expect(view, JSON.stringify(name)).toContain('"specialist":"Ana');
+    }
     // One request, by id, with a limit.
     await runTool({ name: 'get_quote_requests', args: { request_id: REQUEST.toUpperCase(), limit: 5 } }, deps);
     expect(rpcs[1]).toEqual({ fn: 'panfilo_requests_mine', args: { p_request_id: REQUEST, p_limit: 5 } });
@@ -1127,15 +1135,15 @@ describe('Modo PANFILO.ai — asking specialists for quotes, as the member', () 
     // (no-break spaces, full-width digits) is still a number: neither names anybody.
     for (const name of ['www.vistos-portugal.pt - 912 345 678', 'geral@vistos.pt / 912 345 678', '912 345 678', '９１２ ３４５ ６７８',
       // Symbols, invisible characters and any other separator: a number or an address split by them is still taken out.
-      '912#345#678', '912*345*678', '912­345­678', '912​345​678', '⁹¹² ³⁴⁵ ⁶⁷⁸', '912_345_678', '912·345·678', '912,345,678',
-      'www.­vistos-portugal.pt', 'geral​@vistos.pt', 'PT50_0002_0123_1234_5678_9015_4']) {
+      '912#345#678', '912*345*678', '912\u00AD345\u00AD678', '912\u200B345\u200B678', '⁹¹² ³⁴⁵ ⁶⁷⁸', '912_345_678', '912·345·678', '912,345,678',
+      'www.\u00ADvistos-portugal.pt', 'geral\u200B@vistos.pt', 'PT50_0002_0123_1234_5678_9015_4']) {
       const joined = harness(world({ panfilo_case_candidates: gate(GATE.map((row) => (row.id === ANA ? { ...row, name } : row))) }));
       const card = await runTool({ name: 'request_specialist_quotes', args: requestArgs }, joined.deps) as any;
       expect(card.preview.recipients.find((recipient: { id: string }) => recipient.id === ANA).name, JSON.stringify(name)).toBeNull();
       expect(card.summary, JSON.stringify(name)).toBe('Pedir propostas a 2 especialistas: um especialista, Silva & Associados');
     }
     // What is left of a name is kept: a marker glued to a number goes once the number is gone.
-    for (const [name, kept] of [['Ana 912345678FIELD_SET', 'Ana'], ['Ana Advogada www.­vistos-portugal.pt', 'Ana Advogada']]) {
+    for (const [name, kept] of [['Ana 912345678FIELD_SET', 'Ana'], ['Ana Advogada www.\u00ADvistos-portugal.pt', 'Ana Advogada']]) {
       const named = harness(world({ panfilo_case_candidates: gate(GATE.map((row) => (row.id === ANA ? { ...row, name } : row))) }));
       const card = await runTool({ name: 'request_specialist_quotes', args: requestArgs }, named.deps) as any;
       expect(card.preview.recipients.find((recipient: { id: string }) => recipient.id === ANA).name, JSON.stringify(name)).toBe(kept);

@@ -87,6 +87,8 @@ describe('the cached rows → matchable specialists and services', () => {
   it('reads a service by its title, else its name', () => {
     expect(toSpecialistService({ id: id(11), business_id: id(1), title: 'Visto D1', name: null })).toEqual({ id: id(11), business_id: id(1), title: 'Visto D1' });
     expect(toSpecialistService({ id: id(12), business_id: id(1), title: null, name: 'Apostila' })).toMatchObject({ title: 'Apostila' });
+    // A long title is cut between words: half an address at the cut never reads as one.
+    expect(toSpecialistService({ id: id(13), business_id: id(1), title: `${'Visto '.repeat(19)}geral@vistos.pt` })?.title).toBe('Visto '.repeat(19).trim());
     expect(toSpecialistService({ id: id(13), business_id: id(1) })).toBeNull();
   });
 });

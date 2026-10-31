@@ -198,10 +198,12 @@ Order (the lead's decision, 2026-10-30):
    `postgres`, in one transaction:
 
 ```sql
+-- 20261030105000 first: panfilo_quote_send gets its 20261030100000 body back before the helper it calls goes.
+do $$ declare d jsonb; begin for d in select definition from public.panfilo_rollback_20261030105000 loop execute d #>> '{}'; end loop; end $$;
+drop function if exists public.panfilo_time_fits_agenda(uuid, integer, timestamptz, timestamptz);
 do $$ declare d jsonb; begin for d in select definition from public.panfilo_rollback_20261030 loop execute d #>> '{}'; end loop; end $$;
 drop function if exists public.panfilo_adjustment_keep(uuid), public.panfilo_adjustment_ask(uuid, numeric, integer, boolean),
-  public.panfilo_quote_accept(uuid, timestamptz, text), public.panfilo_quote_terms(uuid, timestamptz),
-  public.panfilo_time_fits_agenda(uuid, integer, timestamptz, timestamptz);
+  public.panfilo_quote_accept(uuid, timestamptz, text), public.panfilo_quote_terms(uuid, timestamptz);
 drop table if exists public.panfilo_rollback_20261030, public.panfilo_rollback_20261030105000;
 delete from supabase_migrations.schema_migrations where version in ('20261030105000', '20261030104000', '20261030101000');
 ```
@@ -209,7 +211,8 @@ delete from supabase_migrations.schema_migrations where version in ('20261030105
 Only the review fixes, newest first (a fix that misfires is closed with the kill switch first; fixing
 forward is the usual way):
 
-- `20261030105000` (the agenda test): the ROLLBACK in its header — the three bodies it replaced come
+- `20261030105000` (the agenda test): the ROLLBACK in its header — the four bodies it replaced
+  (`panfilo_quote_terms`, `panfilo_quote_accept`, `panfilo_adjustment_keep`, `panfilo_quote_send`) come
   back from `panfilo_rollback_20261030105000`, the helper and the table go, its row is deleted.
 - `20261030104000` (no copies saved): run, as `postgres`, the `create or replace function` blocks with
   their `revoke` and `grant` lines of `panfilo_quote_terms`, `panfilo_quote_accept`,

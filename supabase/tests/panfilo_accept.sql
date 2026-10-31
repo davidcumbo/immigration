@@ -597,6 +597,8 @@ begin
   perform pg_temp.usr('MD', 'Dora Folga');
   perform pg_temp.usr('MV', 'Vera Video');
   perform pg_temp.usr('MG', 'Gil Grelha');
+  perform pg_temp.usr('MW', 'Wanda Video');
+  perform pg_temp.usr('MS', 'Sara Revista');
   perform pg_temp.usr('O5', 'Dono Cinco');
   perform pg_temp.page('S5', 'O5');
   -- S5 takes five requests a week; the video case gets a page of its own.
@@ -801,6 +803,58 @@ select pg_temp.check((timestamptz '2027-10-31 00:30+00' at time zone 'Europe/Lis
                                     from (values (timestamptz '2027-10-31 00:30+00'), (timestamptz '2027-10-31 01:30+00')) as v(t)) x),
   'a local time the clock repeats is given once, the reading the candidates give');
 update public.availability_rules set start_minute = 540 where business_id = pg_temp.id('S6') and weekday = 7;
+-- MW: a request for video only, video closed AND the proposal about to expire: the keep says video first —
+-- nothing else can be sent for it either, so the card says to decline, never to send a new proposal.
+select pg_temp.act('MW'); set local role authenticated;
+select pg_temp.reg('R_KW', pg_temp.req_of(pg_temp.create_req(pg_temp.payload(array[pg_temp.id('S6')], '{"title": "Pedido so por video", "mode_wanted": "video"}'))));
+reset role;
+select pg_temp.act('O6'); set local role authenticated;
+select pg_temp.quote(pg_temp.recipient(pg_temp.id('R_KW'), 'S6'), pg_temp.terms(array[pg_temp.slot(11, '10:00')], '{"mode": "video"}'));
+reset role;
+select pg_temp.reg('QKW', pg_temp.quote_of(pg_temp.recipient(pg_temp.id('R_KW'), 'S6')));
+select pg_temp.act('MW'); set local role authenticated;
+select public.panfilo_adjustment_ask(pg_temp.id('QKW'), 60);
+reset role;
+select pg_temp.act_none();
+select pg_temp.age(format($q$update public.panfilo_quotes set valid_until = now() + interval '30 minutes' where id = %L$q$, pg_temp.id('QKW')));
+update public.platform_settings set bool_value = false where key = 'mentoring_video_bookings';
+select pg_temp.act('O6'); set local role authenticated;
+select pg_temp.expect_hint(format('select public.panfilo_adjustment_keep(%L)', pg_temp.recipient(pg_temp.id('R_KW'), 'S6')), 'booking_mode_invalid', '422');
+reset role;
+select pg_temp.act_none();
+update public.platform_settings set bool_value = true where key = 'mentoring_video_bookings';
+-- MS: a version 2 keeps a time the standing proposal gives while it fits the agenda as it is now and is
+-- not taken (10:00 is off the grid since the day starts at 08:45); a new time is still chosen from the
+-- grid (10:30 is not on it); and a time is a whole minute.
+select pg_temp.act('MS'); set local role authenticated;
+select pg_temp.reg('R_KS', pg_temp.req_of(pg_temp.create_req(pg_temp.payload(array[pg_temp.id('S6')], '{"title": "Pedido revisto com a grelha mudada"}'))));
+reset role;
+select pg_temp.act('O6'); set local role authenticated;
+select pg_temp.expect_hint(format('select public.panfilo_quote_send(%L, %L::jsonb)', pg_temp.recipient(pg_temp.id('R_KS'), 'S6'),
+                                  pg_temp.terms(array[pg_temp.slot(12, '09:59') + interval '30 seconds'])),
+                           'panfilo_quote_invalid', '422');
+select pg_temp.quote(pg_temp.recipient(pg_temp.id('R_KS'), 'S6'), pg_temp.terms(array[pg_temp.slot(12, '10:00'), pg_temp.slot(12, '14:00')]));
+reset role;
+select pg_temp.reg('QKS', pg_temp.quote_of(pg_temp.recipient(pg_temp.id('R_KS'), 'S6')));
+select pg_temp.act('MS'); set local role authenticated;
+select public.panfilo_adjustment_ask(pg_temp.id('QKS'), 60);
+reset role;
+select pg_temp.act_none();
+update public.availability_rules set start_minute = 525 where business_id = pg_temp.id('S6');
+select pg_temp.mk_booking('B_KS', 'M1', 'S6', 'approved', pg_temp.slot(12, '14:00'));
+select pg_temp.act('O6'); set local role authenticated;
+select pg_temp.expect_hint(format('select public.panfilo_quote_send(%L, %L::jsonb)', pg_temp.recipient(pg_temp.id('R_KS'), 'S6'),
+                                  pg_temp.terms(array[pg_temp.slot(12, '10:00'), pg_temp.slot(12, '14:00')], '{"price": 60, "answers_adjustment": true}')),
+                           'panfilo_times_invalid', '422');
+select pg_temp.expect_hint(format('select public.panfilo_quote_send(%L, %L::jsonb)', pg_temp.recipient(pg_temp.id('R_KS'), 'S6'),
+                                  pg_temp.terms(array[pg_temp.slot(12, '10:00'), pg_temp.slot(12, '10:30')], '{"price": 60, "answers_adjustment": true}')),
+                           'panfilo_times_invalid', '422');
+select pg_temp.check((select (r -> 'quote' ->> 'version')::integer = 2 and r -> 'adj' ->> 'answer' = 'revised'
+                        from pg_temp.quote(pg_temp.recipient(pg_temp.id('R_KS'), 'S6'), pg_temp.terms(array[pg_temp.slot(12, '10:00')], '{"price": 60, "answers_adjustment": true}')) r),
+  'only the price changed, the time kept although the grid moved: version 2, revised');
+reset role;
+select pg_temp.act_none();
+update public.availability_rules set start_minute = 540 where business_id = pg_temp.id('S6');
 
 -- ── RETENTION of a booked request ──────────────────────────────────────────────────────────
 select pg_temp.act_none();

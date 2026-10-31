@@ -5,20 +5,24 @@
 -- specialist was free then, and the Keep button said none was free. A time already proposed is now
 -- read the way availability_save reads a booking already made — its local day is not a day off and one
 -- rule of its weekday holds the whole session — with the notice, the horizon, the page taking bookings
--- and a local time the clock gives once. The grid still chooses NEW times (panfilo_slots,
--- panfilo_quote_send).
+-- and a local time the clock gives once. The grid still chooses NEW times (panfilo_slots, and
+-- panfilo_quote_send for a time the standing proposal does not already give).
 --   1. panfilo_time_fits_agenda(business, minutes, starts_at, now): that test, in one place.
 --   2. panfilo_quote_terms, panfilo_quote_accept (again under the agenda's lock) and
---      panfilo_adjustment_keep (with "not taken") ask it instead of the grid: each body is
---      20261030104000's with only that edit. Guarded: nothing is replaced unless the live definition
---      is the one this file was written against (or the one it writes); the replaced definitions are
---      saved in panfilo_rollback_20261030105000.
+--      panfilo_adjustment_keep (with "not taken") ask it instead of the grid; the keep also says a
+--      closed video before an expiring validity (the fifth review, wf_05d82d20-941). Each body is
+--      20261030104000's with only those edits.
+--   3. panfilo_quote_send (20261030100000's body): whole minutes only, and a time the standing proposal
+--      already gives is read as in 2 — a version 2 that only changes the price keeps its times.
+--   Guarded: nothing is replaced unless the live definition is the one this file was written against
+--   (or the one it writes); the replaced definitions are saved in panfilo_rollback_20261030105000.
 --
 -- BEFORE APPLYING: md5(pg_get_functiondef(...)) of the live definitions this file replaces, read on
--- production on 2026-10-30 (20261030104000's bodies):
+-- production on 2026-10-30/31 (20261030104000's bodies; panfilo_quote_send is 20261030100000's):
 --   panfilo_quote_terms(uuid, timestamptz)          fd8b961a1f6cb867f3a6230762b7d6b7
 --   panfilo_quote_accept(uuid, timestamptz, text)   bab0703f6bc70ba9fa8103f8874b1a47
 --   panfilo_adjustment_keep(uuid)                   65b40d2826c4a4b64a93875718fd4486
+--   panfilo_quote_send(uuid, jsonb)                 0c2232554d9a8aecad9a854b3edddbb2
 --
 -- ROLLBACK (as postgres, in one transaction, after the kill switch):
 --   do $$ declare d jsonb; begin for d in select definition from public.panfilo_rollback_20261030105000 loop execute d #>> '{}'; end loop; end $$;
@@ -38,7 +42,8 @@ begin
         -- the definition this was written against, then the one this file writes
         ('public.panfilo_quote_terms(uuid, timestamptz)', array['fd8b961a1f6cb867f3a6230762b7d6b7', 'f7e93b4c69b52aa7d0a344fe6aeed154']),
         ('public.panfilo_quote_accept(uuid, timestamptz, text)', array['bab0703f6bc70ba9fa8103f8874b1a47', 'e409127cf96f628096e61637bad1592d']),
-        ('public.panfilo_adjustment_keep(uuid)', array['65b40d2826c4a4b64a93875718fd4486', '5a81a04d3b1cec6d8b5299f333e26b27'])
+        ('public.panfilo_adjustment_keep(uuid)', array['65b40d2826c4a4b64a93875718fd4486', '894619c94903458567c8622649c0e294']),
+        ('public.panfilo_quote_send(uuid, jsonb)', array['0c2232554d9a8aecad9a854b3edddbb2', '427c17720d3cec46a5bf28467dc08a3d'])
       ) as f(signature, accepted)
   loop
     if v_fn.found is null or not (v_fn.found = any (v_fn.accepted)) then
@@ -59,7 +64,7 @@ alter table public.panfilo_rollback_20261030105000 enable row level security;
 revoke all on public.panfilo_rollback_20261030105000 from public, anon, authenticated, service_role;
 insert into public.panfilo_rollback_20261030105000 (signature, definition)
 select f.sig, to_jsonb(pg_get_functiondef(to_regprocedure(f.sig)))
-  from (values ('public.panfilo_quote_terms(uuid, timestamptz)'), ('public.panfilo_quote_accept(uuid, timestamptz, text)'), ('public.panfilo_adjustment_keep(uuid)')) as f(sig)
+  from (values ('public.panfilo_quote_terms(uuid, timestamptz)'), ('public.panfilo_quote_accept(uuid, timestamptz, text)'), ('public.panfilo_adjustment_keep(uuid)'), ('public.panfilo_quote_send(uuid, jsonb)')) as f(sig)
 on conflict (signature) do nothing;
 
 -- Whether a time already proposed is still the specialist's to give: the agenda as it is now, read the
@@ -368,12 +373,13 @@ begin
   if v_q.id is null then
     perform public.booking_refuse(409, 'panfilo_request_closed', 'There is no proposal to keep.');
   end if;
-  if v_q.valid_until <= now() + interval '1 hour' then
-    perform public.booking_refuse(422, 'panfilo_validity_invalid', 'The proposal would expire before the member can read it.');
-  end if;
   -- Video closed since the proposal: the member could not accept it; the round stays open for a new one.
+  -- Said before the validity: on a request for video only nothing else can be sent either.
   if v_q.mode = 'video' and public.video_bookings_open(v_business) is distinct from true then
     perform public.booking_refuse(422, 'booking_mode_invalid', 'Video sessions are not open for this specialist.');
+  end if;
+  if v_q.valid_until <= now() + interval '1 hour' then
+    perform public.booking_refuse(422, 'panfilo_validity_invalid', 'The proposal would expire before the member can read it.');
   end if;
   -- The agenda's lock after the rows', as a send and an acceptance take it; one time the member could
   -- still accept is enough: in the agenda as it is now (the terms' test) and not taken.
@@ -398,13 +404,263 @@ $$;
 revoke all on function public.panfilo_adjustment_keep(uuid) from public, anon, authenticated;
 grant execute on function public.panfilo_adjustment_keep(uuid) to authenticated, service_role;
 
+create or replace function public.panfilo_quote_send(p_recipient_id uuid, p_terms jsonb)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  c_keys constant text[] := array['price', 'currency', 'price_includes_taxes', 'duration_minutes', 'mode', 'proposed_times',
+                                  'panfilo_may_book', 'validity_hours', 'turnaround_value', 'turnaround_unit', 'note',
+                                  'answers_adjustment'];
+  v_uid uuid := auth.uid();
+  v_business uuid;
+  v_key text;
+  v_request_id uuid;
+  v_req public.panfilo_requests;
+  v_r public.panfilo_request_recipients;
+  v_active public.panfilo_quotes;
+  v_quotes integer;
+  v_version smallint;
+  v_zone text;
+  v_price numeric;
+  v_currency text;
+  v_minor integer;
+  v_taxes boolean;
+  v_minutes integer;
+  v_mode text;
+  v_times timestamptz[];
+  v_time timestamptz;
+  v_may_book boolean;
+  v_validity integer;
+  v_turnaround_value integer;
+  v_turnaround_unit text;
+  v_note text;
+  v_settings public.booking_settings;
+  v_valid_until timestamptz;
+  v_quote_id uuid;
+begin
+  if v_uid is null then
+    perform public.booking_refuse(401, 'auth_required', 'Sign in to send a proposal.');
+  end if;
+  v_business := public.hub_owned_business_id();
+  if v_business is null then
+    perform public.booking_refuse(404, 'business_required', 'Create your professional page first.');
+  end if;
+  if jsonb_typeof(p_terms) is distinct from 'object' then
+    perform public.booking_refuse(422, 'panfilo_quote_invalid', 'Send the proposal as an object.', 'terms');
+  end if;
+  select k into v_key from jsonb_object_keys(p_terms) k where k <> all (c_keys) limit 1;
+  if v_key is not null then
+    perform public.booking_refuse(422, 'panfilo_quote_invalid', 'Unknown field.', v_key);
+  end if;
+
+  select r.request_id into v_request_id from public.panfilo_request_recipients r where r.id = p_recipient_id and r.business_id = v_business;
+  if v_request_id is null then
+    perform public.booking_refuse(404, 'panfilo_request_unavailable', 'No such request.');
+  end if;
+  select * into v_req from public.panfilo_requests req where req.id = v_request_id for update;
+  select * into v_r from public.panfilo_request_recipients r where r.id = p_recipient_id for update;
+  if v_req.status <> 'open' or v_r.status not in ('sent', 'seen', 'quoted', 'adjustment_requested') then
+    perform public.booking_refuse(409, 'panfilo_request_closed', 'This request is closed.');
+  end if;
+  if public.panfilo_page_answers(v_business) is not true then
+    perform public.booking_refuse(404, 'panfilo_request_unavailable', 'No such request.');
+  end if;
+  select count(*) into v_quotes from public.panfilo_quotes q where q.recipient_id = p_recipient_id;
+  select * into v_active from public.panfilo_quotes q where q.recipient_id = p_recipient_id and q.status = 'active';
+  -- Null when no further proposal may be sent; refused only after the terms are read, so that the
+  -- proposal already made, sent again, is answered as such (below) rather than refused. An adjustment
+  -- answered once ("kept", or left to expire) closes the one round: the record holds one answer, and
+  -- the member was told it.
+  v_version := case
+    when v_quotes = 0 then 1
+    when v_quotes = 1 and v_active.id is not null and v_r.status in ('quoted', 'adjustment_requested') and v_r.adj_answer is null then 2
+  end;
+  if public.has_pending_compliance() is true then
+    perform public.booking_refuse(423, 'compliance_pending', 'Complete the pending compliance request first.');
+  end if;
+  if public.business_account_blocked(v_uid) is true then
+    perform public.booking_refuse(403, 'account_blocked', 'This account cannot send proposals.');
+  end if;
+  perform public.community_rate_limit('panfilo.quote', 60, 3600);
+
+  -- The terms, each typed and bounded.
+  v_price := case when jsonb_typeof(p_terms -> 'price') = 'number' then (p_terms #>> '{price}')::numeric end;
+  if v_price is null or v_price < 0 or v_price >= 1e10 or v_price <> round(v_price, 2) then
+    perform public.booking_refuse(422, 'panfilo_quote_invalid', 'Enter a valid price.', 'price');
+  end if;
+  if jsonb_typeof(p_terms -> 'currency') not in ('string', 'null') then
+    perform public.booking_refuse(422, 'panfilo_quote_invalid', 'Choose a currency.', 'currency');
+  end if;
+  v_currency := p_terms #>> '{currency}';
+  if v_price > 0 then
+    select c.minor_units into v_minor from public.financial_currencies c where c.code = v_currency and c.is_active;
+    if v_minor is null then
+      perform public.booking_refuse(422, 'panfilo_quote_invalid', 'Choose a currency.', 'currency');
+    end if;
+    if v_price <> round(v_price, v_minor) then
+      perform public.booking_refuse(422, 'panfilo_quote_invalid', 'This currency takes fewer decimals.', 'price');
+    end if;
+  else
+    v_currency := null;
+  end if;
+  if jsonb_typeof(p_terms -> 'price_includes_taxes') is distinct from 'boolean' then
+    perform public.booking_refuse(422, 'panfilo_quote_invalid', 'Say whether the price includes taxes.', 'price_includes_taxes');
+  end if;
+  v_taxes := (p_terms ->> 'price_includes_taxes')::boolean;
+  v_minutes := case when jsonb_typeof(p_terms -> 'duration_minutes') = 'number' and (p_terms ->> 'duration_minutes') ~ '^[0-9]{2,3}$'
+                    then (p_terms ->> 'duration_minutes')::integer end;
+  if v_minutes is null or v_minutes not in (15, 30, 45, 60, 75, 90, 120, 150, 180, 240) then
+    perform public.booking_refuse(422, 'panfilo_quote_invalid', 'Choose a session length.', 'duration_minutes');
+  end if;
+  v_mode := case when jsonb_typeof(p_terms -> 'mode') = 'string' then p_terms ->> 'mode' end;
+  if v_mode is null or v_mode not in ('standard', 'video') then
+    perform public.booking_refuse(422, 'panfilo_quote_invalid', 'Choose how the session takes place.', 'mode');
+  end if;
+  if (v_mode = 'video' and (v_req.mode_wanted = 'standard' or public.video_bookings_open(v_business) is distinct from true))
+     or (v_mode = 'standard' and v_req.mode_wanted = 'video') then
+    perform public.booking_refuse(422, 'booking_mode_invalid', 'The request does not take that mode.');
+  end if;
+  if jsonb_typeof(p_terms -> 'proposed_times') is distinct from 'array'
+     or jsonb_array_length(p_terms -> 'proposed_times') not between 1 and 3
+     or exists (select 1 from jsonb_array_elements(p_terms -> 'proposed_times') e where jsonb_typeof(e) <> 'string') then
+    perform public.booking_refuse(422, 'panfilo_quote_invalid', 'Propose 1 to 3 times.', 'proposed_times');
+  end if;
+  begin
+    select array_agg((e #>> '{}')::timestamptz order by o) into v_times
+      from jsonb_array_elements(p_terms -> 'proposed_times') with ordinality as x(e, o);
+  exception when invalid_datetime_format or datetime_field_overflow then
+    perform public.booking_refuse(422, 'panfilo_quote_invalid', 'Propose 1 to 3 times.', 'proposed_times');
+  end;
+  if cardinality(v_times) <> (select count(distinct t) from unnest(v_times) t) then
+    perform public.booking_refuse(422, 'panfilo_quote_invalid', 'Each time once.', 'proposed_times');
+  end if;
+  -- Whole minutes, as the agenda gives them: an instant inside a minute is no time anyone is offered.
+  if exists (select 1 from unnest(v_times) t where date_trunc('minute', t) <> t) then
+    perform public.booking_refuse(422, 'panfilo_quote_invalid', 'Propose 1 to 3 times.', 'proposed_times');
+  end if;
+  if jsonb_typeof(p_terms -> 'panfilo_may_book') is distinct from 'boolean' then
+    perform public.booking_refuse(422, 'panfilo_quote_invalid', 'Say whether Panfilo.ai may book at once.', 'panfilo_may_book');
+  end if;
+  v_may_book := (p_terms ->> 'panfilo_may_book')::boolean;
+  v_validity := case when jsonb_typeof(p_terms -> 'validity_hours') = 'number' and (p_terms ->> 'validity_hours') ~ '^[0-9]{2,3}$'
+                     then (p_terms ->> 'validity_hours')::integer end;
+  if v_validity is null or v_validity not in (24, 72, 168) then
+    perform public.booking_refuse(422, 'panfilo_quote_invalid', 'A proposal is valid 24 hours, 72 hours or 7 days.', 'validity_hours');
+  end if;
+  -- The turnaround is optional, for information: both halves or neither.
+  if coalesce(jsonb_typeof(p_terms -> 'turnaround_value'), 'null') <> 'null' or coalesce(jsonb_typeof(p_terms -> 'turnaround_unit'), 'null') <> 'null' then
+    v_turnaround_value := case when jsonb_typeof(p_terms -> 'turnaround_value') = 'number' and (p_terms ->> 'turnaround_value') ~ '^[0-9]{1,3}$'
+                               then (p_terms ->> 'turnaround_value')::integer end;
+    v_turnaround_unit := case when jsonb_typeof(p_terms -> 'turnaround_unit') = 'string' then p_terms ->> 'turnaround_unit' end;
+    if v_turnaround_value is null or v_turnaround_value not between 1 and 365 then
+      perform public.booking_refuse(422, 'panfilo_quote_invalid', 'The turnaround is 1 to 365 days, weeks or months.', 'turnaround_value');
+    end if;
+    if v_turnaround_unit is null or v_turnaround_unit not in ('days', 'weeks', 'months') then
+      perform public.booking_refuse(422, 'panfilo_quote_invalid', 'The turnaround is 1 to 365 days, weeks or months.', 'turnaround_unit');
+    end if;
+  end if;
+  if coalesce(jsonb_typeof(p_terms -> 'note'), 'null') not in ('string', 'null') then
+    perform public.booking_refuse(422, 'panfilo_note_invalid', 'The note is text.', 'note');
+  end if;
+  v_note := nullif(btrim(coalesce(p_terms ->> 'note', '')), '');
+  if v_note is not null and public.panfilo_text_ok(v_note, 1, 300) is not true then
+    perform public.booking_refuse(422, 'panfilo_note_invalid', 'The note has a link, a contact or an invalid character.', 'note');
+  end if;
+  -- Said by the composer, never inferred: true only when it was opened on an adjustment.
+  if coalesce(jsonb_typeof(p_terms -> 'answers_adjustment'), 'boolean') <> 'boolean' then
+    perform public.booking_refuse(422, 'panfilo_quote_invalid', 'Say whether this answers an adjustment.', 'answers_adjustment');
+  end if;
+
+  -- The same terms sent again are the proposal already made: a double tap, a retry, a tab left open,
+  -- of the first proposal or of the second, at any time. "The same" is what the specialist chose, the
+  -- validity included, never the instant it gives (that moves with the clock). From a composer opened
+  -- on an adjustment they are the answer "I keep my proposal" (panfilo_adjustment_keep, 20261030101000):
+  -- never a silent no-op that leaves the member waiting. A retry that arrives after the member asked is
+  -- still only a retry: the adjustment stays open for the specialist to read. Decided before the
+  -- agenda: what stands is not proposed again, so its times are not read again either.
+  if v_active.id is not null
+     and (v_active.price, v_active.currency, v_active.price_includes_taxes, v_active.duration_minutes, v_active.mode, v_active.panfilo_may_book,
+          v_active.validity_hours, v_active.turnaround_value, v_active.turnaround_unit, v_active.note)
+         is not distinct from (v_price, v_currency, v_taxes, v_minutes, v_mode, v_may_book, v_validity, v_turnaround_value, v_turnaround_unit, v_note)
+     and (select array_agg(t order by t) from unnest(v_active.proposed_times) t) = (select array_agg(t order by t) from unnest(v_times) t) then
+    if v_r.status = 'adjustment_requested' and coalesce((p_terms ->> 'answers_adjustment')::boolean, false) then
+      return public.panfilo_adjustment_keep(p_recipient_id);
+    end if;
+    -- Anything else is the proposal that stands; the item says how the round ended (an adjustment
+    -- that lapsed reads 'expired'), and the composer says that, never "sent".
+    return public.panfilo_inbox_item(p_recipient_id, false);
+  end if;
+  if v_version is null then
+    -- Closed by the clock, not by an answer: the specialist hears which.
+    if v_r.adj_answer = 'expired' then
+      perform public.booking_refuse(409, 'panfilo_adjust_expired', 'The time to answer the adjustment has passed.');
+    end if;
+    perform public.booking_refuse(409, 'panfilo_already_answered', 'A proposal may be replaced once.');
+  end if;
+
+  -- The times, in the page's own agenda, under its lock. A new time is a free slot for this length, with
+  -- the notice and the horizon the page set (a slot too soon is simply not offered). A time the proposal
+  -- that stands already gives is read as keep, terms and acceptance read it: in the agenda as it is now
+  -- and not taken — a start or a step moved since does not take it away (20261030105000).
+  perform pg_advisory_xact_lock(hashtextextended('booking:' || v_business::text, 0));
+  v_settings := public.booking_settings_of(v_business);
+  foreach v_time in array v_times loop
+    if v_active.id is not null and v_time = any (v_active.proposed_times) then
+      if not public.panfilo_time_fits_agenda(v_business, v_minutes, v_time)
+         or exists (select 1 from public.bookings b
+                     where b.business_id = v_business
+                       and b.status in ('pending', 'approved')
+                       and tstzrange(b.starts_at, b.busy_until, '[)')
+                           && tstzrange(v_time, v_time + make_interval(mins => v_minutes + v_settings.buffer_minutes), '[)')) then
+        perform public.booking_refuse(422, 'panfilo_times_invalid', 'A proposed time is not free in your agenda.');
+      end if;
+    elsif not exists (select 1 from public.panfilo_slot_candidates(v_business, v_minutes, v_time, v_time + interval '1 minute')) then
+      perform public.booking_refuse(422, 'panfilo_times_invalid', 'A proposed time is not free in your agenda.');
+    end if;
+  end loop;
+  v_valid_until := least(now() + make_interval(hours => v_validity),
+                         (select min(t) from unnest(v_times) t) - make_interval(mins => v_settings.min_notice_minutes));
+  if v_valid_until <= now() + interval '1 hour' then
+    perform public.booking_refuse(422, 'panfilo_validity_invalid', 'The proposal would expire before the member can read it.');
+  end if;
+  select bp.timezone into v_zone from public.business_profiles bp where bp.id = v_business;
+
+  if v_version = 2 then
+    update public.panfilo_quotes set status = 'superseded' where id = v_active.id;
+  end if;
+  insert into public.panfilo_quotes (recipient_id, business_id, version, price, currency, price_includes_taxes, duration_minutes, mode,
+                                     panfilo_may_book, proposed_times, time_zone, turnaround_value, turnaround_unit, note,
+                                     validity_hours, valid_until)
+  values (p_recipient_id, v_business, v_version, v_price, v_currency, v_taxes, v_minutes, v_mode,
+          v_may_book, (select array_agg(t order by t) from unnest(v_times) t), v_zone, v_turnaround_value, v_turnaround_unit, v_note,
+          v_validity, v_valid_until)
+  returning id into v_quote_id;
+  update public.panfilo_request_recipients
+     set status = 'quoted', answered_at = now(),
+         adj_answer = case when v_r.status = 'adjustment_requested' then 'revised' else adj_answer end
+   where id = p_recipient_id;
+  insert into public.panfilo_case_events (request_id, recipient_id, quote_id, actor_kind, actor_id, event, facts)
+  values (v_req.id, p_recipient_id, v_quote_id, 'specialist', v_uid, case when v_version = 1 then 'quoted' else 'revised' end,
+          jsonb_build_object('version', v_version, 'price', v_price, 'currency', v_currency, 'minutes', v_minutes, 'mode', v_mode, 'may_book', v_may_book));
+  perform public.panfilo_notifications_write(array[case when v_version = 1 then 'panfilo_quote' else 'panfilo_quote_revised' end],
+                                             array[v_req.id], array[p_recipient_id]);
+  return public.panfilo_inbox_item(p_recipient_id, false);
+end;
+$$;
+revoke all on function public.panfilo_quote_send(uuid, jsonb) from public, anon, authenticated;
+grant execute on function public.panfilo_quote_send(uuid, jsonb) to authenticated, service_role;
+
 do $check$
 begin
-  if (select count(*) from public.panfilo_rollback_20261030105000 where signature in ('public.panfilo_quote_terms(uuid, timestamptz)', 'public.panfilo_quote_accept(uuid, timestamptz, text)', 'public.panfilo_adjustment_keep(uuid)')) <> 3
+  if (select count(*) from public.panfilo_rollback_20261030105000 where signature in ('public.panfilo_quote_terms(uuid, timestamptz)', 'public.panfilo_quote_accept(uuid, timestamptz, text)', 'public.panfilo_adjustment_keep(uuid)', 'public.panfilo_quote_send(uuid, jsonb)')) <> 4
      or has_table_privilege('anon', 'public.panfilo_rollback_20261030105000', 'select')
      or has_table_privilege('authenticated', 'public.panfilo_rollback_20261030105000', 'select')
      or has_table_privilege('service_role', 'public.panfilo_rollback_20261030105000', 'select') then
-    raise exception 'panfilo_rollback_20261030105000 is not the three closed definitions';
+    raise exception 'panfilo_rollback_20261030105000 is not the four closed definitions';
   end if;
   if has_function_privilege('anon', 'public.panfilo_time_fits_agenda(uuid, integer, timestamptz, timestamptz)', 'execute')
      or has_function_privilege('authenticated', 'public.panfilo_time_fits_agenda(uuid, integer, timestamptz, timestamptz)', 'execute') then

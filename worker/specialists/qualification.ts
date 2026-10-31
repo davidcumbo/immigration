@@ -15,6 +15,7 @@
  * platform's verification, then the older page; never alphabetical order. Pure: no I/O.
  */
 import { languageKey } from "../jobs/matching";
+import { cleanText } from "./matching";
 
 export interface CandidateFacts {
   id: string;
@@ -65,10 +66,6 @@ const RATING_POINTS_MAX = 25;
 /** Fewer reviews than this say nothing yet: a single five-star review never outranks a verified page. */
 const RATING_REVIEWS_MIN = 3;
 const LANGUAGE_POINTS = 10;
-
-function cleanText(value: unknown, max: number): string | null {
-  return typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null;
-}
 
 /** A row of panfilo_case_candidates → the facts the ranking reads; null when it is not a candidate. */
 export function toCandidateFacts(row: Record<string, unknown>): CandidateFacts | null {

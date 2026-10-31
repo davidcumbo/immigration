@@ -68,53 +68,90 @@ const WEB_ADDRESS_RUN = /(?:https?:\/\/|www\.)\S+/gi;
  * A phone number as people actually write one, for taking it OUT of a text: digits of any script and
  * kind (full-width, Arabic-Indic, superscript…) grouped with anything that is not a letter — spaces of
  * any kind, dots, dashes, slashes, brackets, underscores, middle dots, commas, colons, marks (the
- * last digit's too: a keycap "8️⃣"). Wider than DIGIT_RUN on purpose: stripping more of a third party's
+ * last digit's too: a keycap "8\uFE0F\u20E3"). Wider than DIGIT_RUN on purpose: stripping more of a third party's
  * name costs little, while DIGIT_RUN must refuse exactly what the database refuses.
  */
 const DIGIT_RUN_WRITTEN = /\+?\p{N}[^\p{L}]{7,}\p{N}\p{M}*/gu;
+/** A modifier letter used as a dash between digits ("912ˍ345ˍ678", "090ー1234ー5678"). */
+const SEPARATOR_STAND_IN = /(?<=\p{N}[^\p{L}\p{N}]?)\p{Lm}(?=[^\p{L}\p{N}]?\p{N})/gu;
+/** An l, I or O written for 1 or 0 next to a digit ("9l2", "555-O123"), with no letter on its other side ("CO2" stays a word). */
+const ONE_STAND_IN = /(?<=\p{N})[lIǀΙІӀ](?!\p{L})|(?<!\p{L})[lIǀΙІӀ](?=\p{N})/gu;
+const ZERO_STAND_IN = /(?<=\p{N})[oOοΟоО](?!\p{L})|(?<!\p{L})[oOοΟоО](?=\p{N})/gu;
+/** CJK numerals written as a number ("九一二三四五六七八"). */
+const CJK_NUMERALS = '〇一二三四五六七八九';
+const CJK_NUMBER = /[〇一二三四五六七八九]{3,}/gu;
 /**
- * A school or fiscal year (consecutive years: "2025/2026", "2025-2026") or a full date ("12/03/2024",
- * "12.03.2024"), set off in its run by spaces or brackets.
+ * A school or fiscal year (consecutive years: "2025/2026", "2025–2026") or a full date ("12/03/2024",
+ * "12.03.2024"), set off in its run by spaces, brackets, a comma or a semicolon.
  */
-const RUN_DATE = /(^|[\s()])(?:((?:19|20)\d\d)\s*[\/-]\s*((?:19|20)\d\d)|(?:0?[1-9]|[12]\d|3[01])([\/.])(?:0?[1-9]|1[0-2])\4(?:19|20)\d\d)(?=[\s()]|$)/g;
+const RUN_DATE = /(^|[\s(),;])(?:((?:19|20)\d\d)\s*[\/\-‐-―]\s*((?:19|20)\d\d)|(?:0?[1-9]|[12]\d|3[01])([\/.])(?:0?[1-9]|1[0-2])\4(?:19|20)\d\d)(?=[\s(),;]|$)/g;
+/** The hour after the dates: "10", "10:30", "10:00 - 11:00". */
+const RUN_HOURS = /^(\d{1,2})(?::(\d{2}))?(?:\s+(\d{1,2}):(\d{2}))?$/;
 /** Characters that show nothing (soft hyphen, zero-width ones, joiners, variation selectors…). */
 const IGNORABLE = /\p{Default_Ignorable_Code_Point}/gu;
 
 const digitCount = (text: string): number => (text.match(/\p{N}/gu) ?? []).length;
 
 /**
+ * The text as a phone number is looked for in it: letters that only stand in among digits read as what
+ * they stand for. Character for character the same length, so a run found in it is cut from the text
+ * itself and a name keeps every letter that is not part of a number.
+ */
+function digitView(text: string): string {
+  return text
+    .replace(SEPARATOR_STAND_IN, (letter: string) => '-'.repeat(letter.length))
+    .replace(CJK_NUMBER, (numerals: string) => [...numerals].map((numeral) => String(CJK_NUMERALS.indexOf(numeral))).join(''))
+    .replace(ONE_STAND_IN, '1')
+    .replace(ZERO_STAND_IN, '0');
+}
+
+/**
  * Whether a run of nine digits or more is dates, not a phone number: its dates and school years taken
- * out, what is left is nothing, a code's one digit glued to the letter before the run ("Visto D7
- * 2025/2026"), or an hour after the dates ("12/03/2024 10h", "12/03/2024 10:30"). Anything else
- * counts: "06/11/2034 56" is a phone number written to look like a date.
+ * out, nothing is left between them, before them at most a code's one digit glued to the letter before
+ * the run ("Visto D7 2025/2026"), and after them at most an hour ("12/03/2024 10h", "10 horas", "10:30",
+ * "10:00 - 11:00"). Anything else counts: "06/11/2034 56" is a phone number written to look like a date.
  */
 function isDateRun(run: string, before: string, after: string): boolean {
-  let dates = 0;
-  const left = run
-    .replace(RUN_DATE, (match: string, lead: string, from?: string, to?: string) => {
-      if (from !== undefined && Number(to) !== Number(from) + 1) return match;
-      dates += 1;
-      return `${lead} `;
-    })
-    .replace(/[^\p{N}:]+/gu, ' ')
-    .trim();
-  if (dates === 0) return false;
-  if (left === '') return true;
-  if (/^\p{N}$/u.test(left)) return run.startsWith(left) && /\p{L}$/u.test(before);
-  const hour = /^(\d{1,2})(?::(\d{2}))?$/.exec(left);
-  if (!hour || !run.endsWith(left) || Number(hour[1]) > 23) return false;
-  return hour[2] !== undefined ? Number(hour[2]) <= 59 : /^[hH]/.test(after);
+  const dates = [...run.matchAll(RUN_DATE)].filter((date) => date[2] === undefined || Number(date[3]) === Number(date[2]) + 1);
+  if (dates.length === 0) return false;
+  let blanked = run;
+  for (const date of dates) {
+    const from = (date.index ?? 0) + date[1].length;
+    const to = (date.index ?? 0) + date[0].length;
+    blanked = `${blanked.slice(0, from)}${' '.repeat(to - from)}${blanked.slice(to)}`;
+  }
+  const first = (dates[0].index ?? 0) + dates[0][1].length;
+  const last = (dates[dates.length - 1].index ?? 0) + dates[dates.length - 1][0].length;
+  if (/\p{N}/u.test(blanked.slice(first, last))) return false;
+  const head = blanked.slice(0, first).replace(/[^\p{N}]+/gu, ' ').trim();
+  if (head !== '' && !(/^\p{N}$/u.test(head) && run.startsWith(head) && /\p{L}$/u.test(before))) return false;
+  const tail = blanked.slice(last).replace(/[^\p{N}:]+/gu, ' ').trim();
+  if (tail === '') return true;
+  const hours = RUN_HOURS.exec(tail);
+  if (!hours || [hours[1], hours[3]].some((hour) => hour !== undefined && Number(hour) > 23)
+    || [hours[2], hours[4]].some((minutes) => minutes !== undefined && Number(minutes) > 59)) return false;
+  return hours[2] !== undefined || /^\s?[hH]/.test(after);
 }
 
 function stripOnce(text: string): string {
-  return text
+  const rest = text
     .replace(WEB_ADDRESS_RUN, ' ')
     .replace(new RegExp(EMAIL.source, 'gu'), ' ')
     // The IBAN before the digit runs: its digits would otherwise read as a phone number and leave its country letters behind.
     .replace(new RegExp(IBAN_WRITTEN.source, 'giu'), (match: string) => (
-      digitCount(match) < IBAN_DIGITS_MIN ? match : /^[\p{L}\p{N}]/u.test(match) ? ' ' : `${match[0]} `))
-    .replace(DIGIT_RUN_WRITTEN, (run: string, offset: number, whole: string) => (
-      digitCount(run) < PHONE_DIGITS_MIN || isDateRun(run, whole.slice(0, offset), whole.slice(offset + run.length)) ? run : ' '));
+      digitCount(match) < IBAN_DIGITS_MIN ? match : /^[\p{L}\p{N}]/u.test(match) ? ' ' : `${match[0]} `));
+  // Found in the digit view, cut from the text: the same positions.
+  const view = digitView(rest);
+  let out = '';
+  let kept = 0;
+  for (const found of view.matchAll(DIGIT_RUN_WRITTEN)) {
+    const at = found.index ?? 0;
+    const run = found[0];
+    if (digitCount(run) < PHONE_DIGITS_MIN || isDateRun(run, view.slice(0, at), view.slice(at + run.length))) continue;
+    out += `${rest.slice(kept, at)} `;
+    kept = at + run.length;
+  }
+  return out + rest.slice(kept);
 }
 
 /**
@@ -122,7 +159,7 @@ function stripOnce(text: string): string {
  * numbers, IBANs — for a third party's words a model will read as data (a specialist's display name
  * in a tool result): what is left can name them, never send anyone elsewhere. Read twice: as written
  * (an address with an invisible character inside is still one unbroken run), then with the invisible
- * characters deleted (what they split — "ana​@x.pt", "912​345​678" — joins up again).
+ * characters deleted (what they split — "ana\u200B@x.pt", "912\u200B345\u200B678" — joins up again).
  */
 export function stripContactDetails(text: string): string {
   return stripOnce(stripOnce(text.normalize('NFC')).replace(IGNORABLE, ''))
