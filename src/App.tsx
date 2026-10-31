@@ -361,7 +361,9 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
           isContactProfileRoute && !hideNavbar && !isShortsRoute && "pt-0 md:pt-[calc(2rem+env(safe-area-inset-top))]",
           (isChatOpenOnMobile || hideNavbar || isShortsRoute) && "pt-0"
         )}>
-          <div className="max-w-screen-2xl mx-auto w-full">
+          {/* On a computer every page beside the menu sits in the Painel de Viagem's column (`.platform-column`,
+              index.css); the Shorts player, Messages and a call keep the whole screen (the owner, 2026-10-31). */}
+          <div className={cn("max-w-screen-2xl mx-auto w-full", !isAuthPage && !isCallRoute && !isShortsRoute && !isMessagesRoute && "platform-column")}>
             <RouteTransition transitionKey={location.pathname} className={cn(!location.pathname.startsWith('/profile') && !isCallRoute && "platform-mobile-card-gutter")}>
               {children}
             </RouteTransition>

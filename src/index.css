@@ -730,6 +730,25 @@ body::-webkit-scrollbar {
   letter-spacing: normal !important;
 }
 
+/* On a computer every page beside the menu sits in the Painel de Viagem's column (the owner, 2026-10-31: «todas
+   páginas tenham a largura da página de dashboard de viagem e estejam centradas exactamente no mesmo local»): the
+   Panfilo composer's 48rem plus the pages' 16px gutters, centred in the main column. Set on Layout's page frame
+   (App.tsx); the Shorts player, Messages and a call keep the whole screen. */
+@media (min-width: 768px) {
+  .platform-column { max-width: calc(48rem + 2rem); }
+  /* …and each page's own side padding is the column's 16px gutter (as `.ui-shell`'s): the page root, or the
+     centred container it wraps its content in, so every page's content runs between the very same edges. */
+  .platform-column > .platform-mobile-card-gutter > [class*="px-"],
+  .platform-column > .platform-mobile-card-gutter > [class~="p-4"],
+  .platform-column > .platform-mobile-card-gutter > [class~="p-6"],
+  .platform-column > .platform-mobile-card-gutter > [class~="p-8"],
+  .platform-column > .platform-mobile-card-gutter > * > :where([class*="max-w-"].mx-auto)[class*="px-"],
+  .platform-column > .platform-mobile-card-gutter > * > * > :where([class*="max-w-"].mx-auto)[class*="px-"] {
+    padding-left: 1rem !important;
+    padding-right: 1rem !important;
+  }
+}
+
 /* Mobile cards sit nearly flush with the platform edges, matching the feed. */
 @media (max-width: 639px) {
   .platform-mobile-card-gutter > [class*="px-"],
