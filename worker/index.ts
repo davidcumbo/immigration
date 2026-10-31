@@ -50,7 +50,7 @@
  *   GEMINI_API_KEY is now OPTIONAL: Gemini calls are routed through the AI Gateway's
  *   `google-ai-studio` provider, which holds the Gemini key as a managed Provider Key
  *   (Cloudflare Secrets Store) — the raw key is only needed as a fallback if the gateway
- *   is ever unconfigured (see callGemini()).
+ *   is ever unconfigured (see geminiRequest()).
  *   SUPABASE_SERVICE_ROLE_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET are for the credits
  *   system. In this file's own code SUPABASE_SERVICE_ROLE_KEY is used in exactly ONE code path —
  *   the webhook handler's calls to complete_credit_purchase()/expire_credit_purchase(); every
@@ -109,6 +109,7 @@ import { dashboardPlan, type StreamedRound, type ToolRound } from './ai/toolTurn
 import { panelPlan } from './ai/panelTurn';
 import { panfiloUpdateTurn, readPanfiloEvent } from './ai/panfiloUpdate';
 import { translateRequestText } from './ai/panfiloTranslate';
+import { callGeminiStreamed } from './ai/geminiStream';
 import { isPanfiloUpdateMessage } from '../src/lib/panfiloUpdates';
 import { readToolStream, type ContinueAfter } from './ai/toolStream';
 import { CLAUDE_CHAT_MODEL, streamClaude } from './ai/claude';
@@ -748,7 +749,13 @@ const SECURITY_HEADERS: Record<string, string> = {
 const FETCH_TIMEOUT = {
   AUTH_MS: 10_000, // getUserId() — on the critical path of every authenticated route
   RPC_MS: 10_000, // callUserRpc/callServiceRoleRpc — PostgREST RPC calls
-  GEMINI_MS: 25_000, // callGemini() — single cascade attempt; the cascade itself retries
+  GEMINI_MS: 25_000, // callGeminiRaw() — the document review's single call
+  // POST /api/generate reads the answer as it is written (worker/ai/geminiStream.ts): silence allowed before the
+  // first words (a thinking model can take a while) and between two pieces, and the whole cascade's deadline —
+  // under the page's own 90 s (GENERATE_TIMEOUT_MS in src/lib/aiClient.ts).
+  GENERATE_FIRST_BYTE_MS: 30_000,
+  GENERATE_IDLE_MS: 20_000,
+  GENERATE_DEADLINE_MS: 80_000,
   CHAT_FIRST_BYTE_MS: 12_000, // primary/fallback must begin streaming promptly; the timer
   //                            is cleared after the first byte and never cuts a healthy stream
   // A tool round reads the whole panel prompt and the tool list before its first byte. GLM-5.3 starts
@@ -4316,41 +4323,45 @@ export function buildRestBody(contents: any, config: any): any {
   return body;
 }
 
-async function callGemini(model: string, body: any, env: Env): Promise<string> {
-  const data = await callGeminiRaw(model, body, env);
-  const parts = data?.candidates?.[0]?.content?.parts ?? [];
-  return parts.map((p: any) => p?.text ?? "").filter(Boolean).join("");
-}
-
 /** A failed Gemini call worth trying again: a timeout or network error (no status), 429 or 5xx. */
 export function isTransientGeminiFailure(status: number): boolean {
   return status === 0 || status === 408 || status === 429 || status >= 500;
 }
 
+/**
+ * Where a Gemini call goes and with which headers. Prefer routing through the AI Gateway, which holds the Gemini
+ * key as a managed Provider Key (Secrets Store) — the raw key never has to live in this Worker's own secrets. Falls
+ * back to calling Google directly with GEMINI_API_KEY only if the gateway isn't configured.
+ */
+function geminiRequest(model: string, method: "generateContent" | "streamGenerateContent", body: unknown, env: Env): { url: string; init: RequestInit } {
+  const useGateway = !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN);
+  const query = method === "streamGenerateContent" ? "?alt=sse" : "";
+  const url = useGateway
+    ? `https://gateway.ai.cloudflare.com/v1/${env.CLOUDFLARE_ACCOUNT_ID}/${env.AI_GATEWAY_ID}/google-ai-studio/v1beta/models/${model}:${method}${query}`
+    : `https://generativelanguage.googleapis.com/v1beta/models/${model}:${method}${query ? `${query}&` : "?"}key=${env.GEMINI_API_KEY}`;
+  return {
+    url,
+    init: {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(useGateway
+          ? {
+              "cf-aig-authorization": `Bearer ${env.CF_AI_GATEWAY_TOKEN}`,
+              "cf-aig-collect-log-payload": "false",
+              "cf-aig-skip-cache": "true",
+            }
+          : {}),
+      },
+      body: JSON.stringify(body),
+    },
+  };
+}
+
 /** The whole generateContent response (text AND usageMetadata, which the v2 review settles from). */
 async function callGeminiRaw(model: string, body: any, env: Env): Promise<any> {
-  // Prefer routing through the AI Gateway, which holds the Gemini key as a managed Provider
-  // Key (Secrets Store) — the raw key never has to live in this Worker's own secrets. Falls
-  // back to calling Google directly with GEMINI_API_KEY only if the gateway isn't configured.
-  const useGateway = !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN);
-  const url = useGateway
-    ? `https://gateway.ai.cloudflare.com/v1/${env.CLOUDFLARE_ACCOUNT_ID}/${env.AI_GATEWAY_ID}/google-ai-studio/v1beta/models/${model}:generateContent`
-    : `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.GEMINI_API_KEY}`;
-  const r = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...(useGateway
-        ? {
-            "cf-aig-authorization": `Bearer ${env.CF_AI_GATEWAY_TOKEN}`,
-            "cf-aig-collect-log-payload": "false",
-            "cf-aig-skip-cache": "true",
-          }
-        : {}),
-    },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(FETCH_TIMEOUT.GEMINI_MS),
-  });
+  const { url, init } = geminiRequest(model, "generateContent", body, env);
+  const r = await fetch(url, { ...init, signal: AbortSignal.timeout(FETCH_TIMEOUT.GEMINI_MS) });
   if (!r.ok) {
     await discardUpstream(r);
     const err = new Error("GEMINI_UPSTREAM_ERROR");
@@ -4424,12 +4435,16 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
   // generation failed) while 3.1 Flash-Lite answered in 3–6 s. The requested model stays as the
   // fallback. (2.5 and 1.5 are retired — Google answers 404 for them.)
   const cascade = Array.from(new Set(["gemini-3.1-flash-lite", model || "gemini-3.5-flash"])).slice(0, MAX_GEMINI_CASCADE_ATTEMPTS);
+  // The answer is read as it is written: a long one (the interview preparation) is waited for while the model
+  // writes, within one deadline for the whole cascade (worker/ai/geminiStream.ts).
+  const deadline = Date.now() + FETCH_TIMEOUT.GENERATE_DEADLINE_MS;
 
   let lastError: any = null;
-  for (let attempt = 0; attempt < cascade.length; attempt++) {
+  for (let attempt = 0; attempt < cascade.length && Date.now() < deadline; attempt++) {
     const chosen = cascade[attempt];
     try {
-      const text = await callGemini(chosen, body, env);
+      const { url, init } = geminiRequest(chosen, "streamGenerateContent", body, env);
+      const text = await callGeminiStreamed(url, init, { firstByteMs: FETCH_TIMEOUT.GENERATE_FIRST_BYTE_MS, idleMs: FETCH_TIMEOUT.GENERATE_IDLE_MS, deadline });
       // usage rides along in the JSON body here (unlike the streaming /api/chat route, which
       // has to use a header) — the client updates its session/week/credit banner from this.
       return json({ text, usage: usage.status });

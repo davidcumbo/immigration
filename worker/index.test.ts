@@ -1880,6 +1880,11 @@ describe('vision requests (/api/generate): attachments the model would not recei
     });
 
   const usageSuccess = { success: true, source: 'plan', usage_event_id: 'usage-1', balance: 9, status: {} };
+  /** Gemini's streamed answer (streamGenerateContent?alt=sse): the text in pieces, the last one finished. */
+  const geminiStream = (...pieces: string[]) => new Response(
+    pieces.map((text, index) => `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text }] }, ...(index === pieces.length - 1 ? { finishReason: 'STOP' } : {}) }] })}\r\n\r\n`).join(''),
+    { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+  );
 
   function stubGenerateFetch(rpcCalls: string[], geminiBodies: any[]) {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -1892,9 +1897,9 @@ describe('vision requests (/api/generate): attachments the model would not recei
         if (fn === 'consume_ai_usage') return Response.json(usageSuccess);
         if (fn === 'refund_ai_usage') return Response.json({ success: true });
       }
-      if (url.includes(':generateContent')) {
+      if (url.includes(':streamGenerateContent?alt=sse')) {
         geminiBodies.push(JSON.parse(String(init?.body ?? '{}')));
-        return Response.json({ candidates: [{ content: { parts: [{ text: '{"status":"needs_correction"}' }] } }] });
+        return geminiStream('{"status":', '"needs_correction"}');
       }
       throw new Error(`Unexpected fetch: ${url}`);
     }));
@@ -1979,24 +1984,85 @@ describe('vision requests (/api/generate): attachments the model would not recei
     expect(geminiBodies[0].systemInstruction.parts[0].text).toBe(AI_SERVER_SAFETY_RULES);
   });
 
-  it('tries Flash-Lite first and, when it times out, answers with the requested model instead of failing', async () => {
+  it('tries Flash-Lite first and, when it fails, answers with the requested model instead of failing', async () => {
     const models: string[] = [];
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.includes('/auth/v1/user')) return Response.json({ id: 'user-1' });
       if (url.includes('/rest/v1/rpc/has_pending_compliance')) return Response.json(false);
       if (url.includes('/rest/v1/rpc/consume_ai_usage')) return Response.json(usageSuccess);
-      const model = url.match(/models\/([^:]+):generateContent/)?.[1];
+      const model = url.match(/models\/([^:]+):streamGenerateContent\?alt=sse$/)?.[1];
       if (model) {
         models.push(model);
         if (model === 'gemini-3.1-flash-lite') throw new DOMException('The operation timed out.', 'TimeoutError');
-        return Response.json({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] });
+        return geminiStream('ok');
       }
       throw new Error(`Unexpected fetch: ${url}`);
     }));
     const response = await worker.fetch(generateRequest({ model: 'gemini-3.5-flash', contents: 'Lista os documentos.' }), aiEnv, { waitUntil: vi.fn() } as any);
     expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ text: 'ok' });
     expect(models).toEqual(['gemini-3.1-flash-lite', 'gemini-3.5-flash']);
+  });
+
+  it('waits for a long answer while the model writes it — the interview preparation that the old 25 s cap on the whole answer cut — and keeps the first model\'s answer', async () => {
+    vi.useFakeTimers();
+    try {
+      const models: string[] = [];
+      const encoder = new TextEncoder();
+      vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/auth/v1/user')) return Response.json({ id: 'user-1' });
+        if (url.includes('/rest/v1/rpc/has_pending_compliance')) return Response.json(false);
+        if (url.includes('/rest/v1/rpc/consume_ai_usage')) return Response.json(usageSuccess);
+        const model = url.match(/models\/([^:]+):streamGenerateContent\?alt=sse$/)?.[1];
+        if (model) {
+          models.push(model);
+          // Forty seconds of writing, a piece every five seconds.
+          let sent = 0;
+          return new Response(new ReadableStream<Uint8Array>({
+            async pull(controller) {
+              await new Promise((resolve) => setTimeout(resolve, 5_000));
+              sent += 1;
+              const last = sent === 8;
+              controller.enqueue(encoder.encode(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: `Pergunta ${sent}. ` }] }, ...(last ? { finishReason: 'STOP' } : {}) }] })}\n\n`));
+              if (last) controller.close();
+            },
+          }), { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+        }
+        throw new Error(`Unexpected fetch: ${url}`);
+      }));
+      const pending = worker.fetch(generateRequest({ model: 'gemini-3.5-flash', contents: 'Prepara a entrevista.' }), aiEnv, { waitUntil: vi.fn() } as any);
+      await vi.advanceTimersByTimeAsync(41_000);
+      const response = await pending;
+      expect(response.status).toBe(200);
+      expect((await response.json() as { text: string }).text).toBe(Array.from({ length: 8 }, (_, i) => `Pergunta ${i + 1}. `).join(''));
+      expect(models).toEqual(['gemini-3.1-flash-lite']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('refunds the usage and says so in the member\'s words when every model fails', async () => {
+    const rpcCalls: string[] = [];
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/auth/v1/user')) return Response.json({ id: 'user-1' });
+      if (url.includes('/rest/v1/rpc/')) {
+        const fn = url.slice(url.lastIndexOf('/') + 1);
+        rpcCalls.push(fn);
+        if (fn === 'has_pending_compliance') return Response.json(false);
+        if (fn === 'consume_ai_usage') return Response.json(usageSuccess);
+        if (fn === 'refund_ai_usage') return Response.json({ success: true });
+      }
+      if (url.includes(':streamGenerateContent?alt=sse')) return new Response('overloaded', { status: 503 });
+      throw new Error(`Unexpected fetch: ${url}`);
+    }));
+    const response = await worker.fetch(generateRequest({ contents: 'Prepara a entrevista.' }), aiEnv, { waitUntil: vi.fn() } as any);
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ error: 'Não foi possível gerar o conteúdo. Tenta novamente em instantes.' });
+    expect(rpcCalls.filter((fn) => fn === 'refund_ai_usage')).toHaveLength(1);
   });
 
   it('treats a timeout, 408, 429 and 5xx as worth another try, and nothing else', () => {
