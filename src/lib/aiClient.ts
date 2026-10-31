@@ -83,7 +83,8 @@ export function decodeUsageHeader(response: Response): AiUsageStatus | null {
 }
 
 const GENERATE_FAILED_MESSAGE = 'Erro na resposta do servidor de IA.';
-// The server tries two models of 25 s each before it answers: past this the connection is dead.
+// The server reads the answer as it is written, within an 80 s deadline for all its models
+// (worker/ai/geminiStream.ts): past this the connection is dead.
 const GENERATE_TIMEOUT_MS = 90_000;
 
 // Single entry point for the authenticated Gemini proxy (POST /api/generate).
