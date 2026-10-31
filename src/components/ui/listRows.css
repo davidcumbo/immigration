@@ -4,6 +4,10 @@
    black bold on blue (AGENTS.md). */
 
 .hub-shell, .settings-shell { max-width: 640px; }
+/* On a computer, as wide as every page: the platform's column (`.platform-column`, index.css). */
+@media (min-width: 768px) {
+  .hub-shell, .settings-shell { max-width: calc(48rem + 2 * var(--ui-gutter)); }
+}
 /* A specialist tool's own screen (the owner, 2026-10-25: the panel's sub-pages like the dashboard):
    the dashboard's rounder cards, sentence-case titles and entrance (dash-in, src/dashboard). */
 .hub-dash .ui-card { border-radius: 20px; animation: dash-in 560ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }

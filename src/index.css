@@ -738,14 +738,27 @@ body::-webkit-scrollbar {
   .platform-column { max-width: calc(48rem + 2rem); }
   /* …and each page's own side padding is the column's 16px gutter (as `.ui-shell`'s): the page root, or the
      centred container it wraps its content in, so every page's content runs between the very same edges. */
-  .platform-column > .platform-mobile-card-gutter > [class*="px-"],
-  .platform-column > .platform-mobile-card-gutter > [class~="p-4"],
-  .platform-column > .platform-mobile-card-gutter > [class~="p-6"],
-  .platform-column > .platform-mobile-card-gutter > [class~="p-8"],
-  .platform-column > .platform-mobile-card-gutter > * > :where([class*="max-w-"].mx-auto)[class*="px-"],
-  .platform-column > .platform-mobile-card-gutter > * > * > :where([class*="max-w-"].mx-auto)[class*="px-"] {
+  .platform-column > [data-motion-route] > [class*="px-"],
+  .platform-column > [data-motion-route] > [class~="p-4"],
+  .platform-column > [data-motion-route] > [class~="p-6"],
+  .platform-column > [data-motion-route] > [class~="p-8"],
+  .platform-column > [data-motion-route] > * > :where([class*="max-w-"].mx-auto)[class*="px-"],
+  .platform-column > [data-motion-route] > * > * > :where([class*="max-w-"].mx-auto)[class*="px-"] {
     padding-left: 1rem !important;
     padding-right: 1rem !important;
+  }
+  /* One gutter, never two: a padded container inside a padded page root gives up its own. */
+  .platform-column > [data-motion-route] > [class*="px-"] > :where([class*="max-w-"].mx-auto)[class*="px-"],
+  .platform-column > [data-motion-route] > [class*="px-"] > * > :where([class*="max-w-"].mx-auto)[class*="px-"] {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+  /* A page's own centred container narrower than the column (a list page's 672 or 768px) takes the column's
+     width: no page narrower than the others. */
+  .platform-column > [data-motion-route] > :where(.mx-auto):is(.max-w-2xl, .max-w-3xl),
+  .platform-column > [data-motion-route] > * > :where(.mx-auto):is(.max-w-2xl, .max-w-3xl),
+  .platform-column > [data-motion-route] > * > * > :where(.mx-auto):is(.max-w-2xl, .max-w-3xl) {
+    max-width: none !important;
   }
 }
 
