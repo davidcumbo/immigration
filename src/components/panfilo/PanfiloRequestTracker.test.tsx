@@ -85,12 +85,12 @@ function show(requests: PanfiloRequest[]) {
   mocks.requests = { data: { requests, openCount: requests.filter((entry) => entry.status === 'open').length }, isPending: false, isError: false, error: null, hasOpen: requests.some((entry) => entry.status === 'open') };
 }
 
-async function render(variant: 'chat' | 'page' = 'page') {
+async function render(variant: 'chat' | 'page' = 'page', onExpandedChange?: (expanded: boolean) => void) {
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  await act(async () => root.render(createElement(QueryClientProvider, { client }, createElement(PanfiloRequestTracker, { variant, onPropose }))));
+  await act(async () => root.render(createElement(QueryClientProvider, { client }, createElement(PanfiloRequestTracker, { variant, onPropose, onExpandedChange }))));
 }
 
 const text = () => host.textContent ?? '';
@@ -330,6 +330,36 @@ describe('the requests Panfilo.ai sent for the member', () => {
     await render('page');
     expect(buttonWith('expand')).toBeUndefined();
     expect(buttonWith('panfiloRequestWithdraw')).toBeDefined();
+  });
+
+  it('tells the chat when a card is unfolded — it then takes the messages\' room down to the input — and gives the room back when folded or when a time is chosen', async () => {
+    const outcome = { status: 'confirmation_required', name: 'accept_specialist_quote', args: { quote_id: 'q-1', starts_at: '2027-02-02T10:00:00.000Z', request_id: 'req-1' }, token: 'tok', expiresAt: 1_900_000_000_000, summary: 'Aceitar', target: 'accept:req-1' };
+    mocks.runPanfiloTool.mockResolvedValue(outcome);
+    const expandedChange = vi.fn();
+    await render('chat', expandedChange);
+    expect(expandedChange).toHaveBeenLastCalledWith(false);
+    await press('expand');
+    expect(expandedChange).toHaveBeenLastCalledWith(true);
+    await press('collapse');
+    expect(expandedChange).toHaveBeenLastCalledWith(false);
+    // The card to confirm lands under the chat's messages: choosing folds the card so they are in view.
+    await press('expand');
+    await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-pressed]')?.click(); });
+    await press('panfiloQuoteChoose');
+    expect(onPropose).toHaveBeenCalledWith(outcome, 'tracker');
+    expect(expandedChange).toHaveBeenLastCalledWith(false);
+    expect(buttonWith('expand')?.getAttribute('aria-expanded')).toBe('false');
+    // Gone with the chat (the request closed, the chat shut): the room is the messages' again.
+    await press('expand');
+    act(() => root.unmount());
+    expect(expandedChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('gives the unfolded card the messages\' room in the panel chat, and the messages back their place when it folds', () => {
+    const page = readSource('src/pages/MyJourneyPage.tsx');
+    expect(page).toContain('onExpandedChange={setDiscoveryTrackerExpanded}');
+    expect(page).toMatch(/!discoveryTrackerExpanded \? "max-h-\[45dvh\] shrink-0"\s*: isDiscoveryExpanded \? "flex-1 min-h-0" : "min-h-\[300px\] max-h-\[calc\(45dvh_\+_550px\)\]"/);
+    expect(page).toContain('discoveryTrackerExpanded && "hidden"');
   });
 
   it('draws a skeleton while reading, and a red line when the read failed', async () => {

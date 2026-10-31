@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AssistantProposal, AssistantTurnOptions, AssistantTurnResult, getJourneyConversation as GetConversation } from '../lib/aiAssistantClient';
 
 const mocks = vi.hoisted(() => ({
-  stream: vi.fn<(options: AssistantTurnOptions) => Promise<AssistantTurnResult>>(),
+  stream: vi.fn<(options: AssistantTurnOptions) => Promise<AssistantTurnResult | null>>(),
   load: vi.fn<typeof GetConversation>(),
   remove: vi.fn<(id: string) => Promise<void>>(async () => {}),
   refresh: vi.fn<() => Promise<boolean>>(async () => true),
@@ -416,6 +416,67 @@ describe('useAssistantTurn — when it stops', () => {
     expect(ask(second)).toBe(true);
     await settle();
     expect(shown).toEqual([second, { id: 'answer-1', role: 'assistant', content: 'Respondida.' }]);
+  });
+});
+
+describe('useAssistantTurn — Panfilo\'s word on a specialist\'s answer', () => {
+  const event = (): ChatBubble => ({ id: crypto.randomUUID(), role: 'user', content: '[PANFILO_UPDATE]' });
+  const tell = (asked: ChatBubble) => {
+    let started = false;
+    act(() => { started = chat.send({ question: asked, conversation: [...shown, asked], panfiloEvent: { recipientId: 'rec-1' } }); });
+    return started;
+  };
+  const leftNothing = () => {
+    expect(shown).toEqual([]);
+    expect(chat.sending).toBe(false);
+    expect(chat.pending).toBeNull();
+    expect(chat.failure).toBeNull();
+    expect(chat.limitError).toBeNull();
+  };
+
+  it('sends the event with the turn and paints the answer under its hidden question', async () => {
+    mocks.stream.mockImplementation(answers('A Ana respondeu: 80 € por 45 minutos.'));
+    mount({ requestKey: key() });
+    const asked = event();
+    expect(tell(asked)).toBe(true);
+    await settle();
+    expect(mocks.stream.mock.calls[0][0]).toMatchObject({ assistant: 'discovery', clientMessageId: asked.id, panfiloEvent: { recipientId: 'rec-1' } });
+    expect(shown).toEqual([asked, { id: 'answer-1', role: 'assistant', content: 'A Ana respondeu: 80 € por 45 minutos.' }]);
+  });
+
+  it('leaves nothing behind when there is nothing to say or it cannot be said — no red row, no limit banner, never /api/chat', async () => {
+    const legacy = vi.fn(async () => 'nunca');
+    const onLegacy = vi.fn(async () => {});
+    mount({ requestKey: key(), legacy, onLegacy });
+
+    mocks.stream.mockResolvedValueOnce(null);
+    tell(event());
+    await settle();
+    leftNothing();
+
+    mocks.stream.mockRejectedValueOnce(new AssistantError('invalid', { status: 400 }));
+    tell(event());
+    await settle();
+    leftNothing();
+
+    const limitError = new AiLimitError('Atingiste o limite.', {
+      type: 'session', resetsAt: null, planCode: null, planName: null, sessionLimit: 10, weeklyLimit: 0, weeklyAdvancedLimit: 0, cost: 1, balance: 0,
+    });
+    mocks.stream.mockRejectedValueOnce(new AssistantError('limit', { status: 429, limitError }));
+    tell(event());
+    await settle();
+    leftNothing();
+
+    // v2 off for this account: the specialist's answer stays on its card, now and on the next event.
+    mocks.stream.mockRejectedValueOnce(new AssistantError('assistant_off', { status: 404 }));
+    tell(event());
+    await settle();
+    leftNothing();
+    tell(event());
+    await settle();
+    leftNothing();
+    expect(legacy).not.toHaveBeenCalled();
+    expect(onLegacy).not.toHaveBeenCalled();
   });
 });
 

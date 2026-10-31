@@ -122,12 +122,23 @@ describe('the panel prompt: the discovery assistant with the plan\'s tools', () 
   });
 
   it('is versioned apart from the discovery prompt, and keeps the tool rules small enough to carry on every turn', () => {
-    expect(PANEL_PROMPT_VERSION).toBe('panel@13');
+    expect(PANEL_PROMPT_VERSION).toBe('panel@14');
     expect(PANEL_PROMPT_VERSION).not.toBe(DISCOVERY_PROMPT_VERSION);
     // Raised from 4,500 with the Modo PANFILO.ai block (2026-10-30, at most 1,400 characters over the 4,495 the
     // rules already measured): six tools, three cases, the comparison and the card rules. Raised again to 6,300
-    // (2026-10-31): the offer to contact the specialist when the member wants to speak with one.
-    expect(PANEL_TOOL_RULES.length).toBeLessThan(6_300);
+    // (2026-10-31): the offer to contact the specialist when the member wants to speak with one; and to 7,200
+    // (panel@14): Panfilo's own word when a specialist answers.
+    expect(PANEL_TOOL_RULES.length).toBeLessThan(7_200);
+  });
+
+  it('tells the model to speak first when a specialist answers: who, what, who is still to answer, and how to decide', () => {
+    const block = PANEL_TOOL_RULES.split('\n').find((line) => line.startsWith('- RESPOSTAS DOS ESPECIALISTAS'))!;
+    expect(block).toBeDefined();
+    expect(block).toContain('uma mensagem que começa por [PANFILO_UPDATE] não é do utilizador');
+    expect(block).toContain('Fala tu primeiro, sem mencionar o aviso');
+    expect(block).toContain('diz quem ainda pode responder e até quando');
+    expect(block).toContain('esperar pela outra proposta para comparar (só se esta ainda valer até lá)');
+    expect(block).toContain('nunca digas «o melhor»');
   });
 
   it('tells the model how quotes are asked of specialists: the three cases, facts from the conversation only, the 1-or-3 question, the card, the comparison by code', () => {

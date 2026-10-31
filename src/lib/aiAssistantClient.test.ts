@@ -155,6 +155,18 @@ describe('streamAssistantTurn — what it sends and returns', () => {
     expect(body).not.toHaveProperty('messages');
   });
 
+  it('asks Panfilo\'s word on a specialist\'s answer naming only the specialist\'s row, and takes the server\'s "nothing to say" (204) as no answer — for an event only', async () => {
+    const answered = streamResponse([{ type: 'start', ...IDS }, { type: 'delta', text: 'A Ana respondeu.' }, { type: 'done', ...IDS }]);
+    vi.stubGlobal('fetch', answered);
+    expect(await turn({ message: '[PANFILO_UPDATE]', panfiloEvent: { recipientId: IDS.conversationId } })).toEqual({ ...IDS, text: 'A Ana respondeu.' });
+    expect(JSON.parse(String(answered.mock.calls[0][1]?.body))).toMatchObject({ assistant: 'discovery', event: { kind: 'panfilo_update', recipientId: IDS.conversationId } });
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 204 })));
+    expect(await turn({ message: '[PANFILO_UPDATE]', panfiloEvent: { recipientId: IDS.conversationId } })).toBeNull();
+    // A question of the member's never ends silently: a 204 there is the assistant failing.
+    expect((await failureOf(turn())).kind).toBe('unavailable');
+  });
+
   it('tells the page when tools run after the words so far, and when they ended with nothing more — an older server\'s bare event means running', async () => {
     vi.stubGlobal('fetch', streamResponse([
       { type: 'start', ...IDS },

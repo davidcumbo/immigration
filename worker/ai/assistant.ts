@@ -1,4 +1,5 @@
 import { PROPOSAL_NOTE_MARK } from "../../src/lib/panfiloDashboard";
+import { isPanfiloUpdateMessage } from "../../src/lib/panfiloUpdates";
 import { normalizeUserText } from "../../src/lib/textSecurity";
 import { AI_LIMITS, clampPageSize, isConversationKind, isUuid, normalizeTitle, parseCursor } from "./validation";
 
@@ -836,7 +837,8 @@ export class AiAssistant implements DurableObject {
       message.model, message.promptVersion, message.inputTokens, message.outputTokens, message.credits,
       message.reservationId, message.toolNotes, ts,
     );
-    const needsTitle = message.role === "user" && String(exists.title ?? "") === "";
+    // A specialist's answer the platform put in the chat is not the member's words: never the title.
+    const needsTitle = message.role === "user" && !isPanfiloUpdateMessage(message.content) && String(exists.title ?? "") === "";
     if (needsTitle) {
       this.sql(`UPDATE conversations SET updated_at = ?, title = ? WHERE id = ?`, ts, normalizeTitle(message.content.slice(0, 80)), conversationId);
     } else {

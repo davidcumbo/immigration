@@ -206,13 +206,33 @@ describe('Modo PANFILO.ai in the panel: the tracker, the closed ads and the link
   });
 
   it('pins the request in progress between the chat\'s header and its message list, outside what the list follows', () => {
-    const tracker = JOURNEY_SOURCE.indexOf('<PanfiloRequestTracker variant="chat" onPropose={assistantProposals.propose} />');
+    const tracker = JOURNEY_SOURCE.indexOf('<PanfiloRequestTracker variant="chat" onPropose={assistantProposals.propose} onExpandedChange={setDiscoveryTrackerExpanded} />');
     expect(tracker).toBeGreaterThan(JOURNEY_SOURCE.indexOf('ref={discoveryChatCardRef}'));
     expect(tracker).toBeLessThan(JOURNEY_SOURCE.indexOf('ref={discoveryFollow.setList}'));
     const follow = JOURNEY_SOURCE.slice(JOURNEY_SOURCE.indexOf('const discoveryFollow = useChatFollow('), JOURNEY_SOURCE.indexOf(');', JOURNEY_SOURCE.indexOf('const discoveryFollow = useChatFollow(')));
     expect(follow).not.toContain('panfiloRequests');
     // A card the tracker minted has no message of its own: it stays reachable at the end of the list (the orphan branch).
     expect(JOURNEY_SOURCE).toContain('{proposalCards(assistantProposals.proposals.filter((card) => !discoveryMessages.some((msg) => msg.id === card.messageId)))}');
+  });
+
+  it('lets Panfilo speak first when a specialist answers — one answer at a time, never over an answer being written, a failed question or a draft — and never shows or reads the hidden question as the member\'s', () => {
+    expect(JOURNEY_SOURCE).toContain("if (!discoveryHistoryReady || discoveryEngineRef.current !== 'v2' || isDiscoverySending || discoveryInput.trim()) return;");
+    expect(JOURNEY_SOURCE).toContain('if (discoveryTurn.pending || discoveryTurn.loadFailed || discoveryTurn.limitError) return;');
+    expect(JOURNEY_SOURCE).toContain('panfiloEvent: { recipientId: update.recipientId }');
+    // Asked once per page: a stored one is found among the messages under the id derived from the answer.
+    expect(JOURNEY_SOURCE).toContain('!panfiloUpdatesAsked.current.has(id) && !discoveryMessages.some((message) => message.id === id)');
+    expect(JOURNEY_SOURCE).toContain('{shownDiscoveryMessages.map((msg, index) => {');
+    expect(JOURNEY_SOURCE).toContain('isDiscoveryUnderstandingConfirmed(shownDiscoveryMessages)');
+    expect(JOURNEY_SOURCE).toContain('readPanfiloConversation(shownDiscoveryMessages,');
+    expect(JOURNEY_SOURCE).not.toContain('{discoveryMessages.map(');
+  });
+
+  it('lines the full-screen chat up on a computer: the header, the tracker and the questions in the composer\'s 48rem column', () => {
+    expect(readSource('src/components/ai/panfiloChat.css')).toMatch(/@media \(min-width: 768px\) \{\s*\.pf-header--floating \{ padding-left: max\(24px, calc\(\(100% - 48rem\) \/ 2\)\); padding-right: max\(24px, calc\(\(100% - 48rem\) \/ 2\)\); \}/);
+    expect(readSource('src/components/ai/panfiloChat.css')).toMatch(/\.pf-composer \{\s*width: 100%; max-width: 48rem; margin: 0 auto;/);
+    expect(JOURNEY_SOURCE).toContain('<div className={cn(isDiscoveryExpanded && "mx-auto w-full max-w-3xl")}>');
+    expect(JOURNEY_SOURCE).toContain('isUser && isDiscoveryExpanded && "mx-auto max-w-3xl"');
+    expect(PREP_SOURCE).toContain("isUser && isExpanded ? 'mx-auto max-w-3xl' : ''");
   });
 
   it('opens Panfilo.ai from a notification (?pedido=) or a directory (?panfilo=) once the conversation was read, drops the flags, and never reads a prompt from the address', () => {

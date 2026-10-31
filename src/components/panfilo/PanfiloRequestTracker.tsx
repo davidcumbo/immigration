@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, Sparkles } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
@@ -60,19 +60,29 @@ const AWAITING: readonly PanfiloRecipientStatus[] = ['sent', 'seen', 'adjustment
  * acceptance card to the chat's cards (onPropose), an adjustment is reviewed in its own dialog,
  * withdrawing is confirmed on the server's own summary. Nothing here writes to the database.
  */
-export function PanfiloRequestTracker({ variant, onPropose }: {
+export function PanfiloRequestTracker({ variant, onPropose, onExpandedChange }: {
   variant: 'chat' | 'page';
   /** A proposal the server minted for a choice made here: the cards draw and confirm it (useAssistantProposals.propose). */
   onPropose: (outcome: ToolOutcome, messageId: string) => void;
+  /** The chat variant: whether a card is unfolded — the chat then gives it the messages' room, down to the input. */
+  onExpandedChange?: (expanded: boolean) => void;
 }) {
   const { t } = useLanguage();
   const requests = usePanfiloRequests();
+  // Above the chat one card at a time is unfolded; the Propostas tab shows every card whole.
+  const [unfoldedId, setUnfoldedId] = useState<string | null>(null);
+  const shown = (requests.data?.requests ?? []).filter((request) => variant === 'page' || request.status === 'open');
+  const unfolded = variant === 'chat' && shown.some((request) => request.id === unfoldedId);
+  useEffect(() => {
+    if (!onExpandedChange) return;
+    onExpandedChange(unfolded);
+    return () => onExpandedChange(false);
+  }, [unfolded, onExpandedChange]);
 
   if (requests.isPending) return <BookingCardSkeleton />;
   if (requests.isError) {
     return <p role="alert" className="text-sm font-semibold text-error">{t(panfiloRequestsErrorKey(requests.error))}</p>;
   }
-  const shown = (requests.data?.requests ?? []).filter((request) => variant === 'page' || request.status === 'open');
   if (shown.length === 0) {
     return variant === 'page'
       ? <UiEmptyState className="ui-card--flush" icon={<Sparkles size={26} />} title={t('reservationsEmptyProposals')} />
@@ -80,7 +90,16 @@ export function PanfiloRequestTracker({ variant, onPropose }: {
   }
   return (
     <div className="space-y-4">
-      {shown.map((request) => <RequestCard key={request.id} request={request} onPropose={onPropose} folded={variant === 'chat'} />)}
+      {shown.map((request) => (
+        <RequestCard
+          key={request.id}
+          request={request}
+          onPropose={onPropose}
+          {...(variant === 'chat'
+            ? { expanded: request.id === unfoldedId, onExpand: (next: boolean) => setUnfoldedId(next ? request.id : null) }
+            : { expanded: true })}
+        />
+      ))}
     </div>
   );
 }
@@ -94,17 +113,18 @@ function adjustmentAsked(recipient: PanfiloRecipient, currency: string | null, t
   ].filter((part): part is string => part !== null).join(' · ');
 }
 
-function RequestCard({ request, onPropose, folded }: {
+function RequestCard({ request, onPropose, expanded, onExpand }: {
   request: PanfiloRequest;
   onPropose: (outcome: ToolOutcome, messageId: string) => void;
-  /** Above the chat the card starts folded to one line per specialist: the messages stay in view. */
-  folded: boolean;
+  /** Folded: one line per specialist (above the chat, so the messages stay in view). */
+  expanded: boolean;
+  /** Above the chat only: unfolds or folds the card. */
+  onExpand?: (expanded: boolean) => void;
 }) {
   const { t, language } = useLanguage();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const locale = localeTag(language);
-  const [expanded, setExpanded] = useState(!folded);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [adjusting, setAdjusting] = useState<PanfiloQuote | null>(null);
@@ -120,8 +140,13 @@ function RequestCard({ request, onPropose, folded }: {
     try {
       // No token: the server prepares the acceptance from the quote as it stands now and signs the card the member confirms.
       const outcome = await runPanfiloTool({ tool: 'accept_specialist_quote', args: { quote_id: quote.id, starts_at: startsAt }, language }, user?.id);
-      if (outcome.status === 'confirmation_required') onPropose(outcome, TRACKER_MESSAGE_ID);
-      else setFailure(outcomeFailureText(outcome, t));
+      if (outcome.status === 'confirmation_required') {
+        onPropose(outcome, TRACKER_MESSAGE_ID);
+        // The card to confirm lands at the end of the chat's messages: folded, the card gives them back their room.
+        onExpand?.(false);
+      } else {
+        setFailure(outcomeFailureText(outcome, t));
+      }
     } catch (err) {
       setFailure(toolFailureText(err, t));
     } finally {
@@ -165,8 +190,8 @@ function RequestCard({ request, onPropose, folded }: {
           </p>
         </div>
         <span className="ui-chip ui-chip--sm shrink-0">{t(REQUEST_STATUS_KEYS[request.status])}</span>
-        {folded && (
-          <button type="button" className="ui-chip ui-chip--sm shrink-0" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>
+        {onExpand && (
+          <button type="button" className="ui-chip ui-chip--sm shrink-0" aria-expanded={expanded} onClick={() => onExpand(!expanded)}>
             <ChevronDown size={14} aria-hidden="true" className={expanded ? 'rotate-180' : undefined} />
             {t(expanded ? 'collapse' : 'expand')}
           </button>

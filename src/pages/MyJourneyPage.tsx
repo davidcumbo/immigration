@@ -87,6 +87,7 @@ import { formatBrainInstructions, selectBrainInstructions, type BrainFeature, ty
 import { displayAssistantText, formatPromptToday } from '../lib/panfiloText';
 import { EMPTY_PANFILO_CONVERSATION, isPanfiloClosedFor, readPanfiloConversation, usePanfiloAds } from '../lib/panfiloAds';
 import { usePanfiloRequests } from '../lib/panfiloRequests';
+import { PANFILO_UPDATE_MARKER, isPanfiloUpdateMessage, panfiloUpdateFacts, panfiloUpdateId } from '../lib/panfiloUpdates';
 import { PanfiloRequestTracker } from '../components/panfilo/PanfiloRequestTracker';
 import { CompactAdCard } from '../components/ads/CompactAdCard';
 import { buildDocumentReviewPrompt } from '../lib/panfiloDocumentReview';
@@ -451,6 +452,8 @@ export function MyJourneyPage() {
   // Modo PANFILO.ai: the requests Panfilo.ai sent for the member (src/lib/panfiloRequests.ts). While one
   // is open the tracker sits above the chat's messages and the sponsored card stays closed.
   const panfiloRequests = usePanfiloRequests();
+  // A request's card unfolded above the chat: it takes the messages' room down to the input (PanfiloRequestTracker).
+  const [discoveryTrackerExpanded, setDiscoveryTrackerExpanded] = useState(false);
   // A prompt to send as soon as the chat is open (the Relocação tab's "Resumo do dia"), and the
   // card the chat opened from another tab has to scroll to.
   const [pendingAssistantPrompt, setPendingAssistantPrompt] = useState<string | null>(null);
@@ -892,9 +895,15 @@ export function MyJourneyPage() {
   // Derived from the conversation itself (not component state) so it survives reloads
   // and cache restores: once the user has answered "yes" to a marker-bearing message,
   // the check is permanently done and every later marker is ignored.
-  const discoveryUnderstandingConfirmed = React.useMemo(
-    () => isDiscoveryUnderstandingConfirmed(discoveryMessages),
+  // The chat as the member reads it: a specialist's answer the platform put in it (src/lib/panfiloUpdates.ts)
+  // is stored as a question, but it is neither shown nor read as one of theirs.
+  const shownDiscoveryMessages = React.useMemo(
+    () => discoveryMessages.filter((message) => message.role !== 'user' || !isPanfiloUpdateMessage(message.content)),
     [discoveryMessages],
+  );
+  const discoveryUnderstandingConfirmed = React.useMemo(
+    () => isDiscoveryUnderstandingConfirmed(shownDiscoveryMessages),
+    [shownDiscoveryMessages],
   );
 
   // Sponsored partner (HIMMIH Ads, PANFILO_SPONSORED — lib/ads/panfiloPlan.ts): only after an
@@ -903,11 +912,11 @@ export function MyJourneyPage() {
   // sensitive conversation, never while Panfilo is writing. Read from what is on screen; nothing
   // reaches the AI's prompt or context.
   const discoveryAdConversation = React.useMemo(
-    () => (isDiscoverySending ? EMPTY_PANFILO_CONVERSATION : readPanfiloConversation(discoveryMessages, {
+    () => (isDiscoverySending ? EMPTY_PANFILO_CONVERSATION : readPanfiloConversation(shownDiscoveryMessages, {
       chat: 'discovery',
       shown: (content) => displayAssistantText(content),
     })),
-    [discoveryMessages, isDiscoverySending],
+    [shownDiscoveryMessages, isDiscoverySending],
   );
   const discoveryAds = usePanfiloAds({
     enabled: isDiscoveryChatOpen && !showDiscoveryStarredOnly,
@@ -923,7 +932,7 @@ export function MyJourneyPage() {
   // The message list follows the newest line (src/hooks/useChatFollow.ts) — the answer, "a pensar",
   // the cards under it, the sponsored card — and starts at its end whenever it mounts (the panel
   // opened, the tab shown).
-  const discoveryFollow = useChatFollow([discoveryMessages, discoveryAwaitingFirstToken, assistantProposals.proposals, assistantProposals.notice, isDiscoverySending, isDiscoveryExpanded, discoveryAd?.slotKey]);
+  const discoveryFollow = useChatFollow([discoveryMessages, discoveryAwaitingFirstToken, assistantProposals.proposals, assistantProposals.notice, isDiscoverySending, isDiscoveryExpanded, discoveryTrackerExpanded, discoveryAd?.slotKey]);
 
   // The prompt itself lives in src/lib/panfiloDiscovery.ts, shared with the Worker's v2 path.
   // This fallback cannot look the platform up (only the server does), so it knows the sections.
@@ -1175,6 +1184,37 @@ export function MyJourneyPage() {
     setPendingAssistantPrompt(null);
     void handleSendDiscoveryMessage(prompt);
   }, [pendingAssistantPrompt, isDiscoveryChatOpen, discoveryMessages.length, isDiscoverySending]);
+
+  // Modo PANFILO.ai: a specialist answered — the session pulse re-read the requests — and Panfilo says so
+  // in the chat at once: who, what, and what the member can do next (src/lib/panfiloUpdates.ts). Each answer
+  // once, under the id derived from it: a stored one is among the messages, and the server answers a repeat
+  // from what it stored. One at a time, never over an answer being written, a failed question or a draft.
+  const [panfiloUpdates, setPanfiloUpdates] = useState<Array<{ id: string; recipientId: string }>>([]);
+  const panfiloUpdatesAsked = useRef(new Set<string>());
+  useEffect(() => {
+    const requests = panfiloRequests.data?.requests;
+    const userId = user?.id;
+    if (!requests || !userId) return;
+    let cancelled = false;
+    void Promise.all(panfiloUpdateFacts(requests).map(async (fact) => ({ id: await panfiloUpdateId(userId, fact), recipientId: fact.recipientId })))
+      .then((updates) => {
+        if (!cancelled) setPanfiloUpdates(updates);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [panfiloRequests.data, user?.id]);
+  useEffect(() => {
+    if (!discoveryHistoryReady || discoveryEngineRef.current !== 'v2' || isDiscoverySending || discoveryInput.trim()) return;
+    if (discoveryTurn.pending || discoveryTurn.loadFailed || discoveryTurn.limitError) return;
+    const update = panfiloUpdates.find(({ id }) => !panfiloUpdatesAsked.current.has(id) && !discoveryMessages.some((message) => message.id === id));
+    if (!update) return;
+    const question: ChatBubble = { id: update.id, role: 'user', content: PANFILO_UPDATE_MARKER };
+    if (!discoveryTurn.send({ question, conversation: [...discoveryMessages, question], panfiloEvent: { recipientId: update.recipientId } })) return;
+    panfiloUpdatesAsked.current.add(update.id);
+    discoveryFollow.follow();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [panfiloUpdates, discoveryMessages, discoveryHistoryReady, isDiscoverySending, discoveryInput, discoveryTurn.pending, discoveryTurn.loadFailed, discoveryTurn.limitError]);
 
   // Bring the chat into view when it was opened from another tab: the one place the page scrolls on
   // purpose (the chat's own message list never moves the page, see the effect that keeps it at its end).
@@ -2926,11 +2966,18 @@ export function MyJourneyPage() {
                   />
 
                   {/* Modo PANFILO.ai: the request in progress stays in view above the messages while it is open —
-                      outside the list, so following the newest line never scrolls because of it, and bounded,
-                      so it never takes the whole chat on a phone. */}
+                      outside the list, so following the newest line never scrolls because of it. Folded it is
+                      bounded, so it never takes the whole chat on a phone; unfolded it takes the messages' room,
+                      down to the input, and folding gives it back. */}
                   {panfiloRequests.hasOpen && (
-                    <div className="max-h-[45dvh] shrink-0 overflow-y-auto border-b border-border/70 bg-background px-4 py-3 sm:px-7">
-                      <PanfiloRequestTracker variant="chat" onPropose={assistantProposals.propose} />
+                    <div className={cn(
+                      "overflow-y-auto border-b border-border/70 bg-background px-4 py-3 sm:px-7",
+                      !discoveryTrackerExpanded ? "max-h-[45dvh] shrink-0"
+                        : isDiscoveryExpanded ? "flex-1 min-h-0" : "min-h-[300px] max-h-[calc(45dvh_+_550px)]"
+                    )}>
+                      <div className={cn(isDiscoveryExpanded && "mx-auto w-full max-w-3xl")}>
+                        <PanfiloRequestTracker variant="chat" onPropose={assistantProposals.propose} onExpandedChange={setDiscoveryTrackerExpanded} />
+                      </div>
                     </div>
                   )}
 
@@ -2939,14 +2986,15 @@ export function MyJourneyPage() {
                     onScroll={discoveryFollow.onScroll}
                     className={cn(
                     "panfilo-chat px-4 py-6 sm:px-7 bg-background overflow-y-auto flex flex-col gap-6 no-scrollbar",
-                    isDiscoveryExpanded ? "flex-grow flex-1 min-h-0" : "min-h-[300px] max-h-[550px]"
+                    isDiscoveryExpanded ? "flex-grow flex-1 min-h-0" : "min-h-[300px] max-h-[550px]",
+                    discoveryTrackerExpanded && "hidden"
                   )}>
-                    {showDiscoveryStarredOnly && discoveryMessages.filter((m) => m.id && discoveryStarredIds.has(m.id)).length === 0 && (
+                    {showDiscoveryStarredOnly && shownDiscoveryMessages.filter((m) => m.id && discoveryStarredIds.has(m.id)).length === 0 && (
                       <p className="text-center text-xs text-muted-foreground font-semibold py-6">
                         {t('noStarredMessages') || 'Ainda não marcou nenhuma mensagem com estrela.'}
                       </p>
                     )}
-                    {discoveryMessages.map((msg, index) => {
+                    {shownDiscoveryMessages.map((msg, index) => {
                       const isUser = msg.role === 'user';
                       const isStarred = !!msg.id && discoveryStarredIds.has(msg.id);
                       if (showDiscoveryStarredOnly && !isStarred) return null;
@@ -2961,7 +3009,7 @@ export function MyJourneyPage() {
                       const displayContent = isUser ? msg.content : displayAssistantText(planParsed!.cleanContent);
                       // Only the newest assistant message keeps active inputs; older
                       // requests were already answered further down the conversation.
-                      const isLastMessage = index === discoveryMessages.length - 1;
+                      const isLastMessage = index === shownDiscoveryMessages.length - 1;
                       const activeFields = !isUser && isLastMessage && !isDiscoverySending ? parsed!.fields : [];
                       // A real profile field takes priority if the AI (incorrectly) emitted both.
                       // `!discoveryUnderstandingConfirmed` is the hard guard: once the opening
@@ -2973,7 +3021,7 @@ export function MyJourneyPage() {
 
                       return (
                         <React.Fragment key={msg.id || index}>
-                        <div className={cn("w-full", isUser && "flex justify-end")}>
+                        <div className={cn("w-full", isUser && "flex justify-end", isUser && isDiscoveryExpanded && "mx-auto max-w-3xl")}>
                           <div
                             className={cn(
                               isUser

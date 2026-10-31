@@ -107,6 +107,8 @@ import { REVIEW_MAX_FILE_BYTES, runDocumentReview, type VisionCall } from './ai/
 import { findPlatformItemsWithin, platformSources, readPlatformQuery } from './ai/platformContext';
 import { dashboardPlan, type StreamedRound, type ToolRound } from './ai/toolTurn';
 import { panelPlan } from './ai/panelTurn';
+import { panfiloUpdateTurn, readPanfiloEvent } from './ai/panfiloUpdate';
+import { isPanfiloUpdateMessage } from '../src/lib/panfiloUpdates';
 import { readToolStream, type ContinueAfter } from './ai/toolStream';
 import { CLAUDE_CHAT_MODEL, streamClaude } from './ai/claude';
 import { readUpstream } from './ai/turn';
@@ -4084,7 +4086,7 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
 
   let body: {
     assistant?: unknown; message?: unknown; language?: unknown; clientDateTime?: unknown; clientTimeZone?: unknown;
-    role?: unknown; mode?: unknown; documentId?: unknown; clientMessageId?: unknown;
+    role?: unknown; mode?: unknown; documentId?: unknown; clientMessageId?: unknown; event?: unknown;
   };
   try {
     body = await readBoundedJson<typeof body>(request, 256 * 1024);
@@ -4093,8 +4095,14 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
     return json({ error: "Invalid request body." }, 400);
   }
   if (!isTurnAssistant(body?.assistant) && body?.assistant !== "dashboard") return json({ error: "Unknown assistant." }, 400);
-  const message = normalizeUserText(typeof body.message === "string" ? body.message : "", AI_LIMITS.messageMaxChars);
-  if (!message.trim()) return json({ error: "No message provided." }, 400);
+  // Modo PANFILO.ai: a specialist answered and the panel asks Panfilo to say so (worker/ai/panfiloUpdate.ts).
+  // Only the panel's chat takes it, and only a well-formed event: the question is the server's, never the page's.
+  const panfiloEvent = body.event === undefined ? null : readPanfiloEvent(body.event);
+  if (body.event !== undefined && (!panfiloEvent || body.assistant !== "discovery")) return json({ error: "Invalid event." }, 400);
+  const message = panfiloEvent ? "" : normalizeUserText(typeof body.message === "string" ? body.message : "", AI_LIMITS.messageMaxChars);
+  if (!panfiloEvent && !message.trim()) return json({ error: "No message provided." }, 400);
+  // The marker says "the platform wrote this": a member's own message never starts with it.
+  if (isPanfiloUpdateMessage(message.trimStart())) return json({ error: "Invalid message." }, 400);
   const language = isPanfiloLanguage(body.language) ? body.language : "pt";
   // The user's "now", in their time zone and language, for the system prompt's state section.
   // (It used to be appended to the user's message, and models echoed it back as a visible line.)
@@ -4103,7 +4111,9 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
   const now = formatPromptNow(clientDateTime, clientTimeZone, language);
 
   // The browser's id for this question, reused on every retry of it (worker/ai/turn.ts): a uuid or nothing.
-  const clientMessageId = typeof body.clientMessageId === "string" ? body.clientMessageId : null;
+  // An event turn's question and id are the server's (set in the panel's branch below).
+  let turnMessage = message;
+  let turnQuestionId = typeof body.clientMessageId === "string" ? body.clientMessageId : null;
 
   const sessionAffinity = await chatSessionAffinity(userId, env);
   const error = (status: number, text: string, headers: Record<string, string> = {}, code?: string) =>
@@ -4171,6 +4181,23 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
     // general Panfilo.ai of the panel (worker/ai/panelTurn.ts). The member's time zone is what the
     // times it offers (a booking's free slots) are read in.
     const executor = toolExecutorDeps(userId, token, language, env, clientTimeZone);
+    if (panfiloEvent) {
+      const quotesTool = TOOL_DEFINITIONS.find((tool) => tool.name === "get_quote_requests");
+      const update = await panfiloUpdateTurn(userId, panfiloEvent.recipientId, {
+        readRequests: async () => {
+          const result = await callUserRpc("panfilo_requests_mine", { p_request_id: null, p_limit: 20 }, token, env);
+          return result.ok ? result.data : null;
+        },
+        readForModel: async (requestId) => {
+          const outcome = await runTool({ name: "get_quote_requests", args: { request_id: requestId } }, executor);
+          return outcome.status === "ok" && quotesTool?.forModel ? quotesTool.forModel(outcome.result) : null;
+        },
+      });
+      // Nothing (any more) to explain: no turn, nothing reserved, nothing stored.
+      if (!update) return new Response(null, { status: 204, headers: SECURITY_HEADERS });
+      turnMessage = update.message;
+      turnQuestionId = update.questionId;
+    }
     plan = await panelPlan({ language, now }, {
       ...text,
       loadState: () => loadDiscoveryState(token, userId, env),
@@ -4188,7 +4215,7 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
     });
   }
 
-  return runAssistantTurn(message, plan, {
+  return runAssistantTurn(turnMessage, plan, {
     assistant: assistantObjectCall(env, userId),
     usage: {
       begin: (input) => beginAiTurn(token, input, env),
@@ -4200,7 +4227,7 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
     sseHeaders: { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive", ...SECURITY_HEADERS },
     complianceMessage: COMPLIANCE_LOCK_MESSAGE,
     waitUntil: (promise) => ctx.waitUntil(promise),
-  }, clientMessageId);
+  }, turnQuestionId);
 }
 
 /**

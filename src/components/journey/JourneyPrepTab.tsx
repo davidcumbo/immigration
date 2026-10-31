@@ -914,7 +914,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
                 return (
                   <div
                     key={msg.id}
-                    className={`w-full ${isUser ? 'flex justify-end' : ''}`}
+                    className={`w-full ${isUser ? 'flex justify-end' : ''} ${isUser && isExpanded ? 'mx-auto max-w-3xl' : ''}`}
                   >
                     <div
                       className={`${

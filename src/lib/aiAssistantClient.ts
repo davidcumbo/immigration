@@ -351,9 +351,15 @@ export interface AssistantTurnOptions {
   interview?: { role: 'emigration_agent' | 'embassy_agent' | 'asylum_agent'; mode: 'interview' | 'doubts' };
   /** Interview simulation only: a journey document the candidate hands to the officer. */
   documentId?: string;
+  /**
+   * The panel chat only: a specialist answered a request for proposals (src/lib/panfiloUpdates.ts).
+   * The server writes the question itself, from the requests it reads as the member.
+   */
+  panfiloEvent?: { recipientId: string };
 }
 
-export async function streamAssistantTurn(options: AssistantTurnOptions): Promise<AssistantTurnResult> {
+/** The answer — or, for a `panfiloEvent`, null when the server had nothing (any more) to explain. */
+export async function streamAssistantTurn(options: AssistantTurnOptions): Promise<AssistantTurnResult | null> {
   const controller = new AbortController();
   if (options.signal) {
     if (options.signal.aborted) controller.abort();
@@ -406,6 +412,7 @@ export async function streamAssistantTurn(options: AssistantTurnOptions): Promis
         language: options.language,
         ...(options.interview ? { role: options.interview.role, mode: options.interview.mode } : {}),
         ...(options.documentId ? { documentId: options.documentId } : {}),
+        ...(options.panfiloEvent ? { event: { kind: 'panfilo_update', recipientId: options.panfiloEvent.recipientId } } : {}),
         // The model has no notion of "today"; the server writes it into the prompt's state section.
         clientDateTime: new Date().toISOString(),
         clientTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -415,6 +422,7 @@ export async function streamAssistantTurn(options: AssistantTurnOptions): Promis
     windowMs = streamWindows.idleMs;
     hiddenSinceLastByte = pageIsHidden();
     restartClock();
+    if (options.panfiloEvent && response.status === 204) return null;
     if (!response.ok || !response.body) throw errorFromRefusal(response, await response.json().catch(() => null));
 
     const reservedUsage = decodeUsageHeader(response);
