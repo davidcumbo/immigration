@@ -208,7 +208,9 @@ export function NotificationsPage() {
 
   return (
     <main className="ui-page min-h-screen bg-background pb-24 md:pb-12">
-      <div className="mx-auto w-full max-w-2xl">
+      {/* On a computer the platform's column with its 16px gutter (index.css `.platform-column`): the bar, the
+          subtitle and the lists then share the very edges of every other page. */}
+      <div className="mx-auto w-full max-w-2xl md:px-4">
         <PageHeader
           onBack={() => navigate(-1)}
           title={t('notifications')}
@@ -220,13 +222,13 @@ export function NotificationsPage() {
           </FilterDialog>}
         />
         {/* Same horizontal inset as the bar above — it's page content, not header chrome. */}
-        <p className="mx-4 sm:mx-6 text-sm font-semibold text-muted-foreground mb-6">{t('notificationsSubtitle')}</p>
+        <p className="mx-4 sm:mx-6 md:mx-0 text-sm font-semibold text-muted-foreground mb-6">{t('notificationsSubtitle')}</p>
 
         {loading ? <NotificationsSkeleton /> : visibleCount === 0 ? <div className="px-6 py-24 text-center">
           <div className="mx-auto mb-5 grid size-16 place-items-center rounded-full bg-surface-2 text-muted-foreground"><Bell size={30} /></div>
           <h2 className="mb-2 text-lg font-bold text-foreground">{filter === 'unread' ? labels.emptyFiltered : (t('noNotifications') || 'Sem notificações')}</h2>
           <p className="mx-auto max-w-sm text-sm text-muted-foreground">{t('noNotificationsDesc')}</p>
-        </div> : <div className="px-1 sm:px-4">
+        </div> : <div className="px-1 sm:px-4 md:px-0">
           {/* Each period one list, like the platform's other lists (the owner, 2026-10-24). */}
           {(['today', 'recent', 'older'] as Period[]).map(period => grouped[period].length > 0 && <section key={period} className="pt-5" aria-labelledby={`notifications-${period}`}>
             <h2 id={`notifications-${period}`} className="ui-list-heading">{labels[period]}</h2>
@@ -263,7 +265,7 @@ function NotificationRowSkeleton() {
 
 /** The list before its first page: a section heading and rows, where the loaded ones will be. */
 function NotificationsSkeleton() {
-  return <div className="px-4 sm:px-6" aria-busy="true">
+  return <div className="px-4 sm:px-6 md:px-0" aria-busy="true">
     <section className="pt-7" aria-hidden="true">
       <div className="mb-2 flex h-7 items-center"><Skeleton className="h-5 w-24" /></div>
       <div className="divide-y divide-border/70">
