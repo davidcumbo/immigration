@@ -4,9 +4,9 @@
    black bold on blue (AGENTS.md). */
 
 .hub-shell, .settings-shell { max-width: 640px; }
-/* On a computer, as wide as every page: the platform's column (`.platform-column`, index.css). */
+/* On a computer, in the platform's column (`.platform-column`, index.css), as wide as every page. */
 @media (min-width: 768px) {
-  .hub-shell, .settings-shell { max-width: calc(48rem + 2 * var(--ui-gutter)); }
+  .platform-column :is(.hub-shell, .settings-shell) { max-width: calc(48rem + 2 * var(--ui-gutter)); }
 }
 /* A specialist tool's own screen (the owner, 2026-10-25: the panel's sub-pages like the dashboard):
    the dashboard's rounder cards, sentence-case titles and entrance (dash-in, src/dashboard). */

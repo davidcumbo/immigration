@@ -139,10 +139,11 @@
 /* A page as wide as a Panfilo.ai chat's composer (48rem, panfiloChat.css): the Painel de Viagem on a
    computer (the owner, 2026-10-31). */
 .ui-shell--column { max-width: calc(48rem + 2 * var(--ui-gutter)); }
-/* And on a computer every shell is that wide: all pages share the Painel de Viagem's column (`.platform-column`,
-   index.css) — none narrower, none wider. */
+/* And on a computer every shell of the platform's pages is that wide: they share the Painel de Viagem's column
+   (`.platform-column`, index.css) — none narrower, none wider. Only there: the staff console and the other apps
+   that reuse these classes keep their own widths. */
 @media (min-width: 768px) {
-  .ui-shell, .ui-shell--wide { max-width: calc(48rem + 2 * var(--ui-gutter)); }
+  .platform-column :is(.ui-shell, .ui-shell--wide) { max-width: calc(48rem + 2 * var(--ui-gutter)); }
 }
 
 /* Sticky page bar: a control on each side, the title between them. The gutter
