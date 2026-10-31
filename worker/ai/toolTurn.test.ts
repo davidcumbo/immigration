@@ -612,7 +612,8 @@ describe('the tool rounds never hold a turn back', () => {
         progress: { answered: 1, pending: 0, allAnswered: true },
         comparison: { sameBasis: false, cheapestQuoteId: null, currenciesDiffer: false, durationsDiffer: false, taxesDiffer: false },
         recipients: [{
-          id: 'r1', specialist_id: 'b1', specialist: HOSTILE_NAME, verified: true, rank: 1, reasons: ['exact_kind'], status: 'quoted', seen_at: null, answer_due_at: '2026-11-01T08:00:00+00:00', adjustment: null,
+          // The page's copy of the name (cleaned, hostile) and the model's (through modelName from the name as written).
+          id: 'r1', specialist_id: 'b1', specialist: HOSTILE_NAME, specialist_for_model: 'Ana Advogada', verified: true, rank: 1, reasons: ['exact_kind'], status: 'quoted', seen_at: null, answer_due_at: '2026-11-01T08:00:00+00:00', adjustment: null,
           quotes: [{
             id: QUOTE, version: 1, status: 'active', price: 80, currency: 'EUR', price_includes_taxes: true, duration_minutes: 45, mode: 'standard', panfilo_may_book: false,
             proposed_times: ['2026-11-03T10:00:00.000Z'], proposed_times_text: ['terça-feira, 3 de novembro, 10:00 (Europe/Lisbon)'], time_zone: 'Europe/Lisbon', turnaround: null,
