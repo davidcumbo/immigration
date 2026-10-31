@@ -209,8 +209,9 @@ export function NotificationsPage() {
   return (
     <main className="ui-page min-h-screen bg-background pb-24 md:pb-12">
       {/* On a computer the platform's column with its 16px gutter (index.css `.platform-column`): the bar, the
-          subtitle and the lists then share the very edges of every other page. */}
-      <div className="mx-auto w-full max-w-2xl md:px-4">
+          subtitle and the lists then share the very edges of every other page. pl/pr, not px: the phones' gutter
+          rule (index.css) reads any "px-" in a centred container's classes, and the phone must stay as it was. */}
+      <div className="mx-auto w-full max-w-2xl md:pl-4 md:pr-4">
         <PageHeader
           onBack={() => navigate(-1)}
           title={t('notifications')}
