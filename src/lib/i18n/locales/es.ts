@@ -5794,7 +5794,11 @@ const es: Record<string, string> = {
   "employeesStatToday": "Aprobaciones hoy",
   "employeesStatMonth": "Aprobaciones este mes",
   "employeesRosterTitle": "Equipo",
-  "employeesRosterDesc": "Cada persona una sola vez: turno, rendimiento y permisos del panel."
+  "employeesRosterDesc": "Cada persona una sola vez: turno, rendimiento y permisos del panel.",
+  "hubDashSubtitle": "El resumen de tu actividad: solicitudes, reservas, ingresos y valoración.",
+  "hubDashVsPreviousMonth": "Respecto al mes anterior",
+  "hubDashConfirmRate": "Reservas confirmadas",
+  "hubDashPendingTitle": "Por responder"
 };
 
 export default es;

@@ -3,12 +3,14 @@ import React, { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const mocks = vi.hoisted(() => ({
   fetchHubOverview: vi.fn(),
+  fetchHubAnalytics: vi.fn(),
+  fetchHubFinance: vi.fn(),
   fetchMyServices: vi.fn(),
   openMessages: vi.fn(),
 }));
@@ -18,7 +20,13 @@ vi.mock('../../lib/AuthContext', () => ({ useAuth: () => ({ user: { id: 'viewer-
 vi.mock('../../lib/professionalHub', async (importOriginal) => ({
   HUB_SECTIONS: (await importOriginal<typeof import('../../lib/professionalHub')>()).HUB_SECTIONS,
   fetchHubOverview: mocks.fetchHubOverview,
-  hubQueryKeys: { overview: (userId: string) => ['professional-hub', 'overview', userId] },
+  fetchHubAnalytics: mocks.fetchHubAnalytics,
+  fetchHubFinance: mocks.fetchHubFinance,
+  hubQueryKeys: {
+    overview: (userId: string) => ['professional-hub', 'overview', userId],
+    analytics: (userId: string) => ['professional-hub', 'analytics', userId],
+    finance: (userId: string) => ['professional-hub', 'finance', userId],
+  },
 }));
 vi.mock('../../lib/serviceCatalog', () => ({ fetchMyServices: mocks.fetchMyServices }));
 vi.mock('../../lib/desktopMessages', () => ({ openMessages: mocks.openMessages }));
@@ -59,6 +67,29 @@ const OVERVIEW = {
   reviewsCount: 0,
 };
 
+const ANALYTICS = {
+  followers: 12,
+  posts: 3,
+  services: 1,
+  bookings_total: 8,
+  bookings_approved: 6,
+  bookings_pending: 2,
+  distinct_clients: 5,
+  reviews_count: 4,
+  rating: 4.5,
+  bookings_by_month: [
+    { month: '2026-08', total: 2, approved: 2 },
+    { month: '2026-09', total: 2, approved: 1 },
+    { month: '2026-10', total: 4, approved: 3 },
+  ],
+};
+
+const FINANCE = {
+  currencyTotals: [{ currency: 'EUR', monthTotal: 300, allTimeTotal: 900, monthBookings: 3, expectedTotal: 120 }],
+  freeBookings: 0,
+  recent: [],
+};
+
 let host: HTMLDivElement;
 let root: Root;
 
@@ -91,6 +122,11 @@ function myServices(ready: boolean, status: 'active' | 'pending') {
   };
 }
 
+beforeEach(() => {
+  mocks.fetchHubAnalytics.mockResolvedValue(ANALYTICS);
+  mocks.fetchHubFinance.mockResolvedValue(FINANCE);
+});
+
 afterEach(() => {
   act(() => root?.unmount());
   host?.remove();
@@ -117,6 +153,32 @@ describe('the setup checklist', () => {
     mocks.fetchMyServices.mockResolvedValue(myServices(true, 'active'));
     await renderOverview();
     expect(host.textContent).not.toContain('setupChecklistTitle');
+  });
+});
+
+describe('the dashboard cards', () => {
+  it('draws the bookings month by month, the revenue and the share of confirmed bookings', async () => {
+    mocks.fetchHubOverview.mockResolvedValue({ ...OVERVIEW, rating: 4.5, reviewsCount: 4 });
+    mocks.fetchMyServices.mockResolvedValue(myServices(true, 'active'));
+    await renderOverview();
+    const bars = host.querySelector('ol[aria-label="hubBookingsByMonth"]');
+    expect(bars?.querySelectorAll('li')).toHaveLength(3);
+    expect(host.textContent).toContain('€');
+    expect(host.querySelector('[role="img"][aria-label="75%"]')).not.toBeNull();
+    expect(host.querySelector('[role="progressbar"][aria-label="hubRating"]')?.getAttribute('aria-valuenow')).toBe('4.5');
+    // 4 bookings this month against 2 the month before.
+    expect(host.textContent).toContain('+100%');
+  });
+
+  it('still shows the figures and every tool when the analytics and the revenue cannot be read', async () => {
+    mocks.fetchHubOverview.mockResolvedValue({ ...OVERVIEW, activeClients: 3 });
+    mocks.fetchHubAnalytics.mockRejectedValue(new Error('offline'));
+    mocks.fetchHubFinance.mockRejectedValue(new Error('offline'));
+    mocks.fetchMyServices.mockResolvedValue(myServices(true, 'active'));
+    await renderOverview();
+    expect(host.textContent).toContain('hubActiveClients');
+    expect(host.querySelectorAll('nav button').length).toBeGreaterThan(5);
+    expect(host.querySelector('[role="alert"]')).toBeNull();
   });
 });
 
