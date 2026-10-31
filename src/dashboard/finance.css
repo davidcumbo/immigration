@@ -1,0 +1,135 @@
+/* The staff console's money and moderation screens: Financeiro (AdminFinancialDashboard), the post
+   approvals queue (AdminPostApprovals) and the face-to-face switch (AdminMentoringVideoSwitch).
+   Their cards, rows, chips, buttons, fields and tabs are the kit's (dashboard.css); this file holds
+   only the few shapes the kit has no class for. Everything reads the kit's variables, so light and
+   dark follow `data-theme` like the rest of the console, and nothing here has a colour of its own.
+
+   Headings carry `:not(#dash)` like the kit's: HIMMIH social sizes every `#root h2` / `#root h3` and
+   the id outweighs a class. */
+
+/* ── The Financeiro grid: halves and thirds stack earlier than the kit's 640px ───────────────── */
+/* With the console's sidebar open (768–1100px) a half of the page is too narrow for a row that
+   carries three figures, and a third leaves a hole beside the chart. */
+@media (max-width: 1100px) {
+  .fin > .dash-span-4 { grid-column: span 12; }
+}
+@media (max-width: 1000px) {
+  .fin > .dash-span-6 { grid-column: span 12; }
+}
+
+/* A card's title and its button give way to each other on a narrow screen instead of squeezing. */
+.fin-head-wrap > .dash-card-head { flex-wrap: wrap; }
+.fin-head-wrap > .dash-card-head > .dash-chip { max-width: 100%; white-space: normal; }
+
+/* A heading above a panel that brings its own cards (the workers' roster). */
+.fin-section-head { display: flex; flex-direction: column; gap: 2px; padding: 8px 4px 0; }
+.fin-section-title:not(#dash) { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--dash-text); }
+
+/* ── Figures ────────────────────────────────────────────────────────────────────────────── */
+/* Money is long: it breaks rather than leaving its card. */
+.fin-stat .dash-figure { max-width: 100%; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .fin-stat .dash-figure { font-size: 18px; } }
+
+/* The chart fills its card at a fixed height; the axes and tooltip are drawn in the kit's variables. */
+.fin-chart { width: 100%; height: 260px; }
+@media (max-width: 640px) { .fin-chart { height: 220px; } }
+
+/* A record with labelled figures on its right (a category, a currency, an employee): the figures have
+   one width, so the columns line up from one row to the next; under the name on a phone. */
+.dash-row.fin-row { flex-wrap: wrap; }
+.dash-row.fin-row > .dash-row-main { flex: 1 1 100px; }
+.dash-row.fin-row--roster > .dash-row-main { flex-basis: 200px; }
+.dash-row.fin-row--top { align-items: flex-start; }
+.dash-row.fin-row > .dash-row-actions { flex: 0 1 auto; flex-wrap: wrap; max-width: 100%; }
+.fin-figs { display: flex; flex: 0 1 auto; gap: 16px; max-width: 100%; margin: 0; padding: 0; }
+.fin-figs > div { flex: 0 0 auto; min-width: 56px; }
+.fin-figs dt { margin: 0; font-size: 11px; font-weight: 600; color: var(--dash-muted); text-align: right; }
+.fin-figs dd { margin: 0; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.fin-figs dt { white-space: nowrap; }
+@media (max-width: 640px) {
+  .fin-figs { width: 100%; gap: 10px; }
+  .fin-figs > div { flex: 1 1 0; }
+  .fin-figs dt, .fin-figs dd { text-align: left; }
+}
+
+/* Words that may be long or foreign (an account, a note, an instruction): they wrap inside the row. */
+.dash-row-main .fin-wrap-text { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+.fin-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: var(--dash-muted); overflow-wrap: anywhere; }
+.fin-off { opacity: 0.6; }
+/* The orange of the video: what waits for someone. */
+.fin-attn { color: var(--dash-accent); }
+.fin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 8px; }
+.fin-tiles .dash-tile-label { text-transform: capitalize; }
+.fin-denied { align-items: center; padding: 40px 18px; text-align: center; }
+.fin-denied > svg { color: var(--dash-muted); }
+
+/* A select or field that sits among buttons keeps its own width instead of filling the row. */
+.dash-input.fin-select { width: auto; max-width: 100%; flex: 0 1 auto; }
+
+/* ── The security-code gate: type the code to confirm a sensitive action ─────────────────────── */
+.fin-gate { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: var(--dash-radius-sm); background: var(--dash-tile); }
+.fin-gate .dash-input { background: var(--dash-card); }
+.fin-gate-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fin-gate-row > .dash-input { flex: 1 1 200px; width: auto; min-width: 0; }
+.fin-gate-row > .dash-btn { flex: none; }
+.fin-gate-note { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 12px; line-height: 1.45; color: var(--dash-muted); }
+.fin-gate-note > svg { flex: none; margin-top: 2px; color: var(--dash-accent); }
+.fin-gate summary { width: fit-content; font-size: 12px; font-weight: 600; color: var(--dash-muted); cursor: pointer; list-style: none; }
+.fin-gate summary::-webkit-details-marker { display: none; }
+.fin-gate summary:hover { color: var(--dash-text); }
+.fin-gate summary:focus-visible { outline: 2px solid var(--dash-accent); outline-offset: 2px; border-radius: 4px; }
+.fin-gate details[open] > summary { margin-bottom: 10px; }
+/* The gate under a row it confirms. */
+.fin-row-gate { padding: 0 0 12px; }
+
+/* ── The user picker (assign a financial role) ───────────────────────────────────────────────── */
+.fin-picker { position: relative; flex: 1 1 240px; min-width: 0; }
+.fin-picker-menu {
+  position: absolute; top: calc(100% + 6px); right: 0; left: 0; z-index: 10; max-height: 224px; overflow-y: auto;
+  border: 1px solid var(--dash-border); border-radius: var(--dash-radius-sm); background: var(--dash-card);
+}
+.fin-picker-item {
+  display: flex; flex-direction: column; width: 100%; padding: 8px 14px; border: 0; background: transparent;
+  color: var(--dash-text); text-align: left; cursor: pointer;
+}
+.fin-picker-item:hover, .fin-picker-item:focus-visible { background: var(--dash-tile); outline: none; }
+.fin-picker-note { display: flex; justify-content: center; padding: 12px; font-size: 12px; color: var(--dash-muted); }
+.fin-picked {
+  display: flex; flex: 1 1 240px; align-items: center; gap: 8px; min-width: 0; min-height: 38px; padding: 0 4px 0 14px;
+  border: 1px solid var(--dash-border); border-radius: 999px; background: var(--dash-tile);
+}
+.fin-picked > .dash-row-title { flex: 0 1 auto; }
+.fin-picked > .dash-row-desc { flex: 1 1 0; min-width: 0; }
+@media (max-width: 640px) { .fin-picked > .dash-row-desc { display: none; } .fin-picked > .dash-row-title { flex: 1 1 0; } }
+
+/* ── A post in the approvals queue ───────────────────────────────────────────────────────────── */
+.fin-byline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.fin-byline > .dash-row-meta { margin-left: auto; }
+.fin-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.fin-poll { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--dash-radius-sm); background: var(--dash-tile); }
+.fin-poll-q { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.fin-poll-q > svg { flex: none; margin-top: 2px; color: var(--dash-accent); }
+.fin-poll-opts { margin: 0; padding: 0 0 0 19px; list-style: none; }
+.fin-poll-opts li { font-size: 12px; font-weight: 600; color: var(--dash-muted); overflow-wrap: anywhere; }
+a.dash-chip.fin-chip-link { max-width: 220px; padding: 5px 12px; color: var(--dash-text); text-decoration: none; }
+a.dash-chip.fin-chip-link:hover { background: var(--dash-border); }
+a.dash-chip.fin-chip-link:focus-visible { outline: 2px solid var(--dash-accent); outline-offset: 2px; }
+.fin-chip-link > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── The face-to-face switch: a row inside the services queue's card ────────────────────────── */
+.fin-switch { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 12px 14px; border-radius: var(--dash-radius-sm); background: var(--dash-tile); }
+.fin-switch-main { display: flex; flex: 1 1 auto; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.fin-switch-title:not(#dash) { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--dash-text); }
+.fin-switch-main > p { margin: 0; }
+/* The shared on/off switch in the dashboard's own colours: ink when on, the line's colour when off. */
+.fin-switch [role="switch"] { background: var(--dash-border); }
+.fin-switch [role="switch"] > span { background: var(--dash-muted); }
+.fin-switch [role="switch"][aria-checked="true"] { background: var(--dash-ink); }
+.fin-switch [role="switch"][aria-checked="true"] > span { background: var(--dash-ink-text); }
+.fin-switch [role="switch"]:focus-visible { outline: 2px solid var(--dash-accent); outline-offset: 2px; }
+
+/* A platform dialog (portalled to <body>, outside the console) borrowing the kit's tokens: a wrapper
+   that adds no box of its own. */
+.fin-scope { display: contents; }
+.fin-dialog { display: flex; flex-direction: column; gap: 12px; }
+.fin-dialog-text { margin: 0; font-size: 14px; line-height: 1.5; color: var(--dash-text); }

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle, Ban, Check, Eye, HardDrive, Loader2, RefreshCw, RotateCcw, Search, Trash2, X,
+  AlertTriangle, Ban, Check, Eye, Loader2, RefreshCw, RotateCcw, Trash2, X,
 } from 'lucide-react';
 import { useToast } from '../../lib/ToastContext';
 import { formatShortDuration } from '../../lib/shortsConfig';
@@ -12,8 +12,8 @@ import {
 } from '../../lib/shortsClient';
 import { uploadPoster } from '../../lib/shortsUpload';
 import { encodePosterFrame } from '../../lib/resumableUpload';
-import { Skeleton } from '../ui/Skeleton';
-import { cn } from '../../lib/utils';
+import { DashCard, DashFigure, DashSearch, DashTabs } from '../../dashboard/DashKit';
+import '../../dashboard/content.css';
 
 interface Overview {
   totals?: Record<string, number>;
@@ -48,6 +48,9 @@ function formatBytes(bytes: number | null | undefined): string {
  * is deliberately narrower than the general approvals/reports permissions. Every action
  * here calls an RPC that re-checks that authorization in Postgres; nothing is trusted
  * because this component rendered.
+ *
+ * Drawn with the dashboard kit: its own `dash-grid` of cards, so it stands alone inside the
+ * console's <main>. The two dialogs (preview, rejection) sit beside the cards, not inside one.
  */
 export function ShortsAdminPanel() {
   const { addToast } = useToast();
@@ -175,74 +178,65 @@ export function ShortsAdminPanel() {
   const month = overview.month ?? {};
   const limits = (overview.limits ?? {}) as Record<string, boolean>;
 
+  // `attention`: the figure turns the card orange while something waits for a person.
   const stats = useMemo(() => ([
-    { label: 'Publicados', value: totals.published ?? 0 },
-    { label: 'Por rever', value: totals.awaiting_moderation ?? 0 },
-    { label: 'Em pipeline', value: totals.in_pipeline ?? 0 },
-    { label: 'Falhados', value: totals.failed ?? 0 },
+    { label: 'Publicados', value: totals.published ?? 0, attention: false },
+    { label: 'Por rever', value: totals.awaiting_moderation ?? 0, attention: true },
+    { label: 'Em pipeline', value: totals.in_pipeline ?? 0, attention: false },
+    { label: 'Falhados', value: totals.failed ?? 0, attention: false },
   ]), [totals]);
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="dash-grid">
       {/* Cost and capacity: the numbers that answer "is this about to cost me money". */}
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        {stats.map((stat) => (
-          <div key={stat.label} className="rounded-sm border border-border bg-surface p-8">
-            <div className="mb-1 text-3xl font-semibold text-foreground">{stat.value}</div>
-            <div className="text-sm font-semibold text-muted-foreground">{stat.label}</div>
-          </div>
-        ))}
-      </div>
+      {stats.map((stat, index) => (
+        <DashCard key={stat.label} span={3} pair lift index={index} title={stat.label}
+          tone={stat.attention && stat.value > 0 ? 'accent' : 'default'}>
+          <DashFigure value={stat.value} />
+        </DashCard>
+      ))}
 
-      <div className="rounded-sm border border-border bg-surface p-4">
-        <div className="mb-3 flex items-center gap-2">
-          <HardDrive size={16} className="text-accent" />
-          <h3 className="text-sm font-semibold text-foreground">Armazenamento e custo</h3>
-        </div>
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-          <div>
-            <p className="text-xs font-bold text-muted-foreground">Total em R2</p>
-            <p className="text-sm font-semibold text-foreground">{formatBytes(totals.storage_bytes)}</p>
-          </div>
-          <div>
-            <p className="text-xs font-bold text-muted-foreground">Enviado este mês</p>
-            <p className="text-sm font-semibold text-foreground">{formatBytes(month.source_bytes)}</p>
-          </div>
-          <div>
-            <p className="text-xs font-bold text-muted-foreground">Tamanho médio</p>
-            <p className="text-sm font-semibold text-foreground">{formatBytes(totals.avg_processed_bytes)}</p>
-          </div>
-          <div>
-            <p className="text-xs font-bold text-muted-foreground">Visualizações</p>
-            <p className="text-sm font-semibold text-foreground">{totals.total_views ?? 0}</p>
-          </div>
+      <DashCard span={12} index={4} title="Armazenamento e custo">
+        <div className="dc-tiles">
+          {[
+            { label: 'Total em R2', value: formatBytes(totals.storage_bytes) },
+            { label: 'Enviado este mês', value: formatBytes(month.source_bytes) },
+            { label: 'Tamanho médio', value: formatBytes(totals.avg_processed_bytes) },
+            { label: 'Visualizações', value: String(totals.total_views ?? 0) },
+          ].map((tile) => (
+            <div key={tile.label} className="dash-tile dc-tile">
+              <span className="dash-tile-label">{tile.label}</span>
+              <span className="dash-figure dash-figure--sm">{tile.value}</span>
+            </div>
+          ))}
         </div>
 
         {overview.top_pages && overview.top_pages.length > 0 && (
-          <div className="mt-4 divide-y divide-border border-t border-border">
-            {overview.top_pages.slice(0, 6).map((page) => (
-              <div key={page.business_page_id} className="flex items-center justify-between p-3">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-foreground">{page.page_name ?? '—'}</p>
-                  <p className="mt-0.5 text-xs font-bold text-muted-foreground">
-                    {page.shorts} Shorts · {formatBytes(page.storage_bytes)} · {page.views} visualizações
-                  </p>
-                </div>
-                {page.suspended && (
-                  <span className="flex items-center gap-1 rounded-sm border border-border bg-surface-2 px-2 py-1 text-xs font-bold text-muted-foreground">
-                    <Ban size={12} /> Suspenso
+          <div className="dc-divided dc-divided--rows">
+            <ul className="dash-rows">
+              {overview.top_pages.slice(0, 6).map((page) => (
+                <li key={page.business_page_id} className="dash-row">
+                  <span className="dash-row-main">
+                    <span className="dash-row-title">{page.page_name ?? '—'}</span>
+                    <span className="dash-row-desc">
+                      {page.shorts} Shorts · {formatBytes(page.storage_bytes)} · {page.views} visualizações
+                    </span>
                   </span>
-                )}
-              </div>
-            ))}
+                  {page.suspended && (
+                    <span className="dash-chip dash-chip--bad">
+                      <Ban size={12} aria-hidden="true" /> Suspenso
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
           </div>
         )}
-      </div>
+      </DashCard>
 
-      {/* Staged rollout switches. */}
-      <div className="rounded-sm border border-border bg-surface p-4">
-        <h3 className="mb-3 text-sm font-semibold text-foreground">Ativação por fases</h3>
-        <div className="flex flex-wrap gap-2">
+      {/* Staged rollout switches: the ones that are on are the active (ink) control. */}
+      <DashCard span={12} index={5} title="Ativação por fases">
+        <div className="dash-actions">
           {([
             ['shorts_enabled', 'Shorts ativos'],
             ['publishing_enabled', 'Publicação ativa'],
@@ -253,208 +247,143 @@ export function ShortsAdminPanel() {
               key={key}
               type="button"
               onClick={() => void toggleGlobalFlag(key, !limits[key])}
-              className={cn(
-                'flex items-center gap-1.5 rounded-sm border px-3 py-2 text-xs font-semibold transition-colors',
-                limits[key]
-                  ? 'border-accent bg-accent/10 text-accent'
-                  : 'border-border bg-surface-2 text-muted-foreground hover:text-foreground'
-              )}
+              className={limits[key] ? 'dash-btn dash-btn--ink' : 'dash-btn'}
               aria-pressed={Boolean(limits[key])}
             >
-              {limits[key] ? <Check size={12} /> : <X size={12} />}
+              {limits[key] ? <Check size={14} aria-hidden="true" /> : <X size={14} aria-hidden="true" />}
               {label}
             </button>
           ))}
         </div>
         {limits.auto_publish_after_moderation && (
-          <p className="mt-3 flex items-start gap-2 text-xs font-bold text-muted-foreground">
-            <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+          <p className="flex items-start gap-2 text-sm font-semibold text-error">
+            <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
             Com esta opção ativa, novos Shorts ficam visíveis sem passarem pela fila de
             revisão. A validação técnica do ficheiro continua a ser feita sempre.
           </p>
         )}
-      </div>
+      </DashCard>
 
       {/* Moderation queue */}
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center gap-2">
-          {MODERATION_FILTERS.map((filter) => (
-            <button
-              key={filter.value}
-              type="button"
-              onClick={() => setModerationStatus(filter.value)}
-              className={cn(
-                'rounded-sm border px-3 py-2 text-xs font-semibold transition-colors',
-                moderationStatus === filter.value
-                  ? 'border-cta bg-cta text-cta-foreground'
-                  : 'border-border bg-surface text-muted-foreground hover:text-foreground'
-              )}
-            >
-              {filter.label}
-            </button>
-          ))}
-          <div className="ml-auto flex items-center gap-2">
-            <div className="flex items-center gap-2 rounded-sm border border-border bg-surface px-3 py-2">
-              <Search size={14} className="text-muted-foreground" />
-              <input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Procurar na legenda…"
-                className="w-40 bg-transparent text-sm font-semibold text-foreground outline-none placeholder:text-muted-foreground"
-              />
-            </div>
-            <button
-              type="button"
-              onClick={() => void load()}
-              aria-label="Atualizar"
-              className="flex h-9 w-9 items-center justify-center rounded-sm border border-border bg-surface text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <RefreshCw size={14} />
-            </button>
-          </div>
+      <DashCard span={12} index={6} title="Moderação" description={`${total} resultado(s)`}
+        action={(
+          <button type="button" onClick={() => void load()} aria-label="Atualizar" className="dash-icon-btn">
+            <RefreshCw size={14} aria-hidden="true" />
+          </button>
+        )}>
+        <div className="dash-toolbar">
+          <DashTabs label="Estado da moderação" role="tablist">
+            {MODERATION_FILTERS.map((filter) => (
+              <button key={filter.value} type="button" role="tab" className="dash-tab"
+                aria-selected={moderationStatus === filter.value} onClick={() => setModerationStatus(filter.value)}>
+                {filter.label}
+              </button>
+            ))}
+          </DashTabs>
+          <DashSearch value={search} onChange={setSearch} label="Procurar na legenda" placeholder="Procurar na legenda…" />
         </div>
 
-        <p className="text-xs font-bold text-muted-foreground">{total} resultado(s)</p>
-
         {loading ? (
-          <div className="flex flex-col gap-2">
-            {[0, 1, 2].map((index) => (
-              <div key={index} className="flex items-center justify-between rounded-sm border border-border bg-surface p-4">
-                <div className="space-y-2">
-                  <Skeleton className="h-4 w-48" />
-                  <Skeleton className="h-3 w-32" />
-                </div>
-                <Skeleton className="h-8 w-24" />
-              </div>
-            ))}
-          </div>
+          <div className="dash-skeleton" style={{ height: 240 }} />
         ) : rows.length === 0 ? (
-          <div className="rounded-sm border border-border bg-surface p-8 text-center">
-            <p className="text-sm font-semibold text-muted-foreground">Nada para rever aqui.</p>
-          </div>
+          <p className="dash-empty">Nada para rever aqui.</p>
         ) : (
-          <div className="flex flex-col gap-2">
+          <ul className="dash-rows">
             {rows.map((row) => (
-              <div key={row.id} className="rounded-sm border border-border bg-surface p-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-foreground">
-                      {row.caption || '(sem legenda)'}
-                    </p>
-                    <p className="mt-1 text-xs font-bold text-muted-foreground">
-                      {row.page_name ?? '—'} · {row.author_name ?? '—'} ·{' '}
-                      {formatShortDuration(row.duration_seconds)} · {row.width}×{row.height} ·{' '}
-                      {formatBytes(row.processed_size_bytes ?? row.source_size_bytes)}
-                    </p>
-                    <p className="mt-1 text-xs font-bold text-muted-foreground">
-                      {row.status} / {row.moderation_status} · {row.views_count} visualizações ·{' '}
-                      {row.impressions_count} impressões · qualidade {Number(row.quality_score).toFixed(3)} ·
-                      fase {row.exploration_stage}
-                    </p>
-                    {row.pending_reports > 0 && (
-                      <p className="mt-1 flex items-center gap-1 text-xs font-bold text-foreground">
-                        <AlertTriangle size={12} />
+              <li key={row.id} className="dash-row dash-row--wrap" style={{ alignItems: 'flex-start' }}>
+                <span className="dash-row-main" style={{ gap: 6 }}>
+                  <span className="dash-row-title">{row.caption || '(sem legenda)'}</span>
+                  <span className="dash-row-desc dc-wrap">
+                    {row.page_name ?? '—'} · {row.author_name ?? '—'} ·{' '}
+                    {formatShortDuration(row.duration_seconds)} · {row.width}×{row.height} ·{' '}
+                    {formatBytes(row.processed_size_bytes ?? row.source_size_bytes)}
+                  </span>
+                  <span className="dash-row-desc dc-wrap">
+                    {row.status} / {row.moderation_status} · {row.views_count} visualizações ·{' '}
+                    {row.impressions_count} impressões · qualidade {Number(row.quality_score).toFixed(3)} ·
+                    fase {row.exploration_stage}
+                  </span>
+                  {row.pending_reports > 0 && (
+                    <span className="flex">
+                      <span className="dash-chip dash-chip--accent">
+                        <AlertTriangle size={12} aria-hidden="true" />
                         {row.pending_reports} denúncia(s) por tratar
-                      </p>
-                    )}
-                    {row.failure_reason && (
-                      <p className="mt-1 text-xs font-bold text-muted-foreground">
-                        Falha: {row.failure_reason}
-                      </p>
-                    )}
-                    {row.moderation_reason && (
-                      <p className="mt-1 text-xs font-bold text-muted-foreground">
-                        Motivo: {row.moderation_reason}
-                      </p>
-                    )}
-                  </div>
+                      </span>
+                    </span>
+                  )}
+                  {row.failure_reason && (
+                    <span className="dash-row-desc dc-wrap">
+                      <span className="font-semibold text-error">Falha: {row.failure_reason}</span>
+                    </span>
+                  )}
+                  {row.moderation_reason && (
+                    <span className="dash-row-desc dc-wrap">
+                      Motivo: {row.moderation_reason}
+                    </span>
+                  )}
+                </span>
 
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => void openPreview(row)}
-                      className="flex items-center gap-1 rounded-sm border border-border bg-surface-2 px-2.5 py-2 text-xs font-semibold text-foreground transition-colors hover:border-accent/40"
-                    >
-                      <Eye size={12} /> Ver
+                <span className="dash-row-actions">
+                  <button type="button" className="dash-btn" onClick={() => void openPreview(row)}>
+                    <Eye size={14} aria-hidden="true" /> Ver
+                  </button>
+
+                  {row.moderation_status !== 'approved' && (
+                    <button type="button" className="dash-btn dash-btn--ink" disabled={busyId === row.id} onClick={() => void act(row, 'approve')}>
+                      {busyId === row.id ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Check size={14} aria-hidden="true" />}
+                      Aprovar
                     </button>
+                  )}
 
-                    {row.moderation_status !== 'approved' && (
-                      <button
-                        type="button"
-                        disabled={busyId === row.id}
-                        onClick={() => void act(row, 'approve')}
-                        className="flex items-center gap-1 rounded-sm border border-cta bg-cta px-2.5 py-2 text-xs font-semibold text-cta-foreground transition-all active:scale-95 disabled:opacity-60"
-                      >
-                        {busyId === row.id ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
-                        Aprovar
-                      </button>
-                    )}
+                  {row.moderation_status !== 'rejected' && row.moderation_status !== 'removed' && (
+                    <button type="button" className="dash-btn" disabled={busyId === row.id} onClick={() => { setRejectFor(row); setRejectReason(''); }}>
+                      <Trash2 size={14} aria-hidden="true" /> Recusar
+                    </button>
+                  )}
 
-                    {row.moderation_status !== 'rejected' && row.moderation_status !== 'removed' && (
-                      <button
-                        type="button"
-                        disabled={busyId === row.id}
-                        onClick={() => { setRejectFor(row); setRejectReason(''); }}
-                        className="flex items-center gap-1 rounded-sm border border-border bg-surface-2 px-2.5 py-2 text-xs font-semibold text-foreground transition-colors hover:border-accent/40 disabled:opacity-60"
-                      >
-                        <Trash2 size={12} /> Recusar
-                      </button>
-                    )}
+                  {(row.moderation_status === 'rejected' || row.moderation_status === 'removed') && (
+                    <button type="button" className="dash-btn" disabled={busyId === row.id} onClick={() => void act(row, 'restore')}>
+                      <RotateCcw size={14} aria-hidden="true" /> Repor
+                    </button>
+                  )}
 
-                    {(row.moderation_status === 'rejected' || row.moderation_status === 'removed') && (
-                      <button
-                        type="button"
-                        disabled={busyId === row.id}
-                        onClick={() => void act(row, 'restore')}
-                        className="flex items-center gap-1 rounded-sm border border-border bg-surface-2 px-2.5 py-2 text-xs font-semibold text-foreground transition-colors hover:border-accent/40 disabled:opacity-60"
-                      >
-                        <RotateCcw size={12} /> Repor
-                      </button>
-                    )}
-
-                    {row.status === 'failed' && (
-                      <button
-                        type="button"
-                        disabled={busyId === row.id}
-                        onClick={async () => {
-                          setBusyId(row.id);
-                          try {
-                            await retryShortProcessing(row.id);
-                            addToast('Reprocessamento agendado.', 'success');
-                            await load();
-                          } catch (error) {
-                            addToast(shortsErrorMessage(error), 'error');
-                          } finally {
-                            setBusyId(null);
-                          }
-                        }}
-                        className="flex items-center gap-1 rounded-sm border border-border bg-surface-2 px-2.5 py-2 text-xs font-semibold text-foreground transition-colors hover:border-accent/40 disabled:opacity-60"
-                      >
-                        <RefreshCw size={12} /> Repetir
-                      </button>
-                    )}
-
+                  {row.status === 'failed' && (
                     <button
                       type="button"
+                      className="dash-btn"
                       disabled={busyId === row.id}
-                      onClick={() => void toggleSuspension(row)}
-                      className="flex items-center gap-1 rounded-sm border border-border bg-surface-2 px-2.5 py-2 text-xs font-semibold text-foreground transition-colors hover:border-accent/40 disabled:opacity-60"
+                      onClick={async () => {
+                        setBusyId(row.id);
+                        try {
+                          await retryShortProcessing(row.id);
+                          addToast('Reprocessamento agendado.', 'success');
+                          await load();
+                        } catch (error) {
+                          addToast(shortsErrorMessage(error), 'error');
+                        } finally {
+                          setBusyId(null);
+                        }
+                      }}
                     >
-                      <Ban size={12} />
-                      {row.page_suspended ? 'Reativar página' : 'Suspender página'}
+                      <RefreshCw size={14} aria-hidden="true" /> Repetir
                     </button>
-                  </div>
-                </div>
-              </div>
+                  )}
+
+                  <button type="button" className="dash-btn" disabled={busyId === row.id} onClick={() => void toggleSuspension(row)}>
+                    <Ban size={14} aria-hidden="true" />
+                    {row.page_suspended ? 'Reativar página' : 'Suspender página'}
+                  </button>
+                </span>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
-      </div>
+      </DashCard>
 
       {/* Preview */}
       {preview && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={() => setPreview(null)}>
-          <div className="flex flex-col gap-3" onClick={(event) => event.stopPropagation()}>
+          <div className="dash-card dc-preview" onClick={(event) => event.stopPropagation()}>
             <video
               ref={previewVideoRef}
               src={preview.url}
@@ -462,7 +391,6 @@ export function ShortsAdminPanel() {
               autoPlay
               playsInline
               crossOrigin="anonymous"
-              className="max-h-[75vh] w-auto rounded-sm border border-border bg-black"
             />
 
             {/* Repairing a missing thumbnail. Only offered when there is none: the frame is
@@ -470,28 +398,24 @@ export function ShortsAdminPanel() {
                 download — and it is the one place a moderator is already looking at the
                 content they are about to illustrate. */}
             {!preview.row.poster_path && (
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-2">
                 <button
                   type="button"
                   disabled={generatingPoster}
                   onClick={generatePoster}
-                  className="flex items-center justify-center gap-2 rounded-sm border border-accent/20 bg-cta px-4 py-2.5 text-xs font-semibold text-cta-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
+                  className="dash-btn dash-btn--ink"
                 >
-                  {generatingPoster ? <Loader2 size={13} className="animate-spin" /> : null}
+                  {generatingPoster ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : null}
                   {generatingPoster ? 'A gerar miniatura…' : 'Gerar miniatura a partir deste fotograma'}
                 </button>
-                <p className="text-[11px] font-semibold leading-snug text-muted-foreground">
+                <p className="dash-card-desc">
                   Este Short não tem miniatura. Avance o vídeo até ao fotograma que quer usar
                   e clique aqui.
                 </p>
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={() => setPreview(null)}
-              className="rounded-sm border border-border bg-surface px-4 py-2.5 text-xs font-semibold text-foreground"
-            >
+            <button type="button" onClick={() => setPreview(null)} className="dash-btn">
               Fechar
             </button>
           </div>
@@ -502,23 +426,24 @@ export function ShortsAdminPanel() {
           required rather than optional — "rejected, no explanation" is a support ticket. */}
       {rejectFor && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="ui-liquid-dialog w-full max-w-md p-6">
-            <h3 className="text-base font-semibold text-foreground">Recusar Short</h3>
-            <p className="mt-1 text-sm font-semibold text-muted-foreground">
+          <div className="ui-liquid-dialog dc-dialog w-full max-w-md p-6">
+            <h3 className="dash-card-title">Recusar Short</h3>
+            <p className="dash-card-desc">
               O motivo é enviado ao autor por notificação.
             </p>
             <textarea
               value={rejectReason}
               onChange={(event) => setRejectReason(event.target.value.slice(0, 2000))}
               rows={3}
+              aria-label="Motivo da recusa"
               placeholder="Motivo da recusa…"
-              className="mt-4 w-full resize-none rounded-sm border border-border bg-surface-2 px-3 py-2.5 text-sm font-semibold text-foreground placeholder:text-muted-foreground"
+              className="dash-textarea mt-4"
             />
             <div className="mt-4 flex gap-2">
               <button
                 type="button"
                 onClick={() => { setRejectFor(null); setRejectReason(''); }}
-                className="flex-1 rounded-sm border border-border bg-surface-2 px-4 py-3 text-xs font-semibold text-foreground"
+                className="dash-btn flex-1"
               >
                 Cancelar
               </button>
@@ -526,7 +451,7 @@ export function ShortsAdminPanel() {
                 type="button"
                 disabled={!rejectReason.trim()}
                 onClick={() => void act(rejectFor, 'reject', rejectReason.trim())}
-                className="flex-1 rounded-sm border border-cta bg-cta px-4 py-3 text-xs font-semibold text-cta-foreground disabled:opacity-60"
+                className="dash-btn dash-btn--ink flex-1"
               >
                 Recusar
               </button>

@@ -21,13 +21,20 @@ import { supabase } from '../lib/supabase';
 import { sanitizeHtml } from '../lib/sanitize';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
-import { Skeleton } from './ui/Skeleton';
+import { DashAvatar, DashCard, DashTabs } from '../dashboard/DashKit';
+import '../dashboard/finance.css';
 import { POST_SLIDES_SELECT, mapSlideRows } from '../lib/postSlides';
 import { POLL_SELECT } from '../lib/pollDraft';
 import { POST_REFERENCE_SELECT, mapReferencedArticle } from '../lib/postReference';
 import { POST_MODERATION_SELECT, moderationNoteOf } from '../lib/postModeration';
 
 type QueueFilter = 'pending' | 'approved' | 'rejected';
+
+const QUEUE_FILTERS: Record<QueueFilter, [key: string, fallback: string]> = {
+  pending: ['filterPending', 'Pendentes'],
+  approved: ['filterApproved', 'Aprovadas'],
+  rejected: ['filterRejected', 'Rejeitadas'],
+};
 
 interface QueuePost {
   id: string;
@@ -257,321 +264,289 @@ export const AdminPostApprovals: React.FC<AdminPostApprovalsProps> = ({ onPendin
     return text.length > 220 ? `${text.slice(0, 220)}…` : text;
   };
 
-  return (
-    <div className="space-y-6">
-      {/* ── Kill switch ─────────────────────────────────────────────────── */}
-      <div className="bg-background border border-border rounded-sm overflow-hidden">
-        <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className={cn(
-              "w-10 h-10 rounded-sm flex items-center justify-center border shrink-0",
-              moderationEnabled
-                ? "bg-accent/10 text-accent border-accent/20"
-                : "bg-surface-2 text-muted-foreground border-border"
-            )}>
-              {moderationEnabled ? <ShieldCheck size={20} /> : <ShieldOff size={20} />}
-            </div>
-            <div className="min-w-0">
-              <h3 className="text-sm font-semibold text-foreground">
-                {t('adminModerationToggleTitle') || 'Sistema de aprovação de publicações'}
-              </h3>
-              <p className="text-xs font-semibold text-muted-foreground mt-1 leading-relaxed">
-                {moderationEnabled
-                  ? (t('adminModerationOnDesc') || 'Ativo — cada publicação precisa de aprovação antes de aparecer no feed.')
-                  : (t('adminModerationOffDesc') || 'Desativado — as publicações vão diretas para o feed, sem revisão.')}
-              </p>
-            </div>
-          </div>
+  const newCodePlaceholder = t('adminNewCodePlaceholder') || 'Novo código (mín. 8 caracteres)';
 
+  return (
+    <div className="dash-grid">
+      {/* ── Kill switch ─────────────────────────────────────────────────── */}
+      <DashCard
+        span={12}
+        index={0}
+        className="fin-head-wrap"
+        title={(
+          <span className="inline-flex items-center gap-2">
+            {moderationEnabled ? <ShieldCheck size={16} aria-hidden="true" /> : <ShieldOff size={16} aria-hidden="true" />}
+            {t('adminModerationToggleTitle') || 'Sistema de aprovação de publicações'}
+          </span>
+        )}
+        description={moderationEnabled
+          ? (t('adminModerationOnDesc') || 'Ativo — cada publicação precisa de aprovação antes de aparecer no feed.')
+          : (t('adminModerationOffDesc') || 'Desativado — as publicações vão diretas para o feed, sem revisão.')}
+        action={(
           <button
+            type="button"
             onClick={() => setShowToggle((v) => !v)}
-            className={cn(
-              "shrink-0 px-4 py-2 rounded-sm border font-semibold text-xs transition-all active:scale-95",
-              moderationEnabled
-                ? "bg-surface-2 text-foreground border-border hover:bg-border"
-                : "bg-cta text-cta-foreground border-cta hover:opacity-90"
-            )}
+            aria-expanded={showToggle}
+            className={cn('dash-btn', !moderationEnabled && 'dash-btn--ink')}
           >
             {moderationEnabled
               ? (t('adminDisableModeration') || 'Desativar aprovação')
               : (t('adminEnableModeration') || 'Reativar aprovação')}
           </button>
-        </div>
-
+        )}
+      >
         {showToggle && (
-          <div className="px-5 sm:px-6 pb-5 sm:pb-6 border-t border-border pt-5 space-y-4">
+          <div className="fin-gate">
             {hasSecurityCode === false ? (
-              <div className="space-y-3">
-                <div className="flex items-start gap-2 text-xs font-bold text-muted-foreground">
-                  <AlertCircle size={14} className="shrink-0 mt-0.5 text-accent" />
+              <>
+                <p className="fin-gate-note">
+                  <AlertCircle size={14} aria-hidden="true" />
                   <span>{t('adminNoCodeSet') || 'Ainda não existe código de segurança. Defina um para poder alterar esta definição.'}</span>
-                </div>
-                <div className="flex flex-col sm:flex-row gap-2">
+                </p>
+                <div className="fin-gate-row">
                   <input
                     type="password"
+                    className="dash-input"
                     value={newCode}
                     onChange={(e) => setNewCode(e.target.value)}
-                    placeholder={t('adminNewCodePlaceholder') || 'Novo código (mín. 8 caracteres)'}
+                    placeholder={newCodePlaceholder}
+                    aria-label={newCodePlaceholder}
                     autoComplete="new-password"
-                    className="flex-1 min-w-0 bg-surface border border-border rounded-sm px-3 py-2 text-sm text-foreground outline-none focus:border-accent transition-colors"
                   />
                   <button
+                    type="button"
                     onClick={saveCode}
                     disabled={savingToggle || newCode.trim().length < 8}
-                    className="px-4 py-2 bg-cta text-cta-foreground border border-cta rounded-sm font-semibold text-xs hover:opacity-90 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                    className="dash-btn dash-btn--ink"
                   >
-                    {savingToggle ? <Loader2 size={14} className="animate-spin" /> : <KeyRound size={14} />}
+                    {savingToggle ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <KeyRound size={14} aria-hidden="true" />}
                     {t('adminSaveCode') || 'Guardar código'}
                   </button>
                 </div>
-              </div>
+              </>
             ) : (
-              <div className="space-y-3">
-                <p className="text-xs font-bold text-muted-foreground leading-relaxed">
+              <>
+                <p className="fin-gate-note">
                   {t('adminToggleCodePrompt') || 'Introduza o código de segurança para confirmar. O código é validado pela base de dados e 5 tentativas falhadas bloqueiam esta operação durante 15 minutos.'}
                 </p>
-                <div className="flex flex-col sm:flex-row gap-2">
+                <div className="fin-gate-row">
                   <input
                     type="password"
+                    className="dash-input"
                     value={code}
                     onChange={(e) => setCode(e.target.value)}
                     placeholder={t('adminSecurityCode') || 'Código de segurança'}
+                    aria-label={t('adminSecurityCode') || 'Código de segurança'}
                     autoComplete="off"
-                    className="flex-1 min-w-0 bg-surface border border-border rounded-sm px-3 py-2 text-sm text-foreground outline-none focus:border-accent transition-colors"
                   />
                   <button
+                    type="button"
                     onClick={() => saveToggle(!moderationEnabled)}
                     disabled={savingToggle || !code}
-                    className="px-4 py-2 bg-cta text-cta-foreground border border-cta rounded-sm font-semibold text-xs hover:opacity-90 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                    className="dash-btn dash-btn--ink"
                   >
-                    {savingToggle ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} />}
+                    {savingToggle ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <ShieldCheck size={14} aria-hidden="true" />}
                     {t('confirm') || 'Confirmar'}
                   </button>
                 </div>
 
-                <details className="group">
-                  <summary className="text-xs font-bold text-muted-foreground cursor-pointer hover:text-foreground transition-colors list-none">
-                    {t('adminRotateCode') || 'Alterar o código de segurança'}
-                  </summary>
-                  <div className="flex flex-col sm:flex-row gap-2 mt-3">
+                <details>
+                  <summary>{t('adminRotateCode') || 'Alterar o código de segurança'}</summary>
+                  <div className="fin-gate-row">
                     <input
                       type="password"
+                      className="dash-input"
                       value={currentCode}
                       onChange={(e) => setCurrentCode(e.target.value)}
                       placeholder={t('adminCurrentCode') || 'Código atual'}
+                      aria-label={t('adminCurrentCode') || 'Código atual'}
                       autoComplete="off"
-                      className="flex-1 min-w-0 bg-surface border border-border rounded-sm px-3 py-2 text-sm text-foreground outline-none focus:border-accent transition-colors"
                     />
                     <input
                       type="password"
+                      className="dash-input"
                       value={newCode}
                       onChange={(e) => setNewCode(e.target.value)}
-                      placeholder={t('adminNewCodePlaceholder') || 'Novo código (mín. 8 caracteres)'}
+                      placeholder={newCodePlaceholder}
+                      aria-label={newCodePlaceholder}
                       autoComplete="new-password"
-                      className="flex-1 min-w-0 bg-surface border border-border rounded-sm px-3 py-2 text-sm text-foreground outline-none focus:border-accent transition-colors"
                     />
                     <button
+                      type="button"
                       onClick={saveCode}
                       disabled={savingToggle || newCode.trim().length < 8}
-                      className="px-4 py-2 bg-surface-2 text-foreground border border-border rounded-sm font-semibold text-xs hover:bg-border transition-all disabled:opacity-50"
+                      className="dash-btn"
                     >
                       {t('adminSaveCode') || 'Guardar'}
                     </button>
                   </div>
                 </details>
-              </div>
+              </>
             )}
           </div>
         )}
-      </div>
+      </DashCard>
 
       {/* ── Queue ───────────────────────────────────────────────────────── */}
-      <div className="bg-background border border-border rounded-sm overflow-hidden">
-        <div className="p-5 sm:p-6 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h3 className="text-sm font-semibold text-foreground">
-              {t('adminPostQueueTitle') || 'Publicações para aprovação'}
-            </h3>
-            <p className="text-xs font-semibold text-muted-foreground mt-1">
-              {pendingCount} {t('adminPendingCount') || 'à espera de revisão'}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-1 p-0.5 bg-surface-2 border border-border rounded-sm w-fit">
-            {(['pending', 'approved', 'rejected'] as QueueFilter[]).map((f) => (
-              <button
-                key={f}
-                onClick={() => setFilter(f)}
-                className={cn(
-                  "px-3 py-1.5 rounded-sm text-xs font-semibold transition-all whitespace-nowrap",
-                  filter === f ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {f === 'pending' && (t('filterPending') || 'Pendentes')}
-                {f === 'approved' && (t('filterApproved') || 'Aprovadas')}
-                {f === 'rejected' && (t('filterRejected') || 'Rejeitadas')}
-              </button>
-            ))}
-          </div>
-        </div>
+      <DashCard
+        span={12}
+        index={1}
+        title={t('adminPostQueueTitle') || 'Publicações para aprovação'}
+        description={`${pendingCount} ${t('adminPendingCount') || 'à espera de revisão'}`}
+      >
+        <DashTabs label={t('status')} role="tablist">
+          {(Object.keys(QUEUE_FILTERS) as QueueFilter[]).map((f) => (
+            <button key={f} type="button" role="tab" className="dash-tab" aria-selected={filter === f} onClick={() => setFilter(f)}>
+              {t(QUEUE_FILTERS[f][0]) || QUEUE_FILTERS[f][1]}
+            </button>
+          ))}
+        </DashTabs>
 
         {loading ? (
-          <div className="p-5 sm:p-6 space-y-4">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="bg-surface border border-border rounded-sm p-5 space-y-3">
-                <Skeleton className="h-4 w-40" />
-                <Skeleton className="h-3 w-full" />
-                <Skeleton className="h-3 w-2/3" />
-              </div>
-            ))}
-          </div>
+          <div className="dash-skeleton" style={{ height: 240 }} aria-busy="true" />
         ) : posts.length === 0 ? (
-          <div className="py-16 text-center">
-            <div className="w-12 h-12 rounded-sm bg-surface-2 border border-border flex items-center justify-center mx-auto mb-3">
-              <CheckCircle2 size={22} className="text-muted-foreground" />
-            </div>
-            <p className="text-sm font-semibold text-muted-foreground">
-              {filter === 'pending'
-                ? (t('adminNoPendingPosts') || 'Sem publicações à espera de aprovação.')
-                : (t('adminNoPostsInFilter') || 'Nada para mostrar aqui.')}
-            </p>
-          </div>
+          <p className="dash-empty">
+            {filter === 'pending'
+              ? (t('adminNoPendingPosts') || 'Sem publicações à espera de aprovação.')
+              : (t('adminNoPostsInFilter') || 'Nada para mostrar aqui.')}
+          </p>
         ) : (
-          <div className="p-5 sm:p-6 space-y-4">
+          <ul className="dash-rows">
             {posts.map((post) => {
               const slideCount = post.slides?.length || 0;
               const isBusy = busyId === post.id;
+              const name = authorName(post);
+              const profileHref = safeExternalHref(authorLink(post));
+              const summary = excerpt(post);
+              const noteId = `post-note-${post.id}`;
               return (
-                <div key={post.id} className="bg-surface border border-border rounded-sm p-4 sm:p-5">
-                  {/* Author — clickable through to their profile or business page */}
-                  <div className="flex flex-wrap items-center gap-2 mb-3">
-                    <a
-                      href={safeExternalHref(authorLink(post))}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-1.5 text-sm font-bold text-accent hover:underline"
-                    >
-                      {authorName(post)}
-                      <ExternalLink size={12} className="shrink-0" />
-                    </a>
+                <li key={post.id} className="dash-row dash-row--wrap" style={{ alignItems: 'flex-start' }}>
+                  <DashAvatar name={name} />
+                  <div className="dash-row-main" style={{ gap: 6 }}>
+                    {/* Author — clickable through to their profile or business page */}
+                    <div className="fin-byline">
+                      {profileHref ? (
+                        <a
+                          href={safeExternalHref(authorLink(post))}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="dash-row-title inline-flex items-center gap-1.5 underline-offset-4 hover:underline"
+                        >
+                          {name}
+                          <ExternalLink size={12} className="shrink-0" aria-hidden="true" />
+                        </a>
+                      ) : <span className="dash-row-title">{name}</span>}
 
-                    {post.business?.id && (
-                      <span className="text-xs font-bold px-1.5 py-0.5 rounded-sm bg-accent/10 text-accent border border-accent/20">
-                        {t('catBusiness') || 'Negócio'}
-                      </span>
-                    )}
-                    {post.author?.email && (
-                      <span className="text-xs font-semibold text-muted-foreground truncate">{post.author.email}</span>
-                    )}
-                    <span className="text-xs font-bold text-muted-foreground ml-auto">
-                      {new Date(post.created_at).toLocaleString()}
-                    </span>
-                  </div>
-
-                  {post.title && (
-                    <h4 className="text-base font-semibold text-foreground mb-1.5 leading-snug">{post.title}</h4>
-                  )}
-                  {excerpt(post) && (
-                    <p className="text-sm font-medium text-muted-foreground leading-relaxed mb-3">{excerpt(post)}</p>
-                  )}
-                  {post.poll && (
-                    <div className="mb-3 px-3 py-2.5 bg-surface-2 border border-border rounded-sm">
-                      <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground mb-1.5">
-                        <BarChart3 size={13} className="shrink-0 text-accent" />
-                        {post.poll.question}
-                      </p>
-                      <ul className="space-y-0.5">
-                        {post.poll.options.map((option) => (
-                          <li key={option.id} className="text-xs font-semibold text-muted-foreground pl-[19px]">
-                            &bull; {option.label}
-                          </li>
-                        ))}
-                      </ul>
+                      {post.business?.id && (
+                        <span className="dash-chip dash-chip--accent">{t('catBusiness') || 'Negócio'}</span>
+                      )}
+                      {post.author?.email && (
+                        <span className="dash-row-desc">{post.author.email}</span>
+                      )}
+                      <span className="dash-row-meta">{new Date(post.created_at).toLocaleString()}</span>
                     </div>
-                  )}
 
-                  <div className="flex flex-wrap items-center gap-2 mb-4">
-                    {post.image_url && (
-                      <span className="flex items-center gap-1 text-xs font-bold text-muted-foreground px-2 py-0.5 bg-surface-2 border border-border rounded-sm">
-                        <ImageIcon size={11} /> {t('photo') || 'Foto'}
-                      </span>
+                    {post.title && <span className="dash-row-title fin-wrap-text">{post.title}</span>}
+                    {summary && <span className="dash-row-desc fin-wrap-text">{summary}</span>}
+                    {post.poll && (
+                      <div className="fin-poll">
+                        <span className="fin-poll-q">
+                          <BarChart3 size={13} aria-hidden="true" />
+                          {post.poll.question}
+                        </span>
+                        <ul className="fin-poll-opts">
+                          {post.poll.options.map((option) => (
+                            <li key={option.id}>&bull; {option.label}</li>
+                          ))}
+                        </ul>
+                      </div>
                     )}
-                    {post.youtube_url && (
-                      <span className="flex items-center gap-1 text-xs font-bold text-muted-foreground px-2 py-0.5 bg-surface-2 border border-border rounded-sm">
-                        <Video size={11} /> {t('video') || 'Vídeo'}
-                      </span>
-                    )}
-                    {slideCount > 0 && (
-                      <span className="flex items-center gap-1 text-xs font-bold text-accent px-2 py-0.5 bg-accent/10 border border-accent/20 rounded-sm">
-                        <BookOpen size={11} /> {slideCount} {slideCount === 1 ? (t('slideSingular') || 'Slide') : (t('slidesPlural') || 'Slides')}
-                      </span>
-                    )}
-                    {post.referenced_article && (
+
+                    <div className="fin-chips">
+                      {post.image_url && (
+                        <span className="dash-chip"><ImageIcon size={11} aria-hidden="true" /> {t('photo') || 'Foto'}</span>
+                      )}
+                      {post.youtube_url && (
+                        <span className="dash-chip"><Video size={11} aria-hidden="true" /> {t('video') || 'Vídeo'}</span>
+                      )}
+                      {slideCount > 0 && (
+                        <span className="dash-chip dash-chip--accent">
+                          <BookOpen size={11} aria-hidden="true" /> {slideCount} {slideCount === 1 ? (t('slideSingular') || 'Slide') : (t('slidesPlural') || 'Slides')}
+                        </span>
+                      )}
+                      {post.referenced_article && (
+                        <a
+                          href={safeExternalHref(publicSiteUrl(`/blog?slug=${encodeURIComponent(post.referenced_article.slug)}`))}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="dash-chip fin-chip-link"
+                          title={post.referenced_article.title}
+                        >
+                          <Link2 size={11} className="shrink-0" aria-hidden="true" />
+                          <span>{post.referenced_article.title}</span>
+                        </a>
+                      )}
                       <a
-                        href={safeExternalHref(publicSiteUrl(`/blog?slug=${encodeURIComponent(post.referenced_article.slug)}`))}
+                        href={safeExternalHref(publicSiteUrl(`/post/${post.id}`))}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-1 text-xs font-bold text-muted-foreground hover:text-accent transition-colors px-2 py-0.5 bg-surface-2 border border-border rounded-sm max-w-[220px]"
-                        title={post.referenced_article.title}
+                        className="dash-chip fin-chip-link"
                       >
-                        <Link2 size={11} className="shrink-0" />
-                        <span className="truncate">{post.referenced_article.title}</span>
+                        <ExternalLink size={11} aria-hidden="true" /> {t('viewFullPost') || 'Ver publicação'}
                       </a>
+                    </div>
+
+                    {post.moderation_note && filter !== 'pending' && (
+                      <span className="dash-row-desc fin-wrap-text">
+                        {t('adminModerationNote') || 'Mensagem enviada'}: {post.moderation_note}
+                      </span>
                     )}
-                    <a
-                      href={safeExternalHref(publicSiteUrl(`/post/${post.id}`))}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-1 text-xs font-bold text-muted-foreground hover:text-accent transition-colors px-2 py-0.5 border border-border rounded-sm"
-                    >
-                      <ExternalLink size={11} /> {t('viewFullPost') || 'Ver publicação'}
-                    </a>
+
+                    {canModerate && (
+                      <>
+                        {/* Optional message delivered to the author with the decision */}
+                        <label className="dash-sr-only" htmlFor={noteId}>{t('adminNotePlaceholder') || 'Mensagem para o autor (opcional)'}</label>
+                        <textarea
+                          id={noteId}
+                          className="dash-textarea"
+                          value={notes[post.id] || ''}
+                          onChange={(e) => setNotes((prev) => ({ ...prev, [post.id]: e.target.value }))}
+                          placeholder={t('adminNotePlaceholder') || 'Mensagem para o autor (opcional) — enviada com a decisão'}
+                          rows={2}
+                          maxLength={2000}
+                        />
+                      </>
+                    )}
                   </div>
 
-                  {post.moderation_note && filter !== 'pending' && (
-                    <p className="text-xs font-semibold text-muted-foreground mb-3 px-3 py-2 bg-surface-2 border border-border rounded-sm">
-                      {t('adminModerationNote') || 'Mensagem enviada'}: {post.moderation_note}
-                    </p>
-                  )}
-
                   {canModerate && (
-                    <>
-                      {/* Optional message delivered to the author with the decision */}
-                      <textarea
-                        value={notes[post.id] || ''}
-                        onChange={(e) => setNotes((prev) => ({ ...prev, [post.id]: e.target.value }))}
-                        placeholder={t('adminNotePlaceholder') || 'Mensagem para o autor (opcional) — enviada com a decisão'}
-                        rows={2}
-                        maxLength={2000}
-                        className="w-full bg-surface-2 border border-border rounded-sm px-3 py-2 text-sm text-foreground outline-none focus:border-accent transition-colors resize-y mb-3"
-                      />
-
-                      <div className="flex flex-col sm:flex-row gap-2">
-                        <button
-                          onClick={() => moderate(post, 'approved')}
-                          disabled={isBusy || post.status === 'approved'}
-                          className="flex-1 px-4 py-2.5 bg-cta text-cta-foreground border border-cta rounded-sm font-semibold text-xs hover:opacity-90 transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
-                        >
-                          {isBusy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
-                          {t('adminApprove') || 'Aprovar'}
-                        </button>
-                        <button
-                          onClick={() => moderate(post, 'rejected')}
-                          disabled={isBusy || post.status === 'rejected'}
-                          className="flex-1 px-4 py-2.5 bg-surface-2 text-foreground border border-border rounded-sm font-semibold text-xs hover:bg-border transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
-                        >
-                          {isBusy ? <Loader2 size={14} className="animate-spin" /> : <XCircle size={14} />}
-                          {t('adminReject') || 'Rejeitar'}
-                        </button>
-                      </div>
-                    </>
+                    <span className="dash-row-actions">
+                      <button
+                        type="button"
+                        onClick={() => moderate(post, 'approved')}
+                        disabled={isBusy || post.status === 'approved'}
+                        className="dash-btn dash-btn--ink"
+                      >
+                        {isBusy ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <CheckCircle2 size={15} aria-hidden="true" />}
+                        {t('adminApprove') || 'Aprovar'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moderate(post, 'rejected')}
+                        disabled={isBusy || post.status === 'rejected'}
+                        className="dash-btn"
+                      >
+                        {isBusy ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <XCircle size={15} aria-hidden="true" />}
+                        {t('adminReject') || 'Rejeitar'}
+                      </button>
+                    </span>
                   )}
-                </div>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
-      </div>
+      </DashCard>
     </div>
   );
 };

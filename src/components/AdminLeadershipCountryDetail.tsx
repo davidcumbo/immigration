@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ArrowLeft, Crown, MapPin, Mail, Calendar, UserPlus, Repeat, Trash2, Pencil, Loader2, X, Check, Users2 } from 'lucide-react';
+import { ArrowLeft, Mail, Calendar, UserPlus, Repeat, Trash2, Pencil, Loader2, Check } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
+import { DashCard } from '../dashboard/DashKit';
 import { LeadershipAssignModal } from './LeadershipAssignModal';
 import { CommunityManagementPanel } from './community/CommunityManagementPanel';
+import '../dashboard/people.css';
 
 interface LeaderRow {
   id: string;
@@ -32,6 +34,7 @@ export function AdminLeadershipCountryDetail({ countryId, countryName, countryFl
   const { t } = useLanguage();
   const { addToast } = useToast();
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [leader, setLeader] = useState<LeaderRow | null>(null);
   const [coordinators, setCoordinators] = useState<CoordinatorRow[]>([]);
   const [assignModal, setAssignModal] = useState<'appoint-leader' | 'replace-leader' | 'add-coordinator' | null>(null);
@@ -42,15 +45,24 @@ export function AdminLeadershipCountryDetail({ countryId, countryName, countryFl
 
   const fetchDetail = async () => {
     setLoading(true);
-    const [{ data: leaderRow }, { data: coordRows }] = await Promise.all([
-      supabase.from('profiles_private').select('id, full_name, email, appointed_at')
-        .eq('leadership_country_id', countryId).eq('platform_role', 'leader').maybeSingle(),
-      supabase.from('profiles').select('id, full_name, leadership_city, appointed_at')
-        .eq('leadership_country_id', countryId).eq('platform_role', 'coordinator').order('leadership_city'),
-    ]);
-    setLeader(leaderRow || null);
-    setCoordinators(coordRows || []);
-    setLoading(false);
+    setLoadFailed(false);
+    try {
+      const [{ data: leaderRow, error: leaderError }, { data: coordRows, error: coordError }] = await Promise.all([
+        supabase.from('profiles_private').select('id, full_name, email, appointed_at')
+          .eq('leadership_country_id', countryId).eq('platform_role', 'leader').maybeSingle(),
+        supabase.from('profiles').select('id, full_name, leadership_city, appointed_at')
+          .eq('leadership_country_id', countryId).eq('platform_role', 'coordinator').order('leadership_city'),
+      ]);
+      // A failed read must not look like "no leader, no coordinators".
+      if (leaderError || coordError) throw leaderError ?? coordError;
+      setLeader(leaderRow || null);
+      setCoordinators(coordRows || []);
+    } catch (err) {
+      console.error('Error loading the country leadership:', err);
+      setLoadFailed(true);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -98,124 +110,118 @@ export function AdminLeadershipCountryDetail({ countryId, countryName, countryFl
   };
 
   return (
-    <div className="space-y-8">
-      <button onClick={onBack} className="flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors">
-        <ArrowLeft size={16} /> {t('back')}
-      </button>
-
-      <div className="flex items-center gap-4">
-        <span className="text-3xl">{countryFlag}</span>
-        <h2 className="text-xl font-semibold text-foreground">{countryName}</h2>
-      </div>
+    <div className="dash-grid dash-people">
+      <DashCard span={12} index={0}>
+        <div className="people-bar">
+          <button type="button" className="dash-btn" onClick={onBack}>
+            <ArrowLeft size={15} aria-hidden="true" /> {t('back')}
+          </button>
+        </div>
+        <div className="people-identity">
+          <span className="people-flag" aria-hidden="true">{countryFlag}</span>
+          <div className="people-who">
+            <h2 className="people-name">{countryName}</h2>
+          </div>
+        </div>
+      </DashCard>
 
       {loading ? (
-        <div className="flex justify-center py-12">
-          <Loader2 size={24} className="animate-spin text-muted-foreground" />
-        </div>
+        <>
+          <div className="dash-skeleton dash-span-6" style={{ height: 200 }} aria-busy="true" />
+          <div className="dash-skeleton dash-span-6" style={{ height: 200 }} />
+          <div className="dash-skeleton dash-span-12" style={{ height: 240 }} />
+        </>
       ) : (
         <>
-          {/* National Leader card */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden">
-            <div className="p-6 border-b border-border flex items-center gap-3">
-              <Crown size={16} className="text-accent" />
-              <h3 className="text-sm font-semibold text-foreground">{t('nationalLeaderCard')}</h3>
-            </div>
-            <div className="p-6">
-              {leader ? (
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  <div className="space-y-1">
-                    <p className="text-sm font-semibold text-foreground">{leader.full_name || '—'}</p>
-                    <p className="text-xs text-muted-foreground flex items-center gap-1.5"><Mail size={12} /> {leader.email || '—'}</p>
-                    <p className="text-xs text-muted-foreground flex items-center gap-1.5"><Calendar size={12} /> {t('appointedOnLabel')}: {formatDate(leader.appointed_at)}</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => setAssignModal('replace-leader')}
-                      className="flex items-center gap-2 px-4 py-2.5 bg-accent/10 hover:bg-accent/20 text-accent border border-accent/20 rounded-sm text-xs font-semibold transition-all"
-                    >
-                      <Repeat size={14} /> {t('replaceLeader')}
-                    </button>
-                    <button
-                      onClick={() => setConfirmRemove({ type: 'leader', id: leader.id, label: leader.full_name || '' })}
-                      className="flex items-center gap-2 px-4 py-2.5 bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/20 rounded-sm text-xs font-semibold transition-all"
-                    >
-                      <Trash2 size={14} /> {t('remove')}
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex items-center justify-between gap-4">
-                  <p className="text-sm text-muted-foreground">{t('noLeaderAssigned')}</p>
-                  <button
-                    onClick={() => setAssignModal('appoint-leader')}
-                    className="flex items-center gap-2 px-4 py-2.5 bg-cta text-cta-foreground rounded-sm text-xs font-semibold transition-all hover:opacity-90"
-                  >
-                    <UserPlus size={14} /> {t('appointLeader')}
+          {loadFailed ? (
+            <DashCard span={12} index={1}>
+              <p className="people-error text-error" role="alert">
+                {t('adminDashLoadError')}
+                <button type="button" className="dash-btn" onClick={() => void fetchDetail()}>{t('tryAgain')}</button>
+              </p>
+            </DashCard>
+          ) : (
+            <>
+              {/* National Leader card */}
+              <DashCard span={6} index={1} title={t('nationalLeaderCard')}>
+                {leader ? (
+                  <>
+                    <p className="dash-figure dash-figure--text">{leader.full_name || '—'}</p>
+                    <dl className="people-facts">
+                      <div className="people-fact">
+                        <dt><Mail size={12} aria-hidden="true" /> {t('email')}</dt>
+                        <dd>{leader.email || '—'}</dd>
+                      </div>
+                      <div className="people-fact">
+                        <dt><Calendar size={12} aria-hidden="true" /> {t('appointedOnLabel')}</dt>
+                        <dd>{formatDate(leader.appointed_at)}</dd>
+                      </div>
+                    </dl>
+                    <div className="dash-actions">
+                      <button type="button" className="dash-btn" onClick={() => setAssignModal('replace-leader')}>
+                        <Repeat size={15} aria-hidden="true" /> {t('replaceLeader')}
+                      </button>
+                      <button type="button" className="dash-btn" onClick={() => setConfirmRemove({ type: 'leader', id: leader.id, label: leader.full_name || '' })}>
+                        <Trash2 size={15} aria-hidden="true" /> {t('remove')}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p className="dash-empty">{t('noLeaderAssigned')}</p>
+                    <div className="dash-actions people-center">
+                      <button type="button" className="dash-btn dash-btn--ink" onClick={() => setAssignModal('appoint-leader')}>
+                        <UserPlus size={15} aria-hidden="true" /> {t('appointLeader')}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </DashCard>
+
+              {/* Coordinators */}
+              <DashCard span={6} index={2} title={t('coordinatorsListTitle')}
+                action={(
+                  <button type="button" className="dash-btn dash-btn--ink" onClick={() => setAssignModal('add-coordinator')}>
+                    <UserPlus size={15} aria-hidden="true" /> {t('addCoordinator')}
                   </button>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Coordinators */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden">
-            <div className="p-6 border-b border-border flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <MapPin size={16} className="text-accent" />
-                <h3 className="text-sm font-semibold text-foreground">{t('coordinatorsListTitle')}</h3>
-              </div>
-              <button
-                onClick={() => setAssignModal('add-coordinator')}
-                className="flex items-center gap-2 px-4 py-2.5 bg-cta text-cta-foreground rounded-sm text-xs font-semibold transition-all hover:opacity-90"
-              >
-                <UserPlus size={14} /> {t('addCoordinator')}
-              </button>
-            </div>
-
-            {coordinators.length === 0 ? (
-              <p className="p-6 text-sm text-muted-foreground">{t('noCoordinatorsYet')}</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left">
-                  <thead>
-                    <tr className="bg-surface/60 text-xs font-semibold text-muted-foreground border-b border-border">
-                      <th className="px-6 py-3">{t('city')}</th>
-                      <th className="px-6 py-3">{t('name')}</th>
-                      <th className="px-6 py-3">{t('appointedOnLabel')}</th>
-                      <th className="px-6 py-3 text-right">&nbsp;</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
+                )}>
+                {coordinators.length === 0 ? (
+                  <p className="dash-empty">{t('noCoordinatorsYet')}</p>
+                ) : (
+                  <ul className="dash-rows">
                     {coordinators.map((c) => (
-                      <tr key={c.id}>
-                        <td className="px-6 py-4 text-sm font-semibold text-foreground">{c.leadership_city}</td>
-                        <td className="px-6 py-4 text-sm text-foreground">{c.full_name || '—'}</td>
-                        <td className="px-6 py-4 text-xs text-muted-foreground">{formatDate(c.appointed_at)}</td>
-                        <td className="px-6 py-4">
-                          <div className="flex items-center justify-end gap-2">
-                            <button
-                              onClick={() => { setEditingCoordinator(c); setEditCity(c.leadership_city || ''); }}
-                              className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all"
-                              title={t('edit')}
-                            >
-                              <Pencil size={14} />
-                            </button>
-                            <button
-                              onClick={() => setConfirmRemove({ type: 'coordinator', id: c.id, label: c.full_name || '' })}
-                              className="p-2 hover:bg-red-500/10 text-red-500 border border-transparent hover:border-red-500/20 rounded-sm active:scale-95 transition-all"
-                              title={t('remove')}
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
+                      <li key={c.id} className="dash-row dash-row--wrap">
+                        <span className="dash-row-main">
+                          <span className="dash-row-title">{c.leadership_city}</span>
+                          <span className="dash-row-desc">{c.full_name || '—'} · {formatDate(c.appointed_at)}</span>
+                        </span>
+                        <span className="dash-row-actions">
+                          <button
+                            type="button"
+                            className="dash-icon-btn"
+                            onClick={() => { setEditingCoordinator(c); setEditCity(c.leadership_city || ''); }}
+                            title={t('edit')}
+                            aria-label={`${t('edit')}: ${c.full_name || c.leadership_city || ''}`}
+                          >
+                            <Pencil size={14} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className="dash-icon-btn"
+                            onClick={() => setConfirmRemove({ type: 'coordinator', id: c.id, label: c.full_name || '' })}
+                            title={t('remove')}
+                            aria-label={`${t('remove')}: ${c.full_name || c.leadership_city || ''}`}
+                          >
+                            <Trash2 size={14} aria-hidden="true" />
+                          </button>
+                        </span>
+                      </li>
                     ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
+                  </ul>
+                )}
+              </DashCard>
+            </>
+          )}
 
           {/* Community Management, scoped to this country. `forcedCountryId`
               pins CommunityManagementPanel here — it never shows its own
@@ -225,20 +231,14 @@ export function AdminLeadershipCountryDetail({ countryId, countryName, countryFl
               which AdminPage's own sidebar already owns (it would otherwise
               silently navigate the sidebar away from Leadership the moment a
               community sub-tab were opened here). */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden">
-            <div className="p-6 border-b border-border flex items-center gap-3">
-              <Users2 size={16} className="text-accent" />
-              <h3 className="text-sm font-semibold text-foreground">{t('communityManagement')}</h3>
-            </div>
-            <div className="p-6">
-              <CommunityManagementPanel
-                embedded
-                useUrlState={false}
-                forcedCountryId={countryId}
-                forcedCountryName={countryName}
-              />
-            </div>
-          </div>
+          <DashCard span={12} index={3} title={t('communityManagement')}>
+            <CommunityManagementPanel
+              embedded
+              useUrlState={false}
+              forcedCountryId={countryId}
+              forcedCountryName={countryName}
+            />
+          </DashCard>
         </>
       )}
 

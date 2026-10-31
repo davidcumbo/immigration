@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowLeft, Mail, Globe, MapPin, Calendar, Hash, Languages, Users, Building2,
-  Sparkles, Coins, FileText, AlertTriangle, MessageSquare, CheckCircle2, XCircle,
-  AlertCircle, Plus, User as UserIcon, Camera, Crosshair, Plane,
-  ExternalLink, Loader2, Clock, Crown, UserCog, X
+  ArrowLeft, Globe, MapPin, Calendar, Hash, Languages, Users, Building2,
+  Sparkles, Coins, FileText, MessageSquare, CheckCircle2, XCircle, Ban, Trash2,
+  User as UserIcon, Camera, Crosshair, ExternalLink, Loader2, UserCog, X
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Avatar } from './Avatar';
@@ -14,6 +13,9 @@ import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
 import { createWorker } from '../lib/financeClient';
 import { VerifiedBadge } from './VerifiedBadge';
+import { DashCard, DashFigure } from '../dashboard/DashKit';
+import { statusChipClass } from './console/consoleUi';
+import '../dashboard/people.css';
 
 interface AdminUserDetailProps {
   userId: string;
@@ -73,7 +75,7 @@ const WorkerConfirmModal: React.FC<{ userId: string; onClose: () => void; onConf
             error ? "border-danger/50 focus:border-danger" : "border-border focus:border-accent"
           )}
         />
-        {error && <p className="text-xs font-semibold text-danger mt-2">{t('incorrectWord') || 'Palavra incorreta'}</p>}
+        {error && <p className="text-xs font-semibold text-error mt-2" role="alert">{t('incorrectWord') || 'Palavra incorreta'}</p>}
         <div className="flex gap-3 mt-6">
           <button onClick={onClose} className="flex-1 py-3 bg-surface-2 border border-border text-foreground rounded-sm text-xs font-semibold hover:bg-border transition-all">
             {t('cancel') || 'Cancelar'}
@@ -92,8 +94,15 @@ const WorkerConfirmModal: React.FC<{ userId: string; onClose: () => void; onConf
   );
 };
 
+/** A figure that counts up when it is a number, and is written as it came when it is not (a dash, a text). */
+function Figure({ value, format }: { value: unknown; format: (value: number) => string }) {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? <DashFigure value={value} format={format} small />
+    : <p className="dash-figure dash-figure--sm">{value === null || value === undefined || value === '' ? '—' : String(value)}</p>;
+}
+
 export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKey = 0, canManageWorkers = false }: AdminUserDetailProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { addToast } = useToast();
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<any>(null);
@@ -253,12 +262,7 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
   const formatDateTime = (value?: string | null) =>
     value ? new Date(value).toLocaleString() : '—';
 
-  const statusClass = (status?: string | null) => cn(
-    "px-3 py-1 rounded-sm text-xs font-semibold border",
-    status === 'deactivated'
-      ? "bg-muted-foreground/10 text-muted-foreground border-muted-foreground/20"
-      : "bg-accent/10 text-accent border-accent/20"
-  );
+  const number = (value: number) => new Intl.NumberFormat(language, { maximumFractionDigits: 2 }).format(value);
 
   const groupRoleLabel = (role?: string | null) => {
     if (role === 'admin') return t('groupRoleAdmin');
@@ -268,36 +272,32 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
 
   if (loading) {
     return (
-      <div className="space-y-8">
-        <div className="h-12 bg-background border border-border rounded-sm animate-pulse" />
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          <div className="h-96 bg-background border border-border rounded-sm animate-pulse" />
-          <div className="lg:col-span-2 space-y-8">
-            <div className="h-28 bg-background border border-border rounded-sm animate-pulse" />
-            <div className="h-64 bg-background border border-border rounded-sm animate-pulse" />
-          </div>
-        </div>
+      <div className="dash-grid dash-people" aria-busy="true">
+        <div className="dash-skeleton dash-span-12" style={{ height: 190 }} />
+        <div className="dash-skeleton dash-span-12" style={{ height: 96 }} />
+        <div className="dash-skeleton dash-span-6" style={{ height: 300 }} />
+        <div className="dash-skeleton dash-span-6" style={{ height: 300 }} />
+        <div className="dash-skeleton dash-span-12" style={{ height: 220 }} />
       </div>
     );
   }
 
   if (!profile) {
     return (
-      <div className="bg-background border border-border rounded-sm p-12 text-center">
-        <AlertCircle size={32} className="text-muted-foreground mx-auto mb-4" />
-        <p className="text-sm font-semibold text-foreground">{t('userNotFound')}</p>
-        <button
-          onClick={onBack}
-          className="mt-6 px-4 py-2 bg-accent/10 text-accent border border-accent/20 text-xs font-semibold rounded-sm inline-flex items-center gap-2"
-        >
-          <ArrowLeft size={14} /> {t('backToUsers')}
-        </button>
+      <div className="dash-grid dash-people">
+        <DashCard span={12}>
+          <p className="dash-empty">{t('userNotFound')}</p>
+          <div className="dash-actions people-center">
+            <button type="button" className="dash-btn" onClick={onBack}>
+              <ArrowLeft size={15} aria-hidden="true" /> {t('backToUsers')}
+            </button>
+          </div>
+        </DashCard>
       </div>
     );
   }
 
   const infoRows = [
-    { icon: Mail, label: t('email'), value: profile.email },
     { icon: UserIcon, label: t('usernameLabel'), value: profile.username },
     { icon: MapPin, label: t('country'), value: profile.country },
     { icon: Globe, label: t('continent'), value: profile.continent },
@@ -364,508 +364,363 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
     { icon: Sparkles, label: t('aiCredits'), value: creditWallet ? creditWallet.balance : '—' },
   ];
 
-  return (
-    <div className="space-y-8">
-      {/* Detail header with the same actions available in the list */}
-      <div className="bg-background border border-border rounded-sm p-6 flex flex-col md:flex-row md:items-center gap-4 justify-between">
-        <button
-          onClick={onBack}
-          className="flex items-center gap-3 text-xs font-semibold text-muted-foreground hover:text-accent transition-colors"
-        >
-          <span className="p-2 bg-surface border border-border rounded-sm">
-            <ArrowLeft size={16} />
-          </span>
-          {t('backToUsers')}
-        </button>
+  const photoDemand = pendingDemand('photo');
+  const gpsDemand = pendingDemand('gps');
+  const roleName = profile.platform_role === 'leader'
+    ? t('platformRoleLeader')
+    : profile.platform_role === 'coordinator' ? t('platformRoleCoordinator') : t('platformRoleUser');
+  let order = 0;
+  const next = () => order++;
 
-        <div className="flex flex-wrap items-center gap-2">
+  return (
+    <div className="dash-grid dash-people">
+      {/* The person, with the same actions the list offers */}
+      <DashCard span={12} index={next()}>
+        <div className="people-bar">
+          <button type="button" className="dash-btn" onClick={onBack}>
+            <ArrowLeft size={15} aria-hidden="true" /> {t('backToUsers')}
+          </button>
+          <div className="people-actions">
+            <button type="button" className="dash-icon-btn" onClick={() => onMessage(profile)} title={t('sendMessage')} aria-label={t('sendMessage')}>
+              <MessageSquare size={15} aria-hidden="true" />
+            </button>
+            {profile.status === 'active' ? (
+              <button type="button" className="dash-icon-btn" onClick={() => onAction(profile.id, 'deactivate')} title={t('deactivate')} aria-label={t('deactivate')}>
+                <XCircle size={15} aria-hidden="true" />
+              </button>
+            ) : (
+              <button type="button" className="dash-icon-btn" onClick={() => onAction(profile.id, 'activate')} title={t('activate')} aria-label={t('activate')}>
+                <CheckCircle2 size={15} aria-hidden="true" />
+              </button>
+            )}
+            <button type="button" className="dash-icon-btn" onClick={() => onAction(profile.id, 'ban')} title={t('ban')} aria-label={t('ban')}>
+              <Ban size={15} aria-hidden="true" />
+            </button>
+            <button type="button" className="dash-icon-btn" onClick={() => onAction(profile.id, 'delete')} title={t('delete')} aria-label={t('delete')}>
+              <Trash2 size={15} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        <div className="people-identity">
+          <Avatar src={profile.avatar_url} alt="" className="people-avatar" />
+          <div className="people-who">
+            <h2 className="people-name">{profile.full_name || t('user')}</h2>
+            <p className="dash-card-desc">{profile.email || '—'}</p>
+            <div className="people-chips">
+              <span className="dash-chip">{profile.role === 'admin' ? t('admin') : (profile.role || t('user'))}</span>
+              <span className={statusChipClass(profile.status)}>{t(profile.status) || profile.status}</span>
+              {profile.is_banned && <span className="dash-chip dash-chip--bad">{t('banned')}</span>}
+            </div>
+          </div>
+        </div>
+
+        {/* Forced compliance — the demand locks the user's app until fulfilled */}
+        <div className="dash-actions">
           {canManageWorkers && (
             isWorker ? (
-              <Link
-                to="/?tab=financial"
-                className="px-4 py-2 text-xs font-semibold rounded-sm border flex items-center gap-2 transition-all bg-accent/10 text-accent border-accent/20 hover:bg-accent/20"
-              >
-                <UserCog size={14} /> {t('viewWorkerPermissions') || 'Ver Permissões de Funcionário'}
+              <Link to="/?tab=financial" className="dash-btn">
+                <UserCog size={15} aria-hidden="true" /> {t('viewWorkerPermissions') || 'Ver Permissões de Funcionário'}
               </Link>
             ) : (
-              <button
-                onClick={() => setShowWorkerConfirm(true)}
-                className="px-4 py-2 text-xs font-semibold rounded-sm border flex items-center gap-2 active:scale-95 transition-all bg-accent/10 text-accent border-accent/20 hover:bg-accent/20"
-                title={t('addAsWorker') || 'Adicionar como Funcionário'}
-              >
-                <UserCog size={14} /> {t('addAsWorker') || 'Adicionar como Funcionário'}
+              <button type="button" className="dash-btn dash-btn--ink" onClick={() => setShowWorkerConfirm(true)} title={t('addAsWorker') || 'Adicionar como Funcionário'}>
+                <UserCog size={15} aria-hidden="true" /> {t('addAsWorker') || 'Adicionar como Funcionário'}
               </button>
             )
           )}
-
-          {/* Forced compliance — the demand locks the user's app until fulfilled */}
           <button
-            onClick={() => (pendingDemand('photo') ? cancelCompliance(pendingDemand('photo').id) : requestCompliance('photo'))}
+            type="button"
+            className={cn('dash-btn', photoDemand && 'dash-btn--accent')}
+            onClick={() => (photoDemand ? cancelCompliance(photoDemand.id) : requestCompliance('photo'))}
             disabled={demandBusy !== null}
-            className={cn(
-              "px-4 py-2 text-xs font-semibold rounded-sm border flex items-center gap-2 active:scale-95 transition-all disabled:opacity-60",
-              pendingDemand('photo')
-                ? "bg-amber-500/10 text-amber-500 border-amber-500/20"
-                : "bg-accent/10 text-accent border-accent/20 hover:bg-accent/20"
-            )}
-            title={pendingDemand('photo') ? t('cancelPhotoDemand') : t('forcePhotoUpdate')}
+            title={photoDemand ? t('cancelPhotoDemand') : t('forcePhotoUpdate')}
           >
             {demandBusy === 'photo'
-              ? <Loader2 className="animate-spin" size={14} />
-              : pendingDemand('photo') ? <XCircle size={14} /> : <Camera size={14} />}
-            {pendingDemand('photo') ? t('cancelPhotoDemand') : t('forcePhotoUpdate')}
+              ? <Loader2 className="animate-spin" size={15} aria-hidden="true" />
+              : photoDemand ? <XCircle size={15} aria-hidden="true" /> : <Camera size={15} aria-hidden="true" />}
+            {photoDemand ? t('cancelPhotoDemand') : t('forcePhotoUpdate')}
           </button>
           <button
-            onClick={() => (pendingDemand('gps') ? cancelCompliance(pendingDemand('gps').id) : requestCompliance('gps'))}
+            type="button"
+            className={cn('dash-btn', gpsDemand && 'dash-btn--accent')}
+            onClick={() => (gpsDemand ? cancelCompliance(gpsDemand.id) : requestCompliance('gps'))}
             disabled={demandBusy !== null}
-            className={cn(
-              "px-4 py-2 text-xs font-semibold rounded-sm border flex items-center gap-2 active:scale-95 transition-all disabled:opacity-60",
-              pendingDemand('gps')
-                ? "bg-amber-500/10 text-amber-500 border-amber-500/20"
-                : "bg-accent/10 text-accent border-accent/20 hover:bg-accent/20"
-            )}
-            title={pendingDemand('gps') ? t('cancelGpsDemand') : t('forceGpsShare')}
+            title={gpsDemand ? t('cancelGpsDemand') : t('forceGpsShare')}
           >
             {demandBusy === 'gps'
-              ? <Loader2 className="animate-spin" size={14} />
-              : pendingDemand('gps') ? <XCircle size={14} /> : <Crosshair size={14} />}
-            {pendingDemand('gps') ? t('cancelGpsDemand') : t('forceGpsShare')}
-          </button>
-
-          <span className="w-px h-6 bg-border mx-1" />
-
-          <button
-            onClick={() => onMessage(profile)}
-            className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all"
-            title={t('sendMessage')}
-          >
-            <MessageSquare size={16} />
-          </button>
-          {profile.status === 'active' ? (
-            <button
-              onClick={() => onAction(profile.id, 'deactivate')}
-              className="p-2 hover:bg-muted-foreground/10 text-muted-foreground border border-transparent hover:border-muted-foreground/20 rounded-sm active:scale-95 transition-all"
-              title={t('deactivate')}
-            >
-              <XCircle size={16} />
-            </button>
-          ) : (
-            <button
-              onClick={() => onAction(profile.id, 'activate')}
-              className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all"
-              title={t('activate')}
-            >
-              <CheckCircle2 size={16} />
-            </button>
-          )}
-          <button
-            onClick={() => onAction(profile.id, 'ban')}
-            className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all"
-            title={t('ban')}
-          >
-            <AlertCircle size={16} />
-          </button>
-          <button
-            onClick={() => onAction(profile.id, 'delete')}
-            className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all"
-            title={t('delete')}
-          >
-            <Plus className="rotate-45" size={16} />
+              ? <Loader2 className="animate-spin" size={15} aria-hidden="true" />
+              : gpsDemand ? <XCircle size={15} aria-hidden="true" /> : <Crosshair size={15} aria-hidden="true" />}
+            {gpsDemand ? t('cancelGpsDemand') : t('forceGpsShare')}
           </button>
         </div>
+      </DashCard>
+
+      <div className="people-stats people-stats--4">
+        {stats.map((stat) => (
+          <DashCard key={stat.label} index={next()} title={stat.label}
+            action={<span className="people-ico"><stat.icon size={15} aria-hidden="true" /></span>}>
+            <Figure value={stat.value} format={number} />
+          </DashCard>
+        ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Identity card */}
-        <div className="bg-background border border-border rounded-sm overflow-hidden h-fit">
-          <div className="p-8 border-b border-border flex flex-col items-center text-center">
-            <Avatar
-              src={profile.avatar_url}
-              alt={profile.full_name || t('user')}
-              className="w-24 h-24 rounded-sm border border-border"
-            />
-            <h3 className="mt-4 text-sm font-semibold text-foreground">{profile.full_name || t('user')}</h3>
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-              <span className="px-3 py-1 rounded-sm text-xs font-semibold border bg-surface text-muted-foreground border-border">
-                {profile.role === 'admin' ? t('admin') : (profile.role || t('user'))}
-              </span>
-              <span className={statusClass(profile.status)}>{t(profile.status) || profile.status}</span>
-              {profile.is_banned && (
-                <span className="px-3 py-1 rounded-sm text-xs font-semibold border bg-red-500/10 text-red-500 border-red-500/20">
-                  {t('banned')}
+      <DashCard span={6} index={next()} title={t('profileInfo')}>
+        <dl className="people-facts">
+          {infoRows.map((row) => (
+            <div key={row.label} className={cn('people-fact', row.mono && 'people-fact--mono')}>
+              <dt><row.icon size={12} aria-hidden="true" /> {row.label}</dt>
+              <dd>{row.value || '—'}</dd>
+            </div>
+          ))}
+        </dl>
+      </DashCard>
+
+      {/* Verification demands + location evidence */}
+      <DashCard span={6} index={next()} title={t('verificationAndLocation')} description={t('verificationHint')}>
+        <div className="people-panels">
+          <div className="people-panel">
+            <p className="people-panel-label"><MapPin size={13} aria-hidden="true" /> {t('lastGpsLocation')}</p>
+            {lastLocation ? (
+              <>
+                <p className="people-value people-mono">
+                  {Number(lastLocation.latitude).toFixed(5)}, {Number(lastLocation.longitude).toFixed(5)}
+                </p>
+                <p className="dash-card-desc">
+                  {t('accuracy')}: {lastLocation.accuracy_meters ? `${Math.round(lastLocation.accuracy_meters)} m` : '—'}
+                  {' · '}{formatDateTime(lastLocation.captured_at)}
+                </p>
+                {lastLocation.client_country && (
+                  <p className="dash-card-desc">{t('ipCountry')}: {lastLocation.client_country}</p>
+                )}
+                <a
+                  href={`https://www.google.com/maps?q=${lastLocation.latitude},${lastLocation.longitude}`}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="dash-btn"
+                >
+                  <ExternalLink size={13} aria-hidden="true" /> {t('openInMaps')}
+                </a>
+              </>
+            ) : (
+              <p className="dash-card-desc">{t('locationNotRegistered')}</p>
+            )}
+          </div>
+
+          <div className="people-panel">
+            <p className="people-panel-label"><Camera size={13} aria-hidden="true" /> {t('lastPhotoEvidence')}</p>
+            {evidenceUrl ? (
+              <img src={evidenceUrl} alt={t('lastPhotoEvidence')} className="people-evidence" />
+            ) : (
+              <p className="dash-card-desc">{t('noPhotoEvidence')}</p>
+            )}
+          </div>
+        </div>
+
+        {demands.length > 0 && (
+          <ul className="dash-rows">
+            {demands.map((demand) => (
+              <li key={demand.id} className="dash-row dash-row--wrap">
+                <span className="people-ico">
+                  {demand.demand_type === 'photo' ? <Camera size={14} aria-hidden="true" /> : <Crosshair size={14} aria-hidden="true" />}
                 </span>
-              )}
-            </div>
-          </div>
-          <div className="divide-y divide-border/40">
-            {infoRows.map((row) => (
-              <div key={row.label} className="px-8 py-4 flex items-start gap-3">
-                <row.icon size={14} className="text-muted-foreground mt-0.5 shrink-0" />
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-muted-foreground">{row.label}</p>
-                  <p className={cn(
-                    "text-xs text-foreground mt-1 break-words",
-                    row.mono && "font-mono opacity-80"
+                <span className="dash-row-main">
+                  <span className="dash-row-title">
+                    {demand.demand_type === 'photo' ? t('forcePhotoUpdate') : t('forceGpsShare')}
+                  </span>
+                  <span className="dash-row-desc people-wrap">
+                    {formatDateTime(demand.requested_at)}
+                    {demand.fulfilled_at && ` · ${t('fulfilledAt')} ${formatDateTime(demand.fulfilled_at)}`}
+                  </span>
+                </span>
+                <span className="dash-row-actions">
+                  <span className={cn(
+                    'dash-chip',
+                    demand.status === 'pending' && 'dash-chip--accent',
+                    demand.status === 'fulfilled' && 'dash-chip--good'
                   )}>
-                    {row.value || '—'}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="lg:col-span-2 space-y-8">
-          {/* Stat tiles */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {stats.map((stat) => (
-              <div key={stat.label} className="bg-background border border-border rounded-sm p-6">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="p-2 bg-accent/10 rounded-sm text-accent border border-accent/20">
-                    <stat.icon size={16} />
-                  </div>
-                </div>
-                <p className="text-2xl font-semibold text-foreground">{stat.value}</p>
-                <p className="text-xs font-semibold text-muted-foreground mt-1">{stat.label}</p>
-              </div>
-            ))}
-          </div>
-
-          {/* Verification demands + location evidence */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden">
-            <div className="p-6 border-b border-border">
-              <h3 className="text-sm font-semibold text-foreground">{t('verificationAndLocation')}</h3>
-              <p className="text-xs font-semibold text-muted-foreground mt-1 opacity-70">{t('verificationHint')}</p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-border/40">
-              <div className="p-6">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="p-2 bg-accent/10 rounded-sm text-accent border border-accent/20">
-                    <MapPin size={16} />
-                  </div>
-                  <h4 className="text-xs font-semibold text-muted-foreground">{t('lastGpsLocation')}</h4>
-                </div>
-                {lastLocation ? (
-                  <div className="space-y-2">
-                    <p className="text-sm font-semibold text-foreground font-mono">
-                      {Number(lastLocation.latitude).toFixed(5)}, {Number(lastLocation.longitude).toFixed(5)}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {t('accuracy')}: {lastLocation.accuracy_meters ? `${Math.round(lastLocation.accuracy_meters)} m` : '—'}
-                      {' · '}{formatDateTime(lastLocation.captured_at)}
-                    </p>
-                    {lastLocation.client_country && (
-                      <p className="text-xs text-muted-foreground">
-                        {t('ipCountry')}: {lastLocation.client_country}
-                      </p>
-                    )}
-                    <a
-                      href={`https://www.google.com/maps?q=${lastLocation.latitude},${lastLocation.longitude}`}
-                      target="_blank"
-                      rel="noreferrer noopener"
-                      className="inline-flex items-center gap-2 text-xs font-semibold text-accent mt-2"
+                    {demand.status === 'pending' ? t('demandPending')
+                      : demand.status === 'fulfilled' ? t('demandFulfilled')
+                      : t('demandCancelledLabel')}
+                  </span>
+                  {demand.status === 'pending' && (
+                    <button
+                      type="button"
+                      className="dash-icon-btn"
+                      onClick={() => cancelCompliance(demand.id)}
+                      disabled={demandBusy !== null}
+                      title={t('cancelDemand')}
+                      aria-label={t('cancelDemand')}
                     >
-                      <ExternalLink size={12} /> {t('openInMaps')}
-                    </a>
-                  </div>
-                ) : (
-                  <p className="text-xs text-muted-foreground">{t('locationNotRegistered')}</p>
-                )}
-              </div>
+                      {demandBusy === demand.id ? <Loader2 className="animate-spin" size={14} aria-hidden="true" /> : <XCircle size={14} aria-hidden="true" />}
+                    </button>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </DashCard>
 
-              <div className="p-6">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="p-2 bg-accent/10 rounded-sm text-accent border border-accent/20">
-                    <Camera size={16} />
-                  </div>
-                  <h4 className="text-xs font-semibold text-muted-foreground">{t('lastPhotoEvidence')}</h4>
-                </div>
-                {evidenceUrl ? (
-                  <img
-                    src={evidenceUrl}
-                    alt={t('lastPhotoEvidence')}
-                    className="w-28 h-28 object-cover rounded-sm border border-border"
-                  />
-                ) : (
-                  <p className="text-xs text-muted-foreground">{t('noPhotoEvidence')}</p>
-                )}
-              </div>
+      {/* Platform role (Leadership module) */}
+      <DashCard span={6} index={next()} title={t('platformRoleSectionTitle')}>
+        <p className="dash-figure dash-figure--text">{roleName}</p>
+        {(profile.platform_role === 'leader' || profile.platform_role === 'coordinator') && (
+          <dl className="people-facts">
+            <div className="people-fact">
+              <dt>{t('country')}</dt>
+              <dd>{profile.leadership_country?.name || '—'}</dd>
             </div>
-
-            {demands.length > 0 && (
-              <div className="border-t border-border divide-y divide-border/40">
-                {demands.map((demand) => (
-                  <div key={demand.id} className="p-4 px-6 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      {demand.demand_type === 'photo'
-                        ? <Camera size={14} className="text-muted-foreground shrink-0" />
-                        : <Crosshair size={14} className="text-muted-foreground shrink-0" />}
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold text-foreground">
-                          {demand.demand_type === 'photo' ? t('forcePhotoUpdate') : t('forceGpsShare')}
-                        </p>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          {formatDateTime(demand.requested_at)}
-                          {demand.fulfilled_at && ` · ${t('fulfilledAt')} ${formatDateTime(demand.fulfilled_at)}`}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className={cn(
-                        "px-2 py-0.5 rounded-sm text-xs font-semibold border",
-                        demand.status === 'pending'
-                          ? "bg-amber-500/10 text-amber-500 border-amber-500/20"
-                          : demand.status === 'fulfilled'
-                            ? "bg-accent/10 text-accent border-accent/20"
-                            : "bg-muted-foreground/10 text-muted-foreground border-muted-foreground/20"
-                      )}>
-                        {demand.status === 'pending' ? t('demandPending')
-                          : demand.status === 'fulfilled' ? t('demandFulfilled')
-                          : t('demandCancelledLabel')}
-                      </span>
-                      {demand.status === 'pending' && (
-                        <button
-                          onClick={() => cancelCompliance(demand.id)}
-                          disabled={demandBusy !== null}
-                          className="p-1.5 text-muted-foreground hover:text-accent border border-transparent hover:border-accent/20 rounded-sm transition-all disabled:opacity-60"
-                          title={t('cancelDemand')}
-                        >
-                          {demandBusy === demand.id ? <Loader2 className="animate-spin" size={14} /> : <XCircle size={14} />}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
+            {profile.platform_role === 'coordinator' && (
+              <div className="people-fact">
+                <dt>{t('city')}</dt>
+                <dd>{profile.leadership_city || '—'}</dd>
               </div>
             )}
-          </div>
+          </dl>
+        )}
+      </DashCard>
 
-          {/* Platform role (Leadership module) */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden">
-            <div className="p-6 border-b border-border flex items-center gap-3">
-              <Crown size={16} className="text-accent" />
-              <h3 className="text-sm font-semibold text-foreground">{t('platformRoleSectionTitle')}</h3>
-            </div>
-            <div className="p-6">
-              {profile.platform_role === 'leader' ? (
-                <div className="space-y-1">
-                  <p className="text-sm font-semibold text-foreground">{t('platformRoleLeader')}</p>
-                  <p className="text-xs text-muted-foreground">{t('country')}: {profile.leadership_country?.name || '—'}</p>
-                </div>
-              ) : profile.platform_role === 'coordinator' ? (
-                <div className="space-y-1">
-                  <p className="text-sm font-semibold text-foreground">{t('platformRoleCoordinator')}</p>
-                  <p className="text-xs text-muted-foreground">{t('country')}: {profile.leadership_country?.name || '—'}</p>
-                  <p className="text-xs text-muted-foreground">{t('city')}: {profile.leadership_city || '—'}</p>
-                </div>
-              ) : (
-                <p className="text-sm font-semibold text-foreground">{t('platformRoleUser')}</p>
-              )}
-            </div>
-          </div>
-
-          {/* Immigration journey profile */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden">
-            <div className="p-6 border-b border-border flex items-center gap-3">
-              <Plane size={16} className="text-accent" />
-              <h3 className="text-sm font-semibold text-foreground">{t('journeyProfileTitle')}</h3>
-            </div>
-            {journeyFields.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 divide-border/40">
-                {journeyFields.map((field, index) => (
-                  <div
-                    key={field.label}
-                    className={cn(
-                      "px-6 py-4 border-border/40",
-                      index % 2 === 0 ? "sm:border-r" : "",
-                      index >= 2 ? "sm:border-t" : ""
-                    )}
-                  >
-                    <p className="text-xs font-semibold text-muted-foreground">{field.label}</p>
-                    <p className="text-xs text-foreground mt-1 break-words">{field.value}</p>
-                  </div>
-                ))}
-              </div>
+      {/* Balances: real-money AI credits and in-app market coins are separate ledgers */}
+      <DashCard span={6} index={next()} title={t('walletsTitle')}>
+        <div className="people-panels">
+          <div className="people-panel">
+            <p className="people-panel-label"><Sparkles size={13} aria-hidden="true" /> {t('aiCredits')}</p>
+            {creditWallet ? (
+              <>
+                <Figure value={creditWallet.balance} format={number} />
+                <p className="dash-card-desc">
+                  {t('creditsPurchased')}: {creditWallet.lifetime_purchased} · {t('creditsConsumed')}: {creditWallet.lifetime_used}
+                </p>
+              </>
             ) : (
-              <div className="p-8 text-center text-xs text-muted-foreground">{t('noJourneyProfile')}</div>
+              <p className="dash-card-desc">{t('noWalletData')}</p>
             )}
           </div>
-
-          {/* Community groups the user belongs to */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden">
-            <div className="p-6 border-b border-border">
-              <h3 className="text-sm font-semibold text-foreground">{t('groupsMembership')}</h3>
-              <p className="text-xs font-semibold text-muted-foreground mt-1 opacity-70">
-                {memberships.length} {memberships.length === 1 ? t('groupSingular') : t('groups')}
-              </p>
-            </div>
-            {memberships.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="bg-surface/60 text-xs font-semibold text-muted-foreground border-b border-border">
-                      <th className="px-6 py-4">{t('name')}</th>
-                      <th className="px-6 py-4">{t('category')}</th>
-                      <th className="px-6 py-4">{t('userRole')}</th>
-                      <th className="px-6 py-4">{t('joinedOn')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/40">
-                    {memberships.map((m) => (
-                      <tr key={m.id} className="hover:bg-white/[0.01] transition-colors">
-                        <td className="px-6 py-4 text-xs font-bold text-foreground">
-                          <span className="flex items-center gap-2">
-                            {m.group?.flag && <span aria-hidden="true">{m.group.flag}</span>}
-                            {m.group?.name || '—'}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 text-xs text-muted-foreground">{m.group?.category || '—'}</td>
-                        <td className="px-6 py-4">
-                          <span className="px-2 py-0.5 rounded-sm text-xs font-semibold border bg-accent/10 text-accent border-accent/20">
-                            {groupRoleLabel(m.role)}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 text-xs text-muted-foreground">{formatDate(m.joined_at)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+          <div className="people-panel">
+            <p className="people-panel-label"><Coins size={13} aria-hidden="true" /> {t('emigrantCoinsBalance')}</p>
+            {marketWallet ? (
+              <>
+                <Figure value={marketWallet.balance} format={number} />
+                <p className="dash-card-desc">
+                  {t('coinsEarned')}: {marketWallet.total_earned} · {t('coinsSpent')}: {marketWallet.total_spent}
+                </p>
+              </>
             ) : (
-              <div className="p-8 text-center text-xs text-muted-foreground">{t('adminNoGroupsJoined')}</div>
-            )}
-          </div>
-
-          {/* Business pages owned by the user */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden">
-            <div className="p-6 border-b border-border">
-              <h3 className="text-sm font-semibold text-foreground">{t('businessPagesTitle')}</h3>
-            </div>
-            {businesses.length > 0 ? (
-              <div className="divide-y divide-border/40">
-                {businesses.map((biz) => (
-                  <div key={biz.id} className="p-6 flex flex-wrap items-center justify-between gap-4">
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-foreground flex items-center gap-2">
-                        {biz.business_name || biz.name || '—'}
-                        {biz.is_verified && <VerifiedBadge size={15} label={t('verified') || 'Verificado'} />}
-                      </p>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        {biz.category || '—'} · {formatDate(biz.created_at)}
-                      </p>
-                    </div>
-                    <span className={statusClass(biz.status)}>{t(biz.status) || biz.status}</span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="p-8 text-center text-xs text-muted-foreground">{t('noBusinessPages')}</div>
-            )}
-          </div>
-
-          {/* Balances: real-money AI credits and in-app market coins are separate ledgers */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden">
-            <div className="p-6 border-b border-border">
-              <h3 className="text-sm font-semibold text-foreground">{t('walletsTitle')}</h3>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-border/40">
-              <div className="p-6">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="p-2 bg-accent/10 rounded-sm text-accent border border-accent/20">
-                    <Sparkles size={16} />
-                  </div>
-                  <h4 className="text-xs font-semibold text-muted-foreground">{t('aiCredits')}</h4>
-                </div>
-                {creditWallet ? (
-                  <>
-                    <p className="text-2xl font-semibold text-foreground">{creditWallet.balance}</p>
-                    <p className="text-xs text-muted-foreground mt-2">
-                      {t('creditsPurchased')}: {creditWallet.lifetime_purchased} · {t('creditsConsumed')}: {creditWallet.lifetime_used}
-                    </p>
-                  </>
-                ) : (
-                  <p className="text-xs text-muted-foreground">{t('noWalletData')}</p>
-                )}
-              </div>
-              <div className="p-6">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="p-2 bg-amber-500/10 rounded-sm text-amber-500 border border-amber-500/20">
-                    <Coins size={16} />
-                  </div>
-                  <h4 className="text-xs font-semibold text-muted-foreground">{t('emigrantCoinsBalance')}</h4>
-                </div>
-                {marketWallet ? (
-                  <>
-                    <p className="text-2xl font-semibold text-foreground">{marketWallet.balance}</p>
-                    <p className="text-xs text-muted-foreground mt-2">
-                      {t('coinsEarned')}: {marketWallet.total_earned} · {t('coinsSpent')}: {marketWallet.total_spent}
-                    </p>
-                  </>
-                ) : (
-                  <p className="text-xs text-muted-foreground">{t('noWalletData')}</p>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Latest content published by the user */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden">
-            <div className="p-6 border-b border-border">
-              <h3 className="text-sm font-semibold text-foreground">{t('recentPostsTitle')}</h3>
-            </div>
-            {posts.length > 0 ? (
-              <div className="divide-y divide-border/40">
-                {posts.map((post) => (
-                  <div key={post.id} className="p-6 flex items-start gap-4">
-                    {post.image_url ? (
-                      <img src={post.image_url} alt="" className="w-12 h-12 object-cover rounded-sm border border-border shrink-0" />
-                    ) : (
-                      <div className="w-12 h-12 bg-surface border border-border rounded-sm flex items-center justify-center shrink-0">
-                        <FileText size={16} className="text-muted-foreground" />
-                      </div>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold text-foreground truncate">
-                        {post.title || (post.content || '').slice(0, 60) || '—'}
-                      </p>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        {formatDate(post.created_at)}{post.is_turismo ? ` · ${t('turismo')}` : ''}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="p-8 text-center text-xs text-muted-foreground">{t('noPostsFromUser')}</div>
-            )}
-          </div>
-
-          {/* Moderation history */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden">
-            <div className="p-6 border-b border-border">
-              <h3 className="text-sm font-semibold text-foreground">{t('reportsReceived')}</h3>
-            </div>
-            {reports.length > 0 ? (
-              <div className="divide-y divide-border/40">
-                {reports.map((report) => (
-                  <div key={report.id} className="p-6 flex items-start gap-4">
-                    <AlertTriangle size={16} className="text-amber-500 mt-0.5 shrink-0" />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs text-foreground leading-relaxed">{report.reason || '—'}</p>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        {formatDate(report.created_at)}{report.status ? ` · ${report.status}` : ''}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="p-8 text-center text-xs text-muted-foreground">{t('noReportsReceived')}</div>
+              <p className="dash-card-desc">{t('noWalletData')}</p>
             )}
           </div>
         </div>
-      </div>
+      </DashCard>
+
+      {/* Immigration journey profile */}
+      <DashCard span={12} index={next()} title={t('journeyProfileTitle')}>
+        {journeyFields.length > 0 ? (
+          <dl className="people-facts">
+            {journeyFields.map((field) => (
+              <div key={field.label} className="people-fact">
+                <dt>{field.label}</dt>
+                <dd>{field.value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <p className="dash-empty">{t('noJourneyProfile')}</p>
+        )}
+      </DashCard>
+
+      {/* Community groups the user belongs to */}
+      <DashCard span={6} index={next()} title={t('groupsMembership')}
+        description={`${memberships.length} ${memberships.length === 1 ? t('groupSingular') : t('groups')}`}>
+        {memberships.length > 0 ? (
+          <ul className="dash-rows">
+            {memberships.map((m) => (
+              <li key={m.id} className="dash-row dash-row--wrap">
+                <span className="dash-row-main">
+                  <span className="dash-row-title">
+                    {m.group?.flag && <span aria-hidden="true">{m.group.flag} </span>}
+                    {m.group?.name || '—'}
+                  </span>
+                  <span className="dash-row-desc">{m.group?.category || '—'}</span>
+                </span>
+                <span className="dash-row-actions">
+                  <span className="dash-chip">{groupRoleLabel(m.role)}</span>
+                  <span className="dash-row-meta">{t('joinedOn')} {formatDate(m.joined_at)}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="dash-empty">{t('adminNoGroupsJoined')}</p>
+        )}
+      </DashCard>
+
+      {/* Business pages owned by the user */}
+      <DashCard span={6} index={next()} title={t('businessPagesTitle')}>
+        {businesses.length > 0 ? (
+          <ul className="dash-rows">
+            {businesses.map((biz) => (
+              <li key={biz.id} className="dash-row dash-row--wrap">
+                <span className="dash-row-main">
+                  <span className="dash-row-title inline-flex items-center gap-1.5">
+                    {biz.business_name || biz.name || '—'}
+                    {biz.is_verified && <VerifiedBadge size={15} label={t('verified') || 'Verificado'} />}
+                  </span>
+                  <span className="dash-row-desc">{biz.category || '—'} · {formatDate(biz.created_at)}</span>
+                </span>
+                <span className="dash-row-actions">
+                  <span className={statusChipClass(biz.status)}>{t(biz.status) || biz.status}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="dash-empty">{t('noBusinessPages')}</p>
+        )}
+      </DashCard>
+
+      {/* Latest content published by the user */}
+      <DashCard span={6} index={next()} title={t('recentPostsTitle')}>
+        {posts.length > 0 ? (
+          <ul className="dash-rows">
+            {posts.map((post) => (
+              <li key={post.id} className="dash-row">
+                {post.image_url ? (
+                  <img src={post.image_url} alt="" className="dash-thumb" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+                ) : (
+                  <span className="dash-thumb people-thumb-empty"><FileText size={16} aria-hidden="true" /></span>
+                )}
+                <span className="dash-row-main">
+                  <span className="dash-row-title">{post.title || (post.content || '').slice(0, 60) || '—'}</span>
+                  <span className="dash-row-desc">{formatDate(post.created_at)}{post.is_turismo ? ` · ${t('turismo')}` : ''}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="dash-empty">{t('noPostsFromUser')}</p>
+        )}
+      </DashCard>
+
+      {/* Moderation history */}
+      <DashCard span={6} index={next()} title={t('reportsReceived')}>
+        {reports.length > 0 ? (
+          <ul className="dash-rows">
+            {reports.map((report) => (
+              <li key={report.id} className="dash-row dash-row--wrap">
+                <span className="dash-row-main">
+                  <span className="dash-row-title people-wrap">{report.reason || '—'}</span>
+                  <span className="dash-row-desc">{formatDate(report.created_at)}</span>
+                </span>
+                {report.status && (
+                  <span className="dash-row-actions"><span className="dash-chip">{t(report.status) || report.status}</span></span>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="dash-empty">{t('noReportsReceived')}</p>
+        )}
+      </DashCard>
 
       <AnimatePresence>
         {showWorkerConfirm && (

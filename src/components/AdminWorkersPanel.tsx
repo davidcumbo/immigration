@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Search, ShieldCheck, ShieldOff, ArrowLeft, Loader2 } from 'lucide-react';
+import { ShieldCheck, ShieldOff, ArrowLeft, Loader2, CheckCircle2, XCircle } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import * as fin from '../lib/financeClient';
 import type { WorkerRosterRow, WorkerStats, WorkerPermission } from '../lib/financeClient';
 import { WORKER_PERMISSIONS as PERMISSIONS } from '../lib/workerPermissions';
-import { ActivityByPermissionCard, SessionHistoryCard } from './WorkerActivityStats';
+import { workerActivityRows } from './WorkerActivityStats';
+import { DashAvatar, DashCard, DashSearch } from '../dashboard/DashKit';
+import '../dashboard/people.css';
 
 /**
  * "Funcionários" — the dashboard-permission roster, distinct from the
@@ -19,15 +21,18 @@ export const AdminWorkersPanel: React.FC = () => {
   const { addToast } = useToast();
   const [roster, setRoster] = useState<WorkerRosterRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<WorkerRosterRow | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadFailed(false);
     try {
       const rows = await fin.getWorkerRoster();
       setRoster(rows);
     } catch (err: any) {
+      setLoadFailed(true);
       addToast(err?.message || t('finGenericError') || 'Erro ao carregar funcionários.', 'error');
     } finally {
       setLoading(false);
@@ -53,77 +58,119 @@ export const AdminWorkersPanel: React.FC = () => {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="relative max-w-sm">
-        <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={t('searchByNameOrEmail') || 'Pesquisar por nome ou email'}
-          className="w-full pl-11 pr-4 py-3 bg-surface-2 border border-border rounded-sm text-sm text-foreground outline-none focus:border-accent/50 transition-all"
-        />
-      </div>
+    <div className="dash-grid dash-people">
+      <DashCard span={12}>
+        <div className="dash-toolbar">
+          <DashSearch value={search} onChange={setSearch} label={t('searchByNameOrEmail') || 'Pesquisar por nome ou email'} />
+        </div>
 
-      <div className="bg-background border border-border rounded-sm overflow-hidden">
         {loading ? (
-          <div className="flex justify-center py-12"><Loader2 size={24} className="animate-spin text-muted-foreground" /></div>
+          <div className="dash-skeleton" style={{ height: 220 }} aria-busy="true" />
+        ) : loadFailed ? (
+          <p className="people-error text-error" role="alert">
+            {t('adminDashLoadError')}
+            <button type="button" className="dash-btn" onClick={() => void load()}>{t('tryAgain')}</button>
+          </p>
+        ) : filtered.length === 0 ? (
+          <p className="dash-empty">{t('noWorkersYet') || 'Nenhum funcionário ainda.'}</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left">
-              <thead>
-                <tr className="bg-surface/60 text-xs font-semibold text-muted-foreground border-b border-border">
-                  <th className="px-6 py-4">{t('finName') || 'Nome'}</th>
-                  <th className="px-6 py-4">{t('email') || 'Email'}</th>
-                  <th className="px-6 py-4">{t('workerPermissionsLabel') || 'Permissões'}</th>
-                  <th className="px-6 py-4">{t('lastLogin') || 'Último login'}</th>
-                  <th className="px-6 py-4 text-right">&nbsp;</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {filtered.length === 0 && (
-                  <tr><td colSpan={5} className="p-8 text-center text-xs text-muted-foreground">{t('noWorkersYet') || 'Nenhum funcionário ainda.'}</td></tr>
-                )}
-                {filtered.map((w) => (
-                  <tr key={w.worker_id} className="hover:bg-white/[0.01] transition-colors">
-                    <td className="px-6 py-4 text-sm font-semibold text-foreground">
-                      {w.full_name || '—'}
-                      {!w.is_active && (
-                        <span className="ml-2 px-2 py-0.5 rounded-sm text-xs font-semibold bg-muted-foreground/10 text-muted-foreground border border-muted-foreground/20">
-                          {t('inactive') || 'Inativo'}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 text-xs text-foreground/80">{w.email}</td>
-                    <td className="px-6 py-4">
-                      <div className="flex flex-wrap gap-1.5">
-                        {w.permissions.length === 0 && <span className="text-xs text-muted-foreground">—</span>}
-                        {w.permissions.map((p) => (
-                          <span key={p} className="px-2 py-0.5 rounded-sm text-xs font-semibold bg-accent/10 text-accent border border-accent/20">
-                            {t(PERMISSIONS.find((x) => x.key === p)?.labelKey || p) || PERMISSIONS.find((x) => x.key === p)?.fallback || p}
-                          </span>
-                        ))}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 text-xs text-muted-foreground">
-                      {w.last_login_at ? new Date(w.last_login_at).toLocaleString('pt-PT') : (t('neverLoggedIn') || 'Nunca')}
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      <button
-                        onClick={() => setSelected(w)}
-                        className="px-4 py-2 bg-accent/10 hover:bg-accent/20 text-accent border border-accent/20 rounded-sm text-xs font-semibold transition-all"
-                      >
-                        {t('permissions') || 'Permissões'}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul className="dash-rows">
+            {filtered.map((w) => (
+              <li key={w.worker_id} className="dash-row dash-row--wrap">
+                <DashAvatar name={w.full_name || w.email || '?'} />
+                <span className="dash-row-main">
+                  <span className="dash-row-title">{w.full_name || '—'}</span>
+                  <span className="dash-row-desc">{w.email}</span>
+                  <span className="people-chips" style={{ marginTop: 4 }}>
+                    {w.permissions.length === 0 && <span className="people-muted">—</span>}
+                    {w.permissions.map((p) => (
+                      <span key={p} className="dash-chip">
+                        {t(PERMISSIONS.find((x) => x.key === p)?.labelKey || p) || PERMISSIONS.find((x) => x.key === p)?.fallback || p}
+                      </span>
+                    ))}
+                  </span>
+                </span>
+                <span className="dash-row-actions">
+                  {!w.is_active && <span className="dash-chip">{t('inactive') || 'Inativo'}</span>}
+                  <span className="dash-row-meta">
+                    {t('lastLogin') || 'Último login'}: {w.last_login_at ? new Date(w.last_login_at).toLocaleString('pt-PT') : (t('neverLoggedIn') || 'Nunca')}
+                  </span>
+                  <button type="button" className="dash-btn" onClick={() => setSelected(w)}>
+                    {t('permissions') || 'Permissões'}
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
         )}
-      </div>
+      </DashCard>
     </div>
+  );
+};
+
+/** "Quantas aprovou, quantas rejeitou" per permission — the same rows the worker's own dashboard draws. */
+const ActivityCard: React.FC<{ stats: WorkerStats | null; loading: boolean; index: number }> = ({ stats, loading, index }) => {
+  const { t } = useLanguage();
+  const rows = workerActivityRows(stats);
+  return (
+    <DashCard span={6} index={index} title={t('activityByPermission') || 'Atividade por permissão'}>
+      {loading ? (
+        <div className="dash-skeleton" style={{ height: 140 }} aria-busy="true" />
+      ) : rows.length === 0 ? (
+        <p className="dash-empty">{t('noActivityYet') || 'Ainda sem atividade registada.'}</p>
+      ) : (
+        <ul className="dash-rows">
+          {rows.map((row) => (
+            <li key={row.key} className="dash-row dash-row--wrap">
+              <span className="dash-row-main">
+                <span className="dash-row-title">{t(row.labelKey) || row.fallback}</span>
+              </span>
+              <span className="dash-row-actions">
+                {row.outcomes ? (
+                  <>
+                    <span className="dash-chip dash-chip--good">
+                      <CheckCircle2 size={12} aria-hidden="true" />
+                      <span className="dash-sr-only">{t('filterApproved') || 'Aprovadas'}</span> {row.outcomes.approved}
+                    </span>
+                    <span className="dash-chip">
+                      <XCircle size={12} aria-hidden="true" />
+                      <span className="dash-sr-only">{t('filterRejected') || 'Rejeitadas'}</span> {row.outcomes.rejected}
+                    </span>
+                  </>
+                ) : (
+                  <span className="dash-row-value">{row.total} {t('actionsPerformed') || 'ações realizadas'}</span>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </DashCard>
+  );
+};
+
+/** The worker's latest sign-ins. */
+const SessionsCard: React.FC<{ stats: WorkerStats | null; loading: boolean; index: number }> = ({ stats, loading, index }) => {
+  const { t } = useLanguage();
+  return (
+    <DashCard span={6} index={index} title={t('sessionHistory') || 'Histórico de Sessões'}>
+      {loading ? (
+        <div className="dash-skeleton" style={{ height: 140 }} aria-busy="true" />
+      ) : stats && stats.recent_logins.length > 0 ? (
+        <ul className="dash-rows">
+          {stats.recent_logins.map((l, i) => (
+            <li key={i} className="dash-row">
+              <span className="dash-row-main">
+                <span className="dash-row-title">{new Date(l.logged_in_at).toLocaleString('pt-PT')}</span>
+                {l.user_agent && <span className="dash-row-desc">{l.user_agent}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="dash-empty">{t('neverLoggedIn') || 'Nunca iniciou sessão.'}</p>
+      )}
+    </DashCard>
   );
 };
 
@@ -179,61 +226,60 @@ const WorkerDetail: React.FC<{ worker: WorkerRosterRow; onBack: () => void; onUp
   };
 
   return (
-    <div className="space-y-6">
-      <button onClick={onBack} className="flex items-center gap-3 text-xs font-semibold text-muted-foreground hover:text-accent transition-colors">
-        <span className="p-2 bg-surface border border-border rounded-sm"><ArrowLeft size={16} /></span>
-        {t('backToWorkers') || 'Voltar aos funcionários'}
-      </button>
-
-      <div className="bg-background border border-border rounded-sm p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h3 className="text-sm font-semibold text-foreground">{worker.full_name}</h3>
-          <p className="text-xs text-muted-foreground mt-1">{worker.email}</p>
+    <div className="dash-grid dash-people">
+      <DashCard span={12} index={0}>
+        <div className="people-bar">
+          <button type="button" className="dash-btn" onClick={onBack}>
+            <ArrowLeft size={15} aria-hidden="true" /> {t('backToWorkers') || 'Voltar aos funcionários'}
+          </button>
+          <div className="people-actions">
+            <button
+              type="button"
+              className={cn('dash-btn', !isActive && 'dash-btn--ink')}
+              onClick={toggleActive}
+              disabled={togglingActive}
+            >
+              {togglingActive
+                ? <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+                : isActive ? <ShieldOff size={15} aria-hidden="true" /> : <ShieldCheck size={15} aria-hidden="true" />}
+              {isActive ? (t('revokeAccess') || 'Revogar acesso') : (t('reactivateAccess') || 'Reativar acesso')}
+            </button>
+          </div>
         </div>
-        <button
-          onClick={toggleActive}
-          disabled={togglingActive}
-          className={cn(
-            "px-4 py-2 text-xs font-semibold rounded-sm border flex items-center gap-2 transition-all disabled:opacity-50",
-            isActive ? "bg-surface-2 border-border text-muted-foreground hover:text-red-400" : "bg-accent/10 text-accent border-accent/20"
-          )}
-        >
-          {togglingActive ? <Loader2 size={14} className="animate-spin" /> : isActive ? <ShieldOff size={14} /> : <ShieldCheck size={14} />}
-          {isActive ? (t('revokeAccess') || 'Revogar acesso') : (t('reactivateAccess') || 'Reativar acesso')}
-        </button>
-      </div>
+
+        <div className="people-identity">
+          <DashAvatar name={worker.full_name || worker.email || '?'} />
+          <div className="people-who">
+            <h2 className="people-name">{worker.full_name}</h2>
+            <p className="dash-card-desc">{worker.email}</p>
+          </div>
+        </div>
+      </DashCard>
 
       {/* Permissions, grouped by category — one category today, structured for more later */}
-      <div className="bg-background border border-border rounded-sm p-6 space-y-4">
-        <h3 className="text-sm font-semibold text-foreground">{t('adminPanelCategory') || 'Painel Administrativo'}</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      <DashCard span={12} index={1} title={t('adminPanelCategory') || 'Painel Administrativo'}>
+        <div className="people-checks">
           {PERMISSIONS.map((p) => (
-            <label
-              key={p.key}
-              className="flex items-center gap-2 p-3 bg-surface-2 border border-border rounded-sm cursor-pointer hover:border-accent/50 transition-colors"
-            >
+            <label key={p.key} className="people-check">
               <input
                 type="checkbox"
-                className="rounded-sm bg-surface border-border text-accent focus:ring-accent/50"
                 checked={permissions.includes(p.key)}
                 onChange={() => togglePermission(p.key)}
               />
-              <span className="text-xs font-semibold text-foreground">{t(p.labelKey) || p.fallback}</span>
+              <span>{t(p.labelKey) || p.fallback}</span>
             </label>
           ))}
         </div>
-        <button
-          onClick={savePermissions}
-          disabled={saving}
-          className="px-4 py-2 bg-cta text-cta-foreground border border-cta rounded-sm text-xs font-semibold hover:opacity-90 transition-all disabled:opacity-50 flex items-center gap-2"
-        >
-          {saving ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} />}
-          {t('savePermissions') || 'Guardar permissões'}
-        </button>
-      </div>
+        <div className="dash-actions">
+          <button type="button" className="dash-btn dash-btn--ink" onClick={savePermissions} disabled={saving}>
+            {saving ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <ShieldCheck size={15} aria-hidden="true" />}
+            {t('savePermissions') || 'Guardar permissões'}
+          </button>
+        </div>
+      </DashCard>
 
-      <ActivityByPermissionCard stats={stats} loading={loadingStats} />
-      <SessionHistoryCard stats={stats} loading={loadingStats} />
+      <ActivityCard stats={stats} loading={loadingStats} index={2} />
+      <SessionsCard stats={stats} loading={loadingStats} index={3} />
     </div>
   );
 };

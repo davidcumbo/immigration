@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft, Mail, Phone, MapPin, Calendar, Hash, FileText, Star, Heart,
-  CalendarCheck, Users, Briefcase, MessageSquare, CheckCircle2, XCircle, Plus,
-  AlertCircle, Globe, Tag, User as UserIcon, Trash2, Loader2
+  CalendarCheck, Users, Briefcase, MessageSquare, CheckCircle2, XCircle,
+  Globe, Tag, Trash2, Loader2
 } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { VerifiedBadge } from './VerifiedBadge';
@@ -13,6 +13,9 @@ import { cn } from '../lib/utils';
 import { localeTag } from '../lib/i18n/language';
 import { formatBookingWhen, viewerTimeZone } from '../lib/bookingTime';
 import { CONFIRMATION_LABEL_KEYS, VIDEO_MODE_LABEL_KEYS, formatServicePrice, formatSession } from '../lib/serviceCatalog';
+import { DashCard, DashFigure } from '../dashboard/DashKit';
+import { statusChipClass } from './console/consoleUi';
+import '../dashboard/people.css';
 
 interface AdminBusinessDetailProps {
   businessId: string;
@@ -22,6 +25,17 @@ interface AdminBusinessDetailProps {
   /** Opens a user's profile in the Users tab (owner / customer cross-links). */
   onOpenUser?: (userId: string) => void;
   refreshKey?: number;
+}
+
+/**
+ * The chip of a booking's or a service request's status: green once it is approved, orange while it
+ * waits for someone, red when it was refused, plain for the rest (the dashboards' colours, which carry a meaning).
+ */
+function requestChipClass(status?: string | null): string {
+  if (status === 'approved' || status === 'confirmed' || status === 'completed' || status === 'active') return 'dash-chip dash-chip--good';
+  if (status === 'pending') return 'dash-chip dash-chip--accent';
+  if (status === 'rejected') return 'dash-chip dash-chip--bad';
+  return 'dash-chip';
 }
 
 export function AdminBusinessDetail({
@@ -162,44 +176,34 @@ export function AdminBusinessDetail({
     }
   };
 
-  const statusClass = (status?: string | null) => cn(
-    "px-3 py-1 rounded-sm text-xs font-semibold border",
-    status === 'deactivated'
-      ? "bg-muted-foreground/10 text-muted-foreground border-muted-foreground/20"
-      : status === 'pending'
-        ? "bg-muted-foreground/10 text-foreground border-border"
-        : "bg-accent/10 text-accent border-accent/20"
-  );
-
   const money = (value?: number | null, currency?: string | null) =>
     value === null || value === undefined ? '—' : formatServicePrice(value, currency ?? null, locale, t('serviceFree'));
 
+  const number = (value: number) => new Intl.NumberFormat(language).format(value);
+
   if (loading) {
     return (
-      <div className="space-y-8">
-        <div className="h-12 bg-background border border-border rounded-sm animate-pulse" />
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          <div className="h-96 bg-background border border-border rounded-sm animate-pulse" />
-          <div className="lg:col-span-2 space-y-8">
-            <div className="h-28 bg-background border border-border rounded-sm animate-pulse" />
-            <div className="h-64 bg-background border border-border rounded-sm animate-pulse" />
-          </div>
-        </div>
+      <div className="dash-grid dash-people" aria-busy="true">
+        <div className="dash-skeleton dash-span-12" style={{ height: 190 }} />
+        <div className="dash-skeleton dash-span-12" style={{ height: 150 }} />
+        <div className="dash-skeleton dash-span-6" style={{ height: 300 }} />
+        <div className="dash-skeleton dash-span-6" style={{ height: 300 }} />
+        <div className="dash-skeleton dash-span-12" style={{ height: 220 }} />
       </div>
     );
   }
 
   if (!business) {
     return (
-      <div className="bg-background border border-border rounded-sm p-12 text-center">
-        <AlertCircle size={32} className="text-muted-foreground mx-auto mb-4" />
-        <p className="text-sm font-semibold text-foreground">{t('businessNotFound')}</p>
-        <button
-          onClick={onBack}
-          className="mt-6 px-4 py-2 bg-accent/10 text-accent border border-accent/20 text-xs font-semibold rounded-sm inline-flex items-center gap-2"
-        >
-          <ArrowLeft size={14} /> {t('backToBusinesses')}
-        </button>
+      <div className="dash-grid dash-people">
+        <DashCard span={12}>
+          <p className="dash-empty">{t('businessNotFound')}</p>
+          <div className="dash-actions people-center">
+            <button type="button" className="dash-btn" onClick={onBack}>
+              <ArrowLeft size={15} aria-hidden="true" /> {t('backToBusinesses')}
+            </button>
+          </div>
+        </DashCard>
       </div>
     );
   }
@@ -229,426 +233,297 @@ export function AdminBusinessDetail({
     { icon: Users, label: t('customers'), value: customers.length },
   ];
 
+  let order = 0;
+  const next = () => order++;
+
   return (
-    <div className="space-y-8">
+    <div className="dash-grid dash-people">
       {/* Header with the same actions as the list */}
-      <div className="bg-background border border-border rounded-sm p-6 flex flex-col md:flex-row md:items-center gap-4 justify-between">
-        <button
-          onClick={onBack}
-          className="flex items-center gap-3 text-xs font-semibold text-muted-foreground hover:text-accent transition-colors"
-        >
-          <span className="p-2 bg-surface border border-border rounded-sm">
-            <ArrowLeft size={16} />
-          </span>
-          {t('backToBusinesses')}
-        </button>
-
-        <div className="flex items-center gap-2">
-          {business.owner && (
-            <button
-              onClick={() => onMessage(business.owner)}
-              className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all"
-              title={t('contactAdmin')}
-            >
-              <MessageSquare size={16} />
-            </button>
-          )}
-          {business.status === 'active' ? (
-            <button
-              onClick={() => onAction(business.id, 'deactivate', business.owner?.id)}
-              className="p-2 hover:bg-muted-foreground/10 text-muted-foreground border border-transparent hover:border-muted-foreground/20 rounded-sm active:scale-95 transition-all"
-              title={t('deactivate')}
-            >
-              <XCircle size={16} />
-            </button>
-          ) : (
-            <button
-              onClick={() => onAction(business.id, 'activate', business.owner?.id)}
-              className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all"
-              title={t('activate')}
-            >
-              <CheckCircle2 size={16} />
-            </button>
-          )}
-          <button
-            onClick={() => onAction(business.id, 'delete', business.owner?.id)}
-            className="p-2 hover:bg-accent/10 text-accent border border-transparent hover:border-accent/20 rounded-sm active:scale-95 transition-all"
-            title={t('delete')}
-          >
-            <Plus className="rotate-45" size={16} />
+      <DashCard span={12} index={next()}>
+        <div className="people-bar">
+          <button type="button" className="dash-btn" onClick={onBack}>
+            <ArrowLeft size={15} aria-hidden="true" /> {t('backToBusinesses')}
           </button>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Identity */}
-        <div className="bg-background border border-border rounded-sm overflow-hidden h-fit">
-          <div className="p-8 border-b border-border flex flex-col items-center text-center">
-            <Avatar
-              src={business.logo_url}
-              alt={business.business_name || business.name || t('business')}
-              className="w-24 h-24 rounded-sm border border-border"
-            />
-            <h3 className="mt-4 text-sm font-semibold text-foreground">
-              {business.business_name || business.name || '—'}
-            </h3>
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-              <span className={statusClass(business.status)}>{t(business.status) || business.status}</span>
-              {business.is_verified && (
-                <span className="px-3 py-1 rounded-sm text-xs font-semibold border border-border text-foreground inline-flex items-center gap-1.5">
-                  <VerifiedBadge size={14} /> {t('verified')}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Owner — cross-links into the user detail */}
-          {business.owner && (
-            <button
-              onClick={() => onOpenUser?.(business.owner.id)}
-              className="w-full px-8 py-4 border-b border-border flex items-center gap-3 hover:bg-white/[0.02] transition-colors text-left group"
-            >
-              <Avatar
-                src={business.owner.avatar_url}
-                alt={business.owner.full_name || ''}
-                className="w-10 h-10 rounded-sm border border-border"
-              />
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-muted-foreground">{t('owner')}</p>
-                <p className="text-xs font-bold text-foreground group-hover:text-accent transition-colors truncate">
-                  {business.owner.full_name || '—'}
-                </p>
-                <p className="text-xs text-muted-foreground truncate">{business.owner.email}</p>
-              </div>
+          <div className="people-actions">
+            {business.owner && (
+              <button type="button" className="dash-icon-btn" onClick={() => onMessage(business.owner)} title={t('contactAdmin')} aria-label={t('contactAdmin')}>
+                <MessageSquare size={15} aria-hidden="true" />
+              </button>
+            )}
+            {business.status === 'active' ? (
+              <button type="button" className="dash-icon-btn" onClick={() => onAction(business.id, 'deactivate', business.owner?.id)} title={t('deactivate')} aria-label={t('deactivate')}>
+                <XCircle size={15} aria-hidden="true" />
+              </button>
+            ) : (
+              <button type="button" className="dash-icon-btn" onClick={() => onAction(business.id, 'activate', business.owner?.id)} title={t('activate')} aria-label={t('activate')}>
+                <CheckCircle2 size={15} aria-hidden="true" />
+              </button>
+            )}
+            <button type="button" className="dash-icon-btn" onClick={() => onAction(business.id, 'delete', business.owner?.id)} title={t('delete')} aria-label={t('delete')}>
+              <Trash2 size={15} aria-hidden="true" />
             </button>
-          )}
-
-          <div className="divide-y divide-border/40">
-            {infoRows.map((row) => (
-              <div key={row.label} className="px-8 py-4 flex items-start gap-3">
-                <row.icon size={14} className="text-muted-foreground mt-0.5 shrink-0" />
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-muted-foreground">{row.label}</p>
-                  <p className={cn("text-xs text-foreground mt-1 break-words", row.mono && "font-mono opacity-80")}>
-                    {row.value || '—'}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {business.bio && (
-            <div className="px-8 py-6 border-t border-border">
-              <p className="text-xs font-semibold text-muted-foreground mb-2">{t('bio')}</p>
-              <p className="text-xs text-foreground leading-relaxed whitespace-pre-line">{business.bio}</p>
-            </div>
-          )}
-
-          {(business.deactivation_reason || business.deactivated_until) && (
-            <div className="px-8 py-6 border-t border-border">
-              <p className="text-xs font-semibold text-error mb-2">{t('deactivated')}</p>
-              {business.deactivation_reason && (
-                <p className="text-xs text-foreground leading-relaxed">{business.deactivation_reason}</p>
-              )}
-              {business.deactivated_until && (
-                <p className="text-xs text-muted-foreground mt-1">
-                  {t('until')} {formatDate(business.deactivated_until)}
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-
-        <div className="lg:col-span-2 space-y-8">
-          {/* Stats */}
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-            {stats.map((stat) => (
-              <div key={stat.label} className="bg-background border border-border rounded-sm p-6">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="p-2 bg-accent/10 rounded-sm text-accent border border-accent/20">
-                    <stat.icon size={16} />
-                  </div>
-                </div>
-                <p className="text-2xl font-semibold text-foreground">{stat.value}</p>
-                <p className="text-xs font-semibold text-muted-foreground mt-1">
-                  {stat.label}{stat.hint ? ` · ${stat.hint}` : ''}
-                </p>
-              </div>
-            ))}
-          </div>
-
-          {/* Services */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden">
-            <div className="p-6 border-b border-border">
-              <h3 className="text-sm font-semibold text-foreground">{t('servicesOffered')}</h3>
-            </div>
-            {services.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="bg-surface/60 text-xs font-semibold text-muted-foreground border-b border-border">
-                      <th className="px-6 py-4">{t('name')}</th>
-                      <th className="px-6 py-4">{t('price')}</th>
-                      <th className="px-6 py-4">{t('serviceSessionLength')}</th>
-                      <th className="px-6 py-4">{t('created')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/40">
-                    {services.map((service) => (
-                      <tr key={service.id} className="hover:bg-white/[0.01] transition-colors">
-                        <td className="px-6 py-4 text-xs font-bold text-foreground">
-                          <span className="block">{service.title}</span>
-                          <span className="block font-semibold text-muted-foreground">{t(CONFIRMATION_LABEL_KEYS[service.confirmation])}</span>
-                          {service.video_mode !== 'off' && (
-                            <span className="block font-semibold text-muted-foreground">
-                              {`${t('adminServiceFaceToFace')} · ${t(VIDEO_MODE_LABEL_KEYS[service.video_mode])}`}
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-6 py-4 text-xs text-muted-foreground">{money(service.price, service.currency)}</td>
-                        <td className="px-6 py-4 text-xs text-muted-foreground">{formatSession(service.session_minutes, locale)}</td>
-                        <td className="px-6 py-4 text-xs text-muted-foreground">{formatDate(service.created_at)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="p-8 text-center text-xs text-muted-foreground">{t('noServices')}</div>
-            )}
-          </div>
-
-          {/* Reviews */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden">
-            <div className="p-6 border-b border-border flex items-center justify-between gap-4">
-              <h3 className="text-sm font-semibold text-foreground">{t('reviewsLabel')}</h3>
-              {averageRating && (
-                <span className="px-3 py-1 rounded-sm text-xs font-semibold border bg-accent/10 text-accent border-accent/20">
-                  ★ {averageRating} · {reviews.length}
-                </span>
-              )}
-            </div>
-            {reviews.length > 0 ? (
-              <div className="divide-y divide-border/40">
-                {reviews.slice(0, 8).map((review) => {
-                  const author = customers.find((c) => c.id === review.user_id);
-                  return (
-                    <div key={review.id} className="p-6">
-                      <div className="flex items-center justify-between gap-4 mb-2">
-                        <p className="text-xs font-bold text-foreground truncate">
-                          {author?.full_name || t('user')}
-                        </p>
-                        <span className="text-xs font-semibold text-accent shrink-0">
-                          {'★'.repeat(Math.max(0, Math.min(5, review.rating || 0)))}
-                        </span>
-                      </div>
-                      {review.comment && (
-                        <p className="text-xs text-foreground leading-relaxed">{review.comment}</p>
-                      )}
-                      <p className="text-xs text-muted-foreground mt-1">{formatDate(review.created_at)}</p>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="p-8 text-center text-xs text-muted-foreground">{t('noReviews')}</div>
-            )}
-          </div>
-
-          {/* Bookings */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden">
-            <div className="p-6 border-b border-border">
-              <h3 className="text-sm font-semibold text-foreground">{t('bookings')}</h3>
-            </div>
-            {bookings.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="bg-surface/60 text-xs font-semibold text-muted-foreground border-b border-border">
-                      <th className="px-6 py-4">{t('user')}</th>
-                      <th className="px-6 py-4">{t('date')}</th>
-                      <th className="px-6 py-4">{t('status')}</th>
-                      <th className="px-6 py-4">{t('created')}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/40">
-                    {bookings.slice(0, 10).map((booking) => {
-                      const client = customers.find((c) => c.id === booking.user_id);
-                      return (
-                        <tr key={booking.id} className="hover:bg-white/[0.01] transition-colors">
-                          <td className="px-6 py-4 text-xs font-bold text-foreground">
-                            {client?.full_name || '—'}
-                          </td>
-                          <td className="px-6 py-4 text-xs text-muted-foreground">
-                            {formatBookingWhen(
-                              { startsAt: booking.starts_at, endsAt: booking.ends_at, timeZone: booking.time_zone, zoneAssumed: booking.zone_assumed },
-                              'specialist',
-                              viewerTimeZone(),
-                              locale,
-                              t,
-                            )}
-                          </td>
-                          <td className="px-6 py-4">
-                            <span className={statusClass(booking.status)}>{t(booking.status) || booking.status}</span>
-                          </td>
-                          <td className="px-6 py-4 text-xs text-muted-foreground">{formatDate(booking.created_at)}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="p-8 text-center text-xs text-muted-foreground">{t('noBookings')}</div>
-            )}
-          </div>
-
-          {/* Service requests */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden">
-            <div className="p-6 border-b border-border flex items-center justify-between gap-4">
-              <h3 className="text-sm font-semibold text-foreground">{t('serviceRequests')}</h3>
-              {requests.length > 0 && (
-                <span className="text-xs font-semibold text-muted-foreground">
-                  {t('totalValue')}: {money(requestsValue, requests[0]?.currency)}
-                </span>
-              )}
-            </div>
-            {requests.length > 0 ? (
-              <div className="divide-y divide-border/40">
-                {requests.slice(0, 8).map((request) => {
-                  const client = customers.find((c) => c.id === request.user_id);
-                  return (
-                    <div key={request.id} className="p-6 flex flex-wrap items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-foreground truncate">{client?.full_name || '—'}</p>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          {money(request.total_price, request.currency)} · {formatDate(request.created_at)}
-                        </p>
-                      </div>
-                      <span className={statusClass(request.status)}>{t(request.status) || request.status}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="p-8 text-center text-xs text-muted-foreground">{t('noServiceRequests')}</div>
-            )}
-          </div>
-
-          {/* Posts */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden">
-            <div className="p-6 border-b border-border flex items-center justify-between gap-4">
-              <h3 className="text-sm font-semibold text-foreground">{t('recentPostsTitle')}</h3>
-              <span className="text-xs font-semibold text-muted-foreground">
-                {postCount} {t('posts')}{videoCount > 0 ? ` · ${videoCount} ${t('videos')}` : ''}
-              </span>
-            </div>
-            {posts.length > 0 ? (
-              <div className="divide-y divide-border/40">
-                {posts.map((post) => (
-                  <div key={post.id} className="p-6 flex items-start gap-4 group">
-                    {post.image_url ? (
-                      <img src={post.image_url} alt="" className="w-12 h-12 object-cover rounded-sm border border-border shrink-0" />
-                    ) : (
-                      <div className="w-12 h-12 bg-surface border border-border rounded-sm flex items-center justify-center shrink-0">
-                        <FileText size={16} className="text-muted-foreground" />
-                      </div>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold text-foreground truncate">
-                        {post.title || (post.content || '').slice(0, 60) || '—'}
-                      </p>
-                      <p className="text-xs text-muted-foreground mt-1">{formatDate(post.created_at)}</p>
-                    </div>
-                    <button
-                      onClick={() => deletePost(post.id)}
-                      disabled={deletingPostId === post.id}
-                      className="p-2 shrink-0 text-muted-foreground hover:text-danger border border-transparent hover:border-danger/30 hover:bg-surface-2 rounded-sm transition-all active:scale-95 disabled:opacity-60"
-                      title={t('deletePost')}
-                    >
-                      {deletingPostId === post.id
-                        ? <Loader2 size={14} className="animate-spin" />
-                        : <Trash2 size={14} />}
-                    </button>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="p-8 text-center text-xs text-muted-foreground">{t('noPostsFromBusiness')}</div>
-            )}
-          </div>
-
-          {/* Followers */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden">
-            <div className="p-6 border-b border-border flex items-center justify-between gap-4">
-              <h3 className="text-sm font-semibold text-foreground">{t('followers')}</h3>
-              <span className="px-3 py-1 rounded-sm text-xs font-semibold border bg-accent/10 text-accent border-accent/20">
-                {business.followers_count ?? followers.length}
-              </span>
-            </div>
-            {followers.length > 0 ? (
-              <div className="divide-y divide-border/40">
-                {followers.map((row) => (
-                  <button
-                    key={row.id}
-                    onClick={() => row.follower?.id && onOpenUser?.(row.follower.id)}
-                    className="w-full p-6 flex items-center gap-4 hover:bg-white/[0.02] transition-colors text-left group"
-                  >
-                    <Avatar
-                      src={row.follower?.avatar_url}
-                      alt={row.follower?.full_name || ''}
-                      className="w-10 h-10 rounded-sm border border-border"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold text-foreground group-hover:text-accent transition-colors truncate">
-                        {row.follower?.full_name || t('user')}
-                      </p>
-                      <p className="text-xs text-muted-foreground truncate">{row.follower?.email}</p>
-                    </div>
-                    <span className="text-xs text-muted-foreground shrink-0">{formatDate(row.created_at)}</span>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <div className="p-8 text-center text-xs text-muted-foreground">{t('noFollowers')}</div>
-            )}
-          </div>
-
-          {/* Audience: everyone who has actually transacted with this business */}
-          <div className="bg-background border border-border rounded-sm overflow-hidden">
-            <div className="p-6 border-b border-border">
-              <h3 className="text-sm font-semibold text-foreground">{t('customers')}</h3>
-              <p className="text-xs font-semibold text-muted-foreground mt-1 opacity-70">{t('customersHint')}</p>
-            </div>
-            {customers.length > 0 ? (
-              <div className="divide-y divide-border/40">
-                {customers.map((customer) => (
-                  <button
-                    key={customer.id}
-                    onClick={() => onOpenUser?.(customer.id)}
-                    className="w-full p-6 flex items-center gap-4 hover:bg-white/[0.02] transition-colors text-left group"
-                  >
-                    <Avatar
-                      src={customer.avatar_url}
-                      alt={customer.full_name || ''}
-                      className="w-10 h-10 rounded-sm border border-border"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold text-foreground group-hover:text-accent transition-colors truncate">
-                        {customer.full_name || t('user')}
-                      </p>
-                      <p className="text-xs text-muted-foreground truncate">{customer.email}</p>
-                    </div>
-                    <UserIcon size={14} className="text-muted-foreground shrink-0" />
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <div className="p-8 text-center text-xs text-muted-foreground">{t('noCustomers')}</div>
-            )}
           </div>
         </div>
+
+        <div className="people-identity">
+          <Avatar src={business.logo_url} alt="" className="people-avatar" />
+          <div className="people-who">
+            <h2 className="people-name">{business.business_name || business.name || '—'}</h2>
+            <div className="people-chips">
+              <span className={statusChipClass(business.status)}>{t(business.status) || business.status}</span>
+              {business.is_verified && (
+                <span className="dash-chip"><VerifiedBadge size={13} /> {t('verified')}</span>
+              )}
+            </div>
+          </div>
+        </div>
+      </DashCard>
+
+      <div className="people-stats people-stats--3">
+        {stats.map((stat) => (
+          <DashCard key={stat.label} index={next()} title={stat.label}
+            action={<span className="people-ico"><stat.icon size={15} aria-hidden="true" /></span>}>
+            <DashFigure value={Number(stat.value) || 0} format={number} small />
+            {stat.hint && <p className="dash-card-desc">{stat.hint}</p>}
+          </DashCard>
+        ))}
       </div>
+
+      {/* Identity: the owner (cross-links into the user detail) and the page's facts */}
+      <DashCard span={6} index={next()} title={t('basicInfo')}>
+        {business.owner && (
+          <ul className="dash-rows">
+            <li>
+              <button type="button" className="dash-row people-link" onClick={() => onOpenUser?.(business.owner.id)}>
+                <Avatar src={business.owner.avatar_url} alt="" className="dash-photo" />
+                <span className="dash-row-main">
+                  <span className="dash-row-desc">{t('owner')}</span>
+                  <span className="dash-row-title">{business.owner.full_name || '—'}</span>
+                  <span className="dash-row-desc">{business.owner.email}</span>
+                </span>
+              </button>
+            </li>
+          </ul>
+        )}
+
+        <dl className="people-facts">
+          {infoRows.map((row) => (
+            <div key={row.label} className={cn('people-fact', row.mono && 'people-fact--mono')}>
+              <dt><row.icon size={12} aria-hidden="true" /> {row.label}</dt>
+              <dd>{row.value || '—'}</dd>
+            </div>
+          ))}
+          {business.bio && (
+            <div className="people-fact people-fact--wide">
+              <dt>{t('bio')}</dt>
+              <dd>{business.bio}</dd>
+            </div>
+          )}
+          {(business.deactivation_reason || business.deactivated_until) && (
+            <div className="people-fact people-fact--wide">
+              <dt><span className="text-error">{t('deactivated')}</span></dt>
+              {business.deactivation_reason && <dd>{business.deactivation_reason}</dd>}
+              {business.deactivated_until && (
+                <dd className="people-muted">{t('until')} {formatDate(business.deactivated_until)}</dd>
+              )}
+            </div>
+          )}
+        </dl>
+      </DashCard>
+
+      {/* Services */}
+      <DashCard span={6} index={next()} title={t('servicesOffered')}>
+        {services.length > 0 ? (
+          <ul className="dash-rows">
+            {services.map((service) => (
+              <li key={service.id} className="dash-row dash-row--wrap">
+                <span className="dash-row-main">
+                  <span className="dash-row-title">{service.title}</span>
+                  <span className="dash-row-desc">{t(CONFIRMATION_LABEL_KEYS[service.confirmation])}</span>
+                  {service.video_mode !== 'off' && (
+                    <span className="dash-row-desc">
+                      {`${t('adminServiceFaceToFace')} · ${t(VIDEO_MODE_LABEL_KEYS[service.video_mode])}`}
+                    </span>
+                  )}
+                </span>
+                <span className="dash-row-actions">
+                  <span className="dash-row-value">{money(service.price, service.currency)}</span>
+                  <span className="dash-row-meta">{formatSession(service.session_minutes, locale)} · {formatDate(service.created_at)}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="dash-empty">{t('noServices')}</p>
+        )}
+      </DashCard>
+
+      {/* Reviews */}
+      <DashCard span={6} index={next()} title={t('reviewsLabel')}
+        action={averageRating ? <span className="dash-chip dash-chip--accent">★ {averageRating} · {reviews.length}</span> : undefined}>
+        {reviews.length > 0 ? (
+          <ul className="dash-rows">
+            {reviews.slice(0, 8).map((review) => {
+              const author = customers.find((c) => c.id === review.user_id);
+              const stars = Math.max(0, Math.min(5, review.rating || 0));
+              return (
+                <li key={review.id} className="dash-row">
+                  <span className="dash-row-main" style={{ gap: 4 }}>
+                    <span className="flex items-center justify-between gap-3">
+                      <span className="dash-row-title">{author?.full_name || t('user')}</span>
+                      <span className="dash-row-value people-stars" role="img" aria-label={`${stars} / 5`}>{'★'.repeat(stars)}</span>
+                    </span>
+                    {review.comment && <span className="people-text">{review.comment}</span>}
+                    <span className="dash-row-desc">{formatDate(review.created_at)}</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="dash-empty">{t('noReviews')}</p>
+        )}
+      </DashCard>
+
+      {/* Bookings */}
+      <DashCard span={6} index={next()} title={t('bookings')}>
+        {bookings.length > 0 ? (
+          <ul className="dash-rows">
+            {bookings.slice(0, 10).map((booking) => {
+              const client = customers.find((c) => c.id === booking.user_id);
+              return (
+                <li key={booking.id} className="dash-row dash-row--wrap">
+                  <span className="dash-row-main">
+                    <span className="dash-row-title">{client?.full_name || '—'}</span>
+                    <span className="dash-row-desc people-wrap">
+                      {formatBookingWhen(
+                        { startsAt: booking.starts_at, endsAt: booking.ends_at, timeZone: booking.time_zone, zoneAssumed: booking.zone_assumed },
+                        'specialist',
+                        viewerTimeZone(),
+                        locale,
+                        t,
+                      )}
+                    </span>
+                  </span>
+                  <span className="dash-row-actions">
+                    <span className={requestChipClass(booking.status)}>{t(booking.status) || booking.status}</span>
+                    <span className="dash-row-meta">{formatDate(booking.created_at)}</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="dash-empty">{t('noBookings')}</p>
+        )}
+      </DashCard>
+
+      {/* Service requests */}
+      <DashCard span={6} index={next()} title={t('serviceRequests')}
+        description={requests.length > 0 ? `${t('totalValue')}: ${money(requestsValue, requests[0]?.currency)}` : undefined}>
+        {requests.length > 0 ? (
+          <ul className="dash-rows">
+            {requests.slice(0, 8).map((request) => {
+              const client = customers.find((c) => c.id === request.user_id);
+              return (
+                <li key={request.id} className="dash-row dash-row--wrap">
+                  <span className="dash-row-main">
+                    <span className="dash-row-title">{client?.full_name || '—'}</span>
+                    <span className="dash-row-desc">{money(request.total_price, request.currency)} · {formatDate(request.created_at)}</span>
+                  </span>
+                  <span className="dash-row-actions">
+                    <span className={requestChipClass(request.status)}>{t(request.status) || request.status}</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="dash-empty">{t('noServiceRequests')}</p>
+        )}
+      </DashCard>
+
+      {/* Posts */}
+      <DashCard span={6} index={next()} title={t('recentPostsTitle')}
+        description={`${postCount} ${t('posts')}${videoCount > 0 ? ` · ${videoCount} ${t('videos')}` : ''}`}>
+        {posts.length > 0 ? (
+          <ul className="dash-rows">
+            {posts.map((post) => (
+              <li key={post.id} className="dash-row">
+                {post.image_url ? (
+                  <img src={post.image_url} alt="" className="dash-thumb" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+                ) : (
+                  <span className="dash-thumb people-thumb-empty"><FileText size={16} aria-hidden="true" /></span>
+                )}
+                <span className="dash-row-main">
+                  <span className="dash-row-title">{post.title || (post.content || '').slice(0, 60) || '—'}</span>
+                  <span className="dash-row-desc">{formatDate(post.created_at)}</span>
+                </span>
+                <span className="dash-row-actions">
+                  <button
+                    type="button"
+                    className="dash-icon-btn"
+                    onClick={() => deletePost(post.id)}
+                    disabled={deletingPostId === post.id}
+                    title={t('deletePost')}
+                    aria-label={t('deletePost')}
+                  >
+                    {deletingPostId === post.id
+                      ? <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                      : <Trash2 size={14} aria-hidden="true" />}
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="dash-empty">{t('noPostsFromBusiness')}</p>
+        )}
+      </DashCard>
+
+      {/* Followers */}
+      <DashCard span={6} index={next()} title={t('followers')}
+        action={<span className="dash-chip dash-chip--accent">{business.followers_count ?? followers.length}</span>}>
+        {followers.length > 0 ? (
+          <ul className="dash-rows">
+            {followers.map((row) => (
+              <li key={row.id}>
+                <button type="button" className="dash-row people-link" onClick={() => row.follower?.id && onOpenUser?.(row.follower.id)}>
+                  <Avatar src={row.follower?.avatar_url} alt="" className="dash-photo" />
+                  <span className="dash-row-main">
+                    <span className="dash-row-title">{row.follower?.full_name || t('user')}</span>
+                    <span className="dash-row-desc">{row.follower?.email}</span>
+                  </span>
+                  <span className="dash-row-meta">{formatDate(row.created_at)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="dash-empty">{t('noFollowers')}</p>
+        )}
+      </DashCard>
+
+      {/* Audience: everyone who has actually transacted with this business */}
+      <DashCard span={6} index={next()} title={t('customers')} description={t('customersHint')}>
+        {customers.length > 0 ? (
+          <ul className="dash-rows">
+            {customers.map((customer) => (
+              <li key={customer.id}>
+                <button type="button" className="dash-row people-link" onClick={() => onOpenUser?.(customer.id)}>
+                  <Avatar src={customer.avatar_url} alt="" className="dash-photo" />
+                  <span className="dash-row-main">
+                    <span className="dash-row-title">{customer.full_name || t('user')}</span>
+                    <span className="dash-row-desc">{customer.email}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="dash-empty">{t('noCustomers')}</p>
+        )}
+      </DashCard>
     </div>
   );
 }
