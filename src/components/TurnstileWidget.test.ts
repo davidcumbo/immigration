@@ -15,7 +15,14 @@ let container: HTMLDivElement;
 let root: Root;
 let counter = 0;
 
-const silentPass: Scenario = (options) => setTimeout(() => options.callback(`token-${++counter}`), 0);
+/**
+ * Runs a widget's callback on a later tick — unless the widget was removed by then: Cloudflare's
+ * remove() cancels every callback, and a check left running by one test must not answer in the next.
+ */
+const later = (options: Options, answer: () => void) =>
+  setTimeout(() => { if ([...widgets.values()].includes(options)) answer(); }, 0);
+
+const silentPass: Scenario = (options) => later(options, () => options.callback(`token-${++counter}`));
 
 beforeEach(() => {
   vi.stubEnv('VITE_TURNSTILE_SITE_KEY', '0x4AAAA-test');
@@ -104,7 +111,7 @@ describe('TurnstileWidget', () => {
   });
 
   it('a failed check rejects the request, and the next request runs it again', async () => {
-    scenario = (options) => setTimeout(() => options['error-callback']('600010'), 0);
+    scenario = (options) => later(options, () => options['error-callback']('600010'));
     const ref = await mount();
     await flush();
     await act(async () => {
