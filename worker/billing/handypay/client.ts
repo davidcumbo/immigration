@@ -1,0 +1,320 @@
+/**
+ * The HandyPay REST client (worker/billing/handypay/): nine calls, each returning a validated typed
+ * model or throwing a HandyPayError.
+ *
+ * What it does for every call, in this order:
+ *   1. checks the REQUEST (requests.ts) — a bad input throws before anything else happens;
+ *   2. asks the injected budget for permission (HandyPay allows 1 000 requests per hour per key and
+ *      answers 429 beyond it) — a "no" throws `budget_exhausted` WITHOUT touching the network;
+ *   3. sends JSON with `Authorization: Bearer` and `Accept` — nothing else identifies us — under
+ *      `AbortSignal.timeout`, never following a redirect;
+ *   4. reads at most 1 MiB of the answer, parses the envelope strictly and maps `data` through the
+ *      endpoint's own mapper (responses.ts); anything unusable is `invalid_response`.
+ *
+ * What it deliberately does not do:
+ *   - RETRY. HandyPay documents no idempotency for creating a session, so repeating a create after a
+ *     timeout could open a second one; whether to retry, and what to do with a 429's
+ *     `retryAfterSeconds`, is the caller's decision.
+ *   - STORE or LOG anything. The key lives in a closure, not on the returned object. Errors carry a
+ *     generic message, a sanitised code and a request id (errors.ts). The optional `onCall` hook gets
+ *     the endpoint's name, the method, the status and the duration — no URL, header or body.
+ *   - Trust a URL it is given back: a created session must carry a checkout URL on the allowlist
+ *     (src/lib/trustedCheckout.ts) or the call fails.
+ *
+ * `fetch` is injected so tests need no network (testkit.ts has an in-memory HandyPay).
+ */
+
+import { isHandyPayApiKey } from './config';
+import { HandyPayError, kindForStatus, parseRetryAfter } from './errors';
+import {
+  cancelBody,
+  paymentSessionBody,
+  refundBody,
+  requireSessionId,
+  requireSubscriptionId,
+  subscriptionSessionBody,
+  type CancelSubscriptionOptions,
+  type CreatePaymentSessionInput,
+  type CreateRefundInput,
+  type CreateSubscriptionSessionInput,
+} from './requests';
+import {
+  parseCheckoutSession,
+  parseCreatedCheckoutSession,
+  parseEnvelope,
+  parsePortalSession,
+  parseRefund,
+  parseSubscription,
+  parseWebhookEndpoints,
+  type CreatedCheckoutSession,
+  type HandyPayCheckoutSession,
+  type HandyPayPortalSession,
+  type HandyPayRefund,
+  type HandyPaySubscription,
+  type HandyPayWebhookEndpoint,
+} from './responses';
+
+/** Base URL of the API (the OpenAPI's server plus its version). Named here and nowhere else. */
+export const DEFAULT_HANDYPAY_BASE_URL = 'https://api.handypay.me/api/v1';
+/** The largest answer that is read at all; the OpenAPI's own request limit is the same 1 MiB. */
+export const MAX_RESPONSE_BYTES = 1024 * 1024;
+const DEFAULT_TIMEOUT_MS = 15_000;
+const MAX_TIMEOUT_MS = 60_000;
+
+/**
+ * What a request is for, so one shared budget can keep a reserve: new checkout sessions are the
+ * calls a flood can multiply, `read` is verifying something already paid, `manage` is acting on an
+ * existing subscription or payment.
+ */
+export type RequestKind = 'create' | 'read' | 'manage';
+
+/**
+ * Permission to make ONE request. The flows inject a budget shared across every isolate (HandyPay
+ * counts per key, not per Worker); this module owns no storage. `false` — or a budget that throws —
+ * means no request is made.
+ */
+export interface RequestBudget {
+  take(kind: RequestKind): Promise<boolean>;
+}
+
+/** The part of `fetch` this client uses, so a test can supply its own. The global `fetch` fits. */
+export interface HandyPayRequestInit {
+  readonly method: 'GET' | 'POST';
+  readonly headers: Record<string, string>;
+  readonly body?: string;
+  readonly signal: AbortSignal;
+  readonly redirect: 'manual';
+}
+export type HandyPayFetch = (url: string, init: HandyPayRequestInit) => Promise<Response>;
+
+/** One finished call, for metrics. `status` is null when no HTTP answer arrived (network, timeout). */
+export interface HandyPayCall {
+  readonly endpoint: string;
+  readonly method: 'GET' | 'POST';
+  readonly status: number | null;
+  readonly ms: number;
+}
+
+export interface HandyPayClientOptions {
+  apiKey: string;
+  fetch?: HandyPayFetch;
+  /** An https URL; default DEFAULT_HANDYPAY_BASE_URL. */
+  baseUrl?: string;
+  /** Per call, answer included. 1 to 60 000; default 15 000. */
+  timeoutMs?: number;
+  budget?: RequestBudget;
+  onCall?: (call: HandyPayCall) => void;
+}
+
+export interface HandyPayClient {
+  /** POST /payment-sessions — a one-time checkout. The returned `url` is on the checkout allowlist. */
+  createPaymentSession(input: CreatePaymentSessionInput): Promise<CreatedCheckoutSession>;
+  /** GET /payment-sessions/{id} — the authoritative state of a session; a completed one stays readable. */
+  getPaymentSession(id: string): Promise<HandyPayCheckoutSession>;
+  /** POST /subscription-sessions — a subscription checkout from an inline price (no catalogue entry). */
+  createSubscriptionSession(input: CreateSubscriptionSessionInput): Promise<CreatedCheckoutSession>;
+  /** GET /subscriptions/{id}. */
+  getSubscription(id: string): Promise<HandyPaySubscription>;
+  /** POST /subscriptions/{id}/cancel — at the end of the period unless `atPeriodEnd` is false. */
+  cancelSubscription(id: string, options?: CancelSubscriptionOptions): Promise<HandyPaySubscription>;
+  /** POST /subscriptions/{id}/resume — undoes a scheduled cancellation. */
+  resumeSubscription(id: string): Promise<HandyPaySubscription>;
+  /** POST /subscriptions/{id}/portal-session — the customer's manage page; show it to that customer only. */
+  createSubscriptionPortalSession(id: string): Promise<HandyPayPortalSession>;
+  /** POST /refunds. Not idempotent beyond the vendor's own "already refunded" refusal: never retry it blindly. */
+  createRefund(input: CreateRefundInput): Promise<HandyPayRefund>;
+  /** GET /webhook-endpoints — the health poll: a deactivated endpoint stops delivering without a word. */
+  listWebhookEndpoints(): Promise<readonly HandyPayWebhookEndpoint[]>;
+}
+
+interface Call<T> {
+  readonly endpoint: string;
+  readonly kind: RequestKind;
+  readonly method: 'GET' | 'POST';
+  readonly path: string;
+  readonly body?: unknown;
+  readonly parse: (data: unknown) => T | null;
+}
+
+/** https, no credentials, no query, no fragment; returned without a trailing slash. Misuse is a programming error, not a HandyPayError. */
+function normalizeBaseUrl(raw: string): string {
+  const fail = (): never => {
+    throw new TypeError('HandyPay: baseUrl must be an absolute https URL without credentials, query or fragment');
+  };
+  if (typeof raw !== 'string' || raw !== raw.trim() || /\s/u.test(raw)) return fail();
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return fail();
+  }
+  if (parsed.protocol !== 'https:' || parsed.username !== '' || parsed.password !== '' || parsed.search !== '' || parsed.hash !== '') return fail();
+  return `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`;
+}
+
+/** Only our own `AbortSignal.timeout` aborts a call, so either abort name means it ran out of time. */
+function isTimeout(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'name' in error && (error.name === 'TimeoutError' || error.name === 'AbortError');
+}
+
+/**
+ * The answer's body as text, or null when there is nothing usable: more than MAX_RESPONSE_BYTES
+ * (refused from Content-Length when declared, and counted while streaming when not — the rest is
+ * never read), or not UTF-8. A stream that fails mid-way throws and is classified by the caller.
+ */
+async function readBoundedText(response: Response): Promise<string | null> {
+  const declared = response.headers.get('Content-Length');
+  if (declared !== null && /^\d+$/.test(declared) && Number(declared) > MAX_RESPONSE_BYTES) {
+    await response.body?.cancel();
+    return null;
+  }
+  if (response.body === null) return '';
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk: Uint8Array = value;
+      total += chunk.byteLength;
+      if (total > MAX_RESPONSE_BYTES) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(chunk);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+/** The result of one finished exchange: the model, or the error that names what went wrong. */
+function interpret<T>(call: Call<T>, response: Response, text: string | null): T {
+  const envelope = text === null ? null : parseEnvelope(text);
+  const failure = envelope !== null && !envelope.success ? envelope : null;
+  const requestId = envelope === null ? null : envelope.requestId;
+  if (response.ok) {
+    if (envelope !== null && envelope.success) {
+      const model = call.parse(envelope.data);
+      if (model !== null) return model;
+    }
+    throw new HandyPayError('invalid_response', call.endpoint, { status: response.status, code: failure?.code, requestId });
+  }
+  throw new HandyPayError(kindForStatus(response.status), call.endpoint, {
+    status: response.status,
+    code: failure?.code,
+    requestId,
+    retryAfterSeconds: parseRetryAfter(response.headers.get('Retry-After'), Date.now()),
+  });
+}
+
+export function createHandyPayClient(options: HandyPayClientOptions): HandyPayClient {
+  const { apiKey, budget, onCall } = options;
+  if (!isHandyPayApiKey(apiKey)) throw new TypeError('HandyPay: apiKey is not a HandyPay API key');
+  const baseUrl = normalizeBaseUrl(options.baseUrl ?? DEFAULT_HANDYPAY_BASE_URL);
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > MAX_TIMEOUT_MS) {
+    throw new TypeError(`HandyPay: timeoutMs must be an integer from 1 to ${MAX_TIMEOUT_MS}`);
+  }
+  const transport: HandyPayFetch = options.fetch ?? ((url, init) => fetch(url, init));
+
+  async function mayRequest(kind: RequestKind): Promise<boolean> {
+    if (budget === undefined) return true;
+    try {
+      return (await budget.take(kind)) === true;
+    } catch {
+      return false;
+    }
+  }
+
+  function report(call: Call<unknown>, status: number | null, startedAt: number): void {
+    if (onCall === undefined) return;
+    try {
+      onCall({ endpoint: call.endpoint, method: call.method, status, ms: Date.now() - startedAt });
+    } catch {
+      // A metrics hook must never be able to fail a payment.
+    }
+  }
+
+  async function execute<T>(call: Call<T>): Promise<T> {
+    if (!(await mayRequest(call.kind))) throw new HandyPayError('budget_exhausted', call.endpoint);
+
+    const headers: Record<string, string> = { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' };
+    let body: string | undefined;
+    if (call.body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      body = JSON.stringify(call.body);
+    }
+
+    const startedAt = Date.now();
+    let status: number | null = null;
+    let response: Response;
+    let text: string | null;
+    try {
+      response = await transport(`${baseUrl}${call.path}`, { method: call.method, headers, body, signal: AbortSignal.timeout(timeoutMs), redirect: 'manual' });
+      status = response.status;
+      text = await readBoundedText(response);
+    } catch (error) {
+      report(call, status, startedAt);
+      throw new HandyPayError(isTimeout(error) ? 'timeout' : 'unavailable', call.endpoint, { status });
+    }
+    report(call, status, startedAt);
+    return interpret(call, response, text);
+  }
+
+  // Every method is async so that a bad argument REJECTS, like every other failure, instead of throwing before a promise exists.
+  return Object.freeze({
+    createPaymentSession: async (input) =>
+      execute({ endpoint: 'createPaymentSession', kind: 'create', method: 'POST', path: '/payment-sessions', body: paymentSessionBody(input), parse: parseCreatedCheckoutSession }),
+
+    getPaymentSession: async (id) =>
+      execute({ endpoint: 'getPaymentSession', kind: 'read', method: 'GET', path: `/payment-sessions/${requireSessionId('getPaymentSession', id)}`, parse: parseCheckoutSession }),
+
+    createSubscriptionSession: async (input) =>
+      execute({ endpoint: 'createSubscriptionSession', kind: 'create', method: 'POST', path: '/subscription-sessions', body: subscriptionSessionBody(input), parse: parseCreatedCheckoutSession }),
+
+    getSubscription: async (id) =>
+      execute({ endpoint: 'getSubscription', kind: 'read', method: 'GET', path: `/subscriptions/${requireSubscriptionId('getSubscription', id)}`, parse: parseSubscription }),
+
+    cancelSubscription: async (id, cancelOptions = {}) =>
+      execute({
+        endpoint: 'cancelSubscription',
+        kind: 'manage',
+        method: 'POST',
+        path: `/subscriptions/${requireSubscriptionId('cancelSubscription', id)}/cancel`,
+        body: cancelBody(cancelOptions),
+        parse: parseSubscription,
+      }),
+
+    resumeSubscription: async (id) =>
+      execute({ endpoint: 'resumeSubscription', kind: 'manage', method: 'POST', path: `/subscriptions/${requireSubscriptionId('resumeSubscription', id)}/resume`, parse: parseSubscription }),
+
+    createSubscriptionPortalSession: async (id) =>
+      execute({
+        endpoint: 'createSubscriptionPortalSession',
+        kind: 'manage',
+        method: 'POST',
+        path: `/subscriptions/${requireSubscriptionId('createSubscriptionPortalSession', id)}/portal-session`,
+        body: {},
+        parse: parsePortalSession,
+      }),
+
+    createRefund: async (input) =>
+      execute({ endpoint: 'createRefund', kind: 'manage', method: 'POST', path: '/refunds', body: refundBody(input), parse: parseRefund }),
+
+    listWebhookEndpoints: async () =>
+      execute({ endpoint: 'listWebhookEndpoints', kind: 'read', method: 'GET', path: '/webhook-endpoints', parse: parseWebhookEndpoints }),
+  } satisfies HandyPayClient);
+}

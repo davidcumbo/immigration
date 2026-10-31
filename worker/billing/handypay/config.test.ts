@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'vitest';
+import { canUseHandyPayMode, isHandyPayApiKey, resolveHandyPayConfig, type HandyPayEnv } from './config';
+import { TEST_API_KEY, TEST_LIVE_API_KEY, TEST_WEBHOOK_SECRET, TEST_WEBHOOK_SECRET_PREVIOUS } from './testkit';
+
+const env = (overrides: HandyPayEnv = {}): HandyPayEnv => ({
+  HIMMIH_PAY: TEST_LIVE_API_KEY,
+  HIMMIH_PAY_WEBHOOK_SECRET: TEST_WEBHOOK_SECRET,
+  ...overrides,
+});
+
+describe('resolveHandyPayConfig', () => {
+  it('reads a live key and its webhook secret', () => {
+    expect(resolveHandyPayConfig(env())).toEqual({
+      apiKey: TEST_LIVE_API_KEY,
+      mode: 'live',
+      webhookSecrets: [TEST_WEBHOOK_SECRET],
+    });
+  });
+
+  it('takes the mode from the key prefix and from nothing else', () => {
+    expect(resolveHandyPayConfig(env({ HIMMIH_PAY: TEST_API_KEY }))?.mode).toBe('test');
+    expect(resolveHandyPayConfig(env({ HIMMIH_PAY: TEST_LIVE_API_KEY }))?.mode).toBe('live');
+    // A secret that merely says "live" or "test" changes nothing.
+    expect(resolveHandyPayConfig(env({ HIMMIH_PAY: TEST_API_KEY, HIMMIH_PAY_WEBHOOK_SECRET: 'hp_live_looks-like-a-live-key' }))?.mode).toBe('test');
+  });
+
+  it('puts the current webhook secret first and the previous one second', () => {
+    const config = resolveHandyPayConfig(env({ HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS: TEST_WEBHOOK_SECRET_PREVIOUS }));
+    expect(config?.webhookSecrets).toEqual([TEST_WEBHOOK_SECRET, TEST_WEBHOOK_SECRET_PREVIOUS]);
+  });
+
+  it('is configured by the previous secret alone: at least one secret is all it asks for', () => {
+    const config = resolveHandyPayConfig({ HIMMIH_PAY: TEST_LIVE_API_KEY, HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS: TEST_WEBHOOK_SECRET_PREVIOUS });
+    expect(config?.webhookSecrets).toEqual([TEST_WEBHOOK_SECRET_PREVIOUS]);
+  });
+
+  it('lists a secret once when the previous one equals the current one', () => {
+    const config = resolveHandyPayConfig(env({ HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS: TEST_WEBHOOK_SECRET }));
+    expect(config?.webhookSecrets).toEqual([TEST_WEBHOOK_SECRET]);
+  });
+
+  it('trims what a pasted secret carries around it, and nothing inside', () => {
+    const config = resolveHandyPayConfig({
+      HIMMIH_PAY: `  ${TEST_API_KEY}\n`,
+      HIMMIH_PAY_WEBHOOK_SECRET: `\t${TEST_WEBHOOK_SECRET}\r\n`,
+      HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS: ' two words ',
+    });
+    expect(config).toEqual({ apiKey: TEST_API_KEY, mode: 'test', webhookSecrets: [TEST_WEBHOOK_SECRET, 'two words'] });
+  });
+
+  it('hands out a configuration nobody can alter', () => {
+    const config = resolveHandyPayConfig(env({ HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS: TEST_WEBHOOK_SECRET_PREVIOUS }));
+    expect(Object.isFrozen(config)).toBe(true);
+    expect(Object.isFrozen(config?.webhookSecrets)).toBe(true);
+  });
+
+  describe('is not configured (null) when', () => {
+    it.each([
+      ['there is no environment at all', {}],
+      ['the key is missing', { HIMMIH_PAY_WEBHOOK_SECRET: TEST_WEBHOOK_SECRET }],
+      ['the key is empty', env({ HIMMIH_PAY: '' })],
+      ['the key is only whitespace', env({ HIMMIH_PAY: '   \n' })],
+      ['there is no webhook secret', { HIMMIH_PAY: TEST_LIVE_API_KEY }],
+      ['the webhook secret is empty', env({ HIMMIH_PAY_WEBHOOK_SECRET: '' })],
+      ['the webhook secret is only whitespace', env({ HIMMIH_PAY_WEBHOOK_SECRET: ' \t\n' })],
+      ['both webhook secrets are blank', env({ HIMMIH_PAY_WEBHOOK_SECRET: ' ', HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS: '' })],
+      ['the key has another vendor prefix', env({ HIMMIH_PAY: 'sk_live_FAKE-KEY-NOT-A-REAL-CREDENTIAL' })],
+      ['the prefix is upper case', env({ HIMMIH_PAY: 'HP_LIVE_FAKE-KEY-NOT-A-REAL-CREDENTIAL' })],
+      ['the prefix is a third mode', env({ HIMMIH_PAY: 'hp_prod_FAKE-KEY-NOT-A-REAL-CREDENTIAL' })],
+      ['the prefix lacks its closing underscore', env({ HIMMIH_PAY: 'hp_livexFAKE-KEY-NOT-A-REAL-CREDENTIAL' })],
+      ['the prefix is all there is', env({ HIMMIH_PAY: 'hp_live_' })],
+      ['seven characters follow the prefix', env({ HIMMIH_PAY: 'hp_live_1234567' })],
+      ['the key holds a space', env({ HIMMIH_PAY: 'hp_live_FAKE KEY-NOT-A-REAL-CREDENTIAL' })],
+      ['the key holds a line break', env({ HIMMIH_PAY: 'hp_live_FAKE-KEY\nNOT-A-REAL-CREDENTIAL' })],
+      ['the key holds a control character', env({ HIMMIH_PAY: 'hp_live_FAKE-KEY\u0000NOT-A-REAL-CREDENTIAL' })],
+      ['the key holds a letter outside ASCII', env({ HIMMIH_PAY: 'hp_live_FAKE-KÉY-NOT-A-REAL-CREDENTIAL' })],
+      ['the key was pasted with its quotes', env({ HIMMIH_PAY: `"${TEST_LIVE_API_KEY}"` })],
+    ])('%s', (_label, environment) => {
+      expect(resolveHandyPayConfig(environment)).toBeNull();
+    });
+
+    it('a binding is not a string', () => {
+      // @ts-expect-error deliberately the wrong type: a mis-declared binding must not pass for a key
+      expect(resolveHandyPayConfig({ HIMMIH_PAY: 12345678901234, HIMMIH_PAY_WEBHOOK_SECRET: TEST_WEBHOOK_SECRET })).toBeNull();
+      // @ts-expect-error deliberately the wrong type
+      expect(resolveHandyPayConfig({ HIMMIH_PAY: TEST_LIVE_API_KEY, HIMMIH_PAY_WEBHOOK_SECRET: { value: TEST_WEBHOOK_SECRET } })).toBeNull();
+    });
+  });
+
+  it('accepts exactly eight characters after the prefix', () => {
+    expect(resolveHandyPayConfig(env({ HIMMIH_PAY: 'hp_test_12345678' }))?.apiKey).toBe('hp_test_12345678');
+  });
+});
+
+describe('isHandyPayApiKey', () => {
+  it('is the same shape test the configuration applies, on an already trimmed value', () => {
+    expect(isHandyPayApiKey(TEST_API_KEY)).toBe(true);
+    expect(isHandyPayApiKey(TEST_LIVE_API_KEY)).toBe(true);
+    expect(isHandyPayApiKey(` ${TEST_API_KEY}`)).toBe(false);
+    expect(isHandyPayApiKey('hp_test_short')).toBe(false);
+    expect(isHandyPayApiKey(undefined)).toBe(false);
+    expect(isHandyPayApiKey(42)).toBe(false);
+  });
+});
+
+describe('canUseHandyPayMode', () => {
+  it('lets everyone use a live key', () => {
+    expect(canUseHandyPayMode('live', false)).toBe(true);
+    expect(canUseHandyPayMode('live', true)).toBe(true);
+  });
+
+  it('lets only a platform admin use a test key', () => {
+    expect(canUseHandyPayMode('test', true)).toBe(true);
+    expect(canUseHandyPayMode('test', false)).toBe(false);
+  });
+
+  it('takes only the boolean true for an admin', () => {
+    for (const notAdmin of ['true', 1, {}, [], 'admin', null, undefined]) {
+      // @ts-expect-error deliberately not a boolean: a database field read loosely must not open the test key
+      expect(canUseHandyPayMode('test', notAdmin)).toBe(false);
+    }
+  });
+});
