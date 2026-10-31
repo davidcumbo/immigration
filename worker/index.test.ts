@@ -1214,11 +1214,22 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       }],
     };
 
-    it('proposes the card with the exact text and the eligible specialist, creates the request only on the confirmation, through the member\'s own function', async () => {
+    it('proposes the card with the exact text and the eligible specialist, creates the request only on the confirmation, through the member\'s own function — in the specialist\'s language too', async () => {
       const seen: Array<{ fn: string; authorization: string | null; body: any }> = [];
+      const ENGLISH = { title: 'D7 visa with mixed income', brief: 'I have income from two sources and need to know whether it is enough for the D7 visa before I apply.' };
+      const translations: any[] = [];
       vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
         if (url.includes('/auth/v1/user')) return Response.json({ id: USER });
+        // The journey model writing the request in the specialist's language (worker/ai/panfiloTranslate.ts).
+        if (url.includes('/ai/v1/chat/completions')) {
+          translations.push(JSON.parse(String(init?.body)));
+          return new Response([
+            `data: ${JSON.stringify({ choices: [{ delta: { content: JSON.stringify(ENGLISH) } }] })}\n\n`,
+            'data: {"choices":[],"usage":{"prompt_tokens":200,"completion_tokens":60,"total_tokens":260}}\n\n',
+            'data: [DONE]\n\n',
+          ].join(''), { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+        }
         // The member's own profile (their name must not be in the text) and the cached catalogue, read as the member.
         if (url.includes('/rest/v1/profiles?')) return Response.json([{ full_name: 'Maria Silva' }]);
         if (url.includes('/rest/v1/business_profiles?')) return Response.json([{ id: SPECIALIST, business_name: 'Ana Advogada', categories: ['lawyer'], address: 'Lisboa, Portugal', is_verified: true }]);
@@ -1230,10 +1241,12 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
           return Response.json({ open: true, candidates: [{ id: SPECIALIST, owner_id: OWNER, name: 'Ana Advogada', avatar_url: null, verified: true, country: 'PT', languages: ['Português'], rating_avg: null, rating_count: 0, created_at: '2025-06-01T00:00:00Z' }] });
         }
         if (fn === 'panfilo_request_create') return Response.json({ requests: [requestWire], open_count: 1 });
+        if (fn === 'panfilo_recipient_languages') return Response.json(['en']);
+        if (fn === 'panfilo_request_texts_add') return Response.json(1);
         throw new Error(`Unexpected fetch: ${url}`);
       }));
       const { namespace } = fakeAssistantNamespace();
-      const env = aiEnv({ AI_ASSISTANT: namespace, AI_ASSISTANT_V2: 'on' });
+      const env = aiEnv({ AI_ASSISTANT: namespace, AI_ASSISTANT_V2: 'on', CLOUDFLARE_ACCOUNT_ID: 'acct', CLOUDFLARE_API_TOKEN: 'cf-token' });
       const run = async (body: Record<string, unknown>) => {
         const response = await worker.fetch(post('/api/ai/tools/run', { language: 'pt', timeZone: 'Europe/Lisbon', ...body }), env, ctx);
         return { status: response.status, body: await response.json() as any };
@@ -1255,6 +1268,14 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       expect(created[0].authorization).toBe(`Bearer ${TEST_JWT}`);
       expect(created[0].body.p_payload).toMatchObject({ specialist_ids: [SPECIALIST], title: args.title, brief: BRIEF, case_type: 'legal_review', help_kind: 'lawyer', country_code: 'PT', language: 'pt', mode_wanted: 'any', time_window: 'flexible', sensitive: false, card_version: 'quote_request@1' });
       expect(created[0].body.p_payload.client_key).toMatch(/^[0-9a-f]{64}$/);
+      // The specialist's account reads English: the languages were read before sending, the model wrote the
+      // English from the confirmed text (as data), and the texts were stored as the member once the request existed.
+      expect(seen.map((call) => call.fn)).toEqual(['panfilo_case_candidates', 'panfilo_case_candidates', 'panfilo_case_candidates', 'panfilo_recipient_languages', 'panfilo_request_create', 'panfilo_request_texts_add']);
+      expect(seen[3]).toMatchObject({ authorization: `Bearer ${TEST_JWT}`, body: { p_business_ids: [SPECIALIST], p_case_type: 'legal_review' } });
+      expect(translations).toHaveLength(1);
+      expect(JSON.stringify(translations[0].messages)).toContain('from European Portuguese into English');
+      expect(JSON.parse(translations[0].messages.at(-1).content)).toEqual({ title: args.title, brief: BRIEF });
+      expect(seen[5]).toEqual({ fn: 'panfilo_request_texts_add', authorization: `Bearer ${TEST_JWT}`, body: { p_request_id: REQUEST, p_texts: [{ language: 'en', ...ENGLISH }] } });
 
       // Another text with the same token: refused, nothing created.
       const forged = await run({ tool: 'request_specialist_quotes', args: { ...proposal.body.args, brief: `${BRIEF} E mais isto.` }, confirmToken: proposal.body.token });
