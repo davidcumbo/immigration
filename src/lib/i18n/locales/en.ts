@@ -5024,7 +5024,6 @@ const en: Record<string, string> = {
   "authGoogleRecommended": "Recommended",
   "authGoogleHintSignUp": "It's easier and safer to sign up with your Google account.",
   "authGoogleHintSignIn": "It's easier and safer to sign in with your Google account.",
-  "authCaptchaPrompt": "Confirm you're a person to continue.",
   "authWaitButton": "Wait {time}",
   "authPasswordHint": "At least 8 characters. Avoid passwords you use on other sites.",
   "authWeakPasswordNotice": "Your password has appeared in a public data breach. For your security, change it in your account settings.",

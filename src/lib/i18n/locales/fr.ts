@@ -5024,7 +5024,6 @@ const fr: Record<string, string> = {
   "authGoogleRecommended": "Recommandé",
   "authGoogleHintSignUp": "C'est plus simple et plus sûr de vous inscrire avec votre compte Google.",
   "authGoogleHintSignIn": "C'est plus simple et plus sûr de vous connecter avec votre compte Google.",
-  "authCaptchaPrompt": "Confirmez que vous êtes une personne pour continuer.",
   "authWaitButton": "Patientez {time}",
   "authPasswordHint": "Au moins 8 caractères. Évitez les mots de passe que vous utilisez ailleurs.",
   "authWeakPasswordNotice": "Votre mot de passe figure dans une fuite de données publique. Par sécurité, modifiez-le dans les paramètres du compte.",

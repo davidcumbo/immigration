@@ -152,8 +152,6 @@ export function AuthPage() {
   // A wait the server imposed (wrong passwords, daily recovery limit), counted down live.
   const [lock, setLock] = useState<{ mode: AuthMode; until: number; total: number; error: AuthGatewayError } | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
-  // True only while Cloudflare asks this visitor to interact; the check is invisible otherwise.
-  const [captchaInteractive, setCaptchaInteractive] = useState(false);
   // A field no person can see. Anything in it means a script filled the form; the Worker refuses it.
   const [honeypot, setHoneypot] = useState('');
   const [avatarError, setAvatarError] = useState<string | null>(null);
@@ -851,14 +849,7 @@ export function AuthPage() {
                   </div>
                 </LayoutGroup>
 
-                <form
-                  onSubmit={handleSubmit}
-                  noValidate
-                  // The check starts at the first touch of the form, invisibly, so the token is
-                  // usually ready before the member presses the button.
-                  onFocusCapture={() => turnstileRef.current?.prime()}
-                  onPointerDownCapture={() => turnstileRef.current?.prime()}
-                >
+                <form onSubmit={handleSubmit} noValidate>
                   {/* Honeypot: off-screen, unfocusable, unlabelled for assistive tech. People never
                       fill it; form-filling scripts do, and the Worker refuses those requests. */}
                   <div className="auth-hp" aria-hidden="true">
@@ -895,26 +886,18 @@ export function AuthPage() {
                     </div>
                   </Reveal>
 
-                  {/* Always mounted (Cloudflare must be able to show its check at any moment) but
-                      folded to nothing unless this visitor is asked to interact. */}
+                  {/* Cloudflare's check, in sight from the moment the form opens; its box asks for
+                      a tick whenever Cloudflare wants one. */}
                   {TURNSTILE_ENABLED && (
-                    <motion.div
-                      className="auth-captcha"
-                      initial={false}
-                      animate={captchaInteractive ? { height: 'auto', opacity: 1, marginTop: 16 } : { height: 0, opacity: 0, marginTop: 0 }}
-                      transition={reduceMotion ? { duration: 0 } : { duration: 0.34, ease: EASE_OUT }}
-                      aria-hidden={!captchaInteractive}
-                    >
-                      <p className="auth-captcha-prompt" aria-live="polite">{captchaInteractive ? t('authCaptchaPrompt') : ''}</p>
+                    <div className="auth-captcha">
                       <TurnstileWidget
                         ref={turnstileRef}
                         action={ACTION_FOR_MODE[mode]}
                         size="flexible"
                         theme={theme}
                         language={language}
-                        onInteractiveChange={setCaptchaInteractive}
                       />
-                    </motion.div>
+                    </div>
                   )}
 
                   <button

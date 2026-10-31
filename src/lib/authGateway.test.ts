@@ -30,7 +30,6 @@ const EXTRA_KEYS = [
   'authGoogleRecommended',
   'authGoogleHintSignUp',
   'authGoogleHintSignIn',
-  'authCaptchaPrompt',
   'authWaitButton',
   'authPasswordHint',
   'authWeakPasswordNotice',

@@ -38,18 +38,16 @@ function loadTurnstileScript(): Promise<void> {
 
 /** Tokens live 300 s at Cloudflare; one older than this is fetched again rather than risked. */
 const TOKEN_MAX_AGE_MS = 270_000;
-/** Covers a human solving an interactive check; a silent one finishes in about a second. */
+/** Covers a person ticking the box; a silent check finishes in about a second. */
 const TOKEN_WAIT_MS = 120_000;
 
 export interface TurnstileWidgetHandle {
   /**
-   * A token for ONE request. Reuses a fresh one already earned in the background, otherwise
-   * runs the check now — invisibly, unless Cloudflare decides this visitor must interact.
+   * A token for ONE request: the one the check on screen already earned, or the next one it
+   * earns — after the visitor ticks the box, when Cloudflare asks for that.
    */
   getToken: () => Promise<string>;
-  /** Starts the check in the background (first touch of the form) so submit never waits. */
-  prime: () => void;
-  /** The last token was spent by the server: forget it and prepare the next one. */
+  /** The last token was spent by the server: forget it and run the check again. */
   reset: () => void;
 }
 
@@ -62,8 +60,6 @@ interface TurnstileWidgetProps {
   theme?: 'light' | 'dark' | 'auto';
   /** Two-letter language for the widget's words, so they follow the page's. */
   language?: string;
-  /** True while Cloudflare shows an interactive check; the page reveals the box only then. */
-  onInteractiveChange?: (interactive: boolean) => void;
 }
 
 interface Pending {
@@ -73,24 +69,22 @@ interface Pending {
 }
 
 /**
- * Cloudflare Turnstile in its least intrusive form: Managed mode (configured on the widget)
- * decides per visitor whether any interaction is needed, and `appearance: interaction-only`
- * keeps the box hidden unless it is. The page asks for a token on submit; real people almost
- * never see anything. The token proves nothing by itself — the Worker verifies it with the
- * secret, its hostname and its action, and spends it.
+ * Cloudflare Turnstile, in sight on the form from the moment it opens. The check starts at once;
+ * Managed mode (configured on the widget) decides per visitor whether a tick on the box is needed,
+ * and the widget shows that box when it is. The token proves nothing by itself — the Worker
+ * verifies it with the secret, its hostname and its action, and spends it.
  *
  * Renders nothing if VITE_TURNSTILE_SITE_KEY isn't set; getToken() then resolves to '' and the
  * Worker refuses the request, so a build without a key fails closed.
  */
 export const TurnstileWidget = React.forwardRef<TurnstileWidgetHandle, TurnstileWidgetProps>(
-  ({ action, size, theme, language, onInteractiveChange }, ref) => {
+  ({ action, size, theme, language }, ref) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const widgetIdRef = useRef<string | null>(null);
     const tokenRef = useRef<{ value: string; at: number } | null>(null);
     const pendingRef = useRef<Pending | null>(null);
-    const runningRef = useRef(false);
-    const interactiveRef = useRef(onInteractiveChange);
-    interactiveRef.current = onInteractiveChange;
+    // The check's last word was an error; the next request runs it again instead of waiting.
+    const failedRef = useRef(false);
     const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined;
 
     const settle = (outcome: { token: string } | { error: Error }) => {
@@ -103,72 +97,67 @@ export const TurnstileWidget = React.forwardRef<TurnstileWidgetHandle, Turnstile
       return true;
     };
 
-    const execute = () => {
-      if (runningRef.current) return;
-      const id = widgetIdRef.current;
-      if (!id || !window.turnstile) return;
-      runningRef.current = true;
-      try {
-        window.turnstile.execute(id);
-      } catch {
-        runningRef.current = false;
-        settle({ error: new Error('turnstile_execute_failed') });
-      }
+    /** Puts the widget in its container, once; its check runs straight away. */
+    const renderWidget = () => {
+      if (widgetIdRef.current || !containerRef.current || !window.turnstile) return;
+      failedRef.current = false;
+      widgetIdRef.current = window.turnstile.render(containerRef.current, {
+        sitekey: siteKey,
+        action,
+        appearance: 'always',
+        execution: 'render',
+        'refresh-expired': 'auto',
+        'refresh-timeout': 'auto',
+        retry: 'auto',
+        'retry-interval': 8000,
+        callback: (token: string) => {
+          failedRef.current = false;
+          // Handed straight to a waiting submit, or kept for the next one.
+          if (!settle({ token })) tokenRef.current = { value: token, at: Date.now() };
+        },
+        'expired-callback': () => {
+          tokenRef.current = null;
+        },
+        'error-callback': (code: string) => {
+          failedRef.current = true;
+          tokenRef.current = null;
+          settle({ error: new Error(`turnstile_${code || 'error'}`) });
+          // Handled here; Turnstile's own retry ('retry: auto') still runs.
+          return true;
+        },
+        'unsupported-callback': () => {
+          failedRef.current = true;
+          settle({ error: new Error('turnstile_unsupported') });
+        },
+        ...(size ? { size } : {}),
+        ...(theme ? { theme } : {}),
+        ...(language ? { language } : {}),
+      });
+    };
+
+    /** Forgets the token and runs the check again, on screen. */
+    const restart = () => {
+      tokenRef.current = null;
+      failedRef.current = false;
+      if (widgetIdRef.current && window.turnstile) window.turnstile.reset(widgetIdRef.current);
     };
 
     useEffect(() => {
-      if (!siteKey || !containerRef.current) return;
+      if (!siteKey) return;
       let cancelled = false;
 
-      loadTurnstileScript()
-        .then(() => {
-          if (cancelled || !containerRef.current || !window.turnstile) return;
-          widgetIdRef.current = window.turnstile.render(containerRef.current, {
-            sitekey: siteKey,
-            action,
-            appearance: 'interaction-only',
-            execution: 'execute',
-            'refresh-expired': 'auto',
-            'refresh-timeout': 'auto',
-            retry: 'auto',
-            'retry-interval': 8000,
-            callback: (token: string) => {
-              runningRef.current = false;
-              // Handed straight to a waiting submit, or kept for the next one.
-              if (!settle({ token })) tokenRef.current = { value: token, at: Date.now() };
-            },
-            'expired-callback': () => {
-              tokenRef.current = null;
-            },
-            'error-callback': (code: string) => {
-              runningRef.current = false;
-              tokenRef.current = null;
-              settle({ error: new Error(`turnstile_${code || 'error'}`) });
-              // Handled here; Turnstile's own retry ('retry: auto') still runs.
-              return true;
-            },
-            'unsupported-callback': () => {
-              runningRef.current = false;
-              settle({ error: new Error('turnstile_unsupported') });
-            },
-            'before-interactive-callback': () => interactiveRef.current?.(true),
-            'after-interactive-callback': () => interactiveRef.current?.(false),
-            ...(size ? { size } : {}),
-            ...(theme ? { theme } : {}),
-            ...(language ? { language } : {}),
-          });
-          // Someone already pressed submit while the script was loading.
-          if (pendingRef.current) execute();
-        })
-        .catch((error: Error) => {
+      loadTurnstileScript().then(
+        () => {
+          if (!cancelled) renderWidget();
+        },
+        (error: Error) => {
           settle({ error });
-        });
+        },
+      );
 
       return () => {
         cancelled = true;
-        runningRef.current = false;
         tokenRef.current = null;
-        interactiveRef.current?.(false);
         if (widgetIdRef.current && window.turnstile) {
           window.turnstile.remove(widgetIdRef.current);
         }
@@ -187,27 +176,23 @@ export const TurnstileWidget = React.forwardRef<TurnstileWidgetHandle, Turnstile
       getToken: () => {
         if (!siteKey) return Promise.resolve('');
         const ready = tokenRef.current;
-        if (ready && Date.now() - ready.at < TOKEN_MAX_AGE_MS) {
-          tokenRef.current = null; // single use
-          return Promise.resolve(ready.value);
-        }
-        tokenRef.current = null;
+        tokenRef.current = null; // single use
+        if (ready && Date.now() - ready.at < TOKEN_MAX_AGE_MS) return Promise.resolve(ready.value);
         settle({ error: new Error('turnstile_superseded') });
         return new Promise<string>((resolve, reject) => {
           const timer = setTimeout(() => settle({ error: new Error('turnstile_timeout') }), TOKEN_WAIT_MS);
           pendingRef.current = { resolve, reject, timer };
-          loadTurnstileScript().then(execute, (error: Error) => settle({ error }));
+          if (!widgetIdRef.current) {
+            // The script had not loaded (or failed to): try again and put the widget up.
+            loadTurnstileScript().then(renderWidget, (error: Error) => settle({ error }));
+          } else if (ready || failedRef.current) {
+            // A token too old to trust, or a check that ended in an error: run it again now.
+            restart();
+          }
+          // Otherwise the check is still running, or waiting for the tick; its callback answers.
         });
       },
-      prime: () => {
-        if (!siteKey || tokenRef.current || runningRef.current) return;
-        loadTurnstileScript().then(execute, () => undefined);
-      },
-      reset: () => {
-        tokenRef.current = null;
-        runningRef.current = false;
-        if (widgetIdRef.current && window.turnstile) window.turnstile.reset(widgetIdRef.current);
-      },
+      reset: restart,
     }));
 
     if (!siteKey) return null;

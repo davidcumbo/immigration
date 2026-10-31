@@ -477,18 +477,9 @@
 }
 :is(#root, body) .auth-page .auth-error svg { flex: none; margin-top: 1px; }
 
-/* Turnstile, folded to nothing (height 0, set by Framer Motion) unless Cloudflare asks this
-   visitor to interact; then it opens with a one-line prompt. Never display:none — the widget must
-   stay mounted and measurable for Cloudflare to show its check. */
-:is(#root, body) .auth-page .auth-captcha { overflow: hidden; }
-:is(#root, body) .auth-page .auth-captcha-prompt {
-  margin: 0 0 8px;
-  color: var(--color-muted-foreground);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.4;
-}
-:is(#root, body) .auth-page .auth-captcha-prompt:empty { display: none; }
+/* Turnstile, always in sight above the button. Its box is 65px tall in every size but compact;
+   the height is held before the script arrives so the button never jumps. */
+:is(#root, body) .auth-page .auth-captcha { margin-top: 16px; min-height: 65px; }
 
 /* Honeypot: off-screen rather than display:none, which some form-filling scripts skip. */
 :is(#root, body) .auth-page .auth-hp {
