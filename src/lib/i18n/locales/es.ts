@@ -5785,7 +5785,16 @@ const es: Record<string, string> = {
   "consoleReportsAgainst": "{count} denuncias contra esta persona",
   "consoleConfirmBanReported": "¿Bloquear a {name}? No podrá volver a entrar y la denuncia quedará resuelta.",
   "resolved": "Resuelta",
-  "dismissed": "Archivada"
+  "dismissed": "Archivada",
+  // The console's Funcionários tab (one roster for the people who work on the platform).
+  "tabEmployees": "Equipo",
+  "adminEmployeesDesc": "Turnos, rendimiento y permisos de quienes trabajan en la plataforma.",
+  "employeesStatActive": "Personas activas",
+  "employeesStatOpenShifts": "Turnos abiertos",
+  "employeesStatToday": "Aprobaciones hoy",
+  "employeesStatMonth": "Aprobaciones este mes",
+  "employeesRosterTitle": "Equipo",
+  "employeesRosterDesc": "Cada persona una sola vez: turno, rendimiento y permisos del panel."
 };
 
 export default es;

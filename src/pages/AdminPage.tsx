@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { safeExternalHref } from '../lib/safeUrl';
-import { Shield, Users, FileText, Menu, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Clock, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, Briefcase, Crown, Landmark, Wallet, Package, ShoppingCart, Users2, Clapperboard, Compass, Brain, RefreshCw, BadgeCheck } from 'lucide-react';
+import { Shield, Users, FileText, Menu, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Clock, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, Briefcase, Crown, Landmark, Wallet, Package, ShoppingCart, Users2, Clapperboard, Compass, Brain, RefreshCw, BadgeCheck, UserCog } from 'lucide-react';
 import { AdminDashboardSkeleton } from '../components/ui/Skeleton';
 import { Modal } from '../components/ui/Modal';
 import { Avatar } from '../components/Avatar';
@@ -15,6 +15,7 @@ import { ModerationQueue } from '../components/console/ModerationQueue';
 import { ACCOMMODATION_QUEUE, BUSINESS_QUEUE, MENU_QUEUE, SERVICE_QUEUE } from '../components/console/moderationQueues';
 import { AdminMentoringVideoSwitch } from '../components/AdminMentoringVideoSwitch';
 import { AdminLeadershipTab } from '../components/AdminLeadershipTab';
+import { AdminWorkersPanel } from '../components/AdminWorkersPanel';
 import { AdminFinancialDashboard } from '../components/AdminFinancialDashboard';
 import { StaffHome } from '../components/StaffHome';
 import { AdminOverview } from '../components/AdminOverview';
@@ -259,6 +260,7 @@ const CONSOLE_TABS: readonly ConsoleTab[] = [
   { id: 'badreviews', group: 'moderation', icon: ThumbsDown, label: 'tabBadReviews', fallback: 'Más avaliações', desc: 'adminBadReviewsDesc' },
   { id: 'users', group: 'people', icon: Users, label: 'tabUsers', fallback: 'Utilizadores', desc: 'adminUsersDesc' },
   { id: 'businesses', group: 'people', icon: Building2, label: 'tabBusinesses', fallback: 'Negócios', desc: 'adminBusinessesDesc' },
+  { id: 'employees', group: 'people', icon: UserCog, label: 'tabEmployees', fallback: 'Funcionários', desc: 'adminEmployeesDesc' },
   { id: 'leadership', group: 'people', icon: Crown, label: 'tabLeadership', fallback: 'Liderança', desc: 'adminLeadershipDesc' },
   { id: 'deactivated', group: 'people', icon: Ban, label: 'tabDeactivated', fallback: 'Desativados', desc: 'adminDeactivatedDesc' },
   { id: 'publicity', group: 'content', icon: FileText, label: 'tabPublicity', fallback: 'Histórias', desc: 'adminPublicityDesc' },
@@ -280,7 +282,7 @@ export function AdminPage() {
   const { worker, session } = useAuth();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = (searchParams.get('tab') || 'geral') as 'home' | 'geral' | 'users' | 'businesses' | 'leadership' | 'activations' | 'publicity' | 'deactivated' | 'messages' | 'reports' | 'postapprovals' | 'scholarships' | 'panfiloai' | 'blog' | 'credits' | 'badreviews' | 'financial' | 'shorts' | 'paths' | 'verifications';
+  const activeTab = (searchParams.get('tab') || 'geral') as 'home' | 'geral' | 'users' | 'businesses' | 'employees' | 'leadership' | 'activations' | 'publicity' | 'deactivated' | 'messages' | 'reports' | 'postapprovals' | 'scholarships' | 'panfiloai' | 'blog' | 'credits' | 'badreviews' | 'financial' | 'shorts' | 'paths' | 'verifications';
   // Memoised deliberately: queryKeys.admin.page() builds a fresh array on every
   // call, and this key is a dependency of both the warm-restore effect and the
   // snapshot-write effect below. Unmemoised, its identity changed on every
@@ -1563,6 +1565,8 @@ export function AdminPage() {
               />
             </div>
           )}
+
+          {activeTab === 'employees' && access === 'admin' && <AdminWorkersPanel />}
 
           {activeTab === 'leadership' && <AdminLeadershipTab />}
 

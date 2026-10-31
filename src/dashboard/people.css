@@ -114,3 +114,11 @@
 .dash-people .people-check:has(input:checked) { border-color: var(--dash-text); }
 .dash-people .people-check:focus-within { outline: 2px solid var(--dash-accent); outline-offset: 2px; }
 .dash-people .people-check input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--dash-ink); }
+
+/* ── The staff roster (Funcionários): a person's three periods, and what waits for them ─────── */
+.dash-people .people-figs { display: flex; flex: 0 1 auto; gap: 16px; margin: 0; padding: 0; }
+.dash-people .people-figs > div { flex: 0 0 auto; min-width: 56px; }
+.dash-people .people-figs dt { margin: 0; font-size: 11px; font-weight: 600; color: var(--dash-muted); text-align: right; white-space: nowrap; }
+.dash-people .people-figs dd { margin: 0; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.dash-people .people-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.dash-people .people-attn { color: var(--dash-accent); }

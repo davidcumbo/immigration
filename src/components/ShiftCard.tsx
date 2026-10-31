@@ -99,28 +99,25 @@ export const ShiftCard: React.FC<{
       <AnimatePresence>
         {confirming && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[10000] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setConfirming(false)}>
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} className="ui-liquid-dialog w-full max-w-sm p-6 space-y-4" onClick={(e) => e.stopPropagation()}>
-              <div className="flex items-center justify-between">
-                <h3 className="ui-section-label">{t('finCloseShiftConfirmTitle') || 'Confirmar fecho de turno'}</h3>
-                <button type="button" onClick={() => setConfirming(false)} className="p-1.5 hover:bg-surface-2 rounded-sm text-muted-foreground" aria-label={t('close') || 'Fechar'}><X size={16} /></button>
+            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} className="dash-dialog ui-liquid-dialog relative w-full max-w-sm p-6 sm:p-8" onClick={(e) => e.stopPropagation()}>
+              <button type="button" onClick={() => setConfirming(false)} className="dash-icon-btn dash-dialog-close" aria-label={t('close') || 'Fechar'}><X size={18} aria-hidden="true" /></button>
+              <h3 className="dash-dialog-title">{t('finCloseShiftConfirmTitle') || 'Confirmar fecho de turno'}</h3>
+              <div className="dash-form dash-form--one">
+                <p className="dash-muted-text text-xs leading-relaxed">
+                  {t('finCloseShiftConfirmDesc') || 'Escreve exatamente'} <span className="dash-strong">Close</span> {t('finCloseShiftConfirmDesc2') || 'para confirmar.'}
+                </p>
+                <label className="dash-field">
+                  <span className="dash-sr-only">{t('finCloseShiftConfirmTitle') || 'Confirmar fecho de turno'}</span>
+                  <input value={confirmText} onChange={(e) => setConfirmText(e.target.value)} placeholder="Close" autoComplete="off" className="dash-input" />
+                </label>
+                <div className="dash-dialog-actions">
+                  <button type="button" className="dash-btn" onClick={() => setConfirming(false)}>{t('cancel') || 'Cancelar'}</button>
+                  <button type="button" onClick={() => void close()} disabled={confirmText !== 'Close' || busy} className="dash-btn dash-btn--ink">
+                    {busy ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <CheckCircle2 size={14} aria-hidden="true" />}
+                    {t('finCloseShift') || 'Fechar Turno'}
+                  </button>
+                </div>
               </div>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                {t('finCloseShiftConfirmDesc') || 'Escreve exatamente'} <span className="font-bold text-foreground">Close</span> {t('finCloseShiftConfirmDesc2') || 'para confirmar.'}
-              </p>
-              <input
-                value={confirmText} onChange={(e) => setConfirmText(e.target.value)}
-                placeholder="Close"
-                className="w-full bg-surface border border-border rounded-sm px-3 py-2 text-sm outline-none focus:border-accent"
-              />
-              <button
-                type="button"
-                onClick={() => void close()}
-                disabled={confirmText !== 'Close' || busy}
-                className="w-full py-2.5 bg-cta text-cta-foreground border border-cta rounded-sm text-sm font-semibold hover:opacity-90 transition-all disabled:opacity-40 flex items-center justify-center gap-2"
-              >
-                {busy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
-                {t('finCloseShift') || 'Fechar Turno'}
-              </button>
             </motion.div>
           </motion.div>
         )}

@@ -2,20 +2,19 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   DollarSign, TrendingUp, Clock, CheckCircle2, XCircle, Loader2, KeyRound,
-  Plus, Landmark, Users, Crown, RefreshCw, ArrowUpCircle, ArrowDownCircle,
+  Plus, Landmark, Crown, RefreshCw, ArrowUpCircle, ArrowDownCircle,
   Ban, Wallet, ReceiptText, Pencil,
 } from 'lucide-react';
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
-import { AdminWorkersPanel } from './AdminWorkersPanel';
 import { SecurityCodeGate } from './console/SecurityCodeGate';
 import { DashAvatar, DashCard, DashFigure, DashTabs } from '../dashboard/DashKit';
 import '../dashboard/finance.css';
 import * as fin from '../lib/financeClient';
 import type {
-  FinancialCategory, PricingPlan, BankAccount, EmployeeRosterRow, RevenueSummary,
+  FinancialCategory, PricingPlan, BankAccount, RevenueSummary,
   CategoryBreakdownRow, RevenueTimeseriesPoint, RevenueByCurrencyRow, RevenueByEmployeeRow,
   PaymentClaim, Currency,
 } from '../lib/financeClient';
@@ -45,13 +44,6 @@ const CHART_TOOLTIP = {
   itemStyle: { fontSize: '12px', fontWeight: 'bold' },
   formatter: (value: unknown) => fin.formatUsd(Number(value)),
 } as const;
-
-/** The financial role as people read it (the database keeps `finance_admin`). */
-const FINANCIAL_ROLES: Record<EmployeeRosterRow['financial_role'], readonly [key: string, fallback: string]> = {
-  employee: ['finRoleEmployee', 'Colaborador'],
-  finance_admin: ['finRoleFinanceAdmin', 'Administrador Financeiro'],
-  ceo: ['finRoleCeo', 'CEO/Fundador'],
-};
 
 /** A card's title with its icon. */
 const Titled: React.FC<{ icon: React.ElementType; children: React.ReactNode }> = ({ icon: Icon, children }) => (
@@ -216,7 +208,7 @@ export const AdminFinancialDashboard: React.FC = () => {
     { id: 'pricing', label: t('finPricing') || 'Preços', icon: ReceiptText },
     { id: 'payments', label: t('finPayments') || 'Pagamentos', icon: Wallet },
     { id: 'banks', label: t('finBanks') || 'Contas Bancárias', icon: Landmark },
-    { id: 'employees', label: t('finEmployees') || 'Colaboradores', icon: Users },
+    { id: 'employees', label: t('finRolesSection') || 'Perfis', icon: Crown },
     { id: 'settings', label: t('finSettings') || 'Definições', icon: KeyRound },
   ];
 
@@ -823,28 +815,17 @@ const BankRow: React.FC<{
   );
 };
 
-// ── Employees ─────────────────────────────────────────────────────────────────────────────
+// ── Financial profiles ────────────────────────────────────────────────────────────────────
+// The team itself (shifts, results, permissions) is the console's Funcionários tab: one roster for
+// the people, instead of one here and one there. What stays is finance's own: who holds a financial role.
 
 const EmployeesSection: React.FC<{ isCeo: boolean }> = ({ isCeo }) => {
   const { t } = useLanguage();
   const { addToast } = useToast();
-  const [roster, setRoster] = useState<EmployeeRosterRow[]>([]);
-  const [pendingModules, setPendingModules] = useState<{ module: string; pending_count: number }[]>([]);
-  const [loading, setLoading] = useState(true);
   const [assignId, setAssignId] = useState('');
   const [assignUser, setAssignUser] = useState<fin.UserSearchResult | null>(null);
   const [assignRole, setAssignRole] = useState<'employee' | 'finance_admin' | 'ceo'>('employee');
   const [assigning, setAssigning] = useState(false);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [r, p] = await Promise.all([fin.getEmployeeRoster(), fin.getPendingApprovalModules()]);
-      setRoster(r); setPendingModules(p);
-    } finally { setLoading(false); }
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
 
   const assign = async () => {
     if (!assignId.trim()) { addToast(t('finEnterUserId') || 'Introduz o ID do utilizador.', 'error'); return; }
@@ -854,110 +835,40 @@ const EmployeesSection: React.FC<{ isCeo: boolean }> = ({ isCeo }) => {
       addToast(t('finRoleAssigned') || 'Perfil financeiro atribuído.', 'success');
       setAssignId('');
       setAssignUser(null);
-      await load();
     } catch (err: any) {
       addToast(err?.message || t('finGenericError') || 'Erro ao atribuir perfil.', 'error');
     } finally { setAssigning(false); }
   };
 
-  const roleLabel = (role: EmployeeRosterRow['financial_role']) => {
-    const [key, fallback] = FINANCIAL_ROLES[role] ?? ['', role];
-    return t(key) || fallback;
-  };
-
-  if (loading) return <Placeholders blocks={SECTION_PLACEHOLDER} />;
-
-  const waiting = pendingModules.filter((m) => m.pending_count > 0);
-
   return (
-    <>
-      {waiting.length > 0 && (
-        <DashCard span={12} index={0} title={t('finPendingModules') || 'Módulos com aprovações pendentes'}>
-          <div className="fin-tiles">
-            {waiting.map((m) => (
-              <div key={m.module} className="dash-tile">
-                <span className="dash-tile-label">{t(`finModule_${m.module}`) || m.module}</span>
-                <span className="dash-figure dash-figure--sm fin-attn">{m.pending_count}</span>
-              </div>
-            ))}
-          </div>
-        </DashCard>
-      )}
-
-      <DashCard
-        span={12}
-        index={1}
-        className="fin-head-wrap"
-        title={t('finEmployeeRoster') || 'Equipa financeira'}
-        action={<Link to="/employee" className="dash-btn">{t('finMyDashboard') || 'O meu painel de colaborador →'}</Link>}
-      >
-        {roster.length === 0 ? (
-          <p className="dash-empty">{t('finNoEmployees') || 'Nenhum colaborador financeiro ainda.'}</p>
-        ) : (
-          <ul className="dash-rows">
-            {roster.map((r) => (
-              <li key={r.employee_id} className="dash-row fin-row fin-row--roster">
-                <DashAvatar name={r.full_name || '?'} />
-                <div className="dash-row-main" style={{ gap: 6 }}>
-                  <span className="dash-row-title">{r.full_name}</span>
-                  <span className="fin-chips">
-                    <span className="dash-chip">{roleLabel(r.financial_role)}</span>
-                    <span className={cn('dash-chip', r.shift_status === 'open' && 'dash-chip--good')}>
-                      {r.shift_status === 'open' ? (t('finShiftOpen') || 'Aberto') : (t('finShiftClosed') || 'Fechado')}
-                    </span>
-                  </span>
-                </div>
-                <Figures items={[
-                  { label: t('finRangeToday') || 'Hoje', value: `${r.today_approvals} · ${fin.formatUsd(r.today_revenue_usd)}` },
-                  { label: t('finRangeWeek') || 'Semana', value: `${r.week_approvals} · ${fin.formatUsd(r.week_revenue_usd)}` },
-                  { label: t('finRangeMonth') || 'Mês', value: `${r.month_approvals} · ${fin.formatUsd(r.month_revenue_usd)}` },
-                ]} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </DashCard>
-
-      <DashCard
-        span={12}
-        index={2}
-        title={<Titled icon={Crown}>{t('finAssignRole') || 'Atribuir perfil financeiro'}</Titled>}
-        description={t('finAssignRoleDescSearch') || 'Pesquisa por nome ou email e escolhe o nível de acesso financeiro.'}
-      >
-        <div className="dash-toolbar">
-          <UserPicker
-            selected={assignUser}
-            onSelect={(u) => { setAssignUser(u); setAssignId(u?.id || ''); }}
-            placeholder={t('searchByNameOrEmail') || 'Pesquisar por nome ou email'}
-          />
-          <select
-            value={assignRole}
-            onChange={(e) => setAssignRole(e.target.value as any)}
-            aria-label={t('finRole') || 'Perfil'}
-            className="dash-input fin-select"
-          >
-            <option value="employee">{t('finRoleEmployee') || 'Colaborador'}</option>
-            <option value="finance_admin">{t('finRoleFinanceAdmin') || 'Administrador Financeiro'}</option>
-            {isCeo && <option value="ceo">{t('finRoleCeo') || 'CEO/Fundador'}</option>}
-          </select>
-          <button type="button" onClick={assign} disabled={assigning || !assignId} className="dash-btn dash-btn--ink">
-            {assigning ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : (t('finAssign') || 'Atribuir')}
-          </button>
-        </div>
-      </DashCard>
-
-      {/* Funcionários — dashboard-permission RBAC (users/approvals/ai_credits/leadership),
-          distinct from the financial_role roster above. Same section, not a separate tab. */}
-      <div className="dash-span-12">
-        <div className="fin-section-head">
-          <h2 className="fin-section-title">{t('workersManagementTitle') || 'Funcionários (permissões de painel)'}</h2>
-          <p className="dash-card-desc">{t('workersManagementDesc') || 'Concede acesso restrito ao painel admin — utilizadores, aprovações, créditos IA ou liderança — sem tornar ninguém administrador.'}</p>
-        </div>
+    <DashCard
+      span={12}
+      index={0}
+      title={<Titled icon={Crown}>{t('finAssignRole') || 'Atribuir perfil financeiro'}</Titled>}
+      description={t('finAssignRoleDescSearch') || 'Pesquisa por nome ou email e escolhe o nível de acesso financeiro.'}
+      action={<Link to="/?tab=employees" className="dash-btn">{t('employeesSeeTeam') || 'Ver a equipa →'}</Link>}
+    >
+      <div className="dash-toolbar">
+        <UserPicker
+          selected={assignUser}
+          onSelect={(u) => { setAssignUser(u); setAssignId(u?.id || ''); }}
+          placeholder={t('searchByNameOrEmail') || 'Pesquisar por nome ou email'}
+        />
+        <select
+          value={assignRole}
+          onChange={(e) => setAssignRole(e.target.value as any)}
+          aria-label={t('finRole') || 'Perfil'}
+          className="dash-input fin-select"
+        >
+          <option value="employee">{t('finRoleEmployee') || 'Colaborador'}</option>
+          <option value="finance_admin">{t('finRoleFinanceAdmin') || 'Administrador Financeiro'}</option>
+          {isCeo && <option value="ceo">{t('finRoleCeo') || 'CEO/Fundador'}</option>}
+        </select>
+        <button type="button" onClick={assign} disabled={assigning || !assignId} className="dash-btn dash-btn--ink">
+          {assigning ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : (t('finAssign') || 'Atribuir')}
+        </button>
       </div>
-      <div className="dash-span-12">
-        <AdminWorkersPanel />
-      </div>
-    </>
+    </DashCard>
   );
 };
 

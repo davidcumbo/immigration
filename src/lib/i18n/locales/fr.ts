@@ -5785,7 +5785,16 @@ const fr: Record<string, string> = {
   "consoleReportsAgainst": "{count} signalements contre cette personne",
   "consoleConfirmBanReported": "Bannir {name} ? La personne ne pourra plus se connecter et le signalement sera résolu.",
   "resolved": "Résolu",
-  "dismissed": "Classé"
+  "dismissed": "Classé",
+  // The console's Funcionários tab (one roster for the people who work on the platform).
+  "tabEmployees": "Équipe",
+  "adminEmployeesDesc": "Services, performances et autorisations des personnes qui travaillent sur la plateforme.",
+  "employeesStatActive": "Personnes actives",
+  "employeesStatOpenShifts": "Services ouverts",
+  "employeesStatToday": "Approbations aujourd'hui",
+  "employeesStatMonth": "Approbations ce mois-ci",
+  "employeesRosterTitle": "Équipe",
+  "employeesRosterDesc": "Chaque personne une seule fois : service, performances et autorisations du panneau."
 };
 
 export default fr;

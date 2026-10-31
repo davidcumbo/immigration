@@ -1,25 +1,60 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ShieldCheck, ShieldOff, ArrowLeft, Loader2, CheckCircle2, XCircle } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import * as fin from '../lib/financeClient';
-import type { WorkerRosterRow, WorkerStats, WorkerPermission } from '../lib/financeClient';
+import type { EmployeeRosterRow, PendingModuleRow, WorkerRosterRow, WorkerStats, WorkerPermission } from '../lib/financeClient';
 import { WORKER_PERMISSIONS as PERMISSIONS } from '../lib/workerPermissions';
 import { workerActivityRows } from './WorkerActivityStats';
-import { DashAvatar, DashCard, DashSearch } from '../dashboard/DashKit';
+import { DashAvatar, DashCard, DashFigure, DashSearch } from '../dashboard/DashKit';
 import '../dashboard/people.css';
 
+/** The financial role as people read it (the database keeps `finance_admin`). */
+const FINANCIAL_ROLES: Record<EmployeeRosterRow['financial_role'], readonly [key: string, fallback: string]> = {
+  employee: ['finRoleEmployee', 'Colaborador'],
+  finance_admin: ['finRoleFinanceAdmin', 'Administrador Financeiro'],
+  ceo: ['finRoleCeo', 'CEO/Fundador'],
+};
+
 /**
- * "Funcionários" — the dashboard-permission roster, distinct from the
- * "Equipa financeira" (financial_role) table above it. Lives inside the same
- * Financeiro > Colaboradores section by design (no separate admin tab), so
- * an admin manages both flavors of staff access in one place.
+ * One person of the staff, once: what the panel lets them open (the workers) and their shift and
+ * results (the financial roster) read side by side. They used to be two lists of the same people.
+ */
+interface StaffRow {
+  id: string;
+  name: string | null;
+  email: string | null;
+  worker: WorkerRosterRow | null;
+  shifts: EmployeeRosterRow | null;
+}
+
+function mergeStaff(workers: WorkerRosterRow[], shifts: EmployeeRosterRow[]): StaffRow[] {
+  const byId = new Map<string, StaffRow>();
+  for (const worker of workers) byId.set(worker.worker_id, { id: worker.worker_id, name: worker.full_name, email: worker.email, worker, shifts: null });
+  for (const row of shifts) {
+    const known = byId.get(row.employee_id);
+    if (known) known.shifts = row;
+    else byId.set(row.employee_id, { id: row.employee_id, name: row.full_name, email: null, worker: null, shifts: row });
+  }
+  // On shift first, then who approved most this month, then by name.
+  return [...byId.values()].sort((a, b) =>
+    Number(b.shifts?.shift_status === 'open') - Number(a.shifts?.shift_status === 'open')
+    || (b.shifts?.month_approvals ?? 0) - (a.shifts?.month_approvals ?? 0)
+    || (a.name ?? '').localeCompare(b.name ?? ''));
+}
+
+/**
+ * "Funcionários": the people who work on the platform — numbers on top, what waits for them, then
+ * the one roster (shift, results, permissions). Admins only; the detail of a worker opens in place.
  */
 export const AdminWorkersPanel: React.FC = () => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { addToast } = useToast();
-  const [roster, setRoster] = useState<WorkerRosterRow[]>([]);
+  const [workers, setWorkers] = useState<WorkerRosterRow[]>([]);
+  const [shifts, setShifts] = useState<EmployeeRosterRow[]>([]);
+  const [pending, setPending] = useState<PendingModuleRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [search, setSearch] = useState('');
@@ -29,8 +64,15 @@ export const AdminWorkersPanel: React.FC = () => {
     setLoading(true);
     setLoadFailed(false);
     try {
-      const rows = await fin.getWorkerRoster();
-      setRoster(rows);
+      // Whoever has no financial role simply has no shifts: those two reads never fail the page.
+      const [w, s, p] = await Promise.all([
+        fin.getWorkerRoster(),
+        fin.getEmployeeRoster().catch(() => [] as EmployeeRosterRow[]),
+        fin.getPendingApprovalModules().catch(() => [] as PendingModuleRow[]),
+      ]);
+      setWorkers(w);
+      setShifts(s);
+      setPending(p.filter((m) => m.pending_count > 0));
     } catch (err: any) {
       setLoadFailed(true);
       addToast(err?.message || t('finGenericError') || 'Erro ao carregar funcionários.', 'error');
@@ -41,11 +83,15 @@ export const AdminWorkersPanel: React.FC = () => {
 
   useEffect(() => { load(); }, [load]);
 
+  const staff = useMemo(() => mergeStaff(workers, shifts), [workers, shifts]);
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return roster;
-    return roster.filter((w) => w.full_name?.toLowerCase().includes(q) || w.email?.toLowerCase().includes(q));
-  }, [roster, search]);
+    if (!q) return staff;
+    return staff.filter((r) => r.name?.toLowerCase().includes(q) || r.email?.toLowerCase().includes(q));
+  }, [staff, search]);
+
+  const sum = (pick: (row: EmployeeRosterRow) => number) => shifts.reduce((total, row) => total + pick(row), 0);
+  const number = (value: number) => new Intl.NumberFormat(language).format(Math.round(value));
 
   if (selected) {
     return (
@@ -57,9 +103,41 @@ export const AdminWorkersPanel: React.FC = () => {
     );
   }
 
+  const figures = [
+    { key: 'active', label: t('employeesStatActive') || 'Pessoas ativas', value: staff.filter((r) => (r.worker ? r.worker.is_active : true)).length },
+    { key: 'open', label: t('employeesStatOpenShifts') || 'Turnos abertos', value: shifts.filter((r) => r.shift_status === 'open').length },
+    { key: 'today', label: t('employeesStatToday') || 'Aprovações hoje', value: sum((r) => r.today_approvals) },
+    { key: 'month', label: t('employeesStatMonth') || 'Aprovações este mês', value: sum((r) => r.month_approvals) },
+  ];
+
   return (
     <div className="dash-grid dash-people">
-      <DashCard span={12}>
+      {figures.map((figure, index) => (
+        <DashCard key={figure.key} span={3} pair index={index} tone={figure.key === 'open' ? 'accent' : 'default'} title={figure.label}>
+          {loading ? <div className="dash-skeleton" style={{ height: 30 }} /> : <DashFigure value={figure.value} format={number} small />}
+        </DashCard>
+      ))}
+
+      {pending.length > 0 && (
+        <DashCard span={12} index={4} title={t('finPendingModules') || 'Módulos com aprovações pendentes'}>
+          <div className="people-tiles">
+            {pending.map((m) => (
+              <div key={m.module} className="dash-tile">
+                <span className="dash-tile-label">{t(`finModule_${m.module}`) || m.module}</span>
+                <span className="dash-figure dash-figure--sm people-attn">{m.pending_count}</span>
+              </div>
+            ))}
+          </div>
+        </DashCard>
+      )}
+
+      <DashCard
+        span={12}
+        index={5}
+        title={t('employeesRosterTitle') || 'Equipa'}
+        description={t('employeesRosterDesc') || 'Cada pessoa uma só vez: turno, desempenho e permissões do painel.'}
+        action={<Link to="/employee" className="dash-btn">{t('finMyDashboard') || 'O meu painel de colaborador →'}</Link>}
+      >
         <div className="dash-toolbar">
           <DashSearch value={search} onChange={setSearch} label={t('searchByNameOrEmail') || 'Pesquisar por nome ou email'} />
         </div>
@@ -75,32 +153,57 @@ export const AdminWorkersPanel: React.FC = () => {
           <p className="dash-empty">{t('noWorkersYet') || 'Nenhum funcionário ainda.'}</p>
         ) : (
           <ul className="dash-rows">
-            {filtered.map((w) => (
-              <li key={w.worker_id} className="dash-row dash-row--wrap">
-                <DashAvatar name={w.full_name || w.email || '?'} />
-                <span className="dash-row-main">
-                  <span className="dash-row-title">{w.full_name || '—'}</span>
-                  <span className="dash-row-desc">{w.email}</span>
-                  <span className="people-chips" style={{ marginTop: 4 }}>
-                    {w.permissions.length === 0 && <span className="people-muted">—</span>}
-                    {w.permissions.map((p) => (
-                      <span key={p} className="dash-chip">
-                        {t(PERMISSIONS.find((x) => x.key === p)?.labelKey || p) || PERMISSIONS.find((x) => x.key === p)?.fallback || p}
+            {filtered.map((row) => {
+              const open = row.shifts?.shift_status === 'open';
+              const [roleKey, roleFallback] = row.shifts ? (FINANCIAL_ROLES[row.shifts.financial_role] ?? ['', row.shifts.financial_role]) : ['', ''];
+              return (
+                <li key={row.id} className="dash-row dash-row--wrap" style={{ alignItems: 'flex-start' }}>
+                  <DashAvatar name={row.name || row.email || '?'} />
+                  <span className="dash-row-main">
+                    <span className="dash-row-title">{row.name || '—'}</span>
+                    {row.email && <span className="dash-row-desc">{row.email}</span>}
+                    <span className="people-chips" style={{ marginTop: 4 }}>
+                      {row.shifts && <span className="dash-chip">{t(roleKey) || roleFallback}</span>}
+                      {row.shifts && (
+                        <span className={cn('dash-chip', open && 'dash-chip--good')}>
+                          {open ? (t('finShiftOpen') || 'Aberto') : (t('finShiftClosed') || 'Fechado')}
+                        </span>
+                      )}
+                      {row.worker && !row.worker.is_active && <span className="dash-chip">{t('inactive') || 'Inativo'}</span>}
+                      {row.worker?.permissions.map((p) => (
+                        <span key={p} className="dash-chip">
+                          {t(PERMISSIONS.find((x) => x.key === p)?.labelKey || p) || PERMISSIONS.find((x) => x.key === p)?.fallback || p}
+                        </span>
+                      ))}
+                    </span>
+                  </span>
+                  {row.shifts && (
+                    <dl className="people-figs">
+                      {([
+                        [t('finRangeToday') || 'Hoje', row.shifts.today_approvals, row.shifts.today_revenue_usd],
+                        [t('finRangeWeek') || 'Semana', row.shifts.week_approvals, row.shifts.week_revenue_usd],
+                        [t('finRangeMonth') || 'Mês', row.shifts.month_approvals, row.shifts.month_revenue_usd],
+                      ] as const).map(([label, approvals, revenue]) => (
+                        <div key={label}>
+                          <dt>{label}</dt>
+                          <dd>{number(approvals)} · {fin.formatUsd(revenue)}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                  {row.worker && (
+                    <span className="dash-row-actions">
+                      <span className="dash-row-meta">
+                        {t('lastLogin') || 'Último login'}: {row.worker.last_login_at ? new Date(row.worker.last_login_at).toLocaleString(language) : (t('neverLoggedIn') || 'Nunca')}
                       </span>
-                    ))}
-                  </span>
-                </span>
-                <span className="dash-row-actions">
-                  {!w.is_active && <span className="dash-chip">{t('inactive') || 'Inativo'}</span>}
-                  <span className="dash-row-meta">
-                    {t('lastLogin') || 'Último login'}: {w.last_login_at ? new Date(w.last_login_at).toLocaleString('pt-PT') : (t('neverLoggedIn') || 'Nunca')}
-                  </span>
-                  <button type="button" className="dash-btn" onClick={() => setSelected(w)}>
-                    {t('permissions') || 'Permissões'}
-                  </button>
-                </span>
-              </li>
-            ))}
+                      <button type="button" className="dash-btn" onClick={() => setSelected(row.worker)}>
+                        {t('permissions') || 'Permissões'}
+                      </button>
+                    </span>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </DashCard>
