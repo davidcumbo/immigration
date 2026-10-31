@@ -122,19 +122,25 @@ describe('the panel prompt: the discovery assistant with the plan\'s tools', () 
   });
 
   it('is versioned apart from the discovery prompt, and keeps the tool rules small enough to carry on every turn', () => {
-    expect(PANEL_PROMPT_VERSION).toBe('panel@12');
+    expect(PANEL_PROMPT_VERSION).toBe('panel@13');
     expect(PANEL_PROMPT_VERSION).not.toBe(DISCOVERY_PROMPT_VERSION);
     // Raised from 4,500 with the Modo PANFILO.ai block (2026-10-30, at most 1,400 characters over the 4,495 the
-    // rules already measured): six tools, three cases, the comparison and the card rules.
-    expect(PANEL_TOOL_RULES.length).toBeLessThan(6_000);
+    // rules already measured): six tools, three cases, the comparison and the card rules. Raised again to 6,300
+    // (2026-10-31): the offer to contact the specialist when the member wants to speak with one.
+    expect(PANEL_TOOL_RULES.length).toBeLessThan(6_300);
   });
 
   it('tells the model how quotes are asked of specialists: the three cases, facts from the conversation only, the 1-or-3 question, the card, the comparison by code', () => {
     const block = PANEL_TOOL_RULES.split('\n').find((line) => line.startsWith('- MODO PANFILO.ai'))!;
     expect(block).toBeDefined();
-    expect(block.length).toBeLessThanOrEqual(1_400);
+    // 1,400 until 2026-10-31; the offer to contact the specialist added about 270 characters.
+    expect(block.length).toBeLessThanOrEqual(1_700);
     expect(block).toContain('só em 3 casos');
-    expect(block).toContain('só depois de get_specialist_services não mostrar um serviço que sirva');
+    // The owner, 2026-10-31 ("está apenas a listar"): Panfilo offers to contact the specialist, not only lists.
+    expect(block).toContain('contactas por ele especialistas verificados e pedes-lhes proposta');
+    expect(block).toContain('não te limites a listar: oferece-te logo para o contactar por ele (find_case_specialists)');
+    expect(block).not.toContain('só depois de get_specialist_services');
+    expect(PANEL_TOOL_RULES).toContain('Se ele quer falar com o profissional sobre o caso dele, vê MODO PANFILO.ai');
     expect(block).toContain('case_type, kind e country vêm SÓ desta conversa, nunca do perfil');
     expect(block).toContain('find_case_specialists');
     expect(block).toContain('nunca digas «o melhor»');
