@@ -2726,7 +2726,7 @@ export function MyJourneyPage() {
 
   return (
     <div className="ui-page min-h-screen bg-background text-foreground pb-20 relative overflow-hidden font-sans" data-loading={loading}>
-      <main className="ui-shell ui-shell--wide">
+      <main className="ui-shell ui-shell--column">
         {/* The bar carries the title between two controls, as the reference does. The
             route and the restart action belong to the page, not to the header. */}
         {activeTab !== 'overview' ? (
@@ -2922,7 +2922,7 @@ export function MyJourneyPage() {
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   className={isDiscoveryExpanded
-                    ? "fixed inset-0 z-[90] md:top-8 md:bottom-0 md:left-56 lg:left-64 md:right-0 mt-0 flex flex-col h-[100dvh] md:h-[calc(100vh-32px)] bg-background"
+                    ? "pf-fullscreen"
                     : "scroll-mt-20 bg-background border border-border rounded-xl overflow-hidden"
                   }
                 >
@@ -2966,14 +2966,14 @@ export function MyJourneyPage() {
                   />
 
                   {/* Modo PANFILO.ai: the request in progress stays in view above the messages while it is open —
-                      outside the list, so following the newest line never scrolls because of it. Folded it is
-                      bounded, so it never takes the whole chat on a phone; unfolded it takes the messages' room,
-                      down to the input, and folding gives it back. */}
+                      outside the list, so following the newest line never scrolls because of it. Folded it is one
+                      bar under the header; unfolded it takes the messages' room down to the input — inside the
+                      screen, so the input stays in view on a phone too — and folding gives it back. */}
                   {panfiloRequests.hasOpen && (
                     <div className={cn(
-                      "overflow-y-auto border-b border-border/70 bg-background px-4 py-3 sm:px-7",
-                      !discoveryTrackerExpanded ? "max-h-[45dvh] shrink-0"
-                        : isDiscoveryExpanded ? "flex-1 min-h-0" : "min-h-[300px] max-h-[calc(45dvh_+_550px)]"
+                      "overflow-y-auto border-b border-border/70 bg-background px-4 sm:px-6",
+                      !discoveryTrackerExpanded ? "max-h-[45dvh] shrink-0 py-1"
+                        : isDiscoveryExpanded ? "flex-1 min-h-0 py-3" : "min-h-[300px] max-h-[calc(100dvh_-_20rem)] py-3"
                     )}>
                       <div className={cn(isDiscoveryExpanded && "mx-auto w-full max-w-3xl")}>
                         <PanfiloRequestTracker variant="chat" onPropose={assistantProposals.propose} onExpandedChange={setDiscoveryTrackerExpanded} />
@@ -2985,7 +2985,7 @@ export function MyJourneyPage() {
                     ref={discoveryFollow.setList}
                     onScroll={discoveryFollow.onScroll}
                     className={cn(
-                    "panfilo-chat px-4 py-6 sm:px-7 bg-background overflow-y-auto flex flex-col gap-6 no-scrollbar",
+                    "panfilo-chat px-4 py-6 sm:px-6 bg-background overflow-y-auto flex flex-col gap-6 no-scrollbar",
                     isDiscoveryExpanded ? "flex-grow flex-1 min-h-0" : "min-h-[300px] max-h-[550px]",
                     discoveryTrackerExpanded && "hidden"
                   )}>

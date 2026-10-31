@@ -19,6 +19,7 @@ const COPY: Record<string, string> = {
   panfiloTrackerOpenUntil: pt.panfiloTrackerOpenUntil,
   panfiloRecipientAnswerBy: 'responde até {date}',
   panfiloQuoteRowVersion: 'Proposta {n}',
+  panfiloTrackerBarQuotes: 'Propostas: {n} de {total}',
 };
 const mocks = vi.hoisted(() => ({
   runPanfiloTool: vi.fn(),
@@ -102,6 +103,13 @@ const press = (label: string) => act(async () => {
   await new Promise((resolve) => setTimeout(resolve, 0));
 });
 const count = (needle: string) => text().split(needle).length - 1;
+/** Unfolds the folded bar above the chat. */
+const unfold = () => act(async () => {
+  const bar = host.querySelector<HTMLButtonElement>('button[aria-expanded="false"]');
+  if (!bar) throw new Error('no folded bar');
+  bar.click();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+});
 
 beforeEach(() => {
   mocks.runPanfiloTool.mockReset();
@@ -297,7 +305,7 @@ describe('the requests Panfilo.ai sent for the member', () => {
     const closed = request({ id: 'req-0', ref: 'P-OLD001', status: 'expired', title: 'Pedido antigo', recipients: [] });
     show([request(), closed]);
     await render('chat');
-    expect(host.querySelectorAll('article')).toHaveLength(1);
+    expect(host.querySelectorAll('button[aria-expanded="false"]')).toHaveLength(1);
     expect(text()).not.toContain('Pedido antigo');
     act(() => root.unmount());
     host.remove();
@@ -314,21 +322,21 @@ describe('the requests Panfilo.ai sent for the member', () => {
     expect(host.innerHTML).toBe('');
   });
 
-  it('starts folded above the chat — one line per specialist with the proposal\'s price — and unfolds on demand; the Propostas tab is never folded', async () => {
+  it('starts folded above the chat as one bar — the request and how many proposed, the whole bar the button — and unfolds on demand; the Propostas tab is never folded', async () => {
     await render('chat');
-    expect(buttonWith('expand')?.getAttribute('aria-expanded')).toBe('false');
-    expect(text()).toContain('Ana Advogada');
-    expect(text()).toContain('Bruno Consultor');
-    expect(text()).toContain('120,00');
-    expect(text()).toContain('45 min');
+    const bar = host.querySelector<HTMLButtonElement>('button[aria-expanded="false"]');
+    expect(bar?.textContent).toBe('Visto D7Propostas: 1 de 2expand');
+    expect(host.querySelector('article')).toBeNull();
+    expect(text()).not.toContain('Ana Advogada');
     expect(buttonWith('panfiloRequestWithdraw')).toBeUndefined();
-    await press('expand');
+    await unfold();
     expect(buttonWith('collapse')?.getAttribute('aria-expanded')).toBe('true');
     expect(buttonWith('panfiloRequestWithdraw')).toBeDefined();
+    expect(text()).toContain('Ana Advogada');
     act(() => root.unmount());
     host.remove();
     await render('page');
-    expect(buttonWith('expand')).toBeUndefined();
+    expect(host.querySelector('button[aria-expanded]')).toBeNull();
     expect(buttonWith('panfiloRequestWithdraw')).toBeDefined();
   });
 
@@ -338,27 +346,27 @@ describe('the requests Panfilo.ai sent for the member', () => {
     const expandedChange = vi.fn();
     await render('chat', expandedChange);
     expect(expandedChange).toHaveBeenLastCalledWith(false);
-    await press('expand');
+    await unfold();
     expect(expandedChange).toHaveBeenLastCalledWith(true);
     await press('collapse');
     expect(expandedChange).toHaveBeenLastCalledWith(false);
     // The card to confirm lands under the chat's messages: choosing folds the card so they are in view.
-    await press('expand');
+    await unfold();
     await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-pressed]')?.click(); });
     await press('panfiloQuoteChoose');
     expect(onPropose).toHaveBeenCalledWith(outcome, 'tracker');
     expect(expandedChange).toHaveBeenLastCalledWith(false);
-    expect(buttonWith('expand')?.getAttribute('aria-expanded')).toBe('false');
+    expect(host.querySelector('button[aria-expanded="false"]')).not.toBeNull();
     // Gone with the chat (the request closed, the chat shut): the room is the messages' again.
-    await press('expand');
+    await unfold();
     act(() => root.unmount());
     expect(expandedChange).toHaveBeenLastCalledWith(false);
   });
 
-  it('gives the unfolded card the messages\' room in the panel chat, and the messages back their place when it folds', () => {
+  it('keeps the folded bar thin under the header, and gives the unfolded card the messages\' room down to the input, inside the screen', () => {
     const page = readSource('src/pages/MyJourneyPage.tsx');
     expect(page).toContain('onExpandedChange={setDiscoveryTrackerExpanded}');
-    expect(page).toMatch(/!discoveryTrackerExpanded \? "max-h-\[45dvh\] shrink-0"\s*: isDiscoveryExpanded \? "flex-1 min-h-0" : "min-h-\[300px\] max-h-\[calc\(45dvh_\+_550px\)\]"/);
+    expect(page).toMatch(/!discoveryTrackerExpanded \? "max-h-\[45dvh\] shrink-0 py-1"\s*: isDiscoveryExpanded \? "flex-1 min-h-0 py-3" : "min-h-\[300px\] max-h-\[calc\(100dvh_-_20rem\)\] py-3"/);
     expect(page).toContain('discoveryTrackerExpanded && "hidden"');
   });
 

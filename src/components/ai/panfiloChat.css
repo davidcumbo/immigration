@@ -6,6 +6,17 @@
    controls on either side. */
 .pf-header { display: grid; flex: none; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 10px 12px; background: var(--color-background); }
 .pf-header-start { display: flex; justify-content: flex-start; }
+/* A chat in full screen: the whole phone. On a computer, the page's own column under the site's top bar —
+   the composer's 48rem with its 24px sides — and never over the platform's sidebar: `left` is the main
+   column's padding in App.tsx (md:pl-[296px] lg:pl-[392px]); centred between it and the right edge, as
+   the page's column is. */
+.pf-fullscreen { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; height: 100dvh; margin: 0; background: var(--color-background); }
+@media (min-width: 768px) {
+  .pf-fullscreen { top: 2rem; left: 296px; right: 0; bottom: 0; height: calc(100vh - 2rem); max-width: 51rem; margin: 0 auto; }
+}
+@media (min-width: 1024px) {
+  .pf-fullscreen { left: 392px; }
+}
 .pf-header--floating { padding-top: calc(10px + env(safe-area-inset-top)); }
 /* Full screen on a computer: the header spans the composer's column — its 48rem box inside 24px
    sides — not the whole screen (the owner, 2026-10-31). A padding's % is of the chat's width. */

@@ -712,7 +712,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             className={isExpanded
-              ? "fixed inset-0 z-[90] md:top-8 md:bottom-0 md:left-56 lg:left-64 md:right-0 mt-0 flex flex-col h-[100dvh] md:h-[calc(100vh-32px)] bg-background"
+              ? "pf-fullscreen"
               : "mt-10 overflow-hidden rounded-xl border border-border bg-background"
             }
           >
@@ -890,7 +890,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
             </AnimatePresence>
 
             {/* Balões da Conversa */}
-            <div ref={chatFollow.setList} onScroll={chatFollow.onScroll} className={`panfilo-chat flex flex-col gap-6 overflow-y-auto bg-background px-4 py-6 sm:px-7 no-scrollbar ${
+            <div ref={chatFollow.setList} onScroll={chatFollow.onScroll} className={`panfilo-chat flex flex-col gap-6 overflow-y-auto bg-background px-4 py-6 sm:px-6 no-scrollbar ${
               isExpanded ? 'flex-grow flex-1 min-h-0' : 'min-h-[300px] max-h-[450px]'
             }`}>
               {showStarredOnly && messages.filter((m) => starredIds.has(m.id)).length === 0 && (

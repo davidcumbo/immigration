@@ -136,6 +136,9 @@
    thirty-nine that are not wrapped in a shell, which is the gap this removes. */
 .ui-shell:has(> .ui-bar) { padding-top: 0; }
 .ui-shell--wide { max-width: 1120px; }
+/* A page as wide as a Panfilo.ai chat's composer (48rem, panfiloChat.css): the Painel de Viagem on a
+   computer (the owner, 2026-10-31). */
+.ui-shell--column { max-width: calc(48rem + 2 * var(--ui-gutter)); }
 
 /* Sticky page bar: a control on each side, the title between them. The gutter
    falls back so the bar also works on a page not yet wrapped in `.ui-page`. */

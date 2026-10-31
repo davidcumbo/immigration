@@ -4260,6 +4260,7 @@ const pt: Record<string, string> = {
   "panfiloTrackerTitle": "Pedido de propostas",
   "panfiloTrackerRef": "Pedido {ref}",
   "panfiloTrackerOpenUntil": "Aberto até {date}",
+  "panfiloTrackerBarQuotes": "Propostas: {n} de {total}",
   "panfiloRecipientSent": "Enviado",
   "panfiloRecipientSeen": "Visto",
   "panfiloRecipientQuoted": "Proposta recebida",
