@@ -184,6 +184,51 @@ jobs:
           PGPASSWORD: postgres
         run: bash supabase/tests/run_ads_db_tests.sh
 
+  # Card payments (HandyPay) next to the manual bank-transfer flows: the money-safety proof. The relocation runner
+  # builds a disposable Postgres from the real migrations and runs the characterization of the manual flows, the
+  # payments core, the manual/card coexistence and the grants suite; then the concurrency script commits real
+  # contention (100 simultaneous applies of one paid session, 50 claims of one event id, concurrent checkouts and
+  # refund reservations) and finally the Stripe-contract migration. It needs no production credential and must NOT
+  # wait for the Platform integrity job below: that job is red at its baseline, and its failure would skip this proof.
+  payments-db:
+    name: Card payments database suites
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Manual flows, payments core, coexistence and grants
+        env:
+          RELOCATION_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/relocation_test
+          PGPASSWORD: postgres
+        run: bash supabase/tests/run_relocation_db_tests.sh
+
+      # Commits rows and drops the Stripe objects: it refuses to run on a database whose name does not end in _test,
+      # and it runs on the database the step above just built.
+      - name: Payments concurrency and contract migration
+        env:
+          RELOCATION_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/relocation_test
+          PGPASSWORD: postgres
+        run: node supabase/tests/payments_concurrency.mjs
+
   # Integrity and privacy rules that live in the database — who may confirm a booking and one
   # confirmed booking per service, day and hour; contacts in the relationships area only after
   # mutual interest, with blocks applied — against a disposable Postgres holding those tables
