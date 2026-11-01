@@ -35,7 +35,7 @@ import { isCheckoutSessionId, isSubscriptionId } from '../handypay/ids';
 import type { HandyPaySubscriptionPage, HandyPayWebhookEndpoint } from '../handypay/responses';
 import { isRecord } from '../handypay/untrusted';
 import { HP_BUCKETS } from './budget';
-import type { PaymentsDeps, PaymentsEnv } from './env';
+import type { PaymentsDeps, PaymentsEnv, ProviderDeps } from './env';
 import {
   applySessionFromProvider,
   applySubscriptionFromProvider,
@@ -120,23 +120,10 @@ function createRunBudget(limiter: PaymentsDeps['allowRateLimit']): RunBudget {
   };
 }
 
-/**
- * The processors of process.ts take the Worker's full dependency set but only ever use three of its members.
- * The sweep has no request, no user and no response, so the others refuse loudly instead of pretending.
- */
-function providerDeps(sweep: SweepDeps, allowRateLimit: PaymentsDeps['allowRateLimit']): PaymentsDeps {
-  const notInTheSweep = (): never => {
-    throw new Error('not available in the payments sweep');
-  };
+/** What the processors of process.ts use from a sweep: its budgeted limiter, its clock and its fetch. */
+function providerDeps(sweep: SweepDeps, allowRateLimit: PaymentsDeps['allowRateLimit']): ProviderDeps {
   return {
-    getUserIdFresh: notInTheSweep,
-    getBearerToken: notInTheSweep,
     allowRateLimit,
-    readBoundedJson: notInTheSweep,
-    readBoundedBody: notInTheSweep,
-    json: notInTheSweep,
-    clientIp: notInTheSweep,
-    waitUntil: notInTheSweep,
     now: () => sweep.now(),
     ...(sweep.fetch === undefined ? {} : { fetch: sweep.fetch }),
   };
@@ -153,7 +140,7 @@ function rowsOf(answer: unknown): Record<string, unknown>[] {
 
 type CancelVerdict = { readonly ok: boolean; readonly code: string | null } | 'not_attempted';
 
-async function cancelAtProvider(env: PaymentsEnv, deps: PaymentsDeps, config: HandyPayConfig, subscriptionId: string, atPeriodEnd: boolean): Promise<CancelVerdict> {
+async function cancelAtProvider(env: PaymentsEnv, deps: ProviderDeps, config: HandyPayConfig, subscriptionId: string, atPeriodEnd: boolean): Promise<CancelVerdict> {
   try {
     await handyPayClientFor(config, deps, 'background', PROVIDER_READ_TIMEOUT_MS).cancelSubscription(subscriptionId, { atPeriodEnd });
     return { ok: true, code: null };
@@ -176,7 +163,7 @@ async function cancelAtProvider(env: PaymentsEnv, deps: PaymentsDeps, config: Ha
   }
 }
 
-async function runTasks(env: PaymentsEnv, deps: PaymentsDeps, config: HandyPayConfig, budget: RunBudget): Promise<number> {
+async function runTasks(env: PaymentsEnv, deps: ProviderDeps, config: HandyPayConfig, budget: RunBudget): Promise<number> {
   const due = rowsOf(await paymentsServiceRpc(env, 'payment_task_due', { p_limit: SWEEP_FETCH.tasks }));
   let finished = 0;
   for (const task of due) {
@@ -195,7 +182,7 @@ async function runTasks(env: PaymentsEnv, deps: PaymentsDeps, config: HandyPayCo
 // c, d, e  checkouts, subscriptions, events
 // ---------------------------------------------------------------------------------------------
 
-async function runCheckouts(env: PaymentsEnv, deps: PaymentsDeps, config: HandyPayConfig, budget: RunBudget): Promise<number> {
+async function runCheckouts(env: PaymentsEnv, deps: ProviderDeps, config: HandyPayConfig, budget: RunBudget): Promise<number> {
   const candidates = rowsOf(await paymentsServiceRpc(env, 'payment_sweep_candidates', { p_limit: SWEEP_FETCH.checkouts }));
   const live = config.mode === 'live';
   let checked = 0;
@@ -210,7 +197,7 @@ async function runCheckouts(env: PaymentsEnv, deps: PaymentsDeps, config: HandyP
   return checked;
 }
 
-async function runSubscriptions(env: PaymentsEnv, deps: PaymentsDeps, config: HandyPayConfig, budget: RunBudget): Promise<number> {
+async function runSubscriptions(env: PaymentsEnv, deps: ProviderDeps, config: HandyPayConfig, budget: RunBudget): Promise<number> {
   const candidates = rowsOf(await paymentsServiceRpc(env, 'payment_subscription_candidates', { p_limit: SWEEP_FETCH.subscriptions }));
   const live = config.mode === 'live';
   let checked = 0;
@@ -233,7 +220,7 @@ function claimedEventOf(row: Record<string, unknown>): ClaimedEvent | null {
   return { eventId, type, subject, attempts, livemode, created: Number.isFinite(created) ? Math.floor(created) : null };
 }
 
-async function runEvents(env: PaymentsEnv, deps: PaymentsDeps, budget: RunBudget): Promise<number> {
+async function runEvents(env: PaymentsEnv, deps: ProviderDeps, budget: RunBudget): Promise<number> {
   const due = rowsOf(await paymentsServiceRpc(env, 'payment_event_due', { p_limit: SWEEP_FETCH.events }));
   let processed = 0;
   for (const row of due) {
@@ -286,7 +273,7 @@ export function judgeEndpoints(endpoints: readonly HandyPayWebhookEndpoint[]): H
   return { status: 'down', code, active: true, failures: fewestFailures };
 }
 
-async function pollHealth(env: PaymentsEnv, deps: PaymentsDeps, config: HandyPayConfig): Promise<void> {
+async function pollHealth(env: PaymentsEnv, deps: ProviderDeps, config: HandyPayConfig): Promise<void> {
   let endpoints: readonly HandyPayWebhookEndpoint[];
   try {
     endpoints = await handyPayClientFor(config, deps, 'health', PROVIDER_READ_TIMEOUT_MS).listWebhookEndpoints();
@@ -313,7 +300,7 @@ async function pollHealth(env: PaymentsEnv, deps: PaymentsDeps, config: HandyPay
 // h  the daily reconciliation
 // ---------------------------------------------------------------------------------------------
 
-async function reconcile(env: PaymentsEnv, deps: PaymentsDeps, config: HandyPayConfig, budget: RunBudget): Promise<number> {
+async function reconcile(env: PaymentsEnv, deps: ProviderDeps, config: HandyPayConfig, budget: RunBudget): Promise<number> {
   const client = handyPayClientFor(config, deps, 'background', PROVIDER_READ_TIMEOUT_MS);
   let reconciled = 0;
   let cursor: string | null = null;

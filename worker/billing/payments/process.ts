@@ -36,7 +36,7 @@ import { isChargeId, isCheckoutSessionId, isCustomerId, isDisputeId, isPaymentIn
 import type { HandyPayCheckoutSession, HandyPaySubscription } from '../handypay/responses';
 import { isRecord, isUnixSeconds, own } from '../handypay/untrusted';
 import { createPaymentBudget, drainPaymentBudget, type BudgetLane } from './budget';
-import type { PaymentsDeps, PaymentsEnv } from './env';
+import type { PaymentsEnv, ProviderDeps } from './env';
 import { PaymentRpcError, paymentsServiceRpc } from './service';
 
 export type ProcessResult = 'done' | 'ignored' | 'unmatched' | 'deferred' | 'failed';
@@ -103,7 +103,7 @@ function isoOf(seconds: number | null): string | null {
 }
 
 /** The HandyPay client for one lane. The key lives in the client's closure; every request is charged to the lane's bucket. */
-export function handyPayClientFor(config: HandyPayConfig, deps: PaymentsDeps, lane: BudgetLane, timeoutMs: number): HandyPayClient {
+export function handyPayClientFor(config: HandyPayConfig, deps: ProviderDeps, lane: BudgetLane, timeoutMs: number): HandyPayClient {
   return createHandyPayClient({ apiKey: config.apiKey, fetch: deps.fetch, budget: createPaymentBudget(deps.allowRateLimit, lane), timeoutMs });
 }
 
@@ -114,7 +114,7 @@ export function handyPayClientFor(config: HandyPayConfig, deps: PaymentsDeps, la
  * the card flow at once. Anything else (a rejected request, a conflict, an unusable answer) is about THAT
  * request. Never throws: a counter that cannot be written must not turn a payment into an error.
  */
-export async function noteProviderFailure(env: PaymentsEnv, deps: PaymentsDeps, error: HandyPayError): Promise<void> {
+export async function noteProviderFailure(env: PaymentsEnv, deps: ProviderDeps, error: HandyPayError): Promise<void> {
   const report = async (code: string, retrySeconds: number | null): Promise<void> => {
     try {
       await paymentsServiceRpc(env, 'payment_record_provider_failure', { p_code: code, p_retry_seconds: retrySeconds });
@@ -213,7 +213,7 @@ type Settlement =
   | { readonly kind: 'apply_failed' };
 
 /** A GET that failed: the health counters hear about it, the caller decides what it means for its row. */
-async function providerFailed(env: PaymentsEnv, deps: PaymentsDeps, error: unknown): Promise<Extract<Settlement, { readonly kind: 'provider' }>> {
+async function providerFailed(env: PaymentsEnv, deps: ProviderDeps, error: unknown): Promise<Extract<Settlement, { readonly kind: 'provider' }>> {
   if (!(error instanceof HandyPayError)) throw error;
   await noteProviderFailure(env, deps, error);
   return { kind: 'provider', error };
@@ -243,7 +243,7 @@ function settlementOfApply(answer: unknown): Settlement {
 }
 
 /** The first read of a paid plan's subscription gives the period; if it cannot be read the activation still proceeds with a computed one. */
-async function readSubscriptionOf(env: PaymentsEnv, deps: PaymentsDeps, client: HandyPayClient, subscriptionId: string): Promise<HandyPaySubscription | null> {
+async function readSubscriptionOf(env: PaymentsEnv, deps: ProviderDeps, client: HandyPayClient, subscriptionId: string): Promise<HandyPaySubscription | null> {
   try {
     return await client.getSubscription(subscriptionId);
   } catch (error) {
@@ -255,7 +255,7 @@ async function readSubscriptionOf(env: PaymentsEnv, deps: PaymentsDeps, client: 
 
 async function settleResolved(
   env: PaymentsEnv,
-  deps: PaymentsDeps,
+  deps: ProviderDeps,
   checkout: ResolvedCheckout,
   sessionId: string,
   lane: BudgetLane,
@@ -314,7 +314,7 @@ async function settleResolved(
 }
 
 /** The pair (checkout, session) must be one our tables hold together; anything else is not ours and costs no request. */
-async function settleSession(env: PaymentsEnv, deps: PaymentsDeps, checkoutId: string, sessionId: string, lane: BudgetLane): Promise<Settlement> {
+async function settleSession(env: PaymentsEnv, deps: ProviderDeps, checkoutId: string, sessionId: string, lane: BudgetLane): Promise<Settlement> {
   if (!isUuid(checkoutId) || !isCheckoutSessionId(sessionId)) return { kind: 'unknown' };
   let checkout: ResolvedCheckout | null;
   try {
@@ -335,7 +335,7 @@ async function settleSession(env: PaymentsEnv, deps: PaymentsDeps, checkoutId: s
  */
 export async function applySessionFromProvider(
   env: PaymentsEnv,
-  deps: PaymentsDeps,
+  deps: ProviderDeps,
   checkoutId: string,
   sessionId: string,
   lane: BudgetLane,
@@ -375,7 +375,7 @@ function settlementOfSubscriptionApply(answer: unknown): SubscriptionSettlement 
 }
 
 /** The subscription id here is the one OUR row stores (the caller resolved it), never one an event carried. */
-async function settleSubscription(env: PaymentsEnv, deps: PaymentsDeps, subscriptionId: string, lane: BudgetLane): Promise<SubscriptionSettlement> {
+async function settleSubscription(env: PaymentsEnv, deps: ProviderDeps, subscriptionId: string, lane: BudgetLane): Promise<SubscriptionSettlement> {
   const config = resolveHandyPayConfig(env);
   if (config === null) return { kind: 'unconfigured' };
   let subscription: HandyPaySubscription;
@@ -411,7 +411,7 @@ async function settleSubscription(env: PaymentsEnv, deps: PaymentsDeps, subscrip
 /** Reads one subscription of OURS from HandyPay and applies it: the sweeper's subscription step. */
 export async function applySubscriptionFromProvider(
   env: PaymentsEnv,
-  deps: PaymentsDeps,
+  deps: ProviderDeps,
   subscriptionId: string,
   lane: BudgetLane,
 ): Promise<'updated' | 'awaiting_evidence' | 'review' | 'unknown' | 'deferred'> {
@@ -505,7 +505,7 @@ function verdictOfUndecided(event: ClaimedEvent, checkoutId: string | null, sett
   }
 }
 
-async function sessionEvent(env: PaymentsEnv, deps: PaymentsDeps, event: ClaimedEvent, lane: BudgetLane): Promise<Verdict> {
+async function sessionEvent(env: PaymentsEnv, deps: ProviderDeps, event: ClaimedEvent, lane: BudgetLane): Promise<Verdict> {
   const sessionId = idOf(event.subject, 'session_id', isCheckoutSessionId);
   const orderId = idOf(event.subject, 'order_id', isUuid);
   const key: SubjectKey | null = sessionId !== null ? { session: sessionId } : orderId !== null ? { order: orderId } : null;
@@ -521,7 +521,7 @@ async function sessionEvent(env: PaymentsEnv, deps: PaymentsDeps, event: Claimed
   return settlement.result === 'not_paid' ? deferred('not_paid', RETRY_SECONDS.notPaid) : settled({ result: settlement.result });
 }
 
-async function subscriptionEvent(env: PaymentsEnv, deps: PaymentsDeps, event: ClaimedEvent, lane: BudgetLane): Promise<Verdict> {
+async function subscriptionEvent(env: PaymentsEnv, deps: ProviderDeps, event: ClaimedEvent, lane: BudgetLane): Promise<Verdict> {
   const subscriptionId = idOf(event.subject, 'subscription_id', isSubscriptionId);
   if (subscriptionId === null) return unmatched('no_subject');
 
@@ -566,7 +566,7 @@ async function flagReversal(env: PaymentsEnv, checkout: ResolvedCheckout, kind: 
   throw new PaymentRpcError('payment_flag_reversal', 'unavailable');
 }
 
-async function disputeEvent(env: PaymentsEnv, deps: PaymentsDeps, event: ClaimedEvent, lane: BudgetLane): Promise<Verdict> {
+async function disputeEvent(env: PaymentsEnv, deps: ProviderDeps, event: ClaimedEvent, lane: BudgetLane): Promise<Verdict> {
   const kind = event.type === 'charge.dispute.created' ? 'dispute_opened' : 'dispute_closed';
   let checkout = await resolveByPayment(env, event);
   const disputeId = idOf(event.subject, 'dispute_id', isDisputeId);
@@ -590,7 +590,7 @@ async function disputeEvent(env: PaymentsEnv, deps: PaymentsDeps, event: Claimed
   return flagReversal(env, checkout, kind, disputeId);
 }
 
-async function decide(env: PaymentsEnv, deps: PaymentsDeps, event: ClaimedEvent, lane: BudgetLane): Promise<Verdict> {
+async function decide(env: PaymentsEnv, deps: ProviderDeps, event: ClaimedEvent, lane: BudgetLane): Promise<Verdict> {
   if (!isHandyPayEventType(event.type)) return ignored('unknown_type');
   switch (event.type) {
     case 'checkout.session.completed':
@@ -650,7 +650,7 @@ async function takeEvent(env: PaymentsEnv, event: ClaimedEvent): Promise<boolean
  * webhook (lane `hook`) and the sweeper (lane `background`). A lease somebody else holds, or a database that
  * cannot answer, leaves the row as it is — `deferred` here means "not finished", and the row is due again.
  */
-export async function processClaimedEvent(env: PaymentsEnv, deps: PaymentsDeps, event: ClaimedEvent, lane: BudgetLane): Promise<ProcessResult> {
+export async function processClaimedEvent(env: PaymentsEnv, deps: ProviderDeps, event: ClaimedEvent, lane: BudgetLane): Promise<ProcessResult> {
   if (!(await takeEvent(env, event))) return 'deferred';
   let verdict: Verdict;
   try {

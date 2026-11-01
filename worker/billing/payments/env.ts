@@ -27,6 +27,12 @@ export interface PaymentsEnv extends HandyPayEnv {
   CACHE_KV?: KvLike;
 }
 
+/**
+ * The three members of `PaymentsDeps` that everything talking to HandyPay uses (process.ts, the sweep). The sweep has no
+ * request, no user and no response, so it builds only these, and the full `PaymentsDeps` of a request satisfies it as it is.
+ */
+export type ProviderDeps = Pick<PaymentsDeps, 'allowRateLimit' | 'fetch' | 'now'>;
+
 export interface PaymentsDeps {
   getUserIdFresh(token: string | null): Promise<string | null>;
   getBearerToken(request: Request): string | null;
