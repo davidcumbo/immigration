@@ -17,8 +17,8 @@
  * TWO NON-NEGOTIABLE SAFETY RULES, both enforced by the order of the checks below:
  *   1. Search engines are ALWAYS let through — the allow list is consulted first, so no future
  *      addition to the deny lists can ever accidentally deindex the site.
- *   2. The Stripe webhook is ALWAYS let through. It is a legitimate non-browser client, and its
- *      authenticity is already proven by signature verification in index.ts.
+ *   2. The payment webhook is ALWAYS let through. It is a legitimate non-browser client, and its
+ *      authenticity is already proven by the HMAC check in worker/billing/payments/webhook.ts.
  *
  * Cost: one regex test per dynamic request, on patterns compiled once per isolate. Nothing is
  * awaited, nothing is fetched, and static assets never reach this code at all.
@@ -67,8 +67,8 @@ const ATTACK_TOOLS =
 
 /** Paths that must reach their handler no matter who is calling. */
 function isExemptPath(pathname: string): boolean {
-  // Stripe delivers over a plain HTTPS POST with a non-browser UA; index.ts verifies the
-  // signature before doing any work, so authenticity does not depend on this layer.
+  // The payment processor delivers over a plain HTTPS POST with a non-browser UA; the handler
+  // verifies the HMAC signature before doing any work, so authenticity does not depend on this layer.
   if (pathname === "/api/credits/webhook") return true;
   // The database's change events arrive from pg_net (User-Agent himmih-db-events/1), signed
   // with a shared secret the route verifies before anything else (worker/events/dbEvents.ts).
