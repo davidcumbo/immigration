@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  Activity, BadgeCheck, ClipboardCheck, Flag, LayoutDashboard, Receipt, ScrollText, SlidersHorizontal, Users, type LucideIcon,
+  Activity, BadgeCheck, ClipboardCheck, Flag, Landmark, LayoutDashboard, Receipt, ScrollText, SlidersHorizontal, Users, type LucideIcon,
 } from 'lucide-react';
 import { useAds, useRpc } from '../AdsContext';
 import { useCrumb } from '../AdsManagerShell';
-import { rpc } from '../api';
+import { adminConfirmManualDeposit, adminRejectManualDeposit, rpc, type AdminManualDepositRow, type AdminManualDeposits } from '../api';
 import {
-  ADVERTISER_TYPES, formatDate, formatMoney, LEDGER_LABELS, OBJECTIVES, parseMoneyToCents, placementLabel, policyFlagLabel, settingDescription,
+  ADVERTISER_TYPES, centsToInput, formatDate, formatMoney, LEDGER_LABELS, OBJECTIVES, parseMoneyToCents, placementLabel, policyFlagLabel, settingDescription,
   VERIFICATION_LABELS,
 } from '../format';
 import { targetingSentence } from '../targeting';
@@ -16,7 +16,7 @@ import { randomUrlToken } from '../../lib/adsHandoff';
 import { AdPreview, Card, EmptyState, ErrorNote, Field, MetricCard, Notice, PageHeader, Spinner } from '../ui';
 import type { Targeting } from '../types';
 
-type Section = 'overview' | 'reviews' | 'reports' | 'verification' | 'advertisers' | 'billing' | 'policy' | 'system' | 'risk';
+type Section = 'overview' | 'reviews' | 'reports' | 'verification' | 'advertisers' | 'billing' | 'transfers' | 'policy' | 'system' | 'risk';
 
 // Labels are read through t() at render: admin.section.<id>.
 const SECTIONS: Array<{ id: Section; icon: LucideIcon; disabled?: boolean }> = [
@@ -26,6 +26,7 @@ const SECTIONS: Array<{ id: Section; icon: LucideIcon; disabled?: boolean }> = [
   { id: 'verification', icon: BadgeCheck },
   { id: 'advertisers', icon: Users },
   { id: 'billing', icon: Receipt },
+  { id: 'transfers', icon: Landmark },
   { id: 'policy', icon: ScrollText },
   { id: 'system', icon: SlidersHorizontal },
   { id: 'risk', icon: Activity, disabled: true },
@@ -334,6 +335,115 @@ function BillingCase({ item, onDone }: { item: Queue['billing_cases'][number]; o
   );
 }
 
+/** The reads of ads_admin_list_manual_deposits, as useRpc returns them. */
+interface TransferQueue { data: AdminManualDeposits | null; error: string | null; loading: boolean; reload(): void }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * One bank-transfer request. Staff add the funds only for what they VERIFIED arriving, so the form
+ * asks for the amount received, its currency, who paid and (from the configured amount, which only
+ * the database knows) the verified bank claim; the database refuses what does not match. The
+ * confirm button says "Add funds", never "payment received": it posts a ledger entry.
+ */
+function TransferItem({ item, isAdmin, onResolved }: { item: AdminManualDepositRow; isAdmin: boolean; onResolved(message: string): void }) {
+  const { t } = useAdsT();
+  const [received, setReceived] = useState(centsToInput(item.amount_cents));
+  const [currency, setCurrency] = useState(item.currency);
+  const [payer, setPayer] = useState('');
+  const [claim, setClaim] = useState('');
+  const [note, setNote] = useState('');
+  const [invalid, setInvalid] = useState(false);
+  // One key per request: a retry after a lost answer replays the same confirmation instead of adding the funds twice.
+  const [idempotencyKey] = useState(() => randomUrlToken(18));
+  // The request leaves the queue once it is handled, so the outcome is said by the section, not by this row.
+  const action = useAction();
+
+  function confirm() {
+    const cents = parseMoneyToCents(received);
+    const trimmedClaim = claim.trim();
+    const valid = cents !== null && cents > 0 && cents <= item.amount_cents && /^[A-Za-z]{3}$/.test(currency.trim())
+      && payer.trim().length > 0 && (!trimmedClaim || UUID.test(trimmedClaim));
+    setInvalid(!valid);
+    if (!valid) return;
+    action.run(async () => {
+      await adminConfirmManualDeposit({
+        depositId: item.id, idempotencyKey, receivedCents: cents, receivedCurrency: currency.trim().toUpperCase(), payerReference: payer.trim(),
+        paymentClaimId: trimmedClaim || undefined, note: note.trim() || undefined,
+      });
+      onResolved(t('admin.manual.confirmed'));
+    }, '');
+  }
+
+  function reject() {
+    action.run(async () => {
+      await adminRejectManualDeposit(item.id, note.trim());
+      onResolved(t('admin.manual.rejected'));
+    }, '');
+  }
+
+  return (
+    <li className="space-y-3 py-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-sm text-ads-text"><span className="font-bold">{item.account_name}</span> · {item.requester_name ?? '—'}</p>
+        <p className="text-sm font-bold text-ads-text">{formatMoney(item.amount_cents, item.currency)}</p>
+      </div>
+      <p className="text-xs text-ads-muted">
+        {t('admin.manual.reference')}: <span className="select-all font-mono">{item.reference}</span> · {formatDate(item.created_at, true)}
+      </p>
+      {!isAdmin ? <p className="text-sm text-ads-muted">{t('admin.accounts.needsAdmin')}</p> : (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <Field label={t('admin.manual.received')} htmlFor={`tr-received-${item.id}`}>
+              <input id={`tr-received-${item.id}`} className="ads-input w-36" inputMode="decimal" value={received} onChange={(e) => setReceived(e.target.value)} />
+            </Field>
+            <Field label={t('admin.manual.currency')} htmlFor={`tr-currency-${item.id}`}>
+              <input id={`tr-currency-${item.id}`} className="ads-input w-24 uppercase" maxLength={3} value={currency} onChange={(e) => setCurrency(e.target.value)} />
+            </Field>
+            <div className="min-w-[14rem] flex-1">
+              <Field label={t('admin.manual.payer')} htmlFor={`tr-payer-${item.id}`}>
+                <input id={`tr-payer-${item.id}`} className="ads-input" maxLength={200} value={payer} onChange={(e) => setPayer(e.target.value)} />
+              </Field>
+            </div>
+          </div>
+          <Field label={t('admin.manual.claim')} htmlFor={`tr-claim-${item.id}`} hint={t('admin.manual.claimHint')}>
+            <input id={`tr-claim-${item.id}`} className="ads-input font-mono" maxLength={36} value={claim} onChange={(e) => setClaim(e.target.value)} />
+          </Field>
+          <Field label={t('admin.manual.note')} htmlFor={`tr-note-${item.id}`}>
+            <input id={`tr-note-${item.id}`} className="ads-input" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="ads-btn-primary" disabled={action.busy} onClick={confirm}>{t('admin.manual.confirm')}</button>
+            <button type="button" className="ads-btn" disabled={action.busy || note.trim().length < 5} onClick={reject}>{t('admin.manual.reject')}</button>
+          </div>
+          <ErrorNote message={invalid ? t('admin.manual.invalid') : action.error} />
+        </div>
+      )}
+    </li>
+  );
+}
+
+function TransfersSection({ isAdmin, queue }: { isAdmin: boolean; queue: TransferQueue }) {
+  const { t } = useAdsT();
+  const items = queue.data?.items ?? [];
+  const [outcome, setOutcome] = useState<string | null>(null);
+  return (
+    <>
+      <Notice>{t('admin.manual.rule')}</Notice>
+      {outcome && <Notice tone="info">{outcome}</Notice>}
+      <ErrorNote message={queue.error} onRetry={queue.reload} />
+      {queue.loading && !queue.data ? <Spinner /> : null}
+      {queue.data && (items.length ? (
+        <Card title={t('admin.manual.title')}>
+          <ul className="divide-y divide-ads-border">
+            {items.map((item) => <TransferItem key={item.id} item={item} isAdmin={isAdmin} onResolved={(message) => { setOutcome(message); queue.reload(); }} />)}
+          </ul>
+        </Card>
+      ) : <Card><EmptyState title={t('admin.manual.empty')} /></Card>)}
+    </>
+  );
+}
+
 function PolicySection({ isAdmin }: { isAdmin: boolean }) {
   const { t } = useAdsT();
   const [domain, setDomain] = useState('');
@@ -444,18 +554,24 @@ function SystemSection({ isAdmin }: { isAdmin: boolean }) {
 export function Admin() {
   useCrumb(null);
   const { bootstrap } = useAds();
-  const { t } = useAdsT();
+  const { t, tn } = useAdsT();
   const [params, setParams] = useSearchParams();
   const requested = params.get('section') as Section | null;
   const section: Section = SECTIONS.some((s) => s.id === requested && !s.disabled) ? requested as Section : 'overview';
   const isStaff = Boolean(bootstrap?.access.is_staff);
   const queue = useRpc<Queue>('ads_admin_queue', isStaff ? {} : null);
+  // Read once for both the overview line and the tab. Until the database function exists (or while
+  // the bank-transfer switch is off) the list is empty and a failed read shows only inside the tab.
+  const transfers = useRpc<AdminManualDeposits>('ads_admin_list_manual_deposits', isStaff ? { p_status: 'PENDING', p_limit: 50 } : null);
   if (!isStaff) return <EmptyState title={t('admin.notAvailable')} body={t('admin.staffOnly')} />;
   const isAdmin = Boolean(bootstrap?.access.is_ads_admin);
   const q = queue.data;
   const go = (id: Section) => setParams(id === 'overview' ? {} : { section: id });
   const reports = q?.ad_reports ?? [];
-  const counts: Partial<Record<Section, number>> = { reviews: q?.campaigns.length, reports: reports.length, verification: q?.verifications.length, billing: q?.billing_cases.length };
+  const pendingTransfers = transfers.data?.pending_total ?? 0;
+  const counts: Partial<Record<Section, number>> = {
+    reviews: q?.campaigns.length, reports: reports.length, verification: q?.verifications.length, billing: q?.billing_cases.length, transfers: pendingTransfers,
+  };
   const needsQueue = section === 'overview' || section === 'reviews' || section === 'reports' || section === 'verification' || section === 'billing';
   const settings = bootstrap?.config.settings ?? {};
   const livePlacements = Object.entries(FLAG_PLACEMENT).filter(([flag]) => settings[flag] === true).map(([, code]) => placementLabel(code));
@@ -489,6 +605,14 @@ export function Admin() {
                 <MetricCard label={t('admin.overview.verifications')} value={q.verifications.length} />
                 <MetricCard label={t('admin.overview.billingCases')} value={q.billing_cases.length} />
               </section>
+              {pendingTransfers > 0 && (
+                <Notice tone="info">
+                  <span className="flex flex-wrap items-center justify-between gap-2">
+                    {tn('admin.manual.pending', pendingTransfers)}
+                    <button type="button" className="ads-btn" onClick={() => go('transfers')}>{t('admin.section.transfers')}</button>
+                  </span>
+                </Notice>
+              )}
               <Card title={t('admin.overview.delivery')}>
                 <p className="text-sm font-semibold text-ads-text">
                   {livePlacements.length ? t('admin.overview.deliveryLive', { placements: livePlacements.join(', ') }) : t('admin.overview.deliveryOff')}
@@ -522,6 +646,7 @@ export function Admin() {
               ) : <Card><EmptyState title={t('admin.cases.emptyTitle')} body={t('admin.cases.emptyBody')} /></Card>}
             </>
           )}
+          {section === 'transfers' && <TransfersSection isAdmin={isAdmin} queue={transfers} />}
           {section === 'policy' && <PolicySection isAdmin={isAdmin} />}
           {section === 'system' && <SystemSection isAdmin={isAdmin} />}
         </div>

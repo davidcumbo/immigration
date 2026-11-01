@@ -1,13 +1,21 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Lock, Plus } from 'lucide-react';
 import { useAds, useRpc } from '../AdsContext';
 import { useCrumb } from '../AdsManagerShell';
-import { startDeposit } from '../api';
+import {
+  AdsApiError, confirmDeposit, getBillingMethods, requestManualDeposit, startDeposit, type ManualDepositRow,
+} from '../api';
+import { ManualDepositList } from '../components/ManualDepositList';
+import { PaymentMethodChoice, type DepositMethod } from '../components/PaymentMethodChoice';
 import { formatDate, formatMoney, LEDGER_LABELS, parseMoneyToCents } from '../format';
 import { Card, Dialog, EmptyState, ErrorNote, Field, MetricCard, Notice, PageHeader, Spinner, Tabs } from '../ui';
-import { safeHttpsHref } from '../../lib/safeUrl';
-import { useAdsT } from '../i18n';
+import { navigateToTrustedOrigin, socialOrigin } from '../../lib/adsHandoff';
+import { navigateToCheckout } from '../../lib/navigateToCheckout';
+import type { AdsMethodsResponse, CheckoutState } from '../../lib/paymentContract';
+import { forgetPendingCheckout, readPaymentReturn, readPendingCheckout, rememberPendingCheckout } from '../../lib/paymentReturn';
+import { settleCheckout } from '../../lib/paymentSettle';
+import { Interpolate, useAdsT } from '../i18n';
 
 interface BillingData {
   ledger: { available_cents: number; reserved_cents: number; spent_cents: number; deposited_cents: number; currency: string } | null;
@@ -20,68 +28,234 @@ interface BillingData {
 // Read through t() as billing.payment.<status>; an unknown status shows as its code.
 const PAYMENT_STATUSES = ['PENDING', 'SUCCEEDED', 'EXPIRED', 'FAILED', 'REFUNDED', 'DISPUTED'];
 
-/** Leaves for Stripe-hosted Checkout only. Card data never touches HIMMIH. */
-export function navigateToTrustedCheckout(url: string): boolean {
-  const href = safeHttpsHref(url);
-  if (!href || !href.startsWith('https://checkout.stripe.com/')) return false;
-  window.location.assign(href);
-  return true;
+/** The ways of adding funds that are open now. A failed or missing answer is "none": the dialog never offers a way it was not told is open. */
+function openMethods(methods: AdsMethodsResponse | null): DepositMethod[] {
+  return [...(methods?.card.open === true ? ['card' as const] : []), ...(methods?.manual.open === true ? ['manual' as const] : [])];
 }
 
-function AddFundsDialog({ open, onClose, accountId, currency, min, max, suggested }: {
+/** Where the transfer details arrive: the HIMMIH support conversation, on the HIMMIH origin. */
+function openSupportMessages() {
+  navigateToTrustedOrigin(`${socialOrigin()}/messages?type=admin`);
+}
+
+function AddFundsDialog({ open, onClose, accountId, currency, min, max, suggested, onRequested }: {
   open: boolean; onClose(): void; accountId: string; currency: string; min: number; max: number; suggested?: number;
+  /** A bank-transfer request was registered: the Billing page reloads its list. */
+  onRequested?(): void;
 }) {
   const { t } = useAdsT();
   const [amount, setAmount] = useState(suggested ? String(Math.ceil(suggested / 100)) : '100');
+  // undefined = still asking; null = the answer was "both closed" (or no answer, which is the same).
+  const [methods, setMethods] = useState<AdsMethodsResponse | null | undefined>(undefined);
+  const [picked, setPicked] = useState<DepositMethod>('card');
   const [busy, setBusy] = useState(false);
+  // The state above is a render behind; a second Enter or tap in the same tick must still find the guard shut.
+  const working = useRef(false);
   const [error, setError] = useState<string | null>(null);
-  async function pay(event?: FormEvent) {
+  const [requested, setRequested] = useState<ManualDepositRow | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getBillingMethods(accountId).then((answer) => { if (active) setMethods(answer); });
+    return () => { active = false; };
+  }, [accountId]);
+
+  // Coming back to this page from the payment page with the back button (bfcache) must not leave the
+  // dialog stuck on "Opening secure payment…".
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      forgetPendingCheckout();
+      working.current = false;
+      setBusy(false);
+    };
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, []);
+
+  const offered = methods === undefined ? [] : openMethods(methods);
+  const method = offered.includes(picked) ? picked : offered[0];
+  // Both ways closed, whatever the reason: today's honest note instead of a payment path that cannot work.
+  const closed = methods !== undefined && !method;
+
+  function release() {
+    working.current = false;
+    setBusy(false);
+  }
+
+  async function submit(event?: FormEvent) {
     event?.preventDefault();
+    if (working.current || !method) return;
     const cents = parseMoneyToCents(amount);
     if (cents === null || cents < min || cents > max) {
       setError(t('billing.amountRange', { min: formatMoney(min, currency), max: formatMoney(max, currency) }));
       return;
     }
+    working.current = true;
     setBusy(true);
     setError(null);
     try {
-      const { url } = await startDeposit(accountId, cents);
-      if (!navigateToTrustedCheckout(url)) { setError(t('billing.checkoutBlocked')); setBusy(false); }
+      if (method === 'card') {
+        const started = await startDeposit(accountId, cents);
+        // Remembered before leaving: a sign-in in between can drop the return link's query.
+        rememberPendingCheckout({ checkoutId: started.checkout_id, purpose: 'ad_deposit' });
+        // On success the page is leaving, so the dialog stays busy.
+        if (!navigateToCheckout(started.url)) {
+          forgetPendingCheckout();
+          setError(t('billing.checkoutBlocked'));
+          release();
+        }
+      } else {
+        setRequested(await requestManualDeposit(accountId, cents));
+        onRequested?.();
+        release();
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : t('billing.paymentFailed'));
-      setBusy(false);
+      release();
     }
   }
+
+  if (requested) {
+    const reference = <strong className="select-all font-mono">{requested.reference}</strong>;
+    return (
+      <Dialog open={open} title={t('overview.cta.addFunds')} onClose={onClose}
+        footer={<><button type="button" className="ads-btn" onClick={onClose}>{t('common.close')}</button><button type="button" className="ads-btn-primary" onClick={openSupportMessages}>{t('billing.manual.openMessages')}</button></>}>
+        <div className="space-y-3 text-sm text-ads-text" role="status">
+          <p className="font-semibold"><Interpolate template={t('billing.manual.requested')} values={{ reference }} /></p>
+          <p className="text-ads-text-2">
+            <Interpolate template={t('billing.manual.instructions')} values={{ amount: <strong>{formatMoney(requested.amount_cents, requested.currency)}</strong>, reference }} />
+          </p>
+        </div>
+      </Dialog>
+    );
+  }
+
   return (
     <Dialog open={open} title={t('overview.cta.addFunds')} onClose={onClose}
-      footer={<><button type="button" className="ads-btn" onClick={onClose}>{t('common.cancel')}</button><button type="button" className="ads-btn-primary" onClick={() => pay()} disabled={busy}>{busy ? t('billing.openingPayment') : t('billing.continueToPayment')}</button></>}>
-      <form className="space-y-4" onSubmit={pay}>
-        <div className="flex flex-wrap gap-2" role="group" aria-label={t('billing.suggested')}>
-          {[5000, 10000, 25000, 50000].map((preset) => (
-            <button key={preset} type="button" className="ads-chip" aria-pressed={parseMoneyToCents(amount) === preset} onClick={() => setAmount(String(preset / 100))}>{formatMoney(preset, currency)}</button>
-          ))}
-        </div>
-        <Field label={t('billing.amountLabel', { currency })} htmlFor="deposit-amount" hint={t('billing.amountHint', { min: formatMoney(min, currency), max: formatMoney(max, currency) })}>
-          <input id="deposit-amount" className="ads-input w-48" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
-        </Field>
-        <p className="flex items-start gap-2 text-xs text-ads-muted">
-          <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          {t('billing.stripeNote')}
-        </p>
+      footer={<>
+        <button type="button" className="ads-btn" onClick={onClose}>{t('common.cancel')}</button>
+        {!closed && (
+          <button type="button" className="ads-btn-primary" onClick={() => submit()} disabled={busy || !method} aria-busy={busy}>
+            {method === 'manual'
+              ? (busy ? t('billing.manual.sending') : t('billing.manual.request'))
+              : (busy ? t('billing.openingPayment') : t('billing.continueToPayment'))}
+          </button>
+        )}
+      </>}>
+      <form className="space-y-4" onSubmit={submit}>
+        {!closed && (
+          <>
+            <div className="flex flex-wrap gap-2" role="group" aria-label={t('billing.suggested')}>
+              {[5000, 10000, 25000, 50000].map((preset) => (
+                <button key={preset} type="button" className="ads-chip" aria-pressed={parseMoneyToCents(amount) === preset} onClick={() => setAmount(String(preset / 100))}>{formatMoney(preset, currency)}</button>
+              ))}
+            </div>
+            <Field label={t('billing.amountLabel', { currency })} htmlFor="deposit-amount" hint={t('billing.amountHint', { min: formatMoney(min, currency), max: formatMoney(max, currency) })}>
+              <input id="deposit-amount" className="ads-input w-48" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            </Field>
+          </>
+        )}
+        {method && <PaymentMethodChoice methods={offered} value={method} onChange={setPicked} disabled={busy} />}
+        {method === 'card' && (
+          <p className="flex items-start gap-2 text-xs text-ads-muted">
+            <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {t('billing.cardNote')}
+          </p>
+        )}
+        {closed && <Notice>{t('billing.method.none')}</Notice>}
         <ErrorNote message={error} />
       </form>
     </Dialog>
   );
 }
 
+/** What the page says about the card payment the advertiser just came back from. */
+type DepositReturn =
+  | { phase: 'confirming' }
+  | { phase: 'still' }
+  | { phase: 'cancelled' }
+  | { phase: 'settled'; state: CheckoutState };
+
+const sleep = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
+
+/**
+ * Coming back from the hosted payment page. The return link carries only OUR checkout id; what
+ * happened is asked of the server (never read from the address). The Ads cookie is SameSite=Strict, so
+ * the document request of this cross-site arrival carries no cookie — harmless, because this page is a
+ * static shell and every call it makes afterwards is same-site and carries the session.
+ */
+function useDepositReturn(onCompleted: () => void): DepositReturn | null {
+  const [params, setParams] = useSearchParams();
+  const search = params.toString();
+  const [outcome, setOutcome] = useState<DepositReturn | null>(null);
+  const completed = useRef(onCompleted);
+  completed.current = onCompleted;
+
+  useEffect(() => {
+    const returned = readPaymentReturn(search, readPendingCheckout());
+    if (!returned) return;
+    if (returned.kind === 'cancelled') {
+      forgetPendingCheckout();
+      setOutcome({ phase: 'cancelled' });
+      setParams({}, { replace: true });
+      return;
+    }
+    let cancelled = false;
+    let unknown = false;
+    setOutcome({ phase: 'confirming' });
+    settleCheckout({
+      confirm: async () => {
+        try {
+          return await confirmDeposit(returned.checkoutId);
+        } catch (err) {
+          // A checkout the server does not know will never become known: stop, and forget it.
+          if (err instanceof AdsApiError && err.code === 'not_found') { unknown = true; forgetPendingCheckout(); }
+          throw err;
+        }
+      },
+      sleep,
+      isCancelled: () => cancelled,
+    }).then((answer) => {
+      if (cancelled) return;
+      if (unknown) { setOutcome(null); setParams({}, { replace: true }); return; }
+      // Out of attempts: the sweeper finishes the job unattended, the entry stays so a reload resumes.
+      if (!answer) { setOutcome({ phase: 'still' }); return; }
+      forgetPendingCheckout();
+      setOutcome({ phase: 'settled', state: answer.checkout.state });
+      if (answer.checkout.state === 'completed') completed.current();
+      setParams({}, { replace: true });
+    });
+    return () => { cancelled = true; };
+  }, [search, setParams]);
+
+  return outcome;
+}
+
+function DepositReturnNotice({ outcome }: { outcome: DepositReturn }) {
+  const { t } = useAdsT();
+  if (outcome.phase === 'confirming') return <Notice tone="info">{t('billing.depositProcessing')}</Notice>;
+  if (outcome.phase === 'still') return <Notice tone="info">{t('billing.depositStillConfirming')}</Notice>;
+  if (outcome.phase === 'cancelled') return <Notice>{t('billing.depositCancelled')}</Notice>;
+  switch (outcome.state) {
+    case 'completed': return <Notice tone="info">{t('billing.depositSuccess')}</Notice>;
+    case 'failed': return <ErrorNote message={t('billing.depositFailed')} />;
+    case 'review': return <Notice tone="info">{t('billing.depositReview')}</Notice>;
+    case 'closed': return <Notice tone="info">{t('billing.depositClosed')}</Notice>;
+    // expired (and, defensively, a state that is not terminal): nothing was received.
+    default: return <Notice>{t('billing.depositFailed')}</Notice>;
+  }
+}
+
 export function Billing() {
   useCrumb(null);
   const { account, can, summary } = useAds();
   const { t } = useAdsT();
-  const [params] = useSearchParams();
   const canRead = can('billing.read');
   const canPay = can('billing.write');
   const billing = useRpc<BillingData>('ads_billing_overview', account && canRead ? { p_account_id: account.id } : null);
+  const manualDeposits = useRpc<ManualDepositRow[]>('ads_list_manual_deposits', account && canRead ? { p_account_id: account.id } : null);
+  const depositReturn = useDepositReturn(billing.reload);
   const [tab, setTab] = useState<'ledger' | 'payments'>('ledger');
   const [open, setOpen] = useState(false);
   const activity = useMemo(() => billing.data?.entries ?? [], [billing.data]);
@@ -97,8 +271,7 @@ export function Billing() {
     <>
       <PageHeader title={t('nav.billing')} description={t('billing.description')}
         actions={canPay ? <button type="button" className="ads-btn-primary" onClick={() => setOpen(true)}><Plus className="h-4 w-4" aria-hidden="true" />{t('overview.cta.addFunds')}</button> : undefined} />
-      {params.get('deposit') === 'success' && <div className="mb-4"><Notice tone="info">{t('billing.depositSuccess')}</Notice></div>}
-      {params.get('deposit') === 'cancelled' && <div className="mb-4"><Notice>{t('billing.depositCancelled')}</Notice></div>}
+      {depositReturn && <div className="mb-4"><DepositReturnNotice outcome={depositReturn} /></div>}
       <ErrorNote message={billing.error} onRetry={billing.reload} />
 
       <section aria-label={t('billing.balances')} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -153,8 +326,9 @@ export function Billing() {
           </div>
         )}
       </Card>
+      <ManualDepositList rows={manualDeposits.data ?? []} canCancel={canPay} onChanged={manualDeposits.reload} />
       {open && <AddFundsDialog open={open} onClose={() => setOpen(false)} accountId={account.id} currency={currency}
-        min={b?.limits.min_deposit_cents ?? 2000} max={b?.limits.max_deposit_cents ?? 1000000} />}
+        min={b?.limits.min_deposit_cents ?? 2000} max={b?.limits.max_deposit_cents ?? 1000000} onRequested={manualDeposits.reload} />}
     </>
   );
 }
