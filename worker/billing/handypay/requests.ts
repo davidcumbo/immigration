@@ -207,7 +207,8 @@ export function paymentSessionBody(input: CreatePaymentSessionInput): Record<str
   const items: unknown = input.lineItems;
   if (!Array.isArray(items) || items.length < 1 || items.length > MAX_LINE_ITEMS) refuse(endpoint, 'invalid_line_items');
   return {
-    line_items: items.map((item: unknown) => lineItemOf(endpoint, item)),
+    // Array.from, not items.map: map skips the holes of a sparse array unchecked, and JSON.stringify would send each as null.
+    line_items: Array.from(items, (item: unknown) => lineItemOf(endpoint, item)),
     success_url: returnUrlOf(endpoint, input.successUrl),
     cancel_url: returnUrlOf(endpoint, input.cancelUrl),
     // Always false. True adds HandyPay's fees to what the customer pays, so amount_total would no

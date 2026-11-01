@@ -118,6 +118,9 @@ describe('paymentSessionBody', () => {
       ['an item that is null', [null]],
       ['an item that is a string', ['x']],
       ['an item that is an array', [['x', 1, 'usd', 1]]],
+      // Array.prototype.map skips holes, and JSON.stringify writes a hole as null: an unchecked item would reach the wire.
+      ['a list that is only holes', new Array(2)],
+      ['a hole between two good items', [{ name: 'x', amount: 1, currency: 'usd', quantity: 1 }, , { name: 'y', amount: 2, currency: 'usd', quantity: 1 }]],
     ])('%s', (_label, lineItems) => {
       // @ts-expect-error deliberately the wrong type
       expect(refusedWith(() => paymentSessionBody(payment({ lineItems })))).toBe('invalid_line_items');
