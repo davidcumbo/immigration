@@ -713,8 +713,9 @@ export function createFakeHandyPay(options: { apiKey?: string } = {}): FakeHandy
             if (oversizedPulled >= pieces) controller.close();
           },
         });
-        const declared = fault.how === 'content_length' ? { 'Content-Length': String(pieces * CHUNK_BYTES) } : {};
-        return new Response(body, { status: 200, headers: { 'Content-Type': 'application/json', ...declared } });
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (fault.how === 'content_length') headers['Content-Length'] = String(pieces * CHUNK_BYTES);
+        return new Response(body, { status: 200, headers });
       }
       case 'untrusted_url':
         return null; // handled after the operation ran
