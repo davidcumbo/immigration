@@ -111,7 +111,9 @@ import path from 'node:path';
 // 2026-10-30: 651 — Modo PANFILO.ai phases 2–3: the specialist's inbox, slots, quote, decline, keep
 // and report calls in one module (lib/panfiloHub.ts, +8) and the member's requests in one read
 // (lib/panfiloRequests.ts, +1); the member's writes stay behind the Worker's tool route.
-const BASELINE = 651;
+// 2026-11-01: 649 — card payments add no direct call (the member's checkout, confirm and cancel and the
+// staff panel go through Worker routes); the ceiling is brought down to the real count.
+const BASELINE = 649;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.

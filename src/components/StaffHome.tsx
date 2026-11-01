@@ -12,6 +12,7 @@ import * as fin from '../lib/financeClient';
 import type { EmployeeShift, PendingModuleRow, WorkerStats } from '../lib/financeClient';
 import { workerActivityRows } from './WorkerActivityStats';
 import { ShiftCard } from './ShiftCard';
+import { CardPaymentsAttention } from './AdminCardPayments';
 import {
   DashBars, DashCard, DashCluster, DashFigure, DashGreeting, DashGrid, DashMeter, DashPage, dayPart,
 } from '../dashboard/DashKit';
@@ -70,7 +71,7 @@ async function loadStaffHome(userId: string, isWorker: boolean): Promise<StaffHo
  * — read once, in one cache entry. Nothing here grants anything: every number comes from functions
  * that check the caller themselves.
  */
-export const StaffHome: React.FC<{ approvalsHref: string }> = ({ approvalsHref }) => {
+export const StaffHome: React.FC<{ approvalsHref: string; cardPaymentsHref?: string }> = ({ approvalsHref, cardPaymentsHref = '/?tab=credits' }) => {
   const { t, language } = useLanguage();
   const { profile, user, worker } = useAuth();
   const queryClient = useQueryClient();
@@ -135,6 +136,8 @@ export const StaffHome: React.FC<{ approvalsHref: string }> = ({ approvalsHref }
       <DashGreeting text={fillCopy(t(GREETING[dayPart()]), { name: firstName })}
         subtitle={t('workerHomeDesc') || 'O teu turno e a tua atividade nesta plataforma.'} />
       <DashGrid>
+        {/* Whoever may moderate sees a card payment that needs a person here, in red; the card says nothing otherwise. */}
+        {work && <CardPaymentsAttention href={cardPaymentsHref} />}
         <ShiftCard shift={data?.shift ?? null} loading={loading} index={0}
           onChanged={async (summary) => {
             if (summary) setCloseSummary(summary);

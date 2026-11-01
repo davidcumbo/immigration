@@ -11,14 +11,13 @@ const mocks = vi.hoisted(() => ({
   options: { isPending: false, isError: false, data: undefined as unknown, refetch: vi.fn() },
   requestPurchase: vi.fn(),
   subscribe: vi.fn(),
-  cardCheckout: vi.fn(),
 }));
 
 vi.mock('../../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
 vi.mock('../../lib/AuthContext', () => ({ useAuth: () => ({ session: { user: { id: 'viewer-1' } } }) }));
 vi.mock('../../hooks/useAiBuyOptions', () => ({ useAiBuyOptions: () => mocks.options }));
 vi.mock('../../hooks/useAiPurchase', () => ({
-  useAiPurchase: () => ({ busyId: null, requestPurchase: mocks.requestPurchase, subscribe: mocks.subscribe, cardCheckout: mocks.cardCheckout }),
+  useAiPurchase: () => ({ busyId: null, requestPurchase: mocks.requestPurchase, subscribe: mocks.subscribe }),
 }));
 vi.mock('../ui/Modal', () => ({
   Modal: ({ title, children, footer }: { title: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode }) => (
@@ -40,11 +39,11 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); host.remove(); });
 
 const plan = (overrides: Record<string, unknown>) => ({
-  id: 'p', code: 'p', name: 'Plano', price_amount: 5, currency: 'EUR', billing_interval: 'monthly', is_default: false, stripe_price_id: null, ...overrides,
+  id: 'p', code: 'p', name: 'Plano', price_amount: 5, currency: 'EUR', billing_interval: 'monthly', is_default: false, ...overrides,
 });
 const pack = (id: string, credits: number, cents: number) => ({ id, name: id, credits_amount: credits, price_cents: cents, currency: 'EUR', is_active: true, sort_order: 0 });
 const DATA = {
-  plans: [plan({ id: 'free', name: 'Grátis', price_amount: 0, is_default: true }), plan({ id: 'pro', name: 'Pro', stripe_price_id: 'price_1' }), plan({ id: 'max', name: 'Max', price_amount: 15 })],
+  plans: [plan({ id: 'free', name: 'Grátis', price_amount: 0, is_default: true }), plan({ id: 'pro', name: 'Pro' }), plan({ id: 'max', name: 'Max', price_amount: 15 })],
   packages: [pack('small', 100, 150), pack('big', 1000, 1000)],
   usage: { credits: { balance: 4 }, plan: { id: 'free', name: 'Grátis', is_default: true }, subscription: null, pending_request: null },
   pendingPurchase: null,
@@ -80,17 +79,15 @@ describe('the "Créditos e planos" modal opened from the chat\'s warning', () =>
     expect(headings()).toEqual(['aiPlansSectionTitle', 'buyCredits']);
   });
 
-  it('chooses a pack, a plan, or card payment for a plan that takes it, with one tap each', () => {
+  it('chooses a pack or a plan by bank transfer with one tap each; card is the Credits page method sheet, not a row here', () => {
     mocks.options = { isPending: false, isError: false, data: DATA, refetch: vi.fn() };
     render('credits');
     act(() => (host.querySelector('[aria-label="buyNow: big"]') as HTMLButtonElement).click());
     expect(mocks.requestPurchase).toHaveBeenCalledWith(expect.objectContaining({ id: 'big' }));
     act(() => (host.querySelector('[aria-label="aiPlanSubscribeButton: Max"]') as HTMLButtonElement).click());
     expect(mocks.subscribe).toHaveBeenCalledWith(expect.objectContaining({ id: 'max' }));
-    act(() => (host.querySelector('[aria-label="aiPlanPayByCardButton: Pro"]') as HTMLButtonElement).click());
-    expect(mocks.cardCheckout).toHaveBeenCalledWith(expect.objectContaining({ id: 'pro' }));
-    // Max takes no card: only Pro has the extra row.
-    expect(host.querySelector('[aria-label="aiPlanPayByCardButton: Max"]')).toBeNull();
+    // The old processor's separate card row is gone for every plan.
+    expect(host.querySelector('[aria-label^="aiPlanPayByCardButton"]')).toBeNull();
   });
 
   it('"Detalhes" closes the modal and opens the Credits page', () => {

@@ -1,25 +1,27 @@
 import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { openMessages } from '../lib/desktopMessages';
 import { requestCreditPurchase, type CreditPackage } from '../lib/creditsClient';
 import { requestSubscription, type AiPlan } from '../lib/aiUsageClient';
-import { CardCheckoutUnavailableError, startSubscriptionCheckout } from '../lib/billingClient';
+
+/** What the database raises when a manual request is refused because a card plan is active. */
+const ALREADY_SUBSCRIBED_BY_CARD = 'already_subscribed_by_card';
 
 /**
  * What choosing a pack or a plan does, in ONE place — the Credits page and the chat's "Créditos e planos" modal both
  * call it. Choosing never charges anything by itself: it records the request and hands the member to the support
  * conversation, where staff confirm the bank transfer and only then fulfil it (the manual flow of every paid product
- * here); a plan that carries a Stripe price can also go to card checkout, which the Worker opens and whose signed
- * webhook (never this code) activates the plan. `onRequested` runs after a request was recorded (the caller refreshes
- * what it shows). `busyId` is the pack or plan being sent, so a second tap cannot send another request.
+ * here). Paying by card is not here: it is the payment method sheet (components/payments), opened by the Credits page
+ * for the items the server says card is open for. `onRequested` runs after a request was recorded (the caller refreshes
+ * what it shows); `onCardPlanActive` runs when the database refused a plan request because a card plan is active (the
+ * caller re-reads what it knows about the card plan). `busyId` is the pack or plan being sent, so a second tap cannot
+ * send another request.
  */
-export function useAiPurchase(onRequested?: () => Promise<unknown> | void) {
+export function useAiPurchase(onRequested?: () => Promise<unknown> | void, onCardPlanActive?: () => void) {
   const { t } = useLanguage();
   const { addToast } = useToast();
-  const { session } = useAuth();
   const navigate = useNavigate();
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -50,23 +52,18 @@ export function useAiPurchase(onRequested?: () => Promise<unknown> | void) {
       openMessages(navigate, '/messages?type=admin');
       await onRequested?.();
     } catch (error) {
-      failed(error);
+      // The database refuses a manual request while a card plan is active with a token, not a sentence:
+      // the page words it (the choice may also have changed since the methods were read).
+      if (error instanceof Error && error.message.includes(ALREADY_SUBSCRIBED_BY_CARD)) {
+        addToast(t('payAlreadySubscribedByCard'), 'error');
+        onCardPlanActive?.();
+      } else {
+        failed(error);
+      }
     } finally {
       setBusyId(null);
     }
-  }, [addToast, failed, navigate, onRequested, t]);
+  }, [addToast, failed, navigate, onCardPlanActive, onRequested, t]);
 
-  const cardCheckout = useCallback(async (plan: AiPlan) => {
-    try {
-      setBusyId(plan.id);
-      window.location.assign(await startSubscriptionCheckout(plan.id, session?.user.id));
-    } catch (error) {
-      addToast(error instanceof CardCheckoutUnavailableError || !(error instanceof Error) || !error.message
-        ? t('aiSubscriptionCardUnavailable')
-        : error.message, 'error');
-      setBusyId(null);
-    }
-  }, [addToast, session?.user.id, t]);
-
-  return { busyId, requestPurchase, subscribe, cardCheckout };
+  return { busyId, requestPurchase, subscribe };
 }

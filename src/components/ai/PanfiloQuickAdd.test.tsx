@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
 vi.mock('../../lib/desktopMessages', () => ({ openMessages: mocks.openMessages }));
 vi.mock('../../hooks/useAiBuyOptions', () => ({ useAiBuyOptions: () => mocks.options }));
-vi.mock('../../hooks/useAiPurchase', () => ({ useAiPurchase: () => ({ busyId: null, requestPurchase: mocks.requestPurchase, subscribe: vi.fn(), cardCheckout: vi.fn() }) }));
+vi.mock('../../hooks/useAiPurchase', () => ({ useAiPurchase: () => ({ busyId: null, requestPurchase: mocks.requestPurchase, subscribe: vi.fn() }) }));
 
 import { PanfiloQuickAdd } from './PanfiloQuickAdd';
 import type { AiUsageStatus } from '../../lib/aiUsageClient';

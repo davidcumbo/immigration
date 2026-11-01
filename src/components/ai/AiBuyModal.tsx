@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronRight, CreditCard, Zap } from 'lucide-react';
+import { ChevronRight, Zap } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { queryKeys } from '../../lib/queryKeys';
@@ -30,7 +30,7 @@ export function AiBuyModal({ focus, onClose }: { focus: AiBuyFocus; onClose: () 
   const viewerId = session?.user.id ?? '';
   const options = useAiBuyOptions();
 
-  const { busyId, requestPurchase, subscribe, cardCheckout } = useAiPurchase(async () => {
+  const { busyId, requestPurchase, subscribe } = useAiPurchase(async () => {
     await queryClient.invalidateQueries({ queryKey: queryKeys.credits.all });
     onClose();
   });
@@ -47,40 +47,25 @@ export function AiBuyModal({ focus, onClose }: { focus: AiBuyFocus; onClose: () 
 
   const planRows = (plan: AiPlan) => {
     const isCurrent = currentPlanId === plan.id;
-    const card = !isCurrent && Boolean(plan.stripe_price_id);
     return (
-      <React.Fragment key={plan.id}>
-        <button
-          type="button"
-          className="ui-list-row"
-          onClick={() => void subscribe(plan)}
-          disabled={isCurrent || busyId !== null}
-          aria-label={`${t('aiPlanSubscribeButton')}: ${plan.name}`}
-        >
-          <Zap className="ui-list-icon" aria-hidden />
-          <span className="ui-list-main">
-            <span className="ui-list-title">{plan.name}</span>
-            <span className="ui-list-desc">{describePlanPrice(plan, t)}</span>
-          </span>
-          {isCurrent
-            ? <span className="ui-list-badge">{t('aiPlanCurrentBadge')}</span>
-            : <span className="ui-list-value ui-list-value--quiet">{t('aiPlanSubscribeButton')}</span>}
-          {!isCurrent && <ChevronRight className="ui-list-chevron" aria-hidden="true" />}
-        </button>
-        {card && (
-          <button
-            type="button"
-            className="ui-list-row"
-            onClick={() => void cardCheckout(plan)}
-            disabled={busyId !== null}
-            aria-label={`${t('aiPlanPayByCardButton')}: ${plan.name}`}
-          >
-            <CreditCard className="ui-list-icon" aria-hidden />
-            <span className="ui-list-main ui-list-title">{t('aiPlanPayByCardButton')}</span>
-            <ChevronRight className="ui-list-chevron" aria-hidden="true" />
-          </button>
-        )}
-      </React.Fragment>
+      <button
+        key={plan.id}
+        type="button"
+        className="ui-list-row"
+        onClick={() => void subscribe(plan)}
+        disabled={isCurrent || busyId !== null}
+        aria-label={`${t('aiPlanSubscribeButton')}: ${plan.name}`}
+      >
+        <Zap className="ui-list-icon" aria-hidden />
+        <span className="ui-list-main">
+          <span className="ui-list-title">{plan.name}</span>
+          <span className="ui-list-desc">{describePlanPrice(plan, t)}</span>
+        </span>
+        {isCurrent
+          ? <span className="ui-list-badge">{t('aiPlanCurrentBadge')}</span>
+          : <span className="ui-list-value ui-list-value--quiet">{t('aiPlanSubscribeButton')}</span>}
+        {!isCurrent && <ChevronRight className="ui-list-chevron" aria-hidden="true" />}
+      </button>
     );
   };
 

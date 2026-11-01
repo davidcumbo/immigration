@@ -35,8 +35,6 @@ export interface AiPlan {
   sort_order: number;
   perks_pt: string | null;
   perks_en: string | null;
-  /** Set only when the plan accepts card payment through Stripe (20261022120000); null keeps the manual request flow. */
-  stripe_price_id?: string | null;
 }
 
 export interface AiUsageWindow {
@@ -182,6 +180,8 @@ export interface AiSubscriptionRow {
   user_id: string;
   plan_id: string;
   status: 'active' | 'expired' | 'cancelled';
+  /** How the plan was paid: staff activated it after a bank transfer ('manual') or the card payment did ('card'). */
+  source: 'manual' | 'card';
   current_period_start: string;
   current_period_end: string;
   plan?: { code: string; name: string };
