@@ -1096,7 +1096,7 @@ select set_config('test.CL', public.payment_event_claim('evt_claim0001', 'paymen
 reset role;
 select pg_temp.check(pg_temp.j('CL') = '{"claimed": true, "status": "received"}'::jsonb, 'a new delivery is claimed with the status it came with');
 select pg_temp.check((select livemode and type = 'payment.completed' and status = 'received' and attempts = 0 and processed_at is null
-  and abs(extract(epoch from provider_created_at - now())) < 30 and shape = '["data.object.id:string"]'::jsonb from public.payment_events where event_id = 'evt_claim0001'),
+  and abs(extract(epoch from provider_created_at - now())) < 30 and shape::text = '["data.object.id:string"]' from public.payment_events where event_id = 'evt_claim0001'),
   'the row keeps the mode, the type and the envelope clock; the fingerprint is stored');
 select pg_temp.check((select subject = '{"session_id": "cs_claim0001"}'::jsonb from public.payment_events where event_id = 'evt_claim0001'),
   'only ids of the known kinds, shaped like ids, are kept from the subject');
@@ -1128,7 +1128,7 @@ select pg_temp.check((select count(*) = 1 from pg_trigger t join pg_class c on c
   'the real text guardrail trigger is on payment_events in this suite');
 select pg_temp.check(length(pg_temp.fingerprint(208)::text) between 7800 and 8000, 'the fingerprint under test is about 7,900 characters');
 select pg_temp.check(pg_temp.claim('evt_shape0001', 'shape.big', p_shape => pg_temp.fingerprint(208)) ->> 'claimed' = 'true', 'the 7,900-character claim is accepted');
-select pg_temp.check((select jsonb_array_length(shape) = 208 and length(shape::text) between 7800 and 8000 from public.payment_events where event_id = 'evt_shape0001'),
+select pg_temp.check((select jsonb_array_length(shape::text::jsonb) = 208 and length(shape::text) between 7800 and 8000 from public.payment_events where event_id = 'evt_shape0001'),
   'a 7,900-character fingerprint is stored whole');
 select pg_temp.check(pg_temp.claim('evt_shape0002', 'shape.huge', p_shape => pg_temp.fingerprint(600)) ->> 'claimed' = 'true', 'an oversized fingerprint does not make the claim fail');
 select pg_temp.check((select shape is null and status = 'received' from public.payment_events where event_id = 'evt_shape0002'),
