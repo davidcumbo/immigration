@@ -5798,7 +5798,13 @@ const en: Record<string, string> = {
   "hubDashSubtitle": "A summary of your activity: requests, bookings, revenue and rating.",
   "hubDashVsPreviousMonth": "Compared with the previous month",
   "hubDashConfirmRate": "Confirmed bookings",
-  "hubDashPendingTitle": "To answer"
+  "hubDashPendingTitle": "To answer",
+  "hubServicesActiveTitle": "Active services",
+  "hubFinanceShareOfTotal": "{percent}% of the total",
+  "hubNoBookingsYet": "No bookings yet.",
+  "panfiloInboxTitle": "Requests",
+  "panfiloLimitsTitle": "Capacity and pause",
+  "availabilityTabNeedsFix": "to fix"
 };
 
 export default en;

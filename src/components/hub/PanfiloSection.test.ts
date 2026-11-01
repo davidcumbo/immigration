@@ -248,7 +248,7 @@ describe('Hub › Panfilo.ai', () => {
     harness.savePanfiloMode.mockResolvedValue(mode({ enabled: false, readiness: 'off' }));
     harness.declineOpenPanfiloRequests.mockResolvedValue(2);
     await renderSection();
-    expect(text()).toContain('panfiloInboxTabNew (2)');
+    expect(text()).toContain('panfiloInboxTabNew2');
     await click(switchOf('panfiloModeTitle'));
     const dialog = host!.querySelector('[role="alertdialog"]');
     expect(dialog?.textContent).toContain('decline the 2 open requests too, and withdraw the proposals sent?');
@@ -435,6 +435,72 @@ describe('Hub › Panfilo.ai', () => {
     expect(fieldOf('panfiloPauseLabel').disabled).toBe(false);
     expect(fieldOf('panfiloCapacityLabel').value).toBe('7');
     expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('colours the readiness as information: green when requests can arrive, orange when the specialist is needed, grey when it is their own choice', async () => {
+    const toneFor = async (overrides: Partial<PanfiloMode>) => {
+      harness.fetchPanfiloMode.mockResolvedValue(mode(overrides));
+      await renderSection();
+      const tile = host!.querySelector('.hubd-status');
+      const tone = Array.from(tile?.classList ?? []).find((name) => name.startsWith('hubd-status--'));
+      act(() => root?.unmount());
+      host?.remove();
+      return tone;
+    };
+    expect(await toneFor({})).toBe('hubd-status--good');
+    expect(await toneFor({ readiness: 'unverified', verified: false })).toBe('hubd-status--attention');
+    expect(await toneFor({ readiness: 'no_schedule' })).toBe('hubd-status--attention');
+    expect(await toneFor({ readiness: 'unavailable' })).toBe('hubd-status--attention');
+    expect(await toneFor({ readiness: 'off', enabled: false })).toBe('hubd-status--muted');
+    expect(await toneFor({ readiness: 'paused', pausedThrough: '2026-11-20' })).toBe('hubd-status--muted');
+  });
+
+  it('puts the requests on top (the owner, 2026-11-01), then the mode and its three switches, then the limits', async () => {
+    harness.fetchPanfiloMode.mockResolvedValue(mode());
+    await renderSection();
+    expect(host!.querySelector('.dash.dash-page')).not.toBeNull();
+    const titles = Array.from(host!.querySelectorAll('.dash-card-title')).map((node) => node.textContent);
+    expect(titles).toEqual(['panfiloInboxTitle', 'hubNavPanfilo', 'panfiloLimitsTitle']);
+    expect(host!.querySelectorAll('.dash-rows [role="switch"]')).toHaveLength(3);
+    // Each switch is announced by its own title, and the row carries the kit's switch colours.
+    expect(host!.querySelectorAll('.dash-switch button[role="switch"]')).toHaveLength(3);
+  });
+
+  it('keeps the page in that order when there are requests, and starts with the mode when no inbox is offered', async () => {
+    harness.fetchPanfiloMode.mockResolvedValue(mode());
+    harness.fetchPanfiloInbox.mockResolvedValue({
+      ...inbox(1),
+      items: [{
+        recipientId: 'r1', requestRef: 'P-AAAAAA', status: 'sent', caseType: 'no_listed_service', helpKind: 'consultant', countryCode: 'FR', language: 'fr',
+        modeWanted: 'standard', timeWindow: 'flexible', comparison: false, sensitive: false, title: 'Pedido', translatedFrom: null, titleOriginal: null,
+        createdAt: '2026-10-30T09:00:00+00:00', answerDueAt: '2026-11-01T09:00:00+00:00', seenAt: null, answeredAt: null, closedAt: null, adj: null, quote: null,
+      }],
+    });
+    await renderSection();
+    const cards = Array.from(host!.querySelectorAll<HTMLElement>('.dash-grid > .dash-card'));
+    expect(cards.map((card) => card.querySelector('.dash-card-title')?.textContent)).toEqual(['panfiloInboxTitle', 'hubNavPanfilo', 'panfiloLimitsTitle']);
+    // The requests are rows of the first card; the mode's switches come after it in the page.
+    expect(cards[0].querySelectorAll('button.hubd-request-head')).toHaveLength(1);
+    expect(cards[0].querySelector('[role="switch"]')).toBeNull();
+    expect(cards[1].querySelectorAll('[role="switch"]')).toHaveLength(3);
+    // The entrance follows the page's order: the settings come in after the list.
+    const delay = (card: HTMLElement) => Number.parseInt(card.style.animationDelay, 10);
+    expect(delay(cards[0])).toBeLessThan(delay(cards[1]));
+    act(() => root?.unmount());
+    host?.remove();
+    // A page that is not verified has no inbox: the mode is first.
+    harness.fetchPanfiloMode.mockResolvedValue(mode({ readiness: 'unverified', verified: false }));
+    await renderSection();
+    expect(Array.from(host!.querySelectorAll('.dash-card-title')).map((node) => node.textContent)).toEqual(['hubNavPanfilo', 'panfiloLimitsTitle']);
+    expect(delay(host!.querySelector<HTMLElement>('.dash-grid > .dash-card')!)).toBe(0);
+  });
+
+  it('shows placeholders while the state is read, and nothing else', async () => {
+    harness.fetchPanfiloMode.mockReturnValue(new Promise(() => undefined));
+    await renderSection();
+    expect(host!.querySelectorAll('.dash-skeleton').length).toBeGreaterThan(0);
+    expect(host!.querySelector('[role="switch"]')).toBeNull();
+    expect(onDirtyChange).not.toHaveBeenCalledWith(true);
   });
 
   it('says in red when the state cannot be read', async () => {

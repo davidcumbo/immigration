@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AlertCircle, CheckCircle2, Clock, Power, type LucideIcon } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { addLocalDays, fillCopy } from '../../lib/bookingTime';
@@ -12,11 +13,11 @@ import {
 import type { HubSection } from '../../lib/professionalHub';
 import { queryKeys } from '../../lib/queryKeys';
 import { sensitiveQueryOptions } from '../../lib/queryOptions';
+import { DashCard, DashGrid, DashPage } from '../../dashboard/DashKit';
+import '../../dashboard/hub-panfilo.css';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Switch } from '../ui/Switch';
-import { UiCard, UiField, UiRow } from '../ui/Surface';
 import { formatDate } from '../relocation/format';
-import { HubButton, HubCard, RowSkeletons, SectionHeading } from './HubPrimitives';
 import { FormError } from './FormError';
 import { PanfiloInbox } from './PanfiloInbox';
 
@@ -36,6 +37,9 @@ import { PanfiloInbox } from './PanfiloInbox';
  * Switching the mode off leaves the live requests answerable and the proposals already sent standing;
  * the server's count of them — new and answered — is offered for declining at once, which also
  * withdraws those proposals: a second, explicit call the specialist confirms.
+ *
+ * It is a dashboard page (src/dashboard): the readiness is a tile — green when requests can arrive,
+ * the video's orange when the specialist's hand is needed, grey when it is their own choice.
  */
 
 const READINESS_KEYS: Readonly<Record<PanfiloReadiness, string>> = {
@@ -46,6 +50,43 @@ const READINESS_KEYS: Readonly<Record<PanfiloReadiness, string>> = {
   no_schedule: 'panfiloNoScheduleBody',
   unavailable: 'panfiloUnavailableBody',
 };
+
+const READINESS_LOOK: Readonly<Record<PanfiloReadiness, { tone: 'good' | 'attention' | 'muted'; icon: LucideIcon }>> = {
+  ready: { tone: 'good', icon: CheckCircle2 },
+  unverified: { tone: 'attention', icon: AlertCircle },
+  off: { tone: 'muted', icon: Power },
+  paused: { tone: 'muted', icon: Clock },
+  no_schedule: { tone: 'attention', icon: AlertCircle },
+  unavailable: { tone: 'attention', icon: AlertCircle },
+};
+
+/** The page's grid: every state of the section — reading, failed, loaded — draws inside the same one. */
+function PanfiloPage({ children }: { children: ReactNode }) {
+  return (
+    <DashPage className="hubd-panfilo">
+      <DashGrid>{children}</DashGrid>
+    </DashPage>
+  );
+}
+
+/** One setting that saves at once: its words, and the platform switch at the end of the row. */
+function SwitchRow({ title, desc, checked, disabled, onChange }: {
+  title: string;
+  desc: string;
+  checked: boolean;
+  disabled: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <li className="dash-row dash-switch">
+      <span className="dash-row-main">
+        <span className="dash-row-title dash-row-title--wrap">{title}</span>
+        <span className="dash-row-desc hubd-wrap">{desc}</span>
+      </span>
+      <Switch checked={checked} label={title} disabled={disabled} onChange={onChange} />
+    </li>
+  );
+}
 
 export default function PanfiloSection({ onDirtyChange, onNavigate }: {
   onDirtyChange: (dirty: boolean) => void;
@@ -113,10 +154,20 @@ export default function PanfiloSection({ onDirtyChange, onNavigate }: {
   }, [dirty, onDirtyChange]);
 
   if (isError) {
-    return <FormError message={t('hubLoadError')} />;
+    return (
+      <PanfiloPage>
+        <DashCard span={12}>
+          <FormError message={t('hubLoadError')} />
+        </DashCard>
+      </PanfiloPage>
+    );
   }
   if (!data) {
-    return <RowSkeletons count={3} />;
+    return (
+      <PanfiloPage>
+        {[320, 250, 140].map((height) => <div key={height} className="dash-skeleton dash-span-12" style={{ height }} />)}
+      </PanfiloPage>
+    );
   }
 
   // The pause window is the server's: the page's own day and the limit counted in days on it,
@@ -137,94 +188,115 @@ export default function PanfiloSection({ onDirtyChange, onNavigate }: {
   const readiness = data.readiness === 'paused' && data.pausedThrough
     ? fillCopy(t(READINESS_KEYS.paused), { date: formatDate(data.pausedThrough, language) })
     : t(READINESS_KEYS[data.readiness]);
+  const look = READINESS_LOOK[data.readiness];
+  const ReadinessIcon = look.icon;
   // A request already received stays answerable while the mode is paused or off; only a page the
   // mode is not for (unverified) or that cannot take bookings has nothing to answer.
   const inboxShown = data.readiness !== 'unverified' && data.readiness !== 'unavailable';
 
+  // The requests come first (the owner, 2026-11-01: "no Panfilo.ai os pedidos devem estar no topo"):
+  // what waits for an answer is why the specialist opens the page; the mode and its limits sit below.
+  // The entrance stagger follows the page's order, so the settings come in after the requests.
+  const settingsFirstIndex = inboxShown ? 8 : 0;
+
   return (
-    <div className="space-y-4">
-      <SectionHeading title={t('hubNavPanfilo')} description={t('panfiloModeDesc')} />
+    <PanfiloPage>
+      {inboxShown && <PanfiloInbox requestsOpen={data.requestsOpen} onOpenCount={setOpenCount} />}
 
-      <HubCard className="flex flex-wrap items-center gap-3 p-3 sm:p-4">
-        <p className="min-w-0 flex-1 text-sm font-semibold text-foreground" role="status">{readiness}</p>
-        {data.readiness === 'unverified' && (
-          <HubButton variant="primary" onClick={() => onNavigate('mypage')}>{t('verifyRequest')}</HubButton>
-        )}
-        {data.readiness === 'no_schedule' && (
-          <HubButton variant="primary" onClick={() => onNavigate('availability')}>{t('agendaSetupAction')}</HubButton>
-        )}
-      </HubCard>
-
-      <UiCard padded className="space-y-3">
-        <UiRow title={t('panfiloModeTitle')} desc={t('panfiloModeSwitchDesc')}>
-          <Switch checked={data.enabled} label={t('panfiloModeTitle')} disabled={busy} onChange={(enabled) => save.mutate({ enabled })} />
-        </UiRow>
-        <UiRow title={t('panfiloAcceptsConsultations')} desc={t('panfiloAcceptsConsultationsDesc')}>
-          <Switch
+      <DashCard span={12} index={settingsFirstIndex} title={t('hubNavPanfilo')} description={t('panfiloModeDesc')}>
+        <div className={`hubd-status hubd-status--${look.tone}`}>
+          <ReadinessIcon className="h-4 w-4" aria-hidden="true" />
+          <p className="hubd-status-text" role="status">{readiness}</p>
+          {data.readiness === 'unverified' && (
+            <button type="button" className="dash-btn dash-btn--ink" onClick={() => onNavigate('mypage')}>{t('verifyRequest')}</button>
+          )}
+          {data.readiness === 'no_schedule' && (
+            <button type="button" className="dash-btn dash-btn--ink" onClick={() => onNavigate('availability')}>{t('agendaSetupAction')}</button>
+          )}
+        </div>
+        <ul className="dash-rows">
+          <SwitchRow
+            title={t('panfiloModeTitle')}
+            desc={t('panfiloModeSwitchDesc')}
+            checked={data.enabled}
+            disabled={busy}
+            onChange={(enabled) => save.mutate({ enabled })}
+          />
+          <SwitchRow
+            title={t('panfiloAcceptsConsultations')}
+            desc={t('panfiloAcceptsConsultationsDesc')}
             checked={data.acceptsConsultations}
-            label={t('panfiloAcceptsConsultations')}
             disabled={busy}
             onChange={(acceptsConsultations) => save.mutate({ acceptsConsultations })}
           />
-        </UiRow>
-        <UiRow title={t('panfiloAcceptsDocumentReviews')} desc={t('panfiloAcceptsDocumentReviewsDesc')}>
-          <Switch
+          <SwitchRow
+            title={t('panfiloAcceptsDocumentReviews')}
+            desc={t('panfiloAcceptsDocumentReviewsDesc')}
             checked={data.acceptsDocumentReviews}
-            label={t('panfiloAcceptsDocumentReviews')}
             disabled={busy}
             onChange={(acceptsDocumentReviews) => save.mutate({ acceptsDocumentReviews })}
           />
-        </UiRow>
-      </UiCard>
+        </ul>
+      </DashCard>
 
-      <UiCard padded className="space-y-3">
-        <UiField label={t('panfiloCapacityLabel')}>
-          <input
-            type="number"
-            className="ui-input"
-            inputMode="numeric"
-            min={data.limits.weeklyCapacityMin}
-            max={data.limits.weeklyCapacityMax}
-            step={1}
-            value={capacityText}
-            aria-invalid={!capacityValid}
-            disabled={busy}
-            onChange={(event) => { setRefusal(null); setCapacityDraft(event.target.value); }}
-          />
-        </UiField>
-        <p className="ui-card-hint">{t('panfiloCapacityHint')}</p>
-        <FormError message={capacityValid ? null : t('panfiloCapacityInvalid')} />
+      <DashCard span={12} index={settingsFirstIndex + 1} title={t('panfiloLimitsTitle')}>
+        <div className="dash-form">
+          <div className="hubd-field">
+            <label className="dash-field">
+              <span className="dash-field-label">{t('panfiloCapacityLabel')}</span>
+              <input
+                type="number"
+                className="dash-input"
+                inputMode="numeric"
+                min={data.limits.weeklyCapacityMin}
+                max={data.limits.weeklyCapacityMax}
+                step={1}
+                value={capacityText}
+                aria-invalid={!capacityValid}
+                disabled={busy}
+                onChange={(event) => { setRefusal(null); setCapacityDraft(event.target.value); }}
+              />
+            </label>
+            <p className="dash-card-desc">{t('panfiloCapacityHint')}</p>
+            <FormError message={capacityValid ? null : t('panfiloCapacityInvalid')} />
+          </div>
 
-        <UiField label={t('panfiloPauseLabel')}>
-          <input
-            type="date"
-            className="ui-input"
-            min={today}
-            max={lastPauseDay}
-            value={pauseText}
-            aria-invalid={!pauseValid}
-            disabled={busy}
-            onChange={(event) => { setRefusal(null); setPauseDraft(event.target.value); }}
-          />
-        </UiField>
-        <p className="ui-card-hint">{t('panfiloPauseHint')}</p>
-        <FormError message={pauseValid ? null : t('panfiloPauseInvalid')} />
+          <div className="hubd-field">
+            <label className="dash-field">
+              <span className="dash-field-label">{t('panfiloPauseLabel')}</span>
+              <input
+                type="date"
+                className="dash-input"
+                min={today}
+                max={lastPauseDay}
+                value={pauseText}
+                aria-invalid={!pauseValid}
+                disabled={busy}
+                onChange={(event) => { setRefusal(null); setPauseDraft(event.target.value); }}
+              />
+            </label>
+            <p className="dash-card-desc">{t('panfiloPauseHint')}</p>
+            <FormError message={pauseValid ? null : t('panfiloPauseInvalid')} />
+          </div>
+        </div>
 
-        <div className="flex flex-wrap gap-2">
-          <HubButton variant="primary" disabled={!dirty || !capacityValid || !pauseValid || busy} onClick={saveDraft}>
+        <div className="dash-actions">
+          <button type="button" className="dash-btn dash-btn--ink" disabled={!dirty || !capacityValid || !pauseValid || busy} onClick={saveDraft}>
             {t('save')}
-          </HubButton>
+          </button>
           {data.pausedThrough && (
-            <HubButton disabled={busy} onClick={() => save.mutate({ pausedThrough: null })}>
+            <button type="button" className="dash-btn" disabled={busy} onClick={() => save.mutate({ pausedThrough: null })}>
               {t('panfiloPauseClear')}
-            </HubButton>
+            </button>
           )}
         </div>
-      </UiCard>
+      </DashCard>
 
-      <FormError message={refusal ? t(refusal) : null} />
-
-      {inboxShown && <PanfiloInbox requestsOpen={data.requestsOpen} onOpenCount={setOpenCount} />}
+      {refusal && (
+        <div className="dash-span-12">
+          <FormError message={t(refusal)} />
+        </div>
+      )}
 
       <ConfirmDialog
         open={declinePrompt !== null}
@@ -236,6 +308,6 @@ export default function PanfiloSection({ onDirtyChange, onNavigate }: {
         onConfirm={() => declineOpen.mutate()}
         onCancel={() => setDeclinePrompt(null)}
       />
-    </div>
+    </PanfiloPage>
   );
 }

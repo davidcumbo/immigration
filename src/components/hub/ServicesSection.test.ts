@@ -30,25 +30,6 @@ vi.mock('../../lib/serviceCatalog', async (importOriginal) => ({
   saveService: harness.saveService,
   removeService: harness.removeService,
 }));
-// The owner card is another area's component: here it is a stub that shows the props this section passes.
-vi.mock('../booking/ServiceCard', async () => {
-  const React = await import('react');
-  return {
-    ServiceCard: (props: {
-      service: { title: string };
-      videoOpen: boolean;
-      onEdit?: () => void;
-      onResubmit?: () => void;
-      onTogglePause?: () => void;
-      onRemove?: () => void;
-    }) => React.createElement('article', { 'data-video-open': String(props.videoOpen) },
-      React.createElement('p', null, props.service.title),
-      props.onEdit && React.createElement('button', { type: 'button', onClick: props.onEdit }, 'card-edit'),
-      props.onResubmit && React.createElement('button', { type: 'button', onClick: props.onResubmit }, 'card-resubmit'),
-      props.onTogglePause && React.createElement('button', { type: 'button', onClick: props.onTogglePause }, 'card-pause'),
-      props.onRemove && React.createElement('button', { type: 'button', onClick: props.onRemove }, 'card-remove')),
-  };
-});
 vi.mock('../ui/ConfirmDialog', async () => {
   const React = await import('react');
   return {
@@ -115,6 +96,15 @@ async function renderSection() {
   });
 }
 
+const rows = () => Array.from(host!.querySelectorAll<HTMLElement>('li.hubd-offer-service'));
+
+/** A button of one row (the section lists the same four actions for every service). */
+function rowButton(row: HTMLElement, text: string): HTMLButtonElement {
+  const button = Array.from(row.querySelectorAll('button')).find((node) => node.textContent?.trim() === text);
+  if (!button) throw new Error(`no button ${text}`);
+  return button;
+}
+
 function buttonWith(text: string): HTMLButtonElement {
   const button = Array.from(host!.querySelectorAll('button')).find((node) => node.textContent?.trim() === text);
   if (!button) throw new Error(`no button ${text}`);
@@ -130,6 +120,8 @@ async function clickAsync(button: HTMLButtonElement) {
 beforeEach(() => {
   for (const mock of [harness.fetchMyServices, harness.saveService, harness.removeService, harness.addToast]) mock.mockReset();
   harness.invalidateScheduling.mockClear();
+  // The figures count up from 0 unless the reader asked for less motion: here they show their value at once.
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce') }));
 });
 
 afterEach(() => {
@@ -137,15 +129,78 @@ afterEach(() => {
   host?.remove();
   root = undefined;
   host = undefined;
+  vi.unstubAllGlobals();
 });
 
 describe('ServicesSection', () => {
-  it('shows each service as the owner card, and tells the card whether video is open', async () => {
-    harness.fetchMyServices.mockResolvedValue(mine([owner({ id: 'a', title: 'Primeiro' }), owner({ id: 'b', title: 'Segundo' })], { videoAvailable: false }));
+  it('shows each service as a row with its facts, and the video badge only while video is open', async () => {
+    const services = [
+      owner({ id: 'a', title: 'Primeiro', videoMode: 'optional' }),
+      owner({ id: 'b', title: 'Segundo', videoMode: 'only' }),
+    ];
+    harness.fetchMyServices.mockResolvedValue(mine(services, { videoAvailable: false }));
     await renderSection();
-    const cards = Array.from(host!.querySelectorAll('article'));
-    expect(cards.map((card) => card.textContent)).toEqual(expect.arrayContaining([expect.stringContaining('Primeiro'), expect.stringContaining('Segundo')]));
-    expect(cards.every((card) => card.getAttribute('data-video-open') === 'false')).toBe(true);
+    expect(rows().map((row) => row.textContent)).toEqual([expect.stringContaining('Primeiro'), expect.stringContaining('Segundo')]);
+    expect(host!.textContent).not.toContain('serviceFaceOptional');
+    expect(host!.textContent).not.toContain('serviceFaceOnly');
+    act(() => root?.unmount());
+    host?.remove();
+    harness.fetchMyServices.mockResolvedValue(mine(services, { videoAvailable: true }));
+    await renderSection();
+    expect(rows()[0].textContent).toContain('serviceFaceOptional');
+    expect(rows()[1].textContent).toContain('serviceFaceOnly');
+  });
+
+  it('counts the services that take bookings and the bookings ahead of them', async () => {
+    harness.fetchMyServices.mockResolvedValue(mine([
+      owner({ id: 'a', upcomingCount: 3 }),
+      owner({ id: 'b', upcomingCount: 1, paused: true }),
+      owner({ id: 'c', status: 'pending' }),
+    ]));
+    await renderSection();
+    const figures = Array.from(host!.querySelectorAll('.dash-figure')).map((figure) => figure.textContent);
+    // One active and unpaused service; four bookings ahead across all of them.
+    expect(figures).toEqual(['1', '4']);
+  });
+
+  it('colours the status of each service: green while it takes bookings, orange in review, red once refused, grey paused', async () => {
+    harness.fetchMyServices.mockResolvedValue(mine([
+      owner({ id: 'a' }),
+      owner({ id: 'b', status: 'pending' }),
+      owner({ id: 'c', status: 'rejected', adminMessage: 'Falta o preço.' }),
+      owner({ id: 'd', paused: true }),
+    ]));
+    await renderSection();
+    const chip = (row: HTMLElement, label: string) => Array.from(row.querySelectorAll('.dash-chip')).find((node) => node.textContent === label);
+    const [active, review, refused, paused] = rows();
+    expect(chip(active, 'serviceStatusActive')?.className).toContain('dash-chip--good');
+    expect(chip(review, 'serviceStatusPending')?.className).toContain('dash-chip--accent');
+    expect(chip(refused, 'serviceStatusRejected')?.className).toContain('dash-chip--bad');
+    expect(chip(paused, 'serviceStatusPaused')?.className).not.toMatch(/--(good|accent|bad)/);
+    // The team's reason for a refusal is red text, never a fill.
+    expect(refused.querySelector('.text-error')?.textContent).toBe('Falta o preço.');
+  });
+
+  it('says there are no services yet, and still offers to create one', async () => {
+    harness.fetchMyServices.mockResolvedValue(mine([]));
+    await renderSection();
+    expect(host!.textContent).toContain('servicesEmpty');
+    expect(rows()).toHaveLength(0);
+    await clickAsync(buttonWith('serviceCreate'));
+    expect(host!.querySelector('[data-editor]')?.getAttribute('data-editor')).toBe('new');
+  });
+
+  it('says in red that the services could not be read, and reads them again on request', async () => {
+    harness.fetchMyServices.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(mine([owner({ title: 'Voltou' })]));
+    await renderSection();
+    expect(host!.querySelector('[role="alert"]')?.className).toContain('text-error');
+    expect(host!.textContent).toContain('hubLoadError');
+    await clickAsync(buttonWith('retry'));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(rows()[0].textContent).toContain('Voltou');
+    expect(host!.querySelector('[role="alert"]')).toBeNull();
   });
 
   it('offers the way to Horário while the schedule is not ready, and no link once it is', async () => {
@@ -153,14 +208,22 @@ describe('ServicesSection', () => {
     await renderSection();
     const link = host!.querySelector<HTMLAnchorElement>('a[href="/dashboard?section=availability"]');
     expect(link?.textContent).toBe('servicesSetupAction');
+    act(() => root?.unmount());
+    host?.remove();
+    harness.fetchMyServices.mockResolvedValue(mine([owner()], { ready: true }));
+    await renderSection();
+    expect(host!.querySelector('a[href="/dashboard?section=availability"]')).toBeNull();
   });
 
   it('edits an active service in the editor, and offers a refused one for resubmission instead', async () => {
     harness.fetchMyServices.mockResolvedValue(mine([owner({ id: 'ok' }), owner({ id: 'no', status: 'rejected' })]));
     await renderSection();
-    await clickAsync(host!.querySelectorAll('article')[0].querySelector('button')!);
+    const [active, refused] = rows();
+    expect(Array.from(refused.querySelectorAll('button')).some((button) => button.textContent === 'serviceEdit')).toBe(false);
+    expect(Array.from(active.querySelectorAll('button')).some((button) => button.textContent === 'serviceResubmit')).toBe(false);
+    await clickAsync(rowButton(active, 'serviceEdit'));
     expect(host!.querySelector('[data-editor]')?.getAttribute('data-editor')).toBe('ok');
-    await clickAsync(buttonWith('card-resubmit'));
+    await clickAsync(rowButton(refused, 'serviceResubmit'));
     expect(host!.querySelector('[data-editor]')?.getAttribute('data-editor')).toBe('no');
   });
 
@@ -168,17 +231,26 @@ describe('ServicesSection', () => {
     harness.fetchMyServices.mockResolvedValue(mine([owner({ id: 'svc-1' })]));
     harness.saveService.mockResolvedValue(owner({ id: 'svc-1', paused: true }));
     await renderSection();
-    await clickAsync(buttonWith('card-pause'));
+    await clickAsync(buttonWith('servicePause'));
     expect(harness.saveService).toHaveBeenCalledWith('svc-1', { paused: true });
     expect(harness.invalidateScheduling).toHaveBeenCalledWith(expect.anything(), 'viewer');
     expect(harness.addToast).toHaveBeenCalledWith('servicePausedToast', 'success');
+  });
+
+  it('offers to resume a paused service', async () => {
+    harness.fetchMyServices.mockResolvedValue(mine([owner({ id: 'svc-1', paused: true })]));
+    harness.saveService.mockResolvedValue(owner({ id: 'svc-1', paused: false }));
+    await renderSection();
+    await clickAsync(buttonWith('serviceResume'));
+    expect(harness.saveService).toHaveBeenCalledWith('svc-1', { paused: false });
+    expect(harness.addToast).toHaveBeenCalledWith('serviceResumedToast', 'success');
   });
 
   it('asks before removing, and says when the service was archived rather than deleted', async () => {
     harness.fetchMyServices.mockResolvedValue(mine([owner({ id: 'svc-1' })]));
     harness.removeService.mockResolvedValue('archived');
     await renderSection();
-    await clickAsync(buttonWith('card-remove'));
+    await clickAsync(buttonWith('serviceRemove'));
     expect(harness.removeService).not.toHaveBeenCalled();
     await clickAsync(buttonWith('serviceRemoveConfirm'));
     expect(harness.removeService).toHaveBeenCalledWith('svc-1');
@@ -189,7 +261,7 @@ describe('ServicesSection', () => {
     harness.fetchMyServices.mockResolvedValue(mine([owner({ id: 'svc-1' })]));
     harness.removeService.mockRejectedValue({ code: '409', hint: 'service_has_upcoming_bookings', details: '3', message: 'x' });
     await renderSection();
-    await clickAsync(buttonWith('card-remove'));
+    await clickAsync(buttonWith('serviceRemove'));
     await clickAsync(buttonWith('serviceRemoveConfirm'));
     expect(harness.addToast).toHaveBeenCalledWith('Este serviço tem 3 marcações futuras. Cancele-as antes de o remover.', 'error');
   });

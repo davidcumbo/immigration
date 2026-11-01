@@ -1,9 +1,9 @@
-import React from 'react';
+import type { ReactNode } from 'react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { SESSION_MINUTE_OPTIONS, formatSession, type ServiceCurrency, type TurnaroundUnit } from '../../lib/serviceCatalog';
-import { Switch } from '../ui/Switch';
-import { UiChips, UiField, UiRow } from '../ui/Surface';
+import { UiChips } from '../ui/Surface';
 import { FormError } from './FormError';
+import { OfferField, OfferSection, OfferSwitch } from './OfferKit';
 import type { ServiceTermsDraft } from './serviceDraft';
 
 /**
@@ -12,6 +12,7 @@ import type { ServiceTermsDraft } from './serviceDraft';
  * price or a session length reads the same wherever the specialist sets it. Presentational: the
  * caller owns the draft and says what is wrong with each field (what it read, or what the server
  * refused), and `onFree` lets it pick or clear the currency when the price is switched on or off.
+ * Two groups of the dashboard's dialog form (OfferKit): the session, and the price.
  */
 
 const TURNAROUND_UNITS: readonly TurnaroundUnit[] = ['days', 'weeks', 'months'];
@@ -23,7 +24,7 @@ const TURNAROUND_UNIT_KEYS: Record<TurnaroundUnit, string> = {
 
 export type ServiceTermField = Exclude<keyof ServiceTermsDraft, 'free'>;
 
-export function ServiceTermsFields({ draft, onEdit, onFree, currencies, messageFor, locale }: {
+export function ServiceTermsFields({ draft, onEdit, onFree, currencies, messageFor, locale, priceExtra }: {
   draft: ServiceTermsDraft;
   onEdit: (patch: Partial<ServiceTermsDraft>) => void;
   onFree: (free: boolean) => void;
@@ -31,12 +32,13 @@ export function ServiceTermsFields({ draft, onEdit, onFree, currencies, messageF
   /** The message under a field, or null: what the caller found wrong before sending, else what the server refused. */
   messageFor: (field: ServiceTermField) => string | null;
   locale: string;
+  /** What belongs to the price and only the caller knows (a quote's "taxes included"): after the price, while it is not free. */
+  priceExtra?: ReactNode;
 }) {
   const { t } = useLanguage();
   return (
     <>
-      <fieldset className="space-y-3">
-        <legend className="ui-row-title mb-2">{t('serviceSectionSession')}</legend>
+      <OfferSection title={t('serviceSectionSession')}>
         <UiChips
           mode="single"
           label={t('serviceSessionLength')}
@@ -49,9 +51,10 @@ export function ServiceTermsFields({ draft, onEdit, onFree, currencies, messageF
           }}
         />
         <FormError message={messageFor('sessionMinutes')} />
-        <UiField label={t('serviceTurnaround')}>
-          <div className="grid grid-cols-2 gap-2">
+        <OfferField label={t('serviceTurnaround')}>
+          <div className="hubd-offer-pair">
             <input
+              className="dash-input"
               inputMode="numeric"
               aria-label={t('serviceTurnaround')}
               aria-invalid={messageFor('turnaroundValue') ? true : undefined}
@@ -60,6 +63,7 @@ export function ServiceTermsFields({ draft, onEdit, onFree, currencies, messageF
               onChange={(event) => onEdit({ turnaroundValue: event.target.value })}
             />
             <select
+              className="dash-input"
               aria-label={t('serviceTurnaroundUnit')}
               value={draft.turnaroundUnit}
               onChange={(event) => {
@@ -72,27 +76,26 @@ export function ServiceTermsFields({ draft, onEdit, onFree, currencies, messageF
               ))}
             </select>
           </div>
-        </UiField>
+        </OfferField>
         <FormError message={messageFor('turnaroundValue') ?? messageFor('turnaroundUnit')} />
-      </fieldset>
+      </OfferSection>
 
-      <fieldset className="space-y-3">
-        <legend className="ui-row-title mb-2">{t('serviceSectionPrice')}</legend>
-        <UiRow title={t('serviceFree')} desc={t('serviceFreeHint')}>
-          <Switch checked={draft.free} label={t('serviceFree')} onChange={onFree} />
-        </UiRow>
+      <OfferSection title={t('serviceSectionPrice')}>
+        <OfferSwitch title={t('serviceFree')} desc={t('serviceFreeHint')} checked={draft.free} onChange={onFree} />
         {!draft.free && (
-          <div className="grid grid-cols-2 gap-2">
-            <UiField label={t('serviceValue')}>
+          <div className="hubd-offer-pair">
+            <OfferField label={t('serviceValue')}>
               <input
+                className="dash-input"
                 inputMode="decimal"
                 aria-invalid={messageFor('price') ? true : undefined}
                 value={draft.price}
                 onChange={(event) => onEdit({ price: event.target.value })}
               />
-            </UiField>
-            <UiField label={t('serviceCurrency')}>
+            </OfferField>
+            <OfferField label={t('serviceCurrency')}>
               <select
+                className="dash-input"
                 aria-invalid={messageFor('currency') ? true : undefined}
                 value={draft.currency ?? ''}
                 onChange={(event) => onEdit({ currency: event.target.value === '' ? null : event.target.value })}
@@ -102,11 +105,12 @@ export function ServiceTermsFields({ draft, onEdit, onFree, currencies, messageF
                   <option key={currency.code} value={currency.code}>{`${currency.code} · ${currency.name}`}</option>
                 ))}
               </select>
-            </UiField>
+            </OfferField>
           </div>
         )}
         <FormError message={messageFor('price') ?? messageFor('currency')} />
-      </fieldset>
+        {!draft.free && priceExtra}
+      </OfferSection>
     </>
   );
 }

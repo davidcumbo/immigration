@@ -1,8 +1,6 @@
-import React from 'react';
 import { useLanguage } from '../../../lib/LanguageContext';
 import type { BookingRules } from '../../../lib/availability';
 import { formatSession } from '../../../lib/serviceCatalog';
-import { UiField } from '../../ui/Surface';
 import { FormError } from '../FormError';
 import { BUFFER_PRESETS, NOTICE_PRESETS, SLOT_STEP_OPTIONS, optionsIncluding } from './availabilityDraft';
 
@@ -19,9 +17,11 @@ export function BookingRulesEditor({ settings, maxAdvanceError, locale, onChange
 }) {
   const { t } = useLanguage();
   return (
-    <div className="space-y-3">
-      <UiField label={t('availabilityMinNotice')}>
+    <div className="hubd-rules">
+      <label className="dash-field">
+        <span className="dash-field-label">{t('availabilityMinNotice')}</span>
         <select
+          className="dash-input"
           value={settings.minNoticeMinutes}
           onChange={(event) => onChange({ ...settings, minNoticeMinutes: Number(event.target.value) })}
         >
@@ -29,25 +29,31 @@ export function BookingRulesEditor({ settings, maxAdvanceError, locale, onChange
             <option key={minutes} value={minutes}>{minutes === 0 ? t('availabilityNoNotice') : formatSession(minutes, locale)}</option>
           ))}
         </select>
-      </UiField>
-      <UiField label={t('availabilityMaxAdvance')}>
-        <div className="flex items-center gap-2">
-          <input
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={365}
-            step={1}
-            aria-invalid={maxAdvanceError ? true : undefined}
-            value={settings.maxAdvanceDays}
-            onChange={(event) => onChange({ ...settings, maxAdvanceDays: Number(event.target.value) })}
-          />
-          <span className="text-sm font-semibold text-muted-foreground">{t('availabilityDays')}</span>
-        </div>
-      </UiField>
-      <FormError message={maxAdvanceError ? t(maxAdvanceError) : null} />
-      <UiField label={t('availabilityBuffer')}>
+      </label>
+      <div className="hubd-rule">
+        <label className="dash-field">
+          <span className="dash-field-label">{t('availabilityMaxAdvance')}</span>
+          <span className="hubd-unit">
+            <input
+              className="dash-input"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={365}
+              step={1}
+              aria-invalid={maxAdvanceError ? true : undefined}
+              value={settings.maxAdvanceDays}
+              onChange={(event) => onChange({ ...settings, maxAdvanceDays: Number(event.target.value) })}
+            />
+            <span>{t('availabilityDays')}</span>
+          </span>
+        </label>
+        <FormError message={maxAdvanceError ? t(maxAdvanceError) : null} />
+      </div>
+      <label className="dash-field">
+        <span className="dash-field-label">{t('availabilityBuffer')}</span>
         <select
+          className="dash-input"
           value={settings.bufferMinutes}
           onChange={(event) => onChange({ ...settings, bufferMinutes: Number(event.target.value) })}
         >
@@ -55,9 +61,11 @@ export function BookingRulesEditor({ settings, maxAdvanceError, locale, onChange
             <option key={minutes} value={minutes}>{minutes === 0 ? t('availabilityNoBuffer') : formatSession(minutes, locale)}</option>
           ))}
         </select>
-      </UiField>
-      <UiField label={t('availabilitySlotStep')}>
+      </label>
+      <label className="dash-field">
+        <span className="dash-field-label">{t('availabilitySlotStep')}</span>
         <select
+          className="dash-input"
           value={settings.slotStepMinutes}
           onChange={(event) => {
             const step = SLOT_STEP_OPTIONS.find((option) => String(option) === event.target.value);
@@ -66,7 +74,7 @@ export function BookingRulesEditor({ settings, maxAdvanceError, locale, onChange
         >
           {SLOT_STEP_OPTIONS.map((step) => <option key={step} value={step}>{`${step} min`}</option>)}
         </select>
-      </UiField>
+      </label>
     </div>
   );
 }

@@ -77,6 +77,15 @@ describe('reporting a Panfilo.ai request', () => {
     expect(buttonWith('panfiloRequestReport').disabled).toBe(true);
   });
 
+  it('brings the dashboard\'s tokens into the platform dialog: its content and its buttons', () => {
+    render();
+    expect(host!.querySelector('.dash.hubd-dialog .ui-chips')).not.toBeNull();
+    const footer = host!.querySelector('footer');
+    expect(footer?.querySelector('.dash.hubd-scope')).not.toBeNull();
+    expect(Array.from(footer?.querySelectorAll('.dash-btn') ?? []).map((button) => button.textContent)).toEqual(['cancel', 'panfiloRequestReport']);
+    expect(footer?.querySelector('.dash-btn--ink')?.textContent).toBe('panfiloRequestReport');
+  });
+
   it('sends the chosen code for this request and says the report went to staff', async () => {
     harness.reportPanfiloRequest.mockResolvedValue(undefined);
     render();

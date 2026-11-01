@@ -107,7 +107,7 @@ export function zonesIncluding(zones: readonly string[], opened: string): string
 
 // ── Validation ─────────────────────────────────────────────────────────────────────────────
 
-interface AvailabilityDraftErrors {
+export interface AvailabilityDraftErrors {
   /** i18n key, or null when the zone has a shape the server accepts and this browser can use. */
   timeZone: string | null;
   /** i18n key for "Marcar até N dias" outside 1..365; the other settings come from fixed options. */
@@ -131,12 +131,23 @@ export function validateAvailabilityDraft(draft: AvailabilityInput, today: strin
   };
 }
 
-export function draftIsValid(errors: AvailabilityDraftErrors): boolean {
-  return errors.timeZone === null
-    && errors.maxAdvanceDays === null
-    && errors.rules.total === null
-    && Object.keys(errors.rules.byDay).length === 0
-    && errors.timeOff.every((error) => error === null);
+/** The page's topics, one tab each, in the order the page shows them: the weekly hours (with the zone they are read in), the days off, the booking rules. */
+export const AVAILABILITY_TOPICS = ['weekly', 'daysOff', 'rules'] as const;
+export type AvailabilityTopic = (typeof AVAILABILITY_TOPICS)[number];
+
+/** How many things are wrong in each topic, so a tab that is not showing can still say it needs a fix. */
+export function topicErrorCounts(errors: AvailabilityDraftErrors): Record<AvailabilityTopic, number> {
+  return {
+    weekly: (errors.timeZone === null ? 0 : 1) + Object.keys(errors.rules.byDay).length + (errors.rules.total === null ? 0 : 1),
+    daysOff: errors.timeOff.filter((error) => error !== null).length,
+    rules: errors.maxAdvanceDays === null ? 0 : 1,
+  };
+}
+
+/** The first topic, in page order, that has something wrong; null when the draft is valid. */
+export function firstTopicWithError(errors: AvailabilityDraftErrors): AvailabilityTopic | null {
+  const counts = topicErrorCounts(errors);
+  return AVAILABILITY_TOPICS.find((topic) => counts[topic] > 0) ?? null;
 }
 
 // ── Local calendar ─────────────────────────────────────────────────────────────────────────

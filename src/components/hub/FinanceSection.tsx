@@ -1,6 +1,5 @@
-import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, Coins, TrendingUp } from 'lucide-react';
+import { Coins, Info, TrendingUp } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { localeTag } from '../../lib/i18n/language';
@@ -8,10 +7,15 @@ import { sensitiveQueryOptions } from '../../lib/queryOptions';
 import { fetchHubFinance, hubQueryKeys } from '../../lib/professionalHub';
 import { formatServicePrice } from '../../lib/serviceCatalog';
 import { formatMoney } from '../../lib/money';
-import { formatLocalDay, formatSlotTime, localDayOf } from '../../lib/bookingTime';
-import {
-  SectionHeading, HubCard, EmptyState, MetricSkeletons, RowSkeletons, StatusBadge,
-} from './HubPrimitives';
+import { fillCopy, formatLocalDay, formatSlotTime, localDayOf } from '../../lib/bookingTime';
+import { DashAvatar, DashCard, DashFigure, DashGrid, DashMeter, DashPage } from '../../dashboard/DashKit';
+import { OfferFailure } from './OfferKit';
+
+/** What a booking in the recent list says about its money: earned once completed, still expected while only approved. */
+const BOOKING_STATUS: Readonly<Record<string, { key: string; chip: string }>> = {
+  completed: { key: 'bookingStatusCompleted', chip: 'dash-chip dash-chip--good' },
+  approved: { key: 'bookingStatusApproved', chip: 'dash-chip dash-chip--accent' },
+};
 
 /**
  * Finance -- money earned from services, and nothing else.
@@ -23,120 +27,113 @@ import {
  *
  * The figures come from hub_finance_summary(), computed by the server from each booking's own price
  * snapshot, grouped by currency. A booking without a price is free: it is counted apart, never summed.
+ * Drawn in the dashboard's cards: the month's figure counting up (the first currency's in orange, the
+ * main figure), how much of everything earned so far it is, then the recent bookings as rows.
  */
 export function FinanceSection() {
   const { t, language } = useLanguage();
   const { user } = useAuth();
   const viewerId = user?.id ?? '';
 
-  const { data, isPending, isError } = useQuery({
+  const { data, isPending, isError, refetch } = useQuery({
     ...sensitiveQueryOptions(),
     queryKey: hubQueryKeys.finance(viewerId),
     queryFn: fetchHubFinance,
     enabled: !!viewerId,
   });
 
-  if (isError) {
-    return <EmptyState icon={<AlertCircle size={16} />} title={t('hubLoadError')} />;
-  }
+  if (isError) return <OfferFailure onRetry={() => { void refetch(); }} />;
 
   const locale = localeTag(language);
   const totals = data?.currencyTotals ?? [];
   const recent = data?.recent ?? [];
   const freeBookings = data?.freeBookings ?? 0;
+  let order = 0;
+  const next = () => order++;
 
   return (
-    <div className="space-y-8">
-      <p className="text-sm font-semibold text-muted-foreground">{t('hubFinanceDesc')}</p>
+    <DashPage testId="hub-finance" className="hubd-offer-page">
+      <p className="dash-subtitle">{t('hubFinanceDesc')}</p>
 
-      {/* ---------------- Professional activity ---------------- */}
-      <section>
-        <SectionHeading
-          title={t('hubProfessionalRevenue')}
-          description={t('hubProfessionalRevenueHint')}
-        />
-
+      <DashGrid>
         {isPending ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            <MetricSkeletons count={3} />
-          </div>
+          <div className="dash-skeleton dash-span-12" style={{ height: 210 }} />
         ) : totals.length === 0 ? (
-          <EmptyState
-            icon={<TrendingUp size={16} />}
-            title={t('hubNoRevenueYet')}
-          />
+          <DashCard span={12} index={next()} title={t('hubProfessionalRevenue')} description={t('hubProfessionalRevenueHint')}>
+            <p className="dash-empty"><TrendingUp className="mr-2 inline h-4 w-4" aria-hidden="true" />{t('hubNoRevenueYet')}</p>
+          </DashCard>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {totals.map((row) => (
-              <div key={row.currency} className="bg-surface border border-border rounded-sm p-3 sm:p-4">
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="text-xs font-bold text-muted-foreground truncate">{t('hubThisMonth')}</span>
-                  <StatusBadge label={row.currency} tone="accent" />
-                </div>
-                <div className="text-2xl sm:text-3xl font-semibold text-foreground leading-none tabular-nums break-words">
-                  {formatMoney(row.monthTotal, row.currency, locale)}
-                </div>
-                <div className="text-xs font-bold text-muted-foreground mt-2">
+          totals.map((row, index) => {
+            const share = row.allTimeTotal > 0 ? Math.min(100, (row.monthTotal / row.allTimeTotal) * 100) : 0;
+            const money = (value: number) => formatMoney(value, row.currency, locale);
+            return (
+              <DashCard key={row.currency} span={12} index={next()} lift tone={index === 0 ? 'accent' : 'default'} className="hubd-offer-money"
+                title={t('hubThisMonth')} action={<span className="dash-chip">{row.currency}</span>}>
+                <DashFigure value={row.monthTotal} format={money} />
+                <DashMeter value={share} max={100} label={t('hubThisMonth')} />
+                <p className="dash-card-desc dash-muted-text">
                   {row.monthBookings} {t('hubBookingsShort')}
                   {' · '}
-                  {t('hubAllTime')}: {formatMoney(row.allTimeTotal, row.currency, locale)}
+                  {fillCopy(t('hubFinanceShareOfTotal'), { percent: String(Math.round(share)) })}
+                </p>
+                <div className="dash-tiles">
+                  <div className="dash-tile">
+                    <span className="dash-tile-label">{t('hubAllTime')}</span>
+                    <DashFigure value={row.allTimeTotal} format={money} small />
+                  </div>
+                  <div className="dash-tile">
+                    <span className="dash-tile-label">{t('financeExpected')}</span>
+                    <DashFigure value={row.expectedTotal} format={money} small />
+                  </div>
                 </div>
-                <div className="text-xs font-bold text-muted-foreground mt-1">
-                  {t('financeExpected')}: {formatMoney(row.expectedTotal, row.currency, locale)}
-                </div>
-              </div>
-            ))}
-          </div>
+              </DashCard>
+            );
+          })
         )}
 
         {/* Free bookings are real activity, so they are said, not dropped, but they add no money. */}
         {!isPending && freeBookings > 0 && (
-          <p className="text-xs font-bold text-muted-foreground mt-3">
-            {t('financeFreeNote').replace('{count}', String(freeBookings))}
+          <p className="hubd-offer-note dash-span-12">
+            <Info size={13} aria-hidden="true" />
+            <span>{t('financeFreeNote').replace('{count}', String(freeBookings))}</span>
           </p>
         )}
-      </section>
 
-      {/* ---------------- History ---------------- */}
-      <section>
-        <SectionHeading title={t('hubRecentActivity')} />
-
-        <HubCard>
+        <DashCard span={12} index={next()} title={t('hubRecentActivity')}>
           {isPending ? (
-            <RowSkeletons count={4} />
+            <div className="dash-skeleton" style={{ height: 150 }} />
           ) : recent.length === 0 ? (
-            <div className="p-3">
-              <EmptyState
-                icon={<Coins size={16} />}
-                title={t('hubNoTransactions')}
-              />
-            </div>
+            <p className="dash-empty"><Coins className="mr-2 inline h-4 w-4" aria-hidden="true" />{t('hubNoTransactions')}</p>
           ) : (
-            <ul className="divide-y divide-border">
-              {recent.map((row) => (
-                <li key={row.id} className="flex items-center justify-between gap-3 p-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-foreground truncate">
-                      {row.serviceTitle || t('hubNoService')}
-                    </p>
-                    <p className="text-xs font-bold text-muted-foreground truncate mt-0.5">
-                      {row.clientName || t('hubUnknownClient')}
-                      {' · '}
-                      {formatLocalDay(localDayOf(row.startsAt, row.timeZone), locale, { day: 'numeric', month: 'short' })}
-                      {' · '}
-                      {formatSlotTime(row.startsAt, row.timeZone, locale)}
-                    </p>
-                  </div>
-                  <span className="text-sm font-semibold text-accent shrink-0 tabular-nums">
-                    {formatServicePrice(row.price, row.currency, locale, t('serviceFree'))}
-                  </span>
-                </li>
-              ))}
+            <ul className="dash-rows">
+              {recent.map((row) => {
+                const status = BOOKING_STATUS[row.status];
+                const client = row.clientName || t('hubUnknownClient');
+                return (
+                  <li key={row.id} className="dash-row">
+                    <DashAvatar name={client} />
+                    <span className="dash-row-main">
+                      <span className="dash-row-title">{row.serviceTitle || t('hubNoService')}</span>
+                      <span className="dash-row-desc">
+                        {client}
+                        {' · '}
+                        {formatLocalDay(localDayOf(row.startsAt, row.timeZone), locale, { day: 'numeric', month: 'short' })}
+                        {' · '}
+                        {formatSlotTime(row.startsAt, row.timeZone, locale)}
+                      </span>
+                    </span>
+                    <span className="hubd-offer-amount">
+                      <span className="dash-row-value">{formatServicePrice(row.price, row.currency, locale, t('serviceFree'))}</span>
+                      {status && <span className={status.chip}>{t(status.key)}</span>}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           )}
-        </HubCard>
-      </section>
-    </div>
+        </DashCard>
+      </DashGrid>
+    </DashPage>
   );
 }
 

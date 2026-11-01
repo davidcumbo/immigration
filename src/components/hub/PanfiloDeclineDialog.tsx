@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
@@ -6,17 +6,20 @@ import { useToast } from '../../lib/ToastContext';
 import { invalidateScheduling } from '../../lib/bookings';
 import { panfiloErrorKey } from '../../lib/panfiloHints';
 import { PANFILO_DECLINE_REASONS, declinePanfiloRequest, type PanfiloDeclineReason } from '../../lib/panfiloHub';
+import '../../dashboard/hub-panfilo.css';
 import { Modal } from '../ui/Modal';
 import { Switch } from '../ui/Switch';
-import { UiChips, UiRow } from '../ui/Surface';
+import { UiChips } from '../ui/Surface';
 import { FormError } from './FormError';
-import { HubButton } from './HubPrimitives';
 
 /**
  * Declining a Panfilo.ai request: one reason from a closed list and, if the specialist wants, no
  * more requests from this member. No free text — the member reads only that the specialist cannot
  * take the request, and the server keeps the reason. Blocking is written on the server without
  * revealing who the member is; declining is never gated.
+ *
+ * The dialog is the platform's (it traps the focus, answers Escape and holds the page still) and is
+ * drawn outside the dashboard, so its content and its buttons bring the kit's tokens with them.
  */
 
 const REASON_KEYS: Readonly<Record<PanfiloDeclineReason, string>> = {
@@ -57,22 +60,24 @@ export function PanfiloDeclineDialog({ recipientId, onClose }: { recipientId: st
       title={t('panfiloDeclineTitle')}
       onClose={onClose}
       footer={
-        <>
-          <HubButton onClick={onClose} disabled={decline.isPending}>{t('cancel')}</HubButton>
-          <HubButton
-            variant="primary"
+        <div className="dash hubd-panfilo hubd-scope">
+          <button type="button" className="dash-btn" onClick={onClose} disabled={decline.isPending}>{t('cancel')}</button>
+          <button
+            type="button"
+            className="dash-btn dash-btn--ink"
             disabled={reason === null || decline.isPending}
             onClick={() => { if (reason) decline.mutate(reason); }}
           >
             {t('panfiloDeclineConfirm')}
-          </HubButton>
-        </>
+          </button>
+        </div>
       }
     >
-      <div className="space-y-4">
-        <p className="ui-row-desc">{t('panfiloDeclineConsequence')}</p>
+      <div className="dash hubd-panfilo hubd-dialog">
+        <p className="hubd-dialog-text">{t('panfiloDeclineConsequence')}</p>
         <UiChips
           mode="single"
+          touch
           label={t('panfiloDeclineTitle')}
           options={[...PANFILO_DECLINE_REASONS]}
           selected={reason ? [reason] : []}
@@ -82,9 +87,12 @@ export function PanfiloDeclineDialog({ recipientId, onClose }: { recipientId: st
             if (picked) { setRefusal(null); setReason(picked); }
           }}
         />
-        <UiRow title={t('panfiloDeclineBlockMember')}>
+        <div className="dash-row dash-switch">
+          <span className="dash-row-main">
+            <span className="dash-row-title dash-row-title--wrap">{t('panfiloDeclineBlockMember')}</span>
+          </span>
           <Switch checked={block} label={t('panfiloDeclineBlockMember')} disabled={decline.isPending} onChange={setBlock} />
-        </UiRow>
+        </div>
         <FormError message={refusal ? t(refusal) : null} />
       </div>
     </Modal>

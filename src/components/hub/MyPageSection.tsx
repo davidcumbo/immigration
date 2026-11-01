@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Briefcase, ExternalLink, ChevronRight, FileText, Zap } from 'lucide-react';
+import { Briefcase, ExternalLink, ChevronRight, FileText, Zap, type LucideIcon } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
@@ -11,7 +11,8 @@ import { saveInteractiveMenu } from '../../lib/interactiveMenuSave';
 import type { InteractiveMenuData } from '../InteractiveMenu';
 import { InteractiveMenuEditor } from '../InteractiveMenuEditor';
 import type { HubBusinessProfile } from '../../pages/ProfessionalHub';
-import { SectionHeading, HubCard, HubButton, StatusBadge } from './HubPrimitives';
+import { DashCard, DashGrid, DashPage } from '../../dashboard/DashKit';
+import '../../dashboard/hub-panfilo.css';
 import { Avatar } from '../Avatar';
 import { VerifiedBadge } from '../VerifiedBadge';
 import { VerificationCard } from './VerificationCard';
@@ -30,6 +31,10 @@ import { VerificationCard } from './VerificationCard';
  * "Especialista" group, so the one row deep-links there. The Interactive Menu,
  * which used to be a permanent promotional card on the dashboard, is one row in
  * this list and opens the same editor through the same shared save path.
+ *
+ * It is a dashboard page (src/dashboard): the identity, the verification and the page's rows are
+ * kit cards. The menu editor is the platform's own dialog, opened from its row and drawn outside
+ * the page, so it keeps the look it has everywhere else.
  */
 export function MyPageSection({ business }: { business: HubBusinessProfile }) {
   const { t } = useLanguage();
@@ -57,7 +62,7 @@ export function MyPageSection({ business }: { business: HubBusinessProfile }) {
     }
   };
 
-  const rows: { icon: React.ComponentType<{ size?: number; className?: string }>; label: string; description: string; onClick: () => void; badge?: React.ReactNode }[] = [
+  const rows: { icon: LucideIcon; label: string; description: string; onClick: () => void; badge?: ReactNode }[] = [
     {
       icon: Briefcase,
       label: t('professionalData') || 'Dados profissionais',
@@ -70,82 +75,67 @@ export function MyPageSection({ business }: { business: HubBusinessProfile }) {
       description: t('interactiveMenuPitch') || '',
       onClick: () => setShowMenuEditor(true),
       badge: interactiveMenu ? (
-        <StatusBadge tone="accent" label={t('hubActive') || 'Ativo'} icon={<Zap size={10} />} />
+        <span className="dash-chip dash-chip--good"><Zap size={10} aria-hidden="true" />{t('hubActive') || 'Ativo'}</span>
       ) : undefined,
     },
   ];
 
   return (
-    <div className="space-y-6">
-      <SectionHeading
-        title={t('hubNavMyPage') || 'A minha página'}
-        description={t('hubMyPageDesc') || 'O que os clientes veem na sua página pública.'}
-        right={
-          <HubButton variant="primary" onClick={() => navigate('/profile')}>
-            <ExternalLink size={12} />
-            {t('hubViewPublicPage') || 'Ver página pública'}
-          </HubButton>
-        }
-      />
+    <>
+      <DashPage className="hubd-panfilo">
+        <DashGrid>
+          {/* Identity, as the visitor sees it: the person's own. */}
+          <DashCard
+            span={12}
+            index={0}
+            title={t('hubNavMyPage') || 'A minha página'}
+            description={t('hubMyPageDesc') || 'O que os clientes veem na sua página pública.'}
+            action={(
+              <button type="button" className="dash-btn dash-btn--ink" onClick={() => navigate('/profile')}>
+                <ExternalLink size={12} aria-hidden="true" />
+                {t('hubViewPublicPage') || 'Ver página pública'}
+              </button>
+            )}
+          >
+            <div className="hubd-identity">
+              <Avatar src={profile?.avatar_url} className="dash-photo hubd-photo" />
+              <div className="dash-row-main">
+                <p className="dash-row-title hubd-name">
+                  <span>{profile?.full_name || ''}</span>
+                  {business.is_verified && <VerifiedBadge size={16} label={t('verified') || 'Verificado'} />}
+                </p>
+                {(business.categories?.length || business.address) && (
+                  <p className="dash-row-desc">{business.categories?.join(' · ') || business.address}</p>
+                )}
+              </div>
+            </div>
+          </DashCard>
 
-      {/* Identity, as the visitor sees it: the person's own. */}
-      <HubCard className="p-3 sm:p-4">
-        <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-full overflow-hidden border border-border shrink-0">
-            <Avatar src={profile?.avatar_url} className="w-full h-full" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="flex items-center gap-1.5 text-base font-semibold text-foreground">
-              <span className="truncate">{profile?.full_name || ''}</span>
-              {business.is_verified && <VerifiedBadge size={16} label={t('verified') || 'Verificado'} />}
-            </p>
-            <p className="text-xs font-bold text-muted-foreground truncate mt-0.5">
-              {business.categories?.join(' · ') || business.address || ''}
-            </p>
-          </div>
-        </div>
-      </HubCard>
+          {/* Verification: the same process HIMMIH Business uses for organizations. */}
+          <VerificationCard business={business} />
 
-      {/* Verification: the same process HIMMIH Business uses for organizations. */}
-      <VerificationCard business={business} />
-
-      <div>
-        <h3 className="text-sm font-semibold text-foreground mb-2">
-          {t('hubPageDetails') || 'Dados da página'}
-        </h3>
-        <HubCard>
-          <ul className="divide-y divide-border">
-            {rows.map((row) => {
-              const Icon = row.icon;
-              return (
-                <li key={row.label}>
-                  <button
-                    type="button"
-                    onClick={row.onClick}
-                    className="w-full flex items-center gap-3 p-3 text-left transition-colors hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                  >
-                    <Icon size={16} className="text-accent shrink-0" />
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-foreground truncate">
-                          {row.label}
-                        </span>
-                        {row.badge}
+          <DashCard span={12} index={2} title={t('hubPageDetails') || 'Dados da página'}>
+            <ul className="dash-rows">
+              {rows.map((row) => {
+                const Icon = row.icon;
+                return (
+                  <li key={row.label}>
+                    <button type="button" className="dash-row" onClick={row.onClick}>
+                      <span className="hubd-ico hubd-ico--accent"><Icon size={16} aria-hidden="true" /></span>
+                      <span className="dash-row-main">
+                        <span className="dash-row-title hubd-wrap">{row.label}</span>
+                        {row.description && <span className="dash-row-desc hubd-clamp">{row.description}</span>}
                       </span>
-                      {row.description && (
-                        <span className="block text-xs font-bold text-muted-foreground truncate mt-0.5">
-                          {row.description}
-                        </span>
-                      )}
-                    </span>
-                    <ChevronRight size={14} className="text-muted-foreground shrink-0" />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </HubCard>
-      </div>
+                      {row.badge}
+                      <ChevronRight size={16} className="dash-muted-text shrink-0" aria-hidden="true" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </DashCard>
+        </DashGrid>
+      </DashPage>
 
       {showMenuEditor && (
         <InteractiveMenuEditor
@@ -169,7 +159,7 @@ export function MyPageSection({ business }: { business: HubBusinessProfile }) {
           isSaving={isSavingMenu}
         />
       )}
-    </div>
+    </>
   );
 }
 

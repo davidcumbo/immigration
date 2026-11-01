@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
@@ -10,10 +10,9 @@ import {
   type MyServices, type ServiceConfirmation, type ServiceFields, type ServiceOwner,
 } from '../../lib/serviceCatalog';
 import { Modal } from '../ui/Modal';
-import { Switch } from '../ui/Switch';
-import { UiField, UiRow, UiSegmented } from '../ui/Surface';
-import { HubButton } from './HubPrimitives';
+import { UiSegmented } from '../ui/Surface';
 import { FormError } from './FormError';
+import { OfferField, OfferSection, OfferSwitch } from './OfferKit';
 import { ServiceTermsFields } from './ServiceTermsFields';
 import { blankDraft, draftFromService, reviewDraft, setFree, type ServiceDraft } from './serviceDraft';
 
@@ -21,7 +20,8 @@ import { blankDraft, draftFromService, reviewDraft, setFree, type ServiceDraft }
 // how long the specialist takes to deliver, what it costs (the terms, shared with a Panfilo.ai quote
 // through ServiceTermsFields), how a booking is confirmed, and whether it is a face-to-face video
 // session. The form is a presentational shell over serviceDraft.ts, which says what to send; the
-// server still judges every value and its refusal lands on the field it names.
+// server still judges every value and its refusal lands on the field it names. Drawn in the
+// dashboard's dialog form (OfferKit): the platform's Modal, its body and buttons in the kit.
 
 const CONFIRMATIONS: readonly ServiceConfirmation[] = ['manual', 'auto'];
 const CONFIRMATION_HINT_KEYS: Record<ServiceConfirmation, string> = {
@@ -117,17 +117,17 @@ export function ServiceEditor({ service, myServices, onClose }: {
       title={t(service ? 'serviceEditorEdit' : 'serviceEditorNew')}
       onClose={onClose}
       footer={
-        <>
-          <HubButton onClick={onClose}>{t('cancel')}</HubButton>
-          <HubButton variant="primary" disabled={blocked} onClick={submit}>
+        <div className="dash hubd-offer-foot">
+          <button type="button" className="dash-btn" onClick={onClose}>{t('cancel')}</button>
+          <button type="button" className="dash-btn dash-btn--ink" disabled={blocked} onClick={submit}>
             {t(resubmitting ? 'serviceResubmit' : 'save')}
-          </HubButton>
-        </>
+          </button>
+        </div>
       }
     >
-      <div className="space-y-5">
+      <div className="dash hubd-offer">
         {service?.status === 'rejected' && service.adminMessage && (
-          <p className="text-xs font-semibold text-muted-foreground">
+          <p className="hubd-offer-reason hubd-offer-reason--dialog text-error">
             {/* A function replacement: the moderator's text is inserted as written, `$&` and all. */}
             {t('serviceAdminMessage').replace('{message}', () => service.adminMessage ?? '')}
           </p>
@@ -135,10 +135,10 @@ export function ServiceEditor({ service, myServices, onClose }: {
         {refusal && !refusal.field && <FormError message={t(refusal.key)} />}
         {revisionWarning && <FormError message={t('serviceEditWarning')} />}
 
-        <fieldset className="space-y-3">
-          <legend className="ui-row-title mb-2">{t('serviceSectionInfo')}</legend>
-          <UiField label={`${t('serviceTitle')} *`}>
+        <OfferSection title={t('serviceSectionInfo')}>
+          <OfferField label={`${t('serviceTitle')} *`}>
             <input
+              className="dash-input"
               required
               aria-required="true"
               aria-invalid={messageFor('title') ? true : undefined}
@@ -146,24 +146,24 @@ export function ServiceEditor({ service, myServices, onClose }: {
               onChange={(event) => edit({ title: event.target.value })}
               onBlur={() => visit('title')}
             />
-          </UiField>
+          </OfferField>
           <FormError message={messageFor('title')} />
-          <UiField label={t('serviceDescriptionLabel')}>
+          <OfferField label={t('serviceDescriptionLabel')}>
             <textarea
+              className="dash-textarea"
               rows={4}
               aria-invalid={messageFor('description') ? true : undefined}
               value={draft.description}
               onChange={(event) => edit({ description: event.target.value })}
             />
-          </UiField>
-          <p className="ui-card-hint">{t('serviceDescriptionCount').replace('{count}', String(descriptionLength)).replace('{max}', String(DESCRIPTION_MAX))}</p>
+          </OfferField>
+          <p className="hubd-offer-hint">{t('serviceDescriptionCount').replace('{count}', String(descriptionLength)).replace('{max}', String(DESCRIPTION_MAX))}</p>
           <FormError message={messageFor('description')} />
-        </fieldset>
+        </OfferSection>
 
         <ServiceTermsFields draft={draft} onEdit={edit} onFree={setPriceFree} currencies={currencies} messageFor={messageFor} locale={locale} />
 
-        <fieldset className="space-y-3">
-          <legend className="ui-row-title mb-2">{t('serviceSectionBooking')}</legend>
+        <OfferSection title={t('serviceSectionBooking')}>
           <UiSegmented
             semantics="radiogroup"
             label={t('serviceConfirmation')}
@@ -172,19 +172,17 @@ export function ServiceEditor({ service, myServices, onClose }: {
             onChange={(confirmation) => edit({ confirmation })}
             renderLabel={(value) => t(CONFIRMATION_LABEL_KEYS[value])}
           />
-          <p className="ui-card-hint">{t(CONFIRMATION_HINT_KEYS[draft.confirmation])}</p>
+          <p className="hubd-offer-hint">{t(CONFIRMATION_HINT_KEYS[draft.confirmation])}</p>
           <FormError message={messageFor('confirmation')} />
-        </fieldset>
+        </OfferSection>
 
-        <fieldset disabled={!videoAvailable} className="space-y-3">
-          <legend className="ui-row-title mb-2">{t('serviceSectionVideo')}</legend>
-          <UiRow title={t('serviceVideoSwitch')} desc={t('serviceVideoSwitchHint')}>
-            <Switch
-              checked={videoOn}
-              label={t('serviceVideoSwitch')}
-              onChange={(next) => edit({ videoMode: next ? 'optional' : 'off' })}
-            />
-          </UiRow>
+        <OfferSection title={t('serviceSectionVideo')} disabled={!videoAvailable}>
+          <OfferSwitch
+            title={t('serviceVideoSwitch')}
+            desc={t('serviceVideoSwitchHint')}
+            checked={videoOn}
+            onChange={(next) => edit({ videoMode: next ? 'optional' : 'off' })}
+          />
           {videoOn && (
             <UiSegmented
               semantics="radiogroup"
@@ -195,16 +193,13 @@ export function ServiceEditor({ service, myServices, onClose }: {
               renderLabel={(value) => t(VIDEO_MODE_LABEL_KEYS[value])}
             />
           )}
-          {!videoAvailable && <p className="ui-card-hint">{t('serviceVideoUnavailable')}</p>}
+          {!videoAvailable && <p className="hubd-offer-hint">{t('serviceVideoUnavailable')}</p>}
           <FormError message={messageFor('videoMode')} />
-        </fieldset>
+        </OfferSection>
 
-        <fieldset className="space-y-3">
-          <legend className="ui-row-title mb-2">{t('serviceSectionVisibility')}</legend>
-          <UiRow title={t('servicePausedSwitch')} desc={t('servicePausedHint')}>
-            <Switch checked={draft.paused} label={t('servicePausedSwitch')} onChange={(paused) => edit({ paused })} />
-          </UiRow>
-        </fieldset>
+        <OfferSection title={t('serviceSectionVisibility')}>
+          <OfferSwitch title={t('servicePausedSwitch')} desc={t('servicePausedHint')} checked={draft.paused} onChange={(paused) => edit({ paused })} />
+        </OfferSection>
       </div>
     </Modal>
   );

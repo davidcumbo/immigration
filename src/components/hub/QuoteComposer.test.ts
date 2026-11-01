@@ -224,7 +224,44 @@ describe('QuoteComposer: what it asks of the page', () => {
   });
 });
 
+describe('QuoteComposer: before the page\'s services are read', () => {
+  it('shows the shapes of the form and keeps the quote closed while they load', async () => {
+    harness.fetchMyServices.mockReturnValue(new Promise<MyServices>(() => {}));
+    host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    rerender(item());
+    await settle();
+    expect(host.querySelectorAll('.dash-skeleton')).toHaveLength(3);
+    expect(host.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(buttonWith('panfiloQuoteSend').disabled).toBe(true);
+  });
+
+  it('says in red that the page could not be read, and cannot be sent', async () => {
+    harness.fetchMyServices.mockRejectedValue(new Error('offline'));
+    host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    rerender(item());
+    await settle();
+    expect(alerts()).toEqual(['hubLoadError']);
+    expect(host.querySelector('[role="alert"]')?.className).toContain('text-error');
+    expect(buttonWith('panfiloQuoteSend').disabled).toBe(true);
+  });
+});
+
 describe('QuoteComposer: the mirror of the server\'s rules', () => {
+  it('asks whether the price includes taxes only while the quote has a price', async () => {
+    await render();
+    expect(host!.querySelector('button[role="switch"][aria-label="panfiloQuoteIncludesTaxes"]')).toBeNull();
+    await click(switchWith('serviceFree'));
+    expect(switchWith('panfiloQuoteIncludesTaxes').getAttribute('aria-checked')).toBe('false');
+    await click(switchWith('serviceFree'));
+    expect(host!.querySelector('button[role="switch"][aria-label="panfiloQuoteIncludesTaxes"]')).toBeNull();
+  });
+
   it('refuses a price the currency cannot hold before sending, and clears once the price is readable', async () => {
     await render();
     await click(pills()[0]);

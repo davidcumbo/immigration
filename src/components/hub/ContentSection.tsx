@@ -1,14 +1,15 @@
-import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, BookOpen, FileText, Video, Users, Lock } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Lock } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
+import { localeTag } from '../../lib/i18n/language';
+import { fillCopy } from '../../lib/bookingTime';
 import { QUERY_TIMING } from '../../lib/queryPolicy';
 import { fetchHubAnalytics, hubQueryKeys } from '../../lib/professionalHub';
-import {
-  SectionHeading, HubCard, EmptyState, MetricCard, MetricSkeletons, HubButton,
-} from './HubPrimitives';
+import { DashCard, DashCluster, DashFigure, DashGrid, DashPage } from '../../dashboard/DashKit';
+import '../../dashboard/hub-agenda.css';
+import { HubLoadError } from './HubLoadError';
 
 /**
  * Content.
@@ -23,101 +24,100 @@ import {
  * before anything is wired and nobody reads an invented number meanwhile.
  */
 export function ContentSection() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: hubQueryKeys.analytics(user?.id ?? ''),
     queryFn: fetchHubAnalytics,
     enabled: !!user?.id,
     staleTime: QUERY_TIMING.frequentlyChangingStaleTime,
   });
 
-  if (isError) {
-    return (
-      <EmptyState
-        icon={<AlertCircle size={16} />}
-        title={t('hubLoadError') || 'Não foi possível carregar os dados. Tente novamente.'}
-      />
-    );
-  }
-
   const publicPage = '/profile';
+  const locale = localeTag(language);
+  const number = (n: number) => new Intl.NumberFormat(locale).format(Math.round(n));
+  const skeleton = <div className="dash-skeleton" style={{ height: 28 }} />;
+  const open = (name: string) => fillCopy(t('dashOpen'), { name });
+  let order = 0;
+  const next = () => order++;
 
   return (
-    <div className="space-y-8">
-      <section>
-        <SectionHeading
+    <DashPage className="hubd-agenda">
+      <DashGrid>
+        <DashCard
+          span={12}
+          index={next()}
           title={t('hubNavContent') || 'Conteúdo'}
           description={t('hubContentDesc') || 'A presença social da sua página profissional.'}
-        />
-
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-          {isLoading ? (
-            <MetricSkeletons count={3} />
-          ) : (
-            <>
-              <MetricCard
-                icon={<FileText size={14} />}
-                label={t('hubContentPostsDesc') || 'Publicações'}
-                value={data?.posts ?? 0}
-                onClick={() => navigate(`${publicPage}?tab=posts`)}
-              />
-              <MetricCard
-                icon={<Users size={14} />}
-                label={t('hubFunnelFollowers') || 'Seguidores'}
-                value={data?.followers ?? 0}
-              />
-              <MetricCard
-                icon={<Video size={14} />}
-                label={t('hubContentShortsDesc') || 'Shorts'}
-                value={
-                  <span className="text-sm font-semibold text-muted-foreground">
-                    {t('hubOpenMyPage') || 'Abrir'}
-                  </span>
-                }
-                onClick={() => navigate(`${publicPage}?tab=shorts`)}
-              />
-            </>
+          action={(
+            // Blog articles, like posts and Shorts, are composed on the surface that owns
+            // them: /blog's Articles tab shows the create button to any specialist whose
+            // business is approved. This is only the way in -- no editor is duplicated here,
+            // and no article count is shown, because nothing measures one yet.
+            <button type="button" className="dash-btn dash-btn--ink" onClick={() => navigate('/blog')}>
+              <BookOpen size={14} aria-hidden="true" />
+              {t('createArticle') || 'Criar Artigo'}
+            </button>
           )}
-        </div>
+        >
+          {isError && <HubLoadError onRetry={() => void refetch()} />}
+        </DashCard>
 
-        <div className="mt-3 flex flex-wrap gap-2">
-          <HubButton variant="primary" onClick={() => navigate(`${publicPage}?tab=posts`)}>
-            <FileText size={12} />
-            {t('hubContentPostsDesc') || 'Gerir publicações'}
-          </HubButton>
-          {/* Blog articles, like posts and Shorts, are composed on the surface that owns
-              them: /blog's Articles tab shows the create button to any specialist whose
-              business is approved. This is only the way in -- no editor is duplicated here,
-              and no article count is shown, because nothing measures one yet. */}
-          <HubButton onClick={() => navigate('/blog')}>
-            <BookOpen size={12} />
-            {t('createArticle') || 'Criar Artigo'}
-          </HubButton>
-        </div>
-      </section>
+        {!isError && (
+          <DashCluster span={12}>
+            <DashCard
+              index={next()}
+              lift
+              title={t('posts')}
+              action={(
+                <button type="button" className="dash-icon-btn" aria-label={open(t('posts'))} onClick={() => navigate(`${publicPage}?tab=posts`)}>
+                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            >
+              {isLoading ? skeleton : <DashFigure value={data?.posts ?? 0} format={number} small />}
+            </DashCard>
 
-      <section>
-        <SectionHeading
-          title={t('hubCreatorEconomy') || 'Economia de criador'}
-          description={t('hubQualifiedMetrics') || 'Métricas qualificadas e recompensas'}
-        />
+            <DashCard index={next()} lift title={t('hubFunnelFollowers') || 'Seguidores'}>
+              {isLoading ? skeleton : <DashFigure value={data?.followers ?? 0} format={number} small />}
+            </DashCard>
 
-        <HubCard className="p-3 sm:p-4">
-          <div className="flex items-center gap-2 mb-3 text-muted-foreground">
-            <Lock size={14} />
-            <span className="text-sm font-semibold">
-              {t('hubNotAvailableYet') || 'Ainda não disponível'}
-            </span>
-          </div>
-          <p className="text-xs font-bold text-muted-foreground">
-            {t('hubCreatorMetricsHint') || ''}
-          </p>
-        </HubCard>
-      </section>
-    </div>
+            <DashCard
+              index={next()}
+              lift
+              title={t('shorts')}
+              description={t('hubContentShortsDesc')}
+              action={(
+                <button type="button" className="dash-icon-btn" aria-label={open(t('shorts'))} onClick={() => navigate(`${publicPage}?tab=shorts`)}>
+                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            >
+              <p className="dash-figure dash-figure--text">{t('hubOpenMyPage')}</p>
+            </DashCard>
+          </DashCluster>
+        )}
+
+        {!isError && (
+          <DashCard
+            span={12}
+            index={next()}
+            title={t('hubCreatorEconomy') || 'Economia de criador'}
+            description={t('hubQualifiedMetrics') || 'Métricas qualificadas e recompensas'}
+          >
+            <div className="hubd-locked">
+              <span className="dash-chip">
+                <Lock size={12} aria-hidden="true" />
+                {t('hubNotAvailableYet') || 'Ainda não disponível'}
+              </span>
+              <p className="hubd-hint">{t('hubCreatorMetricsHint')}</p>
+            </div>
+          </DashCard>
+        )}
+      </DashGrid>
+    </DashPage>
   );
 }
 

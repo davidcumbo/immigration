@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
@@ -19,10 +19,9 @@ import { codePointLength, containsContactDetails, containsWebAddress } from '../
 import { SlotPicker } from '../booking/SlotPicker';
 import { buildSlotWeek, canGoBack, defaultDay, emptyWeekNotice } from '../booking/slotWeek';
 import { Modal } from '../ui/Modal';
-import { Switch } from '../ui/Switch';
-import { UiChips, UiField, UiRow, UiSegmented } from '../ui/Surface';
+import { UiChips, UiSegmented } from '../ui/Surface';
 import { FormError } from './FormError';
-import { HubButton, RowSkeletons } from './HubPrimitives';
+import { OfferField, OfferSection, OfferSwitch } from './OfferKit';
 import { ServiceTermsFields, type ServiceTermField } from './ServiceTermsFields';
 import { blankTermsDraft, readTermsDraft, setFree, termsDraftFromService, type ServiceTermsDraft } from './serviceDraft';
 
@@ -290,43 +289,53 @@ export function QuoteComposer({ item, onClose }: { item: PanfiloInboxItem; onClo
       title={t('panfiloQuoteTitle')}
       onClose={onClose}
       footer={
-        <>
-          <HubButton onClick={onClose} disabled={send.isPending}>{t('cancel')}</HubButton>
-          <HubButton variant="primary" disabled={blocked} onClick={submit}>
+        <div className="dash hubd-offer-foot">
+          <button type="button" className="dash-btn" onClick={onClose} disabled={send.isPending}>{t('cancel')}</button>
+          <button type="button" className="dash-btn dash-btn--ink" disabled={blocked} onClick={submit}>
             {t(revised ? 'panfiloQuoteSendRevised' : 'panfiloQuoteSend')}
-          </HubButton>
-        </>
+          </button>
+        </div>
       }
     >
       {myServices.isError ? (
-        <FormError message={t('hubLoadError')} />
+        <div className="dash hubd-offer"><FormError message={t('hubLoadError')} /></div>
       ) : !myServices.data ? (
-        <RowSkeletons count={3} />
+        <div className="dash hubd-offer" aria-busy="true">
+          {[0, 1, 2].map((block) => <div key={block} className="dash-skeleton" style={{ height: 76 }} />)}
+        </div>
       ) : (
-        <div className="space-y-5">
+        <div className="dash hubd-offer">
           {refusal && refusal.field === undefined && <FormError message={t(refusal.key)} />}
 
           {services.length > 0 && (
-            <UiField label={t('panfiloQuoteBaseService')}>
-              <select value={baseId} onChange={(event) => applyService(event.target.value)}>
-                <option value="">{t('panfiloQuoteBaseNone')}</option>
-                {services.map((service) => (
-                  <option key={service.id} value={service.id}>{service.title}</option>
-                ))}
-              </select>
-            </UiField>
+            <OfferSection>
+              <OfferField label={t('panfiloQuoteBaseService')}>
+                <select className="dash-input" value={baseId} onChange={(event) => applyService(event.target.value)}>
+                  <option value="">{t('panfiloQuoteBaseNone')}</option>
+                  {services.map((service) => (
+                    <option key={service.id} value={service.id}>{service.title}</option>
+                  ))}
+                </select>
+              </OfferField>
+            </OfferSection>
           )}
 
-          <ServiceTermsFields draft={draft} onEdit={edit} onFree={setPriceFree} currencies={currencies} messageFor={messageFor} locale={locale} />
-          {!draft.free && (
-            <UiRow title={t('panfiloQuoteIncludesTaxes')}>
-              <Switch checked={draft.includesTaxes} label={t('panfiloQuoteIncludesTaxes')} onChange={(includesTaxes) => edit({ includesTaxes })} />
-            </UiRow>
-          )}
-          <FormError message={messageFor('includesTaxes')} />
+          <ServiceTermsFields
+            draft={draft}
+            onEdit={edit}
+            onFree={setPriceFree}
+            currencies={currencies}
+            messageFor={messageFor}
+            locale={locale}
+            priceExtra={(
+              <>
+                <OfferSwitch title={t('panfiloQuoteIncludesTaxes')} checked={draft.includesTaxes} onChange={(includesTaxes) => edit({ includesTaxes })} />
+                <FormError message={messageFor('includesTaxes')} />
+              </>
+            )}
+          />
 
-          <fieldset className="space-y-3">
-            <legend className="ui-row-title mb-2">{t('panfiloQuoteMode')}</legend>
+          <OfferSection title={t('panfiloQuoteMode')}>
             {modes.length > 1 && mode !== undefined ? (
               <UiSegmented
                 semantics="radiogroup"
@@ -337,15 +346,15 @@ export function QuoteComposer({ item, onClose }: { item: PanfiloInboxItem; onClo
                 renderLabel={(value) => t(PANFILO_MODE_LABEL_KEYS[value])}
               />
             ) : mode !== undefined && (
-              <p className="text-sm font-semibold">{t(PANFILO_MODE_LABEL_KEYS[mode])}</p>
+              <p className="hubd-offer-switch-title">{t(PANFILO_MODE_LABEL_KEYS[mode])}</p>
             )}
             {mode !== undefined && item.modeWanted !== 'standard' && !videoAvailable && (
-              <p className="ui-card-hint">{t('panfiloQuoteModeVideoClosed')}</p>
+              <p className="hubd-offer-hint">{t('panfiloQuoteModeVideoClosed')}</p>
             )}
             <FormError message={messageFor('mode')} />
-          </fieldset>
+          </OfferSection>
 
-          <fieldset className="space-y-3">
+          <OfferSection className="hubd-offer-slots">
             <SlotPicker
               titleRef={titleRef}
               title={t('panfiloQuoteTimes')}
@@ -370,7 +379,7 @@ export function QuoteComposer({ item, onClose }: { item: PanfiloInboxItem; onClo
               failure={slots.isError ? t(panfiloErrorKey(slots.error)) : null}
               onRetry={() => { void slots.refetch(); }}
             />
-            <p className="ui-card-hint">{t('panfiloQuoteTimesHint')}</p>
+            <p className="hubd-offer-hint">{t('panfiloQuoteTimesHint')}</p>
             {draft.times.length > 0 && (
               <UiChips
                 label={t('panfiloQuoteTimes')}
@@ -380,17 +389,21 @@ export function QuoteComposer({ item, onClose }: { item: PanfiloInboxItem; onClo
                 onToggle={toggleTime}
               />
             )}
-            {draft.times.length >= MAX_TIMES && <p className="ui-card-hint">{t('panfiloQuoteTimesMax')}</p>}
+            {draft.times.length >= MAX_TIMES && <p className="hubd-offer-hint">{t('panfiloQuoteTimesMax')}</p>}
             <FormError message={messageFor('times')} />
-          </fieldset>
+          </OfferSection>
 
-          <UiRow title={t('panfiloQuoteMayBook')} desc={t(draft.mayBook ? 'panfiloQuoteMayBookYesDesc' : 'panfiloQuoteMayBookNoDesc')}>
-            <Switch checked={draft.mayBook} label={t('panfiloQuoteMayBook')} onChange={(mayBook) => edit({ mayBook })} />
-          </UiRow>
-          <FormError message={messageFor('mayBook')} />
+          <OfferSection>
+            <OfferSwitch
+              title={t('panfiloQuoteMayBook')}
+              desc={t(draft.mayBook ? 'panfiloQuoteMayBookYesDesc' : 'panfiloQuoteMayBookNoDesc')}
+              checked={draft.mayBook}
+              onChange={(mayBook) => edit({ mayBook })}
+            />
+            <FormError message={messageFor('mayBook')} />
+          </OfferSection>
 
-          <fieldset className="space-y-3">
-            <legend className="ui-row-title mb-2">{t('panfiloQuoteValidity')}</legend>
+          <OfferSection title={t('panfiloQuoteValidity')}>
             <UiSegmented
               semantics="radiogroup"
               label={t('panfiloQuoteValidity')}
@@ -405,21 +418,24 @@ export function QuoteComposer({ item, onClose }: { item: PanfiloInboxItem; onClo
                 return hours ? t(VALIDITY_KEYS[hours]) : value;
               }}
             />
-            <p className="ui-card-hint">{t('panfiloQuoteValidityHint')}</p>
+            <p className="hubd-offer-hint">{t('panfiloQuoteValidityHint')}</p>
             <FormError message={messageFor('validityHours')} />
-          </fieldset>
+          </OfferSection>
 
-          <UiField label={t('panfiloQuoteNote')}>
-            <textarea
-              rows={3}
-              maxLength={NOTE_MAX}
-              aria-invalid={messageFor('note') ? true : undefined}
-              value={draft.note}
-              onChange={(event) => edit({ note: event.target.value })}
-            />
-          </UiField>
-          <p className="ui-card-hint">{t('panfiloQuoteNoteHint')}</p>
-          <FormError message={messageFor('note')} />
+          <OfferSection>
+            <OfferField label={t('panfiloQuoteNote')}>
+              <textarea
+                className="dash-textarea"
+                rows={3}
+                maxLength={NOTE_MAX}
+                aria-invalid={messageFor('note') ? true : undefined}
+                value={draft.note}
+                onChange={(event) => edit({ note: event.target.value })}
+              />
+            </OfferField>
+            <p className="hubd-offer-hint">{t('panfiloQuoteNoteHint')}</p>
+            <FormError message={messageFor('note')} />
+          </OfferSection>
         </div>
       )}
     </Modal>

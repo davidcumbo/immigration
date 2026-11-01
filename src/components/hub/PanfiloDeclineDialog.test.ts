@@ -81,6 +81,17 @@ describe('declining a Panfilo.ai request', () => {
     expect(buttonWith('panfiloDeclineConfirm').disabled).toBe(true);
   });
 
+  it('brings the dashboard\'s tokens into the platform dialog: its content and its buttons', () => {
+    render();
+    // The dialog is drawn outside the page, so each part carries `.dash` for the kit's variables.
+    expect(host!.querySelector('.dash.hubd-dialog .ui-chips')).not.toBeNull();
+    expect(host!.querySelector('.dash.hubd-dialog .dash-row.dash-switch button[role="switch"]')).not.toBeNull();
+    const footer = host!.querySelector('footer');
+    expect(footer?.querySelector('.dash.hubd-scope')).not.toBeNull();
+    expect(Array.from(footer?.querySelectorAll('.dash-btn') ?? []).map((button) => button.textContent)).toEqual(['cancel', 'panfiloDeclineConfirm']);
+    expect(footer?.querySelector('.dash-btn--ink')?.textContent).toBe('panfiloDeclineConfirm');
+  });
+
   it('sends the reason code and the block choice, then refreshes the schedule and says so', async () => {
     harness.declinePanfiloRequest.mockResolvedValue({ status: 'declined' });
     render();

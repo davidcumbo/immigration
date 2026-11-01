@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Inbox } from 'lucide-react';
@@ -9,10 +9,10 @@ import { PANFILO_INBOX_VIEWS, fetchPanfiloInbox, type PanfiloInboxView } from '.
 import { queryKeys } from '../../lib/queryKeys';
 import { sensitiveQueryOptions } from '../../lib/queryOptions';
 import { INFINITE_QUERY_MAX_PAGES } from '../../lib/queryPolicy';
+import { DashCard, DashMeter, DashTabs } from '../../dashboard/DashKit';
+import '../../dashboard/hub-panfilo.css';
 import { nextBookingCursor } from '../booking/useBookings';
-import { UiEmptyState, UiTabStrip } from '../ui/Surface';
 import { FormError } from './FormError';
-import { HubButton, RowSkeletons } from './HubPrimitives';
 import { PanfiloRequestCard } from './PanfiloRequestCard';
 
 /**
@@ -21,12 +21,23 @@ import { PanfiloRequestCard } from './PanfiloRequestCard';
  * the Agenda keeps its own. It also tells the section how many are still live — new or answered —
  * so switching the mode off can offer to decline them. A failed read is red; an empty view says
  * what it waits for.
+ *
+ * It draws into the section's dashboard grid as ONE card (the owner, 2026-11-01: the requests "em
+ * forma organizada e profissional (uma lista)"): the title, the week's capacity, the views, and under
+ * them the requests as one list, a row each that opens in place. What waits for an answer is counted
+ * in the video's orange.
  */
 
 const EMPTY_KEYS: Readonly<Record<PanfiloInboxView, string>> = {
   new: 'panfiloInboxEmptyNewDesc',
   answered: 'panfiloInboxEmptyAnsweredDesc',
   archive: 'panfiloInboxEmptyArchiveDesc',
+};
+
+const TAB_KEYS: Readonly<Record<PanfiloInboxView, string>> = {
+  new: 'panfiloInboxTabNew',
+  answered: 'panfiloInboxTabAnswered',
+  archive: 'panfiloInboxTabArchive',
 };
 
 /** The first page has no cursor; the type says a later one does. */
@@ -74,49 +85,56 @@ export function PanfiloInbox({ requestsOpen, onOpenCount }: {
     updated.set('view', next);
     setParams(updated);
   };
-  const tabLabel = (key: string, count: number) => (count > 0 ? `${t(key)} (${count})` : t(key));
   const emptyKey = view === 'new' && !requestsOpen ? 'panfiloInboxEmptyDesc' : EMPTY_KEYS[view];
+  // A failed read shows the failure alone: whatever an earlier read left is not offered as current.
+  const listed = !pages.isPending && !pages.isError && items.length > 0;
+  // What the server counts on the tabs: only the live views carry a figure.
+  const counts: Readonly<Record<PanfiloInboxView, number>> = { new: first?.counts.new ?? 0, answered: first?.counts.answered ?? 0, archive: 0 };
+  const capacityUsed = first ? fillCopy(t('panfiloCapacityUsed'), { used: String(first.capacity.used), max: String(first.capacity.max) }) : undefined;
 
   return (
-    <div className="space-y-3">
-      <UiTabStrip
-        label={t('panfiloInboxTabsLabel')}
-        value={view}
-        onChange={select}
-        tabs={[
-          { id: 'new', label: tabLabel('panfiloInboxTabNew', first?.counts.new ?? 0) },
-          { id: 'answered', label: tabLabel('panfiloInboxTabAnswered', first?.counts.answered ?? 0) },
-          { id: 'archive', label: t('panfiloInboxTabArchive') },
-        ]}
-      />
-      {first && (
-        <p className="ui-card-hint">
-          {fillCopy(t('panfiloCapacityUsed'), { used: String(first.capacity.used), max: String(first.capacity.max) })}
-        </p>
-      )}
+    <DashCard span={12} index={0} title={t('panfiloInboxTitle')} description={capacityUsed}>
+      {first && <DashMeter value={first.capacity.used} max={first.capacity.max} label={capacityUsed ?? ''} />}
+      <DashTabs label={t('panfiloInboxTabsLabel')} role="tablist">
+        {PANFILO_INBOX_VIEWS.map((id) => (
+          <button key={id} type="button" role="tab" aria-selected={view === id} className="dash-tab" onClick={() => select(id)}>
+            {t(TAB_KEYS[id])}
+            {counts[id] > 0 && <span className={id === 'new' ? 'dash-nav-count' : 'dash-chip'}>{counts[id]}</span>}
+          </button>
+        ))}
+      </DashTabs>
 
       {pages.isPending ? (
-        <RowSkeletons count={3} />
+        <div className="hubd-skeletons" aria-hidden="true">
+          {[0, 1, 2].map((row) => <div key={row} className="dash-skeleton" style={{ height: 60 }} />)}
+        </div>
       ) : pages.isError ? (
         <FormError message={t('hubLoadError')} />
-      ) : items.length === 0 ? (
-        <UiEmptyState icon={<Inbox size={20} />} title={t('panfiloInboxEmptyTitle')} desc={t(emptyKey)} />
-      ) : (
-        <ul className="space-y-3">
-          {items.map((item) => (
+      ) : !listed && (
+        <div className="hubd-empty">
+          <span className="hubd-ico"><Inbox size={16} aria-hidden="true" /></span>
+          <h3 className="hubd-empty-title">{t('panfiloInboxEmptyTitle')}</h3>
+          <p className="dash-card-desc">{t(emptyKey)}</p>
+        </div>
+      )}
+
+      {/* One list, one row per request: each opens in place. */}
+      {listed && (
+        <ul className="dash-rows hubd-requests">
+          {items.map((item, position) => (
             <li key={item.recipientId}>
-              <PanfiloRequestCard item={item} view={view} />
+              <PanfiloRequestCard item={item} view={view} index={Math.min(position + 1, 7)} />
             </li>
           ))}
         </ul>
       )}
       {pages.hasNextPage && (
-        <div className="flex justify-center pt-2">
-          <HubButton disabled={pages.isFetchingNextPage} onClick={() => pages.fetchNextPage()}>
+        <div className="hubd-more">
+          <button type="button" className="dash-btn" disabled={pages.isFetchingNextPage} onClick={() => pages.fetchNextPage()}>
             {t('bookingsLoadMore')}
-          </HubButton>
+          </button>
         </div>
       )}
-    </div>
+    </DashCard>
   );
 }

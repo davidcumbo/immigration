@@ -115,7 +115,8 @@ async function settle() {
   }
 }
 
-async function render(request: PanfiloInboxItem) {
+/** A request is a row that opens in place: most tests look inside it, so it is opened unless a test says it stays closed. */
+async function render(request: PanfiloInboxItem, { expanded = true }: { expanded?: boolean } = {}) {
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -125,10 +126,15 @@ async function render(request: PanfiloInboxItem) {
   act(() => root!.render(React.createElement(QueryClientProvider, { client },
     React.createElement(PanfiloRequestCard, { item: request, view: 'new' }))));
   await settle();
+  if (expanded) await click(rowHead());
 }
 
 const text = () => host!.textContent ?? '';
+const rowHead = () => host!.querySelector<HTMLButtonElement>('button.hubd-request-head')!;
+const rowPanel = () => host!.querySelector<HTMLElement>('.hubd-request-body')!;
 const buttonLabels = () => Array.from(host!.querySelectorAll('button')).map((button) => button.textContent?.trim());
+/** What the specialist can press inside the opened row, not the row itself. */
+const actionLabels = () => Array.from(rowPanel().querySelectorAll('button')).map((button) => button.textContent?.trim());
 function buttonWith(label: string): HTMLButtonElement {
   const button = Array.from(host!.querySelectorAll('button')).find((node) => node.textContent?.trim() === label);
   if (!button) throw new Error(`no button ${label}`);
@@ -354,7 +360,7 @@ describe('a Panfilo.ai request on the specialist\'s side', () => {
     expect(text()).toContain('Posso ver o processo antes. <b>Sem HTML.</b>');
     expect(host!.querySelector('b')).toBeNull();
     expect(text()).toContain('panfiloQuoteFrozen');
-    expect(buttonLabels().filter((label) => label !== 'panfiloRequestShow')).toEqual([]);
+    expect(actionLabels().filter((label) => label !== 'panfiloRequestShow')).toEqual([]);
   });
 
   it('once answered, shows no deadline: a proposal sent days ago never reads "0 min left"', async () => {
@@ -368,7 +374,117 @@ describe('a Panfilo.ai request on the specialist\'s side', () => {
     await render(item({ status: 'declined', closedAt: '2026-10-30T12:00:00+00:00' }));
     expect(text()).toContain('panfiloRequestStatusDeclined');
     expect(text()).not.toContain('left');
-    expect(buttonLabels().filter((label) => label !== 'panfiloRequestShow')).toEqual([]);
+    expect(actionLabels().filter((label) => label !== 'panfiloRequestShow')).toEqual([]);
+  });
+
+  it('colours the status as information: orange while an answer is due, green once a proposal stands, grey once closed', async () => {
+    const chipFor = async (overrides: Partial<PanfiloInboxItem>) => {
+      await render(item(overrides));
+      const chip = host!.querySelector('.hubd-request-chip');
+      const classes = Array.from(chip?.classList ?? []).filter((name) => name !== 'dash-chip' && name !== 'hubd-request-chip');
+      act(() => root?.unmount());
+      host?.remove();
+      return classes;
+    };
+    expect(await chipFor({})).toEqual(['dash-chip--accent']);
+    expect(await chipFor({ status: 'seen' })).toEqual(['dash-chip--accent']);
+    expect(await chipFor({ status: 'adjustment_requested', quote: QUOTE, adj: { targetPrice: 60, targetMinutes: null, otherTimes: false, requestedAt: '2026-10-31T09:00:00+00:00', answer: null } })).toEqual(['dash-chip--accent']);
+    expect(await chipFor({ status: 'quoted', quote: QUOTE })).toEqual(['dash-chip--good']);
+    expect(await chipFor({ status: 'accepted', quote: QUOTE })).toEqual(['dash-chip--good']);
+    expect(await chipFor({ status: 'declined' })).toEqual([]);
+    expect(await chipFor({ status: 'expired', title: null })).toEqual([]);
+    // Never a red chip: red is for a refusal's words.
+    expect(await chipFor({ status: 'withdrawn' })).not.toContain('dash-chip--bad');
+  });
+
+  it('lays the case out as labelled tiles, the language after the country, and the quote\'s price first and large', async () => {
+    await render(item({ status: 'quoted', quote: QUOTE, answeredAt: '2026-10-30T11:00:00+00:00' }));
+    const [request, quote] = Array.from(host!.querySelectorAll('dl.hubd-facts'));
+    expect(Array.from(request.querySelectorAll('dt')).map((node) => node.textContent)).toEqual([
+      'panfiloRequestCaseLabel', 'panfiloRequestKindLabel', 'panfiloRequestCountry', 'panfiloRequestLanguage', 'panfiloRequestModeLabel', 'panfiloRequestWindowLabel',
+    ]);
+    expect(request.querySelector('.hubd-fact--lead')).toBeNull();
+    expect(quote.querySelector('.hubd-fact--lead dt')?.textContent).toBe('serviceValue');
+    // The proposed times can be long: they take the whole row.
+    expect(quote.querySelector('.hubd-fact--wide dt')?.textContent).toBe('panfiloQuoteTimes');
+  });
+
+  it('shows the deadline as a clock line in the row while an answer is due, and the member\'s words on a tile', async () => {
+    await render({ ...item({ status: 'seen' }), brief: 'Já aberto.' });
+    expect(host!.querySelector('.hubd-when--due svg')).not.toBeNull();
+    expect(host!.querySelector('.hubd-when--due')?.textContent).toMatch(/\b3[56] h left/);
+    expect(host!.querySelector('.hubd-brief')?.textContent).toBe('Já aberto.');
+    // The three answers are the kit's buttons: the first one the active control's colours.
+    const actions = Array.from(host!.querySelectorAll('.dash-actions .dash-btn'));
+    expect(actions.map((button) => button.textContent)).toEqual(['panfiloRequestAnswer', 'panfiloRequestDecline', 'panfiloRequestReport']);
+    expect(actions[0].classList.contains('dash-btn--ink')).toBe(true);
+  });
+
+  it('is a row, closed by default: who, what it is about, the deadline and the status, and nothing to press yet', async () => {
+    await render(item(), { expanded: false });
+    const head = rowHead();
+    expect(head.getAttribute('aria-expanded')).toBe('false');
+    expect(head.getAttribute('aria-controls')).toBe(rowPanel().id);
+    expect(rowPanel().hidden).toBe(true);
+    // The pseudonym is the title, with its two-character mark; the kind of case and the subject follow.
+    expect(head.querySelector('.dash-row-title')?.textContent).toBe('Membro · pedido P-7KQ2AB');
+    expect(head.querySelector('.hubd-request-mark .dash-avatar')?.textContent).toBe('7K');
+    expect(head.querySelector('.hubd-about')?.textContent).toBe('panfiloRequestCaseLegalReview · Recurso de visto D7');
+    expect(head.querySelector('.hubd-request-chip')?.textContent).toBe('panfiloRequestStatusSent');
+    expect(head.querySelector('.hubd-when--due')?.textContent).toMatch(/^by .* · \b3[56] h left$/);
+    // Nothing of the opened request is drawn before it is opened: no facts, no actions.
+    expect(rowPanel().querySelector('button, dl')).toBeNull();
+    expect(text()).not.toContain('panfiloRequestAiNotice');
+  });
+
+  it('opens in place on a tap and closes on the next one: the actions appear and are hidden, never unmounted', async () => {
+    await render(item({ status: 'seen' }), { expanded: false });
+    await click(rowHead());
+    expect(rowHead().getAttribute('aria-expanded')).toBe('true');
+    expect(rowPanel().hidden).toBe(false);
+    expect(actionLabels()).toEqual(expect.arrayContaining(['panfiloRequestAnswer', 'panfiloRequestDecline', 'panfiloRequestReport']));
+    await click(rowHead());
+    expect(rowHead().getAttribute('aria-expanded')).toBe('false');
+    expect(rowPanel().hidden).toBe(true);
+    // Hidden, not gone: what the specialist did in the row is still there when it opens again.
+    expect(actionLabels()).toEqual(expect.arrayContaining(['panfiloRequestAnswer']));
+    await click(rowHead());
+    expect(rowPanel().hidden).toBe(false);
+  });
+
+  it('keeps what was done in the row when it closes: the opened brief, the original, and a dialog already open', async () => {
+    const english = item({ title: 'D7 visa appeal', translatedFrom: 'pt', titleOriginal: 'Recurso de visto D7' });
+    harness.openPanfiloRequest.mockResolvedValue({
+      ...english, status: 'seen', seenAt: '2026-10-30T10:00:00+00:00',
+      brief: 'My D7 visa was refused.', briefOriginal: 'O meu visto D7 foi recusado.',
+    });
+    await render(english);
+    await click(buttonWith('panfiloRequestShow'));
+    await click(buttonWith('panfiloRequestShowOriginal'));
+    await click(buttonWith('panfiloRequestDecline'));
+    expect(host!.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe('panfiloDeclineTitle');
+    // The row closes (a second tap on its head) with the dialog still open and the words as they were.
+    await click(rowHead());
+    expect(rowPanel().hidden).toBe(true);
+    expect(host!.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe('panfiloDeclineTitle');
+    await click(rowHead());
+    expect(rowPanel().querySelector('.hubd-brief')?.textContent).toBe('O meu visto D7 foi recusado.');
+    expect(rowPanel().querySelector('.hubd-req-title')?.textContent).toBe('Recurso de visto D7');
+    expect(buttonWith('panfiloRequestShowTranslation').getAttribute('aria-pressed')).toBe('true');
+    // The brief was asked for once, not again on the second opening.
+    expect(harness.openPanfiloRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('says in the row when a closed request last moved, and shows no clock', async () => {
+    await render(item({ status: 'declined', closedAt: '2026-10-30T12:00:00+00:00' }), { expanded: false });
+    const when = rowHead().querySelector('.hubd-when');
+    expect(when?.classList.contains('hubd-when--due')).toBe(false);
+    expect(when?.querySelector('svg')).toBeNull();
+    expect(when?.textContent).toMatch(/2026/);
+    expect(rowHead().querySelector('.hubd-request-chip')?.textContent).toBe('panfiloRequestStatusDeclined');
+    // Nothing is due, so the row offers no answer once opened.
+    await click(rowHead());
+    expect(actionLabels().filter((label) => label !== 'panfiloRequestShow')).toEqual([]);
   });
 
   it('writes a refusal in red, as an alert', async () => {

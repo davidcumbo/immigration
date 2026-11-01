@@ -4,7 +4,7 @@ import type { Availability, AvailabilityInput, WeeklyRule } from '../../../lib/a
 vi.mock('../../../lib/supabase', () => ({ supabase: {} }));
 
 import {
-  NOTICE_PRESETS, addInterval, addTimeOff, changeInterval, dayIntervals, draftFromAvailability, draftIsValid,
+  NOTICE_PRESETS, addInterval, addTimeOff, changeInterval, dayIntervals, draftFromAvailability, firstTopicWithError, topicErrorCounts,
   localDateIn, optionsIncluding, removeInterval, removeTimeOff, setDayOpen, validateAvailabilityDraft,
   zonesIncluding,
 } from './availabilityDraft';
@@ -119,7 +119,7 @@ describe('validateAvailabilityDraft', () => {
   it('accepts a draft the server would save', () => {
     const errors = validateAvailabilityDraft(draft(), TODAY);
     expect(errors).toEqual({ timeZone: null, maxAdvanceDays: null, rules: { byDay: {}, total: null }, timeOff: [] });
-    expect(draftIsValid(errors)).toBe(true);
+    expect(firstTopicWithError(errors)).toBeNull();
   });
 
   it('accepts a current zone spelling the browser may not list, and leaves its existence to the server', () => {
@@ -142,7 +142,28 @@ describe('validateAvailabilityDraft', () => {
     }), TODAY);
     expect(errors.rules.byDay).toEqual({ 1: 'availabilityErrorOverlap' });
     expect(errors.timeOff).toEqual(['availabilityErrorTimeOffPast']);
-    expect(draftIsValid(errors)).toBe(false);
+    expect(firstTopicWithError(errors)).toBe('weekly');
+  });
+});
+
+describe('the topics of the page', () => {
+  const wrongEverywhere = () => validateAvailabilityDraft(draft({
+    timeZone: 'US/Eastern',
+    settings: { ...SETTINGS, maxAdvanceDays: 0 },
+    rules: [interval(1, 540, 720), interval(1, 600, 660), interval(3, 540, 720), interval(3, 600, 660)],
+    timeOff: [{ startsOn: '2026-10-01', endsOn: '2026-10-02', note: null }, { startsOn: '2026-12-01', endsOn: '2026-12-02', note: null }],
+  }), TODAY);
+
+  it('counts what is wrong in each topic: the zone and each day in the weekly hours, each range, the rules', () => {
+    expect(topicErrorCounts(validateAvailabilityDraft(draft(), TODAY))).toEqual({ weekly: 0, daysOff: 0, rules: 0 });
+    expect(topicErrorCounts(wrongEverywhere())).toEqual({ weekly: 3, daysOff: 1, rules: 1 });
+  });
+
+  it('names the first topic in the page order that has a mistake, and none for a valid draft', () => {
+    expect(firstTopicWithError(wrongEverywhere())).toBe('weekly');
+    expect(firstTopicWithError(validateAvailabilityDraft(draft({ settings: { ...SETTINGS, maxAdvanceDays: 0 } }), TODAY))).toBe('rules');
+    expect(firstTopicWithError(validateAvailabilityDraft(draft({ timeOff: [{ startsOn: '2026-10-01', endsOn: '2026-10-02', note: null }] }), TODAY))).toBe('daysOff');
+    expect(firstTopicWithError(validateAvailabilityDraft(draft(), TODAY))).toBeNull();
   });
 });
 

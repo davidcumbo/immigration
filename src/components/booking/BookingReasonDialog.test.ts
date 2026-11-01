@@ -17,7 +17,7 @@ import { BookingReasonDialog } from './BookingReasonDialog';
 let host: HTMLDivElement;
 let root: Root;
 
-function render(kind: ReasonKind, handlers: { onConfirm?: () => void; onClose?: () => void; error?: string | null; pending?: boolean } = {}) {
+function render(kind: ReasonKind, handlers: { onConfirm?: () => void; onClose?: () => void; error?: string | null; pending?: boolean; tone?: 'default' | 'dash' } = {}) {
   const onConfirm = vi.fn(handlers.onConfirm);
   const onClose = vi.fn(handlers.onClose);
   host = document.createElement('div');
@@ -28,6 +28,7 @@ function render(kind: ReasonKind, handlers: { onConfirm?: () => void; onClose?: 
       kind,
       pending: handlers.pending ?? false,
       error: handlers.error ?? null,
+      tone: handlers.tone,
       onConfirm,
       onClose,
     }));
@@ -136,5 +137,33 @@ describe('the field, its counter and its message', () => {
     const back = Array.from(host.querySelectorAll('button')).find((node) => node.textContent === 'back');
     act(() => back?.click());
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the dashboard tone (the Hub)', () => {
+  it("is the platform's own form by default", () => {
+    render('reject');
+    expect(host.querySelector('form')?.className).toBe('space-y-4');
+    expect(host.querySelector('.dash-btn')).toBeNull();
+  });
+
+  it('draws the same dialog in the kit, which brings its own tokens because the dialog is portalled', () => {
+    render('reject', { tone: 'dash' });
+    expect(host.querySelector('form')?.className).toBe('dash hubd-reason');
+    expect(host.querySelector('textarea')?.className).toBe('dash-textarea');
+    expect(host.querySelector('button[type="submit"]')?.className).toBe('dash-btn dash-btn--ink');
+    expect(host.querySelector('button[type="button"]')?.className).toBe('dash-btn');
+  });
+
+  it("keeps the rules: a specialist's cancellation still needs a reason, said in red", () => {
+    const { onConfirm } = render('cancel_specialist', { tone: 'dash' });
+    submit();
+    expect(onConfirm).not.toHaveBeenCalled();
+    const alert = host.querySelector('[role="alert"]');
+    expect(alert?.textContent).toBe('bookingReasonTooShort');
+    expect(alert?.className).toContain('text-error');
+    type('Doença');
+    submit();
+    expect(onConfirm).toHaveBeenCalledWith('Doença');
   });
 });

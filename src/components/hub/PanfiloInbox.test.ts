@@ -119,14 +119,51 @@ describe('the Panfilo.ai inbox', () => {
     harness.fetchPanfiloInbox.mockResolvedValue(page([item('P-AAAAAA'), item('P-BBBBBB')]));
     await renderAt('/dashboard?section=panfilo');
     expect(viewsRequested()).toEqual(['new:']);
-    expect(tab('panfiloInboxTabNew')?.textContent).toBe('panfiloInboxTabNew (2)');
-    expect(tab('panfiloInboxTabAnswered')?.textContent).toBe('panfiloInboxTabAnswered (1)');
+    // What waits for an answer is the orange count on its tab; the answered ones are a plain grey figure.
+    expect(tab('panfiloInboxTabNew')?.textContent).toBe('panfiloInboxTabNew2');
+    expect(tab('panfiloInboxTabNew')?.querySelector('.dash-nav-count')?.textContent).toBe('2');
+    expect(tab('panfiloInboxTabAnswered')?.textContent).toBe('panfiloInboxTabAnswered1');
+    expect(tab('panfiloInboxTabAnswered')?.querySelector('.dash-chip')?.textContent).toBe('1');
+    expect(tab('panfiloInboxTabAnswered')?.querySelector('.dash-nav-count')).toBeNull();
     expect(tab('panfiloInboxTabArchive')?.textContent).toBe('panfiloInboxTabArchive');
+    expect(tab('panfiloInboxTabNew')?.getAttribute('aria-selected')).toBe('true');
+    expect(tab('panfiloInboxTabArchive')?.getAttribute('aria-selected')).toBe('false');
+    // The week's capacity is a meter as well as words.
+    const meter = host!.querySelector('[role="progressbar"]');
+    expect(meter?.getAttribute('aria-valuenow')).toBe('1');
+    expect(meter?.getAttribute('aria-valuemax')).toBe('5');
+    // One card per request, in a list.
+    expect(host!.querySelectorAll('ul.hubd-requests > li')).toHaveLength(2);
     expect(text()).toContain('1 of 5');
     expect(text()).toContain('Pedido P-AAAAAA');
     expect(text()).toContain('Pedido P-BBBBBB');
     // What switching the mode off would decline (panfilo_recipients_decline_open): the new requests AND the answered ones.
     expect(onOpenCount).toHaveBeenLastCalledWith(3);
+  });
+
+  it('lists the requests as rows of ONE card, all closed, each opening in place and independently of the others', async () => {
+    harness.fetchPanfiloInbox.mockResolvedValue(page([item('P-AAAAAA'), item('P-BBBBBB')]));
+    await renderAt('/dashboard?section=panfilo');
+    // One card holds the title, the capacity, the views and the list: no card per request.
+    expect(host!.querySelectorAll('.dash-card')).toHaveLength(1);
+    expect(host!.querySelector('.dash-card ul.dash-rows.hubd-requests')).not.toBeNull();
+    const heads = () => Array.from(host!.querySelectorAll<HTMLButtonElement>('button.hubd-request-head'));
+    expect(heads().map((head) => head.getAttribute('aria-expanded'))).toEqual(['false', 'false']);
+    expect(heads().map((head) => head.querySelector('.dash-row-title')?.textContent)).toEqual(['panfiloRequestMemberRef', 'panfiloRequestMemberRef']);
+    await act(async () => {
+      heads()[1].click();
+    });
+    expect(heads().map((head) => head.getAttribute('aria-expanded'))).toEqual(['false', 'true']);
+    // The row names the kind of case and the member's subject without being opened.
+    expect(heads()[0].querySelector('.hubd-about')?.textContent).toBe('panfiloRequestCaseNoListedService · Pedido P-AAAAAA');
+  });
+
+  it('keeps the load-more button in the card, under the list', async () => {
+    harness.fetchPanfiloInbox.mockResolvedValue(page([item('P-AAAAAA')], { nextCursor: 'cursor-2' }));
+    await renderAt('/dashboard?section=panfilo');
+    const more = host!.querySelector('.dash-card .hubd-more button');
+    expect(more?.textContent).toBe('bookingsLoadMore');
+    expect(host!.querySelector('ul.hubd-requests')?.compareDocumentPosition(more!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('follows the view in the address, and keeps the Hub section when the view changes', async () => {
@@ -164,6 +201,15 @@ describe('the Panfilo.ai inbox', () => {
     expect(alert?.textContent).toBe('hubLoadError');
     expect(alert?.className).toContain('text-error');
     expect(text()).not.toContain('panfiloInboxEmptyTitle');
+  });
+
+  it('shows a placeholder while the first page is read, and no empty state before it answered', async () => {
+    harness.fetchPanfiloInbox.mockReturnValue(new Promise(() => undefined));
+    await renderAt('/dashboard?section=panfilo');
+    expect(host!.querySelector('.dash-skeleton')).not.toBeNull();
+    expect(text()).not.toContain('panfiloInboxEmptyTitle');
+    expect(host!.querySelector('[role="progressbar"]')).toBeNull();
+    expect(onOpenCount).not.toHaveBeenCalled();
   });
 
   it('loads the next page from the cursor the last page gave', async () => {

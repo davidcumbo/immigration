@@ -15,11 +15,12 @@ import {
   type VerificationStatus,
 } from '../../lib/specialistVerification';
 import type { HubBusinessProfile } from '../../lib/professionalHub';
+import { cn } from '../../lib/utils';
+import { DashCard } from '../../dashboard/DashKit';
+import '../../dashboard/hub-panfilo.css';
 import { CountrySelect, TextInput } from '../talentProfile/fields';
 import { DeviceLocationCapture } from '../DeviceLocationCapture';
 import { VerifiedBadge } from '../VerifiedBadge';
-import { Skeleton } from '../ui/Skeleton';
-import { HubButton, HubCard, StatusBadge } from './HubPrimitives';
 
 const STATUS_KEYS: Record<VerificationStatus, string> = {
   UNVERIFIED: 'verifyStatusUnverified',
@@ -28,10 +29,22 @@ const STATUS_KEYS: Record<VerificationStatus, string> = {
   REJECTED: 'verifyStatusRejected',
 };
 
+/** The state's chip: the seal's green once verified, the video's orange while the team reviews it. */
+const STATUS_CHIPS: Record<VerificationStatus, string> = {
+  UNVERIFIED: '',
+  PENDING: 'dash-chip--accent',
+  VERIFIED: 'dash-chip--good',
+  REJECTED: '',
+};
+
 /**
  * The page's verification, as HIMMIH Business shows an organization its own: the state, the
  * dates, the reviewers' note when a request was not approved — and, while the page is not
  * verified, the request. See src/lib/specialistVerification.ts for the process.
+ *
+ * A dashboard card (src/dashboard) in the My Page grid. The request's fields are the platform's
+ * shared ones (talentProfile/fields, DeviceLocationCapture), wrapped and shown in the kit's shapes
+ * by hub-panfilo.css rather than copied.
  */
 export function VerificationCard({ business }: { business: HubBusinessProfile }) {
   const { t, language } = useLanguage();
@@ -44,16 +57,16 @@ export function VerificationCard({ business }: { business: HubBusinessProfile })
   const date = (value: string | null | undefined) =>
     value ? new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(value)) : '';
 
-  if (query.isLoading) return <VerificationCardSkeleton />;
+  if (query.isLoading) return <div className="dash-skeleton dash-span-12" style={{ height: 150 }} aria-hidden="true" />;
   if (query.isError || !query.data) {
     return (
-      <HubCard className="p-3 sm:p-4">
-        <div role="alert" className="flex flex-wrap items-center gap-3">
+      <DashCard span={12} index={1}>
+        <div role="alert" className="hubd-error-row">
           <CircleAlert size={16} className="shrink-0 text-error" aria-hidden="true" />
-          <p className="min-w-0 flex-1 text-sm font-semibold text-error">{t('verifyLoadError') || 'Não foi possível carregar a verificação.'}</p>
-          <HubButton onClick={() => void query.refetch()}>{t('retry') || 'Tentar novamente'}</HubButton>
+          <p className="text-sm font-semibold text-error">{t('verifyLoadError') || 'Não foi possível carregar a verificação.'}</p>
+          <button type="button" className="dash-btn" onClick={() => void query.refetch()}>{t('retry') || 'Tentar novamente'}</button>
         </div>
-      </HubCard>
+      </DashCard>
     );
   }
 
@@ -63,53 +76,50 @@ export function VerificationCard({ business }: { business: HubBusinessProfile })
   const canAsk = (state.status === 'UNVERIFIED' || state.status === 'REJECTED') && state.page_status === 'active';
 
   return (
-    <HubCard className="p-3 sm:p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="ui-row-title">{t('verifyTitle') || 'Verificação'}</h3>
-          <p className="ui-row-desc">{t('verifyDescription') || 'O HIMMIH confirma que é quem diz ser.'}</p>
-        </div>
-        <StatusBadge
-          tone={state.status === 'VERIFIED' ? 'accent' : 'neutral'}
-          icon={state.status === 'VERIFIED' ? <VerifiedBadge size={13} /> : undefined}
-          label={t(STATUS_KEYS[state.status])}
-        />
-      </div>
-
-      <div className="mt-3 flex flex-col gap-3 border-t border-border pt-3">
-        {state.status === 'VERIFIED' && (
-          <p className="flex items-start gap-2 text-sm font-semibold text-foreground">
-            <VerifiedBadge size={16} className="mt-0.5" />
-            <span>{(t('verifyVerifiedOn') || 'Verificada a {date}.').replace('{date}', date(latest?.reviewed_at))}</span>
-          </p>
-        )}
-        {state.status === 'PENDING' && (
-          <p className="flex items-start gap-2 text-sm font-semibold text-foreground">
-            <Clock size={16} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span>{(t('verifyPendingSince') || 'Pedido enviado a {date}. A equipa HIMMIH está a analisá-lo.').replace('{date}', date(latest?.created_at))}</span>
-          </p>
-        )}
-        {state.status === 'REJECTED' && (
-          <p role="alert" className="flex items-start gap-2 text-sm font-semibold text-error">
-            <CircleAlert size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-            <span>{latest?.review_note
-              ? (t('verifyRejectedWithNote') || 'O último pedido não foi aprovado: {note}').replace('{note}', latest.review_note)
-              : t('verifyRejected') || 'O último pedido não foi aprovado. Pode corrigir os dados e enviar outro.'}</span>
-          </p>
-        )}
-        {revoked && (
-          <p role="alert" className="flex items-start gap-2 text-sm font-semibold text-error">
-            <CircleAlert size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-            <span>{(t('verifyRevoked') || 'A verificação foi retirada a {date}: {reason}')
-              .replace('{date}', date(latest?.revoked_at)).replace('{reason}', latest?.revoke_reason ?? '')}</span>
-          </p>
-        )}
-        {(state.status === 'UNVERIFIED' || state.status === 'REJECTED') && state.page_status !== 'active' && (
-          <p className="ui-row-desc">{t('verifyPageNotActive') || 'A página tem de estar aprovada pela equipa antes de pedir a verificação.'}</p>
-        )}
-        {canAsk && <VerificationRequestForm business={business} state={state} />}
-      </div>
-    </HubCard>
+    <DashCard
+      span={12}
+      index={1}
+      title={t('verifyTitle') || 'Verificação'}
+      description={t('verifyDescription') || 'O HIMMIH confirma que é quem diz ser.'}
+      action={(
+        <span className={cn('dash-chip', STATUS_CHIPS[state.status])}>
+          {state.status === 'VERIFIED' && <VerifiedBadge size={13} />}
+          {t(STATUS_KEYS[state.status])}
+        </span>
+      )}
+    >
+      {state.status === 'VERIFIED' && (
+        <p className="hubd-state hubd-state--good">
+          <VerifiedBadge size={16} />
+          <span>{(t('verifyVerifiedOn') || 'Verificada a {date}.').replace('{date}', date(latest?.reviewed_at))}</span>
+        </p>
+      )}
+      {state.status === 'PENDING' && (
+        <p className="hubd-state hubd-state--wait">
+          <Clock size={16} aria-hidden="true" />
+          <span>{(t('verifyPendingSince') || 'Pedido enviado a {date}. A equipa HIMMIH está a analisá-lo.').replace('{date}', date(latest?.created_at))}</span>
+        </p>
+      )}
+      {state.status === 'REJECTED' && (
+        <p role="alert" className="hubd-state text-error">
+          <CircleAlert size={16} aria-hidden="true" />
+          <span>{latest?.review_note
+            ? (t('verifyRejectedWithNote') || 'O último pedido não foi aprovado: {note}').replace('{note}', latest.review_note)
+            : t('verifyRejected') || 'O último pedido não foi aprovado. Pode corrigir os dados e enviar outro.'}</span>
+        </p>
+      )}
+      {revoked && (
+        <p role="alert" className="hubd-state text-error">
+          <CircleAlert size={16} aria-hidden="true" />
+          <span>{(t('verifyRevoked') || 'A verificação foi retirada a {date}: {reason}')
+            .replace('{date}', date(latest?.revoked_at)).replace('{reason}', latest?.revoke_reason ?? '')}</span>
+        </p>
+      )}
+      {(state.status === 'UNVERIFIED' || state.status === 'REJECTED') && state.page_status !== 'active' && (
+        <p className="dash-card-desc">{t('verifyPageNotActive') || 'A página tem de estar aprovada pela equipa antes de pedir a verificação.'}</p>
+      )}
+      {canAsk && <VerificationRequestForm business={business} state={state} />}
+    </DashCard>
   );
 }
 
@@ -169,10 +179,10 @@ function VerificationRequestForm({ business, state }: { business: HubBusinessPro
   }
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+    <form onSubmit={submit} noValidate className="hubd-request-form hubd-verify">
       <div>
-        <p className="ui-row-title">{t('verifyRequest') || 'Pedir verificação'}</p>
-        <p className="ui-row-desc">{t('verifyRequestDescription') || 'Use os dados do registo oficial.'}</p>
+        <p className="hubd-label">{t('verifyRequest') || 'Pedir verificação'}</p>
+        <p className="dash-card-desc">{t('verifyRequestDescription') || 'Use os dados do registo oficial.'}</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <TextInput label={t('verifyLegalName') || 'Nome legal'} value={legalName} onChange={setLegalName} max={200} autoComplete="name" />
@@ -209,36 +219,18 @@ function VerificationRequestForm({ business, state }: { business: HubBusinessPro
         why={t('verifyLocationWhy') || 'Enviada uma única vez, com este pedido, para ajudar o HIMMIH a confirmar que é real. Só a equipa HIMMIH a vê.'}
         onChange={setLocation}
       />
-      <p className="ui-row-desc">{t('verifyWhatWeCheck') || 'Comparamos o nome legal, o NIF e o registo profissional com registos públicos e podemos contactá-lo. O NIF só é visto pelos revisores do HIMMIH.'}</p>
+      <p className="dash-card-desc">{t('verifyWhatWeCheck') || 'Comparamos o nome legal, o NIF e o registo profissional com registos públicos e podemos contactá-lo. O NIF só é visto pelos revisores do HIMMIH.'}</p>
       {error && (
         <p role="alert" className="flex items-start gap-2 text-sm font-semibold text-error">
           <CircleAlert size={16} className="mt-0.5 shrink-0" aria-hidden="true" />{error}
         </p>
       )}
-      <div className="flex justify-end">
-        <HubButton type="submit" variant="primary" disabled={busy}>
+      <div className="hubd-form-foot">
+        <button type="submit" className="dash-btn dash-btn--ink" disabled={busy}>
           {busy && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
           {busy ? t('verifySending') || 'A enviar…' : t('verifySubmit') || 'Enviar pedido'}
-        </HubButton>
+        </button>
       </div>
     </form>
-  );
-}
-
-/** The card while the state loads: the title row and the status line, each the loaded height. */
-function VerificationCardSkeleton() {
-  return (
-    <HubCard className="p-3 sm:p-4">
-      <div aria-hidden="true" className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1 space-y-2">
-          <Skeleton className="h-4 w-28" />
-          <Skeleton className="h-3 w-56 max-w-full" />
-        </div>
-        <Skeleton className="h-7 w-24 rounded-full" />
-      </div>
-      <div aria-hidden="true" className="mt-3 border-t border-border pt-3">
-        <Skeleton className="h-4 w-64 max-w-full" />
-      </div>
-    </HubCard>
   );
 }

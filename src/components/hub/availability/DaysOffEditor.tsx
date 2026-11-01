@@ -1,8 +1,6 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useLanguage } from '../../../lib/LanguageContext';
 import { validateTimeOff, type AvailabilityInput } from '../../../lib/availability';
-import { UiField } from '../../ui/Surface';
-import { HubButton } from '../HubPrimitives';
 import { FormError } from '../FormError';
 import { addTimeOff, removeTimeOff } from './availabilityDraft';
 
@@ -36,48 +34,58 @@ export function DaysOffEditor({ timeOff, errors, today, locale, onChange }: {
   const problem = validateTimeOff(range, today);
 
   return (
-    <div className="space-y-3">
-      {timeOff.length === 0 && <p className="ui-card-hint">{t('availabilityNoDaysOff')}</p>}
-      <ul className="divide-y divide-border">
-        {timeOff.map((entry, index) => {
-          const error = errors[index];
-          return (
-            <li key={`${entry.startsOn}|${entry.endsOn}|${index}`} className="space-y-1 py-2">
-              <div className="flex items-center justify-between gap-3">
-                <span className="min-w-0">
-                  <span className="ui-row-title block">{`${formatDay(entry.startsOn, locale)} – ${formatDay(entry.endsOn, locale)}`}</span>
-                  {entry.note && <span className="ui-row-desc block">{entry.note}</span>}
+    <>
+      {timeOff.length === 0 ? <p className="dash-empty">{t('availabilityNoDaysOff')}</p> : (
+        <ul className="dash-rows">
+          {timeOff.map((entry, index) => {
+            const error = errors[index];
+            return (
+              <li key={`${entry.startsOn}|${entry.endsOn}|${index}`} className="dash-row dash-row--wrap">
+                <span className="dash-row-main">
+                  <span className="dash-row-title dash-row-title--wrap">{`${formatDay(entry.startsOn, locale)} – ${formatDay(entry.endsOn, locale)}`}</span>
+                  {entry.note && <span className="dash-row-desc hubd-wrap">{entry.note}</span>}
+                  <FormError message={error ? t(error) : null} />
                 </span>
-                <HubButton onClick={() => onChange(removeTimeOff(timeOff, index))}>{t('availabilityRemoveDaysOff')}</HubButton>
-              </div>
-              <FormError message={error ? t(error) : null} />
-            </li>
-          );
-        })}
-      </ul>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <UiField label={t('availabilityFrom')}>
-          <input type="date" min={today} value={startsOn} onChange={(event) => setStartsOn(event.target.value)} />
-        </UiField>
-        <UiField label={t('availabilityTo')}>
-          <input type="date" min={startsOn || today} value={endsOn} onChange={(event) => setEndsOn(event.target.value)} />
-        </UiField>
+                <button type="button" className="dash-btn" onClick={() => onChange(removeTimeOff(timeOff, index))}>
+                  {t('availabilityRemoveDaysOff')}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <div className="hubd-range-form">
+        <div className="hubd-range-dates">
+          <label className="dash-field">
+            <span className="dash-field-label">{t('availabilityFrom')}</span>
+            <input className="dash-input" type="date" min={today} value={startsOn} onChange={(event) => setStartsOn(event.target.value)} />
+          </label>
+          <label className="dash-field">
+            <span className="dash-field-label">{t('availabilityTo')}</span>
+            <input className="dash-input" type="date" min={startsOn || today} value={endsOn} onChange={(event) => setEndsOn(event.target.value)} />
+          </label>
+        </div>
+        <label className="dash-field">
+          <span className="dash-field-label">{t('availabilityNote')}</span>
+          <input className="dash-input" maxLength={120} value={note} onChange={(event) => setNote(event.target.value)} />
+        </label>
+        <FormError message={problem ? t(problem) : null} />
+        <div className="dash-actions">
+          <button
+            type="button"
+            className="dash-btn"
+            disabled={problem !== null}
+            onClick={() => {
+              onChange(addTimeOff(timeOff, range));
+              setStartsOn(today);
+              setEndsOn(today);
+              setNote('');
+            }}
+          >
+            {t('availabilityAddDaysOff')}
+          </button>
+        </div>
       </div>
-      <UiField label={t('availabilityNote')}>
-        <input maxLength={120} value={note} onChange={(event) => setNote(event.target.value)} />
-      </UiField>
-      <FormError message={problem ? t(problem) : null} />
-      <HubButton
-        disabled={problem !== null}
-        onClick={() => {
-          onChange(addTimeOff(timeOff, range));
-          setStartsOn(today);
-          setEndsOn(today);
-          setNote('');
-        }}
-      >
-        {t('availabilityAddDaysOff')}
-      </HubButton>
-    </div>
+    </>
   );
 }
