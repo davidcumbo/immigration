@@ -1,71 +1,103 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ClipboardCheck, Loader2 } from 'lucide-react';
+import { ChevronRight, ClipboardCheck, Compass, Loader2 } from 'lucide-react';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { AiLimitError } from '../lib/aiClient';
 import type { AiUsageStatus } from '../lib/aiUsageClient';
 import { AssessmentQuotaError, fetchLatestAssessment, requestAssessment, type AssessmentPathwayRecord, type AssessmentRecord } from '../lib/assessmentClient';
-import { fetchRelocationDashboard, runConfirmedTool, type RelocationDashboard } from '../lib/relocationClient';
+import { fetchRelocationDashboard, runConfirmedTool } from '../lib/relocationClient';
 import { safeExternalHref } from '../lib/safeUrl';
+import { useSectionScreen } from '../hooks/useSectionScreen';
 import { PageHeader } from '../components/ui/PageHeader';
-import { UiEmptyState } from '../components/ui/Surface';
+import { Skeleton } from '../components/ui/Skeleton';
+import { UiCard, UiEmptyState, UiField } from '../components/ui/Surface';
 import { AiUsageBanner } from '../components/ai/AiUsageBanner';
 import { fill, formatDate, formatMoney, stageTitleKey } from '../components/relocation/format';
-import '../components/relocation/relocation.css';
+import '../components/ui/listRows.css';
+import './contentPages.css';
 
 /**
  * /assessment — the AI immigration assessment: the legal routes to the member's destination,
  * each with its eligibility, requirements, steps, risks and the official sources it cites. The
  * page shows what the database stored (immigration_assessment_get) — never a model's raw text —
  * and a cost or a timeline appears only when it cites a registered official source.
+ *
+ * Laid out as Settings is (the owner, 2026-11-01): the summary, then the routes as rows — each opens its own
+ * screen (?section=<route>) — then the suggested steps; ?section=new is the form for another assessment.
  */
 
-function Pathway({ pathway, sources }: { pathway: AssessmentPathwayRecord; sources: AssessmentRecord['sources'] }) {
+const FORM_SCREEN = 'new';
+
+/** A route's eligibility: the likely ones carry the blue badge, the rest a quiet word. */
+function Eligibility({ pathway }: { pathway: AssessmentPathwayRecord }) {
+  const { t } = useLanguage();
+  const label = t(`assessEligibility_${pathway.eligibility}`);
+  return pathway.eligibility === 'likely'
+    ? <span className="ui-list-badge">{label}</span>
+    : <span className="ui-list-value ui-list-value--quiet">{label}</span>;
+}
+
+/** One list of lines of a route (requirements, steps, risks): a group under its own heading. */
+function PathwayList({ title, items }: { title: string; items: string[] }) {
+  if (items.length === 0) return null;
+  return (
+    <section>
+      <h2 className="ui-list-heading">{title}</h2>
+      <div className="ui-card">
+        {items.map((item, index) => <div key={index} className="ui-row"><p className="ui-row-title">{item}</p></div>)}
+      </div>
+    </section>
+  );
+}
+
+function PathwayScreen({ pathway, sources }: { pathway: AssessmentPathwayRecord; sources: AssessmentRecord['sources'] }) {
   const { t, language } = useLanguage();
   const cited = sources.filter((source) => pathway.source_ids.includes(source.id));
-  const list = (title: string, items: string[]) => items.length > 0 && (
-    <dl className="reloc-pathway-section"><dt>{title}</dt><dd><ul>{items.map((item, index) => <li key={index}>{item}</li>)}</ul></dd></dl>
-  );
+  const cost = pathway.estimated_cost
+    ? `${formatMoney(pathway.estimated_cost.amount_min, pathway.estimated_cost.currency, language)}${pathway.estimated_cost.amount_max !== pathway.estimated_cost.amount_min ? ` – ${formatMoney(pathway.estimated_cost.amount_max, pathway.estimated_cost.currency, language)}` : ''}`
+    : t('assessNoFigure');
+  const timeline = pathway.estimated_timeline ? fill(t('assessWeeks'), { min: pathway.estimated_timeline.min_weeks, max: pathway.estimated_timeline.max_weeks }) : t('assessNoFigure');
   return (
-    <li className="reloc-pathway">
-      <div className="reloc-pathway-head">
-        <h3 className="reloc-pathway-name">{pathway.rank}. {pathway.name}</h3>
-        <span className={`reloc-chip${pathway.eligibility === 'likely' ? ' reloc-chip--on' : ''}`}>{t(`assessEligibility_${pathway.eligibility}`)}</span>
-      </div>
-      <p className="text-sm text-foreground">{pathway.summary}</p>
-      {list(t('assessRequirements'), pathway.requirements)}
-      {list(t('assessSteps'), pathway.steps)}
-      {list(t('assessRisks'), pathway.risks)}
-      <dl className="reloc-facts">
-        <div>
-          <dt>{t('assessCost')}</dt>
-          <dd>{pathway.estimated_cost
-            ? `${formatMoney(pathway.estimated_cost.amount_min, pathway.estimated_cost.currency, language)}${pathway.estimated_cost.amount_max !== pathway.estimated_cost.amount_min ? ` – ${formatMoney(pathway.estimated_cost.amount_max, pathway.estimated_cost.currency, language)}` : ''}`
-            : t('assessNoFigure')}</dd>
+    <div className="ui-list-page content-page">
+      <section className="ui-card">
+        <div className="ui-list-row">
+          <span className="ui-list-main">
+            <span className="ui-list-title settings-name">{pathway.rank}. {pathway.name}</span>
+            <span className="ui-list-desc">{pathway.summary}</span>
+          </span>
+          <Eligibility pathway={pathway} />
         </div>
-        <div>
-          <dt>{t('assessTimeline')}</dt>
-          <dd>{pathway.estimated_timeline ? fill(t('assessWeeks'), { min: pathway.estimated_timeline.min_weeks, max: pathway.estimated_timeline.max_weeks }) : t('assessNoFigure')}</dd>
+        <div className="ui-row">
+          <p className="ui-row-title">{t('assessCost')}</p>
+          <p className="ui-list-value--quiet">{cost}</p>
         </div>
-      </dl>
+        <div className="ui-row">
+          <p className="ui-row-title">{t('assessTimeline')}</p>
+          <p className="ui-list-value--quiet">{timeline}</p>
+        </div>
+      </section>
+      <PathwayList title={t('assessRequirements')} items={pathway.requirements} />
+      <PathwayList title={t('assessSteps')} items={pathway.steps} />
+      <PathwayList title={t('assessRisks')} items={pathway.risks} />
       {cited.length > 0 && (
-        <dl className="reloc-pathway-section">
-          <dt>{t('assessSources')}</dt>
-          <dd>
-            <ul className="reloc-list" style={{ listStyle: 'none', paddingLeft: 0 }}>
-              {cited.map((source) => (
-                <li key={source.id} className="reloc-source">
-                  <a href={safeExternalHref(source.source_url)} target="_blank" rel="noopener noreferrer nofollow" referrerPolicy="no-referrer" className="reloc-btn reloc-btn--sm">{source.authority}</a>
-                  <span className="reloc-source-host">{source.title} · {source.verified ? t('relocVerifiedSource') : t('relocUnverifiedSource')}</span>
-                </li>
-              ))}
-            </ul>
-          </dd>
-        </dl>
+        <section>
+          <h2 className="ui-list-heading">{t('assessSources')}</h2>
+          <nav className="ui-card" aria-label={t('assessSources')}>
+            {cited.map((source) => (
+              <a key={source.id} href={safeExternalHref(source.source_url)} target="_blank" rel="noopener noreferrer nofollow" referrerPolicy="no-referrer" className="ui-list-row">
+                <span className="ui-list-main">
+                  <span className="ui-list-title">{source.authority}</span>
+                  <span className="ui-list-desc">{source.title} · {source.verified ? t('relocVerifiedSource') : t('relocUnverifiedSource')}</span>
+                </span>
+                <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+              </a>
+            ))}
+          </nav>
+        </section>
       )}
-    </li>
+    </div>
   );
 }
 
@@ -75,7 +107,6 @@ export function AssessmentPage() {
   const { addToast } = useToast();
   const userId = user?.id;
   const [assessment, setAssessment] = useState<AssessmentRecord | null | undefined>(undefined);
-  const [profile, setProfile] = useState<RelocationDashboard['profile']>(null);
   const [destination, setDestination] = useState('');
   const [origin, setOrigin] = useState('');
   const [purpose, setPurpose] = useState('');
@@ -85,8 +116,9 @@ export function AssessmentPage() {
   const [missing, setMissing] = useState<string[]>([]);
   const [usage, setUsage] = useState<AiUsageStatus | null>(null);
   const [limitError, setLimitError] = useState<AiLimitError | null>(null);
-  const [showForm, setShowForm] = useState(false);
   const [adding, setAdding] = useState(false);
+  const pathwayIds = useMemo(() => assessment?.pathways.map((pathway) => pathway.id) ?? [], [assessment]);
+  const [view, openView] = useSectionScreen([FORM_SCREEN, ...pathwayIds]);
 
   useEffect(() => {
     if (!userId) return;
@@ -96,13 +128,11 @@ export function AssessmentPage() {
         if (cancelled) return;
         setAssessment(latest);
         const current = payload?.dashboard.profile ?? null;
-        setProfile(current);
         setDestination(latest?.destination_country ?? current?.destination_country ?? '');
         setOrigin(latest?.origin_country ?? current?.origin_country ?? current?.nationality ?? '');
         setPurpose(latest?.purpose ?? current?.goal_type ?? current?.purpose ?? '');
-        setShowForm(!latest);
       })
-      .catch((err) => { if (!cancelled) { setAssessment(null); setError(err instanceof Error ? err.message : t('assessLoadError')); setShowForm(true); } });
+      .catch((err) => { if (!cancelled) { setAssessment(null); setError(err instanceof Error ? err.message : t('assessLoadError')); } });
     return () => { cancelled = true; };
   }, [userId, t]);
 
@@ -117,7 +147,7 @@ export function AssessmentPage() {
       setAssessment(result.assessment);
       setMissing(result.missingInformation);
       setUsage(result.usage);
-      setShowForm(false);
+      openView(null);
     } catch (err) {
       if (err instanceof AssessmentQuotaError) setError(fill(t('assessQuota'), { limit: err.limit }));
       else if (err instanceof AiLimitError) setLimitError(err);
@@ -149,92 +179,137 @@ export function AssessmentPage() {
     }
   }
 
+  const pathway = assessment?.pathways.find((candidate) => candidate.id === view);
+  // Without a stored assessment the form is the page; with one, it is a screen of its own.
+  const formShown = assessment === null || view === FORM_SCREEN;
+
   return (
     <div className="ui-page min-h-screen bg-background text-foreground">
-      <div className="ui-shell ui-shell--wide">
-        <PageHeader backTo="/my-journey?tab=relocation" title={t('assessTitle')} subtitle={t('assessSubtitle')} right={<Link to="/my-journey?tab=relocation" className="reloc-btn reloc-btn--sm">{t('assessOpenDashboard')}</Link>} />
+      <div className="ui-shell settings-shell pb-16">
+        {assessment && view !== null
+          ? <PageHeader showOnMobile onBack={() => openView(null)} title={formShown ? t('assessNewAssessment') : t('assessPathways')} />
+          : <PageHeader showOnMobile backTo="/my-journey?tab=relocation" title={t('assessTitle')} />}
 
-        {assessment === undefined && !error && <p className="reloc-muted" aria-busy="true">{t('loading')}</p>}
-
-        {(showForm || !assessment) && assessment !== undefined && (
-          <section className="ui-card reloc-card">
-            <h2 className="reloc-card-title"><ClipboardCheck size={18} />{assessment ? t('assessNewAssessment') : t('assessTitle')}</h2>
-            {!assessment && !error && <p className="reloc-muted">{t('assessEmpty')}</p>}
-            <form className="reloc-form" onSubmit={run}>
-              <div className="reloc-form-row">
-                <label htmlFor="assess-destination">{t('relocDestination')}
-                  <input id="assess-destination" className="ui-input" value={destination} onChange={(event) => setDestination(event.target.value)} maxLength={80} required autoComplete="country-name" />
-                </label>
-                <label htmlFor="assess-origin">{t('relocOrigin')}
-                  <input id="assess-origin" className="ui-input" value={origin} onChange={(event) => setOrigin(event.target.value)} maxLength={80} autoComplete="off" />
-                </label>
-                <label htmlFor="assess-purpose">{t('assessPurposeLabel')}
-                  <input id="assess-purpose" className="ui-input" value={purpose} onChange={(event) => setPurpose(event.target.value)} maxLength={80} autoComplete="off" />
-                </label>
-              </div>
-              <label htmlFor="assess-notes">{t('assessNotes')}
-                <textarea id="assess-notes" className="ui-input" value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={1000} placeholder={t('assessNotesHint')} />
-              </label>
-              {error && <p className="reloc-error" role="alert">{error}</p>}
-              <AiUsageBanner usage={usage} limitError={limitError} onDismissLimitError={() => setLimitError(null)} />
-              <div className="flex gap-2">
-                <button type="submit" className="reloc-btn-primary" disabled={running || !destination.trim()}>
-                  {running ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : null}{running ? t('assessRunning') : t('assessRun')}
-                </button>
-                {assessment && <button type="button" className="reloc-btn" onClick={() => setShowForm(false)}>{t('cancel')}</button>}
-              </div>
-            </form>
-          </section>
+        {assessment === undefined && !error && (
+          <div className="ui-list-page content-page" aria-busy="true">
+            <div className="ui-card">
+              {[0, 1, 2].map((row) => (
+                <div key={row} className="ui-list-row content-skeleton-row" aria-hidden="true">
+                  <div className="ui-list-main"><Skeleton className="h-4 w-1/2" /><Skeleton className="h-3 w-3/4" /></div>
+                </div>
+              ))}
+            </div>
+          </div>
         )}
 
-        {assessment && !showForm && (
-          <div className="flex flex-col gap-3">
-            <section className="ui-card reloc-card">
-              <div className="reloc-card-head">
-                <h2 className="reloc-card-title"><ClipboardCheck size={18} />{assessment.destination_country}</h2>
-                <button type="button" className="reloc-btn reloc-btn--sm" onClick={() => setShowForm(true)}>{t('assessNewAssessment')}</button>
+        {formShown && assessment !== undefined && (
+          <form className="ui-list-page content-page" onSubmit={run}>
+            {!assessment && !error && <p className="content-intro">{t('assessEmpty')}</p>}
+            <UiCard>
+              <UiField label={t('relocDestination')}>
+                <input value={destination} onChange={(event) => setDestination(event.target.value)} maxLength={80} required autoComplete="country-name" />
+              </UiField>
+              <UiField label={t('relocOrigin')}>
+                <input value={origin} onChange={(event) => setOrigin(event.target.value)} maxLength={80} autoComplete="off" />
+              </UiField>
+              <UiField label={t('assessPurposeLabel')}>
+                <input value={purpose} onChange={(event) => setPurpose(event.target.value)} maxLength={80} autoComplete="off" />
+              </UiField>
+              <UiField label={t('assessNotes')}>
+                <textarea rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={1000} placeholder={t('assessNotesHint')} />
+              </UiField>
+            </UiCard>
+            {error && <p className="content-error" role="alert">{error}</p>}
+            <AiUsageBanner usage={usage} limitError={limitError} onDismissLimitError={() => setLimitError(null)} />
+            <div className="flex gap-2">
+              <button type="submit" className="ui-pill ui-pill--primary ui-pill--keep-label" disabled={running || !destination.trim()}>
+                {running ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : null}{running ? t('assessRunning') : t('assessRun')}
+              </button>
+              {assessment && <button type="button" className="ui-pill" onClick={() => openView(null)}>{t('cancel')}</button>}
+            </div>
+          </form>
+        )}
+
+        {assessment && pathway && !formShown && <PathwayScreen pathway={pathway} sources={assessment.sources} />}
+
+        {assessment && view === null && (
+          <div className="ui-list-page content-page">
+            <p className="content-intro">{t('assessSubtitle')}</p>
+            <section className="ui-card">
+              <div className="ui-list-row">
+                <ClipboardCheck className="ui-list-icon ui-list-icon--accent" aria-hidden />
+                <span className="ui-list-main">
+                  <span className="ui-list-title settings-name">{assessment.destination_country}</span>
+                  <span className="ui-list-desc">{fill(t('assessGeneratedAt'), { date: formatDate(assessment.created_at, language, true) })}{assessment.origin_country ? ` · ${t('relocOrigin')}: ${assessment.origin_country}` : ''}{assessment.purpose ? ` · ${assessment.purpose}` : ''}</span>
+                </span>
               </div>
-              <p className="reloc-muted">{fill(t('assessGeneratedAt'), { date: formatDate(assessment.created_at, language, true) })}{assessment.origin_country ? ` · ${t('relocOrigin')}: ${assessment.origin_country}` : ''}{assessment.purpose ? ` · ${assessment.purpose}` : ''}</p>
-              <p className="text-sm text-foreground">{assessment.summary}</p>
+              <p className="content-block content-text">{assessment.summary}</p>
               {missing.length > 0 && (
-                <dl className="reloc-pathway-section"><dt>{t('assessMissing')}</dt><dd><ul>{missing.map((item, index) => <li key={index}>{item}</li>)}</ul></dd></dl>
+                <div className="content-block">
+                  <p className="ui-list-title">{t('assessMissing')}</p>
+                  {missing.map((item, index) => <p key={index} className="ui-list-desc">{item}</p>)}
+                </div>
               )}
-              <p className="reloc-muted"><strong>{t('assessNotice')}:</strong> {assessment.disclaimer}</p>
+              <p className="content-block ui-list-desc"><strong>{t('assessNotice')}:</strong> {assessment.disclaimer}</p>
             </section>
 
-            <section className="ui-card reloc-card">
-              <h2 className="reloc-card-title">{t('assessPathways')}</h2>
-              <ul className="reloc-list">
-                {assessment.pathways.map((pathway) => <Pathway key={pathway.id} pathway={pathway} sources={assessment.sources} />)}
-              </ul>
+            <section>
+              <h2 className="ui-list-heading">{t('assessPathways')}</h2>
+              <nav className="ui-card" aria-label={t('assessPathways')}>
+                {assessment.pathways.map((candidate) => (
+                  <button key={candidate.id} type="button" className="ui-list-row" onClick={() => openView(candidate.id)}>
+                    <span className="ui-list-main">
+                      <span className="ui-list-title content-clamp-2">{candidate.rank}. {candidate.name}</span>
+                      <span className="ui-list-desc content-clamp-2">{candidate.summary}</span>
+                    </span>
+                    <Eligibility pathway={candidate} />
+                    <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+                  </button>
+                ))}
+              </nav>
             </section>
 
             {assessment.next_actions.length > 0 && (
-              <section className="ui-card reloc-card">
-                <div className="reloc-card-head">
-                  <h2 className="reloc-card-title">{t('assessNextActions')}</h2>
-                  <button type="button" className="reloc-btn-primary reloc-btn--sm" disabled={adding} onClick={() => void addToPlan()}>
-                    {adding ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : null}{t('assessAddToPlan')}
+              <section>
+                <div className="ui-list-heading-row">
+                  <h2 className="ui-list-heading">{t('assessNextActions')}</h2>
+                  <button type="button" className="ui-list-link" disabled={adding} onClick={() => void addToPlan()}>
+                    {adding ? <Loader2 size={14} className="inline animate-spin" aria-hidden="true" /> : null} {t('assessAddToPlan')}
                   </button>
                 </div>
-                <ul className="reloc-list">
+                <div className="ui-card">
                   {assessment.next_actions.map((action, index) => {
                     const key = stageTitleKey(action.stage);
+                    const priority = t(`relocPriority${action.priority.charAt(0).toUpperCase()}${action.priority.slice(1)}`) || action.priority;
                     return (
-                      <li key={index} className="reloc-row">
-                        <div className="reloc-row-main">
-                          <p className="reloc-row-title">{action.title}</p>
-                          <p className="reloc-row-meta">{key && <span>{t(key)}</span>}<span>{t(`relocPriority${action.priority.charAt(0).toUpperCase()}${action.priority.slice(1)}`) || action.priority}</span><span>{t(`relocCategory_${action.category}`) || action.category}</span></p>
-                        </div>
-                      </li>
+                      <div key={index} className="ui-list-row">
+                        <span className="ui-list-main">
+                          <span className="ui-list-title">{action.title}</span>
+                          <span className="ui-list-desc">{[key ? t(key) : null, priority, t(`relocCategory_${action.category}`) || action.category].filter(Boolean).join(' · ')}</span>
+                        </span>
+                      </div>
                     );
                   })}
-                </ul>
+                </div>
               </section>
             )}
 
             {assessment.sources.length === 0 && <UiEmptyState title={t('assessNoSources')} />}
-            {!profile && null}
+
+            <section>
+              <nav className="ui-card" aria-label={t('assessTitle')}>
+                <button type="button" className="ui-list-row" onClick={() => openView(FORM_SCREEN)}>
+                  <ClipboardCheck className="ui-list-icon" aria-hidden />
+                  <span className="ui-list-main ui-list-title">{t('assessNewAssessment')}</span>
+                  <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+                </button>
+                <Link to="/my-journey?tab=relocation" className="ui-list-row">
+                  <Compass className="ui-list-icon" aria-hidden />
+                  <span className="ui-list-main ui-list-title">{t('assessOpenDashboard')}</span>
+                  <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+                </Link>
+              </nav>
+            </section>
           </div>
         )}
       </div>

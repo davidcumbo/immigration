@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useScrollLock } from '../lib/scrollLock';
-import { X, ChevronLeft, ChevronRight, Camera, Heart, Trash2, Globe, User, Clock, Loader2, AlertCircle, Play, Type, Volume2, VolumeX } from 'lucide-react';
+import { X, Camera, Heart, Trash2, Globe, User, Loader2, Play, Type, Volume2, VolumeX } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Avatar } from './Avatar';
@@ -16,6 +16,7 @@ import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { fetchBlockedAmong } from '../lib/recommendations/blocking';
 import { TurismoGridSkeleton } from './ui/Skeleton';
+import { UiEmptyState } from './ui/Surface';
 import { StoryComposer } from './StoryComposer';
 import { StoryVideo } from './StoryVideo';
 import { StoryText } from './StoryText';
@@ -451,28 +452,27 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
       {isLoading ? (
         <TurismoGridSkeleton />
       ) : isError ? (
-        <div className="text-center py-20 px-4">
-          <p className="text-muted-foreground text-sm font-semibold">{t('errorLoadingTourismPosts')}</p>
-          <button 
-            onClick={() => queryClient.invalidateQueries({ queryKey: ['turismo-posts'] })}
-            className="ui-pill mt-4"
-          >
-            {t('tryAgain')}
-          </button>
-        </div>
+        <UiEmptyState
+          icon={<Camera size={26} />}
+          title={<span className="text-error">{t('errorLoadingTourismPosts')}</span>}
+          action={(
+            <button
+              type="button"
+              onClick={() => queryClient.invalidateQueries({ queryKey: ['turismo-posts'] })}
+              className="ui-pill"
+            >
+              {t('tryAgain')}
+            </button>
+          )}
+        />
       ) : posts.length === 0 ? (
-        <div className="text-center py-40">
-          <div className="w-16 h-16 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center mx-auto mb-6 text-accent">
-            <Camera size={24} />
-          </div>
-          <p className="text-sm text-muted-foreground font-semibold opacity-85">{t('noPostsYet')}</p>
-        </div>
+        <UiEmptyState icon={<Camera size={26} />} title={t('noPostsYet')} />
       ) : (
         <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-4">
           {posts.map((post: any) => (
             <div 
               key={post.id} 
-              className="ui-card ui-card--flush aspect-square w-full relative group cursor-pointer hover:border-accent/30 transition-all"
+              className="ui-card ui-card--flush aspect-square w-full relative group cursor-pointer"
               onClick={() => handlePostSelect(post)}
             >
               <img
@@ -537,7 +537,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
             onWheel={(event) => event.stopPropagation()}
             className="fixed inset-0 z-[100] flex items-center justify-center overscroll-none bg-black/90 p-0 backdrop-blur-sm md:p-4"
           >
-            <div className="ui-card ui-card--flush relative w-full max-w-md h-full md:max-h-[90vh] md:rounded-sm">
+            <div className="ui-card ui-card--flush relative w-full max-w-md h-full md:max-h-[90vh]">
               {/* Vertical Scroll Container */}
               <div 
                 className="h-full overflow-y-scroll snap-y snap-mandatory scrollbar-hide"

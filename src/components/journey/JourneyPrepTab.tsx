@@ -3,11 +3,9 @@ import { useScrollLock } from '../../lib/scrollLock';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Mic,
-  AlertCircle,
   RefreshCw,
   Sparkles,
   Copy,
-  Send,
   RotateCcw,
   MessageSquare,
   Shield,
@@ -22,7 +20,6 @@ import {
   X,
   LifeBuoy
 } from 'lucide-react';
-import { cn } from '../../lib/utils';
 import { useLanguage } from '../../lib/LanguageContext';
 import { streamChat, generateAI } from '../../lib/aiClient';
 import { getMyUsageStatus, type AiUsageStatus } from '../../lib/aiUsageClient';
@@ -46,6 +43,9 @@ import { PanfiloAvatar } from '../PanfiloAvatar';
 import { AiUsageBanner, AiLimitInlineNotice } from '../ai/AiUsageBanner';
 import { PanfiloAnswerHeader, PanfiloChatHeader, PanfiloComposer, PanfiloMessageActions } from '../ai/PanfiloChat';
 import { AssistantTurnNotice } from '../ai/AssistantTurnNotice';
+import { ChoiceRow, TopicRow } from './JourneyRows';
+import '../ui/listRows.css';
+import './journey.css';
 
 interface PickableDocument {
   id: string;
@@ -146,7 +146,6 @@ interface JourneyPrepTabProps {
   prepareInterview: () => Promise<void>;
   interviewContent: string;
   setInterviewContent?: (content: string | null) => void;
-  setActiveGuide: (guide: string | null) => void;
   addToast: (message: string, type: 'success' | 'error' | 'info' | 'warning') => void;
   t: (key: string) => string;
   /** Journey documents (passport, proof of funds, etc.) the candidate can hand
@@ -156,6 +155,9 @@ interface JourneyPrepTabProps {
   /** The admin brain a prompt carries (and records for the usage charts) — the
    *  journey page's selection, so the fallback path matches the server's. */
   brainFor?: (feature: BrainFeature) => BrainInstruction[];
+  /** The open screen (`?screen=`): null is the tool's list; 'chat' and 'guide' are its two screens. */
+  screen: string | null;
+  onOpenScreen: (screen: string | null) => void;
 }
 
 export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
@@ -165,11 +167,12 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   prepareInterview,
   interviewContent,
   setInterviewContent,
-  setActiveGuide,
   addToast,
   t,
   documents = [],
-  brainFor
+  brainFor,
+  screen,
+  onOpenScreen
 }) => {
   const { language } = useLanguage();
 
@@ -200,7 +203,6 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   const [showStarredOnly, setShowStarredOnly] = useState(false);
 
   const [inputMessage, setInputMessage] = useState('');
-  const [isGuideExpanded, setIsGuideExpanded] = useState(false);
   // Index of the assistant message whose "select a document" picker is open.
   const [docPickerOpenFor, setDocPickerOpenFor] = useState<number | null>(null);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -539,7 +541,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   // v2 the server reads the file from private storage itself, shows it to the officer and stores
   // the exchange.
   const handleDocumentSelected = (doc: PickableDocument) => {
-    const question: ChatBubble = { id: crypto.randomUUID(), role: 'user', content: `📎 ${t('documentSent') || 'Documento enviado'}: ${doc.title}` };
+    const question: ChatBubble = { id: crypto.randomUUID(), role: 'user', content: `${t('documentSent') || 'Documento enviado'}: ${doc.title}` };
     if (prepTurn.send({ question, conversation: [...messages, question], documentId: doc.id })) {
       chatFollow.follow();
       setDocPickerOpenFor(null);
@@ -585,136 +587,126 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
     return result.text || '';
   };
 
+  // A link to the chat or the guide before a simulation exists lands on the start screen.
+  const view = interviewContent ? screen : null;
+  const roleLabel = chatRole === 'emigration_agent' ? t('immigration') : chatRole === 'embassy_agent' ? t('embassy') : t('asylum');
+
   return (
     <motion.div
       key="prep"
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.95 }}
-      className="max-w-4xl mx-auto space-y-10"
     >
       {!interviewContent && (
-        <section className="relative overflow-hidden bg-surface border border-border rounded-sm p-12 text-center group">
-          <div className="relative z-10">
-            <div className="w-20 h-20 rounded-sm bg-background border border-border flex items-center justify-center mx-auto mb-8 group-hover:scale-105 transition-transform duration-500">
-              <Mic size={32} className="text-accent" />
-            </div>
-            <h2 className="text-xl font-semibold mb-4 text-foreground">
-              {t('interviewPrep')}
-              <button onClick={() => setActiveGuide('prep')} className="inline-block ml-4 text-muted-foreground hover:text-accent transition-colors">
-                <AlertCircle size={18} />
-              </button>
-            </h2>
-            <p className="text-muted-foreground text-xs mb-12 leading-relaxed max-w-2xl mx-auto font-semibold ">
-              {t('consularInterviewPrepDesc')}
-            </p>
-            <motion.button 
-              whileHover={{ scale: 1.01 }}
-              whileTap={{ scale: 0.99 }}
-              onClick={prepareInterview}
-              disabled={isPreparingInterview}
-              className="relative px-12 py-4 bg-cta text-cta-foreground text-sm font-semibold hover:opacity-95 transition-all disabled:opacity-35 rounded-sm overflow-hidden border border-accent/20 intense-glow"
-            >
-              <span className="relative z-10 flex items-center justify-center gap-4">
-                {isPreparingInterview ? (
-                  <>
-                    <RefreshCw size={14} className="animate-spin" />
-                    {t('analysingProfileCaps')}
-                  </>
-                ) : (
-                  <>
-                    <Sparkles size={14} />
-                    {t('startSimulationCaps')}
-                  </>
-                )}
-              </span>
-            </motion.button>
-          </div>
-        </section>
-      )}
-
-      {interviewContent && (
-        <>
-          {/* Guia Personalizado de Entrevista */}
-          <motion.div 
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="bg-surface border border-border rounded-sm p-1"
-          >
-            <div 
-              onClick={() => setIsGuideExpanded(!isGuideExpanded)}
-              className="p-8 border-b border-border flex items-center justify-between bg-background/30 rounded-t-sm cursor-pointer hover:bg-background/60 transition-colors select-none group"
-            >
-              <div className="flex items-center gap-5">
-                <PanfiloAvatar className="w-10 h-10 border border-accent/20 group-hover:scale-105 transition-transform duration-300" />
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-xs font-semibold text-foreground">Panfilo.ai Guide</h3>
-                    <div className="text-muted-foreground group-hover:text-foreground transition-colors">
-                      {isGuideExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                    </div>
-                  </div>
-                  <p className="text-xs text-muted-foreground font-semibold mt-1">
-                    Estratégia personalizada de entrevista &mdash; {isGuideExpanded ? 'Clique para colapsar' : 'Clique para expandir'}
-                  </p>
-                </div>
+        <div className="ui-list-page">
+          <section>
+            <h2 className="ui-list-heading">{t('journeyPrepPractice')}</h2>
+            <div className="ui-card">
+              <div className="ui-row">
+                <p className="ui-row-desc">{t('consularInterviewPrepDesc')}</p>
+              </div>
+              <div className="ui-row ui-row--actions">
+                <button
+                  type="button"
+                  onClick={prepareInterview}
+                  disabled={isPreparingInterview}
+                  className="ui-pill ui-pill--primary ui-pill--keep-label disabled:opacity-35"
+                >
+                  {isPreparingInterview ? (
+                    <>
+                      <RefreshCw size={14} className="animate-spin" />
+                      {t('analysingProfileCaps')}
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles size={14} />
+                      {t('startSimulationCaps')}
+                    </>
+                  )}
+                </button>
               </div>
             </div>
+          </section>
+        </div>
+      )}
 
-            {isGuideExpanded && (
-              <motion.div 
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                className="p-6 sm:p-10 bg-background m-3 rounded-sm border border-border/50 max-h-[600px] overflow-y-auto no-scrollbar flex flex-col gap-6"
+      {interviewContent && view === null && (
+        <div className="ui-list-page">
+          <section>
+            <h2 className="ui-list-heading">{t('journeyPrepPractice')}</h2>
+            <nav className="ui-card" aria-label={t('journeyPrepPractice')}>
+              <TopicRow
+                icon={MessageSquare}
+                label={t('journeyPrepChat')}
+                note={chatMode === 'interview' ? `${t('interviewMode')} · ${roleLabel}` : t('questionsMode')}
+                onOpen={() => onOpenScreen('chat')}
+              />
+              <TopicRow
+                icon={FileText}
+                label={t('journeyPrepGuide')}
+                note="Estratégia personalizada de entrevista"
+                onOpen={() => onOpenScreen('guide')}
+              />
+            </nav>
+          </section>
+        </div>
+      )}
+
+      {interviewContent && view === 'guide' && (
+        <div className="ui-list-page">
+          <section>
+            <div className="ui-card ui-card--padded">
+              <div className="prose dark:prose-invert max-w-none text-xs text-muted-foreground leading-relaxed">
+                <ChatMarkdown components={markdownComponents}>{interviewContent}</ChatMarkdown>
+              </div>
+            </div>
+          </section>
+          <section>
+            <div className="ui-card">
+              <button
+                type="button"
+                className="ui-list-row"
+                title={t('restartSimulation')}
+                onClick={() => {
+                  void prepTurn.resetConversation();
+                  if (setInterviewContent) {
+                    setInterviewContent(null);
+                  }
+                  setMessages([]);
+                  void persistInterviewChat([]).catch((error) => {
+                    console.error('Error clearing interview chat:', error);
+                  });
+                  clearStarredMessages();
+                  onOpenScreen(null);
+                  addToast(t('toastSimulationRestartedLong'), 'info');
+                }}
               >
-                <div className="prose dark:prose-invert max-w-none text-xs text-muted-foreground leading-relaxed">
-                   <ChatMarkdown components={markdownComponents}>{interviewContent}</ChatMarkdown>
-                </div>
+                <RotateCcw className="ui-list-icon" aria-hidden="true" />
+                <span className="ui-list-main ui-list-title">{t('restartSimulation')}</span>
+              </button>
+              <button
+                type="button"
+                className="ui-list-row"
+                title={t('copyGuide')}
+                onClick={() => {
+                  navigator.clipboard.writeText(interviewContent);
+                  addToast('Guia copiado!', 'success');
+                }}
+              >
+                <Copy className="ui-list-icon" aria-hidden="true" />
+                <span className="ui-list-main ui-list-title">{t('copyGuide')}</span>
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
 
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-5 border-t border-border/40 mt-2">
-                  <button
-                    onClick={() => {
-                      void prepTurn.resetConversation();
-                      if (setInterviewContent) {
-                        setInterviewContent(null);
-                      }
-                      setMessages([]);
-                      void persistInterviewChat([]).catch((error) => {
-                        console.error('Error clearing interview chat:', error);
-                      });
-                      clearStarredMessages();
-                      addToast(t('toastSimulationRestartedLong'), 'info');
-                    }}
-                    className="px-4 py-2.5 bg-accent/10 border border-accent/30 text-cta-foreground hover:bg-cta rounded-sm text-sm font-semibold transition-all flex items-center justify-center gap-2 hover:opacity-90 cursor-pointer"
-                    title={t('restartSimulation')}
-                  >
-                    <RotateCcw size={14} />
-                    <span>{t('restartSimulation')}</span>
-                  </button>
-                  <button 
-                    onClick={() => {
-                      navigator.clipboard.writeText(interviewContent);
-                      addToast('Guia copiado!', 'success');
-                    }}
-                    className="px-4 py-2.5 bg-background text-muted-foreground hover:text-foreground rounded-sm transition-all border border-border hover:opacity-85 flex items-center justify-center gap-2 cursor-pointer text-sm font-semibold"
-                    title={t('copyGuide')}
-                  >
-                    <Copy size={14} />
-                    <span>{t('copyGuide')}</span>
-                  </button>
-                </div>
-              </motion.div>
-            )}
-          </motion.div>
-
-          {/* NOVO: Simulador de Entrevista ao Vivo / Chat de Conversação */}
+      {interviewContent && view === 'chat' && (
           <motion.div
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
-            className={isExpanded
-              ? "pf-fullscreen"
-              : "mt-10 overflow-hidden rounded-xl border border-border bg-background"
-            }
+            className={isExpanded ? "pf-fullscreen" : "journey-panel"}
           >
             {/* The header of the panel's two chats (components/ai/PanfiloChat): Panfilo.ai in the centre,
                 the mode under it, and "…" for the mode picker, the starred filter, full screen and restart.
@@ -722,7 +714,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
             <PanfiloChatHeader
               title="Panfilo.ai"
               subtitle={chatMode === 'interview'
-                ? `${t('interviewMode')} · ${chatRole === 'emigration_agent' ? t('immigration') : chatRole === 'embassy_agent' ? t('embassy') : t('asylum')}`
+                ? `${t('interviewMode')} · ${roleLabel}`
                 : t('questionsMode')}
               busy={isSendingMessage}
               floating={isExpanded}
@@ -772,8 +764,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
               ]}
             />
 
-            {/* Conversation Mode + Interlocutor — same toggles that used to sit
-                inline in the header, now in a modal opened from the button there. */}
+            {/* Conversation Mode + Interlocutor — a dialog of rows, the chosen one marked with a check. */}
             <AnimatePresence>
               {showConversationSettings && (
                 <div
@@ -794,94 +785,60 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
                     onClick={(e) => e.stopPropagation()}
                     className="ui-liquid-dialog relative w-full sm:max-w-sm overflow-hidden"
                   >
-                    <div className="p-4 border-b border-border flex items-center justify-between">
+                    <div className="ui-sheet-head">
                       <h3 className="ui-section-label">{t('conversationMode')}</h3>
                       <button
+                        type="button"
                         onClick={() => setShowConversationSettings(false)}
-                        className="p-1.5 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground hover:text-foreground"
+                        className="ui-control"
+                        aria-label={t('close')}
                       >
                         <X size={18} />
                       </button>
                     </div>
 
-                    <div className="p-4 space-y-5">
+                    <div className="px-[14px] pb-[14px]">
                       <div>
-                        <span className="text-xs text-muted-foreground font-semibold block mb-2">{t('conversationMode')}</span>
-                        <div className="flex bg-background p-0.5 border border-border rounded-sm">
-                          <button
-                            onClick={() => { handleModeChange('interview'); setShowConversationSettings(false); }}
-                            className={`flex-1 px-2.5 py-2 rounded-sm text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
-                              chatMode === 'interview'
-                                ? 'bg-cta text-cta-foreground'
-                                : 'text-muted-foreground hover:text-foreground'
-                            }`}
-                          >
-                            <Mic size={11} />
-                            {t('interviewMode')}
-                          </button>
-                          <button
-                            onClick={() => { handleModeChange('doubts'); setShowConversationSettings(false); }}
-                            className={`flex-1 px-2.5 py-2 rounded-sm text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
-                              chatMode === 'doubts'
-                                ? 'bg-cta text-cta-foreground'
-                                : 'text-muted-foreground hover:text-foreground'
-                            }`}
-                          >
-                            <MessageSquare size={11} />
-                            {t('questionsMode')}
-                          </button>
-                        </div>
+                        <ChoiceRow
+                          icon={Mic}
+                          label={t('interviewMode')}
+                          chosen={chatMode === 'interview'}
+                          onChoose={() => { handleModeChange('interview'); setShowConversationSettings(false); }}
+                        />
+                        <ChoiceRow
+                          icon={MessageSquare}
+                          label={t('questionsMode')}
+                          chosen={chatMode === 'doubts'}
+                          onChoose={() => { handleModeChange('doubts'); setShowConversationSettings(false); }}
+                        />
                       </div>
 
+                      <h4 className="ui-section-label">{t('interlocutorLabel')}</h4>
                       <div>
-                        <span className="text-xs text-muted-foreground font-semibold block mb-2">{t('interlocutorLabel')}</span>
-                        <div className="grid grid-cols-3 gap-1 bg-background p-0.5 border border-border rounded-sm">
-                          <button
-                            onClick={() => { if (chatMode === 'interview') { handleRoleChange('emigration_agent'); setShowConversationSettings(false); } }}
-                            disabled={chatMode !== 'interview'}
-                            className={`px-1.5 py-2 rounded-sm text-[11px] font-semibold transition-all flex flex-col items-center justify-center gap-1 ${
-                              chatMode !== 'interview'
-                                ? 'opacity-30 cursor-not-allowed text-muted-foreground'
-                                : chatRole === 'emigration_agent'
-                                  ? 'bg-cta text-cta-foreground'
-                                  : 'text-muted-foreground hover:text-foreground'
-                            }`}
-                            title={chatMode !== 'interview' ? "Disponível apenas no Modo Entrevista" : "Agente de Imigração"}
-                          >
-                            <Shield size={13} />
-                            {t('immigration')}
-                          </button>
-                          <button
-                            onClick={() => { if (chatMode === 'interview') { handleRoleChange('embassy_agent'); setShowConversationSettings(false); } }}
-                            disabled={chatMode !== 'interview'}
-                            className={`px-1.5 py-2 rounded-sm text-[11px] font-semibold transition-all flex flex-col items-center justify-center gap-1 ${
-                              chatMode !== 'interview'
-                                ? 'opacity-30 cursor-not-allowed text-muted-foreground'
-                                : chatRole === 'embassy_agent'
-                                  ? 'bg-cta text-cta-foreground'
-                                  : 'text-muted-foreground hover:text-foreground'
-                            }`}
-                            title={chatMode !== 'interview' ? "Disponível apenas no Modo Entrevista" : "Agente da Embaixada"}
-                          >
-                            <Building size={13} />
-                            {t('embassy')}
-                          </button>
-                          <button
-                            onClick={() => { if (chatMode === 'interview') { handleRoleChange('asylum_agent'); setShowConversationSettings(false); } }}
-                            disabled={chatMode !== 'interview'}
-                            className={`px-1.5 py-2 rounded-sm text-[11px] font-semibold transition-all flex flex-col items-center justify-center gap-1 ${
-                              chatMode !== 'interview'
-                                ? 'opacity-30 cursor-not-allowed text-muted-foreground'
-                                : chatRole === 'asylum_agent'
-                                  ? 'bg-cta text-cta-foreground'
-                                  : 'text-muted-foreground hover:text-foreground'
-                            }`}
-                            title={chatMode !== 'interview' ? "Disponível apenas no Modo Entrevista" : "Oficial de Elegibilidade de Asilo"}
-                          >
-                            <LifeBuoy size={13} />
-                            {t('asylum')}
-                          </button>
-                        </div>
+                        <ChoiceRow
+                          icon={Shield}
+                          label={t('immigration')}
+                          chosen={chatMode === 'interview' && chatRole === 'emigration_agent'}
+                          disabled={chatMode !== 'interview'}
+                          title={chatMode !== 'interview' ? "Disponível apenas no Modo Entrevista" : "Agente de Imigração"}
+                          onChoose={() => { handleRoleChange('emigration_agent'); setShowConversationSettings(false); }}
+                        />
+                        <ChoiceRow
+                          icon={Building}
+                          label={t('embassy')}
+                          chosen={chatMode === 'interview' && chatRole === 'embassy_agent'}
+                          disabled={chatMode !== 'interview'}
+                          title={chatMode !== 'interview' ? "Disponível apenas no Modo Entrevista" : "Agente da Embaixada"}
+                          onChoose={() => { handleRoleChange('embassy_agent'); setShowConversationSettings(false); }}
+                        />
+                        <ChoiceRow
+                          icon={LifeBuoy}
+                          label={t('asylum')}
+                          chosen={chatMode === 'interview' && chatRole === 'asylum_agent'}
+                          disabled={chatMode !== 'interview'}
+                          title={chatMode !== 'interview' ? "Disponível apenas no Modo Entrevista" : "Oficial de Elegibilidade de Asilo"}
+                          onChoose={() => { handleRoleChange('asylum_agent'); setShowConversationSettings(false); }}
+                        />
                       </div>
                     </div>
                   </motion.div>
@@ -950,27 +907,29 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
                       {showDocButton && (
                         <div className="mt-3 pt-3 border-t border-border/30">
                           <button
+                            type="button"
                             onClick={() => setDocPickerOpenFor(docPickerOpenFor === index ? null : index)}
                             disabled={isSendingMessage}
-                            className="flex items-center gap-1.5 px-3 py-2 bg-accent/10 border border-accent/30 text-accent rounded-sm text-xs font-semibold hover:bg-accent/20 transition-all disabled:opacity-40"
+                            className="ui-chip disabled:opacity-40"
                           >
-                            <Paperclip size={12} /> {t('selectDocument')}
+                            <Paperclip size={14} /> {t('selectDocument')}
                           </button>
 
                           {docPickerOpenFor === index && (
-                            <div className="mt-2 bg-surface-2 border border-border rounded-sm p-1.5 space-y-1 max-h-56 overflow-y-auto no-scrollbar">
+                            <div className="ui-card mt-2">
                               {pickableDocuments.length === 0 ? (
-                                <p className="text-xs text-muted-foreground p-2">{t('noDocumentsAvailable')}</p>
+                                <div className="ui-list-row"><span className="ui-list-main ui-list-desc">{t('noDocumentsAvailable')}</span></div>
                               ) : (
                                 pickableDocuments.map(doc => (
                                   <button
                                     key={doc.id}
+                                    type="button"
                                     onClick={() => handleDocumentSelected(doc)}
                                     disabled={isSendingMessage}
-                                    className="w-full flex items-center gap-2 px-2 py-2 rounded-sm hover:bg-background text-left text-xs font-semibold text-foreground disabled:opacity-50 transition-colors"
+                                    className="ui-list-row disabled:opacity-50"
                                   >
-                                    <FileText size={12} className="text-accent shrink-0" />
-                                    <span className="truncate">{doc.title}</span>
+                                    <FileText className="ui-list-icon" aria-hidden="true" />
+                                    <span className="ui-list-main ui-list-title">{doc.title}</span>
                                   </button>
                                 ))
                               )}
@@ -1043,7 +1002,6 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
               safeAreaBottom={isExpanded}
             />
           </motion.div>
-        </>
       )}
     </motion.div>
   );

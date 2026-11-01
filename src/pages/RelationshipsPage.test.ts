@@ -24,6 +24,7 @@ const state = vi.hoisted(() => ({
   /** The caller's own dating_profiles row. */
   mine: null as Record<string, unknown> | null,
   likeError: null as unknown,
+  discoverError: null as unknown,
   calls: [] as Call[],
   toasts: [] as Array<{ message: string; type: string }>,
   // Stable identities: the page's loader depends on `user`, so a new object per render
@@ -56,6 +57,7 @@ vi.mock('../lib/supabase', () => ({
     },
     rpc: async (fn: string) => {
       state.calls.push({ kind: 'rpc', name: fn, op: 'rpc', filters: [] });
+      if (fn === 'dating_discover' && state.discoverError) return { data: null, error: state.discoverError };
       return { data: fn === 'dating_discover' ? state.discover : state.matches, error: null };
     },
   },
@@ -84,7 +86,11 @@ vi.mock('motion/react', async () => {
     AnimatePresence: ({ children }: { children?: unknown }) => children ?? null,
   };
 });
-vi.mock('../components/ui/PageHeader', () => ({ PageHeader: () => null }));
+// The bar is only its Back control here: what the page does when it is pressed is what is tested.
+vi.mock('../components/ui/PageHeader', () => ({
+  PageHeader: ({ onBack, backTo }: { onBack?: () => void; backTo?: string }) =>
+    React.createElement('button', { 'aria-label': 'Back', 'data-back-to': backTo, onClick: onBack }),
+}));
 vi.mock('../components/ui/PageFilters', () => ({
   PageFilterBar: ({ children }: { children?: React.ReactNode }) => React.createElement('div', null, children),
   filterSelectClassName: '',
@@ -110,23 +116,26 @@ const click = async (element: Element | undefined) => {
   await act(async () => { element?.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
   await settle();
 };
+const back = () => click(host.querySelector('[aria-label="Back"]') ?? undefined);
 const button = (text: string) => Array.from(host.querySelectorAll('button')).find((b) => b.textContent?.includes(text));
 const contactLinks = () => Array.from(host.querySelectorAll('a'))
   .map((a) => a.getAttribute('href') ?? '')
   .filter((href) => href.includes('wa.me') || href.includes('instagram.com'));
-const mount = async (client = new QueryClient()) => {
+const mount = async (client = new QueryClient(), entry = '/relationships?section=discover') => {
   await act(async () => {
     root.render(React.createElement(
       QueryClientProvider,
       { client },
-      React.createElement(MemoryRouter, null, React.createElement(RelationshipsPage)),
+      React.createElement(MemoryRouter, { initialEntries: [entry] }, React.createElement(RelationshipsPage)),
     ));
   });
   await settle();
 };
 
 beforeEach(() => {
-  Object.assign(state, { discover: [], matches: [], mine: null, likeError: null, calls: [], toasts: [] });
+  Object.assign(state, { discover: [], matches: [], mine: null, likeError: null, discoverError: null, calls: [], toasts: [] });
+  window.scrollTo = vi.fn();
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -154,20 +163,23 @@ describe('where a contact appears', () => {
   it('shows a discovered person without contacts, and a connection with the ones the database handed over', async () => {
     state.discover = [person('b', 'Beatriz')];
     state.matches = [person('c', 'Carla', { whatsapp: '+244 900 000 003', instagram: 'carla.ao' })];
-    await mount();
+    await mount(new QueryClient(), '/relationships');
 
+    // The page opens on its list, not on the people.
+    expect(host.textContent).not.toContain('Beatriz');
+    await click(button('relDiscover'));
     expect(host.textContent).toContain('Beatriz');
     expect(contactLinks()).toEqual([]);
 
-    await click(button('Minhas Conexões'));
+    await back();
+    await click(button('relConnections'));
     expect(host.textContent).toContain('Carla');
     expect(contactLinks().sort()).toEqual(['https://wa.me/244900000003', 'https://www.instagram.com/carla.ao/']);
   });
 
   it('shows a connection that left discovery, with no contact at all', async () => {
     state.matches = [person('c', 'Carla', { looking_for: null, interests: [], whatsapp: null, instagram: null })];
-    await mount();
-    await click(button('Minhas Conexões'));
+    await mount(new QueryClient(), '/relationships?section=connections');
     expect(host.textContent).toContain('Carla');
     expect(contactLinks()).toEqual([]);
   });
@@ -190,7 +202,8 @@ describe('sending an interest', () => {
     expect(state.calls.some((c) => c.kind === 'from' && c.filters.some(([column]) => column === 'liked_id'))).toBe(false);
     expect(state.toasts.some((toast) => toast.message.includes('Conexão estabelecida com Beatriz'))).toBe(true);
 
-    await click(button('Minhas Conexões'));
+    await back();
+    await click(button('relConnections'));
     expect(contactLinks().sort()).toEqual(['https://wa.me/244900000002', 'https://www.instagram.com/bia/']);
   });
 
@@ -199,7 +212,8 @@ describe('sending an interest', () => {
     await mount();
     await click(button('Conectar'));
     expect(state.toasts.some((toast) => toast.message.includes('Conexão estabelecida'))).toBe(false);
-    await click(button('Minhas Conexões'));
+    await back();
+    await click(button('relConnections'));
     expect(contactLinks()).toEqual([]);
   });
 
@@ -243,8 +257,7 @@ describe('the discoverability switch belongs to Settings', () => {
   it('stays off after Settings turns it off, when this page is opened again and a field is saved', async () => {
     state.mine = { user_id: 'me', participating: true, looking_for: 'both', interests: ['viagens'], whatsapp: null, instagram: null };
     const client = new QueryClient();
-    await mount(client);
-    await click(button('Meu Perfil'));
+    await mount(client, '/relationships?section=preferences');
     expect(host.textContent).toContain('relationshipModeVisible');
 
     // Settings turns Relationship Mode off: the row's participating, and the entry it shares.
@@ -255,8 +268,7 @@ describe('the discoverability switch belongs to Settings', () => {
     // Opened again while its own copy of the row is still cached (the warm path).
     root = createRoot(host);
     state.calls = [];
-    await mount(client);
-    await click(button('Meu Perfil'));
+    await mount(client, '/relationships?section=preferences');
     expect(host.textContent).toContain('relationshipModeHidden');
     expect(host.textContent).not.toContain('relationshipModeVisible');
 
@@ -268,12 +280,67 @@ describe('the discoverability switch belongs to Settings', () => {
   });
 
   it('never writes it when a field is saved for someone without a row yet: a new row starts hidden', async () => {
-    await mount();
-    await click(button('Meu Perfil'));
+    await mount(new QueryClient(), '/relationships?section=preferences');
     expect(host.textContent).toContain('relationshipModeHidden');
     await selectLookingFor('friendship');
     const saved = state.calls.find((call) => call.name === 'dating_profiles' && call.op === 'upsert');
     expect(saved?.row).toMatchObject({ user_id: 'me', looking_for: 'friendship' });
     expect(saved?.row).not.toHaveProperty('participating');
+  });
+});
+
+/**
+ * The page is a list and a screen per row, as Settings is (owner, 2026-11-01): ?section= names the
+ * screen, anything else is the list, Back returns to it, and a draft is not lost silently.
+ */
+describe('the list and its screens', () => {
+  it('lists the screens with how many people each holds, and opens one by its row', async () => {
+    state.discover = [person('b', 'Beatriz'), person('d', 'Diana')];
+    state.matches = [person('c', 'Carla')];
+    await mount(new QueryClient(), '/relationships');
+    expect(button('relDiscover')?.textContent).toContain('2');
+    expect(button('relConnections')?.textContent).toContain('1');
+    await click(button('relInterests'));
+    expect(host.querySelector('input[placeholder]')).not.toBeNull();
+    expect(button('relDiscover')).toBeUndefined();
+  });
+
+  it('ignores a section it does not know and shows the list', async () => {
+    await mount(new QueryClient(), '/relationships?section=nope');
+    expect(button('relDiscover')).toBeDefined();
+  });
+
+  it('goes back to the list from a screen', async () => {
+    await mount(new QueryClient(), '/relationships?section=connections');
+    expect(button('relDiscover')).toBeUndefined();
+    await back();
+    expect(button('relDiscover')).toBeDefined();
+  });
+
+  it('asks before leaving the interests screen with an interest typed but not added', async () => {
+    await mount(new QueryClient(), '/relationships?section=interests');
+    const field = host.querySelector('input') as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(field, 'surf');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    vi.mocked(window.confirm).mockReturnValueOnce(false);
+    await back();
+    expect(window.confirm).toHaveBeenCalledWith('discardChanges');
+    expect(button('relDiscover')).toBeUndefined();
+    await back();
+    expect(button('relDiscover')).toBeDefined();
+  });
+
+  it('says in red that the people could not be loaded, and tries again on request', async () => {
+    state.discoverError = { message: 'boom' };
+    await mount();
+    const alert = host.querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain('Erro ao carregar perfis.');
+    expect(alert?.querySelector('p')?.className).toContain('text-error');
+    state.discoverError = null;
+    state.discover = [person('b', 'Beatriz')];
+    await click(button('retry'));
+    expect(host.textContent).toContain('Beatriz');
   });
 });

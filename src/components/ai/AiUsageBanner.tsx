@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
-import { X } from 'lucide-react';
+import { AlertCircle, X } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { AiLimitError } from '../../lib/aiClient';
 import { formatResetCountdown, type AiLimitType, type AiUsageStatus } from '../../lib/aiUsageClient';
@@ -40,8 +40,8 @@ function approachingText(percent: number, type: AiLimitType, resetsAt: string | 
  * The in-chat usage notice, styled after Claude Code's: a single compact line pinned
  * directly above the composer, with a "View usage" link that opens the usage panel and an
  * × to dismiss. Kept red in both states (approaching AND reached) per the owner's explicit
- * instruction — this bar only ever appears when something needs attention, so it never
- * competes with the accent color used for ordinary UI.
+ * instruction — red text and border, never a red fill (AGENTS.md) — this bar only ever appears
+ * when something needs attention, so it never competes with the accent color used for ordinary UI.
  *
  * Self-hides when there's nothing to say, so it's safe to render unconditionally at the
  * bottom of any AI chat surface.
@@ -79,11 +79,11 @@ export const AiUsageBanner: React.FC<{
   return (
     <>
       {message && (
-        <div className="mx-4 mt-3 flex items-center gap-4 px-4 py-2.5 bg-red-500/10 border border-red-500/50 rounded-sm shrink-0">
-          <p className="text-xs font-semibold text-red-400 min-w-0 flex-1 truncate">{message}</p>
+        <div role="alert" className="mx-4 mt-3 flex items-center gap-4 px-4 py-2.5 border border-error rounded-[var(--ui-radius)] shrink-0">
+          <p className="text-xs font-semibold text-error min-w-0 flex-1 truncate">{message}</p>
           <button
             onClick={() => setShowUsage(true)}
-            className="shrink-0 text-xs font-semibold text-red-300 underline underline-offset-2 hover:text-red-200 transition-colors whitespace-nowrap"
+            className="shrink-0 text-xs font-semibold text-error underline underline-offset-2 hover:opacity-80 transition-opacity whitespace-nowrap"
           >
             {t('aiUsageViewUsage')}
           </button>
@@ -91,7 +91,7 @@ export const AiUsageBanner: React.FC<{
             <button
               onClick={onDismiss}
               aria-label={t('aiUsageDismiss')}
-              className="shrink-0 text-red-400/70 hover:text-red-300 transition-colors"
+              className="shrink-0 text-error hover:opacity-80 transition-opacity"
             >
               <X size={14} />
             </button>
@@ -118,11 +118,11 @@ export const AiLimitInlineNotice: React.FC<{ limitError: AiLimitError | null }> 
 
   return (
     <div className="flex items-start gap-2.5 self-start max-w-[94%] py-1">
-      <span className="mt-[7px] w-1.5 h-1.5 rounded-full bg-red-500 shrink-0" />
-      <p className="text-xs font-semibold text-red-400 leading-relaxed">
+      <AlertCircle size={14} className="mt-0.5 shrink-0 text-error" aria-hidden="true" />
+      <p className="text-xs font-semibold text-error leading-relaxed">
         {limitReachedText(limitError.limit, t)}
         {' · '}
-        <Link to="/credits" className="underline underline-offset-2 hover:text-red-300 transition-colors">
+        <Link to="/credits" className="underline underline-offset-2 hover:opacity-80 transition-opacity">
           {t('aiUsageBuyCredits')}
         </Link>
       </p>

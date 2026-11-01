@@ -138,12 +138,49 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
     expect(readSource('src/components/ai/AssistantProposals.tsx')).toContain('confirmToken: proposal.token');
   });
 
-  it('keeps the words on its buttons on a phone, where a pill with an icon is otherwise a bare circle (surface.css)', () => {
+  it('keeps the words on its rows and buttons on a phone, where a pill with an icon is otherwise a bare circle (surface.css)', () => {
     const card = JOURNEY_SOURCE.slice(JOURNEY_SOURCE.indexOf("profile?.planning_stage === 'has_plans' && panelChatAvailable"));
-    expect(card).toContain('<button onClick={() => openAssistant()} className="ui-pill ui-pill--primary ui-pill--keep-label">');
-    expect(card).toContain("<button onClick={() => openAssistant(t('relocBriefingPrompt'))} className=\"ui-pill ui-pill--keep-label\">");
+    // The panel is a list of labelled rows (as Settings is): the words are always there, at every width.
+    expect(card).toContain("<TopicRow icon={MessageSquare} label={discoveryMessages.length > 0 ? t('continueConversation') : t('panfiloPanelOpen')} onOpen={() => openAssistant()} />");
+    expect(card).toContain("<TopicRow icon={Sparkles} label={t('relocBriefingButton')} onOpen={() => openAssistant(t('relocBriefingPrompt'))} />");
     const proposals = readSource('src/components/ai/AssistantProposals.tsx');
     expect(proposals.match(/ui-pill--keep-label/g)).toHaveLength(2);
+  });
+
+  it('opens the Painel de Viagem with the profile readiness in the card that names the member, and Panfilo above the tools (owner, 2026-11-01)', () => {
+    const at = (needle: string) => {
+      const index = JOURNEY_SOURCE.indexOf(needle);
+      expect(index, needle).toBeGreaterThan(-1);
+      return index;
+    };
+    const identity = at('onClick={handleOpenProfileWizard}>\n                  <span className="settings-avatar">');
+    const readiness = at("<span className=\"ui-list-title\">{t('profileReadinessAI')}</span>");
+    const panfilo = at("<h2 className=\"ui-list-heading\">{t('panfiloPanelTitle')}</h2>");
+    const process = at('O teu processo, orientado do início à chegada');
+    const tools = at("<h2 className=\"ui-list-heading\">{t('hubYourTools')}</h2>");
+    const profile = at("<h2 className=\"ui-list-heading\">{t('profile')}</h2>");
+    expect(identity).toBeLessThan(readiness);
+    // The readiness is in the identity card (before the first group's heading), and nowhere else on the page.
+    expect(readiness).toBeLessThan(panfilo);
+    expect(JOURNEY_SOURCE.match(/profileReadinessAI'\)\}<\/span>/g)).toHaveLength(1);
+    expect(panfilo).toBeLessThan(process);
+    expect(process).toBeLessThan(tools);
+    expect(tools).toBeLessThan(profile);
+    // One list, not two stacked ones: the entry screen has a single `ui-list-page` for the overview tab.
+    expect(JOURNEY_SOURCE).not.toContain('className="ui-list-page mb-2.5"');
+  });
+
+  it('offers "Adicionar documento" in the Documentos entry, and the dialog asks for the level itself (owner, 2026-11-01)', () => {
+    const entry = JOURNEY_SOURCE.slice(JOURNEY_SOURCE.indexOf('aria-label="Centro de documentação"'));
+    const addRow = "<AddRow label={t('addDocument')} onAdd={() => setIsAddingDocument({ level: 1 })} />";
+    // The first row of the entry's card, before the personalised list and the levels.
+    expect(entry.indexOf(addRow)).toBeGreaterThan(-1);
+    expect(entry.indexOf(addRow)).toBeLessThan(entry.indexOf("label={`${t('levelOne')}: ${t('origin')}`}"));
+    // The dialog the row opens lets the member pick Origem or Destino, and files the document under that level.
+    const dialog = JOURNEY_SOURCE.slice(JOURNEY_SOURCE.indexOf('{isAddingDocument && ('));
+    expect(dialog).toContain('<UiSegmented<DocumentLevelChoice>');
+    expect(dialog).toContain('onChange={(choice) => setIsAddingDocument({ level: Number(choice) })}');
+    expect(JOURNEY_SOURCE).toContain('level: isAddingDocument.level,');
   });
 
   it('refreshes the tabs in place after a change is applied: from the database, with no skeleton, and without touching the conversation on screen', () => {
@@ -293,7 +330,7 @@ describe('the Painel de Viagem draws each thing once, and its places link to eac
   it('keeps one list of tasks — the action plan — and the Mais tab opens it', () => {
     expect(VIEW).toContain('all={payload?.allTasks ?? null}');
     expect(EXTRA).not.toMatch(/handleAddTask|handleToggleTask|tasks\.map/);
-    expect(EXTRA).toContain('onClick={onOpenActionPlan}');
+    expect(EXTRA).toContain('onOpen={onOpenActionPlan}');
     expect(JOURNEY_SOURCE).toContain("onOpenActionPlan={() => openTabFromCard('relocation')}");
     expect(JOURNEY_SOURCE).not.toMatch(/from\('journey_tasks'\)\.(insert|update)\(/);
   });

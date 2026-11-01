@@ -1,6 +1,9 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { CheckCircle2, AlertCircle, Plus, ArrowRight, GraduationCap, University, FileText } from 'lucide-react';
+import { CheckCircle2, FileText, GraduationCap } from 'lucide-react';
+import { AddRow, TopicRow } from './JourneyRows';
+import '../ui/listRows.css';
+import './journey.css';
 
 interface JourneyExtraTabProps {
   /** Opens the action plan (the Relocação tab), where the member's tasks live. */
@@ -9,7 +12,9 @@ interface JourneyExtraTabProps {
   handleAddCourse: () => void;
   notes: string;
   handleUpdateNotes: (content: string) => Promise<void>;
-  setActiveGuide: (guide: string | null) => void;
+  /** The open screen (`?screen=`): null is the tool's list; 'courses' and 'notes' are its two screens. */
+  screen: string | null;
+  onOpenScreen: (screen: string) => void;
   t: (key: string) => string;
 }
 
@@ -19,86 +24,62 @@ export const JourneyExtraTab: React.FC<JourneyExtraTabProps> = ({
   handleAddCourse,
   notes,
   handleUpdateNotes,
-  setActiveGuide,
+  screen,
+  onOpenScreen,
   t
 }) => {
   return (
-    <motion.div 
+    <motion.div
       key="extra"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="grid grid-cols-1 lg:grid-cols-3 gap-8"
     >
-      {/* Tasks: the member's tasks are one list, the action plan of the Relocação tab (Panfilo.ai adds to
-          it too). This card says where it is and opens it, instead of drawing a second copy of it. */}
-      <section className="bg-surface border border-border rounded-sm p-6">
-        <h3 className="text-xs font-semibold flex items-center gap-3 text-foreground mb-4">
-          <CheckCircle2 size={16} className="text-accent" /> {t('tasks')}
-        </h3>
-        <p className="text-xs leading-relaxed text-muted-foreground font-semibold">{t('journeyTasksLiveInPlan')}</p>
-        <button
-          type="button"
-          onClick={onOpenActionPlan}
-          className="ui-pill ui-pill--primary ui-pill--keep-label mt-4"
-        >
-          {t('journeyOpenActionPlan')} <ArrowRight size={14} aria-hidden="true" />
-        </button>
-      </section>
-
-      {/* Courses */}
-      <section className="bg-surface border border-border rounded-sm p-6">
-        <div className="flex items-center justify-between mb-8">
-          <h3 className="text-xs font-semibold flex items-center gap-3 text-foreground">
-            <GraduationCap size={16} className="text-accent" /> {t('courses')}
-            <button onClick={() => setActiveGuide('extra')} className="text-muted-foreground hover:text-foreground transition-colors">
-              <AlertCircle size={12} />
-            </button>
-          </h3>
-          <button 
-            onClick={handleAddCourse}
-            className="p-2 bg-background border border-border text-foreground rounded-sm hover:opacity-85 transition-all"
-          >
-            <Plus size={14} />
-          </button>
+      {screen === null && (
+        <div className="ui-list-page">
+          <section>
+            <h2 className="ui-list-heading">{t('journeyYourLists')}</h2>
+            <nav className="ui-card" aria-label={t('journeyYourLists')}>
+              {/* Tasks: the member's tasks are one list, the action plan of the Relocação tab (Panfilo.ai adds to
+                  it too). This row says where it is and opens it, instead of drawing a second copy of it. */}
+              <TopicRow icon={CheckCircle2} label={t('tasks')} note={t('journeyTasksLiveInPlan')} onOpen={onOpenActionPlan} />
+              <TopicRow icon={GraduationCap} label={t('courses')} value={String(courses.length)} onOpen={() => onOpenScreen('courses')} />
+              <TopicRow icon={FileText} label={t('notes')} onOpen={() => onOpenScreen('notes')} />
+            </nav>
+          </section>
         </div>
-        <div className="space-y-4">
+      )}
+
+      {screen === 'courses' && (
+        <div className="ui-card">
           {courses.map((course) => (
-            <div key={course.id} className="p-4 bg-background rounded-sm border border-border hover:border-accent/30 transition-all">
-              <p className="text-xs font-semibold text-foreground mb-1.5">{course.name}</p>
-              <p className="text-xs text-muted-foreground font-semibold flex items-center gap-2">
-                <University size={10} /> {course.institution}
-              </p>
-              <div className="mt-3 flex items-center justify-between">
-                 <span className="px-2.5 py-1 bg-surface text-foreground border border-border text-xs font-semibold rounded-sm">
-                   {course.status}
-                 </span>
-              </div>
+            <div key={course.id} className="ui-list-row">
+              <span className="ui-list-main">
+                <span className="ui-list-title">{course.name}</span>
+                <span className="ui-list-desc">{course.institution}</span>
+              </span>
+              {course.status && <span className="ui-chip ui-chip--sm">{course.status}</span>}
             </div>
           ))}
+          <AddRow label={t('add')} onAdd={handleAddCourse} />
         </div>
-      </section>
+      )}
 
-      {/* Notes */}
-      <section className="bg-surface border border-border rounded-sm p-6">
-        <h3 className="text-xs font-semibold flex items-center gap-3 text-foreground mb-8">
-          <FileText size={16} className="text-accent" /> {t('notes')}
-          <button onClick={() => setActiveGuide('extra')} className="text-muted-foreground hover:text-foreground transition-colors">
-            <AlertCircle size={12} />
-          </button>
-        </h3>
-        <div className="bg-background border border-border rounded-sm p-1 focus-within:border-accent/50 transition-all">
-          <textarea 
-            className="w-full bg-transparent p-4 text-xs leading-relaxed min-h-[240px] outline-none text-foreground resize-none pb-12 font-semibold"
-            placeholder={t('personalNotesPlaceholder')}
-            value={notes}
-            onChange={(e) => handleUpdateNotes(e.target.value)}
-          />
-          <div className="p-2 flex justify-end">
-             <span className="text-xs text-muted-foreground font-semibold">{t('autoSaveConnected')}</span>
+      {screen === 'notes' && (
+        <>
+          <div className="ui-card">
+            <textarea
+              className="ui-input min-h-[240px]"
+              placeholder={t('personalNotesPlaceholder')}
+              value={notes}
+              onChange={(e) => handleUpdateNotes(e.target.value)}
+            />
           </div>
-        </div>
-      </section>
+          <div className="pt-2">
+            <p className="ui-card-hint">{t('autoSaveConnected')}</p>
+          </div>
+        </>
+      )}
     </motion.div>
   );
 };

@@ -1,11 +1,37 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Camera, Radar as RadarIcon, PlusCircle, MapPinned, Map as MapIcon } from 'lucide-react';
+import { Camera, ChevronRight, Radar as RadarIcon, PlusCircle, Map as MapIcon } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { useSpatialSession, toDbTrackingMode } from '../spatial-engine';
 import { CreatePinModal } from '../components/spatial/CreatePinModal';
 import { PageHeader } from '../components/ui/PageHeader';
+import '../components/ui/listRows.css';
+import './screenLists.css';
 
+/** One row of the list: icon, what it does, a line saying so, the chevron (the Settings row). */
+function PinTool({ icon: Icon, title, desc, onClick }: {
+  icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+  title: string;
+  desc: string;
+  onClick: () => void;
+}) {
+  return (
+    <button type="button" className="ui-list-row" onClick={onClick}>
+      <Icon className="ui-list-icon" aria-hidden />
+      <span className="ui-list-main">
+        <span className="ui-list-title">{title}</span>
+        <span className="ui-list-desc">{desc}</span>
+      </span>
+      <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+    </button>
+  );
+}
+
+/**
+ * HIMMIH Pins as a list, as Settings is (the owner, 2026-11-01): how to see the notes left around you —
+ * camera, radar, map — and how to leave one. Each row opens its own screen; leaving a note opens the
+ * sheet that does it.
+ */
 export function PinsPage() {
   const { t } = useLanguage();
   const navigate = useNavigate();
@@ -20,59 +46,22 @@ export function PinsPage() {
   };
 
   return (
-    <div className="ui-page min-h-screen bg-background px-4 pb-20 text-foreground sm:px-6 lg:px-8">
-      <div className="max-w-5xl mx-auto">
-        <PageHeader
-          backTo="/"
-          icon={<MapPinned className="text-accent shrink-0" size={28} />}
-          title={t('pinsPageTitle')}
-        />
-        <p className="text-sm font-semibold text-muted-foreground mb-6">{t('pinsPageSubtitle')}</p>
+    <div className="ui-page min-h-screen bg-background text-foreground pb-20">
+      <div className="ui-shell settings-shell screen-list">
+        <PageHeader showOnMobile backTo="/" title={t('pinsPageTitle')} />
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-1">
-          <button
-            onClick={() => navigate('/pins/camera')}
-            className="group text-left bg-surface border border-border rounded-sm overflow-hidden hover:border-accent/30 transition-all p-8 flex flex-col"
-          >
-            <div className="w-12 h-12 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20 mb-4">
-              <Camera size={22} className="text-accent" />
-            </div>
-            <h3 className="text-base font-semibold text-foreground mb-1">{t('pinsOpenCamera')}</h3>
-            <p className="text-muted-foreground text-sm font-semibold">{t('pinsOpenCameraDesc')}</p>
-          </button>
+        <div className="ui-list-page">
+          <p className="text-sm font-semibold text-muted-foreground">{t('pinsPageSubtitle')}</p>
 
-          <button
-            onClick={() => navigate('/pins/radar')}
-            className="group text-left bg-surface border border-border rounded-sm overflow-hidden hover:border-accent/30 transition-all p-8 flex flex-col"
-          >
-            <div className="w-12 h-12 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20 mb-4">
-              <RadarIcon size={22} className="text-accent" />
-            </div>
-            <h3 className="text-base font-semibold text-foreground mb-1">{t('pinsRadar')}</h3>
-            <p className="text-muted-foreground text-sm font-semibold">{t('pinsRadarDesc')}</p>
-          </button>
-
-          <button
-            onClick={() => navigate('/pins/map')}
-            className="group text-left bg-surface border border-border rounded-sm overflow-hidden hover:border-accent/30 transition-all p-8 flex flex-col"
-          >
-            <div className="w-12 h-12 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20 mb-4">
-              <MapIcon size={22} className="text-accent" />
-            </div>
-            <h3 className="text-base font-semibold text-foreground mb-1">{t('pinsMap')}</h3>
-            <p className="text-muted-foreground text-sm font-semibold">{t('pinsMapDesc')}</p>
-          </button>
-
-          <button
-            onClick={openCreate}
-            className="group text-left bg-surface border border-border rounded-sm overflow-hidden hover:border-accent/30 transition-all p-8 flex flex-col"
-          >
-            <div className="w-12 h-12 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20 mb-4">
-              <PlusCircle size={22} className="text-accent" />
-            </div>
-            <h3 className="text-base font-semibold text-foreground mb-1">{t('pinsCreate')}</h3>
-            <p className="text-muted-foreground text-sm font-semibold">{t('pinsCreateDesc')}</p>
-          </button>
+          <section>
+            <h2 className="ui-list-heading">{t('hubYourTools')}</h2>
+            <nav className="ui-card" aria-label={t('pinsPageTitle')}>
+              <PinTool icon={Camera} title={t('pinsOpenCamera')} desc={t('pinsOpenCameraDesc')} onClick={() => navigate('/pins/camera')} />
+              <PinTool icon={RadarIcon} title={t('pinsRadar')} desc={t('pinsRadarDesc')} onClick={() => navigate('/pins/radar')} />
+              <PinTool icon={MapIcon} title={t('pinsMap')} desc={t('pinsMapDesc')} onClick={() => navigate('/pins/map')} />
+              <PinTool icon={PlusCircle} title={t('pinsCreate')} desc={t('pinsCreateDesc')} onClick={openCreate} />
+            </nav>
+          </section>
         </div>
       </div>
 

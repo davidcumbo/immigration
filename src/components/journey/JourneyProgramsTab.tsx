@@ -1,50 +1,45 @@
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { 
-  CheckCircle2, 
-  AlertCircle, 
-  Plus, 
-  Check, 
-  GraduationCap, 
-  FileText, 
-  Upload, 
-  RefreshCw, 
-  Sparkles, 
-  User, 
-  Calendar, 
-  MapPin, 
-  ArrowRight, 
-  ArrowLeft, 
-  Camera, 
-  Trash2,
-  Info,
-  Users,
-  Trophy,
-  Award,
+import { motion } from 'motion/react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Briefcase,
+  Camera,
+  CheckCircle2,
   Globe,
-  Briefcase
+  RefreshCw,
+  Sparkles,
+  Trash2,
+  Trophy
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { generateAI } from '../../lib/aiClient';
+import { stripLeadingEmoji } from '../../lib/marketListing';
 import { useImageCropper } from '../useImageCropper';
 import { PanfiloAvatar } from '../PanfiloAvatar';
+import { UiField } from '../ui/Surface';
+import { ChecklistRow, TopicRow } from './JourneyRows';
+import '../ui/listRows.css';
+import './journey.css';
 
 interface JourneyProgramsTabProps {
   user: any;
   profile: any;
   t: (key: string) => string;
   addToast: (message: string, type: 'success' | 'error' | 'info' | 'warning') => void;
+  /** The open screen (`?screen=`): null is the tool's list of routes; each route is a screen of its own. */
+  screen: string | null;
+  onOpenScreen: (screen: string) => void;
 }
 
 export const JourneyProgramsTab: React.FC<JourneyProgramsTabProps> = ({
   user,
   profile,
   t,
-  addToast
+  addToast,
+  screen,
+  onOpenScreen
 }) => {
-  // Main Sub-tabs: 'dv_lottery' | 'express_entry' | 'other_programs'
-  const [subTab, setSubTab] = useState<'dv_lottery' | 'express_entry' | 'other_programs'>('dv_lottery');
-
   // Checklist Local Storage Key
   const CHECKLIST_STORAGE_KEY = 'dv_lottery_checklist_v1';
   const [checklist, setChecklist] = useState<{ [key: string]: boolean }>({
@@ -346,781 +341,486 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
     addToast('Foto removida.', 'info');
   };
 
+  const checklistItems = [
+    { key: 'step_country_eligibility', title: t('dvStep1Country') },
+    { key: 'step_valid_passport', title: t('dvStep2Passport') },
+    { key: 'step_official_photo', title: t('dvStep3Photo') },
+    { key: 'step_family_docs', title: t('dvStep4Family') },
+    { key: 'step_education_proof', title: '5. Comprovativos de Escolaridade' },
+    { key: 'step_ds5501_draft', title: t('dvStep6Draft') }
+  ];
+  const photoApproved = Boolean(wizardData.photoPreview) && wizardData.photoAnalysis?.overallStatus === 'approved';
+  const analysis = wizardData.photoAnalysis;
+
   return (
     <motion.div
       key="programs-main"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="space-y-8 text-foreground font-sans"
     >
-      {/* Horizontal Sub-tabs selection */}
-      <div className="flex bg-surface p-1 rounded-sm border border-border max-w-xl mx-auto md:mx-0">
-        <button
-          onClick={() => setSubTab('dv_lottery')}
-          className={cn(
-            "flex-1 px-4 py-2.5 text-sm font-semibold transition-all rounded-sm",
-            subTab === 'dv_lottery' ? "bg-background text-accent border border-border" : "text-muted-foreground hover:bg-surface-2/50 hover:text-foreground"
-          )}
-        >
-          🇺🇸 DV Lottery
-        </button>
-        <button
-          onClick={() => setSubTab('express_entry')}
-          className={cn(
-            "flex-1 px-4 py-2.5 text-sm font-semibold transition-all rounded-sm",
-            subTab === 'express_entry' ? "bg-background text-accent border border-border" : "text-muted-foreground hover:bg-surface-2/50 hover:text-foreground"
-          )}
-        >
-          🇨🇦 Express Entry
-        </button>
-        <button
-          onClick={() => setSubTab('other_programs')}
-          className={cn(
-            "flex-1 px-4 py-2.5 text-sm font-semibold transition-all rounded-sm",
-            subTab === 'other_programs' ? "bg-background text-accent border border-border" : "text-muted-foreground hover:bg-surface-2/50 hover:text-foreground"
-          )}
-        >
-          {t('otherProgramsTab')}
-        </button>
-      </div>
+      {screen === null && (
+        <div className="ui-list-page">
+          <section>
+            <h2 className="ui-list-heading">{t('journeyImmigrationRoutes')}</h2>
+            <nav className="ui-card" aria-label={t('journeyImmigrationRoutes')}>
+              <TopicRow icon={Trophy} label={t('journeyProgramDv')} note={t('dvProgramTitle')} onOpen={() => onOpenScreen('dv_lottery')} />
+              <TopicRow icon={Globe} label={t('journeyProgramExpress')} note={t('canadianImmigrationProgram')} onOpen={() => onOpenScreen('express_entry')} />
+              <TopicRow icon={Briefcase} label={stripLeadingEmoji(t('otherProgramsTab'))} note={t('otherImmigrationChannels')} onOpen={() => onOpenScreen('other_programs')} />
+            </nav>
+          </section>
+        </div>
+      )}
 
-      <AnimatePresence mode="wait">
-        {/* SUB-TAB: DV LOTTERY */}
-        {subTab === 'dv_lottery' && (
-          <motion.div
-            key="dv_lottery_tab"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            className="space-y-8"
-          >
-            {/* Header section with deep visual integration */}
-            <div className="bg-surface border border-border rounded-sm p-8 relative overflow-hidden bg-gradient-to-r from-accent/10 via-surface to-transparent">
-              <div className="absolute top-4 right-4 text-accent/15 pointer-events-none">
-                <Trophy size={160} />
-              </div>
-              <div className="relative z-10 max-w-2xl space-y-4">
-                <div className="inline-flex items-center gap-2.5 px-3 py-1 bg-accent/10 border border-accent/25 rounded-sm">
-                  <Sparkles size={12} className="text-accent" />
-                  <span className="text-xs font-semibold text-foreground">{t('dvProgramTitle')}</span>
-                </div>
-                <h2 className="text-xl md:text-3xl font-semibold tracking-tight text-foreground">
-                  {t('dvLotteryFullTitle')}
-                </h2>
-                <p className="text-xs md:text-sm text-muted-foreground font-semibold leading-relaxed">
-                  {t('fullAiPrepDesc')}
-                </p>
-                <div className="pt-4">
-                  <button 
-                    onClick={() => {
-                      setWizardStep(1);
-                      const element = document.getElementById('wizard-section');
-                      element?.scrollIntoView({ behavior: 'smooth' });
-                    }}
-                    className="px-8 py-4 bg-cta border border-accent/20 text-cta-foreground text-sm font-semibold rounded-sm hover:opacity-95 transition-all transform active:scale-95 inline-flex items-center gap-3 intense-glow"
-                  >
-                    <Sparkles size={14} /> {t('startGuidedAiPrep')}
-                  </button>
-                </div>
+      {screen === 'dv_lottery' && (
+        <div className="ui-list-page">
+          <section>
+            <h2 className="ui-list-heading">{t('dvLotteryFullTitle')}</h2>
+            <div className="ui-card">
+              <TopicRow
+                icon={Sparkles}
+                label={t('startGuidedAiPrep')}
+                note={t('fullAiPrepDesc')}
+                onOpen={() => {
+                  setWizardStep(1);
+                  document.getElementById('wizard-section')?.scrollIntoView({ behavior: 'smooth' });
+                }}
+              />
+            </div>
+          </section>
+
+          <section>
+            <h2 className="ui-list-heading">{t('quickEligibility')}</h2>
+            <div className="ui-card">
+              <UiField label={t('countryOfBirth')}>
+                <input
+                  type="text"
+                  placeholder={t('countryListPlaceholder2')}
+                  value={eligibilityCountry}
+                  onChange={(e) => setEligibilityCountry(e.target.value)}
+                />
+              </UiField>
+              <UiField label={t('educationLevelField')}>
+                <select value={eligibilityEducation} onChange={(e) => setEligibilityEducation(e.target.value)}>
+                  <option value="">{t('selectOption')}</option>
+                  <option value="Ensino Médio">{t('highSchoolComplete')}</option>
+                  <option value="Ensino Superior">{t('higherEducationUnderGrad')}</option>
+                  <option value="Mestrado">{t('mastersPostgrad')}</option>
+                  <option value="Ensino Técnico">{t('technicalCourse')}</option>
+                  <option value="Ensino Primário">{t('primaryEducationLevel')}</option>
+                </select>
+              </UiField>
+              <UiField label={t('yearsExperienceLast5')}>
+                <input
+                  type="number"
+                  min="0"
+                  max="20"
+                  placeholder={t('yearsProfessionalExpPlaceholder')}
+                  value={eligibilityExperience}
+                  onChange={(e) => setEligibilityExperience(e.target.value)}
+                />
+              </UiField>
+              <div className="ui-row ui-row--actions">
+                <button
+                  type="button"
+                  onClick={handleEligibilityCheck}
+                  disabled={eligibilityLoading}
+                  className="ui-pill ui-pill--primary ui-pill--keep-label disabled:opacity-35"
+                >
+                  {eligibilityLoading ? (
+                    <>
+                      <RefreshCw className="animate-spin" size={14} /> {t('analysingEllipsis')}
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles size={14} /> {t('analyseWithAI')}
+                    </>
+                  )}
+                </button>
               </div>
             </div>
+          </section>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-              {/* Left Column: Eligibility Tool & Checklist */}
-              <div className="lg:col-span-1 space-y-8">
-                {/* 1. Quick Eligibility Card */}
-                <section className="bg-surface border border-border rounded-sm p-6 relative overflow-hidden">
-                  <div className="flex items-center gap-3.5 mb-6 border-b border-border pb-4">
-                    <div className="w-10 h-10 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
-                      <Award size={18} />
-                    </div>
-                    <div>
-                      <h3 className="text-xs font-semibold text-foreground">{t('quickEligibility')}</h3>
-                      <p className="text-xs text-muted-foreground font-semibold mt-0.5">{t('automatedCheck')}</p>
+          {eligibilityResult.status && (
+            <section>
+              <div className="ui-card" role="status">
+                <div className="ui-list-row">
+                  <span className="ui-list-main">
+                    <span className={cn('ui-list-title', eligibilityResult.status !== 'eligible' && 'journey-error')}>{eligibilityResult.message}</span>
+                  </span>
+                </div>
+                {eligibilityResult.tips.map((tip, i) => (
+                  <div key={i} className="ui-list-row">
+                    <span className="ui-list-main ui-list-desc">{tip}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <section>
+            <div className="ui-list-heading-row">
+              <h2 className="ui-list-heading">{t('interactiveStepByStep')}</h2>
+              <span className="ui-list-value--quiet mr-1">{t('syncedLocally')}</span>
+            </div>
+            <div className="ui-card">
+              {checklistItems.map((item) => (
+                <ChecklistRow
+                  key={item.key}
+                  done={Boolean(checklist[item.key])}
+                  title={item.title}
+                  onToggle={() => handleToggleChecklistItem(item.key)}
+                />
+              ))}
+            </div>
+          </section>
+
+          <section id="wizard-section">
+            <div className="ui-list-heading-row">
+              <h2 className="ui-list-heading">{t('preApplicationWizard')}</h2>
+              <span className="ui-list-value--quiet mr-1">Passo {wizardStep} de 5</span>
+            </div>
+            <div className="ui-card">
+              {wizardStep === 1 && (
+                <>
+                  <div className="ui-row"><p className="ui-row-title">{t('step1PersonalData')}</p></div>
+                  <UiField label={t('fullNameAsPassport')}>
+                    <input
+                      type="text"
+                      placeholder={t('officialNamePlaceholder')}
+                      value={wizardData.fullName}
+                      onChange={(e) => setWizardData({ ...wizardData, fullName: e.target.value })}
+                    />
+                  </UiField>
+                  <UiField label={t('dateOfBirth')}>
+                    <input
+                      type="date"
+                      value={wizardData.dob}
+                      onChange={(e) => setWizardData({ ...wizardData, dob: e.target.value })}
+                    />
+                  </UiField>
+                  <UiField label={t('countryOfBirth')}>
+                    <input
+                      type="text"
+                      placeholder={t('countryWhereBornPlaceholder')}
+                      value={wizardData.birthCountry}
+                      onChange={(e) => setWizardData({ ...wizardData, birthCountry: e.target.value })}
+                    />
+                  </UiField>
+                  <UiField label={t('currentMaritalStatus')}>
+                    <select
+                      value={wizardData.maritalStatus}
+                      onChange={(e) => setWizardData({ ...wizardData, maritalStatus: e.target.value })}
+                    >
+                      <option value="Solteiro(a)">{t('single')}</option>
+                      <option value="Casado(a)">{t('married')}</option>
+                      <option value="Divorciado(a)">{t('divorced')}</option>
+                      <option value="Viúvo(a)">{t('widowed')}</option>
+                      <option value="União Estável">{t('civilUnion')}</option>
+                    </select>
+                  </UiField>
+                </>
+              )}
+
+              {wizardStep === 2 && (
+                <>
+                  <div className="ui-row"><p className="ui-row-title">{t('step2ApplicationPhoto')}</p></div>
+                  <div className="ui-row">
+                    <div className="min-w-0">
+                      <p className="ui-row-title">{t('officialPhotoRequirements')}</p>
+                      <ul className="ui-row-desc list-disc pl-4">
+                        <li>{t('photoReqDimensions')}</li>
+                        <li>{t('photoReqWhiteBg')}</li>
+                        <li>{t('photoReqSize')}</li>
+                        <li>{t('photoReqNoAccessories')}</li>
+                        <li>{t('photoReqNeutral')}</li>
+                        <li>{t('photoReqEyes')}</li>
+                      </ul>
                     </div>
                   </div>
+                  {wizardData.photoPreview ? (
+                    <div className="ui-row ui-row--media">
+                      <span className="ui-row-thumb">
+                        <img src={wizardData.photoPreview} alt={t('applicationAlt')} referrerPolicy="no-referrer" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="ui-row-title">{t('applicationPhotoLabel')}</p>
+                        {analysis && (
+                          <p className={cn('ui-row-desc', analysis.overallStatus !== 'approved' && 'journey-error')}>
+                            {analysis.overallStatus === 'approved' ? 'Aprovado por Panfilo.ai Vision' : 'Rejeitado por Panfilo.ai Vision'}
+                          </p>
+                        )}
+                      </div>
+                      <button type="button" onClick={handleResetPhoto} className="ui-control" aria-label={t('removePhoto')} title={t('removePhoto')}>
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="ui-row">
+                      <span className="ui-row-title">{t('applicationPhotoLabel')}</span>
+                      <input
+                        type="file"
+                        className="hidden"
+                        id="dv-photo-upload"
+                        accept="image/*"
+                        onChange={handlePhotoUpload}
+                        disabled={photoUploading}
+                      />
+                      <label htmlFor="dv-photo-upload" className="ui-pill ui-pill--keep-label cursor-pointer">
+                        {photoUploading ? <RefreshCw size={14} className="animate-spin" /> : <Camera size={14} />}
+                        {photoUploading ? 'Analisando imagem...' : 'Carregar Foto 600x600px'}
+                      </label>
+                    </div>
+                  )}
+                  {analysis && (
+                    <div className="ui-row">
+                      <div className="min-w-0 space-y-1">
+                        <p className="ui-row-desc">{t('dimensionBullet')} {analysis.dimensions}</p>
+                        <p className="ui-row-desc">• Peso: {analysis.size}</p>
+                        <p className="ui-row-desc">• Fundo: {analysis.background}</p>
+                        <p className="ui-row-desc">• Olhos & Face: {analysis.focus}</p>
+                        <p className="ui-row-desc">{t('expressionBullet')} {analysis.neutralExpression}</p>
+                        <p className="ui-row-desc">{t('accessoriesBullet')} {analysis.glasses || t('noObstructiveAccessories')}</p>
+                        {analysis.reason && <p className="ui-row-desc journey-error">Motivo: {analysis.reason}</p>}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
 
-                  <div className="space-y-4">
-                    <div>
-                      <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">{t('countryOfBirth')}</label>
+              {wizardStep === 3 && (
+                <>
+                  <div className="ui-row"><p className="ui-row-title">{t('step3Family')}</p></div>
+                  <div className="ui-row"><p className="ui-row-desc">{t('dvDeclareSpouseWarning')}</p></div>
+                  {wizardData.maritalStatus !== 'Solteiro(a)' ? (
+                    <UiField label={t('spouseFullName')}>
                       <input
                         type="text"
-                        className="w-full bg-background border border-border rounded-sm p-3 text-xs text-foreground placeholder-muted-foreground/40 outline-none focus:border-accent/50 transition-all font-semibold"
-                        placeholder={t('countryListPlaceholder2')}
-                        value={eligibilityCountry}
-                        onChange={(e) => setEligibilityCountry(e.target.value)}
+                        placeholder={t('spouseOfficialNamePlaceholder')}
+                        value={wizardData.spouseName}
+                        onChange={(e) => setWizardData({ ...wizardData, spouseName: e.target.value })}
                       />
+                    </UiField>
+                  ) : (
+                    <div className="ui-row">
+                      <div className="min-w-0">
+                        <p className="ui-row-title">{t('statusSingle')}</p>
+                        <p className="ui-row-desc">{t('noSpouseDeclaredStep1')}</p>
+                      </div>
                     </div>
+                  )}
+                  <UiField label={t('numberUnmarriedChildren')}>
+                    <input
+                      type="number"
+                      min="0"
+                      max="15"
+                      value={wizardData.childrenCount}
+                      onChange={(e) => setWizardData({ ...wizardData, childrenCount: parseInt(e.target.value) || 0 })}
+                    />
+                  </UiField>
+                </>
+              )}
 
-                    <div>
-                      <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">{t('educationLevelField')}</label>
-                      <select
-                        className="w-full bg-background border border-border rounded-sm p-3 text-xs text-foreground outline-none focus:border-accent/50 transition-all font-semibold bg-background"
-                        value={eligibilityEducation}
-                        onChange={(e) => setEligibilityEducation(e.target.value)}
-                      >
-                        <option value="" className="bg-surface">{t('selectOption')}</option>
-                        <option value="Ensino Médio" className="bg-surface">{t('highSchoolComplete')}</option>
-                        <option value="Ensino Superior" className="bg-surface">{t('higherEducationUnderGrad')}</option>
-                        <option value="Mestrado" className="bg-surface">{t('mastersPostgrad')}</option>
-                        <option value="Ensino Técnico" className="bg-surface">{t('technicalCourse')}</option>
-                        <option value="Ensino Primário" className="bg-surface">{t('primaryEducationLevel')}</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">{t('yearsExperienceLast5')}</label>
-                      <input
-                        type="number"
-                        min="0"
-                        max="20"
-                        className="w-full bg-background border border-border rounded-sm p-3 text-xs text-foreground placeholder-muted-foreground/40 outline-none focus:border-accent/50 transition-all font-semibold"
-                        placeholder={t('yearsProfessionalExpPlaceholder')}
-                        value={eligibilityExperience}
-                        onChange={(e) => setEligibilityExperience(e.target.value)}
-                      />
-                    </div>
-
-                    <button
-                      onClick={handleEligibilityCheck}
-                      disabled={eligibilityLoading}
-                      className="w-full py-3 bg-accent/10 border border-accent/20 text-accent text-xs font-semibold rounded-sm hover:bg-accent hover:text-foreground transition-all disabled:opacity-35 flex items-center justify-center gap-2"
+              {wizardStep === 4 && (
+                <>
+                  <div className="ui-row"><p className="ui-row-title">{t('step4EducationExperience')}</p></div>
+                  <UiField label={t('highestEducationLevel')}>
+                    <select
+                      value={wizardData.educationLevel}
+                      onChange={(e) => setWizardData({ ...wizardData, educationLevel: e.target.value })}
                     >
-                      {eligibilityLoading ? (
-                        <>
-                          <RefreshCw className="animate-spin" size={12} /> {t('analysingEllipsis')}
-                        </>
-                      ) : (
-                        <>
-                          <Sparkles size={12} /> {t('analyseWithAI')}
-                        </>
-                      )}
+                      <option value="Ensino Médio">{t('highSchoolComplete')}</option>
+                      <option value="Ensino Superior">{t('bachelorsDegreeOption')}</option>
+                      <option value="Mestrado">{t('mastersSpecialization')}</option>
+                      <option value="Curso Técnico">{t('vocationalTechnicalCourse')}</option>
+                    </select>
+                  </UiField>
+                  <UiField label={t('currentJobTitleField')}>
+                    <input
+                      type="text"
+                      placeholder={t('roleOrMainFunctionPlaceholder')}
+                      value={wizardData.jobTitle}
+                      onChange={(e) => setWizardData({ ...wizardData, jobTitle: e.target.value })}
+                    />
+                  </UiField>
+                  <UiField label={t('yearsQualifiedExperience')}>
+                    <input
+                      type="number"
+                      min="0"
+                      value={wizardData.yearsExp}
+                      onChange={(e) => setWizardData({ ...wizardData, yearsExp: parseInt(e.target.value) || 0 })}
+                    />
+                  </UiField>
+                </>
+              )}
+
+              {wizardStep === 5 && (
+                <>
+                  <div className="ui-row"><p className="ui-row-title">{t('step5FinalReview')}</p></div>
+                  <div className="ui-row">
+                    <span className="ui-field-label ui-field-label--inline">{t('officialNameLabel')}</span>
+                    <span className="ui-row-title text-right">{wizardData.fullName || '---'}</span>
+                  </div>
+                  <div className="ui-row">
+                    <span className="ui-field-label ui-field-label--inline">{t('countryAndBirthLabel')}</span>
+                    <span className="ui-row-title text-right">{wizardData.birthCountry || '---'} ({wizardData.dob || '---'})</span>
+                  </div>
+                  <div className="ui-row">
+                    <span className="ui-field-label ui-field-label--inline">{t('maritalStatusLabel')}</span>
+                    <span className="ui-row-title text-right">{wizardData.maritalStatus}</span>
+                  </div>
+                  <div className="ui-row">
+                    <span className="ui-field-label ui-field-label--inline">{t('declaredFamilyLabel')}</span>
+                    <span className="ui-row-title text-right">
+                      {wizardData.maritalStatus !== 'Solteiro(a)' ? `Cônjuge: ${wizardData.spouseName || 'Sim'}` : 'Sem Cônjuge'} • Filhos: {wizardData.childrenCount}
+                    </span>
+                  </div>
+                  <div className="ui-row">
+                    <span className="ui-field-label ui-field-label--inline">{t('educationLabelColon')}</span>
+                    <span className="ui-row-title text-right">{wizardData.educationLevel}</span>
+                  </div>
+                  <div className="ui-row">
+                    <span className="ui-field-label ui-field-label--inline">{t('applicationPhotoLabel')}</span>
+                    {wizardData.photoPreview && photoApproved ? (
+                      <span className="ui-row-title text-right">{t('standardApproved')}</span>
+                    ) : (
+                      <span className="ui-row-title text-right journey-error">{wizardData.photoPreview ? t('photoRejected') : t('photoMissing')}</span>
+                    )}
+                  </div>
+                  <div className="ui-row">
+                    <span className="ui-row-desc">
+                      Prontidão dos Dados: {photoApproved ? '100% OK' : 'Falta a Foto / Requisitos Falharam'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        addToast(t('toastPreApplicationSaved'), 'success');
+                        setWizardStep(1);
+                      }}
+                      className="ui-pill ui-pill--primary ui-pill--keep-label"
+                    >
+                      {t('finishAndSaveStrategy')}
                     </button>
-
-                    {/* Eligibility result display */}
-                    <AnimatePresence>
-                      {eligibilityResult.status && (
-                        <motion.div
-                          initial={{ opacity: 0, height: 0 }}
-                          animate={{ opacity: 1, height: 'auto' }}
-                          exit={{ opacity: 0, height: 0 }}
-                          className={cn(
-                            "p-4 rounded-sm border mt-4 text-xs font-semibold leading-relaxed",
-                            eligibilityResult.status === 'eligible' 
-                              ? "bg-green-500/5 border-green-500/10 text-green-400" 
-                              : "bg-accent/5 border-accent/10 text-accent"
-                          )}
-                        >
-                          <div className="flex gap-2.5 items-start mb-2">
-                            {eligibilityResult.status === 'eligible' ? (
-                              <CheckCircle2 size={14} className="shrink-0 mt-0.5" />
-                            ) : (
-                              <AlertCircle size={14} className="shrink-0 mt-0.5" />
-                            )}
-                            <p className="text-sm">{eligibilityResult.message}</p>
-                          </div>
-                          {eligibilityResult.tips.length > 0 && (
-                            <div className="space-y-1 pl-6 border-l border-border mt-3">
-                              {eligibilityResult.tips.map((tip, i) => (
-                                <p key={i} className="text-xs text-muted-foreground lowercase first-letter:uppercase">• {tip}</p>
-                              ))}
-                            </div>
-                          )}
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
                   </div>
-                </section>
+                </>
+              )}
 
-                {/* 2. Interactive Checklist */}
-                <section className="bg-surface border border-border rounded-sm p-6">
-                  <div className="flex items-center gap-3.5 mb-6 border-b border-border pb-4">
-                    <div className="w-10 h-10 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
-                      <CheckCircle2 size={18} />
-                    </div>
-                    <div>
-                      <h3 className="text-xs font-semibold text-foreground">{t('interactiveStepByStep')}</h3>
-                      <p className="text-xs text-muted-foreground font-semibold mt-0.5">{t('syncedLocally')}</p>
-                    </div>
-                  </div>
-
-                  <div className="space-y-3.5">
-                    {[
-                      { key: 'step_country_eligibility', title: t('dvStep1Country') },
-                      { key: 'step_valid_passport', title: t('dvStep2Passport') },
-                      { key: 'step_official_photo', title: t('dvStep3Photo') },
-                      { key: 'step_family_docs', title: t('dvStep4Family') },
-                      { key: 'step_education_proof', title: '5. Comprovativos de Escolaridade' },
-                      { key: 'step_ds5501_draft', title: t('dvStep6Draft') }
-                    ].map((item) => (
-                      <div 
-                        key={item.key}
-                        onClick={() => handleToggleChecklistItem(item.key)}
-                        className={cn(
-                          "flex items-center justify-between p-3 border rounded-sm cursor-pointer transition-all group",
-                          checklist[item.key]
-                            ? "bg-background/40 border-border opacity-45"
-                            : "bg-background/20 border-border hover:bg-background/40 hover:border-accent/40"
-                        )}
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className={cn(
-                            "w-4 h-4 rounded-sm flex items-center justify-center transition-all border shrink-0",
-                            checklist[item.key] ? "bg-cta border-cta text-cta-foreground" : "bg-background border-border text-transparent group-hover:border-accent/50"
-                          )}>
-                            <Check size={10} />
-                          </div>
-                          <span className={cn(
-                            "text-sm font-semibold transition-all text-foreground",
-                            checklist[item.key] && "line-through text-muted-foreground"
-                          )}>
-                            {item.title}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              </div>
-
-              {/* Right Columns: Pre-Candidacy Wizard, Simulated Photo & Panfilo.AI Strategy */}
-              <div className="lg:col-span-2 space-y-8">
-                {/* 3. Pre-Candidacy Wizard Section */}
-                <section id="wizard-section" className="bg-surface border border-border rounded-sm p-8 relative">
-                  <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 pb-4 border-b border-border gap-4">
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-10 h-10 rounded-sm bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
-                        <Sparkles size={18} />
-                      </div>
-                      <div>
-                        <h3 className="text-xs font-semibold text-foreground">{t('preApplicationWizard')}</h3>
-                        <p className="text-xs text-muted-foreground font-semibold mt-0.5">{t('prepareCorrectDataNoErrors')}</p>
-                      </div>
-                    </div>
-
-                    {/* Progress Indicator */}
-                    <div className="flex items-center gap-1.5 bg-background px-3.5 py-1.5 rounded-sm border border-border">
-                      {[1, 2, 3, 4, 5].map((s) => (
-                        <div 
-                          key={s}
-                          className={cn(
-                            "w-2 h-2 rounded-full transition-all",
-                            s === wizardStep ? "bg-accent scale-125" :
-                            s < wizardStep ? "bg-accent/40" : "bg-border"
-                          )}
-                          title={`Passo ${s}`}
-                        />
-                      ))}
-                      <span className="text-xs font-semibold text-muted-foreground ml-1.5">Passo {wizardStep} de 5</span>
-                    </div>
-                  </div>
-
-                  <div className="min-h-[250px] flex flex-col justify-between">
-                    <AnimatePresence mode="wait">
-                      {wizardStep === 1 && (
-                        <motion.div
-                          key="step1"
-                          initial={{ opacity: 0, x: 10 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          exit={{ opacity: 0, x: -10 }}
-                          className="space-y-6"
-                        >
-                          <h4 className="text-xs font-semibold text-accent">{t('step1PersonalData')}</h4>
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div>
-                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">{t('fullNameAsPassport')}</label>
-                              <input 
-                                type="text"
-                                className="w-full bg-background border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/40 outline-none focus:border-accent/50 transition-all font-semibold"
-                                placeholder={t('officialNamePlaceholder')}
-                                value={wizardData.fullName}
-                                onChange={(e) => setWizardData({ ...wizardData, fullName: e.target.value })}
-                              />
-                            </div>
-                            <div>
-                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">{t('dateOfBirth')}</label>
-                              <input 
-                                type="date"
-                                className="w-full bg-background border border-border rounded-sm p-3.5 text-xs text-foreground outline-none focus:border-accent/50 transition-all font-semibold text-foreground"
-                                value={wizardData.dob}
-                                onChange={(e) => setWizardData({ ...wizardData, dob: e.target.value })}
-                              />
-                            </div>
-                            <div>
-                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">{t('countryOfBirth')}</label>
-                              <input 
-                                type="text"
-                                className="w-full bg-background border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/40 outline-none focus:border-accent/50 transition-all font-semibold"
-                                placeholder={t('countryWhereBornPlaceholder')}
-                                value={wizardData.birthCountry}
-                                onChange={(e) => setWizardData({ ...wizardData, birthCountry: e.target.value })}
-                              />
-                            </div>
-                            <div>
-                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">{t('currentMaritalStatus')}</label>
-                              <select 
-                                className="w-full bg-background border border-border rounded-sm p-3.5 text-xs text-foreground outline-none focus:border-accent/50 transition-all font-semibold bg-background"
-                                value={wizardData.maritalStatus}
-                                onChange={(e) => setWizardData({ ...wizardData, maritalStatus: e.target.value })}
-                              >
-                                <option value="Solteiro(a)">{t('single')}</option>
-                                <option value="Casado(a)">{t('married')}</option>
-                                <option value="Divorciado(a)">{t('divorced')}</option>
-                                <option value="Viúvo(a)">{t('widowed')}</option>
-                                <option value="União Estável">{t('civilUnion')}</option>
-                              </select>
-                            </div>
-                          </div>
-                        </motion.div>
-                      )}
-
-                      {wizardStep === 2 && (
-                        <motion.div
-                          key="step2"
-                          initial={{ opacity: 0, x: 10 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          exit={{ opacity: 0, x: -10 }}
-                          className="space-y-6"
-                        >
-                          <h4 className="text-xs font-semibold text-accent">{t('step2ApplicationPhoto')}</h4>
-                          
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-                            {/* Requirements box */}
-                            <div className="bg-background/60 border border-border p-5 rounded-sm space-y-3">
-                              <h5 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                                <Info size={12} className="text-accent" /> {t('officialPhotoRequirements')}
-                              </h5>
-                              <ul className="space-y-1.5 text-xs font-semibold text-muted-foreground">
-                                <li>{t('photoReqDimensions')}</li>
-                                <li>{t('photoReqWhiteBg')}</li>
-                                <li>{t('photoReqSize')}</li>
-                                <li>{t('photoReqNoAccessories')}</li>
-                                <li>{t('photoReqNeutral')}</li>
-                                <li>{t('photoReqEyes')}</li>
-                              </ul>
-                            </div>
-
-                            {/* Simulated Upload and feedback */}
-                            <div className="space-y-4">
-                              <div className="relative">
-                                {wizardData.photoPreview ? (
-                                  <div className="relative w-full max-w-[200px] aspect-square rounded-sm overflow-hidden border border-border mx-auto group">
-                                    <img 
-                                      src={wizardData.photoPreview} 
-                                      alt={t('applicationAlt')} 
-                                      className="w-full h-full object-cover" 
-                                      referrerPolicy="no-referrer"
-                                    />
-                                    <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                                      <button 
-                                        onClick={handleResetPhoto}
-                                        className="p-3 bg-cta border border-accent/20 text-cta-foreground rounded-sm hover:bg-red-700 transition-all flex items-center justify-center"
-                                        title={t('removePhoto')}
-                                      >
-                                        <Trash2 size={14} />
-                                      </button>
-                                    </div>
-                                  </div>
-                                ) : (
-                                  <div className="relative max-w-[200px] aspect-square mx-auto">
-                                    <input 
-                                      type="file" 
-                                      className="hidden" 
-                                      id="dv-photo-upload"
-                                      accept="image/*"
-                                      onChange={handlePhotoUpload}
-                                      disabled={photoUploading}
-                                    />
-                                    <label 
-                                      htmlFor="dv-photo-upload"
-                                      className="w-full h-full border border-dashed border-border rounded-sm flex flex-col items-center justify-center gap-2.5 cursor-pointer hover:bg-background/60 hover:border-accent/50 transition-all bg-background/20"
-                                    >
-                                      {photoUploading ? (
-                                        <RefreshCw size={22} className="text-accent animate-spin" />
-                                      ) : (
-                                        <Camera size={22} className="text-muted-foreground" />
-                                      )}
-                                      <span className="text-xs text-muted-foreground font-semibold text-center px-4">
-                                        {photoUploading ? 'Analisando imagem...' : 'Carregar Foto 600x600px'}
-                                      </span>
-                                    </label>
-                                  </div>
-                                )}
-                              </div>
-
-                              {/* AI Photo Feedback logs */}
-                              <AnimatePresence>
-                                {wizardData.photoAnalysis && (
-                                  <motion.div
-                                    initial={{ opacity: 0, scale: 0.95 }}
-                                    animate={{ opacity: 1, scale: 1 }}
-                                    className={cn(
-                                      "p-4 rounded-sm text-xs font-semibold space-y-1",
-                                      wizardData.photoAnalysis.overallStatus === 'approved'
-                                        ? "bg-green-500/5 border border-green-500/15 text-green-400"
-                                        : "bg-accent/5 border border-accent/15 text-accent"
-                                    )}
-                                  >
-                                    <p className={cn(
-                                      "text-xs font-bold border-b pb-1.5 flex items-center gap-1.5",
-                                      wizardData.photoAnalysis.overallStatus === 'approved'
-                                        ? "text-green-400 border-green-500/10"
-                                        : "text-accent border-accent/10"
-                                    )}>
-                                      <Sparkles size={11} className={wizardData.photoAnalysis.overallStatus === 'approved' ? "text-green-400" : "text-accent"} /> 
-                                      {wizardData.photoAnalysis.overallStatus === 'approved' ? 'Aprovado por Panfilo.ai Vision' : 'Rejeitado por Panfilo.ai Vision'}
-                                    </p>
-                                    <p>{t('dimensionBullet')} {wizardData.photoAnalysis.dimensions}</p>
-                                    <p>• Peso: {wizardData.photoAnalysis.size}</p>
-                                    <p>• Fundo: {wizardData.photoAnalysis.background}</p>
-                                    <p>• Olhos & Face: {wizardData.photoAnalysis.focus}</p>
-                                    <p>{t('expressionBullet')} {wizardData.photoAnalysis.neutralExpression}</p>
-                                    <p>{t('accessoriesBullet')} {wizardData.photoAnalysis.glasses || t('noObstructiveAccessories')}</p>
-                                    {wizardData.photoAnalysis.reason && (
-                                      <p className="mt-1.5 text-xs text-accent font-bold border-t border-accent/10 pt-1.5">
-                                        Motivo: {wizardData.photoAnalysis.reason}
-                                      </p>
-                                    )}
-                                  </motion.div>
-                                )}
-                              </AnimatePresence>
-                            </div>
-                          </div>
-                        </motion.div>
-                      )}
-
-                      {wizardStep === 3 && (
-                        <motion.div
-                          key="step3"
-                          initial={{ opacity: 0, x: 10 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          exit={{ opacity: 0, x: -10 }}
-                          className="space-y-6"
-                        >
-                          <h4 className="text-xs font-semibold text-accent">{t('step3Family')}</h4>
-                          <p className="text-sm text-muted-foreground font-semibold leading-relaxed">
-                            {t('dvDeclareSpouseWarning')}
-                          </p>
-
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
-                            {wizardData.maritalStatus !== 'Solteiro(a)' ? (
-                              <div>
-                                <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">{t('spouseFullName')}</label>
-                                <input 
-                                  type="text"
-                                  className="w-full bg-background border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/40 outline-none focus:border-accent/50 transition-all font-semibold"
-                                  placeholder={t('spouseOfficialNamePlaceholder')}
-                                  value={wizardData.spouseName}
-                                  onChange={(e) => setWizardData({ ...wizardData, spouseName: e.target.value })}
-                                />
-                              </div>
-                            ) : (
-                              <div className="bg-background/40 border border-border p-4 rounded-sm flex items-start gap-3">
-                                <Users size={16} className="text-muted-foreground mt-0.5" />
-                                <div>
-                                  <p className="text-xs font-semibold text-foreground">{t('statusSingle')}</p>
-                                  <p className="text-xs text-muted-foreground font-semibold mt-1 leading-relaxed">
-                                    {t('noSpouseDeclaredStep1')}
-                                  </p>
-                                </div>
-                              </div>
-                            )}
-
-                            <div>
-                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">{t('numberUnmarriedChildren')}</label>
-                              <input 
-                                type="number"
-                                min="0"
-                                max="15"
-                                className="w-full bg-background border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/40 outline-none focus:border-accent/50 transition-all font-semibold"
-                                value={wizardData.childrenCount}
-                                onChange={(e) => setWizardData({ ...wizardData, childrenCount: parseInt(e.target.value) || 0 })}
-                              />
-                            </div>
-                          </div>
-                        </motion.div>
-                      )}
-
-                      {wizardStep === 4 && (
-                        <motion.div
-                          key="step4"
-                          initial={{ opacity: 0, x: 10 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          exit={{ opacity: 0, x: -10 }}
-                          className="space-y-6"
-                        >
-                          <h4 className="text-xs font-semibold text-accent">{t('step4EducationExperience')}</h4>
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div>
-                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">{t('highestEducationLevel')}</label>
-                              <select 
-                                className="w-full bg-background border border-border rounded-sm p-3.5 text-xs text-foreground outline-none focus:border-accent/50 transition-all font-semibold bg-background"
-                                value={wizardData.educationLevel}
-                                onChange={(e) => setWizardData({ ...wizardData, educationLevel: e.target.value })}
-                              >
-                                <option value="Ensino Médio">{t('highSchoolComplete')}</option>
-                                <option value="Ensino Superior">{t('bachelorsDegreeOption')}</option>
-                                <option value="Mestrado">{t('mastersSpecialization')}</option>
-                                <option value="Curso Técnico">{t('vocationalTechnicalCourse')}</option>
-                              </select>
-                            </div>
-
-                            <div>
-                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">{t('currentJobTitleField')}</label>
-                              <input 
-                                type="text"
-                                className="w-full bg-background border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/40 outline-none focus:border-accent/50 transition-all font-semibold"
-                                placeholder={t('roleOrMainFunctionPlaceholder')}
-                                value={wizardData.jobTitle}
-                                onChange={(e) => setWizardData({ ...wizardData, jobTitle: e.target.value })}
-                              />
-                            </div>
-
-                            <div>
-                              <label className="text-xs font-semibold text-muted-foreground mb-1.5 block">{t('yearsQualifiedExperience')}</label>
-                              <input 
-                                type="number"
-                                min="0"
-                                className="w-full bg-background border border-border rounded-sm p-3.5 text-xs text-foreground placeholder-muted-foreground/40 outline-none focus:border-accent/50 transition-all font-semibold"
-                                value={wizardData.yearsExp}
-                                onChange={(e) => setWizardData({ ...wizardData, yearsExp: parseInt(e.target.value) || 0 })}
-                              />
-                            </div>
-                          </div>
-                        </motion.div>
-                      )}
-
-                      {wizardStep === 5 && (
-                        <motion.div
-                          key="step5"
-                          initial={{ opacity: 0, x: 10 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          exit={{ opacity: 0, x: -10 }}
-                          className="space-y-6"
-                        >
-                          <h4 className="text-xs font-semibold text-accent">{t('step5FinalReview')}</h4>
-                          
-                          <div className="bg-background/50 border border-border rounded-sm p-6 space-y-4">
-                            <div className="grid grid-cols-2 gap-4 text-sm font-semibold">
-                              <div>
-                                <span className="text-muted-foreground">{t('officialNameLabel')}</span>
-                                <p className="text-foreground mt-1">{wizardData.fullName || '---'}</p>
-                              </div>
-                              <div>
-                                <span className="text-muted-foreground">{t('countryAndBirthLabel')}</span>
-                                <p className="text-foreground mt-1">{wizardData.birthCountry || '---'} ({wizardData.dob || '---'})</p>
-                              </div>
-                              <div>
-                                <span className="text-muted-foreground">{t('maritalStatusLabel')}</span>
-                                <p className="text-foreground mt-1">{wizardData.maritalStatus}</p>
-                              </div>
-                              <div>
-                                <span className="text-muted-foreground">{t('declaredFamilyLabel')}</span>
-                                <p className="text-foreground mt-1">
-                                  {wizardData.maritalStatus !== 'Solteiro(a)' ? `Cônjuge: ${wizardData.spouseName || 'Sim'}` : 'Sem Cônjuge'} • Filhos: {wizardData.childrenCount}
-                                </p>
-                              </div>
-                              <div>
-                                <span className="text-muted-foreground">{t('educationLabelColon')}</span>
-                                <p className="text-foreground mt-1">{wizardData.educationLevel}</p>
-                              </div>
-                              <div>
-                                <span className="text-muted-foreground">{t('applicationPhotoLabel')}</span>
-                                <p className="mt-1 flex items-center gap-1">
-                                  {wizardData.photoPreview ? (
-                                    wizardData.photoAnalysis?.overallStatus === 'approved' ? (
-                                      <span className="text-green-400 font-bold">{t('standardApproved')}</span>
-                                    ) : (
-                                      <span className="text-accent font-bold">{t('photoRejected')}</span>
-                                    )
-                                  ) : (
-                                    <span className="text-accent font-bold">{t('photoMissing')}</span>
-                                  )}
-                                </p>
-                              </div>
-                            </div>
-
-                            <div className="pt-4 border-t border-border flex flex-col md:flex-row items-center justify-between gap-4">
-                              <div className="flex items-center gap-3">
-                                <div className={cn(
-                                  "w-2.5 h-2.5 rounded-full",
-                                  (wizardData.photoPreview && wizardData.photoAnalysis?.overallStatus === 'approved') ? "bg-green-500 animate-pulse" : "bg-accent"
-                                )} />
-                                <span className="text-xs text-muted-foreground font-semibold">
-                                  Prontidão dos Dados: {wizardData.photoPreview && wizardData.photoAnalysis?.overallStatus === 'approved' ? '100% OK' : 'Falta a Foto / Requisitos Falharam'}
-                                </span>
-                              </div>
-                              <button
-                                onClick={() => {
-                                  addToast(t('toastPreApplicationSaved'), 'success');
-                                  setWizardStep(1);
-                                }}
-                                className="px-6 py-2.5 bg-cta border border-accent/20 text-cta-foreground rounded-sm font-semibold text-xs hover:opacity-90 transition-all intense-glow"
-                              >
-                                {t('finishAndSaveStrategy')}
-                              </button>
-                            </div>
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-
-                    {/* Navigation buttons inside the wizard */}
-                    <div className="flex justify-between items-center border-t border-border pt-6 mt-8">
-                      <button
-                        onClick={handleWizardPrev}
-                        disabled={wizardStep === 1}
-                        className="px-4 py-2 bg-background border border-border text-xs font-semibold rounded-sm hover:opacity-90 transition-all disabled:opacity-20 flex items-center gap-2"
-                      >
-                        <ArrowLeft size={11} /> {t('back')}
-                      </button>
-                      <button
-                        onClick={handleWizardNext}
-                        disabled={wizardStep === 5}
-                        className="px-4 py-2 bg-cta border border-accent/20 text-cta-foreground text-xs font-semibold rounded-sm hover:opacity-95 transition-all disabled:opacity-20 flex items-center gap-2"
-                      >
-                        {t('advance')} <ArrowRight size={11} />
-                      </button>
-                    </div>
-                  </div>
-                </section>
-
-                {/* 4. Panfilo.AI Strategy Strategic Advice */}
-                <div className="bg-surface border border-border rounded-sm p-8 relative overflow-hidden group">
-                  <div className="absolute top-4 right-4 text-accent/5 pointer-events-none">
-                    <Sparkles size={80} />
-                  </div>
-                  
-                  <div className="relative z-10 space-y-6">
-                    <div className="flex items-center gap-4">
-                      <PanfiloAvatar className="w-12 h-12 border border-accent/20" />
-                      <div>
-                        <h3 className="text-xs font-semibold text-foreground">Panfilo.ai Strategy</h3>
-                        <p className="text-xs text-muted-foreground font-semibold mt-0.5">{t('coupleEducationAnalysis')}</p>
-                      </div>
-                    </div>
-
-                    <div className="bg-background p-6 rounded-sm border border-border text-xs leading-relaxed text-muted-foreground font-semibold space-y-4">
-                      <div className="border-l-2 border-accent pl-4 space-y-2">
-                        <p className="text-foreground text-sm font-semibold">{t('goldenTipSpouse')}</p>
-                        <p className="text-xs text-muted-foreground normal-case first-letter:uppercase">
-                          {t('goldenTipBody')}
-                        </p>
-                      </div>
-
-                      <div className="border-l-2 border-accent pl-4 space-y-2">
-                        <p className="text-foreground text-sm font-semibold">{t('crucialDisqualificationWarning')}</p>
-                        <p className="text-xs text-muted-foreground normal-case first-letter:uppercase">
-                          {t('disqualificationWarningBody')}
-                        </p>
-                      </div>
-
-                      <div className="border-l-2 border-accent pl-4 space-y-2">
-                        <p className="text-foreground text-sm font-semibold">{t('criticalSubmissionTimeline')}</p>
-                        <p className="text-xs text-muted-foreground normal-case first-letter:uppercase">
-                          {t('submissionTimelineBody')}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </motion.div>
-        )}
-
-        {/* SUB-TAB: EXPRESS ENTRY */}
-        {subTab === 'express_entry' && (
-          <motion.div
-            key="express_entry_tab"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            className="space-y-8"
-          >
-            <div className="bg-surface border border-border rounded-sm p-8 relative overflow-hidden bg-gradient-to-r from-red-500/5 via-surface to-transparent">
-              <div className="max-w-2xl space-y-4">
-                <div className="inline-flex items-center gap-2.5 px-3 py-1 bg-accent/10 border border-accent/20 rounded-sm text-accent">
-                  <Globe size={12} />
-                  <span className="text-xs font-semibold text-foreground">{t('canadianImmigrationProgram')}</span>
-                </div>
-                <h2 className="text-2xl font-semibold tracking-tight text-foreground">{t('expressEntryCanada')}</h2>
-                <p className="text-xs text-muted-foreground font-semibold leading-relaxed">
-                  {t('crsSystemDesc')}
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-              <div className="bg-surface border border-border rounded-sm p-6 space-y-4">
-                <h3 className="text-xs font-semibold text-foreground">{t('expressEntryBaseRequirements')}</h3>
-                <ul className="space-y-3 text-sm font-semibold text-muted-foreground">
-                  <li className="flex items-center gap-2 text-foreground">
-                    <CheckCircle2 size={12} className="text-accent" /> {t('reqLanguageFluency')}
-                  </li>
-                  <li className="flex items-center gap-2 text-foreground">
-                    <CheckCircle2 size={12} className="text-accent" /> {t('reqEducationEquivalence')}
-                  </li>
-                  <li className="flex items-center gap-2 text-foreground">
-                    <CheckCircle2 size={12} className="text-accent" /> {t('reqOneYearExperience')}
-                  </li>
-                  <li className="flex items-center gap-2 text-foreground">
-                    <CheckCircle2 size={12} className="text-accent" /> {t('reqProofOfFunds')}
-                  </li>
-                </ul>
-              </div>
-
-              <div className="bg-surface border border-border rounded-sm p-6 space-y-4">
-                <h3 className="text-xs font-semibold text-foreground">{t('crsCalculatorPreview')}</h3>
-                <p className="text-xs text-muted-foreground font-semibold leading-relaxed">
-                  {t('crsCalculatorDesc')}
-                </p>
+              <div className="ui-row">
                 <button
+                  type="button"
+                  onClick={handleWizardPrev}
+                  disabled={wizardStep === 1}
+                  className="ui-pill ui-pill--keep-label justify-self-start disabled:opacity-35"
+                >
+                  <ArrowLeft size={14} /> {t('back')}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleWizardNext}
+                  disabled={wizardStep === 5}
+                  className="ui-pill ui-pill--primary ui-pill--keep-label disabled:opacity-35"
+                >
+                  {t('advance')} <ArrowRight size={14} />
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section>
+            <h2 className="ui-list-heading">Panfilo.ai Strategy</h2>
+            <div className="ui-card">
+              <div className="ui-list-row">
+                <PanfiloAvatar className="h-10 w-10 shrink-0" />
+                <span className="ui-list-main">
+                  <span className="ui-list-title">Panfilo.ai Strategy</span>
+                  <span className="ui-list-desc">{t('coupleEducationAnalysis')}</span>
+                </span>
+              </div>
+              {[
+                { id: 'spouse', title: t('goldenTipSpouse'), body: t('goldenTipBody') },
+                { id: 'disqualification', title: t('crucialDisqualificationWarning'), body: t('disqualificationWarningBody') },
+                { id: 'timeline', title: t('criticalSubmissionTimeline'), body: t('submissionTimelineBody') },
+              ].map((tip) => (
+                <div key={tip.id} className="ui-list-row">
+                  <span className="ui-list-main">
+                    <span className="ui-list-title">{stripLeadingEmoji(tip.title)}</span>
+                    <span className="ui-list-desc">{tip.body}</span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {screen === 'express_entry' && (
+        <div className="ui-list-page">
+          <section>
+            <h2 className="ui-list-heading">{t('expressEntryCanada')}</h2>
+            <div className="ui-card">
+              <div className="ui-list-row">
+                <span className="ui-list-main ui-list-desc">{t('crsSystemDesc')}</span>
+              </div>
+            </div>
+          </section>
+
+          <section>
+            <h2 className="ui-list-heading">{t('expressEntryBaseRequirements')}</h2>
+            <div className="ui-card">
+              {['reqLanguageFluency', 'reqEducationEquivalence', 'reqOneYearExperience', 'reqProofOfFunds'].map((key) => (
+                <div key={key} className="ui-list-row">
+                  <CheckCircle2 className="ui-list-icon ui-list-icon--accent" aria-hidden="true" />
+                  <span className="ui-list-main ui-list-title">{t(key)}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section>
+            <h2 className="ui-list-heading">{t('crsCalculatorPreview')}</h2>
+            <div className="ui-card">
+              <div className="ui-row">
+                <p className="ui-row-desc">{t('crsCalculatorDesc')}</p>
+              </div>
+              <div className="ui-row ui-row--actions">
+                <button
+                  type="button"
                   onClick={() => addToast('Simulador CRS em desenvolvimento!', 'info')}
-                  className="px-6 py-2.5 bg-cta border border-accent/20 text-cta-foreground text-xs font-semibold rounded-sm hover:opacity-90 transition-all"
+                  className="ui-pill ui-pill--primary ui-pill--keep-label"
                 >
                   {t('simulateFutureScore')}
                 </button>
               </div>
             </div>
-          </motion.div>
-        )}
+          </section>
+        </div>
+      )}
 
-        {/* SUB-TAB: OTHER PROGRAMS */}
-        {subTab === 'other_programs' && (
-          <motion.div
-            key="other_programs_tab"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            className="space-y-8"
-          >
-            <div className="bg-surface border border-border rounded-sm p-8 relative overflow-hidden">
-              <h2 className="text-2xl font-semibold tracking-tight text-foreground">{t('otherImmigrationChannels')}</h2>
-              <p className="text-xs text-muted-foreground font-semibold leading-relaxed mt-2">
-                {t('otherRoutesDesc')}
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      {screen === 'other_programs' && (
+        <div className="ui-list-page">
+          <section>
+            <h2 className="ui-list-heading">{t('otherImmigrationChannels')}</h2>
+            <div className="ui-card">
+              <div className="ui-list-row">
+                <span className="ui-list-main ui-list-desc">{t('otherRoutesDesc')}</span>
+              </div>
               {[
-                { title: t('catDigitalNomad'), country: 'Europa / Portugal', desc: 'Vistos específicos para profissionais remotos com rendimentos mínimos fixados por lei.' },
-                { title: '🎓 Visto de Estudos', country: 'Vários Destinos', desc: 'Acesso por meio de matricula em instituições de ensino superior elegíveis com direito a trabalho de meio-período.' },
-                { title: '💼 Visto de Trabalho D3', country: 'Portugal / UE', desc: 'Para profissionais altamente qualificados com contrato de trabalho oficial já assinado.' }
-              ].map((prog, idx) => (
-                <div key={idx} className="bg-surface border border-border rounded-sm p-6 hover:border-accent/35 transition-all space-y-4">
-                  <div className="flex justify-between items-start">
-                    <span className="text-xs bg-accent/10 text-accent border border-accent/20 px-2.5 py-0.5 rounded-sm font-semibold">{prog.country}</span>
-                  </div>
-                  <h4 className="text-xs font-semibold text-foreground">{prog.title}</h4>
-                  <p className="text-sm text-muted-foreground font-semibold leading-relaxed">{prog.desc}</p>
+                { id: 'nomad', title: t('catDigitalNomad'), country: 'Europa / Portugal', desc: 'Vistos específicos para profissionais remotos com rendimentos mínimos fixados por lei.' },
+                { id: 'study', title: 'Visto de Estudos', country: 'Vários Destinos', desc: 'Acesso por meio de matricula em instituições de ensino superior elegíveis com direito a trabalho de meio-período.' },
+                { id: 'work', title: 'Visto de Trabalho D3', country: 'Portugal / UE', desc: 'Para profissionais altamente qualificados com contrato de trabalho oficial já assinado.' }
+              ].map((prog) => (
+                <div key={prog.id} className="ui-list-row">
+                  <span className="ui-list-main">
+                    <span className="ui-list-title">{stripLeadingEmoji(prog.title)}</span>
+                    <span className="ui-list-desc">{prog.country}</span>
+                    <span className="ui-list-desc">{prog.desc}</span>
+                  </span>
                 </div>
               ))}
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </section>
+        </div>
+      )}
       {cropper}
     </motion.div>
   );

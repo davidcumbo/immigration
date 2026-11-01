@@ -100,7 +100,8 @@ describe('the journey page navigation', () => {
   it('uses the sliding tab row, never a segmented track with grid utilities', () => {
     const page = readSource('src/pages/MyJourneyPage.tsx');
     expect(page).not.toMatch(/ui-segmented[^"'`]*\bgrid\b/);
-    // The tools are a list (ui-list-row) since the Instagram-style pages; one tab row is left.
-    expect(page.match(/<UiTabStrip\b/g)).toHaveLength(1);
+    // The tools are a list (ui-list-row) since the Instagram-style pages, and each tool's topics are screens of
+    // their own (?screen=): no tab row is left.
+    expect(page.match(/<UiTabStrip\b/g)).toBeNull();
   });
 });

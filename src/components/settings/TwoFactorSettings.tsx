@@ -1,10 +1,13 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { ShieldCheck, ShieldOff, Loader2, KeyRound, Copy, Check, X } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Copy, Check } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useToast } from '../../lib/ToastContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { qrImageSrc } from '../../lib/mfaQr';
-import { cn } from '../../lib/utils';
+import { Skeleton } from '../ui/Skeleton';
+import { UiRow } from '../ui/Surface';
+import '../ui/listRows.css';
+import '../../pages/screenLists.css';
 
 /**
  * Two-factor authentication (TOTP) enrollment + management, shown in Settings > Account.
@@ -22,13 +25,6 @@ interface TotpFactor {
 }
 
 type EnrollState = { factorId: string; qrSvg: string; secret: string } | null;
-
-// This renders as Settings > Account's ONLY card for this section — Settings wraps it
-// with just a section label, no card of its own, so this must never be nested inside one.
-const CARD = 'ui-card ui-card--padded';
-const CODE_INPUT =
-  'w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-md ' +
-  'text-center text-lg font-semibold tracking-[0.4em] px-3.5 py-2.5 text-foreground transition-all';
 
 export function TwoFactorSettings() {
   const { t } = useLanguage();
@@ -139,9 +135,13 @@ export function TwoFactorSettings() {
 
   if (loading) {
     return (
-      <div className={cn(CARD, 'flex items-center gap-3')}>
-        <Loader2 size={16} className="animate-spin text-muted-foreground" />
-        <span className="text-sm text-muted-foreground">{t('loading') || 'A carregar…'}</span>
+      <div className="ui-card" aria-busy="true">
+        <div className="ui-row">
+          <div className="min-w-0 space-y-2">
+            <Skeleton className="h-4 w-48 max-w-full" />
+            <Skeleton className="h-3 w-64 max-w-full" />
+          </div>
+        </div>
       </div>
     );
   }
@@ -149,34 +149,15 @@ export function TwoFactorSettings() {
   // --- Enrolled + verified: show the enabled state and a disable control ---------------------
   if (verifiedFactor && !enroll) {
     return (
-      <div className={CARD}>
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-md bg-accent/10 border border-accent/20 flex items-center justify-center shrink-0">
-              <ShieldCheck size={18} className="text-accent" />
-            </div>
-            <div className="min-w-0">
-              <h4 className="font-medium text-sm text-foreground">
-                {t('mfaTitle') || 'Autenticação de dois fatores'}
-              </h4>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {t('mfaEnabledDesc') || 'Ativa — vão pedir-lhe um código ao iniciar sessão.'}
-              </p>
-            </div>
-          </div>
-          <span className="text-xs font-medium text-accent bg-accent/10 px-2 py-1 rounded-md border border-accent/20 shrink-0">
-            {t('active') || 'Ativo'}
-          </span>
+      <div className="ui-card">
+        <UiRow title={t('mfaTitle') || 'Autenticação de dois fatores'} desc={t('mfaEnabledDesc') || 'Ativa — vão pedir-lhe um código ao iniciar sessão.'}>
+          <span className="ui-chip ui-chip--on">{t('active') || 'Ativo'}</span>
+        </UiRow>
+        <div className="ui-row ui-row--actions">
+          <button type="button" onClick={disable} disabled={busy} className="ui-pill disabled:opacity-60">
+            {t('mfaDisable') || 'Desativar'}
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={disable}
-          disabled={busy}
-          className="mt-5 flex items-center gap-2 px-4 py-2.5 bg-danger/10 hover:bg-danger/20 text-danger rounded-md text-sm font-medium transition-all border border-danger/20 disabled:opacity-50"
-        >
-          {busy ? <Loader2 size={14} className="animate-spin" /> : <ShieldOff size={14} />}
-          {t('mfaDisable') || 'Desativar'}
-        </button>
       </div>
     );
   }
@@ -184,21 +165,18 @@ export function TwoFactorSettings() {
   // --- Mid-enrollment: QR + secret + code verification --------------------------------------
   if (enroll) {
     return (
-      <div className={CARD}>
-        <h4 className="font-medium text-sm text-foreground flex items-center gap-2">
-          <KeyRound size={16} className="text-accent" />
-          {t('mfaSetupTitle') || 'Configurar autenticação de dois fatores'}
-        </h4>
-        <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+      <>
+        <h2 className="ui-list-heading">{t('mfaSetupTitle') || 'Configurar autenticação de dois fatores'}</h2>
+        <p className="ui-card-hint">
           {t('mfaSetupStep1') ||
             'Leia o código QR com a sua app de autenticação (Google Authenticator, Authy, etc.) e introduza o código de 6 dígitos.'}
         </p>
 
-        <div className="mt-5 flex flex-col sm:flex-row gap-6">
-          <div className="shrink-0 mx-auto sm:mx-0">
+        <div className="ui-card">
+          <div className="flex justify-center p-4">
             {/* QR must sit on white to scan reliably in either theme. Rendered as an <img>
                 data-URI (not dangerouslySetInnerHTML) so the SVG cannot execute script. */}
-            <div className="w-40 h-40 bg-white rounded-md p-2 border border-border">
+            <div className="size-40 rounded-[var(--ui-radius)] bg-white p-2">
               <img
                 src={qrImageSrc(enroll.qrSvg)}
                 alt={t('mfaQrAlt') || 'Código QR de autenticação'}
@@ -206,94 +184,56 @@ export function TwoFactorSettings() {
               />
             </div>
           </div>
+        </div>
 
-          <div className="flex-1 min-w-0 space-y-4">
-            <div>
-              <label className="text-xs font-semibold text-muted-foreground">
-                {t('mfaManualKey') || 'Ou introduza a chave manualmente'}
-              </label>
-              <button
-                type="button"
-                onClick={copySecret}
-                className="mt-1.5 w-full flex items-center justify-between gap-2 bg-surface border border-border rounded-md px-3 py-2 text-xs font-mono text-foreground hover:border-accent/40 transition-all"
-              >
-                <span className="truncate">{enroll.secret}</span>
-                {copied ? <Check size={14} className="text-accent shrink-0" /> : <Copy size={14} className="text-muted-foreground shrink-0" />}
-              </button>
-            </div>
+        <p className="ui-card-hint">{t('mfaManualKey') || 'Ou introduza a chave manualmente'}</p>
+        <div className="ui-card">
+          <button type="button" onClick={copySecret} className="ui-list-row">
+            <span className="ui-list-main ui-list-title truncate font-mono">{enroll.secret}</span>
+            {copied ? <Check className="ui-list-icon ui-list-icon--accent" aria-hidden /> : <Copy className="ui-list-icon" aria-hidden />}
+          </button>
+        </div>
 
-            <div>
-              <label className="text-xs font-semibold text-muted-foreground">
-                {t('mfaEnterCode') || 'Código de 6 dígitos'}
-              </label>
-              <input
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                onKeyDown={(e) => e.key === 'Enter' && verifyEnroll()}
-                placeholder="000000"
-                className={cn(CODE_INPUT, 'mt-1.5')}
-                autoFocus
-              />
-            </div>
-
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={verifyEnroll}
-                disabled={busy || code.length < 6}
-                className="flex items-center gap-2 px-5 py-2.5 bg-cta text-cta-foreground rounded-md text-sm font-medium transition-all hover:opacity-90 disabled:opacity-50"
-              >
-                {busy ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} />}
-                {t('mfaActivate') || 'Ativar'}
-              </button>
-              <button
-                type="button"
-                onClick={cancelEnroll}
-                disabled={busy}
-                className="flex items-center gap-2 px-4 py-2.5 text-muted-foreground hover:text-foreground rounded-md text-sm font-medium transition-all disabled:opacity-50"
-              >
-                <X size={14} />
-                {t('cancel') || 'Cancelar'}
-              </button>
-            </div>
+        <div className="ui-card">
+          <label className="ui-field">
+            <span className="ui-field-label">{t('mfaEnterCode') || 'Código de 6 dígitos'}</span>
+            <input
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/D/g, '').slice(0, 6))}
+              onKeyDown={(e) => e.key === 'Enter' && verifyEnroll()}
+              placeholder="000000"
+              className="text-center tracking-[0.4em]"
+              autoFocus
+            />
+          </label>
+          <div className="ui-row ui-row--actions">
+            <button type="button" onClick={verifyEnroll} disabled={busy || code.length < 6} className="ui-pill ui-pill--primary disabled:opacity-60">
+              {t('mfaActivate') || 'Ativar'}
+            </button>
+            <button type="button" onClick={cancelEnroll} disabled={busy} className="ui-pill disabled:opacity-60">
+              {t('cancel') || 'Cancelar'}
+            </button>
           </div>
         </div>
-      </div>
+      </>
     );
   }
 
   // --- Not enrolled: the entry point --------------------------------------------------------
   return (
-    <div className={CARD}>
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-md bg-surface border border-border flex items-center justify-center shrink-0">
-            <ShieldOff size={18} className="text-muted-foreground" />
-          </div>
-          <div className="min-w-0">
-            <h4 className="font-medium text-sm text-foreground">
-              {t('mfaTitle') || 'Autenticação de dois fatores'}
-            </h4>
-            <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-              {t('mfaDisabledDesc') ||
-                'Adicione uma camada extra de segurança com uma app de autenticação.'}
-            </p>
-          </div>
-        </div>
+    <div className="ui-card">
+      <UiRow title={t('mfaTitle') || 'Autenticação de dois fatores'} desc={t('mfaDisabledDesc') || 'Adicione uma camada extra de segurança com uma app de autenticação.'}>
+        <span />
+      </UiRow>
+      <div className="ui-row ui-row--actions">
+        <button type="button" onClick={startEnroll} disabled={busy} className="ui-pill ui-pill--primary disabled:opacity-60">
+          {t('mfaEnable') || 'Ativar'}
+        </button>
       </div>
-      <button
-        type="button"
-        onClick={startEnroll}
-        disabled={busy}
-        className="mt-5 flex items-center gap-2 px-5 py-2.5 bg-accent/10 hover:bg-accent/20 text-accent rounded-md text-sm font-medium transition-all border border-accent/20 disabled:opacity-50"
-      >
-        {busy ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} />}
-        {t('mfaEnable') || 'Ativar'}
-      </button>
     </div>
   );
 }

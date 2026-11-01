@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   Info, Lightbulb, AlertTriangle, Briefcase, Home, Globe, Calendar, Shield, Heart, Users, MoreHorizontal,
   ThumbsUp, type LucideIcon,
@@ -7,6 +6,7 @@ import { Avatar } from '../Avatar';
 import { useLanguage } from '../../lib/LanguageContext';
 import { cn } from '../../lib/utils';
 import { pinCategoryDef, type NearbyGeoPin, type PinCategory } from '../../types/geoPin';
+import '../ui/listRows.css';
 import './spatial.css';
 
 export const PIN_CATEGORY_ICON: Record<PinCategory, LucideIcon> = {
@@ -51,7 +51,7 @@ export function PinBubble({ pin, onOpen }: PinBubbleProps) {
 
   return (
     <div className="flex flex-col items-start w-52">
-      <span className="himmih-chip mb-1 px-2 py-0.5 rounded-sm text-white text-xs font-bold">
+      <span className="himmih-chip mb-1 text-white text-xs font-bold">
         {Math.round(pin.distance_meters)}m
       </span>
       <button
@@ -83,36 +83,24 @@ export function PinBubble({ pin, onOpen }: PinBubbleProps) {
 }
 
 /**
- * The list-row form of a pin (radar/list screens), on the app's own surfaces —
- * so it uses the platform tokens, with colour only on the category icon.
+ * The list-row form of a pin (radar/list screens): the Settings row — the category's icon, the note,
+ * who left it and when, how far it is — on the app's own surfaces. Colour is kept for the AR overlay,
+ * where it is the only way to tell an alert from a tip over a camera image.
  */
 export function PinRow({ pin, onOpen }: PinBubbleProps) {
   const { t } = useLanguage();
-  const category = pinCategoryDef(pin.category);
   const Icon = PIN_CATEGORY_ICON[pin.category] ?? MoreHorizontal;
 
   return (
-    <button
-      onClick={onOpen}
-      className="w-full text-left bg-surface border border-border rounded-sm p-4 hover:border-accent/30 transition-all flex items-start gap-3"
-    >
-      <span className={cn('w-8 h-8 rounded-full shrink-0 flex items-center justify-center', category.bg, category.fg)}>
-        <Icon size={14} />
+    <button type="button" onClick={onOpen} className="ui-list-row ui-list-row--top">
+      <Icon className="ui-list-icon" aria-hidden />
+      <span className="ui-list-main">
+        <span className="ui-list-title line-clamp-2">{pin.message || pin.title}</span>
+        <span className="ui-list-desc">
+          {pin.author_name || pin.author_username || '—'} • {timeAgo(pin.created_at, t)} • {pin.like_count} <ThumbsUp size={11} className="inline align-baseline" aria-hidden="true" />
+        </span>
       </span>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-start justify-between gap-3">
-          <p className="text-sm font-semibold text-foreground leading-snug">{pin.message || pin.title}</p>
-          <span className="text-xs font-bold text-muted-foreground shrink-0">{Math.round(pin.distance_meters)}m</span>
-        </div>
-        <div className="flex items-center justify-between gap-3 mt-1">
-          <span className="text-xs font-bold text-muted-foreground truncate">
-            {pin.author_name || pin.author_username || '—'} • {timeAgo(pin.created_at, t)}
-          </span>
-          <span className="flex items-center gap-1 text-xs font-bold text-muted-foreground shrink-0">
-            <ThumbsUp size={11} /> {pin.like_count}
-          </span>
-        </div>
-      </div>
+      <span className="ui-list-value ui-list-value--quiet">{Math.round(pin.distance_meters)}m</span>
     </button>
   );
 }

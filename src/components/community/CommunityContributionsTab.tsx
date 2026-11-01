@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Coins, Check, X, Ban, Clock, MessageCircle } from 'lucide-react';
+import { Coins } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
@@ -12,39 +12,21 @@ import {
 } from '../../hooks/queries/useCommunityManagement';
 import { can } from '../../lib/communityPermissions';
 import { filterToggleClassName } from '../ui/PageFilters';
-import { Skeleton } from '../ui/Skeleton';
+import { UiEmptyState, UiField } from '../ui/Surface';
 import { CommunityModal } from './CommunityModal';
 import type { CommunityTabProps } from './types';
 import type { ContributionCurrencyTotal } from '../../lib/communityClient';
 import { formatMoney } from '../../lib/money';
 import {
-  Badge, EmptyState, MobileList, Pagination, ResponsiveTable, SectionCard, StatCard,
-  StatCardSkeleton, displayName, errorMessage, fieldClass, formatDate,
-  formatDateTime, primaryButtonClass, secondaryButtonClass,
+  Badge, EmptyState, FactRows, ListRow, Pagination, PersonLead, RowsSkeleton, SectionCard,
+  displayName, errorMessage, formatDate, formatDateTime, primaryButtonClass, secondaryButtonClass,
 } from './CommunityShared';
 
 const PAGE_SIZE = 25;
-const compactPrimaryActionClass =
-  'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-sm border border-accent ' +
-  'bg-cta px-3 py-2 text-xs font-bold text-cta-foreground transition-colors hover:bg-cta-hover ' +
-  'disabled:pointer-events-none disabled:opacity-40';
-const compactSecondaryActionClass =
-  'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-sm border border-border ' +
-  'bg-surface-2 px-3 py-2 text-xs font-bold text-foreground transition-colors hover:border-accent hover:text-accent ' +
-  'disabled:pointer-events-none disabled:opacity-40';
 
-function TotalsRow({ totals, locale }: { totals: ContributionCurrencyTotal[]; locale?: string }) {
-  const { t } = useLanguage();
-  if (totals.length === 0) return <span className="text-muted-foreground">—</span>;
-  return (
-    <span className="flex flex-wrap gap-x-3 gap-y-1">
-      {totals.map((row) => (
-        <span key={row.currency} title={t('cmContribCurrencyHint')}>
-          {formatMoney(row.total, row.currency, locale)}
-        </span>
-      ))}
-    </span>
-  );
+/** The money per currency, never added across them. */
+function totalsText(totals: ContributionCurrencyTotal[], locale?: string): string {
+  return totals.length === 0 ? '—' : totals.map((row) => formatMoney(row.total, row.currency, locale)).join(' · ');
 }
 
 export function CommunityContributionsTab({ context, scope }: CommunityTabProps) {
@@ -89,7 +71,7 @@ export function CommunityContributionsTab({ context, scope }: CommunityTabProps)
   const ledgerRows = ledgerQuery.data ?? [];
   const totals = totalsQuery.data;
 
-  if (!enabled) return <EmptyState message={t('cmSelectCountry')} />;
+  if (!enabled) return <UiEmptyState icon={<Coins size={26} />} title={t('cmSelectCountry')} />;
 
   const decide = async (registrationId: string, decision: 'approve' | 'reject', note?: string) => {
     try {
@@ -111,190 +93,117 @@ export function CommunityContributionsTab({ context, scope }: CommunityTabProps)
     }
   };
 
+  const declared = (row: { declared_amount: number | null; currency: string | null }) =>
+    row.declared_amount !== null && row.currency ? formatMoney(row.declared_amount, row.currency, language) : '—';
+
   return (
-    <div className="space-y-6">
-      {/* Headline figures. Money is per currency; the counts are separate stats
+    <div className="ui-list-page">
+      {/* Headline figures. Money is per currency; the counts are separate rows
           so an amount and a headcount are never confused for each other. */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <SectionCard title={t('cmTabContributions')}>
         {totalsQuery.isLoading ? (
-          <>
-            <StatCardSkeleton />
-            <StatCardSkeleton />
-            <StatCardSkeleton />
-          </>
+          <RowsSkeleton rows={3} />
         ) : (
           <>
-            <StatCard
-              label={t('cmContribTotal')}
-              value={
-                <span className="text-2xl">
-                  <TotalsRow totals={totals?.totals ?? []} locale={language} />
-                </span>
-              }
-              hint={t('cmContribCurrencyHint')}
+            <FactRows
+              rows={[
+                { label: t('cmContribTotal'), value: totalsText(totals?.totals ?? [], language) },
+                { label: t('cmContribContributors'), value: totals?.contributors ?? 0 },
+                { label: t('cmContribPending'), value: totals?.pending_requests ?? 0 },
+              ]}
             />
-            <StatCard label={t('cmContribContributors')} value={totals?.contributors ?? 0} />
-            <StatCard label={t('cmContribPending')} value={totals?.pending_requests ?? 0} />
+            <p className="ui-row-desc px-4 pb-3">{t('cmContribCurrencyHint')}</p>
           </>
         )}
-      </div>
+      </SectionCard>
 
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => { setView('pending'); setOffset(0); }}
-          className={filterToggleClassName(view === 'pending')}
-        >
-          <Clock size={12} className="mr-1 inline" />
-          {t('cmContribRequests')}
-          {!!totals?.pending_requests && ` (${totals.pending_requests})`}
-        </button>
-        <button
-          type="button"
-          onClick={() => { setView('ledger'); setOffset(0); }}
-          className={filterToggleClassName(view === 'ledger')}
-        >
-          <Coins size={12} className="mr-1 inline" />
-          {t('cmContribLedger')}
-        </button>
-      </div>
-
-      {view === 'pending' ? (
-        <SectionCard
-          title={t('cmContribRequests')}
-          icon={<Clock size={16} className="text-accent shrink-0" />}
-        >
-          {pendingQuery.isLoading ? (
-            <div className="p-4 space-y-3">
-              {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
+      <SectionCard
+        title={view === 'pending' ? t('cmContribRequests') : t('cmContribLedger')}
+        toolbar={
+          <div className="flex flex-col gap-2">
+            <div className="ui-chips">
+            <button
+              type="button"
+              onClick={() => { setView('pending'); setOffset(0); }}
+              className={filterToggleClassName(view === 'pending')}
+            >
+              {t('cmContribRequests')}
+              {!!totals?.pending_requests && ` (${totals.pending_requests})`}
+            </button>
+            <button
+              type="button"
+              onClick={() => { setView('ledger'); setOffset(0); }}
+              className={filterToggleClassName(view === 'ledger')}
+            >
+              {t('cmContribLedger')}
+            </button>
             </div>
+            {view === 'ledger' && (
+              <div className="ui-chips">
+                {(['confirmed', 'voided', 'all'] as const).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => { setStatusFilter(value); setOffset(0); }}
+                    className={filterToggleClassName(statusFilter === value)}
+                  >
+                    {value === 'confirmed' ? t('cmContribConfirmed')
+                      : value === 'voided' ? t('cmContribVoidedLabel') : t('all')}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        }
+      >
+        {view === 'pending' ? (
+          pendingQuery.isLoading ? (
+            <RowsSkeleton rows={4} />
           ) : pendingQuery.error ? (
             <EmptyState message={t('cmForbidden')} />
           ) : pendingRows.length === 0 ? (
             <EmptyState message={t('cmContribNoRequests')} />
           ) : (
             <>
-              <ResponsiveTable
-                head={
-                  <>
-                    <th className="px-6 py-3">{t('cmMember')}</th>
-                    <th className="px-6 py-3">{t('cmTabEvents')}</th>
-                    <th className="px-6 py-3">{t('city')}</th>
-                    <th className="px-6 py-3">{t('cmContribRequestedAt')}</th>
-                    <th className="px-6 py-3 text-right">{t('cmContribDeclared')}</th>
-                    <th className="px-6 py-3 text-right">&nbsp;</th>
-                  </>
-                }
-              >
-                {pendingRows.map((row) => (
-                  <tr key={row.registration_id}>
-                    <td className="px-6 py-4 text-sm font-semibold text-foreground">
-                      <Link to={`/profile/${row.user_id}`} className="hover:text-accent transition-colors">
-                        {displayName(row)}
+              {pendingRows.map((row) => (
+                <ListRow
+                  key={row.registration_id}
+                  lead={<PersonLead url={row.avatar_url} />}
+                  title={<Link to={`/profile/${row.user_id}`} className="text-inherit">{displayName(row)}</Link>}
+                  hints={[
+                    <Link key="event" to={`/eventos/${row.event_id}`} className="text-inherit">{row.event_title} · {row.event_city}</Link>,
+                    formatDateTime(row.requested_at, language),
+                  ]}
+                  trailing={<span className="ui-list-value">{declared(row)}</span>}
+                  actions={canManage ? (
+                    <>
+                      <Link
+                        to={`/messages?type=user&id=${row.user_id}`}
+                        className="ui-pill"
+                        aria-label={`${t('messages')}: ${displayName(row)}`}
+                      >
+                        {t('messages')}
                       </Link>
-                    </td>
-                    <td className="px-6 py-4 text-sm font-semibold text-muted-foreground">
-                      <Link to={`/eventos/${row.event_id}`} className="hover:text-accent transition-colors">
-                        {row.event_title}
-                      </Link>
-                    </td>
-                    <td className="px-6 py-4 text-sm font-semibold text-muted-foreground">{row.event_city}</td>
-                    <td className="px-6 py-4 text-xs font-bold text-muted-foreground">
-                      {formatDateTime(row.requested_at, language)}
-                    </td>
-                    <td className="px-6 py-4 text-sm font-semibold text-accent text-right whitespace-nowrap">
-                      {row.declared_amount !== null && row.currency
-                        ? formatMoney(row.declared_amount, row.currency, language)
-                        : '—'}
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      {canManage ? (
-                        <div className="flex flex-wrap items-center justify-end gap-1.5">
-                          <Link
-                            to={`/messages?type=user&id=${row.user_id}`}
-                            className={compactSecondaryActionClass}
-                            aria-label={`${t('messages')}: ${displayName(row)}`}
-                          >
-                            <MessageCircle size={13} /> {t('messages')}
-                          </Link>
-                          <button
-                            type="button"
-                            disabled={review.isPending}
-                            onClick={() => decide(row.registration_id, 'approve')}
-                            className={compactPrimaryActionClass}
-                          >
-                            <Check size={13} /> {t('cmContribApprove')}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={review.isPending}
-                            onClick={() => setReviewing({
-                              id: row.registration_id,
-                              name: displayName(row),
-                              amount: row.declared_amount !== null && row.currency
-                                ? formatMoney(row.declared_amount, row.currency, language) : '—',
-                            })}
-                            className={compactSecondaryActionClass}
-                          >
-                            <X size={13} /> {t('cmContribReject')}
-                          </button>
-                        </div>
-                      ) : (
-                        <Badge tone="muted">{t('cmContribReadOnly')}</Badge>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </ResponsiveTable>
-
-              <MobileList>
-                {pendingRows.map((row) => (
-                  <div key={row.registration_id} className="p-4 space-y-2">
-                    <p className="text-sm font-semibold text-foreground truncate">{displayName(row)}</p>
-                    <p className="text-xs font-bold text-muted-foreground">
-                      {row.event_title} · {row.event_city}
-                    </p>
-                    <Badge tone="accent">
-                      {row.declared_amount !== null && row.currency
-                        ? formatMoney(row.declared_amount, row.currency, language)
-                        : '—'}
-                    </Badge>
-                    {canManage && (
-                      <div className="flex flex-wrap gap-1.5 pt-1">
-                        <Link
-                          to={`/messages?type=user&id=${row.user_id}`}
-                          className={compactSecondaryActionClass}
-                          aria-label={`${t('messages')}: ${displayName(row)}`}
-                        >
-                          <MessageCircle size={13} /> {t('messages')}
-                        </Link>
-                        <button
-                          type="button"
-                          disabled={review.isPending}
-                          onClick={() => decide(row.registration_id, 'approve')}
-                          className={compactPrimaryActionClass}
-                        >
-                          <Check size={13} /> {t('cmContribApprove')}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={review.isPending}
-                          onClick={() => setReviewing({
-                            id: row.registration_id,
-                            name: displayName(row),
-                            amount: row.declared_amount !== null && row.currency
-                              ? formatMoney(row.declared_amount, row.currency, language) : '—',
-                          })}
-                          className={compactSecondaryActionClass}
-                        >
-                          <X size={13} /> {t('cmContribReject')}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </MobileList>
-
+                      <button
+                        type="button"
+                        disabled={review.isPending}
+                        onClick={() => decide(row.registration_id, 'approve')}
+                        className={primaryButtonClass}
+                      >
+                        {t('cmContribApprove')}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={review.isPending}
+                        onClick={() => setReviewing({ id: row.registration_id, name: displayName(row), amount: declared(row) })}
+                        className={secondaryButtonClass}
+                      >
+                        {t('cmContribReject')}
+                      </button>
+                    </>
+                  ) : <Badge tone="muted">{t('cmContribReadOnly')}</Badge>}
+                />
+              ))}
               <Pagination
                 offset={offset}
                 limit={PAGE_SIZE}
@@ -307,154 +216,61 @@ export function CommunityContributionsTab({ context, scope }: CommunityTabProps)
                 }}
               />
             </>
-          )}
-        </SectionCard>
-      ) : (
-        <SectionCard
-          title={t('cmContribLedger')}
-          icon={<Coins size={16} className="text-accent shrink-0" />}
-          right={
-            <div className="flex flex-wrap gap-2">
-              {(['confirmed', 'voided', 'all'] as const).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => { setStatusFilter(value); setOffset(0); }}
-                  className={filterToggleClassName(statusFilter === value)}
-                >
-                  {value === 'confirmed' ? t('cmContribConfirmed')
-                    : value === 'voided' ? t('cmContribVoidedLabel') : t('all')}
-                </button>
-              ))}
-            </div>
-          }
-        >
-          {ledgerQuery.isLoading ? (
-            <div className="p-4 space-y-3">
-              {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
-            </div>
-          ) : ledgerQuery.error ? (
-            <EmptyState message={t('cmForbidden')} />
-          ) : ledgerRows.length === 0 ? (
-            <EmptyState message={t('cmContribNoRecords')} />
-          ) : (
-            <>
-              <ResponsiveTable
-                head={
-                  <>
-                    <th className="px-6 py-3">{t('cmMember')}</th>
-                    <th className="px-6 py-3">{t('cmTabEvents')}</th>
-                    <th className="px-6 py-3">{t('date') || t('cmPeriod')}</th>
-                    <th className="px-6 py-3">{t('cmContribConfirmedBy')}</th>
-                    <th className="px-6 py-3">{t('status')}</th>
-                    <th className="px-6 py-3 text-right">{t('cmContribAmount')}</th>
-                    <th className="px-6 py-3 text-right">&nbsp;</th>
-                  </>
+          )
+        ) : ledgerQuery.isLoading ? (
+          <RowsSkeleton rows={4} />
+        ) : ledgerQuery.error ? (
+          <EmptyState message={t('cmForbidden')} />
+        ) : ledgerRows.length === 0 ? (
+          <EmptyState message={t('cmContribNoRecords')} />
+        ) : (
+          <>
+            {ledgerRows.map((row) => (
+              <ListRow
+                key={row.contribution_id}
+                lead={<PersonLead url={row.avatar_url} />}
+                title={<Link to={`/profile/${row.user_id}`} className="text-inherit">{displayName(row)}</Link>}
+                hints={[
+                  <Link key="event" to={`/eventos/${row.event_id}`} className="text-inherit">{row.event_title} · {formatDate(row.event_date, language)}</Link>,
+                  `${row.confirmed_by_name || '—'} · ${formatDateTime(row.confirmed_at, language)}`,
+                  row.status === 'voided' && row.void_reason,
+                ]}
+                badges={
+                  <Badge tone={row.status === 'confirmed' ? 'accent' : 'danger'}>
+                    {row.status === 'confirmed' ? t('cmContribConfirmed') : t('cmContribVoidedLabel')}
+                  </Badge>
                 }
-              >
-                {ledgerRows.map((row) => (
-                  <tr key={row.contribution_id} className={row.status === 'voided' ? 'opacity-60' : undefined}>
-                    <td className="px-6 py-4 text-sm font-semibold text-foreground">
-                      <Link to={`/profile/${row.user_id}`} className="hover:text-accent transition-colors">
-                        {displayName(row)}
-                      </Link>
-                    </td>
-                    <td className="px-6 py-4 text-sm font-semibold text-muted-foreground">
-                      <Link to={`/eventos/${row.event_id}`} className="hover:text-accent transition-colors">
-                        {row.event_title}
-                      </Link>
-                    </td>
-                    <td className="px-6 py-4 text-xs font-bold text-muted-foreground">
-                      {formatDate(row.event_date, language)}
-                    </td>
-                    <td className="px-6 py-4 text-sm font-semibold text-muted-foreground">
-                      {row.confirmed_by_name || '—'}
-                      <span className="block text-xs font-bold text-muted-foreground/70">
-                        {formatDateTime(row.confirmed_at, language)}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4">
-                      {row.status === 'confirmed' ? (
-                        <Badge tone="accent"><Check size={11} /> {t('cmContribConfirmed')}</Badge>
-                      ) : (
-                        <Badge tone="danger">
-                          <Ban size={11} /> {t('cmContribVoidedLabel')}
-                        </Badge>
-                      )}
-                    </td>
-                    <td className={`px-6 py-4 text-sm font-semibold text-right whitespace-nowrap ${
-                      row.status === 'voided' ? 'line-through text-muted-foreground' : 'text-foreground'
-                    }`}>
-                      {formatMoney(row.amount, row.currency, language)}
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      {canManage && row.status === 'confirmed' && (
-                        <button
-                          type="button"
-                          onClick={() => setVoiding({
-                            id: row.contribution_id,
-                            name: displayName(row),
-                            amount: formatMoney(row.amount, row.currency, language),
-                          })}
-                          className={secondaryButtonClass}
-                        >
-                          <Ban size={12} /> {t('cmContribVoid')}
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </ResponsiveTable>
-
-              <MobileList>
-                {ledgerRows.map((row) => (
-                  <div key={row.contribution_id} className="p-4 space-y-2">
-                    <div className="flex items-start justify-between gap-3">
-                      <p className="text-sm font-semibold text-foreground truncate">{displayName(row)}</p>
-                      <span className={`text-sm font-semibold whitespace-nowrap ${
-                        row.status === 'voided' ? 'line-through text-muted-foreground' : 'text-foreground'
-                      }`}>
-                        {formatMoney(row.amount, row.currency, language)}
-                      </span>
-                    </div>
-                    <p className="text-xs font-bold text-muted-foreground">
-                      {row.event_title} · {formatDate(row.event_date, language)}
-                    </p>
-                    {row.status === 'voided' && row.void_reason && (
-                      <p className="text-xs font-bold text-muted-foreground">{row.void_reason}</p>
-                    )}
-                    {canManage && row.status === 'confirmed' && (
-                      <button
-                        type="button"
-                        onClick={() => setVoiding({
-                          id: row.contribution_id,
-                          name: displayName(row),
-                          amount: formatMoney(row.amount, row.currency, language),
-                        })}
-                        className={secondaryButtonClass}
-                      >
-                        <Ban size={12} /> {t('cmContribVoid')}
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </MobileList>
-
-              <Pagination
-                offset={offset}
-                limit={PAGE_SIZE}
-                total={ledgerRows[0]?.total_count ?? 0}
-                onChange={setOffset}
-                labels={{
-                  previous: t('cmPrevious'),
-                  next: t('cmNext'),
-                  range: (from, to, n) => `${from}–${to} / ${n}`,
-                }}
+                trailing={
+                  <span className={row.status === 'voided' ? 'ui-list-value line-through' : 'ui-list-value'}>
+                    {formatMoney(row.amount, row.currency, language)}
+                  </span>
+                }
+                actions={canManage && row.status === 'confirmed' ? (
+                  <button
+                    type="button"
+                    onClick={() => setVoiding({ id: row.contribution_id, name: displayName(row), amount: formatMoney(row.amount, row.currency, language) })}
+                    className={secondaryButtonClass}
+                  >
+                    {t('cmContribVoid')}
+                  </button>
+                ) : undefined}
+                muted={row.status === 'voided'}
               />
-            </>
-          )}
-        </SectionCard>
-      )}
+            ))}
+            <Pagination
+              offset={offset}
+              limit={PAGE_SIZE}
+              total={ledgerRows[0]?.total_count ?? 0}
+              onChange={setOffset}
+              labels={{
+                previous: t('cmPrevious'),
+                next: t('cmNext'),
+                range: (from, to, n) => `${from}–${to} / ${n}`,
+              }}
+            />
+          </>
+        )}
+      </SectionCard>
 
       {reviewing && (
         <ReasonModal
@@ -503,21 +319,11 @@ export function ReasonModal({
   const [value, setValue] = useState('');
 
   return (
-    <CommunityModal title={title} onClose={onCancel}>
-      <div className="space-y-4">
-        <p className="text-sm font-semibold text-muted-foreground">{description}</p>
-        {hint && <p className="text-xs font-bold text-muted-foreground">{hint}</p>}
-        <div className="space-y-1.5">
-          <label className="text-xs font-bold text-muted-foreground block">{label}</label>
-          <textarea
-            rows={3}
-            maxLength={500}
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            className={`${fieldClass} resize-none`}
-          />
-        </div>
-        <div className="flex gap-2 justify-end">
+    <CommunityModal
+      title={title}
+      onClose={onCancel}
+      footer={
+        <>
           <button type="button" onClick={onCancel} className={secondaryButtonClass}>
             {t('cancel')}
           </button>
@@ -529,8 +335,16 @@ export function ReasonModal({
           >
             {confirmLabel}
           </button>
-        </div>
-      </div>
+        </>
+      }
+    >
+      <p className="ui-row-title mb-3">{description}</p>
+      <section className="ui-card">
+        <UiField label={label}>
+          <textarea rows={3} maxLength={500} value={value} onChange={(e) => setValue(e.target.value)} />
+        </UiField>
+        {hint && <p className="ui-row-desc px-4 pb-3">{hint}</p>}
+      </section>
     </CommunityModal>
   );
 }

@@ -1,18 +1,20 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Loader2, Check, AlertTriangle, Clock, Zap, MessageSquare, X, Wallet, TrendingUp, Activity, BarChart3, Plus, FileText, CreditCard, ChevronRight } from 'lucide-react';
+import { AlertTriangle, Check, ChevronRight, Zap, Wallet, TrendingUp, Activity, FileText, Clock } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
-import { cn } from '../lib/utils';
 import { openMessages } from '../lib/desktopMessages';
 import { Skeleton } from '../components/ui/Skeleton';
 import { PageHeader } from '../components/ui/PageHeader';
+import { UiEmptyState } from '../components/ui/Surface';
 import '../components/ui/listRows.css';
+import './screenLists.css';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../lib/AuthContext';
 import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
+import { useSectionScreen } from '../hooks/useSectionScreen';
 import {
   getWallet,
   getTransactions,
@@ -70,19 +72,44 @@ const BILLING_INTERVAL_LABEL_KEYS: Record<string, string> = {
 
 const CHART_DAYS = 7;
 
+/**
+ * The page is a list and a screen per row, as Settings is (the owner, 2026-11-01): your numbers, your use of
+ * the AI, then the tools — each row opens its own screen, addressed by ?section= so Back returns to the list
+ * and any page can link straight to one. A plan opens a screen of its own (?section=plan&plan=<id>).
+ */
+const SCREENS = ['plans', 'plan', 'credits', 'costs', 'usage', 'purchases'] as const;
+type Screen = typeof SCREENS[number];
+
 const UsageChartTooltip = ({ active, payload, label, unit }: any) => {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-sm border border-border bg-surface px-3 py-2 shadow-xl">
+    <div className="rounded-[var(--ui-radius)] border border-border bg-surface px-3 py-2">
       <p className="mb-1 text-xs font-bold text-muted-foreground">{label}</p>
       <p className="m-0 text-sm font-bold text-foreground">{payload[0].value} {unit}</p>
     </div>
   );
 };
 
-/** A single session/week/advanced allowance bar — used three times in the usage overview. */
+/** A row of a list that opens a screen: icon, label, a quiet value, the chevron. */
+function ToolRow({ icon: Icon, label, value, onClick }: {
+  icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+  label: string;
+  value?: React.ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <button type="button" className="ui-list-row" onClick={onClick}>
+      <Icon className="ui-list-icon" aria-hidden />
+      <span className="ui-list-main ui-list-title">{label}</span>
+      {value !== undefined && value !== '' && <span className="ui-list-value ui-list-value--quiet">{value}</span>}
+      <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+    </button>
+  );
+}
+
+/** A single session/week/advanced allowance — used three times in the usage overview. */
 const UsageMeter: React.FC<{
-  icon: React.ReactNode;
+  icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
   label: string;
   used: number;
   limit: number;
@@ -90,36 +117,44 @@ const UsageMeter: React.FC<{
   resetLabel: string;
   language: string;
   unlimitedNoteWhenNoLimit?: string;
-}> = ({ icon, label, used, limit, resetsAt, resetLabel, language, unlimitedNoteWhenNoLimit }) => {
+}> = ({ icon: Icon, label, used, limit, resetsAt, resetLabel, language, unlimitedNoteWhenNoLimit }) => {
   const percent = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
   const hot = limit > 0 && percent >= 80;
   return (
-    <div className="group rounded-sm border border-border bg-surface p-4 transition-colors hover:border-accent/35">
-      <div className="mb-3 flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-accent/20 bg-accent/10 text-accent">{icon}</span>
-          <div className="min-w-0">
-            <p className="m-0 truncate text-sm font-bold text-foreground">{label}</p>
-            {limit > 0 && resetsAt && (
-              <p className="m-0 mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">
-                <Clock size={10} /> {resetLabel} {formatResetClock(resetsAt, language)}
-              </p>
-            )}
-          </div>
-        </div>
-        {limit > 0 ? <div className="shrink-0 text-right">
-          <p className={cn('m-0 text-sm font-black', hot ? 'text-accent' : 'text-foreground')}>{used}<span className="text-muted-foreground">/{limit}</span></p>
-          <p className="m-0 text-[10px] font-bold text-muted-foreground">{percent}%</p>
-        </div> : <span className="max-w-24 text-right text-[10px] font-bold leading-tight text-muted-foreground">{unlimitedNoteWhenNoLimit}</span>}
-      </div>
-      {limit > 0 && (
-        <div className="h-1 overflow-hidden rounded-sm bg-surface-2">
-          <div className="h-full rounded-sm bg-accent transition-all" style={{ width: `${percent}%` }} />
-        </div>
-      )}
+    <div className="ui-list-row">
+      <Icon className="ui-list-icon" aria-hidden />
+      <span className="ui-list-main">
+        <span className="ui-list-title">{label}</span>
+        {limit > 0 && resetsAt && <span className="ui-list-desc">{resetLabel} {formatResetClock(resetsAt, language)}</span>}
+        {limit > 0 && (
+          <span className="mt-1 block h-1 overflow-hidden rounded-full bg-surface-2">
+            <span className="block h-full rounded-full bg-accent" style={{ width: `${percent}%` }} />
+          </span>
+        )}
+      </span>
+      {limit > 0
+        ? <span className={hot ? 'ui-list-value text-accent' : 'ui-list-value'}>{used}<span className="text-muted-foreground">/{limit}</span></span>
+        : <span className="ui-list-value ui-list-value--quiet">{unlimitedNoteWhenNoLimit}</span>}
     </div>
   );
 };
+
+/** A list before its rows arrive: rows of the same shape. */
+function RowsSkeleton({ rows = 3 }: { rows?: number }) {
+  return (
+    <div className="ui-card" aria-busy="true">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="ui-list-row">
+          <span className="ui-list-main">
+            <Skeleton className="h-4 w-48 max-w-full" />
+            <Skeleton className="h-3 w-32" />
+          </span>
+          <Skeleton className="h-4 w-12" />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export function CreditsPage() {
   const { t, language } = useLanguage();
@@ -127,6 +162,8 @@ export function CreditsPage() {
   const navigate = useNavigate();
   const { session } = useAuth();
   const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
+  const [section, openSection] = useSectionScreen(SCREENS);
   // Memoised: the key is a dependency of `loadAll` below, which the mount
   // effect depends on. A fresh array per render would re-create `loadAll` per
   // render and re-run that effect on every render (a fetch per render).
@@ -149,8 +186,6 @@ export function CreditsPage() {
   const [cancellingPurchaseRequest, setCancellingPurchaseRequest] = useState(false);
   const [subscribingId, setSubscribingId] = useState<string | null>(null);
   const [cancellingRequest, setCancellingRequest] = useState(false);
-  // The page opens on its overview; each tool opens as its own screen (the owner, 2026-10-24).
-  const [activeSection, setActiveSection] = useState<'plans' | 'credits' | 'costs' | 'usage' | 'purchases' | null>(null);
 
   const loadAll = useCallback(async (force = false) => {
     if (force) await queryClient.invalidateQueries({ queryKey: dashboardKey });
@@ -279,6 +314,7 @@ export function CreditsPage() {
     }
   };
 
+  const locale = language === 'pt' ? 'pt-PT' : language === 'fr' ? 'fr-FR' : language === 'es' ? 'es-ES' : 'en-US';
   const purchasedCredits = wallet?.lifetime_purchased ?? 0;
   const usedCredits = wallet?.lifetime_used ?? 0;
   const balance = Math.max(0, purchasedCredits - usedCredits);
@@ -307,7 +343,6 @@ export function CreditsPage() {
   const currentPlanId = usage?.subscription?.status === 'active' ? usage.plan?.id : usage?.plan?.is_default ? usage.plan.id : null;
   const pendingRequest = usage?.pending_request ?? null;
   const usageChartData = useMemo(() => {
-    const locale = language === 'pt' ? 'pt-PT' : language === 'fr' ? 'fr-FR' : language === 'es' ? 'es-ES' : 'en-US';
     return Array.from({ length: CHART_DAYS }, (_, index) => {
       const date = new Date();
       date.setHours(0, 0, 0, 0);
@@ -320,512 +355,357 @@ export function CreditsPage() {
       }, 0);
       return { date: date.toLocaleDateString(locale, { day: '2-digit', month: 'short' }), used };
     });
-  }, [transactions, language]);
+  }, [transactions, locale]);
   const sevenDayUsage = usageChartData.reduce((total, day) => total + day.used, 0);
 
-  const creditTools: ReadonlyArray<{ id: NonNullable<typeof activeSection>; label: string; icon: typeof Zap }> = [
-    { id: 'plans', label: t('aiPlansSectionTitle'), icon: Zap },
-    { id: 'credits', label: t('buyCredits'), icon: Wallet },
-    { id: 'costs', label: t('creditsCosts'), icon: FileText },
-    { id: 'usage', label: t('usageHistory'), icon: Activity },
-    { id: 'purchases', label: t('purchaseHistory'), icon: Clock },
-  ];
+  // A plan's own screen needs the plan: one that is not (or not yet) in the list is the list of plans.
+  const openedPlan = section === 'plan' ? plans.find((plan) => plan.id === searchParams.get('plan')) : undefined;
+  const view: Screen | null = section === 'plan' && !openedPlan && !loading ? 'plans' : section;
+
+  const screenTitles: Record<Screen, string> = {
+    plans: t('aiPlansSectionTitle'),
+    plan: openedPlan?.name ?? t('aiPlansSectionTitle'),
+    credits: t('buyCredits'),
+    costs: t('creditsCosts'),
+    usage: t('usageHistory'),
+    purchases: t('purchaseHistory'),
+  };
+  const backFromScreen = () => (view === 'plan' ? openSection('plans') : openSection(null));
+
+  const planPrice = (plan: AiPlan) => (plan.is_default || plan.price_amount <= 0
+    ? t('aiPlanFreePrice')
+    : `${formatPlanPrice(plan)} ${t(BILLING_INTERVAL_LABEL_KEYS[plan.billing_interval] || 'aiBillingIntervalMonthly')}`);
+  /** "Semana:" → "Semana": the prefixes were written to sit before a number. */
+  const unprefixed = (text: string) => text.replace(/:\s*$/, '');
+
+  /** Somebody asked for a plan or a pack and is waiting for support: where to go, and how to withdraw. */
+  const pendingNotice = (what: React.ReactNode, withdraw: () => void, withdrawing: boolean) => (
+    <div className="ui-card">
+      <div className="ui-list-row ui-list-notice">
+        <span className="ui-list-main ui-list-desc">{t('aiPendingRequestPrefix')} <strong className="text-foreground">{what}</strong> — {t('aiPendingRequestSuffix')}</span>
+      </div>
+      <div className="ui-row ui-row--actions">
+        <button type="button" onClick={() => openMessages(navigate, '/messages?type=admin')} className="ui-pill ui-pill--primary">{t('aiGoToChat')}</button>
+        <button type="button" onClick={withdraw} disabled={withdrawing} className="ui-pill disabled:opacity-60">{t('aiPlanCancelRequest')}</button>
+      </div>
+    </div>
+  );
 
   return (
     <div className="ui-page min-h-screen bg-background text-foreground">
-      <div className="max-w-3xl mx-auto px-1 sm:px-4 relative z-10">
-        {/* Header */}
-        {activeSection !== null ? (
-          <PageHeader onBack={() => setActiveSection(null)} title={creditTools.find((tool) => tool.id === activeSection)?.label ?? t('aiCredits')} />
-        ) : (
-          <PageHeader backTo="/" title={t('aiCredits')} />
-        )}
-        {activeSection === null && (<>
-        <p className="text-sm font-semibold text-muted-foreground mb-6">{t('creditsPageSubtitle')}</p>
+      <div className="ui-shell settings-shell screen-list pb-16">
+        {view === null
+          ? <PageHeader showOnMobile backTo="/" title={t('aiCredits')} />
+          : <PageHeader showOnMobile onBack={backFromScreen} title={screenTitles[view]} />}
 
-        {(isLow || isPlanEndingSoon) && (
-          <div className="flex items-center gap-3 p-4 bg-surface-2 border border-border rounded-sm mb-8">
-            <AlertTriangle className="text-accent shrink-0" size={18} />
-            <p className="m-0 text-sm font-semibold text-foreground">
-              {isLow
-                ? t('lowBalanceWarning')
-                : `${t('aiPlanEndingSoonWarning')} ${planEndDate?.toLocaleDateString(language === 'pt' ? 'pt-PT' : language === 'fr' ? 'fr-FR' : language === 'es' ? 'es-ES' : 'en-US')}.`}
-            </p>
-          </div>
-        )}
+        {view === null && (
+          <div className="ui-list-page">
+            <p className="text-sm font-semibold text-muted-foreground">{t('creditsPageSubtitle')}</p>
 
-        <section className="mb-12 space-y-3">
-          <div className="min-w-0 rounded-sm border border-border bg-surface p-5 sm:p-6">
-            <div className="mb-6 flex items-start justify-between gap-4">
-              <div>
-                <div className="mb-1 flex items-center gap-2">
-                  <BarChart3 size={17} className="text-accent" />
-                  <h2 className="m-0 text-base font-bold text-foreground">{t('aiUsageChartTitle')}</h2>
+            {(isLow || isPlanEndingSoon) && (
+              <div className="ui-card" role="alert">
+                <div className="ui-list-row ui-list-notice">
+                  <AlertTriangle className="ui-list-icon ui-list-icon--error" aria-hidden />
+                  <span className="ui-list-main ui-list-title text-error">
+                    {isLow
+                      ? t('lowBalanceWarning')
+                      : `${t('aiPlanEndingSoonWarning')} ${planEndDate?.toLocaleDateString(locale)}.`}
+                  </span>
                 </div>
-                <p className="m-0 text-xs font-semibold text-muted-foreground">{t('aiUsageChartSubtitle')}</p>
-              </div>
-              <div className="shrink-0 text-right">
-                <p className="m-0 text-2xl font-black text-foreground">{sevenDayUsage}</p>
-                <p className="m-0 text-xs font-bold text-muted-foreground">{t('aiUsage7Days')}</p>
-              </div>
-            </div>
-            {loading ? <Skeleton className="h-56 w-full" /> : (
-              <div className="h-56 w-full" aria-label={t('aiUsageChartTitle')}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={usageChartData} margin={{ top: 8, right: 4, left: -28, bottom: 0 }}>
-                    <defs><linearGradient id="aiUsageFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#1d9bf0" stopOpacity={0.28} /><stop offset="100%" stopColor="#1d9bf0" stopOpacity={0.02} /></linearGradient></defs>
-                    <CartesianGrid stroke="var(--theme-border)" strokeDasharray="3 3" vertical={false} />
-                    <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fill: 'var(--theme-muted-foreground)', fontSize: 12, fontWeight: 600 }} />
-                    <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: 'var(--theme-muted-foreground)', fontSize: 12 }} />
-                    <Tooltip content={<UsageChartTooltip unit={t('creditsUnit')} />} cursor={{ stroke: '#1d9bf0', strokeOpacity: 0.35 }} />
-                    <Area type="monotone" dataKey="used" stroke="#1d9bf0" strokeWidth={2.5} fill="url(#aiUsageFill)" activeDot={{ r: 4, fill: '#1d9bf0', stroke: '#1a1a1b', strokeWidth: 2 }} />
-                  </AreaChart>
-                </ResponsiveContainer>
               </div>
             )}
-          </div>
-          <div className="ui-card">
-            <div className="ui-list-row">
-              <Wallet className="ui-list-icon ui-list-icon--accent" aria-hidden="true" />
-              <span className="ui-list-main ui-list-title">{t('currentBalanceLabel')}</span>
-              <span className="ui-list-value">{loading ? '…' : balance}</span>
-            </div>
-            <div className="ui-list-row">
-              <TrendingUp className="ui-list-icon" aria-hidden="true" />
-              <span className="ui-list-main ui-list-title">{t('totalPurchased')}</span>
-              <span className="ui-list-value">{loading ? '…' : purchasedCredits}</span>
-            </div>
-            <div className="ui-list-row">
-              <Activity className="ui-list-icon" aria-hidden="true" />
-              <span className="ui-list-main ui-list-title">{t('totalUsed')}</span>
-              <span className="ui-list-value">{loading ? '…' : usedCredits}</span>
-            </div>
-          </div>
-        </section>
 
-        {/* Usage overview: session / week / advanced allowances, Claude-Code style — only
-            meaningful for users on an actual plan. Without one (the default, since there's no
-            free plan tier), usage is pay-as-you-go against the credit balance shown below, so
-            these meters would just be three empty bars and are skipped entirely. */}
-        {(loading || usage?.plan) && (
-          <div className="mb-12">
-            <div className="mb-4 flex items-center justify-between px-1">
-              <h2 className="m-0 text-base font-bold text-foreground">{t('aiUsageSectionTitle')}</h2>
-              {usage?.plan && (
-                <span className="flex items-center gap-1.5 px-2 py-0.5 bg-accent/10 border border-accent/20 rounded-sm">
-                  <span className="text-xs font-bold text-muted-foreground">{t('aiCurrentPlanLabel')}</span>
-                  <span className="text-sm font-semibold text-foreground">{usage.plan.name}</span>
-                </span>
-              )}
-            </div>
-            {loading ? (
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="space-y-3 rounded-sm border border-border bg-surface p-4">
-                    <Skeleton className="h-4 w-24" />
-                    <Skeleton className="h-1.5 w-full" />
-                    <Skeleton className="h-3 w-20" />
+            <section>
+              <h2 className="ui-list-heading">{t('creditsSummaryTitle')}</h2>
+              <div className="ui-card">
+                <button type="button" className="ui-list-row" onClick={() => openSection('credits')}>
+                  <Wallet className="ui-list-icon ui-list-icon--accent" aria-hidden />
+                  <span className="ui-list-main ui-list-title">{t('currentBalanceLabel')}</span>
+                  <span className="ui-list-value">{loading ? '…' : balance}</span>
+                  <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+                </button>
+                <button type="button" className="ui-list-row" onClick={() => openSection('purchases')}>
+                  <TrendingUp className="ui-list-icon" aria-hidden />
+                  <span className="ui-list-main ui-list-title">{t('totalPurchased')}</span>
+                  <span className="ui-list-value">{loading ? '…' : purchasedCredits}</span>
+                  <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+                </button>
+                <button type="button" className="ui-list-row" onClick={() => openSection('usage')}>
+                  <Activity className="ui-list-icon" aria-hidden />
+                  <span className="ui-list-main ui-list-title">{t('totalUsed')}</span>
+                  <span className="ui-list-value">{loading ? '…' : usedCredits}</span>
+                  <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+                </button>
+              </div>
+            </section>
+
+            <section>
+              <div className="ui-list-heading-row">
+                <h2 className="ui-list-heading">{t('aiUsageChartTitle')}</h2>
+                <span className="ui-list-value--quiet">{sevenDayUsage} · {t('aiUsage7Days')}</span>
+              </div>
+              <div className="ui-card ui-card--padded">
+                <p className="mb-3 text-xs font-semibold text-muted-foreground">{t('aiUsageChartSubtitle')}</p>
+                {loading ? <Skeleton className="h-56 w-full" /> : (
+                  <div className="h-56 w-full" aria-label={t('aiUsageChartTitle')}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={usageChartData} margin={{ top: 8, right: 4, left: -28, bottom: 0 }}>
+                        <defs><linearGradient id="aiUsageFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#1d9bf0" stopOpacity={0.28} /><stop offset="100%" stopColor="#1d9bf0" stopOpacity={0.02} /></linearGradient></defs>
+                        <CartesianGrid stroke="var(--theme-border)" strokeDasharray="3 3" vertical={false} />
+                        <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fill: 'var(--theme-muted-foreground)', fontSize: 12, fontWeight: 600 }} />
+                        <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: 'var(--theme-muted-foreground)', fontSize: 12 }} />
+                        <Tooltip content={<UsageChartTooltip unit={t('creditsUnit')} />} cursor={{ stroke: '#1d9bf0', strokeOpacity: 0.35 }} />
+                        <Area type="monotone" dataKey="used" stroke="#1d9bf0" strokeWidth={2.5} fill="url(#aiUsageFill)" activeDot={{ r: 4, fill: '#1d9bf0', stroke: '#1a1a1b', strokeWidth: 2 }} />
+                      </AreaChart>
+                    </ResponsiveContainer>
                   </div>
-                ))}
+                )}
               </div>
-            ) : usage ? (
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                <UsageMeter
-                  icon={<Zap size={15} />}
-                  label={t('aiSessionUsageLabel')}
-                  used={usage.session.used}
-                  limit={usage.session.limit}
-                  resetsAt={usage.session.resets_at}
-                  resetLabel={t('aiUsageResetsAtPrefix')}
-                  language={language}
-                />
-                <UsageMeter
-                  icon={<Activity size={15} />}
-                  label={t('aiWeekUsageLabel')}
-                  used={usage.week.used}
-                  limit={usage.week.limit}
-                  resetsAt={usage.week.resets_at}
-                  resetLabel={t('aiUsageResetsAtPrefix')}
-                  language={language}
-                />
-                <UsageMeter
-                  icon={<FileText size={15} />}
-                  label={t('aiAdvancedUsageLabel')}
-                  used={usage.advanced.used}
-                  limit={usage.advanced.limit}
-                  resetsAt={usage.advanced.resets_at}
-                  resetLabel={t('aiUsageResetsAtPrefix')}
-                  language={language}
-                  unlimitedNoteWhenNoLimit={t('aiAdvancedNotIncluded')}
-                />
-              </div>
-            ) : null}
+            </section>
+
+            {/* Usage overview: session / week / advanced allowances, Claude-Code style — only
+                meaningful for users on an actual plan. Without one (the default, since there's no
+                free plan tier), usage is pay-as-you-go against the credit balance shown above, so
+                these meters would just be three empty bars and are skipped entirely. */}
+            {(loading || usage?.plan) && (
+              <section>
+                <div className="ui-list-heading-row">
+                  <h2 className="ui-list-heading">{t('aiUsageSectionTitle')}</h2>
+                  {usage?.plan && <span className="ui-list-value--quiet">{t('aiCurrentPlanLabel')}: {usage.plan.name}</span>}
+                </div>
+                {loading ? <RowsSkeleton /> : usage ? (
+                  <div className="ui-card">
+                    <UsageMeter
+                      icon={Zap}
+                      label={t('aiSessionUsageLabel')}
+                      used={usage.session.used}
+                      limit={usage.session.limit}
+                      resetsAt={usage.session.resets_at}
+                      resetLabel={t('aiUsageResetsAtPrefix')}
+                      language={language}
+                    />
+                    <UsageMeter
+                      icon={Activity}
+                      label={t('aiWeekUsageLabel')}
+                      used={usage.week.used}
+                      limit={usage.week.limit}
+                      resetsAt={usage.week.resets_at}
+                      resetLabel={t('aiUsageResetsAtPrefix')}
+                      language={language}
+                    />
+                    <UsageMeter
+                      icon={FileText}
+                      label={t('aiAdvancedUsageLabel')}
+                      used={usage.advanced.used}
+                      limit={usage.advanced.limit}
+                      resetsAt={usage.advanced.resets_at}
+                      resetLabel={t('aiUsageResetsAtPrefix')}
+                      language={language}
+                      unlimitedNoteWhenNoLimit={t('aiAdvancedNotIncluded')}
+                    />
+                  </div>
+                ) : null}
+              </section>
+            )}
+
+            <section>
+              <h2 className="ui-list-heading">{t('hubYourTools')}</h2>
+              <nav className="ui-card" aria-label={t('aiCredits')}>
+                <ToolRow icon={Zap} label={t('aiPlansSectionTitle')} value={usage?.plan?.name} onClick={() => openSection('plans')} />
+                <ToolRow icon={Wallet} label={t('buyCredits')} onClick={() => openSection('credits')} />
+                <ToolRow icon={FileText} label={t('creditsCosts')} onClick={() => openSection('costs')} />
+                <ToolRow icon={Activity} label={t('usageHistory')} onClick={() => openSection('usage')} />
+                <ToolRow icon={Clock} label={t('purchaseHistory')} onClick={() => openSection('purchases')} />
+              </nav>
+            </section>
           </div>
         )}
-
-        <section className="mb-12">
-          <h2 className="ui-list-heading">{t('hubYourTools')}</h2>
-          <nav className="ui-card" aria-label={t('aiCredits')}>
-            {creditTools.map((tool) => (
-              <button key={tool.id} type="button" className="ui-list-row" onClick={() => setActiveSection(tool.id)}>
-                <tool.icon className="ui-list-icon" aria-hidden="true" />
-                <span className="ui-list-main ui-list-title">{tool.label}</span>
-                <ChevronRight className="ui-list-chevron" aria-hidden="true" />
-              </button>
-            ))}
-          </nav>
-        </section>
-        </>)}
 
         {/* Plans — monthly allowance, paid manually via the support chat */}
-        {activeSection === 'plans' && <div className="pb-32">
-          <div className="mb-6 px-1">
-            <h2 className="m-0 text-xl font-bold text-foreground">{t('aiPlansSectionTitle')}</h2>
-            <p className="m-0 mt-1 text-sm font-semibold text-muted-foreground">{t('aiPlansSectionSubtitle')}</p>
-          </div>
-
-          {pendingRequest && (
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3 justify-between p-4 bg-surface-2 border border-border rounded-sm mb-6">
-              <div className="flex items-center gap-3">
-                <MessageSquare className="text-accent shrink-0" size={18} />
-                <p className="text-sm font-semibold text-foreground">
-                  {t('aiPendingRequestPrefix')} <span className="text-accent">{pendingRequest.plan_name}</span> — {t('aiPendingRequestSuffix')}
-                </p>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  onClick={() => openMessages(navigate, '/messages?type=admin')}
-                  className="px-3 py-2 bg-cta text-cta-foreground border border-cta rounded-sm text-xs font-semibold hover:opacity-90 transition-all flex items-center gap-1.5"
-                >
-                  <MessageSquare size={13} />
-                  {t('aiGoToChat')}
-                </button>
-                <button
-                  onClick={handleCancelRequest}
-                  disabled={cancellingRequest}
-                  className="px-3 py-2 bg-background border border-border rounded-sm text-xs font-semibold text-muted-foreground hover:text-foreground transition-all disabled:opacity-50 flex items-center gap-1.5"
-                >
-                  {cancellingRequest ? <Loader2 size={13} className="animate-spin" /> : <X size={13} />}
-                  {t('aiPlanCancelRequest')}
-                </button>
-              </div>
-            </div>
-          )}
-
-          {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="bg-surface border border-border rounded-sm p-8 space-y-4">
-                  <Skeleton className="h-5 w-24" />
-                  <Skeleton className="h-8 w-20" />
-                  <Skeleton className="h-10 w-full rounded-sm" />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {plans.map((plan) => {
-                const isCurrent = currentPlanId === plan.id;
-                const isFree = plan.is_default || plan.price_amount <= 0;
-                const perks = (language === 'en' ? plan.perks_en : plan.perks_pt)?.split('\n').filter(Boolean) ?? [];
-                return (
-                  <div
-                    key={plan.id}
-                    className={cn(
-                      'group bg-surface border rounded-sm overflow-hidden transition-all p-8 flex flex-col',
-                      isCurrent ? 'border-accent/40' : 'border-border hover:border-accent/30'
-                    )}
-                  >
-                    <div className="flex items-center gap-1.5 px-2 py-0.5 bg-accent/10 border border-accent/20 rounded-sm w-fit mb-4">
-                      <Zap size={10} className="fill-accent text-accent" />
-                      <span className="text-sm font-semibold text-foreground">{plan.session_limit}</span>
-                      <span className="text-xs font-bold text-muted-foreground ml-1">{t('aiPlanPerSessionSuffix')}</span>
-                    </div>
-
-                    <h3 className="text-base font-semibold text-foreground mb-1">{plan.name}</h3>
-                    <p className="text-muted-foreground text-sm font-semibold mb-4">
-                      {isFree ? t('aiPlanFreePrice') : `${formatPlanPrice(plan)} ${t(BILLING_INTERVAL_LABEL_KEYS[plan.billing_interval] || 'aiBillingIntervalMonthly')}`}
-                    </p>
-
-                    {(plan.description_pt || plan.description_en) && (
-                      <p className="text-xs text-muted-foreground font-semibold mb-4 leading-relaxed">
-                        {(language === 'en' ? plan.description_en : plan.description_pt) || plan.description_pt}
-                      </p>
-                    )}
-
-                    <div className="space-y-1.5 mb-4 text-xs font-semibold text-muted-foreground">
-                      <p>{t('aiPlanWeeklyLimitPrefix')} {plan.weekly_limit}</p>
-                      <p>
-                        {t('aiPlanAdvancedLimitPrefix')}{' '}
-                        {plan.weekly_advanced_limit > 0 ? plan.weekly_advanced_limit : t('aiAdvancedNotIncluded')}
-                      </p>
-                    </div>
-
-                    {perks.length > 0 && (
-                      <div className="mb-6 space-y-1.5">
-                        <p className="text-xs font-bold text-foreground">{t('aiPlanPerksTitle')}</p>
-                        {perks.map((perk, i) => (
-                          <p key={i} className="text-xs text-muted-foreground font-semibold flex items-start gap-1.5">
-                            <Check size={12} className="text-accent shrink-0 mt-0.5" />
-                            {perk}
-                          </p>
-                        ))}
-                      </div>
-                    )}
-
-                    {!isFree && !isCurrent && plan.stripe_price_id && (
-                      <div className="mt-auto mb-2">
-                        <button
-                          type="button"
-                          onClick={() => handleCardCheckout(plan)}
-                          disabled={subscribingId !== null}
-                          className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-accent text-black border border-accent font-bold text-xs rounded-sm transition-all active:scale-95 hover:bg-accent-hover disabled:opacity-50"
-                        >
-                          {subscribingId === plan.id ? <Loader2 className="animate-spin" size={14} /> : <CreditCard size={14} />}
-                          {t('aiPlanPayByCardButton')}
-                        </button>
-                        <p className="mt-1.5 text-[11px] font-semibold text-muted-foreground">{t('aiPlanCardHint')}</p>
-                      </div>
-                    )}
-                    <button
-                      onClick={() => handleSubscribe(plan)}
-                      disabled={isFree || isCurrent || subscribingId !== null}
-                      className={cn('w-full flex items-center justify-center gap-2 px-4 py-3 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-50', !(!isFree && !isCurrent && plan.stripe_price_id) && 'mt-auto')}
-                    >
-                      {subscribingId === plan.id ? (
-                        <Loader2 className="animate-spin" size={14} />
-                      ) : isCurrent ? (
-                        <Check size={14} />
-                      ) : (
-                        <MessageSquare size={14} />
-                      )}
-                      {isCurrent ? t('aiPlanCurrentBadge') : isFree ? t('aiPlanFreeBadge') : t('aiPlanSubscribeButton')}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>}
-
-        {/* Buy Credits — manual, paid via the support chat (same flow as the plans above) */}
-        {activeSection === 'credits' && <div className="pb-32">
-          <div className="mb-5 px-1 sm:flex sm:items-end sm:justify-between sm:gap-6">
-            <div>
-              <h2 className="m-0 text-xl font-bold text-foreground">{t('buyCredits')}</h2>
-              <p className="m-0 mt-1 text-sm font-semibold text-muted-foreground">{t('buyCreditsDesc')}</p>
-            </div>
-            <span className="mt-3 inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-border bg-surface px-2.5 py-1 text-xs font-bold text-muted-foreground sm:mt-0">
-              <Zap size={12} className="text-accent" />
-              {packages.length} {t('aiCreditOptionsLabel')}
-            </span>
-          </div>
-
-          {pendingPurchaseRequest && (
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3 justify-between p-4 bg-surface-2 border border-border rounded-sm mb-6">
-              <div className="flex items-center gap-3">
-                <MessageSquare className="text-accent shrink-0" size={18} />
-                <p className="text-sm font-semibold text-foreground">
-                  {t('aiPendingRequestPrefix')} <span className="text-accent">{pendingPurchaseRequest.credits_amount} {t('creditsUnit')}</span> — {t('aiPendingRequestSuffix')}
-                </p>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  onClick={() => openMessages(navigate, '/messages?type=admin')}
-                  className="px-3 py-2 bg-cta text-cta-foreground border border-cta rounded-sm text-xs font-semibold hover:opacity-90 transition-all flex items-center gap-1.5"
-                >
-                  <MessageSquare size={13} />
-                  {t('aiGoToChat')}
-                </button>
-                <button
-                  onClick={handleCancelPurchaseRequest}
-                  disabled={cancellingPurchaseRequest}
-                  className="px-3 py-2 bg-background border border-border rounded-sm text-xs font-semibold text-muted-foreground hover:text-foreground transition-all disabled:opacity-50 flex items-center gap-1.5"
-                >
-                  {cancellingPurchaseRequest ? <Loader2 size={13} className="animate-spin" /> : <X size={13} />}
-                  {t('aiPlanCancelRequest')}
-                </button>
-              </div>
-            </div>
-          )}
-
-          {loading ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-              {[1, 2, 3, 4, 5].map((i) => (
-                <div key={i} className="space-y-3 rounded-sm border border-border bg-surface p-4">
-                  <Skeleton className="h-4 w-16" />
-                  <Skeleton className="h-7 w-20" />
-                  <Skeleton className="h-9 w-full rounded-sm" />
-                </div>
-              ))}
-            </div>
-          ) : packages.length === 0 ? (
-            <div className="text-center p-12 bg-surface border border-border rounded-sm">
-              <p className="text-muted-foreground text-sm font-semibold">{t('noPackagesAvailable')}</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-              {packages.map((pkg) => (
-                <div
-                  key={pkg.id}
-                  className="group flex min-w-0 flex-col rounded-sm border border-border bg-surface p-4 transition-all hover:border-accent/40"
-                >
-                  <div className="mb-3 flex items-center gap-1.5">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm border border-accent/20 bg-accent/10">
-                      <Zap size={13} className="text-accent" />
+        {view === 'plans' && (
+          <>
+            <p className="mb-4 text-sm font-semibold text-muted-foreground">{t('aiPlansSectionSubtitle')}</p>
+            {pendingRequest && pendingNotice(pendingRequest.plan_name, handleCancelRequest, cancellingRequest)}
+            {loading ? <RowsSkeleton /> : (
+              <nav className="ui-card" aria-label={t('aiPlansSectionTitle')}>
+                {plans.map((plan) => (
+                  <button key={plan.id} type="button" className="ui-list-row" onClick={() => openSection('plan', { plan: plan.id })}>
+                    <Zap className="ui-list-icon" aria-hidden />
+                    <span className="ui-list-main">
+                      <span className="ui-list-title">{plan.name}</span>
+                      <span className="ui-list-desc">{planPrice(plan)}</span>
                     </span>
-                    <span className="truncate text-xs font-bold text-muted-foreground">{pkg.name}</span>
-                  </div>
-
-                  <div className="mb-4">
-                    <p className="m-0 text-2xl font-black leading-none text-foreground">{pkg.credits_amount}</p>
-                    <p className="m-0 mt-1 text-[11px] font-bold text-muted-foreground">{t('creditsUnit')}</p>
-                  </div>
-
-                  <div className="mb-3 mt-auto border-t border-border pt-3">
-                    <p className="m-0 text-sm font-black text-foreground">{formatPrice(pkg.price_cents, pkg.currency)}</p>
-                  </div>
-
-                  <button
-                    onClick={() => handleRequestPurchase(pkg)}
-                    disabled={requestingPackageId !== null}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-sm border border-cta bg-cta px-2 py-2 text-xs font-black text-cta-foreground transition-all hover:bg-cta-hover active:scale-[0.98] disabled:opacity-50"
-                  >
-                    {requestingPackageId === pkg.id ? (
-                      <Loader2 className="animate-spin" size={13} />
-                    ) : (
-                      <Plus size={13} strokeWidth={3} />
-                    )}
-                    {t('buyNow')}
+                    {currentPlanId === plan.id && <span className="ui-list-badge">{t('aiPlanCurrentBadge')}</span>}
+                    <ChevronRight className="ui-list-chevron" aria-hidden="true" />
                   </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>}
-
-        {/* Cost per action */}
-        {activeSection === 'costs' && (loading || costs.length > 0) && (
-          <div className="pb-32">
-            <div className="flex items-center gap-2 mb-6 px-1">
-              <h2 className="text-sm font-semibold text-foreground">{t('creditsCosts')}</h2>
-            </div>
-            {loading ? (
-              <div className="bg-surface border border-border rounded-sm divide-y divide-border">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="flex items-center justify-between p-4">
-                    <Skeleton className="h-4 w-40" />
-                    <Skeleton className="h-4 w-16" />
-                  </div>
                 ))}
-              </div>
-            ) : (
-              <div className="bg-surface border border-border rounded-sm divide-y divide-border">
-                {costs.map((c) => (
-                  <div key={c.feature_key} className="flex items-center justify-between p-4">
-                    <span className="text-sm font-semibold text-foreground">
-                      {FEATURE_LABEL_KEYS[c.feature_key] ? t(FEATURE_LABEL_KEYS[c.feature_key]) : c.feature_key}
-                    </span>
-                    <span className="flex items-center gap-1.5 px-2 py-0.5 bg-accent/10 border border-accent/20 rounded-sm">
-                      <span className="text-sm font-semibold text-foreground">{c.credit_cost}</span>
-                      <span className="text-xs font-bold text-muted-foreground">{t('creditsUnit')}</span>
-                    </span>
-                  </div>
-                ))}
-              </div>
+              </nav>
             )}
-          </div>
+          </>
         )}
 
-        {/* Usage history */}
-        {activeSection === 'usage' && <div className="pb-32">
-          <div className="flex items-center gap-2 mb-6 px-1">
-            <h2 className="text-sm font-semibold text-foreground">{t('usageHistory')}</h2>
-          </div>
-          {loading ? (
-            <div className="bg-surface border border-border rounded-sm divide-y divide-border">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="flex items-center justify-between p-4">
-                  <div className="space-y-2">
-                    <Skeleton className="h-4 w-48" />
-                    <Skeleton className="h-3 w-32" />
-                  </div>
-                  <Skeleton className="h-4 w-10" />
-                </div>
-              ))}
-            </div>
-          ) : transactions.length === 0 ? (
-            <div className="text-center p-12 bg-surface border border-border rounded-sm">
-              <p className="text-muted-foreground text-sm font-semibold">{t('noTransactionsYet')}</p>
-            </div>
-          ) : (
-            <div className="bg-surface border border-border rounded-sm divide-y divide-border">
-              {transactions.map((tx) => (
-                <div key={tx.id} className="flex items-center justify-between p-4">
-                  <div>
-                    <p className="text-sm font-semibold text-foreground">{describeTransaction(tx, t)}</p>
-                    <p className="text-xs text-muted-foreground font-bold opacity-90 mt-1">
-                      {new Date(tx.created_at).toLocaleString()}
-                      {tx.reason ? ` · ${tx.reason}` : ''}
-                    </p>
-                  </div>
-                  <span className={cn('text-sm font-semibold', tx.amount >= 0 ? 'text-accent' : 'text-muted-foreground')}>
-                    {tx.amount >= 0 ? '+' : ''}
-                    {tx.amount}
+        {view === 'plan' && openedPlan && (() => {
+          const plan = openedPlan;
+          const isCurrent = currentPlanId === plan.id;
+          const isFree = plan.is_default || plan.price_amount <= 0;
+          const perks = (language === 'en' ? plan.perks_en : plan.perks_pt)?.split('\n').filter(Boolean) ?? [];
+          const description = (language === 'en' ? plan.description_en : plan.description_pt) || plan.description_pt;
+          const card = !isFree && !isCurrent && plan.stripe_price_id;
+          return (
+            <>
+              <div className="ui-card">
+                <div className="ui-list-row">
+                  <span className="ui-list-main">
+                    <span className="ui-list-title">{planPrice(plan)}</span>
+                    {description && <span className="ui-list-desc">{description}</span>}
                   </span>
+                  {isCurrent && <span className="ui-list-badge">{t('aiPlanCurrentBadge')}</span>}
                 </div>
-              ))}
-            </div>
-          )}
-        </div>}
+                <div className="ui-list-row">
+                  <span className="ui-list-main ui-list-title first-letter:uppercase">{t('aiPlanPerSessionSuffix')}</span>
+                  <span className="ui-list-value">{plan.session_limit}</span>
+                </div>
+                <div className="ui-list-row">
+                  <span className="ui-list-main ui-list-title">{unprefixed(t('aiPlanWeeklyLimitPrefix'))}</span>
+                  <span className="ui-list-value">{plan.weekly_limit}</span>
+                </div>
+                <div className="ui-list-row">
+                  <span className="ui-list-main ui-list-title">{unprefixed(t('aiPlanAdvancedLimitPrefix'))}</span>
+                  <span className="ui-list-value">{plan.weekly_advanced_limit > 0 ? plan.weekly_advanced_limit : t('aiAdvancedNotIncluded')}</span>
+                </div>
+              </div>
+
+              {perks.length > 0 && (
+                <>
+                  <h2 className="ui-list-heading">{t('aiPlanPerksTitle')}</h2>
+                  <div className="ui-card">
+                    {perks.map((perk, i) => (
+                      <div key={i} className="ui-list-row">
+                        <Check className="ui-list-icon ui-list-icon--accent" aria-hidden />
+                        <span className="ui-list-main ui-list-title">{perk}</span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              <div className="ui-card">
+                <div className="ui-row ui-row--actions">
+                  {card && (
+                    <button type="button" onClick={() => handleCardCheckout(plan)} disabled={subscribingId !== null} className="ui-pill ui-pill--primary disabled:opacity-60">
+                      {t('aiPlanPayByCardButton')}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleSubscribe(plan)}
+                    disabled={isFree || isCurrent || subscribingId !== null}
+                    className={card ? 'ui-pill disabled:opacity-60' : 'ui-pill ui-pill--primary disabled:opacity-60'}
+                  >
+                    {isCurrent ? t('aiPlanCurrentBadge') : isFree ? t('aiPlanFreeBadge') : t('aiPlanSubscribeButton')}
+                  </button>
+                </div>
+                {card && <div className="ui-row"><p className="ui-row-desc">{t('aiPlanCardHint')}</p></div>}
+              </div>
+            </>
+          );
+        })()}
+
+        {view === 'plan' && !openedPlan && <RowsSkeleton />}
+
+        {/* Buy Credits — manual, paid via the support chat (same flow as the plans above) */}
+        {view === 'credits' && (
+          <>
+            <p className="mb-4 text-sm font-semibold text-muted-foreground">{t('buyCreditsDesc')}</p>
+            {pendingPurchaseRequest && pendingNotice(`${pendingPurchaseRequest.credits_amount} ${t('creditsUnit')}`, handleCancelPurchaseRequest, cancellingPurchaseRequest)}
+            {loading ? <RowsSkeleton /> : packages.length === 0 ? (
+              <UiEmptyState icon={<Wallet size={26} />} title={t('noPackagesAvailable')} />
+            ) : (
+              <>
+                <div className="ui-list-heading-row">
+                  <h2 className="ui-list-heading">{t('buyCredits')}</h2>
+                  <span className="ui-list-value--quiet">{packages.length} {t('aiCreditOptionsLabel')}</span>
+                </div>
+                <nav className="ui-card" aria-label={t('buyCredits')}>
+                  {packages.map((pkg) => (
+                    <button
+                      key={pkg.id}
+                      type="button"
+                      className="ui-list-row"
+                      onClick={() => handleRequestPurchase(pkg)}
+                      disabled={requestingPackageId !== null}
+                      aria-label={`${t('buyNow')}: ${pkg.name}`}
+                    >
+                      <Zap className="ui-list-icon" aria-hidden />
+                      <span className="ui-list-main">
+                        <span className="ui-list-title">{pkg.name}</span>
+                        <span className="ui-list-desc">{pkg.credits_amount} {t('creditsUnit')}</span>
+                      </span>
+                      <span className="ui-list-value">{formatPrice(pkg.price_cents, pkg.currency)}</span>
+                      <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+                    </button>
+                  ))}
+                </nav>
+              </>
+            )}
+          </>
+        )}
+
+        {/* Cost per action */}
+        {view === 'costs' && (loading ? <RowsSkeleton /> : costs.length > 0 && (
+          <div className="ui-card">
+            {costs.map((c) => (
+              <div key={c.feature_key} className="ui-list-row">
+                <span className="ui-list-main ui-list-title">
+                  {FEATURE_LABEL_KEYS[c.feature_key] ? t(FEATURE_LABEL_KEYS[c.feature_key]) : c.feature_key}
+                </span>
+                <span className="ui-list-value ui-list-value--quiet">{c.credit_cost} {t('creditsUnit')}</span>
+              </div>
+            ))}
+          </div>
+        ))}
+
+        {/* Usage history */}
+        {view === 'usage' && (loading ? <RowsSkeleton /> : transactions.length === 0 ? (
+          <UiEmptyState icon={<Activity size={26} />} title={t('noTransactionsYet')} />
+        ) : (
+          <div className="ui-card">
+            {transactions.map((tx) => (
+              <div key={tx.id} className="ui-list-row">
+                <span className="ui-list-main">
+                  <span className="ui-list-title">{describeTransaction(tx, t)}</span>
+                  <span className="ui-list-desc">
+                    {new Date(tx.created_at).toLocaleString()}
+                    {tx.reason ? ` · ${tx.reason}` : ''}
+                  </span>
+                </span>
+                <span className={tx.amount >= 0 ? 'ui-list-value text-accent' : 'ui-list-value ui-list-value--quiet'}>
+                  {tx.amount >= 0 ? '+' : ''}
+                  {tx.amount}
+                </span>
+              </div>
+            ))}
+          </div>
+        ))}
 
         {/* Purchase history */}
-        {activeSection === 'purchases' && <div className="pb-32">
-          <div className="flex items-center gap-2 mb-6 px-1">
-            <h2 className="text-sm font-semibold text-foreground">{t('purchaseHistory')}</h2>
+        {view === 'purchases' && (loading ? <RowsSkeleton /> : purchases.length === 0 ? (
+          <UiEmptyState icon={<Clock size={26} />} title={t('noPurchasesYet')} />
+        ) : (
+          <div className="ui-card">
+            {purchases.map((p) => (
+              <div key={p.id} className="ui-list-row">
+                <span className="ui-list-main">
+                  <span className="ui-list-title">{p.credits_amount} {t('creditsUnit')} · {formatPrice(p.amount_cents, p.currency)}</span>
+                  <span className="ui-list-desc">{new Date(p.created_at).toLocaleString()}</span>
+                </span>
+                {p.status === 'completed'
+                  ? <span className="ui-list-badge">{t(STATUS_LABEL_KEYS[p.status])}</span>
+                  : <span className="ui-list-value ui-list-value--quiet">{STATUS_LABEL_KEYS[p.status] ? t(STATUS_LABEL_KEYS[p.status]) : p.status}</span>}
+              </div>
+            ))}
           </div>
-          {loading ? (
-            <div className="bg-surface border border-border rounded-sm divide-y divide-border">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="flex items-center justify-between p-4">
-                  <div className="space-y-2">
-                    <Skeleton className="h-4 w-48" />
-                    <Skeleton className="h-3 w-32" />
-                  </div>
-                  <Skeleton className="h-5 w-20 rounded-sm" />
-                </div>
-              ))}
-            </div>
-          ) : purchases.length === 0 ? (
-            <div className="text-center p-12 bg-surface border border-border rounded-sm">
-              <p className="text-muted-foreground text-sm font-semibold">{t('noPurchasesYet')}</p>
-            </div>
-          ) : (
-            <div className="bg-surface border border-border rounded-sm divide-y divide-border">
-              {purchases.map((p) => (
-                <div key={p.id} className="flex items-center justify-between p-4">
-                  <div>
-                    <p className="text-sm font-semibold text-foreground">
-                      {p.credits_amount} {t('creditsUnit')} · {formatPrice(p.amount_cents, p.currency)}
-                    </p>
-                    <p className="text-xs text-muted-foreground font-bold opacity-90 mt-1">{new Date(p.created_at).toLocaleString()}</p>
-                  </div>
-                  <span
-                    className={cn(
-                      'text-xs font-bold px-2 py-1 rounded-sm flex items-center gap-1 whitespace-nowrap border',
-                      p.status === 'completed'
-                        ? 'bg-accent/10 text-accent border-accent/20'
-                        : 'bg-surface-2 text-muted-foreground border-border'
-                    )}
-                  >
-                    {p.status === 'completed' ? <Check size={12} /> : <Clock size={12} />}
-                    {STATUS_LABEL_KEYS[p.status] ? t(STATUS_LABEL_KEYS[p.status]) : p.status}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>}
+        ))}
       </div>
     </div>
   );

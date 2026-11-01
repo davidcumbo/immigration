@@ -1,0 +1,50 @@
+/* Community Management in the platform's surface language. Everything the shared classes
+   (surface.css, listRows.css) have no name for — each rule says why. Scoped with `cm-` so the staff
+   console, which renders these same components, never meets a bare selector. */
+
+/* A status chip that is a warning (a suspended member, an escalated case, a denied action): red text and
+   border, never a red fill (AGENTS.md: errors and warnings are always red, text/icon/border only). The
+   chip's own colours are unlayered, so a text-error utility beside it would be dead — hence a class. */
+body .ui-chip.cm-chip--danger {
+  border-color: var(--color-error);
+  color: var(--color-error);
+  background: transparent;
+}
+/* A neutral status reads as the row's own text, not as the muted default. */
+body .ui-chip.cm-chip--strong { color: var(--color-foreground); }
+/* A chip never wraps its words or shrinks under a long title next to it. */
+.cm-chip { flex: none; white-space: nowrap; }
+
+/* The empty state that lives INSIDE a card (a list with nothing in it): the card is the frame, so this
+   is flat — a UiEmptyState would be a card in a card. */
+.cm-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 36px 20px;
+  color: var(--color-muted-foreground);
+  text-align: center;
+}
+.cm-empty > p { margin: 0; max-width: 320px; font-size: 14px; font-weight: 500; line-height: 1.43; }
+
+/* The card's closing row: how far down the list we are and the two pager pills. */
+.cm-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px;
+  border-top: 1px solid var(--color-border);
+}
+.cm-pager > div { display: flex; align-items: center; gap: 8px; }
+
+/* A row's status chips: under its words, wrapping, so none is cut off beside a long name. */
+.cm-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+
+/* The actions of a list row (approve, reject, delete…): under the words, wrapping. */
+.cm-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+/* A row's trailing value (an amount, a count, a status): the LABEL keeps its room and a long value gives way
+   with an ellipsis (the owner, 2026-11-01: a wide value must not squeeze the label into four lines, as
+   "Sua Carteira Digital" does in Settings). */

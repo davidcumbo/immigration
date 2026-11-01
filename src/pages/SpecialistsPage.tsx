@@ -19,6 +19,7 @@ import { useDirectoryList } from '../hooks/useDirectoryList';
 import { DirectoryFooter } from '../components/ui/DirectoryFooter';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { DirectorySearchBar } from '../components/ui/DirectorySearchBar';
+import '../components/ui/listRows.css';
 import '../components/specialists/specialists.css';
 
 export function SpecialistsPage() {
@@ -150,7 +151,7 @@ export function SpecialistsPage() {
         label={t('searchSpecialists') || 'Pesquisar especialistas...'}
       />
 
-      <h2 ref={resultsHeading} tabIndex={-1} className="ui-section-label specialist-results-label">{sectionLabel}</h2>
+      <h2 ref={resultsHeading} tabIndex={-1} className="ui-list-heading specialist-results-label">{sectionLabel}</h2>
       {loadingCards ? (
         <div className="specialist-grid" aria-busy="true" aria-label={t('loading')}>
           {Array.from({ length: 8 }, (_, index) => (

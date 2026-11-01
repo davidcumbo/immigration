@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Loader2, MessageSquare, Send } from 'lucide-react';
+import { MessageSquare } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
 import {
@@ -7,11 +7,11 @@ import {
   useCommunityEvents,
   useSendCommunication,
 } from '../../hooks/queries/useCommunityManagement';
-import { Skeleton } from '../ui/Skeleton';
+import { UiEmptyState, UiField } from '../ui/Surface';
 import { CommunityModal } from './CommunityModal';
 import type { CommunityTabProps } from './types';
 import {
-  Badge, EmptyState, SectionCard, errorMessage, fieldClass, formatDateTime, primaryButtonClass,
+  Badge, EmptyState, ListRow, RowsSkeleton, SectionCard, errorMessage, formatDateTime, primaryButtonClass, secondaryButtonClass,
 } from './CommunityShared';
 
 type Scope = 'country' | 'city' | 'event';
@@ -25,45 +25,34 @@ export function CommunityCommunicationsTab({ context, scope }: CommunityTabProps
   const rows = data ?? [];
 
   const isOrganizer = context.role === 'organizer';
-  if (!isOrganizer && !scope.countryId) return <EmptyState message={t('cmSelectCountry')} />;
+  if (!isOrganizer && !scope.countryId) return <UiEmptyState icon={<MessageSquare size={26} />} title={t('cmSelectCountry')} />;
 
   return (
-    <div className="space-y-6">
-      <button type="button" onClick={() => setComposing(true)} className={primaryButtonClass}>
-        <Send size={14} /> {t('cmSendMessage')}
-      </button>
+    <div className="ui-list-page">
+      <section className="ui-card">
+        <ListRow title={t('cmSendMessage')} onClick={() => setComposing(true)} />
+      </section>
 
-      <SectionCard
-        title={t('cmTabCommunications')}
-        icon={<MessageSquare size={16} className="text-accent shrink-0" />}
-      >
+      <SectionCard title={t('cmTabCommunications')}>
         {isLoading ? (
-          <div className="p-4 space-y-3">
-            {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
-          </div>
+          <RowsSkeleton rows={3} />
         ) : error ? (
           <EmptyState message={t('cmForbidden')} />
         ) : rows.length === 0 ? (
           <EmptyState message={t('cmNoCommunications')} />
         ) : (
-          <div className="divide-y divide-border">
-            {rows.map((row) => (
-              <div key={row.communication_id} className="p-4 space-y-2">
-                <div className="flex items-start justify-between gap-3">
-                  <p className="text-sm font-semibold text-foreground min-w-0 break-words">{row.subject}</p>
-                  {/* Only the count is ever shown — the recipient list stays server-side. */}
-                  <Badge tone="muted">{t('cmRecipients')}: {row.recipient_count}</Badge>
-                </div>
-                <p className="text-sm font-semibold text-muted-foreground whitespace-pre-wrap break-words">
-                  {row.body}
-                </p>
-                <p className="text-xs font-bold text-muted-foreground/70">
-                  {row.actor_name || '—'} · {formatDateTime(row.created_at)}
-                  {row.event_title ? ` · ${row.event_title}` : row.city ? ` · ${row.city}` : ''}
-                </p>
-              </div>
-            ))}
-          </div>
+          rows.map((row) => (
+            <ListRow
+              key={row.communication_id}
+              title={row.subject}
+              hints={[
+                <span key="body" className="line-clamp-3 whitespace-pre-wrap">{row.body}</span>,
+                `${row.actor_name || '—'} · ${formatDateTime(row.created_at)}${row.event_title ? ` · ${row.event_title}` : row.city ? ` · ${row.city}` : ''}`,
+              ]}
+              // Only the count is ever shown — the recipient list stays server-side.
+              badges={<Badge tone="muted">{t('cmRecipients')}: {row.recipient_count}</Badge>}
+            />
+          ))
         )}
       </SectionCard>
 
@@ -125,58 +114,45 @@ function ComposeModal({ context, scope, onClose }: CommunityTabProps & { onClose
       onClose={onClose}
       footer={
         <>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex-1 py-3 bg-surface-2 border border-border text-foreground rounded-sm text-xs font-semibold"
-          >
+          <button type="button" onClick={onClose} className={secondaryButtonClass}>
             {t('cancel')}
           </button>
           <button
             type="button"
             onClick={handleSend}
             disabled={!ready || send.isPending}
-            className={`flex-1 py-3 ${primaryButtonClass}`}
+            className={primaryButtonClass}
           >
-            {send.isPending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
             {t('cmSendMessage')}
           </button>
         </>
       }
     >
-      <div className="space-y-4">
-        <div>
-          <label className="text-xs font-bold text-muted-foreground mb-1.5 block">{t('cmRecipients')}</label>
-          <select
-            value={selected}
-            onChange={(e) => setSelected(e.target.value as Scope)}
-            className={fieldClass}
-          >
+      <section className="ui-card">
+        <UiField label={t('cmRecipients')}>
+          <select value={selected} onChange={(e) => setSelected(e.target.value as Scope)}>
             {availableScopes.map((value) => (
               <option key={value} value={value}>
                 {value === 'country' ? t('cmScopeCountry') : value === 'city' ? t('cmScopeCity') : t('cmScopeEvent')}
               </option>
             ))}
           </select>
-        </div>
+        </UiField>
 
         {selected === 'city' && (
-          <div>
-            <label className="text-xs font-bold text-muted-foreground mb-1.5 block">{t('city')}</label>
+          <UiField label={t('city')}>
             <input
               type="text"
               value={city}
               onChange={(e) => setCity(e.target.value)}
               disabled={context.role === 'city_leader'}
-              className={fieldClass}
             />
-          </div>
+          </UiField>
         )}
 
         {selected === 'event' && (
-          <div>
-            <label className="text-xs font-bold text-muted-foreground mb-1.5 block">{t('cmSelectEvent')}</label>
-            <select value={eventId} onChange={(e) => setEventId(e.target.value)} className={fieldClass}>
+          <UiField label={t('cmSelectEvent')}>
+            <select value={eventId} onChange={(e) => setEventId(e.target.value)}>
               <option value="">—</option>
               {(events ?? []).map((event) => (
                 <option key={event.event_id} value={event.event_id}>
@@ -184,31 +160,17 @@ function ComposeModal({ context, scope, onClose }: CommunityTabProps & { onClose
                 </option>
               ))}
             </select>
-          </div>
+          </UiField>
         )}
 
-        <div>
-          <label className="text-xs font-bold text-muted-foreground mb-1.5 block">{t('cmSubject')}</label>
-          <input
-            type="text"
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
-            maxLength={200}
-            className={fieldClass}
-          />
-        </div>
+        <UiField label={t('cmSubject')}>
+          <input type="text" value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={200} />
+        </UiField>
 
-        <div>
-          <label className="text-xs font-bold text-muted-foreground mb-1.5 block">{t('cmMessage')}</label>
-          <textarea
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            maxLength={4000}
-            rows={6}
-            className={fieldClass}
-          />
-        </div>
-      </div>
+        <UiField label={t('cmMessage')}>
+          <textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={4000} rows={6} />
+        </UiField>
+      </section>
     </CommunityModal>
   );
 }

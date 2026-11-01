@@ -54,7 +54,6 @@ describe('the scroll lock has exactly one implementation', () => {
       'src/components/shorts/ShortPathDrawer.tsx',
       'src/components/NewsPreviewModal.tsx',
       'src/components/ComplianceGate.tsx',
-      'src/pages/EducationPage.tsx',
       'src/pages/MyJourneyPage.tsx',
       'src/pages/ChatGroupPage.tsx',
       'src/components/journey/JourneyPrepTab.tsx',

@@ -1,0 +1,117 @@
+/* The discovery, content and guidance pages (scholarships, education, services, search, the process
+   roadmap, paths, the assessment, polls, the member dashboard): what they add to the platform's list language
+   (components/ui/listRows.css + surface.css). Unlayered like those files, so no Tailwind utility can repaint
+   these elements by accident. */
+
+/* The line under a page's bar: what the page is for. Inset like a section label, so it lines up with the
+   cards' edges and their titles. */
+.content-intro {
+  margin: 0 4px 14px;
+  color: var(--color-muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+/* A row's trailing facts: a 12px label over its 15px value, aligned to the right edge (a deadline, a price). */
+.content-aside {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  text-align: right;
+}
+.content-aside > .ui-list-desc { font-size: 12px; }
+.content-aside > .ui-list-value--quiet { white-space: nowrap; }
+
+/* A title the author wrote runs over two lines at most, then an ellipsis; the row keeps its height. */
+.content-clamp-2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+/* A row that holds a second control beside its main button (an institution's website): the main button
+   takes the row's width and carries its icon, its words and its chevron. */
+:is(#root, body) .content-row-main {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* A skeleton line inside a list row. */
+.content-skeleton-row { pointer-events: none; }
+
+/* Running text inside a card: the platform's 15px value, with room to read. */
+.content-text { margin: 0; color: var(--color-foreground); font-size: 15px; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
+.content-strong { color: var(--color-foreground); font-weight: 700; }
+/* The results count takes the focus a search hands it: announced, never ringed. */
+.content-count:focus { outline: none; }
+
+/* A video's thumbnail at the start of a row: 16:9, the row's own rounded corner. */
+.content-thumb { display: block; flex: none; width: 96px; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; background: var(--color-surface-2); }
+.content-thumb > img { width: 100%; height: 100%; object-fit: cover; }
+
+/* The list pages: the platform's list language (listRows.css) with a few things it leaves open. */
+.content-page > .directory-search { margin-bottom: 0; }
+.content-stack { display: flex; flex-direction: column; gap: 22px; }
+.content-stack .ui-card { margin-bottom: 0; }
+/* A block of words inside a card, under its first row: the card's hairline above it. */
+.content-block { margin: 0; padding: 14px 16px; border-top: 1px solid var(--color-border); }
+/* An error under a form: red text, never a red fill (AGENTS.md). */
+.content-error { margin: 0 4px; color: var(--color-error); font-size: 13px; font-weight: 600; line-height: 1.4; }
+
+/* The support chat as a screen: the log scrolls inside its card (never the page), the composer under it. */
+.content-chat-log { display: flex; flex-direction: column; gap: 10px; min-height: 260px; max-height: min(60vh, 520px); padding: 14px; overflow-y: auto; overscroll-behavior: contain; }
+.content-chat-empty { margin: auto; color: var(--color-muted-foreground); font-size: 15px; font-weight: 500; text-align: center; }
+.content-chat-bubble { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 80%; padding: 10px 14px; border-radius: 14px; }
+/* Black, bold letters on the blue (AGENTS.md). */
+.content-chat-bubble--mine { border-bottom-right-radius: 4px; color: #000000; background: #1d9bf0; }
+.content-chat-bubble--theirs { border-bottom-left-radius: 4px; color: var(--color-foreground); background: var(--color-surface-2); }
+.content-chat-text { margin: 0; font-size: 15px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-wrap; }
+.content-chat-meta { margin: 0; font-size: 12px; font-weight: 600; opacity: 0.6; }
+.content-chat-meta--team { color: #1d9bf0; opacity: 1; }
+.content-chat-image { max-width: 100%; border-radius: 10px; cursor: pointer; }
+.content-chat-composer { display: flex; align-items: flex-end; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--color-border); }
+.content-chat-composer > .ui-input { flex: 1 1 auto; resize: none; }
+
+/* The mark beside a Path stage's name once the member has watched something of it. */
+.content-visited { color: #1d9bf0; }
+
+/* A row's second line that holds a link and a mark (a business and its verified seal). */
+.ui-list-desc.content-meta { display: flex; align-items: center; gap: 4px; min-width: 0; }
+body .content-meta-link { min-width: 0; overflow: hidden; color: inherit; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
+@media (hover: hover) { body .content-meta-link:hover { color: var(--color-foreground); text-decoration: underline; } }
+
+/* A pill that gives way on a phone (a person's "Mensagem" next to the follow control): shown from 640px. */
+body .ui-pill.content-phone-hidden { display: none; }
+@media (min-width: 640px) { body .ui-pill.content-phone-hidden { display: inline-flex; } }
+
+/* A poll's question: its own title, never an uppercased section label. */
+:is(#root, body) .content-article-title { margin: 0; color: var(--color-foreground); font-size: 20px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; text-transform: none; overflow-wrap: anywhere; }
+
+/* A poll's options as rows: the result's bar fills the row behind its words; a vote's mark is a ring (a square
+   when several may be chosen) that fills blue, its check black (AGENTS.md). */
+.content-poll-row { position: relative; overflow: hidden; }
+.content-poll-fill { position: absolute; top: 0; bottom: 0; left: 0; background: rgba(29, 155, 240, 0.15); pointer-events: none; }
+.content-poll-row > :not(.content-poll-fill) { position: relative; }
+.content-poll-mark { display: grid; flex: none; place-items: center; width: 22px; height: 22px; border: 2px solid var(--color-muted-foreground); border-radius: 999px; color: #000000; }
+.content-poll-mark--square { border-radius: 6px; }
+.content-poll-mark--on { border-color: transparent; background: #1d9bf0; }
+
+/* A picture at a row's start keeps its size whatever the words beside it do; a link that holds a row's words
+   reads as the row's own text, not as a blue link. */
+.ui-list-row > .ui-row-thumb, .ui-list-row > .settings-avatar { flex: none; }
+body .ui-list-row a.ui-list-main { color: inherit; text-decoration: none; }
+.content-row-actions { display: flex; gap: 8px; margin-left: auto; }

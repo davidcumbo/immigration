@@ -4,6 +4,7 @@ import { Zap } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { cn } from '../../lib/utils';
 import type { AiUsageStatus } from '../../lib/aiUsageClient';
+import './aiUsagePill.css';
 
 const WARNING_THRESHOLD = 80;
 
@@ -26,18 +27,12 @@ export const AiUsagePill: React.FC<{ usage: AiUsageStatus | null; className?: st
     <Link
       to="/credits"
       title={t('aiCredits')}
-      className={cn(
-        'flex items-center gap-1.5 bg-background border rounded-sm transition-all',
-        className || 'px-3 py-2 h-8 sm:h-9',
-        // Same red as the usage banner past the same threshold — the pill and the banner
-        // report the identical state, so they must not disagree on how alarming it is.
-        hot ? 'border-red-500/50' : 'border-border hover:border-accent/40'
-      )}
+      // Same red as the usage banner past the same threshold — the pill and the banner
+      // report the identical state, so they must not disagree on how alarming it is.
+      className={cn('ui-chip', hot && 'ai-usage-pill--hot', className)}
     >
-      <Zap size={12} className={cn('shrink-0', hot ? 'text-red-400' : 'text-accent')} />
-      <span className={cn('text-xs font-semibold whitespace-nowrap', hot ? 'text-red-400' : 'text-foreground')}>
-        {label}
-      </span>
+      <Zap size={12} className={cn('shrink-0', !hot && 'text-accent')} />
+      <span className="whitespace-nowrap">{label}</span>
     </Link>
   );
 };

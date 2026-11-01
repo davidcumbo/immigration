@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Crown, Loader2, Trash2, UserPlus } from 'lucide-react';
+import { Crown } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
 import { assignableBy, can } from '../../lib/communityPermissions';
@@ -12,12 +12,12 @@ import {
   useCommunityTeam,
   useRevokeRole,
 } from '../../hooks/queries/useCommunityManagement';
-import { Skeleton } from '../ui/Skeleton';
+import { UiEmptyState, UiField } from '../ui/Surface';
 import { CommunityModal } from './CommunityModal';
 import type { CommunityTabProps } from './types';
 import {
-  Badge, EmptyState, MobileList, ResponsiveTable, RoleBadge, SectionCard,
-  dangerButtonClass, displayName, errorMessage, fieldClass, formatDate, primaryButtonClass,
+  Badge, EmptyState, ListRow, PersonLead, RoleBadge, RowsSkeleton, SectionCard,
+  dangerButtonClass, displayName, errorMessage, formatDate, primaryButtonClass, secondaryButtonClass,
 } from './CommunityShared';
 
 export function CommunityTeamTab({ context, scope }: CommunityTabProps) {
@@ -47,6 +47,7 @@ export function CommunityTeamTab({ context, scope }: CommunityTabProps) {
 
   const rows = data ?? [];
   const active = rows.filter((row) => row.status === 'active');
+  const past = rows.filter((row) => row.status !== 'active');
 
   const handleRevoke = async () => {
     if (!confirmRevoke) return;
@@ -64,121 +65,49 @@ export function CommunityTeamTab({ context, scope }: CommunityTabProps) {
     }
   };
 
-  if (!scope.countryId) return <EmptyState message={t('cmSelectCountry')} />;
+  if (!scope.countryId) return <UiEmptyState icon={<Crown size={26} />} title={t('cmSelectCountry')} />;
 
   return (
-    <div className="space-y-6">
+    <div className="ui-list-page">
       {assignable.length > 0 && (
-        <div className="flex flex-wrap gap-2">
+        <section className="ui-card">
           {assignable.map((role) => (
-            <button
-              key={role}
-              type="button"
-              onClick={() => setAssigning(role)}
-              className={primaryButtonClass}
-            >
-              <UserPlus size={14} /> {t('cmAssignRole')}: {roleLabels[role]}
-            </button>
+            <ListRow key={role} title={`${t('cmAssignRole')}: ${roleLabels[role]}`} onClick={() => setAssigning(role)} />
           ))}
-        </div>
+        </section>
       )}
 
-      <SectionCard title={t('cmTabTeam')} icon={<Crown size={16} className="text-accent shrink-0" />}>
+      <SectionCard title={t('cmTabTeam')}>
         {isLoading ? (
-          <div className="p-4 space-y-3">
-            {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
-          </div>
+          <RowsSkeleton rows={3} />
         ) : error ? (
           <EmptyState message={t('cmForbidden')} />
         ) : active.length === 0 ? (
           <EmptyState message={t('cmNoTeamYet')} />
         ) : (
-          <>
-            <ResponsiveTable
-              head={
-                <>
-                  <th className="px-6 py-3">{t('name')}</th>
-                  <th className="px-6 py-3">{t('cmCommunityRole')}</th>
-                  <th className="px-6 py-3">{t('city')} / {t('events')}</th>
-                  <th className="px-6 py-3">{t('cmAssignedOn')}</th>
-                  <th className="px-6 py-3 text-right">&nbsp;</th>
-                </>
-              }
-            >
-              {active.map((row) => (
-                <tr key={`${row.user_id}-${row.role}-${row.event_id ?? ''}`}>
-                  <td className="px-6 py-4 text-sm font-semibold text-foreground">{displayName(row)}</td>
-                  <td className="px-6 py-4">
-                    <RoleBadge role={row.role} label={roleLabels[row.role] || row.role} />
-                  </td>
-                  <td className="px-6 py-4 text-sm font-semibold text-muted-foreground">
-                    {row.event_title || row.city || '—'}
-                  </td>
-                  <td className="px-6 py-4 text-xs font-bold text-muted-foreground">
-                    {formatDate(row.assigned_at)}
-                  </td>
-                  <td className="px-6 py-4 text-right">
-                    {assignable.includes(row.role as AssignableRole) && (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmRevoke(row)}
-                        title={t('cmRevokeRole')}
-                        className="p-2 hover:bg-red-500/10 text-red-500 border border-transparent hover:border-red-500/20 rounded-sm transition-all"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </ResponsiveTable>
-
-            <MobileList>
-              {active.map((row) => (
-                <div
-                  key={`${row.user_id}-${row.role}-${row.event_id ?? ''}`}
-                  className="p-4 flex items-start justify-between gap-3"
-                >
-                  <div className="min-w-0 space-y-1.5">
-                    <p className="text-sm font-semibold text-foreground truncate">{displayName(row)}</p>
-                    <p className="text-xs font-bold text-muted-foreground">
-                      {row.event_title || row.city || '—'} · {formatDate(row.assigned_at)}
-                    </p>
-                    <RoleBadge role={row.role} label={roleLabels[row.role] || row.role} />
-                  </div>
-                  {assignable.includes(row.role as AssignableRole) && (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmRevoke(row)}
-                      aria-label={t('cmRevokeRole')}
-                      className="p-2 text-red-500 shrink-0"
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  )}
-                </div>
-              ))}
-            </MobileList>
-          </>
+          active.map((row) => (
+            <ListRow
+              key={`${row.user_id}-${row.role}-${row.event_id ?? ''}`}
+              lead={<PersonLead url={row.avatar_url} />}
+              title={displayName(row)}
+              hints={[`${row.event_title || row.city || '—'} · ${formatDate(row.assigned_at)}`]}
+              badges={<RoleBadge role={row.role} label={roleLabels[row.role] || row.role} />}
+              onClick={assignable.includes(row.role as AssignableRole) ? () => setConfirmRevoke(row) : undefined}
+            />
+          ))
         )}
       </SectionCard>
 
-      {rows.some((row) => row.status !== 'active') && (
+      {past.length > 0 && (
         <SectionCard title={t('cmRoleHistory')}>
-          <div className="divide-y divide-border">
-            {rows.filter((row) => row.status !== 'active').map((row, index) => (
-              <div key={index} className="p-4 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-foreground truncate">{displayName(row)}</p>
-                  <p className="text-xs font-bold text-muted-foreground">
-                    {roleLabels[row.role] || row.role} · {formatDate(row.assigned_at)}
-                    {row.revoked_at ? ` → ${formatDate(row.revoked_at)}` : ''}
-                  </p>
-                </div>
-                <Badge tone="muted">{row.status}</Badge>
-              </div>
-            ))}
-          </div>
+          {past.map((row, index) => (
+            <ListRow
+              key={index}
+              title={displayName(row)}
+              hints={[`${roleLabels[row.role] || row.role} · ${formatDate(row.assigned_at)}${row.revoked_at ? ` → ${formatDate(row.revoked_at)}` : ''}`]}
+              badges={<Badge tone="muted">{row.status}</Badge>}
+            />
+          ))}
         </SectionCard>
       )}
 
@@ -197,27 +126,22 @@ export function CommunityTeamTab({ context, scope }: CommunityTabProps) {
           onClose={() => setConfirmRevoke(null)}
           footer={
             <>
-              <button
-                type="button"
-                onClick={() => setConfirmRevoke(null)}
-                className="flex-1 py-3 bg-surface-2 border border-border text-foreground rounded-sm text-xs font-semibold"
-              >
+              <button type="button" onClick={() => setConfirmRevoke(null)} className={secondaryButtonClass}>
                 {t('cancel')}
               </button>
               <button
                 type="button"
                 onClick={handleRevoke}
                 disabled={revoke.isPending}
-                className={`flex-1 py-3 ${dangerButtonClass}`}
+                className={dangerButtonClass}
               >
-                {revoke.isPending ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
                 {t('cmRevokeRole')}
               </button>
             </>
           }
         >
-          <p className="text-sm font-semibold text-foreground mb-2">{displayName(confirmRevoke)}</p>
-          <p className="text-xs font-bold text-muted-foreground leading-relaxed">{t('cmRevokeNote')}</p>
+          <p className="ui-row-title mb-2">{displayName(confirmRevoke)}</p>
+          <p className="ui-row-desc">{t('cmRevokeNote')}</p>
         </CommunityModal>
       )}
     </div>
@@ -273,43 +197,31 @@ function AssignRoleModal({
       onClose={onClose}
       footer={
         <>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex-1 py-3 bg-surface-2 border border-border text-foreground rounded-sm text-xs font-semibold"
-          >
+          <button type="button" onClick={onClose} className={secondaryButtonClass}>
             {t('cancel')}
           </button>
           <button
             type="button"
             onClick={handleAssign}
             disabled={!ready || assign.isPending}
-            className={`flex-1 py-3 ${primaryButtonClass}`}
+            className={primaryButtonClass}
           >
-            {assign.isPending ? <Loader2 size={14} className="animate-spin" /> : <UserPlus size={14} />}
             {t('cmAssignRole')}
           </button>
         </>
       }
     >
-      <div className="space-y-4">
-        <div>
-          <label className="text-xs font-bold text-muted-foreground mb-1.5 block">
-            {t('cmSelectMember')}
-          </label>
+      <section className="ui-card">
+        <UiField label={t('cmSelectMember')}>
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t('cmSearchMembers')}
-            className={`${fieldClass} mb-2`}
           />
-          <select
-            value={userId}
-            onChange={(e) => setUserId(e.target.value)}
-            className={fieldClass}
-            size={6}
-          >
+        </UiField>
+        <UiField label={t('cmMember')}>
+          <select value={userId} onChange={(e) => setUserId(e.target.value)} size={6}>
             <option value="">—</option>
             {(members ?? []).map((member) => (
               <option key={member.user_id} value={member.user_id}>
@@ -317,27 +229,20 @@ function AssignRoleModal({
               </option>
             ))}
           </select>
-        </div>
-
+        </UiField>
         {role === 'city_leader' && (
-          <div>
-            <label className="text-xs font-bold text-muted-foreground mb-1.5 block">{t('city')}</label>
+          <UiField label={t('city')}>
             <input
               type="text"
               value={city}
               onChange={(e) => setCity(e.target.value)}
               disabled={context.role === 'city_leader'}
-              className={fieldClass}
             />
-          </div>
+          </UiField>
         )}
-
         {role === 'organizer' && (
-          <div>
-            <label className="text-xs font-bold text-muted-foreground mb-1.5 block">
-              {t('cmSelectEvent')}
-            </label>
-            <select value={eventId} onChange={(e) => setEventId(e.target.value)} className={fieldClass}>
+          <UiField label={t('cmSelectEvent')}>
+            <select value={eventId} onChange={(e) => setEventId(e.target.value)}>
               <option value="">—</option>
               {(events ?? []).map((event) => (
                 <option key={event.event_id} value={event.event_id}>
@@ -345,9 +250,9 @@ function AssignRoleModal({
                 </option>
               ))}
             </select>
-          </div>
+          </UiField>
         )}
-      </div>
+      </section>
     </CommunityModal>
   );
 }

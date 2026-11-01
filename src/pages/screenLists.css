@@ -1,0 +1,13 @@
+/* The Settings pattern (components/ui/listRows.css) for the account pages — Relationships, AI credits, Pins,
+   registering as a specialist: a list of rows, each opening its own screen. A long value never squeezes a label:
+   that rule is the shared one in listRows.css. */
+/* A row that carries several lines (a person: name, place, bio) keeps its picture at the top. */
+.screen-list .ui-list-row--top { align-items: flex-start; }
+/* The row's own control (a pill or a round button) never shrinks to make room for the words. */
+.screen-list .ui-list-row > :where(.ui-pill, .ui-control) { flex: none; }
+/* A row that is only a sentence (a notice, a hint) reads from its first line. */
+.screen-list .ui-list-notice { align-items: flex-start; }
+/* A warning row: its icon is red like its words (listRows.css sets the icon's colour itself, so a utility cannot). */
+.screen-list .ui-list-icon--error { color: var(--color-error); }
+/* The quiet value on the right of a section heading ("3 opções", "24/09 – 23/10") sits as inset as the heading. */
+.screen-list .ui-list-heading-row > .ui-list-value--quiet { flex: none; margin: 0 4px 10px; }

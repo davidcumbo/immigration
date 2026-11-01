@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { HandHeart, Check, X, Ban, RotateCcw, Clock, Coins, Trash2 } from 'lucide-react';
+import { HandHeart } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
@@ -17,12 +17,12 @@ import {
 } from '../../hooks/queries/useCommunityManagement';
 import { can } from '../../lib/communityPermissions';
 import { filterToggleClassName } from '../ui/PageFilters';
-import { Skeleton } from '../ui/Skeleton';
+import { UiEmptyState } from '../ui/Surface';
 import type { CommunityTabProps } from './types';
 import type { HelpStatus } from '../../lib/communityClient';
 import { ReasonModal } from './CommunityContributionsTab';
 import {
-  Badge, EmptyState, MobileList, Pagination, ResponsiveTable, SectionCard,
+  Badge, EmptyState, ListRow, Pagination, PersonLead, RowsSkeleton, SectionCard,
   displayName, errorMessage, formatDateTime, helpStageLabel, primaryButtonClass, secondaryButtonClass,
 } from './CommunityShared';
 import { formatMoney } from '../../lib/money';
@@ -44,18 +44,9 @@ function categoryLabel(t: (key: string) => string, row: { category: string; cate
   return row.category === 'other' && row.category_other ? row.category_other : t(`cmHelpCategory_${row.category}`);
 }
 
-function StageBadge({ stage }: { stage: string }) {
+function useStatusLabels(): Record<HelpStatus, string> {
   const { t } = useLanguage();
-  return (
-    <span className="inline-block rounded-sm border border-border bg-surface-2 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-      {helpStageLabel(t, stage)}
-    </span>
-  );
-}
-
-function StatusBadge({ status }: { status: HelpStatus }) {
-  const { t } = useLanguage();
-  const labels: Record<HelpStatus, string> = {
+  return {
     draft: t('cmHelpStatusDraft'),
     pending_review: t('cmHelpStatusPendingReview'),
     active: t('cmHelpStatusActive'),
@@ -65,12 +56,12 @@ function StatusBadge({ status }: { status: HelpStatus }) {
     closed: t('cmHelpStatusClosed'),
     cancelled: t('cmHelpStatusCancelled'),
   };
-  return <Badge tone={STATUS_TONE[status]}>{labels[status]}</Badge>;
 }
 
 export function CommunityHelpTab({ context, scope }: CommunityTabProps) {
   const { t, language } = useLanguage();
   const { addToast } = useToast();
+  const statusLabels = useStatusLabels();
   const [view, setView] = useState<'requests' | 'contributions'>('requests');
   const [statusFilter, setStatusFilter] = useState<HelpStatus | null>('pending_review');
   const [offset, setOffset] = useState(0);
@@ -101,7 +92,7 @@ export function CommunityHelpTab({ context, scope }: CommunityTabProps) {
   const rejectContrib = useRejectHelpContribution();
   const voidContrib = useVoidContribution();
 
-  if (!enabled) return <EmptyState message={t('cmSelectCountry')} />;
+  if (!enabled) return <UiEmptyState icon={<HandHeart size={26} />} title={t('cmSelectCountry')} />;
 
   const rows = queueQuery.data ?? [];
   const contribRows = pendingContribQuery.data ?? [];
@@ -197,155 +188,85 @@ export function CommunityHelpTab({ context, scope }: CommunityTabProps) {
   const statusOptions: (HelpStatus | null)[] = [
     'pending_review', 'active', 'goal_reached', 'suspended', 'rejected', 'closed', 'cancelled', null,
   ];
+  const busy = review.isPending || suspend.isPending || restore.isPending || deleteRequest.isPending || confirmResolution.isPending;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => { setView('requests'); setOffset(0); }}
-          className={filterToggleClassName(view === 'requests')}
-        >
-          <HandHeart size={12} className="mr-1 inline" /> {t('cmHelpTabRequests')}
-        </button>
-        <button
-          type="button"
-          onClick={() => { setView('contributions'); setOffset(0); }}
-          className={filterToggleClassName(view === 'contributions')}
-        >
-          <Coins size={12} className="mr-1 inline" /> {t('cmHelpTabContributions')}
-        </button>
-      </div>
-
-      {view === 'requests' ? (
-        <SectionCard
-          title={t('cmHelpTabRequests')}
-          icon={<HandHeart size={16} className="text-accent shrink-0" />}
-          right={
-            <div className="flex flex-wrap gap-2">
-              {statusOptions.map((value) => (
-                <button
-                  key={value ?? 'all'}
-                  type="button"
-                  onClick={() => { setStatusFilter(value); setOffset(0); }}
-                  className={filterToggleClassName(statusFilter === value)}
-                >
-                  {value ? <StatusBadgeLabel status={value} /> : t('all')}
-                </button>
-              ))}
+    <div className="ui-list-page">
+      <SectionCard
+        title={view === 'requests' ? t('cmHelpTabRequests') : t('cmHelpTabContributions')}
+        toolbar={
+          <div className="flex flex-col gap-2">
+            <div className="ui-chips">
+            <button
+              type="button"
+              onClick={() => { setView('requests'); setOffset(0); }}
+              className={filterToggleClassName(view === 'requests')}
+            >
+              {t('cmHelpTabRequests')}
+            </button>
+            <button
+              type="button"
+              onClick={() => { setView('contributions'); setOffset(0); }}
+              className={filterToggleClassName(view === 'contributions')}
+            >
+              {t('cmHelpTabContributions')}
+            </button>
             </div>
-          }
-        >
-          {queueQuery.isLoading ? (
-            <div className="p-4 space-y-3">
-              {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
-            </div>
+            {view === 'requests' && (
+              <div className="ui-chips">
+                {statusOptions.map((value) => (
+                  <button
+                    key={value ?? 'all'}
+                    type="button"
+                    onClick={() => { setStatusFilter(value); setOffset(0); }}
+                    className={filterToggleClassName(statusFilter === value)}
+                  >
+                    {value ? statusLabels[value] : t('all')}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        }
+      >
+        {view === 'requests' ? (
+          queueQuery.isLoading ? (
+            <RowsSkeleton rows={4} />
           ) : queueQuery.error ? (
             <EmptyState message={t('cmForbidden')} />
           ) : rows.length === 0 ? (
             <EmptyState message={t('cmHelpNoRequests')} />
           ) : (
             <>
-              <ResponsiveTable
-                head={
-                  <>
-                    <th className="px-6 py-3">{t('cmMember')}</th>
-                    <th className="px-6 py-3">{t('cmHelpTitle')}</th>
-                    <th className="px-6 py-3">{t('city')}</th>
-                    <th className="px-6 py-3">{t('status')}</th>
-                    <th className="px-6 py-3 text-right">{t('cmHelpProgress')}</th>
-                    <th className="px-6 py-3 text-right">&nbsp;</th>
-                  </>
-                }
-              >
-                {rows.map((row) => (
-                  <tr key={row.id}>
-                    <td className="px-6 py-4 text-sm font-semibold text-foreground">
-                      <Link to={`/profile/${row.requester_id}`} className="hover:text-accent transition-colors">
-                        {displayName({ full_name: row.requester_name, username: row.requester_username })}
-                      </Link>
-                    </td>
-                    <td className="px-6 py-4 text-sm font-semibold text-muted-foreground max-w-xs truncate">
-                      {row.title}
-                      <span className="block text-[11px] font-bold uppercase tracking-wide text-accent">
-                        {categoryLabel(t, row)}
-                      </span>
-                      <span className="block text-xs font-bold text-muted-foreground/70">
-                        {formatDateTime(row.submitted_at, language)}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-sm font-semibold text-muted-foreground">
-                      {row.city || row.country_name}
-                    </td>
-                    <td className="px-6 py-4 space-y-1">
-                      <StatusBadge status={row.status} />
-                      {['active', 'goal_reached'].includes(row.status) && (
-                        <div><StageBadge stage={row.fulfillment_stage} /></div>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 text-sm font-semibold text-accent text-right whitespace-nowrap">
-                      {formatMoney(row.confirmed_gross, row.currency, language)}
-                      {' / '}
-                      {formatMoney(row.target_amount, row.currency, language)}
-                      <span className="block text-xs font-bold text-muted-foreground">{row.progress_pct}%</span>
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      {canManage ? (
-                        <RowActions
-                          row={row}
-                          onApprove={() => approve(row.id)}
-                          onReject={() => setRejecting({ id: row.id, name: row.title })}
-                          onSuspend={() => setSuspending({ id: row.id, name: row.title })}
-                          onRestore={() => doRestore(row.id)}
-                          onDelete={() => setDeleting({ id: row.id, name: row.title })}
-                          onConfirmResolution={() => doConfirmResolution(row.id, 'approve')}
-                          onRejectResolution={() => doConfirmResolution(row.id, 'reject')}
-                          busy={review.isPending || suspend.isPending || restore.isPending || deleteRequest.isPending || confirmResolution.isPending}
-                        />
-                      ) : (
-                        <Badge tone="muted">{t('cmContribReadOnly')}</Badge>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </ResponsiveTable>
-
-              <MobileList>
-                {rows.map((row) => (
-                  <div key={row.id} className="p-4 space-y-2">
-                    <div className="flex items-start justify-between gap-3">
-                      <p className="text-sm font-semibold text-foreground truncate">{row.title}</p>
-                      <div className="flex shrink-0 flex-col items-end gap-1">
-                        <StatusBadge status={row.status} />
-                        {['active', 'goal_reached'].includes(row.status) && <StageBadge stage={row.fulfillment_stage} />}
-                      </div>
-                    </div>
-                    <p className="text-[11px] font-bold uppercase tracking-wide text-accent">{categoryLabel(t, row)}</p>
-                    <p className="text-xs font-bold text-muted-foreground">
+              {rows.map((row) => (
+                <ListRow
+                  key={row.id}
+                  lead={<PersonLead url={row.requester_avatar_url} />}
+                  title={row.title}
+                  hints={[
+                    <Link key="who" to={`/profile/${row.requester_id}`} className="text-inherit">
                       {displayName({ full_name: row.requester_name, username: row.requester_username })} · {row.city || row.country_name}
-                    </p>
-                    <p className="text-xs font-bold text-accent">
-                      {formatMoney(row.confirmed_gross, row.currency, language)} / {formatMoney(row.target_amount, row.currency, language)} ({row.progress_pct}%)
-                    </p>
-                    {canManage && (
-                      <div className="pt-1">
-                        <RowActions
-                          row={row}
-                          onApprove={() => approve(row.id)}
-                          onReject={() => setRejecting({ id: row.id, name: row.title })}
-                          onSuspend={() => setSuspending({ id: row.id, name: row.title })}
-                          onRestore={() => doRestore(row.id)}
-                          onDelete={() => setDeleting({ id: row.id, name: row.title })}
-                          onConfirmResolution={() => doConfirmResolution(row.id, 'approve')}
-                          onRejectResolution={() => doConfirmResolution(row.id, 'reject')}
-                          busy={review.isPending || suspend.isPending || restore.isPending || deleteRequest.isPending || confirmResolution.isPending}
-                        />
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </MobileList>
-
+                    </Link>,
+                    `${categoryLabel(t, row)} · ${formatDateTime(row.submitted_at, language)}`,
+                    `${formatMoney(row.confirmed_gross, row.currency, language)} / ${formatMoney(row.target_amount, row.currency, language)} (${row.progress_pct}%)`,
+                    ['active', 'goal_reached'].includes(row.status) && helpStageLabel(t, row.fulfillment_stage),
+                  ]}
+                  badges={<Badge tone={STATUS_TONE[row.status]}>{statusLabels[row.status]}</Badge>}
+                  actions={canManage ? (
+                    <RowActions
+                      row={row}
+                      onApprove={() => approve(row.id)}
+                      onReject={() => setRejecting({ id: row.id, name: row.title })}
+                      onSuspend={() => setSuspending({ id: row.id, name: row.title })}
+                      onRestore={() => doRestore(row.id)}
+                      onDelete={() => setDeleting({ id: row.id, name: row.title })}
+                      onConfirmResolution={() => doConfirmResolution(row.id, 'approve')}
+                      onRejectResolution={() => doConfirmResolution(row.id, 'reject')}
+                      busy={busy}
+                    />
+                  ) : <Badge tone="muted">{t('cmContribReadOnly')}</Badge>}
+                />
+              ))}
               <Pagination
                 offset={offset}
                 limit={PAGE_SIZE}
@@ -354,123 +275,57 @@ export function CommunityHelpTab({ context, scope }: CommunityTabProps) {
                 labels={{ previous: t('cmPrevious'), next: t('cmNext'), range: (from, to, n) => `${from}–${to} / ${n}` }}
               />
             </>
-          )}
-        </SectionCard>
-      ) : (
-        <SectionCard
-          title={t('cmHelpTabContributions')}
-          icon={<Clock size={16} className="text-accent shrink-0" />}
-        >
-          {pendingContribQuery.isLoading ? (
-            <div className="p-4 space-y-3">
-              {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
-            </div>
-          ) : pendingContribQuery.error ? (
-            <EmptyState message={t('cmForbidden')} />
-          ) : contribRows.length === 0 ? (
-            <EmptyState message={t('cmContribNoRequests')} />
-          ) : (
-            <>
-              <ResponsiveTable
-                head={
+          )
+        ) : pendingContribQuery.isLoading ? (
+          <RowsSkeleton rows={4} />
+        ) : pendingContribQuery.error ? (
+          <EmptyState message={t('cmForbidden')} />
+        ) : contribRows.length === 0 ? (
+          <EmptyState message={t('cmContribNoRequests')} />
+        ) : (
+          <>
+            {contribRows.map((row) => (
+              <ListRow
+                key={row.contribution_id}
+                lead={<PersonLead url={row.avatar_url} />}
+                title={<Link to={`/profile/${row.user_id}`} className="text-inherit">{displayName(row)}</Link>}
+                hints={[row.help_request_title, formatDateTime(row.declared_at, language)]}
+                trailing={<span className="ui-list-value">{formatMoney(row.amount, row.currency, language)}</span>}
+                actions={canManage ? (
                   <>
-                    <th className="px-6 py-3">{t('cmMember')}</th>
-                    <th className="px-6 py-3">{t('cmHelpTitle')}</th>
-                    <th className="px-6 py-3">{t('cmContribRequestedAt')}</th>
-                    <th className="px-6 py-3 text-right">{t('cmContribAmount')}</th>
-                    <th className="px-6 py-3 text-right">&nbsp;</th>
+                    <button
+                      type="button"
+                      disabled={confirmContrib.isPending}
+                      onClick={() => doConfirmContrib(row.contribution_id)}
+                      className={primaryButtonClass}
+                    >
+                      {t('cmContribApprove')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={rejectContrib.isPending}
+                      onClick={() => setRejectingContrib({
+                        id: row.contribution_id, name: displayName(row),
+                        amount: formatMoney(row.amount, row.currency, language),
+                      })}
+                      className={secondaryButtonClass}
+                    >
+                      {t('cmContribReject')}
+                    </button>
                   </>
-                }
-              >
-                {contribRows.map((row) => (
-                  <tr key={row.contribution_id}>
-                    <td className="px-6 py-4 text-sm font-semibold text-foreground">
-                      <Link to={`/profile/${row.user_id}`} className="hover:text-accent transition-colors">
-                        {displayName(row)}
-                      </Link>
-                    </td>
-                    <td className="px-6 py-4 text-sm font-semibold text-muted-foreground">{row.help_request_title}</td>
-                    <td className="px-6 py-4 text-xs font-bold text-muted-foreground">
-                      {formatDateTime(row.declared_at, language)}
-                    </td>
-                    <td className="px-6 py-4 text-sm font-semibold text-accent text-right whitespace-nowrap">
-                      {formatMoney(row.amount, row.currency, language)}
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      {canManage ? (
-                        <div className="flex flex-wrap items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            disabled={confirmContrib.isPending}
-                            onClick={() => doConfirmContrib(row.contribution_id)}
-                            className={primaryButtonClass}
-                          >
-                            <Check size={13} /> {t('cmContribApprove')}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={rejectContrib.isPending}
-                            onClick={() => setRejectingContrib({
-                              id: row.contribution_id, name: displayName(row),
-                              amount: formatMoney(row.amount, row.currency, language),
-                            })}
-                            className={secondaryButtonClass}
-                          >
-                            <X size={13} /> {t('cmContribReject')}
-                          </button>
-                        </div>
-                      ) : (
-                        <Badge tone="muted">{t('cmContribReadOnly')}</Badge>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </ResponsiveTable>
-
-              <MobileList>
-                {contribRows.map((row) => (
-                  <div key={row.contribution_id} className="p-4 space-y-2">
-                    <p className="text-sm font-semibold text-foreground truncate">{displayName(row)}</p>
-                    <p className="text-xs font-bold text-muted-foreground">{row.help_request_title}</p>
-                    <Badge tone="accent">{formatMoney(row.amount, row.currency, language)}</Badge>
-                    {canManage && (
-                      <div className="flex flex-wrap gap-1.5 pt-1">
-                        <button
-                          type="button"
-                          disabled={confirmContrib.isPending}
-                          onClick={() => doConfirmContrib(row.contribution_id)}
-                          className={primaryButtonClass}
-                        >
-                          <Check size={13} /> {t('cmContribApprove')}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={rejectContrib.isPending}
-                          onClick={() => setRejectingContrib({
-                            id: row.contribution_id, name: displayName(row),
-                            amount: formatMoney(row.amount, row.currency, language),
-                          })}
-                          className={secondaryButtonClass}
-                        >
-                          <X size={13} /> {t('cmContribReject')}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </MobileList>
-
-              <Pagination
-                offset={offset}
-                limit={PAGE_SIZE}
-                total={contribRows[0]?.total_count ?? 0}
-                onChange={setOffset}
-                labels={{ previous: t('cmPrevious'), next: t('cmNext'), range: (from, to, n) => `${from}–${to} / ${n}` }}
+                ) : <Badge tone="muted">{t('cmContribReadOnly')}</Badge>}
               />
-            </>
-          )}
-        </SectionCard>
-      )}
+            ))}
+            <Pagination
+              offset={offset}
+              limit={PAGE_SIZE}
+              total={contribRows[0]?.total_count ?? 0}
+              onChange={setOffset}
+              labels={{ previous: t('cmPrevious'), next: t('cmNext'), range: (from, to, n) => `${from}–${to} / ${n}` }}
+            />
+          </>
+        )}
+      </SectionCard>
 
       {rejecting && (
         <ReasonModal
@@ -542,10 +397,6 @@ export function CommunityHelpTab({ context, scope }: CommunityTabProps) {
   );
 }
 
-function StatusBadgeLabel({ status }: { status: HelpStatus }) {
-  return <StatusBadge status={status} />;
-}
-
 function RowActions({
   row, onApprove, onReject, onSuspend, onRestore, onDelete, onConfirmResolution, onRejectResolution, busy,
 }: {
@@ -562,54 +413,54 @@ function RowActions({
   const { t } = useLanguage();
   const deleteButton = (
     <button type="button" disabled={busy} onClick={onDelete} className={secondaryButtonClass}>
-      <Trash2 size={13} /> {t('cmHelpDelete')}
+      {t('cmHelpDelete')}
     </button>
   );
   if (row.status === 'pending_review') {
     return (
-      <div className="flex flex-wrap items-center justify-end gap-1.5">
+      <>
         <button type="button" disabled={busy} onClick={onApprove} className={primaryButtonClass}>
-          <Check size={13} /> {t('cmContribApprove')}
+          {t('cmContribApprove')}
         </button>
         <button type="button" disabled={busy} onClick={onReject} className={secondaryButtonClass}>
-          <X size={13} /> {t('cmContribReject')}
+          {t('cmContribReject')}
         </button>
         {deleteButton}
-      </div>
+      </>
     );
   }
   if (row.status === 'active' || row.status === 'goal_reached') {
     return (
-      <div className="flex flex-wrap items-center justify-end gap-1.5">
+      <>
         {row.fulfillment_stage === 'pending_confirmation' && (
           <>
             <button type="button" disabled={busy} onClick={onConfirmResolution} className={primaryButtonClass}>
-              <Check size={13} /> {t('cmHelpStageConfirmResolved')}
+              {t('cmHelpStageConfirmResolved')}
             </button>
             <button type="button" disabled={busy} onClick={onRejectResolution} className={secondaryButtonClass}>
-              <X size={13} /> {t('cmHelpStageRejectResolution')}
+              {t('cmHelpStageRejectResolution')}
             </button>
           </>
         )}
         <button type="button" disabled={busy} onClick={onSuspend} className={secondaryButtonClass}>
-          <Ban size={13} /> {t('cmHelpSuspend')}
+          {t('cmHelpSuspend')}
         </button>
         {deleteButton}
-      </div>
+      </>
     );
   }
   if (row.status === 'suspended') {
     return (
-      <div className="flex flex-wrap items-center justify-end gap-1.5">
+      <>
         <button type="button" disabled={busy} onClick={onRestore} className={secondaryButtonClass}>
-          <RotateCcw size={13} /> {t('cmHelpRestore')}
+          {t('cmHelpRestore')}
         </button>
         {deleteButton}
-      </div>
+      </>
     );
   }
   if (['rejected', 'closed', 'cancelled', 'draft'].includes(row.status)) {
-    return <div className="flex flex-wrap items-center justify-end gap-1.5">{deleteButton}</div>;
+    return deleteButton;
   }
   return null;
 }

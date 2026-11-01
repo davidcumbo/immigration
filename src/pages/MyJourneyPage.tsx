@@ -11,51 +11,36 @@ import {
   Plane,
   MapPin,
   Award,
-  FileText, 
-  DollarSign, 
-  Calendar, 
-  Heart, 
-  MessageSquare, 
-  CheckCircle2, 
-  AlertCircle, 
-  Plus, 
-  Trash2, 
-  Upload, 
-  FilePlus, 
-  RefreshCw, 
-  ChevronRight, 
+  FileText,
+  DollarSign,
+  Heart,
+  MessageSquare,
+  CheckCircle2,
+  AlertCircle,
+  Plus,
+  Trash2,
+  Upload,
+  FilePlus,
+  RefreshCw,
+  ChevronRight,
   ChevronDown,
-  ChevronUp,
-  Clock, 
-  BookOpen, 
-  GraduationCap, 
-  StickyNote, 
-  CheckSquare, 
-  User, 
-  ArrowRight, 
+  GraduationCap,
+  User,
   ArrowLeft,
   Check,
-  Sparkles, 
-  Mic, 
-  Shield, 
+  Sparkles,
+  Mic,
+  Shield,
   Copy,
   Download,
-  Eye,
-  Edit2,
   X,
   Briefcase,
-  Flag,
   Globe,
   Loader2,
   Wallet,
-  ArrowDownRight,
-  Activity,
-  University,
-  Pin,
-  PinOff,
   Compass,
+  CircleHelp,
   RotateCcw,
-  Send,
   Maximize2,
   Minimize2,
   Star
@@ -73,7 +58,7 @@ import { DEFAULT_JOURNEY_TAB, parseJourneyTab, type JourneyTab } from '../lib/jo
 import { formatJourneyMoney } from '../lib/journeyMoney';
 import { PageHeader } from '../components/ui/PageHeader';
 import '../components/ui/listRows.css';
-import { UiSectionLabel, UiCard, UiField, UiRow, UiSegmented, UiTabStrip } from '../components/ui/Surface';
+import { UiField, UiRow, UiSegmented } from '../components/ui/Surface';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
@@ -97,12 +82,11 @@ import { useAssistantTurn, type ChatBubble } from '../hooks/useAssistantTurn';
 import { getMyUsageStatus, type AiUsageStatus } from '../lib/aiUsageClient';
 import { AiUsageBanner, AiLimitInlineNotice } from '../components/ai/AiUsageBanner';
 import { AssistantTurnNotice } from '../components/ai/AssistantTurnNotice';
-import { AiUsagePill } from '../components/ai/AiUsagePill';
 import { uploadToR2, getSignedUrl, deleteFromR2 } from '../lib/storage';
 import { AI_INLINE_FILE_ERROR_KEYS, prepareAiInlineFile } from '../lib/aiInlineFile';
 import { useImageCropper } from '../components/useImageCropper';
 import { cacheGet, cacheSet, cacheRemove } from '../lib/userCache';
-import { format, differenceInDays, parseISO } from 'date-fns';
+import { differenceInDays, parseISO } from 'date-fns';
 import { JourneyPrepTab } from '../components/journey/JourneyPrepTab';
 import { JourneyFinancialTab } from '../components/journey/JourneyFinancialTab';
 import { VISA_PROCESS_STAGES } from '../lib/visaProcessStages';
@@ -110,6 +94,12 @@ import { JourneyLogisticsTab } from '../components/journey/JourneyLogisticsTab';
 import { JourneyExtraTab } from '../components/journey/JourneyExtraTab';
 import { JourneyProgramsTab } from '../components/journey/JourneyProgramsTab';
 import { PanfiloAvatar } from '../components/PanfiloAvatar';
+import { Avatar } from '../components/Avatar';
+import { JourneyMeter } from '../components/journey/JourneyMeter';
+import { Switch } from '../components/ui/Switch';
+import { AddRow, TopicRow, ValueRow } from '../components/journey/JourneyRows';
+import { DocumentDetail, DocumentListRow } from '../components/journey/JourneyDocumentParts';
+import { journeyScreen, journeyScreenTitle } from '../lib/journeyScreens';
 
 // The Relocação tab is the Intelligent Immigration Dashboard (the same view /relocation draws).
 // Its cards, forms and Panfilo.ai panel load only when the member opens the tab.
@@ -215,31 +205,6 @@ interface JourneyDocument {
 // Links inside Panfilo.ai's replies: platform pages open in the app, the rest in a new tab.
 const discoveryMarkdownComponents = { a: PanfiloLink };
 
-/** The check over a done document's thumbnail: green once the member validated it (owner, 2026-10-25). */
-function DocumentDoneMark({ validated }: { validated: boolean }) {
-  return (
-    <div className={cn('absolute inset-0 flex items-center justify-center', validated ? 'bg-validated-soft' : 'bg-accent/20')}>
-      <Check size={20} className={validated ? 'text-validated' : 'text-accent'} />
-    </div>
-  );
-}
-
-/**
- * A document's status chip; a validated document's is green. `uploaded`: what this list calls a sent
- * file still waiting for its review.
- */
-function DocumentStatusChip({ status, uploaded }: { status: string; uploaded: string }) {
-  const { t } = useLanguage();
-  const label = status === 'validated' ? t('docStatusValidated')
-    : status === 'approved' ? t('docStatusApproved')
-    : status === 'rejected' ? t('docStatusRejected')
-    : status === 'needs_correction' ? t('docStatusNeedsCorrection')
-    : status === 'analyzing' ? t('docStatusAnalyzing')
-    : status === 'uploaded' ? uploaded
-    : t('docStatusPending');
-  return <span className={cn('ui-chip ui-chip--sm', status === 'validated' ? 'ui-chip--validated' : 'ui-chip--accent')}>{label}</span>;
-}
-
 // Translation keys the discovery chat's loading indicator cycles through while waiting
 // for the first token — mirrors Claude Code's own rotating-verb spinner.
 const DISCOVERY_LOADING_VERB_KEYS = [
@@ -307,6 +272,9 @@ interface JourneyArrivalStep {
   is_completed: boolean;
 }
 
+/** The level a new document belongs to, as the add-document dialog offers it: 1 = Origem, 2 = Destino. */
+const DOCUMENT_LEVEL_CHOICES = ['1', '2'] as const;
+type DocumentLevelChoice = (typeof DOCUMENT_LEVEL_CHOICES)[number];
 const MARITAL_STATUS_OPTIONS = ['Solteiro(a)', 'Casado(a)', 'Divorciado(a)', 'Viúvo(a)', 'União Estável'];
 const LEGAL_STATUS_OPTIONS = ['Legal', 'Turista', 'Irregular', 'Residente', 'Outro'];
 const EDUCATION_LEVEL_OPTIONS = ['Ensino Médio', 'Bacharelado', 'Mestrado', 'Doutorado', 'Curso Técnico', 'Outro'];
@@ -344,7 +312,7 @@ const invalidateJourneyCache = (userId?: string | null) => {
 export function MyJourneyPage() {
   const { t, language } = useLanguage();
   const { addToast } = useToast();
-  const { session } = useAuth();
+  const { session, profile: account } = useAuth();
   const warmJourney =
     session?.user?.id &&
     JOURNEY_CACHE.userId === session.user.id &&
@@ -383,11 +351,43 @@ export function MyJourneyPage() {
     if (!pageMountedRef.current) return;
     setSearchParams((previous) => {
       const next = new URLSearchParams(previous);
+      // A tool opens on its own list: the screen of the one before does not follow.
+      next.delete('screen');
+      next.delete('doc');
       if (tab === DEFAULT_JOURNEY_TAB) next.delete('tab');
       else next.set('tab', tab);
       return next;
     }, { replace: true });
   }, [setSearchParams]);
+  // A tool's inner screen, as Settings has `?section=`: a row of the tool's list opens it (Back returns to the list, and
+  // another page can link straight to one). `doc` names the document of the Documents tool's own screen.
+  const openScreen = useCallback((next: string | null, docId?: string) => {
+    setSearchParams((previous) => {
+      const params = new URLSearchParams(previous);
+      if (next) params.set('screen', next); else params.delete('screen');
+      if (next && docId) params.set('doc', docId); else params.delete('doc');
+      return params;
+    });
+  }, [setSearchParams]);
+  const openToolScreen = useCallback((tab: JourneyTab, screenName: string) => {
+    if (!pageMountedRef.current) return;
+    setSearchParams((previous) => {
+      const params = new URLSearchParams(previous);
+      params.set('tab', tab);
+      params.set('screen', screenName);
+      params.delete('doc');
+      return params;
+    });
+  }, [setSearchParams]);
+  // A tool or one of its screens opens at the top (the owner, 2026-10-06: pages always do); only the browser's own
+  // Back and Forward restore a place.
+  const viewKey = `${activeTab}|${searchParams.get('screen') ?? ''}|${searchParams.get('doc') ?? ''}`;
+  const shownView = useRef(viewKey);
+  useEffect(() => {
+    if (shownView.current === viewKey) return;
+    shownView.current = viewKey;
+    window.scrollTo({ top: 0 });
+  }, [viewKey]);
   // A card that sends the member to another tab (the Relocação tab's documents and expenses) also
   // brings the tab strip into view: the new tab starts where its content starts, not mid-page.
   const tabStripRef = useRef<HTMLElement | null>(null);
@@ -1349,7 +1349,7 @@ export function MyJourneyPage() {
         .upsert({ user_id: user.id, discovery_plan: discoveryPlan || null, updated_at: new Date().toISOString() })
         .then(({ error }) => { if (error) console.error('Error saving discovery plan:', error); });
     }
-  }, [discoveryPlan, user?.id]);  const [docLevel, setDocLevel] = useState<number>(1);
+  }, [discoveryPlan, user?.id]);
   const [isAutoListing, setIsAutoListing] = useState(false);
   const [income, setIncome] = useState<any[]>(() => warmJourney?.income || []);
   const [isFinancialModalOpen, setIsFinancialModalOpen] = useState(false);
@@ -1363,13 +1363,6 @@ export function MyJourneyPage() {
   const [newDocDesc, setNewDocDesc] = useState('');
   const [newDocFile, setNewDocFile] = useState<File | null>(null);
   const { requestCrop, cropper } = useImageCropper();
-  const [expandedAIFeedback, setExpandedAIFeedback] = useState<string[]>([]);
-
-  const toggleAIFeedback = (docId: string) => {
-    setExpandedAIFeedback(prev => 
-      prev.includes(docId) ? prev.filter(id => id !== docId) : [...prev, docId]
-    );
-  };
   const [copied, setCopied] = useState(false);
 
   const handleCopyAnalysis = () => {
@@ -1396,7 +1389,6 @@ export function MyJourneyPage() {
   const [genDocCountry, setGenDocCountry] = useState('');
   const [genDocArea, setGenDocArea] = useState('');
   const [genDocAdditionalInfo, setGenDocAdditionalInfo] = useState('');
-  const [isDocGeneratorActive, setIsDocGeneratorActive] = useState(false);
   const [viewingDocument, setViewingDocument] = useState<JourneyDocument | null>(null);
 
   useEffect(() => {
@@ -1838,6 +1830,13 @@ export function MyJourneyPage() {
     return included;
   };
   const getBrainInstructions = (feature: BrainFeature) => formatBrainInstructions(brainFor(feature));
+
+  // A document's file is framed on its own shape first ('document' mode keeps the page's shape and resolution — a
+  // passport cropped to a fixed ratio is no longer a passport, and analyzeDocument reads it).
+  const uploadDocumentFile = async (docId: string, picked: File) => {
+    const framed = await requestCrop(picked, 'document');
+    if (framed) handleUploadDocument(docId, framed);
+  };
 
   const analyzeDocument = async (docId: string, imageUrl: string) => {
     if (!profile) return;
@@ -2700,9 +2699,7 @@ export function MyJourneyPage() {
         void handleAutoListDocuments();
         break;
       case 'documents':
-        setDocLevel(nextRequiredDocument?.level === 2 ? 2 : 1);
-        setIsDocGeneratorActive(false);
-        setActiveTab('documents');
+        openToolScreen('documents', nextRequiredDocument?.level === 2 ? 'destination' : 'origin');
         break;
       case 'financial':
         setActiveTab('financial');
@@ -2715,6 +2712,22 @@ export function MyJourneyPage() {
         break;
     }
   };
+
+  // The open tool's screen: a document that is gone (deleted, a stale link) leaves its list, and the interview tool
+  // without a simulation has no chat or guide to show — it stays on its start screen.
+  const screenParam = journeyScreen(activeTab, searchParams.get('screen'));
+  const openDocument = screenParam === 'document' ? documents.find((doc) => doc.id === searchParams.get('doc')) ?? null : null;
+  const screen = screenParam === 'document' && !openDocument ? null : activeTab === 'prep' && !interviewContent ? null : screenParam;
+  const screenTitle = screen === 'document' && openDocument ? openDocument.title : screen ? journeyScreenTitle(activeTab, screen, t) : journeyToolLabel;
+  const documentListScreen = openDocument?.level === 2 ? 'destination' : 'origin';
+  const goBack = () => {
+    if (!screen) setActiveTab('overview');
+    else openScreen(screen === 'document' ? documentListScreen : null);
+  };
+  // Each tool that has a guide shows it from its bar; the overview's is a row of its profile group.
+  const guideTabs: readonly JourneyTab[] = ['documents', 'financial', 'prep', 'logistics', 'extra'];
+  const levelDocs = screen === 'destination' ? docMetrics.l2 : docMetrics.l1;
+  const levelDone = screen === 'destination' ? levelDocs.filter((doc) => doc.is_completed).length : docMetrics.l1Approved.length;
 
   if (loading) {
     return <JourneySkeleton />;
@@ -2730,7 +2743,21 @@ export function MyJourneyPage() {
         {/* The bar carries the title between two controls, as the reference does. The
             route and the restart action belong to the page, not to the header. */}
         {activeTab !== 'overview' ? (
-          <PageHeader onBack={() => setActiveTab('overview')} title={journeyToolLabel} />
+          <PageHeader
+            onBack={goBack}
+            title={screenTitle}
+            right={guideTabs.includes(activeTab) && !screen ? (
+              <button
+                type="button"
+                onClick={() => setActiveGuide(activeTab)}
+                className="ui-control"
+                aria-label={t('viewGuide')}
+                title={t('viewGuide')}
+              >
+                <CircleHelp size={18} />
+              </button>
+            ) : undefined}
+          />
         ) : (
         <PageHeader
           backTo="/"
@@ -2749,79 +2776,6 @@ export function MyJourneyPage() {
         />
         )}
 
-        {activeTab === 'overview' && (
-        <div className="ui-list-page mb-6">
-
-        <UiCard>
-          <UiRow
-            title={user?.user_metadata.full_name || t('mockUserName')}
-            desc={`${profile?.origin_country || t('originTBD')} — ${profile?.destination_country || t('destinationTBD')}`}
-          >
-            <span />
-          </UiRow>
-        </UiCard>
-        {/* One guided command centre for the entire emigration process. */}
-        <section className="ui-card ui-card--padded mb-4">
-          <div>
-            <div className="flex min-w-0 items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="ui-chip ui-chip--sm ui-chip--accent shrink-0">
-                  Etapa {currentJourneyPhaseIndex + 1}/{journeyPhases.length}
-                </span>
-                <span className="truncate text-xs font-semibold text-muted-foreground">{currentJourneyPhase.label}</span>
-              </div>
-              <span className="shrink-0 text-xs font-bold text-accent">{journeyOverallProgress}% concluído</span>
-            </div>
-
-            <h1 className="mt-3 text-base font-bold tracking-tight text-foreground sm:text-lg">
-              O teu processo, orientado do início à chegada
-            </h1>
-            <p className="mt-1 hidden text-sm text-muted-foreground md:block">
-              Uma etapa de cada vez, com plano, documentos e ações adaptados aos teus dados.
-            </p>
-
-            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-background" aria-label="Progresso geral da jornada">
-              <motion.div
-                initial={{ width: 0 }}
-                animate={{ width: `${journeyOverallProgress}%` }}
-                className="h-full rounded-full bg-accent"
-              />
-            </div>
-
-            <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <p className="ui-section-label" style={{ margin: 0 }}>{t('journeyNextAction')}</p>
-                <p className="ui-row-title mt-1 truncate">{journeyNextAction.title}</p>
-                <p className="mt-0.5 hidden truncate text-xs text-muted-foreground sm:block">{journeyNextAction.description}</p>
-              </div>
-              <button
-                onClick={handlePrimaryJourneyAction}
-                className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-lg bg-cta px-4 py-2.5 text-xs font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8] sm:self-auto"
-              >
-                Continuar <ArrowRight size={14} />
-              </button>
-            </div>
-          </div>
-
-        </section>
-
-        {/* The panel's tools, one list like a phone's settings (the owner, 2026-10-24): each
-            opens as its own screen whose bar goes back here. */}
-        <section ref={tabStripRef} className="scroll-mt-20">
-          <h2 className="ui-list-heading">{t('hubYourTools')}</h2>
-          <nav className="ui-card" aria-label={t('myJourney')}>
-            {journeyTools.map((tool) => (
-              <button key={tool.id} type="button" className="ui-list-row" onClick={() => setActiveTab(tool.id)}>
-                <tool.icon className="ui-list-icon" aria-hidden="true" />
-                <span className="ui-list-main ui-list-title">{tool.label}</span>
-                <ChevronRight className="ui-list-chevron" aria-hidden="true" />
-              </button>
-            ))}
-          </nav>
-        </section>
-        </div>
-        )}
-
         <AnimatePresence mode="wait">
           {activeTab === 'overview' && (
             <motion.div 
@@ -2829,87 +2783,77 @@ export function MyJourneyPage() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -20 }}
-              className="space-y-8"
+              className="ui-list-page"
             >
+              <section className="ui-card">
+                <button type="button" className="ui-list-row" onClick={handleOpenProfileWizard}>
+                  <span className="settings-avatar"><Avatar src={account?.avatar_url ?? ''} className="w-full h-full" /></span>
+                  <span className="ui-list-main">
+                    <span className="ui-list-title settings-name">{user?.user_metadata.full_name || t('mockUserName')}</span>
+                    <span className="ui-list-desc">{`${profile?.origin_country || t('originTBD')} — ${profile?.destination_country || t('destinationTBD')}`}</span>
+                  </span>
+                  <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+                </button>
+                <div className="ui-list-row">
+                  <span className="ui-list-main">
+                    <span className="ui-list-title">{t('profileReadinessAI')}</span>
+                    <JourneyMeter value={completionPercentage} label={t('profileReadinessAI')} />
+                    <span className="ui-list-desc">{completionPercentage < 100 ? t('journeyReadinessMore') : t('journeyReadinessDone')}</span>
+                  </span>
+                  <span className="ui-list-value text-accent">{completionPercentage}%</span>
+                </div>
+              </section>
+
               {/* Entry flow: which path is this user on? Asked once, stored on the profile. */}
               {!profile?.planning_stage && (
-                <section className="ui-card ui-card--padded">
-                  <div className="mx-auto max-w-4xl">
-                    <div className="flex items-start gap-3">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-black text-accent-foreground">1</span>
-                      <div>
-                        <h2 className="ui-section-label">Começa pela tua situação atual</h2>
-                        <p className="mt-1 text-sm leading-6 text-muted-foreground">Não precisas de conhecer vistos, países ou documentos. Escolhe o ponto de partida e nós orientamos o resto.</p>
-                      </div>
-                    </div>
-                  <div className="mt-6 grid gap-3 sm:grid-cols-2">
-                    <button
-                      onClick={() => handleUpdateProfile({ planning_stage: 'exploring' })}
-                      className="group flex items-start gap-3 rounded-xl bg-cta p-5 text-left text-cta-foreground transition-colors hover:bg-[#1a8cd8]"
-                    >
-                      <Compass size={18} className="mt-0.5 shrink-0" />
-                      <span><strong className="block text-sm font-black">Ainda não tenho uma ideia</strong><span className="mt-1 block text-xs font-semibold leading-5">Converso com o Panfilo.ai para descobrir destinos, opções legais e criar o plano do zero.</span></span>
-                    </button>
-                    <button
-                      onClick={handleChooseHasPlans}
-                      className="p-4 group flex items-start gap-3 text-left transition-colors hover:border-accent/50"
-                    >
-                      <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-accent" />
-                      <span><strong className="block text-sm font-bold">Já tenho destino ou plano</strong><span className="mt-1 block text-xs font-medium leading-5 text-muted-foreground">Preencho os dados que já conheço e recebo a checklist completa para continuar.</span></span>
-                    </button>
-                  </div>
+                <section>
+                  <h2 className="ui-list-heading">Começa pela tua situação atual</h2>
+                  <nav className="ui-card" aria-label="Começa pela tua situação atual">
+                    <TopicRow
+                      icon={Compass}
+                      label="Ainda não tenho uma ideia"
+                      note="Converso com o Panfilo.ai para descobrir destinos, opções legais e criar o plano do zero."
+                      onOpen={() => handleUpdateProfile({ planning_stage: 'exploring' })}
+                    />
+                    <TopicRow
+                      icon={CheckCircle2}
+                      label="Já tenho destino ou plano"
+                      note="Preencho os dados que já conheço e recebo a checklist completa para continuar."
+                      onOpen={handleChooseHasPlans}
+                    />
+                  </nav>
+                  <div className="pt-2">
+                    <p className="ui-card-hint">Não precisas de conhecer vistos, países ou documentos. Escolhe o ponto de partida e nós orientamos o resto.</p>
                   </div>
                 </section>
               )}
 
               {/* Path 2: no plan yet — Panfilo.ai builds one with the user, right here in Home. */}
               {profile?.planning_stage === 'exploring' && discoveryMessages.length === 0 && (
-                <section className="ui-card ui-card--flush ui-card--padded text-center">
-                  <PanfiloAvatar className="w-16 h-16 border border-accent/20 mx-auto mb-6" />
-                  <h2 className="ui-section-label">{t('organiseIdeaWithPanfilo')}</h2>
-                  <p className="text-muted-foreground text-sm font-semibold leading-relaxed mb-8 max-w-xl mx-auto">
-                    {t('buildPlanTogether')}
-                  </p>
-                  <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
-                    <button
-                      onClick={handleStartDiscoveryChat}
-                      className="ui-pill ui-pill--primary"
-                    >
-                      <MessageSquare size={14} /> <span className="ui-pill-label">{t('startConversation')}</span>
-                    </button>
-                    <button
-                      onClick={() => handleUpdateProfile({ planning_stage: null })}
-                      className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors px-4 py-3"
-                    >
-                      <ArrowLeft size={12} /> {t('changeMyChoice')}
-                    </button>
+                <section>
+                  <h2 className="ui-list-heading">{t('organiseIdeaWithPanfilo')}</h2>
+                  <div className="ui-card">
+                    <div className="ui-list-row">
+                      <PanfiloAvatar className="h-10 w-10 shrink-0" />
+                      <span className="ui-list-main ui-list-desc">{t('buildPlanTogether')}</span>
+                    </div>
+                    <TopicRow icon={MessageSquare} label={t('startConversation')} onOpen={handleStartDiscoveryChat} />
+                    <TopicRow icon={ArrowLeft} label={t('changeMyChoice')} onOpen={() => handleUpdateProfile({ planning_stage: null })} />
                   </div>
                 </section>
               )}
 
-              {/* Conversation already started but collapsed: a compact card to reopen it. */}
+              {/* Conversation already started but collapsed: a compact group to reopen it. */}
               {profile?.planning_stage === 'exploring' && discoveryMessages.length > 0 && !isDiscoveryChatOpen && (
-                <section className="ui-card ui-card--flush ui-card--padded text-center">
-                  <div className="w-16 h-16 bg-accent/10 rounded-sm flex items-center justify-center border border-accent/20 mx-auto mb-6">
-                    <MessageSquare size={32} className="text-accent" />
-                  </div>
-                  <h2 className="ui-section-label">{t('organiseIdeaWithPanfilo')}</h2>
-                  <p className="text-muted-foreground text-sm font-semibold leading-relaxed mb-8 max-w-xl mx-auto">
-                    {t('continueConversationDesc')}
-                  </p>
-                  <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
-                    <button
-                      onClick={() => setIsDiscoveryChatOpen(true)}
-                      className="ui-pill ui-pill--primary"
-                    >
-                      <MessageSquare size={14} /> {t('continueConversation')}
-                    </button>
-                    <button
-                      onClick={() => handleUpdateProfile({ planning_stage: null })}
-                      className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors px-4 py-3"
-                    >
-                      <ArrowLeft size={12} /> {t('changeMyChoice')}
-                    </button>
+                <section>
+                  <h2 className="ui-list-heading">{t('organiseIdeaWithPanfilo')}</h2>
+                  <div className="ui-card">
+                    <div className="ui-list-row">
+                      <PanfiloAvatar className="h-10 w-10 shrink-0" />
+                      <span className="ui-list-main ui-list-desc">{t('continueConversationDesc')}</span>
+                    </div>
+                    <TopicRow icon={MessageSquare} label={t('continueConversation')} onOpen={() => setIsDiscoveryChatOpen(true)} />
+                    <TopicRow icon={ArrowLeft} label={t('changeMyChoice')} onOpen={() => handleUpdateProfile({ planning_stage: null })} />
                   </div>
                 </section>
               )}
@@ -2923,7 +2867,7 @@ export function MyJourneyPage() {
                   animate={{ opacity: 1, y: 0 }}
                   className={isDiscoveryExpanded
                     ? "pf-fullscreen"
-                    : "scroll-mt-20 bg-background border border-border rounded-xl overflow-hidden"
+                    : "scroll-mt-20 journey-panel"
                   }
                 >
                   <PanfiloChatHeader
@@ -3146,28 +3090,20 @@ export function MyJourneyPage() {
                                     const draft = fieldRequestDrafts[field] || '';
                                     const setDraft = (v: string) => setFieldRequestDrafts(prev => ({ ...prev, [field]: v }));
                                     return (
-                                      <UiField label={t(spec.labelKey)}>
+                                      <UiField key={field} label={t(spec.labelKey)}>
                                         {spec.kind === 'boolean' ? (
                                           <div className="flex gap-2">
                                             <button
+                                              type="button"
                                               onClick={() => setDraft('true')}
-                                              className={cn(
-                                                "flex-1 px-6 py-2.5 border font-semibold text-xs rounded-sm transition-all active:scale-95",
-                                                draft === 'true'
-                                                  ? "bg-cta text-cta-foreground border-cta"
-                                                  : "bg-surface-2 border-border hover:border-accent/40 text-foreground"
-                                              )}
+                                              className={cn('ui-pill flex-1', draft === 'true' && 'ui-pill--primary')}
                                             >
                                               {t('yes')}
                                             </button>
                                             <button
+                                              type="button"
                                               onClick={() => setDraft('false')}
-                                              className={cn(
-                                                "flex-1 px-6 py-2.5 border font-semibold text-xs rounded-sm transition-all active:scale-95",
-                                                draft === 'false'
-                                                  ? "bg-cta text-cta-foreground border-cta"
-                                                  : "bg-surface-2 border-border hover:border-accent/40 text-foreground"
-                                              )}
+                                              className={cn('ui-pill flex-1', draft === 'false' && 'ui-pill--primary')}
                                             >
                                               {t('no')}
                                             </button>
@@ -3298,173 +3234,168 @@ export function MyJourneyPage() {
                 </motion.div>
               )}
 
-              {/* Chose the classic path — let them go back and switch. */}
-              {profile?.planning_stage === 'has_plans' && (
-                <div className="flex justify-end">
-                  <button
-                    onClick={() => handleUpdateProfile({ planning_stage: null })}
-                    className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    <ArrowLeft size={12} /> {t('changeMyChoice')}
-                  </button>
-                </div>
-              )}
-
               {/* A member with a plan: Panfilo.ai in the panel — the one general chat. It reads the plan, finds jobs,
                   community groups and specialists, and proposes changes the member confirms. (A member who is
-                  still exploring has the cards above; one who has not answered the entry question yet answers it
+                  still exploring has the groups above; one who has not answered the entry question yet answers it
                   first — the Relocação tab's card opens the chat for them too.) */}
               {profile?.planning_stage === 'has_plans' && panelChatAvailable && !isDiscoveryChatOpen && (
-                <section className="ui-card ui-card--flush ui-card--padded">
-                  <div className="flex items-start gap-3">
-                    <PanfiloAvatar className="h-10 w-10 shrink-0 border border-accent/20" />
-                    <div className="min-w-0">
-                      <h2 className="ui-section-label">{t('panfiloPanelTitle')}</h2>
-                      <p className="mt-1 text-sm font-semibold leading-6 text-muted-foreground">{t('panfiloPanelDesc')}</p>
+                <section>
+                  <h2 className="ui-list-heading">{t('panfiloPanelTitle')}</h2>
+                  <div className="ui-card">
+                    <div className="ui-list-row">
+                      <PanfiloAvatar className="h-10 w-10 shrink-0" />
+                      <span className="ui-list-main ui-list-desc">{t('panfiloPanelDesc')}</span>
                     </div>
-                  </div>
-                  <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-                    {/* keep-label: on a phone a pill with an icon is a bare circle, and these words are the point */}
-                    <button onClick={() => openAssistant()} className="ui-pill ui-pill--primary ui-pill--keep-label">
-                      <MessageSquare size={14} /> <span className="ui-pill-label">{discoveryMessages.length > 0 ? t('continueConversation') : t('panfiloPanelOpen')}</span>
-                    </button>
-                    <button onClick={() => openAssistant(t('relocBriefingPrompt'))} className="ui-pill ui-pill--keep-label">
-                      <Sparkles size={14} /> <span className="ui-pill-label">{t('relocBriefingButton')}</span>
-                    </button>
+                    <TopicRow icon={MessageSquare} label={discoveryMessages.length > 0 ? t('continueConversation') : t('panfiloPanelOpen')} onOpen={() => openAssistant()} />
+                    <TopicRow icon={Sparkles} label={t('relocBriefingButton')} onOpen={() => openAssistant(t('relocBriefingPrompt'))} />
                   </div>
                 </section>
               )}
 
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-              {/* Left Column: Profile & Countdown */}
-              <div className="lg:col-span-1 flex flex-col">
-                {/* Profile Card - Elegant Dark Style */}
-                <section className="ui-card ui-card--flush ui-card--padded h-full flex-1">
-                  <div className="flex items-center justify-between mb-6">
-                    <h3 className="ui-section-label">
-                      {t('profile')}
-                      <button onClick={() => setActiveGuide('overview')} className="text-muted-foreground hover:text-foreground transition-colors">
-                        <AlertCircle size={12} />
-                      </button>
-                    </h3>
-                    <button
-                      onClick={handleOpenProfileWizard}
-                      className="text-sm font-semibold text-accent hover:underline transition-colors"
-                    >
-                      {t('edit')}
-                    </button>
-                  </div>
-
-                  {/* Profile Completion Bar */}
-                  <div className="p-4 space-y-3">
-                    <div className="flex justify-between items-end">
-                      <span className="text-xs font-semibold text-muted-foreground">{t('profileReadinessAI')}</span>
-                      <span className="text-xs font-semibold text-accent">{completionPercentage}%</span>
-                    </div>
-                    <div className="h-1.5 border-border/30">
-                      <motion.div
-                        initial={{ width: 0 }}
-                        animate={{ width: `${completionPercentage}%` }}
-                        className={cn(
-                          "h-full transition-all duration-500",
-                          completionPercentage < 40 ? "bg-accent/85" :
-                          completionPercentage < 80 ? "bg-accent/85" : "bg-accent"
-                        )}
-                      />
-                    </div>
-                    <p className="text-xs text-muted-foreground font-semibold leading-tight">
-                      {completionPercentage < 100 ? "Preencha mais campos para uma análise de IA mais precisa." : "Perfil completo para análise profunda."}
-                    </p>
-                  </div>
-                </section>
-              </div>
-
-                {/* Middle Column: Purpose & Alerts */}
-                <div className="lg:col-span-2 space-y-8">
-                  {/* Alerts: each one opens the tab where it is dealt with. */}
-                  <div className="space-y-4">
-                    {docMetrics.l1Pending.length > 0 && (
-                      <motion.button
-                        type="button"
-                        initial={{ opacity: 0, x: -20 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        onClick={() => {
-                          setDocLevel(1);
-                          setIsDocGeneratorActive(false);
-                          openTabFromCard('documents');
-                        }}
-                        className="w-full text-left bg-accent/5 border border-accent/10 rounded-sm p-5 flex items-start gap-4 transition-colors hover:border-accent/40"
-                      >
-                        <div className="w-10 h-10 rounded-[var(--ui-radius)] bg-accent/10 flex items-center justify-center shrink-0 border border-accent/20">
-                          <AlertCircle className="text-accent" size={20} />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-xs font-semibold text-accent">{t('missingDocsAlert')}</p>
-                          <p className="text-xs text-muted-foreground mt-1 font-semibold">{t('journeyDocsPendingLevel').replace('{n}', String(docMetrics.l1Pending.length))}</p>
-                          <p className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-accent">{t('relocOpenDocuments')} <ChevronRight size={14} aria-hidden="true" /></p>
-                        </div>
-                      </motion.button>
-                    )}
-                    {currentBalance < (profile?.initial_budget || 0) * 0.2 && (
-                      <motion.button
-                        type="button"
-                        initial={{ opacity: 0, x: -20 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        onClick={() => openTabFromCard('financial')}
-                        className="ui-card ui-card--flush ui-card--padded w-full text-left flex items-start gap-4 transition-colors hover:border-accent/40"
-                      >
-                        <div className="w-10 h-10 rounded-[var(--ui-radius)] bg-accent/10 flex items-center justify-center shrink-0 border border-accent/20">
-                          <DollarSign className="text-accent" size={20} />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="ui-row-desc text-accent">{t('lowBalanceAlert')}</p>
-                          <p className="text-xs text-muted-foreground mt-1 font-semibold">{t('yourCurrentBalanceIs')} {formatJourneyMoney(currentBalance, profile?.budget_currency)}.</p>
-                          <p className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-accent">{t('journeyOpenFinancial')} <ChevronRight size={14} aria-hidden="true" /></p>
-                        </div>
-                      </motion.button>
-                    )}
+              {/* One guided command centre for the entire emigration process. */}
+              <section>
+                <h2 className="ui-list-heading">O teu processo, orientado do início à chegada</h2>
+                <div className="ui-card">
+                  <div className="ui-list-row">
+                    <span className="ui-list-main">
+                      <span className="ui-list-title">Etapa {currentJourneyPhaseIndex + 1}/{journeyPhases.length} · {currentJourneyPhase.label}</span>
+                      <JourneyMeter value={journeyOverallProgress} label="Progresso geral da jornada" />
+                    </span>
+                    <span className="ui-list-value text-accent">{journeyOverallProgress}%</span>
                   </div>
                 </div>
-            </div>
+              </section>
+
+              <section>
+                <h2 className="ui-list-heading">{t('journeyNextAction')}</h2>
+                <div className="ui-card">
+                  <button type="button" className="ui-list-row" onClick={handlePrimaryJourneyAction}>
+                    <currentJourneyPhase.icon className="ui-list-icon" aria-hidden="true" />
+                    <span className="ui-list-main">
+                      <span className="ui-list-title">{journeyNextAction.title}</span>
+                      <span className="ui-list-desc">{journeyNextAction.description}</span>
+                    </span>
+                    <span className="ui-list-badge">Continuar</span>
+                    <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+                  </button>
+                </div>
+              </section>
+
+              {/* The panel's tools, one list like a phone's settings (the owner, 2026-10-24): each
+                  opens as its own screen whose bar goes back here. */}
+              <section ref={tabStripRef} className="scroll-mt-20">
+                <h2 className="ui-list-heading">{t('hubYourTools')}</h2>
+                <nav className="ui-card" aria-label={t('myJourney')}>
+                  {journeyTools.map((tool) => (
+                    <TopicRow
+                      key={tool.id}
+                      icon={tool.icon}
+                      label={tool.label}
+                      value={tool.id === 'documents' && documents.length > 0
+                        ? `${documents.filter((doc) => doc.status === 'approved' || doc.status === 'validated' || doc.is_completed).length}/${documents.length}`
+                        : tool.id === 'financial' && profile?.initial_budget
+                          ? formatJourneyMoney(currentBalance, profile?.budget_currency)
+                          : undefined}
+                      onOpen={() => setActiveTab(tool.id)}
+                    />
+                  ))}
+                </nav>
+              </section>
+
+              <section>
+                <h2 className="ui-list-heading">{t('profile')}</h2>
+                <nav className="ui-card" aria-label={t('profile')}>
+                  <TopicRow icon={User} label={t('edit')} onOpen={handleOpenProfileWizard} />
+                  <TopicRow icon={CircleHelp} label={t('viewGuide')} onOpen={() => setActiveGuide('overview')} />
+                </nav>
+              </section>
+
+              {/* Alerts: each one opens the tab where it is dealt with. */}
+              {(docMetrics.l1Pending.length > 0 || currentBalance < (profile?.initial_budget || 0) * 0.2) && (
+                <section>
+                  <h2 className="ui-list-heading">{t('journeyAlerts')}</h2>
+                  <div className="ui-card">
+                    {docMetrics.l1Pending.length > 0 && (
+                      <button
+                        type="button"
+                        className="ui-list-row"
+                        onClick={() => {
+                          openTabFromCard('documents');
+                        }}
+                      >
+                        <AlertCircle className="ui-list-icon journey-error" aria-hidden="true" />
+                        <span className="ui-list-main">
+                          <span className="ui-list-title journey-error">{t('missingDocsAlert')}</span>
+                          <span className="ui-list-desc">{t('journeyDocsPendingLevel').replace('{n}', String(docMetrics.l1Pending.length))}</span>
+                        </span>
+                        <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+                      </button>
+                    )}
+                    {currentBalance < (profile?.initial_budget || 0) * 0.2 && (
+                      <button
+                        type="button"
+                        className="ui-list-row"
+                        onClick={() => openTabFromCard('financial')}
+                      >
+                        <AlertCircle className="ui-list-icon journey-error" aria-hidden="true" />
+                        <span className="ui-list-main">
+                          <span className="ui-list-title journey-error">{t('lowBalanceAlert')}</span>
+                          <span className="ui-list-desc">{t('yourCurrentBalanceIs')} {formatJourneyMoney(currentBalance, profile?.budget_currency)}.</span>
+                        </span>
+                        <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                </section>
+              )}
+
+              {/* Chose the classic path — let them go back and switch. */}
+              {profile?.planning_stage === 'has_plans' && (
+                <section>
+                  <div className="ui-card">
+                    <TopicRow icon={ArrowLeft} label={t('changeMyChoice')} onOpen={() => handleUpdateProfile({ planning_stage: null })} />
+                  </div>
+                </section>
+              )}
 
             {/* Reset confirmation — this wipes every journey table for the user, so it is
                 deliberately explicit about what is about to be lost. */}
             {isResetConfirmOpen && (
               <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
                 <div className="ui-card ui-card--flush ui-liquid-dialog w-full max-w-md flex flex-col">
-                  <div className="p-4 border-b border-border flex items-center justify-between">
-                    <h4 className="ui-section-label">{t('restartProcess')}</h4>
+                  <div className="ui-sheet-head">
+                    <h3 className="ui-section-label">{t('restartProcess')}</h3>
                     <button
+                      type="button"
                       onClick={() => setIsResetConfirmOpen(false)}
-                      className="p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground"
+                      className="ui-control"
+                      aria-label={t('close')}
                     >
                       <X size={18} />
                     </button>
                   </div>
 
-                  <div className="p-6">
-                    <p className="text-sm font-semibold text-foreground leading-relaxed mb-3">
-                      {t('restartProcessWarning')}
-                    </p>
-                    <p className="text-xs text-muted-foreground font-semibold leading-relaxed">
-                      {t('restartProcessDetail')}
-                    </p>
+                  <div className="flex flex-col gap-2 p-[14px]">
+                    <p className="ui-row-title">{t('restartProcessWarning')}</p>
+                    <p className="ui-row-desc">{t('restartProcessDetail')}</p>
                   </div>
 
-                  <div className="p-4 border-t border-border flex items-center justify-end gap-3">
+                  <div className="ui-dialog-foot flex items-center justify-end gap-2 border-t border-border p-[14px]">
                     <button
+                      type="button"
                       onClick={() => setIsResetConfirmOpen(false)}
                       disabled={isResetting}
-                      className="px-5 py-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors disabled:opacity-40"
+                      className="ui-pill disabled:opacity-40"
                     >
                       {t('cancel')}
                     </button>
                     <button
+                      type="button"
                       onClick={handleResetJourney}
                       disabled={isResetting}
-                      className="ui-pill ui-pill--primary disabled:opacity-50"
+                      className="ui-pill ui-pill--primary ui-pill--keep-label disabled:opacity-50"
                     >
-                      {isResetting ? <Loader2 size={12} className="animate-spin" /> : <RotateCcw size={12} />}
+                      {isResetting ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />}
                       {t('confirmRestart')}
                     </button>
                   </div>
@@ -3476,38 +3407,29 @@ export function MyJourneyPage() {
             {isProfileWizardOpen && (
               <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
                 <div className="ui-card ui-card--flush ui-liquid-dialog w-full max-w-lg flex flex-col max-h-[85vh]">
-                  <div className="p-4 border-b border-border flex items-center justify-between">
-                    <div>
-                      <h4 className="ui-section-label">{t('profile')}</h4>
-                      <p className="text-xs font-semibold text-muted-foreground mt-0.5">
-                        {t('step')} {wizardStep + 1}/{PROFILE_WIZARD_STEPS.length} · {PROFILE_WIZARD_STEPS[wizardStep].label}
-                      </p>
-                    </div>
+                  <div className="ui-sheet-head">
+                    <h3 className="ui-section-label">{t('profile')}</h3>
+                    <p className="ui-row-desc">
+                      {t('step')} {wizardStep + 1}/{PROFILE_WIZARD_STEPS.length} · {PROFILE_WIZARD_STEPS[wizardStep].label}
+                    </p>
                     <button
+                      type="button"
                       onClick={() => setIsProfileWizardOpen(false)}
-                      className="p-2 hover:bg-surface-2 rounded-sm transition-colors text-muted-foreground"
+                      className="ui-control"
+                      aria-label={t('close')}
                     >
                       <X size={18} />
                     </button>
                   </div>
 
-                  {/* Step Progress Bar */}
-                  <div className="px-4 pt-4 flex gap-1.5">
-                    {PROFILE_WIZARD_STEPS.map((s, idx) => (
-                      <div
-                        key={s.id}
-                        className={cn(
-                          "h-1.5 flex-1 rounded-full transition-colors",
-                          idx <= wizardStep ? "bg-accent" : "bg-surface-2"
-                        )}
-                      />
-                    ))}
+                  <div className="px-[14px] pt-[14px]">
+                    <JourneyMeter value={((wizardStep + 1) / PROFILE_WIZARD_STEPS.length) * 100} label={t('profile')} />
                   </div>
 
-                  <div className="p-6 space-y-4 overflow-y-auto">
+                  <div className="overflow-y-auto">
                     {/* Step: Dados Pessoais */}
                     {PROFILE_WIZARD_STEPS[wizardStep].id === 'personal' && (
-                      <div className="space-y-4">
+                      <div>
                         <UiField label={t('fullNameField')}>
                           <input
                             type="text"
@@ -3515,7 +3437,7 @@ export function MyJourneyPage() {
                             onChange={(e) => setEditProfileData({ ...editProfileData, full_name: e.target.value })}
                           />
                         </UiField>
-                        <div className="grid grid-cols-2 gap-4">
+                        <div>
                           <UiField label={t('dateOfBirth')}>
                             <input
                               type="date"
@@ -3531,7 +3453,7 @@ export function MyJourneyPage() {
                             />
                           </UiField>
                         </div>
-                        <div className="grid grid-cols-2 gap-4">
+                        <div>
                           <UiField label={t('maritalStatus')}>
                             <select
                               value={editProfileData.marital_status || ''}
@@ -3554,8 +3476,8 @@ export function MyJourneyPage() {
 
                     {/* Step: Meu Objetivo */}
                     {PROFILE_WIZARD_STEPS[wizardStep].id === 'goal' && (
-                      <div className="space-y-4">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <div>
                           <UiField label={t('goalsObjective')}>
                             <div className="relative group">
                               <select
@@ -3594,7 +3516,7 @@ export function MyJourneyPage() {
 
                     {/* Step: Informações Básicas / Destino */}
                     {PROFILE_WIZARD_STEPS[wizardStep].id === 'basic' && (
-                      <div className="space-y-4">
+                      <div>
                         <UiField label={t('originCountry')}>
                           <input
                             type="text"
@@ -3637,8 +3559,8 @@ export function MyJourneyPage() {
 
                     {/* Step: Localização Atual */}
                     {PROFILE_WIZARD_STEPS[wizardStep].id === 'location' && (
-                      <div className="space-y-4">
-                        <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <div>
                           <UiField label={t('currentCountry')}>
                             <input
                               type="text"
@@ -3663,22 +3585,19 @@ export function MyJourneyPage() {
                             {LEGAL_STATUS_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
                           </select>
                         </UiField>
-                        <div className="flex items-center gap-3">
-                          <input
-                            type="checkbox"
-                            id="has_been_in_destination_country"
-                            className="w-4 h-4 bg-surface-2 border border-border rounded-sm"
+                        <UiRow title={t('beenToDestination')}>
+                          <Switch
                             checked={editProfileData.has_been_in_destination_country || false}
-                            onChange={(e) => setEditProfileData({ ...editProfileData, has_been_in_destination_country: e.target.checked })}
+                            label={t('beenToDestination')}
+                            onChange={(next) => setEditProfileData({ ...editProfileData, has_been_in_destination_country: next })}
                           />
-                          <label htmlFor="has_been_in_destination_country" className="ui-field-label ui-field-label--inline">{t('beenToDestination')}</label>
-                        </div>
+                        </UiRow>
                       </div>
                     )}
 
                     {/* Step: Educação */}
                     {PROFILE_WIZARD_STEPS[wizardStep].id === 'education' && (
-                      <div className="space-y-4">
+                      <div>
                         <UiField label={t('educationLevelLabel2')}>
                           <select
                             value={editProfileData.education_level || ''}
@@ -3707,7 +3626,7 @@ export function MyJourneyPage() {
 
                     {/* Step: Experiência Profissional */}
                     {PROFILE_WIZARD_STEPS[wizardStep].id === 'professional' && (
-                      <div className="space-y-4">
+                      <div>
                         <UiField label={t('currentRole')}>
                           <input
                             type="text"
@@ -3715,7 +3634,7 @@ export function MyJourneyPage() {
                             onChange={(e) => setEditProfileData({ ...editProfileData, current_job_title: e.target.value })}
                           />
                         </UiField>
-                        <div className="grid grid-cols-2 gap-4">
+                        <div>
                           <UiField label={t('yearsExpShort')}>
                             <input
                               type="number"
@@ -3731,22 +3650,19 @@ export function MyJourneyPage() {
                             />
                           </UiField>
                         </div>
-                        <div className="flex items-center gap-3">
-                          <input
-                            type="checkbox"
-                            id="has_job_offer_in_destination"
-                            className="w-4 h-4 bg-surface-2 border border-border rounded-sm"
+                        <UiRow title={t('hasJobOfferDestination')}>
+                          <Switch
                             checked={editProfileData.has_job_offer_in_destination || false}
-                            onChange={(e) => setEditProfileData({ ...editProfileData, has_job_offer_in_destination: e.target.checked })}
+                            label={t('hasJobOfferDestination')}
+                            onChange={(next) => setEditProfileData({ ...editProfileData, has_job_offer_in_destination: next })}
                           />
-                          <label htmlFor="has_job_offer_in_destination" className="ui-field-label ui-field-label--inline">{t('hasJobOfferDestination')}</label>
-                        </div>
+                        </UiRow>
                       </div>
                     )}
 
                     {/* Step: Situação Financeira */}
                     {PROFILE_WIZARD_STEPS[wizardStep].id === 'financial' && (
-                      <div className="space-y-4">
+                      <div>
                         <UiField label={t('monthlyIncome')}>
                           <div className="grid grid-cols-2 gap-3">
                             <input
@@ -3791,64 +3707,52 @@ export function MyJourneyPage() {
                             />
                           </div>
                         </UiField>
-                        <div className="flex items-center gap-3">
-                          <input
-                            type="checkbox"
-                            id="has_sponsor"
-                            className="w-4 h-4 bg-surface-2 border border-border rounded-sm"
+                        <UiRow title={t('hasSponsorQ')}>
+                          <Switch
                             checked={editProfileData.has_sponsor || false}
-                            onChange={(e) => setEditProfileData({ ...editProfileData, has_sponsor: e.target.checked })}
+                            label={t('hasSponsorQ')}
+                            onChange={(next) => setEditProfileData({ ...editProfileData, has_sponsor: next })}
                           />
-                          <label htmlFor="has_sponsor" className="ui-field-label ui-field-label--inline">{t('hasSponsorQ')}</label>
-                        </div>
+                        </UiRow>
                       </div>
                     )}
 
                     {/* Step: Histórico de Imigração */}
                     {PROFILE_WIZARD_STEPS[wizardStep].id === 'history' && (
-                      <div className="space-y-3">
-                        <div className="mb-4 flex gap-3 rounded-lg border border-accent/20 bg-accent/5 p-4">
-                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground">
-                            <Sparkles size={14} />
-                          </div>
-                          <div>
-                            <p className="text-sm font-bold text-foreground">Última etapa: gerar a tua análise</p>
-                            <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                              Confirma o teu histórico abaixo. Ao continuar, o perfil será guardado e o Panfilo.ai criará o plano, os próximos passos e a checklist de documentos adequada à tua situação.
-                            </p>
-                          </div>
-                        </div>
+                      <div>
+                        <UiRow title="Última etapa: gerar a tua análise" desc="Confirma o teu histórico abaixo. Ao continuar, o perfil será guardado e o Panfilo.ai criará o plano, os próximos passos e a checklist de documentos adequada à tua situação.">
+                          <Sparkles size={18} aria-hidden="true" />
+                        </UiRow>
                         {[
                           { id: 'previous_visa_refusal', label: t('visaRefusedBefore') },
                           { id: 'previous_deportation', label: t('alreadyDeported') },
                           { id: 'previous_illegal_entry', label: 'Entrada ilegal anterior?' },
                           { id: 'has_valid_visa', label: t('hasValidVisa') }
                         ].map(item => (
-                          <div key={item.id} className="flex items-center gap-3">
-                            <input
-                              type="checkbox"
-                              id={item.id}
-                              className="w-4 h-4 bg-surface-2 border border-border rounded-sm"
+                          <UiRow key={item.id} title={item.label}>
+                            <Switch
                               checked={(editProfileData as any)[item.id] || false}
-                              onChange={(e) => setEditProfileData({ ...editProfileData, [item.id]: e.target.checked })}
+                              label={item.label}
+                              onChange={(next) => setEditProfileData({ ...editProfileData, [item.id]: next })}
                             />
-                            <label htmlFor={item.id} className="ui-field-label ui-field-label--inline">{item.label}</label>
-                          </div>
+                          </UiRow>
                         ))}
                       </div>
                     )}
                   </div>
 
-                  <div className="p-4 border-t border-border flex items-center justify-between gap-3">
+                  <div className="ui-dialog-foot flex items-center justify-between gap-2 border-t border-border p-[14px]">
                     <button
+                      type="button"
                       onClick={() => setWizardStep((s) => Math.max(0, s - 1))}
                       disabled={wizardStep === 0}
-                      className="px-5 py-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors disabled:opacity-30 disabled:pointer-events-none"
+                      className="ui-pill disabled:opacity-30 disabled:pointer-events-none"
                     >
                       {t('previous')}
                     </button>
                     {wizardStep < PROFILE_WIZARD_STEPS.length - 1 ? (
                       <button
+                        type="button"
                         onClick={() => setWizardStep((s) => Math.min(PROFILE_WIZARD_STEPS.length - 1, s + 1))}
                         className="ui-pill ui-pill--primary"
                       >
@@ -3856,9 +3760,10 @@ export function MyJourneyPage() {
                       </button>
                     ) : (
                       <button
+                        type="button"
                         onClick={handleFinishProfileAndAnalyze}
                         disabled={isAnalyzingSituation}
-                        className="flex items-center justify-center gap-2 rounded-lg bg-cta px-5 py-2.5 text-xs font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8] disabled:cursor-wait disabled:opacity-50"
+                        className="ui-pill ui-pill--primary ui-pill--keep-label disabled:cursor-wait disabled:opacity-50"
                       >
                         {isAnalyzingSituation ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
                         {isAnalyzingSituation ? t('analyzingSituation') : 'Guardar e analisar a minha situação'}
@@ -3891,14 +3796,14 @@ export function MyJourneyPage() {
               animate={{ opacity: 1, x: 0 }}
               className="space-y-6"
             >
-              <section className="ui-card ui-card--padded">
-                <article className="mx-auto min-h-[70vh] max-w-4xl overflow-hidden rounded-sm border border-[var(--paper-border)] border-t-4 border-t-accent bg-[var(--paper-sheet)] text-[var(--paper-ink)]">
+              <section>
+                <article className="journey-paper min-h-[70vh] overflow-hidden rounded-sm border border-[var(--paper-border)] border-t-4 border-t-accent bg-[var(--paper-sheet)] text-[var(--paper-ink)]">
                   <header className="border-b border-[var(--paper-border)] px-5 py-6 sm:px-10 sm:py-8">
                     <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
                       <div className="flex min-w-0 items-start gap-3">
                         <PanfiloAvatar className="h-11 w-11 shrink-0 border border-[var(--paper-border)]" />
                         <div className="min-w-0">
-                          <p className="ui-row-desc uppercase text-accent">HIMMIH · Panfilo.ai</p>
+                          <p className="ui-row-desc uppercase">HIMMIH · Panfilo.ai</p>
                           <h1 className="mt-1 font-serif text-xl font-bold leading-tight text-[var(--paper-ink-strong)] sm:text-2xl">
                             Plano Estratégico de Emigração
                           </h1>
@@ -3955,734 +3860,246 @@ export function MyJourneyPage() {
                   </footer>
                 </article>
 
-                <div className="mx-auto mt-4 flex max-w-4xl items-center gap-3 px-1">
-                  <div className="flex items-center gap-2">
-                    <div className="h-2 w-2 rounded-full bg-accent" />
-                    <p className="text-xs font-semibold text-muted-foreground">{t('aiAssistantActive')}</p>
-                  </div>
-                  <div className="h-1 w-1 rounded-full bg-border" />
-                  <p className="text-xs font-semibold text-muted-foreground">{t('realTimeProcessing')}</p>
-                </div>
               </section>
             </motion.div>
           )}
 
           {activeTab === 'documents' && (
-            <motion.div 
+            <motion.div
               key="documents"
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -20 }}
-              className="space-y-8"
             >
-              <section className="ui-card ui-card--padded">
-                <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_260px] md:items-start">
-                  <div className="min-w-0">
-                    <div className="flex items-start gap-3">
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent">
-                        <FileText size={16} />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="ui-row-desc uppercase text-accent">Centro de documentação</p>
-                        <h2 className="ui-section-label">Documentos pela ordem certa</h2>
-                        <p className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">
-                          Checklist personalizada para recolher, enviar e validar cada documento antes da submissão.
-                        </p>
-                      </div>
+              {screen === null && (
+                <div className="ui-list-page">
+                  <section>
+                    <div className="ui-list-heading-row">
+                      <h2 className="ui-list-heading">{t('status')}</h2>
+                      <span className="ui-list-value--quiet mr-1">{documentApprovalProgress}% preparado</span>
                     </div>
+                    <div className="ui-card">
+                      <ValueRow label="Total" value={documents.length} />
+                      <ValueRow label="Aprovados" value={documents.filter(d => d.status === 'approved' || d.is_completed).length} accent />
+                      <ValueRow label="Sem upload" value={documents.filter(d => !d.image_url).length} />
+                      <ValueRow label="A corrigir" value={documents.filter(d => d.status === 'rejected' || d.status === 'needs_correction').length} />
+                    </div>
+                  </section>
 
-                    <div className="mt-4 grid grid-cols-2 gap-0 overflow-hidden rounded-lg border border-border sm:grid-cols-4">
-                      {[
-                        { number: '1', title: 'Gerar lista' },
-                        { number: '2', title: 'Recolher' },
-                        { number: '3', title: 'Enviar' },
-                        { number: '4', title: 'Corrigir' },
-                      ].map((step, index) => (
-                        <div key={step.number} className={cn(
-                          "flex items-center gap-2 px-2.5 py-2.5",
-                          index % 2 === 1 && "border-l border-border",
-                          index > 0 && "sm:border-l sm:border-border",
-                          index > 1 && "border-t border-border sm:border-t-0"
-                        )}>
-                          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-black text-accent-foreground">{step.number}</span>
-                          <p className="ui-row-title truncate">{step.title}</p>
-                        </div>
-                      ))}
+                  <section>
+                    <h2 className="ui-list-heading">Centro de documentação</h2>
+                    <nav className="ui-card" aria-label="Centro de documentação">
+                      {/* The add-document dialog asks the level itself, so it opens from here as well as from each level. */}
+                      <AddRow label={t('addDocument')} onAdd={() => setIsAddingDocument({ level: 1 })} />
+                      {(!profile?.destination_country || !profile?.visa_type) ? (
+                        <TopicRow icon={User} label="Completar perfil primeiro" onOpen={handleOpenProfileWizard} />
+                      ) : (
+                        <button
+                          type="button"
+                          className="ui-list-row disabled:opacity-40"
+                          onClick={() => void handleAutoListDocuments()}
+                          disabled={isAutoListing}
+                        >
+                          {isAutoListing ? <RefreshCw className="ui-list-icon animate-spin" aria-hidden="true" /> : <Sparkles className="ui-list-icon" aria-hidden="true" />}
+                          <span className="ui-list-main ui-list-title">{documents.length === 0 ? 'Gerar lista personalizada' : 'Atualizar lista personalizada'}</span>
+                        </button>
+                      )}
+                      <TopicRow
+                        icon={FileText}
+                        label={`${t('levelOne')}: ${t('origin')}`}
+                        note="Antes da viagem · identidade, qualificações, finanças e documentos do visto."
+                        value={`${docMetrics.l1Approved.length}/${docMetrics.l1.length}`}
+                        onOpen={() => openScreen('origin')}
+                      />
+                      <TopicRow
+                        icon={FileText}
+                        label={`${t('levelTwo')}: ${t('destination')}`}
+                        note="Depois da chegada · residência, identificação fiscal, saúde e registos locais."
+                        value={`${docMetrics.l2.filter((doc) => doc.is_completed).length}/${docMetrics.l2.length}`}
+                        onOpen={() => openScreen('destination')}
+                      />
+                      <TopicRow icon={FilePlus} label={t('documentGenerator')} note={t('documentGeneratorDesc')} onOpen={() => openScreen('generate')} />
+                      {documents.length > 0 && (
+                        <button type="button" className="ui-list-row" onClick={handleDeleteAllDocuments}>
+                          <Trash2 className="ui-list-icon" aria-hidden="true" />
+                          <span className="ui-list-main ui-list-title">{t('deleteAll')}</span>
+                        </button>
+                      )}
+                    </nav>
+                    <div className="pt-2">
+                      <p className="ui-card-hint">
+                        Gerar lista → Recolher → Enviar → Corrigir. Confirma sempre os requisitos finais na embaixada, consulado ou autoridade competente.
+                      </p>
                     </div>
-
-                    <div className="mt-3 grid gap-2 text-xs text-muted-foreground sm:grid-cols-2">
-                      <div className="rounded-lg border border-border border-l-2 border-l-accent px-3 py-2.5">
-                        <p className="font-bold text-foreground">Antes da viagem · origem</p>
-                        <p className="mt-1 hidden line-clamp-2 leading-4 sm:block">Identidade, qualificações, finanças e documentos do visto.</p>
-                      </div>
-                      <div className="rounded-lg border border-border px-3 py-2.5">
-                        <p className="font-bold text-foreground">Depois da chegada · destino</p>
-                        <p className="mt-1 hidden line-clamp-2 leading-4 sm:block">Residência, identificação fiscal, saúde e registos locais.</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="border-t border-border pt-4 md:border-l md:border-t-0 md:pl-4 md:pt-0">
-                    <div className="flex items-center justify-between gap-3">
-                      <p className="ui-row-desc uppercase">Estado</p>
-                      <span className="text-xs font-bold text-accent">{documentApprovalProgress}% preparado</span>
-                    </div>
-                    <div className="mt-3 grid grid-cols-4 gap-2 md:grid-cols-2">
-                      {[
-                        { label: 'Total', value: documents.length, accent: false },
-                        { label: 'Aprovados', value: documents.filter(d => d.status === 'approved' || d.is_completed).length, accent: true },
-                        { label: 'Sem upload', value: documents.filter(d => !d.image_url).length, accent: false },
-                        { label: 'A corrigir', value: documents.filter(d => d.status === 'rejected' || d.status === 'needs_correction').length, accent: false },
-                      ].map(metric => (
-                        <div key={metric.label} className="min-w-0 rounded-lg bg-background px-2.5 py-2">
-                          <p className="ui-row-desc truncate">{metric.label}</p>
-                          <strong className={cn("mt-0.5 block text-sm", metric.accent ? "text-accent" : "text-foreground")}>{metric.value}</strong>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-background">
-                      <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${documentApprovalProgress}%` }} />
-                    </div>
-
-                    {(!profile?.destination_country || !profile?.visa_type) ? (
-                      <button
-                        onClick={handleOpenProfileWizard}
-                        className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-cta px-3 py-2.5 text-xs font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8]"
-                      >
-                        <User size={14} /> Completar perfil primeiro
-                      </button>
-                    ) : (
-                      <button
-                        onClick={() => void handleAutoListDocuments()}
-                        disabled={isAutoListing}
-                        className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-cta px-3 py-2.5 text-xs font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8] disabled:opacity-40"
-                      >
-                        {isAutoListing ? <RefreshCw size={14} className="animate-spin" /> : <Sparkles size={14} />}
-                        {documents.length === 0 ? 'Gerar lista personalizada' : 'Atualizar lista personalizada'}
-                      </button>
-                    )}
-                    <p className="ui-row-desc mt-2 line-clamp-2">
-                      Confirma sempre os requisitos finais na embaixada, consulado ou autoridade competente.
-                    </p>
-                  </div>
+                  </section>
                 </div>
-              </section>
+              )}
 
-              {/* Document levels and the generator: the same sliding row as the page's tabs. */}
-              <UiTabStrip
-                value={isDocGeneratorActive ? 'generate' : docLevel === 2 ? 'destination' : 'origin'}
-                onChange={(view) => {
-                  if (view !== 'generate') setDocLevel(view === 'destination' ? 2 : 1);
-                  setIsDocGeneratorActive(view === 'generate');
-                }}
-                tabs={[
-                  { id: 'origin', label: `${t('levelOne')}: ${t('origin')}` },
-                  { id: 'destination', label: `${t('levelTwo')}: ${t('destination')}` },
-                  { id: 'generate', label: t('generate'), icon: FilePlus },
-                ]}
-              />
+              {(screen === 'origin' || screen === 'destination') && (
+                <div className="ui-list-page">
+                  {screen === 'origin' && (docMetrics.l1NotUploaded.length > 0 || docMetrics.l1Rejected.length > 0) && (
+                    <section>
+                      <div className="ui-card">
+                        {docMetrics.l1NotUploaded.length > 0 && (
+                          <div className="ui-list-row">
+                            <AlertCircle className="ui-list-icon journey-error" aria-hidden="true" />
+                            <span className="ui-list-main">
+                              <span className="ui-list-title journey-error">{t('documentsMissing')}</span>
+                              <span className="ui-list-desc">{t('didNotUpload')} {docMetrics.l1NotUploaded.length} {t('mandatoryDocuments')} {t('levelOne')}.</span>
+                            </span>
+                          </div>
+                        )}
+                        {docMetrics.l1Rejected.length > 0 && (
+                          <div className="ui-list-row">
+                            <AlertCircle className="ui-list-icon journey-error" aria-hidden="true" />
+                            <span className="ui-list-main">
+                              <span className="ui-list-title journey-error">{t('rejectedDocuments')}</span>
+                              <span className="ui-list-desc">{docMetrics.l1Rejected.length} documentos precisam de correção imediata. Verifique o feedback da IA.</span>
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </section>
+                  )}
 
-              {isDocGeneratorActive ? (
-                <section className="ui-card ui-card--flush ui-card--padded space-y-8">
-                  <div className="flex items-center gap-4 mb-2">
-                    <div className="w-12 h-12 rounded-sm bg-accent/10 flex items-center justify-center border border-accent/20">
-                      <FilePlus className="text-accent" size={22} />
+                  <section>
+                    <div className="ui-list-heading-row">
+                      <h2 className="ui-list-heading">{screen === 'origin' ? t('level1Progress') : t('level2Progress')}</h2>
+                      <span className="ui-list-value--quiet mr-1">{Math.round((levelDone / Math.max(1, levelDocs.length)) * 100)}% {t('completed') || 'Concluído'}</span>
                     </div>
-                    <div>
-                      <h2 className="ui-section-label">{t('documentGenerator')}</h2>
-                      <p className="text-xs text-muted-foreground font-semibold mt-1">{t('documentGeneratorDesc')}</p>
+                    <div className="ui-card">
+                      {levelDocs.map((doc) => (
+                        <DocumentListRow
+                          key={doc.id}
+                          doc={doc}
+                          done={screen === 'origin' ? doc.status === 'approved' || doc.status === 'validated' : doc.is_completed}
+                          uploadedLabel={screen === 'origin' ? t('docStatusUploaded') : t('docStatusAnalyzing')}
+                          onOpen={() => openScreen('document', doc.id)}
+                        />
+                      ))}
+                      <AddRow label={t('addDocument')} onAdd={() => setIsAddingDocument({ level: screen === 'origin' ? 1 : 2 })} />
                     </div>
-                  </div>
+                  </section>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                    <div className="space-y-6">
+                  {screen === 'origin' ? (
+                    <section>
+                      <h2 className="ui-list-heading">{t('allSetForLevel1')}</h2>
+                      <div className="ui-card">
+                        <button
+                          type="button"
+                          className="ui-list-row disabled:opacity-40"
+                          disabled={docMetrics.l1.length === 0 || docMetrics.l1PendingApproval.length > 0}
+                          onClick={() => {
+                            openScreen('destination');
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }}
+                        >
+                          <Plane className="ui-list-icon" aria-hidden="true" />
+                          <span className="ui-list-main">
+                            <span className="ui-list-title">
+                              {docMetrics.l1PendingApproval.length > 0
+                                ? `Faltam ${docMetrics.l1PendingApproval.length} aprovações`
+                                : "Estou pronto para dar entrada"}
+                            </span>
+                            <span className="ui-list-desc">{t('docsApprovedCanStart')}</span>
+                          </span>
+                          <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </section>
+                  ) : (
+                    <section>
+                      <div className="ui-card">
+                        <TopicRow icon={ArrowLeft} label={`${t('backToLevel')} ${t('levelOne')}`} onOpen={() => openScreen('origin')} />
+                      </div>
+                    </section>
+                  )}
+                </div>
+              )}
+
+              {screen === 'generate' && (
+                <div className="ui-list-page">
+                  <section>
+                    <div className="ui-card">
                       <UiField label={t('documentName')}>
-                        <input 
-                          type="text" 
+                        <input
+                          type="text"
                           placeholder={t('documentNamePlaceholder')}
                           value={genDocName}
                           onChange={(e) => setGenDocName(e.target.value)}
                         />
                       </UiField>
                       <UiField label={t('documentCountry')}>
-                        <input 
-                          type="text" 
+                        <input
+                          type="text"
                           placeholder={t('countryListPlaceholder')}
                           value={genDocCountry}
                           onChange={(e) => setGenDocCountry(e.target.value)}
                         />
                       </UiField>
                       <UiField label={t('areaContext')}>
-                        <input 
-                          type="text" 
+                        <input
+                          type="text"
                           placeholder={t('areaContextPlaceholder')}
                           value={genDocArea}
                           onChange={(e) => setGenDocArea(e.target.value)}
                         />
                       </UiField>
-                    </div>
-                    <div className="space-y-6">
                       <UiField label={t('additionalInformation')}>
-                        <textarea 
+                        <textarea
                           placeholder={t('additionalInfoPlaceholder')}
                           value={genDocAdditionalInfo}
                           onChange={(e) => setGenDocAdditionalInfo(e.target.value)}
                         />
                       </UiField>
-                    </div>
-                  </div>
-
-                  <div className="flex justify-center pt-6">
-                    <button 
-                      onClick={handleGenerateDocument}
-                      disabled={isGenerating || !genDocName}
-                      className="ui-pill ui-pill--primary disabled:opacity-35"
-                    >
-                      {isGenerating ? (
-                        <>
-                          <RefreshCw className="animate-spin" size={14} />
-                          {t('generatingDocument')}
-                        </>
-                      ) : (
-                        <>
-                          <Sparkles size={14} />
-                          {t('generateDocument')}
-                        </>
-                      )}
-                    </button>
-                  </div>
-
-                  {generatedDoc && (
-                    <motion.div 
-                      initial={{ opacity: 0, y: 20 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="p-4 mt-12 space-y-6 bg-background/40"
-                    >
-                      <div className="flex items-center justify-between p-4 border-b border-border">
-                        <h3 className="ui-section-label">{t('documentGeneratedWithAI')}</h3>
-                        <div className="flex gap-2">
-                          <button 
-                            onClick={handleCopyToClipboard}
-                            className="p-4 hover:opacity-85 transition-all text-foreground"
-                            title={t('copyTextBtn')}
-                          >
-                            <Copy size={14} />
-                          </button>
-                          <button 
-                            onClick={handleDownloadPDF}
-                            className="p-3 bg-cta hover:opacity-85 rounded-sm transition-all text-cta-foreground border border-accent/20"
-                            title={t('downloadPdf')}
-                          >
-                            <Download size={14} />
-                          </button>
-                        </div>
-                      </div>
-                      <div className="p-4 font-sans text-sm leading-relaxed text-foreground whitespace-pre-wrap m-4 border-border/40">
-                        {generatedDoc}
-                      </div>
-                    </motion.div>
-                  )}
-                </section>
-              ) : (
-                <>
-              {docLevel === 1 && (
-                <section className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-3 mb-3">
-                        <h2 className="ui-section-label">
-                          {t('level1Progress')}
-                        </h2>
-                        <div className="ui-chip ui-chip--sm ui-chip--accent">
-                          {Math.round((docMetrics.l1Approved.length / Math.max(1, docMetrics.l1.length)) * 100)}% {t('completed') || 'Concluído'}
-                        </div>
-                      </div>
-                      <div className="ui-card ui-card--flush w-full h-1.5 p-[1px]">
-                        <motion.div 
-                          initial={{ width: 0 }}
-                          animate={{ width: `${(docMetrics.l1Approved.length / Math.max(1, docMetrics.l1.length)) * 100}%` }}
-                          className="h-full bg-accent rounded-sm"
-                        />
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      {docMetrics.l1.length > 0 && (
-                        <>
-                          <button 
-                            onClick={handleDeleteAllDocuments}
-                            className="ui-pill"
-                          >
-                            <Trash2 size={12} /> <span className="ui-pill-label">{t('deleteAll')}</span>
-                          </button>
-                          <button 
-                            onClick={() => void handleAutoListDocuments()}
-                            disabled={isAutoListing}
-                            className="ui-pill"
-                          >
-                            <Sparkles size={12} /> {isAutoListing ? '...' : 'Auto-List'}
-                          </button>
-                        </>
-                      )}
-                      <button 
-                        onClick={() => setIsAddingDocument({ level: 1 })}
-                        className="ui-pill ui-pill--primary"
-                      >
-                        <Plus size={12} /> {t('addDocument')}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Smart Alerts */}
-                  <AnimatePresence>
-                    {(docMetrics.l1NotUploaded.length > 0 || docMetrics.l1Rejected.length > 0) && (
-                      <motion.div 
-                        initial={{ opacity: 0, y: -10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -10 }}
-                        className="space-y-3"
-                      >
-                        {docMetrics.l1NotUploaded.length > 0 && (
-                          <div className="p-4 bg-accent/5 border border-accent/10 rounded-sm flex items-start gap-4">
-                            <div className="w-8 h-8 rounded-sm bg-accent/10 flex items-center justify-center text-accent shrink-0 border border-accent/20">
-                              <AlertCircle size={14} />
-                            </div>
-                            <div>
-                              <p className="text-sm font-semibold text-accent">{t('documentsMissing')}</p>
-                              <p className="text-xs text-muted-foreground mt-1 font-semibold">
-                                {t('didNotUpload')} {docMetrics.l1NotUploaded.length} {t('mandatoryDocuments')} {t('levelOne')}.
-                              </p>
-                            </div>
-                          </div>
-                        )}
-                        {docMetrics.l1Rejected.length > 0 && (
-                          <div className="p-4 bg-accent/5 border border-accent/10 rounded-sm flex items-start gap-4">
-                            <div className="w-8 h-8 rounded-sm bg-accent/10 flex items-center justify-center text-accent shrink-0 border border-accent/20">
-                              <AlertCircle size={14} />
-                            </div>
-                            <div>
-                              <p className="text-sm font-semibold text-accent">{t('rejectedDocuments')}</p>
-                              <p className="text-xs text-muted-foreground mt-1 font-semibold">
-                                {docMetrics.l1Rejected.length} documentos precisam de correção imediata. Verifique o feedback da IA.
-                              </p>
-                            </div>
-                          </div>
-                        )}
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-
-                  <div className="grid grid-cols-1 gap-4">
-                    {docMetrics.l1.map((doc) => (
-                      <div key={doc.id} className="ui-card ui-card--flush ui-card--padded flex flex-col group hover:border-accent/40 transition-all duration-300 gap-6">
-                        <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
-                          {/* Compact Thumbnail */}
-                          <div className="hidden sm:block w-16 h-16 rounded-sm bg-background shrink-0 overflow-hidden relative border border-border group-hover:border-accent/30 transition-all">
-                            {doc.image_url ? (
-                              <img src={doc.image_url} alt={doc.title} className="w-full h-full object-cover opacity-45 group-hover:opacity-100 transition-all duration-500 scale-105 group-hover:scale-100" referrerPolicy="no-referrer" />
-                            ) : (
-                              <div className="w-full h-full flex items-center justify-center">
-                                <FileText size={20} className="text-muted-foreground group-hover:text-accent/50 transition-colors" />
-                              </div>
-                            )}
-                            {(doc.status === 'approved' || doc.status === 'validated') && <DocumentDoneMark validated={doc.status === 'validated'} />}
-                          </div>
-
-                          {/* Info */}
-                          <div className="flex-1 min-w-0 w-full">
-                            <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-2">
-                              {doc.status && (
-                                <div className="flex">
-                                  <DocumentStatusChip status={doc.status} uploaded={t('docStatusUploaded')} />
-                                </div>
-                              )}
-                              <h4 className={cn(
-                                "text-xs font-semibold transition-colors duration-300",
-                                doc.status === 'approved' || doc.status === 'validated' ? "text-slate-400" : "text-foreground group-hover:text-accent"
-                                )}>
-                                {doc.title}
-                              </h4>
-                            </div>
-                            <p className="text-sm text-muted-foreground font-semibold mt-1 leading-relaxed line-clamp-1">{doc.description || t('noDescription')}</p>
-                          </div>
-
-                          {/* Actions */}
-                          <div className="flex flex-wrap items-center gap-2 sm:gap-3 opacity-60 group-hover:opacity-100 transition-opacity duration-300 w-full sm:w-auto">
-                            {doc.image_url && (
-                              <>
-                                <button 
-                                  onClick={() => setViewingDocument(doc)}
-                                  className="ui-pill"
-                                  title={t('view')}
-                                >
-                                  <Eye size={12} />
-                                  {t('view')}
-                                </button>
-                                <label className="p-4 text-muted-foreground hover:text-accent transition-all hover:opacity-85 cursor-pointer" title={t('editReupload')}>
-                                  <Edit2 size={12} />
-                                  <input 
-                                    type="file" 
-                                    className="hidden" 
-                                    accept="image/*,application/pdf"
-                                    onChange={async (e) => {
-                                      const picked = e.target.files?.[0];
-                                      e.target.value = '';
-                                      if (!picked) return;
-                                      // 'document' mode keeps the page's own shape and its
-                                      // resolution — a passport cropped to a fixed ratio is
-                                      // no longer a passport, and analyzeDocument reads it.
-                                      const framed = await requestCrop(picked, 'document');
-                                      if (framed) handleUploadDocument(doc.id, framed);
-                                    }}
-                                  />
-                                </label>
-                                <button 
-                                  onClick={() => analyzeDocument(doc.id, doc.image_url!)}
-                                  className="p-4 text-muted-foreground hover:text-accent transition-all hover:opacity-85"
-                                  title={t('reanalyse')}
-                                >
-                                  <RefreshCw size={12} className={doc.status === 'analyzing' ? "animate-spin" : ""} />
-                                </button>
-                              </>
-                            )}
-                            {!doc.image_url && (
-                              <label className="ui-pill cursor-pointer">
-                                <Upload size={12} />
-                                {t('upload')}
-                                <input 
-                                  type="file" 
-                                  className="hidden" 
-                                  accept="image/*,application/pdf"
-                                  onChange={async (e) => {
-                                      const picked = e.target.files?.[0];
-                                      e.target.value = '';
-                                      if (!picked) return;
-                                      // 'document' mode keeps the page's own shape and its
-                                      // resolution — a passport cropped to a fixed ratio is
-                                      // no longer a passport, and analyzeDocument reads it.
-                                      const framed = await requestCrop(picked, 'document');
-                                      if (framed) handleUploadDocument(doc.id, framed);
-                                    }}
-                                />
-                              </label>
-                            )}
-                            <button 
-                              onClick={() => handleTogglePinDocument(doc)}
-                              className={cn(
-                                "p-2.5 rounded-sm transition-all border",
-                                doc.is_pinned ? "bg-accent/10 text-accent border-accent/20" : "bg-background border-border text-muted-foreground hover:text-accent"
-                              )}
-                              title={doc.is_pinned ? "Desafixar" : "Fixar"}
-                            >
-                              {doc.is_pinned ? <Pin size={12} fill="currentColor" /> : <PinOff size={12} />}
-                            </button>
-                            <button 
-                              onClick={() => handleDeleteDocument(doc.id)}
-                              className="ui-control"
-                            >
-                              <Trash2 size={12} />
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* AI Feedback Section */}
-                        {(doc.ai_feedback || (doc.ai_suggestions && doc.ai_suggestions.length > 0)) && (
-                          <motion.div 
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: 'auto' }}
-                            className="-mx-6 mt-6 p-6 bg-background/40 border-t border-border/50 overflow-hidden cursor-pointer hover:bg-background/70 transition-colors"
-                            onClick={() => toggleAIFeedback(doc.id)}
-                          >
-                            <div className="flex flex-col gap-4">
-                              {doc.ai_feedback && (
-                                <div className="flex items-start justify-between gap-4">
-                                  <p className={cn(
-                                    "text-sm text-muted-foreground leading-relaxed font-semibold transition-all duration-300",
-                                    !expandedAIFeedback.includes(doc.id) && "line-clamp-1"
-                                  )}>
-                                    {doc.ai_feedback}
-                                  </p>
-                                  <div className="shrink-0 text-muted-foreground/80">
-                                    {expandedAIFeedback.includes(doc.id) ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-                                  </div>
-                                </div>
-                              )}
-                              
-                              {expandedAIFeedback.includes(doc.id) && doc.ai_suggestions && doc.ai_suggestions.length > 0 && (
-                                <motion.div 
-                                  initial={{ opacity: 0, y: -10 }}
-                                  animate={{ opacity: 1, y: 0 }}
-                                  className="flex flex-wrap gap-2"
-                                >
-                                  {doc.ai_suggestions.map((suggestion, idx) => (
-                                    <span key={idx} className="ui-chip ui-chip--sm ui-chip--accent">
-                                      • {suggestion}
-                                    </span>
-                                  ))}
-                                </motion.div>
-                              )}
-                            </div>
-                          </motion.div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Ready to Apply Button */}
-                  <motion.div 
-                    initial={{ opacity: 0, y: 20 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true }}
-                    className="ui-card ui-card--padded mt-12 text-center relative group"
-                  >
-                    <div className="relative z-10">
-                      <div className="w-16 h-16 bg-background border border-border rounded-[var(--ui-radius)] flex items-center justify-center mx-auto mb-6 group-hover:scale-105 transition-transform duration-500">
-                        <Plane size={24} className="text-accent" />
-                      </div>
-                      <h3 className="ui-section-label">{t('allSetForLevel1')}</h3>
-                      <p className="text-muted-foreground text-xs max-w-sm mx-auto mb-8 font-semibold leading-relaxed">
-                        {t('docsApprovedCanStart')}
-                      </p>
-                      
-                      <button 
-                        disabled={docMetrics.l1.length === 0 || docMetrics.l1PendingApproval.length > 0}
-                        onClick={() => {
-                          setDocLevel(2);
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                        }}
-                        className={cn(
-                          "w-full max-w-xs py-3.5 rounded-sm font-semibold text-xs transition-all border border-transparent",
-                          docMetrics.l1.length > 0 && docMetrics.l1PendingApproval.length === 0
-                            ? "bg-cta border-accent/20 text-cta-foreground hover:opacity-95"
-                            : "bg-background text-muted-foreground cursor-not-allowed border-border"
-                        )}
-                      >
-                        {docMetrics.l1PendingApproval.length > 0 
-                          ? `Faltam ${docMetrics.l1PendingApproval.length} aprovações`
-                          : "Estou pronto para dar entrada"}
-                      </button>
-                    </div>
-                  </motion.div>
-                </section>
-              )}
-
-              {docLevel === 2 && (
-                <section className="space-y-6">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h2 className="ui-section-label">
-                        {t('level2Progress')}
-                        <button onClick={() => setActiveGuide('documents')} className="text-muted-foreground hover:text-foreground transition-colors">
-                          <AlertCircle size={12} />
+                      <div className="ui-row ui-row--actions">
+                        <button
+                          type="button"
+                          onClick={handleGenerateDocument}
+                          disabled={isGenerating || !genDocName}
+                          className="ui-pill ui-pill--primary ui-pill--keep-label disabled:opacity-35"
+                        >
+                          {isGenerating ? (
+                            <>
+                              <RefreshCw className="animate-spin" size={14} />
+                              {t('generatingDocument')}
+                            </>
+                          ) : (
+                            <>
+                              <Sparkles size={14} />
+                              {t('generateDocument')}
+                            </>
+                          )}
                         </button>
-                      </h2>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      {docMetrics.l2.length > 0 && (
-                        <>
-                          <button 
-                            onClick={handleDeleteAllDocuments}
-                            className="ui-pill"
-                          >
-                            <Trash2 size={12} /> <span className="ui-pill-label">{t('deleteAll')}</span>
-                          </button>
-                          <button 
-                            onClick={() => void handleAutoListDocuments()}
-                            disabled={isAutoListing}
-                            className="ui-pill"
-                          >
-                            <Sparkles size={12} /> {isAutoListing ? '...' : 'Auto-List'}
-                          </button>
-                        </>
-                      )}
-                      <button 
-                        onClick={() => setIsAddingDocument({ level: 2 })}
-                        className="ui-pill ui-pill--primary"
-                      >
-                        <Plus size={12} /> {t('addDocument')}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-4">
-                    {docMetrics.l2.map((doc) => (
-                      <div key={doc.id} className="ui-card ui-card--flush ui-card--padded flex flex-col group hover:border-accent/40 transition-all gap-6">
-                        <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
-                          {/* Compact Thumbnail */}
-                          <div className="hidden sm:block w-16 h-16 rounded-sm bg-background shrink-0 overflow-hidden relative border border-border group-hover:border-accent/30 transition-all">
-                            {doc.image_url ? (
-                              <img src={doc.image_url} alt={doc.title} className="w-full h-full object-cover opacity-45 group-hover:opacity-100 transition-all duration-500 scale-105 group-hover:scale-100" referrerPolicy="no-referrer" />
-                            ) : (
-                              <div className="w-full h-full flex items-center justify-center">
-                                <FileText size={20} className="text-muted-foreground group-hover:text-accent/50 transition-colors" />
-                              </div>
-                            )}
-                            {doc.is_completed && <DocumentDoneMark validated={doc.status === 'validated'} />}
-                          </div>
-
-                          {/* Info */}
-                          <div className="flex-1 min-w-0 w-full">
-                            <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-2">
-                              {doc.status && (
-                                <div className="flex">
-                                  <DocumentStatusChip status={doc.status} uploaded={t('docStatusAnalyzing')} />
-                                </div>
-                              )}
-                              <h4 className={cn(
-                                "text-xs font-semibold transition-colors duration-300",
-                                doc.is_completed ? "text-muted-foreground line-through" : "text-foreground group-hover:text-accent"
-                              )}>
-                                {doc.title}
-                              </h4>
-                            </div>
-                            <p className="text-sm text-muted-foreground font-semibold mt-1 leading-relaxed line-clamp-1">{doc.description || t('noDescription')}</p>
-                          </div>
-
-                          {/* Actions */}
-                          <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto">
-                            {doc.image_url && (
-                              <>
-                                <button 
-                                  onClick={() => setViewingDocument(doc)}
-                                  className="ui-pill"
-                                  title={t('view')}
-                                >
-                                  <Eye size={12} />
-                                  {t('view')}
-                                </button>
-                                <label className="p-4 text-muted-foreground hover:text-accent transition-all hover:opacity-85 cursor-pointer" title={t('editReupload')}>
-                                  <Edit2 size={12} />
-                                  <input 
-                                    type="file" 
-                                    className="hidden" 
-                                    accept="image/*,application/pdf"
-                                    onChange={async (e) => {
-                                      const picked = e.target.files?.[0];
-                                      e.target.value = '';
-                                      if (!picked) return;
-                                      // 'document' mode keeps the page's own shape and its
-                                      // resolution — a passport cropped to a fixed ratio is
-                                      // no longer a passport, and analyzeDocument reads it.
-                                      const framed = await requestCrop(picked, 'document');
-                                      if (framed) handleUploadDocument(doc.id, framed);
-                                    }}
-                                  />
-                                </label>
-                                <button 
-                                  onClick={() => analyzeDocument(doc.id, doc.image_url!)}
-                                  className="p-4 text-muted-foreground hover:text-accent transition-all hover:opacity-85"
-                                  title={t('reanalyse')}
-                                >
-                                  <RefreshCw size={12} className={isAnalyzing ? "animate-spin" : ""} />
-                                </button>
-                              </>
-                            )}
-                            {!doc.image_url && (
-                              <label className="ui-pill cursor-pointer">
-                                <Upload size={12} />
-                                {t('upload')}
-                                <input 
-                                  type="file" 
-                                  className="hidden" 
-                                  accept="image/*,application/pdf"
-                                  onChange={async (e) => {
-                                      const picked = e.target.files?.[0];
-                                      e.target.value = '';
-                                      if (!picked) return;
-                                      // 'document' mode keeps the page's own shape and its
-                                      // resolution — a passport cropped to a fixed ratio is
-                                      // no longer a passport, and analyzeDocument reads it.
-                                      const framed = await requestCrop(picked, 'document');
-                                      if (framed) handleUploadDocument(doc.id, framed);
-                                    }}
-                                />
-                              </label>
-                            )}
-                            <button 
-                              onClick={() => handleToggleDocument(doc)}
-                              className={cn(
-                                "p-2.5 rounded-sm transition-all border",
-                                doc.is_completed ? "bg-accent/10 text-accent border-accent/20" : "bg-background border-border text-muted-foreground hover:text-accent"
-                              )}
-                            >
-                              <Check size={12} />
-                            </button>
-                            <button 
-                              onClick={() => handleTogglePinDocument(doc)}
-                              className={cn(
-                                "p-2.5 rounded-sm transition-all border",
-                                doc.is_pinned ? "bg-accent/10 text-accent border-accent/20" : "bg-background border-border text-muted-foreground hover:text-accent"
-                              )}
-                              title={doc.is_pinned ? "Desafixar" : "Fixar"}
-                            >
-                              {doc.is_pinned ? <Pin size={12} fill="currentColor" /> : <PinOff size={12} />}
-                            </button>
-                            <button 
-                              onClick={() => handleDeleteDocument(doc.id)}
-                              className="ui-control"
-                            >
-                              <Trash2 size={12} />
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* AI Feedback Section */}
-                        {(doc.ai_feedback || (doc.ai_suggestions && doc.ai_suggestions.length > 0)) && (
-                          <motion.div 
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: 'auto' }}
-                            className="-mx-6 mt-6 p-6 bg-background/40 border-t border-border/50 overflow-hidden cursor-pointer hover:bg-background/70 transition-colors"
-                            onClick={() => toggleAIFeedback(doc.id)}
-                          >
-                            <div className="flex flex-col gap-4">
-                              {doc.ai_feedback && (
-                                <div className="flex items-start justify-between gap-4">
-                                  <p className={cn(
-                                    "text-sm text-muted-foreground leading-relaxed font-semibold transition-all duration-300",
-                                    !expandedAIFeedback.includes(doc.id) && "line-clamp-1"
-                                  )}>
-                                    {doc.ai_feedback}
-                                  </p>
-                                  <div className="shrink-0 text-muted-foreground/80">
-                                    {expandedAIFeedback.includes(doc.id) ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-                                  </div>
-                                </div>
-                              )}
-                              
-                              {expandedAIFeedback.includes(doc.id) && doc.ai_suggestions && doc.ai_suggestions.length > 0 && (
-                                <motion.div 
-                                  initial={{ opacity: 0, y: -10 }}
-                                  animate={{ opacity: 1, y: 0 }}
-                                  className="flex flex-wrap gap-2"
-                                >
-                                  {doc.ai_suggestions.map((suggestion, idx) => (
-                                    <span key={idx} className="ui-chip ui-chip--sm ui-chip--accent">
-                                      • {suggestion}
-                                    </span>
-                                  ))}
-                                </motion.div>
-                              )}
-                            </div>
-                          </motion.div>
-                        )}
                       </div>
-                    ))}
-                  </div>
-
-                  <div className="pt-8">
-                    <button
-                      onClick={() => setDocLevel(1)}
-                      className="ui-pill w-full"
-                    >
-                      <ArrowLeft size={14} />
-                      {t('backToLevel')} {t('levelOne')}
-                    </button>
-                  </div>
-                </section>
+                    </div>
+                    <div className="pt-2">
+                      <p className="ui-card-hint">{t('documentGeneratorDesc')}</p>
+                    </div>
+                  </section>
+                </div>
               )}
-            </>
+
+              {screen === 'document' && openDocument && (
+                <DocumentDetail
+                  doc={openDocument}
+                  levelLabel={openDocument.level === 2 ? `${t('levelTwo')}: ${t('destination')}` : `${t('levelOne')}: ${t('origin')}`}
+                  uploadedLabel={openDocument.level === 2 ? t('docStatusAnalyzing') : t('docStatusUploaded')}
+                  analyzing={openDocument.status === 'analyzing' || isAnalyzing}
+                  completable={openDocument.level === 2}
+                  onView={() => setViewingDocument(openDocument)}
+                  onUpload={(file) => void uploadDocumentFile(openDocument.id, file)}
+                  onAnalyze={() => analyzeDocument(openDocument.id, openDocument.image_url!)}
+                  onTogglePin={() => handleTogglePinDocument(openDocument)}
+                  onToggleDone={() => handleToggleDocument(openDocument)}
+                  onDelete={() => {
+                    handleDeleteDocument(openDocument.id);
+                    openScreen(documentListScreen);
+                  }}
+                />
+              )}
+            </motion.div>
           )}
-        </motion.div>
-      )}
 
           {activeTab === 'financial' && (
             <JourneyFinancialTab
@@ -4695,7 +4112,8 @@ export function MyJourneyPage() {
               handleAddIncome={handleAddIncome}
               handleAddExpense={handleAddExpense}
               handleDeleteExpense={handleDeleteExpense}
-              setActiveGuide={setActiveGuide}
+              screen={screen}
+              onOpenScreen={openScreen}
               t={t}
             />
           )}
@@ -4710,7 +4128,8 @@ export function MyJourneyPage() {
               handleToggleArrivalStep={handleToggleArrivalStep}
               emergencyContacts={emergencyContacts}
               handleAddEmergencyContact={handleAddEmergencyContact}
-              setActiveGuide={setActiveGuide}
+              screen={screen}
+              onOpenScreen={openScreen}
               t={t}
             />
           )}
@@ -4723,11 +4142,12 @@ export function MyJourneyPage() {
               prepareInterview={prepareInterview}
               interviewContent={interviewContent}
               setInterviewContent={setInterviewContent}
-              setActiveGuide={setActiveGuide}
               addToast={addToast}
               t={t}
               documents={documents}
               brainFor={brainFor}
+              screen={screen}
+              onOpenScreen={openScreen}
             />
           )}
 
@@ -4737,6 +4157,8 @@ export function MyJourneyPage() {
               profile={profile}
               t={t}
               addToast={addToast}
+              screen={screen}
+              onOpenScreen={openScreen}
             />
           )}
 
@@ -4747,7 +4169,8 @@ export function MyJourneyPage() {
               handleAddCourse={handleAddCourse}
               notes={notes}
               handleUpdateNotes={handleUpdateNotes}
-              setActiveGuide={setActiveGuide}
+              screen={screen}
+              onOpenScreen={openScreen}
               t={t}
             />
           )}
@@ -4765,18 +4188,19 @@ export function MyJourneyPage() {
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
               className="ui-card ui-card--flush ui-liquid-dialog relative w-full max-w-md text-left"
             >
-              <div className="ui-bar" style={{ position: 'static', margin: 0 }}>
+              <div className="ui-sheet-head">
                 <h3 className="ui-section-label">
                   {t('viewGuide')}
                 </h3>
                 <button 
                   onClick={() => setActiveGuide(null)} 
                   className="ui-control"
+                  aria-label={t('close')}
                 >
-                  <X size={12} />
+                  <X size={18} />
                 </button>
               </div>
-              <div className="p-6 bg-background">
+              <div className="p-[14px]">
                 <p className="text-foreground leading-relaxed text-xs font-semibold border-l-2 border-accent pl-4 py-1 block">
                   {activeGuide === 'overview' && "Guia Geral: Mantenha seu perfil atualizado e defina seu propósito claramente para que o Panfilo.ai possa te ajudar melhor."}
                   {activeGuide === 'documents' && "Guia de Documentos: Organize seus documentos em níveis. O Nível 1 é para documentos de origem e o Nível 2 para o destino. Faça o upload para análise inteligente."}
@@ -4786,7 +4210,7 @@ export function MyJourneyPage() {
                   {activeGuide === 'extra' && "Extras: Use esta seção para gerenciar tarefas, cursos e notas importantes para sua jornada."}
                 </p>
               </div>
-              <div className="p-4 border-t border-border flex justify-end">
+              <div className="ui-dialog-foot flex justify-end gap-2 border-t border-border p-[14px]">
                 <button 
                   onClick={() => setActiveGuide(null)} 
                   className="ui-pill ui-pill--primary"
@@ -4807,18 +4231,29 @@ export function MyJourneyPage() {
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
               className="ui-card ui-card--flush ui-liquid-dialog relative w-full max-w-md text-left"
             >
-              <div className="ui-bar" style={{ position: 'static', margin: 0 }}>
+              <div className="ui-sheet-head">
                 <h3 className="ui-section-label">{t('addDocument')}</h3>
                 <button 
                   onClick={() => setIsAddingDocument(null)} 
                   className="ui-control"
+                  aria-label={t('close')}
                 >
-                  <X size={12} />
+                  <X size={18} />
                 </button>
               </div>
-              <div className="p-6 space-y-5 bg-background">
+              <div>
+                <UiField label={t('level')}>
+                  <UiSegmented<DocumentLevelChoice>
+                    options={DOCUMENT_LEVEL_CHOICES}
+                    value={String(isAddingDocument.level) as DocumentLevelChoice}
+                    onChange={(choice) => setIsAddingDocument({ level: Number(choice) })}
+                    renderLabel={(choice) => (choice === '1' ? t('origin') : t('destination'))}
+                    semantics="radiogroup"
+                    label={t('level')}
+                  />
+                </UiField>
                 <UiField label={t('title')}>
-                  <input 
+                  <input
                     type="text"
                     value={newDocTitle}
                     onChange={(e) => setNewDocTitle(e.target.value)}
@@ -4859,7 +4294,7 @@ export function MyJourneyPage() {
                   </div>
                 </UiField>
               </div>
-              <div className="p-4 border-t border-border flex justify-end gap-3">
+              <div className="ui-dialog-foot flex justify-end gap-2 border-t border-border p-[14px]">
                 <button 
                   onClick={() => setIsAddingDocument(null)} 
                   className="ui-pill"
@@ -4887,31 +4322,19 @@ export function MyJourneyPage() {
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
               className="ui-card ui-card--flush ui-liquid-dialog relative w-full max-w-4xl max-h-[85vh] flex flex-col text-left"
             >
-              <div className="ui-bar" style={{ position: 'static', margin: 0 }}>
-                <div>
-                  <h3 className="truncate">{viewingDocument.title}</h3>
-                  <p className="text-xs text-muted-foreground font-semibold">{t('protectedPreview')}</p>
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <a 
-                    href={safeExternalHref(viewingDocument.image_url)}
-                    download 
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="ui-control"
-                    title={t('downloadOriginal')}
-                  >
-                    <Download size={13} />
-                  </a>
-                  <button 
-                    onClick={() => setViewingDocument(null)}
-                    className="ui-control"
-                  >
-                    <X size={13} />
-                  </button>
-                </div>
+              <div className="ui-sheet-head">
+                <h3 className="ui-section-label truncate">{viewingDocument.title}</h3>
+                <p className="ui-row-desc">{t('protectedPreview')}</p>
+                <button
+                  type="button"
+                  onClick={() => setViewingDocument(null)}
+                  className="ui-control"
+                  aria-label={t('close')}
+                >
+                  <X size={18} />
+                </button>
               </div>
-              
+
               <div className="flex-1 overflow-auto p-6 flex items-center justify-center bg-background min-h-[350px]">
                 {/* The signed link ends in "?exp=…&sig=…", so the stored key says what the file is.
                     A PDF opens in its own tab: the private file is never framed inside the page. */}
@@ -4938,11 +4361,11 @@ export function MyJourneyPage() {
                         const parent = target.parentElement;
                         if (parent) {
                           const errorMsg = document.createElement('div');
-                          errorMsg.className = 'text-center p-8 bg-accent/10 border border-accent/20 rounded-sm max-w-sm';
+                          errorMsg.className = 'text-center p-8 max-w-sm';
                           if (parent.querySelector('[data-document-load-error]')) return;
                           errorMsg.dataset.documentLoadError = 'true';
                           const heading = document.createElement('p');
-                          heading.className = 'text-accent font-semibold text-sm mb-2';
+                          heading.className = 'text-error font-semibold text-sm mb-2';
                           heading.textContent = t('sessionExpiredNetworkError');
                           const detail = document.createElement('p');
                           detail.className = 'text-xs text-muted-foreground mb-4 font-semibold leading-relaxed';
@@ -4954,7 +4377,7 @@ export function MyJourneyPage() {
                             retryLink.href = documentHref;
                             retryLink.target = '_blank';
                             retryLink.rel = 'noopener noreferrer';
-                            retryLink.className = 'text-xs bg-accent/10 text-accent px-4 py-2 inline-block border border-accent/25 rounded-sm hover:bg-accent hover:text-foreground transition-all font-semibold';
+                            retryLink.className = 'ui-pill';
                             retryLink.textContent = t('tryOpenNewTab');
                             errorMsg.appendChild(retryLink);
                           }
@@ -4967,18 +4390,24 @@ export function MyJourneyPage() {
               </div>
 
               {viewingDocument.ai_feedback && (
-                <div className="p-6 border-t border-border">
-                  <div className="flex items-start gap-4">
-                    <PanfiloAvatar className="w-9 h-9 border border-accent/20 shrink-0" />
-                    <div>
-                      <h4 className="ui-section-label">{t('panfiloAnalysis')}</h4>
-                      <p className="text-sm text-foreground leading-relaxed font-semibold opacity-85">
-                        {viewingDocument.ai_feedback}
-                      </p>
-                    </div>
-                  </div>
+                <div className="flex flex-col gap-1 border-t border-border p-[14px]">
+                  <p className="ui-section-label">{t('panfiloAnalysis')}</p>
+                  <p className="ui-row-title">{viewingDocument.ai_feedback}</p>
                 </div>
               )}
+
+              <div className="ui-dialog-foot flex justify-end gap-2 border-t border-border p-[14px]">
+                <a
+                  href={safeExternalHref(viewingDocument.image_url)}
+                  download
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="ui-pill ui-pill--keep-label"
+                >
+                  <Download size={14} />
+                  {t('downloadOriginal')}
+                </a>
+              </div>
             </motion.div>
           </div>
         )}
@@ -4992,15 +4421,16 @@ export function MyJourneyPage() {
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
               className="ui-card ui-card--flush ui-liquid-dialog relative w-full max-w-4xl max-h-[85vh] flex flex-col text-left"
             >
-              <div className="ui-bar" style={{ position: 'static', margin: 0 }}>
+              <div className="ui-sheet-head">
                 <h3 className="ui-section-label">
                   {t('aiDocumentPreview')}
                 </h3>
                 <button 
                   onClick={() => setGeneratedDoc(null)} 
                   className="ui-control"
+                  aria-label={t('close')}
                 >
-                  <X size={12} />
+                  <X size={18} />
                 </button>
               </div>
               <div className="flex-1 overflow-y-auto p-1">
@@ -5008,7 +4438,7 @@ export function MyJourneyPage() {
                   {generatedDoc}
                 </div>
               </div>
-              <div className="p-4 border-t border-border flex justify-end gap-3">
+              <div className="ui-dialog-foot flex justify-end gap-2 border-t border-border p-[14px]">
                 <button 
                   onClick={handleCopyToClipboard}
                   className="ui-pill"
@@ -5035,18 +4465,19 @@ export function MyJourneyPage() {
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
               className="ui-card ui-card--flush ui-liquid-dialog relative w-full max-w-md text-left"
             >
-              <div className="ui-bar" style={{ position: 'static', margin: 0 }}>
+              <div className="ui-sheet-head">
                 <h3 className="ui-section-label">
                   {financialModalType === 'income' ? (t('addIncome') || 'Adicionar Entrada') : (t('addExpense') || 'Adicionar Despesa')}
                 </h3>
                 <button 
                   onClick={() => setIsFinancialModalOpen(false)} 
                   className="ui-control"
+                  aria-label={t('close')}
                 >
-                  <X size={12} />
+                  <X size={18} />
                 </button>
               </div>
-              <div className="p-6 space-y-5 bg-background">
+              <div>
                 <UiField label={t('description') || 'Descrição'}>
                   <input 
                     type="text"
@@ -5083,7 +4514,7 @@ export function MyJourneyPage() {
                   </UiField>
                 )}
               </div>
-              <div className="p-4 border-t border-border flex justify-end gap-3">
+              <div className="ui-dialog-foot flex justify-end gap-2 border-t border-border p-[14px]">
                 <button 
                   onClick={() => setIsFinancialModalOpen(false)} 
                   className="ui-pill"

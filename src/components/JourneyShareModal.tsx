@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Copy, Share2, Download, X, QrCode, Image as ImageIcon, Check, Loader2, Globe } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { Copy, Share2, Download, X, Check, Loader2, Globe } from 'lucide-react';
+import { motion } from 'motion/react';
 import QRCode from 'qrcode';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { TurismoJourney, TurismoJourneyStep } from '../types/turismo';
-import { Avatar } from './Avatar';
+import { UiSegmented } from './ui/Surface';
+import './journey/journey.css';
 
 import { supabase } from '../lib/supabase';
 
@@ -332,7 +333,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
 
       startY += 30;
 
-      // Draw Route Banner (Origin ➔ Destination)
+      // Draw Route Banner (Origin → Destination)
       if (routeText) {
         ctx.fillStyle = 'rgba(255, 255, 255, 0.02)';
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
@@ -354,7 +355,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
           // Connection arrow
           ctx.fillStyle = '#1d9bf0';
           ctx.font = 'bold 24px sans-serif';
-          ctx.fillText('➔', width / 2 - 15, startY + 33);
+          ctx.fillText('→', width / 2 - 15, startY + 33);
 
           ctx.fillStyle = '#1d9bf0';
           ctx.beginPath();
@@ -470,16 +471,17 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
         className="ui-liquid-dialog relative w-full max-w-4xl overflow-hidden flex flex-col md:flex-row h-[90vh] md:h-auto md:max-h-[85vh] z-10"
       >
         {/* LEFT SIDE: Preview Area — on the dialog's glass; the card mockup inside keeps its own fill. */}
-        <div className="flex-1 p-6 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-border overflow-y-auto max-h-[45vh] md:max-h-none select-none">
-          <span className="text-xs text-zinc-500 font-semibold mb-4 self-start">
+        <div className="flex-1 p-[14px] flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-border overflow-y-auto max-h-[45vh] md:max-h-none select-none">
+          <span className="ui-row-desc mb-3 self-start">
             {t('cardPreview')}
           </span>
 
           {/* Device Mockup with Custom Aspect Ratio Frame. A picture of the exported card, so it is
               `ui-embed`: the dialog's glass rules (surface.css) leave its fills, sizes and
-              headings as the card draws them. */}
+              headings as the card draws them — and the card is always drawn dark, so it keeps its own
+              palette (journey.css `.journey-card`) in both themes. */}
           <div
-            className={`ui-embed relative bg-background border border-zinc-800 rounded-md overflow-hidden flex flex-col justify-between transition-all duration-300 max-w-full ${
+            className={`ui-embed relative bg-background journey-card overflow-hidden flex flex-col justify-between transition-all duration-300 max-w-full ${
               activeRatio === '9:16' ? 'aspect-[9/16] h-[340px] md:h-[480px]' :
               activeRatio === '4:5' ? 'aspect-[4/5] h-[340px] md:h-[420px]' :
               'aspect-square h-[300px] md:h-[380px]'
@@ -488,45 +490,39 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
             {/* Header / Cover Image */}
             {journey.media_url ? (
               <div className="relative w-full overflow-hidden shrink-0" style={{ height: '40%' }}>
-                <img 
-                  src={journey.media_url} 
-                  alt={t('coverAlt')} 
+                <img
+                  src={journey.media_url}
+                  alt={t('coverAlt')}
                   className="w-full h-full object-cover"
                   referrerPolicy="no-referrer"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent" />
-                
-                {/* Blinking REC Overlay Badge */}
-                <div className="absolute top-3 left-3 bg-black/75 px-1.5 py-0.5 rounded-sm flex items-center gap-1 border border-accent/20 backdrop-blur-sm">
-                  <span className="w-1.5 h-1.5 bg-accent rounded-full animate-pulse" />
-                  <span className="text-xs text-accent font-extrabold">Recomendado</span>
-                </div>
+                <span className="journey-card-badge absolute top-3 left-3">Recomendado</span>
               </div>
             ) : (
-              <div className="w-full bg-zinc-900 border-b border-zinc-800 flex items-center justify-center shrink-0" style={{ height: '40%' }}>
-                <Globe className="text-accent/20" size={28} />
+              <div className="journey-card-cover w-full flex items-center justify-center shrink-0" style={{ height: '40%' }}>
+                <Globe size={28} />
               </div>
             )}
 
             {/* Content Container */}
             <div className="p-4 flex flex-col justify-between flex-1 text-left">
               <div className="space-y-2">
-                <span className="text-xs text-accent font-semibold bg-[#260e0f] px-1.5 py-0.5 rounded-sm border border-accent/20">
+                <span className="journey-card-badge">
                   {t('interactiveJourney')}
                 </span>
-                
-                <h4 className="text-xs font-semibold text-foreground tracking-tight line-clamp-2">
+
+                <p className="journey-card-title line-clamp-2">
                   {journey.title}
-                </h4>
+                </p>
 
                 {routeText && (
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-300 bg-white/[0.02] border border-white/[0.04] p-1.5 rounded-sm truncate">
-                    <span className="w-1.5 h-1.5 rounded-full bg-accent shrink-0" />
+                  <div className="journey-card-route truncate">
+                    <span className="journey-card-dot shrink-0" />
                     <span>{routeText.origin}</span>
                     {routeText.destination && (
                       <>
-                        <span className="text-accent">➔</span>
-                        <span className="w-1.5 h-1.5 rounded-full bg-accent shrink-0" />
+                        <span>→</span>
+                        <span className="journey-card-dot shrink-0" />
                         <span>{routeText.destination}</span>
                       </>
                     )}
@@ -534,163 +530,127 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
                 )}
 
                 {journey.objective && (
-                  <p className="text-xs text-zinc-400 font-medium line-clamp-1 border-l border-zinc-800 pl-1.5">
+                  <p className="journey-card-quote line-clamp-1">
                     "{journey.objective}"
                   </p>
                 )}
               </div>
 
               {/* Bottom Row inside Mockup */}
-              <div className="flex justify-between items-end pt-2 border-t border-zinc-900/80 mt-2 shrink-0">
+              <div className="journey-card-foot flex justify-between items-end mt-2 shrink-0">
                 <div className="space-y-0.5">
-                  <span className="text-xs text-zinc-500 font-bold block">
+                  <span className="journey-card-quiet block">
                     Por {(journey.user_name || 'membro').replace(/\s+/g, '').toLowerCase()}
                   </span>
-                  <span className="text-xs text-zinc-400 font-semibold block">
+                  <span className="journey-card-muted block">
                     {totalMoments} momentos · {dateRangeText}
                   </span>
                 </div>
 
                 {previewQrLoaded && qrCodeUrl ? (
-                  <div className="bg-white p-0.5 rounded-sm shrink-0">
+                  <div className="bg-white p-0.5 shrink-0">
                     <img src={qrCodeUrl} alt={t('qrPreviewAlt')} className="w-10 h-10" />
                   </div>
                 ) : (
-                  <div className="w-10 h-10 bg-zinc-900 animate-pulse rounded-sm" />
+                  <div className="journey-card-cover w-10 h-10 animate-pulse" />
                 )}
               </div>
             </div>
 
             {/* Platform Brand watermark */}
-            <div className="text-xs font-semibold text-accent/60 bg-black/25 px-4 py-1 text-center shrink-0 border-t border-zinc-900">
+            <div className="journey-card-brand shrink-0">
               EDX IMMIGRATION
             </div>
           </div>
         </div>
 
         {/* RIGHT SIDE: Control & Actions Panel */}
-        <div className="w-full md:w-[380px] p-6 flex flex-col justify-between overflow-y-auto max-h-[45vh] md:max-h-none text-left">
-          {/* Header */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-accent font-semibold bg-[#260e0f] px-2 py-0.5 rounded-sm border border-accent/30">
-                {t('sharingActive')}
-              </span>
-              <button
-                onClick={onClose}
-                className="p-1.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800/80 rounded-md text-zinc-400 hover:text-foreground transition-all cursor-pointer"
-                title={t('close')}
-              >
-                <X size={14} />
-              </button>
-            </div>
-            <h3 className="text-sm font-semibold text-foreground pt-2">
-              {t('shareJourney')}
-            </h3>
-            <p className="text-sm text-zinc-400 font-bold leading-relaxed">
-              {t('shareJourneyDesc')}
-            </p>
-          </div>
-
-          {/* Format selector */}
-          <div className="space-y-2.5 pt-4">
-            <span className="text-xs text-zinc-500 font-semibold block">
-              {t('step1ChooseCardFormat')}
-            </span>
-            <div className="grid grid-cols-3 gap-2">
-              {(['9:16', '4:5', '1:1'] as AspectRatio[]).map((ratio) => (
-                <button
-                  key={ratio}
-                  onClick={() => setActiveRatio(ratio)}
-                  className={`py-2 text-xs font-semibold rounded-md border text-center transition-all cursor-pointer ${
-                    activeRatio === ratio
-                      ? 'bg-cta border-cta text-cta-foreground'
-                      : 'bg-surface-2 border-border text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  {ratio === '9:16' ? 'Stories (9:16)' :
-                   ratio === '4:5' ? 'Feed (4:5)' : 'Quadrado (1:1)'}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Action Button: Exporter */}
-          <div className="pt-4 space-y-2">
-            <span className="text-xs text-zinc-500 font-semibold block">
-              {t('step2GeneratePremiumCard')}
-            </span>
-            <button
-              onClick={handleDownloadCard}
-              disabled={isGenerating}
-              className="w-full py-2.5 bg-cta hover:opacity-90 disabled:opacity-50 text-cta-foreground border border-accent/20 rounded-md text-sm font-semibold transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
-            >
-              {isGenerating ? (
-                <>
-                  <Loader2 className="animate-spin" size={12} />
-                  <span>{t('generatingCard')}</span>
-                </>
-              ) : (
-                <>
-                  <Download size={12} />
-                  <span>{t('createShareCard')}</span>
-                </>
-              )}
+        <div className="w-full md:w-[380px] flex flex-col overflow-y-auto max-h-[45vh] md:max-h-none text-left">
+          <div className="ui-sheet-head">
+            <h3 className="ui-section-label">{t('shareJourney')}</h3>
+            <p className="ui-row-desc">{t('sharingActive')}</p>
+            <button type="button" onClick={onClose} className="ui-control" title={t('close')} aria-label={t('close')}>
+              <X size={18} />
             </button>
           </div>
 
-          {/* Other options */}
-          <div className="pt-4 border-t border-zinc-800/80 mt-4 space-y-3">
-            <span className="text-xs text-zinc-500 font-semibold block">
-              {t('step3QuickOptions')}
-            </span>
+          <div className="flex flex-col gap-4 p-[14px]">
+            <p className="ui-row-desc">{t('shareJourneyDesc')}</p>
 
-            <div className="grid grid-cols-2 gap-2">
-              {/* Copy Link */}
-              <button
-                onClick={handleCopyLink}
-                className="py-2 px-3 bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-foreground rounded-md text-xs font-semibold transition-all active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                {copied ? <Check size={11} className="text-accent" /> : <Copy size={11} className="text-accent" />}
-                <span>{copied ? 'Copiado' : 'Copiar Link'}</span>
-              </button>
+            {/* Format selector */}
+            <div className="flex flex-col gap-2">
+              <span className="ui-row-desc">{t('step1ChooseCardFormat')}</span>
+              <UiSegmented<AspectRatio>
+                options={['9:16', '4:5', '1:1']}
+                value={activeRatio}
+                onChange={setActiveRatio}
+                semantics="radiogroup"
+                label={t('step1ChooseCardFormat')}
+                className="ui-segmented--fill"
+                renderLabel={(ratio) => (ratio === '9:16' ? 'Stories (9:16)' : ratio === '4:5' ? 'Feed (4:5)' : 'Quadrado (1:1)')}
+              />
+            </div>
 
-              {/* Native share */}
+            {/* Action Button: Exporter */}
+            <div className="flex flex-col gap-2">
+              <span className="ui-row-desc">{t('step2GeneratePremiumCard')}</span>
               <button
-                onClick={handleNativeShare}
-                className="py-2 px-3 bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-700 text-zinc-300 hover:text-foreground rounded-md text-xs font-semibold transition-all active:scale-[0.98] flex items-center justify-center gap-1.5 cursor-pointer"
+                type="button"
+                onClick={handleDownloadCard}
+                disabled={isGenerating}
+                className="ui-pill ui-pill--primary ui-pill--keep-label w-full disabled:opacity-50"
               >
-                <Share2 size={11} className="text-accent" />
-                <span>{t('shareBtn')}</span>
+                {isGenerating ? (
+                  <>
+                    <Loader2 className="animate-spin" size={14} />
+                    <span>{t('generatingCard')}</span>
+                  </>
+                ) : (
+                  <>
+                    <Download size={14} />
+                    <span>{t('createShareCard')}</span>
+                  </>
+                )}
               </button>
             </div>
-          </div>
 
-          {/* QR Code section */}
-          <div className="pt-4 border-t border-zinc-800/80 mt-4 flex items-center gap-3">
-            {previewQrLoaded && qrCodeUrl ? (
-              <div className="bg-white p-1 rounded-sm shrink-0">
-                <img src={qrCodeUrl} alt="QR" className="w-16 h-16" />
+            {/* Other options */}
+            <div className="flex flex-col gap-2 border-t border-border pt-4">
+              <span className="ui-row-desc">{t('step3QuickOptions')}</span>
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={handleCopyLink} className="ui-pill ui-pill--keep-label">
+                  {copied ? <Check size={14} /> : <Copy size={14} />}
+                  <span>{copied ? 'Copiado' : 'Copiar Link'}</span>
+                </button>
+                <button type="button" onClick={handleNativeShare} className="ui-pill ui-pill--keep-label">
+                  <Share2 size={14} />
+                  <span>{t('shareBtn')}</span>
+                </button>
               </div>
-            ) : (
-              <div className="w-16 h-16 bg-zinc-900 animate-pulse rounded-sm" />
-            )}
-            <div className="text-left space-y-1 min-w-0">
-              <span className="text-xs font-semibold text-accent">
-                {t('permanentQrCode')}
-              </span>
-              <p className="text-xs text-zinc-400 font-medium leading-relaxed">
-                {t('qrCodeDesc')}
-              </p>
-              {qrCodeUrl && (
-                <a
-                  href={qrCodeUrl}
-                  download={`edx_journey_${journey.id}_qr.png`}
-                  className="text-xs text-zinc-300 hover:text-foreground font-semibold block underline"
-                >
-                  {t('downloadQrPng')}
-                </a>
+            </div>
+
+            {/* QR Code section */}
+            <div className="flex items-center gap-3 border-t border-border pt-4">
+              {previewQrLoaded && qrCodeUrl ? (
+                <div className="bg-white p-1 shrink-0">
+                  <img src={qrCodeUrl} alt="QR" className="w-16 h-16" />
+                </div>
+              ) : (
+                <div className="w-16 h-16 bg-surface-2 animate-pulse shrink-0" />
               )}
+              <div className="text-left space-y-1 min-w-0">
+                <p className="ui-row-title">{t('permanentQrCode')}</p>
+                <p className="ui-row-desc">{t('qrCodeDesc')}</p>
+                {qrCodeUrl && (
+                  <a
+                    href={qrCodeUrl}
+                    download={`edx_journey_${journey.id}_qr.png`}
+                    className="ui-row-desc block underline"
+                  >
+                    {t('downloadQrPng')}
+                  </a>
+                )}
+              </div>
             </div>
           </div>
         </div>

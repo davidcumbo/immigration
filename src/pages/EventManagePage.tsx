@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { PageHeader } from '../components/ui/PageHeader';
-import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ScanLine, CheckCircle2, Loader2, ShieldAlert, Users, Coins, CalendarCheck, Pencil, Save, X } from 'lucide-react';
+import { useParams, useSearchParams, Link } from 'react-router-dom';
+import { Check, ChevronRight, Loader2, Pencil, ScanLine, ShieldAlert } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
@@ -9,6 +9,16 @@ import { useToast } from '../lib/ToastContext';
 import { cityKey } from '../lib/communityPermissions';
 import { useCommunityContributions, useCommunityEventParticipants } from '../hooks/queries/useCommunityManagement';
 import { formatMoney } from '../lib/money';
+import { fillCopy } from '../lib/bookingTime';
+import {
+  eventManageScreen, participantStatusFilter, PARTICIPANT_STATUS_FILTERS,
+  type EventManageScreen, type ParticipantStatusFilter,
+} from '../lib/eventScreens';
+import { Avatar } from '../components/Avatar';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { Skeleton } from '../components/ui/Skeleton';
+import { UiEmptyState, UiField, UiTabStrip } from '../components/ui/Surface';
+import '../components/ui/listRows.css';
 
 const QrScanner = React.lazy(() => import('../components/QrScanner').then((module) => ({ default: module.QrScanner })));
 
@@ -24,9 +34,48 @@ function readCachedEvent(eventId?: string) {
   }
 }
 
+/** What an organizer may change without moving the event out of the scope it belongs to. */
+interface EditForm {
+  title: string;
+  description: string;
+  city: string;
+  venue_name: string;
+  address: string;
+  event_date: string;
+  start_time: string;
+  end_time: string;
+  max_participants: string;
+  contribution_minimum: string;
+}
+
+const EMPTY_FORM: EditForm = {
+  title: '', description: '', city: '', venue_name: '', address: '', event_date: '', start_time: '', end_time: '',
+  max_participants: '', contribution_minimum: '',
+};
+
+function formFromEvent(event: any): EditForm {
+  return {
+    title: event.title ?? '',
+    description: event.description ?? '',
+    city: event.city ?? '',
+    venue_name: event.venue_name ?? '',
+    address: event.address ?? '',
+    event_date: event.event_date ?? '',
+    start_time: (event.start_time ?? '').slice(0, 5),
+    end_time: (event.end_time ?? '').slice(0, 5),
+    max_participants: event.max_participants == null ? '' : String(event.max_participants),
+    contribution_minimum: event.contribution_minimum == null ? '' : String(event.contribution_minimum),
+  };
+}
+
+/**
+ * An event's management, as Settings is laid out: the entry lists what you can do (edit it, see who comes,
+ * scan a ticket) and each figure or row opens its own screen, addressed by `?section=` so Back returns to the
+ * list and a link can land straight on one. Edits that are not saved are asked about before leaving.
+ */
 export function EventManagePage() {
   const { id } = useParams();
-  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { profile } = useAuth();
   const { t, language } = useLanguage();
   const { addToast } = useToast();
@@ -36,7 +85,6 @@ export function EventManagePage() {
   const [isAuthorizationLoading, setIsAuthorizationLoading] = useState(true);
   const [showScanner, setShowScanner] = useState(false);
   const [processingId, setProcessingId] = useState<string | null>(null);
-  const [statusFilter, setStatusFilter] = useState<'all' | 'inscrito' | 'presente' | 'cancelou' | 'nao_compareceu'>('all');
   const [isCoOrganizer, setIsCoOrganizer] = useState(false);
 
   // Editing is deliberately limited to what an organizer can change without
@@ -46,20 +94,13 @@ export function EventManagePage() {
   // (20260910230000) — mostly to stop a finished event being rescheduled
   // forward, which strands the no-show verdicts mark_event_no_shows() has
   // already written against the old date.
-  const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [editForm, setEditForm] = useState({
-    title: '',
-    description: '',
-    city: '',
-    venue_name: '',
-    address: '',
-    event_date: '',
-    start_time: '',
-    end_time: '',
-    max_participants: '',
-    contribution_minimum: '',
-  });
+  const [draft, setDraft] = useState<EditForm | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const savedForm = useMemo(() => (event ? formFromEvent(event) : EMPTY_FORM), [event]);
+  const form = draft ?? savedForm;
+  const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(savedForm);
+  const setField = (key: keyof EditForm, value: string) => setDraft({ ...form, [key]: value });
 
   const canManage = Boolean(event && (
     profile?.id === event.organizer_id
@@ -78,6 +119,9 @@ export function EventManagePage() {
     : null;
   const hasEnded = !!eventEnd && !Number.isNaN(eventEnd.getTime()) && eventEnd < new Date();
   const isEditLocked = hasEnded && profile?.role !== 'admin';
+  const requestedScreen = eventManageScreen(searchParams.get('section'));
+  const screen = requestedScreen === 'edit' && isEditLocked ? null : requestedScreen;
+  const statusFilter = participantStatusFilter(searchParams.get('status'));
   const contributionsQuery = useCommunityContributions({
     countryId: event?.country_id ?? null,
     eventId: id ?? null,
@@ -126,6 +170,14 @@ export function EventManagePage() {
 
   useEffect(() => { fetchData(); }, [id]);
 
+  // Closing the tab with edits that are not saved asks first, as the Hub's own editors do.
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
   // UX gate only — checkin_participant()/mark_no_show() re-check all of this
   // server-side. Kept in step with those RPCs: a City Leader is scoped to their
   // own city, not the whole country.
@@ -156,58 +208,65 @@ export function EventManagePage() {
     }
   };
 
+  /** Opens a screen of the page (or the entry) the way Settings does: a new place in the history. */
+  const openScreen = (next: EventManageScreen | null, status?: ParticipantStatusFilter) => {
+    const params: Record<string, string> = {};
+    if (next) params.section = next;
+    if (next === 'participants' && status && status !== 'all') params.status = status;
+    setSearchParams(params);
+  };
+
   if (isLoading || (!canManage && isAuthorizationLoading)) {
-    return <div className="flex justify-center py-24"><Loader2 className="animate-spin text-muted-foreground" size={28} /></div>;
-  }
-
-  if (!event) {
-    return <div className="max-w-lg mx-auto p-8 pt-24 text-center text-sm text-muted-foreground">{t('eventNotFound')}</div>;
-  }
-
-  if (!canManage) {
     return (
-      <div className="max-w-lg mx-auto p-8 pt-24 text-center">
-        <ShieldAlert size={40} className="text-muted-foreground mx-auto mb-4" />
-        <p className="text-sm text-muted-foreground">{t('createEventGate')}</p>
+      <div className="ui-shell settings-shell pb-16">
+        <PageHeader showOnMobile backTo={`/eventos/${id}`} title={t('events')} />
+        <div className="ui-list-page" aria-busy="true">
+          <section className="ui-card">
+            <div className="ui-list-row">
+              <Skeleton className="h-11 w-11 shrink-0" />
+              <span className="ui-list-main"><Skeleton className="h-4 w-56 max-w-full" /><Skeleton className="h-3 w-32" /></span>
+            </div>
+          </section>
+        </div>
       </div>
     );
   }
 
-  const registeredCount = participants.filter((p) => p.status === 'inscrito').length;
-  const presentCount = participants.filter((p) => p.status === 'presente').length;
-  const cancelledCount = participants.filter((p) => p.status === 'cancelou').length;
-  const noShowCount = participants.filter((p) => p.status === 'nao_compareceu').length;
+  if (!event) {
+    return (
+      <div className="ui-shell settings-shell pb-16">
+        <PageHeader showOnMobile backTo="/eventos" title={t('events')} />
+        <UiEmptyState title={t('eventNotFound')} />
+      </div>
+    );
+  }
+
+  if (!canManage) {
+    return (
+      <div className="ui-shell settings-shell pb-16">
+        <PageHeader showOnMobile backTo={`/eventos/${id}`} title={event.title} />
+        <UiEmptyState icon={<ShieldAlert size={26} />} title={t('createEventGate')} />
+      </div>
+    );
+  }
+
+  const countOf = (status: string) => participants.filter((p) => p.status === status).length;
   const participantsLoading = participantsQuery.isLoading;
+  const figure = (value: number) => (participantsLoading ? '—' : value);
 
   const filteredParticipants = statusFilter === 'all' ? participants : participants.filter((p) => p.status === statusFilter);
   const contributionByUser = new Map(
     (contributionsQuery.data ?? []).map((contribution) => [contribution.user_id, contribution]),
   );
 
-  const startEditing = () => {
-    setEditForm({
-      title: event.title ?? '',
-      description: event.description ?? '',
-      city: event.city ?? '',
-      venue_name: event.venue_name ?? '',
-      address: event.address ?? '',
-      event_date: event.event_date ?? '',
-      start_time: (event.start_time ?? '').slice(0, 5),
-      end_time: (event.end_time ?? '').slice(0, 5),
-      max_participants: event.max_participants == null ? '' : String(event.max_participants),
-      contribution_minimum: event.contribution_minimum == null ? '' : String(event.contribution_minimum),
-    });
-    setIsEditing(true);
-  };
-
   const handleSaveEvent = async () => {
     if (!id) return;
-    if (!editForm.title.trim() || !editForm.city.trim() || !editForm.event_date || !editForm.start_time) {
+    if (!form.title.trim() || !form.city.trim() || !form.event_date || !form.start_time) {
       addToast(t('fillAllRequiredFields'), 'error');
       return;
     }
 
-    const minimumRaw = editForm.contribution_minimum.replace(',', '.').trim();
+    const minimumRaw = form.contribution_minimum.replace(',', '.').trim();
     const minimum = minimumRaw === '' ? null : Number(minimumRaw);
     if (minimum !== null && (!Number.isFinite(minimum) || minimum <= 0)) {
       addToast(t('evContributionInvalid'), 'error');
@@ -221,15 +280,15 @@ export function EventManagePage() {
       const { error } = await supabase
         .from('events')
         .update({
-          title: editForm.title.trim(),
-          description: editForm.description.trim() || null,
-          city: editForm.city.trim(),
-          venue_name: editForm.venue_name.trim() || null,
-          address: editForm.address.trim() || null,
-          event_date: editForm.event_date,
-          start_time: editForm.start_time,
-          end_time: editForm.end_time || null,
-          max_participants: editForm.max_participants === '' ? null : Number(editForm.max_participants),
+          title: form.title.trim(),
+          description: form.description.trim() || null,
+          city: form.city.trim(),
+          venue_name: form.venue_name.trim() || null,
+          address: form.address.trim() || null,
+          event_date: form.event_date,
+          start_time: form.start_time,
+          end_time: form.end_time || null,
+          max_participants: form.max_participants === '' ? null : Number(form.max_participants),
           // Only meaningful on a collecting event; a DB check keeps the two
           // consistent, so it is cleared rather than sent for the others.
           contribution_minimum: event.contributions_enabled ? minimum : null,
@@ -238,7 +297,8 @@ export function EventManagePage() {
       if (error) throw error;
 
       addToast(t('changesSaved'), 'success');
-      setIsEditing(false);
+      setDraft(null);
+      openScreen(null);
       await fetchData();
     } catch (err: any) {
       console.error('Error updating event:', err);
@@ -256,223 +316,232 @@ export function EventManagePage() {
     if (status === 'cancelou') return t('statusCancelou');
     return t('statusNaoCompareceu');
   };
+  const filterLabel = (filter: ParticipantStatusFilter) => (filter === 'all' ? t('all') || 'Todos' : statusLabel(filter));
+
+  const dateLabel = event.event_date
+    ? new Date(`${event.event_date}T00:00:00`).toLocaleDateString(language)
+    : '';
 
   return (
-    <div className="mx-auto max-w-4xl px-1 py-4 pb-24 sm:px-4 md:p-6">
-      <PageHeader showOnMobile backTo={`/eventos/${id}`} title={event.title} />
+    <div className="ui-shell settings-shell pb-16">
+      <ConfirmDialog
+        open={leaving}
+        title={t('hubLeaveTitle')}
+        message={fillCopy(t('hubLeaveMessage'), { section: t('editEvent') })}
+        confirmLabel={t('hubLeaveConfirm')}
+        onConfirm={() => { setDraft(null); setLeaving(false); openScreen(null); }}
+        onCancel={() => setLeaving(false)}
+      />
 
-      <section className="mb-6 overflow-hidden rounded-sm border border-border bg-surface">
-        <div className="flex items-center justify-between gap-3 border-b border-border p-4">
-          <div className="flex items-center gap-2">
-            <Pencil size={16} className="text-accent" />
-            <h2 className="text-sm font-bold text-foreground">{t('editEvent')}</h2>
-          </div>
-          {isEditLocked ? (
-            <span className="text-xs font-semibold text-muted-foreground">{t('eventEndedNoEdit')}</span>
-          ) : !isEditing && (
-            <button
-              type="button"
-              onClick={startEditing}
-              className="flex h-9 items-center gap-2 rounded-sm border border-border bg-surface-2 px-3 text-xs font-bold text-foreground transition-colors hover:border-accent hover:text-accent"
-            >
-              <Pencil size={14} /> {t('editEvent')}
-            </button>
-          )}
-        </div>
+      {screen === null && (
+        <>
+          <PageHeader showOnMobile backTo={`/eventos/${id}`} title={event.title} />
+          <div className="ui-list-page">
+            <section className="ui-card">
+              <Link to={`/eventos/${id}`} className="ui-list-row">
+                <span className="ui-list-main">
+                  <span className="ui-list-title settings-name">{event.title}</span>
+                  <span className="ui-list-desc">{[event.city, dateLabel].filter(Boolean).join(' · ')}</span>
+                </span>
+                <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+              </Link>
+            </section>
 
-        {isEditing && !isEditLocked && (
-          <div className="space-y-4 p-4">
-            <div>
-              <label className="mb-1.5 block text-xs font-bold text-muted-foreground">{t('title')} *</label>
-              <input type="text" value={editForm.title} onChange={(e) => setEditForm({ ...editForm, title: e.target.value })} className="w-full rounded-sm border border-border bg-background p-3 text-sm text-foreground outline-none transition-all focus:border-accent focus:ring-1 focus:ring-accent/30" />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-xs font-bold text-muted-foreground">{t('description')}</label>
-              <textarea rows={3} value={editForm.description} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} className="w-full rounded-sm border border-border bg-background p-3 text-sm text-foreground outline-none transition-all focus:border-accent focus:ring-1 focus:ring-accent/30 resize-none" />
-            </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1.5 block text-xs font-bold text-muted-foreground">{t('eventDate')} *</label>
-                <input type="date" value={editForm.event_date} onChange={(e) => setEditForm({ ...editForm, event_date: e.target.value })} className="w-full rounded-sm border border-border bg-background p-3 text-sm text-foreground outline-none transition-all focus:border-accent focus:ring-1 focus:ring-accent/30" />
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-bold text-muted-foreground">{t('city')} *</label>
-                <input type="text" value={editForm.city} onChange={(e) => setEditForm({ ...editForm, city: e.target.value })} className="w-full rounded-sm border border-border bg-background p-3 text-sm text-foreground outline-none transition-all focus:border-accent focus:ring-1 focus:ring-accent/30" />
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-bold text-muted-foreground">{t('eventStartTime')} *</label>
-                <input type="time" value={editForm.start_time} onChange={(e) => setEditForm({ ...editForm, start_time: e.target.value })} className="w-full rounded-sm border border-border bg-background p-3 text-sm text-foreground outline-none transition-all focus:border-accent focus:ring-1 focus:ring-accent/30" />
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-bold text-muted-foreground">{t('eventEndTime')}</label>
-                <input type="time" value={editForm.end_time} onChange={(e) => setEditForm({ ...editForm, end_time: e.target.value })} className="w-full rounded-sm border border-border bg-background p-3 text-sm text-foreground outline-none transition-all focus:border-accent focus:ring-1 focus:ring-accent/30" />
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-bold text-muted-foreground">{t('eventVenue')}</label>
-                <input type="text" value={editForm.venue_name} onChange={(e) => setEditForm({ ...editForm, venue_name: e.target.value })} className="w-full rounded-sm border border-border bg-background p-3 text-sm text-foreground outline-none transition-all focus:border-accent focus:ring-1 focus:ring-accent/30" />
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-bold text-muted-foreground">{t('eventAddress')}</label>
-                <input type="text" value={editForm.address} onChange={(e) => setEditForm({ ...editForm, address: e.target.value })} className="w-full rounded-sm border border-border bg-background p-3 text-sm text-foreground outline-none transition-all focus:border-accent focus:ring-1 focus:ring-accent/30" />
-              </div>
-              <div>
-                <label className="mb-1.5 block text-xs font-bold text-muted-foreground">{t('maxParticipants')}</label>
-                <input type="number" min={1} value={editForm.max_participants} onChange={(e) => setEditForm({ ...editForm, max_participants: e.target.value })} placeholder={t('noParticipantLimit')} className="w-full rounded-sm border border-border bg-background p-3 text-sm text-foreground outline-none transition-all focus:border-accent focus:ring-1 focus:ring-accent/30" />
-              </div>
-              {event.contributions_enabled && (
-                <div>
-                  <label className="mb-1.5 block text-xs font-bold text-muted-foreground">{t('evContributionMinimum')}</label>
-                  <div className="flex items-center gap-2">
-                    <input type="number" min="0.01" step="0.01" inputMode="decimal" value={editForm.contribution_minimum} onChange={(e) => setEditForm({ ...editForm, contribution_minimum: e.target.value })} placeholder={t('evContributionNoMinimum')} className="w-full rounded-sm border border-border bg-background p-3 text-sm text-foreground outline-none transition-all focus:border-accent focus:ring-1 focus:ring-accent/30" />
-                    <span className="shrink-0 text-sm font-bold text-muted-foreground">{event.contribution_currency}</span>
+            <section>
+              <h2 className="ui-list-heading">{t('detailsLabel')}</h2>
+              <nav className="ui-card" aria-label={t('detailsLabel')}>
+                {isEditLocked ? (
+                  <div className="ui-list-row">
+                    <Pencil className="ui-list-icon" aria-hidden="true" />
+                    <span className="ui-list-main ui-list-desc">{t('eventEndedNoEdit')}</span>
                   </div>
-                </div>
-              )}
-            </div>
-
-            <p className="text-xs text-muted-foreground">{t('eventCountryLocked')}</p>
-
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={() => setIsEditing(false)}
-                disabled={isSaving}
-                className="flex h-10 flex-1 items-center justify-center gap-2 rounded-sm border border-border bg-surface-2 px-4 text-sm font-semibold text-foreground transition-colors disabled:opacity-40"
-              >
-                <X size={16} /> {t('cancel')}
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveEvent}
-                disabled={isSaving}
-                className="flex h-10 flex-[2] items-center justify-center gap-2 rounded-sm bg-cta px-4 text-sm font-bold text-cta-foreground transition-colors disabled:opacity-40"
-              >
-                {isSaving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
-                {t('saveChanges')}
-              </button>
-            </div>
-          </div>
-        )}
-      </section>
-
-      <section className="mb-6 overflow-hidden rounded-sm border border-border bg-surface" aria-label={t('participantsList')}>
-        <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
-            <CalendarCheck size={18} className="text-accent" />
-            <h2 className="text-sm font-bold text-foreground">{event.title}</h2>
-          </div>
-          <button
-            onClick={() => setShowScanner(true)}
-            className="flex h-9 items-center justify-center gap-2 rounded-sm bg-cta px-4 text-xs font-bold text-cta-foreground transition-colors hover:bg-[#1a8cd8]"
-          >
-            <ScanLine size={16} /> {t('scanQrCode')}
-          </button>
-        </div>
-        <div className="grid grid-cols-2 divide-x divide-y divide-border sm:grid-cols-4 sm:divide-y-0">
-          {[
-            [registeredCount, t('statusInscrito'), false],
-            [presentCount, t('statusPresente'), true],
-            [cancelledCount, t('statusCancelou'), false],
-            [noShowCount, t('statusNaoCompareceu'), false],
-          ].map(([value, label, accent], index) => (
-            <div key={String(label)} className={`p-4 text-center ${index === 2 ? 'sm:border-l-0' : ''}`}>
-              <div className={`text-xl font-bold ${accent ? 'text-accent' : 'text-foreground'}`}>{participantsLoading ? '—' : value}</div>
-              <div className="mt-1 text-[11px] font-semibold text-muted-foreground">{label}</div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <div className="overflow-hidden rounded-sm border border-border bg-surface">
-        <div className="flex flex-col gap-4 border-b border-border p-4 sm:p-5">
-          <div className="flex items-center gap-2">
-            <Users size={16} className="text-accent" />
-            <h3 className="text-sm font-semibold text-foreground">{t('participantsList')}</h3>
-            <span className="rounded-full border border-border bg-surface-2 px-2 py-0.5 text-[11px] font-bold text-muted-foreground">{participants.length}</span>
-          </div>
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
-            {([
-              { id: 'all', label: t('all') || 'Todos' },
-              { id: 'inscrito', label: t('statusInscrito') },
-              { id: 'presente', label: t('statusPresente') },
-              { id: 'cancelou', label: t('statusCancelou') },
-              { id: 'nao_compareceu', label: t('statusNaoCompareceu') },
-            ] as const).map((filter) => (
-              <button
-                key={filter.id}
-                onClick={() => setStatusFilter(filter.id)}
-                className={`shrink-0 rounded-sm border px-3 py-1.5 text-xs font-semibold transition-all ${
-                  statusFilter === filter.id
-                    ? 'bg-accent/10 border-accent text-accent'
-                    : 'bg-surface-2 border-border text-muted-foreground hover:border-accent/40'
-                }`}
-              >
-                {filter.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="divide-y divide-border">
-          {participantsQuery.isLoading ? (
-            <div className="flex items-center justify-center gap-2 p-10 text-sm font-semibold text-muted-foreground">
-              <Loader2 size={18} className="animate-spin text-accent" />
-              {t('loading')}
-            </div>
-          ) : participantsQuery.isError ? (
-            <div className="p-8 text-center">
-              <p className="text-sm font-semibold text-muted-foreground">{t('noResultsForFilter')}</p>
-              <button onClick={() => participantsQuery.refetch()} className="mt-3 h-9 rounded-sm border border-border bg-surface-2 px-4 text-xs font-bold text-foreground hover:border-accent/40">
-                {t('tryAgain')}
-              </button>
-            </div>
-          ) : filteredParticipants.length === 0 ? (
-            <p className="p-6 text-sm text-muted-foreground text-center">{t('noResultsForFilter')}</p>
-          ) : (
-            filteredParticipants.map((p) => {
-              const contribution = contributionByUser.get(p.user_id);
-              const contributedAmount = contribution
-                ? formatMoney(contribution.amount, contribution.currency, language)
-                : '—';
-              return (
-              <div key={p.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 p-4 sm:gap-4 sm:px-5">
-                <Link to={`/profile/${p.user_id}`} className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-2">
-                  {p.profiles?.avatar_url ? (
-                    <img src={p.profiles.avatar_url} alt="" className="h-full w-full object-cover" />
-                  ) : (
-                    <Users size={17} className="text-muted-foreground" />
-                  )}
-                </Link>
-                <div className="min-w-0">
-                  <Link to={`/profile/${p.user_id}`} className="block truncate text-sm font-semibold text-foreground transition-colors hover:text-accent">
-                    {p.profiles?.full_name || p.profiles?.username}
-                  </Link>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{statusLabel(p.status)}</p>
-                  <div className="mt-2 flex items-center gap-1.5 sm:hidden">
-                    <Coins size={13} className="text-accent" />
-                    <span className="text-xs font-bold text-foreground">{contributedAmount}</span>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <div className="hidden min-w-[110px] text-right sm:block">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{t('cmContribAmount')}</p>
-                    <p className="mt-1 text-sm font-bold text-foreground">{contributedAmount}</p>
-                  </div>
-                  {p.status === 'inscrito' && (
-                  <button
-                    onClick={() => handleCheckin(p.id)}
-                    disabled={processingId === p.id}
-                    className="px-3 py-2 bg-accent/10 hover:bg-accent/20 text-accent border border-accent/20 rounded-sm text-xs font-semibold transition-all flex items-center gap-1.5 shrink-0"
-                  >
-                    <CheckCircle2 size={14} /> {t('checkIn')}
+                ) : (
+                  <button type="button" className="ui-list-row" onClick={() => openScreen('edit')}>
+                    <Pencil className="ui-list-icon" aria-hidden="true" />
+                    <span className="ui-list-main ui-list-title">{t('editEvent')}</span>
+                    <ChevronRight className="ui-list-chevron" aria-hidden="true" />
                   </button>
-                  )}
-                </div>
+                )}
+              </nav>
+            </section>
+
+            <section>
+              <h2 className="ui-list-heading">{t('participantsList')}</h2>
+              <nav className="ui-card" aria-label={t('participantsList')}>
+                <button type="button" className="ui-list-row" onClick={() => setShowScanner(true)}>
+                  <ScanLine className="ui-list-icon" aria-hidden="true" />
+                  <span className="ui-list-main ui-list-title">{t('scanQrCode')}</span>
+                </button>
+                <button type="button" className="ui-list-row" onClick={() => openScreen('participants')}>
+                  <span className="ui-list-main ui-list-title">{t('all') || 'Todos'}</span>
+                  <span className="ui-list-value">{figure(participants.length)}</span>
+                  <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+                </button>
+                {PARTICIPANT_STATUS_FILTERS.filter((status) => status !== 'all').map((status) => (
+                  <button key={status} type="button" className="ui-list-row" onClick={() => openScreen('participants', status)}>
+                    <span className="ui-list-main ui-list-title">{statusLabel(status)}</span>
+                    <span className="ui-list-value ui-list-value--quiet">{figure(countOf(status))}</span>
+                    <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+                  </button>
+                ))}
+              </nav>
+            </section>
+          </div>
+        </>
+      )}
+
+      {screen === 'edit' && (
+        <>
+          <PageHeader
+            showOnMobile
+            onBack={() => (dirty ? setLeaving(true) : openScreen(null))}
+            title={t('editEvent')}
+            right={(
+              <button
+                type="button"
+                className="ui-control ui-control--primary"
+                onClick={handleSaveEvent}
+                disabled={isSaving || !dirty}
+                aria-label={t('saveChanges')}
+              >
+                <Check size={20} />
+              </button>
+            )}
+          />
+          <div>
+            <h2 className="ui-section-label">{t('eventGeneralInfo')}</h2>
+            <section className="ui-card">
+              <UiField label={`${t('title')} *`}>
+                <input type="text" value={form.title} onChange={(e) => setField('title', e.target.value)} />
+              </UiField>
+              <UiField label={t('description')}>
+                <textarea rows={3} value={form.description} onChange={(e) => setField('description', e.target.value)} />
+              </UiField>
+            </section>
+
+            <h2 className="ui-section-label">{t('eventDateStep')}</h2>
+            <section className="ui-card">
+              <UiField label={`${t('eventDate')} *`}>
+                <input type="date" value={form.event_date} onChange={(e) => setField('event_date', e.target.value)} />
+              </UiField>
+              <UiField label={`${t('eventStartTime')} *`}>
+                <input type="time" value={form.start_time} onChange={(e) => setField('start_time', e.target.value)} />
+              </UiField>
+              <UiField label={t('eventEndTime')}>
+                <input type="time" value={form.end_time} onChange={(e) => setField('end_time', e.target.value)} />
+              </UiField>
+            </section>
+
+            <h2 className="ui-section-label">{t('eventLocationStep')}</h2>
+            <section className="ui-card">
+              <UiField label={`${t('city')} *`}>
+                <input type="text" value={form.city} onChange={(e) => setField('city', e.target.value)} />
+              </UiField>
+              <UiField label={t('eventVenue')}>
+                <input type="text" value={form.venue_name} onChange={(e) => setField('venue_name', e.target.value)} />
+              </UiField>
+              <UiField label={t('eventAddress')}>
+                <input type="text" value={form.address} onChange={(e) => setField('address', e.target.value)} />
+              </UiField>
+              <p className="ui-row-desc px-4 pb-3">{t('eventCountryLocked')}</p>
+            </section>
+
+            <h2 className="ui-section-label">{t('eventParticipantsStep')}</h2>
+            <section className="ui-card">
+              <UiField label={t('maxParticipants')}>
+                <input
+                  type="number"
+                  min={1}
+                  value={form.max_participants}
+                  onChange={(e) => setField('max_participants', e.target.value)}
+                  placeholder={t('noParticipantLimit')}
+                />
+              </UiField>
+              {event.contributions_enabled && (
+                <UiField label={`${t('evContributionMinimum')}${event.contribution_currency ? ` (${event.contribution_currency})` : ''}`}>
+                  <input
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    inputMode="decimal"
+                    value={form.contribution_minimum}
+                    onChange={(e) => setField('contribution_minimum', e.target.value)}
+                    placeholder={t('evContributionNoMinimum')}
+                  />
+                </UiField>
+              )}
+            </section>
+          </div>
+        </>
+      )}
+
+      {screen === 'participants' && (
+        <>
+          <PageHeader showOnMobile onBack={() => openScreen(null)} title={t('participantsList')} />
+          <div className="ui-list-page">
+            <UiTabStrip
+              label={t('participantsList')}
+              tabs={PARTICIPANT_STATUS_FILTERS.map((filter) => ({ id: filter, label: filterLabel(filter) }))}
+              value={statusFilter}
+              onChange={(filter) => openScreen('participants', filter)}
+            />
+
+            <section>
+              <div className="ui-list-heading-row">
+                <h2 className="ui-list-heading">{t('participantsList')}</h2>
+                <span className="ui-list-value--quiet mx-1 mb-2.5">{participants.length}</span>
               </div>
-              );
-            })
-          )}
-        </div>
-      </div>
+              <div className="ui-card">
+                {participantsQuery.isLoading ? (
+                  <div aria-busy="true">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                      <div key={i} className="ui-list-row">
+                        <Skeleton className="h-11 w-11 shrink-0 rounded-full" />
+                        <span className="ui-list-main"><Skeleton className="h-4 w-40 max-w-full" /><Skeleton className="h-3 w-24" /></span>
+                      </div>
+                    ))}
+                  </div>
+                ) : participantsQuery.isError ? (
+                  <div className="ui-list-row">
+                    <span className="ui-list-main ui-list-desc">{t('noResultsForFilter')}</span>
+                    <button type="button" onClick={() => participantsQuery.refetch()} className="ui-pill">{t('tryAgain')}</button>
+                  </div>
+                ) : filteredParticipants.length === 0 ? (
+                  <div className="ui-list-row"><span className="ui-list-main ui-list-desc">{t('noResultsForFilter')}</span></div>
+                ) : (
+                  filteredParticipants.map((p) => {
+                    const contribution = contributionByUser.get(p.user_id);
+                    const contributedAmount = contribution
+                      ? formatMoney(contribution.amount, contribution.currency, language)
+                      : '—';
+                    return (
+                      <div key={p.id} className="ui-list-row">
+                        <Link to={`/profile/${p.user_id}`} className="ui-row-thumb ui-row-thumb--round shrink-0" aria-label={p.profiles?.full_name || p.profiles?.username || ''}>
+                          <Avatar src={p.profiles?.avatar_url} className="h-full w-full" iconClassName="h-5 w-5" />
+                        </Link>
+                        <span className="ui-list-main">
+                          <Link to={`/profile/${p.user_id}`} className="ui-list-title text-inherit">{p.profiles?.full_name || p.profiles?.username}</Link>
+                          <span className="ui-list-desc">{statusLabel(p.status)}</span>
+                          <span className="ui-list-desc">{t('cmContribAmount')}: {contributedAmount}</span>
+                        </span>
+                        {p.status === 'inscrito' && (
+                          <button
+                            onClick={() => handleCheckin(p.id)}
+                            disabled={processingId === p.id}
+                            className="ui-pill ui-pill--primary shrink-0"
+                          >
+                            {t('checkIn')}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </section>
+          </div>
+        </>
+      )}
 
       {showScanner && (
         <React.Suspense fallback={<div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80"><Loader2 size={28} className="animate-spin text-accent" /></div>}>

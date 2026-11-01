@@ -62,7 +62,8 @@ async function renderAt(path: string) {
 const funnel = () => host.querySelector<HTMLButtonElement>('header.search-bar #page-header-filter-actions button[aria-label="Filtros"]');
 const sheet = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const chip = (label: string) => Array.from(sheet()!.querySelectorAll<HTMLButtonElement>('[role="group"] button')).find((button) => button.textContent === label)!;
-const titles = () => Array.from(host.querySelectorAll('h3')).map((heading) => heading.textContent);
+// A result is a list row (listRows.css): its title is the row's `ui-list-title`, not a heading.
+const titles = () => Array.from(host.querySelectorAll('.ui-list-title')).map((title) => title.textContent);
 
 /**
  * The owner, 2026-10-30: "os filtros na página pesquisa devem estar no canto superior dentro do botão de

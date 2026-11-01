@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { TurismoJourney, TurismoJourneyStep, TurismoJourneySubStep, parseStepDescription } from '../types/turismo';
 import { TurismoJourneyMap } from './TurismoJourneyMap';
 import { TurismoJourneyEditor } from './TurismoJourneyEditor';
-import { Plus, MapPin, Calendar, Star, Compass, Edit3, Trash2, ArrowLeft, ArrowRight, Loader2, Image as ImageIcon, Heart, Globe, User, BookOpen, Share2, CheckCircle, Circle, Check, X } from 'lucide-react';
+import { Star, Compass, Edit3, Trash2, ArrowRight, Globe, Share2, CheckCircle, Circle, Check, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useLanguage } from '../lib/LanguageContext';
 import { Avatar } from './Avatar';
@@ -11,7 +11,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { JourneyShareModal } from './JourneyShareModal';
 import { useQueryClient } from '@tanstack/react-query';
 import { turismoJourneyDetailQueryOptions } from '../lib/turismoJourneyQuery';
-import { UiField } from './ui/Surface';
+import { UiEmptyState, UiField } from './ui/Surface';
 import { Skeleton } from './ui/Skeleton';
 import { DirectoryFooter } from './ui/DirectoryFooter';
 import { useDirectoryList } from '../hooks/useDirectoryList';
@@ -24,13 +24,16 @@ interface TurismoJourneyListProps {
   onEditingChange?: (editing: boolean) => void;
   activeJourney?: TurismoJourney | null;
   setActiveJourney?: (journey: TurismoJourney | null) => void;
+  /** The page's "create" row counts its taps here; each one opens the editor on a new journey. */
+  createRequest?: number;
 }
 
 export function TurismoJourneyList({ 
   onActiveJourneyChange,
   onEditingChange,
   activeJourney: propActiveJourney,
-  setActiveJourney: propSetActiveJourney
+  setActiveJourney: propSetActiveJourney,
+  createRequest = 0
 }: TurismoJourneyListProps = {}) {
   const { t } = useLanguage();
   const [searchParams] = useSearchParams();
@@ -163,6 +166,11 @@ export function TurismoJourneyList({
     setEditingSteps([]);
     setIsEditing(true);
   };
+
+  useEffect(() => {
+    if (createRequest > 0) handleCreateNew();
+    // Each tap of the page's row is one request; the handler itself is a fresh closure every render.
+  }, [createRequest]);
 
   // Open Editor for Editing
   const handleEditJourney = async (journey: TurismoJourney) => {
@@ -915,20 +923,6 @@ export function TurismoJourneyList({
       {/* 3. MAIN GRID VIEW (LIST OF ALL JOURNEYS) */}
       {!isEditing && !activeJourney && (
         <div className="space-y-4 sm:space-y-5">
-          <div className="ui-card ui-card--flush ui-row">
-            <p className="ui-row-desc">{t('discoverShareAchievements')}</p>
-            {currentUserId && (
-              <button
-                type="button"
-                onClick={handleCreateNew}
-                aria-label={t('createExperienceBtn')}
-                className="ui-pill ui-pill--primary shrink-0"
-              >
-                {t('createExperienceBtn')}
-              </button>
-            )}
-          </div>
-
           {isLoading ? (
             <div aria-busy="true" aria-label={t('loadingInteractiveJourneys')} className="grid grid-cols-1 gap-3 min-[430px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
               {Array.from({ length: 8 }, (_, i) => (
@@ -943,26 +937,16 @@ export function TurismoJourneyList({
               ))}
             </div>
           ) : journeys.length === 0 && !directory.isError ? (
-            <div className="mx-auto max-w-md rounded-lg border border-dashed border-border px-4 py-16 text-center sm:py-20">
-              <div className="w-14 h-14 rounded-full bg-accent/10 border border-accent/20 flex items-center justify-center mx-auto mb-4 text-accent">
-                <Compass size={24} />
-              </div>
-              <p className="ui-row-title mb-1">
-                {t('noJourneyCreated')}
-              </p>
-              <p className="text-sm text-muted-foreground font-semibold leading-relaxed px-6">
-                {t('beFirstToPublishJourney')}
-              </p>
-              {currentUserId && (
-                <button
-                  type="button"
-                  onClick={handleCreateNew}
-                    className="ui-pill ui-pill--primary mt-4"
-                >
+            <UiEmptyState
+              icon={<Compass size={26} />}
+              title={t('noJourneyCreated')}
+              desc={t('beFirstToPublishJourney')}
+              action={currentUserId ? (
+                <button type="button" onClick={handleCreateNew} className="ui-pill ui-pill--primary">
                   {t('startInteractiveJourney')}
                 </button>
-              )}
-            </div>
+              ) : undefined}
+            />
           ) : (
             <div className="grid grid-cols-1 gap-3 text-left min-[430px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
               {journeys.map((journey) => {
@@ -973,7 +957,7 @@ export function TurismoJourneyList({
                     onClick={() => handleOpenJourney(journey)}
                     onPointerEnter={() => queryClient.prefetchQuery(turismoJourneyDetailQueryOptions(journey.id, currentUserId))}
                     onTouchStart={() => queryClient.prefetchQuery(turismoJourneyDetailQueryOptions(journey.id, currentUserId))}
-                    className="ui-card ui-card--flush group flex min-h-0 cursor-pointer flex-col transition-colors hover:border-accent/50"
+                    className="ui-card ui-card--flush group flex min-h-0 cursor-pointer flex-col"
                   >
                     {/* Journey Image Thumbnail */}
                     {journey.media_url ? (
@@ -984,11 +968,10 @@ export function TurismoJourneyList({
                           className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                           referrerPolicy="no-referrer"
                         />
-                        <div className="absolute inset-x-0 bottom-0 h-12 bg-black/20" />
                         
                         {/* Draft Badge */}
                         {isDraft && (
-                          <span className="ui-chip ui-chip--sm absolute left-2 top-2 border-white/20 bg-black/80 text-white">
+                          <span className="ui-chip ui-chip--sm absolute left-2 top-2">
                             {t('draft')}
                           </span>
                         )}
@@ -1011,7 +994,7 @@ export function TurismoJourneyList({
                           <span className="max-w-[150px] truncate">{journey.user_name || t('userSingular')}</span>
                         </div>
 
-                        <p className="ui-row-title line-clamp-2 transition-colors group-hover:text-accent">
+                        <p className="ui-row-title line-clamp-2">
                           {journey.title}
                         </p>
                         
@@ -1040,6 +1023,7 @@ export function TurismoJourneyList({
                             }}
                             className="ui-control"
                             title={t('shareBtn')}
+                            aria-label={t('shareBtn')}
                           >
                             <Share2 size={13} className="text-accent" />
                           </button>
@@ -1052,14 +1036,16 @@ export function TurismoJourneyList({
                                 onClick={() => handleEditJourney(journey)}
                                 className="ui-control"
                                 title={t('editBtn')}
+                                aria-label={t('editBtn')}
                               >
                                 <Edit3 size={13} />
                               </button>
                               <button
                                 type="button"
                                 onClick={(e) => handleDeleteJourney(journey.id, e)}
-                                className="ui-control ui-control--danger"
+                                className="ui-control"
                                 title={t('deleteTitle')}
+                                aria-label={t('deleteTitle')}
                               >
                                 <Trash2 size={13} />
                               </button>
@@ -1104,7 +1090,7 @@ export function TurismoJourneyList({
             {/* Header Accent Bar */}
             <div className="h-1 bg-accent w-full" />
 
-            <div className="p-6 space-y-5">
+            <div className="p-[14px] space-y-4">
               {/* Top Row with ID badge and Close Button */}
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold bg-accent/10 text-accent px-2 py-0.5 rounded-sm border border-accent/20">

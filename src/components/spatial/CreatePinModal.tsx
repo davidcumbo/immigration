@@ -1,12 +1,14 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, MapPin, Loader2, PlusCircle } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
-import { cn } from '../../lib/utils';
 import { createPin } from '../../lib/geoPinsClient';
-import { PIN_CATEGORIES, PIN_VISIBILITIES, type PinCategory, type PinTrackingMode, type PinVisibility } from '../../types/geoPin';
-import { PIN_CATEGORY_ICON } from './PinCard';
+import {
+  PIN_CATEGORIES, PIN_VISIBILITIES, pinVisibilityLabel,
+  type PinCategory, type PinTrackingMode, type PinVisibility,
+} from '../../types/geoPin';
+import { UiChips, UiSegmented } from '../ui/Surface';
 import type { Pose } from '../../spatial-engine/types';
 
 interface CreatePinModalProps {
@@ -24,6 +26,9 @@ interface CreatePinModalProps {
   onClose: () => void;
   onCreated?: () => void;
 }
+
+const CATEGORY_CODES = PIN_CATEGORIES.map((c) => c.code);
+const VISIBILITY_CODES = PIN_VISIBILITIES.map((v) => v.code);
 
 export function CreatePinModal({ placedPose, trackingMode, status = 'active', error, onClose, onCreated }: CreatePinModalProps) {
   const { t } = useLanguage();
@@ -68,107 +73,88 @@ export function CreatePinModal({ placedPose, trackingMode, status = 'active', er
         />
         <motion.div
           initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 40 }}
-          className="ui-liquid-dialog ui-liquid-dialog--sheet relative w-full sm:max-w-lg p-6 md:p-8 max-h-[90vh] overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('pinsCreate')}
+          className="ui-liquid-dialog ui-liquid-dialog--sheet relative w-full sm:max-w-lg max-h-[90vh] overflow-y-auto"
         >
-          <div className="flex items-center justify-between mb-6">
+          <div className="ui-sheet-head">
             <h3 className="ui-section-label">{t('pinsCreate')}</h3>
-            <button onClick={onClose} className="p-1.5 text-muted-foreground hover:text-foreground transition-colors">
+            <button type="button" onClick={onClose} aria-label={t('close')} className="ui-control">
               <X size={18} />
             </button>
           </div>
 
-          <div className="mb-6 p-4 bg-surface-2 border border-border rounded-sm flex items-center gap-3 min-h-[52px]">
+          <div className="space-y-4 px-4 pb-4">
+            {/* Where the note will be left: the position, or why there is none yet. */}
             {status === 'error' ? (
-              <p className="text-xs font-bold text-danger">{error === 'orientation_permission_denied' ? t('pinsOrientationDenied') : t('pinsLocationError')}</p>
-            ) : ready ? (
-              <>
-                <MapPin size={16} className="text-accent shrink-0" />
-                <p className="text-xs font-bold text-muted-foreground">
-                  {placedPose!.latitude.toFixed(5)}, {placedPose!.longitude.toFixed(5)}
-                  {placedPose!.accuracy != null && <> · ±{Math.round(placedPose!.accuracy)}m</>}
-                </p>
-              </>
+              <p role="alert" className="text-sm font-semibold text-error">
+                {error === 'orientation_permission_denied' ? t('pinsOrientationDenied') : t('pinsLocationError')}
+              </p>
             ) : (
-              <>
-                <Loader2 size={16} className="animate-spin text-accent shrink-0" />
-                <p className="text-xs font-bold text-muted-foreground">{t('pinsCapturingLocation')}</p>
-              </>
+              <p className="ui-row-desc">
+                {ready
+                  ? <>
+                      {placedPose!.latitude.toFixed(5)}, {placedPose!.longitude.toFixed(5)}
+                      {placedPose!.accuracy != null && <> · ±{Math.round(placedPose!.accuracy)}m</>}
+                    </>
+                  : t('pinsCapturingLocation')}
+              </p>
             )}
-          </div>
 
-          <div className="space-y-4">
             <div>
-              <p className="text-xs font-bold text-muted-foreground mb-2">{t('pinCategory')}</p>
-              <div className="grid grid-cols-2 gap-2">
-                {PIN_CATEGORIES.map((c) => {
-                  const Icon = PIN_CATEGORY_ICON[c.code];
-                  return (
-                    <button
-                      key={c.code}
-                      onClick={() => setCategory(c.code)}
-                      className={cn(
-                        'px-3 py-2 rounded-sm border text-xs font-semibold text-left flex items-center gap-2',
-                        category === c.code ? 'bg-accent/10 border-accent/20 text-accent' : 'bg-surface-2 border-border text-muted-foreground'
-                      )}
-                    >
-                      <span className={cn('w-5 h-5 rounded-full flex items-center justify-center shrink-0', c.bg, c.fg)}>
-                        <Icon size={11} />
-                      </span>
-                      {t(c.translationKey)}
-                    </button>
-                  );
-                })}
-              </div>
+              <p className="ui-field-label ui-field-label--inline mb-2">{t('pinCategory')}</p>
+              <UiChips
+                options={CATEGORY_CODES}
+                selected={[category]}
+                mode="single"
+                label={t('pinCategory')}
+                onToggle={(code) => {
+                  const picked = PIN_CATEGORIES.find((c) => c.code === code);
+                  if (picked) setCategory(picked.code);
+                }}
+                renderLabel={(code) => t(PIN_CATEGORIES.find((c) => c.code === code)?.translationKey ?? code)}
+              />
             </div>
 
             <input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder={t('pinTitleOptionalPlaceholder')}
+              aria-label={t('pinTitleOptionalPlaceholder')}
               maxLength={80}
-              className="w-full px-4 py-3 bg-surface-2 border border-border rounded-sm text-sm font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-accent/50"
+              className="ui-input"
             />
             <textarea
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder={t('pinMessagePlaceholder')}
+              aria-label={t('pinMessagePlaceholder')}
               maxLength={500}
               rows={3}
               autoFocus
-              className="w-full px-4 py-3 bg-surface-2 border border-border rounded-sm text-sm font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-accent/50 resize-none"
+              className="ui-input"
             />
 
             <div>
-              <p className="text-xs font-bold text-muted-foreground mb-2">{t('pinVisibility')}</p>
-              <div className="flex gap-2">
-                {PIN_VISIBILITIES.map((v) => (
-                  <button
-                    key={v.code}
-                    onClick={() => setVisibility(v.code)}
-                    className={cn(
-                      'flex-1 px-3 py-2 rounded-sm border text-xs font-semibold',
-                      visibility === v.code ? 'bg-accent/10 border-accent/20 text-accent' : 'bg-surface-2 border-border text-muted-foreground'
-                    )}
-                  >
-                    {t(v.translationKey)}
-                  </button>
-                ))}
-              </div>
+              <p className="ui-field-label ui-field-label--inline mb-2">{t('pinVisibility')}</p>
+              <UiSegmented<PinVisibility>
+                options={VISIBILITY_CODES}
+                value={visibility}
+                onChange={setVisibility}
+                renderLabel={(code) => pinVisibilityLabel(code, t)}
+                semantics="radiogroup"
+                label={t('pinVisibility')}
+                className="ui-segmented--fill w-full"
+              />
             </div>
-          </div>
 
-          <div className="flex gap-3 mt-8">
-            <button onClick={onClose} className="flex-1 py-3 bg-surface-2 border border-border text-xs font-semibold text-foreground rounded-sm">
-              {t('cancel')}
-            </button>
-            <button
-              onClick={handleSubmit}
-              disabled={!canSubmit}
-              className="flex-1 py-3 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm disabled:opacity-50 flex items-center justify-center gap-2"
-            >
-              {submitting ? <Loader2 className="animate-spin" size={14} /> : <PlusCircle size={14} />}
-              {t('pinsPublish')}
-            </button>
+            <div className="ui-dialog-foot flex gap-2 pt-2">
+              <button type="button" onClick={onClose} className="ui-pill flex-1">{t('cancel')}</button>
+              <button type="button" onClick={handleSubmit} disabled={!canSubmit} className="ui-pill ui-pill--primary flex-1 disabled:opacity-60">
+                {t('pinsPublish')}
+              </button>
+            </div>
           </div>
         </motion.div>
       </div>

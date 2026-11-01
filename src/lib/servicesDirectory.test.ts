@@ -142,7 +142,7 @@ describe('a service card shows nothing that does not exist', () => {
     expect(PAGE).toContain("searchType: 'service',");
     expect(PAGE).toContain('browse: (range) => fetchServicesPage(range, filters),');
     expect(PAGE).not.toContain("'5.0'");
-    expect(PAGE).toContain('{service.rating !== null && (');
+    expect(PAGE).toContain('{service.rating !== null && <> · {service.rating.toFixed(1)} ({service.reviews})</>}');
     expect(PAGE).toContain('{service.businessVerified && (');
     expect(PAGE).toContain('<DirectoryFooter {...directory} />');
     // One profile per person: the picture and the name open the owner's profile, the name its services.
@@ -152,8 +152,10 @@ describe('a service card shows nothing that does not exist', () => {
     // The price and the length are the service's own, formatted once for every screen.
     expect(PAGE).toContain('formatServicePrice(service.price, service.currency, locale, t(\'serviceFree\'))');
     expect(PAGE).toContain('formatSession(service.sessionMinutes, locale)');
-    // The owner, 2026-10-17: "os serviços devem estar em forma duma lista com cards de altura reduzida".
-    expect(PAGE).toContain('<article key={service.id} className="service-row">');
+    // The owner, 2026-10-17: "os serviços devem estar em forma duma lista com cards de altura reduzida" — and
+    // 2026-11-01, the list rows of Settings: one card, a row per service (listRows.css), the price and "Marcar" at its end.
+    expect(PAGE).toContain('<article key={service.id} className="ui-list-row">');
+    expect(PAGE).toContain('<button type="button" onClick={() => openBooking(service.businessId, service.id)} className="ui-pill ui-pill--primary">');
     // The owner, 2026-10-17: "o input de pesquisa deve ser exactamente como o de especialistas"; "ponha o
     // botão de filtro lá no canto superior direito, com filtros completos".
     expect(PAGE).toContain('<DirectorySearchBar');
@@ -163,10 +165,8 @@ describe('a service card shows nothing that does not exist', () => {
     for (const key of ['sort', 'category', 'location', 'currency', 'maxPrice', 'maxDuration', 'minRating', 'verifiedOnly']) {
       expect(PAGE).toContain(`setFilter('${key}'`);
     }
-    expect(PAGE).toMatch(/className=\{`service-list transition-opacity/);
-    const CSS = readSource('src/components/services/services.css');
-    expect(CSS).toMatch(/\.service-list \{ display: flex; flex-direction: column; gap: 8px; \}/);
-    // Black, bold letters on the blue (AGENTS.md).
-    expect(CSS).toMatch(/\.service-row-book \{[^}]*color: #000000;[^}]*background: #1d9bf0;/);
+    expect(PAGE).toMatch(/className=\{`ui-card transition-opacity/);
+    // The book control is the platform's primary pill: black, bold letters on the blue (AGENTS.md; surface.css).
+    expect(readSource('src/components/ui/surface.css')).toMatch(/body \.ui-pill--primary \{[^}]*color: #000000;[^}]*background: #1d9bf0;/);
   });
 });
