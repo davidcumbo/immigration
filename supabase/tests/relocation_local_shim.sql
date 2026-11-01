@@ -188,3 +188,714 @@ alter table public.ai_credit_wallets enable row level security;
 alter table public.ai_credit_transactions enable row level security;
 alter table public.ai_usage_sessions enable row level security;
 revoke all on public.ai_credit_wallets, public.ai_credit_transactions, public.ai_usage_sessions from anon, authenticated;
+
+-- ============================================================================================
+-- The MANUAL payment flows, as production has them (read from the migrations named at each
+-- block on 2026-11-01). This block exists so supabase/tests/payments_manual_characterization.sql
+-- can pin what the manual plans and credit packs do TODAY, before the card migration
+-- (20261101090000_payments_core.sql) restates three of them. Shapes are production's, not what
+-- they should be: the ledger columns are signed, the currency columns are free text, the request
+-- tables know four statuses (the card migration adds the fifth).
+-- ============================================================================================
+
+alter table public.profiles add column if not exists created_at timestamptz not null default now();
+
+-- 20260813100000_financial_core.sql: the currency table (minor_units: XOF/XAF have none), the
+-- append-only audit log and fin_audit() itself, byte for byte.
+create table public.financial_currencies (
+  code text primary key check (code ~ '^[A-Z]{3}$'),
+  name text not null,
+  symbol text,
+  minor_units smallint not null default 2 check (minor_units between 0 and 4),
+  is_active boolean not null default true,
+  sort_order integer not null default 100
+);
+revoke all on public.financial_currencies from anon, authenticated;
+grant select on public.financial_currencies to anon, authenticated;
+insert into public.financial_currencies (code, name, symbol, minor_units, sort_order) values
+  ('USD', 'US Dollar', '$', 2, 1), ('EUR', 'Euro', '€', 2, 2), ('AOA', 'Kwanza angolano', 'Kz', 2, 3),
+  ('CVE', 'Escudo cabo-verdiano', '$', 2, 4), ('XOF', 'Franco CFA (BCEAO)', 'F', 0, 5),
+  ('XAF', 'Franco CFA (BEAC)', 'F', 0, 6), ('MZN', 'Metical moçambicano', 'MT', 2, 7),
+  ('GBP', 'Libra esterlina', '£', 2, 8), ('BRL', 'Real brasileiro', 'R$', 2, 9);
+
+create table public.financial_audit_logs (
+  id bigint generated always as identity primary key,
+  actor_id uuid references public.profiles(id) on delete set null,
+  actor_role text,
+  action text not null,
+  entity_type text not null,
+  entity_id uuid,
+  metadata jsonb not null default '{}'::jsonb,
+  ip_address text,
+  user_agent text,
+  created_at timestamptz not null default now()
+);
+alter table public.financial_audit_logs enable row level security;
+revoke all on public.financial_audit_logs from anon, authenticated;
+create trigger financial_audit_logs_immutable before update or delete on public.financial_audit_logs
+  for each row execute function public.fin_block_mutation();
+create or replace function public.fin_audit(
+  p_action text,
+  p_entity_type text,
+  p_entity_id uuid,
+  p_metadata jsonb default '{}'::jsonb
+)
+returns void language plpgsql security definer
+set search_path = pg_catalog, public
+as $$
+begin
+  insert into public.financial_audit_logs (actor_id, actor_role, action, entity_type, entity_id, metadata)
+  values (
+    auth.uid(),
+    coalesce((select ur.financial_role from public.user_roles ur where ur.user_id = auth.uid()),
+             case when public.is_admin() then 'admin' else 'user' end),
+    p_action, p_entity_type, p_entity_id, coalesce(p_metadata, '{}'::jsonb)
+  );
+end;
+$$;
+revoke all on function public.fin_audit(text, text, uuid, jsonb) from public, anon, authenticated;
+-- fin_can_view() in production also admits finance employees (user_roles.financial_role rank >= 1);
+-- the shim has no ranks, so staff = admin here.
+create or replace function public.fin_can_view() returns boolean language sql stable security definer
+set search_path = pg_catalog, public as $$ select public.is_admin(); $$;
+revoke all on function public.fin_can_view() from public, anon;
+grant execute on function public.fin_can_view() to authenticated;
+
+-- 20260813140000_workers_rbac.sql: workers with permissions, and the action log the staff
+-- functions write to (a no-op for admins, who are not workers).
+create table public.workers (
+  id uuid primary key references public.profiles(id) on delete cascade,
+  permissions jsonb not null default '[]'::jsonb,
+  is_active boolean not null default true,
+  constraint workers_permissions_is_array check (jsonb_typeof(permissions) = 'array')
+);
+create table public.worker_action_log (
+  id bigint generated always as identity primary key,
+  worker_id uuid not null references public.profiles(id) on delete cascade,
+  permission text not null,
+  action text not null,
+  entity_type text,
+  entity_id uuid,
+  created_at timestamptz not null default now()
+);
+alter table public.workers enable row level security;
+alter table public.worker_action_log enable row level security;
+revoke all on public.workers, public.worker_action_log from anon, authenticated;
+create or replace function public.worker_has_permission(p_permission text)
+returns boolean language sql stable security definer
+set search_path = pg_catalog, public
+as $$
+  select exists (
+    select 1 from public.workers
+    where id = auth.uid() and is_active
+      and permissions @> to_jsonb(array[p_permission])
+  );
+$$;
+revoke all on function public.worker_has_permission(text) from public, anon;
+grant execute on function public.worker_has_permission(text) to authenticated;
+create or replace function public.worker_log_action(
+  p_permission text,
+  p_action text,
+  p_entity_type text default null,
+  p_entity_id uuid default null
+)
+returns void language plpgsql security definer
+set search_path = pg_catalog, public
+as $$
+begin
+  insert into public.worker_action_log (worker_id, permission, action, entity_type, entity_id)
+  select auth.uid(), p_permission, p_action, p_entity_type, p_entity_id
+  where exists (select 1 from public.workers where id = auth.uid() and is_active);
+end;
+$$;
+revoke all on function public.worker_log_action(text, text, text, uuid) from public, anon, authenticated;
+-- 20260814120000_ai_plans_session_and_weekly_limits.sql:199: staff of the AI credits screen.
+create or replace function public.ai_can_manage() returns boolean language sql stable security definer
+set search_path = pg_catalog, public as $$ select public.is_admin() or public.worker_has_permission('ai_credits'); $$;
+revoke all on function public.ai_can_manage() from public, anon;
+grant execute on function public.ai_can_manage() to authenticated;
+
+-- 20260711000000_create_market_system.sql:78, the updated_at trigger function.
+create or replace function public.set_current_timestamp_updated_at() returns trigger as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$ language plpgsql;
+
+-- 20260813130000_bank_accounts_and_payments.sql:298: the bank-transfer claim staff verify before they
+-- activate a plan. The bank account, category and transaction links are left out (those tables are
+-- not in this shim); nothing here reads them.
+create table public.payment_claims (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  amount_claimed numeric(20, 4) not null check (amount_claimed > 0),
+  currency text not null references public.financial_currencies(code),
+  note text,
+  status text not null default 'claimed' check (status in ('claimed', 'verified', 'rejected', 'refunded')),
+  reviewed_by uuid references public.profiles(id) on delete set null,
+  reviewed_at timestamptz,
+  review_note text,
+  created_at timestamptz not null default now()
+);
+alter table public.payment_claims enable row level security;
+revoke all on public.payment_claims from anon, authenticated;
+
+-- Plans and subscriptions: the columns the two plan files and 20260814130000 added beyond the
+-- minimal slice above.
+alter table public.ai_plans
+  add column if not exists description_pt text,
+  add column if not exists description_en text,
+  add column if not exists perks_pt text,
+  add column if not exists perks_en text,
+  add column if not exists price_amount numeric(20, 4) not null default 0 check (price_amount >= 0),
+  add column if not exists currency text not null default 'EUR' references public.financial_currencies(code),
+  add column if not exists session_window_hours integer not null default 5 check (session_window_hours between 1 and 24),
+  add column if not exists session_limit integer not null default 0 check (session_limit >= 0),
+  add column if not exists weekly_limit integer not null default 0 check (weekly_limit >= 0),
+  add column if not exists weekly_advanced_limit integer not null default 0 check (weekly_advanced_limit >= 0),
+  add column if not exists sort_order integer not null default 100,
+  add column if not exists created_at timestamptz not null default now(),
+  add column if not exists updated_at timestamptz not null default now();
+create unique index if not exists ai_plans_single_default_idx on public.ai_plans ((is_default)) where is_default;
+-- The two live plans, at their live prices (Passaporte 14.99 monthly, Visa 74.99 quarterly).
+update public.ai_plans set price_amount = 14.99, billing_interval = 'monthly', sort_order = 10 where code = 'passaporte';
+update public.ai_plans set price_amount = 74.99, billing_interval = 'quarterly', sort_order = 20 where code = 'visa';
+
+alter table public.ai_subscriptions
+  add column if not exists activated_by uuid references public.profiles(id) on delete set null,
+  add column if not exists payment_claim_id uuid references public.payment_claims(id) on delete set null,
+  add column if not exists cancelled_by uuid references public.profiles(id) on delete set null,
+  add column if not exists created_at timestamptz not null default now();
+
+-- 20260814120000_ai_plans_session_and_weekly_limits.sql:106 (+ the months -> cycles rename of
+-- 20260814130000:27): "I want this plan", one pending request per member.
+create table public.ai_subscription_requests (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  plan_id uuid not null references public.ai_plans(id) on delete cascade,
+  cycles integer not null default 1 check (cycles between 1 and 24),
+  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected', 'cancelled')),
+  note text,
+  handled_by uuid references public.profiles(id) on delete set null,
+  handled_at timestamptz,
+  handled_note text,
+  subscription_id uuid references public.ai_subscriptions(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create unique index ai_subscription_requests_one_pending_idx on public.ai_subscription_requests (user_id) where status = 'pending';
+create index ai_subscription_requests_status_idx on public.ai_subscription_requests (status, created_at desc);
+alter table public.ai_subscription_requests enable row level security;
+create policy ai_subscription_requests_select on public.ai_subscription_requests for select to authenticated
+  using (user_id = (select auth.uid()) or (select public.ai_can_manage()));
+revoke all on public.ai_subscription_requests from public, anon, authenticated;
+grant select on public.ai_subscription_requests to authenticated;
+
+-- Credit packs: 20260726000000_ai_credits_system.sql:44 and :59, with stripe_price_id nullable
+-- (20260817120000:10) and the 20-credit floor (20260817130000), then the manual request table
+-- (20260817120000:14).
+create table public.ai_credit_packages (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) >= 2),
+  credits_amount integer not null constraint ai_credit_packages_credits_amount_check check (credits_amount >= 20),
+  price_cents integer not null check (price_cents > 0),
+  currency text not null default 'usd',
+  stripe_price_id text,
+  is_active boolean not null default true,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create table public.ai_credit_purchases (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  package_id uuid references public.ai_credit_packages(id) on delete set null,
+  credits_amount integer not null check (credits_amount > 0),
+  amount_cents integer not null check (amount_cents > 0),
+  currency text not null default 'usd',
+  stripe_session_id text not null unique,
+  status text not null default 'pending' check (status in ('pending', 'completed', 'failed', 'expired', 'refunded')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index idx_ai_credit_purchases_user on public.ai_credit_purchases (user_id);
+create index idx_ai_credit_purchases_status on public.ai_credit_purchases (status);
+alter table public.ai_credit_transactions
+  add column if not exists feature text,
+  add column if not exists related_purchase_id uuid references public.ai_credit_purchases(id) on delete set null,
+  add column if not exists related_transaction_id uuid references public.ai_credit_transactions(id) on delete set null,
+  add column if not exists actor_id uuid references public.profiles(id) on delete set null;
+alter table public.ai_credit_packages enable row level security;
+alter table public.ai_credit_purchases enable row level security;
+create policy ai_credit_packages_select on public.ai_credit_packages for select to authenticated
+  using (is_active or (select public.ai_can_manage()));
+create policy ai_credit_purchases_select on public.ai_credit_purchases for select to authenticated
+  using ((select auth.uid()) = user_id or (select public.is_admin()));
+revoke all on public.ai_credit_packages, public.ai_credit_purchases from public, anon, authenticated;
+grant select on public.ai_credit_packages, public.ai_credit_purchases to authenticated;
+
+create table public.ai_credit_purchase_requests (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  package_id uuid not null references public.ai_credit_packages(id) on delete cascade,
+  credits_amount integer not null check (credits_amount > 0),
+  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected', 'cancelled')),
+  note text,
+  handled_by uuid references public.profiles(id) on delete set null,
+  handled_at timestamptz,
+  handled_note text,
+  transaction_id uuid references public.ai_credit_transactions(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create unique index ai_credit_purchase_requests_one_pending_idx on public.ai_credit_purchase_requests (user_id) where status = 'pending';
+create index ai_credit_purchase_requests_status_idx on public.ai_credit_purchase_requests (status, created_at desc);
+create trigger set_updated_at_ai_credit_purchase_requests before update on public.ai_credit_purchase_requests
+  for each row execute function set_current_timestamp_updated_at();
+alter table public.ai_credit_purchase_requests enable row level security;
+create policy ai_credit_purchase_requests_select on public.ai_credit_purchase_requests for select
+  using (user_id = (select auth.uid()) or (select public.ai_can_manage()) or (select public.fin_can_view()));
+revoke all on public.ai_credit_purchase_requests from public, anon, authenticated;
+grant select on public.ai_credit_purchase_requests to authenticated;
+
+-- The manual functions, copied from the LAST migration that defines each (a CREATE OR REPLACE keeps
+-- the ACL, so each one is revoked and granted the way production has it: authenticated only).
+-- ai_request_subscription (20260814130000_ai_plans_named_tiers_and_billing_cycle_fix.sql:173-223)
+CREATE OR REPLACE FUNCTION public.ai_request_subscription(
+    p_plan_id UUID,
+    p_cycles INT DEFAULT 1,
+    p_note TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+    v_uid UUID := auth.uid();
+    v_plan public.ai_plans%ROWTYPE;
+    v_request_id UUID;
+BEGIN
+    IF v_uid IS NULL THEN
+        RAISE EXCEPTION 'Não autorizado.' USING ERRCODE = '42501';
+    END IF;
+
+    SELECT * INTO v_plan FROM public.ai_plans WHERE id = p_plan_id AND is_active;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Plano não encontrado ou inativo.' USING ERRCODE = 'P0002';
+    END IF;
+    IF v_plan.is_default OR v_plan.price_amount <= 0 THEN
+        RAISE EXCEPTION 'Este plano não requer subscrição.' USING ERRCODE = '22023';
+    END IF;
+    IF p_cycles IS NULL OR p_cycles < 1 OR p_cycles > 24 THEN
+        RAISE EXCEPTION 'Duração inválida.' USING ERRCODE = '22023';
+    END IF;
+
+    INSERT INTO public.ai_subscription_requests (user_id, plan_id, cycles, note)
+    VALUES (v_uid, p_plan_id, p_cycles, nullif(btrim(coalesce(p_note, '')), ''))
+    ON CONFLICT (user_id) WHERE status = 'pending'
+    DO UPDATE SET plan_id = EXCLUDED.plan_id,
+                  cycles = EXCLUDED.cycles,
+                  note = EXCLUDED.note,
+                  updated_at = now()
+    RETURNING id INTO v_request_id;
+
+    RETURN jsonb_build_object(
+        'success', true,
+        'request_id', v_request_id,
+        'plan_code', v_plan.code,
+        'plan_name', v_plan.name,
+        'price_amount', v_plan.price_amount,
+        'currency', v_plan.currency,
+        'billing_interval', v_plan.billing_interval,
+        'cycles', p_cycles
+    );
+END;
+$$;
+
+-- ai_cancel_my_request (20260814120000_ai_plans_session_and_weekly_limits.sql:665-684)
+CREATE OR REPLACE FUNCTION public.ai_cancel_my_request()
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+    v_uid UUID := auth.uid();
+BEGIN
+    IF v_uid IS NULL THEN
+        RAISE EXCEPTION 'Não autorizado.' USING ERRCODE = '42501';
+    END IF;
+
+    UPDATE public.ai_subscription_requests
+    SET status = 'cancelled', handled_at = now()
+    WHERE user_id = v_uid AND status = 'pending';
+
+    RETURN jsonb_build_object('success', true);
+END;
+$$;
+
+-- ai_admin_activate_subscription (20260814130000_ai_plans_named_tiers_and_billing_cycle_fix.sql:233-341)
+CREATE OR REPLACE FUNCTION public.ai_admin_activate_subscription(
+    p_user_id UUID,
+    p_plan_id UUID,
+    p_cycles INT DEFAULT 1,
+    p_request_id UUID DEFAULT NULL,
+    p_payment_claim_id UUID DEFAULT NULL,
+    p_note TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+    v_uid UUID := auth.uid();
+    v_plan public.ai_plans%ROWTYPE;
+    v_existing public.ai_subscriptions%ROWTYPE;
+    v_start TIMESTAMPTZ := now();
+    v_end TIMESTAMPTZ;
+    v_duration INTERVAL;
+    v_sub_id UUID;
+    v_new_balance INT;
+BEGIN
+    IF NOT public.ai_can_manage() THEN
+        RAISE EXCEPTION 'Apenas administradores ou funcionários com permissão de créditos de IA.' USING ERRCODE = '42501';
+    END IF;
+    IF p_cycles IS NULL OR p_cycles < 1 OR p_cycles > 24 THEN
+        RAISE EXCEPTION 'Duração inválida.' USING ERRCODE = '22023';
+    END IF;
+
+    SELECT * INTO v_plan FROM public.ai_plans WHERE id = p_plan_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Plano não encontrado.' USING ERRCODE = 'P0002';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = p_user_id) THEN
+        RAISE EXCEPTION 'Utilizador não encontrado.' USING ERRCODE = 'P0002';
+    END IF;
+
+    -- Cycles are counted in the PLAN's own billing interval: 1 cycle of a quarterly plan is 3
+    -- months, not 1 — this is the bug this migration exists to fix.
+    v_duration := (p_cycles * public.ai_plan_cycle_months(v_plan.billing_interval)) * INTERVAL '1 month';
+
+    SELECT * INTO v_existing
+    FROM public.ai_subscriptions
+    WHERE user_id = p_user_id AND status = 'active'
+    FOR UPDATE;
+
+    IF FOUND THEN
+        IF v_existing.plan_id = p_plan_id AND v_existing.current_period_end > now() THEN
+            v_end := v_existing.current_period_end + v_duration;
+            UPDATE public.ai_subscriptions
+            SET current_period_end = v_end,
+                payment_claim_id = COALESCE(p_payment_claim_id, payment_claim_id),
+                activated_by = v_uid,
+                note = COALESCE(p_note, note)
+            WHERE id = v_existing.id
+            RETURNING id INTO v_sub_id;
+        ELSE
+            UPDATE public.ai_subscriptions
+            SET status = 'cancelled', cancelled_at = now(), cancelled_by = v_uid
+            WHERE id = v_existing.id;
+        END IF;
+    END IF;
+
+    IF v_sub_id IS NULL THEN
+        v_end := v_start + v_duration;
+        INSERT INTO public.ai_subscriptions (
+            user_id, plan_id, status, started_at, current_period_start, current_period_end,
+            activated_by, payment_claim_id, note
+        ) VALUES (
+            p_user_id, p_plan_id, 'active', v_start, v_start, v_end, v_uid, p_payment_claim_id, p_note
+        )
+        RETURNING id INTO v_sub_id;
+
+        UPDATE public.ai_usage_sessions SET expires_at = now()
+        WHERE user_id = p_user_id AND expires_at > now();
+    END IF;
+
+    IF v_plan.included_credits > 0 THEN
+        INSERT INTO public.ai_credit_wallets (id) VALUES (p_user_id) ON CONFLICT (id) DO NOTHING;
+
+        UPDATE public.ai_credit_wallets
+        SET balance = balance + v_plan.included_credits,
+            lifetime_purchased = lifetime_purchased + v_plan.included_credits
+        WHERE id = p_user_id
+        RETURNING balance INTO v_new_balance;
+
+        INSERT INTO public.ai_credit_transactions (user_id, type, amount, balance_after, reason, actor_id)
+        VALUES (p_user_id, 'admin_grant', v_plan.included_credits, v_new_balance,
+                'Créditos incluídos no plano ' || v_plan.name, v_uid);
+    END IF;
+
+    IF p_request_id IS NOT NULL THEN
+        UPDATE public.ai_subscription_requests
+        SET status = 'approved', handled_by = v_uid, handled_at = now(), subscription_id = v_sub_id, handled_note = p_note
+        WHERE id = p_request_id AND status = 'pending';
+    ELSE
+        UPDATE public.ai_subscription_requests
+        SET status = 'approved', handled_by = v_uid, handled_at = now(), subscription_id = v_sub_id, handled_note = p_note
+        WHERE user_id = p_user_id AND plan_id = p_plan_id AND status = 'pending';
+    END IF;
+
+    PERFORM public.worker_log_action('ai_credits', 'ai_subscription_activated', 'ai_subscription', v_sub_id);
+    PERFORM public.fin_audit('ai_subscription_activated', 'ai_subscription', v_sub_id,
+        jsonb_build_object('user_id', p_user_id, 'plan', v_plan.code, 'cycles', p_cycles, 'payment_claim_id', p_payment_claim_id));
+
+    RETURN jsonb_build_object('success', true, 'subscription_id', v_sub_id, 'current_period_end', COALESCE(v_end, now()));
+END;
+$$;
+
+-- ai_admin_cancel_subscription (20260814120000_ai_plans_session_and_weekly_limits.sql:918-947)
+CREATE OR REPLACE FUNCTION public.ai_admin_cancel_subscription(p_user_id UUID, p_reason TEXT DEFAULT NULL)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+    v_uid UUID := auth.uid();
+    v_sub_id UUID;
+BEGIN
+    IF NOT public.ai_can_manage() THEN
+        RAISE EXCEPTION 'Apenas administradores ou funcionários com permissão de créditos de IA.' USING ERRCODE = '42501';
+    END IF;
+
+    UPDATE public.ai_subscriptions
+    SET status = 'cancelled', cancelled_at = now(), cancelled_by = v_uid, note = COALESCE(p_reason, note)
+    WHERE user_id = p_user_id AND status = 'active'
+    RETURNING id INTO v_sub_id;
+
+    IF v_sub_id IS NULL THEN
+        RETURN jsonb_build_object('success', false, 'reason', 'no_active_subscription');
+    END IF;
+
+    PERFORM public.worker_log_action('ai_credits', 'ai_subscription_cancelled', 'ai_subscription', v_sub_id);
+    PERFORM public.fin_audit('ai_subscription_cancelled', 'ai_subscription', v_sub_id,
+        jsonb_build_object('user_id', p_user_id, 'reason', p_reason));
+
+    RETURN jsonb_build_object('success', true, 'subscription_id', v_sub_id);
+END;
+$$;
+
+-- ai_admin_reject_request (20260814120000_ai_plans_session_and_weekly_limits.sql:952-976)
+CREATE OR REPLACE FUNCTION public.ai_admin_reject_request(p_request_id UUID, p_note TEXT DEFAULT NULL)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+    v_uid UUID := auth.uid();
+BEGIN
+    IF NOT public.ai_can_manage() THEN
+        RAISE EXCEPTION 'Apenas administradores ou funcionários com permissão de créditos de IA.' USING ERRCODE = '42501';
+    END IF;
+
+    UPDATE public.ai_subscription_requests
+    SET status = 'rejected', handled_by = v_uid, handled_at = now(), handled_note = p_note
+    WHERE id = p_request_id AND status = 'pending';
+
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('success', false, 'reason', 'not_pending');
+    END IF;
+
+    PERFORM public.worker_log_action('ai_credits', 'ai_subscription_request_rejected', 'ai_subscription_request', p_request_id);
+    RETURN jsonb_build_object('success', true);
+END;
+$$;
+
+-- ai_request_credit_purchase (20260817120000_manual_credit_purchase_requests.sql:48-87)
+CREATE OR REPLACE FUNCTION public.ai_request_credit_purchase(
+    p_package_id UUID,
+    p_note TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+    v_uid UUID := auth.uid();
+    v_pkg public.ai_credit_packages%ROWTYPE;
+    v_request_id UUID;
+BEGIN
+    IF v_uid IS NULL THEN
+        RAISE EXCEPTION 'Não autorizado.' USING ERRCODE = '42501';
+    END IF;
+
+    SELECT * INTO v_pkg FROM public.ai_credit_packages WHERE id = p_package_id AND is_active;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Pacote não encontrado ou inativo.' USING ERRCODE = 'P0002';
+    END IF;
+
+    INSERT INTO public.ai_credit_purchase_requests (user_id, package_id, credits_amount, note)
+    VALUES (v_uid, p_package_id, v_pkg.credits_amount, nullif(btrim(coalesce(p_note, '')), ''))
+    ON CONFLICT (user_id) WHERE status = 'pending'
+    DO UPDATE SET package_id = EXCLUDED.package_id, credits_amount = EXCLUDED.credits_amount,
+        note = EXCLUDED.note, updated_at = now()
+    RETURNING id INTO v_request_id;
+
+    RETURN jsonb_build_object(
+        'success', true,
+        'request_id', v_request_id,
+        'package_name', v_pkg.name,
+        'credits_amount', v_pkg.credits_amount,
+        'price_cents', v_pkg.price_cents,
+        'currency', v_pkg.currency
+    );
+END;
+$$;
+
+-- ai_cancel_my_credit_request (20260817120000_manual_credit_purchase_requests.sql:93-114)
+CREATE OR REPLACE FUNCTION public.ai_cancel_my_credit_request()
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+    v_uid UUID := auth.uid();
+    v_count INT;
+BEGIN
+    IF v_uid IS NULL THEN
+        RAISE EXCEPTION 'Não autorizado.' USING ERRCODE = '42501';
+    END IF;
+
+    UPDATE public.ai_credit_purchase_requests
+    SET status = 'cancelled', updated_at = now()
+    WHERE user_id = v_uid AND status = 'pending';
+
+    GET DIAGNOSTICS v_count = ROW_COUNT;
+    RETURN jsonb_build_object('success', true, 'cancelled', v_count > 0);
+END;
+$$;
+
+-- ai_admin_fulfill_credit_purchase (20260820120000_fix_credit_purchase_fulfillment_race_and_snapshot.sql:17-98)
+CREATE OR REPLACE FUNCTION public.ai_admin_fulfill_credit_purchase(
+    p_user_id UUID,
+    p_package_id UUID,
+    p_request_id UUID DEFAULT NULL,
+    p_note TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+    v_uid UUID := auth.uid();
+    v_req_id UUID;
+    v_credits INT;
+    v_pkg_name TEXT;
+    v_new_balance INT;
+    v_transaction_id UUID;
+BEGIN
+    IF NOT public.ai_can_manage() THEN
+        RAISE EXCEPTION 'Apenas administradores ou funcionários com permissão de créditos de IA.' USING ERRCODE = '42501';
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = p_user_id) THEN
+        RAISE EXCEPTION 'Utilizador não encontrado.' USING ERRCODE = 'P0002';
+    END IF;
+
+    SELECT name INTO v_pkg_name FROM public.ai_credit_packages WHERE id = p_package_id;
+    IF v_pkg_name IS NULL THEN
+        RAISE EXCEPTION 'Pacote não encontrado.' USING ERRCODE = 'P0002';
+    END IF;
+
+    IF p_request_id IS NOT NULL THEN
+        -- A specific request was cited (the normal admin-UI path): it must still be pending,
+        -- and locking it here is what makes a concurrent duplicate call safe (see header comment).
+        SELECT id, credits_amount INTO v_req_id, v_credits
+        FROM public.ai_credit_purchase_requests
+        WHERE id = p_request_id AND status = 'pending'
+        FOR UPDATE;
+
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'Pedido não encontrado, já processado ou cancelado.' USING ERRCODE = 'P0002';
+        END IF;
+    ELSE
+        -- No specific request cited (a direct manual grant) - best-effort match+lock a pending
+        -- request for this user/package so its snapshotted amount is still honoured if one exists.
+        SELECT id, credits_amount INTO v_req_id, v_credits
+        FROM public.ai_credit_purchase_requests
+        WHERE user_id = p_user_id AND package_id = p_package_id AND status = 'pending'
+        FOR UPDATE;
+
+        IF NOT FOUND THEN
+            SELECT credits_amount INTO v_credits FROM public.ai_credit_packages WHERE id = p_package_id;
+        END IF;
+    END IF;
+
+    INSERT INTO public.ai_credit_wallets (id) VALUES (p_user_id) ON CONFLICT (id) DO NOTHING;
+
+    UPDATE public.ai_credit_wallets
+    SET balance = balance + v_credits,
+        lifetime_purchased = lifetime_purchased + v_credits
+    WHERE id = p_user_id
+    RETURNING balance INTO v_new_balance;
+
+    INSERT INTO public.ai_credit_transactions (user_id, type, amount, balance_after, reason, actor_id)
+    VALUES (p_user_id, 'purchase', v_credits, v_new_balance, 'Compra manual: ' || v_pkg_name, v_uid)
+    RETURNING id INTO v_transaction_id;
+
+    IF v_req_id IS NOT NULL THEN
+        UPDATE public.ai_credit_purchase_requests
+        SET status = 'approved', handled_by = v_uid, handled_at = now(),
+            transaction_id = v_transaction_id, handled_note = p_note
+        WHERE id = v_req_id;
+    END IF;
+
+    PERFORM public.worker_log_action('ai_credits', 'ai_credit_purchase_fulfilled', 'ai_credit_transaction', v_transaction_id);
+    PERFORM public.fin_audit('ai_credit_purchase_fulfilled', 'ai_credit_transaction', v_transaction_id,
+        jsonb_build_object('user_id', p_user_id, 'package_id', p_package_id, 'credits_amount', v_credits));
+
+    RETURN jsonb_build_object('success', true, 'transaction_id', v_transaction_id, 'new_balance', v_new_balance);
+END;
+$$;
+
+-- ai_admin_reject_credit_request (20260817120000_manual_credit_purchase_requests.sql:190-217)
+CREATE OR REPLACE FUNCTION public.ai_admin_reject_credit_request(
+    p_request_id UUID,
+    p_note TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+    v_uid UUID := auth.uid();
+BEGIN
+    IF NOT public.ai_can_manage() THEN
+        RAISE EXCEPTION 'Apenas administradores ou funcionários com permissão de créditos de IA.' USING ERRCODE = '42501';
+    END IF;
+
+    UPDATE public.ai_credit_purchase_requests
+    SET status = 'rejected', handled_by = v_uid, handled_at = now(), handled_note = p_note
+    WHERE id = p_request_id AND status = 'pending';
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Pedido não encontrado ou já processado.' USING ERRCODE = 'P0002';
+    END IF;
+
+    PERFORM public.worker_log_action('ai_credits', 'ai_credit_purchase_rejected', 'ai_credit_purchase_request', p_request_id);
+    RETURN jsonb_build_object('success', true);
+END;
+$$;
+
+do $$
+declare
+  v_sig text;
+begin
+  for v_sig in select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname in ('ai_request_subscription', 'ai_cancel_my_request', 'ai_admin_activate_subscription',
+      'ai_admin_cancel_subscription', 'ai_admin_reject_request', 'ai_request_credit_purchase', 'ai_cancel_my_credit_request',
+      'ai_admin_fulfill_credit_purchase', 'ai_admin_reject_credit_request')
+  loop
+    execute format('revoke all on function %s from public, anon, authenticated', v_sig);
+    execute format('grant execute on function %s to authenticated', v_sig);
+  end loop;
+end $$;
