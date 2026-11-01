@@ -1575,6 +1575,463 @@ select pg_temp.expect_error($$ select public.payment_purge_events() $$, 'permiss
 reset role;
 delete from public.payment_events;
 
--- @@NEXT-PART@@
+-- ───────────────────────────── 24. Staff: who may call what, and the panel ─────────────────────
+-- pg_temp.call runs one statement that returns jsonb as a signed-in user under the authenticated role; the role is back to
+-- the test owner afterwards (and a raise rolls the SET LOCAL back with the sub-transaction that expect_error opens).
+create function pg_temp.call(p_user text, p_sql text) returns jsonb language plpgsql as $$
+declare v jsonb;
+begin
+  perform pg_temp.act(p_user);
+  set local role authenticated;
+  execute p_sql into v;
+  reset role;
+  return v;
+end $$;
+create function pg_temp.denied(p_user text, p_sql text) returns void language plpgsql as $$
+begin
+  perform pg_temp.expect_error(format($q$ select pg_temp.call(%L, %L) $q$, p_user, p_sql), '^unauthorized$');
+end $$;
+grant execute on all functions in schema pg_temp to authenticated, service_role;
+select pg_temp.open_card('on');
+select pg_temp.denied('A', 'select public.payment_admin_state()');
+select pg_temp.denied('A', $$ select public.payment_admin_set_card('off') $$);
+select pg_temp.denied('A', format($$ select public.payment_admin_set_card_items('credit_pack', array[%L]::uuid[], false) $$, pg_temp.id('P1')));
+select pg_temp.denied('A', format($$ select public.payment_admin_begin_refund(%L, null, 'keep', null, 'x') $$, gen_random_uuid()));
+select pg_temp.denied('A', format($$ select public.payment_admin_resolve_refund(%L, 'rejected', null, 'a note', 'x') $$, gen_random_uuid()));
+select pg_temp.denied('A', format($$ select public.payment_admin_resolve(%L, 'a note') $$, gen_random_uuid()));
+select pg_temp.denied('A', 'select public.payment_admin_list()');
+select pg_temp.denied('A', 'select public.payment_admin_list_events()');
+select pg_temp.denied('A', format($$ select public.payment_admin_get(%L) $$, gen_random_uuid()));
+-- A worker with the AI-credits permission reads the lists but changes and sees nothing else.
+select pg_temp.check(jsonb_typeof(pg_temp.call('W', 'select public.payment_admin_list()') -> 'items') = 'array', 'the AI-credits staff read the payments list');
+select pg_temp.check(jsonb_typeof(pg_temp.call('W', 'select public.payment_admin_list_events()') -> 'items') = 'array', 'and the events list');
+select pg_temp.denied('W', 'select public.payment_admin_state()');
+select pg_temp.denied('W', $$ select public.payment_admin_set_card('off') $$);
+select pg_temp.denied('W', format($$ select public.payment_admin_resolve(%L, 'a note') $$, gen_random_uuid()));
+select pg_temp.denied('W', format($$ select public.payment_admin_begin_refund(%L, null, 'keep', null, 'x') $$, gen_random_uuid()));
+set local role anon;
+select pg_temp.expect_error($$ select public.payment_admin_state() $$, 'permission denied');
+select pg_temp.expect_error($$ select public.payment_admin_list() $$, 'permission denied');
+reset role;
+-- The panel: switches, provider, counters, ages, one row per pack and plan, the first fingerprint of each type.
+delete from public.payment_events;
+select pg_temp.claim('evt_state0001', 'payment.completed', p_shape => pg_temp.fingerprint(208));
+select pg_temp.claim('evt_state0002', 'payment.completed', p_shape => '["id:string"]'::jsonb);
+select pg_temp.claim('evt_state0003', 'invoice.paid', p_shape => '["other:string"]'::jsonb);
+select pg_temp.claim('evt_state0004', 'payment.failed');
+select pg_temp.claim('evt_state0005', 'payment.failed');
+select pg_temp.claim('evt_state0006', 'payment.failed', p_status => 'ignored');
+update public.payment_events set status = 'failed' where event_id = 'evt_state0004';
+update public.payment_events set status = 'unmatched' where event_id = 'evt_state0005';
+update public.payment_events set outcome = '{"reason":"malformed"}'::jsonb where event_id = 'evt_state0006';
+update public.payment_events set received_at = now() - interval '1 hour' where event_id = 'evt_state0001';
+select set_config('test.OLDOPEN', pg_temp.mk('U1', 'credit_pack', pg_temp.id('P2'), 600, '{"credits":40}')::text, false);
+update public.payment_checkouts set returned_at = now() - interval '90 minutes' where id = pg_temp.id('OLDOPEN');
+select set_config('test.OLDREV', pg_temp.mk('U2', 'credit_pack', pg_temp.id('P2'), 600, '{"credits":40}', true, 'review')::text, false);
+update public.payment_checkouts set status = 'review', review_reason = 'amount_mismatch', last_checked_at = now() - interval '1500 minutes' where id = pg_temp.id('OLDREV');
+select set_config('test.STATE', pg_temp.call('S', 'select public.payment_admin_state()')::text, false);
+select pg_temp.check((pg_temp.j('STATE') ->> 'settings') is not null and pg_temp.j('STATE') -> 'settings' ->> 'card_mode' = 'on'
+  and pg_temp.j('STATE') -> 'settings' -> 'card_purposes' = '["credit_pack", "ai_plan", "ad_deposit"]'::jsonb and pg_temp.j('STATE') -> 'settings' -> 'card_currencies' = '["usd"]'::jsonb
+  and (pg_temp.j('STATE') -> 'settings' ->> 'min_account_age_hours')::int = 24 and (pg_temp.j('STATE') -> 'settings' ->> 'updated_at') is not null, 'the panel carries the switches');
+select pg_temp.check(pg_temp.j('STATE') -> 'provider' ->> 'status' = 'ok' and (pg_temp.j('STATE') -> 'provider' ->> 'webhook_active')::boolean
+  and (pg_temp.j('STATE') -> 'provider') ?& array['code', 'webhook_consecutive_failures', 'checked_at', 'degraded_until', 'previous_secret_since'], 'the provider state, with the keys of the contract');
+select pg_temp.check((pg_temp.j('STATE') -> 'counts' ->> 'failed_events')::int = 1 and (pg_temp.j('STATE') -> 'counts' ->> 'unmatched_events')::int = 1
+  and (pg_temp.j('STATE') -> 'counts' ->> 'unusable_deliveries_24h')::int = 1
+  and (pg_temp.j('STATE') -> 'counts' ->> 'open')::int = (select count(*) from public.payment_checkouts where status in ('creating', 'open'))
+  and (pg_temp.j('STATE') -> 'counts' ->> 'review')::int = (select count(*) from public.payment_checkouts where status = 'review')
+  and (pg_temp.j('STATE') -> 'counts' ->> 'pending_tasks')::int = (select count(*) from public.payment_tasks where status = 'pending')
+  and (pg_temp.j('STATE') -> 'counts' ->> 'failed_tasks')::int = (select count(*) from public.payment_tasks where status = 'failed')
+  and (pg_temp.j('STATE') -> 'counts' ->> 'unknown_refunds')::int = (select count(*) from public.payment_refunds where status = 'unknown'), 'the counters match the tables');
+select pg_temp.check((pg_temp.j('STATE') -> 'ages' ->> 'oldest_paid_unconfirmed_minutes')::int between 89 and 91
+  and (pg_temp.j('STATE') -> 'ages' ->> 'oldest_review_minutes')::int >= 1499, 'the ages: a member came back 90 minutes ago, a review waiting 25 hours');
+select pg_temp.check((select (i ->> 'amount_minor')::int = 300 and i ->> 'currency' = 'usd' and (i ->> 'enabled')::boolean and (i ->> 'eligible')::boolean and i -> 'reason' = 'null'::jsonb
+  from jsonb_array_elements(pg_temp.j('STATE') -> 'items') i where i ->> 'purpose' = 'credit_pack' and (i ->> 'item_id')::uuid = pg_temp.id('P1')), 'an enabled pack: price, enabled, eligible, no reason');
+select pg_temp.check((select (i ->> 'amount_minor')::int = 1499 and (i ->> 'enabled')::boolean and (i ->> 'eligible')::boolean
+  from jsonb_array_elements(pg_temp.j('STATE') -> 'items') i where i ->> 'purpose' = 'ai_plan' and (i ->> 'item_id')::uuid = pg_temp.id('PASS')), 'an enabled plan');
+select pg_temp.check((select i -> 'amount_minor' = '300'::jsonb and i ->> 'currency' = 'eur' and not (i ->> 'eligible')::boolean and i ->> 'reason' = 'item_not_enabled'
+  from jsonb_array_elements(pg_temp.j('STATE') -> 'items') i where (i ->> 'item_id')::uuid = pg_temp.id('PEUR')), 'a pack not enabled is listed with its price and why it is closed');
+select pg_temp.check((select i -> 'amount_minor' = 'null'::jsonb from jsonb_array_elements(pg_temp.j('STATE') -> 'items') i
+   where i ->> 'name' = 'Franc pack'), 'a price that is not in two decimals has no amount');
+select pg_temp.check((select i ->> 'reason' = 'plan_unmapped' from jsonb_array_elements(pg_temp.j('STATE') -> 'items') i where (i ->> 'item_id')::uuid = pg_temp.id('MYST'))
+  and not exists (select 1 from jsonb_array_elements(pg_temp.j('STATE') -> 'items') i where (i ->> 'item_id')::uuid in (pg_temp.id('FREE'), pg_temp.id('P3'))), 'the gate''s verdict is shown; the free plan and an inactive pack are not listed');
+select pg_temp.check(jsonb_array_length(pg_temp.j('STATE') -> 'shapes') = 2 and (select jsonb_array_length(s -> 'shape') = 208 from jsonb_array_elements(pg_temp.j('STATE') -> 'shapes') s where s ->> 'type' = 'payment.completed')
+  and (select s -> 'shape' = '["other:string"]'::jsonb from jsonb_array_elements(pg_temp.j('STATE') -> 'shapes') s where s ->> 'type' = 'invoice.paid'),
+  'the first fingerprint captured for each type (the 7,900-character one, not the later one)');
+select pg_temp.check(not (pg_temp.j('STATE')::text ~ '@payments\.invalid'), 'the panel never carries an e-mail address');
+update public.payment_checkouts set status = 'failed', checkout_url = null where id = pg_temp.id('OLDOPEN');
+update public.payment_checkouts set status = 'failed', review_reason = null where id = pg_temp.id('OLDREV');
+delete from public.payment_events;
+
+-- ───────────────────────────── 25. The master switch and its security code ─────────────────────
+delete from public.platform_security_attempts;
+delete from public.platform_security_codes;
+create function pg_temp.attempts(p_ok boolean) returns integer language sql as $$
+  select count(*)::integer from public.platform_security_attempts where key = 'card_payments' and succeeded = p_ok
+$$;
+create function pg_temp.setting(p_col text) returns text language plpgsql as $$
+declare v text;
+begin
+  execute format('select %I::text from public.payment_settings', p_col) into v;
+  return v;
+end $$;
+grant execute on all functions in schema pg_temp to authenticated, service_role;
+select pg_temp.expect_error($$ select pg_temp.call('S', $q$ select public.payment_admin_set_card('maybe') $q$) $$, '^invalid_argument$');
+select pg_temp.expect_error($$ select pg_temp.call('S', $q$ select public.payment_admin_set_card(null) $q$) $$, '^invalid_argument$');
+select pg_temp.expect_error($$ select pg_temp.call('S', $q$ select public.payment_admin_set_card('on', array['donation']) $q$) $$, '^invalid_argument$');
+select pg_temp.expect_error($$ select pg_temp.call('S', $q$ select public.payment_admin_set_card('on', array['credit_pack', null]::text[]) $q$) $$, '^invalid_argument$');
+select pg_temp.expect_error($$ select pg_temp.call('S', $q$ select public.payment_admin_set_card('off', null, null, 999) $q$) $$, '^invalid_argument$');
+select pg_temp.expect_error($$ select pg_temp.call('S', $q$ select public.payment_admin_set_card('off', null, null, -1) $q$) $$, '^invalid_argument$');
+select pg_temp.check(pg_temp.call('S', $$ select public.payment_admin_set_card('off') $$) ->> 'ok' = 'true' and pg_temp.setting('card_mode') = 'off', 'closing card needs no code, not even one that exists');
+select pg_temp.check(pg_temp.setting('card_purposes') = '{credit_pack,ai_plan,ad_deposit}', 'and leaves the purposes as they were');
+select pg_temp.check(pg_temp.call('S', $$ select public.payment_admin_set_card('on') $$) = '{"ok": false, "reason": "no_code"}'::jsonb and pg_temp.setting('card_mode') = 'off', 'opening card with no security code configured is refused: no_code');
+select pg_temp.check(pg_temp.attempts(false) = 0, 'and a missing code is not a failed attempt');
+insert into public.platform_security_codes (key, code_hash) values ('card_payments', extensions.crypt('4321-card', extensions.gen_salt('bf')));
+select pg_temp.check(pg_temp.call('S', $$ select public.payment_admin_set_card('on') $$) = '{"ok": false, "reason": "invalid_code"}'::jsonb, 'no code typed: invalid_code');
+select pg_temp.check(pg_temp.call('S', $$ select public.payment_admin_set_card('on', null, 'wrong') $$) = '{"ok": false, "reason": "invalid_code"}'::jsonb, 'a wrong code: invalid_code');
+select pg_temp.check(pg_temp.attempts(false) = 2 and pg_temp.setting('card_mode') = 'off', 'the failed attempts PERSIST (the refusal returns, it does not raise) and nothing changed');
+select pg_temp.call('S', $$ select public.payment_admin_set_card('on', null, 'wrong') $$);
+select pg_temp.call('S', $$ select public.payment_admin_set_card('on', null, 'wrong') $$);
+select pg_temp.call('S', $$ select public.payment_admin_set_card('on', null, 'wrong') $$);
+select pg_temp.check(pg_temp.call('S', $$ select public.payment_admin_set_card('on', null, '4321-card') $$) = '{"ok": false, "reason": "locked"}'::jsonb, 'five failures in 15 minutes lock the key: even the right code is refused');
+select pg_temp.check(pg_temp.call('S', $$ select public.payment_admin_begin_refund(gen_random_uuid(), null, 'keep', null, '4321-card') $$) = '{"ok": false, "reason": "locked"}'::jsonb, 'for every function that takes it');
+select pg_temp.check(pg_temp.call('S', $$ select public.payment_admin_set_card('off') $$) ->> 'ok' = 'true', 'but closing card is still allowed while locked');
+update public.platform_security_attempts set created_at = now() - interval '20 minutes';
+select pg_temp.check(pg_temp.call('S', $$ select public.payment_admin_set_card('admin', array['ai_plan', 'credit_pack', 'credit_pack'], '4321-card') $$) ->> 'ok' = 'true', 'after 15 minutes the key is open again, and the right code works');
+select pg_temp.check(pg_temp.setting('card_mode') = 'admin' and pg_temp.setting('card_purposes') = '{ai_plan,credit_pack}' and pg_temp.setting('updated_by') = pg_temp.id('S')::text,
+  'mode, the distinct sorted purposes and who changed it are stored');
+select pg_temp.check(pg_temp.attempts(true) = 1, 'the right code is recorded as a successful attempt');
+select pg_temp.check((pg_temp.call('S', $$ select public.payment_admin_set_card('on', null, '4321-card') $$) -> 'settings' ->> 'card_mode') = 'on' and pg_temp.setting('card_purposes') = '{ai_plan,credit_pack}',
+  'NULL purposes keep the earlier ones; the answer carries the new settings');
+select pg_temp.check(pg_temp.call('S', $$ select public.payment_admin_set_card('on', '{}', '4321-card') $$) ->> 'ok' = 'true' and pg_temp.setting('card_purposes') = '{}', 'an empty list closes every purpose');
+select pg_temp.check((select count(*) >= 3 from public.financial_audit_logs where action = 'payment_card_mode_changed' and actor_id = pg_temp.id('S')), 'each change is in the financial audit log');
+-- Ads deposits may be switched on only once the Ads functions the payment functions call exist.
+select pg_temp.check(pg_temp.call('S', $$ select public.payment_admin_set_card('on', array['ad_deposit'], '4321-card') $$) ->> 'ok' = 'true', 'with the Ads functions in place, ad_deposit may be switched on');
+drop function public.ads_fail_deposit(uuid);
+select pg_temp.expect_error($$ select pg_temp.call('S', $q$ select public.payment_admin_set_card('on', array['ad_deposit'], '4321-card') $q$) $$, '^invalid_argument$');
+select pg_temp.check(pg_temp.detail($$ select pg_temp.call('S', $q$ select public.payment_admin_set_card('on', array['ad_deposit'], '4321-card') $q$) $$) = 'ads_not_ready', 'without them it is refused, saying why');
+create function public.ads_fail_deposit(p_payment_id uuid) returns void language sql as $$
+  insert into public.ads_stub_calls (fn, args) values ('ads_fail_deposit', jsonb_build_object('payment_id', p_payment_id)) $$;
+-- The minimum account age is a risk control: it takes the code too.
+select pg_temp.check(pg_temp.call('S', $$ select public.payment_admin_set_card('off', null, null, 12) $$) = '{"ok": false, "reason": "invalid_code"}'::jsonb and pg_temp.setting('min_account_age_hours') = '24', 'changing the age without the code is refused');
+select pg_temp.check(pg_temp.call('S', $$ select public.payment_admin_set_card('off', null, '4321-card', 48) $$) ->> 'ok' = 'true' and pg_temp.setting('min_account_age_hours') = '48' and pg_temp.setting('card_currencies') = '{usd}',
+  'with the code it changes; the allowed currencies are not a switch');
+select pg_temp.open_card('on');
+
+-- ───────────────────────────── 26. Which packs and plans may be paid by card ───────────────────
+create function pg_temp.enabled(p_purpose text, p_item uuid) returns boolean language sql as $$
+  select coalesce((select enabled from public.payment_card_items where purpose = p_purpose and item_id = p_item), false)
+$$;
+grant execute on all functions in schema pg_temp to authenticated, service_role;
+select pg_temp.expect_error(format($$ select pg_temp.call('S', $q$ select public.payment_admin_set_card_items('ad_deposit', array[%L]::uuid[], false) $q$) $$, pg_temp.id('P1')), '^invalid_argument$');
+select pg_temp.expect_error($$ select pg_temp.call('S', $q$ select public.payment_admin_set_card_items('credit_pack', array[]::uuid[], false) $q$) $$, '^invalid_argument$');
+select pg_temp.expect_error($$ select pg_temp.call('S', $q$ select public.payment_admin_set_card_items('credit_pack', null, false) $q$) $$, '^invalid_argument$');
+select pg_temp.expect_error($$ select pg_temp.call('S', $q$ select public.payment_admin_set_card_items('credit_pack', array[gen_random_uuid()], false) $q$) $$, '^invalid_argument$');
+select pg_temp.expect_error(format($$ select pg_temp.call('S', $q$ select public.payment_admin_set_card_items('credit_pack', array[%L, null]::uuid[], false) $q$) $$, pg_temp.id('P1')), '^invalid_argument$');
+select pg_temp.expect_error(format($$ select pg_temp.call('S', $q$ select public.payment_admin_set_card_items('ai_plan', array[%L]::uuid[], true, '4321-card') $q$) $$, pg_temp.id('FREE')), '^invalid_argument$');
+select pg_temp.expect_error(format($$ select pg_temp.call('S', $q$ select public.payment_admin_set_card_items('credit_pack', array[%L]::uuid[], null) $q$) $$, pg_temp.id('P1')), '^invalid_argument$');
+select pg_temp.check(pg_temp.call('S', format($$ select public.payment_admin_set_card_items('credit_pack', array[%L, %L, %L]::uuid[], false) $$, pg_temp.id('P1'), pg_temp.id('P2'), pg_temp.id('P1')))
+  = '{"ok": true, "count": 2}'::jsonb and not pg_temp.enabled('credit_pack', pg_temp.id('P1')) and not pg_temp.enabled('credit_pack', pg_temp.id('P2')),
+  'disabling needs no code and takes each id once');
+select pg_temp.check(pg_temp.gate('A', 'credit_pack', pg_temp.id('P1')) = 'item_not_enabled', 'and closes the gate for that pack');
+select pg_temp.check(pg_temp.call('S', format($$ select public.payment_admin_set_card_items('credit_pack', array[%L]::uuid[], true) $$, pg_temp.id('P1'))) = '{"ok": false, "reason": "invalid_code"}'::jsonb
+  and not pg_temp.enabled('credit_pack', pg_temp.id('P1')), 'enabling without the code is refused');
+select pg_temp.check(pg_temp.call('S', format($$ select public.payment_admin_set_card_items('credit_pack', array[%L]::uuid[], true, '4321-card') $$, pg_temp.id('P1'))) = '{"ok": true, "count": 1}'::jsonb
+  and pg_temp.enabled('credit_pack', pg_temp.id('P1')), 'with the code it enables');
+select pg_temp.check((select updated_by = pg_temp.id('S') from public.payment_card_items where purpose = 'credit_pack' and item_id = pg_temp.id('P1')), 'who did it is stored');
+select pg_temp.check(pg_temp.call('S', format($$ select public.payment_admin_set_card_items('ai_plan', array[%L]::uuid[], true, '4321-card') $$, pg_temp.id('VISA')))  ->> 'ok' = 'true' and pg_temp.enabled('ai_plan', pg_temp.id('VISA')), 'plans too');
+select pg_temp.check((select count(*) >= 3 from public.financial_audit_logs where action = 'payment_card_items_changed' and actor_id = pg_temp.id('S')), 'each change is audited');
+select pg_temp.open_card('on');
+
+-- ───────────────────────────── 27. The lists staff read ────────────────────────────────────────
+-- L1/L2: a card payment that superseded a manual request (L1's member also has a verified bank claim); L3: a plan being
+-- paid; L4: an Ads deposit; L5: a payment in review; L6: a payment with a refund nobody could confirm.
+insert into public.ai_credit_purchase_requests (user_id, package_id, credits_amount, status) values (pg_temp.id('U1'), pg_temp.id('P1'), 20, 'pending');
+insert into public.ai_credit_purchase_requests (user_id, package_id, credits_amount, status) values (pg_temp.id('U2'), pg_temp.id('P1'), 20, 'pending');
+select set_config('test.REQ1', (select id::text from public.ai_credit_purchase_requests where user_id = pg_temp.id('U1') and status = 'pending'), false);
+insert into public.payment_claims (user_id, amount_claimed, currency, status) values (pg_temp.id('U1'), 3, 'USD', 'verified');
+select set_config('test.L1', pg_temp.mk('U1', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}')::text, false);
+select set_config('test.L2', pg_temp.mk('U2', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}')::text, false);
+select pg_temp.apply(pg_temp.id('L1'));
+select pg_temp.apply(pg_temp.id('L2'));
+select set_config('test.L3', pg_temp.mk('U3', 'ai_plan', pg_temp.id('PASS'), 1499)::text, false);
+select set_config('test.L4', pg_temp.mk('U7', 'ad_deposit', gen_random_uuid(), 2000)::text, false);
+update public.payment_checkouts set ad_account_id = pg_temp.id('ACCT') where id = pg_temp.id('L4');
+select pg_temp.apply(pg_temp.id('L4'));
+select set_config('test.L5', pg_temp.mk('U4', 'credit_pack', pg_temp.id('P2'), 600, '{"credits":40}', true, 'review')::text, false);
+update public.payment_checkouts set review_reason = 'amount_mismatch' where id = pg_temp.id('L5');
+select set_config('test.L6', pg_temp.mk('U5', 'credit_pack', pg_temp.id('P2'), 600, '{"credits":40}')::text, false);
+select pg_temp.apply(pg_temp.id('L6'));
+select set_config('test.RL6', pg_temp.reserve(pg_temp.id('L6'), 300)::text, false);
+select public.payment_finish_refund(pg_temp.id('RL6'), 'unknown');
+-- The tests of paging need distinct creation times; inside one transaction every default is the same instant.
+update public.payment_checkouts c set created_at = now() - make_interval(secs => x.n)
+  from (select id, row_number() over (order by id) as n from public.payment_checkouts) x where c.id = x.id;
+select set_config('test.LIST', pg_temp.call('S', 'select public.payment_admin_list(null, null, 100, null)')::text, false);
+select pg_temp.check((select count(*) = least(100, (select count(*) from public.payment_checkouts)) from jsonb_array_elements(pg_temp.j('LIST') -> 'items')), 'the list returns the payments');
+select pg_temp.check((select bool_and((a ->> 'created_at')::timestamptz >= (b ->> 'created_at')::timestamptz)
+  from (select x as a, lead(x) over (order by ord) as b from jsonb_array_elements(pg_temp.j('LIST') -> 'items') with ordinality t(x, ord)) s where b is not null), 'newest first');
+select pg_temp.check((select i ->> 'display_name' = 'Member U1' and i ->> 'summary' = '20 credits' and (i ->> 'amount_minor')::int = 300 and i ->> 'currency' = 'usd' and i ->> 'status' = 'completed'
+  and i ->> 'purpose' = 'credit_pack' and (i ->> 'user_id')::uuid = pg_temp.id('U1') and (i ->> 'livemode')::boolean and i -> 'refund_state' = 'null'::jsonb
+  and (i ->> 'superseded_request_id')::uuid = pg_temp.id('REQ1') and (i ->> 'has_verified_claim')::boolean is true
+  from jsonb_array_elements(pg_temp.j('LIST') -> 'items') i where (i ->> 'id')::uuid = pg_temp.id('L1')),
+  'a card payment that superseded a manual request names it, and says a verified bank claim of the member exists');
+select pg_temp.check((select (i ->> 'has_verified_claim')::boolean is false and i ->> 'superseded_request_id' is not null
+  from jsonb_array_elements(pg_temp.j('LIST') -> 'items') i where (i ->> 'id')::uuid = pg_temp.id('L2')), 'without a claim it says there is none');
+select pg_temp.check((select i ->> 'summary' = 'Passaporte (monthly)' and i -> 'superseded_request_id' = 'null'::jsonb and i -> 'has_verified_claim' = 'null'::jsonb and i ->> 'status' = 'open'
+  from jsonb_array_elements(pg_temp.j('LIST') -> 'items') i where (i ->> 'id')::uuid = pg_temp.id('L3')), 'a plan row: the plan and its interval; no claim question for a payment that superseded nothing');
+select pg_temp.check((select i ->> 'summary' = 'Conta de anúncios' from jsonb_array_elements(pg_temp.j('LIST') -> 'items') i where (i ->> 'id')::uuid = pg_temp.id('L4')), 'an Ads row: the account name');
+select pg_temp.check((select i ->> 'review_reason' = 'amount_mismatch' and i ->> 'status' = 'review' from jsonb_array_elements(pg_temp.j('LIST') -> 'items') i where (i ->> 'id')::uuid = pg_temp.id('L5')), 'a review row names its reason');
+select pg_temp.check((select i ->> 'refund_state' = 'unknown' and (i ->> 'reversed_minor')::int = 0 from jsonb_array_elements(pg_temp.j('LIST') -> 'items') i where (i ->> 'id')::uuid = pg_temp.id('L6')), 'a refund that is waiting is shown');
+select pg_temp.check((pg_temp.j('LIST') -> 'items' -> 0) ?& array['id', 'purpose', 'user_id', 'display_name', 'summary', 'amount_minor', 'currency', 'livemode', 'status', 'review_reason', 'failure_code',
+  'last_provider_status', 'last_provider_payment_status', 'reversed_minor', 'refund_state', 'superseded_request_id', 'has_verified_claim', 'created_at', 'completed_at'], 'each row carries the 19 keys of the contract');
+select pg_temp.check(not (pg_temp.j('LIST')::text ~ '@payments\.invalid|"cs_|https://|provider_session_id|checkout_url'), 'a row never carries an e-mail address, a provider id or a payment link');
+select set_config('test.F', pg_temp.call('S', $$ select public.payment_admin_list('completed', 'superseded', 100, null) $$)::text, false);
+select pg_temp.check((select bool_and(i ->> 'status' = 'completed' and i ->> 'superseded_request_id' is not null) and count(*) >= 2
+  and bool_or((i ->> 'id')::uuid = pg_temp.id('L1')) and bool_or((i ->> 'id')::uuid = pg_temp.id('L2')) and not bool_or((i ->> 'id')::uuid in (pg_temp.id('L3'), pg_temp.id('L4'), pg_temp.id('L5')))
+  from jsonb_array_elements(pg_temp.j('F') -> 'items') i), 'flag superseded: exactly the payments that superseded a manual request');
+select set_config('test.F', pg_temp.call('S', $$ select public.payment_admin_list(null, 'review', 100, null) $$)::text, false);
+select pg_temp.check((select bool_and(i ->> 'status' = 'review' or i ->> 'review_reason' is not null) and bool_or((i ->> 'id')::uuid = pg_temp.id('L5')) and not bool_or((i ->> 'id')::uuid = pg_temp.id('L1'))
+  from jsonb_array_elements(pg_temp.j('F') -> 'items') i), 'flag review: in review, or carrying a reason');
+select set_config('test.F', pg_temp.call('S', $$ select public.payment_admin_list(null, 'unknown_refund', 100, null) $$)::text, false);
+select pg_temp.check((select bool_and(i ->> 'refund_state' = 'unknown') and bool_or((i ->> 'id')::uuid = pg_temp.id('L6')) from jsonb_array_elements(pg_temp.j('F') -> 'items') i), 'flag unknown_refund: the refunds nobody could confirm');
+select set_config('test.F', pg_temp.call('S', $$ select public.payment_admin_list('open', null, 100, null) $$)::text, false);
+select pg_temp.check((select bool_and(i ->> 'status' = 'open') and bool_or((i ->> 'id')::uuid = pg_temp.id('L3')) from jsonb_array_elements(pg_temp.j('F') -> 'items') i), 'a status filter');
+select pg_temp.expect_error($$ select pg_temp.call('S', $q$ select public.payment_admin_list('paid') $q$) $$, '^invalid_argument$');
+select pg_temp.expect_error($$ select pg_temp.call('S', $q$ select public.payment_admin_list(null, 'everything') $q$) $$, '^invalid_argument$');
+-- Paging: pages of 7 reach every payment exactly once, then next_before is null.
+do $$
+declare
+  v_page jsonb;
+  v_before text := null;
+  v_ids text[] := '{}';
+  v_pages integer := 0;
+begin
+  loop
+    v_page := pg_temp.call('S', format('select public.payment_admin_list(null, null, 7, %L)', v_before));
+    v_ids := v_ids || array(select x ->> 'id' from jsonb_array_elements(v_page -> 'items') x);
+    v_pages := v_pages + 1;
+    exit when v_page ->> 'next_before' is null or v_pages > 100;
+    v_before := v_page ->> 'next_before';
+  end loop;
+  if cardinality(v_ids) <> (select count(*) from public.payment_checkouts) or (select count(distinct x) from unnest(v_ids) x) <> cardinality(v_ids) then
+    raise exception 'ASSERTION FAILED: paging visits every payment once (% ids over % pages)', cardinality(v_ids), v_pages;
+  end if;
+end $$;
+select pg_temp.check(jsonb_array_length(pg_temp.call('S', 'select public.payment_admin_list(null, null, 3, null)') -> 'items') = 3
+  and jsonb_array_length(pg_temp.call('S', 'select public.payment_admin_list(null, null, 0, null)') -> 'items') = 1
+  and jsonb_array_length(pg_temp.call('S', 'select public.payment_admin_list(null, null, 5000, null)') -> 'items') = least(100, (select count(*) from public.payment_checkouts)),
+  'the page size is 1 to 100');
+-- Events.
+delete from public.payment_events;
+select pg_temp.claim('evt_ev_failed1');
+select pg_temp.claim('evt_ev_unmat01');
+select pg_temp.claim('evt_ev_malf001', p_status => 'ignored');
+select pg_temp.claim('evt_ev_stale01', p_status => 'ignored');
+select pg_temp.claim('evt_ev_done001', p_subject => '{"session_id":"cs_evdone0001","subscription_id":"sub_evdone0001","junk":"x"}'::jsonb);
+select pg_temp.claim('evt_ev_recv001');
+update public.payment_events set status = 'failed', outcome = '{"reason":"attempts_exhausted"}'::jsonb, received_at = now() - interval '3 minutes' where event_id = 'evt_ev_failed1';
+update public.payment_events set status = 'unmatched', outcome = '{"reason":"Bad Reason!"}'::jsonb, received_at = now() - interval '2 minutes' where event_id = 'evt_ev_unmat01';
+update public.payment_events set outcome = '{"reason":"malformed"}'::jsonb, received_at = now() - interval '1 minutes' where event_id = 'evt_ev_malf001';
+update public.payment_events set outcome = '{"reason":"stale"}'::jsonb where event_id = 'evt_ev_stale01';
+update public.payment_events set status = 'done' where event_id = 'evt_ev_done001';
+select set_config('test.EV', pg_temp.call('S', 'select public.payment_admin_list_events()')::text, false);
+select pg_temp.check((select array_agg(x ->> 'event_id' order by ord) from jsonb_array_elements(pg_temp.j('EV') -> 'items') with ordinality t(x, ord)) = array['evt_ev_malf001', 'evt_ev_unmat01', 'evt_ev_failed1'],
+  'with no filter: what failed, matched nothing, or was authentic but unusable; newest first');
+select pg_temp.check((pg_temp.j('EV') -> 'items' -> 0) ?& array['event_id', 'type', 'status', 'received_at', 'attempts', 'outcome_reason', 'subject']
+  and (select x ->> 'outcome_reason' = 'malformed' from jsonb_array_elements(pg_temp.j('EV') -> 'items') x where x ->> 'event_id' = 'evt_ev_malf001')
+  and (select x -> 'outcome_reason' = 'null'::jsonb from jsonb_array_elements(pg_temp.j('EV') -> 'items') x where x ->> 'event_id' = 'evt_ev_unmat01'), 'each entry has the seven keys; a reason that is not a word is not shown');
+select pg_temp.check((select array_agg(x ->> 'event_id') from jsonb_array_elements(pg_temp.call('S', $$ select public.payment_admin_list_events('done') $$) -> 'items') x) = array['evt_ev_done001']
+  and (select x -> 'subject' = '{"session_id": "cs_evdone0001", "subscription_id": "sub_evdone0001"}'::jsonb from jsonb_array_elements(pg_temp.call('S', $$ select public.payment_admin_list_events('done') $$) -> 'items') x),
+  'a status filter, and a subject that is ids only');
+select pg_temp.check(jsonb_array_length(pg_temp.call('S', $$ select public.payment_admin_list_events('ignored') $$) -> 'items') = 2 and jsonb_array_length(pg_temp.call('S', $$ select public.payment_admin_list_events(null, 1) $$) -> 'items') = 1,
+  'ignored deliveries can be listed on request; the limit applies');
+select pg_temp.expect_error($$ select pg_temp.call('S', $q$ select public.payment_admin_list_events('maybe') $q$) $$, '^invalid_argument$');
+delete from public.payment_events;
+-- One full row.
+select set_config('test.GET', pg_temp.call('S', format($$ select public.payment_admin_get(%L) $$, pg_temp.id('L1')))::text, false);
+select pg_temp.check(pg_temp.j('GET') ?& array['id', 'purpose', 'status', 'livemode', 'amount_minor', 'currency', 'provider_session_id', 'provider_subscription_id', 'reversed_minor', 'review_reason']
+  and pg_temp.j('GET') ->> 'provider_session_id' = pg_temp.sess(pg_temp.id('L1')) and pg_temp.j('GET') ->> 'status' = 'completed' and (pg_temp.j('GET') ->> 'amount_minor')::int = 300, 'staff get the full row, session id included');
+select pg_temp.check(pg_temp.call('W', format($$ select public.payment_admin_get(%L) $$, pg_temp.id('L5'))) ->> 'review_reason' = 'amount_mismatch', 'the AI-credits staff too');
+select pg_temp.expect_error($$ select pg_temp.call('S', $q$ select public.payment_admin_get(gen_random_uuid()) $q$) $$, '^not_found$');
+
+-- ───────────────────────────── 28. Reserving a refund ──────────────────────────────────────────
+delete from public.platform_security_attempts;
+delete from public.notifications where type = 'payment_alert';
+create function pg_temp.refunds(p_checkout uuid, p_status text default null) returns integer language sql as $$
+  select count(*)::integer from public.payment_refunds where checkout_id = p_checkout and (p_status is null or status = p_status)
+$$;
+grant execute on all functions in schema pg_temp to authenticated, service_role;
+select set_config('test.RF', pg_temp.mk('U8', 'credit_pack', pg_temp.id('P2'), 600, '{"credits":40}')::text, false);
+select pg_temp.apply(pg_temp.id('RF'));
+update public.ai_credit_wallets set balance = 100 where id = pg_temp.id('U8');
+select pg_temp.expect_error(format($$ select pg_temp.call('S', $q$ select public.payment_admin_begin_refund(%L, null, 'burn', null, '4321-card') $q$) $$, pg_temp.id('RF')), '^invalid_argument$');
+select pg_temp.expect_error(format($$ select pg_temp.call('S', $q$ select public.payment_admin_begin_refund(%L, null, 'keep', 'because', '4321-card') $q$) $$, pg_temp.id('RF')), '^invalid_argument$');
+select pg_temp.expect_error(format($$ select pg_temp.call('S', $q$ select public.payment_admin_begin_refund(%L, null, null, null, '4321-card') $q$) $$, pg_temp.id('RF')), '^invalid_argument$');
+select pg_temp.check(pg_temp.call('S', format($$ select public.payment_admin_begin_refund(%L, null, 'keep', null, 'wrong') $$, pg_temp.id('RF'))) = '{"ok": false, "reason": "invalid_code"}'::jsonb
+  and pg_temp.refunds(pg_temp.id('RF')) = 0, 'a wrong code reserves nothing');
+select pg_temp.check(pg_temp.call('S', format($$ select public.payment_admin_begin_refund(%L, null, 'keep', null) $$, pg_temp.id('RF'))) ->> 'reason' = 'invalid_code', 'no code at all is invalid_code too');
+select pg_temp.check(pg_temp.call('S', $$ select public.payment_admin_begin_refund(gen_random_uuid(), null, 'keep', null, '4321-card') $$) = '{"ok": false, "reason": "not_found"}'::jsonb, 'a checkout that does not exist');
+select set_config('test.RFO', pg_temp.mk('U9', 'credit_pack', pg_temp.id('P2'), 600, '{"credits":40}')::text, false);
+select set_config('test.RFR', pg_temp.mk('U10', 'credit_pack', pg_temp.id('P2'), 600, '{"credits":40}', true, 'review')::text, false);
+select pg_temp.check(pg_temp.call('S', format($$ select public.payment_admin_begin_refund(%L, null, 'keep', null, '4321-card') $$, pg_temp.id('RFO'))) = '{"ok": false, "reason": "not_refundable"}'::jsonb, 'an open checkout was not paid: not refundable');
+select pg_temp.check(pg_temp.call('S', format($$ select public.payment_admin_begin_refund(%L, null, 'keep', null, '4321-card') $$, pg_temp.id('RFR'))) ->> 'reason' = 'not_refundable', 'a review row with no session at HandyPay has nothing to refund');
+select pg_temp.check(pg_temp.call('S', format($$ select public.payment_admin_begin_refund(%L, 0, 'keep', null, '4321-card') $$, pg_temp.id('RF'))) ->> 'reason' = 'invalid_amount'
+  and pg_temp.call('S', format($$ select public.payment_admin_begin_refund(%L, -5, 'keep', null, '4321-card') $$, pg_temp.id('RF'))) ->> 'reason' = 'invalid_amount'
+  and pg_temp.call('S', format($$ select public.payment_admin_begin_refund(%L, 601, 'keep', null, '4321-card') $$, pg_temp.id('RF'))) ->> 'reason' = 'invalid_amount', 'zero, negative and more than paid are invalid amounts');
+select pg_temp.check(pg_temp.refunds(pg_temp.id('RF')) = 0, 'none of them reserved anything');
+select set_config('test.BR', pg_temp.call('S', format($$ select public.payment_admin_begin_refund(%L, 100, 'keep', 'duplicate', '4321-card') $$, pg_temp.id('RF')))::text, false);
+select pg_temp.check((pg_temp.j('BR') ->> 'ok')::boolean and (pg_temp.j('BR') ->> 'refund_minor')::int = 100 and pg_temp.j('BR') ->> 'provider_session_id' = pg_temp.sess(pg_temp.id('RF'))
+  and (pg_temp.j('BR') ->> 'livemode')::boolean and pg_temp.j('BR') ->> 'purpose' = 'credit_pack' and (pg_temp.j('BR') ->> 'refund_id') is not null, 'a partial refund is reserved, with what the Worker needs to ask HandyPay');
+select set_config('test.RFID', pg_temp.j('BR') ->> 'refund_id', false);
+select pg_temp.check((select status = 'pending' and amount_minor = 100 and credits_action = 'keep' and reason = 'duplicate' and requested_by = pg_temp.id('S') and finished_at is null
+  from public.payment_refunds where id = pg_temp.id('RFID')), 'the reservation holds the amount, the choice, the reason and who asked');
+select pg_temp.check(pg_temp.call('S', format($$ select public.payment_admin_begin_refund(%L, 50, 'keep', null, '4321-card') $$, pg_temp.id('RF'))) = '{"ok": false, "reason": "refund_in_progress"}'::jsonb, 'a second reservation while one is open is refused');
+select pg_temp.check((select count(*) = 1 from public.notifications where user_id = pg_temp.id('S') and dedupe_key = 'payment:refund:' || pg_temp.id('RFID')::text || ':' || pg_temp.id('S')::text)
+  and (select count(*) = 1 from public.financial_audit_logs where action = 'payment_refund_requested' and entity_id = pg_temp.id('RF')), 'the admins are told and the audit log has it');
+select pg_temp.check(public.payment_finish_refund(pg_temp.id('RFID'), 'succeeded') ->> 'reversed_minor' = '100', 'HandyPay refunded 100');
+select pg_temp.check(pg_temp.call('S', format($$ select public.payment_admin_begin_refund(%L, 501, 'keep', null, '4321-card') $$, pg_temp.id('RF'))) ->> 'reason' = 'invalid_amount', 'what is left is 500, not 600');
+select set_config('test.BR2', pg_temp.call('S', format($$ select public.payment_admin_begin_refund(%L, null, 'claw_back_unspent', 'requested_by_customer', '4321-card') $$, pg_temp.id('RF')))::text, false);
+select pg_temp.check((pg_temp.j('BR2') ->> 'refund_minor')::int = 500, 'no amount means the whole remainder');
+select set_config('test.RFID2', pg_temp.j('BR2') ->> 'refund_id', false);
+
+-- ───────────────────────────── 29. Reconciling a refund nobody could confirm ───────────────────
+select pg_temp.check(pg_temp.call('S', format($$ select public.payment_admin_resolve_refund(%L, 'succeeded', null, 'seen in the dashboard', '4321-card') $$, pg_temp.id('RFID2'))) = '{"ok": false, "reason": "not_unknown"}'::jsonb,
+  'a refund still waiting for the Worker is not reconciled by hand');
+select pg_temp.check(public.payment_finish_refund(pg_temp.id('RFID2'), 'unknown') ->> 'state' = 'unknown', 'it comes back unknown');
+select pg_temp.check(pg_temp.call('S', format($$ select public.payment_admin_begin_refund(%L, 10, 'keep', null, '4321-card') $$, pg_temp.id('RF'))) ->> 'reason' = 'refund_in_progress', 'and blocks another');
+select pg_temp.expect_error(format($$ select pg_temp.call('S', $q$ select public.payment_admin_resolve_refund(%L, 'maybe', null, 'seen in the dashboard', '4321-card') $q$) $$, pg_temp.id('RFID2')), '^invalid_argument$');
+select pg_temp.expect_error(format($$ select pg_temp.call('S', $q$ select public.payment_admin_resolve_refund(%L, 'succeeded', null, 'abc', '4321-card') $q$) $$, pg_temp.id('RFID2')), '^invalid_argument$');
+select pg_temp.expect_error(format($$ select pg_temp.call('S', $q$ select public.payment_admin_resolve_refund(%L, 'succeeded', null, null, '4321-card') $q$) $$, pg_temp.id('RFID2')), '^invalid_argument$');
+select pg_temp.check(pg_temp.call('S', format($$ select public.payment_admin_resolve_refund(%L, 'succeeded', null, 'seen in the dashboard', 'wrong') $$, pg_temp.id('RFID2'))) ->> 'reason' = 'invalid_code', 'the code comes first');
+select pg_temp.check(pg_temp.call('S', $$ select public.payment_admin_resolve_refund(gen_random_uuid(), 'succeeded', null, 'seen in the dashboard', '4321-card') $$) = '{"ok": false, "reason": "unknown_refund"}'::jsonb, 'a refund that does not exist');
+select pg_temp.check(pg_temp.call('S', format($$ select public.payment_admin_resolve_refund(%L, 'succeeded', 0, 'seen in the dashboard', '4321-card') $$, pg_temp.id('RFID2'))) ->> 'reason' = 'invalid_amount'
+  and pg_temp.call('S', format($$ select public.payment_admin_resolve_refund(%L, 'succeeded', 501, 'seen in the dashboard', '4321-card') $$, pg_temp.id('RFID2'))) ->> 'reason' = 'invalid_amount'
+  and (select status = 'unknown' from public.payment_refunds where id = pg_temp.id('RFID2')), 'an amount of zero or more than is left is refused and the refund stays unknown');
+select set_config('test.W8', pg_temp.wallet('U8')::text, false);
+select set_config('test.REC', pg_temp.call('S', format($$ select public.payment_admin_resolve_refund(%L, 'succeeded', 300, 'seen in the dashboard', '4321-card') $$, pg_temp.id('RFID2')))::text, false);
+select pg_temp.check((pg_temp.j('REC') ->> 'ok')::boolean and pg_temp.j('REC') ->> 'state' = 'succeeded' and (pg_temp.j('REC') ->> 'reversed_minor')::int = 400, 'reconciled with the amount the dashboard shows: 100 + 300 reversed');
+select pg_temp.check((select status = 'succeeded' and amount_minor = 300 and resolved_by = pg_temp.id('S') and resolve_note = 'seen in the dashboard' and finished_at is not null from public.payment_refunds where id = pg_temp.id('RFID2')),
+  'the refund row now holds the real amount, who reconciled it and why');
+select pg_temp.check((select reversed_minor = 400 and status = 'completed' from public.payment_checkouts where id = pg_temp.id('RF')), 'the checkout follows');
+select pg_temp.check(pg_temp.wallet('U8') = current_setting('test.W8')::int - 20, 'and the credits come back in proportion to the amount (300 of 600 on 40 credits = 20)');
+select pg_temp.check((select reversed_cents = 400 from public.ai_credit_purchases where checkout_id = pg_temp.id('RF')), 'as does the purchase record');
+select pg_temp.check((select count(*) = 1 from public.financial_audit_logs where action = 'payment_refund_resolved' and entity_id = pg_temp.id('RF')), 'the reconciliation is audited');
+select pg_temp.check(pg_temp.call('S', format($$ select public.payment_admin_resolve_refund(%L, 'succeeded', null, 'seen in the dashboard', '4321-card') $$, pg_temp.id('RFID2'))) ->> 'reason' = 'not_unknown', 'it cannot be reconciled twice');
+-- Rejected releases the reservation.
+select set_config('test.BR3', pg_temp.call('S', format($$ select public.payment_admin_begin_refund(%L, 150, 'keep', null, '4321-card') $$, pg_temp.id('RF')))::text, false);
+select pg_temp.check((pg_temp.j('BR3') ->> 'refund_minor')::int = 150, 'what is left is 200: 150 can be reserved');
+select public.payment_finish_refund((pg_temp.j('BR3') ->> 'refund_id')::uuid, 'unknown');
+select pg_temp.check(pg_temp.call('S', format($$ select public.payment_admin_resolve_refund(%L, 'rejected', 999, 'not in the dashboard', '4321-card') $$, (pg_temp.j('BR3') ->> 'refund_id')))
+  = '{"ok": true, "state": "rejected", "reversed_minor": 400}'::jsonb, 'rejected: nothing was refunded; any amount typed is ignored');
+select pg_temp.check((select status = 'rejected' and resolved_by = pg_temp.id('S') and finished_at is not null from public.payment_refunds where id = (pg_temp.j('BR3') ->> 'refund_id')::uuid)
+  and (select reversed_minor = 400 from public.payment_checkouts where id = pg_temp.id('RF')), 'the reservation is released and the checkout unchanged');
+-- Reconciling the rest closes the checkout as refunded.
+select set_config('test.BR4', pg_temp.call('S', format($$ select public.payment_admin_begin_refund(%L, null, 'claw_back_unspent', null, '4321-card') $$, pg_temp.id('RF')))::text, false);
+select public.payment_finish_refund((pg_temp.j('BR4') ->> 'refund_id')::uuid, 'unknown');
+select pg_temp.check(pg_temp.call('S', format($$ select public.payment_admin_resolve_refund(%L, 'succeeded', null, 'seen in the dashboard', '4321-card') $$, (pg_temp.j('BR4') ->> 'refund_id'))) ->> 'reversed_minor' = '600',
+  'no amount typed: the reserved one (the remaining 200) is used');
+select pg_temp.check((select status = 'refunded' from public.payment_checkouts where id = pg_temp.id('RF')) and (select status = 'refunded' from public.ai_credit_purchases where checkout_id = pg_temp.id('RF')), 'the checkout and the purchase are refunded');
+select pg_temp.check(pg_temp.call('S', format($$ select public.payment_admin_begin_refund(%L, null, 'keep', null, '4321-card') $$, pg_temp.id('RF'))) ->> 'reason' = 'not_refundable', 'a refunded checkout cannot be refunded again');
+-- Nothing left to refund on a row that is still completed.
+select set_config('test.RFN', pg_temp.mk('U11', 'credit_pack', pg_temp.id('P2'), 600, '{"credits":40}')::text, false);
+select pg_temp.apply(pg_temp.id('RFN'));
+update public.payment_checkouts set reversed_minor = amount_minor where id = pg_temp.id('RFN');
+select pg_temp.check(pg_temp.call('S', format($$ select public.payment_admin_begin_refund(%L, null, 'keep', null, '4321-card') $$, pg_temp.id('RFN'))) = '{"ok": false, "reason": "nothing_refundable"}'::jsonb, 'a checkout whose whole amount is already reversed has nothing left');
+-- A review row that HandyPay did take the money for can be refunded.
+select set_config('test.RFV', pg_temp.mk('U12', 'credit_pack', pg_temp.id('P2'), 600, '{"credits":40}')::text, false);
+update public.payment_checkouts set status = 'review', review_reason = 'amount_mismatch', checkout_url = null where id = pg_temp.id('RFV');
+select pg_temp.check(pg_temp.call('S', format($$ select public.payment_admin_begin_refund(%L, null, 'claw_back_unspent', 'fraudulent', '4321-card') $$, pg_temp.id('RFV'))) ->> 'refund_minor' = '600', 'a review row that was paid at HandyPay can be refunded in full');
+
+-- ───────────────────────────── 30. Handling a payment without a refund ─────────────────────────
+select pg_temp.expect_error(format($$ select pg_temp.call('S', $q$ select public.payment_admin_resolve(%L, 'abc') $q$) $$, pg_temp.id('L5')), '^invalid_argument$');
+select pg_temp.expect_error(format($$ select pg_temp.call('S', $q$ select public.payment_admin_resolve(%L, null) $q$) $$, pg_temp.id('L5')), '^invalid_argument$');
+select pg_temp.expect_error(format($$ select pg_temp.call('S', $q$ select public.payment_admin_resolve(%L, %L) $q$) $$, pg_temp.id('L5'), repeat('x', 501)), '^invalid_argument$');
+select pg_temp.check(pg_temp.call('S', $$ select public.payment_admin_resolve(gen_random_uuid(), 'delivered by hand') $$) = '{"ok": false, "reason": "not_found"}'::jsonb, 'a payment that does not exist');
+select pg_temp.check(pg_temp.call('S', format($$ select public.payment_admin_resolve(%L, 'delivered by hand') $$, pg_temp.id('L1'))) = '{"ok": false, "reason": "not_flagged"}'::jsonb, 'a payment nobody flagged has nothing to clear');
+select pg_temp.check(pg_temp.call('S', format($$ select public.payment_admin_resolve(%L, '  delivered by hand  ') $$, pg_temp.id('L5'))) = '{"ok": true}'::jsonb, 'a review row is handled');
+select pg_temp.check((select status = 'closed' and review_reason is null and reviewed_by = pg_temp.id('S') and reviewed_at is not null and review_note = 'delivered by hand' from public.payment_checkouts where id = pg_temp.id('L5')),
+  'it becomes closed, with who, when and why (trimmed)');
+select pg_temp.check((select count(*) = 1 from public.financial_audit_logs where action = 'payment_review_resolved' and entity_id = pg_temp.id('L5')), 'and is in the audit log');
+update public.payment_checkouts set provider_session_id = pg_temp.sess(pg_temp.id('L5')) where id = pg_temp.id('L5');
+select pg_temp.check(pg_temp.apply(pg_temp.id('L5')) = '{"ok": true, "result": "already_handled"}'::jsonb, 'a closed payment is terminal for the apply functions');
+update public.payment_checkouts set review_reason = 'duplicate_payment' where id = pg_temp.id('L2');
+select pg_temp.check(pg_temp.call('S', format($$ select public.payment_admin_resolve(%L, 'refunded the duplicate in the dashboard') $$, pg_temp.id('L2'))) = '{"ok": true}'::jsonb, 'a flagged completed payment is handled');
+select pg_temp.check((select status = 'completed' and review_reason is null and review_note = 'refunded the duplicate in the dashboard' from public.payment_checkouts where id = pg_temp.id('L2')),
+  'a completed payment carrying a flag keeps its status and loses the flag');
+select pg_temp.check(pg_temp.call('S', format($$ select public.payment_admin_resolve(%L, 'refunded the duplicate in the dashboard') $$, pg_temp.id('L2'))) ->> 'reason' = 'not_flagged', 'the second time there is nothing to clear');
+
+-- ───────────────────────────── 31. Grants of the second half ───────────────────────────────────
+-- (payments_acl.sql enumerates the whole catalog; this is the part's own guard against a forgotten REVOKE.)
+select pg_temp.check((select count(*) = 13 and bool_and(has_function_privilege('service_role', p.oid, 'execute') and not has_function_privilege('authenticated', p.oid, 'execute')
+  and not has_function_privilege('anon', p.oid, 'execute'))
+  from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('payment_event_claim', 'payment_event_take', 'payment_event_finish', 'payment_event_due',
+    'payment_sweep_candidates', 'payment_subscription_candidates', 'payment_task_due', 'payment_task_finish', 'payment_record_provider_health', 'payment_record_provider_failure',
+    'payment_provider_subscription_for_user', 'payment_reconcile_subscriptions', 'payment_purge_events')), 'group S, second half: the service role only');
+select pg_temp.check((select count(*) = 9 and bool_and(has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute')
+  and not has_function_privilege('service_role', p.oid, 'execute'))
+  from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('payment_admin_state', 'payment_admin_set_card', 'payment_admin_set_card_items', 'payment_admin_list',
+    'payment_admin_list_events', 'payment_admin_begin_refund', 'payment_admin_resolve_refund', 'payment_admin_resolve', 'payment_admin_get')), 'group A: authenticated only (each checks the staff role inside)');
+select pg_temp.check((select not has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute') and not has_function_privilege('service_role', p.oid, 'execute')
+  from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'platform_check_security_code'), 'the security-code check is internal: nobody may execute it');
+select pg_temp.check((select count(*) = 42 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'payment\_%'), 'the contract has 42 payment functions: 4 member, 21 service, 9 staff, 8 internal');
+select pg_temp.check((select bool_and(p.prosecdef and p.proconfig @> array['search_path=pg_catalog, public'])
+  from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'payment\_%' and p.proname <> 'payment_is_currency_list'),
+  'all of them are security definers with the fixed search path');
+select pg_temp.check((select p.prosecdef and p.proconfig @> array['search_path=pg_catalog, public, extensions'] from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'platform_check_security_code'),
+  'and so is the code check (it needs pgcrypto, in extensions)');
+select pg_temp.check((select count(*) = 3 and bool_and(has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute'))
+  from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('ai_request_subscription', 'ai_admin_activate_subscription', 'ai_admin_cancel_subscription')),
+  'the three restated manual functions keep their ACL: members and staff may call them, anon may not');
+
+-- ───────────────────────────── 32. The text-limit audit of the new columns ─────────────────────
+-- The event trigger gives every text column of a new table a limit by NAME (platform_text_limit_for_column). A CHECK that
+-- allows more than that limit would let a row in through the constraint and refuse it at the trigger, and one that allows
+-- less is fine. This reads every CHECK of the new text columns (and of the columns added to the AI tables) and compares the
+-- longest value it states with the trigger's limit. It must find columns, and it must catch an offender.
+create function pg_temp.text_limit_audit(p_tables text[]) returns jsonb language plpgsql as $$
+declare
+  r record;
+  v_limit integer;
+  v_bound integer;
+  v_checked integer := 0;
+  v_bad jsonb := '[]'::jsonb;
+begin
+  for r in
+    select c.oid as relid, c.relname, a.attname, a.attnum
+      from pg_class c
+      join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+      join pg_type t on t.oid = a.atttypid
+     where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and t.typname in ('text', 'varchar', 'bpchar')
+       and (c.relname = any (p_tables)
+            or (c.relname = 'ai_subscriptions' and a.attname in ('provider_subscription_id', 'provider_customer_id'))
+            or (c.relname = 'ai_credit_purchases' and a.attname in ('provider_session_id', 'provider_payment_intent')))
+  loop
+    v_checked := v_checked + 1;
+    v_limit := public.platform_text_limit_for_column(r.attname);
+    select max(b) into v_bound from (
+      select (m)[1]::integer as b from pg_constraint con,
+        lateral regexp_matches(pg_get_constraintdef(con.oid), '\{\d*,(\d+)\}', 'g') as m
+       where con.conrelid = r.relid and con.contype = 'c' and r.attnum = any (con.conkey)
+      union all
+      select (m)[1]::integer from pg_constraint con,
+        lateral regexp_matches(pg_get_constraintdef(con.oid), 'char_length\([^)]*\) <= (\d+)', 'g') as m
+       where con.conrelid = r.relid and con.contype = 'c' and r.attnum = any (con.conkey)
+    ) x;
+    if v_bound is not null and v_bound > v_limit then
+      v_bad := v_bad || jsonb_build_array(jsonb_build_object('table', r.relname, 'column', r.attname, 'check_allows', v_bound, 'trigger_limit', v_limit));
+    end if;
+  end loop;
+  return jsonb_build_object('checked', v_checked, 'offenders', v_bad);
+end $$;
+select set_config('test.AUDIT', pg_temp.text_limit_audit((select array_agg(c.relname::text) from pg_class c
+  where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname like 'payment\_%'
+    and c.relname in ('payment_settings', 'payment_card_items', 'payment_checkouts', 'payment_events', 'payment_provider_state', 'payment_tasks', 'payment_refunds', 'payment_subscription_periods')))::text, false);
+select pg_temp.check((pg_temp.j('AUDIT') ->> 'checked')::int >= 28, 'the audit reads the text columns of the eight tables and the four added to the AI tables (it is not vacuous)');
+select pg_temp.check(pg_temp.j('AUDIT') -> 'offenders' = '[]'::jsonb, 'no CHECK of a new text column allows more than the platform trigger accepts for that column name');
+create table public.payment_audit_probe (id uuid primary key default gen_random_uuid(), code text check (char_length(code) <= 5000), reference text check (reference ~ '^[a-z]{1,9000}$'));
+select pg_temp.check(pg_temp.text_limit_audit(array['payment_audit_probe']) -> 'offenders' @> '[{"column": "code", "trigger_limit": 100}]'::jsonb
+  and pg_temp.text_limit_audit(array['payment_audit_probe']) -> 'offenders' @> '[{"column": "reference"}]'::jsonb, 'and it does catch a CHECK looser than the trigger (a probe table with one)');
+drop table public.payment_audit_probe;
+
 select 'ALL PAYMENTS CORE TESTS PASSED';
 rollback;
