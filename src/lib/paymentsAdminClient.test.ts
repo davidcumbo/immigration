@@ -49,7 +49,7 @@ const state = () => ({
 const row = (overrides: Record<string, unknown> = {}) => ({
   id: CHECKOUT, purpose: 'credit_pack', user_id: 'u-1', display_name: 'Ana', summary: '75 credits', amount_minor: 500, currency: 'usd', livemode: true,
   status: 'review', review_reason: 'amount_mismatch', failure_code: null, last_provider_status: 'completed', last_provider_payment_status: 'paid', reversed_minor: 0,
-  refund_state: null, superseded_request_id: null, has_verified_claim: null, created_at: '2026-11-01T08:00:00Z', completed_at: null, ...overrides,
+  refund_state: null, refund_id: null, superseded_request_id: null, has_verified_claim: null, created_at: '2026-11-01T08:00:00Z', completed_at: null, ...overrides,
 });
 
 const event = (overrides: Record<string, unknown> = {}) => ({

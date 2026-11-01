@@ -173,6 +173,8 @@ export interface AdminPaymentRow {
   last_provider_payment_status: string | null;
   reversed_minor: number;
   refund_state: 'pending' | 'unknown' | null;
+  /** The id of the refund whose state is `refund_state`: what staff need to reconcile an unanswered refund after a reload. */
+  refund_id: string | null;
   superseded_request_id: string | null;
   has_verified_claim: boolean | null;
   created_at: string;

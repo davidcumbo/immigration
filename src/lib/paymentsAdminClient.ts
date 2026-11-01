@@ -100,7 +100,7 @@ function isAdminPaymentRow(value: unknown): value is AdminPaymentRow {
     && allTyped(value, 'string', ['id', 'currency', 'created_at'])
     && allTyped(value, 'number', ['amount_minor', 'reversed_minor'])
     && allTyped(value, 'boolean', ['livemode'])
-    && allTypedOrNull(value, 'string', ['user_id', 'display_name', 'summary', 'review_reason', 'failure_code', 'last_provider_status', 'last_provider_payment_status', 'superseded_request_id', 'completed_at'])
+    && allTypedOrNull(value, 'string', ['user_id', 'display_name', 'summary', 'review_reason', 'failure_code', 'last_provider_status', 'last_provider_payment_status', 'refund_id', 'superseded_request_id', 'completed_at'])
     && allTypedOrNull(value, 'boolean', ['has_verified_claim']);
 }
 

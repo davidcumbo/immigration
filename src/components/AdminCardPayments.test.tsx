@@ -72,7 +72,7 @@ function stateFixture(overrides: { settings?: Partial<AdminStateResponse['settin
 
 const payment = (overrides: Partial<AdminPaymentRow> = {}): AdminPaymentRow => ({
   id: CHECKOUT, purpose: 'credit_pack', user_id: 'user-9', display_name: 'Ana', summary: '75 credits', amount_minor: 499, currency: 'usd', livemode: true,
-  status: 'completed', review_reason: null, failure_code: null, last_provider_status: null, last_provider_payment_status: null, reversed_minor: 0, refund_state: null,
+  status: 'completed', review_reason: null, failure_code: null, last_provider_status: null, last_provider_payment_status: null, reversed_minor: 0, refund_state: null, refund_id: null,
   superseded_request_id: null, has_verified_claim: null, created_at: '2026-11-01T09:00:00Z', completed_at: '2026-11-01T09:01:00Z', ...overrides,
 });
 const delivery = (overrides: Partial<AdminEventRow> = {}): AdminEventRow => ({
@@ -623,6 +623,20 @@ describe('refunding', () => {
     await click(button('adminCardReconcile', host.querySelector('.fin-gate') as HTMLElement));
     await flush();
     expect(mocks.admin.resolveRefund).toHaveBeenCalledWith({ refund_id: REFUND, outcome: 'succeeded', amount_minor: 499, note: 'dashboard shows 4.99', code: 'settle-code' });
+  });
+
+  it('after a reload the list names the unanswered refund, so it can still be reconciled from the screen', async () => {
+    mocks.admin.listAdminPayments.mockResolvedValue({ items: [payment({ refund_state: 'unknown', refund_id: REFUND })], next_before: null });
+    await renderPanel();
+    expect(text()).toContain('adminCardRefundUnknown');
+    const row = host.querySelector('[data-testid^="payment-"]') as HTMLElement;
+    await click(button('adminCardReconcile', row));
+    await setValue(host.querySelector('textarea') as HTMLTextAreaElement, 'never left the dashboard');
+    await click(Array.from(host.querySelectorAll<HTMLInputElement>('input[type="radio"][name^="outcome-"]'))[1]);
+    await typeCode();
+    await click(button('adminCardReconcile', host.querySelector('.fin-gate') as HTMLElement));
+    await flush();
+    expect(mocks.admin.resolveRefund).toHaveBeenCalledWith(expect.objectContaining({ refund_id: REFUND, outcome: 'rejected' }));
   });
 
   it('a rejected refund needs no amount, and a succeeded one needs a real amount and a note', async () => {

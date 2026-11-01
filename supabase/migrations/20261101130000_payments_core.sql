@@ -2319,6 +2319,7 @@ begin
              'last_provider_status', s.last_provider_status, 'last_provider_payment_status', s.last_provider_payment_status,
              'reversed_minor', s.reversed_minor,
              'refund_state', (select f.status from public.payment_refunds f where f.checkout_id = s.id and f.status in ('pending', 'unknown') limit 1),
+             'refund_id', (select f.id from public.payment_refunds f where f.checkout_id = s.id and f.status in ('pending', 'unknown') limit 1),
              'superseded_request_id', sup.request_id,
              'has_verified_claim', case when sup.request_id is not null then
                                       exists (select 1 from public.payment_claims pc

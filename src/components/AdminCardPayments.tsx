@@ -435,7 +435,9 @@ function PaymentRow({ row, locale, onChanged }: { row: AdminPaymentRow; locale: 
   const [outcome, setOutcome] = useState<'succeeded' | 'rejected'>('succeeded');
   const [amount, setAmount] = useState('');
   // The list does not carry the id of a refund HandyPay never answered; the one just made here does.
+  // The refund this session just made and HandyPay never answered, or (after a reload) the one the list names.
   const [unknownRefundId, setUnknownRefundId] = useState<string | null>(null);
+  const reconcilableRefundId = unknownRefundId ?? (row.refund_state === 'unknown' ? row.refund_id : null);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
   const digits = minorDigits(row.currency, locale);
@@ -487,8 +489,8 @@ function PaymentRow({ row, locale, onChanged }: { row: AdminPaymentRow; locale: 
 
   const settleRefund = (code: string) => guard(async () => {
     const amountMinor = outcome === 'succeeded' ? minorFromText(amount, digits) : undefined;
-    if (unknownRefundId === null || amountMinor === null || !noteOk) return { ok: false, reason: 'error' };
-    const result = await resolveRefund({ refund_id: unknownRefundId, outcome, amount_minor: amountMinor, note: note.trim(), code });
+    if (reconcilableRefundId === null || amountMinor === null || !noteOk) return { ok: false, reason: 'error' };
+    const result = await resolveRefund({ refund_id: reconcilableRefundId, outcome, amount_minor: amountMinor, note: note.trim(), code });
     if (!result.ok) return result;
     setUnknownRefundId(null);
     setPanel(null);
@@ -533,7 +535,7 @@ function PaymentRow({ row, locale, onChanged }: { row: AdminPaymentRow; locale: 
         {refundable && (
           <button type="button" className="dash-btn" aria-expanded={panel === 'refund'} onClick={() => togglePanel('refund')}>{t('adminCardRefund')}</button>
         )}
-        {unknownRefundId !== null && (
+        {reconcilableRefundId !== null && (
           <button type="button" className="dash-btn" aria-expanded={panel === 'settle_refund'} onClick={() => togglePanel('settle_refund')}>{t('adminCardReconcile')}</button>
         )}
       </span>
@@ -564,7 +566,7 @@ function PaymentRow({ row, locale, onChanged }: { row: AdminPaymentRow; locale: 
         </div>
       )}
 
-      {panel === 'settle_refund' && unknownRefundId !== null && (
+      {panel === 'settle_refund' && reconcilableRefundId !== null && (
         <div className="dash fin-dialog">
           <p className="m-0 text-xs font-semibold text-error">{t('adminCardRefundUnknown')}</p>
           <div role="radiogroup" aria-label={t('adminCardReconcile')} className="flex flex-wrap gap-3">
