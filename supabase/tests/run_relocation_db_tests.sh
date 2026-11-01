@@ -24,6 +24,7 @@ PSQL=(psql -X -q -v ON_ERROR_STOP=1)
 MIGRATIONS=(
   20261022100000_immitrip_relocation_foundation.sql
   20261022120000_ai_subscription_stripe.sql
+  20261101090000_payments_core.sql
 )
 
 "${PSQL[@]}" "$ADMIN_URL" -c "drop database if exists ${DB_NAME}" -c "create database ${DB_NAME}"
