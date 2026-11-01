@@ -82,7 +82,7 @@ export interface AdsMethodsResponse {
   manual: { open: boolean };                                       // billing.manual_deposits_enabled
   min_cents: number;
   max_cents: number;
-  reasons?: Record<string, string>;                                // platform admins only
+  reasons?: Record<string, string>;                                // platform admins only; keyed by the ACCOUNT id (the one pseudo item of the Ads catalogue)
 }
 export interface AdsEnvelope<T> { data: T }
 
