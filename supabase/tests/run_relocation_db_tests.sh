@@ -57,6 +57,10 @@ echo "running manual payment flows characterization suite"
 "${PSQL[@]}" "$RELOCATION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/payments_manual_characterization.sql" 2>&1 | tee "$WORK/characterization.log"
 grep -q "ALL MANUAL CHARACTERIZATION TESTS PASSED" "$WORK/characterization.log"
 
+echo "running payments core suite"
+"${PSQL[@]}" "$RELOCATION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/payments_core.sql" 2>&1 | tee "$WORK/payments_core.log"
+grep -q "ALL PAYMENTS CORE TESTS PASSED" "$WORK/payments_core.log"
+
 echo "running Stripe subscription suite"
 "${PSQL[@]}" "$RELOCATION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/ai_subscription_stripe.sql" 2>&1 | tee "$WORK/stripe.log"
 grep -q "ALL STRIPE SUBSCRIPTION TESTS PASSED" "$WORK/stripe.log"

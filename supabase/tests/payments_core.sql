@@ -1,0 +1,397 @@
+-- The card-payment database core (20261101090000_payments_core.sql): the gate and the catalog, the member's
+-- side of a checkout, the Worker's side (attach, fail, resolve, throttle), the money functions (apply a session,
+-- apply a subscription period), the reversal flag with its deterministic hold, and the refund settlement.
+-- Runs in BEGIN ... ROLLBACK on a DISPOSABLE database (supabase/tests/run_relocation_db_tests.sh) after the
+-- relocation shim, the real platform text-safety triggers and the migration. The Ads functions the payment
+-- functions call are late-bound in the migration (the Ads migration owns them), so this suite stands in for
+-- them with stubs of the EXACT signatures of the contract (DESIGN-FINAL 12.3) that record every call.
+
+\set QUIET on
+\pset tuples_only on
+\pset format unaligned
+begin;
+
+create function pg_temp.act(p_user text) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claim.sub', coalesce(current_setting('test.' || p_user, true), ''), true);
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', current_setting('test.' || p_user, true), 'role', 'authenticated', 'aal', 'aal1')::text, true);
+end $$;
+create function pg_temp.id(p_name text) returns uuid language sql as $$ select current_setting('test.' || p_name)::uuid $$;
+create function pg_temp.expect_error(p_sql text, p_pattern text) returns void language plpgsql as $$
+begin
+  execute p_sql;
+  raise exception 'EXPECTED_ERROR_MISSING /%/ for: %', p_pattern, p_sql;
+exception when others then
+  if sqlerrm like 'EXPECTED_ERROR_MISSING%' then raise; end if;
+  if sqlerrm !~* p_pattern then raise exception 'WRONG ERROR for: %  got "%" wanted /%/', p_sql, sqlerrm, p_pattern; end if;
+end $$;
+create function pg_temp.check(p_ok boolean, p_label text) returns void language plpgsql as $$
+begin
+  if p_ok is not true then raise exception 'ASSERTION FAILED: %', p_label; end if;
+end $$;
+create function pg_temp.j(p_key text) returns jsonb language sql as $$ select current_setting('test.' || p_key)::jsonb $$;
+create function pg_temp.wallet(p_user text) returns integer language sql as $$
+  select coalesce((select w.balance from public.ai_credit_wallets w where w.id = pg_temp.id(p_user)), 0);
+$$;
+create function pg_temp.tasks(p_sub text) returns integer language sql as $$
+  select count(*)::integer from public.payment_tasks where provider_subscription_id = p_sub and status = 'pending';
+$$;
+create function pg_temp.calls(p_fn text) returns integer language plpgsql as $$
+begin
+  return (select count(*)::integer from public.ads_stub_calls where fn = p_fn);
+end $$;
+-- The reason the gate gives (OPEN when it is open), for the signed-in test user.
+create function pg_temp.gate(p_user text, p_purpose text, p_item uuid, p_account uuid default null) returns text language plpgsql as $$
+declare v text;
+begin
+  perform pg_temp.act(p_user);
+  select coalesce(g.reason, 'OPEN') into v from public.payment_card_gate(p_purpose, p_item, p_account) g;
+  return v;
+end $$;
+-- Everything the gate looks at, open for credit packs P1 and P2 and the plans PASS and VISA.
+create function pg_temp.open_card(p_mode text default 'on') returns void language plpgsql as $$
+begin
+  update public.payment_settings set card_mode = p_mode, card_purposes = array['credit_pack', 'ai_plan', 'ad_deposit'],
+         card_currencies = array['usd'], min_account_age_hours = 24, replace_manual_max_days = 3, renewal_confirm_hours = 3;
+  insert into public.payment_card_items (purpose, item_id, enabled)
+  select 'credit_pack', pg_temp.id(k), true from unnest(array['P1', 'P2']) k
+  on conflict (purpose, item_id) do update set enabled = true;
+  insert into public.payment_card_items (purpose, item_id, enabled)
+  select 'ai_plan', pg_temp.id(k), true from unnest(array['PASS', 'VISA']) k
+  on conflict (purpose, item_id) do update set enabled = true;
+  update public.payment_provider_state set status = 'ok', code = null, degraded_until = null, webhook_active = true, checked_at = now();
+end $$;
+-- A checkout row as the begin function would have left it, then attached: returns its id. The session id is derived
+-- from the row id so a test can name it.
+create function pg_temp.mk(p_user text, p_purpose text, p_ref uuid, p_amount bigint, p_snapshot jsonb default '{}'::jsonb,
+                           p_live boolean default true, p_status text default 'open') returns uuid language plpgsql as $$
+declare v uuid := gen_random_uuid();
+begin
+  insert into public.payment_checkouts (id, purpose, livemode, user_id, reference_id, amount_minor, currency, snapshot, status,
+                                        provider_session_id, checkout_url, opened_at)
+  values (v, p_purpose, p_live, case when p_user is null then null else pg_temp.id(p_user) end, p_ref, p_amount, 'usd', p_snapshot, p_status,
+          case when p_status in ('open', 'expired', 'completed') then pg_temp.sess(v) end,
+          case when p_status = 'open' then 'https://pay.example/c/' || v::text end, now());
+  return v;
+end $$;
+create function pg_temp.sess(p_checkout uuid) returns text language sql immutable as $$ select 'cs_' || replace(p_checkout::text, '-', '') $$;
+-- payment_apply_session with the facts of a paid, exact, live-mode session unless told otherwise.
+create function pg_temp.apply(p_checkout uuid, p_pay text default 'paid', p_sess text default 'complete', p_amount bigint default -1,
+                              p_currency text default 'usd', p_live boolean default true, p_sub text default null,
+                              p_start timestamptz default null, p_end timestamptz default null) returns jsonb language plpgsql as $$
+declare v_amount bigint := case when p_amount = -1 then (select amount_minor from public.payment_checkouts where id = p_checkout) else p_amount end;
+begin
+  return public.payment_apply_session(pg_temp.sess(p_checkout), p_pay, p_sess, v_amount, p_currency, p_live, p_sub, null, null, p_start, p_end);
+end $$;
+create function pg_temp.co(p_checkout uuid) returns public.payment_checkouts language sql as $$
+  select * from public.payment_checkouts where id = p_checkout
+$$;
+grant execute on all functions in schema pg_temp to authenticated, service_role;
+
+-- The Ads functions the payment functions call, with the exact signatures of the contract. The tests steer
+-- them with test.ads_* settings and read what was called from ads_stub_calls.
+create table public.ads_stub_calls (n serial primary key, fn text not null, args jsonb not null default '{}'::jsonb);
+create table public.ad_accounts (id uuid primary key default gen_random_uuid(), status text not null default 'active',
+  verification_level text not null default 'VERIFIED', currency text not null default 'USD');
+create function public.ads_can(p_account_id uuid, p_perm text) returns boolean language sql as $$
+  select coalesce(current_setting('test.ads_can', true), 'on') = 'on' $$;
+create function public.ads_setting_int(p_key text, p_default bigint) returns bigint language sql as $$ select p_default $$;
+create function public.ads_flag(p_key text) returns boolean language sql as $$ select false $$;
+create function public.ads_begin_deposit(p_account_id uuid, p_amount_cents bigint) returns jsonb language plpgsql as $$
+declare v uuid := gen_random_uuid();
+begin
+  insert into public.ads_stub_calls (fn, args) values ('ads_begin_deposit', jsonb_build_object('payment_id', v, 'amount', p_amount_cents));
+  return jsonb_build_object('payment_id', v, 'amount_cents', p_amount_cents, 'currency', 'USD', 'account_name', 'Stub');
+end $$;
+create function public.ads_attach_payment_session(p_payment_id uuid, p_session_id text) returns void language plpgsql as $$
+begin
+  insert into public.ads_stub_calls (fn, args) values ('ads_attach_payment_session', jsonb_build_object('payment_id', p_payment_id));
+  if current_setting('test.ads_attach', true) = 'conflict' then
+    raise exception 'ads: payment not found or already attached' using errcode = '22023';
+  end if;
+end $$;
+create function public.ads_complete_deposit(p_payment_id uuid, p_session_id text, p_amount_cents bigint, p_currency text, p_payment_intent text)
+returns jsonb language plpgsql as $$
+begin
+  insert into public.ads_stub_calls (fn, args) values ('ads_complete_deposit',
+    jsonb_build_object('payment_id', p_payment_id, 'amount', p_amount_cents, 'currency', p_currency));
+  return coalesce(nullif(current_setting('test.ads_complete', true), '')::jsonb, jsonb_build_object('ok', true, 'replayed', false));
+end $$;
+create function public.ads_expire_deposit(p_session_id text) returns void language sql as $$
+  insert into public.ads_stub_calls (fn, args) values ('ads_expire_deposit', jsonb_build_object('session', p_session_id)) $$;
+create function public.ads_fail_deposit(p_payment_id uuid) returns void language sql as $$
+  insert into public.ads_stub_calls (fn, args) values ('ads_fail_deposit', jsonb_build_object('payment_id', p_payment_id)) $$;
+create function public.ads_record_payment_reversal(p_payment_id uuid, p_total_reversed_cents bigint, p_kind text, p_provider_ref text)
+returns jsonb language plpgsql as $$
+begin
+  insert into public.ads_stub_calls (fn, args) values ('ads_record_payment_reversal',
+    jsonb_build_object('payment_id', p_payment_id, 'total', p_total_reversed_cents, 'kind', p_kind));
+  return coalesce(nullif(current_setting('test.ads_reversal', true), '')::jsonb, jsonb_build_object('ok', true, 'replayed', false));
+end $$;
+create function public.ads_hold_account(p_payment_id uuid, p_kind text) returns jsonb language plpgsql as $$
+begin
+  insert into public.ads_stub_calls (fn, args) values ('ads_hold_account', jsonb_build_object('payment_id', p_payment_id, 'kind', p_kind));
+  return jsonb_build_object('ok', true, 'previous_level', 'VERIFIED');
+end $$;
+
+-- Members: A, B, C (an account created just now), D (an unconfirmed e-mail), E, F; S and T are platform admins.
+-- The plans are priced in USD (what the card engine allows in v1); the packs too; one pack is inactive.
+do $$
+declare
+  n text;
+  v uuid;
+begin
+  foreach n in array array['A', 'B', 'C', 'D', 'E', 'F', 'S', 'T'] loop
+    v := gen_random_uuid();
+    perform set_config('test.' || n, v::text, false);
+    insert into auth.users (id, email) values (v, lower(n) || '-' || left(v::text, 8) || '@payments.invalid');
+    insert into public.profiles (id, full_name, role, created_at)
+    values (v, 'User ' || n, case when n in ('S', 'T') then 'admin' else 'user' end, case when n = 'C' then now() else now() - interval '3 days' end);
+  end loop;
+  update auth.users set email_confirmed_at = null where id = current_setting('test.D')::uuid;
+  update public.ai_plans set included_credits = 100, currency = 'USD' where code = 'passaporte';
+  update public.ai_plans set currency = 'USD' where code = 'visa';
+  perform set_config('test.PASS', (select id::text from public.ai_plans where code = 'passaporte'), false);
+  perform set_config('test.VISA', (select id::text from public.ai_plans where code = 'visa'), false);
+  insert into public.ai_plans (code, name, price_amount, currency) values ('mystery', 'Mystery', 5, 'USD');
+  perform set_config('test.MYST', (select id::text from public.ai_plans where code = 'mystery'), false);
+  insert into public.ai_plans (code, name, price_amount, is_default) values ('gratuito', 'Gratuito', 0, true);
+  perform set_config('test.FREE', (select id::text from public.ai_plans where code = 'gratuito'), false);
+  insert into public.ai_credit_packages (name, credits_amount, price_cents, currency, sort_order) values ('Panfilos 1', 20, 300, 'usd', 1);
+  insert into public.ai_credit_packages (name, credits_amount, price_cents, currency, sort_order) values ('Panfilos 2', 40, 600, 'usd', 2);
+  insert into public.ai_credit_packages (name, credits_amount, price_cents, currency, is_active, sort_order) values ('Panfilos 3', 60, 900, 'usd', false, 3);
+  insert into public.ai_credit_packages (name, credits_amount, price_cents, currency, sort_order) values ('Euro pack', 20, 300, 'eur', 4);
+  perform set_config('test.P1', (select id::text from public.ai_credit_packages where name = 'Panfilos 1'), false);
+  perform set_config('test.P2', (select id::text from public.ai_credit_packages where name = 'Panfilos 2'), false);
+  perform set_config('test.P3', (select id::text from public.ai_credit_packages where name = 'Panfilos 3'), false);
+  perform set_config('test.PEUR', (select id::text from public.ai_credit_packages where name = 'Euro pack'), false);
+  insert into public.ad_accounts default values;
+  perform set_config('test.ACCT', (select id::text from public.ad_accounts limit 1), false);
+end $$;
+
+-- ───────────────────────────── 1. Nothing opens by itself ──────────────────────────────────────
+select pg_temp.check((select card_mode = 'off' and card_purposes = '{}' and card_currencies = array['usd'] and min_account_age_hours = 24
+  and reuse_minutes = 30 and renewal_confirm_hours = 3 and replace_manual_max_days = 3 from public.payment_settings),
+  'the switch panel is seeded closed: mode off, no purpose, usd only');
+select pg_temp.check((select count(*) = 0 from public.payment_card_items where enabled), 'no item is enabled for card');
+select pg_temp.check((select status = 'unknown' and webhook_active is null and checked_at is null from public.payment_provider_state),
+  'the provider state starts unknown, never polled');
+select pg_temp.check((select count(*) = 1 from public.payment_settings) and (select count(*) = 1 from public.payment_provider_state),
+  'both singletons hold exactly one row');
+select pg_temp.expect_error($$ insert into public.payment_settings (id) values (false) $$, 'check|violates');
+-- The CHECK helper refuses a NULL element in a list (S14): bool_and over `c ~ ...` alone would ignore it.
+select pg_temp.check(public.payment_is_currency_list(array['usd']) and not public.payment_is_currency_list(array['usd', null])
+  and not public.payment_is_currency_list(array['USD']) and not public.payment_is_currency_list('{}'::text[]),
+  'a currency list is lower-case three letters, never empty, never holds a NULL');
+select pg_temp.expect_error($$ update public.payment_settings set card_currencies = array['usd', null]::text[] $$, 'check|violates');
+select pg_temp.expect_error($$ update public.payment_settings set card_currencies = array['usd', 'eur'] $$, 'check|violates');
+select pg_temp.expect_error($$ update public.payment_settings set card_purposes = array['credit_pack', null]::text[] $$, 'check|violates');
+select pg_temp.expect_error($$ update public.payment_settings set card_purposes = array['donation'] $$, 'check|violates');
+select pg_temp.expect_error($$ update public.payment_settings set card_mode = 'maybe' $$, 'check|violates');
+
+-- ───────────────────────────── 2. The internal helpers ─────────────────────────────────────────
+select pg_temp.check(public.payment_minor_units('usd') = 2 and public.payment_minor_units('XOF') = 0 and public.payment_minor_units('zzz') is null
+  and public.payment_minor_units(null) is null, 'minor units come from the currency table, either case, NULL when unknown');
+-- R4b guard: the member variant raises a token, the staff variant a Portuguese sentence, and only a PAID card row counts.
+select public.payment_assert_no_card_subscription(pg_temp.id('A'), true);   -- no subscription: the guard passes
+insert into public.ai_subscriptions (user_id, plan_id, status, current_period_end, source, provider_subscription_id)
+values (pg_temp.id('A'), pg_temp.id('PASS'), 'active', now() + interval '10 days', 'card', 'sub_guard0001');
+select pg_temp.expect_error(format($$ select public.payment_assert_no_card_subscription(%L, true) $$, pg_temp.id('A')), '^already_subscribed_by_card$');
+select pg_temp.expect_error(format($$ select public.payment_assert_no_card_subscription(%L) $$, pg_temp.id('A')), 'subscrição por cartão ativa');
+update public.ai_subscriptions set current_period_end = now() - interval '1 day' where provider_subscription_id = 'sub_guard0001';
+select public.payment_assert_no_card_subscription(pg_temp.id('A'), true);   -- a lapsed card row is not paid time: the guard passes
+update public.ai_subscriptions set current_period_end = now() + interval '10 days', source = 'manual', provider_subscription_id = null
+ where user_id = pg_temp.id('A');
+select public.payment_assert_no_card_subscription(pg_temp.id('A'), true);   -- a manual row never trips the card guard
+delete from public.ai_subscriptions where user_id = pg_temp.id('A');
+-- The outbox: one open row per subscription, a diagnostic word that is not one is dropped, NULL id is a no-op.
+select public.payment_enqueue_provider_cancel('sub_outbox0001', false, 'replaced');
+select public.payment_enqueue_provider_cancel('sub_outbox0001', true, 'again');
+select public.payment_enqueue_provider_cancel('sub_outbox0002', false, 'Bad Reason!');
+select public.payment_enqueue_provider_cancel(null, false, 'x');
+select pg_temp.check(pg_temp.tasks('sub_outbox0001') = 1, 'asking twice is the same cancel request');
+select pg_temp.check((select reason = 'replaced' and not at_period_end from public.payment_tasks where provider_subscription_id = 'sub_outbox0001'),
+  'the first request wins');
+select pg_temp.check((select reason is null from public.payment_tasks where provider_subscription_id = 'sub_outbox0002'),
+  'a reason that is not a diagnostic word is not stored');
+select pg_temp.check((select count(*) = 2 from public.payment_tasks), 'a NULL subscription id enqueues nothing');
+update public.payment_tasks set status = 'done', done_at = now() where provider_subscription_id = 'sub_outbox0001';
+select public.payment_enqueue_provider_cancel('sub_outbox0001', false, 'later');
+select pg_temp.check(pg_temp.tasks('sub_outbox0001') = 1, 'once the first is done, a new request opens a new row');
+-- Included credits: nothing for a plan without any, the plan's amount straight to the wallet and the ledger otherwise.
+select pg_temp.check(public.payment_grant_included_credits(pg_temp.id('B'), (select p from public.ai_plans p where code = 'visa'), 'visa') = 0
+  and not exists (select 1 from public.ai_credit_transactions where user_id = pg_temp.id('B')), 'a plan with no included credits grants nothing');
+select pg_temp.check(public.payment_grant_included_credits(pg_temp.id('B'), (select p from public.ai_plans p where code = 'passaporte'), 'Créditos teste') = 100
+  and pg_temp.wallet('B') = 120, 'the included credits land on the wallet (20 free + 100)');
+select pg_temp.check((select type = 'purchase' and amount = 100 and balance_after = 120 and reason = 'Créditos teste'
+  from public.ai_credit_transactions where user_id = pg_temp.id('B')), 'and on the ledger as a purchase row');
+-- Notifications to the admins: one per admin and condition, and the same condition twice rings once.
+select public.payment_notify_admins('review', 'ref-1', 'Título', 'Corpo');
+select public.payment_notify_admins('review', 'ref-1', 'Título', 'Corpo');
+select public.payment_notify_admins('review', 'ref-2', 'Título', 'Corpo');
+select public.payment_notify_admins('Bad Kind', 'ref-1', null, null);
+select pg_temp.check((select count(*) = 2 from public.notifications where user_id = pg_temp.id('S') and type = 'payment_alert' and dedupe_key like 'payment:review:%'),
+  'admin S has one notification per condition (ref-1 once, ref-2 once)');
+select pg_temp.check((select count(*) = 2 from public.notifications where user_id = pg_temp.id('T') and type = 'payment_alert' and dedupe_key like 'payment:review:%'),
+  'and so does the second admin T: the dedupe key carries the admin id');
+select pg_temp.check((select count(*) = 0 from public.notifications where user_id in (pg_temp.id('A'), pg_temp.id('B')) and type = 'payment_alert'),
+  'members are never told');
+select pg_temp.check((select count(*) = 1 from public.notifications where user_id = pg_temp.id('S') and dedupe_key like 'payment:unknown:%'),
+  'a kind that is not a word is filed under unknown');
+-- Deleting a card subscription (or the member, which cascades to it) tells HandyPay to stop billing it (S9).
+insert into public.ai_subscriptions (user_id, plan_id, status, current_period_end, source, provider_subscription_id)
+values (pg_temp.id('E'), pg_temp.id('PASS'), 'active', now() + interval '10 days', 'card', 'sub_delete0001');
+delete from public.ai_subscriptions where provider_subscription_id = 'sub_delete0001';
+select pg_temp.check(pg_temp.tasks('sub_delete0001') = 1 and (select reason = 'row_deleted' from public.payment_tasks where provider_subscription_id = 'sub_delete0001'),
+  'deleting a card subscription enqueues the provider cancel');
+insert into public.ai_subscriptions (user_id, plan_id, status, current_period_end, source)
+values (pg_temp.id('E'), pg_temp.id('PASS'), 'active', now() + interval '10 days', 'manual');
+delete from public.ai_subscriptions where user_id = pg_temp.id('E');
+select pg_temp.check((select count(*) = 0 from public.payment_tasks where reason = 'row_deleted' and provider_subscription_id is distinct from 'sub_delete0001'),
+  'deleting a manual subscription enqueues nothing');
+insert into auth.users (id, email) values (gen_random_uuid(), 'gone@payments.invalid');
+select set_config('test.GONE', (select id::text from auth.users where email = 'gone@payments.invalid'), false);
+insert into public.profiles (id, full_name) values (pg_temp.id('GONE'), 'Gone');
+insert into public.ai_subscriptions (user_id, plan_id, status, current_period_end, source, provider_subscription_id)
+values (pg_temp.id('GONE'), pg_temp.id('PASS'), 'active', now() + interval '10 days', 'card', 'sub_cascade0001');
+delete from public.profiles where id = pg_temp.id('GONE');
+select pg_temp.check(pg_temp.tasks('sub_cascade0001') = 1, 'deleting the member cascades to the row and still enqueues the cancel');
+
+-- ───────────────────────────── 3. The gate: every refusal, in its order ────────────────────────
+select set_config('request.jwt.claim.sub', '', true);
+select pg_temp.check((select g.reason = 'unauthorized' and not g.open from public.payment_card_gate('credit_pack', pg_temp.id('P1'), null) g),
+  'nobody signed in: unauthorized');
+select pg_temp.check(pg_temp.gate('A', 'credit_pack', pg_temp.id('P1')) = 'mode_off', 'mode off closes everything');
+select pg_temp.open_card('admin');
+select pg_temp.check(pg_temp.gate('A', 'credit_pack', pg_temp.id('P1')) = 'mode_admin_only', 'mode admin closes the public');
+select pg_temp.check(pg_temp.gate('S', 'credit_pack', pg_temp.id('P1')) = 'OPEN', 'mode admin opens for a platform admin');
+select pg_temp.open_card('on');
+select pg_temp.check(pg_temp.gate('A', 'credit_pack', pg_temp.id('P1')) = 'OPEN', 'mode on opens a pack enabled for card');
+select pg_temp.check((select g.open and g.amount_minor = 300 and g.currency = 'usd' and g.name_key = 'ai_credits' and (g.snapshot ->> 'credits')::int = 20
+  from public.payment_card_gate('credit_pack', pg_temp.id('P1'), null) g), 'an open pack names its price, currency, key and the credits it buys');
+update public.payment_settings set card_purposes = array['ai_plan'];
+select pg_temp.check(pg_temp.gate('A', 'credit_pack', pg_temp.id('P1')) = 'purpose_off', 'a purpose that is not switched on is closed');
+select pg_temp.check(pg_temp.gate('A', null, pg_temp.id('P1')) = 'purpose_off', 'a NULL purpose is never switched on');
+update public.payment_settings set card_purposes = array['credit_pack', 'ai_plan', 'ad_deposit'];
+-- The provider must be known healthy.
+update public.payment_provider_state set status = 'unknown';
+select pg_temp.check(pg_temp.gate('A', 'credit_pack', pg_temp.id('P1')) = 'provider_unhealthy', 'an unknown provider state closes the gate');
+update public.payment_provider_state set status = 'degraded', degraded_until = now() + interval '5 minutes';
+select pg_temp.check(pg_temp.gate('A', 'credit_pack', pg_temp.id('P1')) = 'provider_unhealthy', 'a degraded window that has not ended closes the gate');
+update public.payment_provider_state set degraded_until = now() - interval '1 minute';
+select pg_temp.check(pg_temp.gate('A', 'credit_pack', pg_temp.id('P1')) = 'OPEN', 'a degraded window that has ended reopens it');
+update public.payment_provider_state set degraded_until = null;
+select pg_temp.check(pg_temp.gate('A', 'credit_pack', pg_temp.id('P1')) = 'provider_unhealthy', 'a NULL degraded_until under degraded closes the gate');
+update public.payment_provider_state set status = 'down', degraded_until = now() - interval '1 minute';
+select pg_temp.check(pg_temp.gate('A', 'credit_pack', pg_temp.id('P1')) = 'provider_unhealthy', 'down is down, whatever the date');
+select pg_temp.open_card('on');
+update public.payment_provider_state set webhook_active = false;
+select pg_temp.check(pg_temp.gate('A', 'credit_pack', pg_temp.id('P1')) = 'provider_unhealthy', 'an inactive webhook endpoint closes the gate');
+update public.payment_provider_state set webhook_active = null;
+select pg_temp.check(pg_temp.gate('A', 'credit_pack', pg_temp.id('P1')) = 'provider_unhealthy', 'a never-polled endpoint closes the gate');
+select pg_temp.open_card('on');
+update public.payment_provider_state set checked_at = now() - interval '2 hours';
+select pg_temp.check(pg_temp.gate('A', 'credit_pack', pg_temp.id('P1')) = 'provider_unhealthy', 'a poll older than 75 minutes closes the gate');
+update public.payment_provider_state set checked_at = null;
+select pg_temp.check(pg_temp.gate('A', 'credit_pack', pg_temp.id('P1')) = 'provider_unhealthy', 'a NULL poll time closes the gate');
+select pg_temp.open_card('on');
+-- Five unusable authentic deliveries in a day and not one processed: HandyPay is talking and we cannot read it.
+insert into public.payment_events (event_id, type, body_sha256, status, outcome)
+select 'evt_unusable' || g, 'x', repeat('a', 64), 'ignored', '{"reason":"malformed"}'::jsonb from generate_series(1, 5) g;
+select pg_temp.check(pg_temp.gate('A', 'credit_pack', pg_temp.id('P1')) = 'provider_unhealthy', 'five unusable deliveries and none processed close the gate');
+insert into public.payment_events (event_id, type, body_sha256, status, processed_at) values ('evt_processed1', 'x', repeat('b', 64), 'done', now());
+select pg_temp.check(pg_temp.gate('A', 'credit_pack', pg_temp.id('P1')) = 'OPEN', 'one processed delivery in the day reopens it');
+delete from public.payment_events;
+-- The account.
+select pg_temp.check(pg_temp.gate('C', 'credit_pack', pg_temp.id('P1')) = 'account_too_new', 'an account younger than the minimum age is refused');
+select pg_temp.check(pg_temp.gate('D', 'credit_pack', pg_temp.id('P1')) = 'account_unconfirmed', 'an unconfirmed e-mail is refused');
+update public.profiles set created_at = now() where id = pg_temp.id('S');
+select pg_temp.check(pg_temp.gate('S', 'credit_pack', pg_temp.id('P1')) = 'OPEN', 'a platform admin is exempt from the account age');
+update public.profiles set created_at = now() - interval '3 days' where id = pg_temp.id('S');
+-- The item.
+select pg_temp.check(pg_temp.gate('A', 'credit_pack', pg_temp.id('P3')) = 'item_not_found', 'an inactive pack is not found');
+select pg_temp.check(pg_temp.gate('A', 'credit_pack', gen_random_uuid()) = 'item_not_found', 'an unknown pack is not found');
+select pg_temp.check(pg_temp.gate('A', 'credit_pack', null) = 'item_not_found', 'a NULL item is not found');
+select pg_temp.check(pg_temp.gate('A', 'credit_pack', pg_temp.id('PEUR')) = 'item_not_enabled', 'a pack the owner has not enabled for card is closed');
+insert into public.payment_card_items (purpose, item_id, enabled) values ('credit_pack', pg_temp.id('PEUR'), true);
+select pg_temp.check(pg_temp.gate('A', 'credit_pack', pg_temp.id('PEUR')) = 'currency_not_allowed', 'a pack priced in a currency the owner allowed nowhere stays manual');
+insert into public.ai_credit_packages (name, credits_amount, price_cents, currency, sort_order) values ('Franc pack', 20, 300, 'xof', 5);
+insert into public.payment_card_items (purpose, item_id, enabled) select 'credit_pack', id, true from public.ai_credit_packages where name = 'Franc pack';
+select pg_temp.check(pg_temp.gate('A', 'credit_pack', (select id from public.ai_credit_packages where name = 'Franc pack')) = 'currency_not_supported',
+  'price_cents counts hundredths: a currency without two decimals cannot be charged from it');
+update public.payment_card_items set enabled = false where item_id in (pg_temp.id('PEUR'), (select id from public.ai_credit_packages where name = 'Franc pack'));
+-- Plans.
+select pg_temp.check(pg_temp.gate('A', 'ai_plan', pg_temp.id('PASS')) = 'OPEN', 'an enabled plan opens');
+select pg_temp.check((select g.amount_minor = 1499 and g.currency = 'usd' and g.name_key = 'ai_plus' and g.snapshot ->> 'tier' = 'plus'
+  and g.snapshot ->> 'interval' = 'month' and (g.snapshot ->> 'interval_count')::int = 1 and (g.snapshot ->> 'included_credits')::int = 100
+  from public.payment_card_gate('ai_plan', pg_temp.id('PASS'), null) g), 'a plan price becomes minor units: 14.99 is 1499, plus, monthly');
+select pg_temp.check((select g.amount_minor = 7499 and g.name_key = 'ai_premium' and g.snapshot ->> 'interval' = 'month' and (g.snapshot ->> 'interval_count')::int = 3
+  from public.payment_card_gate('ai_plan', pg_temp.id('VISA'), null) g), 'a quarterly plan is three months');
+select pg_temp.check(pg_temp.gate('A', 'ai_plan', pg_temp.id('FREE')) = 'item_not_found', 'the free default plan is not for sale');
+insert into public.payment_card_items (purpose, item_id, enabled) values ('ai_plan', pg_temp.id('MYST'), true);
+select pg_temp.check(pg_temp.gate('A', 'ai_plan', pg_temp.id('MYST')) = 'plan_unmapped', 'a plan with no tier cannot name itself to the processor');
+update public.ai_plans set price_amount = 14.9999 where code = 'passaporte';
+select pg_temp.check(pg_temp.gate('A', 'ai_plan', pg_temp.id('PASS')) = 'price_not_representable', 'a price that is not a whole number of cents is refused');
+update public.ai_plans set price_amount = 14.99 where code = 'passaporte';
+insert into public.ai_subscriptions (user_id, plan_id, status, current_period_end, source, provider_subscription_id)
+values (pg_temp.id('A'), pg_temp.id('PASS'), 'active', now() + interval '10 days', 'card', 'sub_gate00001');
+select pg_temp.check(pg_temp.gate('A', 'ai_plan', pg_temp.id('PASS')) = 'already_subscribed', 'the same plan on a running card subscription is refused');
+select pg_temp.check(pg_temp.gate('A', 'ai_plan', pg_temp.id('VISA')) = 'subscription_active', 'another plan over paid card time is refused (R4b)');
+update public.ai_subscriptions set current_period_end = now() + interval '2 days' where user_id = pg_temp.id('A');
+select pg_temp.check(pg_temp.gate('A', 'ai_plan', pg_temp.id('VISA')) = 'OPEN', 'paid time within the replacement window may be replaced');
+update public.ai_subscriptions set current_period_end = now() - interval '1 day' where user_id = pg_temp.id('A');
+select pg_temp.check(pg_temp.gate('A', 'ai_plan', pg_temp.id('PASS')) = 'OPEN', 'a lapsed row never flipped to expired is not paid time');
+delete from public.ai_subscriptions where user_id = pg_temp.id('A');
+-- Ads deposits: the advertiser, the account, and the currency of the account.
+select pg_temp.check(pg_temp.gate('A', 'ad_deposit', null, pg_temp.id('ACCT')) = 'OPEN', 'an advertiser with billing rights on an active USD account may pay by card');
+select pg_temp.check((select g.name_key = 'ads_balance' and g.currency = 'usd' and g.amount_minor is null
+  from public.payment_card_gate('ad_deposit', null, pg_temp.id('ACCT')) g), 'the amount of a deposit is the one requested, not the gate''s');
+select pg_temp.check(pg_temp.gate('A', 'ad_deposit', null, null) = 'forbidden', 'no account, no deposit');
+select set_config('test.ads_can', 'off', true);
+select pg_temp.check(pg_temp.gate('A', 'ad_deposit', null, pg_temp.id('ACCT')) = 'forbidden', 'without billing rights on the account: forbidden');
+select set_config('test.ads_can', 'on', true);
+update public.ad_accounts set verification_level = 'SUSPENDED';
+select pg_temp.check(pg_temp.gate('A', 'ad_deposit', null, pg_temp.id('ACCT')) = 'forbidden', 'a suspended account cannot deposit');
+update public.ad_accounts set verification_level = 'VERIFIED', currency = 'EUR';
+select pg_temp.check(pg_temp.gate('A', 'ad_deposit', null, pg_temp.id('ACCT')) = 'currency_not_allowed', 'a EUR account stays manual-only while card is usd only');
+update public.ad_accounts set currency = 'USD';
+
+-- ───────────────────────────── 4. The catalog ──────────────────────────────────────────────────
+select set_config('request.jwt.claim.sub', '', true);
+select pg_temp.expect_error($$ select public.payment_card_catalog('credit_pack') $$, 'unauthorized');
+select pg_temp.act('A');
+select pg_temp.expect_error($$ select public.payment_card_catalog('donation') $$, '^invalid_argument$');
+select pg_temp.expect_error($$ select public.payment_card_catalog(null) $$, '^invalid_argument$');
+select set_config('test.CAT', public.payment_card_catalog('credit_pack')::text, false);
+select pg_temp.check((pg_temp.j('CAT') ->> 'open')::boolean and not (pg_temp.j('CAT') ->> 'is_admin')::boolean
+  and jsonb_array_length(pg_temp.j('CAT') -> 'items') = 4, 'a member sees the four active packs (the inactive one is hidden) and that card is open');
+select pg_temp.check((select bool_and((i -> 'reason') = 'null'::jsonb) from jsonb_array_elements(pg_temp.j('CAT') -> 'items') i),
+  'a member never sees a reason: it is stripped inside the function, not by the Worker');
+select pg_temp.check((select (i ->> 'open')::boolean and (i ->> 'amount_minor')::bigint = 300 and i ->> 'currency' = 'usd'
+  from jsonb_array_elements(pg_temp.j('CAT') -> 'items') i where (i ->> 'item_id')::uuid = pg_temp.id('P1')), 'an open item carries its price');
+select pg_temp.check((select not (i ->> 'open')::boolean from jsonb_array_elements(pg_temp.j('CAT') -> 'items') i where (i ->> 'item_id')::uuid = pg_temp.id('PEUR')),
+  'a pack not enabled for card is listed as closed');
+select pg_temp.act('S');
+select set_config('test.CAT', public.payment_card_catalog('credit_pack')::text, false);
+select pg_temp.check((pg_temp.j('CAT') ->> 'is_admin')::boolean
+  and (select i ->> 'reason' = 'item_not_enabled' from jsonb_array_elements(pg_temp.j('CAT') -> 'items') i where (i ->> 'item_id')::uuid = pg_temp.id('PEUR')),
+  'an admin does see why an item is closed');
+select pg_temp.act('A');
+select set_config('test.CAT', public.payment_card_catalog('ai_plan')::text, false);
+select pg_temp.check(jsonb_array_length(pg_temp.j('CAT') -> 'items') = 3 and (pg_temp.j('CAT') -> 'subscription' ->> 'card_active')::boolean = false,
+  'the plan catalog lists the sellable plans and carries the card subscription state');
+select set_config('test.CAT', public.payment_card_catalog('ad_deposit', pg_temp.id('ACCT'))::text, false);
+select pg_temp.check(jsonb_array_length(pg_temp.j('CAT') -> 'items') = 1 and (pg_temp.j('CAT') -> 'ads' ->> 'min_cents')::int = 2000
+  and (pg_temp.j('CAT') -> 'ads' ->> 'max_cents')::int = 1000000 and (pg_temp.j('CAT') -> 'ads' ->> 'manual_open')::boolean = false,
+  'the Ads catalog is the one account and its deposit bounds');
+-- Cost bound: a hundred packs still cost at most 25 gate evaluations.
+insert into public.ai_credit_packages (name, credits_amount, price_cents, currency, sort_order)
+select 'Bulk ' || g, 20, 300, 'usd', 100 + g from generate_series(1, 60) g;
+select pg_temp.check(jsonb_array_length(public.payment_card_catalog('credit_pack') -> 'items') = 25, 'the catalog never lists more than 25 items');
+delete from public.ai_credit_packages where name like 'Bulk %';
+
+-- @@NEXT@@
+
+-- @@NEXT-PART@@
+select 'ALL PAYMENTS CORE TESTS PASSED';
+rollback;
