@@ -128,6 +128,8 @@ export interface HandyPayWebhookEndpoint {
   /** False once HandyPay has deactivated it, silently, after 10 consecutive failed deliveries. */
   readonly isActive: boolean;
   readonly consecutiveFailures: number;
+  /** The event types it is subscribed to: an endpoint registered with the wrong list looks healthy while it never hears of a payment. */
+  readonly events: readonly string[];
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -162,6 +164,8 @@ const LABEL = /^[A-Za-z0-9_.-]{1,64}$/;
 const CURRENCY = /^[A-Za-z]{3}$/;
 const ENDPOINT_ID = /^[A-Za-z0-9_-]{1,200}$/;
 const MAX_ENDPOINTS = 100;
+const MAX_EVENTS = 50;
+const EVENT_LABEL = /^[a-z0-9_.]{1,80}$/;
 
 function recordOf(data: unknown): Fields {
   return isRecord(data) ? data : malformed();
@@ -321,8 +325,19 @@ function endpointsOf(data: unknown): readonly HandyPayWebhookEndpoint[] {
     if (typeof id !== 'string' || !ENDPOINT_ID.test(id) || url === undefined) return malformed();
     const consecutiveFailures = own(fields, 'consecutiveFailures');
     if (typeof consecutiveFailures !== 'number' || !Number.isSafeInteger(consecutiveFailures) || consecutiveFailures < 0) return malformed();
-    return { id, url, isActive: requiredFlag(fields, 'isActive'), consecutiveFailures };
+    return { id, url, isActive: requiredFlag(fields, 'isActive'), consecutiveFailures, events: eventsOf(fields) };
   });
+}
+
+/** The subscribed event types: a list is required, an entry that is not a plain type label is dropped, and no more than MAX_EVENTS are kept. */
+function eventsOf(fields: Fields): readonly string[] {
+  const events = own(fields, 'events');
+  if (!Array.isArray(events)) return malformed();
+  const kept: string[] = [];
+  for (const entry of events) {
+    if (typeof entry === 'string' && EVENT_LABEL.test(entry) && kept.length < MAX_EVENTS) kept.push(entry);
+  }
+  return kept;
 }
 
 /** A mapper that answers null, instead of throwing, for a response it cannot use. */

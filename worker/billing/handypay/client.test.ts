@@ -376,9 +376,9 @@ describe('the happy paths, against the in-memory HandyPay', () => {
 
   it('webhook health: lists each endpoint\'s isActive and consecutiveFailures, and sees a deactivation', async () => {
     const { client, fake } = setup();
-    expect(await client.listWebhookEndpoints()).toEqual([{ id: 'we_FAKE00000001', url: 'https://app.example.com/api/webhooks/handypay', isActive: true, consecutiveFailures: 0 }]);
+    expect(await client.listWebhookEndpoints()).toEqual([{ id: 'we_FAKE00000001', url: 'https://app.example.com/api/webhooks/handypay', isActive: true, consecutiveFailures: 0, events: ['checkout.session.completed', 'customer.subscription.updated'] }]);
     fake.setWebhookEndpoints([{ id: 'we_FAKE00000001', url: 'https://app.example.com/api/webhooks/handypay', events: [], isActive: false, consecutiveFailures: 10 }]);
-    expect(await client.listWebhookEndpoints()).toEqual([{ id: 'we_FAKE00000001', url: 'https://app.example.com/api/webhooks/handypay', isActive: false, consecutiveFailures: 10 }]);
+    expect(await client.listWebhookEndpoints()).toEqual([{ id: 'we_FAKE00000001', url: 'https://app.example.com/api/webhooks/handypay', isActive: false, consecutiveFailures: 10, events: [] }]);
   });
 
   it('answers 404 for an unknown session and subscription', async () => {

@@ -410,9 +410,40 @@ describe('parseWebhookEndpoints', () => {
   it('maps the health of each endpoint, in order', () => {
     const deactivated = { ...healthy, id: 'we_second', isActive: false, consecutiveFailures: 10 };
     expect(parseWebhookEndpoints([healthy, deactivated])).toEqual([
-      { id: 'we_ZyczQLszFXToWEDUAZL9S2At', url: 'https://app.example.com/api/webhooks/handypay', isActive: true, consecutiveFailures: 0 },
-      { id: 'we_second', url: 'https://app.example.com/api/webhooks/handypay', isActive: false, consecutiveFailures: 10 },
+      { id: 'we_ZyczQLszFXToWEDUAZL9S2At', url: 'https://app.example.com/api/webhooks/handypay', isActive: true, consecutiveFailures: 0, events: ['checkout.session.completed'] },
+      { id: 'we_second', url: 'https://app.example.com/api/webhooks/handypay', isActive: false, consecutiveFailures: 10, events: ['checkout.session.completed'] },
     ]);
+  });
+
+  // Amendment A2: the health poll must see which events an endpoint hears.
+  describe('events', () => {
+    it('keeps the event types the endpoint is subscribed to, in order', () => {
+      const events = ['checkout.session.completed', 'customer.subscription.updated', 'charge.refunded'];
+      expect(parseWebhookEndpoints([{ ...healthy, events }])?.[0]?.events).toEqual(events);
+    });
+
+    it('keeps an empty list as empty: an endpoint that hears nothing is a fact, not garbage', () => {
+      expect(parseWebhookEndpoints([{ ...healthy, events: [] }])?.[0]?.events).toEqual([]);
+    });
+
+    it('drops entries that are not plain event type labels', () => {
+      const events = ['checkout.session.completed', 'Checkout.Session', 'a b', '', 7, null, { type: 'x' }, 'x'.repeat(81), 'x'.repeat(80)];
+      expect(parseWebhookEndpoints([{ ...healthy, events }])?.[0]?.events).toEqual(['checkout.session.completed', 'x'.repeat(80)]);
+    });
+
+    it('keeps at most 50 entries', () => {
+      const events = Array.from({ length: 60 }, (_unused, index) => `event.n${index}`);
+      expect(parseWebhookEndpoints([{ ...healthy, events }])?.[0]?.events).toEqual(events.slice(0, 50));
+    });
+
+    it.each([
+      ['missing', undefined],
+      ['null', null],
+      ['a string', 'checkout.session.completed'],
+      ['an object', { 0: 'checkout.session.completed' }],
+    ])('is unusable when the events field is %s', (_label, events) => {
+      expect(parseWebhookEndpoints([{ ...healthy, events }])).toBeNull();
+    });
   });
 
   it('maps an empty list', () => {
@@ -422,7 +453,7 @@ describe('parseWebhookEndpoints', () => {
   it('never carries a signing secret into the model, even if one is sent', () => {
     const parsed = parseWebhookEndpoints([{ ...healthy, secret: 'hp-test-leaked-NOT-A-REAL-SECRET' }]);
     expect(JSON.stringify(parsed)).not.toContain('NOT-A-REAL-SECRET');
-    expect(Object.keys(parsed?.[0] ?? {}).sort()).toEqual(['consecutiveFailures', 'id', 'isActive', 'url']);
+    expect(Object.keys(parsed?.[0] ?? {}).sort()).toEqual(['consecutiveFailures', 'events', 'id', 'isActive', 'url']);
   });
 
   it.each([
