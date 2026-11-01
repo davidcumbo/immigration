@@ -1318,7 +1318,7 @@ export const SERVICE_KEY_READERS = [
 /** The regenerated database types list every function of the schema, the payment ones included. */
 const PAYMENT_RPC_NAMED_IN = new Set(['src/lib/database.types.ts']);
 /** Written once the processor's own tables and columns are dropped (supabase/migrations, slice S3). */
-export const PROCESSOR_CONTRACT_MIGRATION = 'supabase/migrations/20261101090200_payments_contract_drop_stripe.sql';
+export const PROCESSOR_CONTRACT_MIGRATION = 'supabase/migrations/20261101130200_payments_contract_drop_stripe.sql';
 /**
  * The previous processor's identifiers: upper-case env names, its API host, its signature header, its
  * column names and its hosts. NOT a bare case-insensitive word: `stripEach`, `stripes` and palette

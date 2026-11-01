@@ -1,7 +1,7 @@
 -- The MANUAL payment flows exactly as production has them TODAY: a member asks for a plan or a
 -- credit pack, staff confirm the bank transfer, the subscription or the credits appear. This suite
 -- PINS that behaviour with fixed expectations (rows, results, messages, ACLs). It was written and
--- run before the card migration (20261101090000_payments_core.sql) existed, against the manual
+-- run before the card migration (20261101130000_payments_core.sql) existed, against the manual
 -- functions copied "as production has them" into relocation_local_shim.sql, so the "before" is not
 -- authored together with the "after". It runs again after the migration: the card work must not
 -- change what a member or a staff member sees from these flows (owner requirement R1).

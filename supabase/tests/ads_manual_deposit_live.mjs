@@ -4,7 +4,7 @@
  *
  *   node supabase/tests/ads_manual_deposit_live.mjs
  *
- * Runs AFTER 20261101090100_himmih_ads_card_and_manual_deposits.sql is applied and BEFORE the owner turns
+ * Runs AFTER 20261101130100_himmih_ads_card_and_manual_deposits.sql is applied and BEFORE the owner turns
  * billing.manual_deposits_enabled on. It uses an account, an owner and a staff member that already exist
  * (no user is created) and runs everything inside one BEGIN ... ROLLBACK: the switch is flipped inside the
  * transaction only, every deposit, ledger entry and audit row it writes disappears with it. Before and

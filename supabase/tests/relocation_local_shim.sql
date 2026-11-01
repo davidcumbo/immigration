@@ -193,7 +193,7 @@ revoke all on public.ai_credit_wallets, public.ai_credit_transactions, public.ai
 -- The MANUAL payment flows, as production has them (read from the migrations named at each
 -- block on 2026-11-01). This block exists so supabase/tests/payments_manual_characterization.sql
 -- can pin what the manual plans and credit packs do TODAY, before the card migration
--- (20261101090000_payments_core.sql) restates three of them. Shapes are production's, not what
+-- (20261101130000_payments_core.sql) restates three of them. Shapes are production's, not what
 -- they should be: the ledger columns are signed, the currency columns are free text, the request
 -- tables know four statuses (the card migration adds the fifth).
 -- ============================================================================================
