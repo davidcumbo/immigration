@@ -52,6 +52,29 @@ export function isHandyPayEventType(value: unknown): value is HandyPayEventType 
   return typeof value === 'string' && EVENT_TYPES.has(value);
 }
 
+/**
+ * The twelve types the webhook endpoint is registered for: the registration scripts, the runbook and
+ * the health check all read THIS list. The registration leaves out `payment_intent.*` and
+ * `customer.subscription.trial_will_end`, which no flow needs.
+ */
+export const REQUIRED_WEBHOOK_EVENTS: readonly HandyPayEventType[] = [
+  'checkout.session.completed',
+  'checkout.session.expired',
+  'checkout.session.async_payment_succeeded',
+  'checkout.session.async_payment_failed',
+  'customer.subscription.created',
+  'customer.subscription.updated',
+  'customer.subscription.deleted',
+  'invoice.paid',
+  'invoice.payment_failed',
+  'charge.refunded',
+  'charge.dispute.created',
+  'charge.dispute.closed',
+];
+
+/** The two without which no payment and no renewal ever reaches us: the health poll insists on them. */
+export const CORE_WEBHOOK_EVENTS: readonly HandyPayEventType[] = ['checkout.session.completed', 'customer.subscription.updated'];
+
 export interface HandyPayEvent {
   readonly id: string;
   readonly type: HandyPayEventType;
