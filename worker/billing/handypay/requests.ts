@@ -33,8 +33,12 @@ const MAX_REFUND_AMOUNT = MAX_AMOUNT * MAX_QUANTITY;
 
 /** The exact text HandyPay replaces with the session id in a success URL. */
 const SESSION_ID_PLACEHOLDER = '{CHECKOUT_SESSION_ID}';
-/** Every way a caller might have spelled that placeholder, encoded or not (global: only ever used with matchAll). */
-const PLACEHOLDER_SPELLINGS = /(?:%7B|\{)CHECKOUT_SESSION_ID(?:%7D|\})/gi;
+/**
+ * Every way a caller might have spelled that placeholder: with its braces, percent-encoded, or encoded
+ * again (`%257B` is what URLSearchParams makes of a `%7B` somebody had already written), in either case
+ * (global: only ever used with matchAll).
+ */
+const PLACEHOLDER_SPELLINGS = /(?:%(?:25)*7B|\{)CHECKOUT_SESSION_ID(?:%(?:25)*7D|\})/gi;
 
 const CURRENCY = /^[A-Za-z]{3}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

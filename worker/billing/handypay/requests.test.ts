@@ -251,6 +251,10 @@ describe('paymentSessionBody', () => {
       ['encoded only at the end', 'https://app.example.com/?session_id={CHECKOUT_SESSION_ID%7D'],
       ['in lower case', 'https://app.example.com/?session_id={checkout_session_id}'],
       ['next to a good one', 'https://app.example.com/?a={CHECKOUT_SESSION_ID}&b=%7BCHECKOUT_SESSION_ID%7D'],
+      // What URLSearchParams or encodeURIComponent makes of a placeholder somebody had already encoded once.
+      ['percent-encoded twice', 'https://app.example.com/?session_id=%257BCHECKOUT_SESSION_ID%257D'],
+      ['percent-encoded three times', 'https://app.example.com/?session_id=%25257BCHECKOUT_SESSION_ID%25257D'],
+      ['encoded once at the start and twice at the end', 'https://app.example.com/?session_id=%7BCHECKOUT_SESSION_ID%257D'],
     ])('refuses a placeholder spelled %s: HandyPay would never replace it', (_label, successUrl) => {
       expect(refusedWith(() => paymentSessionBody(payment({ successUrl })))).toBe('invalid_url');
     });
