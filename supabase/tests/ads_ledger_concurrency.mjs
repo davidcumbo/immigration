@@ -131,7 +131,7 @@ async function reconciles() {
   check(n === '1' && l.spent === 700, `replayed batch charged once (entries=${n}, spent=${l.spent})`);
 }
 
-// ── 3. 100 duplicate webhook deliveries of one deposit credit exactly once ───────────────
+// ── 3. 100 duplicate deliveries of one card deposit credit exactly once ──────────────────
 {
   const ctx = await seedAccount('webhook', 0);
   const payment = await one(tx(`${asUser(ctx.user)} select public.ads_begin_deposit('${ctx.account}', 25000) ->> 'payment_id';`));
@@ -153,6 +153,8 @@ async function reconciles() {
     // ads_begin_deposit allows 5 unfinished deposits per hour per account.
     payments.push(await one(tx(`${asUser(ctx.user)} select public.ads_begin_deposit('${ctx.account}', 2000) ->> 'payment_id';`)));
   }
+  // A deposit only completes against the session it was attached to.
+  for (const p of payments) await one(tx(`${asService} select public.ads_attach_payment_session('${p}', 'cs_test_${p.replaceAll('-', '')}');`));
   await Promise.all(payments.map((p) => psql(tx(`${asService} select public.ads_complete_deposit('${p}', 'cs_test_${p.replaceAll('-', '')}', 2000, 'EUR', 'pi_${p.slice(0, 12)}');`))));
   // Staff credits with 45 distinct keys, concurrently, on the same ledger row.
   await Promise.all(Array.from({ length: 45 }, (_, i) =>
@@ -189,18 +191,75 @@ async function reconciles() {
   check(l.available === 0 && l.reserved === 5000, `balance never negative (${JSON.stringify(l)})`);
 }
 
-// ── 7. Duplicate/out-of-order refund events debit once ─────────────────────────────────
+// ── 7. Duplicate/out-of-order reversals of one payment (keyed by OUR payment id) debit once ──
 {
   const ctx = await seedAccount('reversal', 0);
   const payment = await one(tx(`${asUser(ctx.user)} select public.ads_begin_deposit('${ctx.account}', 8000) ->> 'payment_id';`));
   const intent = `pi_${payment.replaceAll('-', '').slice(0, 20)}`;
-  await one(tx(`${asService} select public.ads_complete_deposit('${payment}', 'cs_test_${payment.replaceAll('-', '')}', 8000, 'EUR', '${intent}');`));
+  const session = `cs_test_${payment.replaceAll('-', '')}`;
+  await one(tx(`${asService} select public.ads_attach_payment_session('${payment}', '${session}');`));
+  await one(tx(`${asService} select public.ads_complete_deposit('${payment}', '${session}', 8000, 'EUR', '${intent}');`));
   await Promise.all([3000, 3000, 1000, 3000, 8000, 8000, 5000].flatMap((amount) =>
-    Array.from({ length: 10 }, () => psql(tx(`${asService} select public.ads_record_payment_reversal('${intent}', ${amount}, 'refund', 'ch_x');`)))));
+    Array.from({ length: 10 }, () => psql(tx(`${asService} select public.ads_record_payment_reversal('${payment}', ${amount}, 'refund', 'ch_x');`)))));
   const l = await ledger(ctx.account);
   const refunded = await one(`select refunded_cents from public.ad_payments where id = '${payment}'`);
   check(refunded === '8000' && l.available === 0, `cumulative reversals debited 8000 once (refunded=${refunded}, available=${l.available})`);
 }
+
+// ── 8. Bank transfers: the cap of 3 pending requests holds under 20 simultaneous requests ──
+await one("update public.ads_settings set value = 'true' where key = 'billing.manual_deposits_enabled'");
+{
+  const ctx = await seedAccount('manual-cap', 0);
+  const results = await Promise.all(Array.from({ length: 20 }, (_, i) =>
+    psql(tx(`${asUser(ctx.user)} select public.ads_request_manual_deposit('${ctx.account}', ${2000 + i}) ->> 'reference';`))));
+  const accepted = results.filter((r) => r.code === 0).length;
+  const pending = await one(`select count(*) from public.ad_manual_deposits where ad_account_id = '${ctx.account}' and status = 'PENDING'`);
+  check(accepted === 3 && pending === '3', `20 simultaneous requests leave exactly 3 pending (accepted=${accepted}, pending=${pending})`);
+  const refused = results.filter((r) => r.code !== 0).every((r) => /too many pending bank transfer requests/.test(r.err));
+  check(refused, 'the others were refused with the cap message');
+}
+
+// ── 9. One request confirmed 100 times at once (100 different keys) credits the received amount once ──
+{
+  const ctx = await seedAccount('manual-confirm', 0);
+  const id = await one(tx(`${asUser(ctx.user)} select public.ads_request_manual_deposit('${ctx.account}', 9000) ->> 'id';`));
+  const results = await Promise.all(Array.from({ length: 100 }, (_, i) =>
+    psql(tx(`select set_config('request.jwt.claim.sub', '${ctx.staff}', true); set local role authenticated;
+      select public.ads_admin_confirm_manual_deposit('${id}', 'confirm-${String(i).padStart(4, '0')}-${id.slice(0, 8)}', 8500, 'EUR', 'Bank statement line');`))));
+  check(results.every((r) => r.code === 0), 'every confirmation answered successfully (the others are replays)');
+  const entries = await one(`select count(*) from public.ad_ledger_entries where idempotency_key = 'manual-deposit:${id}'`);
+  const l = await ledger(ctx.account);
+  check(entries === '1' && l.available === 8500, `credited the RECEIVED 8500 once (entries=${entries}, available=${l.available})`);
+}
+
+// ── 10. One bank claim cannot back two deposits, even confirmed at the same instant ─────────
+{
+  const ctx = await seedAccount('manual-claim', 0);
+  const claim = randomUUID();
+  const ids = [];
+  for (let i = 0; i < 2; i += 1) ids.push(await one(tx(`${asUser(ctx.user)} select public.ads_request_manual_deposit('${ctx.account}', 150000) ->> 'id';`)));
+  const results = await Promise.all(ids.flatMap((id, i) => Array.from({ length: 10 }, (_, j) =>
+    psql(tx(`select set_config('request.jwt.claim.sub', '${ctx.staff}', true); set local role authenticated;
+      select public.ads_admin_confirm_manual_deposit('${id}', 'claim-${i}-${j}-${id.slice(0, 8)}000', 150000, 'EUR', 'Large transfer', '${claim}');`)))));
+  const confirmed = await one(`select count(*) from public.ad_manual_deposits where ad_account_id = '${ctx.account}' and status = 'CONFIRMED'`);
+  const l = await ledger(ctx.account);
+  check(confirmed === '1' && l.available === 150000, `the claim backed ONE deposit (confirmed=${confirmed}, available=${l.available})`);
+  check(results.some((r) => r.code !== 0), 'the other deposit was refused');
+}
+
+// ── 11. A dispute hold requested 20 times at once suspends once and opens one case ──────────
+{
+  const ctx = await seedAccount('hold', 0);
+  const payment = await one(tx(`${asUser(ctx.user)} select public.ads_begin_deposit('${ctx.account}', 4000) ->> 'payment_id';`));
+  const results = await Promise.all(Array.from({ length: 20 }, () =>
+    psql(tx(`${asService} select public.ads_hold_account('${payment}', 'dispute');`))));
+  check(results.every((r) => r.code === 0), 'every hold answered successfully');
+  const cases = await one(`select count(*) from public.ad_moderation_cases where ad_account_id = '${ctx.account}' and kind = 'BILLING_REVIEW'`);
+  const level = await one(`select verification_level from public.ad_accounts where id = '${ctx.account}'`);
+  const audits = await one(`select count(*) from public.ad_audit_logs where ad_account_id = '${ctx.account}' and action = 'payment.held'`);
+  check(cases === '1' && level === 'SUSPENDED' && audits === '1', `one case, one audit row, suspended (cases=${cases}, audits=${audits}, level=${level})`);
+}
+await one("update public.ads_settings set value = 'false' where key = 'billing.manual_deposits_enabled'");
 
 check(await reconciles(), 'all projections reconcile with the append-only ledger');
 
