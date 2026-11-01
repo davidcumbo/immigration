@@ -184,7 +184,7 @@ describe('who is staff is the database\'s answer, with the staff member\'s own t
     ['adminResolveRefund', (who) => adminResolveRefund(h.env, who, { refund_id: REFUND, outcome: 'rejected', note: 'dashboard says no', code: CODE }), 'payment_admin_resolve_refund'],
   ];
 
-  it.each(calls)('%s: a non-staff caller is forbidden (403), and the call travels with the caller's own token', async (_name, run, fn) => {
+  it.each(calls)('%s: a non-staff caller is forbidden (403), and the call travels with its own token', async (_name, run, fn) => {
     start();
     h.rpc.script(fn, staffOnly(rpcOk({ ok: true, settings: { card_mode: 'off' }, provider: {}, items: [] })));
     const outcome = await run({ userId: MEMBER_ID, accessToken: h.member.token });
