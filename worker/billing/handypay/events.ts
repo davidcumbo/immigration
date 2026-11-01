@@ -131,6 +131,21 @@ export function parseHandyPayEvent(raw: string | Uint8Array): HandyPayEventParse
   return { ok: true, id, type, created, data };
 }
 
+const DEFAULT_MAX_AGE_SECONDS = 14 * 86_400;
+const DEFAULT_MAX_FUTURE_SECONDS = 600;
+
+/**
+ * Whether a delivery's `created` is recent enough to act on. The signature covers the body but has no
+ * timestamp of its own, so a captured delivery can be replayed forever; the signed `created` is the only
+ * evidence of age there is. Old by more than `maxAgeSeconds`, or ahead of our clock by more than
+ * `maxFutureSeconds`, is not fresh (both limits inclusive), and anything that is not a finite number is not.
+ */
+export function isFreshEvent(createdSeconds: number, nowMs: number, maxAgeSeconds: number = DEFAULT_MAX_AGE_SECONDS, maxFutureSeconds: number = DEFAULT_MAX_FUTURE_SECONDS): boolean {
+  if (![createdSeconds, nowMs, maxAgeSeconds, maxFutureSeconds].every(Number.isFinite)) return false;
+  const ageSeconds = nowMs / 1000 - createdSeconds;
+  return ageSeconds <= maxAgeSeconds && ageSeconds >= -maxFutureSeconds;
+}
+
 /** Which HandyPay objects an event is about. Each id is validated (ids.ts) and null when absent or invalid. */
 export interface EventSubject {
   readonly sessionId: string | null;
