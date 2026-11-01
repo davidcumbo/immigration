@@ -14,7 +14,7 @@
  * CORS: none. No Access-Control-* header is ever emitted, so no other origin — including the
  * social host — can read an Ads response. The Ads frontend calls these routes same-origin.
  */
-import { ADS_ORIGIN, adsCallbackUrl, expectedAdsOrigin, isSocialOrigin, surfaceForUrl } from "./hosts";
+import { adsCallbackUrl, expectedAdsOrigin, isSocialOrigin, surfaceForUrl } from "./hosts";
 import {
   ADS_SESSION_COOKIE,
   ADS_SESSION_MAX_AGE_SECONDS,
@@ -40,6 +40,9 @@ import {
 } from "./media";
 import { IMAGE_PROFILES, judgeImage, measureImage, normalizeImage, type ImagesBinding } from "../imageProfile";
 import { checkDeliveryProfile, probeMp4 } from "../shorts";
+import type { PaymentErrorBody, PaymentErrorCode } from "../../src/lib/paymentContract";
+import { adsBillingMethods, confirmAdsCheckout, startAdsCardDeposit } from "../billing/payments/ads";
+import type { CheckoutPrincipal } from "../billing/payments/checkout";
 import type { PaymentsDeps, PaymentsEnv } from "../billing/payments/env";
 import type { Env } from "../index";
 import { mintSeparateSession, refreshTokens, revokeSession } from "../sso/core";
@@ -552,7 +555,128 @@ async function handleCreativeVideoUpload(request: Request, url: URL, env: AdsEnv
   });
 }
 
-// @@NEXT@@
+// ── Card deposits (HandyPay) ─────────────────────────────────────────────────────────────
+// The sessions, the amounts and every rule live in the database and in worker/billing/payments; this
+// file only authenticates the advertiser, spends the Ads rate budgets and turns the outcome into a response.
+
+/** Per client address, beside the per-advertiser `deposit` budget: a card checkout costs a provider call. */
+const DEPOSIT_IP_LIMIT: readonly [number, number] = [20, 3600];
+const PAYMENT_BODY_MAX_BYTES = 1024;
+
+/** The Ads sentences for a refusal of the payments module. Every one is in the translated catalogue. */
+function paymentFailureMessage(code: PaymentErrorCode, status: number, providerFallback: string): string {
+  switch (code) {
+    case "unauthorized":
+      return "Your session has expired. Sign in again.";
+    case "invalid_request":
+    case "too_large":
+      return "Invalid request.";
+    case "forbidden":
+      return "You do not have access to this.";
+    case "not_found":
+    case "no_card_subscription":
+      return "Not found.";
+    case "card_unavailable":
+      return status === 503 ? "Card payments are not configured yet." : "Card payment is not available for this account.";
+    case "already_subscribed":
+    case "checkout_in_progress":
+      return "This was already done.";
+    case "rate_limited":
+      return "Too many requests. Please wait a moment and try again.";
+    case "provider_unavailable":
+      return providerFallback;
+  }
+}
+
+function paymentFailure(
+  deps: AdsDeps,
+  failure: { readonly code: PaymentErrorCode; readonly status: number; readonly retryAfter?: number },
+  providerFallback: string,
+  extra: Record<string, string>,
+): Response {
+  const body: PaymentErrorBody = {
+    error: paymentFailureMessage(failure.code, failure.status, providerFallback),
+    code: failure.code,
+    ...(failure.retryAfter === undefined ? {} : { retry_after: failure.retryAfter }),
+  };
+  const headers = failure.retryAfter === undefined ? extra : { ...extra, "Retry-After": String(failure.retryAfter) };
+  return jsonResponse(deps, body, failure.status, headers);
+}
+
+/** The advertiser the payments module acts for: the id the session was opened for and the token they hold. */
+function paymentPrincipal(session: AdsSession): CheckoutPrincipal {
+  return { userId: session.uid, accessToken: session.at };
+}
+
+/** A money route re-checks the account with the identity provider; the cached lookup of a read is not enough to spend on. */
+async function requireFreshSession(deps: AdsDeps, session: AdsSession): Promise<void> {
+  if ((await deps.payments.getUserIdFresh(session.at)) !== session.uid) throw new AdsHttpError(401, "Your session has expired. Sign in again.");
+}
+
+async function readPaymentBody(request: Request, deps: AdsDeps): Promise<Record<string, unknown>> {
+  let body: unknown;
+  try {
+    body = await deps.readBoundedJson(request, PAYMENT_BODY_MAX_BYTES);
+  } catch {
+    throw new AdsHttpError(400, "Invalid request.");
+  }
+  if (typeof body !== "object" || body === null || Array.isArray(body)) throw new AdsHttpError(400, "Invalid request.");
+  return Object.fromEntries(Object.entries(body));
+}
+
+async function handleDeposit(request: Request, url: URL, env: AdsEnv, deps: AdsDeps): Promise<Response> {
+  requireJson(request);
+  const { session, setCookie } = await requireSessionWrite(request, url, env, deps);
+  await requireFreshSession(deps, session);
+  await rateLimit(deps, session.uid, "deposit");
+  const [ipMax, ipWindow] = DEPOSIT_IP_LIMIT;
+  if (!(await deps.allowRateLimit(deps.payments.clientIp(request), "ads-deposit-ip", ipWindow, ipMax))) {
+    throw new AdsHttpError(429, "Too many requests. Please wait a moment and try again.");
+  }
+
+  const body = await readPaymentBody(request, deps);
+  const accountId = body.account_id;
+  const amountCents = body.amount_cents;
+  if (typeof accountId !== "string" || !UUID_RE.test(accountId) || typeof amountCents !== "number" || !Number.isSafeInteger(amountCents)) {
+    throw new AdsHttpError(400, "Invalid request.");
+  }
+
+  const extra: Record<string, string> = setCookie ? { "Set-Cookie": setCookie } : {};
+  const outcome = await startAdsCardDeposit(env, deps.payments, paymentPrincipal(session), { accountId, amountCents });
+  if (!outcome.ok) return paymentFailure(deps, outcome, "The payment could not be started. Try again.", extra);
+  return jsonResponse(deps, { data: outcome.value }, 200, extra);
+}
+
+/** What the Billing page reads before it offers a way to pay: card and bank transfer, per account. */
+async function handleBillingMethods(request: Request, url: URL, env: AdsEnv, deps: AdsDeps): Promise<Response> {
+  const resolved = await resolveAdsSession(request, env, deps);
+  if (!resolved) throw new AdsHttpError(401, "Your session has expired. Sign in again.", true);
+  await rateLimit(deps, resolved.session.uid, "read");
+  const accountId = url.searchParams.get("account_id");
+  if (accountId === null || !UUID_RE.test(accountId)) throw new AdsHttpError(400, "Invalid request.");
+
+  const extra: Record<string, string> = resolved.setCookie ? { "Set-Cookie": resolved.setCookie } : {};
+  const outcome = await adsBillingMethods(env, deps.payments, paymentPrincipal(resolved.session), accountId);
+  if (!outcome.ok) return paymentFailure(deps, outcome, "The request could not be completed. Try again.", extra);
+  return jsonResponse(deps, { data: outcome.value }, 200, extra);
+}
+
+/** The advertiser's return from the hosted page: how is my payment? Answered from our own state. */
+async function handleConfirm(request: Request, url: URL, env: AdsEnv, deps: AdsDeps): Promise<Response> {
+  requireJson(request);
+  const { session, setCookie } = await requireSessionWrite(request, url, env, deps);
+  await requireFreshSession(deps, session);
+  await rateLimit(deps, session.uid, "confirm");
+
+  const body = await readPaymentBody(request, deps);
+  const checkoutId = body.checkout_id;
+  if (typeof checkoutId !== "string" || !UUID_RE.test(checkoutId)) throw new AdsHttpError(400, "Invalid request.");
+
+  const extra: Record<string, string> = setCookie ? { "Set-Cookie": setCookie } : {};
+  const outcome = await confirmAdsCheckout(env, deps.payments, paymentPrincipal(session), checkoutId);
+  if (!outcome.ok) return paymentFailure(deps, outcome, "The request could not be completed. Try again.", extra);
+  return jsonResponse(deps, { data: outcome.value }, 200, extra);
+}
 
 // ── Router ───────────────────────────────────────────────────────────────────────────────
 
@@ -593,6 +717,9 @@ export async function handleAdsRequest(request: Request, url: URL, env: AdsEnv, 
     if (pathname === "/api/ads/session/logout" && request.method === "POST") return await handleLogout(request, url, env, deps);
     if (pathname === "/api/ads/creatives/upload" && request.method === "POST") return await handleCreativeUpload(request, url, env, deps);
     if (pathname === "/api/ads/creatives/upload-video" && request.method === "POST") return await handleCreativeVideoUpload(request, url, env, deps);
+    if (pathname === "/api/ads/billing/deposit" && request.method === "POST") return await handleDeposit(request, url, env, deps);
+    if (pathname === "/api/ads/billing/methods" && request.method === "GET") return await handleBillingMethods(request, url, env, deps);
+    if (pathname === "/api/ads/billing/confirm" && request.method === "POST") return await handleConfirm(request, url, env, deps);
     if (pathname.startsWith("/api/ads/rpc/") && request.method === "POST") {
       return await handleRpc(pathname.slice("/api/ads/rpc/".length), request, url, env, deps);
     }
