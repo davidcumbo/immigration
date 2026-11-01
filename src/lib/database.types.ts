@@ -920,6 +920,77 @@ export type Database = {
           },
         ]
       }
+      ad_manual_deposits: {
+        Row: {
+          ad_account_id: string
+          amount_cents: number
+          created_at: string
+          currency: string
+          handled_at: string | null
+          handled_by: string | null
+          handled_note: string | null
+          id: string
+          ledger_transaction_id: string | null
+          note: string | null
+          payer_reference: string | null
+          payment_claim_id: string | null
+          received_cents: number | null
+          received_currency: string | null
+          reference: string
+          requested_by: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          ad_account_id: string
+          amount_cents: number
+          created_at?: string
+          currency: string
+          handled_at?: string | null
+          handled_by?: string | null
+          handled_note?: string | null
+          id?: string
+          ledger_transaction_id?: string | null
+          note?: string | null
+          payer_reference?: string | null
+          payment_claim_id?: string | null
+          received_cents?: number | null
+          received_currency?: string | null
+          reference: string
+          requested_by: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          ad_account_id?: string
+          amount_cents?: number
+          created_at?: string
+          currency?: string
+          handled_at?: string | null
+          handled_by?: string | null
+          handled_note?: string | null
+          id?: string
+          ledger_transaction_id?: string | null
+          note?: string | null
+          payer_reference?: string | null
+          payment_claim_id?: string | null
+          received_cents?: number | null
+          received_currency?: string | null
+          reference?: string
+          requested_by?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ad_manual_deposits_ad_account_id_fkey"
+            columns: ["ad_account_id"]
+            isOneToOne: false
+            referencedRelation: "ad_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ad_media_assets: {
         Row: {
           ad_account_id: string
@@ -12240,6 +12311,25 @@ export type Database = {
         Args: { p_domain: string; p_reason: string }
         Returns: Json
       }
+      ads_admin_confirm_manual_deposit: {
+        Args: {
+          p_deposit_id: string
+          p_idempotency_key: string
+          p_note?: string
+          p_payer_reference: string
+          p_payment_claim_id?: string
+          p_received_cents: number
+          p_received_currency: string
+        }
+        Returns: Json
+      }
+      ads_admin_list_manual_deposits: {
+        Args: {
+          p_limit?: number
+          p_status?: string
+        }
+        Returns: Json
+      }
       ads_admin_money: {
         Args: {
           p_account_id: string
@@ -12252,6 +12342,13 @@ export type Database = {
         Returns: Json
       }
       ads_admin_queue: { Args: never; Returns: Json }
+      ads_admin_reject_manual_deposit: {
+        Args: {
+          p_deposit_id: string
+          p_note: string
+        }
+        Returns: Json
+      }
       ads_admin_require: { Args: { p_admin: boolean }; Returns: undefined }
       ads_admin_resolve_case: {
         Args: { p_case_id: string; p_note: string }
@@ -12329,6 +12426,12 @@ export type Database = {
         }
         Returns: Json
       }
+      ads_cancel_manual_deposit: {
+        Args: {
+          p_deposit_id: string
+        }
+        Returns: Json
+      }
       ads_complete_deposit: {
         Args: {
           p_amount_cents: number
@@ -12357,9 +12460,22 @@ export type Database = {
         Returns: Json
       }
       ads_expire_deposit: { Args: { p_session_id: string }; Returns: undefined }
+      ads_fail_deposit: {
+        Args: {
+          p_payment_id: string
+        }
+        Returns: undefined
+      }
       ads_flag: { Args: { p_key: string }; Returns: boolean }
       ads_get_campaign: {
         Args: { p_account_id: string; p_campaign_id: string }
+        Returns: Json
+      }
+      ads_hold_account: {
+        Args: {
+          p_kind: string
+          p_payment_id: string
+        }
         Returns: Json
       }
       ads_ingest_events: { Args: { p_events: Json }; Returns: Json }
@@ -12411,6 +12527,12 @@ export type Database = {
         Returns: Json
       }
       ads_list_creatives: { Args: { p_account_id: string }; Returns: Json }
+      ads_list_manual_deposits: {
+        Args: {
+          p_account_id: string
+        }
+        Returns: Json
+      }
       ads_list_members: { Args: { p_account_id: string }; Returns: Json }
       ads_member_role: { Args: { p_account_id: string }; Returns: string }
       ads_normalize_targeting: { Args: { p_targeting: Json }; Returns: Json }
@@ -12423,7 +12545,7 @@ export type Database = {
       ads_record_payment_reversal: {
         Args: {
           p_kind: string
-          p_payment_intent: string
+          p_payment_id: string
           p_provider_ref: string
           p_total_reversed_cents: number
         }
@@ -12461,6 +12583,14 @@ export type Database = {
           p_from: string
           p_placement?: string
           p_to: string
+        }
+        Returns: Json
+      }
+      ads_request_manual_deposit: {
+        Args: {
+          p_account_id: string
+          p_amount_cents: number
+          p_note?: string
         }
         Returns: Json
       }
