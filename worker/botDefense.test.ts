@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * Bot defense on the dynamic surface. The tests that matter most here are the NEGATIVE ones:
- * proving that search engines and the Stripe webhook still get through. A regression that
+ * proving that search engines and the payment webhook still get through. A regression that
  * deindexes the site or drops a payment event would be far more expensive than a scraper
  * slipping past.
  */
@@ -61,7 +61,7 @@ const UA = {
   sqlmap: 'sqlmap/1.8.2#stable (https://sqlmap.org)',
   nikto: 'Mozilla/5.00 (Nikto/2.5.0) (Evasions:None) (Test:Port Check)',
   nuclei: 'Nuclei - Open-source project (github.com/projectdiscovery/nuclei)',
-  stripe: 'Stripe/1.0 (+https://stripe.com/docs/webhooks)',
+  paymentWebhook: 'PaymentWebhook/1.0',
 };
 
 beforeEach(() => {
@@ -200,10 +200,10 @@ describe('worker bot defense', () => {
     }
   });
 
-  it('never blocks the Stripe webhook, even from a hostile-looking client', async () => {
+  it('never blocks the payment webhook, even from a hostile-looking client', async () => {
     stubRpc();
     // Exempt by path: authenticity is proven by signature verification, not by User-Agent.
-    // Without the secrets configured this returns 503 — the point is that it is not our 403.
+    // Without the secrets configured this returns 404 — the point is that it is not our 403.
     const res = await fetchAs('/api/credits/webhook', UA.sqlmap, { method: 'POST', body: '{}' });
     expect(res.status).not.toBe(403);
   });

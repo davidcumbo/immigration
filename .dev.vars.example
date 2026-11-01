@@ -31,3 +31,12 @@ MENTORING_TOKEN_KEY=
 # The key before a rotation (same rules); tokens sealed under it keep opening until their
 # sessions end. Blank when there has been no rotation.
 MENTORING_TOKEN_KEY_PREVIOUS=
+# Card payments (HandyPay, worker/billing/payments/). Leave all three blank for local development:
+# the card option then reads as closed and only the manual bank transfer is offered.
+# HIMMIH_PAY is the API key. On a developer machine it must be a TEST key (hp_test_...); a test key
+# only ever works for a platform admin. NEVER put an hp_live_ key in .dev.vars, and never commit one.
+HIMMIH_PAY=
+# The signing secret of the webhook endpoint registered with that key.
+HIMMIH_PAY_WEBHOOK_SECRET=
+# The secret before a rotation (same rules). Blank when there has been no rotation.
+HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS=

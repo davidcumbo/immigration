@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import worker from '../index';
-import { ADS_RPC_ALLOWLIST, handleAdsRequest, handleAdsStripeEvent, mapRpcError, type AdsDeps, type AdsEnv } from './api';
+import { ADS_RPC_ALLOWLIST, handleAdsRequest, mapRpcError, type AdsDeps, type AdsEnv } from './api';
 import { surfaceForUrl, adsCallbackUrl } from './hosts';
 import {
   ADS_SESSION_COOKIE,
@@ -13,6 +13,7 @@ import {
   sessionCookie,
 } from './session';
 import { AdImageError, inspectAdImage } from './media';
+import { paymentsHarness } from '../billing/payments/testkit';
 
 const SECRET = 'ads-test-signing-secret-0123456789';
 const USER = '11111111-1111-4111-8111-111111111111';
@@ -34,7 +35,6 @@ function makeEnv(overrides: Partial<AdsEnv> = {}): AdsEnv & { puts: string[]; de
     SUPABASE_ANON_KEY: 'anon-key',
     SUPABASE_SERVICE_ROLE_KEY: 'service-key',
     SIGNING_SECRET: SECRET,
-    STRIPE_SECRET_KEY: 'sk_test_x',
     MEDIA: {
       put: async (key: string, value: Uint8Array) => { puts.push(key); stored.set(key, value); return null; },
       delete: async (key: string) => { deletes.push(key); },
@@ -58,6 +58,7 @@ function makeDeps(overrides: Partial<AdsDeps> = {}): AdsDeps & { limits: string[
     allowRateLimit: async (key, kind) => { limits.push(`${kind}:${key}`); return true; },
     readBoundedJson: async (request) => JSON.parse(await request.text()),
     readBoundedBody: async (request) => new Uint8Array(await request.arrayBuffer()),
+    payments: paymentsHarness().deps,
     limits,
     ...overrides,
   };
@@ -495,41 +496,6 @@ describe('creative upload route', () => {
     const { env, response } = await upload(png(1080, 1080), makeEnv(), () => new Response(JSON.stringify({ code: 'P0002', message: 'ads: not found' }), { status: 400 }));
     expect(response?.status).toBe(404);
     expect(env.deletes).toEqual(env.puts);
-  });
-});
-
-describe('Stripe deposit events', () => {
-  const completed = (metadata: Record<string, string>, extra: Record<string, unknown> = {}) => ({
-    type: 'checkout.session.completed',
-    data: { object: { object: 'checkout.session', id: 'cs_test_abc123456', payment_status: 'paid', amount_total: 5000, currency: 'eur', payment_intent: 'pi_1', metadata, ...extra } },
-  });
-
-  it('credits an Ads deposit from the amount Stripe collected', async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      expect(String(input)).toContain('/rpc/ads_complete_deposit');
-      expect(JSON.parse(String(init?.body))).toMatchObject({ p_amount_cents: 5000, p_currency: 'eur', p_session_id: 'cs_test_abc123456' });
-      return new Response(JSON.stringify({ ok: true }), { status: 200 });
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    expect(await handleAdsStripeEvent(completed({ purpose: 'ad_deposit', ad_payment_id: ACCOUNT }), makeEnv())).toBe('handled');
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
-  it('leaves credit-pack purchases to the existing flow', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('must not be called'); }));
-    expect(await handleAdsStripeEvent(completed({ package_id: 'x', user_id: USER }), makeEnv())).toBe('not_ads');
-  });
-
-  it('does nothing for an unpaid session and asks Stripe to retry on a database failure', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 503 })));
-    expect(await handleAdsStripeEvent(completed({ purpose: 'ad_deposit', ad_payment_id: ACCOUNT }, { payment_status: 'unpaid' }), makeEnv())).toBe('handled');
-    expect(await handleAdsStripeEvent(completed({ purpose: 'ad_deposit', ad_payment_id: ACCOUNT }), makeEnv())).toBe('retry');
-  });
-
-  it('matches refunds by PaymentIntent and falls through for non-Ads charges', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ok: false, reason: 'unknown_payment' }), { status: 200 })));
-    const refund = { type: 'charge.refunded', data: { object: { id: 'ch_1', payment_intent: 'pi_9', amount_refunded: 2000 } } };
-    expect(await handleAdsStripeEvent(refund, makeEnv())).toBe('not_ads');
   });
 });
 

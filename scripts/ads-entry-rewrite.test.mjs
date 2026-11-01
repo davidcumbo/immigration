@@ -20,7 +20,7 @@ describe('Ads entry rewrite rule', () => {
     for (const p of ['/assets/ads-2lET-KTv.js', '/assets/main-BxYLcp9S.css', '/assets/x.js.map', '/boot-recovery.js', '/favicon.png',
       '/icons/icon-192.png', '/manifest.webmanifest', '/robots.txt', '/sw.js', '/ads.html', '/index.html',
       '/api/ads/session', '/api/ads/sso/exchange', '/api/ads/session/logout', '/api/ads/rpc/ads_report', '/api/ads/billing/deposit',
-      '/api/ads/creatives/upload', '/api/ads/stripe/webhook', '/api/public/config', '/api', '/media/ads/x', '/private/x',
+      '/api/ads/creatives/upload', '/api/public/config', '/api', '/media/ads/x', '/private/x',
       '/shorts-media/x', '/story-media/x', '/cdn-cgi/trace', '/.well-known/acme-challenge/token']) {
       expect(ads(p), p).toBe(false);
     }

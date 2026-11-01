@@ -421,7 +421,7 @@ requireText('worker/ads/session.ts', ['__Host-himmih_ads', 'salt: "himmih-ads"',
 requireText('worker/sso/core.ts', ['HttpOnly; Secure; SameSite=Strict', 'AES-GCM', '__Host-']);
 requireText('worker/ads/api.ts', ['requireSameOriginWrite', 'csrfTokenValid', 'ADS_RPC_ALLOWLIST', 'ADS_SERVICE_RPCS']);
 requireText('worker/ads/hosts.ts', ['surfaceForUrl', 'ADS_HOST = "ads.immitrip.com"']);
-requireText('worker/index.ts', ['handleAdsRequest(request, url, env, adsDeps(env))']);
+requireText('worker/index.ts', ['handleAdsRequest(request, url, env, adsDeps(env, ctx))']);
 for (const relative of ['worker/ads/session.ts', 'worker/business/session.ts', 'worker/sso/core.ts']) {
   const sessionSource = fs.readFileSync(path.join(ROOT, relative), 'utf8');
   if (/Domain=/i.test(sessionSource.replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, ''))) {
@@ -441,7 +441,7 @@ for (const relative of sourceFiles) {
 requireText('worker/business/session.ts', ['__Host-himmih_business', 'salt: "himmih-business"', 'aad: "himmih-business-session-v1"']);
 requireText('worker/business/api.ts', ['requireSameOriginWrite', 'csrfTokenValid', 'BUSINESS_RPC_ALLOWLIST', 'BUSINESS_SERVICE_RPCS', 'p_audience: "business"']);
 requireText('worker/ads/hosts.ts', ['BUSINESS_HOST = "business.immitrip.com"']);
-requireText('worker/index.ts', ['handleBusinessRequest(request, url, env, adsDeps(env))']);
+requireText('worker/index.ts', ['handleBusinessRequest(request, url, env, adsDeps(env, ctx))']);
 for (const relative of sourceFiles) {
   if (!relative.startsWith('src/business/')) continue;
   const text = fs.readFileSync(path.join(ROOT, relative), 'utf8');
@@ -1269,6 +1269,268 @@ export function edgeDbTransportFailures(root) {
 }
 
 for (const failure of edgeDbTransportFailures(ROOT)) fail(failure);
+
+// ---------------------------------------------------------------------------
+// Card payments (HandyPay, worker/billing/payments/, DESIGN-FINAL 5.10).
+//
+// The money moves through one door: a closed list of `payment_*` database functions, reached from
+// worker/billing/payments/ alone, with the service key held by one module. The webhook trusts a
+// request only after its header looks signed and its HMAC verifies, in that order, and reads no
+// more bytes than the cap before either. The API key and the signing secrets are Worker secrets
+// that no log line, var or browser bundle may name; the fee flag is a literal; a migration carries
+// no key. Every rule below takes a repository root and the list of its source files and returns
+// messages, so scripts/security-gate-edge-db.test.mjs can run each one against a fixture tree that
+// breaks it; the gate runs them against this checkout right after their definitions.
+// `testkit.ts` is a test double and is treated as a test file, like `*.test.ts`.
+// ---------------------------------------------------------------------------
+export const PAYMENTS_DIR = 'worker/billing/payments/';
+/** The three Worker secrets of the card flows (worker/billing/handypay/config.ts). */
+export const PAYMENT_SECRET_NAMES = ['HIMMIH_PAY', 'HIMMIH_PAY_WEBHOOK_SECRET', 'HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS'];
+/**
+ * Every `payment_*` function the Worker may call (DESIGN-FINAL Appendix 12.4): the union of the three
+ * lists in worker/billing/payments/service.ts, which this must equal name for name. A new function
+ * is a reviewer's edit of BOTH.
+ */
+export const PAYMENT_RPC_NAMES = [
+  'payment_attach_session', 'payment_fail_checkout', 'payment_resolve_subject', 'payment_touch_check',
+  'payment_apply_session', 'payment_apply_subscription', 'payment_flag_reversal', 'payment_finish_refund',
+  'payment_event_claim', 'payment_event_take', 'payment_event_finish', 'payment_event_due',
+  'payment_sweep_candidates', 'payment_subscription_candidates', 'payment_task_due', 'payment_task_finish',
+  'payment_record_provider_health', 'payment_record_provider_failure', 'payment_provider_subscription_for_user',
+  'payment_reconcile_subscriptions', 'payment_purge_events',
+  'payment_card_catalog', 'payment_begin_checkout', 'payment_my_checkout', 'payment_my_card_subscription',
+  'payment_admin_state', 'payment_admin_set_card', 'payment_admin_set_card_items', 'payment_admin_list',
+  'payment_admin_list_events', 'payment_admin_begin_refund', 'payment_admin_resolve_refund', 'payment_admin_resolve',
+  'payment_admin_get',
+];
+/**
+ * The non-test files under worker/ that reference SUPABASE_SERVICE_ROLE_KEY. The key opens every table, so
+ * a NEW reader fails the gate until a reviewer decides it belongs here. `env.ts` only declares the optional
+ * field of the payments' environment; `service.ts` is the one payments module that sends the key.
+ */
+export const SERVICE_KEY_READERS = [
+  'worker/sso/core.ts', 'worker/search/indexer.ts', 'worker/mentoring/api.ts', 'worker/mentoring/config.ts',
+  'worker/mentoring/provision.ts', 'worker/index.ts', 'worker/jobs/dbJobs.ts', 'worker/feed/leaves.ts',
+  'worker/events/fanout.ts', 'worker/events/fold.ts', 'worker/events/api.ts', 'worker/events/consumer.ts',
+  'worker/cache/rpc.ts', 'worker/business/api.ts', 'worker/auth/gateway.ts', 'worker/ads/api.ts',
+  'worker/billing/payments/service.ts', 'worker/billing/payments/env.ts',
+];
+/** The regenerated database types list every function of the schema, the payment ones included. */
+const PAYMENT_RPC_NAMED_IN = new Set(['src/lib/database.types.ts']);
+/** Written once the processor's own tables and columns are dropped (supabase/migrations, slice S3). */
+export const PROCESSOR_CONTRACT_MIGRATION = 'supabase/migrations/20261101090200_payments_contract_drop_stripe.sql';
+/**
+ * The previous processor's identifiers: upper-case env names, its API host, its signature header, its
+ * column names and its hosts. NOT a bare case-insensitive word: `stripEach`, `stripes` and palette
+ * comments contain it.
+ */
+const PROCESSOR_IDENTIFIER = /\bSTRIPE_[A-Z0-9_]+|api\.stripe\.com|Stripe-Signature|\bstripe_[a-z0-9_]+|\bstripe\.com\b/i;
+/** The host list of the checkout-URL guard, and the legal text that names the payment partner. */
+const PROCESSOR_IDENTIFIER_EXEMPT = ['src/lib/trustedCheckout.ts', 'src/content/legal/'];
+/** Names that must never be an argument of a console call under worker/billing/: a credential or what authenticates a request. */
+const SECRET_LOG_NAME = /^(?:api_?key|webhook_?secrets?|secrets?|signatures?|authorization)$|^HIMMIH_PAY/i;
+
+const isPaymentsTestDouble = (relative) => /(?:^|\/)testkit\.ts$/.test(relative);
+
+/** TypeScript without its comments, so prose about a rule never satisfies (or breaks) the rule. */
+function codeWithoutComments(text) {
+  return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+}
+
+function readIfExists(root, relative) {
+  const file = path.join(root, relative);
+  return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+}
+
+/** `requireText` for a root: a missing file is a failure, never an exception. */
+function missingText(root, relative, requiredParts) {
+  const text = readIfExists(root, relative);
+  if (text === null) return [`${relative}: missing`];
+  return requiredParts.filter((required) => !text.includes(required)).map((required) => `${relative}: missing mandatory security invariant: ${required}`);
+}
+
+/** Every node of a source file, depth first. */
+function walkNodes(node, visit) {
+  visit(node);
+  ts.forEachChild(node, (child) => walkNodes(child, visit));
+}
+
+function parseSource(relative, text) {
+  return ts.createSourceFile(relative, text, ts.ScriptTarget.Latest, true, relative.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+}
+
+/** Items 1, 2, 7 and 14: the webhook, the service door, the bot-defense exemption, the spill. */
+function paymentsModuleFailures(root) {
+  const out = [];
+  const webhookPath = `${PAYMENTS_DIR}webhook.ts`;
+  out.push(...missingText(root, webhookPath, [
+    'HANDYPAY_WEBHOOK_MAX_BODY_BYTES', 'readBoundedBody', 'verifyHandyPaySignature(', 'HANDYPAY_SIGNATURE_HEADER',
+    "return deps.json({ error: 'Not found.' }, 404)",
+  ]));
+  const webhook = readIfExists(root, webhookPath);
+  if (webhook !== null) {
+    const code = codeWithoutComments(webhook);
+    // The declared length is looked at before a byte is read, and the header must look signed before the body is read at all:
+    // a request that cannot be authentic costs one header test, no allocation and no HMAC.
+    const declared = code.indexOf("'Content-Length'");
+    const bounded = code.indexOf('deps.readBoundedBody(');
+    if (declared < 0 || bounded < 0 || declared > bounded) {
+      out.push(`${webhookPath}: the declared Content-Length must be checked before the body is read`);
+    }
+    const handler = code.slice(code.indexOf('export async function handleHandyPayWebhook'));
+    const shape = handler.indexOf('SIGNATURE_SHAPE.test(');
+    const read = handler.indexOf('readBody(request');
+    if (shape < 0 || read < 0 || shape > read) {
+      out.push(`${webhookPath}: the signature header's shape must be checked before the body is read`);
+    }
+    const verify = handler.indexOf('verifyHandyPaySignature(');
+    const parse = handler.indexOf('parseHandyPayEvent(');
+    if (verify < 0 || parse < 0 || verify > parse) {
+      out.push(`${webhookPath}: the signature must be verified before the event is parsed`);
+    }
+  }
+
+  out.push(...missingText(root, `${PAYMENTS_DIR}service.ts`, [
+    'export const PAYMENTS_SERVICE_RPCS = new Set([',
+    'export async function paymentsServiceRpc',
+    'if (!PAYMENTS_SERVICE_RPCS.has(fn)) throw',
+  ]));
+  const service = readIfExists(root, `${PAYMENTS_DIR}service.ts`);
+  if (service !== null) {
+    const lists = [...codeWithoutComments(service).matchAll(/export const PAYMENTS_(?:SERVICE|MEMBER|STAFF)_RPCS = new Set\(\[([\s\S]*?)\]\)/g)];
+    const named = new Set(lists.flatMap((list) => [...list[1].matchAll(/'([a-z0-9_]+)'/g)].map((match) => match[1])));
+    const wanted = new Set(PAYMENT_RPC_NAMES);
+    for (const name of named) if (!wanted.has(name)) out.push(`${PAYMENTS_DIR}service.ts: ${name} is not on the reviewed list PAYMENT_RPC_NAMES (scripts/security-gate.mjs)`);
+    for (const name of wanted) if (!named.has(name)) out.push(`${PAYMENTS_DIR}service.ts: ${name} is on the reviewed list PAYMENT_RPC_NAMES but not in the allowlists`);
+  }
+
+  // The route is exempt from bot defence by path (the processor is not a browser) — only because the
+  // HMAC check above is what authenticates it — and the Pages proxy gets no shape-only exemption for it:
+  // a request that merely LOOKS like the processor's is forgeable, so it keeps spending the general bucket.
+  out.push(...missingText(root, 'worker/botDefense.ts', ['if (pathname === "/api/credits/webhook") return true;']));
+  const proxy = readIfExists(root, 'functions/api/[[path]].ts');
+  if (proxy !== null && /handypay/i.test(proxy)) {
+    out.push('functions/api/[[path]].ts: the Pages proxy must not name the payment processor — no shape-only exemption for its webhook');
+  }
+
+  // A parked webhook event is a record of ids and a hash, never the body: the keys of the record are fixed.
+  const spillPath = `${PAYMENTS_DIR}spill.ts`;
+  out.push(...missingText(root, spillPath, ["export const SPILL_PREFIX = 'pay-spill:'"]));
+  const spill = readIfExists(root, spillPath);
+  if (spill !== null) {
+    const record = /export interface SpillRecord \{([\s\S]*?)\n\}/.exec(codeWithoutComments(spill));
+    const keys = record ? [...record[1].matchAll(/readonly (\w+)\s*:/g)].map((match) => match[1]).sort() : null;
+    const allowed = ['created', 'event_id', 'livemode', 'sha256', 'subject', 'type'];
+    if (keys === null || keys.join() !== allowed.join()) {
+      out.push(`${spillPath}: SpillRecord must list exactly ${allowed.join(', ')} — a parked event carries ids and a hash, never the body`);
+    }
+  }
+  return out;
+}
+
+/** Items 3, 4 and 5: the secrets stay secret, no log line carries one, and no body is read unbounded. */
+function paymentsSecretFailures(root, files) {
+  const out = [];
+  const wranglerText = readIfExists(root, 'wrangler.worker.jsonc');
+  const vars = wranglerText === null ? {} : parseJsonc(wranglerText).vars ?? {};
+  for (const secret of PAYMENT_SECRET_NAMES) {
+    if (secret in vars) out.push(`wrangler.worker.jsonc: ${secret} is a secret (wrangler secret put), never a var`);
+  }
+  for (const relative of files.filter((file) => file.startsWith('src/'))) {
+    const text = readIfExists(root, relative);
+    if (text !== null && PAYMENT_SECRET_NAMES.some((secret) => text.includes(secret))) {
+      out.push(`${relative}: the payment secrets are Worker secrets and must never be referenced in the browser bundle`);
+    }
+  }
+  for (const relative of files.filter((file) => file.startsWith('worker/billing/') && !isPaymentsTestDouble(file))) {
+    const text = readIfExists(root, relative);
+    if (text === null) continue;
+    walkNodes(parseSource(relative, text), (node) => {
+      if (!ts.isCallExpression(node)) return;
+      const callee = node.expression.getText();
+      // A body is read through deps.readBoundedJson / readBoundedBody, which stop at a cap.
+      if (/^(?:request|req)\.json$/.test(callee)) out.push(`${relative}: ${callee} reads an unbounded body — use deps.readBoundedJson`);
+      if (!/^console\.(?:log|error|warn|info|debug)$/.test(callee)) return;
+      // A console line that names a credential is a credential in the logs, whatever the message says.
+      for (const argument of node.arguments) {
+        walkNodes(argument, (inner) => {
+          if (ts.isIdentifier(inner) && SECRET_LOG_NAME.test(inner.text)) {
+            out.push(`${relative}: a console call must never carry ${inner.text} (the key, the signing secrets, the signature and the Authorization header are logged by nobody)`);
+          }
+        });
+      }
+    });
+  }
+  return out;
+}
+
+/** Items 10, 11, 12 and 6: the fee flag, the service key's readers, who may name a payment function, the old processor. */
+function paymentsContainmentFailures(root, files) {
+  const out = [];
+  const production = files.filter((file) => !isPaymentsTestDouble(file));
+  const allowedReaders = new Set(SERVICE_KEY_READERS);
+  for (const relative of production) {
+    const text = readIfExists(root, relative);
+    if (text === null) continue;
+    const code = codeWithoutComments(text);
+    if (relative.startsWith('worker/') && text.includes('SUPABASE_SERVICE_ROLE_KEY') && !allowedReaders.has(relative)) {
+      out.push(`${relative}: references SUPABASE_SERVICE_ROLE_KEY but is not on SERVICE_KEY_READERS (scripts/security-gate.mjs) — a new reader of the service key needs a reviewer's decision`);
+    }
+    if (!relative.startsWith(PAYMENTS_DIR) && !PAYMENT_RPC_NAMED_IN.has(relative)) {
+      const named = PAYMENT_RPC_NAMES.find((name) => new RegExp(`\\b${name}\\b`).test(code));
+      if (named) out.push(`${relative}: names the payment function ${named} — only ${PAYMENTS_DIR} may reach them`);
+    }
+    // The fee is the merchant's: the amount the member pays must be exactly the amount the database quoted.
+    if (text.includes('pass_fees_to_customer')) {
+      walkNodes(parseSource(relative, text), (node) => {
+        const named = (ts.isIdentifier(node) || ts.isStringLiteralLike(node)) && node.text === 'pass_fees_to_customer';
+        if (!named) return;
+        const parent = node.parent;
+        const literalFalse = ts.isPropertyAssignment(parent) && parent.name === node && parent.initializer.kind === ts.SyntaxKind.FalseKeyword;
+        if (!literalFalse) out.push(`${relative}: pass_fees_to_customer may appear only as the literal false`);
+      });
+    }
+  }
+  // Phased with slice S3: until the previous processor's tables and columns are dropped, the code that
+  // reads them legitimately names them. The migration that drops them switches the rule on.
+  if (readIfExists(root, PROCESSOR_CONTRACT_MIGRATION) !== null) {
+    for (const relative of production.filter((file) => /^(?:src|worker)\//.test(file))) {
+      if (PROCESSOR_IDENTIFIER_EXEMPT.some((prefix) => relative === prefix || (prefix.endsWith('/') && relative.startsWith(prefix)))) continue;
+      const text = readIfExists(root, relative);
+      if (text !== null && PROCESSOR_IDENTIFIER.test(text)) {
+        out.push(`${relative}: names the previous payment processor (STRIPE_, api.stripe.com, Stripe-Signature, stripe_ columns, stripe.com) — it was dropped by ${PROCESSOR_CONTRACT_MIGRATION}`);
+      }
+    }
+  }
+  return out;
+}
+
+/** Item 8: a migration is committed to git and carries no key, whatever a comment says. */
+function paymentsMigrationFailures(root) {
+  const out = [];
+  const directory = path.join(root, 'supabase/migrations');
+  if (!fs.existsSync(directory)) return out;
+  for (const name of fs.readdirSync(directory).filter((file) => file.endsWith('.sql'))) {
+    const text = fs.readFileSync(path.join(directory, name), 'utf8');
+    if (/hp_(?:live|test)_/i.test(text)) out.push(`supabase/migrations/${name}: a migration must not carry a payment API key`);
+    if (/[0-9a-f]{48,}/i.test(text)) out.push(`supabase/migrations/${name}: a migration must not contain a secret (a run of 48 or more hex digits)`);
+  }
+  return out;
+}
+
+/** Every card-payments rule, against the tree at `root`. Pure: returns messages, never exits. */
+export function cardPaymentsFailures(root, files) {
+  return [
+    ...paymentsModuleFailures(root),
+    ...paymentsSecretFailures(root, files),
+    ...paymentsContainmentFailures(root, files),
+    ...paymentsMigrationFailures(root),
+    // The two staff-only modules of the panel are console-only (scripts/console-isolation.mjs).
+    ...missingText(root, 'scripts/console-isolation.mjs', ["'src/components/AdminCardPayments.tsx'", "'src/lib/paymentsAdminClient.ts'"]),
+  ];
+}
+
+for (const failure of cardPaymentsFailures(ROOT, sourceFiles)) fail(failure);
 
 // --- The staff console (src/console, worker/console): no admin or employee code in a public
 // bundle, Cloudflare Access verified before any byte, and the console's hostname in no file.
