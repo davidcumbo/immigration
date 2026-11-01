@@ -785,6 +785,17 @@ describe('errors', () => {
       expect(await failure(client.listWebhookEndpoints())).toMatchObject({ kind: 'invalid_response', status: 200 });
     });
 
+    it('refuses an answer that is not UTF-8 even where the JSON around the bad byte is perfect', async () => {
+      // Read leniently, 0xFF becomes U+FFFD inside the string and this would be a valid, empty list of endpoints.
+      const text = JSON.stringify({ success: true, data: [], request_id: '5b536fd2-f701-4df3-b7a3-091f90040208', note: 'x' });
+      const valid = new TextEncoder().encode(text);
+      const at = valid.lastIndexOf(0x78);
+      const corrupted = Uint8Array.from([...valid.subarray(0, at), 0xff, ...valid.subarray(at + 1)]);
+      expect(await setup({ fetch: async () => new Response(valid, { status: 200 }) }).client.listWebhookEndpoints()).toEqual([]);
+      const { client } = setup({ fetch: async () => new Response(corrupted, { status: 200 }) });
+      expect(await failure(client.listWebhookEndpoints())).toMatchObject({ kind: 'invalid_response', status: 200 });
+    });
+
     it('reads an empty answer as unusable', async () => {
       const empty: HandyPayFetch = async () => new Response(null, { status: 200 });
       const { client } = setup({ fetch: empty });

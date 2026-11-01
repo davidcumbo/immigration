@@ -92,6 +92,16 @@ describe('parseHandyPayEvent', () => {
       expect(parseHandyPayEvent(Uint8Array.from([0x7b, 0x22, 0xff, 0xfe, 0x22, 0x7d]))).toEqual({ ok: false, reason: 'not_json' });
     });
 
+    it('bytes that are not UTF-8 even where the JSON around them is perfect: read leniently they would not be what was signed', () => {
+      const encoder = new TextEncoder();
+      const valid = encoder.encode(envelope({ note: 'x' }));
+      expect(parseHandyPayEvent(valid).ok).toBe(true);
+      // A lenient decoder turns 0xFF into U+FFFD inside the string and carries on: only a fatal one refuses.
+      const at = valid.lastIndexOf(0x78);
+      const corrupted = Uint8Array.from([...valid.subarray(0, at), 0xff, ...valid.subarray(at + 1)]);
+      expect(parseHandyPayEvent(corrupted)).toEqual({ ok: false, reason: 'not_json' });
+    });
+
     it('nesting so deep the parser gives up', () => {
       expect(parseHandyPayEvent('['.repeat(200_000))).toEqual({ ok: false, reason: 'not_json' });
       expect(parseHandyPayEvent(`{"data":${'{"a":'.repeat(100_000)}1${'}'.repeat(100_000)}}`).ok).toBe(false);

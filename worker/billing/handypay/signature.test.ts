@@ -278,6 +278,13 @@ describe('never throws', () => {
     await expect(verifyHandyPaySignature(body(), header, value)).resolves.toBe(false);
   });
 
+  it('refuses a bare string for the list even when its one character IS the key', async () => {
+    // for..of over "k" yields "k": without the list check this string would pass for ["k"].
+    // @ts-expect-error deliberately the wrong type
+    await expect(verifyHandyPaySignature(body(), nodeHeader('k', body()), 'k')).resolves.toBe(false);
+    await expect(verifyHandyPaySignature(body(), nodeHeader('k', body()), ['k'])).resolves.toBe(true);
+  });
+
   it('skips list entries that are not strings and still tries the others', async () => {
     // @ts-expect-error deliberately the wrong types in the list
     await expect(verifyHandyPaySignature(body(), header, [null, 42, {}, SECRET_1])).resolves.toBe(true);
