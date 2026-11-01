@@ -80,6 +80,9 @@ describe('the interview simulation', () => {
     // The document picker's two buttons, and the composer's field (PanfiloComposer disables it while sending).
     expect(PREP.match(/disabled=\{isSendingMessage\}/g)).toHaveLength(2);
     expect(PREP).toContain('sending={isSendingMessage}');
-    expect(readSource('src/components/ai/PanfiloChat.tsx')).toContain('disabled={sending}');
+    // `locked` is `sending || disabled`: a turn under way closes the field, and so does a chat that is not there yet.
+    const composer = readSource('src/components/ai/PanfiloChat.tsx');
+    expect(composer).toContain('const locked = sending || disabled;');
+    expect(composer).toContain('disabled={locked}');
   });
 });

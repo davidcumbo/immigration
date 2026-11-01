@@ -200,7 +200,7 @@ export function TurismoJourneyFeedCard({ journey, session, className, priority =
               >
                 {journey.author.name}
               </span>
-              {journey.author.isVerified && <VerifiedBadge size={15} label={t('verified') || 'Verificado'} />}
+              {journey.author.isVerified && <VerifiedBadge size={15} label={t('verified')} />}
               <span className="text-muted-foreground text-xs shrink-0">•</span>
               <span className="text-xs font-medium text-muted-foreground shrink-0">
                 {formatRelativeTime(journey.timestamp, language)}
@@ -261,7 +261,7 @@ export function TurismoJourneyFeedCard({ journey, session, className, priority =
           <button
             type="button"
             onClick={handleStamp}
-            title={t('like') || 'Gostar'}
+            title={t('like')}
             className={cn(
               "inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground sm:px-2",
               isStamped && "text-accent"
@@ -274,7 +274,7 @@ export function TurismoJourneyFeedCard({ journey, session, className, priority =
           <button
             type="button"
             onClick={() => setShowComments(true)}
-            title={t('comments') || 'Comentários'}
+            title={t('comments')}
             className="inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground sm:px-2"
           >
             <MessageCircle size={18} />
@@ -284,7 +284,7 @@ export function TurismoJourneyFeedCard({ journey, session, className, priority =
           <button
             type="button"
             onClick={handleRepost}
-            title={t('repost') || 'Repostar'}
+            title={t('repost')}
             className={cn(
               "inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground sm:px-2",
               isReposted && "text-accent"
@@ -298,7 +298,7 @@ export function TurismoJourneyFeedCard({ journey, session, className, priority =
             <button
               type="button"
               onClick={() => setShowShareMenu(true)}
-              title={t('share') || 'Partilhar'}
+              title={t('share')}
               className="inline-flex h-6 w-[38px] items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
             >
               <Share2 size={18} />
@@ -307,7 +307,7 @@ export function TurismoJourneyFeedCard({ journey, session, className, priority =
             <button
               type="button"
               onClick={handleToggleSave}
-              title={t('save') || 'Guardar'}
+              title={t('save')}
               className={cn(
                 "inline-flex h-6 w-[38px] items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground",
                 isSaved && "text-accent"

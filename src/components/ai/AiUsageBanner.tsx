@@ -1,13 +1,18 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
 import { AlertCircle, X } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { AiLimitError } from '../../lib/aiClient';
 import { formatResetCountdown, type AiLimitType, type AiUsageStatus } from '../../lib/aiUsageClient';
+import { AiBuyModal, type AiBuyFocus } from './AiBuyModal';
 import { AiUsageModal } from './AiUsageModal';
 
 const WARNING_THRESHOLD = 80;
+
+/** The way out a warning offers: the wallet ran out → buy credits; a plan's allowance ran out → change the plan. */
+function buyFocusOf(type: AiLimitType): AiBuyFocus {
+  return type === 'credits' ? 'credits' : 'plan';
+}
 
 type Translate = (key: string) => string;
 
@@ -53,14 +58,18 @@ export const AiUsageBanner: React.FC<{
 }> = ({ usage, limitError, onDismissLimitError }) => {
   const { t } = useLanguage();
   const [showUsage, setShowUsage] = useState(false);
+  const [showBuy, setShowBuy] = useState(false);
   const [softDismissed, setSoftDismissed] = useState(false);
 
   let message: string | null = null;
   let onDismiss: (() => void) | undefined;
+  // A plan's allowance running low is answered by changing the plan; an empty wallet, by buying credits.
+  let focus: AiBuyFocus = 'plan';
 
   if (limitError) {
     message = limitReachedText(limitError.limit, t);
     onDismiss = onDismissLimitError;
+    focus = buyFocusOf(limitError.limit.type);
   } else if (usage && !softDismissed) {
     const sessionHot = usage.session.limit > 0 && usage.session.percent >= WARNING_THRESHOLD;
     const weekHot = usage.week.limit > 0 && usage.week.percent >= WARNING_THRESHOLD;
@@ -79,29 +88,42 @@ export const AiUsageBanner: React.FC<{
   return (
     <>
       {message && (
-        <div role="alert" className="mx-4 mt-3 flex items-center gap-4 px-4 py-2.5 border border-error rounded-[var(--ui-radius)] shrink-0">
-          <p className="text-xs font-semibold text-error min-w-0 flex-1 truncate">{message}</p>
-          <button
-            onClick={() => setShowUsage(true)}
-            className="shrink-0 text-xs font-semibold text-error underline underline-offset-2 hover:opacity-80 transition-opacity whitespace-nowrap"
-          >
-            {t('aiUsageViewUsage')}
-          </button>
-          {onDismiss && (
+        <div role="alert" className="mx-4 mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-2.5 border border-error rounded-[var(--ui-radius)] shrink-0">
+          {/* The words keep a line of their own on a phone (the actions wrap under them) and share the line from 640 px. */}
+          <p className="text-xs font-semibold text-error min-w-0" style={{ flex: '1 1 14rem' }}>{message}</p>
+          <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1">
             <button
-              onClick={onDismiss}
-              aria-label={t('aiUsageDismiss')}
-              className="shrink-0 text-error hover:opacity-80 transition-opacity"
+              type="button"
+              onClick={() => setShowBuy(true)}
+              className="text-xs font-bold text-error underline underline-offset-2 hover:opacity-80 transition-opacity whitespace-nowrap"
             >
-              <X size={14} />
+              {focus === 'credits' ? t('aiUsageBuyCredits') : t('aiBuyUpgradePlan')}
             </button>
-          )}
+            <button
+              type="button"
+              onClick={() => setShowUsage(true)}
+              className="text-xs font-semibold text-error underline underline-offset-2 hover:opacity-80 transition-opacity whitespace-nowrap"
+            >
+              {t('aiUsageViewUsage')}
+            </button>
+            {onDismiss && (
+              <button
+                type="button"
+                onClick={onDismiss}
+                aria-label={t('aiUsageDismiss')}
+                className="text-error hover:opacity-80 transition-opacity"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
         </div>
       )}
 
       <AnimatePresence>
         {showUsage && <AiUsageModal usage={usage} onClose={() => setShowUsage(false)} />}
       </AnimatePresence>
+      {showBuy && <AiBuyModal focus={focus} onClose={() => setShowBuy(false)} />}
     </>
   );
 };
@@ -114,7 +136,9 @@ export const AiUsageBanner: React.FC<{
  */
 export const AiLimitInlineNotice: React.FC<{ limitError: AiLimitError | null }> = ({ limitError }) => {
   const { t } = useLanguage();
+  const [showBuy, setShowBuy] = useState(false);
   if (!limitError) return null;
+  const focus = buyFocusOf(limitError.limit.type);
 
   return (
     <div className="flex items-start gap-2.5 self-start max-w-[94%] py-1">
@@ -122,10 +146,15 @@ export const AiLimitInlineNotice: React.FC<{ limitError: AiLimitError | null }> 
       <p className="text-xs font-semibold text-error leading-relaxed">
         {limitReachedText(limitError.limit, t)}
         {' · '}
-        <Link to="/credits" className="underline underline-offset-2 hover:opacity-80 transition-opacity">
-          {t('aiUsageBuyCredits')}
-        </Link>
+        <button
+          type="button"
+          onClick={() => setShowBuy(true)}
+          className="font-bold underline underline-offset-2 hover:opacity-80 transition-opacity"
+        >
+          {focus === 'credits' ? t('aiUsageBuyCredits') : t('aiBuyUpgradePlan')}
+        </button>
       </p>
+      {showBuy && <AiBuyModal focus={focus} onClose={() => setShowBuy(false)} />}
     </div>
   );
 };

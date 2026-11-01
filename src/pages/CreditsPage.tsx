@@ -21,7 +21,6 @@ import {
   getPurchases,
   getPackages,
   getCosts,
-  requestCreditPurchase,
   getMyPendingPurchaseRequest,
   cancelMyPurchaseRequest,
   formatPrice,
@@ -33,20 +32,20 @@ import {
   type CreditCost,
   type CreditPurchaseRequest,
 } from '../lib/creditsClient';
-import { CardCheckoutUnavailableError, startSubscriptionCheckout } from '../lib/billingClient';
+import { useAiPurchase } from '../hooks/useAiPurchase';
 import {
   getMyUsageStatus,
   getPlans,
-  requestSubscription,
   cancelMyRequest,
-  formatPlanPrice,
   formatResetClock,
+  describePlanPrice,
+  currentPlanIdOf,
+  LOW_CREDIT_BALANCE,
+  LOW_PLAN_REMAINING_PERCENT,
   type AiUsageStatus,
   type AiPlan,
 } from '../lib/aiUsageClient';
 
-const LOW_BALANCE_THRESHOLD = 10;
-const LOW_PLAN_REMAINING_PERCENT = 10;
 const PLAN_ENDING_NOTICE_DAYS = 7;
 
 const FEATURE_LABEL_KEYS: Record<string, string> = {
@@ -61,13 +60,6 @@ const STATUS_LABEL_KEYS: Record<string, string> = {
   expired: 'statusExpired',
   failed: 'statusFailed',
   refunded: 'statusRefunded',
-};
-
-const BILLING_INTERVAL_LABEL_KEYS: Record<string, string> = {
-  monthly: 'aiBillingIntervalMonthly',
-  quarterly: 'aiBillingIntervalQuarterly',
-  semiannual: 'aiBillingIntervalSemiannual',
-  annual: 'aiBillingIntervalAnnual',
 };
 
 const CHART_DAYS = 7;
@@ -182,9 +174,7 @@ export function CreditsPage() {
   const [plans, setPlans] = useState<AiPlan[]>(() => cached?.plans || []);
   const [pendingPurchaseRequest, setPendingPurchaseRequest] = useState<CreditPurchaseRequest | null>(() => cached?.pendingPurchaseRequest || null);
   const [loading, setLoading] = useState(() => !cached);
-  const [requestingPackageId, setRequestingPackageId] = useState<string | null>(null);
   const [cancellingPurchaseRequest, setCancellingPurchaseRequest] = useState(false);
-  const [subscribingId, setSubscribingId] = useState<string | null>(null);
   const [cancellingRequest, setCancellingRequest] = useState(false);
 
   const loadAll = useCallback(async (force = false) => {
@@ -227,22 +217,9 @@ export function CreditsPage() {
     };
   }, [loadAll, addToast]);
 
-  // Choosing a pack never charges anything by itself — it records the request and hands the
-  // user to the support conversation, where staff confirm the bank transfer and only then an
-  // admin/worker fulfills it (same manual flow as subscribing to a plan below, no Stripe).
-  const handleRequestPurchase = async (pkg: CreditPackage) => {
-    try {
-      setRequestingPackageId(pkg.id);
-      await requestCreditPurchase(pkg.id);
-      addToast(t('aiCreditPurchaseRequestedToast'), 'success');
-      openMessages(navigate, '/messages?type=admin');
-      await loadAll(true);
-    } catch (err: any) {
-      addToast(err.message || 'Não foi possível registar o pedido.', 'error');
-    } finally {
-      setRequestingPackageId(null);
-    }
-  };
+  // What choosing a pack or a plan does (records the request and opens support; card checkout for a plan with a Stripe
+  // price) is the shared hook's — the chat's buy modal calls the very same one.
+  const { busyId, requestPurchase, subscribe, cardCheckout } = useAiPurchase(() => loadAll(true));
 
   const handleCancelPurchaseRequest = async () => {
     try {
@@ -254,36 +231,6 @@ export function CreditsPage() {
       addToast(err.message || 'Não foi possível cancelar o pedido.', 'error');
     } finally {
       setCancellingPurchaseRequest(false);
-    }
-  };
-
-  // Choosing a plan never charges anything by itself — it records the request and hands the
-  // user to the support conversation, where staff confirm the bank transfer and only then
-  // activate it (same manual flow as every other paid product on this platform).
-  const handleSubscribe = async (plan: AiPlan) => {
-    try {
-      setSubscribingId(plan.id);
-      await requestSubscription(plan.id, 1);
-      addToast(t('aiSubscribeRequestedToast'), 'success');
-      openMessages(navigate, '/messages?type=admin');
-    } catch (err: any) {
-      addToast(err.message || 'Não foi possível registar o pedido.', 'error');
-    } finally {
-      setSubscribingId(null);
-    }
-  };
-
-  // Card payment through Stripe, only for a plan that carries a Stripe price: the Worker makes the
-  // Checkout Session from that price and the browser leaves for Stripe. Activation comes back
-  // through Stripe's signed webhook — this page never activates anything itself.
-  const handleCardCheckout = async (plan: AiPlan) => {
-    try {
-      setSubscribingId(plan.id);
-      const url = await startSubscriptionCheckout(plan.id, session?.user.id);
-      window.location.assign(url);
-    } catch (err: any) {
-      addToast(err instanceof CardCheckoutUnavailableError ? t('aiSubscriptionCardUnavailable') : (err.message || t('aiSubscriptionCardUnavailable')), 'error');
-      setSubscribingId(null);
     }
   };
 
@@ -330,7 +277,7 @@ export function CreditsPage() {
     || weekRemainingPercent <= LOW_PLAN_REMAINING_PERCENT
   );
   const isLow = !loading
-    && balance < LOW_BALANCE_THRESHOLD
+    && balance < LOW_CREDIT_BALANCE
     && (!activeSubscription || planAllowanceIsLow);
   const planEndDate = activeSubscription ? new Date(activeSubscription.current_period_end) : null;
   const planDaysRemaining = planEndDate
@@ -340,7 +287,7 @@ export function CreditsPage() {
     && planDaysRemaining !== null
     && planDaysRemaining >= 0
     && planDaysRemaining <= PLAN_ENDING_NOTICE_DAYS;
-  const currentPlanId = usage?.subscription?.status === 'active' ? usage.plan?.id : usage?.plan?.is_default ? usage.plan.id : null;
+  const currentPlanId = currentPlanIdOf(usage);
   const pendingRequest = usage?.pending_request ?? null;
   const usageChartData = useMemo(() => {
     return Array.from({ length: CHART_DAYS }, (_, index) => {
@@ -372,9 +319,6 @@ export function CreditsPage() {
   };
   const backFromScreen = () => (view === 'plan' ? openSection('plans') : openSection(null));
 
-  const planPrice = (plan: AiPlan) => (plan.is_default || plan.price_amount <= 0
-    ? t('aiPlanFreePrice')
-    : `${formatPlanPrice(plan)} ${t(BILLING_INTERVAL_LABEL_KEYS[plan.billing_interval] || 'aiBillingIntervalMonthly')}`);
   /** "Semana:" → "Semana": the prefixes were written to sit before a number. */
   const unprefixed = (text: string) => text.replace(/:\s*$/, '');
 
@@ -533,7 +477,7 @@ export function CreditsPage() {
                     <Zap className="ui-list-icon" aria-hidden />
                     <span className="ui-list-main">
                       <span className="ui-list-title">{plan.name}</span>
-                      <span className="ui-list-desc">{planPrice(plan)}</span>
+                      <span className="ui-list-desc">{describePlanPrice(plan, t)}</span>
                     </span>
                     {currentPlanId === plan.id && <span className="ui-list-badge">{t('aiPlanCurrentBadge')}</span>}
                     <ChevronRight className="ui-list-chevron" aria-hidden="true" />
@@ -556,7 +500,7 @@ export function CreditsPage() {
               <div className="ui-card">
                 <div className="ui-list-row">
                   <span className="ui-list-main">
-                    <span className="ui-list-title">{planPrice(plan)}</span>
+                    <span className="ui-list-title">{describePlanPrice(plan, t)}</span>
                     {description && <span className="ui-list-desc">{description}</span>}
                   </span>
                   {isCurrent && <span className="ui-list-badge">{t('aiPlanCurrentBadge')}</span>}
@@ -592,14 +536,14 @@ export function CreditsPage() {
               <div className="ui-card">
                 <div className="ui-row ui-row--actions">
                   {card && (
-                    <button type="button" onClick={() => handleCardCheckout(plan)} disabled={subscribingId !== null} className="ui-pill ui-pill--primary disabled:opacity-60">
+                    <button type="button" onClick={() => cardCheckout(plan)} disabled={busyId !== null} className="ui-pill ui-pill--primary disabled:opacity-60">
                       {t('aiPlanPayByCardButton')}
                     </button>
                   )}
                   <button
                     type="button"
-                    onClick={() => handleSubscribe(plan)}
-                    disabled={isFree || isCurrent || subscribingId !== null}
+                    onClick={() => subscribe(plan)}
+                    disabled={isFree || isCurrent || busyId !== null}
                     className={card ? 'ui-pill disabled:opacity-60' : 'ui-pill ui-pill--primary disabled:opacity-60'}
                   >
                     {isCurrent ? t('aiPlanCurrentBadge') : isFree ? t('aiPlanFreeBadge') : t('aiPlanSubscribeButton')}
@@ -632,8 +576,8 @@ export function CreditsPage() {
                       key={pkg.id}
                       type="button"
                       className="ui-list-row"
-                      onClick={() => handleRequestPurchase(pkg)}
-                      disabled={requestingPackageId !== null}
+                      onClick={() => requestPurchase(pkg)}
+                      disabled={busyId !== null}
                       aria-label={`${t('buyNow')}: ${pkg.name}`}
                     >
                       <Zap className="ui-list-icon" aria-hidden />

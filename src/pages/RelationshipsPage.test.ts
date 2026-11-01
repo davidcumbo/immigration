@@ -30,7 +30,10 @@ const state = vi.hoisted(() => ({
   // Stable identities: the page's loader depends on `user`, so a new object per render
   // would reload forever.
   auth: { user: { id: 'me' }, profile: { full_name: 'Eu', current_city: 'Luanda', country: 'Angola' } },
-  language: { t: (key: string) => key, language: 'pt' },
+  // The page asks the dictionary for every word; the keys read back as themselves, but for the two
+  // messages that name a person, which carry the {name} the page fills in.
+  words: { relConnectedWith: 'Connected with {name}!', relInterestSent: 'Your interest was sent to {name}!' } as Record<string, string>,
+  language: { t: (key: string) => state.words[key] ?? key, language: 'pt' },
 }));
 
 vi.mock('../lib/supabase', () => ({
@@ -100,11 +103,11 @@ import { RelationshipsPage } from './RelationshipsPage';
 import { setDatingParticipating } from '../hooks/useDatingParticipating';
 import { queryKeys } from '../lib/queryKeys';
 
-const person = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
+const person = (id: string, name: string | null, extra: Record<string, unknown> = {}, profile: Record<string, unknown> = {}) => ({
   user_id: id,
   looking_for: 'both',
   interests: ['viagens'],
-  profile: { id, full_name: name, avatar_url: null, bio: `Bio de ${name}`, gender: null, birth_date: null, origin_city: null, origin_country: null, current_city: 'Luanda', country: 'Angola' },
+  profile: { id, full_name: name, avatar_url: null, bio: `Bio de ${name}`, gender: null, birth_date: null, origin_city: null, origin_country: null, current_city: 'Luanda', country: 'Angola', ...profile },
   ...extra,
 });
 
@@ -185,6 +188,25 @@ describe('where a contact appears', () => {
   });
 });
 
+describe('what a person is called and described', () => {
+  it('says gender and a missing name through the dictionary, not in a language of its own', async () => {
+    state.discover = [person('e', null, {}, { gender: 'feminino' }), person('f', 'Fernando', {}, { gender: 'masculino' })];
+    await mount();
+    expect(host.textContent).toContain('unknownUser');
+    expect(host.textContent).toContain('relTagBoth · female');
+    expect(host.textContent).toContain('relTagBoth · male');
+  });
+
+  it('filters by the stored gender while the options read as the dictionary words', async () => {
+    state.discover = [person('f', 'Fernando', {}, { gender: 'masculino' })];
+    await mount();
+    const options = Array.from(host.querySelectorAll('option')).map((option) => [option.value, option.textContent]);
+    expect(options).toContainEqual(['feminino', 'female']);
+    expect(options).toContainEqual(['masculino', 'male']);
+    expect(options).toContainEqual(['all', 'relBoth']);
+  });
+});
+
 describe('sending an interest', () => {
   it('records it and, when the database says it is mutual, shows the connection with its contacts', async () => {
     state.discover = [person('b', 'Beatriz')];
@@ -194,13 +216,13 @@ describe('sending an interest', () => {
     // Beatriz had already sent hers: after ours the database returns the connection.
     state.matches = [person('b', 'Beatriz', { whatsapp: '+244900000002', instagram: 'bia' })];
     state.calls = [];
-    await click(button('Conectar'));
+    await click(button('relConnect'));
 
     expect(state.calls.find((c) => c.op === 'upsert')).toMatchObject({ name: 'dating_likes', row: { liker_id: 'me', liked_id: 'b' } });
     // Whether it is mutual is asked of the database — never read from interests received.
     expect(state.calls.some((c) => c.kind === 'rpc' && c.name === 'dating_matches')).toBe(true);
     expect(state.calls.some((c) => c.kind === 'from' && c.filters.some(([column]) => column === 'liked_id'))).toBe(false);
-    expect(state.toasts.some((toast) => toast.message.includes('Conexão estabelecida com Beatriz'))).toBe(true);
+    expect(state.toasts.some((toast) => toast.message === 'Connected with Beatriz!')).toBe(true);
 
     await back();
     await click(button('relConnections'));
@@ -210,8 +232,8 @@ describe('sending an interest', () => {
   it('is only an interest while it is one-sided: no connection, no contact', async () => {
     state.discover = [person('b', 'Beatriz')];
     await mount();
-    await click(button('Conectar'));
-    expect(state.toasts.some((toast) => toast.message.includes('Conexão estabelecida'))).toBe(false);
+    await click(button('relConnect'));
+    expect(state.toasts.some((toast) => toast.message.startsWith('Connected with'))).toBe(false);
     await back();
     await click(button('relConnections'));
     expect(contactLinks()).toEqual([]);
@@ -221,8 +243,8 @@ describe('sending an interest', () => {
     state.discover = [person('b', 'Beatriz')];
     await mount();
     state.likeError = { code: '409', hint: 'dating_unavailable', message: 'This profile is not available.' };
-    await click(button('Conectar'));
-    expect(state.toasts).toEqual([{ message: 'Este perfil já não está disponível.', type: 'error' }]);
+    await click(button('relConnect'));
+    expect(state.toasts).toEqual([{ message: 'relUnavailable', type: 'error' }]);
     expect(host.textContent).not.toContain('Beatriz');
   });
 
@@ -230,8 +252,8 @@ describe('sending an interest', () => {
     state.discover = [person('b', 'Beatriz')];
     await mount();
     state.likeError = { code: '429', hint: 'rate_limited', message: 'Too many requests. Please slow down.' };
-    await click(button('Conectar'));
-    expect(state.toasts).toEqual([{ message: 'Enviou demasiados interesses. Tente novamente mais tarde.', type: 'error' }]);
+    await click(button('relConnect'));
+    expect(state.toasts).toEqual([{ message: 'relTooMany', type: 'error' }]);
     expect(host.textContent).toContain('Beatriz');
   });
 });
@@ -336,7 +358,7 @@ describe('the list and its screens', () => {
     state.discoverError = { message: 'boom' };
     await mount();
     const alert = host.querySelector('[role="alert"]');
-    expect(alert?.textContent).toContain('Erro ao carregar perfis.');
+    expect(alert?.textContent).toContain('relLoadError');
     expect(alert?.querySelector('p')?.className).toContain('text-error');
     state.discoverError = null;
     state.discover = [person('b', 'Beatriz')];

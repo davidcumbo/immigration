@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
 vi.mock('../PanfiloAvatar', () => ({ PanfiloAvatar: () => <span data-testid="panfilo-avatar" /> }));
+// The one-click credits have their own tests (PanfiloQuickAdd.test.tsx); here only WHERE the composer puts them matters.
+vi.mock('./PanfiloQuickAdd', () => ({ PanfiloQuickAdd: () => <span data-testid="quick-add" /> }));
 
 import { PanfiloAnswerHeader, PanfiloChatHeader, PanfiloComposer, PanfiloMessageActions, plainAnswerText } from './PanfiloChat';
 import { readSource } from '../../test/readSource';
@@ -85,7 +87,8 @@ describe('the composer: the text on top, dictation and send under it — no "+",
     const draw = (usage: never) => render(<PanfiloComposer value="" onChange={vi.fn()} onSend={vi.fn()} sending={false} sendDisabled placeholder="…" status={null} usage={usage} safeAreaBottom={false} />);
 
     draw(usageAt(15, 90));
-    const row = Array.from(host.querySelector('.pf-composer-row')!.children).map((child) => child.className.split(' ')[0]);
+    // (The one-click credits sit in this row too, absolutely placed — their own test; the line, the microphone and send are what counts here.)
+    const row = Array.from(host.querySelector('.pf-composer-row')!.children).filter((child) => child.getAttribute('data-testid') !== 'quick-add').map((child) => child.className.split(' ')[0]);
     expect(row).toEqual(['pf-usage', 'pf-round', 'pf-send']);
     expect(host.querySelector('.pf-usage [role="progressbar"]')!.getAttribute('aria-valuenow')).toBe('15');
     const fill = host.querySelector('.pf-usage-fill') as HTMLElement;
@@ -98,6 +101,16 @@ describe('the composer: the text on top, dictation and send under it — no "+",
     expect((host.querySelector('.pf-usage-fill') as HTMLElement).getAttribute('style')).toContain('var(--color-error) 90%');
     expect(readSource('src/components/ai/panfiloChat.css')).toMatch(/\.pf-usage \{[^}]*flex: 1 1 auto;[^}]*margin-left: -12px;/);
     delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
+  });
+
+  it('puts the one-click credits INSIDE the row, in the free space under the session line — the box gets no extra row, so it never grows', () => {
+    render(<PanfiloComposer value="" onChange={vi.fn()} onSend={vi.fn()} sending={false} sendDisabled placeholder="…" status={null} safeAreaBottom={false} />);
+    const box = host.querySelector('.pf-composer')!;
+    expect(Array.from(box.children).map((child) => child.className.split(' ')[0])).toEqual(['pf-composer-field', 'pf-composer-row']);
+    expect(host.querySelector('.pf-composer-row [data-testid="quick-add"]')).not.toBeNull();
+    const css = readSource('src/components/ai/panfiloChat.css');
+    expect(css).toMatch(/\.pf-composer-row \{ position: relative; \}/);
+    expect(css).toMatch(/\.pf-quickadd \{ position: absolute; left: 0; bottom: 0;/);
   });
 
   it('send is the platform\'s blue with a black arrow', () => {

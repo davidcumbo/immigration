@@ -1,25 +1,18 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { createPortal } from 'react-dom';
-import { 
-  MessageSquare, 
-  Shield, 
-  Users, 
-  Send, 
-  Image as ImageIcon, 
-  Loader2, 
+import {
+  MessageSquare,
+  Loader2,
   Search,
   ArrowLeft,
   MoreVertical,
   MoreHorizontal,
   Ban,
-  Trash2,
   Bookmark,
-  Zap,
   X,
   Calendar,
   Landmark,
-  CheckCheck,
   AlertCircle,
   ArrowUp,
   ChevronLeft,
@@ -34,6 +27,8 @@ import {
 import './messagesIos.css';
 import { Avatar } from '../components/Avatar';
 import { PaymentModal } from '../components/PaymentModal';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { UiEmptyState } from '../components/ui/Surface';
 import { motion, AnimatePresence } from 'motion/react';
 import { Skeleton, MessageSkeleton } from '../components/ui/Skeleton';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -116,7 +111,6 @@ interface Conversation {
   lastMessage?: string;
   lastMessageTime?: string;
   unreadCount?: number;
-  icon?: string;
   avatar?: string;
   isPinned?: boolean;
 }
@@ -170,48 +164,6 @@ function AvatarFace({ src, name, big }: { src?: string; name: string; big?: bool
   const initial = name.trim().charAt(0);
   return /\p{L}/u.test(initial) ? <>{initial.toUpperCase()}</> : <UserIcon size={big ? 32 : 24} fill="currentColor" strokeWidth={0} />;
 }
-
-const AccommodationPreview = ({ id }: { id: string }) => {
-  const [accommodation, setAccommodation] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchAcc = async () => {
-      try {
-        const { data, error } = await supabase
-          .from('accommodations')
-          .select('*')
-          .eq('id', id)
-          .single();
-        if (data) setAccommodation(data);
-      } catch (err) {
-        console.error('Error fetching accommodation preview:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchAcc();
-  }, [id]);
-
-  if (loading || !accommodation) return null;
-
-  return (
-    <div className="mt-2 p-3 bg-surface-2 rounded-lg border border-border flex gap-3 items-center">
-      {accommodation.images?.[0] && (
-        <img 
-          src={accommodation.images[0]} 
-          alt={accommodation.title} 
-          className="w-16 h-16 object-cover rounded-md shrink-0"
-        />
-      )}
-      <div className="min-w-0">
-        <h4 className="text-xs font-bold truncate text-blue-400">{accommodation.title}</h4>
-        <p className="text-sm text-muted-foreground truncate">{accommodation.location_city}, {accommodation.location_country}</p>
-        <p className="text-sm font-bold mt-1">{accommodation.price} {accommodation.currency}</p>
-      </div>
-    </div>
-  );
-};
 
 function AppointmentsModal({
   open,
@@ -353,6 +305,9 @@ export function MessagesPage({
   // list to conversations with something unread.
   const [editMode, setEditMode] = useState(false);
   const [unreadOnly, setUnreadOnly] = useState(false);
+  // The conversation waiting for the reader's "yes" to be deleted (the platform's dialog, never the browser's own).
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
   // The single story a reply thumbnail was tapped for — StoryLightbox takes a `stories`
   // array for its own scroll-snap paging, but reopening from a chat message never has a
   // feed page around it, only this one row, so it always gets an array of exactly one.
@@ -687,7 +642,6 @@ export function MessagesPage({
             id: profile.id,
             type: isAdmin ? 'admin' : 'user',
             name: isAdmin ? 'Suporte IMMIGRATION' : (profile.full_name || t('userSingular')),
-            icon: isAdmin ? '🛡️' : undefined,
             avatar: isAdmin ? '/logo_edx.png' : profile.avatar_url,
             lastMessage: lastMsg?.message || (isAdmin ? 'Inicie uma conversa com o suporte' : 'Nenhuma mensagem ainda'),
             lastMessageTime: lastMsg?.created_at,
@@ -1089,7 +1043,7 @@ export function MessagesPage({
   };
 
   const deleteConversation = async (convId: string) => {
-    if (!user || !confirm(t('confirmDeleteWholeConversation'))) return;
+    if (!user) return;
 
     try {
       const lastMsg = conversations.find(c => c.id === convId);
@@ -1110,6 +1064,18 @@ export function MessagesPage({
     } catch (err) {
       console.error('Error deleting conversation:', err);
       addToast(t('toastErrDeleteConversation'), 'error');
+    }
+  };
+
+  /** Runs the deletion the reader just confirmed, then closes the dialog. */
+  const confirmDeleteConversation = async () => {
+    if (pendingDelete === null) return;
+    setDeleteBusy(true);
+    try {
+      await deleteConversation(pendingDelete);
+    } finally {
+      setDeleteBusy(false);
+      setPendingDelete(null);
     }
   };
 
@@ -1385,7 +1351,7 @@ export function MessagesPage({
                     tabIndex={0}
                     aria-label={t('delete')}
                     className="imsg-delete"
-                    onClick={(event) => { event.stopPropagation(); deleteConversation(conv.id); }}
+                    onClick={(event) => { event.stopPropagation(); setPendingDelete(conv.id); }}
                   >
                     <Minus size={16} strokeWidth={3.2} />
                   </span>
@@ -1596,7 +1562,7 @@ export function MessagesPage({
                                       alt=""
                                       className="h-14 w-10 shrink-0 rounded-lg object-cover ring-1 ring-border transition-opacity hover:opacity-90"
                                     />
-                                    <span className="text-[11px] font-semibold text-muted-foreground">
+                                    <span className="text-xs font-semibold text-muted-foreground">
                                       {isMe ? t('storyReplySentLabel') : t('storyReplyReceivedLabel')}
                                     </span>
                                   </button>
@@ -1782,14 +1748,13 @@ export function MessagesPage({
               </footer>
             </motion.div>
           ) : (
-            <div className="h-full flex flex-col items-center justify-center text-center p-8 bg-background relative">
-               <div className="w-16 h-16 bg-accent/10 border border-accent/20 rounded-sm flex items-center justify-center mx-auto mb-6">
-                  <MessageSquare size={24} className="text-accent" />
-               </div>
-               <h3 className="text-sm font-semibold text-foreground mb-2">{t('welcomeMessages')}</h3>
-               <p className="text-sm text-muted-foreground max-w-xs mx-auto font-semibold opacity-85 leading-relaxed">
-                 {t('selectConversationLeft')}
-               </p>
+            <div className="h-full flex flex-col items-center justify-center p-8 bg-background relative">
+              <UiEmptyState
+                className="max-w-sm"
+                icon={<MessageSquare size={26} />}
+                title={t('welcomeMessages')}
+                desc={t('selectConversationLeft')}
+              />
             </div>
           )}
         </AnimatePresence>
@@ -1804,6 +1769,16 @@ export function MessagesPage({
         t={t}
       />
       <PaymentModal open={showPaymentModal} onClose={() => setShowPaymentModal(false)} />
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title={t('deleteConversationTitle')}
+        message={t('confirmDeleteWholeConversation')}
+        confirmLabel={t('delete')}
+        destructive
+        busy={deleteBusy}
+        onConfirm={() => void confirmDeleteConversation()}
+        onCancel={() => setPendingDelete(null)}
+      />
       {cropper}
       {selectedConv && (
         <UserActionMenu
@@ -1811,7 +1786,7 @@ export function MessagesPage({
           userName={selectedConv.name}
           open={showUserActions}
           onClose={() => setShowUserActions(false)}
-          onDeleteConversation={() => deleteConversation(selectedConv.id)}
+          onDeleteConversation={() => setPendingDelete(selectedConv.id)}
           deleteOnly={selectedConv.type !== 'user'}
         />
       )}

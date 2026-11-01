@@ -19,6 +19,7 @@ import { useImageCropper } from '../useImageCropper';
 import { PanfiloAvatar } from '../PanfiloAvatar';
 import { UiField } from '../ui/Surface';
 import { ChecklistRow, TopicRow } from './JourneyRows';
+import { storedOptionLabel } from './journeyOptions';
 import '../ui/listRows.css';
 import './journey.css';
 
@@ -69,7 +70,7 @@ export const JourneyProgramsTab: React.FC<JourneyProgramsTabProps> = ({
     setChecklist(updated);
     try {
       localStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(updated));
-      addToast('Progresso salvo!', 'success');
+      addToast(t('jnyDvProgressSaved'), 'success');
     } catch (e) {
       console.error('Error saving checklist', e);
     }
@@ -252,6 +253,8 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
 
           const isDimOk = width === 600 && height === 600;
           const isSizeOk = sizeKB <= 240;
+          const dimensionsText = t(isDimOk ? 'jnyDvDimsOk' : 'jnyDvDimsBad').replace('{width}', String(width)).replace('{height}', String(height));
+          const sizeText = t(isSizeOk ? 'jnyDvSizeOk' : 'jnyDvSizeBad').replace('{size}', String(sizeKB));
           const isHuman = !!analysis.is_human;
           const isBgOk = !!analysis.background_white;
           const isFocusOk = !!analysis.focus_sharp;
@@ -265,26 +268,26 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
             photoFile: file,
             photoPreview: base64String,
             photoAnalysis: {
-              dimensions: `${width}x${height} pixels (${isDimOk ? 'Perfeito' : 'Incorreto, deve ser 600x600px'})`,
-              size: `${sizeKB} KB (${isSizeOk ? 'Menor que 240KB • Perfeito' : 'Excede limite de 240KB'})`,
-              background: isBgOk ? 'Fundo claro e uniforme detectado (Aprovado)' : 'Fundo inadequado (Não uniforme ou não branco)',
-              focus: isFocusOk ? 'Foco nítido nos olhos e traços faciais (Aprovado)' : 'Foco desfocado ou rosto não reconhecido',
-              neutralExpression: isExprOk ? 'Expressão neutra com olhos abertos (Aprovado)' : 'Expressão não neutra ou olhos fechados',
-              glasses: isAccOk ? t('noObstructiveAccessories') : 'Óculos, chapéu ou acessório detectado',
+              dimensions: dimensionsText,
+              size: sizeText,
+              background: isBgOk ? t('jnyDvBgOk') : t('jnyDvBgBad'),
+              focus: isFocusOk ? t('jnyDvFocusOk') : t('jnyDvFocusBad'),
+              neutralExpression: isExprOk ? t('jnyDvExprOk') : t('jnyDvExprBad'),
+              glasses: isAccOk ? t('noObstructiveAccessories') : t('jnyDvAccBad'),
               overallStatus: isApproved ? 'approved' : 'rejected',
-              reason: analysis.rejection_reason || (!isHuman ? 'Nenhum rosto humano identificado na imagem.' : null)
+              reason: analysis.rejection_reason || (!isHuman ? t('jnyDvNoFace') : null)
             }
           }));
 
           if (isApproved) {
-            addToast('Foto aprovada nos requisitos do DV Lottery!', 'success');
+            addToast(t('jnyDvPhotoApproved'), 'success');
             setChecklist(prev => {
               const updated = { ...prev, step_official_photo: true };
               localStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(updated));
               return updated;
             });
           } else {
-            addToast(`Foto reprovada: ${analysis.rejection_reason || 'Requisitos não cumpridos.'}`, 'error');
+            addToast(t('jnyDvPhotoRejected').replace('{reason}', analysis.rejection_reason || t('jnyDvRequirementsFailed')), 'error');
             setChecklist(prev => {
               const updated = { ...prev, step_official_photo: false };
               localStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(updated));
@@ -296,6 +299,8 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
           addToast(t('toastErrPhotoAiFallback'), 'warning');
           const isDimOk = width === 600 && height === 600;
           const isSizeOk = sizeKB <= 240;
+          const dimensionsText = t(isDimOk ? 'jnyDvDimsOk' : 'jnyDvDimsBad').replace('{width}', String(width)).replace('{height}', String(height));
+          const sizeText = t(isSizeOk ? 'jnyDvSizeOk' : 'jnyDvSizeBad').replace('{size}', String(sizeKB));
           const isApproved = isDimOk && isSizeOk;
           
           setWizardData(prev => ({
@@ -303,14 +308,14 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
             photoFile: file,
             photoPreview: base64String,
             photoAnalysis: {
-              dimensions: `${width}x${height} pixels (${isDimOk ? 'Perfeito' : 'Incorreto, deve ser 600x600px'})`,
-              size: `${sizeKB} KB (${isSizeOk ? 'Menor que 240KB • Perfeito' : 'Excede limite de 240KB'})`,
-              background: 'Não pôde ser validado visualmente por IA',
-              focus: 'Não pôde ser validado visualmente por IA',
-              neutralExpression: 'Não pôde ser validado visualmente por IA',
-              glasses: 'Não pôde ser validado visualmente por IA',
+              dimensions: dimensionsText,
+              size: sizeText,
+              background: t('jnyDvNotValidated'),
+              focus: t('jnyDvNotValidated'),
+              neutralExpression: t('jnyDvNotValidated'),
+              glasses: t('jnyDvNotValidated'),
               overallStatus: isApproved ? 'approved' : 'rejected',
-              reason: isApproved ? null : 'As dimensões ou o tamanho do arquivo não correspondem às regras oficiais.'
+              reason: isApproved ? null : t('jnyDvFileRules')
             }
           }));
         } finally {
@@ -338,7 +343,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
       localStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(updated));
       return updated;
     });
-    addToast('Foto removida.', 'info');
+    addToast(t('jnyDvPhotoRemoved'), 'info');
   };
 
   const checklistItems = [
@@ -346,7 +351,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
     { key: 'step_valid_passport', title: t('dvStep2Passport') },
     { key: 'step_official_photo', title: t('dvStep3Photo') },
     { key: 'step_family_docs', title: t('dvStep4Family') },
-    { key: 'step_education_proof', title: '5. Comprovativos de Escolaridade' },
+    { key: 'step_education_proof', title: t('dvStep5Education') },
     { key: 'step_ds5501_draft', title: t('dvStep6Draft') }
   ];
   const photoApproved = Boolean(wizardData.photoPreview) && wizardData.photoAnalysis?.overallStatus === 'approved';
@@ -478,7 +483,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
           <section id="wizard-section">
             <div className="ui-list-heading-row">
               <h2 className="ui-list-heading">{t('preApplicationWizard')}</h2>
-              <span className="ui-list-value--quiet mr-1">Passo {wizardStep} de 5</span>
+              <span className="ui-list-value--quiet mr-1">{t('jnyDvStepOf').replace('{n}', String(wizardStep)).replace('{total}', '5')}</span>
             </div>
             <div className="ui-card">
               {wizardStep === 1 && (
@@ -547,7 +552,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                         <p className="ui-row-title">{t('applicationPhotoLabel')}</p>
                         {analysis && (
                           <p className={cn('ui-row-desc', analysis.overallStatus !== 'approved' && 'journey-error')}>
-                            {analysis.overallStatus === 'approved' ? 'Aprovado por Panfilo.ai Vision' : 'Rejeitado por Panfilo.ai Vision'}
+                            {analysis.overallStatus === 'approved' ? t('jnyDvVisionOk') : t('jnyDvVisionBad')}
                           </p>
                         )}
                       </div>
@@ -568,7 +573,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                       />
                       <label htmlFor="dv-photo-upload" className="ui-pill ui-pill--keep-label cursor-pointer">
                         {photoUploading ? <RefreshCw size={14} className="animate-spin" /> : <Camera size={14} />}
-                        {photoUploading ? 'Analisando imagem...' : 'Carregar Foto 600x600px'}
+                        {photoUploading ? t('jnyDvAnalysingImage') : t('jnyDvUploadPhoto')}
                       </label>
                     </div>
                   )}
@@ -576,12 +581,12 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                     <div className="ui-row">
                       <div className="min-w-0 space-y-1">
                         <p className="ui-row-desc">{t('dimensionBullet')} {analysis.dimensions}</p>
-                        <p className="ui-row-desc">• Peso: {analysis.size}</p>
-                        <p className="ui-row-desc">• Fundo: {analysis.background}</p>
-                        <p className="ui-row-desc">• Olhos & Face: {analysis.focus}</p>
+                        <p className="ui-row-desc">{t('jnyDvWeightBullet')} {analysis.size}</p>
+                        <p className="ui-row-desc">{t('jnyDvBackgroundBullet')} {analysis.background}</p>
+                        <p className="ui-row-desc">{t('jnyDvFaceBullet')} {analysis.focus}</p>
                         <p className="ui-row-desc">{t('expressionBullet')} {analysis.neutralExpression}</p>
                         <p className="ui-row-desc">{t('accessoriesBullet')} {analysis.glasses || t('noObstructiveAccessories')}</p>
-                        {analysis.reason && <p className="ui-row-desc journey-error">Motivo: {analysis.reason}</p>}
+                        {analysis.reason && <p className="ui-row-desc journey-error">{t('jnyDvReasonLabel')} {analysis.reason}</p>}
                       </div>
                     </div>
                   )}
@@ -667,17 +672,17 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                   </div>
                   <div className="ui-row">
                     <span className="ui-field-label ui-field-label--inline">{t('maritalStatusLabel')}</span>
-                    <span className="ui-row-title text-right">{wizardData.maritalStatus}</span>
+                    <span className="ui-row-title text-right">{storedOptionLabel(wizardData.maritalStatus, t)}</span>
                   </div>
                   <div className="ui-row">
                     <span className="ui-field-label ui-field-label--inline">{t('declaredFamilyLabel')}</span>
                     <span className="ui-row-title text-right">
-                      {wizardData.maritalStatus !== 'Solteiro(a)' ? `Cônjuge: ${wizardData.spouseName || 'Sim'}` : 'Sem Cônjuge'} • Filhos: {wizardData.childrenCount}
+                      {wizardData.maritalStatus !== 'Solteiro(a)' ? t('jnyDvSpouse').replace('{name}', wizardData.spouseName || t('yes')) : t('jnyDvNoSpouse')} • {t('jnyDvChildren').replace('{n}', String(wizardData.childrenCount))}
                     </span>
                   </div>
                   <div className="ui-row">
                     <span className="ui-field-label ui-field-label--inline">{t('educationLabelColon')}</span>
-                    <span className="ui-row-title text-right">{wizardData.educationLevel}</span>
+                    <span className="ui-row-title text-right">{storedOptionLabel(wizardData.educationLevel, t)}</span>
                   </div>
                   <div className="ui-row">
                     <span className="ui-field-label ui-field-label--inline">{t('applicationPhotoLabel')}</span>
@@ -689,7 +694,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                   </div>
                   <div className="ui-row">
                     <span className="ui-row-desc">
-                      Prontidão dos Dados: {photoApproved ? '100% OK' : 'Falta a Foto / Requisitos Falharam'}
+                      {t('jnyDvReadiness').replace('{status}', photoApproved ? t('jnyDvReady') : t('jnyDvNotReady'))}
                     </span>
                     <button
                       type="button"
@@ -727,12 +732,12 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
           </section>
 
           <section>
-            <h2 className="ui-list-heading">Panfilo.ai Strategy</h2>
+            <h2 className="ui-list-heading">{t('jnyDvStrategy')}</h2>
             <div className="ui-card">
               <div className="ui-list-row">
                 <PanfiloAvatar className="h-10 w-10 shrink-0" />
                 <span className="ui-list-main">
-                  <span className="ui-list-title">Panfilo.ai Strategy</span>
+                  <span className="ui-list-title">{t('jnyDvStrategy')}</span>
                   <span className="ui-list-desc">{t('coupleEducationAnalysis')}</span>
                 </span>
               </div>
@@ -785,7 +790,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
               <div className="ui-row ui-row--actions">
                 <button
                   type="button"
-                  onClick={() => addToast('Simulador CRS em desenvolvimento!', 'info')}
+                  onClick={() => addToast(t('jnyDvCrsSoon'), 'info')}
                   className="ui-pill ui-pill--primary ui-pill--keep-label"
                 >
                   {t('simulateFutureScore')}

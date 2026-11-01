@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { UiField } from '../ui/Surface';
 import { useLanguage } from '../../lib/LanguageContext';
-import { ensureInitial, loadCountryCities, searchCities, type CountryCities } from '../../lib/geo/cities';
+import { ensureInitial, largestCities, loadCountryCities, searchCities, type CountryCities } from '../../lib/geo/cities';
 import type { GeoCity, GeoLanguage } from '../../lib/geo/types';
 
 export interface CityChoice {
@@ -20,12 +20,18 @@ export interface CityChoice {
  * counts only at country level. The database refuses an id from another country, so the list here
  * is a convenience, never the guarantee.
  */
-export function CityPicker({ label, countryCode, value, language, onChange }: {
+export function CityPicker({ label, countryCode, value, language, onChange, suggest = false }: {
   label: React.ReactNode;
   countryCode: string;
   value: CityChoice;
   language: GeoLanguage;
   onChange: (next: CityChoice) => void;
+  /**
+   * The country's biggest cities are listed as soon as the field is focused (and the country's file is fetched as soon as
+   * the country is chosen), before anything is typed — the cities simply appear for the country (events, 2026-11-01).
+   * The profile editor keeps the type-to-search behaviour.
+   */
+  suggest?: boolean;
 }) {
   const { t } = useLanguage();
   const listId = useId();
@@ -46,7 +52,13 @@ export function CityPicker({ label, countryCode, value, language, onChange }: {
     setCountry(null);
     setFailed(false);
     setOpen(false);
-  }, [countryCode]);
+    if (!suggest || !countryCode) return undefined;
+    let alive = true;
+    loadCountryCities(countryCode)
+      .then((loaded) => { if (alive) { setCountry(loaded); setFailed(false); } })
+      .catch(() => { if (alive) setFailed(true); });
+    return () => { alive = false; };
+  }, [countryCode, suggest]);
 
   const load = () => {
     if (!countryCode || country) return;
@@ -64,13 +76,18 @@ export function CityPicker({ label, countryCode, value, language, onChange }: {
     return () => { alive = false; };
   }, [country, query]);
 
+  const typed = query.trim() !== '';
   const results: GeoCity[] = useMemo(
-    () => (country && open ? searchCities(country, query, language) : []),
-    [country, query, language, open, revision],
+    () => {
+      if (!country || !open) return [];
+      return suggest && !typed ? largestCities(country, language) : searchCities(country, query, language);
+    },
+    [country, query, language, open, revision, suggest, typed],
   );
   const freeText = value.id === '' && value.text.trim() !== '';
-  const showList = open && query.trim() !== '' && countryCode !== '';
-  const optionCount = results.length + 1;
+  const showList = open && countryCode !== '' && (typed || suggest);
+  // "My city is not in the list" only means something once there is text to keep.
+  const optionCount = results.length + (typed ? 1 : 0);
 
   const choose = (city: GeoCity) => {
     onChange({ id: String(city.id), text: city.name });
@@ -89,7 +106,7 @@ export function CityPicker({ label, countryCode, value, language, onChange }: {
     else if (event.key === 'Enter') {
       event.preventDefault();
       if (active < results.length) choose(results[active]);
-      else keepTyped();
+      else if (typed) keepTyped();
     } else if (event.key === 'Escape') { setOpen(false); }
   };
 
@@ -148,22 +165,24 @@ export function CityPicker({ label, countryCode, value, language, onChange }: {
               </div>
             </li>
           ))}
-          {!failed && country && results.length === 0 && (
+          {!failed && country && typed && results.length === 0 && (
             <li className="px-4 py-3 text-xs font-medium text-muted-foreground" role="presentation">{t('geoNoCityMatch')}</li>
           )}
-          <li
-            id={optionId(results.length)}
-            role="option"
-            aria-selected={active === results.length}
-            className={active === results.length ? 'bg-surface-2' : undefined}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={keepTyped}
-          >
-            <div className="cursor-pointer px-4 py-3">
-              <p className="ui-row-title">{t('geoCityNotListed')}</p>
-              <p className="ui-row-desc">{t('geoCityFreeTextHint')}</p>
-            </div>
-          </li>
+          {typed && (
+            <li
+              id={optionId(results.length)}
+              role="option"
+              aria-selected={active === results.length}
+              className={active === results.length ? 'bg-surface-2' : undefined}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={keepTyped}
+            >
+              <div className="cursor-pointer px-4 py-3">
+                <p className="ui-row-title">{t('geoCityNotListed')}</p>
+                <p className="ui-row-desc">{t('geoCityFreeTextHint')}</p>
+              </div>
+            </li>
+          )}
           {/* The city list is GeoNames data, licensed CC BY 4.0: the credit travels with it. */}
           <li className="px-4 py-2 text-[11px] font-medium text-muted-foreground" role="presentation">{t('geoCitiesCredit')}</li>
         </ul>

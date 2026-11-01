@@ -63,10 +63,10 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
   // Calculate date range
   const dateRangeText = React.useMemo(() => {
     const validSteps = localSteps.filter(s => s.step_date && s.step_date.trim() !== '');
-    if (validSteps.length === 0) return 'Período em aberto';
+    if (validSteps.length === 0) return t('jnyShareNoPeriod');
     if (validSteps.length === 1) return validSteps[0].step_date;
     return `${validSteps[0].step_date} - ${validSteps[validSteps.length - 1].step_date}`;
-  }, [localSteps]);
+  }, [localSteps, t]);
 
   // Extract origin and destination locations
   const routeText = React.useMemo(() => {
@@ -106,7 +106,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
   const handleCopyLink = () => {
     navigator.clipboard.writeText(publicUrl);
     setCopied(true);
-    addToast('Link de partilha copiado!', 'success');
+    addToast(t('jnyShareLinkCopied'), 'success');
     setTimeout(() => setCopied(false), 2000);
   };
 
@@ -115,8 +115,8 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
     if (navigator.share) {
       try {
         await navigator.share({
-          title: `EDX Immigration - Jornada: ${journey.title}`,
-          text: journey.objective || journey.description || 'Acompanhe a minha jornada de imigração!',
+          title: t('jnyShareTitle').replace('{title}', journey.title),
+          text: journey.objective || journey.description || t('jnyShareText'),
           url: publicUrl,
         });
       } catch (err) {
@@ -262,7 +262,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
       ctx.fillStyle = '#1d9bf0';
       ctx.font = '900 18px sans-serif';
       ctx.letterSpacing = '5px';
-      ctx.fillText('JORNADA INTERATIVA', 60, startY);
+      ctx.fillText(t('jnyShareCardKicker'), 60, startY);
       ctx.letterSpacing = '0px'; // reset
       
       startY += 55;
@@ -379,16 +379,16 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
       // Creator Avatar placeholder or simple drawing & name
       ctx.fillStyle = '#ffffff';
       ctx.font = '700 22px sans-serif';
-      const cleanName = (journey.user_name || 'Membro').replace(/\s+/g, '');
+      const cleanName = (journey.user_name || t('memberLabel')).replace(/\s+/g, '');
       const handleName = cleanName.charAt(0).toUpperCase() + cleanName.slice(1).toLowerCase();
-      ctx.fillText(`CRIADOR: ${handleName.toUpperCase()}`, 60, startY);
+      ctx.fillText(t('jnyShareCreator').replace('{name}', handleName.toUpperCase()), 60, startY);
 
       startY += 38;
 
       // Period & Moments
       ctx.fillStyle = '#94a3b8';
       ctx.font = '800 20px sans-serif';
-      ctx.fillText(`PERÍODO: ${dateRangeText.toUpperCase()}  ·  ${totalMoments} MOMENTOS`, 60, startY);
+      ctx.fillText(t('jnyShareCardPeriod').replace('{period}', dateRangeText.toUpperCase()).replace('{n}', String(totalMoments)), 60, startY);
 
       // 4. Draw QR Code section at the bottom
       let qrSize = 180;
@@ -413,10 +413,10 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
           // Call to action text next to QR Code
           ctx.fillStyle = '#ffffff';
           ctx.font = '900 18px sans-serif';
-          ctx.fillText('ESCANEIA PARA ACOMPANHAR', 60, qrY + qrSize / 2 - 10);
+          ctx.fillText(t('jnyShareScan'), 60, qrY + qrSize / 2 - 10);
           ctx.fillStyle = '#94a3b8';
           ctx.font = 'bold 15px sans-serif';
-          ctx.fillText('A JORNADA COMPLETA NA PLATAFORMA', 60, qrY + qrSize / 2 + 15);
+          ctx.fillText(t('jnyShareScanSub'), 60, qrY + qrSize / 2 + 15);
         } catch (qrErr) {
           console.error('Error drawing QR code onto canvas:', qrErr);
         }
@@ -496,7 +496,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
                   className="w-full h-full object-cover"
                   referrerPolicy="no-referrer"
                 />
-                <span className="journey-card-badge absolute top-3 left-3">Recomendado</span>
+                <span className="journey-card-badge absolute top-3 left-3">{t('recommended')}</span>
               </div>
             ) : (
               <div className="journey-card-cover w-full flex items-center justify-center shrink-0" style={{ height: '40%' }}>
@@ -540,10 +540,10 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
               <div className="journey-card-foot flex justify-between items-end mt-2 shrink-0">
                 <div className="space-y-0.5">
                   <span className="journey-card-quiet block">
-                    Por {(journey.user_name || 'membro').replace(/\s+/g, '').toLowerCase()}
+                    {t('byShort')} {(journey.user_name || t('memberLabel')).replace(/\s+/g, '').toLowerCase()}
                   </span>
                   <span className="journey-card-muted block">
-                    {totalMoments} momentos · {dateRangeText}
+                    {t('jnyShareMoments').replace('{n}', String(totalMoments)).replace('{period}', dateRangeText)}
                   </span>
                 </div>
 
@@ -587,7 +587,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
                 semantics="radiogroup"
                 label={t('step1ChooseCardFormat')}
                 className="ui-segmented--fill"
-                renderLabel={(ratio) => (ratio === '9:16' ? 'Stories (9:16)' : ratio === '4:5' ? 'Feed (4:5)' : 'Quadrado (1:1)')}
+                renderLabel={(ratio) => (ratio === '9:16' ? 'Stories (9:16)' : ratio === '4:5' ? 'Feed (4:5)' : t('jnyShareSquare'))}
               />
             </div>
 
@@ -620,7 +620,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={handleCopyLink} className="ui-pill ui-pill--keep-label">
                   {copied ? <Check size={14} /> : <Copy size={14} />}
-                  <span>{copied ? 'Copiado' : 'Copiar Link'}</span>
+                  <span>{copied ? t('tpCopied') : t('copyLink')}</span>
                 </button>
                 <button type="button" onClick={handleNativeShare} className="ui-pill ui-pill--keep-label">
                   <Share2 size={14} />

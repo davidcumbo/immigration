@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   addToast: vi.fn(),
   insert: vi.fn(),
-  profile: { id: 'u1', role: 'admin', platform_role: 'member' } as { id: string; role: string; platform_role: string },
+  profile: { id: 'u1', role: 'admin', platform_role: 'member' } as { id: string; role: string; platform_role: string; leadership_country_id?: string },
+  countryRow: null as { id: string; name: string; continent_id: string } | null,
 }));
 
 vi.mock('../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
@@ -23,7 +24,7 @@ vi.mock('../lib/supabase', () => {
   return { supabase: { from: () => query, rpc: async () => ({ data: [] }) } };
 });
 vi.mock('../lib/referenceGeo', () => ({
-  countryById: async () => null,
+  countryById: async () => mocks.countryRow,
   fetchContinents: async () => [],
   fetchCountriesByContinent: async () => [],
 }));
@@ -42,6 +43,7 @@ beforeEach(() => {
   mocks.addToast.mockClear();
   mocks.insert.mockClear();
   mocks.profile = { id: 'u1', role: 'admin', platform_role: 'member' };
+  mocks.countryRow = null;
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
@@ -121,6 +123,37 @@ describe('creating an event, laid out as Settings is', () => {
     click(host.querySelector('.ui-pill--primary'));
     expect(mocks.addToast).toHaveBeenCalledWith('fillAllRequiredFields', 'error');
     expect(mocks.insert).not.toHaveBeenCalled();
+  });
+
+  it('lists the cities of the chosen country by itself, from the platform\'s ISO list, and keeps the one tapped (owner, 2026-11-01)', async () => {
+    // A country leader: the country is fixed (Portugal), the city is chosen from the ISO city files — the REAL generated file.
+    mocks.profile = { id: 'u3', role: 'user', platform_role: 'leader', leadership_country_id: 'c-pt' };
+    mocks.countryRow = { id: 'c-pt', name: 'Portugal', continent_id: 'eu' };
+    const files = await import('node:fs');
+    const nodePath = await import('node:path');
+    vi.stubGlobal('fetch', async (url: string) => {
+      const file = nodePath.join(process.cwd(), 'public', String(url));
+      return files.existsSync(file) ? { ok: true, json: async () => JSON.parse(files.readFileSync(file, 'utf8')) } : { ok: false, json: async () => ({}) };
+    });
+    try {
+      await open('/eventos/criar?section=location');
+      const city = host.querySelector<HTMLInputElement>('input[role="combobox"]')!;
+      expect(city.disabled).toBe(false);
+      // The leader's own cities and the "+ Nova cidade" escape are gone.
+      expect(host.querySelector('select option[value="__other__"]')).toBeNull();
+      await act(async () => { city.focus(); });
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+      const options = Array.from(host.querySelectorAll('[role="option"]')).map((option) => option.textContent ?? '');
+      // Nothing typed yet, and the biggest cities of the country are already offered.
+      expect(options.some((text) => text.includes('Lisboa'))).toBe(true);
+      expect(options.some((text) => text.includes('Porto'))).toBe(true);
+      expect(options.some((text) => text.includes('geoCityNotListed'))).toBe(false);
+      act(() => (Array.from(host.querySelectorAll('[role="option"]')).find((option) => option.textContent?.includes('Lisboa')) as HTMLElement).click());
+      click(back());
+      expect(row('eventLocationStep')!.querySelector('.ui-list-value')!.textContent).toBe('Lisboa, Portugal');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('is closed to someone who may not create events', async () => {

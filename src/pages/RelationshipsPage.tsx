@@ -39,16 +39,43 @@ function calculateAge(birthDate?: string | null): number | null {
   return age;
 }
 
-const GENDER_DISPLAY: Record<string, string> = { masculino: 'Masculino', feminino: 'Feminino' };
+/** What profiles.gender holds, and the dictionary key that names each value. */
+type Gender = 'masculino' | 'feminino' | '';
+const GENDER_LABEL_KEYS = { masculino: 'male', feminino: 'female' } as const;
+
+function toGender(value?: string | null): Gender {
+  return value === 'masculino' || value === 'feminino' ? value : '';
+}
+
+type LookingFor = 'dating' | 'friendship' | 'both';
+
+function toLookingFor(value?: string | null): LookingFor {
+  return value === 'dating' || value === 'friendship' ? value : 'both';
+}
+
+/** The short tag a person shows for what they are looking for. */
+const LOOKING_TAG_KEYS: Record<LookingFor, string> = {
+  dating: 'relTagDating',
+  friendship: 'relTagFriendship',
+  both: 'relTagBoth',
+};
+
+/** The same choice as a setting: a value on the list row and an option of the preferences select. */
+const LOOKING_SETTING_KEYS: Record<LookingFor, string> = {
+  dating: 'relDatingOnly',
+  friendship: 'relFriendshipOnly',
+  both: 'relBoth',
+};
 
 interface Candidate {
   id: string;
+  /** Empty when the account has no name: the fallback is the reader's language, so it is applied on screen. */
   name: string;
   age: number | null;
-  gender: string;
+  gender: Gender;
   origin: string;
   current_location: string;
-  looking_for: 'dating' | 'friendship' | 'both';
+  looking_for: LookingFor;
   bio: string;
   interests: string[];
   avatar: string;
@@ -83,7 +110,7 @@ interface DatingRow {
  * had just turned it off.
  */
 interface DatingSettings {
-  looking_for: Candidate['looking_for'];
+  looking_for: LookingFor;
   interests: string[];
   whatsapp: string;
   instagram: string;
@@ -93,7 +120,7 @@ const EMPTY_DATING_SETTINGS: DatingSettings = { looking_for: 'both', interests: 
 
 function toDatingSettings(row: DatingRow): DatingSettings {
   return {
-    looking_for: (row.looking_for as Candidate['looking_for']) || 'both',
+    looking_for: toLookingFor(row.looking_for),
     interests: row.interests || [],
     whatsapp: row.whatsapp || '',
     instagram: row.instagram || '',
@@ -101,16 +128,16 @@ function toDatingSettings(row: DatingRow): DatingSettings {
 }
 
 // Turns a real profiles row (+ optional dating_profiles row) into the shape the
-// discover/connections UI renders. `language` only picks the fallback display name.
-function toCandidate(p: ProfileRow, dating: DatingRow | undefined, language: string): Candidate {
+// discover/connections UI renders.
+function toCandidate(p: ProfileRow, dating: DatingRow | undefined): Candidate {
   return {
     id: p.id,
-    name: p.full_name || (language === 'pt' ? 'Usuário' : 'User'),
+    name: p.full_name || '',
     age: calculateAge(p.birth_date),
-    gender: GENDER_DISPLAY[p.gender || ''] || '',
+    gender: toGender(p.gender),
     origin: [p.origin_city, p.origin_country].filter(Boolean).join(', '),
     current_location: [p.current_city, p.country].filter(Boolean).join(', '),
-    looking_for: (dating?.looking_for as Candidate['looking_for']) || 'both',
+    looking_for: toLookingFor(dating?.looking_for),
     bio: p.bio || '',
     interests: dating?.interests || [],
     avatar: p.avatar_url || '',
@@ -127,12 +154,15 @@ interface DatingAnswerRow extends DatingRow {
   profile: ProfileRow | null;
 }
 
-function toCandidates(answer: unknown, language: string): Candidate[] {
+function toCandidates(answer: unknown): Candidate[] {
   if (!Array.isArray(answer)) return [];
   return (answer as DatingAnswerRow[])
-    .map((row) => (row?.profile ? toCandidate(row.profile, row, language) : null))
+    .map((row) => (row?.profile ? toCandidate(row.profile, row) : null))
     .filter((c): c is Candidate => c !== null);
 }
+
+/** The name a person goes by on screen: their own, or the word for "user" in the reader's language. */
+const displayName = (person: Candidate, t: (key: string) => string) => person.name || t('unknownUser');
 
 /** The screens of the page, addressed by ?section= (the Settings pattern: a list, a screen per row). */
 const SCREENS = ['discover', 'connections', 'details', 'preferences', 'interests', 'preview'] as const;
@@ -165,20 +195,18 @@ function ScreenRow({ icon: Icon, label, value, onClick }: {
 }
 
 /** A person in a list: picture, name and age, where from and where now, what they look for, bio, interests. */
-function PersonRow({ person, pt, action, contacts }: { person: Candidate; pt: boolean; action?: React.ReactNode; contacts?: React.ReactNode }) {
-  const lookingFor = person.looking_for === 'dating'
-    ? (pt ? 'Namoro' : 'Dating')
-    : person.looking_for === 'friendship'
-      ? (pt ? 'Amizade' : 'Friendship')
-      : (pt ? 'Amor & Amigos' : 'Love & Friends');
+function PersonRow({ person, action, contacts }: { person: Candidate; action?: React.ReactNode; contacts?: React.ReactNode }) {
+  const { t } = useLanguage();
+  const name = displayName(person, t);
+  const lookingFor = t(LOOKING_TAG_KEYS[person.looking_for]);
   const place = [person.origin, person.current_location].filter(Boolean).join(' → ');
-  const gender = person.gender ? (pt ? person.gender : person.gender === 'Feminino' ? 'Female' : 'Male') : '';
+  const gender = person.gender ? t(GENDER_LABEL_KEYS[person.gender]) : '';
   const interests = person.interests.slice(0, 4).map((tag) => `#${tag}`).join(' ') + (person.interests.length > 4 ? ` +${person.interests.length - 4}` : '');
   return (
     <div className="ui-list-row ui-list-row--top">
-      <span className="settings-avatar"><Avatar src={person.avatar} alt={person.name} className="w-full h-full" /></span>
+      <span className="settings-avatar"><Avatar src={person.avatar} alt={name} className="w-full h-full" /></span>
       <span className="ui-list-main">
-        <span className="ui-list-title">{person.name}{person.age ? `, ${person.age}` : ''}</span>
+        <span className="ui-list-title">{name}{person.age ? `, ${person.age}` : ''}</span>
         {place && <span className="ui-list-desc">{place}</span>}
         <span className="ui-list-desc">{[lookingFor, gender].filter(Boolean).join(' · ')}</span>
         {person.bio && <span className="ui-list-desc line-clamp-2">{person.bio}</span>}
@@ -213,8 +241,6 @@ export function RelationshipsPage() {
   const { t, language } = useLanguage();
   const { user, profile } = useAuth();
   const { addToast } = useToast();
-  const pt = language === 'pt';
-  const tr = (portuguese: string, english: string) => (pt ? portuguese : english);
 
   const [screen, openScreen] = useSectionScreen(SCREENS);
 
@@ -247,15 +273,15 @@ export function RelationshipsPage() {
     const currentLocation = [profile?.current_city, profile?.country].filter(Boolean).join(', ');
     const origin = [profile?.origin_city, profile?.origin_country].filter(Boolean).join(', ');
     return {
-      name: profile?.full_name || (language === 'pt' ? 'Seu Nome' : 'Your Name'),
+      name: profile?.full_name || t('relYourName'),
       age: calculateAge(profile?.birth_date),
-      gender: GENDER_DISPLAY[profile?.gender || ''] || '',
-      origin: origin || (language === 'pt' ? 'Não informado' : 'Not set'),
-      current_location: currentLocation || (language === 'pt' ? 'Não informado' : 'Not set'),
+      gender: toGender(profile?.gender),
+      origin: origin || t('relNotSet'),
+      current_location: currentLocation || t('relNotSet'),
       bio: profile?.bio || '',
       avatar: profile?.avatar_url || ''
     };
-  }, [profile, language]);
+  }, [profile, t]);
 
   // Dating-specific fields that have no equivalent on the account profile, backed by
   // dating_profiles.
@@ -305,7 +331,7 @@ export function RelationshipsPage() {
       if (mineRes.data) setDatingSettings(resolvedSettings);
 
       if (discoverRes.error) throw discoverRes.error;
-      const discovered = toCandidates(discoverRes.data, language);
+      const discovered = toCandidates(discoverRes.data);
       setCandidates(discovered);
 
       const sentIds = (sentRes.data || []).map((l: any) => l.liked_id as string);
@@ -314,7 +340,7 @@ export function RelationshipsPage() {
       // A connection whose other side has since left discovery is still returned, without
       // the discovery fields and without contacts.
       if (matchesRes.error) console.error('Error loading connections:', matchesRes.error);
-      const resolvedMatches = toCandidates(matchesRes.data, language);
+      const resolvedMatches = toCandidates(matchesRes.data);
       setMatches(resolvedMatches);
       queryClient.setQueryData(relationshipsKey, {
         datingSettings: resolvedSettings,
@@ -325,11 +351,11 @@ export function RelationshipsPage() {
     } catch (err) {
       console.error('Error loading dating data:', err);
       setLoadFailed(true);
-      addToast(language === 'pt' ? 'Erro ao carregar perfis.' : 'Error loading profiles.', 'error');
+      addToast(t('relLoadError'), 'error');
     } finally {
       setLoadingCandidates(false);
     }
-  }, [user, language, queryClient, relationshipsKey]);
+  }, [user, t, queryClient, relationshipsKey]);
 
   useEffect(() => {
     loadDatingData();
@@ -356,7 +382,7 @@ export function RelationshipsPage() {
     );
     if (error) {
       console.error('Error saving dating profile:', error);
-      addToast(language === 'pt' ? 'Erro ao salvar suas preferências.' : 'Error saving your preferences.', 'error');
+      addToast(t('relSaveError'), 'error');
       return;
     }
     queryClient.setQueryData(relationshipsKey, (current: any) => ({
@@ -373,11 +399,9 @@ export function RelationshipsPage() {
   // Handle Like Action
   const handleLike = async (candidate: Candidate) => {
     if (!user) return;
+    const name = displayName(candidate, t);
     if (likedIds.includes(candidate.id)) {
-      addToast(
-        language === 'pt' ? `Você já enviou um interesse para ${candidate.name}.` : `You have already sent interest to ${candidate.name}.`,
-        'info'
-      );
+      addToast(t('relAlreadySent').replace('{name}', name), 'info');
       return;
     }
 
@@ -395,31 +419,25 @@ export function RelationshipsPage() {
         // No longer in discovery (or no longer reachable): the database says only "not
         // available", so the card simply leaves the list.
         setCandidates((prev) => prev.filter((c) => c.id !== candidate.id));
-        addToast(language === 'pt' ? 'Este perfil já não está disponível.' : 'This profile is no longer available.', 'error');
+        addToast(t('relUnavailable'), 'error');
       } else if (error.hint === 'rate_limited') {
-        addToast(language === 'pt' ? 'Enviou demasiados interesses. Tente novamente mais tarde.' : 'You have sent too many interests. Please try again later.', 'error');
+        addToast(t('relTooMany'), 'error');
       } else {
-        addToast(language === 'pt' ? 'Erro ao enviar interesse.' : 'Error sending interest.', 'error');
+        addToast(t('relSendError'), 'error');
       }
       return;
     }
 
-    addToast(
-      language === 'pt' ? `Seu interesse foi enviado para ${candidate.name}!` : `Your interest was sent to ${candidate.name}!`,
-      'success'
-    );
+    addToast(t('relInterestSent').replace('{name}', name), 'success');
 
     // A match is a mutual like. Only the database can say so (an interest someone sent is
     // not readable until it is mutual) — and only then does it hand over their contacts.
     const { data: matchRows } = await supabase.rpc('dating_matches');
-    const connection = toCandidates(matchRows, language).find((match) => match.id === candidate.id) ?? null;
+    const connection = toCandidates(matchRows).find((match) => match.id === candidate.id) ?? null;
 
     if (connection) {
       setMatches((prev) => [connection, ...prev.filter((m) => m.id !== connection.id)]);
-      addToast(
-        language === 'pt' ? `Conexão estabelecida com ${candidate.name}!` : `Connected with ${candidate.name}!`,
-        'success'
-      );
+      addToast(t('relConnectedWith').replace('{name}', name), 'success');
     }
     queryClient.setQueryData(relationshipsKey, (current: any) => ({
       ...current,
@@ -496,13 +514,9 @@ export function RelationshipsPage() {
     openScreen(null);
   };
 
-  const lookingForLabel = datingSettings.looking_for === 'dating'
-    ? tr('Apenas Namoro', 'Dating only')
-    : datingSettings.looking_for === 'friendship'
-      ? tr('Apenas Amizades', 'Friendship only')
-      : tr('Dating & Amigos', 'Dating & Friends');
+  const lookingForLabel = t(LOOKING_SETTING_KEYS[datingSettings.looking_for]);
   const visibilityLabel = participating ? t('relationshipModeVisible') : t('relationshipModeHidden');
-  const notAvailable = tr('Não informado', 'Not set');
+  const notAvailable = t('relNotSet');
 
   /** What a read-only field of the account shows: the label, and its value on the right. */
   const factRow = (label: string, value: React.ReactNode) => (
@@ -515,37 +529,30 @@ export function RelationshipsPage() {
   const signInPrompt = (
     <UiEmptyState
       icon={<User size={26} />}
-      title={tr('Faça login para configurar seu perfil', 'Sign in to set up your profile')}
-      desc={tr('Seus dados de nome, foto e bio vêm da sua conta.', 'Your name, photo, and bio come from your account.')}
-      action={<Link to="/auth" className="ui-pill ui-pill--primary">{tr('Entrar', 'Sign In')}</Link>}
+      title={t('relSignInTitle')}
+      desc={t('relSignInDesc')}
+      action={<Link to="/auth" className="ui-pill ui-pill--primary">{t('signInTitle')}</Link>}
     />
   );
 
   const loadFailure = (
     <section className="ui-card ui-card--padded" role="alert">
-      <p className="text-sm font-semibold text-error">{tr('Erro ao carregar perfis.', 'Error loading profiles.')}</p>
+      <p className="text-sm font-semibold text-error">{t('relLoadError')}</p>
       <button type="button" className="ui-pill mt-3" onClick={() => void loadDatingData(true)}>{t('retry')}</button>
     </section>
   );
-
-  const title = tr('Amores e Amizades Transfronteiriças', 'Cross-Border Love & Friendships');
 
   return (
     <div className="ui-page min-h-screen bg-background text-foreground pb-32">
       <div className="ui-shell settings-shell screen-list">
         {screen === null
-          ? <PageHeader showOnMobile backTo="/" title={title} />
+          ? <PageHeader showOnMobile backTo="/" title={t('relationships')} />
           : <PageHeader showOnMobile onBack={leaveScreen} title={t(SCREEN_LABEL_KEYS[screen])} />}
 
         {screen === null && (
           <div className="ui-list-page">
             {/* The reference bar carries no subtitle; the description is page content instead. */}
-            <p className="text-sm font-semibold text-muted-foreground">
-              {tr(
-                'Conecte-se com expatriados, imigrantes e compatriotas. Encontre um amor em terras distantes ou grandes amigos!',
-                'Connect with expats, immigrants, and compatriots. Find romance abroad or great friends!',
-              )}
-            </p>
+            <p className="text-sm font-semibold text-muted-foreground">{t('relSubtitle')}</p>
 
             <section className="ui-card">
               <button type="button" className="ui-list-row" onClick={() => openScreen('details')}>
@@ -559,7 +566,7 @@ export function RelationshipsPage() {
             </section>
 
             <section>
-              <h2 className="ui-list-heading">{t('relationships')}</h2>
+              <h2 className="ui-list-heading">{t('people')}</h2>
               <nav className="ui-card" aria-label={t('relationships')}>
                 <ScreenRow icon={Compass} label={t('relDiscover')} value={loadingCandidates ? '' : candidates.length} onClick={() => openScreen('discover')} />
                 <ScreenRow icon={MessageSquare} label={t('relConnections')} value={loadingCandidates ? '' : matches.length} onClick={() => openScreen('connections')} />
@@ -581,27 +588,27 @@ export function RelationshipsPage() {
         {screen === 'discover' && (
           <>
             <PageFilterBar
-              label={language === 'pt' ? 'Filtrar por:' : 'Filters:'}
+              label={t('relFilterBy')}
               searchValue={searchTerm}
               onSearchChange={setSearchTerm}
-              searchPlaceholder={language === 'pt' ? 'Pesquisar interesses ou cidades...' : 'Search interests or cities...'}
+              searchPlaceholder={t('relSearchPlaceholder')}
               className="mb-6"
             >
               <select value={filterType} onChange={(e) => setFilterType(e.target.value as any)} className={filterSelectClassName}>
-                <option value="all">{language === 'pt' ? 'Dating & Amizades' : 'Dating & Friendship'}</option>
-                <option value="dating">{language === 'pt' ? t('romanceOnly') : 'Romance / Dating Only'}</option>
-                <option value="friendship">{language === 'pt' ? t('friendshipsOnly') : 'Friendship Only'}</option>
+                <option value="all">{t('relBoth')}</option>
+                <option value="dating">{t('romanceOnly')}</option>
+                <option value="friendship">{t('friendshipsOnly')}</option>
               </select>
               <select value={filterOrigin} onChange={(e) => setFilterOrigin(e.target.value)} className={filterSelectClassName}>
-                <option value="all">{language === 'pt' ? t('anyOriginCountry') : 'Any Origin Country'}</option>
+                <option value="all">{t('anyOriginCountry')}</option>
                 {originCountries.map(country => (
                   <option key={country} value={country}>{country}</option>
                 ))}
               </select>
               <select value={filterGender} onChange={(e) => setFilterGender(e.target.value)} className={filterSelectClassName}>
-                <option value="all">{language === 'pt' ? t('anyGender') : 'Any Gender'}</option>
-                <option value="Feminino">{language === 'pt' ? 'Feminino' : 'Female'}</option>
-                <option value="Masculino">{language === 'pt' ? 'Masculino' : 'Male'}</option>
+                <option value="all">{t('anyGender')}</option>
+                <option value="feminino">{t('female')}</option>
+                <option value="masculino">{t('male')}</option>
               </select>
             </PageFilterBar>
 
@@ -616,10 +623,9 @@ export function RelationshipsPage() {
                       <PersonRow
                         key={cand.id}
                         person={cand}
-                        pt={pt}
                         action={isMatched ? (
                           <Link to={`/messages?type=user&id=${cand.id}`} className="ui-pill ui-pill--primary">
-                            {tr('Conversar', 'Chat')}
+                            {t('relChat')}
                           </Link>
                         ) : (
                           <button
@@ -629,8 +635,8 @@ export function RelationshipsPage() {
                             className={hasLiked ? 'ui-pill disabled:opacity-60' : 'ui-pill ui-pill--primary'}
                           >
                             {hasLiked
-                              ? tr('Interessado(a)', 'Interested')
-                              : cand.looking_for === 'dating' ? tr('Dar Match', 'Match') : tr('Conectar', 'Connect')}
+                              ? t('relInterested')
+                              : cand.looking_for === 'dating' ? t('relMatch') : t('relConnect')}
                           </button>
                         )}
                       />
@@ -640,11 +646,8 @@ export function RelationshipsPage() {
               ) : (
                 <UiEmptyState
                   icon={<Heart size={26} />}
-                  title={tr('Nenhum resultado encontrado', 'No matches found')}
-                  desc={tr(
-                    'Ninguém disponível com esses filtros ainda. Ative "Visível" no seu perfil para aparecer para outras pessoas também.',
-                    'Nobody available with these filters yet. Turn on "Visible" on your profile to show up for others too.',
-                  )}
+                  title={t('relNoResults')}
+                  desc={t('relNoResultsDesc')}
                 />
               )}
           </>
@@ -658,7 +661,6 @@ export function RelationshipsPage() {
                   <PersonRow
                     key={cand.id}
                     person={cand}
-                    pt={pt}
                     contacts={(cand.whatsapp || cand.instagram) && (
                       <span className="mt-1 flex flex-wrap gap-2">
                         {cand.whatsapp && (
@@ -671,7 +673,7 @@ export function RelationshipsPage() {
                     )}
                     action={(
                       <Link to={`/messages?type=user&id=${cand.id}`} className="ui-pill ui-pill--primary">
-                        {tr('Conversar', 'Chat')}
+                        {t('relChat')}
                       </Link>
                     )}
                   />
@@ -680,9 +682,9 @@ export function RelationshipsPage() {
             ) : (
               <UiEmptyState
                 icon={<Heart size={26} />}
-                title={tr('Nenhuma conexão ativa', 'No connections yet')}
-                desc={tr('Explore a aba Descobrir e envie interesse. O amor na diáspora te espera!', 'Explore the Discover tab and send interest. Connection is just a tap away!')}
-                action={<button type="button" className="ui-pill" onClick={() => openScreen('discover')}>{tr('Buscar Pessoas', 'Find People')}</button>}
+                title={t('relNoConnections')}
+                desc={t('relNoConnectionsDesc')}
+                action={<button type="button" className="ui-pill" onClick={() => openScreen('discover')}>{t('relFindPeople')}</button>}
               />
             )
         )}
@@ -692,21 +694,21 @@ export function RelationshipsPage() {
             <div className="ui-card">
               {factRow(t('displayName'), accountProfile.name)}
               {factRow(t('yourAge'), accountProfile.age ?? notAvailable)}
-              {factRow(t('gender'), accountProfile.gender ? (pt ? accountProfile.gender : accountProfile.gender === 'Feminino' ? 'Female' : 'Male') : notAvailable)}
+              {factRow(t('gender'), accountProfile.gender ? t(GENDER_LABEL_KEYS[accountProfile.gender]) : notAvailable)}
               {factRow(t('originCountryLabel'), accountProfile.origin)}
               {factRow(t('currentLocationLabel'), accountProfile.current_location)}
               <div className="ui-list-row">
                 <span className="ui-list-main">
                   <span className="ui-list-title">{t('yourBio')}</span>
                   <span className="ui-list-desc whitespace-pre-wrap">
-                    {accountProfile.bio || tr('Adicione uma bio no seu Perfil para aparecer aqui.', 'Add a bio in your Profile to have it show up here.')}
+                    {accountProfile.bio || t('relBioHint')}
                   </span>
                 </span>
               </div>
             </div>
             <nav className="ui-card" aria-label={t('editProfile')}>
               <Link to="/settings" className="ui-list-row">
-                <span className="ui-list-main ui-list-title">{tr('Editar no Perfil', 'Edit in Profile')}</span>
+                <span className="ui-list-main ui-list-title">{t('relEditInProfile')}</span>
                 <ChevronRight className="ui-list-chevron" aria-hidden="true" />
               </Link>
             </nav>
@@ -718,14 +720,14 @@ export function RelationshipsPage() {
             <div className="ui-card">
               {/* Looking for — dating-specific, not part of the account profile */}
               <label className="ui-field">
-                <span className="ui-field-label">{tr('O que busca?', 'Looking For?')}</span>
+                <span className="ui-field-label">{t('relLookingFor')}</span>
                 <select
                   value={datingSettings.looking_for}
-                  onChange={(e) => saveDatingSettings({ ...datingSettings, looking_for: e.target.value as any })}
+                  onChange={(e) => saveDatingSettings({ ...datingSettings, looking_for: toLookingFor(e.target.value) })}
                 >
-                  <option value="both">{language === 'pt' ? 'Dating & Amigos' : 'Dating & Friends'}</option>
-                  <option value="dating">{language === 'pt' ? t('datingOnly') : 'Romance / Dating Only'}</option>
-                  <option value="friendship">{language === 'pt' ? t('newFriendshipsOnly') : 'Friendship Only'}</option>
+                  <option value="both">{t(LOOKING_SETTING_KEYS.both)}</option>
+                  <option value="dating">{t(LOOKING_SETTING_KEYS.dating)}</option>
+                  <option value="friendship">{t(LOOKING_SETTING_KEYS.friendship)}</option>
                 </select>
               </label>
               {/* Social media connections — dating-specific contact details */}
@@ -760,7 +762,7 @@ export function RelationshipsPage() {
                 <ChevronRight className="ui-list-chevron" aria-hidden="true" />
               </Link>
             </nav>
-            <p className="ui-card-hint">{tr('Defina suas informações para o sistema de namoro e amizades.', 'Define your details for the dating and friendship system.')}</p>
+            <p className="ui-card-hint">{t('relPrefsHint')}</p>
           </>
         ))}
 
@@ -789,7 +791,7 @@ export function RelationshipsPage() {
                 <span className="ui-field-label">{t('add')}</span>
                 <input
                   type="text"
-                  placeholder={language === 'pt' ? 'Adicionar interesse (ex: Futebol, Café, Livros)' : 'Add interest...'}
+                  placeholder={t('relAddInterestPlaceholder')}
                   value={newInterest}
                   onChange={(e) => setNewInterest(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddInterest(); } }}
@@ -797,7 +799,7 @@ export function RelationshipsPage() {
               </label>
               <div className="ui-row ui-row--actions">
                 <button type="button" onClick={handleAddInterest} disabled={!newInterest.trim()} className="ui-pill ui-pill--primary disabled:opacity-60">
-                  {tr('Adicionar', 'Add')}
+                  {t('add')}
                 </button>
               </div>
             </div>
@@ -822,7 +824,6 @@ export function RelationshipsPage() {
                   whatsapp: myProfile.whatsapp,
                   instagram: myProfile.instagram,
                 }}
-                pt={pt}
               />
             </div>
             <h2 className="ui-list-heading">{t('relCompleteness')}</h2>
@@ -843,14 +844,9 @@ export function RelationshipsPage() {
                 </span>
                 <span className="ui-list-main">
                   <span className="ui-list-title">
-                    {completeness === 100 ? tr('Perfil 100% Irresistível!', '100% Irresistible Profile!') : tr('Melhore sua visibilidade!', 'Increase your visibility!')}
+                    {completeness === 100 ? t('relProfileFull') : t('relProfileBoost')}
                   </span>
-                  <span className="ui-list-desc">
-                    {tr(
-                      'Perfis com bio detalhada, foto e pelo menos 3 interesses aumentam as chances de matches em até 300%.',
-                      'Profiles with a detailed bio, photo, and at least 3 interests boost match chances by up to 300%.',
-                    )}
-                  </span>
+                  <span className="ui-list-desc">{t('relProfileTip')}</span>
                 </span>
                 <span className="ui-list-value">{completeness}%</span>
               </div>

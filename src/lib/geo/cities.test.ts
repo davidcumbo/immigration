@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  GEO_CITIES_BASE, __resetCityCacheForTest, ensureInitial, loadCountryCities, normalizeGeoText, searchCities,
+  GEO_CITIES_BASE, __resetCityCacheForTest, ensureInitial, largestCities, loadCountryCities, normalizeGeoText, searchCities,
 } from './cities';
 
 /** Serves the REAL generated files from public/, the way Cloudflare will. */
@@ -70,6 +70,16 @@ describe('city search over the generated files', () => {
   it('refuses a code that is not a country code, without a request', async () => {
     await expect(loadCountryCities('../x', fromPublic)).rejects.toThrow();
     expect(fromPublic).not.toHaveBeenCalled();
+  });
+
+  it('offers a country\'s biggest cities, in population order and in the reader\'s language, with no query', async () => {
+    const pt = await loadCountryCities('PT', fromPublic);
+    const biggest = largestCities(pt, 'pt', 5);
+    expect(biggest).toHaveLength(5);
+    expect(biggest[0]).toMatchObject({ id: 2267057, name: 'Lisboa', countryCode: 'PT' });
+    expect(biggest.map((city) => city.name)).toContain('Porto');
+    expect(largestCities(pt, 'en', 1)[0].name).toBe('Lisbon');
+    expect(largestCities(pt, 'pt').length).toBe(8);
   });
 
   it('answers nothing for an empty query', async () => {

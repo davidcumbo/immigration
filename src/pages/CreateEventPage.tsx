@@ -9,6 +9,8 @@ import { useToast } from '../lib/ToastContext';
 import { EVENT_CATEGORIES } from '../lib/eventCategories';
 import { fillCopy } from '../lib/bookingTime';
 import { CREATE_EVENT_SCREENS, createEventScreen, type CreateEventScreen } from '../lib/eventScreens';
+import { countryCodeByName, geoLanguage } from '../lib/geo/countries';
+import { CityPicker } from '../components/geo/CityPicker';
 import { PageHeader } from '../components/ui/PageHeader';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { Switch } from '../components/ui/Switch';
@@ -22,7 +24,7 @@ import '../components/ui/listRows.css';
  * draft asks first.
  */
 export function CreateEventPage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { profile } = useAuth();
   const { addToast } = useToast();
   const navigate = useNavigate();
@@ -68,12 +70,8 @@ export function CreateEventPage() {
     } catch { /* fall through */ }
     return Array.from(new Set([timezone, 'UTC'].filter(Boolean)));
   }, [timezone]);
-  // Cities inside the leader's own country that already have an assigned city
-  // leader — a Country Leader picks among these rather than free-typing a city.
-  const [ledCities, setLedCities] = useState<string[]>([]);
-  // A Country Leader isn't limited to led cities — they can also name a new
-  // one (the DB only scopes them to their own country, never to a city).
-  const [customCity, setCustomCity] = useState(false);
+  // The GeoNames id of the city chosen from the country's list ('' for a city kept as text).
+  const [cityId, setCityId] = useState('');
 
   const [formData, setFormData] = useState({
     title: '',
@@ -126,16 +124,11 @@ export function CreateEventPage() {
             country_id: countryRow.id,
             city: isCityLeader ? (profile?.leadership_city || '') : prev.city,
           }));
-
-          if (isCountryLeader) {
-            const { data: cityRows } = await supabase.rpc('community_led_cities', { p_country_id: countryRow.id });
-            setLedCities(((cityRows as { city: string }[] | null) || []).map((row) => row.city));
-          }
         }
       }
     };
     init();
-  }, [profile?.leadership_country_id, profile?.leadership_city, isAdmin, isCityLeader, isCountryLeader]);
+  }, [profile?.leadership_country_id, profile?.leadership_city, isAdmin, isCityLeader]);
 
   const fetchCountries = async (continentId: string) => {
     setCountries(await fetchCountriesByContinent(continentId));
@@ -143,7 +136,8 @@ export function CreateEventPage() {
 
   const handleContinentChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const continentId = e.target.value;
-    setFormData({ ...formData, continent_id: continentId, country_id: '' });
+    setFormData({ ...formData, continent_id: continentId, country_id: '', city: '' });
+    setCityId('');
     if (continentId) fetchCountries(continentId); else setCountries([]);
   };
 
@@ -205,6 +199,8 @@ export function CreateEventPage() {
   }
 
   const countryName = countries.find((c) => c.id === formData.country_id)?.name;
+  // The platform's ISO code for that country: what its list of cities is named by.
+  const countryIso = countryCodeByName(countryName) ?? '';
   const place = [formData.city, countryName].filter(Boolean).join(', ');
   const when = [formData.event_date, formData.start_time].filter(Boolean).join(' · ');
   const limitLabel = noLimit ? t('noParticipantLimit') : (formData.max_participants || '—');
@@ -297,57 +293,39 @@ export function CreateEventPage() {
               <select
                 value={formData.country_id}
                 disabled={!isAdmin || !formData.continent_id}
-                onChange={(e) => setFormData({ ...formData, country_id: e.target.value })}
+                onChange={(e) => {
+                  // A city belongs to its country: another country starts the city again.
+                  setFormData({ ...formData, country_id: e.target.value, city: '' });
+                  setCityId('');
+                }}
               >
                 <option value="">{t('selectCountry')}</option>
                 {countries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </UiField>
-            <UiField label={`${t('city')} *`}>
-              {isCityLeader ? (
+            {isCityLeader ? (
+              <UiField label={`${t('city')} *`}>
                 <input type="text" value={formData.city} disabled readOnly />
-              ) : isCountryLeader && ledCities.length > 0 && !customCity ? (
-                <select
-                  value={formData.city}
-                  onChange={(e) => {
-                    if (e.target.value === '__other__') {
-                      setCustomCity(true);
-                      setFormData({ ...formData, city: '' });
-                    } else {
-                      setFormData({ ...formData, city: e.target.value });
-                    }
-                  }}
-                >
-                  <option value="">{t('selectCity')}</option>
-                  {ledCities.map((city) => <option key={city} value={city}>{city}</option>)}
-                  <option value="__other__">{t('eventCityOther')}</option>
-                </select>
-              ) : (
-                <input
-                  type="text"
-                  value={formData.city}
-                  autoFocus={isCountryLeader && ledCities.length > 0 && customCity}
-                  placeholder={isCountryLeader && ledCities.length > 0 ? t('city') : undefined}
-                  onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                />
-              )}
-            </UiField>
+              </UiField>
+            ) : countryIso !== '' || formData.country_id === '' ? (
+              // The cities of the country chosen above, from the platform's own ISO list: they appear by themselves.
+              <CityPicker
+                label={`${t('city')} *`}
+                countryCode={countryIso}
+                value={{ id: cityId, text: formData.city }}
+                language={geoLanguage(language)}
+                suggest
+                onChange={(next) => { setCityId(next.id); setFormData((prev) => ({ ...prev, city: next.text })); }}
+              />
+            ) : (
+              // A country the ISO list does not know (it should never happen): the city is typed.
+              <UiField label={`${t('city')} *`}>
+                <input type="text" value={formData.city} onChange={(e) => setFormData({ ...formData, city: e.target.value })} />
+              </UiField>
+            )}
             {/* Country/City Leaders create only inside their own assignment;
                 events_insert enforces the same containment server-side. */}
             {!isAdmin && <p className="ui-row-desc px-4 pb-3">{t('eventLocationLocked')}</p>}
-            {isCountryLeader && ledCities.length > 0 && !customCity && <p className="ui-row-desc px-4 pb-3">{t('eventCityLedHint')}</p>}
-            {isCountryLeader && ledCities.length === 0 && <p className="ui-row-desc px-4 pb-3">{t('eventNoLedCitiesHint')}</p>}
-            {isCountryLeader && ledCities.length > 0 && customCity && (
-              <div className="ui-row ui-row--actions">
-                <button
-                  type="button"
-                  onClick={() => { setCustomCity(false); setFormData({ ...formData, city: '' }); }}
-                  className="ui-pill ui-pill--keep-label"
-                >
-                  {t('eventCityBackToList')}
-                </button>
-              </div>
-            )}
           </section>
 
           <h2 className="ui-section-label">{t('eventVenue')}</h2>

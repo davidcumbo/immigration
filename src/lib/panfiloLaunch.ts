@@ -16,6 +16,19 @@ export function panfiloStartState(message: string): { [PANFILO_START_STATE_KEY]:
   return { [PANFILO_START_STATE_KEY]: message.trim().slice(0, PANFILO_START_MAX_LENGTH) };
 }
 
+export const PANFILO_OPEN_STATE_KEY = 'panfiloOpen';
+
+/** "Just open the chat": Panfilo.ai's avatar and name on the Home go to the chat full screen, with nothing typed first. */
+export function panfiloOpenState(): { [PANFILO_OPEN_STATE_KEY]: true } {
+  return { [PANFILO_OPEN_STATE_KEY]: true };
+}
+
+/** True only for the exact marker `panfiloOpenState()` sets; any other state is not a request to open the chat. */
+export function readPanfiloOpen(state: unknown): boolean {
+  if (typeof state !== 'object' || state === null) return false;
+  return (state as Record<string, unknown>)[PANFILO_OPEN_STATE_KEY] === true;
+}
+
 /** The first message a navigation carries, or null when it carries none (or something else). */
 export function readPanfiloStart(state: unknown): string | null {
   if (typeof state !== 'object' || state === null) return null;

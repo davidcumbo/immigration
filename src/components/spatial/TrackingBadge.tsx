@@ -13,7 +13,7 @@ const MODE_STYLE: Record<Exclude<TrackingMode, 'UNKNOWN'>, { dot: string; labelK
   ARCORE:  { dot: 'bg-emerald-400', labelKey: 'trackingArcore' },
   ARKIT:   { dot: 'bg-emerald-400', labelKey: 'trackingArkit' },
   COMPASS: { dot: 'bg-emerald-400', labelKey: 'trackingCompass' },
-  VISUAL:  { dot: 'bg-amber-300',   labelKey: 'trackingVisual' },
+  VISUAL:  { dot: 'bg-accent',      labelKey: 'trackingVisual' },
   RADAR:   { dot: 'bg-white/70',    labelKey: 'trackingRadar' },
 };
 

@@ -78,6 +78,37 @@ describe('CityPicker', () => {
     expect(changes.at(-1)).toEqual({ id: '2267057', text: 'Lisboa' });
   });
 
+  it('with `suggest`, fetches the country as soon as it is chosen and lists its biggest cities on focus, before anything is typed', async () => {
+    act(() => {
+      root.render(React.createElement(CityPicker, {
+        label: 'Cidade', countryCode: 'PT', value: { id: '', text: '' }, language: 'pt', suggest: true,
+        onChange: (next: CityChoice) => { changes.push(next); },
+      }));
+    });
+    await settle();
+    expect(fetchMock).toHaveBeenCalledWith('/geo/v1/cities/PT.json');
+    act(() => { input().focus(); });
+    await settle();
+    expect(options()[0]).toContain('Lisboa');
+    expect(options().some((text) => text.includes('Porto'))).toBe(true);
+    // Nothing typed: no "my city is not in the list" row yet, and the credit line stays.
+    expect(options().some((text) => text.includes('geoCityNotListed'))).toBe(false);
+    expect(host.textContent).toContain('geoCitiesCredit');
+    act(() => (host.querySelector('[role="option"]') as HTMLElement).click());
+    expect(changes.at(-1)).toEqual({ id: '2267057', text: 'Lisboa' });
+    // Typing brings the not-listed row back.
+    type('Xyzzy');
+    await settle();
+    expect(options().some((text) => text.includes('geoCityNotListed'))).toBe(true);
+  });
+
+  it('without `suggest`, still lists nothing until something is typed (the profile editor)', async () => {
+    render('PT');
+    act(() => { input().focus(); });
+    await settle();
+    expect(options()).toEqual([]);
+  });
+
   it('keeps a place outside the list as text, with no id', async () => {
     render('PT');
     act(() => { input().focus(); });

@@ -120,7 +120,7 @@ export function DocumentDetail({ doc, levelLabel, uploadedLabel, analyzing, comp
           {completable && <ChecklistRow done={doc.is_completed} title={t('completed')} onToggle={onToggleDone} />}
           <button type="button" className="ui-list-row" aria-pressed={Boolean(doc.is_pinned)} onClick={onTogglePin}>
             {doc.is_pinned ? <Pin className="ui-list-icon ui-list-icon--accent" aria-hidden="true" /> : <PinOff className="ui-list-icon" aria-hidden="true" />}
-            <span className="ui-list-main ui-list-title">{doc.is_pinned ? 'Desafixar' : 'Fixar'}</span>
+            <span className="ui-list-main ui-list-title">{doc.is_pinned ? t('jnyUnpin') : t('jnyPin')}</span>
           </button>
           <button type="button" className="ui-list-row" onClick={onDelete}>
             <Trash2 className="ui-list-icon" aria-hidden="true" />

@@ -128,14 +128,27 @@ export function searchCities(country: CountryCities, query: string, language: Ge
     if (city.keys.some((key) => key.startsWith(q))) prefix.push(city);
     else if (city.keys.some((key) => key.includes(` ${q}`))) word.push(city);
   }
-  const byRank = (a: IndexedCity, b: IndexedCity) => a.rank - b.rank;
-  return [...prefix.sort(byRank), ...word.sort(byRank)].slice(0, limit).map((city) => ({
+  return [...prefix.sort(byRank), ...word.sort(byRank)].slice(0, limit).map((city) => toGeoCity(city, language));
+}
+
+/**
+ * The country's biggest cities — what a city field offers before anything is typed (the files are already in population
+ * order, the letter files merged later rank after them). The first thing a member sees on choosing a country.
+ */
+export function largestCities(country: CountryCities, language: GeoLanguage, limit = 8): GeoCity[] {
+  return [...country.cities].sort(byRank).slice(0, limit).map((city) => toGeoCity(city, language));
+}
+
+const byRank = (a: IndexedCity, b: IndexedCity) => a.rank - b.rank;
+
+function toGeoCity(city: IndexedCity, language: GeoLanguage): GeoCity {
+  return {
     id: city.row[0],
     countryCode: city.countryCode,
     name: cityDisplayName(city.row, language),
     region: city.region,
     population: 0,
-  }));
+  };
 }
 
 /** Test seam. */

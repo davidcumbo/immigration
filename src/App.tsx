@@ -21,7 +21,7 @@ const PAGE_FALLBACK = <StaticRouteShell />;
 // Shorts/Specialists/Blog/Events reuse the importer functions from routePrefetch.ts — the
 // same ones Navigation.tsx calls on hover/focus/idle — so there is exactly one import('./pages/X')
 // call site per route (see that file for why).
-import { importFeed, routeImporters } from './lib/routePrefetch';
+import { importFeed, importMyJourneyPage, routeImporters } from './lib/routePrefetch';
 // Feed used to be a static import — every visitor downloaded it as part of the
 // entry chunk even on a route with nothing to do with Home (a shared blog
 // link, a business page). It is Home's own content, not app-shell code, so
@@ -62,7 +62,7 @@ const EventDetailPage = lazy(() => import('./pages/EventDetailPage').then(m => (
 const EventManagePage = lazy(() => import('./pages/EventManagePage').then(m => ({ default: m.EventManagePage })));
 const CommunityHelpDetailPage = lazy(() => import('./pages/CommunityHelpDetailPage').then(m => ({ default: m.CommunityHelpDetailPage })));
 const EmigrationProcessPage = lazy(() => import('./pages/EmigrationProcessPage').then(m => ({ default: m.EmigrationProcessPage })));
-const MyJourneyPage = lazy(() => import('./pages/MyJourneyPage').then(m => ({ default: m.MyJourneyPage })));
+const MyJourneyPage = lazy(importMyJourneyPage);
 const AssessmentPage = lazy(() => import('./pages/AssessmentPage').then(m => ({ default: m.AssessmentPage })));
 const ChatGroupPage = lazy(() => import('./pages/ChatGroupPage').then(m => ({ default: m.ChatGroupPage })));
 const MessagesPage = lazy(() => import('./pages/MessagesPage').then(m => ({ default: m.MessagesPage })));

@@ -178,10 +178,10 @@ export function TurismoFeedCard({ posts, session, className, priority = false }:
       </header>
 
       <div className="relative">
-        <button type="button" aria-label={t('previous') || 'Anterior'} disabled={!canScrollLeft} onClick={() => scroll('left')} className="absolute left-2 top-1/2 z-20 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-foreground transition-colors hover:text-accent disabled:pointer-events-none disabled:opacity-0 md:flex">
+        <button type="button" aria-label={t('previous')} disabled={!canScrollLeft} onClick={() => scroll('left')} className="absolute left-2 top-1/2 z-20 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-foreground transition-colors hover:text-accent disabled:pointer-events-none disabled:opacity-0 md:flex">
           <ChevronLeft size={18} />
         </button>
-        <button type="button" aria-label={t('next') || 'Seguinte'} disabled={!canScrollRight} onClick={() => scroll('right')} className="absolute right-2 top-1/2 z-20 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-foreground transition-colors hover:text-accent disabled:pointer-events-none disabled:opacity-0 md:flex">
+        <button type="button" aria-label={t('next')} disabled={!canScrollRight} onClick={() => scroll('right')} className="absolute right-2 top-1/2 z-20 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-surface text-foreground transition-colors hover:text-accent disabled:pointer-events-none disabled:opacity-0 md:flex">
           <ChevronRight size={18} />
         </button>
 
@@ -207,17 +207,17 @@ export function TurismoFeedCard({ posts, session, className, priority = false }:
       {author.description && <p className="mx-2 mt-0.5 truncate text-sm font-semibold text-muted-foreground">{author.description}</p>}
 
       <div className="mt-0.5 flex min-h-6 flex-wrap items-center justify-center gap-0.5 px-1 text-foreground sm:px-2">
-        <button type="button" onClick={(event) => void handleReaction(authorStories, event)} className={cn("inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 sm:px-2 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground", allStoriesReacted && "text-accent")} aria-label={t('like') || 'Gostar'}>
+        <button type="button" onClick={(event) => void handleReaction(authorStories, event)} className={cn("inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 sm:px-2 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground", allStoriesReacted && "text-accent")} aria-label={t('like')}>
           <Heart size={18} className={cn(allStoriesReacted && "fill-accent")} />
           <span className="text-[13px] font-semibold tabular-nums">{totalReactions + reactionDelta}</span>
         </button>
-        <button type="button" onClick={(event) => { event.stopPropagation(); setCommentStoryId(author.id); }} className="inline-flex h-6 w-[38px] items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground" aria-label={t('comment') || 'Comentar'}>
+        <button type="button" onClick={(event) => { event.stopPropagation(); setCommentStoryId(author.id); }} className="inline-flex h-6 w-[38px] items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground" aria-label={t('comment')}>
           <MessageCircle size={18} />
         </button>
-        <button type="button" onClick={(event) => handleView(author, event.currentTarget)} className="inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 sm:px-2 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground" aria-label={t('views') || 'Visualiza\u00e7\u00f5es'}>
+        <button type="button" onClick={(event) => handleView(author, event.currentTarget)} className="inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 sm:px-2 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground" aria-label={t('views')}>
           <Eye size={18} /><span className="text-[13px] font-semibold tabular-nums">{totalViews}</span>
         </button>
-        <button type="button" onClick={() => void shareStory()} className="inline-flex h-6 w-[38px] items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground" aria-label={t('share') || 'Partilhar'}>
+        <button type="button" onClick={() => void shareStory()} className="inline-flex h-6 w-[38px] items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground" aria-label={t('share')}>
           <Send size={18} />
         </button>
       </div>

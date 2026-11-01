@@ -532,7 +532,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
             exit={{ opacity: 0 }}
             role="dialog"
             aria-modal="true"
-            aria-label={t('stories') || 'Stories'}
+            aria-label={t('stories')}
             onClick={(event) => event.stopPropagation()}
             onWheel={(event) => event.stopPropagation()}
             className="fixed inset-0 z-[100] flex items-center justify-center overscroll-none bg-black/90 p-0 backdrop-blur-sm md:p-4"
@@ -711,7 +711,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                           </div>
                           <div className="ui-chip ui-chip--sm">
                              <Globe size={11} className="text-accent" />
-                             <span>{post.views_count || 0} {t('views') || 'views'}</span>
+                             <span>{post.views_count || 0} {t('views')}</span>
                           </div>
                         </div>
 

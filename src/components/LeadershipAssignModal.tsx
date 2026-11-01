@@ -149,7 +149,7 @@ export function LeadershipAssignModal({ mode, countryId, onClose, onSuccess }: L
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-semibold text-foreground truncate">{user.full_name || user.username}</p>
                           {roleHint(user) && (
-                            <p className="text-xs text-amber-500 truncate">{t('alreadyHasRoleHint')}: {roleHint(user)}</p>
+                            <p className="text-xs text-error truncate">{t('alreadyHasRoleHint')}: {roleHint(user)}</p>
                           )}
                         </div>
                       </button>
@@ -164,7 +164,7 @@ export function LeadershipAssignModal({ mode, countryId, onClose, onSuccess }: L
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-foreground truncate">{selectedUser.full_name || selectedUser.username}</p>
                     {roleHint(selectedUser) && (
-                      <p className="text-xs text-amber-500 truncate">{t('alreadyHasRoleHint')}: {roleHint(selectedUser)}</p>
+                      <p className="text-xs text-error truncate">{t('alreadyHasRoleHint')}: {roleHint(selectedUser)}</p>
                     )}
                   </div>
                   <button onClick={() => setSelectedUser(null)} className="p-1.5 text-muted-foreground hover:text-foreground transition-colors shrink-0">

@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+import { readSource } from '../test/readSource';
+
+/**
+ * The group page's information, members and rules are screens of the page (?section=), as Settings has its own — the
+ * page asserted on its source (ChatGroupPage has no component harness). What these guard: Back returns to the group,
+ * the topic's conversation is never unmounted by opening one, and the old overlays are gone.
+ */
+const PAGE = readSource('src/pages/ChatGroupPage.tsx');
+
+describe('the group page opens its screens by ?section=', () => {
+  it('reads the screen through the shared hook, and shows the member list only to whoever manages the group', () => {
+    expect(PAGE).toContain('useSectionScreen(GROUP_SECTIONS)');
+    expect(PAGE).toContain('const screen = visibleGroupScreen(section, isCreator);');
+  });
+
+  it('draws a screen under the platform\'s bar, with Back going to the group', () => {
+    expect(PAGE).toContain('<PageHeader showOnMobile onBack={() => openScreen(null)} title={t(GROUP_SCREENS[screen].labelKey)} />');
+    expect(PAGE).toContain("<GroupInfoScreen");
+    expect(PAGE).toContain("<GroupMembersScreen");
+    expect(PAGE).toContain("{screen === 'rules' && <GroupRulesScreen />}");
+  });
+
+  it('hides the page under a screen instead of unmounting it, so the conversation keeps its messages, draft and place', () => {
+    expect(PAGE).toContain("className={screen !== null ? 'hidden' : 'flex flex-col min-h-[calc(100vh-32px)]");
+    expect(PAGE).toContain('hiddenChatScroll');
+  });
+
+  it('releases the full-chat scroll lock while a screen is open, because a screen is a page to scroll', () => {
+    expect(PAGE).toContain("useScrollLock(isFullChat && section === null, 'ChatGroupFullChat');");
+  });
+
+  it('reads the member list as its screen opens, wherever the screen was opened from', () => {
+    expect(PAGE).toMatch(/useEffect\(\(\) => \{\s*if \(screen === 'members'\) void fetchMembersList\(0\);\s*\}, \[screen, id\]\);/);
+    expect(PAGE).toContain('const [loadingMembers, setLoadingMembers] = useState(true);');
+  });
+
+  it('opens the rules and the members from the group\'s own controls and from the topic\'s menu', () => {
+    expect(PAGE).toContain("onClick={() => openScreen('info')}");
+    expect(PAGE.match(/openScreen\('rules'\)/g)!.length).toBeGreaterThanOrEqual(3);
+    expect(PAGE.match(/openScreen\('members'\)/g)!.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('keeps no overlay of its own for them any more', () => {
+    for (const gone of ['showRulesModal', 'showMembersModal', 'showGroupMenu', 'data-testid="group-menu"']) {
+      expect(PAGE).not.toContain(gone);
+    }
+  });
+});
+
+describe('the surfaces around the conversation are rows of the platform\'s list', () => {
+  it('lists the topics as one card of rows, the member\'s way to a new topic first', () => {
+    expect(PAGE).toContain('<div className="ui-card" data-testid="group-topics">');
+    expect(PAGE).toContain("<GroupRow icon={Plus} accent label={t('groupNewTopic') || 'Novo tema'} onClick={() => setShowTopicSelector(true)} />");
+  });
+
+  it('switches between topics and videos with the segmented control', () => {
+    expect(PAGE).toContain("<UiSegmented<'topics' | 'content'>");
+  });
+
+  it('draws no emoji in the interface', () => {
+    expect(PAGE).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
+  });
+});

@@ -4,8 +4,9 @@ import { safeExternalHref } from '../lib/safeUrl';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
-import { readPanfiloStart } from '../lib/panfiloLaunch';
+import { readPanfiloOpen, readPanfiloStart } from '../lib/panfiloLaunch';
 import { PanfiloLink } from '../components/journey/PanfiloLink';
+import { storedOptionLabel } from '../components/journey/journeyOptions';
 import { useAuth } from '../lib/AuthContext';
 import {
   Plane,
@@ -52,7 +53,9 @@ import { RelocationDashboardSkeleton } from '../components/relocation/Relocation
 import { AssistantProposalCards, ProposalNoticeLine, useAssistantProposals, type ProposalCard } from '../components/ai/AssistantProposals';
 import { ChatMarkdown } from '../components/journey/ChatMarkdown';
 import { PanfiloAnswerHeader, PanfiloChatHeader, PanfiloComposer, PanfiloMessageActions } from '../components/ai/PanfiloChat';
+import { PanfiloOpeningShell } from '../components/ai/PanfiloOpeningShell';
 import { useChatFollow } from '../hooks/useChatFollow';
+import { useElementHeight } from '../hooks/useElementHeight';
 import { getPanelOpening } from '../lib/panfiloDashboard';
 import { DEFAULT_JOURNEY_TAB, parseJourneyTab, type JourneyTab } from '../lib/journeyTabs';
 import { formatJourneyMoney } from '../lib/journeyMoney';
@@ -280,6 +283,7 @@ const LEGAL_STATUS_OPTIONS = ['Legal', 'Turista', 'Irregular', 'Residente', 'Out
 const EDUCATION_LEVEL_OPTIONS = ['Ensino Médio', 'Bacharelado', 'Mestrado', 'Doutorado', 'Curso Técnico', 'Outro'];
 const GOAL_TYPE_OPTIONS = ['Estudo', 'Trabalho', 'Turismo', 'Reagrupamento Familiar', 'Investimento'];
 const TIMELINE_OPTIONS = ['Urgente', '3 meses', '6 meses', '1 ano+'];
+const CURRENT_STATUS_OPTIONS = ['Planejamento', 'Documentação', 'Visto Aplicado', 'Aprovado', 'Em Viagem'];
 const parseMoneyValue = (val?: string) => {
   if (!val) return { currency: '', amount: '' };
   const match = val.trim().match(/^(\S+)\s*(.*)$/);
@@ -398,7 +402,7 @@ export function MyJourneyPage() {
     { id: 'financial', label: t('financialControl'), icon: DollarSign },
     { id: 'prep', label: t('interviewPrep'), icon: Mic },
     { id: 'logistics', label: t('logistics'), icon: Briefcase },
-    { id: 'programs', label: t('programs') || 'Programas', icon: Award },
+    { id: 'programs', label: t('programs'), icon: Award },
     { id: 'extra', label: t('more'), icon: Plus },
   ];
   const journeyToolLabel = journeyTools.find((tool) => tool.id === activeTab)?.label ?? t('myJourney');
@@ -423,8 +427,20 @@ export function MyJourneyPage() {
   // Cycles the loading label ("A pensar...", "A analisar...", etc.) while waiting for the
   // first token, the same way Claude Code's own spinner rotates verbs during long work.
   const [discoveryLoadingVerbIndex, setDiscoveryLoadingVerbIndex] = useState(0);
-  const [isDiscoveryChatOpen, setIsDiscoveryChatOpen] = useState(false);
-  const [isDiscoveryExpanded, setIsDiscoveryExpanded] = useState(false);
+  // Handed over by the Home's Panfilo.ai box (lib/panfiloLaunch.ts: the member's words, or just a tap on its avatar
+  // and name): the chat is open and full screen from the very first frame, never the page first and the chat after.
+  const location = useLocation();
+  const launchMessage = readPanfiloStart(location.state);
+  const launchRequested = launchMessage !== null || readPanfiloOpen(location.state);
+  const [isDiscoveryChatOpen, setIsDiscoveryChatOpen] = useState(launchRequested);
+  const [isDiscoveryExpanded, setIsDiscoveryExpanded] = useState(launchRequested);
+  // A hand-over that never completes (the page's data or the history cannot be read) is not waited for forever.
+  const [launchGaveUp, setLaunchGaveUp] = useState(false);
+  useEffect(() => {
+    if (!launchRequested) return undefined;
+    const timer = window.setTimeout(() => setLaunchGaveUp(true), 12_000);
+    return () => window.clearTimeout(timer);
+  }, [launchRequested]);
   // Starred assistant messages — real DB rows (journey_chat_starred_messages,
   // shared with the interview-prep chat's own starring), not local-only state.
   const [discoveryStarredIds, setDiscoveryStarredIds] = useState<Set<string>>(new Set());
@@ -459,10 +475,10 @@ export function MyJourneyPage() {
   const [pendingAssistantPrompt, setPendingAssistantPrompt] = useState<string | null>(null);
   // The member's words from the Home's "Organizar o meu processo de viagem" (lib/panfiloLaunch.ts):
   // taken once the page and the chat's history are read, then cleared from the navigation.
-  const location = useLocation();
   const navigate = useNavigate();
   const [discoveryHistoryReady, setDiscoveryHistoryReady] = useState(false);
   const launchStageAsked = useRef(false);
+  const launchHandled = useRef(false);
   // Leaving the panel: the Home's "Continuar a organizar o processo" is checked again next time.
   const panfiloQueryClient = useQueryClient();
   useEffect(() => () => {
@@ -470,6 +486,8 @@ export function MyJourneyPage() {
   }, [panfiloQueryClient]);
   const [scrollToChat, setScrollToChat] = useState(false);
   const discoveryChatCardRef = useRef<HTMLDivElement>(null);
+  // The Panfilo.ai chat, opened in place and not expanded, is as tall as the card of tools under it (owner, 2026-11-01).
+  const [measureToolsCard, toolsCardHeight] = useElementHeight<HTMLElement>();
 
   const refreshDiscoveryUsage = async () => {
     try {
@@ -762,7 +780,7 @@ export function MyJourneyPage() {
     origin_country: { labelKey: 'originCountry', kind: 'text' },
     destination_country: { labelKey: 'destinationCountry', kind: 'text' },
     visa_type: { labelKey: 'visaType', kind: 'text' },
-    current_status: { labelKey: 'currentSituation', kind: 'select', options: ['Planejamento', 'Documentação', 'Visto Aplicado', 'Aprovado', 'Em Viagem'] },
+    current_status: { labelKey: 'currentSituation', kind: 'select', options: CURRENT_STATUS_OPTIONS },
     current_country: { labelKey: 'currentCountry', kind: 'text' },
     current_city: { labelKey: 'currentCity', kind: 'text' },
     legal_status: { labelKey: 'currentLegalStatus', kind: 'select', options: LEGAL_STATUS_OPTIONS },
@@ -1003,7 +1021,7 @@ export function MyJourneyPage() {
         } else if (data) {
           setDocuments((previous) => [...previous, ...data.map(toJourneyDocument)]);
           invalidateJourneyCache(user.id);
-          addToast((t('documentsAddedToTab') || 'Documentos adicionados') + ' (' + data.length + ')', 'success');
+          addToast(`${t('documentsAddedToTab')} (${data.length})`, 'success');
         }
       }
     }
@@ -1161,10 +1179,16 @@ export function MyJourneyPage() {
 
   // From the Home: someone with no plan yet (or still exploring) lands in the conversation for
   // "ainda não tenho uma ideia" — the profile is put on that path first — and someone who has one in
-  // the panel's chat. Either way the chat opens full screen and starts with their words.
+  // the panel's chat. Either way the chat opens full screen and starts with their words — or, when they
+  // tapped Panfilo.ai's avatar and name instead of writing, with nothing sent (readPanfiloOpen).
   useEffect(() => {
-    const message = readPanfiloStart(location.state);
-    if (!message || loading || !profile || !user?.id || !discoveryHistoryReady) return;
+    if (!launchRequested) {
+      launchHandled.current = false;
+      return;
+    }
+    // Once per hand-over: the profile changes under this effect (the page's own stage update) before the router has
+    // cleared the state, and a second run would open the chat and send the member's words again.
+    if (launchHandled.current || loading || !profile || !user?.id || !discoveryHistoryReady) return;
     if (!profile.planning_stage) {
       if (!launchStageAsked.current) {
         launchStageAsked.current = true;
@@ -1172,9 +1196,10 @@ export function MyJourneyPage() {
       }
       return;
     }
+    launchHandled.current = true;
     navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
     setIsDiscoveryExpanded(true);
-    openAssistant(discoveryTurn.loadFailed ? undefined : message);
+    openAssistant(launchMessage && !discoveryTurn.loadFailed ? launchMessage : undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.state, loading, profile, user?.id, discoveryHistoryReady]);
 
@@ -1759,7 +1784,7 @@ export function MyJourneyPage() {
       const { error } = await supabase.from('journey_documents').update({ is_pinned: newPinnedStatus }).eq('id', doc.id);
       if (error) throw error;
       setDocuments(documents.map(d => d.id === doc.id ? { ...d, is_pinned: newPinnedStatus } : d));
-      addToast(newPinnedStatus ? 'Documento fixado!' : 'Documento desfixado!', 'success');
+      addToast(newPinnedStatus ? t('jnyDocPinned') : t('jnyDocUnpinned'), 'success');
     } catch (err) {
       console.error('Error toggling pin status:', err);
       addToast(t('toastErrUpdatePinStatus'), 'error');
@@ -1810,7 +1835,7 @@ export function MyJourneyPage() {
       analyzeDocument(docId, signedUrl);
     } catch (err: any) {
       console.error('Error uploading document:', err);
-      addToast(err?.message || 'Não foi possível enviar o documento. Tenta novamente.', 'error');
+      addToast(err?.message || t('jnyUploadError'), 'error');
     }
   };
 
@@ -1954,7 +1979,7 @@ export function MyJourneyPage() {
       }
     } catch (err: any) {
       console.error('Error analyzing document:', err);
-      addToast(err instanceof AssistantError ? assistantErrorText(err, t) : (err?.message || 'Erro ao analisar o documento.'), 'error');
+      addToast(err instanceof AssistantError ? assistantErrorText(err, t) : (err?.message || t('jnyAnalyzeDocError')), 'error');
       setDocuments(prev => prev.map(d => d.id === docId ? { ...d, status: 'pending' } : d));
     }
   };
@@ -2008,7 +2033,7 @@ export function MyJourneyPage() {
       setGeneratedDoc(response.text);
     } catch (err: any) {
       console.error('Error generating document:', err);
-      addToast(err?.message || 'Erro ao gerar o documento.', 'error');
+      addToast(err?.message || t('jnyGenerateDocError'), 'error');
     } finally {
       setIsGenerating(false);
     }
@@ -2103,7 +2128,7 @@ export function MyJourneyPage() {
       setInterviewContent(response.text);
     } catch (err: any) {
       console.error('Error preparing interview:', err);
-      addToast(err?.message || 'Erro ao preparar a entrevista.', 'error');
+      addToast(err?.message || t('jnyInterviewError'), 'error');
     } finally {
       setIsPreparingInterview(false);
     }
@@ -2294,7 +2319,7 @@ export function MyJourneyPage() {
       }
     } catch (err: any) {
       console.error('Error analyzing situation:', err);
-      addToast(err?.message || 'Erro ao analisar a sua situação.', 'error');
+      addToast(err?.message || t('jnySituationError'), 'error');
     } finally {
       setIsAnalyzingSituation(false);
     }
@@ -2356,9 +2381,7 @@ export function MyJourneyPage() {
     const activeProfile = options?.profileOverride || profile;
     if (!activeProfile || !user) return;
     const replaceableDocuments = documents.filter(document => !document.is_pinned && !document.image_url);
-    if (!options?.skipConfirmation && replaceableDocuments.length > 0 && !window.confirm(
-      'A lista pendente será atualizada de acordo com o teu perfil atual. Documentos fixados ou com ficheiros enviados serão preservados. Desejas continuar?'
-    )) return;
+    if (!options?.skipConfirmation && replaceableDocuments.length > 0 && !window.confirm(t('jnyListReplaceConfirm'))) return;
     setIsAutoListing(true);
     try {
       const langName = getAiLanguageName(language);
@@ -2408,7 +2431,7 @@ export function MyJourneyPage() {
       const levelOne = Array.isArray(result?.level1) ? result.level1 : [];
       const levelTwo = Array.isArray(result?.level2) ? result.level2 : [];
       if (levelOne.length === 0 && levelTwo.length === 0) {
-        throw new Error('O assistente não devolveu uma lista documental válida. Tenta novamente.');
+        throw new Error(t('jnyListInvalid'));
       }
 
       // Uploaded and pinned documents are user work: updating the checklist must preserve them.
@@ -2455,10 +2478,10 @@ export function MyJourneyPage() {
       
       setDocuments([...preservedDocuments, ...insertedDocuments]);
       invalidateJourneyCache(user.id);
-      addToast(`Lista documental atualizada (${insertedDocuments.length} novos itens).`, 'success');
+      addToast(t('jnyListUpdated').replace('{n}', String(insertedDocuments.length)), 'success');
     } catch (err: any) {
       console.error('Error auto-listing documents:', err);
-      addToast(err?.message || 'Erro ao listar os documentos necessários.', 'error');
+      addToast(err?.message || t('jnyListError'), 'error');
     } finally {
       setIsAutoListing(false);
     }
@@ -2643,12 +2666,12 @@ export function MyJourneyPage() {
         : 0;
 
   const journeyPhases = [
-    { id: 'plan', label: 'Definir o plano', description: 'Objetivo, origem, destino e via legal', progress: planProgress, tab: 'overview', icon: Compass },
-    { id: 'profile', label: 'Completar o perfil', description: 'Dados pessoais, profissionais e histórico', progress: completionPercentage, tab: 'overview', icon: User },
-    { id: 'documents', label: 'Preparar documentos', description: 'Recolha, upload, análise e correções', progress: documentApprovalProgress, tab: 'documents', icon: FileText },
-    { id: 'financial', label: 'Organizar o orçamento', description: 'Fundos, taxas, reservas e despesas', progress: financialProgress, tab: 'financial', icon: Wallet },
-    { id: 'application', label: 'Preparar o pedido', description: 'Formulários, entrevista e decisão', progress: applicationProgress, tab: 'prep', icon: Shield },
-    { id: 'travel', label: 'Preparar a viagem', description: 'Logística, bagagem, chegada e instalação', progress: logisticsProgress, tab: 'logistics', icon: Plane },
+    { id: 'plan', label: t('jnyPhasePlan'), progress: planProgress, tab: 'overview', icon: Compass },
+    { id: 'profile', label: t('jnyPhaseProfile'), progress: completionPercentage, tab: 'overview', icon: User },
+    { id: 'documents', label: t('jnyPhaseDocs'), progress: documentApprovalProgress, tab: 'documents', icon: FileText },
+    { id: 'financial', label: t('jnyPhaseBudget'), progress: financialProgress, tab: 'financial', icon: Wallet },
+    { id: 'application', label: t('jnyPhaseApplication'), progress: applicationProgress, tab: 'prep', icon: Shield },
+    { id: 'travel', label: t('jnyPhaseTravel'), progress: logisticsProgress, tab: 'logistics', icon: Plane },
   ] as const;
   const journeyOverallProgress = Math.round(
     journeyPhases.reduce((total, phase) => total + phase.progress, 0) / journeyPhases.length
@@ -2665,20 +2688,20 @@ export function MyJourneyPage() {
     || null;
 
   const journeyNextAction = !profile?.planning_stage
-    ? { title: 'Começar pelo princípio', description: 'Diz-nos se já tens um plano ou se queres construí-lo com o Panfilo.ai.', kind: 'start' as const }
+    ? { title: t('jnyNextStartTitle'), description: t('jnyNextStartDesc'), kind: 'start' as const }
     : profile.planning_stage === 'exploring' && (!profile.destination_country || !profile.visa_type)
-      ? { title: 'Continuar a construir o teu plano', description: 'O Panfilo.ai vai transformar as tuas preferências num caminho de emigração concreto.', kind: 'discover' as const }
+      ? { title: t('jnyNextDiscoverTitle'), description: t('jnyNextDiscoverDesc'), kind: 'discover' as const }
       : planProgress < 100 || completionPercentage < 80
-        ? { title: 'Completar o perfil de emigração', description: 'Precisamos destes dados para personalizar vistos, documentos, custos e próximos passos.', kind: 'profile' as const }
+        ? { title: t('jnyNextProfileTitle'), description: t('jnyNextProfileDesc'), kind: 'profile' as const }
         : documents.length === 0
-          ? { title: 'Criar a lista personalizada de documentos', description: 'Geraremos a checklist adequada à tua origem, destino e tipo de processo.', kind: 'generate-docs' as const }
+          ? { title: t('jnyNextGenTitle'), description: t('jnyNextGenDesc'), kind: 'generate-docs' as const }
           : nextRequiredDocument
-            ? { title: `Tratar: ${nextRequiredDocument.title}`, description: nextRequiredDocument.image_url ? 'Consulta a análise e corrige o que estiver em falta.' : 'Faz o upload para análise automática antes de avançar.', kind: 'documents' as const }
+            ? { title: t('jnyNextDocTitle').replace('{title}', nextRequiredDocument.title), description: nextRequiredDocument.image_url ? t('jnyNextDocReviewDesc') : t('jnyNextDocUploadDesc'), kind: 'documents' as const }
             : financialProgress < 100
-              ? { title: 'Definir o orçamento da jornada', description: 'Regista fundos disponíveis, taxas previstas e uma margem de segurança.', kind: 'financial' as const }
+              ? { title: t('jnyNextBudgetTitle'), description: t('jnyNextBudgetDesc'), kind: 'financial' as const }
               : applicationProgress < 100
-                ? { title: 'Preparar o pedido e a entrevista', description: 'Treina as perguntas reais e confirma que o processo está pronto para submissão.', kind: 'prep' as const }
-                : { title: 'Preparar viagem e chegada', description: 'Organiza reservas, bagagem e os primeiros passos no destino.', kind: 'logistics' as const };
+                ? { title: t('jnyNextPrepTitle'), description: t('jnyNextPrepDesc'), kind: 'prep' as const }
+                : { title: t('jnyNextTravelTitle'), description: t('jnyNextTravelDesc'), kind: 'logistics' as const };
 
   const handlePrimaryJourneyAction = () => {
     switch (journeyNextAction.kind) {
@@ -2728,6 +2751,20 @@ export function MyJourneyPage() {
   const guideTabs: readonly JourneyTab[] = ['documents', 'financial', 'prep', 'logistics', 'extra'];
   const levelDocs = screen === 'destination' ? docMetrics.l2 : docMetrics.l1;
   const levelDone = screen === 'destination' ? levelDocs.filter((doc) => doc.is_completed).length : docMetrics.l1Approved.length;
+
+  // Handed over from the Home: the chat's own frame stands in for the page (with the member's words already on it) until the
+  // real chat is on screen, so what they see after the tap is the chat — never the page's skeleton or overview first.
+  const chatOnScreen = discoveryMessages.length > 0 && isDiscoveryChatOpen && Boolean(profile?.planning_stage);
+  if (launchRequested && !launchGaveUp && !chatOnScreen && (loading || profile)) {
+    return (
+      <PanfiloOpeningShell
+        message={launchMessage}
+        // The chat's own placeholder (see its composer below), so the field does not change its words when the chat takes over.
+        placeholder={profile?.planning_stage === 'has_plans' ? t('relocAssistantPlaceholder') : t('writeYourAnswer')}
+        onBack={() => navigate(-1)}
+      />
+    );
+  }
 
   if (loading) {
     return <JourneySkeleton />;
@@ -2780,7 +2817,9 @@ export function MyJourneyPage() {
           {activeTab === 'overview' && (
             <motion.div 
               key="overview"
-              initial={{ opacity: 0, y: 20 }}
+              // Handed over from the Home the full-screen chat is inside this wrapper: fading or sliding it in would show the
+              // page through the chat (a fixed child follows its ancestor's opacity and offset).
+              initial={isDiscoveryExpanded ? false : { opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -20 }}
               className="ui-list-page"
@@ -2807,23 +2846,23 @@ export function MyJourneyPage() {
               {/* Entry flow: which path is this user on? Asked once, stored on the profile. */}
               {!profile?.planning_stage && (
                 <section>
-                  <h2 className="ui-list-heading">Começa pela tua situação atual</h2>
-                  <nav className="ui-card" aria-label="Começa pela tua situação atual">
+                  <h2 className="ui-list-heading">{t('jnyEntryHeading')}</h2>
+                  <nav className="ui-card" aria-label={t('jnyEntryHeading')}>
                     <TopicRow
                       icon={Compass}
-                      label="Ainda não tenho uma ideia"
-                      note="Converso com o Panfilo.ai para descobrir destinos, opções legais e criar o plano do zero."
+                      label={t('jnyEntryNoIdea')}
+                      note={t('jnyEntryNoIdeaNote')}
                       onOpen={() => handleUpdateProfile({ planning_stage: 'exploring' })}
                     />
                     <TopicRow
                       icon={CheckCircle2}
-                      label="Já tenho destino ou plano"
-                      note="Preencho os dados que já conheço e recebo a checklist completa para continuar."
+                      label={t('jnyEntryHasPlan')}
+                      note={t('jnyEntryHasPlanNote')}
                       onOpen={handleChooseHasPlans}
                     />
                   </nav>
                   <div className="pt-2">
-                    <p className="ui-card-hint">Não precisas de conhecer vistos, países ou documentos. Escolhe o ponto de partida e nós orientamos o resto.</p>
+                    <p className="ui-card-hint">{t('jnyEntryHint')}</p>
                   </div>
                 </section>
               )}
@@ -2863,12 +2902,14 @@ export function MyJourneyPage() {
               {discoveryMessages.length > 0 && isDiscoveryChatOpen && (
                 <motion.div
                   ref={discoveryChatCardRef}
-                  initial={{ opacity: 0, y: 20 }}
+                  // Full screen there is no page to fade in over — handed over from the Home it takes the shell's place at once.
+                  initial={isDiscoveryExpanded ? false : { opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   className={isDiscoveryExpanded
                     ? "pf-fullscreen"
-                    : "scroll-mt-20 journey-panel"
+                    : "scroll-mt-20 journey-panel flex flex-col"
                   }
+                  style={!isDiscoveryExpanded && toolsCardHeight !== null ? { height: toolsCardHeight } : undefined}
                 >
                   <PanfiloChatHeader
                     title="Panfilo.ai"
@@ -2888,7 +2929,7 @@ export function MyJourneyPage() {
                       }] : []),
                       {
                         key: 'starred',
-                        label: showDiscoveryStarredOnly ? (t('showAllMessages') || 'Mostrar todas as mensagens') : (t('showStarredOnly') || 'Mostrar só marcadas com estrela'),
+                        label: showDiscoveryStarredOnly ? t('showAllMessages') : t('showStarredOnly'),
                         icon: <Star size={18} className={showDiscoveryStarredOnly ? 'fill-current' : ''} />,
                         active: showDiscoveryStarredOnly,
                         onSelect: () => setShowDiscoveryStarredOnly((v) => !v),
@@ -2932,12 +2973,13 @@ export function MyJourneyPage() {
                     onScroll={discoveryFollow.onScroll}
                     className={cn(
                     "panfilo-chat px-4 py-6 sm:px-6 bg-background overflow-y-auto flex flex-col gap-6 no-scrollbar",
-                    isDiscoveryExpanded ? "flex-grow flex-1 min-h-0" : "min-h-[300px] max-h-[550px]",
+                    // Opened in place it fills what is left of the card between its header and the composer, and scrolls.
+                    isDiscoveryExpanded || toolsCardHeight !== null ? "flex-grow flex-1 min-h-0" : "min-h-[300px] max-h-[550px]",
                     discoveryTrackerExpanded && "hidden"
                   )}>
                     {showDiscoveryStarredOnly && shownDiscoveryMessages.filter((m) => m.id && discoveryStarredIds.has(m.id)).length === 0 && (
                       <p className="text-center text-xs text-muted-foreground font-semibold py-6">
-                        {t('noStarredMessages') || 'Ainda não marcou nenhuma mensagem com estrela.'}
+                        {t('noStarredMessages')}
                       </p>
                     )}
                     {shownDiscoveryMessages.map((msg, index) => {
@@ -3033,7 +3075,7 @@ export function MyJourneyPage() {
                                           className="flex-1 rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
                                         >
                                           <option value="">{t('selectOption')}</option>
-                                          {spec.options?.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                                          {spec.options?.map(opt => <option key={opt} value={opt}>{storedOptionLabel(opt, t)}</option>)}
                                         </select>
                                       )}
                                       {spec.kind === 'textarea' && (
@@ -3114,7 +3156,7 @@ export function MyJourneyPage() {
                                             onChange={(e) => setDraft(e.target.value)}
                                           >
                                             <option value="">{t('selectOption')}</option>
-                                            {spec.options?.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                                            {spec.options?.map(opt => <option key={opt} value={opt}>{storedOptionLabel(opt, t)}</option>)}
                                           </select>
                                         ) : spec.kind === 'textarea' ? (
                                           <textarea
@@ -3254,12 +3296,12 @@ export function MyJourneyPage() {
 
               {/* One guided command centre for the entire emigration process. */}
               <section>
-                <h2 className="ui-list-heading">O teu processo, orientado do início à chegada</h2>
+                <h2 className="ui-list-heading">{t('jnyProcessHeading')}</h2>
                 <div className="ui-card">
                   <div className="ui-list-row">
                     <span className="ui-list-main">
-                      <span className="ui-list-title">Etapa {currentJourneyPhaseIndex + 1}/{journeyPhases.length} · {currentJourneyPhase.label}</span>
-                      <JourneyMeter value={journeyOverallProgress} label="Progresso geral da jornada" />
+                      <span className="ui-list-title">{t('jnyStepOf').replace('{n}', String(currentJourneyPhaseIndex + 1)).replace('{total}', String(journeyPhases.length)).replace('{label}', currentJourneyPhase.label)}</span>
+                      <JourneyMeter value={journeyOverallProgress} label={t('jnyOverallProgress')} />
                     </span>
                     <span className="ui-list-value text-accent">{journeyOverallProgress}%</span>
                   </div>
@@ -3275,7 +3317,7 @@ export function MyJourneyPage() {
                       <span className="ui-list-title">{journeyNextAction.title}</span>
                       <span className="ui-list-desc">{journeyNextAction.description}</span>
                     </span>
-                    <span className="ui-list-badge">Continuar</span>
+                    <span className="ui-list-badge">{t('bookingContinue')}</span>
                     <ChevronRight className="ui-list-chevron" aria-hidden="true" />
                   </button>
                 </div>
@@ -3285,7 +3327,7 @@ export function MyJourneyPage() {
                   opens as its own screen whose bar goes back here. */}
               <section ref={tabStripRef} className="scroll-mt-20">
                 <h2 className="ui-list-heading">{t('hubYourTools')}</h2>
-                <nav className="ui-card" aria-label={t('myJourney')}>
+                <nav ref={measureToolsCard} className="ui-card" aria-label={t('myJourney')}>
                   {journeyTools.map((tool) => (
                     <TopicRow
                       key={tool.id}
@@ -3460,7 +3502,7 @@ export function MyJourneyPage() {
                               onChange={(e) => setEditProfileData({ ...editProfileData, marital_status: e.target.value })}
                             >
                               <option value="">{t('selectOption')}</option>
-                              {MARITAL_STATUS_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                              {MARITAL_STATUS_OPTIONS.map(opt => <option key={opt} value={opt}>{storedOptionLabel(opt, t)}</option>)}
                             </select>
                           </UiField>
                           <UiField label={t('dependents')}>
@@ -3485,7 +3527,7 @@ export function MyJourneyPage() {
                                 onChange={(e) => setEditProfileData({ ...editProfileData, goal_type: e.target.value })}
                               >
                                 <option value="">{t('selectOption')}</option>
-                                {GOAL_TYPE_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                                {GOAL_TYPE_OPTIONS.map(opt => <option key={opt} value={opt}>{storedOptionLabel(opt, t)}</option>)}
                               </select>
                               <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none group-focus-within:text-accent" size={14} />
                             </div>
@@ -3497,7 +3539,7 @@ export function MyJourneyPage() {
                                 onChange={(e) => setEditProfileData({ ...editProfileData, timeline: e.target.value })}
                               >
                                 <option value="">{t('selectOption')}</option>
-                                {TIMELINE_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                                {TIMELINE_OPTIONS.map(opt => <option key={opt} value={opt}>{storedOptionLabel(opt, t)}</option>)}
                               </select>
                               <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none group-focus-within:text-accent" size={14} />
                             </div>
@@ -3545,11 +3587,7 @@ export function MyJourneyPage() {
                               onChange={(e) => setEditProfileData({ ...editProfileData, current_status: e.target.value })}
                             >
                               <option value="">{t('selectOption')}</option>
-                              <option value="Planejamento">{t('planning')}</option>
-                              <option value="Documentação">{t('documentationStatus')}</option>
-                              <option value="Visto Aplicado">{t('visaApplied')}</option>
-                              <option value="Aprovado">{t('approved')}</option>
-                              <option value="Em Viagem">{t('travelling')}</option>
+                              {CURRENT_STATUS_OPTIONS.map(opt => <option key={opt} value={opt}>{storedOptionLabel(opt, t)}</option>)}
                             </select>
                             <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" size={14} />
                           </div>
@@ -3582,7 +3620,7 @@ export function MyJourneyPage() {
                             onChange={(e) => setEditProfileData({ ...editProfileData, legal_status: e.target.value })}
                           >
                             <option value="">{t('selectOption')}</option>
-                            {LEGAL_STATUS_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                            {LEGAL_STATUS_OPTIONS.map(opt => <option key={opt} value={opt}>{storedOptionLabel(opt, t)}</option>)}
                           </select>
                         </UiField>
                         <UiRow title={t('beenToDestination')}>
@@ -3604,7 +3642,7 @@ export function MyJourneyPage() {
                             onChange={(e) => setEditProfileData({ ...editProfileData, education_level: e.target.value })}
                           >
                             <option value="">{t('selectOption')}</option>
-                            {EDUCATION_LEVEL_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                            {EDUCATION_LEVEL_OPTIONS.map(opt => <option key={opt} value={opt}>{storedOptionLabel(opt, t)}</option>)}
                           </select>
                         </UiField>
                         <UiField label={t('fieldOfStudy')}>
@@ -3720,13 +3758,13 @@ export function MyJourneyPage() {
                     {/* Step: Histórico de Imigração */}
                     {PROFILE_WIZARD_STEPS[wizardStep].id === 'history' && (
                       <div>
-                        <UiRow title="Última etapa: gerar a tua análise" desc="Confirma o teu histórico abaixo. Ao continuar, o perfil será guardado e o Panfilo.ai criará o plano, os próximos passos e a checklist de documentos adequada à tua situação.">
+                        <UiRow title={t('jnyLastStepTitle')} desc={t('jnyLastStepDesc')}>
                           <Sparkles size={18} aria-hidden="true" />
                         </UiRow>
                         {[
                           { id: 'previous_visa_refusal', label: t('visaRefusedBefore') },
                           { id: 'previous_deportation', label: t('alreadyDeported') },
-                          { id: 'previous_illegal_entry', label: 'Entrada ilegal anterior?' },
+                          { id: 'previous_illegal_entry', label: t('jnyIllegalEntry') },
                           { id: 'has_valid_visa', label: t('hasValidVisa') }
                         ].map(item => (
                           <UiRow key={item.id} title={item.label}>
@@ -3766,7 +3804,7 @@ export function MyJourneyPage() {
                         className="ui-pill ui-pill--primary ui-pill--keep-label disabled:cursor-wait disabled:opacity-50"
                       >
                         {isAnalyzingSituation ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
-                        {isAnalyzingSituation ? t('analyzingSituation') : 'Guardar e analisar a minha situação'}
+                        {isAnalyzingSituation ? t('analyzingSituation') : t('jnySaveAnalyse')}
                       </button>
                     )}
                   </div>
@@ -3805,10 +3843,10 @@ export function MyJourneyPage() {
                         <div className="min-w-0">
                           <p className="ui-row-desc uppercase">HIMMIH · Panfilo.ai</p>
                           <h1 className="mt-1 font-serif text-xl font-bold leading-tight text-[var(--paper-ink-strong)] sm:text-2xl">
-                            Plano Estratégico de Emigração
+                            {t('jnyPlanTitle')}
                           </h1>
                           <p className="mt-1 text-xs font-medium text-[var(--paper-muted)]">
-                            {discoveryPlan ? 'Plano acordado e personalizado' : 'Análise profunda da jornada'}
+                            {discoveryPlan ? t('jnyPlanAgreed') : t('jnyPlanDeep')}
                           </p>
                         </div>
                       </div>
@@ -3818,18 +3856,18 @@ export function MyJourneyPage() {
                         className="flex shrink-0 items-center justify-center gap-2 self-start rounded-md border border-[var(--paper-border)] bg-white px-3.5 py-2 text-xs font-bold text-[var(--paper-ink)] transition-colors hover:bg-[var(--paper-soft)]"
                       >
                         {copied ? <Check size={13} className="text-[#1d9bf0]" /> : <Copy size={13} />}
-                        {copied ? 'Documento copiado' : 'Copiar documento'}
+                        {copied ? t('jnyDocCopied') : t('jnyCopyDoc')}
                       </button>
                     </div>
 
                     <dl className="mt-6 grid grid-cols-2 gap-x-5 gap-y-4 border-t border-[var(--paper-border)] pt-5 text-xs sm:grid-cols-4">
                       {[
-                        { label: 'Titular', value: profile?.full_name || user?.user_metadata.full_name || 'Por definir' },
-                        { label: 'Origem', value: profile?.origin_country || 'Por definir' },
-                        { label: 'Destino', value: profile?.destination_country || 'Por definir' },
-                        { label: 'Via de imigração', value: profile?.visa_type || profile?.goal_type || 'Em avaliação' },
+                        { id: 'holder', label: t('jnyHolder'), value: profile?.full_name || user?.user_metadata.full_name || t('jnyToDefine') },
+                        { id: 'origin', label: t('origin'), value: profile?.origin_country || t('jnyToDefine') },
+                        { id: 'destination', label: t('destination'), value: profile?.destination_country || t('jnyToDefine') },
+                        { id: 'route', label: t('jnyImmigrationRoute'), value: profile?.visa_type || profile?.goal_type || t('jnyInReview') },
                       ].map(item => (
-                        <div key={item.label} className="min-w-0">
+                        <div key={item.id} className="min-w-0">
                           <dt className="ui-row-desc uppercase">{item.label}</dt>
                           <dd className="mt-1 truncate font-bold text-[var(--paper-ink)]">{item.value}</dd>
                         </div>
@@ -3839,23 +3877,23 @@ export function MyJourneyPage() {
 
                   <div className="px-5 py-8 sm:px-10 sm:py-12 lg:px-14">
                     <div className="mb-8 flex items-center justify-between gap-4 border-b border-[var(--paper-border)] pb-3">
-                      <p className="font-serif text-sm font-bold uppercase tracking-[0.08em] text-[var(--paper-ink)]">Relatório de orientação</p>
+                      <p className="font-serif text-sm font-bold uppercase tracking-[0.08em] text-[var(--paper-ink)]">{t('jnyGuidanceReport')}</p>
                       <p className="ui-row-desc uppercase">
-                        Emitido em {new Date().toLocaleDateString()}
+                        {t('jnyIssuedOn').replace('{date}', new Date().toLocaleDateString())}
                       </p>
                     </div>
 
                     <div className="prose prose-sm max-w-none font-serif text-[var(--paper-ink)] prose-headings:font-serif prose-headings:font-bold prose-headings:text-[var(--paper-ink-strong)] prose-h1:text-2xl prose-h2:mt-10 prose-h2:border-b prose-h2:border-[var(--paper-border)] prose-h2:pb-2 prose-h2:text-xl prose-h3:mt-7 prose-h3:text-base prose-p:my-4 prose-p:leading-7 prose-p:text-[var(--paper-ink)] prose-a:font-semibold prose-a:text-[#087fc4] prose-strong:font-bold prose-strong:text-[var(--paper-ink-strong)] prose-li:my-1 prose-li:leading-7 prose-li:text-[var(--paper-ink)] prose-hr:border-[var(--paper-border)]">
                       <ChatMarkdown components={discoveryMarkdownComponents}>
-                        {discoveryPlan || situationAnalysis || 'A análise ainda não foi gerada. Completa o perfil e seleciona “Guardar e analisar a minha situação” para criar este documento.'}
+                        {discoveryPlan || situationAnalysis || t('jnyAnalysisMissing').replace('{action}', t('jnySaveAnalyse'))}
                       </ChatMarkdown>
                     </div>
                   </div>
 
                   <footer className="border-t border-[var(--paper-border)] bg-[var(--paper-canvas)] px-5 py-4 sm:px-10">
                     <div className="ui-row-desc flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                      <p className="font-semibold">Documento personalizado de orientação · HIMMIH</p>
-                      <p>Confirma requisitos legais finais nas autoridades oficiais competentes.</p>
+                      <p className="font-semibold">{t('jnyPaperFooter')}</p>
+                      <p>{t('jnyPaperDisclaimer')}</p>
                     </div>
                   </footer>
                 </article>
@@ -3876,23 +3914,23 @@ export function MyJourneyPage() {
                   <section>
                     <div className="ui-list-heading-row">
                       <h2 className="ui-list-heading">{t('status')}</h2>
-                      <span className="ui-list-value--quiet mr-1">{documentApprovalProgress}% preparado</span>
+                      <span className="ui-list-value--quiet mr-1">{t('jnyPrepared').replace('{percent}', String(documentApprovalProgress))}</span>
                     </div>
                     <div className="ui-card">
-                      <ValueRow label="Total" value={documents.length} />
-                      <ValueRow label="Aprovados" value={documents.filter(d => d.status === 'approved' || d.is_completed).length} accent />
-                      <ValueRow label="Sem upload" value={documents.filter(d => !d.image_url).length} />
-                      <ValueRow label="A corrigir" value={documents.filter(d => d.status === 'rejected' || d.status === 'needs_correction').length} />
+                      <ValueRow label={t('total')} value={documents.length} />
+                      <ValueRow label={t('jnyDocsApproved')} value={documents.filter(d => d.status === 'approved' || d.is_completed).length} accent />
+                      <ValueRow label={t('jnyDocsNoUpload')} value={documents.filter(d => !d.image_url).length} />
+                      <ValueRow label={t('jnyDocsToFix')} value={documents.filter(d => d.status === 'rejected' || d.status === 'needs_correction').length} />
                     </div>
                   </section>
 
                   <section>
-                    <h2 className="ui-list-heading">Centro de documentação</h2>
-                    <nav className="ui-card" aria-label="Centro de documentação">
+                    <h2 className="ui-list-heading">{t('jnyDocCenter')}</h2>
+                    <nav className="ui-card" aria-label={t('jnyDocCenter')}>
                       {/* The add-document dialog asks the level itself, so it opens from here as well as from each level. */}
                       <AddRow label={t('addDocument')} onAdd={() => setIsAddingDocument({ level: 1 })} />
                       {(!profile?.destination_country || !profile?.visa_type) ? (
-                        <TopicRow icon={User} label="Completar perfil primeiro" onOpen={handleOpenProfileWizard} />
+                        <TopicRow icon={User} label={t('jnyCompleteProfileFirst')} onOpen={handleOpenProfileWizard} />
                       ) : (
                         <button
                           type="button"
@@ -3901,20 +3939,20 @@ export function MyJourneyPage() {
                           disabled={isAutoListing}
                         >
                           {isAutoListing ? <RefreshCw className="ui-list-icon animate-spin" aria-hidden="true" /> : <Sparkles className="ui-list-icon" aria-hidden="true" />}
-                          <span className="ui-list-main ui-list-title">{documents.length === 0 ? 'Gerar lista personalizada' : 'Atualizar lista personalizada'}</span>
+                          <span className="ui-list-main ui-list-title">{documents.length === 0 ? t('jnyGenerateList') : t('jnyUpdateList')}</span>
                         </button>
                       )}
                       <TopicRow
                         icon={FileText}
                         label={`${t('levelOne')}: ${t('origin')}`}
-                        note="Antes da viagem · identidade, qualificações, finanças e documentos do visto."
+                        note={t('jnyLevelOneNote')}
                         value={`${docMetrics.l1Approved.length}/${docMetrics.l1.length}`}
                         onOpen={() => openScreen('origin')}
                       />
                       <TopicRow
                         icon={FileText}
                         label={`${t('levelTwo')}: ${t('destination')}`}
-                        note="Depois da chegada · residência, identificação fiscal, saúde e registos locais."
+                        note={t('jnyLevelTwoNote')}
                         value={`${docMetrics.l2.filter((doc) => doc.is_completed).length}/${docMetrics.l2.length}`}
                         onOpen={() => openScreen('destination')}
                       />
@@ -3927,9 +3965,7 @@ export function MyJourneyPage() {
                       )}
                     </nav>
                     <div className="pt-2">
-                      <p className="ui-card-hint">
-                        Gerar lista → Recolher → Enviar → Corrigir. Confirma sempre os requisitos finais na embaixada, consulado ou autoridade competente.
-                      </p>
+                      <p className="ui-card-hint">{t('jnyDocFlowHint')}</p>
                     </div>
                   </section>
                 </div>
@@ -3954,7 +3990,7 @@ export function MyJourneyPage() {
                             <AlertCircle className="ui-list-icon journey-error" aria-hidden="true" />
                             <span className="ui-list-main">
                               <span className="ui-list-title journey-error">{t('rejectedDocuments')}</span>
-                              <span className="ui-list-desc">{docMetrics.l1Rejected.length} documentos precisam de correção imediata. Verifique o feedback da IA.</span>
+                              <span className="ui-list-desc">{t('jnyDocsNeedFix').replace('{n}', String(docMetrics.l1Rejected.length))}</span>
                             </span>
                           </div>
                         )}
@@ -3965,7 +4001,7 @@ export function MyJourneyPage() {
                   <section>
                     <div className="ui-list-heading-row">
                       <h2 className="ui-list-heading">{screen === 'origin' ? t('level1Progress') : t('level2Progress')}</h2>
-                      <span className="ui-list-value--quiet mr-1">{Math.round((levelDone / Math.max(1, levelDocs.length)) * 100)}% {t('completed') || 'Concluído'}</span>
+                      <span className="ui-list-value--quiet mr-1">{Math.round((levelDone / Math.max(1, levelDocs.length)) * 100)}% {t('completed')}</span>
                     </div>
                     <div className="ui-card">
                       {levelDocs.map((doc) => (
@@ -3998,8 +4034,8 @@ export function MyJourneyPage() {
                           <span className="ui-list-main">
                             <span className="ui-list-title">
                               {docMetrics.l1PendingApproval.length > 0
-                                ? `Faltam ${docMetrics.l1PendingApproval.length} aprovações`
-                                : "Estou pronto para dar entrada"}
+                                ? t('jnyMissingApprovals').replace('{n}', String(docMetrics.l1PendingApproval.length))
+                                : t('jnyReadyToStart')}
                             </span>
                             <span className="ui-list-desc">{t('docsApprovedCanStart')}</span>
                           </span>
@@ -4202,12 +4238,12 @@ export function MyJourneyPage() {
               </div>
               <div className="p-[14px]">
                 <p className="text-foreground leading-relaxed text-xs font-semibold border-l-2 border-accent pl-4 py-1 block">
-                  {activeGuide === 'overview' && "Guia Geral: Mantenha seu perfil atualizado e defina seu propósito claramente para que o Panfilo.ai possa te ajudar melhor."}
-                  {activeGuide === 'documents' && "Guia de Documentos: Organize seus documentos em níveis. O Nível 1 é para documentos de origem e o Nível 2 para o destino. Faça o upload para análise inteligente."}
-                  {activeGuide === 'financial' && "Controle Financeiro: Registre todas as suas entradas e saídas. Manter um saldo positivo é crucial para a aprovação do visto."}
-                  {activeGuide === 'logistics' && "Logística: Prepare sua mala com antecedência, tenha os contatos de emergência e siga o checklist de chegada."}
-                  {activeGuide === 'prep' && "Preparação para Entrevista: A entrevista é um passo crucial. Use a simulação do Panfilo.ai para treinar suas respostas e postura."}
-                  {activeGuide === 'extra' && "Extras: Use esta seção para gerenciar tarefas, cursos e notas importantes para sua jornada."}
+                  {activeGuide === 'overview' && t('jnyGuideOverview')}
+                  {activeGuide === 'documents' && t('jnyGuideDocuments')}
+                  {activeGuide === 'financial' && t('jnyGuideFinancial')}
+                  {activeGuide === 'logistics' && t('jnyGuideLogistics')}
+                  {activeGuide === 'prep' && t('jnyGuidePrep')}
+                  {activeGuide === 'extra' && t('jnyGuideExtra')}
                 </p>
               </div>
               <div className="ui-dialog-foot flex justify-end gap-2 border-t border-border p-[14px]">
@@ -4215,7 +4251,7 @@ export function MyJourneyPage() {
                   onClick={() => setActiveGuide(null)} 
                   className="ui-pill ui-pill--primary"
                 >
-                  {t('understood') || 'Entendido'}
+                  {t('understood')}
                 </button>
               </div>
             </motion.div>
@@ -4288,7 +4324,7 @@ export function MyJourneyPage() {
                     >
                       <Upload size={18} className="text-muted-foreground" />
                       <span className="text-sm text-muted-foreground font-semibold text-center px-4 truncate max-w-full">
-                        {newDocFile ? newDocFile.name : 'Selecionar Imagem / PDF'}
+                        {newDocFile ? newDocFile.name : t('jnyPickFile')}
                       </span>
                     </label>
                   </div>
@@ -4299,14 +4335,14 @@ export function MyJourneyPage() {
                   onClick={() => setIsAddingDocument(null)} 
                   className="ui-pill"
                 >
-                  {t('cancel') || 'Cancelar'}
+                  {t('cancel')}
                 </button>
                 <button 
                   onClick={handleAddDocument}
                   disabled={!newDocTitle}
                   className="ui-pill ui-pill--primary disabled:opacity-35"
                 >
-                  {t('addNow') || 'Adicionar Agora'}
+                  {t('addNow')}
                 </button>
               </div>
             </motion.div>
@@ -4467,7 +4503,7 @@ export function MyJourneyPage() {
             >
               <div className="ui-sheet-head">
                 <h3 className="ui-section-label">
-                  {financialModalType === 'income' ? (t('addIncome') || 'Adicionar Entrada') : (t('addExpense') || 'Adicionar Despesa')}
+                  {financialModalType === 'income' ? t('addIncome') : t('addExpense')}
                 </h3>
                 <button 
                   onClick={() => setIsFinancialModalOpen(false)} 
@@ -4478,7 +4514,7 @@ export function MyJourneyPage() {
                 </button>
               </div>
               <div>
-                <UiField label={t('description') || 'Descrição'}>
+                <UiField label={t('description')}>
                   <input 
                     type="text"
                     value={financialDescription}
@@ -4486,7 +4522,7 @@ export function MyJourneyPage() {
                     placeholder={t('expenseNamePlaceholder')}
                   />
                 </UiField>
-                <UiField label={t('amount') || 'Valor'}>
+                <UiField label={t('amount')}>
                   <input 
                     type="number" 
                     step="any"
@@ -4519,14 +4555,14 @@ export function MyJourneyPage() {
                   onClick={() => setIsFinancialModalOpen(false)} 
                   className="ui-pill"
                 >
-                  {t('cancel') || 'Cancelar'}
+                  {t('cancel')}
                 </button>
                 <button 
                   onClick={handleSaveFinancialTransaction}
                   disabled={!financialDescription || !financialAmount}
                   className="ui-pill ui-pill--primary disabled:opacity-35"
                 >
-                  {t('addNow') || 'Adicionar Agora'}
+                  {t('addNow')}
                 </button>
               </div>
             </motion.div>

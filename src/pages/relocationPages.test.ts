@@ -156,7 +156,7 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
     const identity = at('onClick={handleOpenProfileWizard}>\n                  <span className="settings-avatar">');
     const readiness = at("<span className=\"ui-list-title\">{t('profileReadinessAI')}</span>");
     const panfilo = at("<h2 className=\"ui-list-heading\">{t('panfiloPanelTitle')}</h2>");
-    const process = at('O teu processo, orientado do início à chegada');
+    const process = at("<h2 className=\"ui-list-heading\">{t('jnyProcessHeading')}</h2>");
     const tools = at("<h2 className=\"ui-list-heading\">{t('hubYourTools')}</h2>");
     const profile = at("<h2 className=\"ui-list-heading\">{t('profile')}</h2>");
     expect(identity).toBeLessThan(readiness);
@@ -171,7 +171,7 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
   });
 
   it('offers "Adicionar documento" in the Documentos entry, and the dialog asks for the level itself (owner, 2026-11-01)', () => {
-    const entry = JOURNEY_SOURCE.slice(JOURNEY_SOURCE.indexOf('aria-label="Centro de documentação"'));
+    const entry = JOURNEY_SOURCE.slice(JOURNEY_SOURCE.indexOf("aria-label={t('jnyDocCenter')}"));
     const addRow = "<AddRow label={t('addDocument')} onAdd={() => setIsAddingDocument({ level: 1 })} />";
     // The first row of the entry's card, before the personalised list and the levels.
     expect(entry.indexOf(addRow)).toBeGreaterThan(-1);

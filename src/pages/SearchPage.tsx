@@ -473,7 +473,7 @@ export function SearchPage() {
             <div className="ui-card">
               <div className="ui-list-row">
                 <AlertTriangle size={18} className="ui-list-icon" aria-hidden="true" />
-                <p className="ui-list-desc">{t('searchKeywordFallback') || 'A mostrar resultados por palavra-chave.'}</p>
+                <p className="ui-list-desc">{t('searchKeywordFallback')}</p>
               </div>
             </div>
           )}
@@ -566,7 +566,7 @@ export function SearchPage() {
                   className="ui-pill ui-pill--keep-label w-full"
                 >
                   {loadingMore && <Loader2 size={14} className="animate-spin" />}
-                  {t('loadMore') || 'Ver mais'}
+                  {t('seeMore')}
                 </button>
               )}
             </>

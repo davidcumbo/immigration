@@ -303,7 +303,7 @@ export function UserActionMenu({
                     <button
                       onClick={() => setConfirmingBlock(false)}
                       disabled={busy}
-                      className="ui-pill ui-pill--keep-label flex-1 transition-colors hover:bg-border disabled:opacity-50"
+                      className="ui-pill ui-pill--keep-label flex-1 transition-colors disabled:opacity-50"
                     >
                       {t('cancel') || 'Cancelar'}
                     </button>
@@ -375,7 +375,7 @@ export function UserActionMenu({
                   <button
                     onClick={() => setReporting(false)}
                     disabled={busy}
-                    className="ui-pill ui-pill--keep-label flex-1 transition-colors hover:bg-border disabled:opacity-50"
+                    className="ui-pill ui-pill--keep-label flex-1 transition-colors disabled:opacity-50"
                   >
                     {t('cancel') || 'Cancelar'}
                   </button>

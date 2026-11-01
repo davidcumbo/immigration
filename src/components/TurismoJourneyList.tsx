@@ -584,7 +584,7 @@ export function TurismoJourneyList({
                     <Avatar src={activeJourney.user_avatar} className="w-3.5 h-3.5 rounded-full" />
                     <span className="normal-case tracking-normal text-sm font-bold text-foreground">
                       {(() => {
-                        const clean = (activeJourney.user_name || 'Usuario').replace(/\s+/g, '');
+                        const clean = (activeJourney.user_name || t('unknownUser')).replace(/\s+/g, '');
                         return clean.charAt(0).toUpperCase() + clean.slice(1).toLowerCase();
                       })()}
                     </span>
@@ -659,7 +659,7 @@ export function TurismoJourneyList({
                         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-surface pb-3">
                           <div>
                             <span className="text-xs font-semibold text-accent">
-                              Etapa {String(idx + 1).padStart(2, '0')}
+                              {t('step')} {String(idx + 1).padStart(2, '0')}
                             </span>
                             <p className="ui-row-title">
                               {step.title}
@@ -690,7 +690,7 @@ export function TurismoJourneyList({
                                 className="ui-pill cursor-pointer"
                                 title={t('addSubStepForThis')}
                               >
-                                {addingSubStepToStepId === step.id ? 'Fechar' : '+ Sub-etapa'}
+                                {addingSubStepToStepId === step.id ? t('close') : t('addSubStepShort')}
                               </button>
                             )}
                           </div>
@@ -713,7 +713,7 @@ export function TurismoJourneyList({
                             {/* Meta info */}
                             <div className="flex gap-4 text-sm font-semibold text-muted-foreground">
                               {step.step_date && (
-                                <span className="flex items-center gap-1">Prazo / Data: {step.step_date}</span>
+                                <span className="flex items-center gap-1">{t('deadlineDate')}: {step.step_date}</span>
                               )}
                               {step.location && (
                                 <span className="flex items-center gap-1 text-foreground">{t('locationColon')} {step.location}</span>
@@ -1094,7 +1094,7 @@ export function TurismoJourneyList({
               {/* Top Row with ID badge and Close Button */}
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold bg-accent/10 text-accent px-2 py-0.5 rounded-sm border border-accent/20">
-                  Sub-etapa {selectedSubStepDetail.stepNumber}
+                  {t('jnySubStepN').replace('{n}', String(selectedSubStepDetail.stepNumber))}
                 </span>
                 <button
                   onClick={() => setSelectedSubStepDetail(null)}
@@ -1162,7 +1162,7 @@ export function TurismoJourneyList({
                     {t('deadlineDateEmoji')}
                   </span>
                   <p className="text-xs font-bold text-foreground">
-                    {selectedSubStepDetail.sub.step_date || 'Sem Data'}
+                    {selectedSubStepDetail.sub.step_date || t('jnyNoDate')}
                   </p>
                 </div>
                 <div className="space-y-1">
@@ -1170,7 +1170,7 @@ export function TurismoJourneyList({
                     {t('locationEmoji')}
                   </span>
                   <p className="text-xs font-bold text-foreground">
-                    {selectedSubStepDetail.sub.location || 'Sem Localização'}
+                    {selectedSubStepDetail.sub.location || t('jnyNoLocation')}
                   </p>
                 </div>
               </div>

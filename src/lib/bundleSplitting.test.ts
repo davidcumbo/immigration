@@ -55,18 +55,23 @@ describe('every route in the tree is code-split', () => {
     // Shares the exact function passed to prefetchHomeOnIdle (routePrefetch.ts)
     // so there is exactly one import('./components/Feed') call site — the same
     // reasoning as the Shorts/Specialists/Blog/Events importers below.
-    expect(APP_SOURCE).toContain("import { importFeed, routeImporters } from './lib/routePrefetch';");
+    expect(APP_SOURCE).toContain("import { importFeed, importMyJourneyPage, routeImporters } from './lib/routePrefetch';");
     expect(APP_SOURCE).toMatch(/const Feed = lazy\(importFeed\)/);
   });
 });
 
 describe('high-probability next-navigation prefetching', () => {
   it("App.tsx's lazy() calls for Shorts/Specialists/Blog/Events reuse the shared importers", () => {
-    expect(APP_SOURCE).toContain("import { importFeed, routeImporters } from './lib/routePrefetch';");
+    expect(APP_SOURCE).toContain("import { importFeed, importMyJourneyPage, routeImporters } from './lib/routePrefetch';");
     expect(APP_SOURCE).toMatch(/const SpecialistsPage = lazy\(routeImporters\['\/specialists'\]\)/);
     expect(APP_SOURCE).toMatch(/const EventsPage = lazy\(routeImporters\['\/eventos'\]\)/);
     expect(APP_SOURCE).toMatch(/const BlogPage = lazy\(routeImporters\['\/blog'\]\)/);
     expect(APP_SOURCE).toMatch(/const ShortsPage = lazy\(routeImporters\['\/shorts'\]\)/);
+  });
+
+  it('the Painel de Viagem shares ONE importer with the Home box that warms it, and stays out of the list the idle warm-up downloads', () => {
+    expect(APP_SOURCE).toMatch(/const MyJourneyPage = lazy\(importMyJourneyPage\)/);
+    expect(readSource('src/lib/routePrefetch.ts')).not.toMatch(/'\/my-journey'\s*:/);
   });
 
   it('Navigation.tsx warms a route on hover/focus intent, not on every render', () => {

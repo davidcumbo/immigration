@@ -340,6 +340,8 @@ export const queryKeys = {
     /** Never persisted, never an authorization source. */
     balance: (viewerId: ViewerId) => viewerScoped(['credits', 'balance'], viewerId),
     dashboard: (viewerId: ViewerId) => viewerScoped(['credits', 'dashboard'], viewerId),
+    /** The plans, the packs, the allowance and any request waiting — what the chat's buy modal offers. */
+    buyOptions: (viewerId: ViewerId) => viewerScoped(['credits', 'buy-options'], viewerId),
   },
 
   /**

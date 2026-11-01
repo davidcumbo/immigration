@@ -107,13 +107,9 @@ const markdownComponents = {
 // Compact, expandable coaching note shown below an interviewer response.
 const FeedbackBar: React.FC<{ correctAnswer: string }> = ({ correctAnswer }) => {
   const [isOpen, setIsOpen] = useState(false);
-  const { language } = useLanguage();
+  const { t } = useLanguage();
 
-  const label = language === 'en'
-    ? `Suggested Correct Answer (Click to ${isOpen ? 'collapse' : 'expand'})`
-    : language === 'fr'
-    ? `Réponse correcte suggérée (Cliquez pour ${isOpen ? 'réduire' : 'développer'})`
-    : `Resposta Correta Sugerida (Clique para ${isOpen ? 'recolher' : 'expandir'})`;
+  const label = t(isOpen ? 'jnyPrepAnswerCollapse' : 'jnyPrepAnswerExpand');
 
   return (
     <div className="mt-4 border-l-2 border-accent pl-3 transition-all duration-300">
@@ -541,7 +537,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
   // v2 the server reads the file from private storage itself, shows it to the officer and stores
   // the exchange.
   const handleDocumentSelected = (doc: PickableDocument) => {
-    const question: ChatBubble = { id: crypto.randomUUID(), role: 'user', content: `${t('documentSent') || 'Documento enviado'}: ${doc.title}` };
+    const question: ChatBubble = { id: crypto.randomUUID(), role: 'user', content: `${t('documentSent')}: ${doc.title}` };
     if (prepTurn.send({ question, conversation: [...messages, question], documentId: doc.id })) {
       chatFollow.follow();
       setDocPickerOpenFor(null);
@@ -645,7 +641,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
               <TopicRow
                 icon={FileText}
                 label={t('journeyPrepGuide')}
-                note="Estratégia personalizada de entrevista"
+                note={t('jnyPrepGuideNote')}
                 onOpen={() => onOpenScreen('guide')}
               />
             </nav>
@@ -691,7 +687,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
                 title={t('copyGuide')}
                 onClick={() => {
                   navigator.clipboard.writeText(interviewContent);
-                  addToast('Guia copiado!', 'success');
+                  addToast(t('jnyPrepGuideCopied'), 'success');
                 }}
               >
                 <Copy className="ui-list-icon" aria-hidden="true" />
@@ -730,7 +726,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
                 },
                 {
                   key: 'starred',
-                  label: showStarredOnly ? (t('showAllMessages') || 'Mostrar todas as mensagens') : (t('showStarredOnly') || 'Mostrar só marcadas com estrela'),
+                  label: showStarredOnly ? t('showAllMessages') : t('showStarredOnly'),
                   icon: <Star size={18} className={showStarredOnly ? 'fill-current' : ''} />,
                   active: showStarredOnly,
                   onSelect: () => setShowStarredOnly((v) => !v),
@@ -820,7 +816,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
                           label={t('immigration')}
                           chosen={chatMode === 'interview' && chatRole === 'emigration_agent'}
                           disabled={chatMode !== 'interview'}
-                          title={chatMode !== 'interview' ? "Disponível apenas no Modo Entrevista" : "Agente de Imigração"}
+                          title={chatMode !== 'interview' ? t('jnyPrepInterviewOnly') : t('jnyPrepOfficerImmigration')}
                           onChoose={() => { handleRoleChange('emigration_agent'); setShowConversationSettings(false); }}
                         />
                         <ChoiceRow
@@ -828,7 +824,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
                           label={t('embassy')}
                           chosen={chatMode === 'interview' && chatRole === 'embassy_agent'}
                           disabled={chatMode !== 'interview'}
-                          title={chatMode !== 'interview' ? "Disponível apenas no Modo Entrevista" : "Agente da Embaixada"}
+                          title={chatMode !== 'interview' ? t('jnyPrepInterviewOnly') : t('jnyPrepOfficerEmbassy')}
                           onChoose={() => { handleRoleChange('embassy_agent'); setShowConversationSettings(false); }}
                         />
                         <ChoiceRow
@@ -836,7 +832,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
                           label={t('asylum')}
                           chosen={chatMode === 'interview' && chatRole === 'asylum_agent'}
                           disabled={chatMode !== 'interview'}
-                          title={chatMode !== 'interview' ? "Disponível apenas no Modo Entrevista" : "Oficial de Elegibilidade de Asilo"}
+                          title={chatMode !== 'interview' ? t('jnyPrepInterviewOnly') : t('jnyPrepOfficerAsylum')}
                           onChoose={() => { handleRoleChange('asylum_agent'); setShowConversationSettings(false); }}
                         />
                       </div>
@@ -852,7 +848,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
             }`}>
               {showStarredOnly && messages.filter((m) => starredIds.has(m.id)).length === 0 && (
                 <p className="text-center text-xs text-muted-foreground font-semibold py-6">
-                  {t('noStarredMessages') || 'Ainda não marcou nenhuma mensagem com estrela.'}
+                  {t('noStarredMessages')}
                 </p>
               )}
               {messages.map((msg, index) => {
@@ -884,10 +880,10 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
                         <PanfiloAnswerHeader
                           name={chatMode === 'interview'
                             ? chatRole === 'emigration_agent'
-                              ? 'Agente de Imigração'
+                              ? t('jnyPrepOfficerImmigration')
                               : chatRole === 'embassy_agent'
-                                ? 'Agente Consular'
-                                : 'Oficial de Asilo'
+                                ? t('jnyPrepOfficerEmbassy')
+                                : t('jnyPrepOfficerAsylum')
                             : 'Panfilo.ai'}
                         />
                       )}
@@ -994,8 +990,8 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
               sendDisabled={isSendingMessage || prepTurn.loadFailed || !inputMessage.trim()}
               placeholder={
                 chatMode === 'interview'
-                  ? 'Escreva a sua resposta à pergunta do agente...'
-                  : 'Escreva a sua pergunta ou dúvida sobre o processo...'
+                  ? t('jnyPrepAnswerPlaceholder')
+                  : t('jnyPrepQuestionPlaceholder')
               }
               status={isSendingMessage ? t('panfiloWritingStatus') : null}
               usage={aiUsage}

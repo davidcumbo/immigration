@@ -5,6 +5,7 @@ import { useLanguage } from '../../lib/LanguageContext';
 import { cn } from '../../lib/utils';
 import { PanfiloAvatar } from '../PanfiloAvatar';
 import { formatResetCountdown, type AiUsageStatus } from '../../lib/aiUsageClient';
+import { PanfiloQuickAdd } from './PanfiloQuickAdd';
 import './panfiloChat.css';
 
 /**
@@ -297,7 +298,7 @@ export function PanfiloUsageLine({ usage }: { usage: AiUsageStatus | null | unde
   );
 }
 
-export function PanfiloComposer({ value, onChange, onSend, sending, sendDisabled, placeholder, status, usage, safeAreaBottom, flush = false, autoFocus = false, identity = false }: {
+export function PanfiloComposer({ value, onChange, onSend, sending, sendDisabled, placeholder, status, usage, safeAreaBottom, flush = false, autoFocus = false, identity = false, onIdentityClick, disabled = false }: {
   value: string;
   onChange: (value: string) => void;
   onSend: () => void;
@@ -318,9 +319,14 @@ export function PanfiloComposer({ value, onChange, onSend, sending, sendDisabled
   autoFocus?: boolean;
   /** Panfilo.ai's avatar and name left of the microphone, where the chat draws its usage line. */
   identity?: boolean;
+  /** Makes that avatar and name a button: a tap goes straight to the chat, so nobody has to type to get there. */
+  onIdentityClick?: () => void;
+  /** The field and the microphone cannot be used (the chat is not there yet), without the sending spinner. */
+  disabled?: boolean;
 }) {
   const { t, language } = useLanguage();
   const field = useRef<HTMLTextAreaElement>(null);
+  const locked = sending || disabled;
   const dictation = useDictation(language, (text) => onChange(value.trim() ? `${value.trimEnd()} ${text}` : text));
   useEffect(() => { if (autoFocus) field.current?.focus(); }, [autoFocus]);
 
@@ -347,24 +353,31 @@ export function PanfiloComposer({ value, onChange, onSend, sending, sendDisabled
               if (!sendDisabled) onSend();
             }
           }}
-          disabled={sending}
+          disabled={locked}
           placeholder={placeholder}
           aria-label={placeholder}
           className="pf-composer-field"
         />
         <div className="pf-composer-row">
           {usage?.plan ? <PanfiloUsageLine usage={usage} /> : identity ? (
-            <span className="pf-identity">
-              <PanfiloAvatar className="h-8 w-8" />
-              <span className="pf-identity-name">Panfilo.ai</span>
-            </span>
+            onIdentityClick ? (
+              <button type="button" className="pf-identity pf-identity--button" onClick={onIdentityClick}>
+                <PanfiloAvatar className="h-8 w-8" />
+                <span className="pf-identity-name">Panfilo.ai</span>
+              </button>
+            ) : (
+              <span className="pf-identity">
+                <PanfiloAvatar className="h-8 w-8" />
+                <span className="pf-identity-name">Panfilo.ai</span>
+              </span>
+            )
           ) : <span className="flex-1" />}
           {dictation.supported && (
             <button
               type="button"
               className={cn('pf-round pf-round--small', dictation.listening && 'pf-round--listening')}
               onClick={dictation.listening ? dictation.stop : dictation.start}
-              disabled={sending}
+              disabled={locked}
               aria-pressed={dictation.listening}
               aria-label={dictation.listening ? t('panfiloStopDictation') : t('panfiloDictate')}
               title={dictation.listening ? t('panfiloStopDictation') : t('panfiloDictate')}
@@ -382,6 +395,7 @@ export function PanfiloComposer({ value, onChange, onSend, sending, sendDisabled
           >
             {sending ? <Loader2 size={20} className="pf-spin" aria-hidden="true" /> : <ArrowUp size={22} strokeWidth={2.5} aria-hidden="true" />}
           </button>
+          <PanfiloQuickAdd usage={usage} />
         </div>
       </div>
     </div>

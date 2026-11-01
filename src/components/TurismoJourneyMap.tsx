@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { TurismoJourney, TurismoJourneyStep, parseStepDescription, serializeStepDescription } from '../types/turismo';
+import { TurismoJourney, TurismoJourneyStep, difficultyLabelKey, parseStepDescription, serializeStepDescription } from '../types/turismo';
 import {
   ZoomIn,
   ZoomOut,
@@ -601,17 +601,6 @@ export function TurismoJourneyMap({
     );
   };
 
-  const getDifficultyLabel = (difficulty: number) => {
-    switch (difficulty) {
-      case 1: return 'Muito fácil';
-      case 2: return 'Fácil';
-      case 3: return 'Médio';
-      case 4: return 'Difícil';
-      case 5: return 'Muito difícil';
-      default: return 'Médio';
-    }
-  };
-
   // Compute the total height needed to show all stages dynamically without truncation
   const mapHeight = React.useMemo(() => {
     if (initializedSteps.length === 0) return 600;
@@ -659,10 +648,10 @@ export function TurismoJourneyMap({
           type="button"
           onClick={() => navigate(`/profile/${journey.user_id}`)}
           className="ui-chip min-w-0"
-          aria-label={`${t('createdByLabel')} ${journey.user_name || 'Utilizador'}`}
+          aria-label={`${t('createdByLabel')} ${journey.user_name || t('unknownUser')}`}
         >
           <Avatar src={journey.user_avatar} className="h-4 w-4 shrink-0 rounded-full" />
-          <span className="max-w-36 truncate">{journey.user_name || 'Utilizador'}</span>
+          <span className="max-w-36 truncate">{journey.user_name || t('unknownUser')}</span>
         </button>
 
         {setActiveTab && (
@@ -938,7 +927,7 @@ export function TurismoJourneyMap({
                     {/* Blinking REC Overlay Badge */}
                     <div className="ui-chip ui-chip--sm absolute top-3 left-3 z-10">
                       <span className="w-1.5 h-1.5 bg-accent rounded-full animate-pulse" />
-                      <span>Recomendado</span>
+                      <span>{t('recommended')}</span>
                     </div>
 
                     {/* Format Watermark */}
@@ -954,7 +943,7 @@ export function TurismoJourneyMap({
                     {/* Blinking REC Overlay Badge */}
                     <div className="ui-chip ui-chip--sm absolute top-3 left-3 z-10">
                       <span className="w-1.5 h-1.5 bg-accent rounded-full animate-pulse" />
-                      <span>Recomendado</span>
+                      <span>{t('recommended')}</span>
                     </div>
                   </div>
                 )}
@@ -1006,7 +995,7 @@ export function TurismoJourneyMap({
                         className="max-w-32 truncate font-bold text-foreground"
                         style={{ fontSize: `${Math.max(9, Math.round(9 * timelineScale))}px` }}
                       >
-                        {journey.user_name || 'Utilizador'}
+                        {journey.user_name || t('unknownUser')}
                       </span>
                     </div>
                   </div>
@@ -1026,7 +1015,7 @@ export function TurismoJourneyMap({
                       .map(s => s.step_date)
                       .filter((d): d is string => !!d);
 
-                    let dateRangeText = "2023 — Presente";
+                    let dateRangeText = t('jnyPresentRange').replace('{year}', '2023');
                     if (dates.length > 0) {
                       const years = dates.map(d => {
                         const match = d.match(/\b(20\d\d|19\d\d)\b/);
@@ -1037,7 +1026,7 @@ export function TurismoJourneyMap({
                         const minYear = Math.min(...years);
                         const maxYear = Math.max(...years);
                         if (minYear === maxYear) {
-                          dateRangeText = `${minYear} — Presente`;
+                          dateRangeText = t('jnyPresentRange').replace('{year}', String(minYear));
                         } else {
                           dateRangeText = `${minYear} — ${maxYear}`;
                         }
@@ -1064,7 +1053,7 @@ export function TurismoJourneyMap({
                         <div className="flex items-center gap-1">
                           <MapPin size={10} className="shrink-0 text-accent" />
                           <span style={{ fontSize: statFontSize }} className="text-foreground truncate font-semibold">
-                            {locationCount} {locationCount === 1 ? 'local' : 'locais'}
+                            {t(locationCount === 1 ? 'jnyPlaceCountOne' : 'jnyPlaceCountMany').replace('{n}', String(locationCount))}
                           </span>
                         </div>
                         <div className="flex items-center gap-1">
@@ -1076,13 +1065,13 @@ export function TurismoJourneyMap({
                         <div className="flex items-center gap-1">
                           <CheckCircle size={10} className="shrink-0 text-accent" />
                           <span style={{ fontSize: statFontSize }} className="text-foreground truncate font-semibold">
-                            {totalMoments} {totalMoments === 1 ? 'momento' : 'momentos'}
+                            {t(totalMoments === 1 ? 'jnyMomentCountOne' : 'jnyMomentCountMany').replace('{n}', String(totalMoments))}
                           </span>
                         </div>
                         <div className="flex items-center gap-1">
                           <ImageIcon size={10} className="shrink-0 text-accent" />
                           <span style={{ fontSize: statFontSize }} className="text-foreground truncate font-semibold">
-                            {photoCount} {photoCount === 1 ? 'foto' : 'fotos'}
+                            {t(photoCount === 1 ? 'jnyPhotoCountOne' : 'jnyPhotoCountMany').replace('{n}', String(photoCount))}
                           </span>
                         </div>
                       </div>
@@ -1179,7 +1168,7 @@ export function TurismoJourneyMap({
                         className="font-bold text-accent"
                         style={{ fontSize: `${Math.max(9, Math.round(9 * timelineScale))}px` }}
                       >
-                        Etapa {String(index + 1).padStart(2, '0')}
+                        {t('step')} {String(index + 1).padStart(2, '0')}
                       </span>
                       <h3 
                         className="line-clamp-2 font-bold leading-snug text-foreground transition-colors group-hover:text-accent"
@@ -1323,7 +1312,7 @@ export function TurismoJourneyMap({
                           className={isDone ? 'font-bold text-accent' : 'font-bold text-muted-foreground'}
                           style={{ fontSize: `${Math.max(9, Math.round(9 * timelineScale))}px` }}
                         >
-                          Sub-etapa {index + 1}.{sIdx + 1}
+                          {t('jnySubStepN').replace('{n}', `${index + 1}.${sIdx + 1}`)}
                         </span>
                         <h3 
                           className={`line-clamp-2 font-bold leading-snug transition-colors ${
@@ -1371,7 +1360,7 @@ export function TurismoJourneyMap({
                             className={`font-bold ${isDone ? 'text-accent' : 'text-muted-foreground'}`}
                             style={{ fontSize: `${Math.max(9, Math.round(9 * timelineScale))}px` }}
                           >
-                            {isDone ? 'CONCLUÍDO' : 'PENDENTE'}
+                            {(isDone ? t('completed') : t('pending')).toUpperCase()}
                           </span>
                           <div className="shrink-0 transition-transform duration-200 group-hover:scale-110">
                             {isDone ? (
@@ -1486,7 +1475,7 @@ export function TurismoJourneyMap({
                     const stepNum = stepIndex !== -1 ? stepIndex + 1 : 1;
                     return (
                       <h3 className="ui-section-label">
-                        ETAPA {String(stepNum).padStart(2, '0')} / {String(initializedSteps.length).padStart(2, '0')}
+                        {t('step').toUpperCase()} {String(stepNum).padStart(2, '0')} / {String(initializedSteps.length).padStart(2, '0')}
                       </h3>
                     );
                   })()}
@@ -1515,13 +1504,13 @@ export function TurismoJourneyMap({
                         {t('subTimelineAvailable')}
                       </span>
                       <p className="ui-list-title settings-name max-w-md">
-                        Esta etapa possui {(() => {
+                        {t('jnyStepHasSubSteps').replace('{n}', String((() => {
                           const parsed = parseStepDescription(selectedStep.description);
                           const subSteps = selectedStep.turismo_journey_sub_steps && selectedStep.turismo_journey_sub_steps.length > 0
                             ? selectedStep.turismo_journey_sub_steps
                             : parsed.sub_steps;
                           return subSteps.length;
-                        })()} sub-etapas detalhadas
+                        })()))}
                       </p>
                       <p className="ui-row-desc max-w-sm">
                         {t('wantSubStepBreakdownQ')}
@@ -1573,7 +1562,7 @@ export function TurismoJourneyMap({
                       >
                         {(() => {
                           const stepIndex = initializedSteps.findIndex(s => s.id === selectedStep.id);
-                          return stepIndex < initializedSteps.length - 1 ? 'Pular Etapa' : 'Pular e Concluir';
+                          return stepIndex < initializedSteps.length - 1 ? t('jnySkipStep') : t('jnySkipAndFinish');
                         })()}
                       </button>
                     </div>
@@ -1637,7 +1626,7 @@ export function TurismoJourneyMap({
                         <div className="flex items-center gap-2">
                           {renderStars(selectedStep.difficulty)}
                           <span className="ui-chip ui-chip--sm">
-                            {getDifficultyLabel(selectedStep.difficulty)}
+                            {t(difficultyLabelKey(selectedStep.difficulty))}
                           </span>
                         </div>
                       </div>
@@ -1797,7 +1786,7 @@ export function TurismoJourneyMap({
               {/* Top Row with ID badge and Close Button */}
               <div className="flex items-center justify-between">
                 <span className="ui-chip ui-chip--sm ui-chip--accent">
-                  Sub-etapa {selectedSubStepDetail.stepNumber}
+                  {t('jnySubStepN').replace('{n}', String(selectedSubStepDetail.stepNumber))}
                 </span>
                 <button
                   type="button"
@@ -1867,7 +1856,7 @@ export function TurismoJourneyMap({
                     {t('deadlineDate')}
                   </span>
                   <p className="ui-row-title">
-                    {selectedSubStepDetail.sub.step_date || 'Sem Data'}
+                    {selectedSubStepDetail.sub.step_date || t('jnyNoDate')}
                   </p>
                 </div>
                 <div className="space-y-1">
@@ -1875,7 +1864,7 @@ export function TurismoJourneyMap({
                     {t('locationField')}
                   </span>
                   <p className="ui-row-title">
-                    {selectedSubStepDetail.sub.location || 'Sem Localização'}
+                    {selectedSubStepDetail.sub.location || t('jnyNoLocation')}
                   </p>
                 </div>
               </div>
@@ -1916,7 +1905,7 @@ export function TurismoJourneyMap({
                     className="ui-pill ui-pill--keep-label flex-1"
                   >
                     <ChevronLeft size={10} />
-                    <span>{selectedSubStepDetail.currentSubIdx === 0 ? t('backToStep') : 'Recuar'}</span>
+                    <span>{selectedSubStepDetail.currentSubIdx === 0 ? t('backToStep') : t('goBackStep')}</span>
                   </button>
 
                   {/* Avançar Button */}
@@ -1952,8 +1941,8 @@ export function TurismoJourneyMap({
                   >
                     <span>
                       {selectedSubStepDetail.currentSubIdx === selectedSubStepDetail.subStepsList.length - 1 
-                        ? (selectedSubStepDetail.nextStep ? 'Próxima Etapa' : 'Concluir') 
-                        : 'Avançar'}
+                        ? (selectedSubStepDetail.nextStep ? t('jnyNextStepButton') : t('finish')) 
+                        : t('advance')}
                     </span>
                     <ChevronRight size={10} />
                   </button>

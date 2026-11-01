@@ -157,8 +157,8 @@ describe('a document of the checklist', () => {
   });
 
   it('draws the pin with its words in both states', () => {
-    expect(detail(doc({ is_pinned: true }))).toContain('Desafixar');
-    expect(detail(doc({ is_pinned: false }))).toContain('Fixar');
+    expect(detail(doc({ is_pinned: true }))).toContain('jnyUnpin');
+    expect(detail(doc({ is_pinned: false }))).toContain('jnyPin');
   });
 });
 

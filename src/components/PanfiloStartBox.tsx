@@ -4,8 +4,9 @@ import { Route } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from '../lib/LanguageContext';
 import { motionSprings } from '../lib/motion';
-import { panfiloStartState, PANFILO_START_MAX_LENGTH } from '../lib/panfiloLaunch';
+import { panfiloOpenState, panfiloStartState, PANFILO_START_MAX_LENGTH } from '../lib/panfiloLaunch';
 import { usePanfiloConversationStarted } from '../hooks/usePanfiloConversationStarted';
+import { prefetchJourneyChat } from '../lib/routePrefetch';
 import { PanfiloComposer } from './ai/PanfiloChat';
 import { usePlatformReducedMotion } from './ui/PlatformMotion';
 
@@ -14,7 +15,8 @@ import { usePlatformReducedMotion } from './ui/PlatformMotion';
  * processo de viagem" — "Continuar a organizar o processo" once a conversation has begun — and a
  * tap opens, right there, the same input the chat has, flush with the bar so it follows the bar's
  * side curves. Sending takes the member straight to the Painel de Viagem's chat, which carries on
- * with what they wrote (lib/panfiloLaunch.ts). The open state belongs to the menu, which closes
+ * with what they wrote (lib/panfiloLaunch.ts); Panfilo.ai's avatar and name, in that input, take
+ * them to the same chat full screen with nothing typed. The open state belongs to the menu, which closes
  * the buttons above while the input is open.
  */
 export function PanfiloStartBox({ open, onOpenChange, onLaunch }: {
@@ -35,6 +37,12 @@ export function PanfiloStartBox({ open, onOpenChange, onLaunch }: {
     navigate('/my-journey', { state: panfiloStartState(message) });
   };
 
+  // Panfilo.ai's avatar and name: the chat itself, full screen, without typing a word first.
+  const openChat = () => {
+    onLaunch?.();
+    navigate('/my-journey', { state: panfiloOpenState() });
+  };
+
   const transition = reduceMotion ? { duration: 0 } : motionSprings.panel;
   const label = started ? t('feedContinueJourney') : t('feedOrganizeJourney');
 
@@ -44,6 +52,10 @@ export function PanfiloStartBox({ open, onOpenChange, onLaunch }: {
         <button
           type="button"
           onClick={() => onOpenChange(!open)}
+          // The member is about to write to Panfilo.ai or open its chat: the Painel de Viagem's code is fetched now, while they
+          // read and type, so the tap that goes there finds it already on the device.
+          onPointerDown={() => prefetchJourneyChat()}
+          onFocus={() => prefetchJourneyChat()}
           aria-expanded={open}
           className="ui-pill ui-pill--keep-label w-full"
         >
@@ -76,6 +88,7 @@ export function PanfiloStartBox({ open, onOpenChange, onLaunch }: {
               flush
               autoFocus
               identity
+              onIdentityClick={openChat}
               value={text}
               onChange={(value) => setText(value.slice(0, PANFILO_START_MAX_LENGTH))}
               onSend={send}

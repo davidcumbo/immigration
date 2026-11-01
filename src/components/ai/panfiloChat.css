@@ -108,6 +108,21 @@ button.pf-round:hover { background: rgba(255, 255, 255, 0.1); }
 .pf-composer-field::placeholder { color: var(--color-muted-foreground); }
 .pf-composer-field:disabled { opacity: 0.6; }
 .pf-composer-row { display: flex; align-items: center; gap: 8px; }
+/* The one-click credits when the wallet is running out (the owner: "simplesmente um + grosso", no outline, and the box
+   and the session line must not move): a thick "+" and the cheapest pack in the free space UNDER the session line, inside
+   the row's own 40px — absolutely placed, so it adds no height. The tap area is wider than the glyph. */
+.pf-composer-row { position: relative; }
+.pf-quickadd { position: absolute; left: 0; bottom: 0; max-width: calc(100% - 100px); height: 18px; display: flex; align-items: center; }
+:is(#root, body) button.pf-quickadd-button {
+  position: relative; display: inline-flex; align-items: center; gap: 6px; min-width: 0; min-height: 0; height: 18px; padding: 0; border: 0;
+  background: transparent; color: #1d9bf0; font-size: 13px; font-weight: 700; line-height: 18px; cursor: pointer;
+}
+:is(#root, body) button.pf-quickadd-button::after { content: ''; position: absolute; inset: -14px -10px; }
+.pf-quickadd-button svg { flex: none; }
+.pf-quickadd-button:disabled { opacity: 0.5; }
+.pf-quickadd-button:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 3px; border-radius: 4px; }
+.pf-quickadd-pack { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--color-muted-foreground); }
+.pf-quickadd-link { flex: none; text-decoration: underline; text-underline-offset: 2px; color: #1d9bf0; font-weight: 700; }
 /* The session's usage line, from the box's left edge to the microphone. Its colour is set inline:
    the accent blue mixed towards the error red by how full it is (one colour, no gradient). */
 /* It starts at the box's own left border (the owner: "deve chegar até no lado esquerdo"): the
@@ -119,6 +134,8 @@ button.pf-round:hover { background: rgba(255, 255, 255, 0.1); }
 .pf-usage-fill { position: absolute; inset: 0 auto 0 0; border-radius: 0 999px 999px 0; background-color: #1d9bf0; transition: width 300ms ease, background-color 300ms ease; }
 @media (prefers-reduced-motion: reduce) { .pf-usage-fill { transition: none; } }
 .pf-identity { display: flex; flex: 1 1 auto; min-width: 0; align-items: center; gap: 8px; padding-left: 4px; }
+.pf-identity--button { border: 0; background: transparent; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pf-identity--button:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 2px; border-radius: 999px; }
 .pf-identity-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 700; color: var(--color-foreground); }
 .pf-send {
   display: inline-flex; flex: none; width: 40px; height: 40px; align-items: center; justify-content: center;

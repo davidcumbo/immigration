@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { TurismoJourney, TurismoJourneyStep, TurismoJourneySubStep, parseStepDescription, serializeStepDescription } from '../types/turismo';
+import { TurismoJourney, TurismoJourneyStep, TurismoJourneySubStep, difficultyLabelKey, parseStepDescription, serializeStepDescription } from '../types/turismo';
 import { TurismoJourneyMap } from './TurismoJourneyMap';
 import { Plus, X, Camera, Star, Loader2, Trash2, Edit3, ArrowUp, ArrowDown, Save, Check, ListPlus } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -461,7 +461,7 @@ export function TurismoJourneyEditor({
                   <div className="min-w-0">
                     <p className="ui-row-title">{step.title}</p>
                     <p className="ui-row-desc">
-                      {step.location || 'Sem local'} • {step.step_date || 'Sem data'} • Dificuldade: {step.difficulty}/5
+                      {step.location || t('jnyNoLocation')} • {step.step_date || t('jnyNoDate')} • {t('difficulty')}: {step.difficulty}/5
                     </p>
                   </div>
                 </div>
@@ -627,8 +627,8 @@ export function TurismoJourneyEditor({
               journey={{
                 id: 'preview',
                 user_id: 'preview',
-                title: title || 'Título de Exemplo',
-                objective: objective || 'Seu Objetivo',
+                title: title || t('jnyPreviewTitle'),
+                objective: objective || t('jnyPreviewObjective'),
                 status: 'published',
               }}
               steps={steps}
@@ -710,11 +710,7 @@ export function TurismoJourneyEditor({
                     ))}
                   </div>
                   <span className="text-sm font-semibold text-accent ml-3">
-                    {stepDifficulty === 1 && 'Muy fácil'}
-                    {stepDifficulty === 2 && 'Fácil'}
-                    {stepDifficulty === 3 && 'Médio'}
-                    {stepDifficulty === 4 && 'Difícil'}
-                    {stepDifficulty === 5 && 'Muito difícil'}
+                    {t(difficultyLabelKey(stepDifficulty))}
                   </span>
                 </div>
               </div>
@@ -766,7 +762,7 @@ export function TurismoJourneyEditor({
                       <Camera size={18} className="text-muted-foreground" />
                     )}
                     <span className="text-xs font-semibold text-muted-foreground">
-                      {isUploading ? 'Enviando...' : 'Carregar Nova Foto'}
+                      {isUploading ? t('jnyUploading') : t('jnyUploadNewPhoto')}
                     </span>
                     <input
                       type="file"

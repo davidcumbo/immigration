@@ -1,0 +1,62 @@
+import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { Plus } from 'lucide-react';
+import { useLanguage } from '../../lib/LanguageContext';
+import { openMessages } from '../../lib/desktopMessages';
+import { queryKeys } from '../../lib/queryKeys';
+import { cheapestCreditPackage, formatPrice } from '../../lib/creditsClient';
+import { creditsRunningLow, type AiUsageStatus } from '../../lib/aiUsageClient';
+import { useAiBuyOptions } from '../../hooks/useAiBuyOptions';
+import { useAiPurchase } from '../../hooks/useAiPurchase';
+
+/**
+ * The composer's one-click credits when the wallet is running out (the owner, 2026-11-01): a thick "+" — no outline, no
+ * fill — with the cheapest credit pack in front of it ("+ 100 Panfilos · 1,00 €"), in the free space under the session
+ * line, so the box never grows and the line never moves up. One tap records the request for that pack and the member stays
+ * in the conversation; once it is sent the same place says so and offers the support chat, where the payment is arranged
+ * and the credits are fulfilled. It renders nothing — and reads nothing — until the wallet really is low.
+ */
+export function PanfiloQuickAdd({ usage }: { usage: AiUsageStatus | null | undefined }) {
+  return creditsRunningLow(usage) ? <QuickAddOffer /> : null;
+}
+
+function QuickAddOffer() {
+  const { t } = useLanguage();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const options = useAiBuyOptions();
+  const { busyId, requestPurchase } = useAiPurchase(() => queryClient.invalidateQueries({ queryKey: queryKeys.credits.all }));
+
+  const waiting = options.isError ? null : options.data?.pendingPurchase ?? null;
+  if (waiting) {
+    return (
+      <div className="pf-quickadd" data-testid="pf-quickadd-sent">
+        <button type="button" className="pf-quickadd-button" onClick={() => openMessages(navigate, '/messages?type=admin')}>
+          <span role="status" className="pf-quickadd-pack">{t('aiQuickAddPending')}</span>
+          <span className="pf-quickadd-link">{t('aiGoToChat')}</span>
+        </button>
+      </div>
+    );
+  }
+
+  const pack = options.isError ? null : cheapestCreditPackage(options.data?.packages ?? []);
+  if (!pack) return null;
+  const summary = `${pack.credits_amount} ${t('creditsUnit')} · ${formatPrice(pack.price_cents, pack.currency)}`;
+  return (
+    <div className="pf-quickadd" data-testid="pf-quickadd">
+      <button
+        type="button"
+        className="pf-quickadd-button"
+        onClick={() => void requestPurchase(pack, { stay: true })}
+        disabled={busyId !== null}
+        aria-label={`${t('aiQuickAddButton')}: ${summary}`}
+        title={`${t('aiQuickAddButton')}: ${summary}`}
+      >
+        <Plus size={18} strokeWidth={3.4} aria-hidden="true" />
+        <span className="pf-quickadd-pack">{summary}</span>
+      </button>
+    </div>
+  );
+}
+
+export default PanfiloQuickAdd;

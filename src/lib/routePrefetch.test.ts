@@ -145,3 +145,33 @@ describe('prefetchHomeOnIdle', () => {
     expect(() => module.prefetchHomeOnIdle(true)).not.toThrow();
   });
 });
+
+describe('prefetchJourneyChat', () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  it('warms the Painel de Viagem once, however often the box is reached for', async () => {
+    const { prefetchJourneyChat } = await import('./routePrefetch');
+    const importer = vi.fn(() => Promise.resolve({}));
+    prefetchJourneyChat(importer);
+    prefetchJourneyChat(importer);
+    prefetchJourneyChat(importer);
+    expect(importer).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not part of what the idle warm-up downloads for everybody, and never throws', async () => {
+    const { routeImporters, prefetchJourneyChat } = await import('./routePrefetch');
+    expect(Object.keys(routeImporters)).not.toContain('/my-journey');
+    expect(() => prefetchJourneyChat(() => Promise.reject(new Error('network blocked')))).not.toThrow();
+  });
+
+  it('tries again after a failed download, so one dropped request does not leave the hand-over cold', async () => {
+    const { prefetchJourneyChat } = await import('./routePrefetch');
+    prefetchJourneyChat(() => Promise.reject(new Error('offline')));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const again = vi.fn(() => Promise.resolve({}));
+    prefetchJourneyChat(again);
+    expect(again).toHaveBeenCalledTimes(1);
+  });
+});
