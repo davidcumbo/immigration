@@ -1302,6 +1302,279 @@ reset role;
 update public.payment_checkouts set status = 'failed', checkout_url = null where status in ('creating', 'open');
 delete from public.payment_events;
 
+-- ───────────────────────────── 19. Card subscriptions awaiting a decision ──────────────────────
+create function pg_temp.csub(p_user text, p_status text, p_end timestamptz, p_pend timestamptz, p_checked timestamptz, p_sub text,
+                             p_live boolean default true, p_source text default 'card', p_with_checkout boolean default true) returns void language plpgsql as $$
+begin
+  insert into public.ai_subscriptions (user_id, plan_id, status, current_period_end, source, provider_subscription_id, provider_period_end, provider_checked_at)
+  values (pg_temp.id(p_user), pg_temp.id('PASS'), p_status, p_end, p_source, case when p_source = 'card' then p_sub end, p_pend, p_checked);
+  if p_with_checkout then
+    insert into public.payment_checkouts (purpose, livemode, user_id, reference_id, amount_minor, currency, status, completed_at, provider_session_id, provider_subscription_id)
+    values ('ai_plan', p_live, pg_temp.id(p_user), pg_temp.id('PASS'), 1499, 'usd', 'completed', now(), 'cs_' || replace(gen_random_uuid()::text, '-', ''), p_sub);
+  end if;
+end $$;
+grant execute on all functions in schema pg_temp to authenticated, service_role;
+delete from public.ai_subscriptions where user_id in (select pg_temp.id(u) from unnest(array['U1', 'U2', 'U3', 'U6', 'U7', 'U8', 'U9', 'U10', 'U11', 'U12']) u);
+select pg_temp.csub('U6', 'active', now() + interval '10 days', now() + interval '40 days', null, 'sub_cand0006');                   -- HandyPay says later: listed
+select pg_temp.csub('U7', 'active', now() + interval '10 days', now() + interval '10 days', null, 'sub_cand0007');                  -- nothing pending, not due: not listed
+select pg_temp.csub('U8', 'active', now() + interval '12 hours', now() + interval '12 hours', null, 'sub_cand0008', false);         -- renewal due, test mode: listed
+select pg_temp.csub('U9', 'active', now() + interval '12 hours', now() + interval '12 hours', now() - interval '5 minutes', 'sub_cand0009'); -- looked at lately: not listed
+select pg_temp.csub('U10', 'expired', now() - interval '5 days', now() - interval '5 days', now() - interval '7 hours', 'sub_cand0010'); -- lapsed, not looked at for 7 h: listed
+select pg_temp.csub('U11', 'expired', now() - interval '5 days', now() - interval '5 days', now() - interval '1 hour', 'sub_cand0011'); -- lapsed, looked at lately: not listed
+select pg_temp.csub('U12', 'expired', now() - interval '40 days', now() - interval '40 days', null, 'sub_cand0012');                 -- lapsed over 30 days ago: not listed
+select pg_temp.csub('U1', 'active', now() + interval '12 hours', now() + interval '12 hours', null, 'sub_cand0001', true, 'manual');  -- a manual row
+select pg_temp.csub('U2', 'active', now() + interval '12 hours', now() + interval '12 hours', null, 'sub_cand0002', true, 'card', false); -- no checkout: mode unknown
+select pg_temp.csub('U3', 'cancelled', now() + interval '12 hours', now() + interval '12 hours', null, 'sub_cand0003');             -- cancelled
+select pg_temp.check((select array_agg(x ->> 'provider_subscription_id' order by ord) from jsonb_array_elements(public.payment_subscription_candidates(50)) with ordinality as t(x, ord))
+  = array['sub_cand0010', 'sub_cand0008', 'sub_cand0006'], 'candidates: HandyPay says later, renewal due within a day, lapsed within 30 days and not looked at lately; oldest period end first');
+select pg_temp.check((select (x ->> 'livemode')::boolean is false from jsonb_array_elements(public.payment_subscription_candidates(50)) x where x ->> 'provider_subscription_id' = 'sub_cand0008')
+  and (select (x ->> 'livemode')::boolean from jsonb_array_elements(public.payment_subscription_candidates(50)) x where x ->> 'provider_subscription_id' = 'sub_cand0006'),
+  'each entry carries the mode of its checkout');
+select pg_temp.check(jsonb_array_length(public.payment_subscription_candidates(1)) = 1 and jsonb_array_length(public.payment_subscription_candidates(null)) = 3, 'the limit applies, NULL is the default');
+-- The cancel route's lookup.
+select pg_temp.check(public.payment_provider_subscription_for_user(pg_temp.id('U6')) = '{"found": true, "provider_subscription_id": "sub_cand0006", "livemode": true}'::jsonb, 'the active card subscription of a member, with its mode');
+select pg_temp.check(public.payment_provider_subscription_for_user(pg_temp.id('U8')) ->> 'livemode' = 'false', 'a test-mode one says so');
+select pg_temp.check(public.payment_provider_subscription_for_user(pg_temp.id('U1')) = '{"found": false}'::jsonb, 'a manual subscription is not a card one');
+select pg_temp.check(public.payment_provider_subscription_for_user(pg_temp.id('U2')) = '{"found": false}'::jsonb, 'a card subscription whose checkout is unknown has no known mode: not found');
+select pg_temp.check(public.payment_provider_subscription_for_user(pg_temp.id('U3')) = '{"found": false}'::jsonb, 'a cancelled one is not found');
+select pg_temp.check(public.payment_provider_subscription_for_user(pg_temp.id('U10')) = '{"found": false}'::jsonb, 'nor an expired one');
+select pg_temp.check(public.payment_provider_subscription_for_user(gen_random_uuid()) = '{"found": false}'::jsonb and public.payment_provider_subscription_for_user(null) = '{"found": false}'::jsonb, 'nobody, and NULL, are not found');
+
+-- ───────────────────────────── 20. The outbox ──────────────────────────────────────────────────
+delete from public.payment_tasks;
+select public.payment_enqueue_provider_cancel('sub_task00001', false, 'replaced');
+select public.payment_enqueue_provider_cancel('sub_task00002', true, 'staff_cancel');
+select public.payment_enqueue_provider_cancel('sub_task00003', false, 'dispute');
+update public.payment_tasks set next_attempt_at = now() - interval '3 minutes' where provider_subscription_id = 'sub_task00001';
+update public.payment_tasks set next_attempt_at = now() - interval '2 minutes' where provider_subscription_id = 'sub_task00002';
+update public.payment_tasks set next_attempt_at = now() + interval '1 hour' where provider_subscription_id = 'sub_task00003';
+select pg_temp.check((select array_agg(x ->> 'provider_subscription_id' order by ord) from jsonb_array_elements(public.payment_task_due(10)) with ordinality as t(x, ord)) = array['sub_task00001', 'sub_task00002'],
+  'due tasks, oldest first; one scheduled for later is not due');
+select pg_temp.check((public.payment_task_due(1) -> 0) ?& array['task_id', 'kind', 'provider_subscription_id', 'at_period_end'] and public.payment_task_due(1) -> 0 ->> 'kind' = 'cancel_subscription'
+  and jsonb_array_length(public.payment_task_due(1)) = 1, 'each entry carries the four keys of the contract; the limit applies');
+select set_config('test.TK1', (select id::text from public.payment_tasks where provider_subscription_id = 'sub_task00001'), false);
+select set_config('test.TK2', (select id::text from public.payment_tasks where provider_subscription_id = 'sub_task00002'), false);
+select pg_temp.expect_error($$ select public.payment_task_finish(gen_random_uuid(), true) $$, '^not_found$');
+select pg_temp.expect_error(format($$ select public.payment_task_finish(%L, null) $$, pg_temp.id('TK1')), '^invalid_argument$');
+select pg_temp.check(public.payment_task_finish(pg_temp.id('TK1'), true) = '{"ok": true, "status": "done"}'::jsonb, 'HandyPay was told: done');
+select pg_temp.check((select status = 'done' and done_at is not null from public.payment_tasks where id = pg_temp.id('TK1')), 'and the task is closed');
+select pg_temp.check(public.payment_task_finish(pg_temp.id('TK1'), false, 'timeout') = '{"ok": true, "status": "done"}'::jsonb, 'a finished task is not reopened by a late report');
+select pg_temp.check(jsonb_array_length(public.payment_task_due(10)) = 1, 'a done task is no longer due');
+select pg_temp.check(public.payment_task_finish(pg_temp.id('TK2'), false, 'timeout') = '{"ok": true, "status": "pending"}'::jsonb, 'a failure keeps the task pending');
+select pg_temp.check((select attempts = 1 and last_code = 'timeout' and next_attempt_at between now() + interval '295 seconds' and now() + interval '305 seconds'
+        from public.payment_tasks where id = pg_temp.id('TK2')), 'and it is retried in 5 minutes');
+select pg_temp.check(public.payment_task_finish(pg_temp.id('TK2'), false, 'Bad Code!') ->> 'status' = 'pending', 'a second failure');
+select pg_temp.check((select attempts = 2 and last_code = 'timeout' and next_attempt_at between now() + interval '595 seconds' and now() + interval '605 seconds' from public.payment_tasks where id = pg_temp.id('TK2')),
+  'is retried in 10; a code that is not a word is not stored, the earlier one stays');
+select pg_temp.check(jsonb_array_length(public.payment_task_due(10)) = 0, 'while it waits it is not due');
+do $$
+declare i integer;
+begin
+  for i in 1..5 loop perform public.payment_task_finish(current_setting('test.TK2')::uuid, false, 'unavailable'); end loop;
+end $$;
+select pg_temp.check((select status = 'pending' and attempts = 7 and next_attempt_at between now() + interval '19100 seconds' and now() + interval '19300 seconds' from public.payment_tasks where id = pg_temp.id('TK2')),
+  'after seven failures it still waits: 5 x 2^6 = 320 minutes');
+select pg_temp.check((select count(*) = 0 from public.notifications where dedupe_key like 'payment:task_failed:%'), 'and nobody has been told yet');
+select pg_temp.check(public.payment_task_finish(pg_temp.id('TK2'), false, 'unavailable') = '{"ok": true, "status": "failed"}'::jsonb, 'the eighth failure is final');
+select pg_temp.check((select count(*) = 1 from public.notifications where user_id = pg_temp.id('S') and dedupe_key = 'payment:task_failed:' || pg_temp.id('TK2')::text || ':' || pg_temp.id('S')::text),
+  'and rings the staff: HandyPay may still be billing a member we cancelled');
+select pg_temp.check(public.payment_task_finish(pg_temp.id('TK2'), true) = '{"ok": true, "status": "failed"}'::jsonb, 'a failed task stays failed');
+select public.payment_enqueue_provider_cancel('sub_task00002', false, 'again');
+select pg_temp.check(pg_temp.tasks('sub_task00002') = 1, 'a failed task frees the subscription: a new request opens a new task');
+
+-- ───────────────────────────── 21. The provider's health and the failure counter ───────────────
+create function pg_temp.reset_provider() returns void language plpgsql as $$
+begin
+  update public.payment_provider_state set status = 'ok', code = null, degraded_until = null, failures_in_window = 0, failures_window_start = null,
+         webhook_active = true, webhook_consecutive_failures = 0, livemode = true, previous_secret_since = null, checked_at = now();
+end $$;
+create function pg_temp.pstate() returns public.payment_provider_state language sql as $$ select * from public.payment_provider_state $$;
+create function pg_temp.alerts(p_kind text) returns integer language sql as $$
+  select count(*)::integer from public.notifications where user_id = pg_temp.id('S') and dedupe_key like 'payment:' || p_kind || ':%'
+$$;
+grant execute on all functions in schema pg_temp to authenticated, service_role;
+select pg_temp.open_card('on');
+select pg_temp.expect_error($$ select public.payment_record_provider_health('maybe') $$, '^invalid_argument$');
+select pg_temp.expect_error($$ select public.payment_record_provider_health(null) $$, '^invalid_argument$');
+update public.payment_provider_state set status = 'unknown', webhook_active = null, checked_at = null, previous_secret_since = null;
+set local role service_role;
+select pg_temp.check(public.payment_record_provider_health('ok', null, true, 0, true, false) = '{"ok": true}'::jsonb, 'the poll writes ok');
+reset role;
+select pg_temp.check((select status = 'ok' and webhook_active and webhook_consecutive_failures = 0 and livemode and previous_secret_since is null
+  and checked_at > now() - interval '1 minute' from public.payment_provider_state), 'with the endpoint facts and the poll time');
+select pg_temp.check(pg_temp.gate('A', 'credit_pack', pg_temp.id('P1')) = 'OPEN', 'and the gate opens on a fresh ok poll');
+select public.payment_record_provider_health('ok', null, true, 0, true, true);
+select set_config('test.SINCE', (select previous_secret_since::text from public.payment_provider_state), false);
+select pg_temp.check(current_setting('test.SINCE') <> '', 'a previous secret seen: the first time is recorded');
+select public.payment_record_provider_health('ok', null, true, 0, true, true);
+select pg_temp.check((select previous_secret_since::text = current_setting('test.SINCE') from public.payment_provider_state), 'and kept, not moved, by the next poll');
+select public.payment_record_provider_health('ok', null, true, 0, true, null);
+select pg_temp.check((select previous_secret_since is not null from public.payment_provider_state), 'an unknown answer leaves it as it was');
+select public.payment_record_provider_health('ok', null, true, -3, true, false);
+select pg_temp.check((select previous_secret_since is null and webhook_consecutive_failures is null from public.payment_provider_state), 'it is cleared when the secret is gone; a negative failure count is stored as unknown');
+update public.payment_provider_state set previous_secret_since = now() - interval '8 days';
+select public.payment_record_provider_health('ok', null, true, 0, true, true);
+select pg_temp.check((select count(*) = 1 from public.notifications where user_id = pg_temp.id('S') and dedupe_key like 'payment:previous_secret:%'), 'a previous secret older than 7 days rings the staff');
+-- Down: rings once per hour and cause; the endpoint becoming inactive rings once.
+delete from public.notifications where type = 'payment_alert';
+select pg_temp.reset_provider();
+select public.payment_record_provider_health('down', 'webhook_inactive', false, 5, true, null);
+select pg_temp.check((select status = 'down' and code = 'webhook_inactive' and not webhook_active and webhook_consecutive_failures = 5 and degraded_until is null from public.payment_provider_state), 'a down poll closes it');
+select pg_temp.check(pg_temp.gate('A', 'credit_pack', pg_temp.id('P1')) = 'provider_unhealthy', 'the gate is closed');
+select pg_temp.check(pg_temp.alerts('provider_down') = 1 and pg_temp.alerts('endpoint_inactive') = 1, 'the staff are told, once each');
+select public.payment_record_provider_health('down', 'webhook_inactive', false, 6, true, null);
+select pg_temp.check(pg_temp.alerts('provider_down') = 1 and pg_temp.alerts('endpoint_inactive') = 1, 'the same trouble polled again rings nobody');
+select public.payment_record_provider_health('ok', null, true, 0, true, null);
+select pg_temp.check((select status = 'ok' and code is null from public.payment_provider_state), 'a good authenticated poll clears down');
+select public.payment_record_provider_health('down', 'webhook_inactive', false, 5, true, null);
+select pg_temp.check(pg_temp.alerts('provider_down') = 1, 'down again in the same hour for the same cause: still one alert');
+-- A degraded window is never shortened by the poll; one with no end is bounded; one that has ended heals.
+select pg_temp.reset_provider();
+update public.payment_provider_state set status = 'degraded', code = 'rate_limited', degraded_until = now() + interval '10 minutes';
+select set_config('test.UNTIL', (select degraded_until::text from public.payment_provider_state), false);
+select public.payment_record_provider_health('ok', null, true, 0, true, null);
+select pg_temp.check((select status = 'degraded' and degraded_until::text = current_setting('test.UNTIL') and code = 'rate_limited' and checked_at > now() - interval '1 minute' from public.payment_provider_state),
+  'an ok poll leaves a running degraded window exactly as it was (D46), and still stamps the poll');
+select pg_temp.check(pg_temp.gate('A', 'credit_pack', pg_temp.id('P1')) = 'provider_unhealthy', 'so the gate stays closed');
+update public.payment_provider_state set degraded_until = null;
+select public.payment_record_provider_health('ok', null, true, 0, true, null);
+select pg_temp.check((select status = 'degraded' and degraded_until between now() + interval '14 minutes' and now() + interval '16 minutes' from public.payment_provider_state),
+  'a degraded state with no end (NULL) is bounded to 15 minutes by the poll, not left stuck');
+update public.payment_provider_state set degraded_until = now() - interval '1 minute';
+select public.payment_record_provider_health('ok', null, true, 0, true, null);
+select pg_temp.check((select status = 'ok' and degraded_until is null from public.payment_provider_state), 'a window that has ended heals');
+select pg_temp.reset_provider();
+select public.payment_record_provider_health('degraded', 'slow', true, 0, true, null);
+select pg_temp.check((select status = 'degraded' and degraded_until between now() + interval '4 minutes' and now() + interval '6 minutes' from public.payment_provider_state), 'a degraded poll with no window running opens one of 5 minutes');
+update public.payment_provider_state set degraded_until = now() + interval '10 minutes';
+select public.payment_record_provider_health('degraded', 'slow', true, 0, true, null);
+select pg_temp.check((select degraded_until > now() + interval '9 minutes' from public.payment_provider_state), 'and never shortens one that is running');
+
+-- The failure counter: three in five minutes degrade for 60 s, a 429 for Retry-After clamped to 60..900 s, a refused key is down.
+select pg_temp.reset_provider();
+select pg_temp.check(public.payment_record_provider_failure('timeout') = '{"ok": true, "status": "ok", "degraded_until": null}'::jsonb, 'one failure does not close card');
+select public.payment_record_provider_failure('unavailable');
+select pg_temp.check((select status = 'ok' and failures_in_window = 2 from public.payment_provider_state), 'two are counted, still ok');
+select pg_temp.check(public.payment_record_provider_failure('timeout') ->> 'status' = 'degraded', 'the third in the window degrades the provider');
+select pg_temp.check((select status = 'degraded' and code = 'timeout' and degraded_until between now() + interval '55 seconds' and now() + interval '65 seconds' and failures_in_window = 3 from public.payment_provider_state),
+  'for 60 seconds');
+select pg_temp.check(pg_temp.gate('A', 'credit_pack', pg_temp.id('P1')) = 'provider_unhealthy', 'and the gate is closed');
+select pg_temp.check(public.payment_record_provider_failure('rate_limited', 600) ->> 'status' = 'degraded', 'a 429 degrades the provider');
+select pg_temp.check((select degraded_until between now() + interval '595 seconds' and now() + interval '605 seconds' from public.payment_provider_state), 'for Retry-After');
+select public.payment_record_provider_failure('rate_limited', 61);
+select pg_temp.check((select degraded_until between now() + interval '595 seconds' and now() + interval '605 seconds' from public.payment_provider_state), 'a shorter Retry-After never shortens a window that is running');
+select pg_temp.reset_provider();
+select public.payment_record_provider_failure('rate_limited', 5);
+select pg_temp.check((select degraded_until between now() + interval '55 seconds' and now() + interval '65 seconds' from public.payment_provider_state), 'a Retry-After under 60 is raised to 60');
+select pg_temp.reset_provider();
+select public.payment_record_provider_failure('rate_limited', 99999);
+select pg_temp.check((select degraded_until between now() + interval '895 seconds' and now() + interval '905 seconds' from public.payment_provider_state), 'and over 900 is cut to 900');
+select pg_temp.reset_provider();
+update public.payment_provider_state set failures_in_window = 2, failures_window_start = now() - interval '6 minutes';
+select pg_temp.check(public.payment_record_provider_failure('timeout') ->> 'status' = 'ok', 'a failure after an old window does not degrade');
+select pg_temp.check((select failures_in_window = 1 from public.payment_provider_state), 'a window older than 5 minutes starts again');
+select pg_temp.reset_provider();
+update public.payment_provider_state set status = 'degraded', degraded_until = null, failures_in_window = 2, failures_window_start = now();
+select pg_temp.check(public.payment_record_provider_failure('Bad Code!') ->> 'status' = 'degraded', 'the third failure on a degraded state with no end');
+select pg_temp.check((select degraded_until between now() + interval '55 seconds' and now() + interval '65 seconds' and code = 'unknown' from public.payment_provider_state),
+  'gives it one, and a code that is not a word is filed as unknown');
+select pg_temp.check(public.payment_record_provider_failure(null) ->> 'status' = 'degraded', 'a NULL code is not an error');
+select pg_temp.reset_provider();
+update public.payment_provider_state set status = 'unknown';
+select public.payment_record_provider_failure('timeout', 120);
+select pg_temp.check((select status = 'unknown' and degraded_until is null from public.payment_provider_state), 'a provider nobody has vouched for is not promoted to degraded');
+select pg_temp.reset_provider();
+delete from public.notifications where type = 'payment_alert';
+select pg_temp.check(public.payment_record_provider_failure('key_refused') = '{"ok": true, "status": "down", "degraded_until": null}'::jsonb, 'a refused key sets it down');
+select pg_temp.check(pg_temp.alerts('provider_down') = 1, 'and rings the staff');
+select public.payment_record_provider_failure('rate_limited', 300);
+select pg_temp.check((select status = 'down' and degraded_until is null from public.payment_provider_state), 'down stays down under a 429: only an authenticated poll clears it');
+select pg_temp.reset_provider();
+set local role service_role;
+select pg_temp.check(public.payment_record_provider_failure('timeout') ->> 'ok' = 'true', 'the service role can call it');
+reset role;
+set local role authenticated;
+select pg_temp.expect_error($$ select public.payment_record_provider_failure('timeout') $$, 'permission denied');
+select pg_temp.expect_error($$ select public.payment_record_provider_health('ok') $$, 'permission denied');
+reset role;
+select pg_temp.open_card('on');
+
+-- ───────────────────────────── 22. Reconciling HandyPay's subscriptions with ours ──────────────
+delete from public.payment_tasks;
+delete from public.notifications where type = 'payment_alert';
+create function pg_temp.fixture_checkout(p_user text, p_sub text, p_status text) returns uuid language plpgsql as $$
+declare v uuid := pg_temp.mk(p_user, 'ai_plan', pg_temp.id('PASS'), 1499, '{}', true, 'open');
+begin
+  update public.payment_checkouts
+     set status = p_status, provider_subscription_id = p_sub, checkout_url = null,
+         completed_at = case when p_status = 'completed' then now() end,
+         review_reason = case when p_status = 'review' then 'amount_mismatch' end
+   where id = v;
+  return v;
+end $$;
+grant execute on all functions in schema pg_temp to authenticated, service_role;
+update public.payment_checkouts set status = 'failed', checkout_url = null where status in ('creating', 'open');
+select pg_temp.fixture_checkout('U1', 'sub_recon00001', 'review');          -- a) review, no owner: cancelled at HandyPay
+select pg_temp.fixture_checkout('U2', 'sub_recon00003', 'review');          -- the same, but HandyPay already ended it: untouched
+select pg_temp.fixture_checkout('U3', 'sub_recon00004', 'completed');       -- completed with no active owner: left to the event path
+select set_config('test.RCF', pg_temp.fixture_checkout('U4', null, 'failed')::text, false);   -- matched by order id, not by subscription
+select pg_temp.check(public.payment_reconcile_subscriptions(jsonb_build_array(
+    jsonb_build_object('provider_subscription_id', 'sub_recon00001', 'status', 'active', 'order_id', gen_random_uuid()),
+    jsonb_build_object('provider_subscription_id', 'sub_recon00002', 'status', 'active', 'order_id', gen_random_uuid()),
+    jsonb_build_object('provider_subscription_id', 'sub_cand0006', 'status', 'active', 'order_id', gen_random_uuid()),
+    jsonb_build_object('provider_subscription_id', 'sub_recon00003', 'status', 'canceled'),
+    jsonb_build_object('provider_subscription_id', 'sub_recon00004', 'status', 'active'),
+    jsonb_build_object('provider_subscription_id', 'sub_recon00005', 'status', 'active', 'order_id', pg_temp.id('RCF')),
+    jsonb_build_object('provider_subscription_id', 'not-a-subscription', 'status', 'active'),
+    jsonb_build_object('status', 'active'),
+    to_jsonb(42), 'null'::jsonb)) = '{"enqueued": 2, "alerts": 1, "owned": 1}'::jsonb, 'a) cancel those whose checkout is dead and no row owns, b) alert on strangers, c) count the owned');
+select pg_temp.check(pg_temp.tasks('sub_recon00001') = 1 and (select reason = 'reconcile' from public.payment_tasks where provider_subscription_id = 'sub_recon00001')
+  and pg_temp.tasks('sub_recon00005') = 1, 'a review checkout and one matched by order id each have their cancel queued');
+select pg_temp.check(pg_temp.tasks('sub_recon00002') = 0 and pg_temp.tasks('sub_recon00003') = 0 and pg_temp.tasks('sub_recon00004') = 0 and pg_temp.tasks('sub_cand0006') = 0,
+  'a stranger is never cancelled; an ended one, a completed one and an owned one are left alone');
+select pg_temp.check(pg_temp.alerts('foreign_subscription') = 1, 'the stranger rings the staff');
+select pg_temp.check(public.payment_reconcile_subscriptions(jsonb_build_array(jsonb_build_object('provider_subscription_id', 'sub_recon00001', 'status', 'active'))) ->> 'enqueued' = '1', 'running it again asks again');
+select pg_temp.check((select count(*) = 2 from public.payment_tasks where status = 'pending'), 'but queues no second task for the same subscription');
+select pg_temp.check(public.payment_reconcile_subscriptions('[]'::jsonb) = '{"enqueued": 0, "alerts": 0, "owned": 0}'::jsonb, 'an empty list does nothing');
+select pg_temp.expect_error($$ select public.payment_reconcile_subscriptions('{"a":1}'::jsonb) $$, '^invalid_argument$');
+select pg_temp.expect_error($$ select public.payment_reconcile_subscriptions(null) $$, '^invalid_argument$');
+select pg_temp.expect_error($$ select public.payment_reconcile_subscriptions((select jsonb_agg(jsonb_build_object('provider_subscription_id', 'sub_bulk' || lpad(g::text, 5, '0'))) from generate_series(1, 1001) g)) $$, '^invalid_argument$');
+set local role authenticated;
+select pg_temp.expect_error($$ select public.payment_reconcile_subscriptions('[]'::jsonb) $$, 'permission denied');
+reset role;
+
+-- ───────────────────────────── 23. Retention of the event store ────────────────────────────────
+delete from public.payment_events;
+select pg_temp.claim('evt_old_done01');
+select pg_temp.claim('evt_old_ign001', p_status => 'ignored');
+select pg_temp.claim('evt_old_unm001');
+select pg_temp.claim('evt_old_fail01');
+select pg_temp.claim('evt_old_recv01');
+select pg_temp.claim('evt_old_defr01');
+select pg_temp.claim('evt_mid_done01');
+select pg_temp.claim('evt_new_done01');
+update public.payment_events set status = 'done' where event_id in ('evt_old_done01', 'evt_mid_done01', 'evt_new_done01');
+update public.payment_events set status = 'unmatched' where event_id = 'evt_old_unm001';
+update public.payment_events set status = 'failed' where event_id = 'evt_old_fail01';
+update public.payment_events set status = 'deferred' where event_id = 'evt_old_defr01';
+update public.payment_events set received_at = now() - interval '200 days' where event_id like 'evt_old_%';
+update public.payment_events set received_at = now() - interval '100 days' where event_id = 'evt_mid_done01';
+set local role service_role;
+select set_config('test.PURGED', public.payment_purge_events()::text, false);
+reset role;
+select pg_temp.check(current_setting('test.PURGED') = '3', 'the default keeps 180 days: finished, ignored and unmatched deliveries older than that go');
+select pg_temp.check((select array_agg(event_id order by event_id) from public.payment_events) = array['evt_mid_done01', 'evt_new_done01', 'evt_old_defr01', 'evt_old_fail01', 'evt_old_recv01'],
+  'a failed, a received and a deferred one are never purged, however old; neither is anything newer');
+select pg_temp.check(public.payment_purge_events(interval '30 days') = 1, 'a shorter interval purges the 100-day-old one');
+select pg_temp.check((select count(*) = 4 from public.payment_events), 'and nothing else');
+select pg_temp.expect_error($$ select public.payment_purge_events(interval '14 days') $$, '^invalid_argument$');
+select pg_temp.expect_error($$ select public.payment_purge_events(null) $$, '^invalid_argument$');
+select pg_temp.check(public.payment_purge_events(interval '15 days') = 0, 'the shortest interval allowed is the webhook freshness window plus a day');
+set local role authenticated;
+select pg_temp.expect_error($$ select public.payment_purge_events() $$, 'permission denied');
+reset role;
+delete from public.payment_events;
+
 -- @@NEXT-PART@@
 select 'ALL PAYMENTS CORE TESTS PASSED';
 rollback;
