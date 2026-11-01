@@ -11,6 +11,9 @@ import {
   EDGE_DB_RUNBOOK,
   EDGE_DB_TRANSPORT,
   EDGE_DB_WRANGLER,
+  PAYMENT_RPC_NAMES,
+  PROCESSOR_CONTRACT_MIGRATION,
+  cardPaymentsFailures,
   choosesWithEdgeTransportFor,
   edgeAllowlistedFunctions,
   edgeDbTransportFailures,
@@ -416,5 +419,136 @@ describe('the gate as a script', () => {
     expect(scripts['security:check']).toMatch(/^node scripts\/security-gate\.mjs && /);
     expect(scripts.prebuild).toBe('npm run security:check');
     expect(scripts['cf:deploy']).toMatch(/^npm run security:check && /);
+  });
+});
+
+/**
+ * The card-payments rules (scripts/security-gate.mjs, cardPaymentsFailures). The fixture is a COPY of the
+ * real files the rules pin; each case breaks one copy by hand and the rule has to turn red for that reason.
+ */
+const PAYMENT_FILES = [
+  'worker/billing/payments/webhook.ts',
+  'worker/billing/payments/service.ts',
+  'worker/billing/payments/spill.ts',
+  'worker/billing/payments/checkout.ts',
+  'worker/billing/handypay/requests.ts',
+  'worker/botDefense.ts',
+  'worker/index.ts',
+  'src/lib/paymentContract.ts',
+  'functions/api/[[path]].ts',
+  'wrangler.worker.jsonc',
+  'scripts/console-isolation.mjs',
+];
+const SOURCE_FILES = PAYMENT_FILES.filter((relative) => /\.tsx?$/.test(relative));
+
+/** A copy of the pinned files, with `edits` (path to a function from the text to its broken form) applied. */
+function paymentsFixture(edits = {}, extra = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'payments-gate-'));
+  roots.push(root);
+  const write = (relative, text) => {
+    fs.mkdirSync(path.dirname(path.join(root, relative)), { recursive: true });
+    fs.writeFileSync(path.join(root, relative), text);
+  };
+  for (const relative of PAYMENT_FILES) {
+    const text = fs.readFileSync(path.join(process.cwd(), relative), 'utf8');
+    const broken = edits[relative] ? edits[relative](text) : text;
+    if (edits[relative]) expect(broken, `${relative}: the edit changed nothing`).not.toBe(text);
+    write(relative, broken);
+  }
+  for (const [relative, text] of Object.entries(extra)) write(relative, text);
+  return { root, files: [...SOURCE_FILES, ...Object.keys(extra).filter((relative) => /\.tsx?$/.test(relative))] };
+}
+
+const replace = (from, to) => (text) => text.replace(from, to);
+const append = (more) => (text) => `${text}\n${more}\n`;
+
+describe('card payments rules', () => {
+  it('pass the real files', () => {
+    const { root, files } = paymentsFixture();
+    expect(cardPaymentsFailures(root, files)).toEqual([]);
+  });
+
+  it('keep PAYMENT_RPC_NAMES equal to the three allowlists of service.ts, name for name', () => {
+    expect(new Set(PAYMENT_RPC_NAMES).size).toBe(34);
+    const added = paymentsFixture({ 'worker/billing/payments/service.ts': replace("'payment_attach_session',", "'payment_attach_session', 'payment_extra_fn',") });
+    expect(cardPaymentsFailures(added.root, added.files)).toEqual([expect.stringContaining('payment_extra_fn is not on the reviewed list PAYMENT_RPC_NAMES')]);
+    const removed = paymentsFixture({ 'worker/billing/payments/service.ts': replace("'payment_purge_events',", '') });
+    expect(cardPaymentsFailures(removed.root, removed.files)).toEqual([expect.stringContaining('payment_purge_events is on the reviewed list PAYMENT_RPC_NAMES but not in the allowlists')]);
+  });
+
+  const cases = [
+    ['the signature is verified after the event is parsed', 'worker/billing/payments/webhook.ts',
+      replace('  if (!(await verifyHandyPaySignature(body', '  parseHandyPayEvent(body);\n  if (!(await verifyHandyPaySignature(body'), 'the signature must be verified before the event is parsed'],
+    ['the body is read before the header looks signed', 'worker/billing/payments/webhook.ts',
+      replace('  const header = request.headers.get(HANDYPAY_SIGNATURE_HEADER);', '  await readBody(request, deps);\n  const header = request.headers.get(HANDYPAY_SIGNATURE_HEADER);'), "the signature header's shape must be checked before the body is read"],
+    ['the declared length is looked at after the body is read', 'worker/billing/payments/webhook.ts',
+      replace('Promise<Uint8Array | Response> {', 'Promise<Uint8Array | Response> {\n  await deps.readBoundedBody(request, 1);'), 'the declared Content-Length must be checked before the body is read'],
+    ['the webhook answers 404 no more', 'worker/billing/payments/webhook.ts',
+      replace("return deps.json({ error: 'Not found.' }, 404)", "return deps.json({ error: 'Nope.' }, 404)"), "return deps.json({ error: 'Not found.' }, 404)"],
+    ['the service door no longer refuses an unlisted name', 'worker/billing/payments/service.ts',
+      replace('if (!PAYMENTS_SERVICE_RPCS.has(fn)) throw', 'if (false) throw'), 'if (!PAYMENTS_SERVICE_RPCS.has(fn)) throw'],
+    ['the spill loses its prefix', 'worker/billing/payments/spill.ts', replace("SPILL_PREFIX = 'pay-spill:'", "SPILL_PREFIX = 'pay-x:'"), "export const SPILL_PREFIX = 'pay-spill:'"],
+    ['the spill record gains a body', 'worker/billing/payments/spill.ts',
+      replace('readonly sha256: string;', 'readonly sha256: string;\n  readonly body: string;'), 'SpillRecord must list exactly'],
+    ['the bot defense loses the webhook exemption', 'worker/botDefense.ts',
+      replace('if (pathname === "/api/credits/webhook") return true;', ''), 'if (pathname === "/api/credits/webhook") return true;'],
+    ['the Pages proxy gets a processor-shaped exemption', 'functions/api/[[path]].ts', append('// handypay'), 'must not name the payment processor'],
+    ['a secret becomes a var', 'wrangler.worker.jsonc', replace('"vars": {', '"vars": {\n    "HIMMIH_PAY": "x",'), 'HIMMIH_PAY is a secret (wrangler secret put), never a var'],
+    ['the browser bundle names a secret', 'src/lib/paymentContract.ts', append("export const leak = 'HIMMIH_PAY_WEBHOOK_SECRET';"), 'the payment secrets are Worker secrets and must never be referenced in the browser bundle'],
+    ['a log line carries the key', 'worker/billing/payments/checkout.ts', append('console.log(env.HIMMIH_PAY);'), 'a console call must never carry HIMMIH_PAY'],
+    ['a log line carries the signature', 'worker/billing/payments/webhook.ts', append('console.error(JSON.stringify({ signature }));'), 'a console call must never carry signature'],
+    ['a log line carries the key by its short name', 'worker/billing/payments/checkout.ts', append('console.warn(`key ${config.apiKey}`);'), 'a console call must never carry apiKey'],
+    ['a payments file reads the body unbounded', 'worker/billing/payments/checkout.ts', append('export const raw = (request: Request) => request.json();'), 'request.json reads an unbounded body'],
+    ['the fee is passed to the customer', 'worker/billing/handypay/requests.ts', replace('pass_fees_to_customer: false,', 'pass_fees_to_customer: true,'), 'pass_fees_to_customer may appear only as the literal false'],
+    ['the fee flag is computed', 'worker/billing/handypay/requests.ts', replace('pass_fees_to_customer: false,', 'pass_fees_to_customer: Boolean(payment.fees),'), 'pass_fees_to_customer may appear only as the literal false'],
+    ['a new reader of the service key', 'worker/botDefense.ts', append('export const key = (env: { SUPABASE_SERVICE_ROLE_KEY?: string }) => env.SUPABASE_SERVICE_ROLE_KEY;'), 'worker/botDefense.ts: references SUPABASE_SERVICE_ROLE_KEY but is not on SERVICE_KEY_READERS'],
+    ['a file outside the payments names a payment function', 'worker/botDefense.ts', append("export const fn = 'payment_apply_session';"), 'worker/botDefense.ts: names the payment function payment_apply_session'],
+    ['the console-only list loses the staff panel', 'scripts/console-isolation.mjs', replace("  'src/components/AdminCardPayments.tsx',\n", ''), "'src/components/AdminCardPayments.tsx'"],
+    ['the console-only list loses the staff client', 'scripts/console-isolation.mjs', replace("  'src/lib/paymentsAdminClient.ts',\n", ''), "'src/lib/paymentsAdminClient.ts'"],
+  ];
+  for (const [name, relative, edit, message] of cases) {
+    it(`fails when ${name}`, () => {
+      const { root, files } = paymentsFixture({ [relative]: edit });
+      const failures = cardPaymentsFailures(root, files);
+      expect(failures.length, 'the rule did not turn red').toBeGreaterThan(0);
+      expect(failures.some((failure) => failure.includes(message)), `${message} in ${JSON.stringify(failures)}`).toBe(true);
+    });
+  }
+
+  it('allows the regenerated database types to list the payment functions, and nobody else to name them', () => {
+    const types = paymentsFixture({}, { 'src/lib/database.types.ts': "export type Fn = 'payment_apply_session';" });
+    expect(cardPaymentsFailures(types.root, types.files)).toEqual([]);
+  });
+
+  it('fails a migration that carries a payment key or a run of hex digits, and no other', () => {
+    const live = paymentsFixture({}, { 'supabase/migrations/20261101090000_x.sql': '-- key hp_live_abcdefgh\n' });
+    expect(cardPaymentsFailures(live.root, live.files)).toEqual([expect.stringContaining('a migration must not carry a payment API key')]);
+    const test = paymentsFixture({}, { 'supabase/migrations/20261101090001_x.sql': "select 'hp_test_abcdefgh';\n" });
+    expect(cardPaymentsFailures(test.root, test.files)).toEqual([expect.stringContaining('a migration must not carry a payment API key')]);
+    const hex = paymentsFixture({}, { 'supabase/migrations/20261101090002_x.sql': `select '${'ab12'.repeat(12)}';\n` });
+    expect(cardPaymentsFailures(hex.root, hex.files)).toEqual([expect.stringContaining('a run of 48 or more hex digits')]);
+    const fine = paymentsFixture({}, { 'supabase/migrations/20261101090003_x.sql': `select '${'ab12'.repeat(11)}';\n` });
+    expect(cardPaymentsFailures(fine.root, fine.files)).toEqual([]);
+  });
+
+  it('forbids the previous processor only once the migration that drops it exists (phased with slice S3)', () => {
+    const leak = { 'worker/botDefense.ts': append('export const k = (env: { STRIPE_SECRET_KEY?: string }) => env.STRIPE_SECRET_KEY;') };
+    const before = paymentsFixture(leak);
+    expect(cardPaymentsFailures(before.root, before.files)).toEqual([]);
+    for (const [identifier, text] of [
+      ['STRIPE_ env name', 'export const a = process.env.STRIPE_SECRET_KEY;'],
+      ['its API host', "export const b = 'https://api.stripe.com/v1/x';"],
+      ['its signature header', "export const c = 'Stripe-Signature';"],
+      ['a stripe_ column', "export const d = 'stripe_session_id';"],
+      ['a stripe.com host', "export const e = 'https://checkout.stripe.com/pay';"],
+    ]) {
+      const after = paymentsFixture({ 'worker/botDefense.ts': append(text) }, { [PROCESSOR_CONTRACT_MIGRATION]: '-- drop\n' });
+      expect(cardPaymentsFailures(after.root, after.files), identifier).toEqual([expect.stringContaining('names the previous payment processor')]);
+    }
+    // Words that merely contain the name, and the files the design exempts.
+    const fine = paymentsFixture({ 'worker/botDefense.ts': append('export const stripEach = 1; const stripes = 2; // a stripe of colour') }, { [PROCESSOR_CONTRACT_MIGRATION]: '-- drop\n' });
+    expect(cardPaymentsFailures(fine.root, fine.files)).toEqual([]);
+    const exempt = paymentsFixture({}, { [PROCESSOR_CONTRACT_MIGRATION]: '-- drop\n', 'src/lib/trustedCheckout.ts': "export const h = 'checkout.stripe.com';", 'src/content/legal/terms.ts': "export const t = 'Stripe, Inc. stripe.com';" });
+    expect(cardPaymentsFailures(exempt.root, exempt.files)).toEqual([]);
   });
 });
