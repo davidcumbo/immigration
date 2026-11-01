@@ -6,6 +6,7 @@ import {
   parsePortalSession,
   parseRefund,
   parseSubscription,
+  parseSubscriptionPage,
   parseWebhookEndpoints,
   UntrustedCheckoutHost,
 } from './responses';
@@ -433,6 +434,48 @@ describe('parsePortalSession', () => {
 
   it('is unusable when the data is not an object', () => {
     for (const data of [null, undefined, [], 'https://checkout.handypay.me/']) expect(parsePortalSession(data)).toBeNull();
+  });
+});
+
+// Amendment A8: a page is only as good as every subscription in it.
+describe('parseSubscriptionPage', () => {
+  const active = REST_FIXTURES.subscriptionActive;
+  const pastDue = REST_FIXTURES.subscriptionPastDue;
+
+  it('maps the items and has no cursor on the last page', () => {
+    const page = parseSubscriptionPage({ data: [active, pastDue], has_more: false });
+    expect(page?.items.map((item) => item.id)).toEqual([active.id, pastDue.id]);
+    expect(page?.nextCursor).toBeNull();
+  });
+
+  it('continues after the last id when the vendor says has_more', () => {
+    expect(parseSubscriptionPage({ data: [active, pastDue], has_more: true })?.nextCursor).toBe(`after:${pastDue.id}`);
+  });
+
+  it('continues with the hosted token when next_page is present, even if has_more is missing', () => {
+    expect(parseSubscriptionPage({ data: [active], next_page: 'abc_DEF-123' })?.nextCursor).toBe('page:abc_DEF-123');
+  });
+
+  it('reads an empty list as an empty page, not as a failure', () => {
+    expect(parseSubscriptionPage({ data: [], has_more: false })).toEqual({ items: [], nextCursor: null });
+  });
+
+  it.each([
+    ['no list at all: it must never read as "nothing to reconcile"', {}],
+    ['a list that is not an array', { data: {} }],
+    ['more than the 100 the limit allows', { data: Array.from({ length: 101 }, () => active) }],
+    ['one unusable subscription among good ones', { data: [active, { ...pastDue, current_period_end: 'soon' }] }],
+    ['a has_more that is not a boolean', { data: [active], has_more: 'yes' }],
+    ['has_more with an empty list: nothing to continue from', { data: [], has_more: true }],
+    ['a next_page that needs escaping', { data: [active], next_page: 'a&status=all' }],
+    ['a next_page that is not text', { data: [active], next_page: 5 }],
+    ['an empty next_page', { data: [active], next_page: '' }],
+  ])('is unusable with %s', (_label, data) => {
+    expect(parseSubscriptionPage(data)).toBeNull();
+  });
+
+  it('is unusable when the data is not an object', () => {
+    for (const data of [null, undefined, [], 'sub_x']) expect(parseSubscriptionPage(data)).toBeNull();
   });
 });
 

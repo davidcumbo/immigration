@@ -86,7 +86,7 @@ afterEach(() => {
 });
 
 describe('createHandyPayClient: construction', () => {
-  it('exposes the nine calls and nothing else — in particular not the key', () => {
+  it('exposes the ten calls and nothing else — in particular not the key', () => {
     const { client } = setup();
     expect(Object.keys(client).sort()).toEqual([
       'cancelSubscription',
@@ -96,6 +96,7 @@ describe('createHandyPayClient: construction', () => {
       'createSubscriptionSession',
       'getPaymentSession',
       'getSubscription',
+      'listSubscriptions',
       'listWebhookEndpoints',
       'resumeSubscription',
     ]);
@@ -396,6 +397,73 @@ describe('the happy paths, against the in-memory HandyPay', () => {
   });
 });
 
+// Amendment A8: the daily reconciliation walks every subscription, including the ones the default list hides.
+describe('listSubscriptions', () => {
+  const seed = (fake: FakeHandyPay, count: number): string[] => {
+    const ids = Array.from({ length: count }, (_unused, index) => `sub_LIST${String(index).padStart(8, '0')}`);
+    for (const id of ids) fake.addSubscription({ ...REST_FIXTURES.subscriptionActive, id });
+    return ids;
+  };
+  const listUrls = (fake: FakeHandyPay) => fake.requests.filter((request) => request.operation === 'listSubscriptions').map((request) => new URL(request.url).search);
+
+  it('asks for status=all when told to: the default list hides past_due and canceled', async () => {
+    const { client, fake } = setup();
+    const [active] = seed(fake, 1);
+    fake.addSubscription(REST_FIXTURES.subscriptionPastDue);
+    expect((await client.listSubscriptions()).items.map((item) => item.id)).toEqual([active]);
+    expect((await client.listSubscriptions({ status: 'all' })).items.map((item) => item.id)).toEqual([active, FIXTURE_IDS.pastDueSubscription]);
+    expect(listUrls(fake)).toEqual(['', '?status=all']);
+  });
+
+  it('serves a page and the cursor of the next, in the order of the last id (starting_after)', async () => {
+    const { client, fake } = setup();
+    const ids = seed(fake, 5);
+    const first = await client.listSubscriptions({ limit: 2 });
+    expect(first.items.map((item) => item.id)).toEqual(ids.slice(0, 2));
+    expect(first.nextCursor).toBe(`after:${ids[1]}`);
+    const second = await client.listSubscriptions({ limit: 2, cursor: first.nextCursor ?? undefined });
+    expect(second.items.map((item) => item.id)).toEqual(ids.slice(2, 4));
+    const last = await client.listSubscriptions({ limit: 2, cursor: second.nextCursor ?? undefined });
+    expect(last.items.map((item) => item.id)).toEqual(ids.slice(4));
+    expect(last.nextCursor).toBeNull();
+    expect(listUrls(fake)).toEqual(['?limit=2', `?limit=2&starting_after=${ids[1]}`, `?limit=2&starting_after=${ids[3]}`]);
+  });
+
+  it('follows the hosted style as well: next_page goes back as page', async () => {
+    const fake = createFakeHandyPay({ listPaging: 'token' });
+    const client = createHandyPayClient({ apiKey: TEST_API_KEY, fetch: fake.fetch, baseUrl: BASE_URL });
+    const ids = seed(fake, 3);
+    const first = await client.listSubscriptions({ limit: 2 });
+    expect(first.nextCursor).toBe('page:tok_2');
+    const second = await client.listSubscriptions({ limit: 2, cursor: first.nextCursor ?? undefined });
+    expect(second.items.map((item) => item.id)).toEqual(ids.slice(2));
+    expect(second.nextCursor).toBeNull();
+    expect(listUrls(fake)).toEqual(['?limit=2', '?limit=2&page=tok_2']);
+  });
+
+  it('counts one budget unit per call, as a read', async () => {
+    const budget = countingBudget();
+    const { client, fake } = setup({ budget });
+    seed(fake, 3);
+    await client.listSubscriptions({ limit: 2 });
+    await client.listSubscriptions({ limit: 2, cursor: 'after:sub_LIST00000001' });
+    expect(budget.taken).toEqual(['read', 'read']);
+  });
+
+  it('maps a 429 to rate_limited and keeps the Retry-After', async () => {
+    const { client, fake } = setup();
+    fake.failNext({ type: 'http', status: 429, retryAfter: '30' }, { endpoint: 'listSubscriptions' });
+    expect(await failure(client.listSubscriptions({ status: 'all' }))).toMatchObject({ kind: 'rate_limited', status: 429, endpoint: 'listSubscriptions', retryAfterSeconds: 30 });
+  });
+
+  it('refuses a page it cannot follow: more to come, nothing to continue from', async () => {
+    const { client } = setup({
+      fetch: async () => new Response(JSON.stringify({ success: true, data: { data: [], has_more: true }, request_id: '00000000-0000-4000-8000-000000000001' }), { status: 200 }),
+    });
+    expect(await failure(client.listSubscriptions())).toMatchObject({ kind: 'invalid_response' });
+  });
+});
+
 describe('the request is checked before anything else happens', () => {
   const badCalls: [string, (client: HandyPayClient) => Promise<unknown>][] = [
     ['a payment with no line items', (client) => client.createPaymentSession(paymentInput({ lineItems: [] }))],
@@ -414,6 +482,13 @@ describe('the request is checked before anything else happens', () => {
     // @ts-expect-error deliberately not a boolean
     ['a cancel that is not boolean', (client) => client.cancelSubscription(FIXTURE_IDS.subscription, { atPeriodEnd: 'no' })],
     ['a resume of nothing', (client) => client.resumeSubscription('')],
+    ['a list of a status that does not exist', (client) => client.listSubscriptions({ status: 'everything' })],
+    ['a list of 101', (client) => client.listSubscriptions({ limit: 101 })],
+    ['a list of zero', (client) => client.listSubscriptions({ limit: 0 })],
+    ['a list of 1.5', (client) => client.listSubscriptions({ limit: 1.5 })],
+    ['a list from a cursor nobody handed out', (client) => client.listSubscriptions({ cursor: 'sub_abcdef12' })],
+    ['a list from a page token that needs escaping', (client) => client.listSubscriptions({ cursor: 'page:a&status=all' })],
+    ['a list from an after cursor that is not a subscription id', (client) => client.listSubscriptions({ cursor: `after:${FIXTURE_IDS.session}` })],
     ['a portal of a session id', (client) => client.createSubscriptionPortalSession(FIXTURE_IDS.session)],
     // @ts-expect-error both targets: the OpenAPI's oneOf forbids it
     ['a refund of both targets', (client) => client.createRefund({ sessionId: FIXTURE_IDS.session, paymentIntentId: FIXTURE_IDS.paymentIntent })],
@@ -451,6 +526,7 @@ describe('the request budget', () => {
     ['read', 'getPaymentSession', (client) => client.getPaymentSession(FIXTURE_IDS.session)],
     ['read', 'getSubscription', (client) => client.getSubscription(FIXTURE_IDS.subscription)],
     ['read', 'listWebhookEndpoints', (client) => client.listWebhookEndpoints()],
+    ['read', 'listSubscriptions', (client) => client.listSubscriptions({ status: 'all' })],
     ['manage', 'cancelSubscription', (client) => client.cancelSubscription(FIXTURE_IDS.subscription)],
     ['manage', 'resumeSubscription', (client) => client.resumeSubscription(FIXTURE_IDS.subscription)],
     ['manage', 'createSubscriptionPortalSession', (client) => client.createSubscriptionPortalSession(FIXTURE_IDS.subscription)],

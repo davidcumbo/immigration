@@ -273,6 +273,61 @@ export function cancelBody(options: CancelSubscriptionOptions): { at_period_end:
   return { at_period_end: atPeriodEnd };
 }
 
+/** The statuses the list filter documents (`all` shows the non-active ones too; the default hides them). */
+const SUBSCRIPTION_LIST_STATUSES: ReadonlySet<string> = new Set([
+  'active',
+  'trialing',
+  'past_due',
+  'unpaid',
+  'canceled',
+  'incomplete',
+  'incomplete_expired',
+  'paused',
+  'all',
+]);
+const MAX_LIST_LIMIT = 100;
+
+/**
+ * The list answers with two continuation styles (hazard H8): `next_page` goes back as `page`, and a bare
+ * cursor is the last id, sent as `starting_after`. A cursor handed to the caller says which one it is, so
+ * that sending it back can never mean the other.
+ */
+export const CURSOR_PAGE_PREFIX = 'page:';
+export const CURSOR_AFTER_PREFIX = 'after:';
+/** What `next_page` may look like: a token, never anything that needs escaping. */
+export const PAGE_TOKEN = /^[A-Za-z0-9._~+/=-]{1,500}$/;
+
+export interface ListSubscriptionsInput {
+  /** One of the documented statuses; omitted = the vendor's default, which is `active` only. */
+  status?: string;
+  /** 1 to 100; omitted = the vendor's default (10). */
+  limit?: number;
+  /** The `nextCursor` of the previous page. */
+  cursor?: string;
+}
+
+/** The query string of GET /subscriptions: empty, or `?` and the pairs. */
+export function listSubscriptionsQuery(input: ListSubscriptionsInput): string {
+  requireObject('listSubscriptions', input);
+  const { status, limit, cursor } = input;
+  if (status !== undefined && !(typeof status === 'string' && SUBSCRIPTION_LIST_STATUSES.has(status))) refuse('listSubscriptions', 'invalid_option');
+  if (limit !== undefined && !integerIn(limit, 1, MAX_LIST_LIMIT)) refuse('listSubscriptions', 'invalid_option');
+  const query = new URLSearchParams();
+  if (status !== undefined) query.set('status', status);
+  if (limit !== undefined) query.set('limit', String(limit));
+  if (cursor !== undefined) {
+    if (typeof cursor === 'string' && cursor.startsWith(CURSOR_AFTER_PREFIX) && isSubscriptionId(cursor.slice(CURSOR_AFTER_PREFIX.length))) {
+      query.set('starting_after', cursor.slice(CURSOR_AFTER_PREFIX.length));
+    } else if (typeof cursor === 'string' && cursor.startsWith(CURSOR_PAGE_PREFIX) && PAGE_TOKEN.test(cursor.slice(CURSOR_PAGE_PREFIX.length))) {
+      query.set('page', cursor.slice(CURSOR_PAGE_PREFIX.length));
+    } else {
+      refuse('listSubscriptions', 'invalid_option');
+    }
+  }
+  const text = query.toString();
+  return text === '' ? '' : `?${text}`;
+}
+
 /** An id that is about to become a path segment: it must be the right kind, which also makes it URL-safe. */
 export function requireSessionId(endpoint: string, id: unknown): string {
   if (!isCheckoutSessionId(id)) refuse(endpoint, 'invalid_id');

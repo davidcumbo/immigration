@@ -446,6 +446,9 @@ export interface RecordedRequest {
   readonly redirect: string;
 }
 
+/** How GET /subscriptions continues (hazard H8): `starting_after` the last id with `has_more`, or the hosted `next_page` token sent back as `page`. */
+export type ListPaging = 'cursor' | 'token';
+
 export interface FakeHandyPay {
   readonly fetch: HandyPayFetch;
   readonly requests: readonly RecordedRequest[];
@@ -455,6 +458,8 @@ export interface FakeHandyPay {
   pay(sessionId: string): void;
   expire(sessionId: string): void;
   updateSubscription(id: string, changes: Partial<WireSubscription>): void;
+  /** Adds a subscription that no checkout made, after the ones already there (the list is in insertion order). */
+  addSubscription(wire: WireSubscription): void;
   setWebhookEndpoints(endpoints: readonly WireWebhookEndpoint[]): void;
   failNext(fault: FakeFault, options?: FaultOptions): void;
   /**
@@ -501,6 +506,7 @@ const ROUTES: readonly { method: 'GET' | 'POST'; pattern: RegExp; operation: str
   { method: 'POST', pattern: /\/payment-sessions$/, operation: 'createPaymentSession' },
   { method: 'GET', pattern: /\/payment-sessions\/([^/]+)$/, operation: 'getPaymentSession' },
   { method: 'POST', pattern: /\/subscription-sessions$/, operation: 'createSubscriptionSession' },
+  { method: 'GET', pattern: /\/subscriptions$/, operation: 'listSubscriptions' },
   { method: 'GET', pattern: /\/subscriptions\/([^/]+)$/, operation: 'getSubscription' },
   { method: 'POST', pattern: /\/subscriptions\/([^/]+)\/cancel$/, operation: 'cancelSubscription' },
   { method: 'POST', pattern: /\/subscriptions\/([^/]+)\/resume$/, operation: 'resumeSubscription' },
@@ -509,8 +515,11 @@ const ROUTES: readonly { method: 'GET' | 'POST'; pattern: RegExp; operation: str
   { method: 'GET', pattern: /\/webhook-endpoints$/, operation: 'listWebhookEndpoints' },
 ];
 
-export function createFakeHandyPay(options: { apiKey?: string } = {}): FakeHandyPay {
+const LIST_STATUSES = ['active', 'trialing', 'past_due', 'unpaid', 'canceled', 'incomplete', 'incomplete_expired', 'paused', 'all'];
+
+export function createFakeHandyPay(options: { apiKey?: string; listPaging?: ListPaging } = {}): FakeHandyPay {
   const apiKey = options.apiKey ?? TEST_API_KEY;
+  const listPaging = options.listPaging ?? 'cursor';
   const sessions = new Map<string, SessionRecord>();
   const subscriptions = new Map<string, WireSubscription>();
   const requests: RecordedRequest[] = [];
@@ -613,6 +622,27 @@ export function createFakeHandyPay(options: { apiKey?: string } = {}): FakeHandy
     return found;
   }
 
+  /** SPEC query: status (default active), limit 1 to 100 (default 10), starting_after or page. The oldest first. */
+  function listSubscriptions(query: URLSearchParams): Record<string, unknown> {
+    const status = query.get('status') ?? 'active';
+    if (!LIST_STATUSES.includes(status)) throw invalid('Invalid status'); // SPEC: enum
+    const limit = query.has('limit') ? Number(query.get('limit')) : 10;
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw invalid('Invalid limit'); // SPEC: 1 to 100
+    const matching = [...subscriptions.values()].filter((found) => status === 'all' || found.status === status);
+    let start = 0;
+    const after = query.get('starting_after');
+    const page = query.get('page');
+    if (after !== null) start = matching.findIndex((found) => found.id === after) + 1;
+    if (page !== null) {
+      if (!/^tok_\d+$/.test(page)) throw invalid('Invalid page'); // ASSUMED token shape
+      start = Number(page.slice(4));
+    }
+    const items = matching.slice(start, start + limit);
+    const more = start + limit < matching.length;
+    if (listPaging === 'token') return { data: items, has_more: more, ...(more ? { next_page: `tok_${start + limit}` } : {}) };
+    return { data: items, has_more: more };
+  }
+
   function cancelSubscription(id: string, body: unknown): WireSubscription {
     if (!isRecord(body)) throw invalid('A JSON body is required'); // SPEC: requestBody required
     if (body.at_period_end !== undefined && typeof body.at_period_end !== 'boolean') throw invalid('at_period_end must be a boolean');
@@ -651,9 +681,11 @@ export function createFakeHandyPay(options: { apiKey?: string } = {}): FakeHandy
   // --- routing ------------------------------------------------------------------------------
 
   /** The `data` of the answer to one operation, or a Rejection. */
-  function handle(operation: string, id: string | undefined, bodyJson: unknown): unknown {
+  function handle(operation: string, id: string | undefined, bodyJson: unknown, query: URLSearchParams): unknown {
     const body = isRecord(bodyJson) ? bodyJson : {};
     switch (operation) {
+      case 'listSubscriptions':
+        return listSubscriptions(query);
       case 'createPaymentSession':
         return createPaymentSession(body);
       case 'getPaymentSession': {
@@ -723,7 +755,7 @@ export function createFakeHandyPay(options: { apiKey?: string } = {}): FakeHandy
   }
 
   const fetchImpl: HandyPayFetch = async (url, init) => {
-    const path = new URL(url).pathname;
+    const { pathname: path, searchParams } = new URL(url);
     const route = ROUTES.map((candidate) => ({ candidate, match: candidate.pattern.exec(path) })).find(({ candidate, match }) => match !== null && candidate.method === init.method);
     const operation = route?.candidate.operation ?? 'unknown';
     const headers = Object.fromEntries(Object.entries(init.headers).map(([name, value]): [string, string] => [name.toLowerCase(), value]));
@@ -745,7 +777,7 @@ export function createFakeHandyPay(options: { apiKey?: string } = {}): FakeHandy
     if (headers.authorization !== `Bearer ${apiKey}`) return failure(401, 'unauthorized', 'Missing or invalid API key'); // DOC
     if (!route) return failure(404, 'endpoint_not_found', 'Unknown API endpoint'); // DOC
     try {
-      const data = handle(operation, route.match?.[1], bodyJson);
+      const data = handle(operation, route.match?.[1], bodyJson, searchParams);
       if (queued?.fault.type === 'untrusted_url' && isRecord(data) && typeof data.id === 'string') {
         return success({ ...data, url: `${UNTRUSTED_CHECKOUT_ORIGIN}/c/pay/${data.id}` });
       }
@@ -804,6 +836,9 @@ export function createFakeHandyPay(options: { apiKey?: string } = {}): FakeHandy
     },
     updateSubscription(id, changes) {
       subscriptions.set(id, { ...requireSubscription(id), ...changes });
+    },
+    addSubscription(wire) {
+      subscriptions.set(wire.id, wire);
     },
     setWebhookEndpoints(list) {
       endpoints = list.map((endpoint) => ({ ...endpoint }));

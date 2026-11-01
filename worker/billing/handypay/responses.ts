@@ -20,6 +20,7 @@ import { safeHttpsHref } from '../../../src/lib/safeUrl';
 import { trustedCheckoutHref } from '../../../src/lib/trustedCheckout';
 import { sanitizeErrorCode, sanitizeRequestId } from './errors';
 import { isCheckoutSessionId, isCustomerId, isRefundId, isSubscriptionId } from './ids';
+import { CURSOR_AFTER_PREFIX, CURSOR_PAGE_PREFIX, PAGE_TOKEN } from './requests';
 import { isRecord, isUnixSeconds, own, readMetadata } from './untrusted';
 
 export type ParsedEnvelope =
@@ -109,6 +110,13 @@ export interface HandyPaySubscription {
   readonly created: number | null;
 }
 
+/** One page of GET /subscriptions. */
+export interface HandyPaySubscriptionPage {
+  readonly items: readonly HandyPaySubscription[];
+  /** Hand it back as the next call's `cursor`; null on the last page. Opaque to the caller. */
+  readonly nextCursor: string | null;
+}
+
 export interface HandyPayRefund {
   /** `re_…`. */
   readonly id: string;
@@ -166,6 +174,8 @@ const LABEL = /^[A-Za-z0-9_.-]{1,64}$/;
 const CURRENCY = /^[A-Za-z]{3}$/;
 const ENDPOINT_ID = /^[A-Za-z0-9_-]{1,200}$/;
 const MAX_ENDPOINTS = 100;
+/** The list's own `limit` ceiling: a longer answer is not the page that was asked for. */
+const MAX_LIST_ITEMS = 100;
 const MAX_EVENTS = 50;
 const EVENT_LABEL = /^[a-z0-9_.]{1,80}$/;
 
@@ -312,6 +322,27 @@ function primaryItemQuantity(fields: Fields): number | null {
   return items.length === 0 ? null : optionalPositiveInteger(recordOf(items[0]), 'quantity');
 }
 
+/**
+ * `{ data, has_more, next_page }`: the list is required (an answer without one must never read as "nothing to
+ * reconcile"), and one unusable subscription makes the whole page unusable. The page continues when the vendor
+ * sends `next_page` or says `has_more`; a `has_more` with nothing to continue from cannot be followed, so it is malformed.
+ */
+function subscriptionPageOf(data: unknown): HandyPaySubscriptionPage {
+  const fields = recordOf(data);
+  const list = own(fields, 'data');
+  if (!Array.isArray(list) || list.length > MAX_LIST_ITEMS) return malformed();
+  const items = list.map(subscriptionOf);
+  const hasMore = own(fields, 'has_more');
+  if (!absent(hasMore) && typeof hasMore !== 'boolean') return malformed();
+  const nextPage = own(fields, 'next_page');
+  if (!absent(nextPage)) {
+    return typeof nextPage === 'string' && PAGE_TOKEN.test(nextPage) ? { items, nextCursor: `${CURSOR_PAGE_PREFIX}${nextPage}` } : malformed();
+  }
+  if (hasMore !== true) return { items, nextCursor: null };
+  const last = items.at(-1);
+  return last === undefined ? malformed() : { items, nextCursor: `${CURSOR_AFTER_PREFIX}${last.id}` };
+}
+
 function refundOf(data: unknown): HandyPayRefund {
   const fields = recordOf(data);
   return {
@@ -366,6 +397,7 @@ function lenient<T>(map: (data: unknown) => T): (data: unknown) => T | null {
 export const parseCheckoutSession = lenient(sessionOf);
 export const parseCreatedCheckoutSession = lenient(createdSessionOf);
 export const parseSubscription = lenient(subscriptionOf);
+export const parseSubscriptionPage = lenient(subscriptionPageOf);
 export const parseRefund = lenient(refundOf);
 export const parsePortalSession = lenient(portalSessionOf);
 export const parseWebhookEndpoints = lenient(endpointsOf);

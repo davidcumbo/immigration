@@ -1,5 +1,5 @@
 /**
- * The HandyPay REST client (worker/billing/handypay/): nine calls, each returning a validated typed
+ * The HandyPay REST client (worker/billing/handypay/): ten calls, each returning a validated typed
  * model or throwing a HandyPayError.
  *
  * What it does for every call, in this order:
@@ -29,6 +29,7 @@ import { isHandyPayApiKey } from './config';
 import { HandyPayError, kindForStatus, parseRetryAfter, UNTRUSTED_CHECKOUT_HOST_CODE } from './errors';
 import {
   cancelBody,
+  listSubscriptionsQuery,
   paymentSessionBody,
   refundBody,
   requireSessionId,
@@ -38,6 +39,7 @@ import {
   type CreatePaymentSessionInput,
   type CreateRefundInput,
   type CreateSubscriptionSessionInput,
+  type ListSubscriptionsInput,
 } from './requests';
 import {
   parseCheckoutSession,
@@ -46,6 +48,7 @@ import {
   parsePortalSession,
   parseRefund,
   parseSubscription,
+  parseSubscriptionPage,
   parseWebhookEndpoints,
   UntrustedCheckoutHost,
   type CreatedCheckoutSession,
@@ -53,6 +56,7 @@ import {
   type HandyPayPortalSession,
   type HandyPayRefund,
   type HandyPaySubscription,
+  type HandyPaySubscriptionPage,
   type HandyPayWebhookEndpoint,
 } from './responses';
 
@@ -117,6 +121,11 @@ export interface HandyPayClient {
   createSubscriptionSession(input: CreateSubscriptionSessionInput): Promise<CreatedCheckoutSession>;
   /** GET /subscriptions/{id}. */
   getSubscription(id: string): Promise<HandyPaySubscription>;
+  /**
+   * GET /subscriptions — one page. Without `status` the vendor lists ACTIVE subscriptions only, so a sweep that
+   * must see past_due and canceled ones passes `status: 'all'`. One request per page.
+   */
+  listSubscriptions(input?: ListSubscriptionsInput): Promise<HandyPaySubscriptionPage>;
   /** POST /subscriptions/{id}/cancel — at the end of the period unless `atPeriodEnd` is false. */
   cancelSubscription(id: string, options?: CancelSubscriptionOptions): Promise<HandyPaySubscription>;
   /** POST /subscriptions/{id}/resume — undoes a scheduled cancellation. */
@@ -314,6 +323,9 @@ export function createHandyPayClient(options: HandyPayClientOptions): HandyPayCl
       const subscriptionId = requireSubscriptionId('getSubscription', id);
       return execute({ endpoint: 'getSubscription', kind: 'read', method: 'GET', path: `/subscriptions/${subscriptionId}`, parse: about(subscriptionId, parseSubscription) });
     },
+
+    listSubscriptions: async (input = {}) =>
+      execute({ endpoint: 'listSubscriptions', kind: 'read', method: 'GET', path: `/subscriptions${listSubscriptionsQuery(input)}`, parse: parseSubscriptionPage }),
 
     cancelSubscription: async (id, cancelOptions = {}) => {
       const subscriptionId = requireSubscriptionId('cancelSubscription', id);
