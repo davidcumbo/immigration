@@ -87,13 +87,12 @@ afterEach(() => {
 });
 
 describe('createHandyPayClient: construction', () => {
-  it('exposes the eleven calls and nothing else — in particular not the key', () => {
+  it('exposes the ten calls and nothing else — in particular not the key', () => {
     const { client } = setup();
     expect(Object.keys(client).sort()).toEqual([
       'cancelSubscription',
       'createPaymentSession',
       'createRefund',
-      'createSubscriptionPortalSession',
       'createSubscriptionSession',
       'getDispute',
       'getPaymentSession',
@@ -259,17 +258,15 @@ describe('what goes on the wire', () => {
     });
   });
 
-  it('sends cancel with the default spelled out, and portal-session with an empty object because the OpenAPI wants a body', async () => {
+  it('sends cancel with the default spelled out, because the OpenAPI wants a body', async () => {
     const { client, fake } = setup();
     const subscriptionId = await activeSubscription(fake, client);
     const before = fake.requests.length;
     await client.cancelSubscription(subscriptionId);
     await client.cancelSubscription(subscriptionId, { atPeriodEnd: false });
-    await client.createSubscriptionPortalSession(subscriptionId);
     expect(fake.requests.slice(before).map((request) => [request.method, new URL(request.url).pathname, request.body])).toEqual([
       ['POST', `/api/v1/subscriptions/${subscriptionId}/cancel`, { at_period_end: true }],
       ['POST', `/api/v1/subscriptions/${subscriptionId}/cancel`, { at_period_end: false }],
-      ['POST', `/api/v1/subscriptions/${subscriptionId}/portal-session`, {}],
     ]);
   });
 
@@ -328,7 +325,7 @@ describe('the happy paths, against the in-memory HandyPay', () => {
     expect(await client.getPaymentSession(created.id)).toMatchObject({ status: 'expired', paymentStatus: 'unpaid', url: null });
   });
 
-  it('AI plan: subscription checkout, pay, read the subscription, cancel at the end of the period, resume, portal, cancel now', async () => {
+  it('AI plan: subscription checkout, pay, read the subscription, cancel at the end of the period, resume, cancel now', async () => {
     const { client, fake } = setup();
     const created = await client.createSubscriptionSession(subscriptionInput());
     expect(created).toMatchObject({ paymentStatus: 'unpaid', amountTotal: 1500, subscriptionId: null });
@@ -349,9 +346,6 @@ describe('the happy paths, against the in-memory HandyPay', () => {
     expect(scheduled).toMatchObject({ status: 'active', cancelAtPeriodEnd: true, cancelAt: active.currentPeriodEnd });
     const resumed = await client.resumeSubscription(subscriptionId);
     expect(resumed).toMatchObject({ cancelAtPeriodEnd: false, cancelAt: null });
-
-    const portal = await client.createSubscriptionPortalSession(subscriptionId);
-    expect(portal.url).toBe(`${TRUSTED_CHECKOUT_ORIGIN}/manage/${subscriptionId}`);
 
     const ended = await client.cancelSubscription(subscriptionId, { atPeriodEnd: false });
     expect(ended.status).toBe('canceled');
@@ -528,7 +522,6 @@ describe('the request is checked before anything else happens', () => {
     ['a list from a cursor nobody handed out', (client) => client.listSubscriptions({ cursor: 'sub_abcdef12' })],
     ['a list from a page token that needs escaping', (client) => client.listSubscriptions({ cursor: 'page:a&status=all' })],
     ['a list from an after cursor that is not a subscription id', (client) => client.listSubscriptions({ cursor: `after:${FIXTURE_IDS.session}` })],
-    ['a portal of a session id', (client) => client.createSubscriptionPortalSession(FIXTURE_IDS.session)],
     // @ts-expect-error both targets: the OpenAPI's oneOf forbids it
     ['a refund of both targets', (client) => client.createRefund({ sessionId: FIXTURE_IDS.session, paymentIntentId: FIXTURE_IDS.paymentIntent })],
     // @ts-expect-error no target
@@ -569,7 +562,6 @@ describe('the request budget', () => {
     ['read', 'getDispute', (client) => client.getDispute(FIXTURE_IDS.dispute)],
     ['manage', 'cancelSubscription', (client) => client.cancelSubscription(FIXTURE_IDS.subscription)],
     ['manage', 'resumeSubscription', (client) => client.resumeSubscription(FIXTURE_IDS.subscription)],
-    ['manage', 'createSubscriptionPortalSession', (client) => client.createSubscriptionPortalSession(FIXTURE_IDS.subscription)],
     ['manage', 'createRefund', (client) => client.createRefund({ sessionId: FIXTURE_IDS.session })],
   ];
 

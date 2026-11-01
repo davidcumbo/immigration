@@ -527,7 +527,6 @@ const ROUTES: readonly { method: 'GET' | 'POST'; pattern: RegExp; operation: str
   { method: 'GET', pattern: /\/subscriptions\/([^/]+)$/, operation: 'getSubscription' },
   { method: 'POST', pattern: /\/subscriptions\/([^/]+)\/cancel$/, operation: 'cancelSubscription' },
   { method: 'POST', pattern: /\/subscriptions\/([^/]+)\/resume$/, operation: 'resumeSubscription' },
-  { method: 'POST', pattern: /\/subscriptions\/([^/]+)\/portal-session$/, operation: 'createSubscriptionPortalSession' },
   { method: 'GET', pattern: /\/disputes\/([^/]+)$/, operation: 'getDispute' },
   { method: 'POST', pattern: /\/refunds$/, operation: 'createRefund' },
   { method: 'GET', pattern: /\/webhook-endpoints$/, operation: 'listWebhookEndpoints' },
@@ -720,11 +719,6 @@ export function createFakeHandyPay(options: { apiKey?: string; listPaging?: List
         return cancelSubscription(id ?? '', bodyJson);
       case 'resumeSubscription':
         return resumeSubscription(id ?? '');
-      case 'createSubscriptionPortalSession': {
-        const found = requireSubscription(id ?? '');
-        if (!isRecord(bodyJson)) throw invalid('A JSON body is required'); // SPEC: requestBody required
-        return { url: `${TRUSTED_CHECKOUT_ORIGIN}/manage/${found.id}` }; // SPEC: url; ASSUMED host and path
-      }
       case 'getDispute': {
         const found = disputes.get(id ?? '');
         if (!found) throw new Rejection(404, 'dispute_not_found', 'Dispute does not exist'); // ASSUMED code: the vendor documents none for disputes

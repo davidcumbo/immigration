@@ -126,11 +126,6 @@ export interface HandyPayRefund {
   readonly currency: string;
 }
 
-/** The customer's subscription-management page. Show it only to that customer; never store or log it. */
-export interface HandyPayPortalSession {
-  readonly url: string;
-}
-
 /**
  * A dispute (chargeback) as far as we use it: the only REST object that links the payment intent and the charge,
  * which is how a `charge.dispute.*` event is matched to our own checkout. Every link is optional: a dispute that
@@ -382,11 +377,6 @@ function disputeOf(data: unknown): HandyPayDispute {
   };
 }
 
-function portalSessionOf(data: unknown): HandyPayPortalSession {
-  const url = trustedCheckoutHref(own(recordOf(data), 'url'));
-  return url === undefined ? malformed() : { url };
-}
-
 function endpointsOf(data: unknown): readonly HandyPayWebhookEndpoint[] {
   if (!Array.isArray(data) || data.length > MAX_ENDPOINTS) return malformed();
   return data.map((entry: unknown): HandyPayWebhookEndpoint => {
@@ -429,5 +419,4 @@ export const parseSubscription = lenient(subscriptionOf);
 export const parseSubscriptionPage = lenient(subscriptionPageOf);
 export const parseRefund = lenient(refundOf);
 export const parseDispute = lenient(disputeOf);
-export const parsePortalSession = lenient(portalSessionOf);
 export const parseWebhookEndpoints = lenient(endpointsOf);

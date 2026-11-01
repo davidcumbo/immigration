@@ -1,5 +1,5 @@
 /**
- * The HandyPay REST client (worker/billing/handypay/): eleven calls, each returning a validated typed
+ * The HandyPay REST client (worker/billing/handypay/): ten calls, each returning a validated typed
  * model or throwing a HandyPayError.
  *
  * What it does for every call, in this order:
@@ -47,7 +47,6 @@ import {
   parseCreatedCheckoutSession,
   parseDispute,
   parseEnvelope,
-  parsePortalSession,
   parseRefund,
   parseSubscription,
   parseSubscriptionPage,
@@ -56,7 +55,6 @@ import {
   type CreatedCheckoutSession,
   type HandyPayCheckoutSession,
   type HandyPayDispute,
-  type HandyPayPortalSession,
   type HandyPayRefund,
   type HandyPaySubscription,
   type HandyPaySubscriptionPage,
@@ -133,8 +131,6 @@ export interface HandyPayClient {
   cancelSubscription(id: string, options?: CancelSubscriptionOptions): Promise<HandyPaySubscription>;
   /** POST /subscriptions/{id}/resume — undoes a scheduled cancellation. */
   resumeSubscription(id: string): Promise<HandyPaySubscription>;
-  /** POST /subscriptions/{id}/portal-session — the customer's manage page; show it to that customer only. */
-  createSubscriptionPortalSession(id: string): Promise<HandyPayPortalSession>;
   /** GET /disputes/{id} — links a chargeback to its payment intent and charge; the webhook event alone does not. */
   getDispute(id: string): Promise<HandyPayDispute>;
   /** POST /refunds. Not idempotent beyond the vendor's own "already refunded" refusal: never retry it blindly. */
@@ -348,16 +344,6 @@ export function createHandyPayClient(options: HandyPayClientOptions): HandyPayCl
       const subscriptionId = requireSubscriptionId('resumeSubscription', id);
       return execute({ endpoint: 'resumeSubscription', kind: 'manage', method: 'POST', path: `/subscriptions/${subscriptionId}/resume`, parse: about(subscriptionId, parseSubscription) });
     },
-
-    createSubscriptionPortalSession: async (id) =>
-      execute({
-        endpoint: 'createSubscriptionPortalSession',
-        kind: 'manage',
-        method: 'POST',
-        path: `/subscriptions/${requireSubscriptionId('createSubscriptionPortalSession', id)}/portal-session`,
-        body: {},
-        parse: parsePortalSession,
-      }),
 
     getDispute: async (id) => {
       const disputeId = requireDisputeId('getDispute', id);

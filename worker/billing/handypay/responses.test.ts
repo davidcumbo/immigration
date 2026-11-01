@@ -4,7 +4,6 @@ import {
   parseCreatedCheckoutSession,
   parseDispute,
   parseEnvelope,
-  parsePortalSession,
   parseRefund,
   parseSubscription,
   parseSubscriptionPage,
@@ -415,26 +414,6 @@ describe('parseRefund', () => {
 
   it('is unusable when the data is not an object', () => {
     for (const data of [null, undefined, [], 're_FAKE00000001']) expect(parseRefund(data)).toBeNull();
-  });
-});
-
-describe('parsePortalSession', () => {
-  it('maps a url on the allowlist', () => {
-    expect(parsePortalSession({ url: `${TRUSTED_CHECKOUT_ORIGIN}/manage/${FIXTURE_IDS.subscription}` })).toEqual({ url: `${TRUSTED_CHECKOUT_ORIGIN}/manage/${FIXTURE_IDS.subscription}` });
-  });
-
-  it.each([
-    ['missing', {}],
-    ['null', { url: null }],
-    ['an untrusted host', { url: `${UNTRUSTED_CHECKOUT_ORIGIN}/manage/x` }],
-    ['http', { url: 'http://checkout.handypay.me/manage/x' }],
-    ['a number', { url: 5 }],
-  ])('is unusable when the url is %s: the customer would be sent somewhere unknown', (_label, data) => {
-    expect(parsePortalSession(data)).toBeNull();
-  });
-
-  it('is unusable when the data is not an object', () => {
-    for (const data of [null, undefined, [], 'https://checkout.handypay.me/']) expect(parsePortalSession(data)).toBeNull();
   });
 });
 
