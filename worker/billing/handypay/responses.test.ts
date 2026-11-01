@@ -7,6 +7,7 @@ import {
   parseRefund,
   parseSubscription,
   parseWebhookEndpoints,
+  UntrustedCheckoutHost,
 } from './responses';
 import { ERROR_FIXTURES, FIXTURE_IDS, REST_FIXTURES, TRUSTED_CHECKOUT_ORIGIN, UNTRUSTED_CHECKOUT_ORIGIN, type WireCheckoutSession, type WireSubscription } from './testkit';
 
@@ -229,13 +230,29 @@ describe('parseCreatedCheckoutSession', () => {
   it.each([
     ['null', null],
     ['absent', undefined],
-    ['an untrusted host', `${UNTRUSTED_CHECKOUT_ORIGIN}/c/pay/x`],
     ['http', 'http://checkout.handypay.me/c/pay/x'],
-    ['a look-alike host', 'https://checkout.handypay.me.evil.com/c/pay/x'],
     ['userinfo', 'https://checkout.handypay.me@evil.com/c/pay/x'],
     ['a number', 7],
   ])('fails closed when the url is %s: a session nobody can safely be sent to is no session', (_label, url) => {
     expect(parseCreatedCheckoutSession(withFields(REST_FIXTURES.sessionOpen, { url }))).toBeNull();
+  });
+
+  // Amendment A1: a well-formed https URL on a host outside the allowlist is the one failure that is not
+  // silent — the host is what the owner needs to extend the list from the first real checkout.
+  it.each([
+    ['an untrusted host', `${UNTRUSTED_CHECKOUT_ORIGIN}/c/pay/x?token=secret`, 'checkout.evil.example'],
+    ['a look-alike host', 'https://checkout.handypay.me.evil.com/c/pay/x', 'checkout.handypay.me.evil.com'],
+    ['a port on a trusted name', 'https://checkout.handypay.me:8443/c/pay/x', 'checkout.handypay.me'],
+    ['an upper-case host', 'https://CHECKOUT.EVIL.example/c/pay/x', 'checkout.evil.example'],
+  ])('throws UntrustedCheckoutHost naming only the host when the url is %s', (_label, url, host) => {
+    const attempt = () => parseCreatedCheckoutSession(withFields(REST_FIXTURES.sessionOpen, { url }));
+    expect(attempt).toThrow(UntrustedCheckoutHost);
+    try {
+      attempt();
+    } catch (error) {
+      expect(error).toMatchObject({ host });
+      expect(`${String(error)} ${JSON.stringify(error)}`).not.toMatch(/secret|\/c\/pay/);
+    }
   });
 
   it('is as strict as parseCheckoutSession about everything else', () => {

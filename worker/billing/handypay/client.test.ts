@@ -697,18 +697,18 @@ describe('errors', () => {
   });
 
   describe('a created session must be redirectable to somewhere known', () => {
-    it('fails closed when the url is on a host outside the allowlist, and does not leak that url', async () => {
+    it('fails closed when the url is on a host outside the allowlist, names that host, and keeps no path', async () => {
       const { client, fake } = setup();
       fake.failNext({ type: 'untrusted_url' }, { endpoint: 'createPaymentSession' });
       const error = await failure(client.createPaymentSession(paymentInput()));
-      expect(error).toMatchObject({ kind: 'invalid_response', status: 200 });
-      expect(`${error.message} ${JSON.stringify(error)}`).not.toContain('evil');
+      expect(error).toMatchObject({ kind: 'invalid_response', status: 200, code: 'untrusted_checkout_host', host: 'checkout.evil.example' });
+      expect(`${error.message} ${JSON.stringify(error)}`).not.toContain('/c/pay');
     });
 
     it('does the same for a subscription checkout', async () => {
       const { client, fake } = setup();
       fake.failNext({ type: 'untrusted_url' }, { endpoint: 'createSubscriptionSession' });
-      expect((await failure(client.createSubscriptionSession(subscriptionInput()))).kind).toBe('invalid_response');
+      expect(await failure(client.createSubscriptionSession(subscriptionInput()))).toMatchObject({ kind: 'invalid_response', code: 'untrusted_checkout_host', host: 'checkout.evil.example' });
     });
 
     it('does not hand out a session url on an untrusted host when reading one back', async () => {

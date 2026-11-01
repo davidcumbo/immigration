@@ -26,7 +26,7 @@
  */
 
 import { isHandyPayApiKey } from './config';
-import { HandyPayError, kindForStatus, parseRetryAfter } from './errors';
+import { HandyPayError, kindForStatus, parseRetryAfter, UNTRUSTED_CHECKOUT_HOST_CODE } from './errors';
 import {
   cancelBody,
   paymentSessionBody,
@@ -47,6 +47,7 @@ import {
   parseRefund,
   parseSubscription,
   parseWebhookEndpoints,
+  UntrustedCheckoutHost,
   type CreatedCheckoutSession,
   type HandyPayCheckoutSession,
   type HandyPayPortalSession,
@@ -211,7 +212,13 @@ function interpret<T>(call: Call<T>, response: Response, text: string | null): T
   const requestId = envelope === null ? null : envelope.requestId;
   if (response.ok) {
     if (envelope !== null && envelope.success) {
-      const model = call.parse(envelope.data);
+      let model: T | null;
+      try {
+        model = call.parse(envelope.data);
+      } catch (error) {
+        if (!(error instanceof UntrustedCheckoutHost)) throw error;
+        throw new HandyPayError('invalid_response', call.endpoint, { status: response.status, code: UNTRUSTED_CHECKOUT_HOST_CODE, requestId, host: error.host });
+      }
       if (model !== null) return model;
     }
     throw new HandyPayError('invalid_response', call.endpoint, { status: response.status, code: failure?.code, requestId });

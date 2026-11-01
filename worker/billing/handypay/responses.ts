@@ -136,6 +136,21 @@ export interface HandyPayWebhookEndpoint {
 
 class Malformed extends Error {}
 
+/**
+ * A created session whose https URL is outside TRUSTED_CHECKOUT_HOSTS. The one failure `lenient`
+ * lets through: the client turns it into an `invalid_response` error that names the host (and nothing
+ * else about the URL), so the first real checkout settles which hosts HandyPay really serves.
+ */
+export class UntrustedCheckoutHost extends Error {
+  readonly host: string;
+
+  constructor(host: string) {
+    super('checkout url on an untrusted host');
+    this.name = 'UntrustedCheckoutHost';
+    this.host = host;
+  }
+}
+
 function malformed(): never {
   throw new Malformed('unusable HandyPay response');
 }
@@ -252,7 +267,12 @@ function sessionOf(data: unknown): HandyPayCheckoutSession {
 function createdSessionOf(data: unknown): CreatedCheckoutSession {
   const session = sessionOf(data);
   // A session that cannot be redirected to is useless, and one redirecting to an unknown host is dangerous.
-  if (session.url === null) return malformed();
+  if (session.url === null) {
+    // A well-formed https URL that the allowlist refused is not garbage: its HOST is what the owner needs to extend the list.
+    const href = safeHttpsHref(own(recordOf(data), 'url'));
+    if (href !== undefined) throw new UntrustedCheckoutHost(new URL(href).hostname);
+    return malformed();
+  }
   return { ...session, url: session.url };
 }
 
