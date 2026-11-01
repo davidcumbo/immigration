@@ -1,7 +1,7 @@
 /**
  * The identifiers HandyPay hands out (worker/billing/handypay/).
  *
- * The vendor documents the PREFIX of each kind (cs_, sub_, cus_, pi_, dp_, re_, evt_, price_) and
+ * The vendor documents the PREFIX of each kind (cs_, sub_, cus_, pi_, dp_, re_, evt_) and
  * nothing about what follows: not the alphabet, not the length. Its own samples disagree with the
  * formats this code base pins for Stripe (`^sub_[A-Za-z0-9]{8,}$` and friends): `evt_abc123` has
  * six characters after the prefix, and a session id carries a mode marker (`cs_live_…`,
@@ -37,4 +37,3 @@ export const isChargeId = idPredicate('ch_');
 export const isDisputeId = idPredicate('dp_');
 export const isRefundId = idPredicate('re_');
 export const isEventId = idPredicate('evt_');
-export const isPriceId = idPredicate('price_');

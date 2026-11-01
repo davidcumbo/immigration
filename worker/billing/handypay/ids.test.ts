@@ -6,7 +6,6 @@ import {
   isDisputeId,
   isEventId,
   isPaymentIntentId,
-  isPriceId,
   isRefundId,
   isSubscriptionId,
 } from './ids';
@@ -22,7 +21,6 @@ const KINDS: readonly Kind[] = [
   ['dispute', 'dp_', isDisputeId],
   ['refund', 're_', isRefundId],
   ['event', 'evt_', isEventId],
-  ['price', 'price_', isPriceId],
 ];
 
 describe.each(KINDS)('%s ids', (_name, prefix, isKind) => {
@@ -129,7 +127,6 @@ describe('ids from the vendor documentation and the contract fixtures', () => {
     ['cus_rmPkskDztxHU04', isCustomerId, 'cus_rmPkskDztxHU04'],
     ['pi_A8BFDz5rcrmofZaHAheimyYl', isPaymentIntentId, 'pi_A8BFDz5rcrmofZaHAheimyYl'],
     ['dp_z01vU6sJUPlbZJpH8KdtEXCz', isDisputeId, 'dp_z01vU6sJUPlbZJpH8KdtEXCz'],
-    ['price_UxIpv52ksc09xNnHWKzk7hHj', isPriceId, 'price_UxIpv52ksc09xNnHWKzk7hHj'],
   ])('accepts %s', (_label, isKind, id) => {
     expect(isKind(id)).toBe(true);
   });
