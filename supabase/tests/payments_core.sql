@@ -83,6 +83,16 @@ declare v_amount bigint := case when p_amount = -1 then (select amount_minor fro
 begin
   return public.payment_apply_session(pg_temp.sess(p_checkout), p_pay, p_sess, v_amount, p_currency, p_live, p_sub, null, null, p_start, p_end);
 end $$;
+-- The DETAIL of the error a statement raises (the gate's reason rides there), or NULL when it raises none.
+create function pg_temp.detail(p_sql text) returns text language plpgsql as $$
+declare v text;
+begin
+  execute p_sql;
+  return null;
+exception when others then
+  get stacked diagnostics v = pg_exception_detail;
+  return v;
+end $$;
 create function pg_temp.co(p_checkout uuid) returns public.payment_checkouts language sql as $$
   select * from public.payment_checkouts where id = p_checkout
 $$;
@@ -134,14 +144,14 @@ begin
   return jsonb_build_object('ok', true, 'previous_level', 'VERIFIED');
 end $$;
 
--- Members: A, B, C (an account created just now), D (an unconfirmed e-mail), E, F; S and T are platform admins.
+-- Members: A, B, C (an account created just now), D (an unconfirmed e-mail), E to K; S and T are platform admins.
 -- The plans are priced in USD (what the card engine allows in v1); the packs too; one pack is inactive.
 do $$
 declare
   n text;
   v uuid;
 begin
-  foreach n in array array['A', 'B', 'C', 'D', 'E', 'F', 'S', 'T'] loop
+  foreach n in array array['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'S', 'T'] loop
     v := gen_random_uuid();
     perform set_config('test.' || n, v::text, false);
     insert into auth.users (id, email) values (v, lower(n) || '-' || left(v::text, 8) || '@payments.invalid');
@@ -389,6 +399,211 @@ insert into public.ai_credit_packages (name, credits_amount, price_cents, curren
 select 'Bulk ' || g, 20, 300, 'usd', 100 + g from generate_series(1, 60) g;
 select pg_temp.check(jsonb_array_length(public.payment_card_catalog('credit_pack') -> 'items') = 25, 'the catalog never lists more than 25 items');
 delete from public.ai_credit_packages where name like 'Bulk %';
+
+-- ───────────────────────────── 5. The member begins a card payment ─────────────────────────────
+select pg_temp.open_card('on');
+select set_config('request.jwt.claim.sub', '', true);
+set local role authenticated;
+select pg_temp.expect_error($$ select public.payment_begin_checkout('credit_pack', gen_random_uuid()) $$, 'unauthorized');
+select pg_temp.act('A');
+select pg_temp.expect_error($$ select public.payment_begin_checkout('donation') $$, '^invalid_argument$');
+select pg_temp.expect_error($$ select public.payment_begin_checkout(null) $$, '^invalid_argument$');
+select pg_temp.expect_error(format($$ select public.payment_begin_checkout('credit_pack', %L, null, null, null) $$, pg_temp.id('P1')), '^invalid_argument$');
+select pg_temp.expect_error(format($$ select public.payment_begin_checkout('credit_pack', %L, null, null, false) $$, pg_temp.id('P1')), '^card_unavailable$');
+select pg_temp.check(pg_temp.detail(format($$ select public.payment_begin_checkout('credit_pack', %L) $$, pg_temp.id('P3'))) = 'item_not_found',
+  'a refused gate rides in the detail of card_unavailable');
+select pg_temp.expect_error(format($$ select public.payment_begin_checkout('credit_pack', %L) $$, pg_temp.id('P3')), '^card_unavailable$');
+reset role;
+-- The first attempt: the price and the credits are read HERE and frozen in the row.
+select pg_temp.act('A'); set local role authenticated;
+select set_config('test.B1', public.payment_begin_checkout('credit_pack', pg_temp.id('P1'))::text, false);
+reset role;
+select pg_temp.check(not (pg_temp.j('B1') ->> 'reused')::boolean and (pg_temp.j('B1') ->> 'amount_minor')::bigint = 300 and pg_temp.j('B1') ->> 'currency' = 'usd'
+  and (pg_temp.j('B1') ->> 'livemode')::boolean and pg_temp.j('B1') ->> 'name_key' = 'ai_credits' and (pg_temp.j('B1') -> 'snapshot' ->> 'credits')::int = 20
+  and pg_temp.j('B1') -> 'checkout_url' = 'null'::jsonb, 'begin answers the frozen price, currency, key and credits, with no link yet');
+select pg_temp.check((select status = 'creating' and user_id = pg_temp.id('A') and reference_id = pg_temp.id('P1') and purpose = 'credit_pack'
+  and amount_minor = 300 and provider_session_id is null from public.payment_checkouts where id = (pg_temp.j('B1') ->> 'checkout_id')::uuid),
+  'the row exists in `creating` BEFORE HandyPay is called');
+-- The same click again, a few seconds later: the first attempt is still being made.
+select pg_temp.act('A'); set local role authenticated;
+select pg_temp.expect_error(format($$ select public.payment_begin_checkout('credit_pack', %L) $$, pg_temp.id('P1')), '^checkout_in_progress$');
+reset role;
+-- A `creating` row older than a minute never got a session: it is failed and a new attempt starts.
+update public.payment_checkouts set created_at = now() - interval '2 minutes' where id = (pg_temp.j('B1') ->> 'checkout_id')::uuid;
+select pg_temp.act('A'); set local role authenticated;
+select set_config('test.B2', public.payment_begin_checkout('credit_pack', pg_temp.id('P1'))::text, false);
+reset role;
+select pg_temp.check(pg_temp.j('B2') ->> 'checkout_id' <> pg_temp.j('B1') ->> 'checkout_id'
+  and (select status = 'failed' and failure_code = 'create_unconfirmed' from public.payment_checkouts where id = (pg_temp.j('B1') ->> 'checkout_id')::uuid),
+  'a stale `creating` row is failed (create_unconfirmed) and a new one is made');
+-- Attached, the attempt is payable: the next begin hands the SAME link back.
+select public.payment_attach_session((pg_temp.j('B2') ->> 'checkout_id')::uuid, pg_temp.sess((pg_temp.j('B2') ->> 'checkout_id')::uuid), 'https://pay.example/c/abc');
+select pg_temp.act('A'); set local role authenticated;
+select set_config('test.B3', public.payment_begin_checkout('credit_pack', pg_temp.id('P1'))::text, false);
+reset role;
+select pg_temp.check((pg_temp.j('B3') ->> 'reused')::boolean and pg_temp.j('B3') ->> 'checkout_id' = pg_temp.j('B2') ->> 'checkout_id'
+  and pg_temp.j('B3') ->> 'checkout_url' = 'https://pay.example/c/abc', 'a payable attempt is reused: one link, no second session');
+-- The price moved since: the old link would charge the old price, so the Worker is asked to look (needs_verify), not told to reuse.
+update public.ai_credit_packages set price_cents = 400 where id = pg_temp.id('P1');
+select pg_temp.act('A'); set local role authenticated;
+select set_config('test.B4', public.payment_begin_checkout('credit_pack', pg_temp.id('P1'))::text, false);
+reset role;
+select pg_temp.check((pg_temp.j('B4') ->> 'needs_verify')::boolean and pg_temp.j('B4') ->> 'checkout_id' = pg_temp.j('B2') ->> 'checkout_id'
+  and pg_temp.j('B4') ->> 'provider_session_id' = pg_temp.sess((pg_temp.j('B2') ->> 'checkout_id')::uuid), 'a changed price asks the Worker to verify the open attempt');
+update public.ai_credit_packages set price_cents = 300 where id = pg_temp.id('P1');
+update public.payment_checkouts set created_at = now() - interval '2 hours', provider_open_at = now() - interval '2 hours' where id = (pg_temp.j('B2') ->> 'checkout_id')::uuid;
+select pg_temp.act('A'); set local role authenticated;
+select set_config('test.B5', public.payment_begin_checkout('credit_pack', pg_temp.id('P1'))::text, false);
+reset role;
+select pg_temp.check((pg_temp.j('B5') ->> 'needs_verify')::boolean, 'an attempt HandyPay has not confirmed open lately is never abandoned unseen');
+update public.payment_checkouts set provider_open_at = now() where id = (pg_temp.j('B2') ->> 'checkout_id')::uuid;
+-- A member holds at most three live attempts.
+select pg_temp.act('A'); set local role authenticated;
+select public.payment_begin_checkout('credit_pack', pg_temp.id('P2'));
+select public.payment_begin_checkout('ai_plan', pg_temp.id('PASS'));
+select pg_temp.expect_error(format($$ select public.payment_begin_checkout('ai_plan', %L) $$, pg_temp.id('VISA')), '^too_many_attempts$');
+reset role;
+select pg_temp.check((select count(*) = 3 from public.payment_checkouts where user_id = pg_temp.id('A') and status in ('creating', 'open')), 'three live attempts, never more');
+-- More than ten attempts in an hour for one purpose.
+insert into public.payment_checkouts (purpose, livemode, user_id, reference_id, amount_minor, currency, status, failure_code)
+select 'credit_pack', true, pg_temp.id('B'), pg_temp.id('P1'), 300, 'usd', 'failed', 'provider_down' from generate_series(1, 11);
+select pg_temp.act('B'); set local role authenticated;
+select pg_temp.expect_error(format($$ select public.payment_begin_checkout('credit_pack', %L) $$, pg_temp.id('P1')), '^too_many_attempts$');
+reset role;
+-- A running card subscription on the same plan.
+insert into public.ai_subscriptions (user_id, plan_id, status, current_period_end, source, provider_subscription_id)
+values (pg_temp.id('F'), pg_temp.id('PASS'), 'active', now() + interval '10 days', 'card', 'sub_begin00001');
+select pg_temp.act('F'); set local role authenticated;
+select pg_temp.expect_error(format($$ select public.payment_begin_checkout('ai_plan', %L) $$, pg_temp.id('PASS')), '^already_subscribed$');
+select set_config('test.CARDSUB', public.payment_my_card_subscription()::text, false);
+reset role;
+select pg_temp.check((pg_temp.j('CARDSUB') ->> 'card_active')::boolean and pg_temp.j('CARDSUB') ->> 'plan_id' = pg_temp.id('PASS')::text
+  and not pg_temp.j('CARDSUB') ? 'provider_subscription_id', 'the member reads their card subscription, with no provider id in it');
+select pg_temp.act('G'); set local role authenticated;
+select pg_temp.check((public.payment_my_card_subscription() ->> 'card_active')::boolean = false, 'no card subscription: card_active false');
+reset role;
+-- Test mode is for platform admins (D23).
+select pg_temp.act('S'); set local role authenticated;
+select set_config('test.BT', public.payment_begin_checkout('credit_pack', pg_temp.id('P2'), null, null, false)::text, false);
+reset role;
+select pg_temp.check(not (pg_temp.j('BT') ->> 'livemode')::boolean, 'an admin may begin a test-mode checkout');
+-- An Ads deposit: the amount is the one requested, the Ads payment is made first, the row points at it.
+select pg_temp.act('E'); set local role authenticated;
+select pg_temp.expect_error(format($$ select public.payment_begin_checkout('ad_deposit', null, %L, null) $$, pg_temp.id('ACCT')), '^invalid_argument$');
+select pg_temp.expect_error(format($$ select public.payment_begin_checkout('ad_deposit', null, %L, 0) $$, pg_temp.id('ACCT')), '^invalid_argument$');
+select set_config('test.BA', public.payment_begin_checkout('ad_deposit', null, pg_temp.id('ACCT'), 5000)::text, false);
+reset role;
+select pg_temp.check((pg_temp.j('BA') ->> 'amount_minor')::bigint = 5000 and pg_temp.j('BA') ->> 'currency' = 'usd' and pg_temp.j('BA') ->> 'name_key' = 'ads_balance'
+  and pg_temp.calls('ads_begin_deposit') = 1, 'an Ads deposit asks the Ads side for its payment and keeps the requested amount');
+select pg_temp.check((select ad_account_id = pg_temp.id('ACCT') and reference_id = (select (args ->> 'payment_id')::uuid from public.ads_stub_calls where fn = 'ads_begin_deposit')
+  from public.payment_checkouts where id = (pg_temp.j('BA') ->> 'checkout_id')::uuid), 'the checkout row names the account and the Ads payment');
+select public.payment_attach_session((pg_temp.j('BA') ->> 'checkout_id')::uuid, pg_temp.sess((pg_temp.j('BA') ->> 'checkout_id')::uuid), 'https://pay.example/c/ad1');
+select pg_temp.act('E'); set local role authenticated;
+select set_config('test.BA2', public.payment_begin_checkout('ad_deposit', null, pg_temp.id('ACCT'), 5000)::text, false);
+select set_config('test.BA3', public.payment_begin_checkout('ad_deposit', null, pg_temp.id('ACCT'), 7000)::text, false);
+reset role;
+select pg_temp.check((pg_temp.j('BA2') ->> 'reused')::boolean and pg_temp.j('BA2') ->> 'checkout_id' = pg_temp.j('BA') ->> 'checkout_id'
+  and not (pg_temp.j('BA3') ->> 'reused')::boolean and pg_temp.calls('ads_begin_deposit') = 2, 'the same deposit again reuses the link; another amount is another deposit');
+-- The gate closing takes effect on a payable attempt too.
+update public.payment_settings set card_mode = 'off';
+select pg_temp.act('A'); set local role authenticated;
+select pg_temp.expect_error(format($$ select public.payment_begin_checkout('credit_pack', %L) $$, pg_temp.id('P1')), '^card_unavailable$');
+reset role;
+select pg_temp.open_card('on');
+
+-- ───────────────────────────── 6. The member reads back their own checkout ─────────────────────
+select pg_temp.act('A'); set local role authenticated;
+select set_config('test.MY', public.payment_my_checkout((pg_temp.j('B2') ->> 'checkout_id')::uuid)::text, false);
+select pg_temp.expect_error(format($$ select public.payment_my_checkout(%L) $$, gen_random_uuid()), '^not_found$');
+reset role;
+select pg_temp.check(pg_temp.j('MY') ->> 'status' = 'open' and pg_temp.j('MY') ->> 'purpose' = 'credit_pack' and (pg_temp.j('MY') ->> 'amount_minor')::bigint = 300
+  and pg_temp.j('MY') ->> 'currency' = 'usd' and not (pg_temp.j('MY') ->> 'superseded_request')::boolean
+  and not pg_temp.j('MY') ? 'provider_session_id' and not pg_temp.j('MY') ? 'checkout_url' and not pg_temp.j('MY') ? 'user_id',
+  'the member''s projection has no provider id, link or user');
+select pg_temp.act('B'); set local role authenticated;
+select pg_temp.expect_error(format($$ select public.payment_my_checkout(%L) $$, (pg_temp.j('B2') ->> 'checkout_id')::uuid), '^not_found$');
+select set_config('request.jwt.claim.sub', '', true);
+select pg_temp.expect_error(format($$ select public.payment_my_checkout(%L) $$, (pg_temp.j('B2') ->> 'checkout_id')::uuid), 'unauthorized');
+reset role;
+
+-- ───────────────────────────── 7. The Worker: attach, fail, resolve, throttle ──────────────────
+set local role service_role;
+select pg_temp.expect_error($$ select public.payment_attach_session(gen_random_uuid(), 'x', 'https://pay.example/c/1') $$, '^invalid_argument$');
+select pg_temp.expect_error($$ select public.payment_attach_session(gen_random_uuid(), 'cs_okay12345', 'http://pay.example/c/1') $$, '^invalid_argument$');
+select pg_temp.expect_error($$ select public.payment_attach_session(gen_random_uuid(), 'cs_okay12345', 'https://pay.example/a b') $$, '^invalid_argument$');
+select pg_temp.expect_error($$ select public.payment_attach_session(gen_random_uuid(), null, 'https://pay.example/c/1') $$, '^invalid_argument$');
+select pg_temp.check((public.payment_attach_session(gen_random_uuid(), 'cs_okay12345', 'https://pay.example/c/1') ->> 'reason') = 'not_creating', 'an unknown checkout is not `creating`');
+reset role;
+select set_config('test.W1', pg_temp.mk('G', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}', true, 'creating')::text, false);
+select set_config('test.W2', pg_temp.mk('H', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}', true, 'creating')::text, false);
+set local role service_role;
+select pg_temp.check((public.payment_attach_session(pg_temp.id('W1'), 'cs_w1session01', 'https://pay.example/c/w1') ->> 'status') = 'open', 'creating becomes open');
+select pg_temp.check((public.payment_attach_session(pg_temp.id('W1'), 'cs_w1session01', 'https://pay.example/c/w1') ->> 'ok')::boolean, 'the same session again is the same answer');
+select pg_temp.check((public.payment_attach_session(pg_temp.id('W1'), 'cs_w1other0002', 'https://pay.example/c/w1b') ->> 'reason') = 'not_creating', 'another session on an open row is refused, never an overwrite');
+select pg_temp.check((public.payment_attach_session(pg_temp.id('W2'), 'cs_w1session01', 'https://pay.example/c/w2') ->> 'reason') = 'session_conflict',
+  'a session id another checkout already holds is a conflict');
+reset role;
+select pg_temp.check((select status = 'open' and provider_session_id = 'cs_w1session01' and checkout_url = 'https://pay.example/c/w1' and opened_at is not null and provider_open_at is not null
+  from public.payment_checkouts where id = pg_temp.id('W1')) and (select status = 'creating' and provider_session_id is null from public.payment_checkouts where id = pg_temp.id('W2')),
+  'the first holds the session and the link; the second is untouched');
+-- An Ads deposit takes the session strictly.
+select set_config('test.W3', pg_temp.mk('E', 'ad_deposit', gen_random_uuid(), 5000, '{}', true, 'creating')::text, false);
+select set_config('test.ads_attach', 'conflict', true);
+set local role service_role;
+select pg_temp.check((public.payment_attach_session(pg_temp.id('W3'), 'cs_w3session01', 'https://pay.example/c/w3') ->> 'reason') = 'session_conflict',
+  'the Ads side refusing the session (22023) is a session_conflict');
+reset role;
+select pg_temp.check((select status = 'creating' from public.payment_checkouts where id = pg_temp.id('W3')), 'and the row stays `creating`');
+select set_config('test.ads_attach', '', true);
+set local role service_role;
+select pg_temp.check((public.payment_attach_session(pg_temp.id('W3'), 'cs_w3session01', 'https://pay.example/c/w3') ->> 'status') = 'open', 'accepted, the Ads deposit opens');
+-- Failing.
+select pg_temp.check((public.payment_fail_checkout(pg_temp.id('W1'), 'Provider Down!') ->> 'status') = 'failed', 'an open attempt can be failed');
+select pg_temp.check((public.payment_fail_checkout(pg_temp.id('W1'), 'again') ->> 'status') = 'failed', 'failing twice is the same answer');
+select pg_temp.check((public.payment_fail_checkout(pg_temp.id('W3'), 'provider_down') ->> 'status') = 'failed', 'an Ads attempt fails too');
+select pg_temp.expect_error(format($$ select public.payment_fail_checkout(%L, 'x') $$, gen_random_uuid()), '^not_found$');
+reset role;
+select pg_temp.check((select failure_code = 'unknown' and checkout_url is null from public.payment_checkouts where id = pg_temp.id('W1')), 'a code that is not a word is stored as unknown, and the link is dropped');
+select pg_temp.check(pg_temp.calls('ads_fail_deposit') = 1, 'the Ads payment is told');
+insert into public.payment_checkouts (id, purpose, livemode, user_id, reference_id, amount_minor, currency, status, completed_at, provider_session_id)
+values (gen_random_uuid(), 'credit_pack', true, pg_temp.id('H'), pg_temp.id('P2'), 600, 'usd', 'completed', now(), 'cs_done00000001');
+set local role service_role;
+select pg_temp.check((public.payment_fail_checkout((select id from public.payment_checkouts where provider_session_id = 'cs_done00000001'), 'late') ->> 'status') = 'completed',
+  'a terminal row is left exactly as it is');
+-- Resolving what an event or a return carries: exactly one id.
+select pg_temp.expect_error($$ select public.payment_resolve_subject() $$, '^invalid_argument$');
+select pg_temp.expect_error($$ select public.payment_resolve_subject('cs_done00000001', 'sub_x00000001') $$, '^invalid_argument$');
+select pg_temp.check((public.payment_resolve_subject('cs_done00000001') ->> 'found')::boolean and (public.payment_resolve_subject('cs_done00000001') ->> 'status') = 'completed'
+  and (public.payment_resolve_subject('cs_done00000001') ->> 'purpose') = 'credit_pack', 'resolve by session');
+select pg_temp.check(not (public.payment_resolve_subject('cs_nobody000001') ->> 'found')::boolean, 'an id of nobody''s is simply not found');
+select pg_temp.check((public.payment_resolve_subject(null, null, pg_temp.id('W2')) ->> 'checkout_id') = pg_temp.id('W2')::text, 'resolve by our order id');
+reset role;
+update public.payment_checkouts set provider_subscription_id = 'sub_resolve0001', provider_payment_intent = 'pi_resolve0001' where id = pg_temp.id('W2');
+set local role service_role;
+select pg_temp.check((public.payment_resolve_subject(null, 'sub_resolve0001') ->> 'checkout_id') = pg_temp.id('W2')::text, 'resolve by subscription');
+select pg_temp.check((public.payment_resolve_subject(null, null, null, 'pi_resolve0001') ->> 'checkout_id') = pg_temp.id('W2')::text, 'resolve by payment intent');
+reset role;
+-- The throttle of HandyPay reads.
+select set_config('test.T1', pg_temp.mk('I', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}')::text, false);
+set local role service_role;
+select pg_temp.check((public.payment_touch_check(pg_temp.id('T1'), 30) ->> 'allowed')::boolean, 'the first read of an open row is allowed');
+select pg_temp.check(not (public.payment_touch_check(pg_temp.id('T1'), 30) ->> 'allowed')::boolean, 'the second inside the interval is not');
+select pg_temp.check((public.payment_touch_check(pg_temp.id('T1'), 30, true) ->> 'provider_session_id') = pg_temp.sess(pg_temp.id('T1')), 'a throttled call still names the session');
+reset role;
+select pg_temp.check((select returned_at is not null from public.payment_checkouts where id = pg_temp.id('T1')), 'and records that the member came back');
+set local role service_role;
+select pg_temp.check((public.payment_touch_check(pg_temp.id('T1'), 0) ->> 'allowed')::boolean, 'an interval of zero always allows');
+select pg_temp.check(not (public.payment_touch_check(pg_temp.id('W1'), 0) ->> 'allowed')::boolean, 'a failed row can no longer change: never allowed');
+select pg_temp.check(not (public.payment_touch_check(pg_temp.id('W2'), 0) ->> 'allowed')::boolean, 'a row with no session yet: never allowed');
+select pg_temp.expect_error($$ select public.payment_touch_check(gen_random_uuid(), 30) $$, '^not_found$');
+select pg_temp.expect_error(format($$ select public.payment_touch_check(%L, -1) $$, pg_temp.id('T1')), '^invalid_argument$');
+select pg_temp.expect_error(format($$ select public.payment_touch_check(%L, null) $$, pg_temp.id('T1')), '^invalid_argument$');
+reset role;
+-- An expired row may still be paid late, so it is still read.
+update public.payment_checkouts set status = 'expired', last_checked_at = null where id = pg_temp.id('T1');
+set local role service_role;
+select pg_temp.check((public.payment_touch_check(pg_temp.id('T1'), 30) ->> 'allowed')::boolean, 'an expired row is still read (a late payment completes it)');
+reset role;
 
 -- @@NEXT@@
 
