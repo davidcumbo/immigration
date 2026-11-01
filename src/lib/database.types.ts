@@ -1467,7 +1467,6 @@ export type Database = {
           name: string
           price_cents: number
           sort_order: number
-          stripe_price_id: string | null
           updated_at: string
         }
         Insert: {
@@ -1479,7 +1478,6 @@ export type Database = {
           name: string
           price_cents: number
           sort_order?: number
-          stripe_price_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -1491,7 +1489,6 @@ export type Database = {
           name?: string
           price_cents?: number
           sort_order?: number
-          stripe_price_id?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -1587,41 +1584,57 @@ export type Database = {
       ai_credit_purchases: {
         Row: {
           amount_cents: number
+          checkout_id: string | null
           created_at: string
           credits_amount: number
           currency: string
           id: string
           package_id: string | null
+          provider_payment_intent: string | null
+          provider_session_id: string
+          reversed_cents: number
           status: string
-          stripe_session_id: string
           updated_at: string
           user_id: string
         }
         Insert: {
           amount_cents: number
+          checkout_id?: string | null
           created_at?: string
           credits_amount: number
           currency?: string
           id?: string
           package_id?: string | null
+          provider_payment_intent?: string | null
+          provider_session_id: string
+          reversed_cents?: number
           status?: string
-          stripe_session_id: string
           updated_at?: string
           user_id: string
         }
         Update: {
           amount_cents?: number
+          checkout_id?: string | null
           created_at?: string
           credits_amount?: number
           currency?: string
           id?: string
           package_id?: string | null
+          provider_payment_intent?: string | null
+          provider_session_id?: string
+          reversed_cents?: number
           status?: string
-          stripe_session_id?: string
           updated_at?: string
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "ai_credit_purchases_checkout_id_fkey"
+            columns: ["checkout_id"]
+            isOneToOne: true
+            referencedRelation: "payment_checkouts"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "ai_credit_purchases_package_id_fkey"
             columns: ["package_id"]
@@ -2030,6 +2043,7 @@ export type Database = {
       ai_subscriptions: {
         Row: {
           activated_by: string | null
+          cancel_at_period_end: boolean
           cancelled_at: string | null
           cancelled_by: string | null
           created_at: string
@@ -2039,6 +2053,11 @@ export type Database = {
           note: string | null
           payment_claim_id: string | null
           plan_id: string
+          provider_checked_at: string | null
+          provider_customer_id: string | null
+          provider_period_end: string | null
+          provider_subscription_id: string | null
+          source: string
           started_at: string
           status: string
           updated_at: string
@@ -2046,6 +2065,7 @@ export type Database = {
         }
         Insert: {
           activated_by?: string | null
+          cancel_at_period_end?: boolean
           cancelled_at?: string | null
           cancelled_by?: string | null
           created_at?: string
@@ -2055,6 +2075,11 @@ export type Database = {
           note?: string | null
           payment_claim_id?: string | null
           plan_id: string
+          provider_checked_at?: string | null
+          provider_customer_id?: string | null
+          provider_period_end?: string | null
+          provider_subscription_id?: string | null
+          source?: string
           started_at?: string
           status?: string
           updated_at?: string
@@ -2062,6 +2087,7 @@ export type Database = {
         }
         Update: {
           activated_by?: string | null
+          cancel_at_period_end?: boolean
           cancelled_at?: string | null
           cancelled_by?: string | null
           created_at?: string
@@ -2071,6 +2097,11 @@ export type Database = {
           note?: string | null
           payment_claim_id?: string | null
           plan_id?: string
+          provider_checked_at?: string | null
+          provider_customer_id?: string | null
+          provider_period_end?: string | null
+          provider_subscription_id?: string | null
+          source?: string
           started_at?: string
           status?: string
           updated_at?: string
@@ -7492,6 +7523,173 @@ export type Database = {
           },
         ]
       }
+      payment_card_items: {
+        Row: {
+          enabled: boolean
+          item_id: string
+          purpose: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          enabled?: boolean
+          item_id: string
+          purpose: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          enabled?: boolean
+          item_id?: string
+          purpose?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_card_items_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_card_items_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_checkouts: {
+        Row: {
+          ad_account_id: string | null
+          amount_minor: number
+          check_attempts: number
+          checkout_url: string | null
+          completed_at: string | null
+          created_at: string
+          currency: string
+          failure_code: string | null
+          id: string
+          last_checked_at: string | null
+          last_provider_payment_status: string | null
+          last_provider_status: string | null
+          livemode: boolean
+          opened_at: string | null
+          provider_customer_id: string | null
+          provider_open_at: string | null
+          provider_payment_intent: string | null
+          provider_session_id: string | null
+          provider_subscription_id: string | null
+          purpose: string
+          reference_id: string
+          returned_at: string | null
+          reversed_minor: number
+          review_note: string | null
+          review_reason: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          snapshot: Json
+          status: string
+          user_id: string | null
+        }
+        Insert: {
+          ad_account_id?: string | null
+          amount_minor: number
+          check_attempts?: number
+          checkout_url?: string | null
+          completed_at?: string | null
+          created_at?: string
+          currency: string
+          failure_code?: string | null
+          id?: string
+          last_checked_at?: string | null
+          last_provider_payment_status?: string | null
+          last_provider_status?: string | null
+          livemode: boolean
+          opened_at?: string | null
+          provider_customer_id?: string | null
+          provider_open_at?: string | null
+          provider_payment_intent?: string | null
+          provider_session_id?: string | null
+          provider_subscription_id?: string | null
+          purpose: string
+          reference_id: string
+          returned_at?: string | null
+          reversed_minor?: number
+          review_note?: string | null
+          review_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          snapshot?: Json
+          status?: string
+          user_id?: string | null
+        }
+        Update: {
+          ad_account_id?: string | null
+          amount_minor?: number
+          check_attempts?: number
+          checkout_url?: string | null
+          completed_at?: string | null
+          created_at?: string
+          currency?: string
+          failure_code?: string | null
+          id?: string
+          last_checked_at?: string | null
+          last_provider_payment_status?: string | null
+          last_provider_status?: string | null
+          livemode?: boolean
+          opened_at?: string | null
+          provider_customer_id?: string | null
+          provider_open_at?: string | null
+          provider_payment_intent?: string | null
+          provider_session_id?: string | null
+          provider_subscription_id?: string | null
+          purpose?: string
+          reference_id?: string
+          returned_at?: string | null
+          reversed_minor?: number
+          review_note?: string | null
+          review_reason?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          snapshot?: Json
+          status?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_checkouts_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_checkouts_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_checkouts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_checkouts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payment_claims: {
         Row: {
           amount_claimed: number
@@ -7620,6 +7818,309 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      payment_events: {
+        Row: {
+          attempts: number
+          body_sha256: string
+          event_id: string
+          lease_until: string | null
+          livemode: boolean | null
+          next_attempt_at: string
+          outcome: Json | null
+          processed_at: string | null
+          provider_created_at: string | null
+          received_at: string
+          shape: Json | null
+          status: string
+          subject: Json
+          type: string
+        }
+        Insert: {
+          attempts?: number
+          body_sha256: string
+          event_id: string
+          lease_until?: string | null
+          livemode?: boolean | null
+          next_attempt_at?: string
+          outcome?: Json | null
+          processed_at?: string | null
+          provider_created_at?: string | null
+          received_at?: string
+          shape?: Json | null
+          status?: string
+          subject?: Json
+          type: string
+        }
+        Update: {
+          attempts?: number
+          body_sha256?: string
+          event_id?: string
+          lease_until?: string | null
+          livemode?: boolean | null
+          next_attempt_at?: string
+          outcome?: Json | null
+          processed_at?: string | null
+          provider_created_at?: string | null
+          received_at?: string
+          shape?: Json | null
+          status?: string
+          subject?: Json
+          type?: string
+        }
+        Relationships: []
+      }
+      payment_provider_state: {
+        Row: {
+          checked_at: string | null
+          code: string | null
+          degraded_until: string | null
+          failures_in_window: number
+          failures_window_start: string | null
+          id: boolean
+          livemode: boolean | null
+          previous_secret_since: string | null
+          status: string
+          updated_at: string
+          webhook_active: boolean | null
+          webhook_consecutive_failures: number | null
+        }
+        Insert: {
+          checked_at?: string | null
+          code?: string | null
+          degraded_until?: string | null
+          failures_in_window?: number
+          failures_window_start?: string | null
+          id?: boolean
+          livemode?: boolean | null
+          previous_secret_since?: string | null
+          status?: string
+          updated_at?: string
+          webhook_active?: boolean | null
+          webhook_consecutive_failures?: number | null
+        }
+        Update: {
+          checked_at?: string | null
+          code?: string | null
+          degraded_until?: string | null
+          failures_in_window?: number
+          failures_window_start?: string | null
+          id?: boolean
+          livemode?: boolean | null
+          previous_secret_since?: string | null
+          status?: string
+          updated_at?: string
+          webhook_active?: boolean | null
+          webhook_consecutive_failures?: number | null
+        }
+        Relationships: []
+      }
+      payment_refunds: {
+        Row: {
+          amount_minor: number
+          checkout_id: string
+          credits_action: string
+          finished_at: string | null
+          id: string
+          provider_ref: string | null
+          reason: string | null
+          requested_at: string
+          requested_by: string | null
+          resolve_note: string | null
+          resolved_by: string | null
+          status: string
+        }
+        Insert: {
+          amount_minor: number
+          checkout_id: string
+          credits_action?: string
+          finished_at?: string | null
+          id?: string
+          provider_ref?: string | null
+          reason?: string | null
+          requested_at?: string
+          requested_by?: string | null
+          resolve_note?: string | null
+          resolved_by?: string | null
+          status?: string
+        }
+        Update: {
+          amount_minor?: number
+          checkout_id?: string
+          credits_action?: string
+          finished_at?: string | null
+          id?: string
+          provider_ref?: string | null
+          reason?: string | null
+          requested_at?: string
+          requested_by?: string | null
+          resolve_note?: string | null
+          resolved_by?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_refunds_checkout_id_fkey"
+            columns: ["checkout_id"]
+            isOneToOne: false
+            referencedRelation: "payment_checkouts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_refunds_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_refunds_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_refunds_resolved_by_fkey"
+            columns: ["resolved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_refunds_resolved_by_fkey"
+            columns: ["resolved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_settings: {
+        Row: {
+          card_currencies: string[]
+          card_mode: string
+          card_purposes: string[]
+          id: boolean
+          min_account_age_hours: number
+          renewal_confirm_hours: number
+          replace_manual_max_days: number
+          reuse_minutes: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          card_currencies?: string[]
+          card_mode?: string
+          card_purposes?: string[]
+          id?: boolean
+          min_account_age_hours?: number
+          renewal_confirm_hours?: number
+          replace_manual_max_days?: number
+          reuse_minutes?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          card_currencies?: string[]
+          card_mode?: string
+          card_purposes?: string[]
+          id?: boolean
+          min_account_age_hours?: number
+          renewal_confirm_hours?: number
+          replace_manual_max_days?: number
+          reuse_minutes?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles_private"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_subscription_periods: {
+        Row: {
+          amount_minor: number | null
+          currency: string | null
+          evidence: string
+          period_end: string
+          period_start: string
+          provider_subscription_id: string
+          recorded_at: string
+        }
+        Insert: {
+          amount_minor?: number | null
+          currency?: string | null
+          evidence: string
+          period_end: string
+          period_start: string
+          provider_subscription_id: string
+          recorded_at?: string
+        }
+        Update: {
+          amount_minor?: number | null
+          currency?: string | null
+          evidence?: string
+          period_end?: string
+          period_start?: string
+          provider_subscription_id?: string
+          recorded_at?: string
+        }
+        Relationships: []
+      }
+      payment_tasks: {
+        Row: {
+          at_period_end: boolean
+          attempts: number
+          created_at: string
+          done_at: string | null
+          id: string
+          kind: string
+          last_code: string | null
+          next_attempt_at: string
+          provider_subscription_id: string
+          reason: string | null
+          status: string
+        }
+        Insert: {
+          at_period_end?: boolean
+          attempts?: number
+          created_at?: string
+          done_at?: string | null
+          id?: string
+          kind: string
+          last_code?: string | null
+          next_attempt_at?: string
+          provider_subscription_id: string
+          reason?: string | null
+          status?: string
+        }
+        Update: {
+          at_period_end?: boolean
+          attempts?: number
+          created_at?: string
+          done_at?: string | null
+          id?: string
+          kind?: string
+          last_code?: string | null
+          next_attempt_at?: string
+          provider_subscription_id?: string
+          reason?: string | null
+          status?: string
+        }
+        Relationships: []
       }
       platform_security_attempts: {
         Row: {
@@ -12187,14 +12688,6 @@ export type Database = {
         Returns: Json
       }
       ai_usage_state: { Args: { p_user_id: string }; Returns: Json }
-      apply_credit_chargeback: {
-        Args: {
-          p_disputed_amount: number
-          p_reason?: string
-          p_user_id: string
-        }
-        Returns: Json
-      }
       appoint_national_leader: {
         Args: { p_country_id: string; p_user_id: string }
         Returns: Json
@@ -12940,14 +13433,6 @@ export type Database = {
         Args: { p_contribution_id: string; p_reason: string }
         Returns: Json
       }
-      complete_credit_purchase: {
-        Args: {
-          p_package_id: string
-          p_stripe_session_id: string
-          p_user_id: string
-        }
-        Returns: Json
-      }
       configure_platform_table_security: {
         Args: { enable_rls_by_default?: boolean; target_table: unknown }
         Returns: undefined
@@ -12955,10 +13440,6 @@ export type Database = {
       consume_ai_usage: { Args: { p_feature: string }; Returns: Json }
       create_booking_reminders: { Args: never; Returns: undefined }
       create_journey_document_reminders: { Args: never; Returns: undefined }
-      create_pending_credit_purchase: {
-        Args: { p_package_id: string; p_stripe_session_id: string }
-        Returns: Json
-      }
       create_poll: {
         Args: {
           p_allow_multiple: boolean
@@ -12988,10 +13469,6 @@ export type Database = {
       employee_close_shift: { Args: never; Returns: Json }
       employee_open_shift: { Args: never; Returns: Json }
       event_notification_params: { Args: { p_event_id: string }; Returns: Json }
-      expire_credit_purchase: {
-        Args: { p_stripe_session_id: string }
-        Returns: Json
-      }
       feed_viewer_overlay: {
         Args: {
           p_author_ids: string[]
@@ -13627,6 +14104,253 @@ export type Database = {
       paths_set_state: {
         Args: { p_path_id: string; p_status: string }
         Returns: Json
+      }
+      payment_admin_begin_refund: {
+        Args: {
+          p_amount_minor?: number
+          p_checkout_id: string
+          p_code?: string
+          p_credits_action?: string
+          p_reason?: string
+        }
+        Returns: Json
+      }
+      payment_admin_get: { Args: { p_checkout_id: string }; Returns: Json }
+      payment_admin_list: {
+        Args: {
+          p_before?: string
+          p_flag?: string
+          p_limit?: number
+          p_status?: string
+        }
+        Returns: Json
+      }
+      payment_admin_list_events: {
+        Args: { p_limit?: number; p_status?: string }
+        Returns: Json
+      }
+      payment_admin_resolve: {
+        Args: { p_checkout_id: string; p_note: string }
+        Returns: Json
+      }
+      payment_admin_resolve_refund: {
+        Args: {
+          p_amount_minor?: number
+          p_code?: string
+          p_note?: string
+          p_outcome: string
+          p_refund_id: string
+        }
+        Returns: Json
+      }
+      payment_admin_set_card: {
+        Args: {
+          p_code?: string
+          p_min_account_age_hours?: number
+          p_mode: string
+          p_purposes?: string[]
+        }
+        Returns: Json
+      }
+      payment_admin_set_card_items: {
+        Args: {
+          p_code?: string
+          p_enabled: boolean
+          p_item_ids: string[]
+          p_purpose: string
+        }
+        Returns: Json
+      }
+      payment_admin_state: { Args: never; Returns: Json }
+      payment_apply_session: {
+        Args: {
+          p_amount_total: number
+          p_currency: string
+          p_livemode: boolean
+          p_payment_status: string
+          p_period_end?: string
+          p_period_start?: string
+          p_provider_customer_id?: string
+          p_provider_payment_intent?: string
+          p_provider_session_id: string
+          p_provider_subscription_id?: string
+          p_session_status: string
+        }
+        Returns: Json
+      }
+      payment_apply_subscription: {
+        Args: {
+          p_amount_minor: number
+          p_cancel_at_period_end: boolean
+          p_currency: string
+          p_livemode: boolean
+          p_period_end: string
+          p_period_start: string
+          p_provider_subscription_id: string
+          p_quantity: number
+          p_status: string
+        }
+        Returns: Json
+      }
+      payment_assert_no_card_subscription: {
+        Args: { p_member?: boolean; p_user_id: string }
+        Returns: undefined
+      }
+      payment_attach_session: {
+        Args: {
+          p_checkout_id: string
+          p_checkout_url: string
+          p_session_id: string
+        }
+        Returns: Json
+      }
+      payment_begin_checkout: {
+        Args: {
+          p_ad_account_id?: string
+          p_amount_minor?: number
+          p_item_id?: string
+          p_livemode?: boolean
+          p_purpose: string
+        }
+        Returns: Json
+      }
+      payment_card_catalog: {
+        Args: { p_ad_account_id?: string; p_purpose: string }
+        Returns: Json
+      }
+      payment_card_gate: {
+        Args: { p_ad_account_id: string; p_item_id: string; p_purpose: string }
+        Returns: {
+          amount_minor: number
+          currency: string
+          name_key: string
+          open: boolean
+          reason: string
+          snapshot: Json
+        }[]
+      }
+      payment_enqueue_provider_cancel: {
+        Args: {
+          p_at_period_end: boolean
+          p_provider_subscription_id: string
+          p_reason: string
+        }
+        Returns: undefined
+      }
+      payment_event_claim: {
+        Args: {
+          p_body_sha256: string
+          p_event_id: string
+          p_livemode: boolean
+          p_outcome?: Json
+          p_provider_created: number
+          p_shape: Json
+          p_status?: string
+          p_subject: Json
+          p_type: string
+        }
+        Returns: Json
+      }
+      payment_event_due: { Args: { p_limit: number }; Returns: Json }
+      payment_event_finish: {
+        Args: {
+          p_event_id: string
+          p_outcome?: Json
+          p_retry_after_seconds?: number
+          p_status: string
+        }
+        Returns: Json
+      }
+      payment_event_take: {
+        Args: { p_event_id: string; p_lease_seconds: number }
+        Returns: boolean
+      }
+      payment_fail_checkout: {
+        Args: { p_checkout_id: string; p_code: string }
+        Returns: Json
+      }
+      payment_finish_refund: {
+        Args: {
+          p_outcome: string
+          p_provider_ref?: string
+          p_refund_id: string
+        }
+        Returns: Json
+      }
+      payment_flag_reversal: {
+        Args: { p_checkout_id: string; p_kind: string; p_provider_ref: string }
+        Returns: Json
+      }
+      payment_grant_included_credits: {
+        Args: {
+          p_plan: Database["public"]["Tables"]["ai_plans"]["Row"]
+          p_reason: string
+          p_user_id: string
+        }
+        Returns: number
+      }
+      payment_is_currency_list: { Args: { p_list: string[] }; Returns: boolean }
+      payment_minor_units: { Args: { p_currency: string }; Returns: number }
+      payment_my_card_subscription: { Args: never; Returns: Json }
+      payment_my_checkout: { Args: { p_checkout_id: string }; Returns: Json }
+      payment_notify_admins: {
+        Args: { p_body: string; p_kind: string; p_ref: string; p_title: string }
+        Returns: undefined
+      }
+      payment_provider_subscription_for_user: {
+        Args: { p_user_id: string }
+        Returns: Json
+      }
+      payment_purge_events: { Args: { p_keep?: unknown }; Returns: number }
+      payment_reconcile_subscriptions: {
+        Args: { p_items: Json }
+        Returns: Json
+      }
+      payment_record_provider_failure: {
+        Args: { p_code: string; p_retry_seconds?: number }
+        Returns: Json
+      }
+      payment_record_provider_health: {
+        Args: {
+          p_code?: string
+          p_livemode?: boolean
+          p_previous_secret?: boolean
+          p_status: string
+          p_webhook_active?: boolean
+          p_webhook_failures?: number
+        }
+        Returns: Json
+      }
+      payment_resolve_subject: {
+        Args: {
+          p_order_id?: string
+          p_payment_intent?: string
+          p_session_id?: string
+          p_subscription_id?: string
+        }
+        Returns: Json
+      }
+      payment_subscription_candidates: {
+        Args: { p_limit: number }
+        Returns: Json
+      }
+      payment_sweep_candidates: { Args: { p_limit: number }; Returns: Json }
+      payment_task_due: { Args: { p_limit: number }; Returns: Json }
+      payment_task_finish: {
+        Args: { p_code?: string; p_ok: boolean; p_task_id: string }
+        Returns: Json
+      }
+      payment_touch_check: {
+        Args: {
+          p_checkout_id: string
+          p_evidence?: boolean
+          p_min_interval_seconds: number
+        }
+        Returns: Json
+      }
+      platform_check_security_code: {
+        Args: { p_code: string; p_key: string }
+        Returns: string
       }
       platform_text_limit_for_column: {
         Args: { column_name: string }

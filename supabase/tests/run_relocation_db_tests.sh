@@ -21,6 +21,9 @@ ADMIN_URL="$(printf '%s' "$RELOCATION_TEST_DATABASE_URL" | sed -E "s#/${DB_NAME}
 PSQL=(psql -X -q -v ON_ERROR_STOP=1)
 
 # The migrations under test. A new one is added here, with its suite below.
+# 20261101090200_payments_contract_drop_stripe.sql is NOT in the list on purpose: it drops the Stripe columns that the
+# manual-flow characterization suite still reads, and a contract migration is applied last. payments_concurrency.mjs
+# (CI job payments-db) proves its precondition against Stripe rows and then applies it, after these suites have run.
 MIGRATIONS=(
   20261022100000_immitrip_relocation_foundation.sql
   20261022120000_ai_subscription_stripe.sql
@@ -51,8 +54,6 @@ echo "running relocation foundation suite"
 "${PSQL[@]}" "$RELOCATION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/relocation_foundation.sql" 2>&1 | tee "$WORK/foundation.log"
 grep -q "ALL RELOCATION FOUNDATION TESTS PASSED" "$WORK/foundation.log"
 
-# The payment suites run BEFORE the Stripe one: that suite ends without a ROLLBACK, which a real psql
-# session discards on exit but the in-process runner would carry into whatever runs next.
 echo "running manual payment flows characterization suite"
 "${PSQL[@]}" "$RELOCATION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/payments_manual_characterization.sql" 2>&1 | tee "$WORK/characterization.log"
 grep -q "ALL MANUAL CHARACTERIZATION TESTS PASSED" "$WORK/characterization.log"
@@ -68,9 +69,5 @@ grep -q "ALL MANUAL COEXISTENCE TESTS PASSED" "$WORK/coexistence.log"
 echo "running payments ACL suite"
 "${PSQL[@]}" "$RELOCATION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/payments_acl.sql" 2>&1 | tee "$WORK/payments_acl.log"
 grep -q "ALL PAYMENTS ACL TESTS PASSED" "$WORK/payments_acl.log"
-
-echo "running Stripe subscription suite"
-"${PSQL[@]}" "$RELOCATION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/ai_subscription_stripe.sql" 2>&1 | tee "$WORK/stripe.log"
-grep -q "ALL STRIPE SUBSCRIPTION TESTS PASSED" "$WORK/stripe.log"
 
 echo "ALL RELOCATION DATABASE TESTS PASSED"
