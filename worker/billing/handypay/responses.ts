@@ -103,6 +103,8 @@ export interface HandyPaySubscription {
   readonly amount: number | null;
   readonly interval: HandyPaySubscriptionInterval | null;
   readonly intervalCount: number | null;
+  /** The primary item's quantity; null when the API does not return one. A change in it must never extend a period. */
+  readonly quantity: number | null;
   readonly metadata: Readonly<Record<string, string>>;
   readonly created: number | null;
 }
@@ -296,9 +298,18 @@ function subscriptionOf(data: unknown): HandyPaySubscription {
     amount: optionalAmount(fields, 'amount'),
     interval: optionalInterval(fields, 'interval'),
     intervalCount: optionalPositiveInteger(fields, 'interval_count'),
+    quantity: primaryItemQuantity(fields),
     metadata: readMetadata(own(fields, 'metadata')),
     created: optionalTimestamp(fields, 'created'),
   };
+}
+
+/** `items[0].quantity` (the item `amount` is computed from): null when the answer carries no items or no quantity; present but unusable is malformed. */
+function primaryItemQuantity(fields: Fields): number | null {
+  const items = own(fields, 'items');
+  if (absent(items)) return null;
+  if (!Array.isArray(items)) return malformed();
+  return items.length === 0 ? null : optionalPositiveInteger(recordOf(items[0]), 'quantity');
 }
 
 function refundOf(data: unknown): HandyPayRefund {

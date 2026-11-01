@@ -277,8 +277,39 @@ describe('parseSubscription', () => {
       amount: 1500,
       interval: 'month',
       intervalCount: 1,
+      quantity: 1,
       metadata: { purpose: 'ai_subscription', user_id: FIXTURE_IDS.user, plan_id: FIXTURE_IDS.plan },
       created: 1790424000,
+    });
+  });
+
+  // Amendment A7: a quantity changed through any other channel must be visible to the period-extension rule.
+  describe('quantity', () => {
+    const withItems = (items: unknown) => parseSubscription({ ...REST_FIXTURES.subscriptionActive, items });
+
+    it('is the quantity of the primary item', () => {
+      expect(withItems([{ price_id: 'price_a', product_id: 'prod_a', quantity: 3 }, { quantity: 9 }])?.quantity).toBe(3);
+    });
+
+    it.each([
+      ['absent', undefined],
+      ['null', null],
+      ['an empty list', []],
+      ['an item with no quantity', [{ price_id: 'price_a' }]],
+      ['an item with a null quantity', [{ quantity: null }]],
+    ])('is null when the answer carries %s', (_label, items) => {
+      expect(withItems(items)?.quantity).toBeNull();
+    });
+
+    it.each([
+      ['a string', [{ quantity: '2' }]],
+      ['zero', [{ quantity: 0 }]],
+      ['a fraction', [{ quantity: 1.5 }]],
+      ['a negative number', [{ quantity: -1 }]],
+      ['items that are not a list', { quantity: 2 }],
+      ['a first item that is not an object', ['x']],
+    ])('makes the answer unusable when it is %s: a quantity that is present but unreadable is never "none"', (_label, items) => {
+      expect(withItems(items)).toBeNull();
     });
   });
 
@@ -310,6 +341,7 @@ describe('parseSubscription', () => {
       amount: null,
       interval: null,
       intervalCount: null,
+      quantity: null,
       metadata: {},
       created: null,
     });
