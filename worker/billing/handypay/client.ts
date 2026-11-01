@@ -1,5 +1,5 @@
 /**
- * The HandyPay REST client (worker/billing/handypay/): ten calls, each returning a validated typed
+ * The HandyPay REST client (worker/billing/handypay/): eleven calls, each returning a validated typed
  * model or throwing a HandyPayError.
  *
  * What it does for every call, in this order:
@@ -32,6 +32,7 @@ import {
   listSubscriptionsQuery,
   paymentSessionBody,
   refundBody,
+  requireDisputeId,
   requireSessionId,
   requireSubscriptionId,
   subscriptionSessionBody,
@@ -44,6 +45,7 @@ import {
 import {
   parseCheckoutSession,
   parseCreatedCheckoutSession,
+  parseDispute,
   parseEnvelope,
   parsePortalSession,
   parseRefund,
@@ -53,6 +55,7 @@ import {
   UntrustedCheckoutHost,
   type CreatedCheckoutSession,
   type HandyPayCheckoutSession,
+  type HandyPayDispute,
   type HandyPayPortalSession,
   type HandyPayRefund,
   type HandyPaySubscription,
@@ -132,6 +135,8 @@ export interface HandyPayClient {
   resumeSubscription(id: string): Promise<HandyPaySubscription>;
   /** POST /subscriptions/{id}/portal-session — the customer's manage page; show it to that customer only. */
   createSubscriptionPortalSession(id: string): Promise<HandyPayPortalSession>;
+  /** GET /disputes/{id} — links a chargeback to its payment intent and charge; the webhook event alone does not. */
+  getDispute(id: string): Promise<HandyPayDispute>;
   /** POST /refunds. Not idempotent beyond the vendor's own "already refunded" refusal: never retry it blindly. */
   createRefund(input: CreateRefundInput): Promise<HandyPayRefund>;
   /** GET /webhook-endpoints — the health poll: a deactivated endpoint stops delivering without a word. */
@@ -353,6 +358,11 @@ export function createHandyPayClient(options: HandyPayClientOptions): HandyPayCl
         body: {},
         parse: parsePortalSession,
       }),
+
+    getDispute: async (id) => {
+      const disputeId = requireDisputeId('getDispute', id);
+      return execute({ endpoint: 'getDispute', kind: 'read', method: 'GET', path: `/disputes/${disputeId}`, parse: about(disputeId, parseDispute) });
+    },
 
     createRefund: async (input) =>
       execute({ endpoint: 'createRefund', kind: 'manage', method: 'POST', path: '/refunds', body: refundBody(input), parse: parseRefund }),

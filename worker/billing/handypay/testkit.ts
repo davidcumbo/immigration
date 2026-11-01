@@ -227,7 +227,22 @@ const paymentIntentFailed = {
 
 const subscriptionResource = (fields: Partial<WireSubscription> & Pick<WireSubscription, 'id'>) => ({ ...subscription(fields) });
 
-const dispute = {
+export type WireDispute = {
+  id: string; // SPEC (^dp_)
+  status: string; // SPEC field, ASSUMED values (needs_response, under_review, won, lost, …)
+  reason: string; // SPEC
+  amount_cents: number; // SPEC
+  currency: string; // SPEC
+  evidence_due_by: number | null; // SPEC
+  has_evidence: boolean; // SPEC
+  submission_count: number; // SPEC
+  payment_intent: string | null; // SPEC: the only REST link from a dispute to the payment
+  charge: string | null; // SPEC
+  evidence: Record<string, unknown>; // SPEC
+  created: number; // SPEC
+};
+
+export const DISPUTE_FIXTURE: WireDispute = {
   id: FIXTURE_IDS.dispute,
   status: 'needs_response',
   reason: 'fraudulent',
@@ -340,11 +355,11 @@ const EVENT_SEEDS: Record<HandyPayEventType, { id: string; created: number; reso
       created: 1793275200,
     },
   },
-  'charge.dispute.created': { id: 'evt_A7YATeZcHineliZ4ZS4scojx', created: 1793448660, resource: dispute },
+  'charge.dispute.created': { id: 'evt_A7YATeZcHineliZ4ZS4scojx', created: 1793448660, resource: DISPUTE_FIXTURE },
   'charge.dispute.closed': {
     id: 'evt_4cRCkJLngIaGO4P3hT5AqI0o',
     created: 1793448720,
-    resource: { ...dispute, status: 'lost', evidence_due_by: 1793188800, has_evidence: true, submission_count: 1, evidence: { product_description: 'HIMMIH Ads prepaid balance' }, created: 1791720000 },
+    resource: { ...DISPUTE_FIXTURE, status: 'lost', evidence_due_by: 1793188800, has_evidence: true, submission_count: 1, evidence: { product_description: 'HIMMIH Ads prepaid balance' }, created: 1791720000 },
   },
 };
 
@@ -460,6 +475,8 @@ export interface FakeHandyPay {
   updateSubscription(id: string, changes: Partial<WireSubscription>): void;
   /** Adds a subscription that no checkout made, after the ones already there (the list is in insertion order). */
   addSubscription(wire: WireSubscription): void;
+  /** A dispute the fake can be asked about (GET /disputes/{id}); an unknown id is a 404. */
+  addDispute(wire: WireDispute): void;
   setWebhookEndpoints(endpoints: readonly WireWebhookEndpoint[]): void;
   failNext(fault: FakeFault, options?: FaultOptions): void;
   /**
@@ -511,6 +528,7 @@ const ROUTES: readonly { method: 'GET' | 'POST'; pattern: RegExp; operation: str
   { method: 'POST', pattern: /\/subscriptions\/([^/]+)\/cancel$/, operation: 'cancelSubscription' },
   { method: 'POST', pattern: /\/subscriptions\/([^/]+)\/resume$/, operation: 'resumeSubscription' },
   { method: 'POST', pattern: /\/subscriptions\/([^/]+)\/portal-session$/, operation: 'createSubscriptionPortalSession' },
+  { method: 'GET', pattern: /\/disputes\/([^/]+)$/, operation: 'getDispute' },
   { method: 'POST', pattern: /\/refunds$/, operation: 'createRefund' },
   { method: 'GET', pattern: /\/webhook-endpoints$/, operation: 'listWebhookEndpoints' },
 ];
@@ -522,6 +540,7 @@ export function createFakeHandyPay(options: { apiKey?: string; listPaging?: List
   const listPaging = options.listPaging ?? 'cursor';
   const sessions = new Map<string, SessionRecord>();
   const subscriptions = new Map<string, WireSubscription>();
+  const disputes = new Map<string, WireDispute>();
   const requests: RecordedRequest[] = [];
   const faults: { fault: FakeFault; endpoint: string | undefined; remaining: number }[] = [];
   let endpoints: WireWebhookEndpoint[] = [
@@ -706,6 +725,11 @@ export function createFakeHandyPay(options: { apiKey?: string; listPaging?: List
         if (!isRecord(bodyJson)) throw invalid('A JSON body is required'); // SPEC: requestBody required
         return { url: `${TRUSTED_CHECKOUT_ORIGIN}/manage/${found.id}` }; // SPEC: url; ASSUMED host and path
       }
+      case 'getDispute': {
+        const found = disputes.get(id ?? '');
+        if (!found) throw new Rejection(404, 'dispute_not_found', 'Dispute does not exist'); // ASSUMED code: the vendor documents none for disputes
+        return found;
+      }
       case 'createRefund':
         return createRefund(body);
       default:
@@ -839,6 +863,9 @@ export function createFakeHandyPay(options: { apiKey?: string; listPaging?: List
     },
     addSubscription(wire) {
       subscriptions.set(wire.id, wire);
+    },
+    addDispute(wire) {
+      disputes.set(wire.id, wire);
     },
     setWebhookEndpoints(list) {
       endpoints = list.map((endpoint) => ({ ...endpoint }));

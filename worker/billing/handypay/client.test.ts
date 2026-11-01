@@ -15,6 +15,7 @@ import type { CreatePaymentSessionInput, CreateSubscriptionSessionInput } from '
 import {
   countingBudget,
   createFakeHandyPay,
+  DISPUTE_FIXTURE,
   ERROR_FIXTURES,
   FIXTURE_IDS,
   REST_FIXTURES,
@@ -86,7 +87,7 @@ afterEach(() => {
 });
 
 describe('createHandyPayClient: construction', () => {
-  it('exposes the ten calls and nothing else — in particular not the key', () => {
+  it('exposes the eleven calls and nothing else — in particular not the key', () => {
     const { client } = setup();
     expect(Object.keys(client).sort()).toEqual([
       'cancelSubscription',
@@ -94,6 +95,7 @@ describe('createHandyPayClient: construction', () => {
       'createRefund',
       'createSubscriptionPortalSession',
       'createSubscriptionSession',
+      'getDispute',
       'getPaymentSession',
       'getSubscription',
       'listSubscriptions',
@@ -464,6 +466,41 @@ describe('listSubscriptions', () => {
   });
 });
 
+// Amendment A9: a chargeback event names the dispute; only this call links it to a payment.
+describe('getDispute', () => {
+  it('reads the links to the payment intent and the charge', async () => {
+    const { client, fake } = setup();
+    fake.addDispute(DISPUTE_FIXTURE);
+    expect(await client.getDispute(FIXTURE_IDS.dispute)).toEqual({
+      id: FIXTURE_IDS.dispute,
+      paymentIntentId: FIXTURE_IDS.adPaymentIntent,
+      chargeId: FIXTURE_IDS.charge,
+      status: 'needs_response',
+      amount: 5000,
+      currency: 'usd',
+    });
+    expect(fake.requests.map((request) => [request.method, new URL(request.url).pathname])).toEqual([['GET', `/api/v1/disputes/${FIXTURE_IDS.dispute}`]]);
+  });
+
+  it('is not found for a dispute the vendor does not know: a 404, not an empty model', async () => {
+    const { client } = setup();
+    expect(await failure(client.getDispute(FIXTURE_IDS.dispute))).toMatchObject({ kind: 'not_found', status: 404, endpoint: 'getDispute' });
+  });
+
+  it('maps a 429 to rate_limited', async () => {
+    const { client, fake } = setup();
+    fake.failNext({ type: 'http', status: 429 }, { endpoint: 'getDispute' });
+    expect((await failure(client.getDispute(FIXTURE_IDS.dispute))).kind).toBe('rate_limited');
+  });
+
+  it('refuses an answer about another dispute than the one asked for', async () => {
+    const fake = createFakeHandyPay();
+    fake.addDispute({ ...DISPUTE_FIXTURE, id: 'dp_OTHER0000000001' });
+    const { client } = setup({ fetch: async (url, init) => fake.fetch(url.replace(FIXTURE_IDS.dispute, 'dp_OTHER0000000001'), init) });
+    expect(await failure(client.getDispute(FIXTURE_IDS.dispute))).toMatchObject({ kind: 'invalid_response' });
+  });
+});
+
 describe('the request is checked before anything else happens', () => {
   const badCalls: [string, (client: HandyPayClient) => Promise<unknown>][] = [
     ['a payment with no line items', (client) => client.createPaymentSession(paymentInput({ lineItems: [] }))],
@@ -482,6 +519,8 @@ describe('the request is checked before anything else happens', () => {
     // @ts-expect-error deliberately not a boolean
     ['a cancel that is not boolean', (client) => client.cancelSubscription(FIXTURE_IDS.subscription, { atPeriodEnd: 'no' })],
     ['a resume of nothing', (client) => client.resumeSubscription('')],
+    ['a dispute lookup of a charge id', (client) => client.getDispute(FIXTURE_IDS.charge)],
+    ['a dispute lookup of a path traversal', (client) => client.getDispute('dp_../../v1/refunds')],
     ['a list of a status that does not exist', (client) => client.listSubscriptions({ status: 'everything' })],
     ['a list of 101', (client) => client.listSubscriptions({ limit: 101 })],
     ['a list of zero', (client) => client.listSubscriptions({ limit: 0 })],
@@ -527,6 +566,7 @@ describe('the request budget', () => {
     ['read', 'getSubscription', (client) => client.getSubscription(FIXTURE_IDS.subscription)],
     ['read', 'listWebhookEndpoints', (client) => client.listWebhookEndpoints()],
     ['read', 'listSubscriptions', (client) => client.listSubscriptions({ status: 'all' })],
+    ['read', 'getDispute', (client) => client.getDispute(FIXTURE_IDS.dispute)],
     ['manage', 'cancelSubscription', (client) => client.cancelSubscription(FIXTURE_IDS.subscription)],
     ['manage', 'resumeSubscription', (client) => client.resumeSubscription(FIXTURE_IDS.subscription)],
     ['manage', 'createSubscriptionPortalSession', (client) => client.createSubscriptionPortalSession(FIXTURE_IDS.subscription)],

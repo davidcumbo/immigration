@@ -19,7 +19,7 @@
 import { safeHttpsHref } from '../../../src/lib/safeUrl';
 import { trustedCheckoutHref } from '../../../src/lib/trustedCheckout';
 import { sanitizeErrorCode, sanitizeRequestId } from './errors';
-import { isCheckoutSessionId, isCustomerId, isRefundId, isSubscriptionId } from './ids';
+import { isChargeId, isCheckoutSessionId, isCustomerId, isDisputeId, isPaymentIntentId, isRefundId, isSubscriptionId } from './ids';
 import { CURSOR_AFTER_PREFIX, CURSOR_PAGE_PREFIX, PAGE_TOKEN } from './requests';
 import { isRecord, isUnixSeconds, own, readMetadata } from './untrusted';
 
@@ -129,6 +129,23 @@ export interface HandyPayRefund {
 /** The customer's subscription-management page. Show it only to that customer; never store or log it. */
 export interface HandyPayPortalSession {
   readonly url: string;
+}
+
+/**
+ * A dispute (chargeback) as far as we use it: the only REST object that links the payment intent and the charge,
+ * which is how a `charge.dispute.*` event is matched to our own checkout. Every link is optional: a dispute that
+ * cannot be matched is reported, never guessed.
+ */
+export interface HandyPayDispute {
+  /** `dp_…`. */
+  readonly id: string;
+  readonly paymentIntentId: string | null;
+  readonly chargeId: string | null;
+  /** Written as the vendor sends it (needs_response, under_review, won, lost, … are expected). */
+  readonly status: string | null;
+  /** Minor units (the wire calls it `amount_cents`). */
+  readonly amount: number | null;
+  readonly currency: string | null;
 }
 
 /** One webhook endpoint's health, from GET /webhook-endpoints. The signing secret is never part of it. */
@@ -353,6 +370,18 @@ function refundOf(data: unknown): HandyPayRefund {
   };
 }
 
+function disputeOf(data: unknown): HandyPayDispute {
+  const fields = recordOf(data);
+  return {
+    id: requiredId(fields, 'id', isDisputeId),
+    paymentIntentId: optionalId(fields, 'payment_intent', isPaymentIntentId),
+    chargeId: optionalId(fields, 'charge', isChargeId),
+    status: optionalLabel(fields, 'status'),
+    amount: optionalAmount(fields, 'amount_cents'),
+    currency: optionalCurrency(fields, 'currency'),
+  };
+}
+
 function portalSessionOf(data: unknown): HandyPayPortalSession {
   const url = trustedCheckoutHref(own(recordOf(data), 'url'));
   return url === undefined ? malformed() : { url };
@@ -399,5 +428,6 @@ export const parseCreatedCheckoutSession = lenient(createdSessionOf);
 export const parseSubscription = lenient(subscriptionOf);
 export const parseSubscriptionPage = lenient(subscriptionPageOf);
 export const parseRefund = lenient(refundOf);
+export const parseDispute = lenient(disputeOf);
 export const parsePortalSession = lenient(portalSessionOf);
 export const parseWebhookEndpoints = lenient(endpointsOf);

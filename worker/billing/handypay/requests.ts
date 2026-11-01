@@ -18,7 +18,7 @@
 
 import { safeHttpsHref } from '../../../src/lib/safeUrl';
 import { HandyPayError } from './errors';
-import { isCheckoutSessionId, isPaymentIntentId, isSubscriptionId } from './ids';
+import { isCheckoutSessionId, isDisputeId, isPaymentIntentId, isSubscriptionId } from './ids';
 import { isRecord, METADATA_LIMITS, UNSAFE_KEYS } from './untrusted';
 
 /** Largest line-item or subscription amount, in minor units (the OpenAPI's maximum for a line item). */
@@ -336,5 +336,10 @@ export function requireSessionId(endpoint: string, id: unknown): string {
 
 export function requireSubscriptionId(endpoint: string, id: unknown): string {
   if (!isSubscriptionId(id)) refuse(endpoint, 'invalid_id');
+  return id;
+}
+
+export function requireDisputeId(endpoint: string, id: unknown): string {
+  if (!isDisputeId(id)) refuse(endpoint, 'invalid_id');
   return id;
 }

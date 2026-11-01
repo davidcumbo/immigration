@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   parseCheckoutSession,
   parseCreatedCheckoutSession,
+  parseDispute,
   parseEnvelope,
   parsePortalSession,
   parseRefund,
@@ -10,7 +11,7 @@ import {
   parseWebhookEndpoints,
   UntrustedCheckoutHost,
 } from './responses';
-import { ERROR_FIXTURES, FIXTURE_IDS, REST_FIXTURES, TRUSTED_CHECKOUT_ORIGIN, UNTRUSTED_CHECKOUT_ORIGIN, type WireCheckoutSession, type WireSubscription } from './testkit';
+import { DISPUTE_FIXTURE, ERROR_FIXTURES, FIXTURE_IDS, REST_FIXTURES, TRUSTED_CHECKOUT_ORIGIN, UNTRUSTED_CHECKOUT_ORIGIN, type WireCheckoutSession, type WireSubscription } from './testkit';
 
 const REQUEST_ID = '5b536fd2-f701-4df3-b7a3-091f90040208';
 
@@ -434,6 +435,53 @@ describe('parsePortalSession', () => {
 
   it('is unusable when the data is not an object', () => {
     for (const data of [null, undefined, [], 'https://checkout.handypay.me/']) expect(parsePortalSession(data)).toBeNull();
+  });
+});
+
+// Amendment A9: all defensive: only the id is required, every other field may be missing, nothing unknown is kept.
+describe('parseDispute', () => {
+  it('maps the links, the status, the amount and the currency', () => {
+    expect(parseDispute(DISPUTE_FIXTURE)).toEqual({
+      id: FIXTURE_IDS.dispute,
+      paymentIntentId: FIXTURE_IDS.adPaymentIntent,
+      chargeId: FIXTURE_IDS.charge,
+      status: 'needs_response',
+      amount: 5000,
+      currency: 'usd',
+    });
+  });
+
+  it('ignores a field it does not know', () => {
+    const model = parseDispute({ ...DISPUTE_FIXTURE, reason: 'fraudulent', network_reason_code: '10.4', evidence: { secret: 'x' } });
+    expect(model).not.toBeNull();
+    expect(Object.keys(model ?? {}).sort()).toEqual(['amount', 'chargeId', 'currency', 'id', 'paymentIntentId', 'status']);
+  });
+
+  it.each(['payment_intent', 'charge', 'status', 'amount_cents', 'currency'])('has null for a missing %s', (field) => {
+    const model = parseDispute(withFields(DISPUTE_FIXTURE, { [field]: undefined }));
+    expect(model).not.toBeNull();
+    expect(Object.values(model ?? {}).filter((value) => value === null)).toHaveLength(1);
+  });
+
+  it('has null links when the vendor sends null for them', () => {
+    expect(parseDispute({ ...DISPUTE_FIXTURE, payment_intent: null, charge: null })).toMatchObject({ paymentIntentId: null, chargeId: null });
+  });
+
+  it.each([
+    ['no id', { id: undefined }],
+    ['an id of another kind', { id: FIXTURE_IDS.charge }],
+    ['a payment intent of another kind', { payment_intent: FIXTURE_IDS.charge }],
+    ['a charge that is not an id', { charge: 'ch_../../x' }],
+    ['a negative amount', { amount_cents: -1 }],
+    ['a fractional amount', { amount_cents: 1.5 }],
+    ['a currency that is not ISO', { currency: 'dollars' }],
+    ['a status holding a line break', { status: 'lost\nwon' }],
+  ])('is unusable with %s: a link that cannot be trusted is never guessed', (_label, changes) => {
+    expect(parseDispute(withFields(DISPUTE_FIXTURE, changes))).toBeNull();
+  });
+
+  it('is unusable when the data is not an object', () => {
+    for (const data of [null, undefined, [], FIXTURE_IDS.dispute]) expect(parseDispute(data)).toBeNull();
   });
 });
 
