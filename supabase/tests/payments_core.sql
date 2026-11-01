@@ -605,6 +605,200 @@ set local role service_role;
 select pg_temp.check((public.payment_touch_check(pg_temp.id('T1'), 30) ->> 'allowed')::boolean, 'an expired row is still read (a late payment completes it)');
 reset role;
 
+-- ───────────────────────────── 8. Applying a session: credit packs ─────────────────────────────
+create function pg_temp.tier(p_user text) returns text language plpgsql as $$
+declare v text;
+begin
+  perform pg_temp.act(p_user);
+  set local role authenticated;
+  v := public.immitrip_entitlements() ->> 'tier';
+  reset role;
+  return v;
+end $$;
+grant execute on function pg_temp.tier(text), pg_temp.detail(text) to authenticated, service_role;
+select set_config('test.C1', pg_temp.mk('J', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}')::text, false);
+insert into public.ai_credit_purchase_requests (user_id, package_id, credits_amount, status) values (pg_temp.id('J'), pg_temp.id('P1'), 20, 'pending');
+set local role authenticated;
+select pg_temp.expect_error(format($$ select public.payment_apply_session(%L, 'paid', 'complete', 300, 'usd', true) $$, pg_temp.sess(pg_temp.id('C1'))), 'permission denied');
+reset role;
+set local role service_role;
+select set_config('test.R', pg_temp.apply(pg_temp.id('C1'))::text, false);
+reset role;
+select pg_temp.check((pg_temp.j('R') ->> 'ok')::boolean and pg_temp.j('R') ->> 'result' = 'completed' and pg_temp.j('R') ->> 'purpose' = 'credit_pack', 'a paid, exact session completes');
+select pg_temp.check(pg_temp.wallet('J') = 40, 'the credits reach the wallet (20 free + 20)');
+select pg_temp.check((select status = 'completed' and credits_amount = 20 and amount_cents = 300 and currency = 'usd' and user_id = pg_temp.id('J') and package_id = pg_temp.id('P1')
+  and checkout_id = pg_temp.id('C1') and provider_session_id = pg_temp.sess(pg_temp.id('C1')) from public.ai_credit_purchases where checkout_id = pg_temp.id('C1')),
+  'a completed purchase row names the checkout, the session, the pack and the snapshot credits');
+select pg_temp.check((select type = 'purchase' and amount = 20 and balance_after = 40 and reason = 'Compra por cartão: Panfilos 1'
+  and related_purchase_id = (select id from public.ai_credit_purchases where checkout_id = pg_temp.id('C1'))
+  from public.ai_credit_transactions where user_id = pg_temp.id('J')), 'and the ledger shows one purchase row');
+select pg_temp.check((select status = 'superseded' and handled_note = 'card:' || pg_temp.id('C1')::text and handled_at is not null
+  from public.ai_credit_purchase_requests where user_id = pg_temp.id('J')), 'R4a: the pending manual request for the same pack is superseded, naming the checkout');
+select pg_temp.check((select status = 'completed' and completed_at is not null and checkout_url is null and review_reason is null and last_provider_payment_status = 'paid'
+  and last_provider_status = 'complete' and check_attempts = 1 from public.payment_checkouts where id = pg_temp.id('C1')), 'the checkout is completed, its link dropped, the facts kept');
+select pg_temp.check((select count(*) = 1 from public.financial_audit_logs where action = 'ai_credit_purchase_card' and metadata ->> 'checkout_id' = pg_temp.id('C1')::text), 'an audit row exists');
+select pg_temp.check(pg_temp.apply(pg_temp.id('C1')) = '{"ok": true, "result": "already_completed"}'::jsonb, 'a replay answers already_completed');
+select pg_temp.check(pg_temp.wallet('J') = 40 and (select count(*) = 1 from public.ai_credit_purchases where user_id = pg_temp.id('J')), 'and credits nothing more');
+-- Refusals before anything is touched.
+select pg_temp.check(public.payment_apply_session(null, 'paid', 'complete', 300, 'usd', true) ->> 'reason' = 'invalid_arguments', 'a NULL session id is refused');
+select pg_temp.check(public.payment_apply_session('cs_nothing00001', null, 'complete', 300, 'usd', true) ->> 'reason' = 'invalid_arguments', 'a NULL payment status is refused');
+select pg_temp.check(public.payment_apply_session('cs_nothing00001', 'paid', 'complete', 300, 'usd', null) ->> 'reason' = 'invalid_arguments', 'a NULL mode is refused');
+select pg_temp.check(public.payment_apply_session('cs_nothing00001', 'paid', 'complete', 300, 'usd', true) ->> 'reason' = 'unknown_session', 'a session that is not ours is unknown');
+-- Not paid is not paid: 'no_payment_required', 'unpaid' and every unknown word.
+select set_config('test.C2', pg_temp.mk('J', 'credit_pack', pg_temp.id('P2'), 600, '{"credits":40}')::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('C2'), 'no_payment_required', 'complete') = '{"ok": true, "result": "not_paid"}'::jsonb, 'no_payment_required is not paid');
+select pg_temp.check(pg_temp.apply(pg_temp.id('C2'), 'unpaid', 'open') ->> 'result' = 'not_paid' and pg_temp.apply(pg_temp.id('C2'), 'Weird Word!', 'open') ->> 'result' = 'not_paid',
+  'unpaid and an unknown word are not paid');
+select pg_temp.check(pg_temp.wallet('J') = 40 and (select count(*) = 1 from public.ai_credit_purchases where user_id = pg_temp.id('J')), 'nothing was credited');
+select pg_temp.check((select status = 'open' and last_provider_payment_status is null and last_provider_status = 'open' and provider_open_at is not null and last_checked_at is not null
+  and check_attempts = 3 from public.payment_checkouts where id = pg_temp.id('C2')), 'the facts are recorded as sanitised words and the row stays open');
+-- Expired, then paid late: the late payment still completes it.
+select pg_temp.check(pg_temp.apply(pg_temp.id('C2'), 'unpaid', 'expired') = '{"ok": true, "result": "expired"}'::jsonb, 'an expired session answers expired');
+select pg_temp.check((select status = 'expired' and checkout_url is null from public.payment_checkouts where id = pg_temp.id('C2')), 'and expires the row');
+select pg_temp.check(pg_temp.apply(pg_temp.id('C2')) ->> 'result' = 'completed' and pg_temp.wallet('J') = 80, 'a late payment completes an expired row');
+-- Amount, currency, mode: the row waits for a human and nothing is credited.
+select set_config('test.C3', pg_temp.mk('K', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}')::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('C3'), p_amount => 299) = '{"ok": false, "reason": "mismatch", "review_reason": "amount_mismatch"}'::jsonb, 'a different amount goes to review');
+select pg_temp.check((select status = 'review' and review_reason = 'amount_mismatch' and checkout_url is null from public.payment_checkouts where id = pg_temp.id('C3'))
+  and pg_temp.wallet('K') = 0 and not exists (select 1 from public.ai_credit_purchases where user_id = pg_temp.id('K')), 'review: nothing credited');
+select pg_temp.check(pg_temp.apply(pg_temp.id('C3')) = '{"ok": false, "reason": "mismatch", "review_reason": "amount_mismatch"}'::jsonb and pg_temp.wallet('K') = 0,
+  'review is sticky: a later event whose facts happen to match credits nothing');
+select pg_temp.check((select count(*) = 1 from public.notifications where user_id = pg_temp.id('S') and dedupe_key = 'payment:review:' || pg_temp.id('C3')::text || ':' || pg_temp.id('S')::text),
+  'and the staff were told once');
+select set_config('test.C4', pg_temp.mk('K', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}')::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('C4'), p_amount => null) ->> 'review_reason' = 'incomplete_facts' and pg_temp.wallet('K') = 0, 'a NULL amount_total is refused, never credited');
+select set_config('test.C5', pg_temp.mk('K', 'credit_pack', pg_temp.id('P2'), 600, '{"credits":40}')::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('C5'), p_currency => null) ->> 'review_reason' = 'incomplete_facts', 'a NULL currency is refused');
+select set_config('test.C6', pg_temp.mk('I', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}')::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('C6'), p_currency => 'eur') ->> 'review_reason' = 'currency_mismatch', 'another currency goes to review');
+select set_config('test.C7', pg_temp.mk('I', 'credit_pack', pg_temp.id('P2'), 600, '{"credits":40}')::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('C7'), p_currency => 'USD') ->> 'result' = 'completed', 'the processor''s upper-case currency is the same currency');
+select set_config('test.C8', pg_temp.mk('K', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}')::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('C8'), p_live => false) ->> 'review_reason' = 'livemode_mismatch' and pg_temp.wallet('K') = 0,
+  'a payment read with the key of the other mode is never credited (livemode mismatch -> review)');
+-- Terminal first: a completed row read with the other key stays completed; a refunded or closed one is already handled.
+select pg_temp.check(pg_temp.apply(pg_temp.id('C1'), p_live => false) = '{"ok": true, "result": "already_completed"}'::jsonb,
+  'a completed row read with the other key stays completed (terminal before mode)');
+update public.payment_checkouts set status = 'refunded' where id = pg_temp.id('C2');
+update public.payment_checkouts set status = 'closed' where id = pg_temp.id('C7');
+select pg_temp.check(pg_temp.apply(pg_temp.id('C2'), p_live => false) = '{"ok": true, "result": "already_handled"}'::jsonb, 'a refunded row is already handled, whatever the mode');
+select pg_temp.check(pg_temp.apply(pg_temp.id('C7')) = '{"ok": true, "result": "already_handled"}'::jsonb, 'and so is a closed one');
+-- The pack or the member is gone.
+select set_config('test.C9', pg_temp.mk(null, 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}')::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('C9')) ->> 'review_reason' = 'user_gone', 'a deleted member''s payment goes to review');
+select set_config('test.C10', pg_temp.mk('K', 'credit_pack', pg_temp.id('P1'), 300, '{}')::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('C10')) ->> 'review_reason' = 'item_gone' and pg_temp.wallet('K') = 0, 'a snapshot with no credits is refused');
+select set_config('test.C11', pg_temp.mk('K', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":"20; drop"}')::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('C11')) ->> 'review_reason' = 'item_gone', 'credits that are not a number are refused');
+-- Facts that are not shaped like ids are not recorded, and do not make the function raise.
+select set_config('test.C12', pg_temp.mk('K', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}')::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('C12'), p_pay => 'unpaid', p_sub => 'garbage') ->> 'result' = 'not_paid', 'an id that is not an id does not make the function raise');
+select pg_temp.check((select provider_subscription_id is null from public.payment_checkouts where id = pg_temp.id('C12')), 'and is not recorded');
+-- S7: staff already granted the same pack by hand after this checkout began.
+select set_config('test.C13', pg_temp.mk('I', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}')::text, false);
+insert into public.ai_credit_purchase_requests (user_id, package_id, credits_amount, status, handled_at) values (pg_temp.id('I'), pg_temp.id('P1'), 20, 'approved', now());
+select pg_temp.check(pg_temp.apply(pg_temp.id('C13')) ->> 'result' = 'completed', 'a duplicate of a manual grant still completes');
+select pg_temp.check((select status = 'completed' and review_reason = 'duplicate_payment' from public.payment_checkouts where id = pg_temp.id('C13')), 'and is flagged duplicate_payment');
+select pg_temp.check((select count(*) = 1 from public.notifications where user_id = pg_temp.id('S') and dedupe_key like 'payment:duplicate:%'), 'and the staff are told');
+
+-- ───────────────────────────── 9. Applying a session: plans ────────────────────────────────────
+-- HandyPay says paid but has not told us the subscription yet: not_ready, for a day, then review.
+select set_config('test.PL2', pg_temp.mk('H', 'ai_plan', pg_temp.id('PASS'), 1499, '{"tier":"plus"}')::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('PL2')) = '{"ok": false, "reason": "not_ready"}'::jsonb, 'a paid plan session with no subscription yet is not ready');
+select pg_temp.check((select status = 'open' from public.payment_checkouts where id = pg_temp.id('PL2')), 'and the row stays open');
+update public.payment_checkouts set created_at = now() - interval '25 hours' where id = pg_temp.id('PL2');
+select pg_temp.check(pg_temp.apply(pg_temp.id('PL2')) ->> 'review_reason' = 'subscription_missing', 'after a day it goes to review (subscription_missing)');
+-- The first payment.
+select set_config('test.PL3', pg_temp.mk('H', 'ai_plan', pg_temp.id('PASS'), 1499, '{"tier":"plus"}')::text, false);
+insert into public.ai_subscription_requests (user_id, plan_id, cycles, status) values (pg_temp.id('H'), pg_temp.id('PASS'), 1, 'pending');
+insert into public.ai_usage_sessions (user_id, expires_at) values (pg_temp.id('H'), now() + interval '4 hours');
+select pg_temp.check(pg_temp.tier('H') = 'free', 'before the payment the member is on the free tier');
+select pg_temp.check(pg_temp.apply(pg_temp.id('PL3'), p_sub => 'sub_plan0000001') = '{"ok": true, "result": "completed", "purpose": "ai_plan"}'::jsonb, 'a paid plan session completes');
+select pg_temp.check((select count(*) = 1 and bool_and(plan_id = pg_temp.id('PASS') and status = 'active' and source = 'card' and provider_subscription_id = 'sub_plan0000001'
+  and current_period_end between now() + interval '27 days' and now() + interval '32 days' and provider_period_end = current_period_end
+  and note = 'Pagamento com cartão ' || pg_temp.id('PL3')::text) from public.ai_subscriptions where user_id = pg_temp.id('H')),
+  'one active card subscription row, a month long, naming the HandyPay subscription');
+select pg_temp.check((select count(*) = 1 and bool_and(evidence = 'first_payment' and amount_minor = 1499 and currency = 'usd')
+  from public.payment_subscription_periods where provider_subscription_id = 'sub_plan0000001'), 'the first paid period is recorded as evidence');
+select pg_temp.check(pg_temp.wallet('H') = 120 and (select count(*) = 1 from public.ai_credit_transactions where user_id = pg_temp.id('H') and reason like 'Créditos incluídos no plano Passaporte (cartão)'),
+  'the plan''s included credits are granted once');
+select pg_temp.check((select expires_at <= now() from public.ai_usage_sessions where user_id = pg_temp.id('H')), 'the open AI session block ends so the new allowance applies at once');
+select pg_temp.check((select status = 'superseded' and handled_note = 'card:' || pg_temp.id('PL3')::text and subscription_id is not null
+  from public.ai_subscription_requests where user_id = pg_temp.id('H')), 'R4a: the pending request for the plan is superseded and points at the subscription');
+select pg_temp.check((select status = 'completed' and provider_subscription_id = 'sub_plan0000001' and checkout_url is null from public.payment_checkouts where id = pg_temp.id('PL3')),
+  'the checkout is completed and names its subscription');
+select pg_temp.check(pg_temp.tier('H') = 'plus', 'R4c: the entitlement readers see the card row as the plus tier');
+select pg_temp.check(pg_temp.apply(pg_temp.id('PL3'), p_sub => 'sub_plan0000001') ->> 'result' = 'already_completed' and pg_temp.wallet('H') = 120, 'a replay grants nothing');
+-- The same HandyPay subscription arriving on another checkout is the same subscription: nothing created twice.
+select set_config('test.PL3B', pg_temp.mk('H', 'ai_plan', pg_temp.id('PASS'), 1499)::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('PL3B'), p_sub => 'sub_plan0000001') ->> 'result' = 'completed', 'a retry of an already-created subscription completes');
+select pg_temp.check((select count(*) = 1 from public.ai_subscriptions where user_id = pg_temp.id('H')) and pg_temp.wallet('H') = 120, 'and creates and grants nothing more');
+-- A manual row within the replacement window is replaced; nothing to tell HandyPay about it.
+insert into public.ai_subscriptions (user_id, plan_id, status, current_period_end, source) values (pg_temp.id('I'), pg_temp.id('VISA'), 'active', now() + interval '2 days', 'manual');
+select set_config('test.PL4', pg_temp.mk('I', 'ai_plan', pg_temp.id('PASS'), 1499)::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('PL4'), p_sub => 'sub_plan0000002') ->> 'result' = 'completed', 'a plan paid over a manual row about to end completes');
+select pg_temp.check((select count(*) filter (where status = 'active') = 1 and count(*) filter (where status = 'cancelled' and source = 'manual') = 1 and count(*) filter (where status = 'active' and source = 'card') = 1
+  from public.ai_subscriptions where user_id = pg_temp.id('I')) and pg_temp.tasks('sub_plan0000002') = 0, 'the manual row is cancelled, the card row is the one active row');
+-- A card row on another plan is replaced AND its HandyPay subscription is told to stop.
+insert into public.ai_subscriptions (user_id, plan_id, status, current_period_end, source, provider_subscription_id) values (pg_temp.id('K'), pg_temp.id('VISA'), 'active', now() + interval '2 days', 'card', 'sub_old0000001');
+select set_config('test.PL5', pg_temp.mk('K', 'ai_plan', pg_temp.id('PASS'), 1499)::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('PL5'), p_sub => 'sub_plan0000003') ->> 'result' = 'completed', 'a plan paid over another card plan completes');
+select pg_temp.check((select status = 'cancelled' from public.ai_subscriptions where provider_subscription_id = 'sub_old0000001') and pg_temp.tasks('sub_old0000001') = 1
+  and (select reason = 'replaced' from public.payment_tasks where provider_subscription_id = 'sub_old0000001'), 'the old card subscription is cancelled here and its provider cancel is enqueued');
+-- A lapsed active row of the same plan is not paid time: replaced.
+insert into public.ai_subscriptions (user_id, plan_id, status, current_period_end, source, provider_subscription_id) values (pg_temp.id('E'), pg_temp.id('PASS'), 'active', now() - interval '1 day', 'card', 'sub_lapsed00001');
+select set_config('test.PL8', pg_temp.mk('E', 'ai_plan', pg_temp.id('PASS'), 1499)::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('PL8'), p_sub => 'sub_plan0000006') ->> 'result' = 'completed' and pg_temp.tasks('sub_lapsed00001') = 1, 'a lapsed same-plan row is replaced and its provider cancel enqueued');
+-- D47: paid time is never replaced silently; the NEW subscription is cancelled at HandyPay in the same transaction.
+insert into public.ai_subscriptions (user_id, plan_id, status, current_period_end, source) values (pg_temp.id('G'), pg_temp.id('VISA'), 'active', now() + interval '20 days', 'manual');
+select set_config('test.PL6', pg_temp.mk('G', 'ai_plan', pg_temp.id('PASS'), 1499)::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('PL6'), p_sub => 'sub_plan0000004') = '{"ok": false, "reason": "mismatch", "review_reason": "manual_overlap"}'::jsonb, 'weeks of paid manual time are not replaced: manual_overlap');
+select pg_temp.check((select status = 'active' and source = 'manual' from public.ai_subscriptions where user_id = pg_temp.id('G')) and (select count(*) = 1 from public.ai_subscriptions where user_id = pg_temp.id('G'))
+  and pg_temp.tasks('sub_plan0000004') = 1 and (select reason = 'review_manual_overlap' from public.payment_tasks where provider_subscription_id = 'sub_plan0000004'),
+  'the manual row is untouched and the new HandyPay subscription is cancelled');
+select set_config('test.PL7', pg_temp.mk('F', 'ai_plan', pg_temp.id('PASS'), 1499)::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('PL7'), p_sub => 'sub_plan0000005') ->> 'review_reason' = 'duplicate_subscription' and pg_temp.tasks('sub_plan0000005') = 1
+  and (select provider_subscription_id = 'sub_begin00001' from public.ai_subscriptions where user_id = pg_temp.id('F')), 'a second subscription on the same plan: duplicate_subscription, the new one cancelled');
+-- Gone plan, gone member: review, and the subscription HandyPay made is cancelled.
+select set_config('test.PL9', pg_temp.mk('J', 'ai_plan', gen_random_uuid(), 1499)::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('PL9'), p_sub => 'sub_plan0000007') ->> 'review_reason' = 'plan_gone' and pg_temp.tasks('sub_plan0000007') = 1, 'a plan that no longer exists: review and cancel');
+select set_config('test.PL10', pg_temp.mk(null, 'ai_plan', pg_temp.id('PASS'), 1499)::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('PL10'), p_sub => 'sub_plan0000010') ->> 'review_reason' = 'user_gone' and pg_temp.tasks('sub_plan0000010') = 1, 'a member that no longer exists: review and cancel');
+-- Facts are recorded BEFORE they are judged: a paid plan session in review still names its subscription and enqueues its cancel.
+select set_config('test.PL11', pg_temp.mk('J', 'ai_plan', pg_temp.id('PASS'), 1499)::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('PL11'), p_live => false, p_sub => 'sub_plan0000008') ->> 'review_reason' = 'livemode_mismatch', 'a plan session read with the other mode''s key goes to review');
+select pg_temp.check((select provider_subscription_id = 'sub_plan0000008' from public.payment_checkouts where id = pg_temp.id('PL11')) and pg_temp.tasks('sub_plan0000008') = 1
+  and not exists (select 1 from public.ai_subscriptions where user_id = pg_temp.id('J')), 'a paid plan session in review names its subscription and enqueues its cancel; nothing is delivered');
+select set_config('test.PL13', pg_temp.mk('J', 'ai_plan', pg_temp.id('PASS'), 1499)::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('PL13'), p_amount => 1498, p_sub => 'sub_plan0000011') ->> 'review_reason' = 'amount_mismatch' and pg_temp.tasks('sub_plan0000011') = 1,
+  'a plan paid for a different amount: review and cancel');
+-- Periods: the processor's period must be a real one, and is honoured when it is.
+select set_config('test.PL12', pg_temp.mk('J', 'ai_plan', pg_temp.id('PASS'), 1499)::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('PL12'), p_sub => 'sub_plan0000009', p_end => timestamptz '2019-01-01') ->> 'reason' = 'invalid_arguments', 'a period end before 2020 is refused (milliseconds for seconds)');
+select pg_temp.check(pg_temp.apply(pg_temp.id('PL12'), p_sub => 'sub_plan0000009', p_end => now() + interval '5 years') ->> 'reason' = 'invalid_arguments', 'a period end more than three years away is refused');
+select pg_temp.check(pg_temp.apply(pg_temp.id('PL12'), p_sub => 'sub_plan0000009', p_start => now() + interval '1 day', p_end => now()) ->> 'reason' = 'invalid_arguments', 'a period that ends before it starts is refused');
+select set_config('test.PEND', (date_trunc('second', now() + interval '30 days'))::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('PL12'), p_sub => 'sub_plan0000009', p_start => now() - interval '1 hour', p_end => current_setting('test.PEND')::timestamptz) ->> 'result' = 'completed',
+  'a real period completes');
+select pg_temp.check((select current_period_end = current_setting('test.PEND')::timestamptz and provider_period_end = current_period_end and current_period_start < now()
+  from public.ai_subscriptions where provider_subscription_id = 'sub_plan0000009'), 'and is honoured as the processor gave it');
+
+-- ───────────────────────────── 10. Applying a session: Ads deposits ────────────────────────────
+select set_config('test.AD1', pg_temp.mk('E', 'ad_deposit', gen_random_uuid(), 5000)::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('AD1')) = '{"ok": true, "result": "completed", "purpose": "ad_deposit"}'::jsonb, 'an Ads deposit completes through the Ads ledger');
+select pg_temp.check((select args ->> 'amount' = '5000' and args ->> 'currency' = 'USD' and args ->> 'payment_id' = (select reference_id::text from public.payment_checkouts where id = pg_temp.id('AD1'))
+  from public.ads_stub_calls where fn = 'ads_complete_deposit'), 'the Ads side gets the payment id, the amount and the upper-case currency');
+select set_config('test.AD2', pg_temp.mk('E', 'ad_deposit', gen_random_uuid(), 5000)::text, false);
+select set_config('test.ads_complete', '{"ok": false, "reason": "not_pending"}', true);
+select pg_temp.check(pg_temp.apply(pg_temp.id('AD2')) ->> 'review_reason' = 'ads_not_pending', 'an Ads refusal sends the checkout to review');
+select set_config('test.ads_complete', '', true);
+select set_config('test.AD3', pg_temp.mk('E', 'ad_deposit', gen_random_uuid(), 5000)::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('AD3'), p_amount => 4000) ->> 'review_reason' = 'amount_mismatch', 'a deposit of the wrong amount goes to review');
+select pg_temp.check(pg_temp.calls('ads_hold_account') = 1 and (select args ->> 'kind' = 'payment_mismatch' from public.ads_stub_calls where fn = 'ads_hold_account'), 'and holds the account');
+select set_config('test.AD4', pg_temp.mk('E', 'ad_deposit', gen_random_uuid(), 5000)::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('AD4'), 'unpaid', 'expired') ->> 'result' = 'expired', 'an expired Ads session expires the checkout');
+select pg_temp.check(pg_temp.calls('ads_expire_deposit') = 1, 'and tells the Ads payment');
+
 -- @@NEXT@@
 
 -- @@NEXT-PART@@
