@@ -726,6 +726,8 @@ describe('errors', () => {
       const { client, fake } = setup();
       fake.failNext({ type: 'oversized', how: 'content_length' });
       expect(await failure(client.listWebhookEndpoints())).toMatchObject({ kind: 'invalid_response', status: 200 });
+      // Without the header check the streaming cap would also refuse it, but only after pulling 16 pieces out of the body.
+      expect(fake.oversizedChunksPulled()).toBeLessThanOrEqual(1);
     });
 
     it('stops reading a streamed body that grows past 1 MiB, long before the end of it', async () => {

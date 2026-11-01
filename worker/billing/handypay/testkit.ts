@@ -457,7 +457,11 @@ export interface FakeHandyPay {
   updateSubscription(id: string, changes: Partial<WireSubscription>): void;
   setWebhookEndpoints(endpoints: readonly WireWebhookEndpoint[]): void;
   failNext(fault: FakeFault, options?: FaultOptions): void;
-  /** How many 64 KiB pieces of a streamed oversized answer were actually pulled by the reader. */
+  /**
+   * How many 64 KiB pieces of an oversized answer were actually pulled by the reader. A stream is
+   * primed with its first piece when it is created, so a reader that never touched the body still
+   * sees 1: "refused from the header" is 1 or less, "read up to the cap" is about 17.
+   */
   readonly oversizedChunksPulled: () => number;
 }
 
@@ -698,18 +702,20 @@ export function createFakeHandyPay(options: { apiKey?: string } = {}): FakeHandy
         return jsonResponse(200, { ok: true, result: {} });
       case 'redirect':
         return new Response(null, { status: 302, headers: { Location: 'https://redirect.evil.example/' } });
-      case 'oversized':
-        if (fault.how === 'content_length') return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json', 'Content-Length': String(5 * 1024 * 1024) } });
-        return new Response(
-          new ReadableStream<Uint8Array>({
-            pull(controller) {
-              oversizedPulled += 1;
-              controller.enqueue(new Uint8Array(CHUNK_BYTES).fill(0x20));
-              if (oversizedPulled >= 64) controller.close();
-            },
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } },
-        );
+      case 'oversized': {
+        // Both variants hand over a REAL body of 64 pieces (4 MiB) that counts the pieces pulled out of it, so a
+        // test can tell a reader that refused from the header alone (nothing pulled) from one that read until it hit the cap.
+        const pieces = 64;
+        const body = new ReadableStream<Uint8Array>({
+          pull(controller) {
+            oversizedPulled += 1;
+            controller.enqueue(new Uint8Array(CHUNK_BYTES).fill(0x20));
+            if (oversizedPulled >= pieces) controller.close();
+          },
+        });
+        const declared = fault.how === 'content_length' ? { 'Content-Length': String(pieces * CHUNK_BYTES) } : {};
+        return new Response(body, { status: 200, headers: { 'Content-Type': 'application/json', ...declared } });
+      }
       case 'untrusted_url':
         return null; // handled after the operation ran
     }
