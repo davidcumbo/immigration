@@ -10,6 +10,7 @@ import { changePercent, fetchAdminDashboardOverview, type AdminDashboardOverview
 import {
   DashAvatar, DashBars, DashCard, DashCluster, DashFigure, DashGreeting, DashGrid, DashMeter, DashPage, DashRing, DashSkeleton, DashTabs, dayPart,
 } from '../dashboard/DashKit';
+import { CardPaymentsAttention } from './AdminCardPayments';
 
 /**
  * The staff console's admin dashboard ("Geral"), after the reference video the owner chose
@@ -90,6 +91,9 @@ export const AdminOverview: React.FC<{ onOpenTab: (tab: AdminDashboardTab) => vo
     <DashPage testId="admin-overview">
       <DashGreeting text={fillCopy(t(GREETING[dayPart()]), { name: firstName })} subtitle={t('adminGeralDesc')} />
       <DashGrid>
+        {/* The admin never sees StaffHome, so the red card-payment counts are mounted where the admin lands. */}
+        <CardPaymentsAttention href="/?tab=credits" />
+
         <DashCard span={4} index={next()} lift title={t('usersPlural')}
           description={fillCopy(t('dashLast30'), { count: number(data.last30Days.users) })}
           action={change === null ? undefined : (

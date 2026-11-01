@@ -16,6 +16,11 @@ vi.mock('../lib/adminDashboard', async (importOriginal) => ({
   fetchAdminDashboardOverview: mocks.fetch,
 }));
 
+// The card-payment attention card has its own tests; here it only has to be mounted where the admin lands.
+vi.mock('./AdminCardPayments', () => ({
+  CardPaymentsAttention: ({ href }: { href: string }) => createElement('span', { 'data-testid': 'card-payments-attention', 'data-href': href }),
+}));
+
 import { AdminOverview } from './AdminOverview';
 
 const OVERVIEW: AdminDashboardOverview = {
@@ -61,6 +66,14 @@ describe('the admin dashboard', () => {
     const cards = [...host.querySelectorAll('.dash-cluster > .dash-card')];
     expect(cards.map((card) => card.querySelector('h2')?.textContent)).toEqual(['tabReports', 'tabVerifications', 'adminDashNewSignups', 'adminDashNewPosts']);
     expect(cards.map((card) => card.classList.contains('dash-card--accent'))).toEqual([true, false, false, false]);
+  });
+
+  it('mounts the red card-payment counts first in the grid, where the admin lands (the admin never sees StaffHome)', async () => {
+    mocks.fetch.mockResolvedValue(OVERVIEW);
+    await render();
+    const attention = host.querySelector('[data-testid="card-payments-attention"]');
+    expect(attention?.getAttribute('data-href')).toBe('/?tab=credits');
+    expect(attention?.parentElement?.firstElementChild).toBe(attention);
   });
 
   it('opens the queue\'s own tab from its arrow', async () => {
