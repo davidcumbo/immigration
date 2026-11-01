@@ -65,6 +65,10 @@ echo "running manual and card coexistence suite"
 "${PSQL[@]}" "$RELOCATION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/payments_manual_coexistence.sql" 2>&1 | tee "$WORK/coexistence.log"
 grep -q "ALL MANUAL COEXISTENCE TESTS PASSED" "$WORK/coexistence.log"
 
+echo "running payments ACL suite"
+"${PSQL[@]}" "$RELOCATION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/payments_acl.sql" 2>&1 | tee "$WORK/payments_acl.log"
+grep -q "ALL PAYMENTS ACL TESTS PASSED" "$WORK/payments_acl.log"
+
 echo "running Stripe subscription suite"
 "${PSQL[@]}" "$RELOCATION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/ai_subscription_stripe.sql" 2>&1 | tee "$WORK/stripe.log"
 grep -q "ALL STRIPE SUBSCRIPTION TESTS PASSED" "$WORK/stripe.log"
