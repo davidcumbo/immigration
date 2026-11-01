@@ -29,9 +29,11 @@ describe('resolveHandyPayConfig', () => {
     expect(config?.webhookSecrets).toEqual([TEST_WEBHOOK_SECRET, TEST_WEBHOOK_SECRET_PREVIOUS]);
   });
 
-  it('is configured by the previous secret alone: at least one secret is all it asks for', () => {
-    const config = resolveHandyPayConfig({ HIMMIH_PAY: TEST_LIVE_API_KEY, HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS: TEST_WEBHOOK_SECRET_PREVIOUS });
-    expect(config?.webhookSecrets).toEqual([TEST_WEBHOOK_SECRET_PREVIOUS]);
+  it('is not configured by the previous secret alone: it exists only beside the current one, for a rotation', () => {
+    // The owner\'s rule is that the card flow opens when the key AND the webhook secret exist. A previous
+    // secret without a current one would verify the endpoint HandyPay no longer delivers to, and none of its successor.
+    expect(resolveHandyPayConfig({ HIMMIH_PAY: TEST_LIVE_API_KEY, HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS: TEST_WEBHOOK_SECRET_PREVIOUS })).toBeNull();
+    expect(resolveHandyPayConfig(env({ HIMMIH_PAY_WEBHOOK_SECRET: ' \n', HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS: TEST_WEBHOOK_SECRET_PREVIOUS }))).toBeNull();
   });
 
   it('lists a secret once when the previous one equals the current one', () => {

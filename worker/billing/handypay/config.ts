@@ -28,7 +28,7 @@ export interface HandyPayConfig {
   readonly apiKey: string;
   /** Read from the key's prefix and nowhere else. */
   readonly mode: HandyPayMode;
-  /** The current webhook secret first, the previous one (while a rotation is in flight) second. At least one. */
+  /** The current webhook secret first, then the previous one while a rotation is in flight. Never empty. */
   readonly webhookSecrets: readonly string[];
 }
 
@@ -58,20 +58,20 @@ function trimmedSecret(value: unknown): string | null {
 
 /**
  * The configuration, or null when the card flows must stay off: the key is missing or malformed, or
- * no webhook secret is set (a webhook secret of only whitespace is not set).
+ * the CURRENT webhook secret is not set (a secret of only whitespace is not set). The previous secret
+ * does not count on its own: it exists only beside the current one, for the weeks of a rotation, and
+ * without the current one the endpoint HandyPay delivers to now could never be verified.
  */
 export function resolveHandyPayConfig(env: HandyPayEnv): HandyPayConfig | null {
   const apiKey = trimmedSecret(env.HIMMIH_PAY);
   if (apiKey === null || !isHandyPayApiKey(apiKey)) return null;
 
-  const secrets = new Set<string>();
-  for (const candidate of [env.HIMMIH_PAY_WEBHOOK_SECRET, env.HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS]) {
-    const secret = trimmedSecret(candidate);
-    if (secret !== null) secrets.add(secret);
-  }
-  if (secrets.size === 0) return null;
+  const current = trimmedSecret(env.HIMMIH_PAY_WEBHOOK_SECRET);
+  if (current === null) return null;
+  const previous = trimmedSecret(env.HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS);
+  const webhookSecrets = previous === null || previous === current ? [current] : [current, previous];
 
-  return Object.freeze({ apiKey, mode: modeOf(apiKey), webhookSecrets: Object.freeze([...secrets]) });
+  return Object.freeze({ apiKey, mode: modeOf(apiKey), webhookSecrets: Object.freeze(webhookSecrets) });
 }
 
 /**
