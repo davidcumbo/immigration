@@ -141,6 +141,31 @@ describe('handypay-register-endpoint: live and test keys', () => {
   });
 });
 
+describe('handypay-register-endpoint: a foundation without the event list (amendment A3 not merged)', () => {
+  const withoutEvents = { ...FOUNDATION, requiredEvents: undefined };
+  const runWithout = async (argv) => {
+    const output = capture();
+    const prompter = scriptedPrompter([TEST_API_KEY]);
+    const handyPay = fakeHandyPay();
+    const code = await run({ argv, io: output.io, prompter, loadFoundation: async () => withoutEvents, fetchImpl: handyPay.fetchImpl, storeSecret: async () => true });
+    return { code, text: output.text(), requests: handyPay.requests, asked: prompter.asked };
+  };
+
+  it('creating stops before the key is asked and before any request', async () => {
+    const result = await runWithout(['--url', WEBHOOK_URL]);
+    expect(result.code).toBe(1);
+    expect(result.text).toContain('REQUIRED_WEBHOOK_EVENTS');
+    expect(result.asked).toEqual([]);
+    expect(result.requests).toEqual([]);
+  });
+
+  it('--check does not need the list', async () => {
+    const result = await runWithout(['--check']);
+    expect(result.code).toBe(0);
+    expect(result.requests.map((request) => request.method)).toEqual(['GET']);
+  });
+});
+
 describe('handypay-register-endpoint: what it sends', () => {
   it('creates the endpoint with the required events, then stores the returned secret exactly once', async () => {
     const result = await runCommand({ argv: ['--url', WEBHOOK_URL], answers: [TEST_API_KEY] });

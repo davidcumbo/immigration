@@ -127,9 +127,6 @@ export async function loadCoreFoundation() {
     import('../worker/billing/handypay/responses.ts'),
     import('../worker/billing/handypay/events.ts'),
   ]);
-  if (!Array.isArray(events.REQUIRED_WEBHOOK_EVENTS) || events.REQUIRED_WEBHOOK_EVENTS.length === 0) {
-    throw new Error('worker/billing/handypay/events.ts does not export REQUIRED_WEBHOOK_EVENTS (foundation amendment A3 is not merged)');
-  }
   return {
     isHandyPayApiKey: config.isHandyPayApiKey,
     baseUrl: client.DEFAULT_HANDYPAY_BASE_URL,
@@ -137,6 +134,17 @@ export async function loadCoreFoundation() {
     parseEnvelope: responses.parseEnvelope,
     requiredEvents: events.REQUIRED_WEBHOOK_EVENTS,
   };
+}
+
+/**
+ * The events an endpoint must subscribe to. Only creating an endpoint needs them, so only that path
+ * asks; a foundation without the list (amendment A3 not merged) stops it before anything is typed.
+ */
+export function requiredEventsOf(foundation) {
+  if (!Array.isArray(foundation.requiredEvents) || foundation.requiredEvents.length === 0) {
+    throw new Error('worker/billing/handypay/events.ts exports no REQUIRED_WEBHOOK_EVENTS (foundation amendment A3 is not merged)');
+  }
+  return foundation.requiredEvents;
 }
 
 /** What a failed call may say: the status and the sanitised code, never the body. */
@@ -237,7 +245,7 @@ export function parseArgs(argv) {
 }
 
 /** The parsed URL when it is https without credentials; null otherwise. */
-function httpsUrl(value) {
+export function httpsUrl(value) {
   if (typeof value !== 'string') return null;
   let parsed;
   try {
@@ -249,7 +257,7 @@ function httpsUrl(value) {
 }
 
 /** `origin + pathname` of an https URL, or null: what is printed or compared never includes a query or fragment, which could carry a secret. */
-function plainHttpsUrl(value) {
+export function plainHttpsUrl(value) {
   const parsed = httpsUrl(value);
   return parsed === null ? null : `${parsed.origin}${parsed.pathname}`;
 }
@@ -278,6 +286,22 @@ async function listEndpoints(api, io) {
   return listed.data;
 }
 
+/**
+ * POST /webhook-endpoints. `failure` is a printable sentence or null; `id` is the validated endpoint
+ * id or null; `secret` is the signing secret or null when the answer carried none that is usable
+ * (too short to be one). The secret is returned to the caller and to nobody else.
+ */
+export async function requestWebhookEndpoint(api, url, events) {
+  const created = await api('POST', '/webhook-endpoints', { url, events });
+  if (!created.ok) return { failure: `Creating the endpoint failed: ${describeFailure(created)}.`, id: null, secret: null };
+  const data = created.data;
+  return {
+    failure: null,
+    id: isRecord(data) && typeof data.id === 'string' && ID.test(data.id) ? data.id : null,
+    secret: isRecord(data) && typeof data.secret === 'string' && data.secret.length >= MIN_SECRET_LENGTH ? data.secret : null,
+  };
+}
+
 async function createEndpoint({ api, io, url, requiredEvents, storeSecret }) {
   const existing = await listEndpoints(api, io);
   if (existing === null) return 1;
@@ -286,14 +310,11 @@ async function createEndpoint({ api, io, url, requiredEvents, storeSecret }) {
     io.out(`Note: ${sameUrl} endpoint(s) already point at this URL. Each active endpoint gets its own copy of every event: delete the old one once this one is verified.`);
   }
 
-  const created = await api('POST', '/webhook-endpoints', { url, events: requiredEvents });
-  if (!created.ok) {
-    io.err(`Creating the endpoint failed: ${describeFailure(created)}.`);
+  const { failure, id, secret } = await requestWebhookEndpoint(api, url, requiredEvents);
+  if (failure !== null) {
+    io.err(failure);
     return 1;
   }
-  const data = created.data;
-  const id = isRecord(data) && typeof data.id === 'string' && ID.test(data.id) ? data.id : null;
-  const secret = isRecord(data) && typeof data.secret === 'string' && data.secret.length >= MIN_SECRET_LENGTH ? data.secret : null;
   if (id === null) {
     io.err('The endpoint was probably created but its id could not be read. Run --check to find it and delete it in the HandyPay dashboard.');
     return 1;
@@ -345,6 +366,15 @@ export async function run({ argv, io, prompter, loadFoundation, fetchImpl = fetc
     io.err(`Could not load the HandyPay foundation (${error instanceof Error ? error.message : 'unknown error'}). Run this script with "npx tsx".`);
     return 1;
   }
+  let requiredEvents = null;
+  if (url !== null) {
+    try {
+      requiredEvents = requiredEventsOf(foundation);
+    } catch (error) {
+      io.err(error.message);
+      return 1;
+    }
+  }
 
   const apiKey = (await prompter.askHidden('HandyPay API key (not shown): ')).trim();
   if (!foundation.isHandyPayApiKey(apiKey)) {
@@ -373,7 +403,7 @@ export async function run({ argv, io, prompter, loadFoundation, fetchImpl = fetc
     for (const entry of endpoints) io.out(endpointLine(entry));
     return 0;
   }
-  return createEndpoint({ api, io, url, requiredEvents: foundation.requiredEvents, storeSecret });
+  return createEndpoint({ api, io, url, requiredEvents, storeSecret });
 }
 
 const isEntryPoint = Boolean(process.argv[1]) && (() => {
