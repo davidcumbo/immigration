@@ -799,7 +799,262 @@ select set_config('test.AD4', pg_temp.mk('E', 'ad_deposit', gen_random_uuid(), 5
 select pg_temp.check(pg_temp.apply(pg_temp.id('AD4'), 'unpaid', 'expired') ->> 'result' = 'expired', 'an expired Ads session expires the checkout');
 select pg_temp.check(pg_temp.calls('ads_expire_deposit') = 1, 'and tells the Ads payment');
 
--- @@NEXT@@
+-- ───────────────────────────── 11. Applying a subscription period: renewals on evidence ────────
+create function pg_temp.sub(p_status text, p_start timestamptz, p_end timestamptz, p_cancel boolean default null, p_amount bigint default 1499,
+                            p_currency text default 'usd', p_qty integer default 1, p_live boolean default true, p_id text default 'sub_plan0000001')
+returns jsonb language plpgsql as $$
+begin
+  return public.payment_apply_subscription(p_id, p_status, p_start, p_end, p_cancel, p_amount, p_currency, p_qty, p_live);
+end $$;
+create function pg_temp.pend() returns timestamptz language plpgsql as $$
+begin
+  return (select current_period_end from public.ai_subscriptions where provider_subscription_id = 'sub_plan0000001');
+end $$;
+create function pg_temp.pstatus() returns text language plpgsql as $$
+begin
+  return (select status from public.ai_subscriptions where provider_subscription_id = 'sub_plan0000001');
+end $$;
+grant execute on all functions in schema pg_temp to authenticated, service_role;
+
+select pg_temp.check(pg_temp.sub('active', null, now() + interval '30 days', p_id => 'sub_nobody00001') = '{"ok": false, "reason": "unknown_subscription"}'::jsonb, 'a subscription that is not ours is unknown (the Worker defers the event)');
+select pg_temp.check(pg_temp.sub(null, null, now() + interval '30 days') ->> 'reason' = 'invalid_arguments', 'a NULL status is refused');
+select pg_temp.check(pg_temp.sub('active', null, null) ->> 'reason' = 'invalid_arguments', 'a NULL period end is refused');
+select pg_temp.check(pg_temp.sub('active', null, now() + interval '30 days', p_live => null) ->> 'reason' = 'invalid_arguments', 'a NULL mode is refused');
+select pg_temp.check(pg_temp.sub('active', null, timestamptz '2019-06-01') ->> 'reason' = 'invalid_arguments', 'a period end before 2020 is refused');
+select pg_temp.check(pg_temp.sub('active', null, now() + interval '4 years') ->> 'reason' = 'invalid_arguments', 'a period end more than three years ahead is refused');
+select pg_temp.check(pg_temp.sub('active', now() + interval '2 days', now() + interval '1 day') ->> 'reason' = 'invalid_arguments', 'a period that ends before it starts is refused');
+select pg_temp.check(pg_temp.sub('active', null, now() + interval '30 days', p_id => 'not-an-id') ->> 'reason' = 'invalid_arguments', 'a subscription id that is not an id is refused');
+set local role authenticated;
+select pg_temp.expect_error($$ select public.payment_apply_subscription('sub_plan0000001', 'active', null, now() + interval '30 days', null, 1499, 'usd', 1, true) $$, 'permission denied');
+reset role;
+
+-- H's card subscription, one hour from its end: the moment a renewal arrives.
+update public.ai_subscriptions set current_period_start = now() - interval '29 days', current_period_end = now() + interval '1 hour'
+ where provider_subscription_id = 'sub_plan0000001';
+select set_config('test.E0', pg_temp.pend()::text, false);
+-- No evidence yet: the new period started one hour ago and no invoice.paid arrived. Nothing is extended.
+select pg_temp.check(pg_temp.sub('active', now() - interval '1 hour', now() + interval '30 days') ->> 'result' = 'awaiting_evidence', 'a new period with no evidence yet awaits it');
+select pg_temp.check(pg_temp.pend() = current_setting('test.E0')::timestamptz, 'and nothing is extended');
+-- Statuses that are not exactly active/trialing never extend, even with a period that has stood for hours.
+select pg_temp.check(pg_temp.sub('past_due', now() - interval '4 hours', now() + interval '30 days') ->> 'result' = 'updated', 'past_due is a status update, not a renewal');
+select pg_temp.check(pg_temp.sub('paused', now() - interval '4 hours', now() + interval '30 days') ->> 'result' = 'updated', 'paused is not a renewal');
+select pg_temp.check(pg_temp.sub('incomplete', now() - interval '4 hours', now() + interval '30 days') ->> 'result' = 'updated', 'incomplete is not a renewal');
+select pg_temp.check(pg_temp.sub('some_new_word', now() - interval '4 hours', now() + interval '30 days') ->> 'result' = 'updated', 'an unknown status is not a renewal');
+select pg_temp.check(pg_temp.pend() = current_setting('test.E0')::timestamptz and pg_temp.pstatus() = 'active' and pg_temp.wallet('H') = 120, 'no extension without evidence, whatever the status says');
+select pg_temp.check((select provider_period_end between now() + interval '29 days' and now() + interval '31 days' and provider_checked_at is not null
+  from public.ai_subscriptions where provider_subscription_id = 'sub_plan0000001'), 'the processor''s own value is kept in provider_period_end for diagnosis');
+-- A recurring amount, currency or quantity the checkout never agreed to blocks the extension and goes to staff.
+select pg_temp.check(pg_temp.sub('active', now() - interval '4 hours', now() + interval '30 days', p_amount => 2999) = '{"ok": false, "reason": "mismatch", "review_reason": "amount_changed"}'::jsonb, 'a changed amount blocks the renewal');
+select pg_temp.check(pg_temp.sub('active', now() - interval '4 hours', now() + interval '30 days', p_currency => 'eur') ->> 'review_reason' = 'amount_changed', 'a changed currency blocks it');
+select pg_temp.check(pg_temp.sub('active', now() - interval '4 hours', now() + interval '30 days', p_qty => 2) ->> 'review_reason' = 'amount_changed', 'a changed quantity blocks it');
+select pg_temp.check(pg_temp.sub('active', now() - interval '4 hours', now() + interval '30 days', p_amount => null) ->> 'review_reason' = 'amount_changed', 'a NULL amount counts as different, never as equal');
+select pg_temp.check(pg_temp.sub('active', now() - interval '4 hours', now() + interval '30 days', p_currency => null) ->> 'review_reason' = 'amount_changed', 'a NULL currency counts as different');
+select pg_temp.check(pg_temp.pend() = current_setting('test.E0')::timestamptz, 'none of them extended anything');
+select pg_temp.check((select status = 'completed' and review_reason = 'amount_changed' from public.payment_checkouts where id = pg_temp.id('PL3')),
+  'the completed checkout keeps its status and gains the reason for staff');
+select pg_temp.check((select count(*) = 1 from public.notifications where user_id = pg_temp.id('S') and dedupe_key = 'payment:review:' || pg_temp.id('PL3')::text || ':' || pg_temp.id('S')::text), 'and staff are told once');
+-- A key of the other mode saw this subscription: nothing it says is applied, not even an end.
+select pg_temp.check(pg_temp.sub('active', now() - interval '4 hours', now() + interval '30 days', p_live => false) ->> 'review_reason' = 'livemode_mismatch', 'a subscription read in the other mode is not applied');
+select pg_temp.check(pg_temp.sub('canceled', null, now() + interval '30 days', p_live => false) ->> 'review_reason' = 'livemode_mismatch' and pg_temp.pstatus() = 'active', 'nor is its cancellation');
+-- The cancel-at-period-end flag follows the processor; an absent flag keeps what we have.
+select pg_temp.check(pg_temp.sub('active', null, pg_temp.pend(), true) ->> 'result' = 'updated', 'a status-only update answers updated');
+select pg_temp.check((select cancel_at_period_end from public.ai_subscriptions where provider_subscription_id = 'sub_plan0000001'), 'the cancel flag is recorded');
+select pg_temp.check(pg_temp.sub('active', null, pg_temp.pend(), null) ->> 'result' = 'updated', 'an update with no flag answers updated');
+select pg_temp.check((select cancel_at_period_end from public.ai_subscriptions where provider_subscription_id = 'sub_plan0000001'), 'and keeps the flag when the processor says nothing');
+select pg_temp.check(pg_temp.sub('active', null, pg_temp.pend(), false) ->> 'result' = 'updated', 'an update with false answers updated');
+select pg_temp.check(not (select cancel_at_period_end from public.ai_subscriptions where provider_subscription_id = 'sub_plan0000001'), 'and clears the flag');
+-- Evidence (a): the period has stood for renewal_confirm_hours and a fresh GET still says active.
+select pg_temp.check(pg_temp.sub('active', now() - interval '4 hours', now() + interval '30 days') ->> 'result' = 'renewed', 'a period that has stood three hours renews');
+select set_config('test.E1', (date_trunc('second', now()) + interval '30 days')::text, false);
+select pg_temp.check(pg_temp.pend() > now() + interval '29 days' and pg_temp.wallet('H') = 220, 'the end moved and the included credits were granted (120 + 100)');
+select pg_temp.check((select count(*) = 1 from public.payment_subscription_periods where provider_subscription_id = 'sub_plan0000001' and evidence = 'delay_confirmed' and amount_minor = 1499 and currency = 'usd'), 'the period is recorded with its evidence');
+select pg_temp.check(pg_temp.sub('active', now() - interval '4 hours', now() + interval '30 days') ->> 'result' = 'updated' and pg_temp.wallet('H') = 220, 'the same period again changes nothing and grants nothing');
+-- Even if the end were rolled back, one paid period grants its credits once (the periods key).
+update public.ai_subscriptions set current_period_end = now() + interval '1 hour' where provider_subscription_id = 'sub_plan0000001';
+select pg_temp.check(pg_temp.sub('active', (select period_start from public.payment_subscription_periods where evidence = 'delay_confirmed'), (select period_end from public.payment_subscription_periods where evidence = 'delay_confirmed')) ->> 'result' = 'updated'
+  and pg_temp.wallet('H') = 220, 'second grant in one period: refused by the periods key');
+-- Evidence (b): an invoice.paid delivery near the old end. An old one, and an unusable one, are not evidence.
+insert into public.payment_events (event_id, type, body_sha256, status, subject, received_at)
+values ('evt_invoice_old1', 'invoice.paid', repeat('c', 64), 'done', '{"subscription_id":"sub_plan0000001"}', now() - interval '10 days'),
+       ('evt_invoice_ign1', 'invoice.paid', repeat('d', 64), 'ignored', '{"subscription_id":"sub_plan0000001"}', now()),
+       ('evt_invoice_oth1', 'invoice.paid', repeat('e', 64), 'done', '{"subscription_id":"sub_other000001"}', now());
+select pg_temp.check(pg_temp.sub('active', now() - interval '1 hour', now() + interval '60 days') ->> 'result' = 'awaiting_evidence',
+  'an old invoice.paid, an ignored one, and one for another subscription are not evidence');
+insert into public.payment_events (event_id, type, body_sha256, status, subject, received_at)
+values ('evt_invoice_new1', 'invoice.paid', repeat('f', 64), 'received', '{"subscription_id":"sub_plan0000001"}', now());
+select pg_temp.check(pg_temp.sub('active', now() - interval '1 hour', now() + interval '60 days') ->> 'result' = 'renewed', 'a claimed invoice.paid near the old end is evidence on its own');
+select pg_temp.check(pg_temp.wallet('H') = 320 and (select evidence = 'invoice_paid' from public.payment_subscription_periods where provider_subscription_id = 'sub_plan0000001' order by recorded_at desc, period_end desc limit 1),
+  'the credits come once more and the evidence is named invoice_paid');
+delete from public.payment_events;
+-- The ended statuses: honoured, and a row we closed is never reopened.
+select pg_temp.check(pg_temp.sub('canceled', null, now() + interval '30 days') = jsonb_build_object('ok', true, 'result', 'ended', 'subscription_id', (select id from public.ai_subscriptions where provider_subscription_id = 'sub_plan0000001')),
+  'canceled ends the subscription');
+select pg_temp.check(pg_temp.pstatus() = 'cancelled' and (select cancelled_at is not null and not cancel_at_period_end from public.ai_subscriptions where provider_subscription_id = 'sub_plan0000001'), 'the row is cancelled and stamped');
+select pg_temp.check(pg_temp.sub('active', now() - interval '4 hours', now() + interval '90 days') ->> 'result' = 'cancel_enqueued' and pg_temp.pstatus() = 'cancelled', 'a row we closed is not reopened by a processor that still says active');
+select pg_temp.check(pg_temp.tasks('sub_plan0000001') = 1 and (select reason = 'closed_here' from public.payment_tasks where provider_subscription_id = 'sub_plan0000001' and status = 'pending'), 'it is told to stop billing instead');
+select pg_temp.check(pg_temp.sub('unpaid', null, now() + interval '30 days') ->> 'result' = 'ended' and pg_temp.sub('incomplete_expired', null, now() + interval '30 days') ->> 'result' = 'ended', 'unpaid and incomplete_expired end it too (a closed row stays closed)');
+-- An expired row reopens on a paid renewal, unless the member has meanwhile taken another plan.
+update public.ai_subscriptions set status = 'expired', cancelled_at = null, current_period_end = now() - interval '1 day' where provider_subscription_id = 'sub_plan0000001';
+select pg_temp.check(pg_temp.sub('active', now() - interval '6 hours', now() + interval '30 days') ->> 'result' = 'reopened', 'a paid renewal reopens an expired row');
+select pg_temp.check(pg_temp.pstatus() = 'active', 'and the row is active again');
+update public.ai_subscriptions set status = 'expired', current_period_end = now() - interval '1 day' where provider_subscription_id = 'sub_plan0000001';
+insert into public.ai_subscriptions (user_id, plan_id, status, current_period_end, source) values (pg_temp.id('H'), pg_temp.id('VISA'), 'active', now() + interval '20 days', 'manual');
+update public.payment_tasks set status = 'done', done_at = now() where provider_subscription_id = 'sub_plan0000001';
+select pg_temp.check(pg_temp.sub('active', now() - interval '7 hours', now() + interval '60 days') = '{"ok": false, "reason": "mismatch", "review_reason": "superseded_while_billing"}'::jsonb,
+  'billing for a plan the member replaced: review, not a second active row');
+select pg_temp.check(pg_temp.pstatus() = 'expired' and pg_temp.tasks('sub_plan0000001') = 1 and (select reason = 'review_superseded_while_billing' from public.payment_tasks where provider_subscription_id = 'sub_plan0000001' and status = 'pending')
+  and (select count(*) = 1 from public.ai_subscriptions where user_id = pg_temp.id('H') and status = 'active'), 'the expired row stays expired, one active row remains, the billing is cancelled');
+
+-- ───────────────────────────── 12. A reversal signal from an event ─────────────────────────────
+set local role authenticated;
+select pg_temp.expect_error(format($$ select public.payment_flag_reversal(%L, 'refund', null) $$, pg_temp.id('C1')), 'permission denied');
+reset role;
+select pg_temp.expect_error(format($$ select public.payment_flag_reversal(%L, 'chargeback', null) $$, pg_temp.id('C1')), '^invalid_argument$');
+select pg_temp.expect_error(format($$ select public.payment_flag_reversal(%L, null, null) $$, pg_temp.id('C1')), '^invalid_argument$');
+select pg_temp.check(public.payment_flag_reversal(gen_random_uuid(), 'refund', null) = '{"ok": false, "reason": "unknown_checkout"}'::jsonb, 'a checkout that is not ours is unknown');
+select pg_temp.check(public.payment_flag_reversal(pg_temp.id('C1'), 'refund', 'bad ref!') = '{"ok": true, "result": "flagged"}'::jsonb, 'a refund signal flags the checkout');
+select pg_temp.check((select review_reason = 'reversal_signal' and status = 'completed' from public.payment_checkouts where id = pg_temp.id('C1')), 'for staff to read, without changing its status');
+select pg_temp.check((select metadata ->> 'provider_ref' is null and metadata ->> 'kind' = 'refund' from public.financial_audit_logs where action = 'payment_reversal_flagged' and entity_id = pg_temp.id('C1')),
+  'an audit row records it, and a reference that is not an id is dropped');
+select pg_temp.check(public.payment_flag_reversal(pg_temp.id('C1'), 'refund', null) = '{"ok": true, "result": "noop"}'::jsonb, 'the same signal twice is a no-op');
+select pg_temp.check((select count(*) = 1 from public.notifications where user_id = pg_temp.id('S') and dedupe_key = 'payment:reversal:' || pg_temp.id('C1')::text || ':refund:' || pg_temp.id('S')::text), 'and rings the staff once');
+select pg_temp.check(public.payment_flag_reversal(pg_temp.id('C1'), 'dispute_opened', 'dp_test000001') = '{"ok": true, "result": "held"}'::jsonb, 'a dispute being opened upgrades the flag and applies the hold');
+select pg_temp.check((select review_reason = 'dispute_opened' from public.payment_checkouts where id = pg_temp.id('C1')), 'the reason is now dispute_opened');
+select pg_temp.check(public.payment_flag_reversal(pg_temp.id('C1'), 'dispute_opened', null) ->> 'result' = 'noop'
+  and public.payment_flag_reversal(pg_temp.id('C1'), 'refund', null) ->> 'result' = 'noop' and public.payment_flag_reversal(pg_temp.id('C1'), 'dispute_closed', null) ->> 'result' = 'noop',
+  'a dispute is never downgraded by a later signal, and its hold is applied once');
+-- A card plan under dispute is cancelled here and at HandyPay (deterministic hold, D43).
+select pg_temp.check(public.payment_flag_reversal(pg_temp.id('PL5'), 'dispute_opened', 'dp_test000002') ->> 'result' = 'held', 'a plan dispute is held');
+select pg_temp.check((select status = 'cancelled' from public.ai_subscriptions where provider_subscription_id = 'sub_plan0000003') and pg_temp.tasks('sub_plan0000003') = 1
+  and (select reason = 'dispute' from public.payment_tasks where provider_subscription_id = 'sub_plan0000003'), 'the card row is cancelled and the provider cancel enqueued');
+-- An Ads deposit under dispute holds the account through the Ads side.
+select pg_temp.check(public.payment_flag_reversal(pg_temp.id('AD1'), 'dispute_opened', null) ->> 'result' = 'held', 'an Ads dispute is held');
+select pg_temp.check((select count(*) = 1 from public.ads_stub_calls where fn = 'ads_hold_account' and args ->> 'kind' = 'dispute'), 'by asking the Ads side to hold the account');
+-- A row already in review keeps the token apply_session returns; a dispute still applies its hold.
+select pg_temp.check(public.payment_flag_reversal(pg_temp.id('C3'), 'refund', null) ->> 'result' = 'noop' and (select review_reason = 'amount_mismatch' from public.payment_checkouts where id = pg_temp.id('C3')),
+  'a review row keeps its stored reason');
+select pg_temp.check(public.payment_flag_reversal(pg_temp.id('C3'), 'dispute_opened', null) ->> 'result' = 'held', 'but a dispute on it is held');
+
+-- ───────────────────────────── 13. Settling a refund ───────────────────────────────────────────
+create function pg_temp.reserve(p_checkout uuid, p_amount bigint, p_action text default 'claw_back_unspent') returns uuid language plpgsql as $$
+declare v uuid := gen_random_uuid();
+begin
+  insert into public.payment_refunds (id, checkout_id, amount_minor, credits_action) values (v, p_checkout, p_amount, p_action);
+  return v;
+end $$;
+grant execute on function pg_temp.reserve(uuid, bigint, text) to authenticated, service_role;
+select pg_temp.expect_error($$ select public.payment_finish_refund(gen_random_uuid(), 'maybe') $$, '^invalid_argument$');
+select pg_temp.check(public.payment_finish_refund(gen_random_uuid(), 'succeeded') = '{"ok": false, "reason": "unknown_refund"}'::jsonb, 'a refund that does not exist is unknown');
+set local role authenticated;
+select pg_temp.expect_error($$ select public.payment_finish_refund(gen_random_uuid(), 'succeeded') $$, 'permission denied');
+reset role;
+-- Credit pack: a partial refund takes back the matching share of the credits still unspent.
+select set_config('test.RF1', pg_temp.mk('J', 'credit_pack', pg_temp.id('P2'), 600, '{"credits":40}')::text, false);
+select set_config('test.WJ', pg_temp.wallet('J')::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('RF1')) ->> 'result' = 'completed', 'a pack to refund');
+select pg_temp.check(pg_temp.wallet('J') = current_setting('test.WJ')::int + 40, 'its 40 credits reached the wallet');
+select set_config('test.WJ', pg_temp.wallet('J')::text, false);
+select set_config('test.RR1', pg_temp.reserve(pg_temp.id('RF1'), 300)::text, false);
+select pg_temp.check(public.payment_finish_refund(pg_temp.id('RR1'), 'succeeded', 're_test0000001') = '{"ok": true, "state": "succeeded", "reversed_minor": 300, "checkout_status": "completed"}'::jsonb,
+  'a partial refund succeeds and the checkout stays completed');
+select pg_temp.check(pg_temp.wallet('J') = current_setting('test.WJ')::int - 20 and (select type = 'admin_adjustment' and amount = -20 and balance_after = current_setting('test.WJ')::int - 20 and related_purchase_id is not null
+  from public.ai_credit_transactions where user_id = pg_temp.id('J') and type = 'admin_adjustment'), 'half the credits (20 of 40) come back as a negative adjustment row');
+select pg_temp.check((select reversed_cents = 300 and status = 'completed' from public.ai_credit_purchases where checkout_id = pg_temp.id('RF1'))
+  and (select reversed_minor = 300 from public.payment_checkouts where id = pg_temp.id('RF1')) and (select status = 'succeeded' and provider_ref = 're_test0000001' and finished_at is not null from public.payment_refunds where id = pg_temp.id('RR1')),
+  'the purchase, the checkout and the refund row follow');
+select pg_temp.check(public.payment_finish_refund(pg_temp.id('RR1'), 'succeeded') = '{"ok": false, "reason": "not_pending"}'::jsonb, 'settling twice is refused');
+select set_config('test.RR2', pg_temp.reserve(pg_temp.id('RF1'), 300, 'keep')::text, false);
+select pg_temp.check(public.payment_finish_refund(pg_temp.id('RR2'), 'succeeded') ->> 'checkout_status' = 'refunded', 'refunding the rest closes the checkout as refunded');
+select pg_temp.check(pg_temp.wallet('J') = current_setting('test.WJ')::int - 20 and (select status = 'refunded' and reversed_cents = 600 from public.ai_credit_purchases where checkout_id = pg_temp.id('RF1')), '`keep` takes back nothing; the purchase is refunded');
+-- The wallet never goes below zero: only the unspent part comes back, the shortfall is audited.
+select set_config('test.RF2', pg_temp.mk('G', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}')::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('RF2')) ->> 'result' = 'completed', 'a pack for G');
+update public.ai_credit_wallets set balance = 5 where id = pg_temp.id('G');
+select set_config('test.RR3', pg_temp.reserve(pg_temp.id('RF2'), 300)::text, false);
+select pg_temp.check(public.payment_finish_refund(pg_temp.id('RR3'), 'succeeded') ->> 'checkout_status' = 'refunded' and pg_temp.wallet('G') = 0, 'only the 5 unspent credits come back');
+select pg_temp.check((select (metadata ->> 'credits_target')::int = 20 and (metadata ->> 'credits_taken_back')::int = 5 and (metadata ->> 'credits_shortfall')::int = 15
+  from public.financial_audit_logs where action = 'payment_refund_succeeded' and entity_id = pg_temp.id('RF2')), 'and the shortfall of 15 is in the audit log');
+-- A row in review never credited anything: there is nothing to take back.
+select pg_temp.check((select status = 'review' from public.payment_checkouts where id = pg_temp.id('C3')), 'C3 is in review (nothing was ever credited)');
+select set_config('test.WK', pg_temp.wallet('K')::text, false);
+select set_config('test.RR4', pg_temp.reserve(pg_temp.id('C3'), 300)::text, false);
+select pg_temp.check(public.payment_finish_refund(pg_temp.id('RR4'), 'succeeded') ->> 'checkout_status' = 'refunded', 'a review row refunded in full becomes refunded');
+select pg_temp.check(pg_temp.wallet('K') = current_setting('test.WK')::int, 'and no credits are touched');
+-- Rejected releases the reservation; unknown keeps it and blocks another.
+select set_config('test.RF3', pg_temp.mk('G', 'credit_pack', pg_temp.id('P2'), 600, '{"credits":40}')::text, false);
+select pg_temp.apply(pg_temp.id('RF3'));
+select set_config('test.RR5', pg_temp.reserve(pg_temp.id('RF3'), 600)::text, false);
+select pg_temp.expect_error(format($$ select pg_temp.reserve(%L, 100) $$, pg_temp.id('RF3')), 'duplicate key|unique');
+select pg_temp.check(public.payment_finish_refund(pg_temp.id('RR5'), 'rejected') = '{"ok": true, "state": "rejected", "reversed_minor": 0, "checkout_status": "completed"}'::jsonb, 'a rejected refund changes nothing');
+select set_config('test.RR6', pg_temp.reserve(pg_temp.id('RF3'), 600)::text, false);
+select pg_temp.check(public.payment_finish_refund(pg_temp.id('RR6'), 'unknown') ->> 'state' = 'unknown', 'a rejected reservation is released: a new one can be made, and settles unknown');
+select pg_temp.expect_error(format($$ select pg_temp.reserve(%L, 100) $$, pg_temp.id('RF3')), 'duplicate key|unique');
+select pg_temp.check((select reversed_minor = 0 and status = 'completed' from public.payment_checkouts where id = pg_temp.id('RF3')) and pg_temp.wallet('G') = 40, 'an unknown refund reverses nothing yet, and blocks another one');
+select pg_temp.check((select count(*) = 1 from public.notifications where user_id = pg_temp.id('S') and dedupe_key = 'payment:refund_unknown:' || pg_temp.id('RR6')::text || ':' || pg_temp.id('S')::text), 'and rings the staff');
+select pg_temp.check(public.payment_finish_refund(pg_temp.id('RR6'), 'succeeded') ->> 'reason' = 'not_pending', 'an unknown refund is settled only by the reconciliation, not by a second outcome');
+-- A reservation can never reverse more than was paid.
+select set_config('test.RF4', pg_temp.mk('K', 'credit_pack', pg_temp.id('P2'), 600, '{"credits":40}')::text, false);
+select pg_temp.apply(pg_temp.id('RF4'));
+select set_config('test.RR7', pg_temp.reserve(pg_temp.id('RF4'), 700)::text, false);
+select pg_temp.expect_error(format($$ select public.payment_finish_refund(%L, 'succeeded') $$, pg_temp.id('RR7')), '^invalid_argument$');
+-- Plans: a partial refund only records; a full one cancels the card row and the provider subscription.
+select pg_temp.check((select status = 'active' from public.ai_subscriptions where provider_subscription_id = 'sub_plan0000006'), 'E''s card row is active before the refund');
+select set_config('test.RR8', pg_temp.reserve(pg_temp.id('PL8'), 500)::text, false);
+select pg_temp.check(public.payment_finish_refund(pg_temp.id('RR8'), 'succeeded') ->> 'checkout_status' = 'completed', 'a partial plan refund leaves the checkout completed');
+select pg_temp.check((select status = 'active' from public.ai_subscriptions where provider_subscription_id = 'sub_plan0000006') and pg_temp.tasks('sub_plan0000006') = 0, 'and the subscription running');
+select set_config('test.RR9', pg_temp.reserve(pg_temp.id('PL8'), 999)::text, false);
+select pg_temp.check(public.payment_finish_refund(pg_temp.id('RR9'), 'succeeded') ->> 'checkout_status' = 'refunded', 'refunding the rest of a plan refunds the checkout');
+select pg_temp.check((select status = 'cancelled' from public.ai_subscriptions where provider_subscription_id = 'sub_plan0000006') and pg_temp.tasks('sub_plan0000006') = 1
+  and (select reason = 'refund' from public.payment_tasks where provider_subscription_id = 'sub_plan0000006'), 'a full plan refund cancels the card row here and at HandyPay');
+-- Ads deposits: the cumulative total goes to the Ads ledger; a failing Ads side never undoes a refund HandyPay already made.
+select set_config('test.RR10', pg_temp.reserve(pg_temp.id('AD1'), 2000)::text, false);
+select pg_temp.check(public.payment_finish_refund(pg_temp.id('RR10'), 'succeeded') ->> 'state' = 'succeeded', 'an Ads refund settles');
+select pg_temp.check((select (args ->> 'total')::bigint = 2000 and args ->> 'kind' = 'refund' and args ->> 'payment_id' = (select reference_id::text from public.payment_checkouts where id = pg_temp.id('AD1'))
+  from public.ads_stub_calls where fn = 'ads_record_payment_reversal'), 'the Ads ledger gets the payment id and the cumulative total');
+select set_config('test.AD5', pg_temp.mk('E', 'ad_deposit', gen_random_uuid(), 5000)::text, false);
+select pg_temp.apply(pg_temp.id('AD5'));
+select set_config('test.ads_reversal', '{"ok": false, "reason": "unknown_payment"}', true);
+select set_config('test.RR11', pg_temp.reserve(pg_temp.id('AD5'), 5000)::text, false);
+select pg_temp.check(public.payment_finish_refund(pg_temp.id('RR11'), 'succeeded') ->> 'checkout_status' = 'refunded', 'the refund stands even when the Ads side refuses');
+select pg_temp.check((select review_reason = 'ads_reversal_failed' from public.payment_checkouts where id = pg_temp.id('AD5')), 'and the checkout is flagged for staff');
+select set_config('test.ads_reversal', '', true);
+
+-- ───────────────────────────── 14. Grants of what this part wrote ──────────────────────────────
+-- (payments_acl.sql enumerates the whole catalog; this is the part's own guard against a forgotten REVOKE.)
+select pg_temp.check((select bool_and(has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute')
+  and not has_function_privilege('service_role', p.oid, 'execute'))
+  from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('payment_card_catalog', 'payment_begin_checkout', 'payment_my_checkout', 'payment_my_card_subscription')),
+  'group M: authenticated only');
+select pg_temp.check((select count(*) = 8 and bool_and(has_function_privilege('service_role', p.oid, 'execute') and not has_function_privilege('authenticated', p.oid, 'execute')
+  and not has_function_privilege('anon', p.oid, 'execute'))
+  from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('payment_attach_session', 'payment_fail_checkout', 'payment_resolve_subject', 'payment_touch_check',
+    'payment_apply_session', 'payment_apply_subscription', 'payment_flag_reversal', 'payment_finish_refund')), 'group S: the service role only');
+select pg_temp.check((select count(*) = 8 and bool_and(not has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute')
+  and not has_function_privilege('service_role', p.oid, 'execute'))
+  from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('payment_minor_units', 'payment_card_gate', 'payment_assert_no_card_subscription',
+    'payment_enqueue_provider_cancel', 'payment_grant_included_credits', 'payment_notify_admins', 'payment_is_currency_list', 'payment_enqueue_cancel_on_subscription_delete')),
+  'group I: nobody');
+select pg_temp.check((select bool_and(p.prosecdef and p.proconfig @> array['search_path=pg_catalog, public'])
+  from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'payment\_%' and p.proname <> 'payment_is_currency_list'),
+  'every payment function is a security definer with the fixed search path');
+select pg_temp.check((select bool_and(c.relrowsecurity and not has_table_privilege('anon', c.oid, 'select, insert, update, delete') and not has_table_privilege('authenticated', c.oid, 'select, insert, update, delete')
+  and has_table_privilege('service_role', c.oid, 'select, insert, update') and not has_table_privilege('service_role', c.oid, 'delete'))
+  from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname in ('payment_settings', 'payment_card_items', 'payment_checkouts', 'payment_events',
+    'payment_provider_state', 'payment_tasks', 'payment_refunds', 'payment_subscription_periods')), 'the eight tables: RLS on, no client grant, service role select/insert/update only');
+select pg_temp.check((select count(*) = 0 from pg_policy where polrelid in (select oid from pg_class where relname like 'payment\_%' and relkind = 'r')), 'and no policy at all');
+
+-- ───────────────────────────── 15. The platform text guardrails see the new tables ─────────────
+-- The event trigger attaches the text-safety trigger to a new table; its per-column limit must never be
+-- tighter than the longest value our own CHECKs allow, or a legitimate row would be refused at the trigger.
+select pg_temp.check((select count(*) = 8 from pg_trigger t join pg_class c on c.oid = t.tgrelid
+  where c.relnamespace = 'public'::regnamespace and t.tgname = 'enforce_platform_text_safety_trigger'
+    and c.relname in ('payment_settings', 'payment_card_items', 'payment_checkouts', 'payment_events', 'payment_provider_state', 'payment_tasks', 'payment_refunds', 'payment_subscription_periods')),
+  'every new table inherited the platform text-safety trigger');
+select pg_temp.check(public.platform_text_limit_for_column('checkout_url') >= 2048 and public.platform_text_limit_for_column('review_note') >= 500
+  and public.platform_text_limit_for_column('resolve_note') >= 500 and public.platform_text_limit_for_column('type') >= 80
+  and public.platform_text_limit_for_column('provider_session_id') >= 200 and public.platform_text_limit_for_column('event_id') >= 200
+  and public.platform_text_limit_for_column('failure_code') >= 64 and public.platform_text_limit_for_column('review_reason') >= 64,
+  'no column limit of the trigger is tighter than the CHECK that bounds the same column');
 
 -- @@NEXT-PART@@
 select 'ALL PAYMENTS CORE TESTS PASSED';
