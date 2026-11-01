@@ -495,6 +495,12 @@ describe('refundBody', () => {
     expect(refusedWith(() => refundBody({ paymentIntentId: 'pi_../../x' }))).toBe('invalid_id');
   });
 
+  it('accepts the refund of a whole session at its largest: the largest amount times the largest quantity', () => {
+    // A session can hold 1000 of an item at MAX_AMOUNT each, so a refund may exceed the largest single amount.
+    expect(refundBody({ ...bySession, amount: MAX_AMOUNT + 1 }).amount).toBe(100_000_000);
+    expect(refundBody({ ...bySession, amount: 99_999_999_000 }).amount).toBe(99_999_999_000);
+  });
+
   it.each([
     ['zero', 0],
     ['a negative', -5],
