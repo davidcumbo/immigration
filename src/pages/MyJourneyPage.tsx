@@ -82,7 +82,7 @@ import { buildDocumentReviewPrompt } from '../lib/panfiloDocumentReview';
 import { AssistantError, isAssistantOff, reviewJourneyDocument } from '../lib/aiAssistantClient';
 import { CONVERSATION_LOAD_FAILURE, assistantErrorText } from '../lib/assistantTurnRetry';
 import { useAssistantTurn, type ChatBubble } from '../hooks/useAssistantTurn';
-import { getMyUsageStatus, type AiUsageStatus } from '../lib/aiUsageClient';
+import { getMyUsageStatus, mergeUsageStatus, type AiUsageStatus } from '../lib/aiUsageClient';
 import { AiUsageBanner, AiLimitInlineNotice } from '../components/ai/AiUsageBanner';
 import { AssistantTurnNotice } from '../components/ai/AssistantTurnNotice';
 import { uploadToR2, getSignedUrl, deleteFromR2 } from '../lib/storage';
@@ -313,6 +313,9 @@ const invalidateJourneyCache = (userId?: string | null) => {
   cacheRemove(userId ?? JOURNEY_CACHE.userId, JOURNEY_PERSIST_KEY);
 };
 
+/** Waits before the session line's usage is read again after a failed read (one entry per extra attempt). */
+const USAGE_RETRY_DELAYS_MS = [2500, 8000];
+
 export function MyJourneyPage() {
   const { t, language } = useLanguage();
   const { addToast } = useToast();
@@ -489,21 +492,25 @@ export function MyJourneyPage() {
   // The Panfilo.ai chat, opened in place and not expanded, is as tall as the card of tools under it (owner, 2026-11-01).
   const [measureToolsCard, toolsCardHeight] = useElementHeight<HTMLElement>();
 
-  const refreshDiscoveryUsage = async () => {
+  // What the session line under the chat's input draws. A read that fails is tried again, twice, a little later each
+  // time: the line is always on the input, and a dropped request must not leave it empty until the member leaves the page.
+  const refreshDiscoveryUsage = async (attempt = 0) => {
     try {
       const status = await getMyUsageStatus();
-      setDiscoveryAiUsage(status);
+      setDiscoveryAiUsage((previous) => mergeUsageStatus(previous, status));
     } catch (err) {
       console.error('Error loading AI usage status:', err);
+      const wait = USAGE_RETRY_DELAYS_MS[attempt];
+      if (wait !== undefined) window.setTimeout(() => void refreshDiscoveryUsage(attempt + 1), wait);
     }
   };
 
   // Declared after isDiscoveryChatOpen on purpose: reading a `const` from above its own
   // declaration would hit the temporal dead zone and crash the whole page at render.
   useEffect(() => {
-    if (!isDiscoveryChatOpen) return;
-    refreshDiscoveryUsage();
-  }, [isDiscoveryChatOpen]);
+    if (!isDiscoveryChatOpen || !user?.id) return;
+    void refreshDiscoveryUsage();
+  }, [isDiscoveryChatOpen, user?.id]);
   // Values being typed into the inline profile field(s) Panfilo.ai last asked for —
   // keyed by field name, since a single message can request more than one.
   const [fieldRequestDrafts, setFieldRequestDrafts] = useState<Record<string, string>>({});
@@ -518,14 +525,14 @@ export function MyJourneyPage() {
     kind: 'discovery',
     language,
     setMessages: setDiscoveryMessages,
-    onUsage: setDiscoveryAiUsage,
+    onUsage: (usage) => setDiscoveryAiUsage((previous) => mergeUsageStatus(previous, usage)),
     proposals: assistantProposals,
     legacy: (pending, io) => streamChat(pending.conversation, io.onToken, {
       signal: io.signal,
       system: discoveryFastSystemPrompt(pending.conversation),
       maxTokens: 1536,
       reasoningEffort: 'low',
-      onUsage: setDiscoveryAiUsage,
+      onUsage: (usage) => setDiscoveryAiUsage((previous) => mergeUsageStatus(previous, usage)),
     }),
     // Stored once the path is known: under v2 the server stores the exchange itself.
     onLegacy: (pending) => persistDiscoveryMessage('user', pending.question.content),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cheapestCreditPackage, type CreditPackage } from './creditsClient';
-import { creditsRunningLow, currentPlanIdOf, describePlanPrice, LOW_CREDIT_BALANCE, type AiPlan, type AiUsageStatus } from './aiUsageClient';
+import { creditsRunningLow, currentPlanIdOf, describePlanPrice, LOW_CREDIT_BALANCE, mergeUsageStatus, type AiPlan, type AiUsageStatus } from './aiUsageClient';
 
 const window = (limit: number, remaining: number) => ({ used: limit - remaining, limit, remaining, percent: limit > 0 ? ((limit - remaining) / limit) * 100 : 0, resets_at: null });
 
@@ -65,5 +65,25 @@ describe('the plan helpers the Credits page and the buy modal share', () => {
     expect(currentPlanIdOf(usage({ subscription: 'active' }))).toBe('plan-pro');
     expect(currentPlanIdOf(usage({ subscription: 'expired' }))).toBeNull();
     expect(currentPlanIdOf(null)).toBeNull();
+  });
+});
+
+describe('the usage the session line keeps (mergeUsageStatus)', () => {
+  const full = usage({ balance: 0, subscription: 'active', session: [300, 280] });
+
+  it('takes a whole newer snapshot as it is, and ignores an empty one', () => {
+    const newer = usage({ balance: 0, subscription: 'active', session: [300, 100] });
+    expect(mergeUsageStatus(full, newer)).toEqual(newer);
+    expect(mergeUsageStatus(full, null)).toBe(full);
+    expect(mergeUsageStatus(null, newer)).toBe(newer);
+    expect(mergeUsageStatus(null, null)).toBeNull();
+  });
+
+  it('never wipes the plan or the session a snapshot does not carry', () => {
+    const partial = { credits: { balance: 7 }, plan: undefined, session: undefined } as unknown as AiUsageStatus;
+    const merged = mergeUsageStatus(full, partial)!;
+    expect(merged.plan).toBe(full.plan);
+    expect(merged.session).toBe(full.session);
+    expect(merged.credits.balance).toBe(7);
   });
 });

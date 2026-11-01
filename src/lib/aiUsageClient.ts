@@ -104,6 +104,16 @@ export async function getMyUsageStatus(): Promise<AiUsageStatus | null> {
   return (data as unknown as AiUsageStatus) ?? null;
 }
 
+/**
+ * The usage the screen holds after a newer snapshot arrives (a read, a turn's header, its final event). A snapshot
+ * that lacks a part — no plan, no session — never wipes what was already known: the session line under the input
+ * keeps drawing the last good figures until a whole one replaces them.
+ */
+export function mergeUsageStatus(previous: AiUsageStatus | null, next: AiUsageStatus | null | undefined): AiUsageStatus | null {
+  if (!next || typeof next !== 'object') return previous;
+  return previous ? { ...previous, ...next, plan: next.plan ?? previous.plan, session: next.session ?? previous.session } : next;
+}
+
 /** Active plans available to subscribe to, cheapest/free first. */
 export async function getPlans(): Promise<AiPlan[]> {
   const { data, error } = await supabase

@@ -278,13 +278,15 @@ function useDictation(language: string, onText: (text: string) => void) {
  * to the microphone (the owner, 2026-10-30: "a linha de sessão atual e não de semanal", "deve
  * chegar até noutro lado do input"). Its colour moves from the platform's blue to red as it fills —
  * one colour at a time, never a gradient along the bar. The words are its label and tooltip; a tap
- * opens the credits page. Without a plan there is no allowance to draw.
+ * opens the credits page. It is ALWAYS there (the owner, 2026-11-01: "a barra deve aparecer sempre, é a
+ * que mostra o uso"): while the usage is still being read, or for an account with no allowance to draw,
+ * it is the empty track — only the "add credit" button beside it waits for the session to run out.
  */
 export function PanfiloUsageLine({ usage }: { usage: AiUsageStatus | null | undefined }) {
   const { t } = useLanguage();
-  if (!usage?.plan || !usage.session) return null;
-  const percent = Math.max(0, Math.min(100, Math.round(usage.session.percent)));
-  const resets = formatResetCountdown(usage.session.resets_at);
+  const session = usage?.plan ? usage.session : null;
+  const percent = session ? Math.max(0, Math.min(100, Math.round(Number(session.percent) || 0))) : 0;
+  const resets = session ? formatResetCountdown(session.resets_at) : '';
   const label = `${t('aiUsageUsedPrefix')} ${percent}%${resets ? ` · ${t('aiUsageResetsIn')} ${resets}` : ''}`;
   return (
     <Link to="/credits" className="pf-usage" aria-label={label} title={label}>
@@ -359,7 +361,7 @@ export function PanfiloComposer({ value, onChange, onSend, sending, sendDisabled
           className="pf-composer-field"
         />
         <div className="pf-composer-row">
-          {usage?.plan ? <PanfiloUsageLine usage={usage} /> : identity ? (
+          {usage?.plan || !identity ? <PanfiloUsageLine usage={usage} /> : (
             onIdentityClick ? (
               <button type="button" className="pf-identity pf-identity--button" onClick={onIdentityClick}>
                 <PanfiloAvatar className="h-8 w-8" />
@@ -371,7 +373,7 @@ export function PanfiloComposer({ value, onChange, onSend, sending, sendDisabled
                 <span className="pf-identity-name">Panfilo.ai</span>
               </span>
             )
-          ) : <span className="flex-1" />}
+          )}
           {dictation.supported && (
             <button
               type="button"
