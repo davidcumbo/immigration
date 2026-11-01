@@ -96,7 +96,18 @@ describe('readMetadata', () => {
     expect(metadata).toEqual({ ok: 'fine' });
     expect(Object.keys(metadata)).toEqual(['ok']);
     expect(Object.getPrototypeOf(metadata)).toBe(Object.prototype);
-    expect([...UNSAFE_KEYS].sort()).toEqual(['__proto__', 'constructor', 'prototype']);
+    expect([...UNSAFE_KEYS].sort()).toEqual([...Object.getOwnPropertyNames(Object.prototype), 'prototype'].sort());
+  });
+
+  it('drops every name an ordinary object already has: a key must not replace the prototype or shadow a method its reader calls', () => {
+    const names = Object.getOwnPropertyNames(Object.prototype);
+    expect(names).toEqual(expect.arrayContaining(['__proto__', 'constructor', 'toString', 'valueOf', 'hasOwnProperty']));
+    const metadata = readMetadata(Object.fromEntries([...names.map((name) => [name, 'x']), ['ok', 'fine']]));
+    expect(metadata).toEqual({ ok: 'fine' });
+    // What the shadowed names would have broken for whoever reads the map next.
+    expect(String(metadata)).toBe('[object Object]');
+    expect(`${metadata}`).toBe('[object Object]');
+    expect(metadata.hasOwnProperty('ok')).toBe(true);
   });
 
   it('does not let a key called "__proto__" reach the prototype of a later merge', () => {

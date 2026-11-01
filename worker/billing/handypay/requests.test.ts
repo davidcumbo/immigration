@@ -334,6 +334,10 @@ describe('paymentSessionBody', () => {
       ['a __proto__ key', JSON.parse('{"__proto__":"x"}')],
       ['a constructor key', { constructor: 'x' }],
       ['a prototype key', { prototype: 'x' }],
+      // A key an ordinary object already has shadows a method its next reader calls: `${metadata}` throws, `metadata.hasOwnProperty` is a string.
+      ['a toString key', { toString: 'x' }],
+      ['a valueOf key', { valueOf: 'x' }],
+      ['a hasOwnProperty key', { hasOwnProperty: 'x' }],
     ])('refuses %s', (_label, metadata) => {
       // @ts-expect-error deliberately the wrong type
       expect(refusedWith(() => paymentSessionBody(payment({ metadata })))).toBe('invalid_metadata');

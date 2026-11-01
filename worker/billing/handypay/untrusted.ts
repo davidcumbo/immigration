@@ -8,11 +8,14 @@
 export const METADATA_LIMITS = Object.freeze({ maxEntries: 50, maxKeyLength: 40, maxValueLength: 500 });
 
 /**
- * Keys that mean something to JavaScript itself. `target[key] = value` with "__proto__" REPLACES the
- * target's prototype, and a later `Object.assign` or merge of a copy would do the same to someone
- * else's object, so they are never kept — on the way in (events, responses) or on the way out (requests).
+ * Keys that mean something to JavaScript itself: every name an ordinary object already has
+ * (`__proto__`, `constructor`, `toString`, `hasOwnProperty`, …) and `prototype`. `target[key] = value`
+ * with "__proto__" REPLACES the target's prototype, and a later `Object.assign` or merge of a copy
+ * would do the same to someone else's object; with "toString" or "hasOwnProperty" it SHADOWS a method
+ * its next reader calls — `${map}` then throws and `map.hasOwnProperty(…)` is not a function. So they
+ * are never kept, on the way in (events, responses) or on the way out (requests).
  */
-export const UNSAFE_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
+export const UNSAFE_KEYS: ReadonlySet<string> = new Set([...Object.getOwnPropertyNames(Object.prototype), 'prototype']);
 
 /** Largest Unix timestamp (seconds) a Date, an ISO-8601 string and a timestamptz all hold: 9999-12-31T23:59:59Z. */
 const MAX_UNIX_SECONDS = 253_402_300_799;
