@@ -9,7 +9,8 @@
  *   3. sends JSON with `Authorization: Bearer` and `Accept` — nothing else identifies us — under
  *      `AbortSignal.timeout`, never following a redirect;
  *   4. reads at most 1 MiB of the answer, parses the envelope strictly and maps `data` through the
- *      endpoint's own mapper (responses.ts); anything unusable is `invalid_response`.
+ *      endpoint's own mapper (responses.ts); anything unusable is `invalid_response` — including an
+ *      answer about another session or subscription than the one asked for.
  *
  * What it deliberately does not do:
  *   - RETRY. HandyPay documents no idempotency for creating a session, so repeating a create after a
@@ -223,6 +224,18 @@ function interpret<T>(call: Call<T>, response: Response, text: string | null): T
 export function createHandyPayClient(options: HandyPayClientOptions): HandyPayClient {
   const { apiKey, budget, onCall } = options;
   if (!isHandyPayApiKey(apiKey)) throw new TypeError('HandyPay: apiKey is not a HandyPay API key');
+/**
+ * A mapper that also insists the answer is about the object that was asked for. A call that reads or
+ * changes one session or subscription hands back that object's status, amount and metadata, and the
+ * caller trusts them for ITS order: an answer about another object — however well formed — is not usable.
+ */
+function about<T extends { readonly id: string }>(id: string, parse: (data: unknown) => T | null): (data: unknown) => T | null {
+  return (data: unknown): T | null => {
+    const model = parse(data);
+    return model !== null && model.id === id ? model : null;
+  };
+}
+
   const baseUrl = normalizeBaseUrl(options.baseUrl ?? DEFAULT_HANDYPAY_BASE_URL);
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > MAX_TIMEOUT_MS) {
@@ -279,27 +292,35 @@ export function createHandyPayClient(options: HandyPayClientOptions): HandyPayCl
     createPaymentSession: async (input) =>
       execute({ endpoint: 'createPaymentSession', kind: 'create', method: 'POST', path: '/payment-sessions', body: paymentSessionBody(input), parse: parseCreatedCheckoutSession }),
 
-    getPaymentSession: async (id) =>
-      execute({ endpoint: 'getPaymentSession', kind: 'read', method: 'GET', path: `/payment-sessions/${requireSessionId('getPaymentSession', id)}`, parse: parseCheckoutSession }),
+    getPaymentSession: async (id) => {
+      const sessionId = requireSessionId('getPaymentSession', id);
+      return execute({ endpoint: 'getPaymentSession', kind: 'read', method: 'GET', path: `/payment-sessions/${sessionId}`, parse: about(sessionId, parseCheckoutSession) });
+    },
 
     createSubscriptionSession: async (input) =>
       execute({ endpoint: 'createSubscriptionSession', kind: 'create', method: 'POST', path: '/subscription-sessions', body: subscriptionSessionBody(input), parse: parseCreatedCheckoutSession }),
 
-    getSubscription: async (id) =>
-      execute({ endpoint: 'getSubscription', kind: 'read', method: 'GET', path: `/subscriptions/${requireSubscriptionId('getSubscription', id)}`, parse: parseSubscription }),
+    getSubscription: async (id) => {
+      const subscriptionId = requireSubscriptionId('getSubscription', id);
+      return execute({ endpoint: 'getSubscription', kind: 'read', method: 'GET', path: `/subscriptions/${subscriptionId}`, parse: about(subscriptionId, parseSubscription) });
+    },
 
-    cancelSubscription: async (id, cancelOptions = {}) =>
-      execute({
+    cancelSubscription: async (id, cancelOptions = {}) => {
+      const subscriptionId = requireSubscriptionId('cancelSubscription', id);
+      return execute({
         endpoint: 'cancelSubscription',
         kind: 'manage',
         method: 'POST',
-        path: `/subscriptions/${requireSubscriptionId('cancelSubscription', id)}/cancel`,
+        path: `/subscriptions/${subscriptionId}/cancel`,
         body: cancelBody(cancelOptions),
-        parse: parseSubscription,
-      }),
+        parse: about(subscriptionId, parseSubscription),
+      });
+    },
 
-    resumeSubscription: async (id) =>
-      execute({ endpoint: 'resumeSubscription', kind: 'manage', method: 'POST', path: `/subscriptions/${requireSubscriptionId('resumeSubscription', id)}/resume`, parse: parseSubscription }),
+    resumeSubscription: async (id) => {
+      const subscriptionId = requireSubscriptionId('resumeSubscription', id);
+      return execute({ endpoint: 'resumeSubscription', kind: 'manage', method: 'POST', path: `/subscriptions/${subscriptionId}/resume`, parse: about(subscriptionId, parseSubscription) });
+    },
 
     createSubscriptionPortalSession: async (id) =>
       execute({

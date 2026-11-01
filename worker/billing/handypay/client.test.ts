@@ -675,6 +675,27 @@ describe('errors', () => {
       const error = await failure(client.createPaymentSession(paymentInput()));
       expect(error).toMatchObject({ kind: 'invalid_response', status: 200 });
       expect(`${error.message} ${JSON.stringify(error)}`).not.toContain('evil');
+  describe('an answer must be about the object that was asked for', () => {
+    const REQUEST_ID = '5b536fd2-f701-4df3-b7a3-091f90040208';
+    const answering = (data: unknown): HandyPayFetch => async () => new Response(JSON.stringify({ success: true, data, request_id: REQUEST_ID }), { status: 200 });
+
+    it('refuses another session than the one read: its status, amount and metadata are not the asked-for order\'s', async () => {
+      const { client } = setup({ fetch: answering(REST_FIXTURES.sessionPaid) });
+      expect(await client.getPaymentSession(FIXTURE_IDS.session)).toMatchObject({ id: FIXTURE_IDS.session, paymentStatus: 'paid' });
+      expect(await failure(client.getPaymentSession(FIXTURE_IDS.adSession))).toMatchObject({ kind: 'invalid_response', status: 200, requestId: REQUEST_ID });
+    });
+
+    it.each([
+      ['reads', (client: HandyPayClient, id: string) => client.getSubscription(id)],
+      ['cancels', (client: HandyPayClient, id: string) => client.cancelSubscription(id)],
+      ['resumes', (client: HandyPayClient, id: string) => client.resumeSubscription(id)],
+    ])('refuses another subscription than the one the call %s', async (_label, call) => {
+      const { client } = setup({ fetch: answering(REST_FIXTURES.subscriptionActive) });
+      expect(await call(client, FIXTURE_IDS.subscription)).toMatchObject({ id: FIXTURE_IDS.subscription });
+      expect(await failure(call(client, FIXTURE_IDS.pastDueSubscription))).toMatchObject({ kind: 'invalid_response', status: 200, requestId: REQUEST_ID });
+    });
+  });
+
     });
 
     it('does the same for a subscription checkout', async () => {
