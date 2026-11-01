@@ -927,4 +927,559 @@ $$;
 revoke all on function public.payment_touch_check(uuid, integer, boolean) from public, anon, authenticated, service_role;
 grant execute on function public.payment_touch_check(uuid, integer, boolean) to service_role;
 
--- @@NEXT@@
+-- ---------------------------------------------------------------------------
+-- 7. The money function (DESIGN-FINAL 4.5.3): webhook, confirm, verify and sweeper all end here
+-- ---------------------------------------------------------------------------
+-- 9. The facts are what the Worker fetched from HandyPay. The order is the contract: terminal first (so a row read with a
+-- key of the other mode can never be rewritten), the facts recorded BEFORE they are judged (so a paid plan that lands in
+-- review still names its subscription and can be cancelled), then mode, paid, amount, and only then the purpose. Every
+-- refusal sets v_review and leaves the labelled block; one tail writes the review, rings the staff and cancels the
+-- subscription HandyPay would keep billing.
+create function public.payment_apply_session(
+  p_provider_session_id text,
+  p_payment_status text,
+  p_session_status text,
+  p_amount_total bigint,
+  p_currency text,
+  p_livemode boolean,
+  p_provider_subscription_id text default null,
+  p_provider_customer_id text default null,
+  p_provider_payment_intent text default null,
+  p_period_start timestamptz default null,
+  p_period_end timestamptz default null
+) returns jsonb
+language plpgsql volatile security definer set search_path = pg_catalog, public
+as $$
+declare
+  c public.payment_checkouts%rowtype;
+  s public.payment_settings%rowtype;
+  v_review text;
+  v_result jsonb;
+  v_sub text;
+  v_credits integer;
+  v_pack_name text;
+  v_pack_id uuid;
+  v_purchase_id uuid;
+  v_balance integer;
+  v_duplicate boolean := false;
+  v_plan public.ai_plans%rowtype;
+  v_existing public.ai_subscriptions%rowtype;
+  v_old public.ai_subscriptions%rowtype;
+  v_new_id uuid;
+  v_start timestamptz;
+  v_end timestamptz;
+  v_ads jsonb;
+begin
+  -- 1. Nothing the processor supplies may be NULL where we decide on it, and a period must be a real one (4.1).
+  if p_provider_session_id is null or p_payment_status is null or p_livemode is null
+     or (p_period_end is not null and (p_period_end < timestamptz '2020-01-01' or p_period_end > now() + interval '3 years'))
+     or (p_period_start is not null and p_period_start < timestamptz '2020-01-01')
+     or (p_period_start is not null and p_period_end is not null and p_period_start >= p_period_end) then
+    return jsonb_build_object('ok', false, 'reason', 'invalid_arguments');
+  end if;
+
+  -- 2. The row, locked first (4.1 locking order).
+  select * into c from public.payment_checkouts k where k.provider_session_id = p_provider_session_id for update;
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'unknown_session');
+  end if;
+
+  -- 3. Terminal first. These answer before ANY other check, the mode check included (S3 d); review is sticky (S3 c).
+  if c.status = 'completed' then
+    return jsonb_build_object('ok', true, 'result', 'already_completed');
+  elsif c.status in ('refunded', 'closed') then
+    return jsonb_build_object('ok', true, 'result', 'already_handled');
+  elsif c.status = 'review' then
+    return jsonb_build_object('ok', false, 'reason', 'mismatch', 'review_reason', coalesce(c.review_reason, 'unknown'));
+  end if;
+
+  -- 4. Record the facts BEFORE judging them, on every path. A value that is not shaped like an id is not recorded
+  --    (the column CHECKs would otherwise turn a odd answer into an exception that rolls the facts back too).
+  update public.payment_checkouts
+     set provider_subscription_id = coalesce(case when p_provider_subscription_id ~ '^sub_[A-Za-z0-9_-]{6,200}$'
+                                                  then p_provider_subscription_id end, provider_subscription_id),
+         provider_customer_id = coalesce(case when p_provider_customer_id ~ '^cus_[A-Za-z0-9_-]{6,200}$'
+                                              then p_provider_customer_id end, provider_customer_id),
+         provider_payment_intent = coalesce(case when p_provider_payment_intent ~ '^pi_[A-Za-z0-9_-]{6,200}$'
+                                                 then p_provider_payment_intent end, provider_payment_intent),
+         last_provider_status = case when p_session_status ~ '^[a-z_]{1,40}$' then p_session_status end,
+         last_provider_payment_status = case when p_payment_status ~ '^[a-z_]{1,40}$' then p_payment_status end,
+         check_attempts = check_attempts + 1
+   where id = c.id
+  returning * into c;
+  v_sub := c.provider_subscription_id;
+
+  <<judge>>
+  begin
+    -- 5. The mode of the key that performed the GET must be the mode the row was created in.
+    if c.livemode is distinct from p_livemode then
+      v_review := 'livemode_mismatch'; exit judge;
+    end if;
+
+    -- 6. Not paid. 'no_payment_required' and every unknown word are "not paid" (D19).
+    if p_payment_status is distinct from 'paid' then
+      if p_session_status = 'expired' then
+        if c.status = 'open' then
+          update public.payment_checkouts set status = 'expired', checkout_url = null, last_checked_at = now() where id = c.id;
+        end if;
+        if c.purpose = 'ad_deposit' then
+          perform public.ads_expire_deposit(p_provider_session_id);
+        end if;
+        return jsonb_build_object('ok', true, 'result', 'expired');
+      end if;
+      update public.payment_checkouts
+         set last_checked_at = now(),
+             provider_open_at = case when p_session_status = 'open' then now() else provider_open_at end
+       where id = c.id;
+      return jsonb_build_object('ok', true, 'result', 'not_paid');
+    end if;
+
+    -- 7. Amount, currency: both present and equal to what was frozen when the checkout began.
+    if p_amount_total is null or p_currency is null then
+      v_review := 'incomplete_facts'; exit judge;
+    elsif p_amount_total is distinct from c.amount_minor then
+      v_review := 'amount_mismatch'; exit judge;
+    elsif lower(p_currency) is distinct from c.currency then
+      v_review := 'currency_mismatch'; exit judge;
+    end if;
+
+    -- 8. What the payment buys.
+    if c.purpose = 'credit_pack' then
+      -- The credited amount is the snapshot taken when the checkout began, never today's catalogue (report 03 W2).
+      if c.user_id is null or not exists (select 1 from public.profiles p where p.id = c.user_id) then
+        v_review := 'user_gone'; exit judge;
+      end if;
+      v_credits := case when jsonb_typeof(c.snapshot -> 'credits') = 'number' and (c.snapshot ->> 'credits') ~ '^[0-9]{1,9}$'
+                        then (c.snapshot ->> 'credits')::integer end;
+      if coalesce(v_credits, 0) <= 0 then
+        v_review := 'item_gone'; exit judge;
+      end if;
+      select pk.id, pk.name into v_pack_id, v_pack_name from public.ai_credit_packages pk where pk.id = c.reference_id;
+      insert into public.ai_credit_purchases (user_id, package_id, credits_amount, amount_cents, currency, status,
+                                              checkout_id, provider_session_id, provider_payment_intent)
+      values (c.user_id, v_pack_id, v_credits, c.amount_minor::integer, c.currency, 'completed',
+              c.id, p_provider_session_id, c.provider_payment_intent)
+      returning id into v_purchase_id;
+      insert into public.ai_credit_wallets (id) values (c.user_id) on conflict (id) do nothing;
+      update public.ai_credit_wallets
+         set balance = balance + v_credits, lifetime_purchased = lifetime_purchased + v_credits
+       where id = c.user_id
+      returning balance into v_balance;
+      insert into public.ai_credit_transactions (user_id, type, amount, balance_after, reason, related_purchase_id)
+      values (c.user_id, 'purchase', v_credits, v_balance, left('Compra por cartão: ' || coalesce(v_pack_name, 'pacote de créditos'), 200), v_purchase_id);
+      -- R4a: a manual request for the same pack that is still waiting is overtaken by this payment, and says so.
+      update public.ai_credit_purchase_requests
+         set status = 'superseded', handled_at = now(), handled_note = 'card:' || c.id::text
+       where user_id = c.user_id and package_id = c.reference_id and status = 'pending';
+      -- S7: staff already granted the same pack by hand after this checkout began: the member now has it twice.
+      v_duplicate := exists (
+        select 1 from public.ai_credit_purchase_requests r
+         where r.user_id = c.user_id and r.package_id = c.reference_id and r.status = 'approved' and r.handled_at >= c.created_at);
+      perform public.fin_audit('ai_credit_purchase_card', 'ai_credit_purchase', v_purchase_id,
+        jsonb_build_object('checkout_id', c.id, 'credits', v_credits, 'amount_minor', c.amount_minor, 'currency', c.currency));
+
+    elsif c.purpose = 'ai_plan' then
+      if v_sub is null then
+        -- HandyPay says paid but has not told us the subscription yet: the event stays deferred, for a day.
+        if c.created_at < now() - interval '24 hours' then
+          v_review := 'subscription_missing'; exit judge;
+        end if;
+        return jsonb_build_object('ok', false, 'reason', 'not_ready');
+      end if;
+      select * into v_plan from public.ai_plans pl where pl.id = c.reference_id;
+      if not found then
+        v_review := 'plan_gone'; exit judge;
+      end if;
+      if c.user_id is null or not exists (select 1 from public.profiles p where p.id = c.user_id) then
+        v_review := 'user_gone'; exit judge;
+      end if;
+      v_start := coalesce(p_period_start, now());
+      v_end := coalesce(p_period_end, v_start + public.ai_plan_cycle_months(v_plan.billing_interval) * interval '1 month');
+      if v_end <= v_start or v_end > now() + interval '3 years' then
+        v_review := 'period_invalid'; exit judge;
+      end if;
+      select * into s from public.payment_settings st where st.id;
+
+      select * into v_existing from public.ai_subscriptions x where x.provider_subscription_id = v_sub for update;
+      if found then
+        -- The same subscription again (a retry, or the sweeper after the webhook): nothing to create.
+        if v_existing.user_id is distinct from c.user_id then
+          v_review := 'duplicate_subscription'; exit judge;
+        end if;
+        v_new_id := v_existing.id;
+      else
+        select * into v_old from public.ai_subscriptions x where x.user_id = c.user_id and x.status = 'active' for update;
+        if found then
+          -- D47: paid time is never replaced silently. A lapsed row that was never flipped to 'expired' is not paid time.
+          if v_old.source = 'card' and v_old.plan_id = c.reference_id and v_old.current_period_end > now() then
+            v_review := 'duplicate_subscription'; exit judge;
+          elsif v_old.current_period_end > now() + make_interval(days => s.replace_manual_max_days) then
+            v_review := 'manual_overlap'; exit judge;
+          end if;
+          update public.ai_subscriptions
+             set status = 'cancelled', cancelled_at = now(), updated_at = now()
+           where id = v_old.id;
+          if v_old.source = 'card' then
+            perform public.payment_enqueue_provider_cancel(v_old.provider_subscription_id, false, 'replaced');
+          end if;
+        end if;
+        insert into public.ai_subscriptions (user_id, plan_id, status, started_at, current_period_start, current_period_end,
+                                             source, provider_subscription_id, provider_customer_id, provider_period_end,
+                                             provider_checked_at, note)
+        values (c.user_id, c.reference_id, 'active', now(), v_start, v_end,
+                'card', v_sub, c.provider_customer_id, v_end, now(), 'Pagamento com cartão ' || c.id::text)
+        returning id into v_new_id;
+        insert into public.payment_subscription_periods (provider_subscription_id, period_start, period_end, amount_minor, currency, evidence)
+        values (v_sub, v_start, v_end, c.amount_minor, c.currency, 'first_payment')
+        on conflict do nothing;
+        update public.ai_usage_sessions set expires_at = now() where user_id = c.user_id and expires_at > now();
+        perform public.payment_grant_included_credits(c.user_id, v_plan, 'Créditos incluídos no plano ' || v_plan.name || ' (cartão)');
+        update public.ai_subscription_requests
+           set status = 'superseded', handled_at = now(), handled_note = 'card:' || c.id::text, subscription_id = v_new_id
+         where user_id = c.user_id and plan_id = c.reference_id and status = 'pending';
+        perform public.fin_audit('ai_subscription_card_activated', 'ai_subscription', v_new_id,
+          jsonb_build_object('checkout_id', c.id, 'plan', v_plan.code, 'amount_minor', c.amount_minor, 'currency', c.currency));
+      end if;
+
+    else
+      -- ad_deposit: the Ads ledger credits itself under its own lock and key (deposit:<session>).
+      v_ads := public.ads_complete_deposit(c.reference_id, p_provider_session_id, p_amount_total, upper(p_currency),
+                                           c.provider_payment_intent);
+      if coalesce((v_ads ->> 'ok')::boolean, false) is not true then
+        v_review := 'ads_' || coalesce(case when v_ads ->> 'reason' ~ '^[a-z_]{1,50}$' then v_ads ->> 'reason' end, 'failed');
+        exit judge;
+      end if;
+    end if;
+
+    -- 10. Done. The payment link is no use any more (S20).
+    update public.payment_checkouts
+       set status = 'completed', completed_at = now(), checkout_url = null, last_checked_at = now(),
+           review_reason = case when v_duplicate then 'duplicate_payment' end
+     where id = c.id;
+    if v_duplicate then
+      perform public.payment_notify_admins('duplicate', c.id::text, 'Pagamento duplicado',
+        'O membro pagou por cartão um pacote que o staff já tinha concedido à mão. Reembolsa o pagamento por cartão se for caso disso.');
+    end if;
+    return jsonb_build_object('ok', true, 'result', 'completed', 'purpose', c.purpose);
+  end;
+
+  -- 9. Any refusal: the row waits for a human, the staff are told, and a plan subscription HandyPay may keep billing is
+  --    cancelled in the same transaction. Ads: an amount the account cannot take holds it (BILLING_REVIEW case).
+  update public.payment_checkouts
+     set status = 'review', review_reason = v_review, checkout_url = null, last_checked_at = now()
+   where id = c.id;
+  if c.purpose = 'ai_plan' and v_sub is not null then
+    perform public.payment_enqueue_provider_cancel(v_sub, false, 'review_' || v_review);
+  elsif c.purpose = 'ad_deposit' and v_review in ('incomplete_facts', 'amount_mismatch', 'currency_mismatch') then
+    perform public.ads_hold_account(c.reference_id, 'payment_mismatch');
+  end if;
+  perform public.fin_audit('payment_review', 'payment_checkout', c.id,
+    jsonb_build_object('purpose', c.purpose, 'reason', v_review));
+  perform public.payment_notify_admins('review', c.id::text, 'Pagamento por cartão por rever',
+    'Um pagamento por cartão ficou em revisão (' || v_review || '). Nada foi entregue ao membro.');
+  return jsonb_build_object('ok', false, 'reason', 'mismatch', 'review_reason', v_review);
+end;
+$$;
+
+revoke all on function public.payment_apply_session(text, text, text, bigint, text, boolean, text, text, text, timestamptz, timestamptz)
+  from public, anon, authenticated, service_role;
+grant execute on function public.payment_apply_session(text, text, text, bigint, text, boolean, text, text, text, timestamptz, timestamptz)
+  to service_role;
+
+-- ---------------------------------------------------------------------------
+-- 8. Renewals and status changes of a card subscription (DESIGN-FINAL 4.5.4)
+-- ---------------------------------------------------------------------------
+-- 10. The processor's word is evidence, not an order: current_period_end (the boundary every reader trusts) moves only
+-- when the status is exactly active/trialing, the new period is later, and either the period has stood for
+-- renewal_confirm_hours while a fresh GET still says active, or an invoice.paid delivery for this subscription arrived
+-- near the old end. Every other status, an unknown word included, extends nothing. An amount, currency or quantity
+-- the checkout never agreed to blocks the extension and goes to staff; the ended statuses are honoured regardless.
+create function public.payment_apply_subscription(
+  p_provider_subscription_id text,
+  p_status text,
+  p_period_start timestamptz,
+  p_period_end timestamptz,
+  p_cancel_at_period_end boolean,
+  p_amount_minor bigint,
+  p_currency text,
+  p_quantity integer,
+  p_livemode boolean
+) returns jsonb
+language plpgsql volatile security definer set search_path = pg_catalog, public
+as $$
+declare
+  c public.payment_checkouts%rowtype;
+  sub public.ai_subscriptions%rowtype;
+  s public.payment_settings%rowtype;
+  v_plan public.ai_plans%rowtype;
+  v_review text;
+  v_out text;
+  v_evidence text;
+  v_pstart timestamptz;
+  v_rows integer;
+  v_has_checkout boolean;
+begin
+  if p_provider_subscription_id is null or p_provider_subscription_id !~ '^sub_[A-Za-z0-9_-]{6,200}$'
+     or p_status is null or p_period_end is null or p_livemode is null
+     or p_period_end < timestamptz '2020-01-01' or p_period_end > now() + interval '3 years'
+     or (p_period_start is not null and (p_period_start < timestamptz '2020-01-01' or p_period_start >= p_period_end)) then
+    return jsonb_build_object('ok', false, 'reason', 'invalid_arguments');
+  end if;
+
+  -- 4.1 locking order: the checkout first, then the subscription row.
+  select * into c from public.payment_checkouts k where k.provider_subscription_id = p_provider_subscription_id
+   order by k.created_at desc limit 1 for update;
+  v_has_checkout := found;
+  select * into sub from public.ai_subscriptions x where x.provider_subscription_id = p_provider_subscription_id for update;
+  if not found or not v_has_checkout then
+    return jsonb_build_object('ok', false, 'reason', 'unknown_subscription');
+  end if;
+  select * into s from public.payment_settings st where st.id;
+
+  if c.livemode is distinct from p_livemode then
+    -- A key of the other mode saw this subscription: nothing it says is applied, the ended statuses included.
+    v_review := 'livemode_mismatch';
+  else
+    if p_amount_minor is distinct from c.amount_minor or lower(p_currency) is distinct from c.currency
+       or (p_quantity is not null and p_quantity is distinct from 1) then
+      v_review := 'amount_changed';
+    end if;
+
+    if p_status in ('canceled', 'unpaid', 'incomplete_expired') then
+      update public.ai_subscriptions
+         set status = case when status = 'active' then 'cancelled' else status end,
+             cancelled_at = case when status = 'active' then now() else cancelled_at end,
+             cancel_at_period_end = false, provider_period_end = p_period_end, provider_checked_at = now(), updated_at = now()
+       where id = sub.id;
+      v_out := 'ended';
+    else
+      update public.ai_subscriptions
+         set provider_period_end = p_period_end, provider_checked_at = now(), updated_at = now(),
+             cancel_at_period_end = coalesce(p_cancel_at_period_end, cancel_at_period_end)
+       where id = sub.id;
+      if sub.status = 'cancelled' then
+        -- A subscription we closed here must not go on being billed there; it is never reopened.
+        perform public.payment_enqueue_provider_cancel(p_provider_subscription_id, false, 'closed_here');
+        v_out := 'cancel_enqueued';
+      elsif v_review is null and p_status in ('active', 'trialing') and p_period_end > sub.current_period_end then
+        v_pstart := coalesce(p_period_start, sub.current_period_end);
+        if exists (select 1 from public.payment_events e
+                    where e.type = 'invoice.paid' and e.subject ->> 'subscription_id' = p_provider_subscription_id
+                      and e.status in ('received', 'processing', 'deferred', 'done')
+                      and e.received_at > sub.current_period_end - interval '1 day') then
+          v_evidence := 'invoice_paid';
+        elsif p_period_start is not null and now() >= p_period_start + make_interval(hours => s.renewal_confirm_hours) then
+          v_evidence := 'delay_confirmed';
+        end if;
+        if v_evidence is null then
+          v_out := 'awaiting_evidence';
+        elsif sub.status = 'expired' and exists (
+            select 1 from public.ai_subscriptions o where o.user_id = sub.user_id and o.status = 'active' and o.id <> sub.id) then
+          -- The member took another plan while HandyPay kept billing this one: stop the billing, do not reopen.
+          perform public.payment_enqueue_provider_cancel(p_provider_subscription_id, false, 'review_superseded_while_billing');
+          v_review := 'superseded_while_billing';
+          v_out := 'cancel_enqueued';
+        else
+          insert into public.payment_subscription_periods (provider_subscription_id, period_start, period_end, amount_minor, currency, evidence)
+          values (p_provider_subscription_id, v_pstart, p_period_end, p_amount_minor, lower(p_currency), v_evidence)
+          on conflict do nothing;
+          get diagnostics v_rows = row_count;
+          if v_rows = 1 then
+            update public.ai_subscriptions
+               set current_period_start = v_pstart, current_period_end = p_period_end, status = 'active', updated_at = now()
+             where id = sub.id;
+            select * into v_plan from public.ai_plans pl where pl.id = sub.plan_id;
+            if found then
+              perform public.payment_grant_included_credits(sub.user_id, v_plan, 'Créditos incluídos no plano ' || v_plan.name || ' (renovação)');
+            end if;
+            v_out := case when sub.status = 'expired' then 'reopened' else 'renewed' end;
+          else
+            v_out := 'updated';
+          end if;
+        end if;
+      else
+        v_out := 'updated';
+      end if;
+    end if;
+  end if;
+
+  if v_review is not null then
+    -- The checkout is completed (terminal): it keeps its status and gains the reason for staff to read.
+    update public.payment_checkouts
+       set review_reason = coalesce(review_reason, v_review),
+           status = case when status in ('completed', 'refunded', 'closed') then status else 'review' end
+     where id = c.id;
+    perform public.fin_audit('payment_review', 'payment_checkout', c.id,
+      jsonb_build_object('purpose', c.purpose, 'reason', v_review));
+    perform public.payment_notify_admins('review', c.id::text, 'Subscrição por cartão por rever',
+      'Uma subscrição por cartão precisa de atenção (' || v_review || '). O período não foi alargado.');
+    if v_out is distinct from 'ended' then
+      return jsonb_build_object('ok', false, 'reason', 'mismatch', 'review_reason', v_review);
+    end if;
+  end if;
+  return jsonb_build_object('ok', true, 'result', v_out, 'subscription_id', sub.id);
+end;
+$$;
+revoke all on function public.payment_apply_subscription(text, text, timestamptz, timestamptz, boolean, bigint, text, integer, boolean)
+  from public, anon, authenticated, service_role;
+grant execute on function public.payment_apply_subscription(text, text, timestamptz, timestamptz, boolean, bigint, text, integer, boolean)
+  to service_role;
+
+-- ---------------------------------------------------------------------------
+-- 9. Reversals: the event-driven flag with its deterministic hold, and the settlement of a refund (4.5.6)
+-- ---------------------------------------------------------------------------
+-- 11. An event says a payment was refunded or disputed. Nothing is reversed here (an amount read from an event cannot be
+-- verified): the checkout is flagged for staff, and ONLY a dispute being opened applies the hold that keeps the money
+-- from being spent while it is contested. Asking twice is the same answer.
+create function public.payment_flag_reversal(p_checkout_id uuid, p_kind text, p_provider_ref text) returns jsonb
+language plpgsql volatile security definer set search_path = pg_catalog, public
+as $$
+declare
+  c public.payment_checkouts%rowtype;
+  v_reason text;
+  v_ref text;
+  v_hold boolean;
+begin
+  if p_kind is null or p_kind not in ('refund', 'dispute_opened', 'dispute_closed') then
+    raise exception 'invalid_argument' using errcode = 'PT001';
+  end if;
+  select * into c from public.payment_checkouts k where k.id = p_checkout_id for update;
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'unknown_checkout');
+  end if;
+  v_reason := case p_kind when 'dispute_opened' then 'dispute_opened' else 'reversal_signal' end;
+  v_ref := case when p_provider_ref ~ '^[A-Za-z0-9_-]{1,200}$' then p_provider_ref end;
+  v_hold := v_reason = 'dispute_opened' and c.review_reason is distinct from 'dispute_opened';
+
+  -- A reason already on the row stays unless this one is the dispute (a `review` row keeps the token apply_session returns).
+  if c.review_reason = 'dispute_opened' or (c.review_reason is not null and v_reason is not distinct from c.review_reason)
+     or (c.status = 'review' and v_reason <> 'dispute_opened') then
+    return jsonb_build_object('ok', true, 'result', 'noop');
+  end if;
+
+  update public.payment_checkouts set review_reason = v_reason where id = c.id;
+  if v_hold then
+    if c.purpose = 'ai_plan' and c.provider_subscription_id is not null then
+      update public.ai_subscriptions
+         set status = 'cancelled', cancelled_at = now(), updated_at = now()
+       where provider_subscription_id = c.provider_subscription_id and status = 'active';
+      perform public.payment_enqueue_provider_cancel(c.provider_subscription_id, false, 'dispute');
+    elsif c.purpose = 'ad_deposit' then
+      perform public.ads_hold_account(c.reference_id, 'dispute');
+    end if;
+  end if;
+  perform public.fin_audit('payment_reversal_flagged', 'payment_checkout', c.id,
+    jsonb_build_object('purpose', c.purpose, 'kind', p_kind, 'provider_ref', v_ref, 'held', v_hold));
+  perform public.payment_notify_admins('reversal', c.id::text || ':' || p_kind, 'Pagamento por cartão contestado ou reembolsado',
+    'O HandyPay indicou um reembolso ou uma disputa (' || p_kind || ') num pagamento por cartão. Vê o painel de pagamentos.');
+  return jsonb_build_object('ok', true, 'result', case when v_hold then 'held' else 'flagged' end);
+end;
+$$;
+revoke all on function public.payment_flag_reversal(uuid, text, text) from public, anon, authenticated, service_role;
+grant execute on function public.payment_flag_reversal(uuid, text, text) to service_role;
+
+-- 12. Settles a refund reservation after OUR call to HandyPay (the reservation was made by payment_admin_begin_refund).
+-- succeeded: the reversal grows (monotonic), a full one closes the checkout as refunded, and each purpose takes back what
+-- it delivered. rejected: the reservation is released. unknown: it stays and BLOCKS a new refund until staff reconcile it
+-- (payment_admin_resolve_refund puts it back to `pending` and settles it here).
+create function public.payment_finish_refund(p_refund_id uuid, p_outcome text, p_provider_ref text default null) returns jsonb
+language plpgsql volatile security definer set search_path = pg_catalog, public
+as $$
+declare
+  r public.payment_refunds%rowtype;
+  c public.payment_checkouts%rowtype;
+  v_ref text := case when p_provider_ref ~ '^re_[A-Za-z0-9_-]{6,200}$' then p_provider_ref end;
+  v_new_reversed bigint;
+  v_purchase public.ai_credit_purchases%rowtype;
+  v_target integer := 0;
+  v_debit integer := 0;
+  v_balance integer;
+  v_ads jsonb;
+  v_status text;
+begin
+  if p_outcome is null or p_outcome not in ('succeeded', 'rejected', 'unknown') then
+    raise exception 'invalid_argument' using errcode = 'PT001';
+  end if;
+  -- 4.1 locking order: the checkout, then the refund row.
+  select k.* into c from public.payment_checkouts k
+   where k.id = (select x.checkout_id from public.payment_refunds x where x.id = p_refund_id) for update;
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'unknown_refund');
+  end if;
+  select * into r from public.payment_refunds x where x.id = p_refund_id for update;
+  if r.status <> 'pending' then
+    return jsonb_build_object('ok', false, 'reason', 'not_pending');
+  end if;
+
+  if p_outcome <> 'succeeded' then
+    update public.payment_refunds
+       set status = p_outcome, finished_at = now(), provider_ref = coalesce(v_ref, provider_ref)
+     where id = r.id;
+    if p_outcome = 'unknown' then
+      perform public.fin_audit('payment_refund_unknown', 'payment_checkout', c.id, jsonb_build_object('refund_id', r.id));
+      perform public.payment_notify_admins('refund_unknown', r.id::text, 'Reembolso por confirmar',
+        'Um reembolso por cartão ficou com resultado desconhecido e bloqueia novos reembolsos. Confirma-o no painel do HandyPay e resolve-o no painel de pagamentos.');
+    end if;
+    return jsonb_build_object('ok', true, 'state', p_outcome, 'reversed_minor', c.reversed_minor, 'checkout_status', c.status);
+  end if;
+
+  v_new_reversed := c.reversed_minor + r.amount_minor;
+  if v_new_reversed > c.amount_minor then
+    raise exception 'invalid_argument' using errcode = 'PT001';
+  end if;
+  update public.payment_refunds
+     set status = 'succeeded', finished_at = now(), provider_ref = coalesce(v_ref, provider_ref)
+   where id = r.id;
+  v_status := case when v_new_reversed = c.amount_minor and c.status in ('completed', 'review') then 'refunded' else c.status end;
+  update public.payment_checkouts
+     set reversed_minor = v_new_reversed, status = v_status,
+         checkout_url = case when v_status = 'refunded' then null else checkout_url end
+   where id = c.id;
+
+  if c.purpose = 'credit_pack' then
+    -- A `review` row never credited anything: there is nothing to take back or record.
+    select * into v_purchase from public.ai_credit_purchases pu where pu.checkout_id = c.id for update;
+    if found then
+      update public.ai_credit_purchases
+         set reversed_cents = least(reversed_cents::bigint + r.amount_minor, amount_cents)::integer,
+             status = case when v_new_reversed = c.amount_minor then 'refunded' else status end
+       where id = v_purchase.id;
+      if r.credits_action = 'claw_back_unspent' then
+        -- Only credits still unspent can come back: the wallet never goes below zero, and the shortfall is audited.
+        v_target := (v_purchase.credits_amount::bigint * r.amount_minor / c.amount_minor)::integer;
+        select w.balance into v_balance from public.ai_credit_wallets w where w.id = v_purchase.user_id for update;
+        v_debit := least(coalesce(v_balance, 0), v_target);
+        if v_debit > 0 then
+          update public.ai_credit_wallets set balance = balance - v_debit where id = v_purchase.user_id
+          returning balance into v_balance;
+          insert into public.ai_credit_transactions (user_id, type, amount, balance_after, reason, related_purchase_id)
+          values (v_purchase.user_id, 'admin_adjustment', -v_debit, v_balance, 'Reembolso por cartão: créditos retirados', v_purchase.id);
+        end if;
+      end if;
+    end if;
+  elsif c.purpose = 'ai_plan' then
+    if v_new_reversed = c.amount_minor and c.provider_subscription_id is not null then
+      update public.ai_subscriptions
+         set status = 'cancelled', cancelled_at = now(), updated_at = now()
+       where provider_subscription_id = c.provider_subscription_id and status = 'active';
+      perform public.payment_enqueue_provider_cancel(c.provider_subscription_id, false, 'refund');
+    end if;
+  else
+    v_ads := public.ads_record_payment_reversal(c.reference_id, v_new_reversed, 'refund', v_ref);
+    if coalesce((v_ads ->> 'ok')::boolean, false) is not true then
+      -- HandyPay has already paid the money back: the settlement is recorded, the Ads side goes to staff.
+      update public.payment_checkouts set review_reason = 'ads_reversal_failed' where id = c.id;
+      perform public.payment_notify_admins('ads_reversal', c.id::text, 'Reembolso de depósito de anúncios por registar',
+        'O reembolso foi feito no HandyPay mas o saldo de anúncios não foi corrigido. Corrige-o à mão.');
+    end if;
+  end if;
+  perform public.fin_audit('payment_refund_succeeded', 'payment_checkout', c.id,
+    jsonb_build_object('refund_id', r.id, 'amount_minor', r.amount_minor, 'credits_action', r.credits_action,
+                       'credits_target', v_target, 'credits_taken_back', v_debit, 'credits_shortfall', v_target - v_debit));
+  return jsonb_build_object('ok', true, 'state', 'succeeded', 'reversed_minor', v_new_reversed, 'checkout_status', v_status);
+end;
+$$;
+revoke all on function public.payment_finish_refund(uuid, text, text) from public, anon, authenticated, service_role;
+grant execute on function public.payment_finish_refund(uuid, text, text) to service_role;
+
+-- @@NEXT-PART@@
