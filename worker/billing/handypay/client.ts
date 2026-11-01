@@ -1,5 +1,5 @@
 /**
- * The HandyPay REST client (worker/billing/handypay/): nine calls, each returning a validated typed
+ * The HandyPay REST client (worker/billing/handypay/): ten calls, each returning a validated typed
  * model or throwing a HandyPayError.
  *
  * What it does for every call, in this order:
@@ -26,11 +26,13 @@
  */
 
 import { isHandyPayApiKey } from './config';
-import { HandyPayError, kindForStatus, parseRetryAfter } from './errors';
+import { HandyPayError, kindForStatus, parseRetryAfter, UNTRUSTED_CHECKOUT_HOST_CODE } from './errors';
 import {
   cancelBody,
+  listSubscriptionsQuery,
   paymentSessionBody,
   refundBody,
+  requireDisputeId,
   requireSessionId,
   requireSubscriptionId,
   subscriptionSessionBody,
@@ -38,20 +40,24 @@ import {
   type CreatePaymentSessionInput,
   type CreateRefundInput,
   type CreateSubscriptionSessionInput,
+  type ListSubscriptionsInput,
 } from './requests';
 import {
   parseCheckoutSession,
   parseCreatedCheckoutSession,
+  parseDispute,
   parseEnvelope,
-  parsePortalSession,
   parseRefund,
   parseSubscription,
+  parseSubscriptionPage,
   parseWebhookEndpoints,
+  UntrustedCheckoutHost,
   type CreatedCheckoutSession,
   type HandyPayCheckoutSession,
-  type HandyPayPortalSession,
+  type HandyPayDispute,
   type HandyPayRefund,
   type HandyPaySubscription,
+  type HandyPaySubscriptionPage,
   type HandyPayWebhookEndpoint,
 } from './responses';
 
@@ -116,12 +122,17 @@ export interface HandyPayClient {
   createSubscriptionSession(input: CreateSubscriptionSessionInput): Promise<CreatedCheckoutSession>;
   /** GET /subscriptions/{id}. */
   getSubscription(id: string): Promise<HandyPaySubscription>;
+  /**
+   * GET /subscriptions — one page. Without `status` the vendor lists ACTIVE subscriptions only, so a sweep that
+   * must see past_due and canceled ones passes `status: 'all'`. One request per page.
+   */
+  listSubscriptions(input?: ListSubscriptionsInput): Promise<HandyPaySubscriptionPage>;
   /** POST /subscriptions/{id}/cancel — at the end of the period unless `atPeriodEnd` is false. */
   cancelSubscription(id: string, options?: CancelSubscriptionOptions): Promise<HandyPaySubscription>;
   /** POST /subscriptions/{id}/resume — undoes a scheduled cancellation. */
   resumeSubscription(id: string): Promise<HandyPaySubscription>;
-  /** POST /subscriptions/{id}/portal-session — the customer's manage page; show it to that customer only. */
-  createSubscriptionPortalSession(id: string): Promise<HandyPayPortalSession>;
+  /** GET /disputes/{id} — links a chargeback to its payment intent and charge; the webhook event alone does not. */
+  getDispute(id: string): Promise<HandyPayDispute>;
   /** POST /refunds. Not idempotent beyond the vendor's own "already refunded" refusal: never retry it blindly. */
   createRefund(input: CreateRefundInput): Promise<HandyPayRefund>;
   /** GET /webhook-endpoints — the health poll: a deactivated endpoint stops delivering without a word. */
@@ -211,7 +222,13 @@ function interpret<T>(call: Call<T>, response: Response, text: string | null): T
   const requestId = envelope === null ? null : envelope.requestId;
   if (response.ok) {
     if (envelope !== null && envelope.success) {
-      const model = call.parse(envelope.data);
+      let model: T | null;
+      try {
+        model = call.parse(envelope.data);
+      } catch (error) {
+        if (!(error instanceof UntrustedCheckoutHost)) throw error;
+        throw new HandyPayError('invalid_response', call.endpoint, { status: response.status, code: UNTRUSTED_CHECKOUT_HOST_CODE, requestId, host: error.host });
+      }
       if (model !== null) return model;
     }
     throw new HandyPayError('invalid_response', call.endpoint, { status: response.status, code: failure?.code, requestId });
@@ -308,6 +325,9 @@ export function createHandyPayClient(options: HandyPayClientOptions): HandyPayCl
       return execute({ endpoint: 'getSubscription', kind: 'read', method: 'GET', path: `/subscriptions/${subscriptionId}`, parse: about(subscriptionId, parseSubscription) });
     },
 
+    listSubscriptions: async (input = {}) =>
+      execute({ endpoint: 'listSubscriptions', kind: 'read', method: 'GET', path: `/subscriptions${listSubscriptionsQuery(input)}`, parse: parseSubscriptionPage }),
+
     cancelSubscription: async (id, cancelOptions = {}) => {
       const subscriptionId = requireSubscriptionId('cancelSubscription', id);
       return execute({
@@ -325,15 +345,10 @@ export function createHandyPayClient(options: HandyPayClientOptions): HandyPayCl
       return execute({ endpoint: 'resumeSubscription', kind: 'manage', method: 'POST', path: `/subscriptions/${subscriptionId}/resume`, parse: about(subscriptionId, parseSubscription) });
     },
 
-    createSubscriptionPortalSession: async (id) =>
-      execute({
-        endpoint: 'createSubscriptionPortalSession',
-        kind: 'manage',
-        method: 'POST',
-        path: `/subscriptions/${requireSubscriptionId('createSubscriptionPortalSession', id)}/portal-session`,
-        body: {},
-        parse: parsePortalSession,
-      }),
+    getDispute: async (id) => {
+      const disputeId = requireDisputeId('getDispute', id);
+      return execute({ endpoint: 'getDispute', kind: 'read', method: 'GET', path: `/disputes/${disputeId}`, parse: about(disputeId, parseDispute) });
+    },
 
     createRefund: async (input) =>
       execute({ endpoint: 'createRefund', kind: 'manage', method: 'POST', path: '/refunds', body: refundBody(input), parse: parseRefund }),

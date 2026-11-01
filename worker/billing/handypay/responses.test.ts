@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest';
 import {
   parseCheckoutSession,
   parseCreatedCheckoutSession,
+  parseDispute,
   parseEnvelope,
-  parsePortalSession,
   parseRefund,
   parseSubscription,
+  parseSubscriptionPage,
   parseWebhookEndpoints,
+  UntrustedCheckoutHost,
 } from './responses';
-import { ERROR_FIXTURES, FIXTURE_IDS, REST_FIXTURES, TRUSTED_CHECKOUT_ORIGIN, UNTRUSTED_CHECKOUT_ORIGIN, type WireCheckoutSession, type WireSubscription } from './testkit';
+import { DISPUTE_FIXTURE, ERROR_FIXTURES, FIXTURE_IDS, REST_FIXTURES, TRUSTED_CHECKOUT_ORIGIN, UNTRUSTED_CHECKOUT_ORIGIN, type WireCheckoutSession, type WireSubscription } from './testkit';
 
 const REQUEST_ID = '5b536fd2-f701-4df3-b7a3-091f90040208';
 
@@ -229,13 +231,29 @@ describe('parseCreatedCheckoutSession', () => {
   it.each([
     ['null', null],
     ['absent', undefined],
-    ['an untrusted host', `${UNTRUSTED_CHECKOUT_ORIGIN}/c/pay/x`],
     ['http', 'http://checkout.handypay.me/c/pay/x'],
-    ['a look-alike host', 'https://checkout.handypay.me.evil.com/c/pay/x'],
     ['userinfo', 'https://checkout.handypay.me@evil.com/c/pay/x'],
     ['a number', 7],
   ])('fails closed when the url is %s: a session nobody can safely be sent to is no session', (_label, url) => {
     expect(parseCreatedCheckoutSession(withFields(REST_FIXTURES.sessionOpen, { url }))).toBeNull();
+  });
+
+  // Amendment A1: a well-formed https URL on a host outside the allowlist is the one failure that is not
+  // silent — the host is what the owner needs to extend the list from the first real checkout.
+  it.each([
+    ['an untrusted host', `${UNTRUSTED_CHECKOUT_ORIGIN}/c/pay/x?token=secret`, 'checkout.evil.example'],
+    ['a look-alike host', 'https://checkout.handypay.me.evil.com/c/pay/x', 'checkout.handypay.me.evil.com'],
+    ['a port on a trusted name', 'https://checkout.handypay.me:8443/c/pay/x', 'checkout.handypay.me'],
+    ['an upper-case host', 'https://CHECKOUT.EVIL.example/c/pay/x', 'checkout.evil.example'],
+  ])('throws UntrustedCheckoutHost naming only the host when the url is %s', (_label, url, host) => {
+    const attempt = () => parseCreatedCheckoutSession(withFields(REST_FIXTURES.sessionOpen, { url }));
+    expect(attempt).toThrow(UntrustedCheckoutHost);
+    try {
+      attempt();
+    } catch (error) {
+      expect(error).toMatchObject({ host });
+      expect(`${String(error)} ${JSON.stringify(error)}`).not.toMatch(/secret|\/c\/pay/);
+    }
   });
 
   it('is as strict as parseCheckoutSession about everything else', () => {
@@ -260,8 +278,39 @@ describe('parseSubscription', () => {
       amount: 1500,
       interval: 'month',
       intervalCount: 1,
+      quantity: 1,
       metadata: { purpose: 'ai_subscription', user_id: FIXTURE_IDS.user, plan_id: FIXTURE_IDS.plan },
       created: 1790424000,
+    });
+  });
+
+  // Amendment A7: a quantity changed through any other channel must be visible to the period-extension rule.
+  describe('quantity', () => {
+    const withItems = (items: unknown) => parseSubscription({ ...REST_FIXTURES.subscriptionActive, items });
+
+    it('is the quantity of the primary item', () => {
+      expect(withItems([{ price_id: 'price_a', product_id: 'prod_a', quantity: 3 }, { quantity: 9 }])?.quantity).toBe(3);
+    });
+
+    it.each([
+      ['absent', undefined],
+      ['null', null],
+      ['an empty list', []],
+      ['an item with no quantity', [{ price_id: 'price_a' }]],
+      ['an item with a null quantity', [{ quantity: null }]],
+    ])('is null when the answer carries %s', (_label, items) => {
+      expect(withItems(items)?.quantity).toBeNull();
+    });
+
+    it.each([
+      ['a string', [{ quantity: '2' }]],
+      ['zero', [{ quantity: 0 }]],
+      ['a fraction', [{ quantity: 1.5 }]],
+      ['a negative number', [{ quantity: -1 }]],
+      ['items that are not a list', { quantity: 2 }],
+      ['a first item that is not an object', ['x']],
+    ])('makes the answer unusable when it is %s: a quantity that is present but unreadable is never "none"', (_label, items) => {
+      expect(withItems(items)).toBeNull();
     });
   });
 
@@ -293,6 +342,7 @@ describe('parseSubscription', () => {
       amount: null,
       interval: null,
       intervalCount: null,
+      quantity: null,
       metadata: {},
       created: null,
     });
@@ -367,23 +417,92 @@ describe('parseRefund', () => {
   });
 });
 
-describe('parsePortalSession', () => {
-  it('maps a url on the allowlist', () => {
-    expect(parsePortalSession({ url: `${TRUSTED_CHECKOUT_ORIGIN}/manage/${FIXTURE_IDS.subscription}` })).toEqual({ url: `${TRUSTED_CHECKOUT_ORIGIN}/manage/${FIXTURE_IDS.subscription}` });
+// Amendment A9: all defensive: only the id is required, every other field may be missing, nothing unknown is kept.
+describe('parseDispute', () => {
+  it('maps the links, the status, the amount and the currency', () => {
+    expect(parseDispute(DISPUTE_FIXTURE)).toEqual({
+      id: FIXTURE_IDS.dispute,
+      paymentIntentId: FIXTURE_IDS.adPaymentIntent,
+      chargeId: FIXTURE_IDS.charge,
+      status: 'needs_response',
+      amount: 5000,
+      currency: 'usd',
+    });
+  });
+
+  it('ignores a field it does not know', () => {
+    const model = parseDispute({ ...DISPUTE_FIXTURE, reason: 'fraudulent', network_reason_code: '10.4', evidence: { secret: 'x' } });
+    expect(model).not.toBeNull();
+    expect(Object.keys(model ?? {}).sort()).toEqual(['amount', 'chargeId', 'currency', 'id', 'paymentIntentId', 'status']);
+  });
+
+  it.each(['payment_intent', 'charge', 'status', 'amount_cents', 'currency'])('has null for a missing %s', (field) => {
+    const model = parseDispute(withFields(DISPUTE_FIXTURE, { [field]: undefined }));
+    expect(model).not.toBeNull();
+    expect(Object.values(model ?? {}).filter((value) => value === null)).toHaveLength(1);
+  });
+
+  it('has null links when the vendor sends null for them', () => {
+    expect(parseDispute({ ...DISPUTE_FIXTURE, payment_intent: null, charge: null })).toMatchObject({ paymentIntentId: null, chargeId: null });
   });
 
   it.each([
-    ['missing', {}],
-    ['null', { url: null }],
-    ['an untrusted host', { url: `${UNTRUSTED_CHECKOUT_ORIGIN}/manage/x` }],
-    ['http', { url: 'http://checkout.handypay.me/manage/x' }],
-    ['a number', { url: 5 }],
-  ])('is unusable when the url is %s: the customer would be sent somewhere unknown', (_label, data) => {
-    expect(parsePortalSession(data)).toBeNull();
+    ['no id', { id: undefined }],
+    ['an id of another kind', { id: FIXTURE_IDS.charge }],
+    ['a payment intent of another kind', { payment_intent: FIXTURE_IDS.charge }],
+    ['a charge that is not an id', { charge: 'ch_../../x' }],
+    ['a negative amount', { amount_cents: -1 }],
+    ['a fractional amount', { amount_cents: 1.5 }],
+    ['a currency that is not ISO', { currency: 'dollars' }],
+    ['a status holding a line break', { status: 'lost\nwon' }],
+  ])('is unusable with %s: a link that cannot be trusted is never guessed', (_label, changes) => {
+    expect(parseDispute(withFields(DISPUTE_FIXTURE, changes))).toBeNull();
   });
 
   it('is unusable when the data is not an object', () => {
-    for (const data of [null, undefined, [], 'https://checkout.handypay.me/']) expect(parsePortalSession(data)).toBeNull();
+    for (const data of [null, undefined, [], FIXTURE_IDS.dispute]) expect(parseDispute(data)).toBeNull();
+  });
+});
+
+// Amendment A8: a page is only as good as every subscription in it.
+describe('parseSubscriptionPage', () => {
+  const active = REST_FIXTURES.subscriptionActive;
+  const pastDue = REST_FIXTURES.subscriptionPastDue;
+
+  it('maps the items and has no cursor on the last page', () => {
+    const page = parseSubscriptionPage({ data: [active, pastDue], has_more: false });
+    expect(page?.items.map((item) => item.id)).toEqual([active.id, pastDue.id]);
+    expect(page?.nextCursor).toBeNull();
+  });
+
+  it('continues after the last id when the vendor says has_more', () => {
+    expect(parseSubscriptionPage({ data: [active, pastDue], has_more: true })?.nextCursor).toBe(`after:${pastDue.id}`);
+  });
+
+  it('continues with the hosted token when next_page is present, even if has_more is missing', () => {
+    expect(parseSubscriptionPage({ data: [active], next_page: 'abc_DEF-123' })?.nextCursor).toBe('page:abc_DEF-123');
+  });
+
+  it('reads an empty list as an empty page, not as a failure', () => {
+    expect(parseSubscriptionPage({ data: [], has_more: false })).toEqual({ items: [], nextCursor: null });
+  });
+
+  it.each([
+    ['no list at all: it must never read as "nothing to reconcile"', {}],
+    ['a list that is not an array', { data: {} }],
+    ['more than the 100 the limit allows', { data: Array.from({ length: 101 }, () => active) }],
+    ['one unusable subscription among good ones', { data: [active, { ...pastDue, current_period_end: 'soon' }] }],
+    ['a has_more that is not a boolean', { data: [active], has_more: 'yes' }],
+    ['has_more with an empty list: nothing to continue from', { data: [], has_more: true }],
+    ['a next_page that needs escaping', { data: [active], next_page: 'a&status=all' }],
+    ['a next_page that is not text', { data: [active], next_page: 5 }],
+    ['an empty next_page', { data: [active], next_page: '' }],
+  ])('is unusable with %s', (_label, data) => {
+    expect(parseSubscriptionPage(data)).toBeNull();
+  });
+
+  it('is unusable when the data is not an object', () => {
+    for (const data of [null, undefined, [], 'sub_x']) expect(parseSubscriptionPage(data)).toBeNull();
   });
 });
 
@@ -393,9 +512,40 @@ describe('parseWebhookEndpoints', () => {
   it('maps the health of each endpoint, in order', () => {
     const deactivated = { ...healthy, id: 'we_second', isActive: false, consecutiveFailures: 10 };
     expect(parseWebhookEndpoints([healthy, deactivated])).toEqual([
-      { id: 'we_ZyczQLszFXToWEDUAZL9S2At', url: 'https://app.example.com/api/webhooks/handypay', isActive: true, consecutiveFailures: 0 },
-      { id: 'we_second', url: 'https://app.example.com/api/webhooks/handypay', isActive: false, consecutiveFailures: 10 },
+      { id: 'we_ZyczQLszFXToWEDUAZL9S2At', url: 'https://app.example.com/api/webhooks/handypay', isActive: true, consecutiveFailures: 0, events: ['checkout.session.completed'] },
+      { id: 'we_second', url: 'https://app.example.com/api/webhooks/handypay', isActive: false, consecutiveFailures: 10, events: ['checkout.session.completed'] },
     ]);
+  });
+
+  // Amendment A2: the health poll must see which events an endpoint hears.
+  describe('events', () => {
+    it('keeps the event types the endpoint is subscribed to, in order', () => {
+      const events = ['checkout.session.completed', 'customer.subscription.updated', 'charge.refunded'];
+      expect(parseWebhookEndpoints([{ ...healthy, events }])?.[0]?.events).toEqual(events);
+    });
+
+    it('keeps an empty list as empty: an endpoint that hears nothing is a fact, not garbage', () => {
+      expect(parseWebhookEndpoints([{ ...healthy, events: [] }])?.[0]?.events).toEqual([]);
+    });
+
+    it('drops entries that are not plain event type labels', () => {
+      const events = ['checkout.session.completed', 'Checkout.Session', 'a b', '', 7, null, { type: 'x' }, 'x'.repeat(81), 'x'.repeat(80)];
+      expect(parseWebhookEndpoints([{ ...healthy, events }])?.[0]?.events).toEqual(['checkout.session.completed', 'x'.repeat(80)]);
+    });
+
+    it('keeps at most 50 entries', () => {
+      const events = Array.from({ length: 60 }, (_unused, index) => `event.n${index}`);
+      expect(parseWebhookEndpoints([{ ...healthy, events }])?.[0]?.events).toEqual(events.slice(0, 50));
+    });
+
+    it.each([
+      ['missing', undefined],
+      ['null', null],
+      ['a string', 'checkout.session.completed'],
+      ['an object', { 0: 'checkout.session.completed' }],
+    ])('is unusable when the events field is %s', (_label, events) => {
+      expect(parseWebhookEndpoints([{ ...healthy, events }])).toBeNull();
+    });
   });
 
   it('maps an empty list', () => {
@@ -405,7 +555,7 @@ describe('parseWebhookEndpoints', () => {
   it('never carries a signing secret into the model, even if one is sent', () => {
     const parsed = parseWebhookEndpoints([{ ...healthy, secret: 'hp-test-leaked-NOT-A-REAL-SECRET' }]);
     expect(JSON.stringify(parsed)).not.toContain('NOT-A-REAL-SECRET');
-    expect(Object.keys(parsed?.[0] ?? {}).sort()).toEqual(['consecutiveFailures', 'id', 'isActive', 'url']);
+    expect(Object.keys(parsed?.[0] ?? {}).sort()).toEqual(['consecutiveFailures', 'events', 'id', 'isActive', 'url']);
   });
 
   it.each([

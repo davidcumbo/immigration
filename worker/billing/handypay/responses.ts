@@ -19,7 +19,8 @@
 import { safeHttpsHref } from '../../../src/lib/safeUrl';
 import { trustedCheckoutHref } from '../../../src/lib/trustedCheckout';
 import { sanitizeErrorCode, sanitizeRequestId } from './errors';
-import { isCheckoutSessionId, isCustomerId, isRefundId, isSubscriptionId } from './ids';
+import { isChargeId, isCheckoutSessionId, isCustomerId, isDisputeId, isPaymentIntentId, isRefundId, isSubscriptionId } from './ids';
+import { CURSOR_AFTER_PREFIX, CURSOR_PAGE_PREFIX, PAGE_TOKEN } from './requests';
 import { isRecord, isUnixSeconds, own, readMetadata } from './untrusted';
 
 export type ParsedEnvelope =
@@ -103,8 +104,17 @@ export interface HandyPaySubscription {
   readonly amount: number | null;
   readonly interval: HandyPaySubscriptionInterval | null;
   readonly intervalCount: number | null;
+  /** The primary item's quantity; null when the API does not return one. A change in it must never extend a period. */
+  readonly quantity: number | null;
   readonly metadata: Readonly<Record<string, string>>;
   readonly created: number | null;
+}
+
+/** One page of GET /subscriptions. */
+export interface HandyPaySubscriptionPage {
+  readonly items: readonly HandyPaySubscription[];
+  /** Hand it back as the next call's `cursor`; null on the last page. Opaque to the caller. */
+  readonly nextCursor: string | null;
 }
 
 export interface HandyPayRefund {
@@ -116,9 +126,21 @@ export interface HandyPayRefund {
   readonly currency: string;
 }
 
-/** The customer's subscription-management page. Show it only to that customer; never store or log it. */
-export interface HandyPayPortalSession {
-  readonly url: string;
+/**
+ * A dispute (chargeback) as far as we use it: the only REST object that links the payment intent and the charge,
+ * which is how a `charge.dispute.*` event is matched to our own checkout. Every link is optional: a dispute that
+ * cannot be matched is reported, never guessed.
+ */
+export interface HandyPayDispute {
+  /** `dp_…`. */
+  readonly id: string;
+  readonly paymentIntentId: string | null;
+  readonly chargeId: string | null;
+  /** Written as the vendor sends it (needs_response, under_review, won, lost, … are expected). */
+  readonly status: string | null;
+  /** Minor units (the wire calls it `amount_cents`). */
+  readonly amount: number | null;
+  readonly currency: string | null;
 }
 
 /** One webhook endpoint's health, from GET /webhook-endpoints. The signing secret is never part of it. */
@@ -128,6 +150,8 @@ export interface HandyPayWebhookEndpoint {
   /** False once HandyPay has deactivated it, silently, after 10 consecutive failed deliveries. */
   readonly isActive: boolean;
   readonly consecutiveFailures: number;
+  /** The event types it is subscribed to: an endpoint registered with the wrong list looks healthy while it never hears of a payment. */
+  readonly events: readonly string[];
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -135,6 +159,21 @@ export interface HandyPayWebhookEndpoint {
 // ---------------------------------------------------------------------------------------------
 
 class Malformed extends Error {}
+
+/**
+ * A created session whose https URL is outside TRUSTED_CHECKOUT_HOSTS. The one failure `lenient`
+ * lets through: the client turns it into an `invalid_response` error that names the host (and nothing
+ * else about the URL), so the first real checkout settles which hosts HandyPay really serves.
+ */
+export class UntrustedCheckoutHost extends Error {
+  readonly host: string;
+
+  constructor(host: string) {
+    super('checkout url on an untrusted host');
+    this.name = 'UntrustedCheckoutHost';
+    this.host = host;
+  }
+}
 
 function malformed(): never {
   throw new Malformed('unusable HandyPay response');
@@ -147,6 +186,10 @@ const LABEL = /^[A-Za-z0-9_.-]{1,64}$/;
 const CURRENCY = /^[A-Za-z]{3}$/;
 const ENDPOINT_ID = /^[A-Za-z0-9_-]{1,200}$/;
 const MAX_ENDPOINTS = 100;
+/** The list's own `limit` ceiling: a longer answer is not the page that was asked for. */
+const MAX_LIST_ITEMS = 100;
+const MAX_EVENTS = 50;
+const EVENT_LABEL = /^[a-z0-9_.]{1,80}$/;
 
 function recordOf(data: unknown): Fields {
   return isRecord(data) ? data : malformed();
@@ -252,7 +295,12 @@ function sessionOf(data: unknown): HandyPayCheckoutSession {
 function createdSessionOf(data: unknown): CreatedCheckoutSession {
   const session = sessionOf(data);
   // A session that cannot be redirected to is useless, and one redirecting to an unknown host is dangerous.
-  if (session.url === null) return malformed();
+  if (session.url === null) {
+    // A well-formed https URL that the allowlist refused is not garbage: its HOST is what the owner needs to extend the list.
+    const href = safeHttpsHref(own(recordOf(data), 'url'));
+    if (href !== undefined) throw new UntrustedCheckoutHost(new URL(href).hostname);
+    return malformed();
+  }
   return { ...session, url: session.url };
 }
 
@@ -272,9 +320,39 @@ function subscriptionOf(data: unknown): HandyPaySubscription {
     amount: optionalAmount(fields, 'amount'),
     interval: optionalInterval(fields, 'interval'),
     intervalCount: optionalPositiveInteger(fields, 'interval_count'),
+    quantity: primaryItemQuantity(fields),
     metadata: readMetadata(own(fields, 'metadata')),
     created: optionalTimestamp(fields, 'created'),
   };
+}
+
+/** `items[0].quantity` (the item `amount` is computed from): null when the answer carries no items or no quantity; present but unusable is malformed. */
+function primaryItemQuantity(fields: Fields): number | null {
+  const items = own(fields, 'items');
+  if (absent(items)) return null;
+  if (!Array.isArray(items)) return malformed();
+  return items.length === 0 ? null : optionalPositiveInteger(recordOf(items[0]), 'quantity');
+}
+
+/**
+ * `{ data, has_more, next_page }`: the list is required (an answer without one must never read as "nothing to
+ * reconcile"), and one unusable subscription makes the whole page unusable. The page continues when the vendor
+ * sends `next_page` or says `has_more`; a `has_more` with nothing to continue from cannot be followed, so it is malformed.
+ */
+function subscriptionPageOf(data: unknown): HandyPaySubscriptionPage {
+  const fields = recordOf(data);
+  const list = own(fields, 'data');
+  if (!Array.isArray(list) || list.length > MAX_LIST_ITEMS) return malformed();
+  const items = list.map(subscriptionOf);
+  const hasMore = own(fields, 'has_more');
+  if (!absent(hasMore) && typeof hasMore !== 'boolean') return malformed();
+  const nextPage = own(fields, 'next_page');
+  if (!absent(nextPage)) {
+    return typeof nextPage === 'string' && PAGE_TOKEN.test(nextPage) ? { items, nextCursor: `${CURSOR_PAGE_PREFIX}${nextPage}` } : malformed();
+  }
+  if (hasMore !== true) return { items, nextCursor: null };
+  const last = items.at(-1);
+  return last === undefined ? malformed() : { items, nextCursor: `${CURSOR_AFTER_PREFIX}${last.id}` };
 }
 
 function refundOf(data: unknown): HandyPayRefund {
@@ -287,9 +365,16 @@ function refundOf(data: unknown): HandyPayRefund {
   };
 }
 
-function portalSessionOf(data: unknown): HandyPayPortalSession {
-  const url = trustedCheckoutHref(own(recordOf(data), 'url'));
-  return url === undefined ? malformed() : { url };
+function disputeOf(data: unknown): HandyPayDispute {
+  const fields = recordOf(data);
+  return {
+    id: requiredId(fields, 'id', isDisputeId),
+    paymentIntentId: optionalId(fields, 'payment_intent', isPaymentIntentId),
+    chargeId: optionalId(fields, 'charge', isChargeId),
+    status: optionalLabel(fields, 'status'),
+    amount: optionalAmount(fields, 'amount_cents'),
+    currency: optionalCurrency(fields, 'currency'),
+  };
 }
 
 function endpointsOf(data: unknown): readonly HandyPayWebhookEndpoint[] {
@@ -301,8 +386,19 @@ function endpointsOf(data: unknown): readonly HandyPayWebhookEndpoint[] {
     if (typeof id !== 'string' || !ENDPOINT_ID.test(id) || url === undefined) return malformed();
     const consecutiveFailures = own(fields, 'consecutiveFailures');
     if (typeof consecutiveFailures !== 'number' || !Number.isSafeInteger(consecutiveFailures) || consecutiveFailures < 0) return malformed();
-    return { id, url, isActive: requiredFlag(fields, 'isActive'), consecutiveFailures };
+    return { id, url, isActive: requiredFlag(fields, 'isActive'), consecutiveFailures, events: eventsOf(fields) };
   });
+}
+
+/** The subscribed event types: a list is required, an entry that is not a plain type label is dropped, and no more than MAX_EVENTS are kept. */
+function eventsOf(fields: Fields): readonly string[] {
+  const events = own(fields, 'events');
+  if (!Array.isArray(events)) return malformed();
+  const kept: string[] = [];
+  for (const entry of events) {
+    if (typeof entry === 'string' && EVENT_LABEL.test(entry) && kept.length < MAX_EVENTS) kept.push(entry);
+  }
+  return kept;
 }
 
 /** A mapper that answers null, instead of throwing, for a response it cannot use. */
@@ -320,6 +416,7 @@ function lenient<T>(map: (data: unknown) => T): (data: unknown) => T | null {
 export const parseCheckoutSession = lenient(sessionOf);
 export const parseCreatedCheckoutSession = lenient(createdSessionOf);
 export const parseSubscription = lenient(subscriptionOf);
+export const parseSubscriptionPage = lenient(subscriptionPageOf);
 export const parseRefund = lenient(refundOf);
-export const parsePortalSession = lenient(portalSessionOf);
+export const parseDispute = lenient(disputeOf);
 export const parseWebhookEndpoints = lenient(endpointsOf);

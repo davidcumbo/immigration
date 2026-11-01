@@ -20,8 +20,36 @@ describe('HandyPayError', () => {
 
   it('has null for everything it was not given', () => {
     const error = new HandyPayError('timeout', 'getSubscription');
-    expect([error.status, error.code, error.requestId, error.retryAfterSeconds]).toEqual([null, null, null, null]);
+    expect([error.status, error.code, error.requestId, error.retryAfterSeconds, error.host]).toEqual([null, null, null, null, null]);
     expect(error.message).toBe('HandyPay getSubscription: timed out');
+  });
+
+  describe('host (amendment A1)', () => {
+    const untrusted = (host: unknown) => new HandyPayError('invalid_response', 'createPaymentSession', { status: 200, code: 'untrusted_checkout_host', host });
+
+    it('is kept for the code untrusted_checkout_host, and only then', () => {
+      expect(untrusted('checkout.evil.example').host).toBe('checkout.evil.example');
+      expect(new HandyPayError('invalid_response', 'createPaymentSession', { status: 200, code: 'other', host: 'checkout.evil.example' }).host).toBeNull();
+      expect(new HandyPayError('invalid_response', 'createPaymentSession', { status: 200, host: 'checkout.evil.example' }).host).toBeNull();
+    });
+
+    it.each([
+      ['an upper-case name', 'Checkout.Evil.example'],
+      ['an address in brackets', '[::1]'],
+      ['a path', 'evil.example/c/pay/x'],
+      ['userinfo', 'a@evil.example'],
+      ['an empty name', ''],
+      ['a name over 100 characters', `${'a'.repeat(99)}.b`],
+      ['a number', 7],
+      ['undefined', undefined],
+    ])('drops %s', (_label, host) => {
+      expect(untrusted(host).host).toBeNull();
+    });
+
+    it('keeps a name of exactly 100 characters', () => {
+      const host = `${'a'.repeat(98)}.b`;
+      expect(untrusted(host).host).toBe(host);
+    });
   });
 
   it('sanitises the vendor-controlled parts on the way in, whoever constructs it', () => {

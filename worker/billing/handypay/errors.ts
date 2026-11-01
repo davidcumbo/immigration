@@ -44,6 +44,8 @@ export interface HandyPayErrorDetails {
   requestId?: unknown;
   /** Seconds the vendor asked us to wait, already clamped (see parseRetryAfter). */
   retryAfterSeconds?: number | null;
+  /** The host of a checkout URL that was refused (code `untrusted_checkout_host` only). Sanitised on the way in. */
+  host?: unknown;
 }
 
 export class HandyPayError extends Error {
@@ -56,6 +58,12 @@ export class HandyPayError extends Error {
   /** A UUID, lower-cased — or null. */
   readonly requestId: string | null;
   readonly retryAfterSeconds: number | null;
+  /**
+   * Lower-case letters, digits, dots and hyphens, at most 100 characters — or null. Set ONLY for the
+   * code `untrusted_checkout_host`: the one fact the owner needs to extend the checkout allowlist
+   * from a real observation. The URL itself, its path and its query are never kept.
+   */
+  readonly host: string | null;
 
   constructor(kind: HandyPayErrorKind, endpoint: string, details: HandyPayErrorDetails = {}) {
     const status = details.status ?? null;
@@ -67,8 +75,14 @@ export class HandyPayError extends Error {
     this.code = sanitizeErrorCode(details.code);
     this.requestId = sanitizeRequestId(details.requestId);
     this.retryAfterSeconds = details.retryAfterSeconds ?? null;
+    this.host = this.code === UNTRUSTED_CHECKOUT_HOST_CODE ? sanitizeHost(details.host) : null;
   }
 }
+
+/** The `code` of an answer whose checkout URL was outside the allowlist; the only code that carries a `host`. */
+export const UNTRUSTED_CHECKOUT_HOST_CODE = 'untrusted_checkout_host';
+
+const HOST = /^[a-z0-9.-]{1,100}$/;
 
 const MAX_CODE_LENGTH = 64;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -84,6 +98,11 @@ export function sanitizeErrorCode(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const code = value.slice(0, 256).toLowerCase().replace(/[^a-z0-9_]+/g, '_').slice(0, MAX_CODE_LENGTH);
   return /[a-z0-9]/.test(code) ? code : null;
+}
+
+/** A host name as the URL parser lower-cases it, or null: an address, an odd character or a very long name is not kept. */
+export function sanitizeHost(value: unknown): string | null {
+  return typeof value === 'string' && HOST.test(value) ? value : null;
 }
 
 /** A request id is a UUID (OpenAPI: format uuid) or it is dropped. */

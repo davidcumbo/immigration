@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HANDYPAY_EVENT_TYPES, isHandyPayEventType, parseHandyPayEvent, subjectOf, type EventSubject, type HandyPayEvent, type HandyPayEventType } from './events';
+import { CORE_WEBHOOK_EVENTS, HANDYPAY_EVENT_TYPES, isFreshEvent, isHandyPayEventType, REQUIRED_WEBHOOK_EVENTS, parseHandyPayEvent, subjectOf, type EventSubject, type HandyPayEvent, type HandyPayEventType } from './events';
 import { eventFixture, FIXTURE_IDS, passthroughCompletedEvent, type EventShape } from './testkit';
 
 const SHAPES: readonly EventShape[] = ['object', 'flat'];
@@ -16,6 +16,74 @@ function parsedEvent(body: string): HandyPayEvent {
   if (!parsed.ok) throw new Error(`expected an event, got ${parsed.reason}`);
   return { id: parsed.id, type: parsed.type, created: parsed.created, data: parsed.data };
 }
+
+// Amendment A3: one list for the registration scripts, the runbook and the health poll.
+describe('the webhook registration lists', () => {
+  it('REQUIRED_WEBHOOK_EVENTS is exactly the twelve registered at go-live', () => {
+    expect([...REQUIRED_WEBHOOK_EVENTS].sort()).toEqual(
+      [
+        'charge.dispute.closed',
+        'charge.dispute.created',
+        'charge.refunded',
+        'checkout.session.async_payment_failed',
+        'checkout.session.async_payment_succeeded',
+        'checkout.session.completed',
+        'checkout.session.expired',
+        'customer.subscription.created',
+        'customer.subscription.deleted',
+        'customer.subscription.updated',
+        'invoice.paid',
+        'invoice.payment_failed',
+      ].sort(),
+    );
+    expect(new Set(REQUIRED_WEBHOOK_EVENTS).size).toBe(12);
+  });
+
+  it('CORE_WEBHOOK_EVENTS is exactly the two the health poll insists on', () => {
+    expect([...CORE_WEBHOOK_EVENTS]).toEqual(['checkout.session.completed', 'customer.subscription.updated']);
+  });
+
+  it('only names event types the parser knows, and the core is part of the required list', () => {
+    for (const type of REQUIRED_WEBHOOK_EVENTS) expect(isHandyPayEventType(type)).toBe(true);
+    for (const type of CORE_WEBHOOK_EVENTS) expect(REQUIRED_WEBHOOK_EVENTS).toContain(type);
+  });
+});
+
+// Amendment A10: the signed `created` is the only freshness evidence.
+describe('isFreshEvent', () => {
+  const NOW_MS = 1_793_448_000_000;
+  const NOW_S = NOW_MS / 1000;
+  const DAYS_14 = 14 * 86_400;
+
+  it('accepts an event created now, and one created a day ago', () => {
+    expect(isFreshEvent(NOW_S, NOW_MS)).toBe(true);
+    expect(isFreshEvent(NOW_S - 86_400, NOW_MS)).toBe(true);
+  });
+
+  it('draws the old boundary at exactly 14 days, inclusive', () => {
+    expect(isFreshEvent(NOW_S - DAYS_14, NOW_MS)).toBe(true);
+    expect(isFreshEvent(NOW_S - DAYS_14 - 1, NOW_MS)).toBe(false);
+  });
+
+  it('draws the future boundary at exactly 600 seconds, inclusive', () => {
+    expect(isFreshEvent(NOW_S + 600, NOW_MS)).toBe(true);
+    expect(isFreshEvent(NOW_S + 601, NOW_MS)).toBe(false);
+  });
+
+  it('takes other limits when given', () => {
+    expect(isFreshEvent(NOW_S - 61, NOW_MS, 60)).toBe(false);
+    expect(isFreshEvent(NOW_S - 60, NOW_MS, 60)).toBe(true);
+    expect(isFreshEvent(NOW_S + 11, NOW_MS, DAYS_14, 10)).toBe(false);
+    expect(isFreshEvent(NOW_S + 10, NOW_MS, DAYS_14, 10)).toBe(true);
+  });
+
+  it.each([NaN, Infinity, -Infinity])('is not fresh when the value is %s', (value) => {
+    expect(isFreshEvent(value, NOW_MS)).toBe(false);
+    expect(isFreshEvent(NOW_S, value)).toBe(false);
+    expect(isFreshEvent(NOW_S, NOW_MS, value)).toBe(false);
+    expect(isFreshEvent(NOW_S, NOW_MS, DAYS_14, value)).toBe(false);
+  });
+});
 
 describe('the event types', () => {
   it('are the 15 of the OpenAPI enum, in its order', () => {

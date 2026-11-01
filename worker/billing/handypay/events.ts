@@ -52,6 +52,29 @@ export function isHandyPayEventType(value: unknown): value is HandyPayEventType 
   return typeof value === 'string' && EVENT_TYPES.has(value);
 }
 
+/**
+ * The twelve types the webhook endpoint is registered for: the registration scripts, the runbook and
+ * the health check all read THIS list. The registration leaves out `payment_intent.*` and
+ * `customer.subscription.trial_will_end`, which no flow needs.
+ */
+export const REQUIRED_WEBHOOK_EVENTS: readonly HandyPayEventType[] = [
+  'checkout.session.completed',
+  'checkout.session.expired',
+  'checkout.session.async_payment_succeeded',
+  'checkout.session.async_payment_failed',
+  'customer.subscription.created',
+  'customer.subscription.updated',
+  'customer.subscription.deleted',
+  'invoice.paid',
+  'invoice.payment_failed',
+  'charge.refunded',
+  'charge.dispute.created',
+  'charge.dispute.closed',
+];
+
+/** The two without which no payment and no renewal ever reaches us: the health poll insists on them. */
+export const CORE_WEBHOOK_EVENTS: readonly HandyPayEventType[] = ['checkout.session.completed', 'customer.subscription.updated'];
+
 export interface HandyPayEvent {
   readonly id: string;
   readonly type: HandyPayEventType;
@@ -106,6 +129,21 @@ export function parseHandyPayEvent(raw: string | Uint8Array): HandyPayEventParse
   if (!isRecord(data)) return { ok: false, reason: 'bad_data' };
 
   return { ok: true, id, type, created, data };
+}
+
+const DEFAULT_MAX_AGE_SECONDS = 14 * 86_400;
+const DEFAULT_MAX_FUTURE_SECONDS = 600;
+
+/**
+ * Whether a delivery's `created` is recent enough to act on. The signature covers the body but has no
+ * timestamp of its own, so a captured delivery can be replayed forever; the signed `created` is the only
+ * evidence of age there is. Old by more than `maxAgeSeconds`, or ahead of our clock by more than
+ * `maxFutureSeconds`, is not fresh (both limits inclusive), and anything that is not a finite number is not.
+ */
+export function isFreshEvent(createdSeconds: number, nowMs: number, maxAgeSeconds: number = DEFAULT_MAX_AGE_SECONDS, maxFutureSeconds: number = DEFAULT_MAX_FUTURE_SECONDS): boolean {
+  if (![createdSeconds, nowMs, maxAgeSeconds, maxFutureSeconds].every(Number.isFinite)) return false;
+  const ageSeconds = nowMs / 1000 - createdSeconds;
+  return ageSeconds <= maxAgeSeconds && ageSeconds >= -maxFutureSeconds;
 }
 
 /** Which HandyPay objects an event is about. Each id is validated (ids.ts) and null when absent or invalid. */

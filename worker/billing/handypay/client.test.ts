@@ -15,6 +15,7 @@ import type { CreatePaymentSessionInput, CreateSubscriptionSessionInput } from '
 import {
   countingBudget,
   createFakeHandyPay,
+  DISPUTE_FIXTURE,
   ERROR_FIXTURES,
   FIXTURE_IDS,
   REST_FIXTURES,
@@ -86,16 +87,17 @@ afterEach(() => {
 });
 
 describe('createHandyPayClient: construction', () => {
-  it('exposes the nine calls and nothing else — in particular not the key', () => {
+  it('exposes the ten calls and nothing else — in particular not the key', () => {
     const { client } = setup();
     expect(Object.keys(client).sort()).toEqual([
       'cancelSubscription',
       'createPaymentSession',
       'createRefund',
-      'createSubscriptionPortalSession',
       'createSubscriptionSession',
+      'getDispute',
       'getPaymentSession',
       'getSubscription',
+      'listSubscriptions',
       'listWebhookEndpoints',
       'resumeSubscription',
     ]);
@@ -256,17 +258,15 @@ describe('what goes on the wire', () => {
     });
   });
 
-  it('sends cancel with the default spelled out, and portal-session with an empty object because the OpenAPI wants a body', async () => {
+  it('sends cancel with the default spelled out, because the OpenAPI wants a body', async () => {
     const { client, fake } = setup();
     const subscriptionId = await activeSubscription(fake, client);
     const before = fake.requests.length;
     await client.cancelSubscription(subscriptionId);
     await client.cancelSubscription(subscriptionId, { atPeriodEnd: false });
-    await client.createSubscriptionPortalSession(subscriptionId);
     expect(fake.requests.slice(before).map((request) => [request.method, new URL(request.url).pathname, request.body])).toEqual([
       ['POST', `/api/v1/subscriptions/${subscriptionId}/cancel`, { at_period_end: true }],
       ['POST', `/api/v1/subscriptions/${subscriptionId}/cancel`, { at_period_end: false }],
-      ['POST', `/api/v1/subscriptions/${subscriptionId}/portal-session`, {}],
     ]);
   });
 
@@ -325,7 +325,7 @@ describe('the happy paths, against the in-memory HandyPay', () => {
     expect(await client.getPaymentSession(created.id)).toMatchObject({ status: 'expired', paymentStatus: 'unpaid', url: null });
   });
 
-  it('AI plan: subscription checkout, pay, read the subscription, cancel at the end of the period, resume, portal, cancel now', async () => {
+  it('AI plan: subscription checkout, pay, read the subscription, cancel at the end of the period, resume, cancel now', async () => {
     const { client, fake } = setup();
     const created = await client.createSubscriptionSession(subscriptionInput());
     expect(created).toMatchObject({ paymentStatus: 'unpaid', amountTotal: 1500, subscriptionId: null });
@@ -346,9 +346,6 @@ describe('the happy paths, against the in-memory HandyPay', () => {
     expect(scheduled).toMatchObject({ status: 'active', cancelAtPeriodEnd: true, cancelAt: active.currentPeriodEnd });
     const resumed = await client.resumeSubscription(subscriptionId);
     expect(resumed).toMatchObject({ cancelAtPeriodEnd: false, cancelAt: null });
-
-    const portal = await client.createSubscriptionPortalSession(subscriptionId);
-    expect(portal.url).toBe(`${TRUSTED_CHECKOUT_ORIGIN}/manage/${subscriptionId}`);
 
     const ended = await client.cancelSubscription(subscriptionId, { atPeriodEnd: false });
     expect(ended.status).toBe('canceled');
@@ -376,9 +373,9 @@ describe('the happy paths, against the in-memory HandyPay', () => {
 
   it('webhook health: lists each endpoint\'s isActive and consecutiveFailures, and sees a deactivation', async () => {
     const { client, fake } = setup();
-    expect(await client.listWebhookEndpoints()).toEqual([{ id: 'we_FAKE00000001', url: 'https://app.example.com/api/webhooks/handypay', isActive: true, consecutiveFailures: 0 }]);
+    expect(await client.listWebhookEndpoints()).toEqual([{ id: 'we_FAKE00000001', url: 'https://app.example.com/api/webhooks/handypay', isActive: true, consecutiveFailures: 0, events: ['checkout.session.completed', 'customer.subscription.updated'] }]);
     fake.setWebhookEndpoints([{ id: 'we_FAKE00000001', url: 'https://app.example.com/api/webhooks/handypay', events: [], isActive: false, consecutiveFailures: 10 }]);
-    expect(await client.listWebhookEndpoints()).toEqual([{ id: 'we_FAKE00000001', url: 'https://app.example.com/api/webhooks/handypay', isActive: false, consecutiveFailures: 10 }]);
+    expect(await client.listWebhookEndpoints()).toEqual([{ id: 'we_FAKE00000001', url: 'https://app.example.com/api/webhooks/handypay', isActive: false, consecutiveFailures: 10, events: [] }]);
   });
 
   it('answers 404 for an unknown session and subscription', async () => {
@@ -393,6 +390,108 @@ describe('the happy paths, against the in-memory HandyPay', () => {
     const error = await failure(client.listWebhookEndpoints());
     expect(error).toMatchObject({ kind: 'unauthorized', status: 401, code: 'unauthorized' });
     expect(`${error.message} ${JSON.stringify(error)}`).not.toContain('ANOTHER-FAKE-KEY');
+  });
+});
+
+// Amendment A8: the daily reconciliation walks every subscription, including the ones the default list hides.
+describe('listSubscriptions', () => {
+  const seed = (fake: FakeHandyPay, count: number): string[] => {
+    const ids = Array.from({ length: count }, (_unused, index) => `sub_LIST${String(index).padStart(8, '0')}`);
+    for (const id of ids) fake.addSubscription({ ...REST_FIXTURES.subscriptionActive, id });
+    return ids;
+  };
+  const listUrls = (fake: FakeHandyPay) => fake.requests.filter((request) => request.operation === 'listSubscriptions').map((request) => new URL(request.url).search);
+
+  it('asks for status=all when told to: the default list hides past_due and canceled', async () => {
+    const { client, fake } = setup();
+    const [active] = seed(fake, 1);
+    fake.addSubscription(REST_FIXTURES.subscriptionPastDue);
+    expect((await client.listSubscriptions()).items.map((item) => item.id)).toEqual([active]);
+    expect((await client.listSubscriptions({ status: 'all' })).items.map((item) => item.id)).toEqual([active, FIXTURE_IDS.pastDueSubscription]);
+    expect(listUrls(fake)).toEqual(['', '?status=all']);
+  });
+
+  it('serves a page and the cursor of the next, in the order of the last id (starting_after)', async () => {
+    const { client, fake } = setup();
+    const ids = seed(fake, 5);
+    const first = await client.listSubscriptions({ limit: 2 });
+    expect(first.items.map((item) => item.id)).toEqual(ids.slice(0, 2));
+    expect(first.nextCursor).toBe(`after:${ids[1]}`);
+    const second = await client.listSubscriptions({ limit: 2, cursor: first.nextCursor ?? undefined });
+    expect(second.items.map((item) => item.id)).toEqual(ids.slice(2, 4));
+    const last = await client.listSubscriptions({ limit: 2, cursor: second.nextCursor ?? undefined });
+    expect(last.items.map((item) => item.id)).toEqual(ids.slice(4));
+    expect(last.nextCursor).toBeNull();
+    expect(listUrls(fake)).toEqual(['?limit=2', `?limit=2&starting_after=${ids[1]}`, `?limit=2&starting_after=${ids[3]}`]);
+  });
+
+  it('follows the hosted style as well: next_page goes back as page', async () => {
+    const fake = createFakeHandyPay({ listPaging: 'token' });
+    const client = createHandyPayClient({ apiKey: TEST_API_KEY, fetch: fake.fetch, baseUrl: BASE_URL });
+    const ids = seed(fake, 3);
+    const first = await client.listSubscriptions({ limit: 2 });
+    expect(first.nextCursor).toBe('page:tok_2');
+    const second = await client.listSubscriptions({ limit: 2, cursor: first.nextCursor ?? undefined });
+    expect(second.items.map((item) => item.id)).toEqual(ids.slice(2));
+    expect(second.nextCursor).toBeNull();
+    expect(listUrls(fake)).toEqual(['?limit=2', '?limit=2&page=tok_2']);
+  });
+
+  it('counts one budget unit per call, as a read', async () => {
+    const budget = countingBudget();
+    const { client, fake } = setup({ budget });
+    seed(fake, 3);
+    await client.listSubscriptions({ limit: 2 });
+    await client.listSubscriptions({ limit: 2, cursor: 'after:sub_LIST00000001' });
+    expect(budget.taken).toEqual(['read', 'read']);
+  });
+
+  it('maps a 429 to rate_limited and keeps the Retry-After', async () => {
+    const { client, fake } = setup();
+    fake.failNext({ type: 'http', status: 429, retryAfter: '30' }, { endpoint: 'listSubscriptions' });
+    expect(await failure(client.listSubscriptions({ status: 'all' }))).toMatchObject({ kind: 'rate_limited', status: 429, endpoint: 'listSubscriptions', retryAfterSeconds: 30 });
+  });
+
+  it('refuses a page it cannot follow: more to come, nothing to continue from', async () => {
+    const { client } = setup({
+      fetch: async () => new Response(JSON.stringify({ success: true, data: { data: [], has_more: true }, request_id: '00000000-0000-4000-8000-000000000001' }), { status: 200 }),
+    });
+    expect(await failure(client.listSubscriptions())).toMatchObject({ kind: 'invalid_response' });
+  });
+});
+
+// Amendment A9: a chargeback event names the dispute; only this call links it to a payment.
+describe('getDispute', () => {
+  it('reads the links to the payment intent and the charge', async () => {
+    const { client, fake } = setup();
+    fake.addDispute(DISPUTE_FIXTURE);
+    expect(await client.getDispute(FIXTURE_IDS.dispute)).toEqual({
+      id: FIXTURE_IDS.dispute,
+      paymentIntentId: FIXTURE_IDS.adPaymentIntent,
+      chargeId: FIXTURE_IDS.charge,
+      status: 'needs_response',
+      amount: 5000,
+      currency: 'usd',
+    });
+    expect(fake.requests.map((request) => [request.method, new URL(request.url).pathname])).toEqual([['GET', `/api/v1/disputes/${FIXTURE_IDS.dispute}`]]);
+  });
+
+  it('is not found for a dispute the vendor does not know: a 404, not an empty model', async () => {
+    const { client } = setup();
+    expect(await failure(client.getDispute(FIXTURE_IDS.dispute))).toMatchObject({ kind: 'not_found', status: 404, endpoint: 'getDispute' });
+  });
+
+  it('maps a 429 to rate_limited', async () => {
+    const { client, fake } = setup();
+    fake.failNext({ type: 'http', status: 429 }, { endpoint: 'getDispute' });
+    expect((await failure(client.getDispute(FIXTURE_IDS.dispute))).kind).toBe('rate_limited');
+  });
+
+  it('refuses an answer about another dispute than the one asked for', async () => {
+    const fake = createFakeHandyPay();
+    fake.addDispute({ ...DISPUTE_FIXTURE, id: 'dp_OTHER0000000001' });
+    const { client } = setup({ fetch: async (url, init) => fake.fetch(url.replace(FIXTURE_IDS.dispute, 'dp_OTHER0000000001'), init) });
+    expect(await failure(client.getDispute(FIXTURE_IDS.dispute))).toMatchObject({ kind: 'invalid_response' });
   });
 });
 
@@ -414,7 +513,15 @@ describe('the request is checked before anything else happens', () => {
     // @ts-expect-error deliberately not a boolean
     ['a cancel that is not boolean', (client) => client.cancelSubscription(FIXTURE_IDS.subscription, { atPeriodEnd: 'no' })],
     ['a resume of nothing', (client) => client.resumeSubscription('')],
-    ['a portal of a session id', (client) => client.createSubscriptionPortalSession(FIXTURE_IDS.session)],
+    ['a dispute lookup of a charge id', (client) => client.getDispute(FIXTURE_IDS.charge)],
+    ['a dispute lookup of a path traversal', (client) => client.getDispute('dp_../../v1/refunds')],
+    ['a list of a status that does not exist', (client) => client.listSubscriptions({ status: 'everything' })],
+    ['a list of 101', (client) => client.listSubscriptions({ limit: 101 })],
+    ['a list of zero', (client) => client.listSubscriptions({ limit: 0 })],
+    ['a list of 1.5', (client) => client.listSubscriptions({ limit: 1.5 })],
+    ['a list from a cursor nobody handed out', (client) => client.listSubscriptions({ cursor: 'sub_abcdef12' })],
+    ['a list from a page token that needs escaping', (client) => client.listSubscriptions({ cursor: 'page:a&status=all' })],
+    ['a list from an after cursor that is not a subscription id', (client) => client.listSubscriptions({ cursor: `after:${FIXTURE_IDS.session}` })],
     // @ts-expect-error both targets: the OpenAPI's oneOf forbids it
     ['a refund of both targets', (client) => client.createRefund({ sessionId: FIXTURE_IDS.session, paymentIntentId: FIXTURE_IDS.paymentIntent })],
     // @ts-expect-error no target
@@ -451,9 +558,10 @@ describe('the request budget', () => {
     ['read', 'getPaymentSession', (client) => client.getPaymentSession(FIXTURE_IDS.session)],
     ['read', 'getSubscription', (client) => client.getSubscription(FIXTURE_IDS.subscription)],
     ['read', 'listWebhookEndpoints', (client) => client.listWebhookEndpoints()],
+    ['read', 'listSubscriptions', (client) => client.listSubscriptions({ status: 'all' })],
+    ['read', 'getDispute', (client) => client.getDispute(FIXTURE_IDS.dispute)],
     ['manage', 'cancelSubscription', (client) => client.cancelSubscription(FIXTURE_IDS.subscription)],
     ['manage', 'resumeSubscription', (client) => client.resumeSubscription(FIXTURE_IDS.subscription)],
-    ['manage', 'createSubscriptionPortalSession', (client) => client.createSubscriptionPortalSession(FIXTURE_IDS.subscription)],
     ['manage', 'createRefund', (client) => client.createRefund({ sessionId: FIXTURE_IDS.session })],
   ];
 
@@ -697,18 +805,18 @@ describe('errors', () => {
   });
 
   describe('a created session must be redirectable to somewhere known', () => {
-    it('fails closed when the url is on a host outside the allowlist, and does not leak that url', async () => {
+    it('fails closed when the url is on a host outside the allowlist, names that host, and keeps no path', async () => {
       const { client, fake } = setup();
       fake.failNext({ type: 'untrusted_url' }, { endpoint: 'createPaymentSession' });
       const error = await failure(client.createPaymentSession(paymentInput()));
-      expect(error).toMatchObject({ kind: 'invalid_response', status: 200 });
-      expect(`${error.message} ${JSON.stringify(error)}`).not.toContain('evil');
+      expect(error).toMatchObject({ kind: 'invalid_response', status: 200, code: 'untrusted_checkout_host', host: 'checkout.evil.example' });
+      expect(`${error.message} ${JSON.stringify(error)}`).not.toContain('/c/pay');
     });
 
     it('does the same for a subscription checkout', async () => {
       const { client, fake } = setup();
       fake.failNext({ type: 'untrusted_url' }, { endpoint: 'createSubscriptionSession' });
-      expect((await failure(client.createSubscriptionSession(subscriptionInput()))).kind).toBe('invalid_response');
+      expect(await failure(client.createSubscriptionSession(subscriptionInput()))).toMatchObject({ kind: 'invalid_response', code: 'untrusted_checkout_host', host: 'checkout.evil.example' });
     });
 
     it('does not hand out a session url on an untrusted host when reading one back', async () => {
