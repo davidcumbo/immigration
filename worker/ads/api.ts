@@ -9,7 +9,7 @@
  * which the Worker calls WITH THE USER'S OWN ADS ACCESS TOKEN so Postgres enforces them
  * exactly as it would for a direct call. What the Worker adds is what a database cannot do:
  * host isolation, the session cookie, CSRF, rate limits per category, byte-level upload
- * validation, the Stripe Checkout call, and controlled error messages.
+ * validation, the card-payment hand-off (worker/billing/payments/ads.ts), and controlled error messages.
  *
  * CORS: none. No Access-Control-* header is ever emitted, so no other origin — including the
  * social host — can read an Ads response. The Ads frontend calls these routes same-origin.
@@ -40,16 +40,13 @@ import {
 } from "./media";
 import { IMAGE_PROFILES, judgeImage, measureImage, normalizeImage, type ImagesBinding } from "../imageProfile";
 import { checkDeliveryProfile, probeMp4 } from "../shorts";
+import type { PaymentsDeps, PaymentsEnv } from "../billing/payments/env";
 import type { Env } from "../index";
 import { mintSeparateSession, refreshTokens, revokeSession } from "../sso/core";
 
-export interface AdsEnv {
-  SUPABASE_URL: string;
-  SUPABASE_ANON_KEY: string;
-  SUPABASE_SERVICE_ROLE_KEY?: string;
+export interface AdsEnv extends PaymentsEnv {
   SIGNING_SECRET: string;
   MEDIA: R2Bucket;
-  STRIPE_SECRET_KEY?: string;
   /** Cloudflare Images: re-encodes an out-of-profile creative image (worker/imageProfile.ts). */
   IMAGES?: ImagesBinding;
 }
@@ -62,17 +59,18 @@ export interface AdsDeps {
   allowRateLimit(key: string, kind: string, windowSeconds: number, max: number, cost?: number): Promise<boolean>;
   readBoundedJson<T>(request: Request, maxBytes: number): Promise<T>;
   readBoundedBody(request: Request, maxBytes: number): Promise<Uint8Array>;
+  /** The card-payment seam: the Ads routes have no `json`, `waitUntil`, clock or fresh user lookup of their own. */
+  payments: PaymentsDeps;
 }
 
 const RPC_TIMEOUT_MS = 10_000;
-const STRIPE_TIMEOUT_MS = 15_000;
 const MAX_RPC_BODY_BYTES = 32 * 1024;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type RateClass = "read" | "write" | "save" | "account" | "invite" | "submit" | "admin" | "admin_money";
 
 /** [max, windowSeconds] per user per class. Separate budgets, never one global limiter. */
-export const ADS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchange_ip" | "upload" | "upload_bytes" | "deposit", readonly [number, number]> = {
+export const ADS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchange_ip" | "upload" | "upload_bytes" | "deposit" | "confirm", readonly [number, number]> = {
   read: [300, 60],
   write: [60, 60],
   save: [120, 60],
@@ -86,6 +84,7 @@ export const ADS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchange_ip"
   upload: [60, 3600],
   upload_bytes: [200 * 1024 * 1024, 86400],
   deposit: [10, 3600],
+  confirm: [30, 600],
 };
 
 /**
@@ -133,6 +132,13 @@ export const ADS_RPC_ALLOWLIST: Record<string, RateClass> = {
   ads_admin_resolve_case: "admin",
   ads_admin_resolve_report: "admin",
   ads_admin_money: "admin_money",
+  // Bank-transfer deposits: the member asks and cancels, staff confirm what actually arrived.
+  ads_request_manual_deposit: "submit",
+  ads_cancel_manual_deposit: "write",
+  ads_list_manual_deposits: "read",
+  ads_admin_list_manual_deposits: "admin",
+  ads_admin_confirm_manual_deposit: "admin_money",
+  ads_admin_reject_manual_deposit: "admin_money",
   // "Promote with HIMMIH Ads" from a Talent job (database checks account, organization and job).
   ads_talent_job_reference: "read",
 };
@@ -148,10 +154,6 @@ const ADS_SERVICE_RPCS = new Set([
   "ads_sso_redeem",
   "ads_register_media_asset",
   "ads_register_video_asset",
-  "ads_attach_payment_session",
-  "ads_complete_deposit",
-  "ads_expire_deposit",
-  "ads_record_payment_reversal",
   "ads_ingest_events_v2",
   "ads_report_unit",
   "ads_inventory_preview",
@@ -550,119 +552,7 @@ async function handleCreativeVideoUpload(request: Request, url: URL, env: AdsEnv
   });
 }
 
-// ── Prepaid deposit via the existing Stripe integration ──────────────────────────────────
-
-async function handleDeposit(request: Request, url: URL, env: AdsEnv, deps: AdsDeps): Promise<Response> {
-  requireJson(request);
-  const { session } = await requireSessionWrite(request, url, env, deps);
-  await rateLimit(deps, session.uid, "deposit");
-  if (!env.STRIPE_SECRET_KEY || !env.SUPABASE_SERVICE_ROLE_KEY) throw new AdsHttpError(503, "Card payments are not configured yet.");
-
-  let body: { account_id?: unknown; amount_cents?: unknown };
-  try {
-    body = await deps.readBoundedJson(request, 1024);
-  } catch {
-    throw new AdsHttpError(400, "Invalid request.");
-  }
-  if (typeof body?.account_id !== "string" || !UUID_RE.test(body.account_id) || !Number.isSafeInteger(body.amount_cents)) {
-    throw new AdsHttpError(400, "Invalid request.");
-  }
-
-  // The database validates permission and bounds, and hands back the authoritative amount.
-  const begun = await userRpc(env, session.at, "ads_begin_deposit", { p_account_id: body.account_id, p_amount_cents: body.amount_cents });
-  if (!begun.ok) {
-    const mapped = mapRpcError(begun.status, begun.data);
-    throw new AdsHttpError(mapped.status, mapped.error);
-  }
-  const paymentId: string = begun.data?.payment_id;
-  const amount: number = begun.data?.amount_cents;
-  const currency: string = String(begun.data?.currency || "").toLowerCase();
-  if (!UUID_RE.test(paymentId || "") || !Number.isSafeInteger(amount) || !/^[a-z]{3}$/.test(currency)) {
-    throw new AdsHttpError(502, "The payment could not be started. Try again.");
-  }
-
-  const form = new URLSearchParams({
-    mode: "payment",
-    "line_items[0][quantity]": "1",
-    "line_items[0][price_data][currency]": currency,
-    "line_items[0][price_data][unit_amount]": String(amount),
-    "line_items[0][price_data][product_data][name]": "HIMMIH Ads prepaid balance",
-    client_reference_id: paymentId,
-    "metadata[purpose]": "ad_deposit",
-    "metadata[ad_payment_id]": paymentId,
-    "metadata[ad_account_id]": body.account_id,
-    // Carried onto the PaymentIntent so refunds and disputes can be matched back.
-    "payment_intent_data[metadata][purpose]": "ad_deposit",
-    "payment_intent_data[metadata][ad_payment_id]": paymentId,
-    success_url: `${ADS_ORIGIN}/billing?deposit=success`,
-    cancel_url: `${ADS_ORIGIN}/billing?deposit=cancelled`,
-  });
-  const stripeResponse = await fetch("https://api.stripe.com/v1/checkout/sessions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
-      "Content-Type": "application/x-www-form-urlencoded",
-      // A retried request for the same payment row can never open a second Checkout.
-      "Idempotency-Key": `ads-deposit-${paymentId}`,
-    },
-    body: form.toString(),
-    signal: AbortSignal.timeout(STRIPE_TIMEOUT_MS),
-  });
-  const checkout = await stripeResponse.json().catch(() => ({})) as { id?: string; url?: string };
-  if (!stripeResponse.ok || !checkout.id || !checkout.url?.startsWith("https://checkout.stripe.com/")) {
-    logEvent("ads_checkout_failed", { status: stripeResponse.status });
-    throw new AdsHttpError(502, "The payment could not be started. Try again.");
-  }
-  await adsServiceRpc(env, "ads_attach_payment_session", { p_payment_id: paymentId, p_session_id: checkout.id });
-  return jsonResponse(deps, { data: { url: checkout.url } });
-}
-
-/**
- * Stripe events for Ads deposits, called from the existing signature-verified webhook.
- * Returns "not_ads" for anything that is not an Ads payment, so the credits flow is unchanged.
- * "retry" makes the webhook answer 500 so Stripe redelivers; every Ads handler is idempotent.
- */
-export async function handleAdsStripeEvent(event: any, env: AdsEnv): Promise<"handled" | "retry" | "not_ads"> {
-  const obj = event?.data?.object ?? {};
-  const type: string = event?.type ?? "";
-  const isAdsSession = obj?.object === "checkout.session" && obj?.metadata?.purpose === "ad_deposit";
-
-  if ((type === "checkout.session.completed" || type === "checkout.session.async_payment_succeeded") && isAdsSession) {
-    if (obj.payment_status !== "paid") return "handled";
-    const paymentId = obj.metadata?.ad_payment_id;
-    if (!UUID_RE.test(String(paymentId || "")) || !Number.isSafeInteger(obj.amount_total) || typeof obj.currency !== "string") {
-      logEvent("ads_webhook_malformed", { type });
-      return "handled";
-    }
-    const result = await adsServiceRpc(env, "ads_complete_deposit", {
-      p_payment_id: paymentId,
-      p_session_id: obj.id,
-      p_amount_cents: obj.amount_total,
-      p_currency: obj.currency,
-      p_payment_intent: typeof obj.payment_intent === "string" ? obj.payment_intent : null,
-    });
-    if (!result.ok) return "retry";
-    if (result.data?.ok === false) logEvent("ads_deposit_not_applied", { reason: result.data?.reason });
-    return "handled";
-  }
-  if (type === "checkout.session.expired" && isAdsSession) {
-    const result = await adsServiceRpc(env, "ads_expire_deposit", { p_session_id: obj.id });
-    return result.ok ? "handled" : "retry";
-  }
-  if ((type === "charge.refunded" || type === "charge.dispute.created") && typeof obj.payment_intent === "string") {
-    const total = type === "charge.refunded" ? obj.amount_refunded : obj.amount;
-    if (!Number.isSafeInteger(total) || total <= 0) return "not_ads";
-    const result = await adsServiceRpc(env, "ads_record_payment_reversal", {
-      p_payment_intent: obj.payment_intent,
-      p_total_reversed_cents: total,
-      p_kind: type === "charge.refunded" ? "refund" : "dispute",
-      p_provider_ref: String(obj.id || "").slice(0, 200),
-    });
-    if (!result.ok) return "retry";
-    return result.data?.reason === "unknown_payment" ? "not_ads" : "handled";
-  }
-  return "not_ads";
-}
+// @@NEXT@@
 
 // ── Router ───────────────────────────────────────────────────────────────────────────────
 
@@ -703,7 +593,6 @@ export async function handleAdsRequest(request: Request, url: URL, env: AdsEnv, 
     if (pathname === "/api/ads/session/logout" && request.method === "POST") return await handleLogout(request, url, env, deps);
     if (pathname === "/api/ads/creatives/upload" && request.method === "POST") return await handleCreativeUpload(request, url, env, deps);
     if (pathname === "/api/ads/creatives/upload-video" && request.method === "POST") return await handleCreativeVideoUpload(request, url, env, deps);
-    if (pathname === "/api/ads/billing/deposit" && request.method === "POST") return await handleDeposit(request, url, env, deps);
     if (pathname.startsWith("/api/ads/rpc/") && request.method === "POST") {
       return await handleRpc(pathname.slice("/api/ads/rpc/".length), request, url, env, deps);
     }
