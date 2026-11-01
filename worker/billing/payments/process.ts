@@ -27,7 +27,7 @@
  * secret, URL, body or provider id.
  */
 
-import { CHECKOUT_STATUSES, isPaymentPurpose, type CheckoutStatus, type PaymentPurpose } from '../../../src/lib/paymentContract';
+import { CHECKOUT_STATUSES, isPaymentPurpose, type CheckoutStatus, type PaymentErrorCode, type PaymentPurpose } from '../../../src/lib/paymentContract';
 import { createHandyPayClient, type HandyPayClient } from '../handypay/client';
 import { resolveHandyPayConfig, type HandyPayConfig } from '../handypay/config';
 import { HandyPayError } from '../handypay/errors';
@@ -73,6 +73,24 @@ const TOKEN = /^[a-z0-9_]{1,64}$/;
 
 export function isUuid(value: unknown): value is string {
   return typeof value === 'string' && UUID.test(value);
+}
+
+/**
+ * What a refused or failed READ as the member (`payment_my_checkout`, `payment_card_catalog`) means for the
+ * route that asked: one table for confirm and methods, so the two never answer the same database signal
+ * in different words. An absent row and a row that is not the caller's are the same `not_found`.
+ */
+export function memberReadRefusal(error: PaymentRpcError): { readonly code: PaymentErrorCode; readonly status: number } {
+  switch (error.kind) {
+    case 'not_found':
+      return { code: 'not_found', status: 404 };
+    case 'unauthorized':
+      return { code: 'unauthorized', status: 401 };
+    case 'refused':
+      return { code: 'invalid_request', status: 400 };
+    case 'unavailable':
+      return { code: 'provider_unavailable', status: 503 };
+  }
 }
 
 /** A status word of the provider as the database stores it: lower-case letters and underscores, short; anything else is "unknown". */
