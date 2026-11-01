@@ -1056,6 +1056,252 @@ select pg_temp.check(public.platform_text_limit_for_column('checkout_url') >= 20
   and public.platform_text_limit_for_column('failure_code') >= 64 and public.platform_text_limit_for_column('review_reason') >= 64,
   'no column limit of the trigger is tighter than the CHECK that bounds the same column');
 
+-- ═══════════════════════════════════════ PART 2 ═══════════════════════════════════════════════════
+-- The rest of the service functions (event queue, sweeper, outbox, provider health, reconciliation, retention), the
+-- staff functions, and the shape of what this half of the migration wrote.
+-- Fresh members for this part (U1..U12) and a worker W with the AI-credits permission: the part-1 members hold
+-- subscriptions and requests of their own, and one active subscription per member is a unique index.
+do $$
+declare
+  n text;
+  v uuid;
+begin
+  foreach n in array array['U1', 'U2', 'U3', 'U4', 'U5', 'U6', 'U7', 'U8', 'U9', 'U10', 'U11', 'U12', 'W'] loop
+    v := gen_random_uuid();
+    perform set_config('test.' || n, v::text, false);
+    insert into auth.users (id, email) values (v, lower(n) || '-' || left(v::text, 8) || '@payments.invalid');
+    insert into public.profiles (id, full_name, role, created_at) values (v, 'Member ' || n, 'user', now() - interval '3 days');
+  end loop;
+  insert into public.workers (id, permissions) values (current_setting('test.W')::uuid, '["ai_credits"]'::jsonb);
+  -- The Ads account gets a name, as in production (ad_accounts.name), for the staff list's summary.
+  alter table public.ad_accounts add column if not exists name text not null default 'Conta de anúncios';
+end $$;
+grant execute on all functions in schema pg_temp to authenticated, service_role;
+create function pg_temp.fingerprint(p_paths integer) returns jsonb language sql as $$
+  select jsonb_agg('data.object.' || lpad(g::text, 4, '0') || '.field_name:string' order by g) from generate_series(1, p_paths) g
+$$;
+create function pg_temp.claim(p_id text, p_type text default 'payment.completed', p_status text default 'received', p_subject jsonb default '{}'::jsonb,
+                              p_shape jsonb default null, p_hash text default null) returns jsonb language plpgsql as $$
+begin
+  return public.payment_event_claim(p_id, p_type, true, extract(epoch from now())::bigint, coalesce(p_hash, repeat('a', 64)), p_shape, p_subject, p_status, null);
+end $$;
+create function pg_temp.ev(p_id text) returns public.payment_events language sql as $$ select * from public.payment_events where event_id = p_id $$;
+grant execute on all functions in schema pg_temp to authenticated, service_role;
+delete from public.payment_events;
+
+-- ───────────────────────────── 16. The webhook claim ───────────────────────────────────────────
+set local role service_role;
+select set_config('test.CL', public.payment_event_claim('evt_claim0001', 'payment.completed', true, extract(epoch from now())::bigint, repeat('a', 64),
+  '["data.object.id:string"]'::jsonb, '{"session_id":"cs_claim0001","bogus_key":"x","order_id":"not an id!","charge_id":42}'::jsonb)::text, false);
+reset role;
+select pg_temp.check(pg_temp.j('CL') = '{"claimed": true, "status": "received"}'::jsonb, 'a new delivery is claimed with the status it came with');
+select pg_temp.check((select livemode and type = 'payment.completed' and status = 'received' and attempts = 0 and processed_at is null
+  and abs(extract(epoch from provider_created_at - now())) < 30 and shape = '["data.object.id:string"]'::jsonb from public.payment_events where event_id = 'evt_claim0001'),
+  'the row keeps the mode, the type and the envelope clock; the fingerprint is stored');
+select pg_temp.check((select subject = '{"session_id": "cs_claim0001"}'::jsonb from public.payment_events where event_id = 'evt_claim0001'),
+  'only ids of the known kinds, shaped like ids, are kept from the subject');
+select pg_temp.check(pg_temp.claim('evt_claim0001') = '{"claimed": false, "status": "received", "body_changed": false}'::jsonb, 'the same id and body again is a replay: not claimed, unchanged');
+select pg_temp.check(pg_temp.claim('evt_claim0001', p_hash => repeat('b', 64)) = '{"claimed": false, "status": "received", "body_changed": true}'::jsonb, 'the same id with another body says the body changed');
+select pg_temp.expect_error($$ select pg_temp.claim('x') $$, '^invalid_argument$');
+select pg_temp.expect_error($$ select pg_temp.claim('evt bad id!') $$, '^invalid_argument$');
+select pg_temp.expect_error($$ select pg_temp.claim(null) $$, '^invalid_argument$');
+select pg_temp.expect_error($$ select pg_temp.claim('evt_claim0002', p_hash => 'NOT-A-HASH') $$, '^invalid_argument$');
+select pg_temp.expect_error($$ select pg_temp.claim('evt_claim0002', p_hash => repeat('A', 64)) $$, '^invalid_argument$');
+select pg_temp.expect_error($$ select pg_temp.claim('evt_claim0002', p_status => 'done') $$, '^invalid_argument$');
+select pg_temp.expect_error($$ select pg_temp.claim('evt_claim0002', p_subject => '[]'::jsonb) $$, '^invalid_argument$');
+select pg_temp.expect_error($$ select pg_temp.claim('evt_claim0002', p_subject => null) $$, '^invalid_argument$');
+select pg_temp.check((select count(*) = 1 from public.payment_events), 'no refused claim left a row behind');
+-- A NULL mode is stored as NULL (S15), a type that is not a word is filed as unknown, a clock outside 2020..2100 is dropped.
+select pg_temp.check(public.payment_event_claim('evt_claim0003', 'bad type!', null, 1893456000000, repeat('c', 64), null, '{}'::jsonb) ->> 'claimed' = 'true', 'a delivery with an odd type and a millisecond clock is still claimed');
+select pg_temp.check((select livemode is null and type = 'unknown' and provider_created_at is null and shape is null from public.payment_events where event_id = 'evt_claim0003'),
+  'NULL mode stays NULL, the type becomes unknown, the bogus clock is dropped');
+select pg_temp.check(public.payment_event_claim('evt_claim0004', 'x', true, null, repeat('c', 64), null, '{}'::jsonb) ->> 'claimed' = 'true', 'a NULL envelope clock is allowed');
+select pg_temp.check((select provider_created_at is null from public.payment_events where event_id = 'evt_claim0004'), 'and stays NULL');
+-- An unusable authentic delivery is claimed already ignored, under the synthetic id of its body hash.
+select pg_temp.check(public.payment_event_claim('hash_' || repeat('d', 40), 'unknown', null, null, repeat('d', 64), null, '{}'::jsonb, 'ignored', '{"reason":"bad_id"}'::jsonb)
+  = '{"claimed": true, "status": "ignored"}'::jsonb, 'an ignored claim keeps its status');
+select pg_temp.check((select status = 'ignored' and outcome = '{"reason": "bad_id"}'::jsonb and processed_at is not null from public.payment_events where event_id = 'hash_' || repeat('d', 40)),
+  'and its reason, and counts as processed');
+-- The fingerprint: 7,900 characters with the real text guardrail trigger loaded (jsonb is outside it, and a text column
+-- would have been refused at 2,000). One that is too big for the column never costs the delivery (S2).
+select pg_temp.check((select count(*) = 1 from pg_trigger t join pg_class c on c.oid = t.tgrelid where c.relname = 'payment_events' and t.tgname = 'enforce_platform_text_safety_trigger'),
+  'the real text guardrail trigger is on payment_events in this suite');
+select pg_temp.check(length(pg_temp.fingerprint(208)::text) between 7800 and 8000, 'the fingerprint under test is about 7,900 characters');
+select pg_temp.check(pg_temp.claim('evt_shape0001', 'shape.big', p_shape => pg_temp.fingerprint(208)) ->> 'claimed' = 'true', 'the 7,900-character claim is accepted');
+select pg_temp.check((select jsonb_array_length(shape) = 208 and length(shape::text) between 7800 and 8000 from public.payment_events where event_id = 'evt_shape0001'),
+  'a 7,900-character fingerprint is stored whole');
+select pg_temp.check(pg_temp.claim('evt_shape0002', 'shape.huge', p_shape => pg_temp.fingerprint(600)) ->> 'claimed' = 'true', 'an oversized fingerprint does not make the claim fail');
+select pg_temp.check((select shape is null and status = 'received' from public.payment_events where event_id = 'evt_shape0002'),
+  'an oversized fingerprint never costs the delivery: it is claimed without it');
+select pg_temp.check(pg_temp.claim('evt_shape0003', 'shape.object', p_shape => '{"not":"an array"}'::jsonb) ->> 'claimed' = 'true', 'a fingerprint that is not an array does not make the claim fail');
+select pg_temp.check((select shape is null from public.payment_events where event_id = 'evt_shape0003'), 'it is dropped, the delivery kept');
+-- Only the first 20 deliveries of a type keep a fingerprint.
+select pg_temp.claim('evt_first' || lpad(g::text, 3, '0'), 'first.twenty', p_shape => '["id:string"]'::jsonb) from generate_series(1, 23) g;
+select pg_temp.check((select count(*) = 23 and count(shape) = 20 from public.payment_events where type = 'first.twenty'), 'of 23 deliveries of one type, 20 hold a fingerprint');
+select pg_temp.check((select bool_and(shape is not null) from public.payment_events where event_id in ('evt_first001', 'evt_first020')) and (select shape is null from public.payment_events where event_id = 'evt_first021'),
+  'the first twenty are the ones that keep it');
+set local role authenticated;
+select pg_temp.expect_error($$ select pg_temp.claim('evt_claim0009') $$, 'permission denied');
+reset role;
+
+-- ───────────────────────────── 17. The lease, the outcome and the queue of events ──────────────
+delete from public.payment_events;
+select pg_temp.claim('evt_take0001');
+select pg_temp.check(public.payment_event_take('evt_take0001', 60), 'a received event is taken');
+select pg_temp.check((select status = 'processing' and attempts = 1 and lease_until between now() + interval '55 seconds' and now() + interval '65 seconds'
+  from public.payment_events where event_id = 'evt_take0001'), 'taking it leases it for the time asked and counts the attempt');
+select pg_temp.check(not public.payment_event_take('evt_take0001', 60), 'an event someone holds is not taken twice');
+select pg_temp.check(not public.payment_event_take('evt_nobody001', 60), 'an unknown event is not taken');
+update public.payment_events set lease_until = now() - interval '1 second' where event_id = 'evt_take0001';
+select pg_temp.check(public.payment_event_take('evt_take0001', 5), 'an event whose lease ran out is taken again');
+select pg_temp.check((select attempts = 2 and lease_until between now() + interval '29 seconds' and now() + interval '31 seconds'
+  from public.payment_events where event_id = 'evt_take0001'), 'and a lease under 30 seconds is raised to 30');
+update public.payment_events set lease_until = now() - interval '1 second' where event_id = 'evt_take0001';
+select pg_temp.check(public.payment_event_take('evt_take0001', 100000), 'taken with a huge lease');
+select pg_temp.check((select lease_until between now() + interval '299 seconds' and now() + interval '301 seconds'
+  from public.payment_events where event_id = 'evt_take0001'), 'a lease over 300 seconds is cut to 300');
+update public.payment_events set lease_until = now() - interval '1 second' where event_id = 'evt_take0001';
+select pg_temp.check(public.payment_event_take('evt_take0001', null), 'taken with a NULL lease');
+select pg_temp.check((select lease_until between now() + interval '29 seconds' and now() + interval '31 seconds'
+  from public.payment_events where event_id = 'evt_take0001'), 'a NULL lease is 30 seconds');
+update public.payment_events set lease_until = null where event_id = 'evt_take0001';
+select pg_temp.check(public.payment_event_take('evt_take0001', 30), 'a processing event with no lease at all is not stuck: it can be taken');
+select pg_temp.expect_error($$ select public.payment_event_finish('evt_take0001', 'maybe') $$, '^invalid_argument$');
+select pg_temp.expect_error($$ select public.payment_event_finish('evt_take0001', null) $$, '^invalid_argument$');
+select pg_temp.expect_error($$ select public.payment_event_finish('evt_nobody001', 'done') $$, '^not_found$');
+-- Deferred: back after the backoff (60 s x 2^(attempts-1), 12 h at most), or after the time the caller asks for.
+select pg_temp.check(public.payment_event_finish('evt_take0001', 'deferred') = '{"ok": true, "status": "deferred"}'::jsonb, 'finish deferred');
+select pg_temp.check((select status = 'deferred' and lease_until is null and processed_at is null
+  and next_attempt_at between now() + interval '950 seconds' and now() + interval '970 seconds' from public.payment_events where event_id = 'evt_take0001'),
+  'after the 5th attempt the default backoff is 60 x 2^4 = 960 s');
+select pg_temp.check(not public.payment_event_take('evt_take0001', 30), 'a deferred event is not taken before its time');
+select pg_temp.check(jsonb_array_length(public.payment_event_due(10)) = 0, 'and is not due');
+update public.payment_events set next_attempt_at = now() - interval '1 second', attempts = 1 where event_id = 'evt_take0001';
+select pg_temp.check(jsonb_array_length(public.payment_event_due(10)) = 1, 'once its time has come it is due');
+select pg_temp.check(public.payment_event_take('evt_take0001', 30), 'and can be taken');
+select pg_temp.check(public.payment_event_finish('evt_take0001', 'deferred', null, 120) ->> 'status' = 'deferred', 'deferred with a retry time');
+select pg_temp.check((select next_attempt_at between now() + interval '115 seconds' and now() + interval '125 seconds' from public.payment_events where event_id = 'evt_take0001'),
+  'a retry time the caller names is used');
+update public.payment_events set next_attempt_at = now() - interval '1 second' where event_id = 'evt_take0001';
+select pg_temp.check(public.payment_event_take('evt_take0001', 30), 'taken again');
+select pg_temp.check(public.payment_event_finish('evt_take0001', 'done', '{"result":"completed"}'::jsonb) = '{"ok": true, "status": "done"}'::jsonb, 'finish done');
+select pg_temp.check((select status = 'done' and processed_at is not null and lease_until is null and outcome = '{"result": "completed"}'::jsonb
+        from public.payment_events where event_id = 'evt_take0001'), 'done is final: processed, outcome kept');
+select pg_temp.check(public.payment_event_finish('evt_take0001', 'failed') = '{"ok": true, "status": "done"}'::jsonb, 'a finished event is never rewritten by a late finish');
+select pg_temp.check((select count(*) = 0 from public.notifications where dedupe_key like 'payment:event_failed:evt_take0001:%'), 'and a late failure rings nobody');
+select pg_temp.check(not public.payment_event_take('evt_take0001', 30), 'a finished event is not taken');
+-- 12 attempts and still deferred: it fails for good and rings the staff, once.
+select pg_temp.claim('evt_take0002');
+update public.payment_events set status = 'processing', attempts = 12, lease_until = now() + interval '1 minute' where event_id = 'evt_take0002';
+select pg_temp.check(public.payment_event_finish('evt_take0002', 'deferred', '{"reason":"not_ready"}'::jsonb) = '{"ok": true, "status": "failed"}'::jsonb, 'the twelfth deferral is a failure');
+select pg_temp.check((select status = 'failed' and outcome ->> 'reason' = 'attempts_exhausted' from public.payment_events where event_id = 'evt_take0002'), 'with the reason');
+select pg_temp.check((select count(*) = 1 from public.notifications where user_id = pg_temp.id('S') and dedupe_key = 'payment:event_failed:evt_take0002:' || pg_temp.id('S')::text), 'and the admins are told');
+select pg_temp.claim('evt_take0003');
+select pg_temp.check(public.payment_event_take('evt_take0003', 30), 'taken');
+select pg_temp.check(public.payment_event_finish('evt_take0003', 'failed', '[1,2]'::jsonb) ->> 'status' = 'failed', 'a failure the Worker reports is final');
+select pg_temp.check((select outcome is null from public.payment_events where event_id = 'evt_take0003'), 'an outcome that is not an object is not stored');
+select pg_temp.claim('evt_take0004');
+select pg_temp.check(public.payment_event_take('evt_take0004', 30), 'taken');
+select pg_temp.check(public.payment_event_finish('evt_take0004', 'unmatched', jsonb_build_object('pad', repeat('x', 3000))) ->> 'status' = 'unmatched', 'finish unmatched with a big outcome');
+select pg_temp.check((select outcome is null and processed_at is not null from public.payment_events where event_id = 'evt_take0004'), 'an outcome over 2,048 bytes is dropped, not an error');
+-- The queue: oldest first, at most 50, only what is due.
+delete from public.payment_events;
+select pg_temp.claim('evt_due' || lpad(g::text, 3, '0')) from generate_series(1, 60) g;
+update public.payment_events set next_attempt_at = now() - make_interval(mins => (substr(event_id, 8)::integer)), received_at = now() - make_interval(mins => (substr(event_id, 8)::integer))
+ where event_id like 'evt_due%';
+select pg_temp.check(jsonb_array_length(public.payment_event_due(500)) = 50 and jsonb_array_length(public.payment_event_due(7)) = 7 and jsonb_array_length(public.payment_event_due(0)) = 1
+  and jsonb_array_length(public.payment_event_due(null)) = 50, 'the queue is capped at 50, a limit under 1 is 1, NULL is the cap');
+select pg_temp.check(public.payment_event_due(3) -> 0 ->> 'event_id' = 'evt_due060' and public.payment_event_due(3) -> 2 ->> 'event_id' = 'evt_due058', 'oldest first');
+select pg_temp.check((public.payment_event_due(1) -> 0) ?& array['event_id', 'type', 'subject', 'attempts', 'livemode', 'provider_created_at'], 'each entry carries the six keys of the contract');
+delete from public.payment_events;
+select pg_temp.claim('evt_dueA');
+select pg_temp.claim('evt_dueB');
+select pg_temp.claim('evt_dueC');
+select pg_temp.claim('evt_dueD');
+select pg_temp.claim('evt_dueE', p_status => 'ignored');
+update public.payment_events set status = 'processing', lease_until = now() + interval '1 minute' where event_id = 'evt_dueB';
+update public.payment_events set status = 'processing', lease_until = now() - interval '1 minute' where event_id = 'evt_dueC';
+update public.payment_events set status = 'deferred', next_attempt_at = now() + interval '1 hour' where event_id = 'evt_dueD';
+select pg_temp.check((select array_agg(x ->> 'event_id' order by x ->> 'event_id') from jsonb_array_elements(public.payment_event_due(50)) x) = array['evt_dueA', 'evt_dueC'],
+  'due: received, and processing with a lease that ran out; not a live lease, not a future deferral, not an ignored one');
+delete from public.payment_events;
+
+-- ───────────────────────────── 18. The sweeper's candidates ────────────────────────────────────
+-- Everything still live from the earlier sections is closed first, so the lists below hold only what this section made.
+update public.payment_checkouts set status = 'failed', checkout_url = null where status in ('creating', 'open');
+select set_config('test.SW1', pg_temp.mk('U1', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}', true, 'creating')::text, false);
+select set_config('test.SW2', pg_temp.mk('U2', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}', true, 'creating')::text, false);
+select set_config('test.SW3', pg_temp.mk('U3', 'ad_deposit', gen_random_uuid(), 2000, '{}', true, 'creating')::text, false);
+update public.payment_checkouts set created_at = now() - interval '3 minutes' where id in (pg_temp.id('SW1'), pg_temp.id('SW3'));
+select set_config('test.BASE', pg_temp.calls('ads_fail_deposit')::text, false);
+select pg_temp.check(public.payment_sweep_candidates(10) = '[]'::jsonb, 'with nothing open there are no candidates');
+select pg_temp.check((select status = 'failed' and failure_code = 'create_unconfirmed' and checkout_url is null from public.payment_checkouts where id = pg_temp.id('SW1'))
+  and (select status = 'creating' from public.payment_checkouts where id = pg_temp.id('SW2')), 'an attempt that never got a session in two minutes is over; a fresh one is left alone');
+select pg_temp.check(pg_temp.calls('ads_fail_deposit') = current_setting('test.BASE')::int + 1, 'and an Ads deposit attempt tells the Ads side it failed');
+-- A session HandyPay says is paid that our function kept refusing: review, cancel the subscription it may carry, ring the staff.
+select set_config('test.SW4', pg_temp.mk('U4', 'ai_plan', pg_temp.id('PASS'), 1499, '{}', true, 'open')::text, false);
+update public.payment_checkouts set provider_subscription_id = 'sub_apperr00001' where id = pg_temp.id('SW4');
+select set_config('test.SW5', pg_temp.mk('U5', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}', true, 'open')::text, false);
+update public.payment_checkouts set status = 'completed', completed_at = now() where id = pg_temp.id('SW5');
+select set_config('test.SW6', pg_temp.mk('U6', 'credit_pack', pg_temp.id('P2'), 600, '{"credits":40}', true, 'open')::text, false);
+select pg_temp.claim('evt_apperr0001');
+select pg_temp.claim('evt_apperr0002');
+select pg_temp.claim('evt_apperr0003');
+select pg_temp.claim('evt_apperr0004');
+update public.payment_events set status = 'failed', outcome = jsonb_build_object('reason', 'apply_error', 'checkout_id', pg_temp.id('SW4')) where event_id = 'evt_apperr0001';
+update public.payment_events set status = 'failed', outcome = jsonb_build_object('reason', 'apply_error', 'checkout_id', pg_temp.id('SW5')) where event_id = 'evt_apperr0002';
+update public.payment_events set status = 'failed', outcome = '{"reason":"apply_error","checkout_id":"zzz-not-a-uuid"}'::jsonb where event_id = 'evt_apperr0003';
+update public.payment_events set status = 'failed', outcome = jsonb_build_object('reason', 'something_else', 'checkout_id', pg_temp.id('SW6')) where event_id = 'evt_apperr0004';
+select public.payment_sweep_candidates(10);
+select pg_temp.check((select status = 'review' and review_reason = 'apply_error' and checkout_url is null from public.payment_checkouts where id = pg_temp.id('SW4')), 'a checkout named by an apply_error event goes to review');
+select pg_temp.check(pg_temp.tasks('sub_apperr00001') = 1 and (select reason = 'review_apply_error' from public.payment_tasks where provider_subscription_id = 'sub_apperr00001'),
+  'and the subscription it carries is cancelled at HandyPay');
+select pg_temp.check((select count(*) = 1 from public.notifications where user_id = pg_temp.id('S') and dedupe_key = 'payment:review:' || pg_temp.id('SW4')::text || ':' || pg_temp.id('S')::text), 'and the staff are told');
+select pg_temp.check((select status = 'completed' and review_reason is null from public.payment_checkouts where id = pg_temp.id('SW5')), 'a completed checkout is never moved');
+select pg_temp.check((select status = 'open' from public.payment_checkouts where id = pg_temp.id('SW6')), 'an event with another reason moves nothing, and a malformed checkout id is ignored');
+select public.payment_sweep_candidates(10);
+select pg_temp.check(pg_temp.tasks('sub_apperr00001') = 1 and (select count(*) = 1 from public.financial_audit_logs where action = 'payment_review' and entity_id = pg_temp.id('SW4')), 'running it again changes nothing');
+-- Candidates: evidence first, then oldest; rows without evidence back off 3 / 10 / 30 / 120 / 360 minutes.
+update public.payment_checkouts set status = 'failed', checkout_url = null where status in ('creating', 'open');
+select set_config('test.CA1', pg_temp.mk('U1', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}', true, 'open')::text, false);   -- evidence: the member came back
+select set_config('test.CA2', pg_temp.mk('U2', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}', true, 'open')::text, false);   -- old, no evidence
+select set_config('test.CA3', pg_temp.mk('U3', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}', true, 'open')::text, false);   -- fresh, no evidence
+select set_config('test.CA4', pg_temp.mk('U4', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}', true, 'open')::text, false);   -- two polls, 20 min ago
+select set_config('test.CA5', pg_temp.mk('U5', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}', true, 'open')::text, false);   -- two polls, 31 min ago
+select set_config('test.CA6', pg_temp.mk('U6', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}', true, 'open')::text, false);   -- an event named it, polled 2 min ago
+select set_config('test.CA7', pg_temp.mk('U7', 'ad_deposit', gen_random_uuid(), 2000, '{}', true, 'open')::text, false);
+update public.payment_checkouts set created_at = now() - interval '10 minutes', returned_at = now() - interval '9 minutes' where id = pg_temp.id('CA1');
+update public.payment_checkouts set created_at = now() - interval '4 hours' where id = pg_temp.id('CA2');
+update public.payment_checkouts set created_at = now() - interval '1 minute' where id = pg_temp.id('CA3');
+update public.payment_checkouts set created_at = now() - interval '5 hours', check_attempts = 2, last_checked_at = now() - interval '20 minutes' where id = pg_temp.id('CA4');
+update public.payment_checkouts set created_at = now() - interval '5 hours', check_attempts = 2, last_checked_at = now() - interval '31 minutes' where id = pg_temp.id('CA5');
+update public.payment_checkouts set created_at = now() - interval '30 minutes', last_checked_at = now() - interval '2 minutes' where id = pg_temp.id('CA6');
+update public.payment_checkouts set created_at = now() - interval '2 hours' where id = pg_temp.id('CA7');
+select pg_temp.claim('evt_sess0001', 'payment.completed', p_subject => jsonb_build_object('session_id', pg_temp.sess(pg_temp.id('CA6'))));
+select set_config('test.SWEEP', public.payment_sweep_candidates(50)::text, false);
+select pg_temp.check((select array_agg((x ->> 'checkout_id')::uuid order by ord) from jsonb_array_elements(pg_temp.j('SWEEP')) with ordinality as t(x, ord))
+  = array[pg_temp.id('CA1'), pg_temp.id('CA5'), pg_temp.id('CA2'), pg_temp.id('CA7')],
+  'evidence first; then the oldest without; a fresh one, one polled 20 minutes ago after two polls, and one polled 2 minutes ago wait');
+select pg_temp.check((pg_temp.j('SWEEP') -> 0) ?& array['checkout_id', 'provider_session_id', 'purpose', 'livemode', 'evidence']
+  and (pg_temp.j('SWEEP') -> 0 ->> 'evidence')::boolean and not (pg_temp.j('SWEEP') -> 1 ->> 'evidence')::boolean and pg_temp.j('SWEEP') -> 3 ->> 'purpose' = 'ad_deposit'
+  and pg_temp.j('SWEEP') -> 0 ->> 'provider_session_id' = pg_temp.sess(pg_temp.id('CA1')), 'each entry says which checkout, session, purpose, mode and whether there is evidence');
+update public.payment_checkouts set last_checked_at = now() - interval '4 minutes' where id = pg_temp.id('CA6');
+select pg_temp.check((select (x ->> 'evidence')::boolean from jsonb_array_elements(public.payment_sweep_candidates(50)) x where (x ->> 'checkout_id')::uuid = pg_temp.id('CA6')),
+  'a row an event named is evidence, and is due again after 3 minutes');
+select pg_temp.check(jsonb_array_length(public.payment_sweep_candidates(1)) = 1 and public.payment_sweep_candidates(1) -> 0 ->> 'checkout_id' = pg_temp.id('CA6')::text, 'the limit cuts the list after the ordering (evidence, then the oldest)');
+update public.payment_checkouts set status = 'completed', completed_at = now() where id = pg_temp.id('CA1');
+update public.payment_checkouts set status = 'expired', checkout_url = null where id = pg_temp.id('CA2');
+select pg_temp.check((select not bool_or((x ->> 'checkout_id')::uuid in (pg_temp.id('CA1'), pg_temp.id('CA2'))) from jsonb_array_elements(public.payment_sweep_candidates(50)) x),
+  'only open checkouts are candidates');
+set local role service_role;
+select pg_temp.check(jsonb_typeof(public.payment_sweep_candidates(5)) = 'array', 'the service role can call it');
+reset role;
+set local role authenticated;
+select pg_temp.expect_error($$ select public.payment_sweep_candidates(5) $$, 'permission denied');
+reset role;
+update public.payment_checkouts set status = 'failed', checkout_url = null where status in ('creating', 'open');
+delete from public.payment_events;
+
 -- @@NEXT-PART@@
 select 'ALL PAYMENTS CORE TESTS PASSED';
 rollback;

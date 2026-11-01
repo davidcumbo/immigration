@@ -899,3 +899,24 @@ begin
     execute format('grant execute on function %s to authenticated', v_sig);
   end loop;
 end $$;
+
+-- 20260731180000_post_moderation_toggle.sql:40-62: the security code staff type to open a risky switch, and the
+-- attempts that lock it after five failures in 15 minutes. The card switch ('card_payments') reads both; no client
+-- role has a grant or a policy on either, exactly as in production.
+create table public.platform_security_codes (
+  key text primary key,
+  code_hash text not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.platform_security_codes enable row level security;
+revoke all on public.platform_security_codes from anon, authenticated;
+create table public.platform_security_attempts (
+  id uuid primary key default gen_random_uuid(),
+  key text not null,
+  user_id uuid,
+  succeeded boolean not null,
+  created_at timestamptz not null default now()
+);
+alter table public.platform_security_attempts enable row level security;
+revoke all on public.platform_security_attempts from anon, authenticated;
+create index platform_security_attempts_key_time_idx on public.platform_security_attempts (key, created_at desc);
