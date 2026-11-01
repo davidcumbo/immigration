@@ -2,7 +2,8 @@
 
 HIMMIH Ads is a separate **product surface** built on the **same infrastructure** as HIMMIH:
 the same Cloudflare account and `immitrip.com` zone, the same Pages project (`immi7`), the same
-Worker (`immigration`), the same Supabase project, the same users, the same Stripe integration.
+Worker (`immigration`), the same Supabase project, the same users, the same card-payments integration
+(HandyPay; the Stripe integration this document first described was replaced, see §6).
 
 This document is the architecture record and the implementation report for **Phases 1 and 2**
 (routing, shell, identity, advertiser accounts, RBAC/RLS, data model, campaign manager, creatives,
@@ -28,7 +29,7 @@ Cloudflare account 17c5b1e0…
                     Worker `immigration`  (worker/index.ts)
                       ├─ worker/ads/hosts.ts    host policy (surface from request.url only)
                       ├─ worker/ads/api.ts      Ads API: SSO, session, CSRF, RPC gateway,
-                      │                         creative upload, Stripe deposit/webhook branch
+                      │                         creative upload, card (HandyPay) deposit branch
                       ├─ worker/ads/session.ts  encrypted __Host- cookie, CSRF, PKCE helpers
                       ├─ worker/ads/media.ts    image validation + metadata stripping
                       ├─ RateLimiter DO         existing class, per-user/per-category keys
@@ -117,7 +118,7 @@ Why each clause:
   `/campaigns/<uuid>/edit`, `/admin?section=…`, `/auth/callback`, …) has no extension, so the rule
   covers dynamic routes without a list.
 - **Excluded prefixes.** They are every Functions/Worker path in `public/_routes.json` (the Ads
-  API, SSO exchange, session, CSRF-protected RPC, uploads, billing/Stripe, media), plus
+  API, SSO exchange, session, CSRF-protected RPC, uploads, billing/card payments, media), plus
   `/assets/`, `/cdn-cgi/` and `/.well-known/`. An API request can never receive HTML because of
   this rule. The test fails if `_routes.json` gains a path the rule doesn't exclude, or if a
   `public/` file would be shadowed.
@@ -166,7 +167,7 @@ which is today's behaviour. It only takes effect once a build containing `ads.ht
 
 **Rollback:** run `node scripts/ads-entry-rewrite.mjs --remove`, or disable/delete the rule in
 the dashboard. That removes only this rule. DNS, the custom domain, the Pages project, Supabase,
-Stripe and HIMMIH are untouched, and the Ads host falls back to `index.html` plus the host router.
+the card-payments provider (HandyPay) and HIMMIH are untouched, and the Ads host falls back to `index.html` plus the host router.
 
 **Measured locally** with the exact rule emulated (Chromium, HTTP/2, 150 ms RTT, cold, median of 7):
 
@@ -324,7 +325,8 @@ on conflict (user_id) do update set ads_role = excluded.ads_role;
 | `ad_placements`, `ad_context_categories` | configurable placements and the **only** targeting vocabulary |
 | `ad_moderation_cases` | campaign reviews and billing cases (staff-only) |
 | `ad_ledger_accounts`, `ad_campaign_budgets`, `ad_ledger_entries` | prepaid ledger (append-only entries + locked projections) |
-| `ad_payments` | Stripe deposits and reversals |
+| `ad_payments` | card deposits (HandyPay) and reversals |
+| `ad_manual_deposits` | bank-transfer deposit requests, confirmed by staff (dark: `billing.manual_deposits_enabled` is `false`) |
 | `ad_daily_metrics` | rollups dashboards read (written by Phase 3) |
 | `ad_audit_logs` | append-only audit trail |
 | `ad_blocked_domains` | destination denylist |
@@ -376,15 +378,26 @@ is live — `src/lib/database.types.ts` keeps their generated types until then.
   clamped to it, so a campaign cannot overspend.
 - **Payment never approves**: the only exit from `PENDING_REVIEW` is a staff decision. Rejecting,
   withdrawing, ending or completing a campaign releases the unspent reserve.
-- **Stripe** (existing integration): hosted Checkout with the amount taken from the
-  `ads_begin_deposit` row, never from the client. It uses a Stripe `Idempotency-Key`, and
-  `payment_intent_data.metadata` so refunds and disputes can be matched back.
-  - The existing signature-verified webhook branches on `metadata.purpose = ad_deposit`.
-    Completion checks that session, amount and currency all match. Duplicates are no-ops.
-    Reversals use Stripe's cumulative amount, so redelivery never double-debits.
+- **Card, through HandyPay** (replaced the Stripe integration of Phase 2; design in
+  `docs/runbooks/handypay.md`): hosted checkout with the amount taken from the
+  `ads_begin_deposit` row, never from the client. HandyPay has no idempotency key, so the
+  attempt is one `payment_checkouts` row per deposit and the provider metadata carries our
+  checkout id, which is what refunds and disputes are matched back with.
+  - The one webhook route, `/api/credits/webhook` on the main host (the Ads host still answers
+    404 there), verifies the `X-HandyPay-Signature` HMAC and claims the event id before any
+    effect. Completion checks that session, amount and currency all match. Duplicates are no-ops.
+    A reversal is computed by the payments module as a cumulative total and posted once.
   - A reversal may push the balance negative; that pauses running campaigns and opens a
-    billing case for staff.
+    billing case for staff. A dispute holds the account (`SUSPENDED`, campaigns paused) until
+    staff lift it with `ads_admin_set_account_level`.
+  - The card path ships **closed**: `ad_deposit` is not in the card purposes and every Ads
+    account is EUR, which the card currency allowlist (USD) refuses. It opens only after HandyPay
+    accepts a prepaid advertising balance in writing and USD Ads accounts exist.
   - HIMMIH never sees card data.
+- **Bank transfer** (new, dark): the advertiser requests a deposit (`ads_request_manual_deposit`),
+  pays by transfer writing the `HADS-` reference, and an ads admin confirms the amount that was
+  really received (`ads_admin_confirm_manual_deposit`), which posts the ledger `DEPOSIT`. Off
+  until the owner sets `billing.manual_deposits_enabled`.
 - Staff credits, adjustments and refunds need an ads admin, a reason and an idempotency key, and
   are audited.
 
@@ -426,7 +439,7 @@ account suspension: live/in-review → SUSPENDED (restorable to where each campa
 |---|---|---|
 | `supabase/tests/ads_authorization.sql` | IDOR/BOLA across every table and RPC, direct-write denial, role escalation, last-owner protection, SQL-injection shapes, stored markup stays inert text, control/bidi chars, SSRF/phishing URLs, policy blocking/senior review, targeting allowlist, prepaid/pending-payment, payment ≠ approval, webhook replay and mismatch, cumulative reversals, spend clamp/replay, lifecycle release, suspension/restore, SSO single-use/verifier-burn/expiry/MFA/ban/unconfirmed, append-only, reconciliation | `supabase/tests/run_ads_db_tests.sh` |
 | `supabase/tests/ads_ledger_concurrency.mjs` | 100 parallel spends on one reserve (no overspend), 100× same batch, 100 duplicate webhooks, 50 parallel deposits/credits, 100× same staff key, 20 campaigns racing for a balance that fits 5, 70 concurrent out-of-order refunds, reconciliation | same runner |
-| `worker/ads/ads.test.ts` | host isolation (incl. X-Forwarded-Host), cookie flags/tamper/cookie tossing, CSRF/origin/Sec-Fetch-Site, RPC allowlist, argument injection, error redaction, rate limit, token refresh/revocation, SSO start/exchange, uploads (polyglot, HTML-as-PNG, cleanup), metadata stripping, Stripe event routing | `npx vitest run worker/ads` |
+| `worker/ads/ads.test.ts` | host isolation (incl. X-Forwarded-Host), cookie flags/tamper/cookie tossing, CSRF/origin/Sec-Fetch-Site, RPC allowlist, argument injection, error redaction, rate limit, token refresh/revocation, SSO start/exchange, uploads (polyglot, HTML-as-PNG, cleanup), metadata stripping, card-payment event routing | `npx vitest run worker/ads` |
 | `src/lib/adsDestination.test.ts` | destination vectors mirrored from SQL | `npx vitest run src/lib/adsDestination.test.ts` |
 | `src/ads/shellIsolation.test.ts` | Module graph: nothing reachable from `ads.html`/`src/ads/main.tsx` is a social module, social CSS, the Supabase client or React Query, and HIMMIH never reaches `src/ads`. Runtime: direct loads of `/`, `/campaigns`, `/billing` and `/reports` render the Ads shell and never import `App`, Navigation (Navbar/Sidebar/BottomNav), Feed, Stories or the Supabase client. DOM: no social search, stories, feed, news, jobs or accommodation links. The chart stays out of the first chunk. | `npx vitest run src/ads/shellIsolation.test.ts` |
 | `src/hostRouting.social.test.ts`, `src/hostRouting.ads.test.ts` | `immitrip.com` loads only the social bootstrap; `ads.immitrip.com` loads only Ads Manager | `npx vitest run src/hostRouting` |
@@ -444,7 +457,8 @@ HIMMIH surfaces make zero Ads calls. These are Phase 3 exit criteria.
 ## 9. Cost
 
 - **No new**: plan, account, zone, Supabase project, auth provider, database, R2 bucket, Queue,
-  Worker, Durable Object class, KV namespace or Stripe account.
+  Worker, Durable Object class, KV namespace or payment-provider account (HandyPay is the one the
+  platform already uses for every card payment).
 - **One new DNS record**, created by the Pages custom domain (free).
 - **Variable usage**, all low volume because Ads Manager is a staff/advertiser tool:
   - Worker requests;
@@ -452,16 +466,17 @@ HIMMIH surfaces make zero Ads calls. These are Phase 3 exit criteria.
   - Supabase RPC calls;
   - R2 writes and storage for creative images (bounded to 60 uploads/h and 200 MB/day per user);
   - one pg_cron tick every 5 minutes (a handful of indexed updates);
-  - Stripe fees on deposits.
+  - card processing fees on deposits (HandyPay: 4.9% + US$0.40 per sale).
 
 ## 10. Rollout and rollback
 
-1. **Prerequisites (secrets, not infrastructure)**: `SUPABASE_SERVICE_ROLE_KEY`,
-   `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` set on the `immigration` Worker. Without the
-   service key, sign-in answers 503 and nothing else is affected.
-   - Enable these Stripe webhook events: `checkout.session.completed`,
-     `checkout.session.async_payment_succeeded`, `checkout.session.expired`, `charge.refunded`,
-     `charge.dispute.created`.
+1. **Prerequisites (secrets, not infrastructure)**: `SUPABASE_SERVICE_ROLE_KEY` set on the
+   `immigration` Worker. Without the service key, sign-in answers 503 and nothing else is
+   affected. Card deposits additionally need `HIMMIH_PAY` and `HIMMIH_PAY_WEBHOOK_SECRET`
+   (the HandyPay key and the webhook signing secret) and stay closed until the go-live steps of
+   `docs/runbooks/handypay.md`; there is no Stripe secret any more.
+   - The webhook endpoint and its events (`REQUIRED_WEBHOOK_EVENTS`) are registered with
+     `scripts/handypay-register-endpoint.mjs`, not in a Stripe dashboard.
    - Supabase Auth's email provider must allow magic-link verification (it is used server-side
      only; no email is sent).
 2. Apply the four migrations. They are additive: new objects plus one nullable column. All flags
@@ -469,7 +484,7 @@ HIMMIH surfaces make zero Ads calls. These are Phase 3 exit criteria.
 3. `npm run cf:deploy`, then `npm run pages:deploy`. HIMMIH behaviour is unchanged apart from the
    new `/ads-sso` confirmation page.
 4. Add the `ads.immitrip.com` custom domain (§2) and the `ads.html` rewrite rule (§1a,
-   `node scripts/ads-entry-rewrite.mjs --apply`). Grant staff `ads_role`, then test end to end with a Stripe test key.
+   `node scripts/ads-entry-rewrite.mjs --apply`). Grant staff `ads_role`, then test end to end with the bank-transfer path (a HandyPay `hp_test_` key is usable only by a platform admin).
 5. Open gradually: set `ads.enabled` on in Ads administration → Settings when ready.
    Delivery flags stay off until Phase 3.
 

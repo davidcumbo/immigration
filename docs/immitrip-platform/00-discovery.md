@@ -14,7 +14,7 @@ changed; this is the map the implementation stages build on.
 | Database | Supabase Postgres, RLS on every table, SECURITY DEFINER RPCs for every money and authorization rule; 379 migrations, production at `20261017100000` | `supabase/migrations` |
 | Pages | Cloudflare Pages project `immi7` proxies `/api/*` to the Worker through a service binding (`functions/api/[[path]].ts`) | `functions/` |
 | AI providers | Cloudflare Workers AI through AI Gateway (GLM-5.3-Flash, GLM-4.7-Flash, Llama 3.2 3B), Gemini (3.1 Flash-Lite for vision, 2.5 Flash fallback), OpenAI (optional third fallback) | `worker/index.ts` provider chain |
-| Billing | Stripe Checkout + signature-verified webhook for AI credit packages and Ads deposits; AI plans (`passaporte`, `visa`) activated by staff after a payment claim | `worker/index.ts`, `supabase/migrations/*ai_credits*`, `*recurring_billing*` |
+| Billing | The member chooses: **card** through HandyPay (hosted checkout + signature-verified webhook, `worker/billing/payments/`; it replaced the Stripe Checkout this record first found) or **manual bank transfer** (credit packs and AI plans: payment claim, then staff activation; Ads deposits: a staff-confirmed request). Card is closed until the go-live steps of `docs/runbooks/handypay.md` | `worker/billing/`, `supabase/migrations/*ai_credits*`, `*recurring_billing*`, `*payments_core*` |
 
 Environment variable **names** (values live in Wrangler secrets, never in the repository):
 `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (webhook only), `SIGNING_SECRET`,
@@ -68,7 +68,7 @@ Environment variable **names** (values live in Wrangler secrets, never in the re
 | ServiceProvider | `business_profiles` (specialists) | real |
 | Organization / OrganizationMembership | `organizations`, `organization_members` (9 roles), `organization_invitations`, `organization_audit_logs` | HIMMIH Business, RBAC in Postgres (`business_require`, `business_can`) |
 | EmployeeRelocationCase | none | missing |
-| Subscription | `ai_subscriptions` + `ai_plans` | manual activation; no Stripe subscription mode |
+| Subscription | `ai_subscriptions` + `ai_plans` | manual activation by staff, or a HandyPay card subscription (closed until go-live); both write the same rows, told apart by `source` |
 | AuditEvent | `organization_audit_logs`, `financial_audit_logs`, `ad_audit_logs`, `moderation_log` | none for the member's own journey writes |
 | OfficialSource / SourceVerificationRecord | none | missing |
 | DestinationAssessment / ImmigrationPathway | none (the discovery chat's `[FINAL_PLAN]` is free text) | missing |
@@ -99,7 +99,7 @@ Environment variable **names** (values live in Wrangler secrets, never in the re
 | No travel provider (flights, hotels, insurance) credentials or contracts | Travel search and booking cannot be real | Build the provider interface and the booking-reference model; the search tool answers "no provider configured" and the UI says so. **Pending integration.** |
 | No external job source authorized | Job matching can only use HIMMIH Talent | Internal adapter only, immigration-aware ranking on real job fields; external adapter interface left unimplemented and marked pending. |
 | No web retrieval infrastructure for official sources (AI Search is bound but `SEARCH_AI_ENABLED` is `false`) | The assessment cannot cite what it cannot read | Curated `official_sources` registry (government portals per country/topic) seeded in the migration; the model may only cite ids from the list it is given; costs and timelines without a source id are dropped by the validator. |
-| Stripe is configured for one-off payments only | Subscriptions are activated by staff today | Add subscription checkout + webhook events, **inert** until `ai_plans.stripe_price_id` is set; activation of live billing needs the owner's explicit go. |
+| The card processor had no subscription mode (Stripe, then) | Subscriptions were activated by staff | Superseded: card subscriptions now go through HandyPay (`/subscription-sessions`), **inert** until `payment_settings.card_mode` leaves `off` and a plan is enabled for card; the Stripe price column is dropped by the contract migration. Activation of live billing needs the owner's explicit go. |
 | GLM function-calling reliability unknown in production | A tool loop may receive no tool calls | The dashboard assistant degrades to a plain answer; every tool is also reachable directly from the dashboard (`/api/ai/tools/run`), so product value does not depend on the model's compliance. |
 | `MyJourneyPage.tsx` (5 100 lines) reads `journey_tasks.is_completed` | Changing the task model could break the journey page | Columns are added, never removed; `is_completed` is kept in sync with `status` by trigger in both directions. |
 | Direct-DB ratchet at the ceiling | A new direct read fails the build | All new reads go through Worker routes that call RPCs as the user. |
@@ -108,7 +108,7 @@ Environment variable **names** (values live in Wrangler secrets, never in the re
 
 `readBoundedJson`, `allowRateLimit` (per-user DO limiter), `getUserIdFresh`, `callUserRpc` /
 `callUserSelect` / `callUserWrite`, `beginAiTurn` / `settleAiTurn` / `releaseAiTurn`,
-`runJourneyModelChain`, `verifyStripeSignature`, `callServiceRoleRpc`, the SSE pipeline in
+`runJourneyModelChain`, `verifyHandyPaySignature`, `callServiceRoleRpc`, the SSE pipeline in
 `worker/ai/turn.ts`, `formatPlatformGuide` / `keepKnownPlatformLinks`, `PageHeader`, `UiEmptyState`,
 `ConfirmDialog`, `AiUsageBanner`, `PanfiloLink`, `VISA_PROCESS_STAGES`, the Business gateway's RPC
 allowlist and `business_require()`.

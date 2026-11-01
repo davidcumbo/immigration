@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SUPPORTED_LANGUAGES } from '../../lib/i18n/language';
-import { PAGE_UPDATED } from './dates';
+import { LEGAL_UPDATED, PAGE_UPDATED, PRIVACY_UPDATED, TERMS_UPDATED } from './dates';
 import { CONTACT_ADDRESSES } from './entity';
 import { SITE_PAGES, SITE_PATHS, getSitePage, relatedSlugs, slugForPath, toLang } from './index';
 import { findInvalidInline } from './inline';
@@ -275,6 +275,34 @@ describe('the institutional pages: honest claims (owner rules and what the code 
     for (const lang of LANGS) {
       expect(pageTexts(SITE_PAGES.terms[lang]).join(' '), lang).toMatch(doesNotProcess[lang]);
     }
+  });
+
+  it('names HandyPay (with Stripe behind it) as the card processor in the Terms payment paragraph, in every language', () => {
+    for (const lang of LANGS) {
+      const payments = SITE_PAGES.terms[lang].sections.find((section) => section.id === 'payments');
+      const text = payments ? payments.blocks.flatMap(blockTexts).join(' ') : '';
+      expect(text, lang).toMatch(/HandyPay/);
+      expect(text, lang).toMatch(/Stripe/);
+      // Card and bank transfer are both offered; the old "processed by Stripe" claim is gone.
+      expect(text, lang).not.toMatch(/(?:processad[oa]s? pel[ao]|processed by|traités par|procesa) Stripe/);
+    }
+  });
+
+  it('names HandyPay in the Terms Ads deposit paragraph and in both Privacy payment rows, in every language', () => {
+    for (const lang of LANGS) {
+      const business = SITE_PAGES.terms[lang].sections.flatMap((section) => section.blocks.flatMap(blockTexts)).filter((text) => /HIMMIH Ads/.test(text) && /HandyPay/.test(text));
+      expect(business.length, lang).toBeGreaterThan(0);
+      const privacy = pageTexts(SITE_PAGES.privacy[lang]);
+      expect(privacy.filter((text) => /HandyPay/.test(text)).length, lang).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('dates the Privacy page on its own, so the cookies and accessibility pages are not re-dated', () => {
+    expect(PAGE_UPDATED.privacy).toBe(PRIVACY_UPDATED);
+    expect(PAGE_UPDATED.terms).toBe(TERMS_UPDATED);
+    expect(PAGE_UPDATED.cookies).toBe(LEGAL_UPDATED);
+    expect(PAGE_UPDATED.accessibility).toBe(LEGAL_UPDATED);
+    expect(PRIVACY_UPDATED > LEGAL_UPDATED).toBe(true);
   });
 
   it('says that nothing is sold: not the data, not a guarantee of visas or jobs', () => {

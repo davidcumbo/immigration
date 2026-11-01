@@ -1,5 +1,5 @@
 import { operatorBlocks } from './operator';
-import { LEGAL_UPDATED } from './dates';
+import { PRIVACY_UPDATED } from './dates';
 import type { Lang, SitePage } from './types';
 
 const pt: SitePage = {
@@ -15,7 +15,7 @@ const pt: SitePage = {
     title: 'Política de Privacidade | HIMMIH',
     description: 'Que dados pessoais a HIMMIH trata, para quê, com quem os partilha, durante quanto tempo os guarda e como exercer os seus direitos.',
   },
-  updated: LEGAL_UPDATED,
+  updated: PRIVACY_UPDATED,
   summary: {
     title: 'Em resumo',
     points: [
@@ -52,7 +52,7 @@ const pt: SitePage = {
             ['Conteúdo e comunicações', 'Publicações, histórias, vídeos, comentários, mensagens diretas, avaliações, participação em comunidades e grupos, pedidos e marcações de consultas.', 'De si e de quem interage consigo'],
             ['Documentos', 'Ficheiros que carrega no seu percurso, por exemplo para os guardar ou pedir a análise por IA. Ficam em armazenamento privado.', 'De si'],
             ['Verificação e segurança', 'Fotografia ou localização do dispositivo, quando a nossa equipa as pede, elementos enviados para o selo de verificação, autenticação de dois fatores e registos de segurança.', 'De si e do seu dispositivo'],
-            ['Pagamentos', 'Referência, valor e estado dos pagamentos feitos através do Stripe (créditos de IA, planos, depósitos no HIMMIH Ads). Os dados do cartão são introduzidos no Stripe e não passam pelos nossos servidores.', 'De si e do Stripe'],
+            ['Pagamentos', 'Referência, valor e estado dos pagamentos feitos através da HandyPay e do seu parceiro de pagamentos Stripe (créditos de IA, planos, depósitos no HIMMIH Ads). Os dados do cartão são introduzidos na página de pagamento e não passam pelos nossos servidores. As transferências bancárias são registadas pela nossa equipa.', 'De si, da HandyPay e da Stripe'],
             ['Utilização e recomendações', 'O que vê, guarda, segue, pesquisa ou dispensa. Serve para ordenar conteúdos, especialistas e comunidades.', 'Da sua utilização'],
             ['Dados técnicos', 'Endereço IP, tipo de navegador e de dispositivo, e registos de erros e de segurança.', 'Do seu dispositivo'],
           ],
@@ -122,7 +122,7 @@ const pt: SitePage = {
             ['Supabase', 'Base de dados, autenticação e armazenamento', 'Conta, perfil, conteúdo, mensagens e ficheiros'],
             ['Cloudflare', 'Alojamento do site, entrega de ficheiros, segurança e verificação anti-robô (Turnstile), sessões de vídeo e IA (Workers AI, AI Gateway)', 'Endereço IP, pedidos ao site, ficheiros, mensagens enviadas à IA e áudio e vídeo das sessões'],
             ['Google (Gemini) e OpenAI', 'Fornecedores de IA alternativos, através do Cloudflare AI Gateway', 'Mensagens e ficheiros enviados à IA'],
-            ['Stripe', 'Pagamentos', 'Valor, estado e referência do pagamento; os dados do cartão são tratados pelo Stripe'],
+            ['HandyPay', 'Pagamentos', 'Valor, estado e referência do pagamento; os dados do cartão são tratados pela HandyPay e pela Stripe'],
             ['Resend', 'Envio de e-mails da conta', 'Endereço de e-mail e conteúdo da mensagem'],
             ['Google Fonts, YouTube, OpenStreetMap, MapTiler e FlagCDN', 'Tipos de letra, vídeos incorporados, mapas e bandeiras, pedidos pelo seu navegador', 'Endereço IP e dados técnicos do pedido'],
           ],
@@ -239,7 +239,7 @@ const en: SitePage = {
     title: 'Privacy Policy | HIMMIH',
     description: 'What personal data HIMMIH handles, why, who it is shared with, how long it is kept and how to exercise your rights.',
   },
-  updated: LEGAL_UPDATED,
+  updated: PRIVACY_UPDATED,
   summary: {
     title: 'In short',
     points: [
@@ -276,7 +276,7 @@ const en: SitePage = {
             ['Content and communications', 'Posts, stories, videos, comments, direct messages, reviews, membership of communities and groups, consultation requests and bookings.', 'You and the people who interact with you'],
             ['Documents', 'Files you upload to your journey, for example to keep them or to request AI analysis. They are kept in private storage.', 'You'],
             ['Verification and security', 'A photo or device location when our team asks for it, material submitted for the verification badge, two-factor authentication and security logs.', 'You and your device'],
-            ['Payments', 'Reference, amount and status of payments made through Stripe (AI credits, plans, HIMMIH Ads deposits). Card details are entered on Stripe and do not pass through our servers.', 'You and Stripe'],
+            ['Payments', 'Reference, amount and status of payments made through HandyPay and its payment partner Stripe (AI credits, plans, HIMMIH Ads deposits). Card details are entered on the payment page and do not pass through our servers. Bank transfers are recorded by our team.', 'You, HandyPay and Stripe'],
             ['Use and recommendations', 'What you view, save, follow, search for or dismiss. It is used to order content, specialists and communities.', 'Your use of the Service'],
             ['Technical data', 'IP address, browser and device type, and error and security logs.', 'Your device'],
           ],
@@ -346,7 +346,7 @@ const en: SitePage = {
             ['Supabase', 'Database, authentication and storage', 'Account, profile, content, messages and files'],
             ['Cloudflare', 'Website hosting, file delivery, security and anti-bot verification (Turnstile), video sessions and AI (Workers AI, AI Gateway)', 'IP address, requests to the site, files, messages sent to the AI, and audio and video of the sessions'],
             ['Google (Gemini) and OpenAI', 'Alternative AI providers, through Cloudflare AI Gateway', 'Messages and files sent to the AI'],
-            ['Stripe', 'Payments', 'Amount, status and reference of the payment; card details are handled by Stripe'],
+            ['HandyPay', 'Payments', 'Amount, status and reference of the payment; card details are handled by HandyPay and Stripe'],
             ['Resend', 'Sending account emails', 'Email address and message content'],
             ['Google Fonts, YouTube, OpenStreetMap, MapTiler and FlagCDN', 'Fonts, embedded videos, maps and flags, requested by your browser', 'IP address and technical data of the request'],
           ],
@@ -463,7 +463,7 @@ const fr: SitePage = {
     title: 'Politique de confidentialité | HIMMIH',
     description: "Les données personnelles que HIMMIH traite, pourquoi, avec qui elles sont partagées, combien de temps elles sont conservées et comment exercer vos droits.",
   },
-  updated: LEGAL_UPDATED,
+  updated: PRIVACY_UPDATED,
   summary: {
     title: 'En bref',
     points: [
@@ -500,7 +500,7 @@ const fr: SitePage = {
             ['Contenu et communications', "Publications, stories, vidéos, commentaires, messages directs, avis, appartenance à des communautés et groupes, demandes et réservations de consultations.", 'De vous et des personnes qui interagissent avec vous'],
             ['Documents', "Fichiers que vous téléversez dans votre parcours, par exemple pour les conserver ou demander une analyse par IA. Ils sont conservés dans un stockage privé.", 'De vous'],
             ['Vérification et sécurité', "Photo ou localisation de l'appareil lorsque notre équipe les demande, éléments soumis pour le badge de vérification, authentification à deux facteurs et journaux de sécurité.", 'De vous et de votre appareil'],
-            ['Paiements', "Référence, montant et état des paiements effectués via Stripe (crédits d'IA, forfaits, dépôts HIMMIH Ads). Les données de carte sont saisies chez Stripe et ne transitent pas par nos serveurs.", 'De vous et de Stripe'],
+            ['Paiements', "Référence, montant et état des paiements effectués via HandyPay et son partenaire de paiement Stripe (crédits d'IA, forfaits, dépôts HIMMIH Ads). Les données de carte sont saisies sur la page de paiement et ne transitent pas par nos serveurs. Les virements bancaires sont enregistrés par notre équipe.", 'De vous, de HandyPay et de Stripe'],
             ['Utilisation et recommandations', "Ce que vous consultez, enregistrez, suivez, recherchez ou écartez. Cela sert à ordonner les contenus, spécialistes et communautés.", 'De votre utilisation'],
             ['Données techniques', "Adresse IP, type de navigateur et d'appareil, journaux d'erreurs et de sécurité.", 'De votre appareil'],
           ],
@@ -570,7 +570,7 @@ const fr: SitePage = {
             ['Supabase', 'Base de données, authentification et stockage', 'Compte, profil, contenu, messages et fichiers'],
             ['Cloudflare', "Hébergement du site, diffusion de fichiers, sécurité et vérification anti-robot (Turnstile), sessions vidéo et IA (Workers AI, AI Gateway)", "Adresse IP, requêtes au site, fichiers, messages envoyés à l'IA, et audio et vidéo des sessions"],
             ['Google (Gemini) et OpenAI', "Fournisseurs d'IA alternatifs, via Cloudflare AI Gateway", "Messages et fichiers envoyés à l'IA"],
-            ['Stripe', 'Paiements', 'Montant, état et référence du paiement ; les données de carte sont traitées par Stripe'],
+            ['HandyPay', 'Paiements', 'Montant, état et référence du paiement ; les données de carte sont traitées par HandyPay et Stripe'],
             ['Resend', "Envoi des e-mails du compte", "Adresse e-mail et contenu du message"],
             ['Google Fonts, YouTube, OpenStreetMap, MapTiler et FlagCDN', 'Polices, vidéos intégrées, cartes et drapeaux, demandés par votre navigateur', 'Adresse IP et données techniques de la requête'],
           ],
@@ -687,7 +687,7 @@ const es: SitePage = {
     title: 'Política de privacidad | HIMMIH',
     description: 'Qué datos personales trata HIMMIH, para qué, con quién los comparte, cuánto tiempo los conserva y cómo ejercer sus derechos.',
   },
-  updated: LEGAL_UPDATED,
+  updated: PRIVACY_UPDATED,
   summary: {
     title: 'En resumen',
     points: [
@@ -724,7 +724,7 @@ const es: SitePage = {
             ['Contenido y comunicaciones', 'Publicaciones, historias, vídeos, comentarios, mensajes directos, valoraciones, pertenencia a comunidades y grupos, solicitudes y reservas de consultas.', 'De usted y de quien interactúa con usted'],
             ['Documentos', 'Archivos que sube a su recorrido, por ejemplo para guardarlos o pedir su análisis con IA. Se conservan en almacenamiento privado.', 'De usted'],
             ['Verificación y seguridad', 'Fotografía o ubicación del dispositivo cuando nuestro equipo las pide, elementos enviados para la insignia de verificación, autenticación en dos pasos y registros de seguridad.', 'De usted y de su dispositivo'],
-            ['Pagos', 'Referencia, importe y estado de los pagos hechos mediante Stripe (créditos de IA, planes, depósitos en HIMMIH Ads). Los datos de la tarjeta se introducen en Stripe y no pasan por nuestros servidores.', 'De usted y de Stripe'],
+            ['Pagos', 'Referencia, importe y estado de los pagos hechos mediante HandyPay y su socio de pagos Stripe (créditos de IA, planes, depósitos en HIMMIH Ads). Los datos de la tarjeta se introducen en la página de pago y no pasan por nuestros servidores. Las transferencias bancarias las registra nuestro equipo.', 'De usted, de HandyPay y de Stripe'],
             ['Uso y recomendaciones', 'Lo que ve, guarda, sigue, busca o descarta. Sirve para ordenar contenidos, especialistas y comunidades.', 'De su uso'],
             ['Datos técnicos', 'Dirección IP, tipo de navegador y de dispositivo, y registros de errores y de seguridad.', 'De su dispositivo'],
           ],
@@ -794,7 +794,7 @@ const es: SitePage = {
             ['Supabase', 'Base de datos, autenticación y almacenamiento', 'Cuenta, perfil, contenido, mensajes y archivos'],
             ['Cloudflare', 'Alojamiento del sitio, entrega de archivos, seguridad y verificación antirrobot (Turnstile), sesiones de vídeo e IA (Workers AI, AI Gateway)', 'Dirección IP, solicitudes al sitio, archivos, mensajes enviados a la IA, y audio y vídeo de las sesiones'],
             ['Google (Gemini) y OpenAI', 'Proveedores de IA alternativos, a través de Cloudflare AI Gateway', 'Mensajes y archivos enviados a la IA'],
-            ['Stripe', 'Pagos', 'Importe, estado y referencia del pago; los datos de la tarjeta los trata Stripe'],
+            ['HandyPay', 'Pagos', 'Importe, estado y referencia del pago; los datos de la tarjeta los tratan HandyPay y Stripe'],
             ['Resend', 'Envío de correos de la cuenta', 'Dirección de correo y contenido del mensaje'],
             ['Google Fonts, YouTube, OpenStreetMap, MapTiler y FlagCDN', 'Tipos de letra, vídeos incrustados, mapas y banderas, solicitados por su navegador', 'Dirección IP y datos técnicos de la solicitud'],
           ],
