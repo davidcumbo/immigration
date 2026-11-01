@@ -13,7 +13,6 @@ import { useAuth } from '../lib/AuthContext';
 import { setDatingParticipating, useDatingParticipating } from '../hooks/useDatingParticipating';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { COIN_NAME } from '../lib/panfiloCoins';
 import { CoinAmount } from '../components/CoinAmount';
 import { SettingsSkeleton } from '../components/ui/Skeleton';
 import { UiPage, UiShell, UiCard, UiRow, UiChips } from '../components/ui/Surface';
@@ -157,7 +156,7 @@ export function SettingsPage() {
                 <SettingsLink
                   icon={Wallet}
                   label={t('yourDigitalWallet')}
-                  value={<><CoinAmount value={coinWallet?.balance} /> {COIN_NAME}</>}
+                  value={<CoinAmount value={coinWallet?.balance} />}
                   onClick={() => navigate('/carteira')}
                 />
               </nav>

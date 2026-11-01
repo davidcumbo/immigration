@@ -12,7 +12,7 @@ import {
   SectionHeading, HubCard, EmptyState, MetricCard, MetricSkeletons, RowSkeletons,
   StatusBadge, HubButton,
 } from '../components/hub/HubPrimitives';
-import { COIN_NAME, fetchWalletOverview } from '../lib/panfiloCoins';
+import { fetchWalletOverview } from '../lib/panfiloCoins';
 import { CoinAmount } from '../components/CoinAmount';
 
 /**
@@ -84,7 +84,6 @@ export function WalletPage() {
                       icon={<Coins size={14} />}
                       label={t('hubCoinBalance') || 'Saldo'}
                       value={<CoinAmount value={data?.balance} />}
-                      hint={COIN_NAME}
                     />
                     <MetricCard
                       icon={<TrendingUp size={14} />}

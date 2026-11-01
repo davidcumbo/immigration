@@ -25,7 +25,7 @@ export function OrderStatusBadge({ status }: { status: MarketOrderStatus }) {
   return <span className={`inline-flex shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold ${tone}`}>{t(`market.orderStatus.${status}`)}</span>;
 }
 
-/** Coins, as the shop's money is counted: "12.5 PpC". */
+/** Coins, as the shop's money is counted: "12.5 Pc". */
 export function coins(value: number | string | null | undefined): string {
   const n = Number(value ?? 0);
   return `${new Intl.NumberFormat(activeBusinessLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 2 }).format(Number.isFinite(n) ? n : 0)} ${MARKET_COIN_SYMBOL}`;

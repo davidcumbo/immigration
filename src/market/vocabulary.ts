@@ -12,8 +12,7 @@
 
 /** The currency id persisted on market rows ('E' since the first listing; renaming would orphan them). */
 export const MARKET_COIN_ID = 'E';
-export const MARKET_COIN_SYMBOL = 'PpC';
-export const MARKET_COIN_NAME = 'PanfiloCoins';
+export const MARKET_COIN_SYMBOL = 'Pc';
 
 // ── categories ────────────────────────────────────────────────────────────────────────────
 
