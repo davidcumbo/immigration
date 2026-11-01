@@ -69,7 +69,7 @@ const REFUND_REASONS: readonly RefundReason[] = ['duplicate', 'fraudulent', 'req
 const REVIEW_FLAGS = ['review', 'superseded', 'unknown_refund'] as const;
 const EVENT_STATUSES = ['unmatched', 'failed', 'ignored'] as const;
 /** The same ceilings the lists apply: a page of staff rows, at most this many. */
-export const ADMIN_LIST_DEFAULT_LIMIT = 50;
+const ADMIN_LIST_DEFAULT_LIMIT = 50;
 const ADMIN_LIST_MAX_LIMIT = 100;
 /** The security code is a short secret typed by a person; anything longer is not one. */
 const MAX_CODE_LENGTH = 128;
