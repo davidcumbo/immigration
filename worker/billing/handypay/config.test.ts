@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canUseHandyPayMode, isHandyPayApiKey, resolveHandyPayConfig, type HandyPayEnv } from './config';
+import { canUseHandyPayMode, isHandyPayApiKey, resolveHandyPayConfig, resolveWebhookSecrets, type HandyPayEnv } from './config';
 import { TEST_API_KEY, TEST_LIVE_API_KEY, TEST_WEBHOOK_SECRET, TEST_WEBHOOK_SECRET_PREVIOUS } from './testkit';
 
 const env = (overrides: HandyPayEnv = {}): HandyPayEnv => ({
@@ -45,9 +45,14 @@ describe('resolveHandyPayConfig', () => {
     const config = resolveHandyPayConfig({
       HIMMIH_PAY: `  ${TEST_API_KEY}\n`,
       HIMMIH_PAY_WEBHOOK_SECRET: `\t${TEST_WEBHOOK_SECRET}\r\n`,
-      HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS: ' two words ',
+      HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS: ' two words, sixteen+ ',
     });
-    expect(config).toEqual({ apiKey: TEST_API_KEY, mode: 'test', webhookSecrets: [TEST_WEBHOOK_SECRET, 'two words'] });
+    expect(config).toEqual({ apiKey: TEST_API_KEY, mode: 'test', webhookSecrets: [TEST_WEBHOOK_SECRET, 'two words, sixteen+'] });
+  });
+
+  it('is not configured by a webhook secret shorter than 16 characters (amendment A4)', () => {
+    expect(resolveHandyPayConfig(env({ HIMMIH_PAY_WEBHOOK_SECRET: 'x'.repeat(15) }))).toBeNull();
+    expect(resolveHandyPayConfig(env({ HIMMIH_PAY_WEBHOOK_SECRET: 'x'.repeat(16) }))?.webhookSecrets).toEqual(['x'.repeat(16)]);
   });
 
   it('hands out a configuration nobody can alter', () => {
@@ -91,6 +96,45 @@ describe('resolveHandyPayConfig', () => {
 
   it('accepts exactly eight characters after the prefix', () => {
     expect(resolveHandyPayConfig(env({ HIMMIH_PAY: 'hp_test_12345678' }))?.apiKey).toBe('hp_test_12345678');
+  });
+});
+
+// Amendment A4: the webhook must keep verifying deliveries after the API key was removed or rotated.
+describe('resolveWebhookSecrets', () => {
+  it('is independent of the API key: a key-less environment with a long secret returns the secret', () => {
+    expect(resolveWebhookSecrets({ HIMMIH_PAY_WEBHOOK_SECRET: TEST_WEBHOOK_SECRET })).toEqual([TEST_WEBHOOK_SECRET]);
+    expect(resolveWebhookSecrets({ HIMMIH_PAY: 'garbage', HIMMIH_PAY_WEBHOOK_SECRET: TEST_WEBHOOK_SECRET })).toEqual([TEST_WEBHOOK_SECRET]);
+  });
+
+  it('lists the current secret first and the previous one second', () => {
+    expect(resolveWebhookSecrets({ HIMMIH_PAY_WEBHOOK_SECRET: TEST_WEBHOOK_SECRET, HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS: TEST_WEBHOOK_SECRET_PREVIOUS })).toEqual([
+      TEST_WEBHOOK_SECRET,
+      TEST_WEBHOOK_SECRET_PREVIOUS,
+    ]);
+  });
+
+  it('verifies with the previous secret alone: a delivery signed before the rotation completed still counts', () => {
+    expect(resolveWebhookSecrets({ HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS: TEST_WEBHOOK_SECRET_PREVIOUS })).toEqual([TEST_WEBHOOK_SECRET_PREVIOUS]);
+  });
+
+  it('trims, and lists a secret once', () => {
+    expect(resolveWebhookSecrets({ HIMMIH_PAY_WEBHOOK_SECRET: ` ${TEST_WEBHOOK_SECRET}\n`, HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS: TEST_WEBHOOK_SECRET })).toEqual([TEST_WEBHOOK_SECRET]);
+  });
+
+  it('returns [] (not configured) for a 15-character secret, for blanks, and for values that are not strings', () => {
+    expect(resolveWebhookSecrets({ HIMMIH_PAY_WEBHOOK_SECRET: 'x'.repeat(15) })).toEqual([]);
+    expect(resolveWebhookSecrets({ HIMMIH_PAY_WEBHOOK_SECRET: 'x'.repeat(15), HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS: ' \n' })).toEqual([]);
+    expect(resolveWebhookSecrets({})).toEqual([]);
+    // @ts-expect-error deliberately the wrong type
+    expect(resolveWebhookSecrets({ HIMMIH_PAY_WEBHOOK_SECRET: { value: TEST_WEBHOOK_SECRET } })).toEqual([]);
+  });
+
+  it('counts the length after trimming', () => {
+    expect(resolveWebhookSecrets({ HIMMIH_PAY_WEBHOOK_SECRET: `   ${'x'.repeat(15)}   ` })).toEqual([]);
+  });
+
+  it('hands out a list nobody can alter', () => {
+    expect(Object.isFrozen(resolveWebhookSecrets({ HIMMIH_PAY_WEBHOOK_SECRET: TEST_WEBHOOK_SECRET }))).toBe(true);
   });
 });
 

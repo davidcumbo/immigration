@@ -56,6 +56,28 @@ function trimmedSecret(value: unknown): string | null {
   return secret.length > 0 ? secret : null;
 }
 
+/** The shortest webhook secret that counts: a one-character secret pasted by accident is "not set", not a secret. */
+const MIN_WEBHOOK_SECRET_LENGTH = 16;
+
+function webhookSecret(value: unknown): string | null {
+  const secret = trimmedSecret(value);
+  return secret !== null && secret.length >= MIN_WEBHOOK_SECRET_LENGTH ? secret : null;
+}
+
+/**
+ * The secrets a delivery may be signed with: the current one, then the previous one while a rotation
+ * is in flight, each trimmed and at least MIN_WEBHOOK_SECRET_LENGTH long, listed once. It does NOT
+ * look at the API key: a validly signed delivery must still verify and be recorded after the key was
+ * removed or rotated. Empty means the webhook is not configured.
+ */
+export function resolveWebhookSecrets(env: HandyPayEnv): readonly string[] {
+  const secrets: string[] = [];
+  for (const secret of [webhookSecret(env.HIMMIH_PAY_WEBHOOK_SECRET), webhookSecret(env.HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS)]) {
+    if (secret !== null && !secrets.includes(secret)) secrets.push(secret);
+  }
+  return Object.freeze(secrets);
+}
+
 /**
  * The configuration, or null when the card flows must stay off: the key is missing or malformed, or
  * the CURRENT webhook secret is not set (a secret of only whitespace is not set). The previous secret
@@ -66,12 +88,10 @@ export function resolveHandyPayConfig(env: HandyPayEnv): HandyPayConfig | null {
   const apiKey = trimmedSecret(env.HIMMIH_PAY);
   if (apiKey === null || !isHandyPayApiKey(apiKey)) return null;
 
-  const current = trimmedSecret(env.HIMMIH_PAY_WEBHOOK_SECRET);
-  if (current === null) return null;
-  const previous = trimmedSecret(env.HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS);
-  const webhookSecrets = previous === null || previous === current ? [current] : [current, previous];
+  // The previous secret alone is not "configured": only a current one means the endpoint in use can be verified.
+  if (webhookSecret(env.HIMMIH_PAY_WEBHOOK_SECRET) === null) return null;
 
-  return Object.freeze({ apiKey, mode: modeOf(apiKey), webhookSecrets: Object.freeze(webhookSecrets) });
+  return Object.freeze({ apiKey, mode: modeOf(apiKey), webhookSecrets: resolveWebhookSecrets(env) });
 }
 
 /**
