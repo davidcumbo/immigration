@@ -163,6 +163,13 @@ describe('createHandyPayClient: construction', () => {
     }
   });
 
+  it('reads a base URL with a hostile run of slashes in one pass', () => {
+    // Stripping trailing slashes with /\/+$/ re-scans the whole run from every slash of it: quadratic.
+    const started = performance.now();
+    expect(() => createHandyPayClient({ apiKey: TEST_API_KEY, fetch: createFakeHandyPay().fetch, baseUrl: `https://handypay.test/${'/'.repeat(60_000)}x` })).not.toThrow();
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
   it('uses the global fetch when none is injected, called as a plain function', async () => {
     const seen: { url: string; method: string | undefined }[] = [];
     vi.stubGlobal(
@@ -668,13 +675,6 @@ describe('errors', () => {
     expect(await failure(client.getPaymentSession(FIXTURE_IDS.session))).toMatchObject({ kind: 'invalid_response', status: 200, requestId: '5b536fd2-f701-4df3-b7a3-091f90040208' });
   });
 
-  describe('a created session must be redirectable to somewhere known', () => {
-    it('fails closed when the url is on a host outside the allowlist, and does not leak that url', async () => {
-      const { client, fake } = setup();
-      fake.failNext({ type: 'untrusted_url' }, { endpoint: 'createPaymentSession' });
-      const error = await failure(client.createPaymentSession(paymentInput()));
-      expect(error).toMatchObject({ kind: 'invalid_response', status: 200 });
-      expect(`${error.message} ${JSON.stringify(error)}`).not.toContain('evil');
   describe('an answer must be about the object that was asked for', () => {
     const REQUEST_ID = '5b536fd2-f701-4df3-b7a3-091f90040208';
     const answering = (data: unknown): HandyPayFetch => async () => new Response(JSON.stringify({ success: true, data, request_id: REQUEST_ID }), { status: 200 });
@@ -696,6 +696,13 @@ describe('errors', () => {
     });
   });
 
+  describe('a created session must be redirectable to somewhere known', () => {
+    it('fails closed when the url is on a host outside the allowlist, and does not leak that url', async () => {
+      const { client, fake } = setup();
+      fake.failNext({ type: 'untrusted_url' }, { endpoint: 'createPaymentSession' });
+      const error = await failure(client.createPaymentSession(paymentInput()));
+      expect(error).toMatchObject({ kind: 'invalid_response', status: 200 });
+      expect(`${error.message} ${JSON.stringify(error)}`).not.toContain('evil');
     });
 
     it('does the same for a subscription checkout', async () => {

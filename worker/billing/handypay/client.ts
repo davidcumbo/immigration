@@ -150,7 +150,10 @@ function normalizeBaseUrl(raw: string): string {
     return fail();
   }
   if (parsed.protocol !== 'https:' || parsed.username !== '' || parsed.password !== '' || parsed.search !== '' || parsed.hash !== '') return fail();
-  return `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`;
+  // Not replace(/\/+$/, ''): that re-scans a long run of slashes from every one of them (quadratic).
+  let end = parsed.pathname.length;
+  while (end > 0 && parsed.pathname[end - 1] === '/') end -= 1;
+  return `${parsed.origin}${parsed.pathname.slice(0, end)}`;
 }
 
 /** Only our own `AbortSignal.timeout` aborts a call, so either abort name means it ran out of time. */
@@ -221,9 +224,6 @@ function interpret<T>(call: Call<T>, response: Response, text: string | null): T
   });
 }
 
-export function createHandyPayClient(options: HandyPayClientOptions): HandyPayClient {
-  const { apiKey, budget, onCall } = options;
-  if (!isHandyPayApiKey(apiKey)) throw new TypeError('HandyPay: apiKey is not a HandyPay API key');
 /**
  * A mapper that also insists the answer is about the object that was asked for. A call that reads or
  * changes one session or subscription hands back that object's status, amount and metadata, and the
@@ -236,6 +236,9 @@ function about<T extends { readonly id: string }>(id: string, parse: (data: unkn
   };
 }
 
+export function createHandyPayClient(options: HandyPayClientOptions): HandyPayClient {
+  const { apiKey, budget, onCall } = options;
+  if (!isHandyPayApiKey(apiKey)) throw new TypeError('HandyPay: apiKey is not a HandyPay API key');
   const baseUrl = normalizeBaseUrl(options.baseUrl ?? DEFAULT_HANDYPAY_BASE_URL);
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > MAX_TIMEOUT_MS) {
