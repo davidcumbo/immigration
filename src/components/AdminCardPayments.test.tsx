@@ -43,6 +43,7 @@ vi.mock('./ShiftCard', () => ({ ShiftCard: () => <div data-testid="shift-card" /
 
 import { AdminCardPayments, CardPaymentsAttention, cardAttention } from './AdminCardPayments';
 import { StaffHome } from './StaffHome';
+import { EVENT_STATUS_KEYS } from './adminCardLabels';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -220,9 +221,9 @@ describe('the panel reads once and shows what needs a person in red text', () =>
     const tile = (label: string) => Array.from(host.querySelectorAll('.dash-tile')).find((element) => element.querySelector('.dash-tile-label')?.textContent === label);
     const red = (label: string) => tile(label)?.querySelector('.dash-tile-value span')?.className.includes('text-error');
     expect(red('adminCardNeedsReview')).toBe(true);
-    expect(red('adminCardEvents · failed')).toBe(true);
+    expect(red('adminCardEvents · adminCardEventStatusFailed')).toBe(true);
     expect(red('adminCardUnknownRefunds')).toBe(true);
-    expect(red('adminCardEvents · unmatched')).toBe(false);
+    expect(red('adminCardEvents · adminCardEventStatusUnmatched')).toBe(false);
     expect(red('adminCardUnusable')).toBe(false);
     expect(red('adminCardOldestPaid')).toBe(false);
     expect(red('adminCardOldestReview')).toBe(true);
@@ -509,10 +510,12 @@ describe('the payments list', () => {
     });
     await renderPanel();
     expect(text()).toMatch(/\$4\.99/);
-    expect(text()).toContain('test');
+    expect(text()).toContain('adminCardTestChip');
     expect(text()).toContain('adminCardSuperseded');
     expect(text()).toMatch(/-\S*\$1\.00/);
-    expect(redLines()).toContain('adminCardNeedsReview: amount_mismatch');
+    // The reason is a sentence of the owner's language, never the database token.
+    expect(redLines()).toContain('adminCardNeedsReview: adminCardReasonAmountMismatch');
+    expect(text()).not.toContain('amount_mismatch');
   });
 
   it('loads the next page from the cursor and appends it', async () => {
@@ -718,14 +721,14 @@ describe('the deliveries', () => {
     expect(text()).toContain('checkout.session.completed');
     expect(text()).toContain('evt-1');
     expect(text()).toContain(`checkout: ${CHECKOUT}`);
-    expect(text()).toContain('amount_mismatch');
-    expect(redLines()).toContain('failed · 3');
+    expect(text()).toContain('adminCardReasonAmountMismatch');
+    expect(redLines()).toContain('adminCardEventStatusFailed · 3');
   });
 
   it('switches to the unmatched and ignored ones', async () => {
     await renderPanel();
     for (const status of ['unmatched', 'ignored'] as const) {
-      await click(Array.from(host.querySelectorAll('[role="tab"]')).find((tab) => tab.textContent === status)!);
+      await click(Array.from(host.querySelectorAll('[role="tab"]')).find((tab) => tab.textContent === EVENT_STATUS_KEYS[status])!);
       await flush();
       expect(mocks.admin.listAdminEvents).toHaveBeenLastCalledWith({ status, limit: 25 });
     }
@@ -761,7 +764,7 @@ describe('CardPaymentsAttention (the console home)', () => {
       'adminCardHealth: auth_error',
       'adminCardWebhookInactive',
       'adminCardNeedsReview: 2',
-      'adminCardEvents · failed: 1',
+      'adminCardEvents · adminCardEventStatusFailed: 1',
       'adminCardUnknownRefunds: 1',
       expect.stringContaining('adminCardOldestPaid'),
     ]);

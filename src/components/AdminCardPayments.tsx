@@ -32,6 +32,7 @@ import {
 } from '../lib/paymentsAdminClient';
 import { DashCard, DashTabs } from '../dashboard/DashKit';
 import { SecurityCodeGate } from './console/SecurityCodeGate';
+import { CHECKOUT_STATUS_KEYS, EVENT_STATUS_KEYS, reviewReasonLabel } from './adminCardLabels';
 import '../dashboard/finance.css';
 
 /** The security code that guards every money-moving action of this panel (checked in the database). */
@@ -166,7 +167,7 @@ export function CardPaymentsAttention({ href }: { href: string }) {
   const lines: { key: string; text: string }[] = providerProblems(state.provider, t).map((text) => ({ key: text, text }));
   const count = (key: string, label: string, value: number) => { if (value > 0) lines.push({ key, text: `${label}: ${value}` }); };
   count('review', t('adminCardNeedsReview'), attention.review);
-  count('failed', `${t('adminCardEvents')} · failed`, attention.failedEvents);
+  count('failed', `${t('adminCardEvents')} · ${t(EVENT_STATUS_KEYS.failed)}`, attention.failedEvents);
   count('unusable', t('adminCardUnusable'), attention.unusableDeliveries);
   count('refunds', t('adminCardUnknownRefunds'), attention.unknownRefunds);
   if (attention.paidUnconfirmedLate && state.ages.oldest_paid_unconfirmed_minutes !== null) {
@@ -514,14 +515,14 @@ function PaymentRow({ row, locale, onChanged }: { row: AdminPaymentRow; locale: 
         </span>
         <span className="fin-chips">
           <span className="dash-chip">{formatMinor(row.amount_minor, row.currency, locale)}</span>
-          <span className={cn('dash-chip', row.status === 'completed' && 'dash-chip--good')}>{row.status}</span>
-          {!row.livemode && <span className="dash-chip">test</span>}
+          <span className={cn('dash-chip', row.status === 'completed' && 'dash-chip--good')}>{t(CHECKOUT_STATUS_KEYS[row.status])}</span>
+          {!row.livemode && <span className="dash-chip">{t('adminCardTestChip')}</span>}
           {row.superseded_request_id !== null && <span className="dash-chip">{t('adminCardSuperseded')}</span>}
           {row.reversed_minor > 0 && <span className="dash-chip">-{formatMinor(row.reversed_minor, row.currency, locale)}</span>}
         </span>
       </span>
       {row.status === 'review' && (
-        <p className="m-0 text-xs font-semibold text-error">{t('adminCardNeedsReview')}{row.review_reason ? `: ${row.review_reason}` : ''}</p>
+        <p className="m-0 text-xs font-semibold text-error">{t('adminCardNeedsReview')}{row.review_reason ? `: ${reviewReasonLabel(row.review_reason, t)}` : ''}</p>
       )}
       {row.refund_state === 'unknown' && <p className="m-0 text-xs font-semibold text-error" role="alert">{t('adminCardRefundUnknown')}</p>}
 
@@ -637,7 +638,7 @@ function PaymentsSection({ onStateChanged }: { onStateChanged: () => Promise<voi
         </DashTabs>
         <select className="dash-input" style={{ width: 'auto' }} aria-label={t('status')} value={status} onChange={(event) => setStatus(CHECKOUT_STATUSES.find((known) => known === event.target.value) ?? '')}>
           <option value="">{t('all')}</option>
-          {CHECKOUT_STATUSES.map((known) => <option key={known} value={known}>{known}</option>)}
+          {CHECKOUT_STATUSES.map((known) => <option key={known} value={known}>{t(CHECKOUT_STATUS_KEYS[known])}</option>)}
         </select>
       </div>
 
@@ -691,7 +692,7 @@ function EventsSection({ unusable }: { unusable: number }) {
     <DashCard title={t('adminCardEvents')} index={3}>
       <DashTabs label={t('adminCardEvents')} role="tablist">
         {EVENT_FILTERS.map((option) => (
-          <button key={option} type="button" role="tab" className="dash-tab" aria-selected={filter === option} onClick={() => setFilter(option)}>{option}</button>
+          <button key={option} type="button" role="tab" className="dash-tab" aria-selected={filter === option} onClick={() => setFilter(option)}>{t(EVENT_STATUS_KEYS[option])}</button>
         ))}
       </DashTabs>
       <p className={cn('m-0 text-xs font-semibold', unusable > 0 ? 'text-error' : 'text-muted-foreground')}>{t('adminCardUnusable')}: {unusable}</p>
@@ -710,10 +711,10 @@ function EventsSection({ unusable }: { unusable: number }) {
                 <span className="dash-row-title">{row.type}</span>
                 <span className="dash-row-desc break-all">{row.event_id}</span>
                 {Object.entries(row.subject).map(([name, id]) => <span key={name} className="dash-row-desc break-all">{name}: {id}</span>)}
-                {row.outcome_reason !== null && <span className="dash-row-desc">{row.outcome_reason}</span>}
+                {row.outcome_reason !== null && <span className="dash-row-desc">{reviewReasonLabel(row.outcome_reason, t)}</span>}
               </span>
               <span className="text-right">
-                <span className={cn('dash-row-value block', row.status === 'failed' && 'text-error')}>{row.status} · {row.attempts}</span>
+                <span className={cn('dash-row-value block', row.status === 'failed' && 'text-error')}>{t(EVENT_STATUS_KEYS[row.status])} · {row.attempts}</span>
                 <span className="dash-row-meta block">{new Date(row.received_at).toLocaleString(locale)}</span>
               </span>
             </li>
@@ -777,8 +778,8 @@ export function AdminCardPayments() {
             )}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <Stat label={t('adminCardNeedsReview')} value={attention.review} red={attention.review > 0} />
-              <Stat label={`${t('adminCardEvents')} · failed`} value={attention.failedEvents} red={attention.failedEvents > 0} />
-              <Stat label={`${t('adminCardEvents')} · unmatched`} value={state.counts.unmatched_events} />
+              <Stat label={`${t('adminCardEvents')} · ${t(EVENT_STATUS_KEYS.failed)}`} value={attention.failedEvents} red={attention.failedEvents > 0} />
+              <Stat label={`${t('adminCardEvents')} · ${t(EVENT_STATUS_KEYS.unmatched)}`} value={state.counts.unmatched_events} />
               <Stat label={t('adminCardUnusable')} value={attention.unusableDeliveries} red={attention.unusableDeliveries > 0} />
               <Stat label={t('adminCardUnknownRefunds')} value={attention.unknownRefunds} red={attention.unknownRefunds > 0} />
               <Stat
