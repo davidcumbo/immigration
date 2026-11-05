@@ -216,9 +216,10 @@ T("SECURITY DEFINER writers still deliver: a member's follow writes the followed
 T('session_pulse() still answers a member, and sees its due unread notification', `
   ${as(A.m)}
   insert into t_out select 'unread', (public.session_pulse() ->> 'unread_notifications');
-  insert into t_out select 'keys', (select count(*) from jsonb_object_keys(public.session_pulse()))::text;
+  insert into t_out select 'keys', (select string_agg(k, ',' order by k) from jsonb_object_keys(public.session_pulse()) k);
   ${back}`,
-  (r) => out(r).unread === 'true' && out(r).keys === '3');
+  // next_session is the session countdown's key (20261022150000).
+  (r) => out(r).unread === 'true' && out(r).keys === 'next_session,pending_compliance,unread_messages,unread_notifications');
 
 T('GAP: privileges — authenticated may not INSERT, may UPDATE only is_read; anon has nothing', `
   insert into t_out values
