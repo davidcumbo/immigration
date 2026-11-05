@@ -12,6 +12,7 @@ import {
 import type { AdSlotChoice } from '../../lib/ads/types';
 import { StoryVideo } from '../StoryVideo';
 import { AD_MARK_STYLE, adCtaLabel, advertiserInitial } from './adCopy';
+import { mediaSrc } from '../../lib/platform';
 
 const AdMenu = lazy(() => import('./AdMenu').then((m) => ({ default: m.AdMenu })));
 
@@ -123,7 +124,7 @@ export function StoryAdSlide({
               />
             ) : unit.image && (
               <img
-                src={unit.image.url}
+                src={mediaSrc(unit.image.url)}
                 alt={unit.headline}
                 width={unit.image.width ?? undefined}
                 height={unit.image.height ?? undefined}

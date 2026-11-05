@@ -6,6 +6,7 @@ import { cn } from '../lib/utils';
 import { useImageCropper } from './useImageCropper';
 import { ImageCropPresetName } from '../lib/imageCropPresets';
 import { useLanguage } from '../lib/LanguageContext';
+import { mediaSrc } from '../lib/platform';
 
 interface ImageUploadProps {
   onUpload: (url: string) => void;
@@ -69,7 +70,7 @@ export function ImageUpload({ onUpload, bucket, currentUrl, label, isCircular, p
         )}>
           {preview ? (
             <>
-              <img src={preview} alt={t('previewAlt')} className="w-full h-full object-cover" />
+              <img src={mediaSrc(preview)} alt={t('previewAlt')} className="w-full h-full object-cover" />
               <button 
                 onClick={() => { setPreview(null); onUpload(''); }}
                 className="absolute top-2 right-2 p-1 bg-black/60 rounded-full text-white opacity-0 group-hover:opacity-100 transition-opacity"

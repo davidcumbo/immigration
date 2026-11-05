@@ -17,11 +17,12 @@ export const ABOUT_UPDATED = '2026-10-23';
  */
 export const TERMS_UPDATED = '2026-11-01';
 /**
- * The Privacy page moved with the card payments rows (HandyPay). It has its own date because
- * LEGAL_UPDATED is shared with the accessibility page, which did not change.
- * Set it to the day of go-live step 10a, together with TERMS_UPDATED.
+ * The Privacy page moved alone on 2026-11-05 (the account-deletion sentence under "Erasure") and moves again with the
+ * card payments rows (HandyPay). It has its own date because LEGAL_UPDATED is shared with the accessibility page, which
+ * did not change. Set it to the day of go-live step 10a, together with TERMS_UPDATED; until then it keeps the date of the
+ * text that is already public.
  */
-export const PRIVACY_UPDATED = '2026-11-01';
+export const PRIVACY_UPDATED = '2026-11-05';
 /**
  * The Cookies page moved with one sentence about the payment page of HandyPay and Stripe; the accessibility page,
  * which shares LEGAL_UPDATED, did not. Set it to the day of go-live step 10a, together with the two dates above.

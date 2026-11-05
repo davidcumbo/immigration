@@ -12,6 +12,7 @@ import {
 } from '../../lib/ads/readerState';
 import type { AdSlotChoice } from '../../lib/ads/types';
 import { adCtaLabel } from './adCopy';
+import { mediaSrc } from '../../lib/platform';
 
 const AdMenu = lazy(() => import('./AdMenu').then((m) => ({ default: m.AdMenu })));
 
@@ -74,7 +75,7 @@ export function CompactAdCard({ choice, viewerId, label, onNotRelevant }: {
           {unit.image && (
             <div className="h-16 w-16 shrink-0 overflow-hidden rounded-sm border border-border bg-surface-2 sm:h-20 sm:w-20">
               <img
-                src={unit.image.url}
+                src={mediaSrc(unit.image.url)}
                 alt={unit.headline}
                 className="h-full w-full object-cover"
                 decoding="async"

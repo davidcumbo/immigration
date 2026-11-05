@@ -9,6 +9,8 @@ import { UiSegmented } from './ui/Surface';
 import './journey/journey.css';
 
 import { supabase } from '../lib/supabase';
+import { mediaSrc, siteUrl } from '../lib/platform';
+import { shareSheet } from '../lib/shareSheet';
 
 interface JourneyShareModalProps {
   journey: TurismoJourney;
@@ -55,7 +57,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
   }, [journey.id, steps]);
 
   // Generate public link
-  const publicUrl = `${window.location.origin}/turismo/jornada/${journey.id}`;
+  const publicUrl = siteUrl(`/turismo/jornada/${journey.id}`);
 
   // Process journey routes and stats
   const totalMoments = localSteps.length;
@@ -112,19 +114,12 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
 
   // Native share dialog
   const handleNativeShare = async () => {
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: t('jnyShareTitle').replace('{title}', journey.title),
-          text: journey.objective || journey.description || t('jnyShareText'),
-          url: publicUrl,
-        });
-      } catch (err) {
-        console.error('Error sharing natively:', err);
-      }
-    } else {
-      handleCopyLink();
-    }
+    const outcome = await shareSheet({
+      title: t('jnyShareTitle').replace('{title}', journey.title),
+      text: journey.objective || journey.description || t('jnyShareText'),
+      url: publicUrl,
+    });
+    if (outcome === 'unavailable') handleCopyLink();
   };
 
   // Helper to load image safely (handling CORS fallback)
@@ -491,7 +486,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
             {journey.media_url ? (
               <div className="relative w-full overflow-hidden shrink-0" style={{ height: '40%' }}>
                 <img
-                  src={journey.media_url}
+                  src={mediaSrc(journey.media_url)}
                   alt={t('coverAlt')}
                   className="w-full h-full object-cover"
                   referrerPolicy="no-referrer"
@@ -549,7 +544,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
 
                 {previewQrLoaded && qrCodeUrl ? (
                   <div className="bg-white p-0.5 shrink-0">
-                    <img src={qrCodeUrl} alt={t('qrPreviewAlt')} className="w-10 h-10" />
+                    <img src={mediaSrc(qrCodeUrl)} alt={t('qrPreviewAlt')} className="w-10 h-10" />
                   </div>
                 ) : (
                   <div className="journey-card-cover w-10 h-10 animate-pulse" />
@@ -633,7 +628,7 @@ export function JourneyShareModal({ journey, steps = [], onClose }: JourneyShare
             <div className="flex items-center gap-3 border-t border-border pt-4">
               {previewQrLoaded && qrCodeUrl ? (
                 <div className="bg-white p-1 shrink-0">
-                  <img src={qrCodeUrl} alt="QR" className="w-16 h-16" />
+                  <img src={mediaSrc(qrCodeUrl)} alt="QR" className="w-16 h-16" />
                 </div>
               ) : (
                 <div className="w-16 h-16 bg-surface-2 animate-pulse shrink-0" />

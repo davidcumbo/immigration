@@ -40,6 +40,7 @@ import { ServiceStep } from './booking/ServiceStep';
 import { SlotPicker } from './booking/SlotPicker';
 import { asksModality, modalityOf, nextStep, openingStep, previousStep, type BookingStep } from './booking/bookingSteps';
 import { buildSlotWeek, canGoBack, canShowWeek, defaultDay, emptyWeekNotice, slotsWindowEnd } from './booking/slotWeek';
+import { siteOrigin } from '../lib/platform';
 
 /**
  * The booking flow, in one dialog: the service, the modality when it is a choice, the day and the
@@ -291,7 +292,7 @@ function BookingFlow({ businessId, serviceId, viewerId, onClose }: FlowProps) {
     }
     if (step === 'done' && result) {
       const when = formatBookingWhen(result, 'customer', viewerZone, locale, t);
-      const calendarEvent = result.can.calendar ? toBookingCalendarEvent(result, { origin: window.location.origin, t }) : null;
+      const calendarEvent = result.can.calendar ? toBookingCalendarEvent(result, { origin: siteOrigin(), t }) : null;
       return <DoneStep titleRef={titleRef} item={result} when={when} calendarEvent={calendarEvent} onDone={onClose} />;
     }
     return null;

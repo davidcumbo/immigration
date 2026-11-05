@@ -17,6 +17,7 @@ import { youtubeIdOf, youtubeThumbnail, type VideoWatchState } from '../../lib/y
 import { recordPathSignal } from '../../lib/paths/signals';
 import type { RelatedVideo } from '../../lib/paths/types';
 import { Skeleton } from '../ui/Skeleton';
+import { mediaSrc } from '../../lib/platform';
 
 interface RelatedVideosProps {
   videos: RelatedVideo[];
@@ -54,7 +55,7 @@ function RelatedVideoRow({ video }: { video: RelatedVideo }) {
       <div className="w-28 sm:w-32 shrink-0 aspect-video bg-surface-2 rounded-sm overflow-hidden border border-border">
         {thumbnail && (
           <img
-            src={thumbnail}
+            src={mediaSrc(thumbnail)}
             alt=""
             loading="lazy"
             decoding="async"

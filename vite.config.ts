@@ -34,6 +34,9 @@ export default defineConfig(({mode}) => {
     // rather than hitting a ReferenceError.
     define: {
       __BUILD_ID__: JSON.stringify(String(Date.now())),
+      // The web build: never the native app (src/lib/platform.ts). A constant, so every native
+      // branch — and the src/native modules behind them — folds away from these bundles.
+      __NATIVE_APP__: 'false',
     },
     plugins: [
       react(),

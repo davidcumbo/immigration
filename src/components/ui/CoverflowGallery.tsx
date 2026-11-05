@@ -14,6 +14,7 @@ import { motionDurations } from '../../lib/motion';
 import { openingStoryIndexes, preloadOpeningImages } from '../../lib/openingMedia';
 import { usePlatformReducedMotion } from './PlatformMotion';
 import './coverflowGallery.css';
+import { mediaSrc } from '../../lib/platform';
 
 export interface CoverflowSlide {
   /** Stable id — handed back to the caller by `onSelect`. */
@@ -260,7 +261,7 @@ const Card = React.memo(function Card({
       {near && slide.src && (
         <img
           className="cf-photo"
-          src={slide.src}
+          src={mediaSrc(slide.src)}
           alt={slide.alt ?? slide.title}
           draggable={false}
           referrerPolicy="no-referrer"

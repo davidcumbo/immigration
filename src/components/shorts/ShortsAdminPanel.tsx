@@ -15,6 +15,7 @@ import { encodePosterFrame } from '../../lib/resumableUpload';
 import { DashCard, DashFigure, DashSearch, DashTabs } from '../../dashboard/DashKit';
 import '../../dashboard/content.css';
 
+import { mediaSrc } from '../../lib/platform';
 interface Overview {
   totals?: Record<string, number>;
   month?: Record<string, number>;
@@ -386,7 +387,7 @@ export function ShortsAdminPanel() {
           <div className="dash-card dc-preview" onClick={(event) => event.stopPropagation()}>
             <video
               ref={previewVideoRef}
-              src={preview.url}
+              src={mediaSrc(preview.url)}
               controls
               autoPlay
               playsInline

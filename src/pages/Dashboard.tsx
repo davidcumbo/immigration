@@ -25,6 +25,7 @@ import { useBookingPages } from '../components/booking/useBookings';
 import { useSectionScreen } from '../hooks/useSectionScreen';
 import '../components/ui/listRows.css';
 import './contentPages.css';
+import { mediaSrc } from '../lib/platform';
 
 // Shape returned by the `get_user_stats` RPC.
 interface UserStats {
@@ -324,7 +325,7 @@ export function Dashboard() {
                         <div className={cn('content-chat-bubble', isMe ? 'content-chat-bubble--mine' : 'content-chat-bubble--theirs')}>
                           {!isMe && <p className="content-chat-meta content-chat-meta--team">{t('teamLabel')}</p>}
                           {msg.image_url && (
-                            <img src={msg.image_url} alt={t('sentAlt')} className="content-chat-image" onClick={() => openSafeExternalUrl(msg.image_url)} />
+                            <img src={mediaSrc(msg.image_url)} alt={t('sentAlt')} className="content-chat-image" onClick={() => openSafeExternalUrl(msg.image_url)} />
                           )}
                           {msg.message && <p className="content-chat-text">{msg.message}</p>}
                           <p className="content-chat-meta">

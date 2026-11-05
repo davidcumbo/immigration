@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Play } from 'lucide-react';
 import { storyVideoUrl, type StoryPlaybackToken } from '../lib/storyVideoUpload';
+import { mediaSrc } from '../lib/platform';
 
 /** Waits before each automatic reload of a story video that errored; then it asks. */
 const RETRY_DELAYS_MS = [400, 1500, 4000];
@@ -264,7 +265,7 @@ export function StoryVideo({
   // degrades to "the story, not moving" rather than to a broken tile.
   if (!active || !src) {
     return posterUrl ? (
-      <img src={posterUrl} alt={alt} referrerPolicy="no-referrer" className={className} />
+      <img src={mediaSrc(posterUrl)} alt={alt} referrerPolicy="no-referrer" className={className} />
     ) : (
       <div className={className} aria-label={alt} />
     );
@@ -275,8 +276,8 @@ export function StoryVideo({
       <video
         ref={videoRef}
         key={storyId}
-        src={src}
-        poster={posterUrl || undefined}
+        src={mediaSrc(src)}
+        poster={mediaSrc(posterUrl || undefined)}
         loop={!onEnded}
         muted={muted}
         playsInline

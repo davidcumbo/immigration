@@ -61,6 +61,7 @@ vi.mock('../components/ui/PageHeader', () => ({
 }));
 
 import { CreditsPage } from './CreditsPage';
+import { installNativeBridge, resetNativeBridge, type NativeBridge } from '../lib/nativeBridge';
 
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -94,6 +95,7 @@ afterEach(() => {
   act(() => root.unmount());
   host.remove();
   vi.restoreAllMocks();
+  resetNativeBridge();
 });
 
 describe('the list', () => {
@@ -170,5 +172,30 @@ describe('what the history shows', () => {
     await mount('/credits?section=purchases');
     expect(host.querySelector('.ui-list-badge')?.textContent).toBe('statusCompleted');
     expect(host.textContent).toContain('statusFailed');
+  });
+});
+
+describe('in the native app (credits and plans are bought on the website only)', () => {
+  beforeEach(() => installNativeBridge({ platform: 'ios', appVersion: '1.0.0' } as unknown as NativeBridge));
+
+  it('lists the balance and the usage but neither the plans nor the credit packs', async () => {
+    await mount('/credits');
+    expect(button('currentBalanceLabel')?.textContent).toContain('8');
+    for (const tool of ['creditsCosts', 'usageHistory', 'purchaseHistory']) expect(button(tool)).toBeDefined();
+    for (const tool of ['aiPlansSectionTitle', 'buyCredits']) expect(button(tool)).toBeUndefined();
+  });
+
+  it('the balance row leads to the usage, not to where credits are bought', async () => {
+    await mount('/credits');
+    await click(button('currentBalanceLabel'));
+    expect(host.querySelector('h1')?.textContent).toBe('usageHistory');
+  });
+
+  it('a link to a screen that sells lands on the list', async () => {
+    for (const entry of ['/credits?section=plans', '/credits?section=credits', '/credits?section=plan&plan=p2']) {
+      await mount(entry);
+      expect(host.querySelector('h1')?.textContent).toBe('aiCredits');
+      expect(host.textContent).not.toContain('Plano p2');
+    }
   });
 });

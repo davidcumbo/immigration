@@ -6160,7 +6160,22 @@ const pt: Record<string, string> = {
   "adminCardReasonApplyError": "A aplicação do pagamento falhou",
   "adminCardReasonAdsReversalFailed": "Não foi possível reverter o saldo do Ads",
   "adminSubscriptionCardBadge": "Cartão",
-  "adminSubscriptionCancelCard": "Isto cancela agora a subscrição por cartão, sem reembolso. Reembolsa o período em Pagamentos por cartão."
+  "adminSubscriptionCancelCard": "Isto cancela agora a subscrição por cartão, sem reembolso. Reembolsa o período em Pagamentos por cartão.",
+  "authContinueWithApple": "Continuar com a Apple",
+  "authNativeSignInFailed": "Não foi possível iniciar sessão. Tente novamente.",
+  "appUpdateTitle": "Atualize a app",
+  "appUpdateBody": "Esta versão da HIMMIH já não é suportada. Instale a versão mais recente para continuar.",
+  "appUpdateAction": "Atualizar",
+  "settingsDeleteAccount": "Eliminar conta",
+  "deleteAccountDesc": "Apaga a sua conta e os seus dados pessoais. Não é possível desfazer.",
+  "deleteAccountTitle": "Eliminar a sua conta?",
+  "deleteAccountBody": "O seu perfil, as suas publicações, mensagens, documentos e registos pessoais são apagados ou anonimizados de imediato, exceto o que a lei nos obrigue a conservar. Deixa de poder entrar com esta conta.",
+  "deleteAccountTypeWord": "Para confirmar, escreva a palavra:",
+  "deleteAccountWord": "ELIMINAR",
+  "deleteAccountConfirm": "Eliminar definitivamente",
+  "deleteAccountFailed": "Não foi possível eliminar a conta. Tente novamente.",
+  "deleteAccountUnavailable": "A eliminação de conta ainda não está disponível. Escreva-nos pelo suporte.",
+  "deleteAccountDone": "A sua conta foi eliminada."
 };
 
 export default pt;

@@ -19,6 +19,7 @@ import {
   bookingStatusKey, messageHref, reasonAction, writtenReason, type ReasonKind,
 } from './bookingCardModel';
 import { useBookingAction } from './useBookings';
+import { siteOrigin } from '../../lib/platform';
 
 export type BookingCardVariant = 'customer' | 'specialist' | 'compact';
 
@@ -81,7 +82,7 @@ function CardButton({ dash, primary = false, disabled, onClick, children }: {
  */
 function bookingCalendarEvent(item: BookingItem, t: (key: string) => string): CalendarEvent | null {
   try {
-    return toBookingCalendarEvent(item, { origin: window.location.origin, t });
+    return toBookingCalendarEvent(item, { origin: siteOrigin(), t });
   } catch (err) {
     if (!(err instanceof CalendarError)) console.error('Calendar normalization failed:', err);
     return null;

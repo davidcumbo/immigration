@@ -2,6 +2,7 @@ import { supabase } from './supabase';
 import { TEXT_LIMITS } from './textSecurity';
 import { fetchWithin } from './timeoutSignal';
 import type { AiLimitType, AiUsageStatus } from './aiUsageClient';
+import { platformUrl } from './platform';
 
 // The map lives beside the Panfilo prompts, which the Worker shares.
 export { getAiLanguageName } from './panfiloDiscovery';
@@ -255,7 +256,7 @@ export async function streamChat(
 
   try {
     const headers = await chatAuthHeaders();
-    const response = await fetch('/api/chat', {
+    const response = await fetch(platformUrl('/api/chat'), {
       method: 'POST',
       headers,
       signal: controller.signal,

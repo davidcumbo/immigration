@@ -8,6 +8,7 @@ import {
   wasDismissedThisSession,
   wasMarkedInstalled,
 } from './installPrompt';
+import { isNativeApp } from './platform';
 
 /** Chrome/Android's install prompt event — not in lib.dom.d.ts yet. */
 interface BeforeInstallPromptEvent extends Event {
@@ -48,7 +49,8 @@ const InstallPromptContext = createContext<InstallPromptContextType | undefined>
 export function InstallPromptProvider({ children }: { children: ReactNode }) {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [visible, setVisible] = useState(false);
-  const [installed, setInstalled] = useState(() => isStandalone() || wasMarkedInstalled());
+  // The native app IS the installed app: it never proposes an installation of itself.
+  const [installed, setInstalled] = useState(() => isStandalone() || wasMarkedInstalled() || isNativeApp());
 
   useEffect(() => {
     if (installed || !isMobilePlatform()) return;

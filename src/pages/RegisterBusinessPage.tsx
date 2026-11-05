@@ -23,6 +23,7 @@ import { SettingsSkeleton } from '../components/ui/Skeleton';
 import { UiChips } from '../components/ui/Surface';
 import '../components/ui/listRows.css';
 import './screenLists.css';
+import { mediaSrc } from '../lib/platform';
 
 /**
  * "Tornar-me especialista": the person's own profile becomes their specialist page (one person,
@@ -198,7 +199,7 @@ export function RegisterBusinessPage() {
       </span>
       <span className="ui-row-thumb" aria-hidden={posterSrc ? undefined : true}>
         {posterSrc
-          ? <img src={posterSrc} alt={t('posterImage') || 'Cartaz'} referrerPolicy="no-referrer" />
+          ? <img src={mediaSrc(posterSrc)} alt={t('posterImage') || 'Cartaz'} referrerPolicy="no-referrer" />
           : <ImagePlus size={16} aria-hidden="true" />}
       </span>
     </div>

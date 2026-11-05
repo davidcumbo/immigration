@@ -7,6 +7,7 @@
 import { safeHref, safeHttpsHref } from './safeUrl';
 import { toMarketItem, type MarketItem } from './marketDirectory';
 import { MARKET_CATEGORIES } from './marketListing';
+import { platformUrl } from './platform';
 
 export const organizationPath = (organizationId: string) => `/organization/${encodeURIComponent(organizationId)}`;
 
@@ -121,7 +122,7 @@ export async function fetchOrganizationPage(
   if (query) params.set('q', query);
   if (options.category) params.set('category', options.category);
   if (options.offset) params.set('offset', String(options.offset));
-  const response = await fetch(`/api/org/page?${params.toString()}`, { headers: { Authorization: `Bearer ${accessToken}` } });
+  const response = await fetch(platformUrl(`/api/org/page?${params.toString()}`), { headers: { Authorization: `Bearer ${accessToken}` } });
   if (!response.ok) throw new OrganizationPageError(response.status);
   return toOrganizationPage(await response.json(), fallbackImage);
 }

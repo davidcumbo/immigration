@@ -1,6 +1,8 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from './database.types';
 import { authUrlPrefix, boundTokenRefresh } from './authBoundedFetch';
+import { nativeBridge } from './nativeBridge';
+import { NATIVE_BUILD } from './platform';
 import { realtimeReconnectAfterMs } from './reconnectBackoff';
 
 export const AUTH_STORAGE_KEY = 'edx-immigration-auth-token';
@@ -73,6 +75,25 @@ const tabOnlyStorageAdapter = {
 };
 
 /**
+ * The native app keeps the session in the phone's keychain / keystore (src/native/sessionStorage.ts).
+ * The bridge is asked for it at every call, never once at load: this module may be evaluated
+ * before the bridge is installed (the native chunk itself imports the client, for push), and the
+ * same bundle opened in a browser has no bridge at all — both keep the web's localStorage. The
+ * web build folds this to the web adapter.
+ */
+const nativeAwareStorageAdapter = {
+  getItem: (key: string) => (nativeBridge()?.sessionStorage ?? persistentStorageAdapter).getItem(key),
+  setItem: (key: string, value: string) => (nativeBridge()?.sessionStorage ?? persistentStorageAdapter).setItem(key, value),
+  removeItem: (key: string) => (nativeBridge()?.sessionStorage ?? persistentStorageAdapter).removeItem(key),
+};
+
+function sessionStorageAdapter() {
+  if (STAFF_CONSOLE) return tabOnlyStorageAdapter;
+  if (NATIVE_BUILD) return nativeAwareStorageAdapter;
+  return persistentStorageAdapter;
+}
+
+/**
  * Dev-only console handle for checking Realtime channel hygiene.
  *
  * `__immihChannels()` returns how many channels the client currently holds, and
@@ -104,7 +125,7 @@ export const supabase = createClient<Database>(
       autoRefreshToken: true,
       detectSessionInUrl: !STAFF_CONSOLE,
       storageKey: AUTH_STORAGE_KEY,
-      storage: STAFF_CONSOLE ? tabOnlyStorageAdapter : persistentStorageAdapter,
+      storage: sessionStorageAdapter(),
     },
     // The library reconnects a dropped socket after exactly 1 s, 2 s, 5 s, then every 10 s.
     // After a Realtime restart that sends every open chat back at the same millisecond, again

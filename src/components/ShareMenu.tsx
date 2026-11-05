@@ -4,6 +4,7 @@ import { Facebook, Instagram, MessageCircle, Linkedin, Copy, X, Share2 } from 'l
 import { motion } from 'motion/react';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
+import { nativeBridge } from '../lib/nativeBridge';
 
 interface ShareMenuProps {
   url: string;
@@ -54,6 +55,12 @@ export const ShareMenu: React.FC<ShareMenuProps> = ({ url, title, onClose }) => 
   };
 
   const handleNativeShare = async () => {
+    // The phone's own share sheet (src/native/links.ts); a dismissed sheet leaves the menu open.
+    const bridge = nativeBridge();
+    if (bridge) {
+      if (await bridge.share({ title, url })) onClose();
+      return;
+    }
     if (navigator.share) {
       try {
         await navigator.share({

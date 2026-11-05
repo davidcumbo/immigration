@@ -40,6 +40,7 @@ import { PaymentRequestError, cancelCardSubscription, confirmCardCheckout } from
 import { PaymentReturnCard, type PaymentReturnCardState } from '../components/payments/PaymentReturnCard';
 import { useCardChoice } from '../components/payments/useCardChoice';
 import { cardQuoteFor } from '../components/payments/useCardMethods';
+import { nativeBridge } from '../lib/nativeBridge';
 import {
   getMyUsageStatus,
   getPlans,
@@ -79,6 +80,11 @@ const CHART_DAYS = 7;
  */
 const SCREENS = ['plans', 'plan', 'credits', 'costs', 'usage', 'purchases'] as const;
 type Screen = typeof SCREENS[number];
+// The plans and the credit packs are bought on the website only (the owner, 2026-10-31: "O pagamento deve continuar no site"):
+// the native app shows the plan, the balance and the usage, and sells nothing — the stores' rule for digital goods. Its list
+// has no such rows and a link to one of those screens lands on the list. No text points at the site.
+const SCREENS_THAT_SELL: readonly Screen[] = ['plans', 'plan', 'credits'];
+const SCREENS_WITHOUT_SALES = SCREENS.filter((screen) => !SCREENS_THAT_SELL.includes(screen));
 
 /** Where a card payment the member just came back from stands, for the card at the top of the page. */
 interface PaymentReturnView {
@@ -172,7 +178,8 @@ export function CreditsPage() {
   const { session } = useAuth();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
-  const [section, openSection] = useSectionScreen(SCREENS);
+  const native = nativeBridge() !== null;
+  const [section, openSection] = useSectionScreen(native ? SCREENS_WITHOUT_SALES : SCREENS);
   // Memoised: the key is a dependency of `loadAll` below, which the mount
   // effect depends on. A fresh array per render would re-create `loadAll` per
   // render and re-run that effect on every render (a fetch per render).
@@ -505,7 +512,7 @@ export function CreditsPage() {
             <section>
               <h2 className="ui-list-heading">{t('creditsSummaryTitle')}</h2>
               <div className="ui-card">
-                <button type="button" className="ui-list-row" onClick={() => openSection('credits')}>
+                <button type="button" className="ui-list-row" onClick={() => openSection(native ? 'usage' : 'credits')}>
                   <Wallet className="ui-list-icon ui-list-icon--accent" aria-hidden />
                   <span className="ui-list-main ui-list-title">{t('currentBalanceLabel')}</span>
                   <span className="ui-list-value">{loading ? '…' : balance}</span>
@@ -598,8 +605,8 @@ export function CreditsPage() {
             <section>
               <h2 className="ui-list-heading">{t('hubYourTools')}</h2>
               <nav className="ui-card" aria-label={t('aiCredits')}>
-                <ToolRow icon={Zap} label={t('aiPlansSectionTitle')} value={usage?.plan?.name} onClick={() => openSection('plans')} />
-                <ToolRow icon={Wallet} label={t('buyCredits')} onClick={() => openSection('credits')} />
+                {!native && <ToolRow icon={Zap} label={t('aiPlansSectionTitle')} value={usage?.plan?.name} onClick={() => openSection('plans')} />}
+                {!native && <ToolRow icon={Wallet} label={t('buyCredits')} onClick={() => openSection('credits')} />}
                 <ToolRow icon={FileText} label={t('creditsCosts')} onClick={() => openSection('costs')} />
                 <ToolRow icon={Activity} label={t('usageHistory')} onClick={() => openSection('usage')} />
                 <ToolRow icon={Clock} label={t('purchaseHistory')} onClick={() => openSection('purchases')} />

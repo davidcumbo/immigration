@@ -14,6 +14,7 @@ import { AD_MARK_STYLE, adCtaLabel, advertiserInitial } from '../components/ads/
 import { StoryVideo } from '../components/StoryVideo';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Skeleton } from '../components/ui/Skeleton';
+import { mediaSrc } from '../lib/platform';
 
 /**
  * The page a sponsored card opens (`/publicidade/:id`).
@@ -168,7 +169,7 @@ function HimmihAdDetail({ unit, preview }: { unit: AdUnit; preview: boolean }) {
         ) : unit.image && (
           <div>
             <img
-              src={unit.image.url}
+              src={mediaSrc(unit.image.url)}
               alt={unit.headline}
               width={unit.image.width ?? undefined}
               height={unit.image.height ?? undefined}

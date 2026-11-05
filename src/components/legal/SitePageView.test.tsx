@@ -47,9 +47,9 @@ describe('SitePageView: the document outline', () => {
   }
 
   it('marks the language of the article and the date it was last changed', () => {
-    // The accessibility page, not Privacy or Cookies: those have their own dates (PRIVACY_UPDATED, COOKIES_UPDATED)
-    // that move with the HandyPay text; this test pins the format and the language mark, so it uses a page whose
-    // date is LEGAL_UPDATED.
+    // The accessibility page, not Privacy or Cookies: those have their own dates (PRIVACY_UPDATED, which moved on
+    // 2026-11-05 with the account-deletion sentence, and COOKIES_UPDATED) and both move again with the HandyPay text;
+    // this test pins the format and the language mark, so it uses a page whose date is LEGAL_UPDATED.
     const doc = renderPage('accessibility', 'fr');
     expect(doc.querySelector('article')?.getAttribute('lang')).toBe('fr');
     expect(doc.querySelector('time')?.getAttribute('datetime')).toBe('2026-10-23');

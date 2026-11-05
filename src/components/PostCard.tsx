@@ -38,6 +38,7 @@ import { resolveCanvasUrl } from '../lib/canvas/catalog';
 import type { Poll } from '../lib/pollDraft';
 import type { ReferencedArticle } from '../lib/postReference';
 import { VerifiedBadge } from './VerifiedBadge';
+import { mediaSrc, siteUrl } from '../lib/platform';
 
 // Interaction panels are sizeable and closed for almost every feed render.
 // Download each one only after its action is selected.
@@ -283,7 +284,7 @@ const PostCardImpl: React.FC<{
             )}
           >
             <img
-              src={post.image}
+              src={mediaSrc(post.image)}
               alt={t('postAlt')}
               referrerPolicy="no-referrer"
               loading={priority ? 'eager' : 'lazy'}
@@ -896,7 +897,7 @@ const PostCardImpl: React.FC<{
             className="w-full h-full bg-black overflow-hidden relative cursor-pointer group/video"
           >
             <img
-              src={youtubeId ? youtubeThumbnail(youtubeId, 'hq') : undefined}
+              src={mediaSrc(youtubeId ? youtubeThumbnail(youtubeId, 'hq') : undefined)}
               alt={post.title || ''}
               className="w-full h-full object-cover opacity-80 group-hover/video:opacity-100 transition-opacity"
               referrerPolicy="no-referrer"
@@ -1280,7 +1281,7 @@ const PostCardImpl: React.FC<{
         <AnimatePresence>
           {showShareMenu && (
             <ShareMenu
-              url={`${window.location.origin}/post/${post.id}`}
+              url={siteUrl(`/post/${post.id}`)}
               title={post.title || post.content.substring(0, 50) + '...'}
               onClose={() => setShowShareMenu(false)}
             />

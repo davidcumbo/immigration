@@ -11,6 +11,7 @@
  */
 
 import { supabase } from '../supabase';
+import { platformUrl } from '../platform';
 
 /** Windows the dashboard offers. Kept small; the RPCs clamp anything else. */
 export type PathsAdminRange = 1 | 7 | 30;
@@ -259,7 +260,7 @@ export async function runPathsEnrichment(
   const token = data.session?.access_token;
   if (!token) throw new Error('No active session.');
 
-  const response = await fetch('/api/paths/enrich', {
+  const response = await fetch(platformUrl('/api/paths/enrich'), {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ limit }),

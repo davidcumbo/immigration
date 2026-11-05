@@ -25,6 +25,7 @@ import { freshAccessToken } from '../lib/freshAccessToken';
 import { OrganizationPageError, fetchOrganizationPage, type OrganizationPage as OrganizationPageData } from '../lib/organizationPage';
 import '../components/market/market.css';
 import '../components/organization/organization.css';
+import { mediaSrc } from '../lib/platform';
 
 /** An icon on its tinted disc, with the inside of the icon in the page's own colour (organization.css). */
 function FactIcon({ icon: Icon }: { icon: LucideIcon }) {
@@ -182,11 +183,11 @@ export function OrganizationPage() {
       )}
 
       <div className="org-cover">
-        {org.coverUrl && <img src={org.coverUrl} alt="" decoding="async" />}
+        {org.coverUrl && <img src={mediaSrc(org.coverUrl)} alt="" decoding="async" />}
       </div>
       <div className="org-head">
         <div className="org-logo" aria-hidden="true">
-          {org.logoUrl ? <img src={org.logoUrl} alt="" decoding="async" /> : <span>{initials(org.name)}</span>}
+          {org.logoUrl ? <img src={mediaSrc(org.logoUrl)} alt="" decoding="async" /> : <span>{initials(org.name)}</span>}
         </div>
         <div ref={nameRow} className="org-name-row">
           {/* The bar's h1 carries the name for assistive technology; this is its large, visible form. */}

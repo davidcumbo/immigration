@@ -501,6 +501,12 @@
     // exactly valid) sends the client back to its direct RPC for that part.
     "CONFIG_BUNDLE": "off",
     "CONFIG_BUNDLE_PERCENT": "100",
+    // The native app (worker/appVersion.ts, docs/mobile-app.md): the oldest app version still served —
+    // raise it only with a release the old one cannot work against — and the store pages, once they
+    // exist (https links; a malformed value counts as unset). The app shows its update screen below it.
+    "APP_MIN_VERSION": "1.0.0",
+    "APP_STORE_URL_IOS": "",
+    "APP_STORE_URL_ANDROID": "",
     // GET /api/session/pulse served from the edge (worker/session/pulse.ts, docs/runbooks/session-pulse.md):
     // the badge flags from a per-account cache that the database invalidates, instead of every visible
     // tab asking `session_pulse()` once a minute. "off" (default in code) answers 404 PULSE_EDGE_OFF and

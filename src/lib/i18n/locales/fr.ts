@@ -6160,7 +6160,22 @@ const fr: Record<string, string> = {
   "adminCardReasonApplyError": "L'application du paiement a échoué",
   "adminCardReasonAdsReversalFailed": "Le solde Ads n'a pas pu être annulé",
   "adminSubscriptionCardBadge": "Carte",
-  "adminSubscriptionCancelCard": "Cela résilie maintenant l'abonnement par carte, sans remboursement. Remboursez la période depuis Paiements par carte."
+  "adminSubscriptionCancelCard": "Cela résilie maintenant l'abonnement par carte, sans remboursement. Remboursez la période depuis Paiements par carte.",
+  "authContinueWithApple": "Continuer avec Apple",
+  "authNativeSignInFailed": "Impossible de se connecter. Réessayez.",
+  "appUpdateTitle": "Mettez l’app à jour",
+  "appUpdateBody": "Cette version de HIMMIH n’est plus prise en charge. Installez la dernière version pour continuer.",
+  "appUpdateAction": "Mettre à jour",
+  "settingsDeleteAccount": "Supprimer le compte",
+  "deleteAccountDesc": "Supprime votre compte et vos données personnelles. Irréversible.",
+  "deleteAccountTitle": "Supprimer votre compte ?",
+  "deleteAccountBody": "Votre profil, vos publications, messages, documents et données personnelles sont effacés ou anonymisés immédiatement, sauf ce que la loi nous oblige à conserver. Vous ne pourrez plus vous connecter avec ce compte.",
+  "deleteAccountTypeWord": "Pour confirmer, écrivez le mot :",
+  "deleteAccountWord": "SUPPRIMER",
+  "deleteAccountConfirm": "Supprimer définitivement",
+  "deleteAccountFailed": "Le compte n’a pas pu être supprimé. Réessayez.",
+  "deleteAccountUnavailable": "La suppression du compte n’est pas encore disponible. Écrivez-nous via le support.",
+  "deleteAccountDone": "Votre compte a été supprimé."
 };
 
 export default fr;

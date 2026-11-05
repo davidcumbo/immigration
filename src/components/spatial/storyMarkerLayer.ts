@@ -1,5 +1,6 @@
 import { Marker, type Map as MapLibreMap } from 'maplibre-gl';
 import type { NearbyTurismoStory } from '../../lib/turismoStoriesClient';
+import { mediaSrc } from '../../lib/platform';
 
 // Turismo stories as avatar pins, attached to a MapEngine the same way
 // pinGlLayer attaches the HIMMIH Pins — same handle shape (setX/destroy), so a
@@ -38,7 +39,7 @@ export function attachStoryLayer(
 
     if (story.author_avatar_url) {
       const image = document.createElement('img');
-      image.src = story.author_avatar_url;
+      image.src = mediaSrc(story.author_avatar_url);
       image.alt = '';
       image.loading = 'lazy';
       image.decoding = 'async';

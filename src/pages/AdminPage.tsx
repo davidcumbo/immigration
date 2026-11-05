@@ -69,6 +69,7 @@ import { useSearchParams } from 'react-router-dom';
 import { publicSiteUrl } from '../lib/publicSite';
 import { endConsoleSession } from '../console/consoleSession';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { mediaSrc } from '../lib/platform';
 
 function cn(...inputs: any[]) {
   return inputs.filter(Boolean).join(' ');
@@ -1789,7 +1790,7 @@ export function AdminPage() {
                   <ul className="dash-rows">
                     {blogPosts.map((post) => (
                       <li key={post.id} className="dash-row dash-row--wrap">
-                        {post.cover_image && <img className="dash-thumb" src={post.cover_image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />}
+                        {post.cover_image && <img className="dash-thumb" src={mediaSrc(post.cover_image)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />}
                         <span className="dash-row-main">
                           <span className="dash-row-title">{post.title}</span>
                           <span className="dash-row-desc">{post.summary}</span>

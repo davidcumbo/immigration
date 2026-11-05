@@ -1,6 +1,7 @@
 import React from 'react';
 import { User } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { mediaSrc } from '../lib/platform';
 
 interface AvatarProps {
   src?: string | null;
@@ -33,7 +34,7 @@ export function Avatar({ src, alt = "Avatar", className, iconClassName, priority
 
   return (
     <img
-      src={src}
+      src={mediaSrc(src)}
       alt={alt}
       className={cn("object-cover shrink-0", className)}
       referrerPolicy="no-referrer"

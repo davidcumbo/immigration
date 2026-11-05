@@ -138,6 +138,8 @@ import { SessionCountdownHost } from './components/mentoring/session/SessionCoun
 import { UpdateAvailableBanner } from './components/UpdateAvailableBanner';
 import { InstallPromptProvider } from './lib/InstallPromptContext';
 import { InstallPromptSheet } from './components/InstallPromptSheet';
+import { NATIVE_BUILD } from './lib/platform';
+import { NativeShell } from './components/native/NativeShell';
 import { RoutePerformanceProbe } from './lib/performance/RoutePerformanceProbe';
 import { DesktopMessagesDock } from './components/DesktopMessagesDock';
 import { isFirstSignIn } from './lib/welcomeStamp';
@@ -659,6 +661,9 @@ export default function App() {
               online — see that component for why. */}
           <OfflineIndicator />
           <UpdateAvailableBanner />
+          {/* The native app only (folded away on the web): the paths the OS asks it to open, and
+              the update screen the Worker can require — inside the language provider it speaks with. */}
+          {NATIVE_BUILD && <NativeShell />}
           {/* Install recommendation sheet — global, like the two banners above.
               Provider owns the beforeinstallprompt capture + session-scoped
               visibility (see InstallPromptContext.tsx); needs no auth/session

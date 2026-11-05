@@ -7,6 +7,7 @@ import { shortMediaUrl, type ShortPlaybackToken } from '../../lib/shortsClient';
 import type { SavedItemType, SavedItemView } from '../../lib/savedItems';
 import { cn } from '../../lib/utils';
 import './saved.css';
+import { mediaSrc } from '../../lib/platform';
 
 /** Short-poster tokens keyed by short id (see useShortPosterTokens). */
 export type PosterTokens = Record<string, ShortPlaybackToken>;
@@ -70,7 +71,7 @@ export function SavedThumb({ view, tokens, iconSize = 18 }: { view?: SavedItemVi
   return (
     <span className="saved-thumb">
       {src ? (
-        <img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+        <img src={mediaSrc(src)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
       ) : view ? (
         <SavedTypeIcon type={view.type} size={iconSize} />
       ) : null}
@@ -200,7 +201,7 @@ export function SavedTile({
         else onOpen(view);
       }}
     >
-      {src && <img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />}
+      {src && <img src={mediaSrc(src)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />}
       {showWords && (
         <span className="saved-tile-text">
           <span className="saved-tile-title">{title}</span>

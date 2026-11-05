@@ -16,6 +16,7 @@ import { CONFIRMATION_LABEL_KEYS, VIDEO_MODE_LABEL_KEYS, formatServicePrice, for
 import { DashCard, DashFigure } from '../dashboard/DashKit';
 import { statusChipClass } from './console/consoleUi';
 import '../dashboard/people.css';
+import { mediaSrc } from '../lib/platform';
 
 interface AdminBusinessDetailProps {
   businessId: string;
@@ -451,7 +452,7 @@ export function AdminBusinessDetail({
             {posts.map((post) => (
               <li key={post.id} className="dash-row">
                 {post.image_url ? (
-                  <img src={post.image_url} alt="" className="dash-thumb" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+                  <img src={mediaSrc(post.image_url)} alt="" className="dash-thumb" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
                 ) : (
                   <span className="dash-thumb people-thumb-empty"><FileText size={16} aria-hidden="true" /></span>
                 )}

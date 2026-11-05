@@ -9,6 +9,7 @@ import { UiRow } from '../ui/Surface';
 import '../ui/listRows.css';
 import '../../pages/screenLists.css';
 
+import { mediaSrc } from '../../lib/platform';
 /**
  * Two-factor authentication (TOTP) enrollment + management, shown in Settings > Account.
  *
@@ -178,7 +179,7 @@ export function TwoFactorSettings() {
                 data-URI (not dangerouslySetInnerHTML) so the SVG cannot execute script. */}
             <div className="size-40 rounded-[var(--ui-radius)] bg-white p-2">
               <img
-                src={qrImageSrc(enroll.qrSvg)}
+                src={mediaSrc(qrImageSrc(enroll.qrSvg))}
                 alt={t('mfaQrAlt') || 'Código QR de autenticação'}
                 className="w-full h-full"
               />

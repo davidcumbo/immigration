@@ -28,6 +28,7 @@ import { ConflictError, createAutosave, headerOf, type Autosave, type SaveStatus
 import { LIST_SECTIONS, meaningful, profileStrength, STRENGTH_PARTS, type ListSection, type TalentProfile } from '../talentProfile/model';
 import { profileIssues, savableSections } from '../talentProfile/validate';
 import '../talentProfile/cv.css';
+import { siteUrl } from '../lib/platform';
 
 /**
  * immitrip.com/jobs/profile — the member's Professional Profile ("Perfil Profissional"): one
@@ -504,7 +505,7 @@ function PrivacySection({ profile, patch, onDelete }: { profile: TalentProfile; 
     { value: 'recruiters', icon: Briefcase },
     { value: 'public', icon: Globe },
   ] as const;
-  const link = profile.id ? `${window.location.origin}/jobs/profile/${profile.id}` : '';
+  const link = profile.id ? siteUrl(`/jobs/profile/${profile.id}`) : '';
   return (
     <div className="flex flex-col gap-6">
       <fieldset className="flex flex-col gap-2">

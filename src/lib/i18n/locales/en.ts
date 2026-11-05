@@ -6160,7 +6160,22 @@ const en: Record<string, string> = {
   "adminCardReasonApplyError": "Applying the payment failed",
   "adminCardReasonAdsReversalFailed": "The Ads balance could not be reversed",
   "adminSubscriptionCardBadge": "Card",
-  "adminSubscriptionCancelCard": "This cancels the card subscription now, with no refund. Refund the period from Card payments."
+  "adminSubscriptionCancelCard": "This cancels the card subscription now, with no refund. Refund the period from Card payments.",
+  "authContinueWithApple": "Continue with Apple",
+  "authNativeSignInFailed": "Could not sign in. Please try again.",
+  "appUpdateTitle": "Update the app",
+  "appUpdateBody": "This version of HIMMIH is no longer supported. Install the latest version to continue.",
+  "appUpdateAction": "Update",
+  "settingsDeleteAccount": "Delete account",
+  "deleteAccountDesc": "Deletes your account and your personal data. This cannot be undone.",
+  "deleteAccountTitle": "Delete your account?",
+  "deleteAccountBody": "Your profile, posts, messages, documents and personal records are erased or anonymized at once, except what the law requires us to keep. You will no longer be able to sign in with this account.",
+  "deleteAccountTypeWord": "To confirm, type the word:",
+  "deleteAccountWord": "DELETE",
+  "deleteAccountConfirm": "Delete permanently",
+  "deleteAccountFailed": "The account could not be deleted. Please try again.",
+  "deleteAccountUnavailable": "Account deletion is not available yet. Write to us through support.",
+  "deleteAccountDone": "Your account has been deleted."
 };
 
 export default en;

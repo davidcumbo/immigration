@@ -1,4 +1,5 @@
 import { preload } from 'react-dom';
+import { mediaSrc } from './platform';
 import { safeHref } from './safeUrl';
 
 /** Only call with media from the viewer's already-filtered, renderable content. */
@@ -6,7 +7,7 @@ export function preloadOpeningImages(sources: readonly unknown[]): void {
   // Critical media has a fixed budget. Scrolling must never preload a whole feed.
   for (const source of new Set(sources.slice(0, 5))) {
     const href = safeHref(source, { allowRelative: true });
-    if (href) preload(href, { as: 'image', fetchPriority: 'high', referrerPolicy: 'no-referrer' });
+    if (href) preload(mediaSrc(href), { as: 'image', fetchPriority: 'high', referrerPolicy: 'no-referrer' });
   }
 }
 

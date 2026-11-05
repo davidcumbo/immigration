@@ -13,6 +13,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { AddToCalendarButton } from '../components/AddToCalendarButton';
 import { toCalendarEvent, CalendarError, type CalendarEvent } from '../lib/calendar';
+import { mediaSrc } from '../lib/platform';
 
 const EVENT_DETAIL_CACHE_TTL = 5 * 60 * 1000;
 
@@ -460,7 +461,7 @@ export function EventDetailPage() {
                 </div>
                 {qrDataUrl && (
                   <div className="ui-row ui-row--actions">
-                    <img src={qrDataUrl} alt="QR Code" className="mx-auto w-full max-w-[220px] bg-white" />
+                    <img src={mediaSrc(qrDataUrl)} alt="QR Code" className="mx-auto w-full max-w-[220px] bg-white" />
                     <p className="ui-row-desc text-center">{t('oneTimeUseQr')}</p>
                     <div className="grid grid-cols-2 gap-2">
                       <button onClick={handleDownloadImage} className="ui-pill ui-pill--keep-label">

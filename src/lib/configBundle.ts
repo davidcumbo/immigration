@@ -31,6 +31,7 @@ import { supabase } from './supabase';
 import type { RecConfig } from './recommendations/types';
 import type { PathsConfig } from './paths/types';
 import type { ShortsConfig } from './shortsConfig';
+import { platformUrl } from './platform';
 
 export const CONFIG_BUNDLE_ROUTE = '/api/config/bundle';
 export const CONFIG_BUNDLE_OFF_RECHECK_MS = 10 * 60_000;
@@ -159,7 +160,7 @@ async function send(batch: Batch): Promise<Answers | null> {
   const parts = CONFIG_PARTS.filter((part) => batch.parts.has(part));
   let response: Response;
   try {
-    response = await transport.fetch(`${CONFIG_BUNDLE_ROUTE}?parts=${parts.join(',')}`, {
+    response = await transport.fetch(platformUrl(`${CONFIG_BUNDLE_ROUTE}?parts=${parts.join(',')}`), {
       method: 'GET',
       headers: { Accept: 'application/json', Authorization: `Bearer ${session.token}` },
     });

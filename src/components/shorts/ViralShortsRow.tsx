@@ -18,6 +18,7 @@ import {
 } from '../../lib/shortsClient';
 import { Avatar } from '../Avatar';
 import { cn } from '../../lib/utils';
+import { mediaSrc } from '../../lib/platform';
 
 interface ViralShortsRowProps {
   /** Off while the viewer has no session — every Shorts RPC is authenticated-only. */
@@ -237,7 +238,7 @@ export function ViralShortsRow({ enabled, onSelect, className, priority = false 
                   >
                     {posterUrl ? (
                       <img
-                        src={posterUrl}
+                        src={mediaSrc(posterUrl)}
                         alt=""
                         loading={priority && index < 3 ? 'eager' : 'lazy'}
                         fetchPriority={priority && index < 3 ? 'high' : 'auto'}

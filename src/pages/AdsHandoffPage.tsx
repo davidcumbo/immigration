@@ -4,6 +4,8 @@ import { Megaphone } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
+import { isNativeApp } from '../lib/platform';
+import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import {
   PKCE_CHALLENGE_PATTERN,
   SSO_STATE_PATTERN,
@@ -33,6 +35,12 @@ export function AdsHandoffPage() {
   const valid = PKCE_CHALLENGE_PATTERN.test(challenge) && SSO_STATE_PATTERN.test(state);
 
   async function handleContinue() {
+    // The Ads cookie session is the web's alone (worker/appCors.ts never grants it across origins):
+    // the native app opens the Ads site in the phone's browser, where the member signs in.
+    if (isNativeApp()) {
+      openSafeExternalUrl(`${adsOrigin()}/`);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {

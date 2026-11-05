@@ -12,6 +12,7 @@
  */
 
 import type { GeoCity, GeoCityRow, GeoLanguage } from './types';
+import { platformUrl } from '../platform';
 
 export const GEO_CITIES_BASE = '/geo/v1/cities';
 
@@ -73,7 +74,7 @@ export function loadCountryCities(countryCode: string, fetcher: Fetcher = fetch)
   if (!/^[A-Z]{2}$/.test(code)) return Promise.reject(new Error('invalid country code'));
   let pending = cache.get(code);
   if (!pending) {
-    pending = fetcher(`${GEO_CITIES_BASE}/${code}.json`)
+    pending = fetcher(platformUrl(`${GEO_CITIES_BASE}/${code}.json`))
       .then((response) => {
         if (!response.ok) throw new Error(`cities for ${code} unavailable`);
         return response.json();
@@ -97,7 +98,7 @@ export async function ensureInitial(country: CountryCities, query: string, fetch
   if (!initial || !country.more.has(initial) || country.loadedInitials.has(initial)) return false;
   country.loadedInitials.add(initial);
   try {
-    const response = await fetcher(`${GEO_CITIES_BASE}/${country.countryCode}/${initial}.json`);
+    const response = await fetcher(platformUrl(`${GEO_CITIES_BASE}/${country.countryCode}/${initial}.json`));
     if (!response.ok) throw new Error('letter file unavailable');
     const parsed = parseFile(await response.json(), 1_000_000 + country.loadedInitials.size * 100_000);
     const known = new Set(country.cities.map((city) => city.row[0]));

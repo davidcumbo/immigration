@@ -10,6 +10,7 @@ import {
 import { styleById } from './styles';
 import './cv.css';
 import './cv-styles.css';
+import { mediaSrc } from '../lib/platform';
 
 /**
  * A Professional Profile drawn as a CV. Four original HIMMIH templates read the SAME structured
@@ -214,7 +215,7 @@ function Photo({ profile, labels }: { profile: TalentProfile; labels: CvLabels }
   const [failed, setFailed] = useState<string | null>(null);
   if (!src || profile.photo_source === 'none' || failed === src) return null;
   return (
-    <img src={src} alt={labels.photoAlt} className={`tp-photo tp-photo--${profile.photo_shape ?? 'circle'}`}
+    <img src={mediaSrc(src)} alt={labels.photoAlt} className={`tp-photo tp-photo--${profile.photo_shape ?? 'circle'}`}
       decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(src)} />
   );
 }

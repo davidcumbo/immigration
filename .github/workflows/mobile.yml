@@ -1,0 +1,157 @@
+name: Native app
+
+# The native app (docs/mobile-app.md): the same bundle as the site, inside the iOS and Android
+# projects under ios/ and android/. This proves both projects still build from a clean machine on
+# every change that could affect them. Store uploads are the owner's step, from a machine (or a
+# later job) holding the signing credentials — none of them is stored in this repository, and
+# the debug builds here are signed with nothing.
+#
+# Release artifacts: when the Android secrets exist, the release bundle (.aab) is built and kept
+# as a workflow artifact for the owner to upload to Play. iOS archives need the Apple signing
+# identity and a provisioning profile; that stays on the owner's Mac (Xcode › Archive) until
+# those are placed in secrets — see the runbook.
+
+on:
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'ios/**'
+      - 'capacitor.config.ts'
+      - 'vite.app.config.ts'
+      - 'vite/appHtml.ts'
+      - 'src/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/mobile.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - 'ios/**'
+      - 'capacitor.config.ts'
+      - 'vite.app.config.ts'
+      - 'vite/appHtml.ts'
+      - 'src/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/mobile.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # The bundle built here talks to the production site; placeholders keep the build itself honest.
+  VITE_SUPABASE_URL: https://ci.supabase.invalid
+  VITE_SUPABASE_ANON_KEY: ci-placeholder-anon-key
+
+jobs:
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Build the app bundle
+        run: npm run build:app
+
+      - name: Sync into the Android project
+        run: npx cap sync android
+
+      - name: Build (debug, unsigned)
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Check for release signing secrets
+        id: signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No Android signing secrets: the release bundle is built on the owner's machine (docs/mobile-app.md)."
+          fi
+
+      # The keystore and its properties exist only for the length of this step's job, from secrets.
+      - name: Build the release bundle (.aab)
+        if: steps.signing.outputs.available == 'true'
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > upload.keystore
+          {
+            echo "storeFile=upload.keystore"
+            echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+            echo "keyPassword=$ANDROID_KEY_PASSWORD"
+          } > keystore.properties
+          ./gradlew bundleRelease --no-daemon
+          rm -f keystore.properties upload.keystore
+
+      - name: Keep the release bundle
+        if: steps.signing.outputs.available == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: himmih-android-release
+          path: android/app/build/outputs/bundle/release/*.aab
+          retention-days: 14
+
+  ios:
+    name: iOS
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Build the app bundle
+        run: npm run build:app
+
+      - name: Sync into the iOS project
+        run: npx cap sync ios
+
+      # Swift packages resolve from the lockfile-free Package.swift (Capacitor pins its version);
+      # the simulator build needs no signing identity and proves the project compiles.
+      - name: Build (simulator, unsigned)
+        run: |
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            -skipPackagePluginValidation \
+            build | xcpretty || exit ${PIPESTATUS[0]}

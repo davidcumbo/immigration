@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
 import { normalizeUserText } from './textSecurity';
 import { safeMediaSrc } from './safeUrl';
+import { platformUrl } from './platform';
 
 /**
  * Client for the Worker-mediated social toggle routes (production hardening).
@@ -62,7 +63,7 @@ async function authedWorkerPost<T>(path: string, body: unknown): Promise<T> {
   const token = data.session?.access_token;
   if (!token) throw new WorkerApiError('You must be signed in.', 401, 'UNAUTHORIZED');
 
-  const res = await fetch(path, {
+  const res = await fetch(platformUrl(path), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify(body),
@@ -77,7 +78,7 @@ export async function authedWorkerGet<T>(path: string, headers: Record<string, s
   const token = data.session?.access_token;
   if (!token) throw new WorkerApiError('You must be signed in.', 401, 'UNAUTHORIZED');
 
-  const res = await fetch(path, { headers: { Authorization: `Bearer ${token}`, ...headers } });
+  const res = await fetch(platformUrl(path), { headers: { Authorization: `Bearer ${token}`, ...headers } });
   const payload = await res.json().catch(() => ({}) as Record<string, unknown>);
   if (!res.ok) throw workerApiError(payload, res);
   return payload as T;

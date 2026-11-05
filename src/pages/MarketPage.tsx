@@ -34,6 +34,7 @@ import { CartControl, MarketSearchBar, SellControl, useMarketSaving } from '../c
 import { MarketDeliveryRows, MarketDetailRows, MarketPrice, MarketRating, MarketTags, useMarketText } from '../components/market/MarketListingFacts';
 import { organizationPath } from '../lib/organizationPage';
 import '../components/market/market.css';
+import { mediaSrc } from '../lib/platform';
 
 /**
  * HIMMIH BUY on immitrip.com: the catalogue and the buying. Every product is sold by an
@@ -272,7 +273,7 @@ export function MarketPage() {
 
             <div className="min-h-0 flex-1 overflow-y-auto">
               <div className="ui-row ui-row--media">
-                <span className="ui-row-thumb"><img src={checkoutItem.image} alt="" /></span>
+                <span className="ui-row-thumb"><img src={mediaSrc(checkoutItem.image)} alt="" /></span>
                 <div className="min-w-0">
                   <p className="ui-row-title truncate">{checkoutItem.name}</p>
                   {checkoutItem.organization && <p className="ui-row-desc">{t('marketSoldBy')} {checkoutItem.organization.name}</p>}
@@ -430,7 +431,7 @@ export function MarketPage() {
         <div className="market-detail">
           <section className="ui-card">
             <div ref={hero} className="market-hero">
-              <img src={item.image} alt={item.name} decoding="async" referrerPolicy="no-referrer" />
+              <img src={mediaSrc(item.image)} alt={item.name} decoding="async" referrerPolicy="no-referrer" />
               <MarketTags item={item} />
             </div>
           </section>
@@ -696,9 +697,9 @@ export function MarketPage() {
                 {(purchases.data ?? []).map((record) => (
                   <div key={record.id} className="ui-row ui-row--media">
                     {record.itemId ? (
-                      <Link to={`/market/${record.itemId}`} className="ui-row-thumb"><img src={record.image} alt="" loading="lazy" /></Link>
+                      <Link to={`/market/${record.itemId}`} className="ui-row-thumb"><img src={mediaSrc(record.image)} alt="" loading="lazy" /></Link>
                     ) : (
-                      <span className="ui-row-thumb"><img src={record.image} alt="" loading="lazy" /></span>
+                      <span className="ui-row-thumb"><img src={mediaSrc(record.image)} alt="" loading="lazy" /></span>
                     )}
                     <div className="min-w-0">
                       <p className="ui-row-title truncate">{record.itemName}{record.quantity > 1 ? ` × ${record.quantity}` : ''}</p>

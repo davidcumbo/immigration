@@ -22,13 +22,14 @@ import { useAuth } from '../AuthContext';
 import { useLanguage } from '../LanguageContext';
 import { isKnownMinor, viewerLanguages } from './viewerSignals';
 import type { AdViewer } from './types';
+import { platformUrl } from '../platform';
 
 async function fetchAdCountry(): Promise<string | null> {
   try {
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
     if (!token) return null;
-    const response = await fetch('/api/social/ad-context', {
+    const response = await fetch(platformUrl('/api/social/ad-context'), {
       headers: { Authorization: `Bearer ${token}` },
       cache: 'no-store',
     });

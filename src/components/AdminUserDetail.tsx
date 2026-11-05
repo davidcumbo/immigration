@@ -16,6 +16,7 @@ import { VerifiedBadge } from './VerifiedBadge';
 import { DashCard, DashFigure } from '../dashboard/DashKit';
 import { statusChipClass } from './console/consoleUi';
 import '../dashboard/people.css';
+import { mediaSrc } from '../lib/platform';
 
 interface AdminUserDetailProps {
   userId: string;
@@ -509,7 +510,7 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
           <div className="people-panel">
             <p className="people-panel-label"><Camera size={13} aria-hidden="true" /> {t('lastPhotoEvidence')}</p>
             {evidenceUrl ? (
-              <img src={evidenceUrl} alt={t('lastPhotoEvidence')} className="people-evidence" />
+              <img src={mediaSrc(evidenceUrl)} alt={t('lastPhotoEvidence')} className="people-evidence" />
             ) : (
               <p className="dash-card-desc">{t('noPhotoEvidence')}</p>
             )}
@@ -685,7 +686,7 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
             {posts.map((post) => (
               <li key={post.id} className="dash-row">
                 {post.image_url ? (
-                  <img src={post.image_url} alt="" className="dash-thumb" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+                  <img src={mediaSrc(post.image_url)} alt="" className="dash-thumb" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
                 ) : (
                   <span className="dash-thumb people-thumb-empty"><FileText size={16} aria-hidden="true" /></span>
                 )}

@@ -18,6 +18,7 @@ import './editor.css';
 import {
   CountryMulti, CountrySelect, Field, issueFor, MonthYear, SelectInput, TagInput, TextArea, TextInput, TriState, VisibilityChoice,
 } from './fields';
+import { mediaSrc } from '../../lib/platform';
 
 /**
  * One editor per section of the Professional Profile. The editor page shows one section at a
@@ -180,7 +181,7 @@ function PhotoPicker({ profile, patch, himmihAvatar }: SectionProps & { himmihAv
       <legend className="mb-1.5 text-[13px] font-semibold text-muted-foreground">{t('tpPhoto')}</legend>
       <div className="flex items-center gap-3">
         <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-[rgba(127,127,127,0.12)] text-muted-foreground">
-          {shown ? <img src={shown} alt={t('tpCvPhotoAlt')} className="h-full w-full object-cover" decoding="async" referrerPolicy="no-referrer" />
+          {shown ? <img src={mediaSrc(shown)} alt={t('tpCvPhotoAlt')} className="h-full w-full object-cover" decoding="async" referrerPolicy="no-referrer" />
             : <ImageOff size={20} aria-hidden="true" />}
         </span>
         <p className="text-xs text-muted-foreground">{shown ? t('tpPhotoOnCv') : t('tpPhotoNotOnCv')}</p>

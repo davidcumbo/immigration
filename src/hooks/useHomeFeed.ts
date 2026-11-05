@@ -52,6 +52,7 @@ import {
   type HomeFeedPage,
 } from '../lib/homeFeed';
 import { useReconnectEffect } from '../lib/networkStatus';
+import { platformUrl } from '../lib/platform';
 
 /**
  * The Home Feed's data: one hook, so Feed.tsx only draws.
@@ -476,7 +477,7 @@ export function useHomeFeed({
         try {
           const params = new URLSearchParams({ page: String(page) });
           if (turismoCursor) params.set('turismoCursor', turismoCursor);
-          const response = await fetch(`/api/feed/page?${params.toString()}`, {
+          const response = await fetch(platformUrl(`/api/feed/page?${params.toString()}`), {
             headers: { Authorization: `Bearer ${workerToken}` },
           });
           if (response.ok) {

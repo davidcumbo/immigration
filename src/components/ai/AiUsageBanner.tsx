@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { AlertCircle, X } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
+import { nativeBridge } from '../../lib/nativeBridge';
 import { AiLimitError } from '../../lib/aiClient';
 import { formatResetCountdown, type AiLimitType, type AiUsageStatus } from '../../lib/aiUsageClient';
 import { AiBuyModal, type AiBuyFocus } from './AiBuyModal';
@@ -13,6 +14,9 @@ const WARNING_THRESHOLD = 80;
 function buyFocusOf(type: AiLimitType): AiBuyFocus {
   return type === 'credits' ? 'credits' : 'plan';
 }
+
+/** Credits and plans are bought on the website only; the native app shows the limit and nothing to buy. */
+const sellsHere = () => nativeBridge() === null;
 
 type Translate = (key: string) => string;
 
@@ -92,13 +96,15 @@ export const AiUsageBanner: React.FC<{
           {/* The words keep a line of their own on a phone (the actions wrap under them) and share the line from 640 px. */}
           <p className="text-xs font-semibold text-error min-w-0" style={{ flex: '1 1 14rem' }}>{message}</p>
           <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1">
-            <button
-              type="button"
-              onClick={() => setShowBuy(true)}
-              className="text-xs font-bold text-error underline underline-offset-2 hover:opacity-80 transition-opacity whitespace-nowrap"
-            >
-              {focus === 'credits' ? t('aiUsageBuyCredits') : t('aiBuyUpgradePlan')}
-            </button>
+            {sellsHere() && (
+              <button
+                type="button"
+                onClick={() => setShowBuy(true)}
+                className="text-xs font-bold text-error underline underline-offset-2 hover:opacity-80 transition-opacity whitespace-nowrap"
+              >
+                {focus === 'credits' ? t('aiUsageBuyCredits') : t('aiBuyUpgradePlan')}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowUsage(true)}
@@ -145,14 +151,18 @@ export const AiLimitInlineNotice: React.FC<{ limitError: AiLimitError | null }> 
       <AlertCircle size={14} className="mt-0.5 shrink-0 text-error" aria-hidden="true" />
       <p className="text-xs font-semibold text-error leading-relaxed">
         {limitReachedText(limitError.limit, t)}
-        {' · '}
-        <button
-          type="button"
-          onClick={() => setShowBuy(true)}
-          className="font-bold underline underline-offset-2 hover:opacity-80 transition-opacity"
-        >
-          {focus === 'credits' ? t('aiUsageBuyCredits') : t('aiBuyUpgradePlan')}
-        </button>
+        {sellsHere() && (
+          <>
+            {' · '}
+            <button
+              type="button"
+              onClick={() => setShowBuy(true)}
+              className="font-bold underline underline-offset-2 hover:opacity-80 transition-opacity"
+            >
+              {focus === 'credits' ? t('aiUsageBuyCredits') : t('aiBuyUpgradePlan')}
+            </button>
+          </>
+        )}
       </p>
       {showBuy && <AiBuyModal focus={focus} onClose={() => setShowBuy(false)} />}
     </div>

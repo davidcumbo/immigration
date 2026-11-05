@@ -221,6 +221,10 @@
 }
 :is(#root, body) .auth-page .auth-google:hover { background: var(--color-surface-2); }
 :is(#root, body) .auth-page .auth-google:disabled { opacity: 0.5; cursor: not-allowed; }
+/* Sign in with Apple, in the native app only: Apple's own rule for a dark ground — a white button,
+   black mark and lettering — which is also this platform's contrast rule. */
+:is(#root, body) .auth-page .auth-apple { border-color: #ffffff; background: #ffffff; color: #000000; font-weight: 700; margin-bottom: 10px; }
+:is(#root, body) .auth-page .auth-apple:hover { background: #e9e9e9; }
 /* RECOMMENDED: a small tag sitting on the button's top edge, so the button keeps its width.
    Accent blue with black bold lettering (AGENTS.md contrast rule), no glow. */
 :is(#root, body) .auth-page .auth-google-badge {

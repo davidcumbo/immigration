@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useLanguage } from '../../lib/LanguageContext';
 import { MARKET_CATEGORIES, marketCategoryPath, stripLeadingEmoji } from '../../lib/marketListing';
 import './market.css';
+import { mediaSrc } from '../../lib/platform';
 
 /**
  * The category pictures: the platform's own files (public/market-categories/v1, one transparent
@@ -27,7 +28,7 @@ export function MarketCategoryGrid({ label, exclude }: { label: string; exclude?
             <Link to={marketCategoryPath(category.id)} className="market-category">
               <span className="market-category-media" aria-hidden="true">
                 <img
-                  src={`${PICTURES}${category.id}.webp`}
+                  src={mediaSrc(`${PICTURES}${category.id}.webp`)}
                   alt=""
                   width={112}
                   height={112}

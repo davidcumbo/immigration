@@ -178,7 +178,8 @@ describe('module graph isolation', () => {
   it('the host router imports no application module statically', () => {
     const main = fs.readFileSync(path.join(ROOT, 'src/main.tsx'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     const staticImports = [...main.matchAll(/^import\s[^;]*?from\s*['"]([^'"]+)['"]/gm)].map((m) => m[1]);
-    expect(staticImports.sort()).toEqual(['./lib/bootSplash', './lib/chunkRecovery', './lib/installTextInputSecurity', './lib/noPageZoom', './surface']);
+    // platform.ts: where this bundle runs (the native app) — framework-free, loads nothing of either product.
+    expect(staticImports.sort()).toEqual(['./lib/bootSplash', './lib/chunkRecovery', './lib/installTextInputSecurity', './lib/noPageZoom', './lib/platform', './surface']);
     expect(main).toContain("import('./socialMain')");
     expect(main).toContain("import('./ads/main')");
   });

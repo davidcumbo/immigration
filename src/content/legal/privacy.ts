@@ -166,7 +166,7 @@ const pt: SitePage = {
           items: [
             '**Acesso:** saber que dados tratamos e receber uma cópia.',
             '**Retificação:** corrigir dados inexatos ou incompletos.',
-            '**Apagamento:** pedir a eliminação dos seus dados, quando a lei o permita.',
+            '**Apagamento:** pedir a eliminação dos seus dados, quando a lei o permita. Pode eliminar a sua conta a qualquer momento em Definições › Conta › Eliminar conta: o perfil, as publicações, as mensagens, os documentos e os registos pessoais são apagados ou anonimizados de imediato, exceto o que a lei nos obrigue a conservar.',
             '**Limitação e oposição:** pedir que suspendamos um tratamento ou opor-se a ele, incluindo à personalização baseada em interesse legítimo.',
             '**Portabilidade:** receber os dados que nos deu num formato estruturado e de uso corrente.',
             '**Retirar o consentimento** a qualquer momento, sem afetar o que foi feito antes.',
@@ -390,7 +390,7 @@ const en: SitePage = {
           items: [
             '**Access:** know what data we handle and receive a copy.',
             '**Rectification:** correct inaccurate or incomplete data.',
-            '**Erasure:** ask us to delete your data, where the law allows.',
+            '**Erasure:** ask us to delete your data, where the law allows. You can delete your account at any time in Settings › Account › Delete account: the profile, posts, messages, documents and personal records are erased or anonymized at once, except what the law requires us to keep.',
             '**Restriction and objection:** ask us to pause a use or object to it, including to personalization based on legitimate interest.',
             '**Portability:** receive the data you gave us in a structured, commonly used format.',
             '**Withdraw consent** at any time, without affecting what was done before.',
@@ -614,7 +614,7 @@ const fr: SitePage = {
           items: [
             '**Accès :** savoir quelles données nous traitons et en recevoir une copie.',
             '**Rectification :** corriger les données inexactes ou incomplètes.',
-            "**Effacement :** demander la suppression de vos données, lorsque la loi le permet.",
+            "**Effacement :** demander la suppression de vos données, lorsque la loi le permet. Vous pouvez supprimer votre compte à tout moment dans Réglages › Compte › Supprimer le compte : le profil, les publications, les messages, les documents et les données personnelles sont effacés ou anonymisés immédiatement, sauf ce que la loi nous oblige à conserver.",
             "**Limitation et opposition :** demander la suspension d'un traitement ou vous y opposer, y compris à la personnalisation fondée sur l'intérêt légitime.",
             '**Portabilité :** recevoir les données que vous nous avez données dans un format structuré et couramment utilisé.',
             "**Retirer votre consentement** à tout moment, sans affecter ce qui a été fait avant.",
@@ -838,7 +838,7 @@ const es: SitePage = {
           items: [
             '**Acceso:** saber qué datos tratamos y recibir una copia.',
             '**Rectificación:** corregir datos inexactos o incompletos.',
-            '**Supresión:** pedir que eliminemos sus datos, cuando la ley lo permita.',
+            '**Supresión:** pedir que eliminemos sus datos, cuando la ley lo permita. Puede eliminar su cuenta en cualquier momento en Ajustes › Cuenta › Eliminar cuenta: el perfil, las publicaciones, los mensajes, los documentos y los registros personales se eliminan o anonimizan de inmediato, salvo lo que la ley nos obligue a conservar.',
             '**Limitación y oposición:** pedir que suspendamos un tratamiento u oponerse a él, incluida la personalización basada en interés legítimo.',
             '**Portabilidad:** recibir los datos que nos dio en un formato estructurado y de uso común.',
             '**Retirar el consentimiento** en cualquier momento, sin afectar a lo hecho antes.',

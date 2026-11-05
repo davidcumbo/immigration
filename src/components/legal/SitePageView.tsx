@@ -23,6 +23,7 @@ import { LEGAL_UI, fill, formatPageDate } from '../../content/legal/ui';
 import type { LegalUi } from '../../content/legal/ui';
 import type { Block, SitePage } from '../../content/legal/types';
 import { safeContactHref, safeExternalHref, safeHttpsHref } from '../../lib/safeUrl';
+import { mediaSrc } from '../../lib/platform';
 
 export function Inline({ source }: { source: string }) {
   return (
@@ -149,7 +150,7 @@ function BlockView({ block, ui }: { block: Block; ui: LegalUi }) {
         <div className="lp-person">
           <img
             className="lp-person-img"
-            src={block.image.src}
+            src={mediaSrc(block.image.src)}
             alt={block.image.alt}
             width={block.image.width}
             height={block.image.height}

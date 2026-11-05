@@ -5,6 +5,8 @@ import { supabase } from '../lib/supabase';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { useTheme } from '../lib/ThemeContext';
+import { isNativeApp } from '../lib/platform';
+import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import {
   PKCE_CHALLENGE_PATTERN,
   SSO_STATE_PATTERN,
@@ -39,6 +41,12 @@ export function BusinessHandoffPage() {
   const valid = PKCE_CHALLENGE_PATTERN.test(challenge) && SSO_STATE_PATTERN.test(state);
 
   async function handleContinue() {
+    // The Business cookie session is the web's alone (worker/appCors.ts never grants it across
+    // origins): the native app opens the Business site in the phone's browser, where the member signs in.
+    if (isNativeApp()) {
+      openSafeExternalUrl(`${businessOrigin()}/`);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
