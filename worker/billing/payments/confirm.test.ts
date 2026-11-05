@@ -254,19 +254,22 @@ describe('an open row: one HandyPay read per checkout per ten seconds, decided b
     expect(h.handypay.requests).toHaveLength(0);
   });
 
-  it('a paid session whose order or purpose is not the row\'s is never applied: the row stays open', async () => {
+  it('a paid session whose order or purpose is not the row\'s is handed to the database as foreign (it refuses it): nothing is delivered', async () => {
     start();
     const foreign = await makeSession(OTHER_CHECKOUT);
     h.handypay.pay(foreign);
     database([row('open')], { session: foreign });
+    h.rpc.script('payment_apply_session', rpcOk({ ok: false, reason: 'mismatch', review_reason: 'foreign_session' }));
     expect(settled(await confirmCheckout(h.env, h.deps, principal(), CHECKOUT))).toMatchObject({ state: 'processing', settled: false });
-    expect(h.rpc.callsOf('payment_apply_session')).toHaveLength(0);
+    expect(h.rpc.callsOf('payment_apply_session').map((call) => call.args.p_metadata_ok)).toEqual([false]);
 
+    h.rpc.calls.length = 0;
     const wrongPurpose = await makeSession(CHECKOUT, 'ad_deposit');
     h.handypay.pay(wrongPurpose);
     database([row('open')], { session: wrongPurpose });
+    h.rpc.script('payment_apply_session', rpcOk({ ok: false, reason: 'mismatch', review_reason: 'foreign_session' }));
     expect(settled(await confirmCheckout(h.env, h.deps, principal(), CHECKOUT))).toMatchObject({ state: 'processing', settled: false });
-    expect(h.rpc.callsOf('payment_apply_session')).toHaveLength(0);
+    expect(h.rpc.callsOf('payment_apply_session').map((call) => call.args.p_metadata_ok)).toEqual([false]);
   });
 
   it('a touch that fails reads nothing and returns the row as it is', async () => {

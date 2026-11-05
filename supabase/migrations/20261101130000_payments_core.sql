@@ -1,5 +1,10 @@
 -- Card payments (HandyPay) next to the MANUAL bank-transfer flows: the database core.
 --
+-- A statement that cannot get its lock in five seconds fails the migration (it is transactional and can be run again)
+-- instead of queueing behind a long transaction while every AI request queues behind IT (the ALTERs below take
+-- ACCESS EXCLUSIVE on the hot AI tables; L5-7).
+set local lock_timeout = '5s';
+--
 -- M1 of the payments work, EXPAND only: new tables, additive columns on the AI tables, the payment_*
 -- functions, and the one guard each of three manual functions learns (those three are restated in a
 -- later part of this file). Nothing opens on apply: payment_settings.card_mode is 'off', no
@@ -44,6 +49,7 @@ create table public.payment_settings (
   updated_by uuid references public.profiles(id) on delete set null,
   updated_at timestamptz not null default now()
 );
+create index payment_settings_updated_by_idx on public.payment_settings (updated_by) where updated_by is not null;
 insert into public.payment_settings (id) values (true) on conflict do nothing;
 
 -- 4.2.2 Which packs and plans may be paid by card (owner flips these; nothing opens by itself)
@@ -55,6 +61,7 @@ create table public.payment_card_items (
   updated_at timestamptz not null default now(),
   primary key (purpose, item_id)
 );
+create index payment_card_items_updated_by_idx on public.payment_card_items (updated_by) where updated_by is not null;
 
 -- 4.2.3 Routing + ledger of card checkouts (D03). One row per attempt, created BEFORE the HandyPay session.
 create table public.payment_checkouts (
@@ -92,6 +99,7 @@ create table public.payment_checkouts (
   opened_at timestamptz,
   completed_at timestamptz,
   returned_at timestamptz,                                  -- EVIDENCE: the member came back from the hosted page (confirm was called)
+  first_paid_at timestamptz,                                -- the first time HandyPay said "paid": a plan's grace for a late subscription id counts from here, not from the creation (L1-6)
   provider_open_at timestamptz,                             -- the last time HandyPay itself said the session is still open (reuse rule, D22)
   last_checked_at timestamptz,                              -- the last HandyPay GET for this row: the throttle (D06)
   check_attempts integer not null default 0 check (check_attempts >= 0),
@@ -99,6 +107,7 @@ create table public.payment_checkouts (
   constraint payment_checkouts_completed_has_time check (status <> 'completed' or completed_at is not null)
 );
 create index payment_checkouts_user_idx on public.payment_checkouts (user_id, created_at desc);
+create index payment_checkouts_reviewed_by_idx on public.payment_checkouts (reviewed_by) where reviewed_by is not null;
 create unique index payment_checkouts_one_live_idx
   on public.payment_checkouts (user_id, purpose, reference_id) where status in ('creating', 'open') and purpose <> 'ad_deposit';
 create index payment_checkouts_live_user_idx on public.payment_checkouts (user_id) where status in ('creating', 'open');   -- the 3-live cap
@@ -184,9 +193,15 @@ create table public.payment_refunds (
   requested_at timestamptz not null default now(),
   finished_at timestamptz,
   resolved_by uuid references public.profiles(id) on delete set null,
-  resolve_note text check (resolve_note is null or char_length(resolve_note) <= 500)
+  resolve_note text check (resolve_note is null or char_length(resolve_note) <= 500),
+  -- What this refund really took back of the credits (credit packs). A slice claws back the share of the CUMULATIVE
+  -- refund that earlier slices have not yet taken, so many small refunds add up to the same as one large one (L1-8).
+  credits_taken_back integer not null default 0 check (credits_taken_back >= 0)
 );
 create unique index payment_refunds_one_open_idx on public.payment_refunds (checkout_id) where status in ('pending', 'unknown');
+-- The foreign keys to profiles are indexed like every other one in the schema (L5-3): deleting a profile must not scan these tables.
+create index payment_refunds_requested_by_idx on public.payment_refunds (requested_by) where requested_by is not null;
+create index payment_refunds_resolved_by_idx on public.payment_refunds (resolved_by) where resolved_by is not null;
 
 -- 4.2.8 One row per PAID period of a card subscription (D41): the evidence, the included-credits dedupe key and the trace of a renewal dispute.
 create table public.payment_subscription_periods (
@@ -951,7 +966,11 @@ create function public.payment_apply_session(
   p_provider_customer_id text default null,
   p_provider_payment_intent text default null,
   p_period_start timestamptz default null,
-  p_period_end timestamptz default null
+  p_period_end timestamptz default null,
+  -- False when the session HandyPay returned does not carry OUR order id and purpose in its metadata. A paid session like
+  -- that is never delivered, but it must not be dropped quietly either: it goes to review like every other refusal, so the
+  -- staff hear of it, the row stops being polled and a plan's subscription is not left billing (L1-4).
+  p_metadata_ok boolean default true
 ) returns jsonb
 language plpgsql volatile security definer set search_path = pg_catalog, public
 as $$
@@ -979,7 +998,8 @@ begin
   if p_provider_session_id is null or p_payment_status is null or p_livemode is null
      or (p_period_end is not null and (p_period_end < timestamptz '2020-01-01' or p_period_end > now() + interval '3 years'))
      or (p_period_start is not null and p_period_start < timestamptz '2020-01-01')
-     or (p_period_start is not null and p_period_end is not null and p_period_start >= p_period_end) then
+     or (p_period_start is not null and p_period_end is not null and p_period_start >= p_period_end)
+     or p_metadata_ok is null then
     return jsonb_build_object('ok', false, 'reason', 'invalid_arguments');
   end if;
 
@@ -1009,6 +1029,7 @@ begin
                                                  then p_provider_payment_intent end, provider_payment_intent),
          last_provider_status = case when p_session_status ~ '^[a-z_]{1,40}$' then p_session_status end,
          last_provider_payment_status = case when p_payment_status ~ '^[a-z_]{1,40}$' then p_payment_status end,
+         first_paid_at = case when p_payment_status = 'paid' then coalesce(first_paid_at, now()) else first_paid_at end,
          check_attempts = check_attempts + 1
    where id = c.id
   returning * into c;
@@ -1039,6 +1060,11 @@ begin
       return jsonb_build_object('ok', true, 'result', 'not_paid');
     end if;
 
+    -- 6b. Paid, but the session is not tagged with this order: never delivered, and never forgotten (L1-4).
+    if not p_metadata_ok then
+      v_review := 'foreign_session'; exit judge;
+    end if;
+
     -- 7. Amount, currency: both present and equal to what was frozen when the checkout began.
     if p_amount_total is null or p_currency is null then
       v_review := 'incomplete_facts'; exit judge;
@@ -1060,6 +1086,16 @@ begin
         v_review := 'item_gone'; exit judge;
       end if;
       select pk.id, pk.name into v_pack_id, v_pack_name from public.ai_credit_packages pk where pk.id = c.reference_id;
+      -- The manual fulfilment (ai_admin_fulfill_credit_purchase, unchanged by R1) locks the REQUEST row and then the wallet.
+      -- This path takes them in the same order, requests first, so the two can never wait for each other (L5-1).
+      -- R4a: a manual request for the same pack that is still waiting is overtaken by this payment, and says so.
+      update public.ai_credit_purchase_requests
+         set status = 'superseded', handled_at = now(), handled_note = 'card:' || c.id::text
+       where user_id = c.user_id and package_id = c.reference_id and status = 'pending';
+      -- S7: staff already granted the same pack by hand after this checkout began: the member now has it twice.
+      v_duplicate := exists (
+        select 1 from public.ai_credit_purchase_requests r
+         where r.user_id = c.user_id and r.package_id = c.reference_id and r.status = 'approved' and r.handled_at >= c.created_at);
       insert into public.ai_credit_purchases (user_id, package_id, credits_amount, amount_cents, currency, status,
                                               checkout_id, provider_session_id, provider_payment_intent)
       values (c.user_id, v_pack_id, v_credits, c.amount_minor::integer, c.currency, 'completed',
@@ -1072,21 +1108,14 @@ begin
       returning balance into v_balance;
       insert into public.ai_credit_transactions (user_id, type, amount, balance_after, reason, related_purchase_id)
       values (c.user_id, 'purchase', v_credits, v_balance, left('Compra por cartão: ' || coalesce(v_pack_name, 'pacote de créditos'), 200), v_purchase_id);
-      -- R4a: a manual request for the same pack that is still waiting is overtaken by this payment, and says so.
-      update public.ai_credit_purchase_requests
-         set status = 'superseded', handled_at = now(), handled_note = 'card:' || c.id::text
-       where user_id = c.user_id and package_id = c.reference_id and status = 'pending';
-      -- S7: staff already granted the same pack by hand after this checkout began: the member now has it twice.
-      v_duplicate := exists (
-        select 1 from public.ai_credit_purchase_requests r
-         where r.user_id = c.user_id and r.package_id = c.reference_id and r.status = 'approved' and r.handled_at >= c.created_at);
       perform public.fin_audit('ai_credit_purchase_card', 'ai_credit_purchase', v_purchase_id,
         jsonb_build_object('checkout_id', c.id, 'credits', v_credits, 'amount_minor', c.amount_minor, 'currency', c.currency));
 
     elsif c.purpose = 'ai_plan' then
       if v_sub is null then
-        -- HandyPay says paid but has not told us the subscription yet: the event stays deferred, for a day.
-        if c.created_at < now() - interval '24 hours' then
+        -- HandyPay says paid but has not told us the subscription yet: the event stays deferred, for a day from the
+        -- first time it said "paid" (a session can be paid long after it was created; review is sticky).
+        if c.first_paid_at < now() - interval '24 hours' then
           v_review := 'subscription_missing'; exit judge;
         end if;
         return jsonb_build_object('ok', false, 'reason', 'not_ready');
@@ -1186,9 +1215,9 @@ begin
 end;
 $$;
 
-revoke all on function public.payment_apply_session(text, text, text, bigint, text, boolean, text, text, text, timestamptz, timestamptz)
+revoke all on function public.payment_apply_session(text, text, text, bigint, text, boolean, text, text, text, timestamptz, timestamptz, boolean)
   from public, anon, authenticated, service_role;
-grant execute on function public.payment_apply_session(text, text, text, bigint, text, boolean, text, text, text, timestamptz, timestamptz)
+grant execute on function public.payment_apply_session(text, text, text, bigint, text, boolean, text, text, text, timestamptz, timestamptz, boolean)
   to service_role;
 
 -- ---------------------------------------------------------------------------
@@ -1398,6 +1427,8 @@ declare
   v_purchase public.ai_credit_purchases%rowtype;
   v_target integer := 0;
   v_debit integer := 0;
+  v_claw_amount bigint;
+  v_clawed bigint;
   v_balance integer;
   v_ads jsonb;
   v_status text;
@@ -1450,8 +1481,13 @@ begin
              status = case when v_new_reversed = c.amount_minor then 'refunded' else status end
        where id = v_purchase.id;
       if r.credits_action = 'claw_back_unspent' then
+        -- The share of the CUMULATIVE refund that earlier slices have not taken yet (a floor per slice would let a series of
+        -- small refunds return the whole price and take back nothing, L1-8). A shortfall of an earlier slice is tried again.
+        select coalesce(sum(f.amount_minor), 0), coalesce(sum(f.credits_taken_back), 0) into v_claw_amount, v_clawed
+          from public.payment_refunds f
+         where f.checkout_id = c.id and f.status = 'succeeded' and f.credits_action = 'claw_back_unspent' and f.id <> r.id;
+        v_target := greatest((v_purchase.credits_amount::bigint * (v_claw_amount + r.amount_minor) / c.amount_minor - v_clawed)::integer, 0);
         -- Only credits still unspent can come back: the wallet never goes below zero, and the shortfall is audited.
-        v_target := (v_purchase.credits_amount::bigint * r.amount_minor / c.amount_minor)::integer;
         select w.balance into v_balance from public.ai_credit_wallets w where w.id = v_purchase.user_id for update;
         v_debit := least(coalesce(v_balance, 0), v_target);
         if v_debit > 0 then
@@ -1459,6 +1495,7 @@ begin
           returning balance into v_balance;
           insert into public.ai_credit_transactions (user_id, type, amount, balance_after, reason, related_purchase_id)
           values (v_purchase.user_id, 'admin_adjustment', -v_debit, v_balance, 'Reembolso por cartão: créditos retirados', v_purchase.id);
+          update public.payment_refunds set credits_taken_back = v_debit where id = r.id;
         end if;
       end if;
     end if;
@@ -1469,7 +1506,9 @@ begin
        where provider_subscription_id = c.provider_subscription_id and status = 'active';
       perform public.payment_enqueue_provider_cancel(c.provider_subscription_id, false, 'refund');
     end if;
-  else
+  elsif c.status <> 'review' then
+    -- A `review` row never credited the advertiser (like a pack): taking the refund off the balance would destroy value
+    -- that was never added (L1-5). The ledger function refuses an uncredited deposit as well.
     v_ads := public.ads_record_payment_reversal(c.reference_id, v_new_reversed, 'refund', v_ref);
     if coalesce((v_ads ->> 'ok')::boolean, false) is not true then
       -- HandyPay has already paid the money back: the settlement is recorded, the Ads side goes to staff.
@@ -1667,9 +1706,10 @@ grant execute on function public.payment_event_due(integer) to service_role;
 -- ---------------------------------------------------------------------------
 -- 17. Housekeeping first, then the open checkouts worth asking HandyPay about. (a) An attempt that never got a session in
 -- two minutes is over. (b) A checkout an event named as an apply error (a session HandyPay reports paid that our function
--- kept refusing, S3 e) goes to review, rings the staff and cancels the subscription it may carry. (c) Candidates: rows with
--- evidence first (the member came back, or an event named the session), oldest first; rows without evidence back off
--- 3 / 10 / 30 / 120 / 360 minutes between polls. The slot itself is taken by payment_touch_check, not here.
+-- kept refusing, S3 e) goes to review and rings the staff. (b2) An open session nobody came back to in seven days stops
+-- being polled. (b3) A refund reservation without an answer for five minutes becomes `unknown`. (c) Candidates: rows with
+-- evidence first (the member came back, or an event named the session), the one looked at longest ago first; rows without
+-- evidence back off 3 / 10 / 30 / 120 / 360 minutes between polls. The slot itself is taken by payment_touch_check, not here.
 create function public.payment_sweep_candidates(p_limit integer) returns jsonb
 language plpgsql volatile security definer set search_path = pg_catalog, public
 as $$
@@ -1700,18 +1740,48 @@ begin
                        and e.outcome ->> 'reason' = 'apply_error')
     returning k.id, k.purpose, k.provider_subscription_id
   loop
-    if r.purpose = 'ai_plan' and r.provider_subscription_id is not null then
-      perform public.payment_enqueue_provider_cancel(r.provider_subscription_id, false, 'review_apply_error');
-    end if;
+    -- The provider subscription of a plan is NOT cancelled here: the cause is unknown (the apply function refused it for
+    -- good three times), a cancel cannot be undone, and the staff are told below to decide (L1-9).
     perform public.fin_audit('payment_review', 'payment_checkout', r.id,
       jsonb_build_object('purpose', r.purpose, 'reason', 'apply_error'));
     perform public.payment_notify_admins('review', r.id::text, 'Pagamento por cartão por rever',
-      'Um pagamento por cartão que o HandyPay diz estar pago não pôde ser aplicado (apply_error). Nada foi entregue ao membro.');
+      'Um pagamento por cartão que o HandyPay diz estar pago não pôde ser aplicado (apply_error). Nada foi entregue ao membro.'
+      || case when r.purpose = 'ai_plan' and r.provider_subscription_id is not null
+              then ' A subscrição no HandyPay continua ativa: entrega o plano à mão ou cancela-a no HandyPay.' else '' end);
+  end loop;
+
+  -- An open session nobody has come back to or heard of in seven days stops being polled. It stays payable and confirmable
+  -- ('expired' rows are still read by a member's return and completed by a late payment); only the polling ends (L4-9).
+  for r in
+    update public.payment_checkouts k
+       set status = 'expired', checkout_url = null
+     where k.status = 'open' and k.returned_at is null and k.created_at < now() - interval '7 days'
+       and not exists (select 1 from public.payment_events e
+                        where e.subject ? 'session_id' and e.subject ->> 'session_id' = k.provider_session_id)
+    returning k.purpose, k.provider_session_id
+  loop
+    if r.purpose = 'ad_deposit' then
+      perform public.ads_expire_deposit(r.provider_session_id);
+    end if;
+  end loop;
+
+  -- A refund reservation still `pending` after five minutes lost its answer (the staff tab closed, both settle writes
+  -- failed): HandyPay may or may not have paid it back. It becomes `unknown`, which staff can reconcile and which keeps
+  -- blocking a second refund, exactly as an answer of "unknown" does (L1-3).
+  for r in
+    update public.payment_refunds f
+       set status = 'unknown', finished_at = now()
+     where f.status = 'pending' and f.requested_at < now() - interval '5 minutes'
+    returning f.id, f.checkout_id
+  loop
+    perform public.fin_audit('payment_refund_unknown', 'payment_checkout', r.checkout_id, jsonb_build_object('refund_id', r.id, 'cause', 'stale_reservation'));
+    perform public.payment_notify_admins('refund_unknown', r.id::text, 'Reembolso por confirmar',
+      'Um reembolso por cartão ficou sem resposta e bloqueia novos reembolsos. Confirma-o no painel do HandyPay e resolve-o no painel de pagamentos.');
   end loop;
 
   select coalesce(jsonb_agg(jsonb_build_object('checkout_id', q.id, 'provider_session_id', q.provider_session_id,
                                                'purpose', q.purpose, 'livemode', q.livemode, 'evidence', q.evidence)
-                            order by q.evidence desc, q.created_at), '[]'::jsonb)
+                            order by q.evidence desc, coalesce(q.last_checked_at, q.created_at)), '[]'::jsonb)
     into v_out
     from (select w.*
             from (select k.id, k.provider_session_id, k.purpose, k.livemode, k.created_at, k.last_checked_at, k.check_attempts,
@@ -1723,7 +1793,9 @@ begin
            where coalesce(w.last_checked_at, w.created_at)
                  <= now() - make_interval(mins => case when w.evidence then 3
                                                        else (array[3, 10, 30, 120, 360])[least(w.check_attempts, 4) + 1] end)
-           order by w.evidence desc, w.created_at
+           -- The row looked at least recently comes first, so the head of the queue rotates: the same oldest few rows polled
+           -- every tick would starve a newer paid one for ever (L1-1).
+           order by w.evidence desc, coalesce(w.last_checked_at, w.created_at)
            limit v_limit) q;
   return v_out;
 end;

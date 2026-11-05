@@ -706,8 +706,8 @@ select pg_temp.check((select count(*) = 1 from public.notifications where user_i
 select set_config('test.PL2', pg_temp.mk('H', 'ai_plan', pg_temp.id('PASS'), 1499, '{"tier":"plus"}')::text, false);
 select pg_temp.check(pg_temp.apply(pg_temp.id('PL2')) = '{"ok": false, "reason": "not_ready"}'::jsonb, 'a paid plan session with no subscription yet is not ready');
 select pg_temp.check((select status = 'open' from public.payment_checkouts where id = pg_temp.id('PL2')), 'and the row stays open');
-update public.payment_checkouts set created_at = now() - interval '25 hours' where id = pg_temp.id('PL2');
-select pg_temp.check(pg_temp.apply(pg_temp.id('PL2')) ->> 'review_reason' = 'subscription_missing', 'after a day it goes to review (subscription_missing)');
+update public.payment_checkouts set first_paid_at = now() - interval '25 hours' where id = pg_temp.id('PL2');
+select pg_temp.check(pg_temp.apply(pg_temp.id('PL2')) ->> 'review_reason' = 'subscription_missing', 'a day after it was first seen paid it goes to review (subscription_missing; L1-6 moved the clock from the creation to the first paid)');
 -- The first payment.
 select set_config('test.PL3', pg_temp.mk('H', 'ai_plan', pg_temp.id('PASS'), 1499, '{"tier":"plus"}')::text, false);
 insert into public.ai_subscription_requests (user_id, plan_id, cycles, status) values (pg_temp.id('H'), pg_temp.id('PASS'), 1, 'pending');
@@ -1238,7 +1238,7 @@ select pg_temp.check(public.payment_sweep_candidates(10) = '[]'::jsonb, 'with no
 select pg_temp.check((select status = 'failed' and failure_code = 'create_unconfirmed' and checkout_url is null from public.payment_checkouts where id = pg_temp.id('SW1'))
   and (select status = 'creating' from public.payment_checkouts where id = pg_temp.id('SW2')), 'an attempt that never got a session in two minutes is over; a fresh one is left alone');
 select pg_temp.check(pg_temp.calls('ads_fail_deposit') = current_setting('test.BASE')::int + 1, 'and an Ads deposit attempt tells the Ads side it failed');
--- A session HandyPay says is paid that our function kept refusing: review, cancel the subscription it may carry, ring the staff.
+-- A session HandyPay says is paid that our function kept refusing: review and ring the staff (the subscription it may carry is left to them).
 select set_config('test.SW4', pg_temp.mk('U4', 'ai_plan', pg_temp.id('PASS'), 1499, '{}', true, 'open')::text, false);
 update public.payment_checkouts set provider_subscription_id = 'sub_apperr00001' where id = pg_temp.id('SW4');
 select set_config('test.SW5', pg_temp.mk('U5', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}', true, 'open')::text, false);
@@ -1254,13 +1254,13 @@ update public.payment_events set status = 'failed', outcome = '{"reason":"apply_
 update public.payment_events set status = 'failed', outcome = jsonb_build_object('reason', 'something_else', 'checkout_id', pg_temp.id('SW6')) where event_id = 'evt_apperr0004';
 select public.payment_sweep_candidates(10);
 select pg_temp.check((select status = 'review' and review_reason = 'apply_error' and checkout_url is null from public.payment_checkouts where id = pg_temp.id('SW4')), 'a checkout named by an apply_error event goes to review');
-select pg_temp.check(pg_temp.tasks('sub_apperr00001') = 1 and (select reason = 'review_apply_error' from public.payment_tasks where provider_subscription_id = 'sub_apperr00001'),
-  'and the subscription it carries is cancelled at HandyPay');
+select pg_temp.check(pg_temp.tasks('sub_apperr00001') = 0,
+  'and the subscription it carries is NOT cancelled at HandyPay: the cause is unknown and a cancel cannot be undone, so the staff decide (L1-9)');
 select pg_temp.check((select count(*) = 1 from public.notifications where user_id = pg_temp.id('S') and dedupe_key = 'payment:review:' || pg_temp.id('SW4')::text || ':' || pg_temp.id('S')::text), 'and the staff are told');
 select pg_temp.check((select status = 'completed' and review_reason is null from public.payment_checkouts where id = pg_temp.id('SW5')), 'a completed checkout is never moved');
 select pg_temp.check((select status = 'open' from public.payment_checkouts where id = pg_temp.id('SW6')), 'an event with another reason moves nothing, and a malformed checkout id is ignored');
 select public.payment_sweep_candidates(10);
-select pg_temp.check(pg_temp.tasks('sub_apperr00001') = 1 and (select count(*) = 1 from public.financial_audit_logs where action = 'payment_review' and entity_id = pg_temp.id('SW4')), 'running it again changes nothing');
+select pg_temp.check(pg_temp.tasks('sub_apperr00001') = 0 and (select count(*) = 1 from public.financial_audit_logs where action = 'payment_review' and entity_id = pg_temp.id('SW4')), 'running it again changes nothing');
 -- Candidates: evidence first, then oldest; rows without evidence back off 3 / 10 / 30 / 120 / 360 minutes.
 update public.payment_checkouts set status = 'failed', checkout_url = null where status in ('creating', 'open');
 select set_config('test.CA1', pg_temp.mk('U1', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}', true, 'open')::text, false);   -- evidence: the member came back
@@ -1280,15 +1280,15 @@ update public.payment_checkouts set created_at = now() - interval '2 hours' wher
 select pg_temp.claim('evt_sess0001', 'payment.completed', p_subject => jsonb_build_object('session_id', pg_temp.sess(pg_temp.id('CA6'))));
 select set_config('test.SWEEP', public.payment_sweep_candidates(50)::text, false);
 select pg_temp.check((select array_agg((x ->> 'checkout_id')::uuid order by ord) from jsonb_array_elements(pg_temp.j('SWEEP')) with ordinality as t(x, ord))
-  = array[pg_temp.id('CA1'), pg_temp.id('CA5'), pg_temp.id('CA2'), pg_temp.id('CA7')],
-  'evidence first; then the oldest without; a fresh one, one polled 20 minutes ago after two polls, and one polled 2 minutes ago wait');
+  = array[pg_temp.id('CA1'), pg_temp.id('CA2'), pg_temp.id('CA7'), pg_temp.id('CA5')],
+  'evidence first; then the one looked at longest ago (L1-1: the queue head rotates); a fresh one, one polled 20 minutes ago after two polls, and one polled 2 minutes ago wait');
 select pg_temp.check((pg_temp.j('SWEEP') -> 0) ?& array['checkout_id', 'provider_session_id', 'purpose', 'livemode', 'evidence']
-  and (pg_temp.j('SWEEP') -> 0 ->> 'evidence')::boolean and not (pg_temp.j('SWEEP') -> 1 ->> 'evidence')::boolean and pg_temp.j('SWEEP') -> 3 ->> 'purpose' = 'ad_deposit'
+  and (pg_temp.j('SWEEP') -> 0 ->> 'evidence')::boolean and not (pg_temp.j('SWEEP') -> 1 ->> 'evidence')::boolean and pg_temp.j('SWEEP') -> 2 ->> 'purpose' = 'ad_deposit'
   and pg_temp.j('SWEEP') -> 0 ->> 'provider_session_id' = pg_temp.sess(pg_temp.id('CA1')), 'each entry says which checkout, session, purpose, mode and whether there is evidence');
 update public.payment_checkouts set last_checked_at = now() - interval '4 minutes' where id = pg_temp.id('CA6');
 select pg_temp.check((select (x ->> 'evidence')::boolean from jsonb_array_elements(public.payment_sweep_candidates(50)) x where (x ->> 'checkout_id')::uuid = pg_temp.id('CA6')),
   'a row an event named is evidence, and is due again after 3 minutes');
-select pg_temp.check(jsonb_array_length(public.payment_sweep_candidates(1)) = 1 and public.payment_sweep_candidates(1) -> 0 ->> 'checkout_id' = pg_temp.id('CA6')::text, 'the limit cuts the list after the ordering (evidence, then the oldest)');
+select pg_temp.check(jsonb_array_length(public.payment_sweep_candidates(1)) = 1 and public.payment_sweep_candidates(1) -> 0 ->> 'checkout_id' = pg_temp.id('CA1')::text, 'the limit cuts the list after the ordering (evidence, then the one never looked at / looked at longest ago)');
 update public.payment_checkouts set status = 'completed', completed_at = now() where id = pg_temp.id('CA1');
 update public.payment_checkouts set status = 'expired', checkout_url = null where id = pg_temp.id('CA2');
 select pg_temp.check((select not bool_or((x ->> 'checkout_id')::uuid in (pg_temp.id('CA1'), pg_temp.id('CA2'))) from jsonb_array_elements(public.payment_sweep_candidates(50)) x),
@@ -2071,6 +2071,147 @@ create function pg_temp.due_mode(p_sub text) returns jsonb language sql as $$
   select t -> 'livemode' from jsonb_array_elements(public.payment_task_due(50)) t where t ->> 'provider_subscription_id' = p_sub $$;
 select pg_temp.check(pg_temp.due_mode('sub_L44live000001') = 'true'::jsonb and pg_temp.due_mode('sub_L44test000001') = 'false'::jsonb
   and pg_temp.due_mode('sub_L44unknown0001') = 'null'::jsonb, 'L4-4: payment_task_due hands the mode (true, false, null) to the Worker');
+
+-- ───────────────────────────── FIX1: money and queue findings ───────────────────────────────────
+do $$
+declare
+  n text;
+  v uuid;
+begin
+  foreach n in array array['X1', 'X2', 'X3', 'X4', 'X5', 'X6', 'X7'] loop
+    v := gen_random_uuid();
+    perform set_config('test.' || n, v::text, false);
+    insert into auth.users (id, email) values (v, lower(n) || '-' || left(v::text, 8) || '@payments.invalid');
+    insert into public.profiles (id, full_name, role, created_at) values (v, 'User ' || n, 'user', now() - interval '3 days');
+  end loop;
+end $$;
+update public.payment_checkouts set status = 'failed', checkout_url = null where status in ('creating', 'open');
+
+-- L1-1: six older rows with evidence must not keep a newer paid row away from the sweeper for ever (quota 4 a tick).
+do $$
+declare
+  i integer;
+  v_id uuid;
+begin
+  for i in 1..6 loop
+    v_id := pg_temp.mk('X1', 'credit_pack', gen_random_uuid(), 300, '{"credits":20}', true, 'open');
+    update public.payment_checkouts set created_at = now() - interval '2 hours', returned_at = now() - interval '1 hour' where id = v_id;
+  end loop;
+  perform set_config('test.L11V', pg_temp.mk('X2', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}', true, 'open')::text, false);
+  update public.payment_checkouts set created_at = now() - interval '30 minutes', returned_at = now() - interval '20 minutes' where id = pg_temp.id('L11V');
+end $$;
+create function pg_temp.ticks(p_ticks integer, p_quota integer) returns uuid[] language plpgsql as $$
+declare
+  v_seen uuid[] := '{}';
+  x jsonb;
+  i integer;
+begin
+  for i in 1..p_ticks loop
+    for x in select * from jsonb_array_elements(public.payment_sweep_candidates(p_quota)) loop
+      v_seen := v_seen || (x ->> 'checkout_id')::uuid;
+      -- what a poll that finds the session still open does (payment_apply_session, not_paid)
+      update public.payment_checkouts set last_checked_at = now() where id = (x ->> 'checkout_id')::uuid;
+    end loop;
+    -- five minutes pass
+    update public.payment_checkouts set last_checked_at = last_checked_at - interval '5 minutes' where last_checked_at is not null;
+  end loop;
+  return v_seen;
+end $$;
+grant execute on function pg_temp.ticks(integer, integer) to authenticated, service_role;
+select set_config('test.L11SEEN', array_to_string(pg_temp.ticks(3, 4), ','), false);
+select pg_temp.check(current_setting('test.L11SEEN') like '%' || pg_temp.id('L11V')::text || '%', 'L1-1: the newer paid row is reached within three ticks, whatever older rows with evidence stand before it');
+select pg_temp.check((select count(distinct s) from unnest(string_to_array(current_setting('test.L11SEEN'), ',')) s) = 7, 'L1-1: and all seven rows are reached in three ticks of four');
+update public.payment_checkouts set status = 'failed', checkout_url = null where status in ('creating', 'open');
+
+-- L4-9: an open session nobody came back to in seven days stops being polled (it stays confirmable and payable).
+select set_config('test.A9OLD', pg_temp.mk('X3', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}', true, 'open')::text, false);
+select set_config('test.A9RET', pg_temp.mk('X3', 'credit_pack', gen_random_uuid(), 300, '{"credits":20}', true, 'open')::text, false);
+select set_config('test.A9EVT', pg_temp.mk('X3', 'credit_pack', gen_random_uuid(), 300, '{"credits":20}', true, 'open')::text, false);
+select set_config('test.A9NEW', pg_temp.mk('X3', 'credit_pack', gen_random_uuid(), 300, '{"credits":20}', true, 'open')::text, false);
+select set_config('test.A9ADS', pg_temp.mk('X4', 'ad_deposit', gen_random_uuid(), 2000, '{}', true, 'open')::text, false);
+update public.payment_checkouts set created_at = now() - interval '8 days' where id in (pg_temp.id('A9OLD'), pg_temp.id('A9RET'), pg_temp.id('A9EVT'), pg_temp.id('A9ADS'));
+update public.payment_checkouts set created_at = now() - interval '6 days' where id = pg_temp.id('A9NEW');
+update public.payment_checkouts set returned_at = now() - interval '7 days' where id = pg_temp.id('A9RET');
+select pg_temp.claim('evt_a9sess0001', 'payment.completed', p_subject => jsonb_build_object('session_id', pg_temp.sess(pg_temp.id('A9EVT'))));
+select set_config('test.A9BASE', pg_temp.calls('ads_expire_deposit')::text, false);
+select public.payment_sweep_candidates(50);
+select pg_temp.check((select status = 'expired' and checkout_url is null from public.payment_checkouts where id = pg_temp.id('A9OLD')), 'L4-9: an 8-day-old open session with no evidence is no longer polled');
+select pg_temp.check((select bool_and(status = 'open') from public.payment_checkouts where id in (pg_temp.id('A9RET'), pg_temp.id('A9EVT'), pg_temp.id('A9NEW'))), 'L4-9: one the member came back to, one an event named, and a 6-day-old one stay open');
+select pg_temp.check((select status = 'expired' from public.payment_checkouts where id = pg_temp.id('A9ADS')) and pg_temp.calls('ads_expire_deposit') = current_setting('test.A9BASE')::int + 1,
+  'L4-9: an old Ads deposit attempt is expired on the Ads side too');
+select pg_temp.check(public.payment_touch_check(pg_temp.id('A9OLD'), 0, true) ->> 'allowed' = 'true', 'L4-9: and the expired row can still be confirmed by the member');
+select pg_temp.check(pg_temp.apply(pg_temp.id('A9OLD')) ->> 'result' = 'completed', 'L4-9: and a late payment still completes it');
+update public.payment_checkouts set status = 'failed', checkout_url = null where status in ('creating', 'open');
+
+-- L1-3: a refund reservation that lost its answer becomes `unknown` (reconcilable), it is not stuck as `pending` for ever.
+select set_config('test.R3A', pg_temp.mk('X5', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}')::text, false);
+select set_config('test.R3B', pg_temp.mk('X6', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}')::text, false);
+select pg_temp.apply(pg_temp.id('R3A'));
+select pg_temp.apply(pg_temp.id('R3B'));
+select set_config('test.R3RA', pg_temp.reserve(pg_temp.id('R3A'), 300)::text, false);
+select set_config('test.R3RB', pg_temp.reserve(pg_temp.id('R3B'), 300)::text, false);
+update public.payment_refunds set requested_at = now() - interval '6 minutes' where id = pg_temp.id('R3RA');
+update public.payment_refunds set requested_at = now() - interval '2 minutes' where id = pg_temp.id('R3RB');
+select public.payment_sweep_candidates(10);
+select pg_temp.check((select status = 'unknown' and finished_at is not null from public.payment_refunds where id = pg_temp.id('R3RA')), 'L1-3: a reservation pending for six minutes becomes unknown');
+select pg_temp.check((select status = 'pending' from public.payment_refunds where id = pg_temp.id('R3RB')), 'L1-3: one of two minutes is still in flight and is left alone');
+select pg_temp.check((select count(*) = 1 from public.notifications where user_id = pg_temp.id('S') and dedupe_key = 'payment:refund_unknown:' || pg_temp.id('R3RA')::text || ':' || pg_temp.id('S')::text), 'L1-3: and the staff are told');
+select pg_temp.check(pg_temp.call('S', format($$ select public.payment_admin_resolve_refund(%L, 'rejected', null, 'not in the dashboard', '4321-card') $$, pg_temp.id('R3RA'))) ->> 'state' = 'rejected', 'L1-3: staff can now reconcile it');
+select pg_temp.check(public.payment_finish_refund(pg_temp.id('R3RB'), 'succeeded') ->> 'checkout_status' = 'refunded', 'L1-3: the in-flight one still settles normally');
+
+-- L1-4: a paid session that does not carry our order is never delivered, and never forgotten.
+select set_config('test.F4A', pg_temp.mk('X7', 'ai_plan', pg_temp.id('PASS'), 1499, '{}', true, 'open')::text, false);
+select pg_temp.check(public.payment_apply_session(pg_temp.sess(pg_temp.id('F4A')), 'paid', 'complete', 1499, 'usd', true, 'sub_F4foreign0001', null, null, null, null, false)
+  = '{"ok": false, "reason": "mismatch", "review_reason": "foreign_session"}'::jsonb, 'L1-4: a paid session with foreign metadata is refused with a reason');
+select pg_temp.check((select status = 'review' and review_reason = 'foreign_session' and provider_subscription_id = 'sub_F4foreign0001' from public.payment_checkouts where id = pg_temp.id('F4A')), 'L1-4: the row goes to review (staff can refund or resolve it) and names the subscription');
+select pg_temp.check(pg_temp.tasks('sub_F4foreign0001') = 1, 'L1-4: and a subscription HandyPay would go on billing is cancelled, like every other refusal');
+select pg_temp.check((select count(*) = 1 from public.notifications where user_id = pg_temp.id('S') and dedupe_key = 'payment:review:' || pg_temp.id('F4A')::text || ':' || pg_temp.id('S')::text), 'L1-4: the staff are told');
+select pg_temp.check(not exists (select 1 from public.ai_subscriptions where user_id = pg_temp.id('X7')), 'L1-4: nothing was delivered');
+select set_config('test.F4B', pg_temp.mk('X7', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}', true, 'open')::text, false);
+select pg_temp.check(public.payment_apply_session(pg_temp.sess(pg_temp.id('F4B')), 'unpaid', 'open', null, null, true, null, null, null, null, null, false) ->> 'result' = 'not_paid', 'L1-4: a session that is not paid yet is simply not paid, whatever its metadata');
+select pg_temp.check(public.payment_apply_session(pg_temp.sess(pg_temp.id('F4B')), 'paid', 'complete', 300, 'usd', true, null, null, null, null, null, false) ->> 'review_reason' = 'foreign_session'
+  and pg_temp.wallet('X7') = 0, 'L1-4: and a pack with foreign metadata credits nothing');
+select pg_temp.check(public.payment_apply_session('cs_nobody0001', 'paid', 'complete', 1, 'usd', true, null, null, null, null, null, null) ->> 'reason' = 'invalid_arguments', 'L1-4: the flag itself must be given (NULL closes)');
+
+-- L1-5: refunding a deposit that was never credited takes nothing off the advertiser's balance.
+select set_config('test.F5', pg_temp.mk('X6', 'ad_deposit', gen_random_uuid(), 2000, '{}', true, 'open')::text, false);
+update public.payment_checkouts set status = 'review', review_reason = 'ads_not_pending' where id = pg_temp.id('F5');
+select set_config('test.F5R', pg_temp.reserve(pg_temp.id('F5'), 2000)::text, false);
+select set_config('test.F5BASE', pg_temp.calls('ads_record_payment_reversal')::text, false);
+select pg_temp.check(public.payment_finish_refund(pg_temp.id('F5R'), 'succeeded') ->> 'checkout_status' = 'refunded', 'L1-5: the card is refunded in full');
+select pg_temp.check(pg_temp.calls('ads_record_payment_reversal') = current_setting('test.F5BASE')::int, 'L1-5: and the Ads ledger is NOT asked to take anything back from a deposit it never credited');
+
+-- L1-6: the grace for a plan's late subscription id counts from the first "paid", not from the creation.
+select set_config('test.F6', pg_temp.mk('X5', 'ai_plan', pg_temp.id('PASS'), 1499, '{}', true, 'open')::text, false);
+update public.payment_checkouts set created_at = now() - interval '30 hours' where id = pg_temp.id('F6');
+select pg_temp.check(pg_temp.apply(pg_temp.id('F6')) = '{"ok": false, "reason": "not_ready"}'::jsonb, 'L1-6: a session created 30 hours ago and paid just now still waits for its subscription id');
+update public.payment_checkouts set first_paid_at = now() - interval '25 hours' where id = pg_temp.id('F6');
+select pg_temp.check(pg_temp.apply(pg_temp.id('F6')) ->> 'review_reason' = 'subscription_missing', 'L1-6: and goes to review only a day after it was first seen paid');
+
+-- L1-8: many small refunds take back the same credits as one large one.
+select set_config('test.F8', pg_temp.mk('X2', 'credit_pack', pg_temp.id('P1'), 300, '{"credits":20}')::text, false);
+select pg_temp.apply(pg_temp.id('F8'));
+select set_config('test.F8W', pg_temp.wallet('X2')::text, false);
+do $$
+declare
+  i integer;
+  v_refund uuid;
+begin
+  for i in 1..21 loop
+    v_refund := pg_temp.reserve(pg_temp.id('F8'), case when i <= 20 then 14 else 20 end);
+    perform public.payment_finish_refund(v_refund, 'succeeded');
+  end loop;
+end $$;
+select pg_temp.check((select reversed_minor = 300 and status = 'refunded' from public.payment_checkouts where id = pg_temp.id('F8')), 'L1-8: twenty slices of 14 cents and one of 20 return the whole price');
+select pg_temp.check(pg_temp.wallet('X2') = current_setting('test.F8W')::int - 20, 'L1-8: and take back all 20 credits (a floor per slice took back none)');
+select pg_temp.check((select sum(credits_taken_back) = 20 from public.payment_refunds where checkout_id = pg_temp.id('F8')), 'L1-8: each refund records what it took back');
+
+-- L5-3: every new foreign key to profiles has an index.
+select pg_temp.check((select count(*) = 0 from pg_constraint con
+    join pg_class t on t.oid = con.conrelid and t.relname in ('payment_settings', 'payment_card_items', 'payment_checkouts', 'payment_refunds')
+   where con.contype = 'f' and con.confrelid = 'public.profiles'::regclass
+     and not exists (select 1 from pg_index i where i.indrelid = con.conrelid and i.indkey[0] = con.conkey[1])),
+  'L5-3: the foreign keys of the payment tables to profiles are all indexed');
 
 select 'ALL PAYMENTS CORE TESTS PASSED';
 rollback;

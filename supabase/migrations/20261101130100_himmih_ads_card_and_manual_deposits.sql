@@ -175,6 +175,11 @@ begin
   if v_p.id is null then
     return jsonb_build_object('ok', false, 'reason', 'unknown_payment');
   end if;
+  -- Only a deposit that was credited can be taken back: refunding a card that paid a deposit the ledger refused
+  -- (FAILED, still PENDING) would otherwise debit money the advertiser never received.
+  if v_p.status not in ('SUCCEEDED', 'DISPUTED', 'REFUNDED') then
+    return jsonb_build_object('ok', false, 'reason', 'not_credited');
+  end if;
   v_delta := least(p_total_reversed_cents, v_p.amount_cents) - v_p.refunded_cents;
   if v_delta <= 0 then
     return jsonb_build_object('ok', true, 'replayed', true);

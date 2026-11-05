@@ -62,7 +62,7 @@ export const PAYMENT_RPC_SIGNATURES: Readonly<Record<string, RpcSignature>> = Ob
   payment_apply_session: rpc(
     'service', 6,
     'p_provider_session_id', 'p_payment_status', 'p_session_status', 'p_amount_total', 'p_currency', 'p_livemode',
-    'p_provider_subscription_id', 'p_provider_customer_id', 'p_provider_payment_intent', 'p_period_start', 'p_period_end',
+    'p_provider_subscription_id', 'p_provider_customer_id', 'p_provider_payment_intent', 'p_period_start', 'p_period_end', 'p_metadata_ok',
   ),
   payment_apply_subscription: rpc(
     'service', 9,

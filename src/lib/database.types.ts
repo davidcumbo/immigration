@@ -7643,6 +7643,7 @@ export type Database = {
           created_at: string
           currency: string
           failure_code: string | null
+          first_paid_at: string | null
           id: string
           last_checked_at: string | null
           last_provider_payment_status: string | null
@@ -7675,6 +7676,7 @@ export type Database = {
           created_at?: string
           currency: string
           failure_code?: string | null
+          first_paid_at?: string | null
           id?: string
           last_checked_at?: string | null
           last_provider_payment_status?: string | null
@@ -7707,6 +7709,7 @@ export type Database = {
           created_at?: string
           currency?: string
           failure_code?: string | null
+          first_paid_at?: string | null
           id?: string
           last_checked_at?: string | null
           last_provider_payment_status?: string | null
@@ -7991,6 +7994,7 @@ export type Database = {
           amount_minor: number
           checkout_id: string
           credits_action: string
+          credits_taken_back: number
           finished_at: string | null
           id: string
           provider_ref: string | null
@@ -8005,6 +8009,7 @@ export type Database = {
           amount_minor: number
           checkout_id: string
           credits_action?: string
+          credits_taken_back?: number
           finished_at?: string | null
           id?: string
           provider_ref?: string | null
@@ -8019,6 +8024,7 @@ export type Database = {
           amount_minor?: number
           checkout_id?: string
           credits_action?: string
+          credits_taken_back?: number
           finished_at?: string | null
           id?: string
           provider_ref?: string | null
@@ -8160,6 +8166,7 @@ export type Database = {
           id: string
           kind: string
           last_code: string | null
+          livemode: boolean | null
           next_attempt_at: string
           provider_subscription_id: string
           reason: string | null
@@ -8173,6 +8180,7 @@ export type Database = {
           id?: string
           kind: string
           last_code?: string | null
+          livemode?: boolean | null
           next_attempt_at?: string
           provider_subscription_id: string
           reason?: string | null
@@ -8186,6 +8194,7 @@ export type Database = {
           id?: string
           kind?: string
           last_code?: string | null
+          livemode?: boolean | null
           next_attempt_at?: string
           provider_subscription_id?: string
           reason?: string | null
@@ -14297,6 +14306,7 @@ export type Database = {
           p_amount_total: number
           p_currency: string
           p_livemode: boolean
+          p_metadata_ok?: boolean
           p_payment_status: string
           p_period_end?: string
           p_period_start?: string

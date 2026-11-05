@@ -204,13 +204,14 @@ type Settlement =
   | { readonly kind: 'applied'; readonly result: AppliedResult }
   /** The database put the row in review (or it already was): nothing was credited. `reason` is the stored token. */
   | { readonly kind: 'review'; readonly reason: string | null }
-  /** The session HandyPay returned names another order or purpose than our row: never applied. */
-  | { readonly kind: 'foreign' }
   | { readonly kind: 'not_ready' }
   | { readonly kind: 'unknown' }
   | { readonly kind: 'unconfigured' }
   | { readonly kind: 'provider'; readonly error: HandyPayError }
-  | { readonly kind: 'apply_failed' };
+  /** The database REFUSED the apply, or answered something that is not an answer: the same call will fail the same way. */
+  | { readonly kind: 'apply_failed' }
+  /** The database could not be reached or timed out, which says nothing about the payment: it waits, it is never counted against it. */
+  | { readonly kind: 'database_unavailable' };
 
 /** A GET that failed: the health counters hear about it, the caller decides what it means for its row. */
 async function providerFailed(env: PaymentsEnv, deps: ProviderDeps, error: unknown): Promise<Extract<Settlement, { readonly kind: 'provider' }>> {
@@ -240,6 +241,15 @@ function settlementOfApply(answer: unknown): Settlement {
   if (answer.reason === 'not_ready') return { kind: 'not_ready' };
   if (answer.reason === 'unknown_session') return { kind: 'unknown' };
   return { kind: 'apply_failed' };
+}
+
+/**
+ * What a thrown apply means. A refusal (a constraint, an invalid argument) is about THIS payment and repeats, so it counts toward the
+ * apply attempts of the event; a timeout, a lock wait, a deadlock or a 5xx is about the moment, and counting it would turn a paid
+ * checkout into a review after three bad minutes of the database (L1-9).
+ */
+function failedApply(error: PaymentRpcError): Extract<Settlement, { readonly kind: 'apply_failed' | 'database_unavailable' }> {
+  return error.kind === 'refused' ? { kind: 'apply_failed' } : { kind: 'database_unavailable' };
 }
 
 /** The first read of a paid plan's subscription gives the period; if it cannot be read the activation still proceeds with a computed one. */
@@ -276,13 +286,15 @@ async function settleResolved(
   } catch (error) {
     return providerFailed(env, deps, error);
   }
-  if (!isOurs(session, checkout)) {
+  // A session that does not carry our order is still handed to the database, flagged: it refuses to deliver it, but a paid
+  // one is moved to review with the staff told, instead of being dropped here and polled for ever (L1-4).
+  const ours = isOurs(session, checkout);
+  if (!ours) {
     console.error(JSON.stringify({ msg: 'payment_alert', code: 'payment_mismatch', reason: 'foreign_session', checkout_id: checkout.checkoutId }));
-    return { kind: 'foreign' };
   }
 
   const subscription =
-    checkout.purpose === 'ai_plan' && session.paymentStatus === 'paid' && session.subscriptionId !== null
+    ours && checkout.purpose === 'ai_plan' && session.paymentStatus === 'paid' && session.subscriptionId !== null
       ? await readSubscriptionOf(env, deps, client, session.subscriptionId)
       : null;
 
@@ -301,10 +313,11 @@ async function settleResolved(
       p_provider_payment_intent: paymentIntentId,
       p_period_start: subscription === null ? null : isoOf(subscription.currentPeriodStart),
       p_period_end: subscription === null ? null : isoOf(subscription.currentPeriodEnd),
+      p_metadata_ok: ours,
     });
   } catch (error) {
     if (!(error instanceof PaymentRpcError)) throw error;
-    return { kind: 'apply_failed' };
+    return failedApply(error);
   }
   const settlement = settlementOfApply(answer);
   if (settlement.kind === 'review') {
@@ -346,7 +359,6 @@ export async function applySessionFromProvider(
       if (settlement.result === 'expired') return 'expired';
       return settlement.result === 'not_paid' ? 'not_paid' : 'completed';
     case 'review':
-    case 'foreign':
       return 'review';
     default:
       return 'deferred';
@@ -399,7 +411,7 @@ async function settleSubscription(env: PaymentsEnv, deps: ProviderDeps, subscrip
     });
   } catch (error) {
     if (!(error instanceof PaymentRpcError)) throw error;
-    return { kind: 'apply_failed' };
+    return failedApply(error);
   }
   const settlement = settlementOfSubscriptionApply(answer);
   if (settlement.kind === 'review') {
@@ -487,8 +499,6 @@ function verdictOfUndecided(event: ClaimedEvent, checkoutId: string | null, sett
     case 'review':
       alert('payment_mismatch', event);
       return settled({ result: 'review', reason: settlement.reason ?? 'review' });
-    case 'foreign':
-      return settled({ result: 'review', reason: 'foreign_session' });
     case 'not_ready':
       return deferred('not_ready', RETRY_SECONDS.notReady);
     case 'unknown':
@@ -497,6 +507,9 @@ function verdictOfUndecided(event: ClaimedEvent, checkoutId: string | null, sett
       return deferred('not_configured', RETRY_SECONDS.closed);
     case 'provider':
       return verdictOfProviderError(event, settlement.error);
+    case 'database_unavailable':
+      // Not an apply attempt: the event waits with the database's own growing backoff (payment_event_finish caps the takes at 12).
+      return deferred('database_unavailable', null);
     case 'apply_failed':
       // The sweeper turns a checkout named by an `apply_error` event into a review (the member paid, we cannot apply).
       return attemptNumber(event) >= APPLY_ERROR_ATTEMPTS
