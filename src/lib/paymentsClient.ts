@@ -41,11 +41,11 @@ export class PaymentRequestError extends Error {
 }
 
 /** The methods check runs beside the page's own loading and never delays it. */
-const METHODS_TIMEOUT_MS = 10_000;
+export const METHODS_TIMEOUT_MS = 10_000;
 /** Creating a hosted checkout waits for HandyPay (15 s on the Worker) plus our own database. */
-const START_TIMEOUT_MS = 30_000;
-const CONFIRM_TIMEOUT_MS = 20_000;
-const CANCEL_TIMEOUT_MS = 30_000;
+export const START_TIMEOUT_MS = 30_000;
+export const CONFIRM_TIMEOUT_MS = 20_000;
+export const CANCEL_TIMEOUT_MS = 30_000;
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

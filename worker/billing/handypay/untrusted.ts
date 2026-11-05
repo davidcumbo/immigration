@@ -32,6 +32,16 @@ export function own(record: Readonly<Record<string, unknown>>, key: string): unk
   return Object.hasOwn(record, key) ? record[key] : undefined;
 }
 
+/** A currency as the database stores it: three lower-case letters (`usd`). The one test, for every payment module. */
+export function isCurrencyCode(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-z]{3}$/.test(value);
+}
+
+/** A machine word the payment functions and the Worker exchange (a failure code, a reason, a token): lower-case letters, digits and underscore, 1 to 64. */
+export function isMachineToken(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-z0-9_]{1,64}$/.test(value);
+}
+
 /** A Unix timestamp in seconds: a positive integer a date can represent. Milliseconds fail on purpose. */
 export function isUnixSeconds(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 && value <= MAX_UNIX_SECONDS;

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { isRecord, isUnixSeconds, METADATA_LIMITS, own, readMetadata, UNSAFE_KEYS } from './untrusted';
+import { isCurrencyCode, isMachineToken, isRecord, isUnixSeconds, METADATA_LIMITS, own, readMetadata, UNSAFE_KEYS } from './untrusted';
+
+describe('isCurrencyCode and isMachineToken (the one test each, L7-5)', () => {
+  it.each(['usd', 'eur', 'xof'])('takes %s as a currency', (value) => expect(isCurrencyCode(value)).toBe(true));
+  it.each(['USD', 'us', 'usdd', 'u$d', ' usd', 'usd\n', '', null, undefined, 3, ['usd']])('refuses %j as a currency', (value) => expect(isCurrencyCode(value)).toBe(false));
+  it.each(['card_unavailable', 'a', 'x'.repeat(64), '4xx_9'])('takes %s as a machine token', (value) => expect(isMachineToken(value)).toBe(true));
+  it.each(['Card', 'with space', 'dash-ed', 'x'.repeat(65), '', 'a\n', null, undefined, 1])('refuses %j as a machine token', (value) => expect(isMachineToken(value)).toBe(false));
+});
 
 describe('isRecord', () => {
   it('accepts what JSON.parse makes of an object', () => {

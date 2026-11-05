@@ -73,7 +73,7 @@ const TICK_MS = 300_000;
 const PURGE_BEFORE_MINUTE = 8;
 /** HandyPay's list of subscriptions, a page at a time, at most this many pages in a daily pass. */
 const RECONCILE_PAGE_SIZE = 100;
-const RECONCILE_MAX_PAGES = 10;
+export const RECONCILE_MAX_PAGES = 10;
 
 /** The URL our endpoint is registered under at HandyPay. */
 const WEBHOOK_ENDPOINT_URL = 'https://immitrip.com/api/credits/webhook';

@@ -86,7 +86,7 @@ describe('request guards', () => {
     ['too many purposes', { mode: 'on', purposes: ['ai_plan', 'credit_pack', 'ad_deposit', 'ai_plan'] }],
     ['a negative age', { mode: 'on', min_account_age_hours: -1 }],
     ['a fractional age', { mode: 'on', min_account_age_hours: 1.5 }],
-    ['an age beyond a year', { mode: 'on', min_account_age_hours: 24 * 365 + 1 }],
+    ['an age beyond the database ceiling of 720 hours (30 days)', { mode: 'on', min_account_age_hours: 721 }],
     ['an age that is text', { mode: 'on', min_account_age_hours: '24' }],
     ['a code that is a number', { mode: 'on', code: 482913 }],
     ['an empty code', { mode: 'on', code: '' }],

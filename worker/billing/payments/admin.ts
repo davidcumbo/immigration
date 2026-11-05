@@ -46,7 +46,7 @@ import { resolveHandyPayConfig } from '../handypay/config';
 import { HandyPayError } from '../handypay/errors';
 import { isCheckoutSessionId, isRefundId } from '../handypay/ids';
 import type { RefundReason } from '../handypay/requests';
-import { isRecord, own } from '../handypay/untrusted';
+import { isCurrencyCode, isMachineToken, isRecord, own } from '../handypay/untrusted';
 import type { CheckoutPrincipal } from './checkout';
 import type { PaymentsDeps, PaymentsEnv } from './env';
 import { applySessionFromProvider, handyPayClientFor, isUuid, noteProviderFailure, PROVIDER_READ_TIMEOUT_MS } from './process';
@@ -75,8 +75,8 @@ const ADMIN_LIST_MAX_LIMIT = 100;
 const MAX_CODE_LENGTH = 128;
 /** Items enabled or disabled in one call: a catalogue page, not a bulk import. */
 const MAX_ITEMS_PER_CALL = 100;
-/** `min_account_age_hours`: a year is already beyond any sensible rule. */
-const MAX_ACCOUNT_AGE_HOURS = 24 * 365;
+/** `min_account_age_hours`: the database's own ceiling (30 days, payment_settings, D44): a larger value would only come back as a refusal of the database. */
+export const MAX_ACCOUNT_AGE_HOURS = 720;
 const NOTE_MIN_CHARS = 5;
 const NOTE_MAX_CHARS = TEXT_LIMITS.short;
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:\d{2})$/;
@@ -85,7 +85,7 @@ function oneOf<T extends string>(allowed: readonly T[], value: unknown): T | nul
   return allowed.find((candidate) => candidate === value) ?? null;
 }
 
-function integerIn(value: unknown, min: number, max: number): number | null {
+function boundedInteger(value: unknown, min: number, max: number): number | null {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max ? value : null;
 }
 
@@ -129,7 +129,7 @@ export function parseSwitchRequest(body: unknown): AdminSwitchRequest | null {
     request.purposes = purposes;
   }
   if (sent(rawAge)) {
-    const age = integerIn(rawAge, 0, MAX_ACCOUNT_AGE_HOURS);
+    const age = boundedInteger(rawAge, 0, MAX_ACCOUNT_AGE_HOURS);
     if (age === null) return null;
     request.min_account_age_hours = age;
   }
@@ -163,7 +163,7 @@ export function parseRefundRequest(body: unknown): AdminRefundRequest | null {
   if (!isUuid(checkoutId) || !code.valid || code.code === null) return null;
   const request: AdminRefundRequest = { checkout_id: checkoutId, code: code.code };
   if (sent(rawAmount)) {
-    const amount = integerIn(rawAmount, 1, Number.MAX_SAFE_INTEGER);
+    const amount = boundedInteger(rawAmount, 1, Number.MAX_SAFE_INTEGER);
     if (amount === null) return null;
     request.amount_minor = amount;
   }
@@ -190,7 +190,7 @@ export function parseResolveRefundRequest(body: unknown): AdminRefundResolveRequ
   if (!isUuid(refundId) || outcome === null || note === null || !code.valid || code.code === null) return null;
   const request: AdminRefundResolveRequest = { refund_id: refundId, outcome, note, code: code.code };
   if (sent(rawAmount)) {
-    const amount = integerIn(rawAmount, 1, Number.MAX_SAFE_INTEGER);
+    const amount = boundedInteger(rawAmount, 1, Number.MAX_SAFE_INTEGER);
     if (amount === null) return null;
     request.amount_minor = amount;
   }
@@ -226,7 +226,7 @@ export interface EventsQuery {
 function limitOf(params: URLSearchParams): number | null {
   const raw = params.get('limit');
   if (raw === null) return ADMIN_LIST_DEFAULT_LIMIT;
-  return /^\d{1,3}$/.test(raw) ? integerIn(Number(raw), 1, ADMIN_LIST_MAX_LIMIT) : null;
+  return /^\d{1,3}$/.test(raw) ? boundedInteger(Number(raw), 1, ADMIN_LIST_MAX_LIMIT) : null;
 }
 
 export function parsePaymentsQuery(params: URLSearchParams): PaymentsQuery | null {
@@ -378,7 +378,7 @@ const REFUND_REFUSALS: readonly AdminRefundRefusal[] = [
 ];
 const SETTLED_STATES = ['succeeded', 'rejected', 'unknown'] as const;
 /** The database settles a refund once; a lost answer is retried this many times in all before it is reported. */
-const FINISH_ATTEMPTS = 2;
+export const FINISH_ATTEMPTS = 2;
 
 interface Reservation {
   readonly refundId: string;
@@ -392,7 +392,7 @@ function reservationOf(answer: Record<string, unknown>): Reservation | null {
   const sessionId = answer.provider_session_id;
   const amount = answer.refund_minor;
   if (!isUuid(refundId) || !isCheckoutSessionId(sessionId) || typeof answer.livemode !== 'boolean') return null;
-  const amountMinor = integerIn(amount, 1, Number.MAX_SAFE_INTEGER);
+  const amountMinor = boundedInteger(amount, 1, Number.MAX_SAFE_INTEGER);
   return amountMinor === null ? null : { refundId, sessionId, livemode: answer.livemode, amountMinor };
 }
 
@@ -459,7 +459,7 @@ async function finishRefund(env: PaymentsEnv, refundId: string, sentRefund: Sent
     }
     if (!isRecord(answer) || answer.ok !== true) return null;
     const state = oneOf(SETTLED_STATES, answer.state);
-    const reversedMinor = integerIn(answer.reversed_minor, 0, Number.MAX_SAFE_INTEGER);
+    const reversedMinor = boundedInteger(answer.reversed_minor, 0, Number.MAX_SAFE_INTEGER);
     return state === null || reversedMinor === null ? null : { state, reversedMinor };
   }
   return null;
@@ -505,9 +505,6 @@ export async function adminRefund(env: PaymentsEnv, deps: PaymentsDeps, principa
 // Re-check: ask HandyPay once about an open row
 // ---------------------------------------------------------------------------------------------
 
-const CURRENCY = /^[a-z]{3}$/;
-const FAILURE_CODE = /^[a-z0-9_]{1,64}$/;
-
 interface StaffCheckout {
   readonly status: CheckoutStatus;
   readonly sessionId: string | null;
@@ -522,12 +519,12 @@ interface StaffCheckout {
 function staffCheckoutOf(record: Record<string, unknown>): StaffCheckout | null {
   const status = oneOf(CHECKOUT_STATUSES, record.status);
   const purpose = record.purpose;
-  const amount = integerIn(record.amount_minor, 0, Number.MAX_SAFE_INTEGER);
+  const amount = boundedInteger(record.amount_minor, 0, Number.MAX_SAFE_INTEGER);
   const currency = record.currency;
   const completedAt = own(record, 'completed_at');
   const failureCode = own(record, 'failure_code');
   const sessionId = record.provider_session_id;
-  if (status === null || !isUuid(record.id) || !isPaymentPurpose(purpose) || amount === null || typeof currency !== 'string' || !CURRENCY.test(currency)) return null;
+  if (status === null || !isUuid(record.id) || !isPaymentPurpose(purpose) || amount === null || !isCurrencyCode(currency)) return null;
   return {
     status,
     sessionId: isCheckoutSessionId(sessionId) ? sessionId : null,
@@ -538,7 +535,7 @@ function staffCheckoutOf(record: Record<string, unknown>): StaffCheckout | null 
       amount_minor: amount,
       currency,
       completed_at: typeof completedAt === 'string' && Number.isFinite(Date.parse(completedAt)) ? completedAt : null,
-      failure_code: typeof failureCode === 'string' && FAILURE_CODE.test(failureCode) ? failureCode : null,
+      failure_code: isMachineToken(failureCode) ? failureCode : null,
       superseded_request: own(record, 'superseded_request') === true,
     },
   };

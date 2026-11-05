@@ -32,7 +32,7 @@ import {
   type PaymentErrorCode,
 } from '../../../src/lib/paymentContract';
 import { isCheckoutSessionId } from '../handypay/ids';
-import { isRecord } from '../handypay/untrusted';
+import { isCurrencyCode, isMachineToken, isRecord } from '../handypay/untrusted';
 import { takeMemberShare } from './budget';
 import type { PaymentsDeps, PaymentsEnv } from './env';
 import type { CheckoutPrincipal } from './checkout';
@@ -45,9 +45,6 @@ export type ConfirmOutcome =
 
 /** One HandyPay read per checkout per this many seconds, however many tabs, browsers or isolates ask. */
 const CONFIRM_THROTTLE_SECONDS = 10;
-
-const CURRENCY = /^[a-z]{3}$/;
-const FAILURE_CODE = /^[a-z0-9_]{1,64}$/;
 
 const refusal = (code: PaymentErrorCode, status: number): ConfirmOutcome => ({ ok: false, code, status });
 
@@ -70,8 +67,7 @@ function parseMine(answer: unknown): MyCheckout | null {
     !isPaymentPurpose(purpose) ||
     typeof amount !== 'number' ||
     !Number.isSafeInteger(amount) ||
-    typeof currency !== 'string' ||
-    !CURRENCY.test(currency)
+    !isCurrencyCode(currency)
   ) {
     return null;
   }
@@ -85,7 +81,7 @@ function parseMine(answer: unknown): MyCheckout | null {
       amount_minor: amount,
       currency,
       completed_at: typeof completedAt === 'string' && Number.isFinite(Date.parse(completedAt)) ? completedAt : null,
-      failure_code: typeof failureCode === 'string' && FAILURE_CODE.test(failureCode) ? failureCode : null,
+      failure_code: isMachineToken(failureCode) ? failureCode : null,
       superseded_request: answer.superseded_request === true,
     },
   };

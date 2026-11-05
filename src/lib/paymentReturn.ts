@@ -1,4 +1,4 @@
-import { isPaymentPurpose, type PaymentPurpose, type PaymentReturn } from './paymentContract';
+import { isPaymentPurpose, isUuid, type PaymentPurpose, type PaymentReturn } from './paymentContract';
 
 /**
  * Coming back from the hosted checkout. The Worker builds the return links itself
@@ -22,10 +22,9 @@ export interface PendingCheckout {
 }
 
 const STORAGE_KEY = 'himmih.pendingCheckout';
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function checkoutIdOf(value: unknown): string | null {
-  return typeof value === 'string' && UUID.test(value) ? value.toLowerCase() : null;
+  return isUuid(value) ? value.toLowerCase() : null;
 }
 
 /** An entry counts while it is younger than the limit; one dated in the future (a clock that moved, a hand-edited value) does not. */

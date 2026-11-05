@@ -1329,6 +1329,15 @@ const PROCESSOR_IDENTIFIER = /\bSTRIPE_[A-Z0-9_]+|api\.stripe\.com|Stripe-Signat
 const PROCESSOR_IDENTIFIER_EXEMPT = ['src/lib/trustedCheckout.ts', 'src/content/legal/'];
 /** Names that must never be an argument of a console call under worker/billing/: a credential or what authenticates a request. */
 const SECRET_LOG_NAME = /^(?:api_?key|webhook_?secrets?|secrets?|signatures?|authorization)$|^HIMMIH_PAY/i;
+/** What carries the request itself — the body, its text, the headers (which hold the signature and the Authorization header). */
+const REQUEST_CARRIER_LOG_NAME = /^(?:body|raw|rawBody|bodyText|header|headers|text)$/;
+/** A call that reads the body of a request without a cap. */
+const UNBOUNDED_BODY_READ = /(?:^|\.)(?:request|req)\.(?:json|text|arrayBuffer|formData|blob)$/;
+/**
+ * What the webhook handler must not do before the signature is verified: read the body unbounded, parse anything, hash it, claim
+ * an event, touch the database or the KV. (The bounded read, `readBody`, and the header tests are the only work that comes first.)
+ */
+const BEFORE_VERIFY_FORBIDDEN_CALL = /^(?:JSON\.parse|parse\w*|shape\w*|claim\w*|paymentsServiceRpc|spillEvent|processClaimedEvent|sha256Hex|subjectOf|isFreshEvent|acknowledgeUnusable)$|^(?:request|req)\.(?:json|text|arrayBuffer|formData|blob|clone)$/;
 
 const isPaymentsTestDouble = (relative) => /(?:^|\/)testkit\.ts$/.test(relative);
 
@@ -1359,6 +1368,47 @@ function parseSource(relative, text) {
   return ts.createSourceFile(relative, text, ts.ScriptTarget.Latest, true, relative.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
 }
 
+/**
+ * The order inside the webhook handler, read from the syntax tree and not from where words happen to sit: before the signature is
+ * verified nothing is parsed, hashed, claimed or sent to the database, no request body is read but through the bounded reader,
+ * and the verdict gates the handler — `if (!(await verifyHandyPaySignature(...))) return ...` (L3-1).
+ */
+function webhookOrderFailures(webhookPath, text) {
+  const out = [];
+  const source = parseSource(webhookPath, text);
+  let handler = null;
+  walkNodes(source, (node) => {
+    if (ts.isFunctionDeclaration(node) && node.name !== undefined && node.name.text === 'handleHandyPayWebhook') handler = node;
+  });
+  if (handler === null || handler.body === undefined) return [`${webhookPath}: handleHandyPayWebhook is missing`];
+  let verify = null;
+  walkNodes(handler.body, (node) => {
+    if (verify === null && ts.isCallExpression(node) && node.expression.getText(source) === 'verifyHandyPaySignature') verify = node;
+  });
+  if (verify === null) return [`${webhookPath}: handleHandyPayWebhook must call verifyHandyPaySignature`];
+  const verifyStart = verify.getStart(source);
+  walkNodes(handler.body, (node) => {
+    if (!ts.isCallExpression(node) || node.getStart(source) >= verifyStart) return;
+    const callee = node.expression.getText(source);
+    if (BEFORE_VERIFY_FORBIDDEN_CALL.test(callee)) out.push(`${webhookPath}: ${callee}() runs before the signature is verified — nothing may be read, parsed, hashed or stored for a request that is not proven authentic`);
+  });
+  // The verdict must decide: the call sits in the condition of an `if (!…)` whose branch leaves the handler.
+  let gate = verify.parent;
+  while (ts.isAwaitExpression(gate) || ts.isParenthesizedExpression(gate)) gate = gate.parent;
+  let decided = false;
+  if (ts.isPrefixUnaryExpression(gate) && gate.operator === ts.SyntaxKind.ExclamationToken) {
+    let holder = gate.parent;
+    while (ts.isParenthesizedExpression(holder)) holder = holder.parent;
+    if (ts.isIfStatement(holder) && holder.expression.getStart(source) <= gate.getStart(source) && holder.expression.getEnd() >= gate.getEnd()) {
+      const branch = holder.thenStatement;
+      const last = ts.isBlock(branch) ? branch.statements[branch.statements.length - 1] : branch;
+      decided = last !== undefined && (ts.isReturnStatement(last) || ts.isThrowStatement(last));
+    }
+  }
+  if (!decided) out.push(`${webhookPath}: the result of verifyHandyPaySignature must gate the handler: if (!(await verifyHandyPaySignature(…))) return …`);
+  return out;
+}
+
 /** Items 1, 2, 7 and 14: the webhook, the service door, the bot-defense exemption, the spill. */
 function paymentsModuleFailures(root) {
   const out = [];
@@ -1366,6 +1416,10 @@ function paymentsModuleFailures(root) {
   out.push(...missingText(root, webhookPath, [
     'HANDYPAY_WEBHOOK_MAX_BODY_BYTES', 'readBoundedBody', 'verifyHandyPaySignature(', 'HANDYPAY_SIGNATURE_HEADER',
     "return deps.json({ error: 'Not found.' }, 404)",
+    // The two numbers that bound what an unauthenticated caller can make this route do: the cap on the body it reads before
+    // the HMAC exists, and the shape of a signature header (L3-1, L7-3).
+    'export const HANDYPAY_WEBHOOK_MAX_BODY_BYTES = 256 * 1024;',
+    'const SIGNATURE_SHAPE = /^sha256=[0-9a-fA-F]{64}$/;',
   ]));
   const webhook = readIfExists(root, webhookPath);
   if (webhook !== null) {
@@ -1388,6 +1442,7 @@ function paymentsModuleFailures(root) {
     if (verify < 0 || parse < 0 || verify > parse) {
       out.push(`${webhookPath}: the signature must be verified before the event is parsed`);
     }
+    out.push(...webhookOrderFailures(webhookPath, webhook));
   }
 
   out.push(...missingText(root, `${PAYMENTS_DIR}service.ts`, [
@@ -1449,13 +1504,21 @@ function paymentsSecretFailures(root, files) {
       if (!ts.isCallExpression(node)) return;
       const callee = node.expression.getText();
       // A body is read through deps.readBoundedJson / readBoundedBody, which stop at a cap.
-      if (/^(?:request|req)\.json$/.test(callee)) out.push(`${relative}: ${callee} reads an unbounded body — use deps.readBoundedJson`);
+      if (UNBOUNDED_BODY_READ.test(callee)) out.push(`${relative}: ${callee} reads an unbounded body — use deps.readBoundedJson`);
       if (!/^console\.(?:log|error|warn|info|debug)$/.test(callee)) return;
       // A console line that names a credential is a credential in the logs, whatever the message says.
       for (const argument of node.arguments) {
         walkNodes(argument, (inner) => {
           if (ts.isIdentifier(inner) && SECRET_LOG_NAME.test(inner.text)) {
             out.push(`${relative}: a console call must never carry ${inner.text} (the key, the signing secrets, the signature and the Authorization header are logged by nobody)`);
+          }
+          // The request itself: a body, its text, the headers (they hold the signature and the Authorization header).
+          if (ts.isIdentifier(inner) && REQUEST_CARRIER_LOG_NAME.test(inner.text)) {
+            out.push(`${relative}: a console call must never carry ${inner.text} (a request body, its text and its headers are logged by nobody)`);
+          }
+          // env['HIMMIH_PAY'] is the same secret as env.HIMMIH_PAY.
+          if (ts.isElementAccessExpression(inner) && ts.isStringLiteralLike(inner.argumentExpression) && SECRET_LOG_NAME.test(inner.argumentExpression.text)) {
+            out.push(`${relative}: a console call must never carry ${inner.argumentExpression.text} (read by its string name)`);
           }
         });
       }

@@ -19,7 +19,7 @@
  */
 
 import type { AdsMethodsResponse, PaymentErrorCode } from '../../../src/lib/paymentContract';
-import { isRecord } from '../handypay/untrusted';
+import { isCurrencyCode, isMachineToken, isRecord } from '../handypay/untrusted';
 import { createCardCheckout, type CheckoutOutcome, type CheckoutPrincipal } from './checkout';
 import { confirmCheckout, type ConfirmOutcome } from './confirm';
 import type { PaymentsDeps, PaymentsEnv } from './env';
@@ -31,8 +31,6 @@ export type AdsMethodsOutcome =
   | { readonly ok: true; readonly value: AdsMethodsResponse }
   | { readonly ok: false; readonly code: PaymentErrorCode; readonly status: number };
 
-const CURRENCY = /^[a-z]{3}$/;
-const REASON = /^[a-z0-9_]{1,64}$/;
 
 const invalidRequest = { ok: false, code: 'invalid_request', status: 400 } as const;
 
@@ -70,10 +68,10 @@ function parseCardItem(items: readonly unknown[], accountId: string): AdsCatalog
   // No item for the account: the database did not offer card for it.
   if (item === undefined) return { open: false, currency: null, reason: null };
   if (!isRecord(item) || typeof item.open !== 'boolean') return null;
-  const reason = typeof item.reason === 'string' && REASON.test(item.reason) ? item.reason : null;
+  const reason = isMachineToken(item.reason) ? item.reason : null;
   if (!item.open) return { open: false, currency: null, reason };
   // An item that claims to be open without a currency this Worker can read is not open.
-  return typeof item.currency === 'string' && CURRENCY.test(item.currency) ? { open: true, currency: item.currency, reason: null } : null;
+  return isCurrencyCode(item.currency) ? { open: true, currency: item.currency, reason: null } : null;
 }
 
 function parseCatalog(answer: unknown, accountId: string): AdsCatalog | null {

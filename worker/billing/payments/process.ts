@@ -27,14 +27,14 @@
  * secret, URL, body or provider id.
  */
 
-import { CHECKOUT_STATUSES, isPaymentPurpose, type CheckoutStatus, type PaymentErrorCode, type PaymentPurpose } from '../../../src/lib/paymentContract';
+import { CHECKOUT_STATUSES, isPaymentPurpose, isUuid, type CheckoutStatus, type PaymentErrorCode, type PaymentPurpose } from '../../../src/lib/paymentContract';
 import { createHandyPayClient, type HandyPayClient } from '../handypay/client';
 import { resolveHandyPayConfig, type HandyPayConfig } from '../handypay/config';
 import { HandyPayError } from '../handypay/errors';
 import { isHandyPayEventType } from '../handypay/events';
 import { isChargeId, isCheckoutSessionId, isCustomerId, isDisputeId, isPaymentIntentId, isSubscriptionId } from '../handypay/ids';
 import type { HandyPayCheckoutSession, HandyPaySubscription } from '../handypay/responses';
-import { isRecord, isUnixSeconds, own } from '../handypay/untrusted';
+import { isMachineToken, isRecord, isUnixSeconds, own } from '../handypay/untrusted';
 import { createPaymentBudget, drainPaymentBudget, type BudgetLane } from './budget';
 import type { PaymentsEnv, ProviderDeps } from './env';
 import { PaymentRpcError, paymentsServiceRpc } from './service';
@@ -67,13 +67,10 @@ const SUBSCRIPTION_GRACE_SECONDS = 24 * 3600;
 
 const RETRY_SECONDS = { notReady: 60, provider: 120, notPaid: 120, closed: 600, rateLimited: 300, awaitingEvidence: 1800 } as const;
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const WORD = /^[a-z_]{1,32}$/;
-const TOKEN = /^[a-z0-9_]{1,64}$/;
 
-export function isUuid(value: unknown): value is string {
-  return typeof value === 'string' && UUID.test(value);
-}
+// The payments modules take the one uuid test from here (it lives in the wire contract, shared with the browser, L7-1).
+export { isUuid };
 
 /**
  * What a refused or failed READ as the member (`payment_my_checkout`, `payment_card_catalog`) means for the
@@ -229,7 +226,7 @@ function isOurs(session: HandyPayCheckoutSession, checkout: ResolvedCheckout): b
 }
 
 function reviewTokenOf(value: unknown): string | null {
-  return typeof value === 'string' && TOKEN.test(value) ? value : null;
+  return isMachineToken(value) ? value : null;
 }
 
 /** What payment_apply_session answered, as a settlement. A shape we do not know is a failed apply, never a success. */

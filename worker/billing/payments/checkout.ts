@@ -30,7 +30,7 @@ import { HandyPayError } from '../handypay/errors';
 import { isCheckoutSessionId } from '../handypay/ids';
 import type { SubscriptionInterval } from '../handypay/requests';
 import type { CreatedCheckoutSession } from '../handypay/responses';
-import { isRecord, own } from '../handypay/untrusted';
+import { isCurrencyCode, isRecord, own } from '../handypay/untrusted';
 import { HP_BUDGET_WINDOW_SECONDS, takeMemberShare } from './budget';
 import type { PaymentsDeps, PaymentsEnv } from './env';
 import { returnUrls, type ReturnTarget } from './gate';
@@ -54,7 +54,7 @@ export type CheckoutOutcome =
 type Refusal = Extract<CheckoutOutcome, { readonly ok: false }>;
 
 /** Creating a session is the one slow call (the hosted page is prepared): the foundation's own default, named here. */
-const CREATE_TIMEOUT_MS = 15_000;
+export const CREATE_TIMEOUT_MS = 15_000;
 /** What a member who hit the database's per-purpose cap is told to wait: the cap is per hour. */
 const TOO_MANY_ATTEMPTS_RETRY_SECONDS = 3600;
 
@@ -111,7 +111,6 @@ interface NeedsVerify {
 }
 
 const NAME_KEYS = ['ai_credits', 'ai_plus', 'ai_premium', 'ads_balance'] as const;
-const CURRENCY = /^[a-z]{3}$/;
 
 function parseBegin(answer: unknown): Begun | NeedsVerify | null {
   if (!isRecord(answer)) return null;
@@ -132,8 +131,7 @@ function parseBegin(answer: unknown): Begun | NeedsVerify | null {
     typeof amount !== 'number' ||
     !Number.isSafeInteger(amount) ||
     amount < 1 ||
-    typeof currency !== 'string' ||
-    !CURRENCY.test(currency) ||
+    !isCurrencyCode(currency) ||
     !isRecord(snapshot) ||
     typeof answer.reused !== 'boolean'
   ) {
