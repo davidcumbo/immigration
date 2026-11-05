@@ -108,7 +108,7 @@ Environment variable **names** (values live in Wrangler secrets, never in the re
 
 `readBoundedJson`, `allowRateLimit` (per-user DO limiter), `getUserIdFresh`, `callUserRpc` /
 `callUserSelect` / `callUserWrite`, `beginAiTurn` / `settleAiTurn` / `releaseAiTurn`,
-`runJourneyModelChain`, `verifyHandyPaySignature`, `callServiceRoleRpc`, the SSE pipeline in
+`runJourneyModelChain`, `verifyHandyPaySignature` (worker/billing/handypay/signature.ts), `paymentsServiceRpc` (worker/billing/payments/service.ts), the SSE pipeline in
 `worker/ai/turn.ts`, `formatPlatformGuide` / `keepKnownPlatformLinks`, `PageHeader`, `UiEmptyState`,
 `ConfirmDialog`, `AiUsageBanner`, `PanfiloLink`, `VISA_PROCESS_STAGES`, the Business gateway's RPC
 allowlist and `business_require()`.

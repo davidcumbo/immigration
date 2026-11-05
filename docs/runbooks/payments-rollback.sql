@@ -18,7 +18,8 @@
 -- (20261101130200_payments_contract_drop_stripe.sql): dropped Stripe columns and tables cannot be brought back, which
 -- is why S3 is applied last. It does not touch the Ads migration either.
 --
--- Rehearse it first inside BEGIN ... ROLLBACK like any migration. Everything below sits between begin and commit.
+-- Rehearse it first inside BEGIN ... ROLLBACK like any migration: everything below sits between begin and commit, so for the
+-- rehearsal change the LAST statement of the file from commit to rollback, run it, and check afterwards that nothing changed.
 begin;
 set local lock_timeout = '5s';
 
