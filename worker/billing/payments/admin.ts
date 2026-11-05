@@ -544,23 +544,42 @@ function staffCheckoutOf(record: Record<string, unknown>): StaffCheckout | null 
   };
 }
 
+/** The same row the re-check needs both before and after the HandyPay read; `adminOnly` makes the database refuse a staff member who may merely look (L3-3). */
 async function readStaffCheckout(env: PaymentsEnv, principal: CheckoutPrincipal, checkoutId: string): Promise<AdminOutcome<StaffCheckout>> {
-  const outcome = await asStaff(env, principal, 'payment_admin_get', { p_checkout_id: checkoutId });
+  const outcome = await asStaff(env, principal, 'payment_admin_get', { p_checkout_id: checkoutId, p_admin_only: true });
   if (!outcome.ok) return outcome;
   const checkout = isRecord(outcome.value) ? staffCheckoutOf(outcome.value) : null;
   // A row that is not the one asked for is not an answer to this question.
   return checkout === null || checkout.view.id !== checkoutId ? refusal('provider_unavailable', 503) : { ok: true, value: checkout };
 }
 
+/** One HandyPay read per checkout per this many seconds, the member's return and this button share the one throttle. */
+const RECHECK_THROTTLE_SECONDS = 10;
+
+/**
+ * Only an ADMIN can re-check (the read says so to the database): it spends a HandyPay request and may deliver a paid
+ * checkout. It takes the same per-checkout slot as the member's return, and the request is charged to the `confirm` lane,
+ * never to `manage`, which carries the member's cancel and the refunds (L3-3).
+ */
 export async function adminRecheck(env: PaymentsEnv, deps: PaymentsDeps, principal: CheckoutPrincipal, request: AdminRecheckRequest): Promise<AdminOutcome<AdminRecheckResponse>> {
   const first = await readStaffCheckout(env, principal, request.checkout_id);
   if (!first.ok) return first;
   let current = first.value;
-  if (current.status === 'open' && current.sessionId !== null) {
-    // One request to HandyPay (the manage lane), through the same function the webhook and the member's return use.
-    await applySessionFromProvider(env, deps, request.checkout_id, current.sessionId, 'manage');
+  if (current.status === 'open' && current.sessionId !== null && (await takeRecheckSlot(env, request.checkout_id))) {
+    await applySessionFromProvider(env, deps, request.checkout_id, current.sessionId, 'confirm');
     const fresh = await readStaffCheckout(env, principal, request.checkout_id);
     if (fresh.ok) current = fresh.value;
   }
   return { ok: true, value: { ok: true, checkout: current.view } };
+}
+
+/** True when the database grants the slot now. A failure of the database is "no": the button then answers with the row as it is. */
+async function takeRecheckSlot(env: PaymentsEnv, checkoutId: string): Promise<boolean> {
+  try {
+    const touch = await paymentsServiceRpc(env, 'payment_touch_check', { p_checkout_id: checkoutId, p_min_interval_seconds: RECHECK_THROTTLE_SECONDS, p_evidence: false });
+    return isRecord(touch) && touch.allowed === true;
+  } catch (error) {
+    if (!(error instanceof PaymentRpcError)) throw error;
+    return false;
+  }
 }

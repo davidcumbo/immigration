@@ -512,11 +512,12 @@ describe('re-checking an open row', () => {
   function database(sessionId: string | null, rows: Record<string, unknown>[]): void {
     let reads = 0;
     h.rpc.script('payment_admin_get', staffOnly(() => rpcOk(rows[Math.min(reads++, rows.length - 1)])));
+    h.rpc.script('payment_touch_check', rpcOk({ allowed: true, status: 'open', provider_session_id: sessionId }));
     h.rpc.script('payment_resolve_subject', rpcOk({ found: true, checkout_id: CHECKOUT, purpose: 'credit_pack', status: 'open', livemode: false, provider_session_id: sessionId, provider_subscription_id: null, created_at: '2026-11-01T11:00:00Z' }));
     h.rpc.script('payment_apply_session', rpcOk({ ok: true, result: 'completed', purpose: 'credit_pack' }));
   }
 
-  it('asks HandyPay once for an open row, through the shared apply on the manage lane, and answers with the refreshed view', async () => {
+  it('asks HandyPay once for an open row, through the shared apply on the confirm lane, and answers with the refreshed view', async () => {
     start();
     const sessionId = await openSession();
     h.handypay.pay(sessionId);
@@ -530,7 +531,40 @@ describe('re-checking an open row', () => {
     expect(h.handypay.requests.map((request) => request.operation)).toEqual(['getPaymentSession']);
     expect(h.rpc.callsOf('payment_apply_session')).toHaveLength(1);
     expect(h.rpc.callsOf('payment_admin_get').every((call) => call.credential === 'member' && call.userId === STAFF_ID)).toBe(true);
-    expect([...new Set(h.rateLimitAsks.map((ask) => ask.kind))]).toEqual(['hp-manage']);
+    // L3-3: never the manage lane (the member's cancel and the refunds); the database is told the read is for an ACTION.
+    expect([...new Set(h.rateLimitAsks.map((ask) => ask.kind))]).toEqual(['hp-confirm']);
+    expect(h.rpc.callsOf('payment_admin_get').every((call) => call.args.p_admin_only === true)).toBe(true);
+    expect(h.rpc.callsOf('payment_touch_check').map((call) => call.args)).toEqual([{ p_checkout_id: CHECKOUT, p_min_interval_seconds: 10, p_evidence: false }]);
+  });
+
+  it('takes the per-checkout slot first: a second press inside ten seconds reads nothing from HandyPay', async () => {
+    start();
+    const sessionId = await openSession();
+    database(sessionId, [row('open', sessionId)]);
+    h.rpc.script('payment_touch_check', rpcOk({ allowed: false, status: 'open', provider_session_id: sessionId }));
+    const outcome = await adminRecheck(h.env, h.deps, staff(), { checkout_id: CHECKOUT });
+    expect(outcome).toMatchObject({ ok: true, value: { ok: true, checkout: { id: CHECKOUT, state: 'processing' } } });
+    expect(h.handypay.requests).toHaveLength(0);
+    expect(h.rpc.callsOf('payment_apply_session')).toHaveLength(0);
+  });
+
+  it('a slot the database cannot give is "not now", never a failure of the button', async () => {
+    start();
+    const sessionId = await openSession();
+    database(sessionId, [row('open', sessionId)]);
+    h.rpc.script('payment_touch_check', rpcRaise('XX000', 'boom', 500));
+    expect(await adminRecheck(h.env, h.deps, staff(), { checkout_id: CHECKOUT })).toMatchObject({ ok: true });
+    expect(h.handypay.requests).toHaveLength(0);
+  });
+
+  it('a staff member who may only look at the payments is refused by the database, before any request exists', async () => {
+    start();
+    const sessionId = await openSession();
+    database(sessionId, [row('open', sessionId)]);
+    h.rpc.script('payment_admin_get', (args) => (args.p_admin_only === true ? rpcRaise('42501', 'unauthorized', 403) : rpcOk(row('open', sessionId))));
+    expect(await adminRecheck(h.env, h.deps, staff(), { checkout_id: CHECKOUT })).toEqual({ ok: false, code: 'forbidden', status: 403 });
+    expect(h.rpc.callsOf('payment_touch_check')).toHaveLength(0);
+    expect(h.handypay.requests).toHaveLength(0);
   });
 
   it.each([

@@ -2534,13 +2534,16 @@ revoke all on function public.payment_admin_list_events(text, integer) from publ
 grant execute on function public.payment_admin_list_events(text, integer) to authenticated;
 
 -- 37. One full row for staff (Re-check and Refund need the provider session id; it never leaves the Worker).
-create function public.payment_admin_get(p_checkout_id uuid) returns jsonb
+-- Whoever may look at the payments may read a row; whoever acts on it (the re-check spends a HandyPay request and can
+-- deliver a paid checkout) must be an admin, so the Worker asks with p_admin_only (L3-3).
+create function public.payment_admin_get(p_checkout_id uuid, p_admin_only boolean default false) returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public
 as $$
 declare
   c public.payment_checkouts%rowtype;
 begin
-  if not coalesce(public.is_admin() or public.ai_can_manage() or public.fin_can_view(), false) then
+  if not coalesce(case when coalesce(p_admin_only, false) then public.is_admin()
+                       else public.is_admin() or public.ai_can_manage() or public.fin_can_view() end, false) then
     raise exception 'unauthorized' using errcode = '42501';
   end if;
   select * into c from public.payment_checkouts k where k.id = p_checkout_id;
@@ -2552,8 +2555,8 @@ begin
     'provider_subscription_id', c.provider_subscription_id, 'reversed_minor', c.reversed_minor, 'review_reason', c.review_reason);
 end;
 $$;
-revoke all on function public.payment_admin_get(uuid) from public, anon, authenticated, service_role;
-grant execute on function public.payment_admin_get(uuid) to authenticated;
+revoke all on function public.payment_admin_get(uuid, boolean) from public, anon, authenticated, service_role;
+grant execute on function public.payment_admin_get(uuid, boolean) to authenticated;
 
 -- 29. Reserve a refund. The code comes first (a failure returns, so the attempt persists). The checkout must have been paid
 -- at HandyPay (completed, or review), a refund never exceeds what is left, and the reservation (the partial unique index of

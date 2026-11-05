@@ -180,7 +180,26 @@ describe('a card checkout, end to end', () => {
     start();
     database();
     created(await createCardCheckout(h.env, h.deps, principal(), PACK_REQUEST, MAIN));
-    expect(h.rateLimitAsks.map((ask) => [ask.kind, ask.key, ask.windowSeconds, ask.max, ask.cost])).toEqual([['hp-create', 'global', 300, 20, 1]]);
+    // The member's own share of the lane first (3 per window), then the shared lane (L1-2).
+    expect(h.rateLimitAsks.map((ask) => [ask.kind, ask.key, ask.windowSeconds, ask.max, ask.cost])).toEqual([
+      ['hp-create-member', MEMBER_ID, 300, 3, 1],
+      ['hp-create', 'global', 300, 20, 1],
+    ]);
+  });
+
+  it('one member cannot take more than three attempts of the create lane in five minutes: the fourth is refused before the database counts it', async () => {
+    const used = new Map<string, number>();
+    start({ allowRateLimit: (ask) => {
+      const key = `${ask.kind}:${ask.key}`;
+      used.set(key, (used.get(key) ?? 0) + ask.cost);
+      return (used.get(key) ?? 0) <= ask.max;
+    } });
+    database();
+    for (let attempt = 0; attempt < 3; attempt += 1) created(await createCardCheckout(h.env, h.deps, principal(), PACK_REQUEST, MAIN));
+    h.rpc.calls.length = 0;
+    expect(await createCardCheckout(h.env, h.deps, principal(), PACK_REQUEST, MAIN)).toEqual({ ok: false, code: 'rate_limited', status: 429, retryAfter: 300 });
+    expect(h.rpc.callsOf('payment_begin_checkout')).toHaveLength(0);
+    expect(used.get('hp-create:global')).toBe(3);
   });
 });
 
@@ -309,7 +328,7 @@ describe('an attempt older than the reuse window is read at HandyPay before anyt
     expect(created(await createCardCheckout(h.env, h.deps, principal(), PACK_REQUEST, MAIN))).toEqual({ url: `${TRUSTED_CHECKOUT_ORIGIN}/c/pay/${session}`, checkout_id: CHECKOUT, reused: true });
     expect(h.handypay.requests.map((request) => request.operation)).toEqual(['getPaymentSession']);
     expect(h.rpc.callsOf('payment_begin_checkout')).toHaveLength(1);
-    expect(h.rateLimitAsks.map((ask) => ask.kind)).toEqual(['hp-confirm']);
+    expect(h.rateLimitAsks.map((ask) => ask.kind)).toEqual(['hp-create-member', 'hp-confirm-member', 'hp-confirm']);
   });
 
   it('paid after all: "in progress", the normal completion owns the row, and nothing new is created', async () => {
@@ -458,13 +477,14 @@ describe('HandyPay does not cooperate: the row is failed at once, the member can
     expect(failedWith()).toEqual([[CHECKOUT, 'budget']]);
     expect(providerFailures()).toEqual([]);
     expect(h.handypay.requests).toHaveLength(0);
-    expect(h.rateLimitAsks).toHaveLength(1);
+    expect(h.rateLimitAsks.map((ask) => ask.kind)).toEqual(['hp-create-member', 'hp-create']);
   });
 
-  it('a limiter that cannot answer grants nothing', async () => {
+  it('a limiter that cannot answer grants nothing: refused before the database, nothing spent', async () => {
     start({ allowRateLimit: () => false });
     database();
-    expect(await createCardCheckout(h.env, h.deps, principal(), PACK_REQUEST, MAIN)).toMatchObject({ ok: false, status: 503 });
+    expect(await createCardCheckout(h.env, h.deps, principal(), PACK_REQUEST, MAIN)).toMatchObject({ ok: false, code: 'rate_limited', status: 429 });
+    expect(h.rpc.callsOf('payment_begin_checkout')).toHaveLength(0);
     expect(h.handypay.requests).toHaveLength(0);
   });
 

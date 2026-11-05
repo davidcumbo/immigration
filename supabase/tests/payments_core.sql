@@ -1859,6 +1859,9 @@ select pg_temp.check(pg_temp.j('GET') ?& array['id', 'purpose', 'status', 'livem
   and pg_temp.j('GET') ->> 'provider_session_id' = pg_temp.sess(pg_temp.id('L1')) and pg_temp.j('GET') ->> 'status' = 'completed' and (pg_temp.j('GET') ->> 'amount_minor')::int = 300, 'staff get the full row, session id included');
 select pg_temp.check(pg_temp.call('W', format($$ select public.payment_admin_get(%L) $$, pg_temp.id('L5'))) ->> 'review_reason' = 'amount_mismatch', 'the AI-credits staff too');
 select pg_temp.expect_error($$ select pg_temp.call('S', $q$ select public.payment_admin_get(gen_random_uuid()) $q$) $$, '^not_found$');
+-- L3-3: the read that comes before an ACTION (the re-check) is for admins only; a staff member who may merely look is refused.
+select pg_temp.check(pg_temp.call('S', format($$ select public.payment_admin_get(%L, true) $$, pg_temp.id('L5'))) ->> 'review_reason' = 'amount_mismatch', 'L3-3: an admin can read it for an action');
+select pg_temp.expect_error(format($$ select pg_temp.call('W', %L) $$, format('select public.payment_admin_get(%L, true)', pg_temp.id('L5'))), '^unauthorized$');
 
 -- ───────────────────────────── 28. Reserving a refund ──────────────────────────────────────────
 delete from public.platform_security_attempts;

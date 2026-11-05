@@ -194,7 +194,41 @@ describe('an open row: one HandyPay read per checkout per ten seconds, decided b
     expect(h.rpc.callsOf('payment_touch_check')[0].args).toEqual({ p_checkout_id: CHECKOUT, p_min_interval_seconds: 10, p_evidence: true });
     expect(h.rpc.callsOf('payment_apply_session')[0].args).toMatchObject({ p_provider_session_id: session, p_payment_status: 'paid', p_amount_total: 1499, p_currency: 'usd' });
     expect(reads()).toEqual(['getPaymentSession']);
-    expect(h.rateLimitAsks.map((ask) => ask.kind)).toEqual(['hp-confirm']);
+    expect(h.rateLimitAsks.map((ask) => ask.kind)).toEqual(['hp-confirm-member', 'hp-confirm']);
+  });
+
+  // L1-2 / L3-4: one account pressing confirm all day cannot spend the platform's confirm lane (10 reads in five minutes).
+  it('a member gets two reads of the lane per five minutes: the third answers from our own state, and spends neither the database slot nor the lane', async () => {
+    const used = new Map<string, number>();
+    start({ allowRateLimit: (ask) => {
+      const key = `${ask.kind}:${ask.key}`;
+      used.set(key, (used.get(key) ?? 0) + ask.cost);
+      return (used.get(key) ?? 0) <= ask.max;
+    } });
+    const session = await makeSession();
+    database([row('open')], { session });
+    for (let press = 0; press < 2; press += 1) await confirmCheckout(h.env, h.deps, principal(), CHECKOUT);
+    expect(used.get('hp-confirm:global')).toBe(2);
+    h.rpc.calls.length = 0;
+    h.handypay.requests.length = 0;
+    expect(settled(await confirmCheckout(h.env, h.deps, principal(), CHECKOUT))).toMatchObject({ state: 'processing', settled: false });
+    expect(h.rpc.callsOf('payment_touch_check')).toHaveLength(0);
+    expect(h.handypay.requests).toHaveLength(0);
+    expect(used.get('hp-confirm:global')).toBe(2);
+  });
+
+  it('the share is per member: another member still has both reads', async () => {
+    const used = new Map<string, number>();
+    start({ allowRateLimit: (ask) => {
+      const key = `${ask.kind}:${ask.key}`;
+      used.set(key, (used.get(key) ?? 0) + ask.cost);
+      return (used.get(key) ?? 0) <= ask.max;
+    } });
+    const session = await makeSession();
+    database([row('open')], { session });
+    for (let press = 0; press < 3; press += 1) await confirmCheckout(h.env, h.deps, principal(), CHECKOUT);
+    expect(used.get(`hp-confirm-member:${MEMBER_ID}`)).toBe(3);
+    expect(used.get('hp-confirm-member:' + OTHER_MEMBER_ID)).toBeUndefined();
   });
 
   it('a second confirm inside the ten seconds asks HandyPay nothing: the database says "not now"', async () => {

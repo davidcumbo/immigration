@@ -92,7 +92,7 @@ export const PAYMENT_RPC_SIGNATURES: Readonly<Record<string, RpcSignature>> = Ob
   payment_admin_begin_refund: rpc('staff', 1, 'p_checkout_id', 'p_amount_minor', 'p_credits_action', 'p_reason', 'p_code'),
   payment_admin_resolve_refund: rpc('staff', 2, 'p_refund_id', 'p_outcome', 'p_amount_minor', 'p_note', 'p_code'),
   payment_admin_resolve: rpc('staff', 2, 'p_checkout_id', 'p_note'),
-  payment_admin_get: rpc('staff', 1, 'p_checkout_id'),
+  payment_admin_get: rpc('staff', 1, 'p_checkout_id', 'p_admin_only'),
 });
 
 // ---------------------------------------------------------------------------------------------

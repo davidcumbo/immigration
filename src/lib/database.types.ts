@@ -14254,7 +14254,7 @@ export type Database = {
         }
         Returns: Json
       }
-      payment_admin_get: { Args: { p_checkout_id: string }; Returns: Json }
+      payment_admin_get: { Args: { p_admin_only?: boolean; p_checkout_id: string }; Returns: Json }
       payment_admin_list: {
         Args: {
           p_before?: string

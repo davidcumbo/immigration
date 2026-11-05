@@ -33,6 +33,7 @@ import {
 } from '../../../src/lib/paymentContract';
 import { isCheckoutSessionId } from '../handypay/ids';
 import { isRecord } from '../handypay/untrusted';
+import { takeMemberShare } from './budget';
 import type { PaymentsDeps, PaymentsEnv } from './env';
 import type { CheckoutPrincipal } from './checkout';
 import { applySessionFromProvider, isUuid, memberReadRefusal } from './process';
@@ -110,6 +111,9 @@ async function readMine(env: PaymentsEnv, principal: CheckoutPrincipal, checkout
  * "nothing changed that we know of": throttled, not allowed, unreadable, or HandyPay would not say.
  */
 async function refresh(env: PaymentsEnv, deps: PaymentsDeps, principal: CheckoutPrincipal, checkoutId: string): Promise<MyCheckout | null> {
+  // The member's own share of the confirm lane comes first, before the database slot and before the lane: one account that
+  // keeps pressing cannot spend what every other buyer's return needs, and the answer falls back to the webhook's state (L1-2).
+  if (!(await takeMemberShare(deps.allowRateLimit, principal.userId, 'confirm'))) return null;
   let touch: unknown;
   try {
     touch = await paymentsServiceRpc(env, 'payment_touch_check', { p_checkout_id: checkoutId, p_min_interval_seconds: CONFIRM_THROTTLE_SECONDS, p_evidence: true });
