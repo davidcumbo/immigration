@@ -10,6 +10,7 @@
 
 import type { HandyPayFetch } from '../handypay/client';
 import type { HandyPayEnv } from '../handypay/config';
+import type { RpcEnv } from './service';
 
 /** The part of a KV namespace the payments use (only spill.ts). The existing CACHE_KV binding fits it. */
 export interface KvLike {
@@ -19,11 +20,8 @@ export interface KvLike {
   list(options?: { prefix?: string; limit?: number }): Promise<{ keys: { name: string }[] }>;
 }
 
-/** The HandyPay secrets (config.ts) plus the database; the service key is optional because the Worker may run without it. */
-export interface PaymentsEnv extends HandyPayEnv {
-  SUPABASE_URL: string;
-  SUPABASE_ANON_KEY: string;
-  SUPABASE_SERVICE_ROLE_KEY?: string;
+/** The HandyPay secrets (config.ts) plus the database (service.ts declares its three variables, the service key optional because the Worker may run without it). */
+export interface PaymentsEnv extends HandyPayEnv, RpcEnv {
   CACHE_KV?: KvLike;
 }
 

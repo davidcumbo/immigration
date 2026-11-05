@@ -784,15 +784,25 @@ begin
             'currency', v_live.currency, 'livemode', v_live.livemode, 'name_key', g.name_key, 'snapshot', v_live.snapshot,
             'reused', true, 'checkout_url', v_live.checkout_url);
         end if;
-        -- An attempt HandyPay has not confirmed open lately is never abandoned unseen: the Worker reads it once (D22).
-        return jsonb_build_object('needs_verify', true, 'checkout_id', v_live.id,
-          'provider_session_id', v_live.provider_session_id, 'checkout_url', v_live.checkout_url);
+        if v_live.amount_minor is distinct from g.amount_minor or v_live.currency is distinct from g.currency
+           or v_live.livemode is distinct from p_livemode then
+          -- The price (or the mode) is not the one this session was made with, and the member has just been shown today's
+          -- quote: sending them to the old page would charge another number (L1-10). The old session stops being the member's
+          -- attempt; it stays payable at HandyPay and a late payment still completes ITS OWN row at the price it froze, so
+          -- nothing is lost. A fresh session is made below at today's price.
+          update public.payment_checkouts set status = 'expired', checkout_url = null where id = v_live.id;
+        else
+          -- An attempt HandyPay has not confirmed open lately is never abandoned unseen: the Worker reads it once (D22).
+          return jsonb_build_object('needs_verify', true, 'checkout_id', v_live.id,
+            'provider_session_id', v_live.provider_session_id, 'checkout_url', v_live.checkout_url);
+        end if;
+      else
+        if v_live.created_at > now() - interval '60 seconds' then
+          raise exception 'checkout_in_progress' using errcode = 'PT400';
+        end if;
+        update public.payment_checkouts set status = 'failed', failure_code = 'create_unconfirmed', checkout_url = null
+         where id = v_live.id;
       end if;
-      if v_live.created_at > now() - interval '60 seconds' then
-        raise exception 'checkout_in_progress' using errcode = 'PT400';
-      end if;
-      update public.payment_checkouts set status = 'failed', failure_code = 'create_unconfirmed', checkout_url = null
-       where id = v_live.id;
     end if;
   end if;
 

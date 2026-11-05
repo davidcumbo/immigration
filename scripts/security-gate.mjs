@@ -1305,15 +1305,15 @@ export const PAYMENT_RPC_NAMES = [
 ];
 /**
  * The non-test files under worker/ that reference SUPABASE_SERVICE_ROLE_KEY. The key opens every table, so
- * a NEW reader fails the gate until a reviewer decides it belongs here. `env.ts` only declares the optional
- * field of the payments' environment; `service.ts` is the one payments module that sends the key.
+ * a NEW reader fails the gate until a reviewer decides it belongs here. `service.ts` is the one payments
+ * module that names (and sends) the key; the payments' environment type takes its field from there.
  */
 export const SERVICE_KEY_READERS = [
   'worker/sso/core.ts', 'worker/search/indexer.ts', 'worker/mentoring/api.ts', 'worker/mentoring/config.ts',
   'worker/mentoring/provision.ts', 'worker/index.ts', 'worker/jobs/dbJobs.ts', 'worker/feed/leaves.ts',
   'worker/events/fanout.ts', 'worker/events/fold.ts', 'worker/events/api.ts', 'worker/events/consumer.ts',
   'worker/cache/rpc.ts', 'worker/business/api.ts', 'worker/auth/gateway.ts', 'worker/ads/api.ts',
-  'worker/billing/payments/service.ts', 'worker/billing/payments/env.ts',
+  'worker/billing/payments/service.ts',
 ];
 /** The regenerated database types list every function of the schema, the payment ones included. */
 const PAYMENT_RPC_NAMED_IN = new Set(['src/lib/database.types.ts']);

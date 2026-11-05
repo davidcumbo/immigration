@@ -14,6 +14,7 @@ export interface SettleOptions {
   sleep: (ms: number) => Promise<void>;
   /** True once the screen that started the loop is gone: nothing is awaited or confirmed after that. */
   isCancelled: () => boolean;
+  /** A seam for the page tests, which pass short offsets; the pages themselves use PAYMENT_SETTLE_OFFSETS_MS. */
   offsetsMs?: readonly number[];
 }
 

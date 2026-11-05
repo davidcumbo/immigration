@@ -656,7 +656,7 @@ async function handleBillingMethods(request: Request, url: URL, env: AdsEnv, dep
   if (accountId === null || !UUID_RE.test(accountId)) throw new AdsHttpError(400, "Invalid request.");
 
   const extra: Record<string, string> = resolved.setCookie ? { "Set-Cookie": resolved.setCookie } : {};
-  const outcome = await adsBillingMethods(env, deps.payments, paymentPrincipal(resolved.session), accountId);
+  const outcome = await adsBillingMethods(env, paymentPrincipal(resolved.session), accountId);
   if (!outcome.ok) return paymentFailure(deps, outcome, "The request could not be completed. Try again.", extra);
   return jsonResponse(deps, { data: outcome.value }, 200, extra);
 }

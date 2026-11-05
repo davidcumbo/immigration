@@ -85,7 +85,6 @@ function parseCatalog(answer: unknown, accountId: string): AdsCatalog | null {
 
 export async function adsBillingMethods(
   env: PaymentsEnv,
-  _deps: PaymentsDeps,
   principal: CheckoutPrincipal,
   accountId: string,
 ): Promise<AdsMethodsOutcome> {

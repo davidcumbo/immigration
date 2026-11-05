@@ -449,20 +449,24 @@ select set_config('test.B3', public.payment_begin_checkout('credit_pack', pg_tem
 reset role;
 select pg_temp.check((pg_temp.j('B3') ->> 'reused')::boolean and pg_temp.j('B3') ->> 'checkout_id' = pg_temp.j('B2') ->> 'checkout_id'
   and pg_temp.j('B3') ->> 'checkout_url' = 'https://pay.example/c/abc', 'a payable attempt is reused: one link, no second session');
--- The price moved since: the old link would charge the old price, so the Worker is asked to look (needs_verify), not told to reuse.
+-- The price moved since: the old link would charge the old price, which is not the number the member was just shown (L1-10), so
+-- the old attempt is closed as the member's and a NEW one is made at today's price (it was sent to the old page before).
 update public.ai_credit_packages set price_cents = 400 where id = pg_temp.id('P1');
 select pg_temp.act('A'); set local role authenticated;
 select set_config('test.B4', public.payment_begin_checkout('credit_pack', pg_temp.id('P1'))::text, false);
 reset role;
-select pg_temp.check((pg_temp.j('B4') ->> 'needs_verify')::boolean and pg_temp.j('B4') ->> 'checkout_id' = pg_temp.j('B2') ->> 'checkout_id'
-  and pg_temp.j('B4') ->> 'provider_session_id' = pg_temp.sess((pg_temp.j('B2') ->> 'checkout_id')::uuid), 'a changed price asks the Worker to verify the open attempt');
+select pg_temp.check(not (pg_temp.j('B4') ->> 'reused')::boolean and pg_temp.j('B4') ->> 'needs_verify' is null and pg_temp.j('B4') ->> 'checkout_id' <> pg_temp.j('B2') ->> 'checkout_id'
+  and (pg_temp.j('B4') ->> 'amount_minor')::int = 400, 'a changed price makes a new attempt at the new price');
+select pg_temp.check((select status = 'expired' and checkout_url is null from public.payment_checkouts where id = (pg_temp.j('B2') ->> 'checkout_id')::uuid), 'and the old link stops being the member''s open attempt');
 update public.ai_credit_packages set price_cents = 300 where id = pg_temp.id('P1');
-update public.payment_checkouts set created_at = now() - interval '2 hours', provider_open_at = now() - interval '2 hours' where id = (pg_temp.j('B2') ->> 'checkout_id')::uuid;
+-- An attempt HandyPay has not confirmed open lately is never abandoned unseen: attach the new one, let it age, and begin again.
+select public.payment_attach_session((pg_temp.j('B4') ->> 'checkout_id')::uuid, pg_temp.sess((pg_temp.j('B4') ->> 'checkout_id')::uuid), 'https://pay.example/c/def');
+update public.payment_checkouts set amount_minor = 300, created_at = now() - interval '2 hours', provider_open_at = now() - interval '2 hours' where id = (pg_temp.j('B4') ->> 'checkout_id')::uuid;
 select pg_temp.act('A'); set local role authenticated;
 select set_config('test.B5', public.payment_begin_checkout('credit_pack', pg_temp.id('P1'))::text, false);
 reset role;
 select pg_temp.check((pg_temp.j('B5') ->> 'needs_verify')::boolean, 'an attempt HandyPay has not confirmed open lately is never abandoned unseen');
-update public.payment_checkouts set provider_open_at = now() where id = (pg_temp.j('B2') ->> 'checkout_id')::uuid;
+update public.payment_checkouts set provider_open_at = now() where id = (pg_temp.j('B4') ->> 'checkout_id')::uuid;
 -- A member holds at most three live attempts.
 select pg_temp.act('A'); set local role authenticated;
 select public.payment_begin_checkout('credit_pack', pg_temp.id('P2'));
@@ -519,7 +523,7 @@ select pg_temp.open_card('on');
 
 -- ───────────────────────────── 6. The member reads back their own checkout ─────────────────────
 select pg_temp.act('A'); set local role authenticated;
-select set_config('test.MY', public.payment_my_checkout((pg_temp.j('B2') ->> 'checkout_id')::uuid)::text, false);
+select set_config('test.MY', public.payment_my_checkout((pg_temp.j('B4') ->> 'checkout_id')::uuid)::text, false);
 select pg_temp.expect_error(format($$ select public.payment_my_checkout(%L) $$, gen_random_uuid()), '^not_found$');
 reset role;
 select pg_temp.check(pg_temp.j('MY') ->> 'status' = 'open' and pg_temp.j('MY') ->> 'purpose' = 'credit_pack' and (pg_temp.j('MY') ->> 'amount_minor')::bigint = 300
@@ -527,9 +531,9 @@ select pg_temp.check(pg_temp.j('MY') ->> 'status' = 'open' and pg_temp.j('MY') -
   and not pg_temp.j('MY') ? 'provider_session_id' and not pg_temp.j('MY') ? 'checkout_url' and not pg_temp.j('MY') ? 'user_id',
   'the member''s projection has no provider id, link or user');
 select pg_temp.act('B'); set local role authenticated;
-select pg_temp.expect_error(format($$ select public.payment_my_checkout(%L) $$, (pg_temp.j('B2') ->> 'checkout_id')::uuid), '^not_found$');
+select pg_temp.expect_error(format($$ select public.payment_my_checkout(%L) $$, (pg_temp.j('B4') ->> 'checkout_id')::uuid), '^not_found$');
 select set_config('request.jwt.claim.sub', '', true);
-select pg_temp.expect_error(format($$ select public.payment_my_checkout(%L) $$, (pg_temp.j('B2') ->> 'checkout_id')::uuid), 'unauthorized');
+select pg_temp.expect_error(format($$ select public.payment_my_checkout(%L) $$, (pg_temp.j('B4') ->> 'checkout_id')::uuid), 'unauthorized');
 reset role;
 
 -- ───────────────────────────── 7. The Worker: attach, fail, resolve, throttle ──────────────────
@@ -2356,6 +2360,28 @@ select pg_temp.sub('active', null, now() + interval '50 days', null, 1599, 'usd'
 select pg_temp.check(pg_temp.sub('active', null, now() + interval '50 days', null, 1599, 'usd', 1, true, 'sub_f59amt000001') ->> 'review_reason' = 'amount_changed', 'L5-9: the review stands');
 select pg_temp.check((select count(*) = 1 from public.financial_audit_logs where action = 'payment_review' and entity_id = (select id from public.payment_checkouts where provider_subscription_id = 'sub_f59amt000001')), 'L5-9: but it is audited once');
 select pg_temp.check(not exists (select 1 from jsonb_array_elements(public.payment_subscription_candidates(50)) x where x ->> 'provider_subscription_id' = 'sub_f59amt000001'), 'L5-9: and it is not a candidate for another HandyPay read');
+
+-- L1-10: a price that changed while a session was open: the member is not sent to the old page.
+select pg_temp.open_card('on');
+update public.payment_provider_state set status = 'ok', code = null, webhook_active = true, checked_at = now();
+select set_config('test.F10OLD', pg_temp.mk('X1', 'credit_pack', pg_temp.id('P2'), 600, '{"credits":40}', true, 'open')::text, false);
+update public.ai_credit_packages set price_cents = 500 where id = pg_temp.id('P2');
+select pg_temp.act('X1'); set local role authenticated;
+select set_config('test.F10NEW', public.payment_begin_checkout('credit_pack', pg_temp.id('P2'))::text, false);
+reset role;
+select pg_temp.check(pg_temp.j('F10NEW') ->> 'reused' = 'false' and pg_temp.j('F10NEW') ->> 'needs_verify' is null and (pg_temp.j('F10NEW') ->> 'amount_minor')::int = 500
+  and (pg_temp.j('F10NEW') ->> 'checkout_id')::uuid <> pg_temp.id('F10OLD'), 'L1-10: after a price change the member gets a NEW attempt at today''s price, not the old session');
+select pg_temp.check((select status = 'expired' and checkout_url is null from public.payment_checkouts where id = pg_temp.id('F10OLD')), 'L1-10: the old session stops being the member''s open attempt');
+select pg_temp.check(pg_temp.apply(pg_temp.id('F10OLD'), p_amount => 600) ->> 'result' = 'completed', 'L1-10: and a late payment of the old one still completes its own row at the price it froze');
+update public.ai_credit_packages set price_cents = 600 where id = pg_temp.id('P2');
+update public.payment_checkouts set status = 'failed', checkout_url = null where status in ('creating', 'open');
+-- the same price is still reused or verified as before
+select set_config('test.F10SAME', pg_temp.mk('X1', 'credit_pack', pg_temp.id('P2'), 600, '{"credits":40}', true, 'open')::text, false);
+update public.payment_checkouts set created_at = now() - interval '3 hours', provider_open_at = null where id = pg_temp.id('F10SAME');
+select pg_temp.act('X1'); set local role authenticated;
+select pg_temp.check(public.payment_begin_checkout('credit_pack', pg_temp.id('P2')) ->> 'needs_verify' = 'true', 'L1-10: an old session at an unchanged price is still verified at HandyPay first');
+reset role;
+update public.payment_checkouts set status = 'failed', checkout_url = null where status in ('creating', 'open');
 
 -- L5-10: a catalogue that outgrows the lists is said so, never silently cut.
 select pg_temp.check((pg_temp.call('S', 'select public.payment_admin_state()') -> 'counts' ->> 'items_truncated') = 'false', 'L5-10: with the catalogue inside the limit nothing is truncated');

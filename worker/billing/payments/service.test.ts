@@ -73,11 +73,11 @@ describe('the closed allowlists (Appendix 12.4)', () => {
     expect(source).toContain('if (!PAYMENTS_SERVICE_RPCS.has(fn)) throw');
   });
 
-  it('keep the service key behind this file: of the modules, only service.ts reads it and env.ts declares its type', () => {
+  it('keep the service key behind this file: of the modules, only service.ts names it (the environment type of env.ts takes the field from there)', () => {
     const folder = new URL('./', import.meta.url);
     const modules = readdirSync(folder).filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts') && name !== 'testkit.ts');
     const naming = modules.filter((name) => readFileSync(new URL(name, folder), 'utf8').includes('SUPABASE_SERVICE_ROLE_KEY'));
-    expect(naming.sort()).toEqual(['env.ts', 'service.ts']);
+    expect(naming.sort()).toEqual(['service.ts']);
   });
 });
 

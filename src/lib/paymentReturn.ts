@@ -21,7 +21,8 @@ export interface PendingCheckout {
   savedAt: number;
 }
 
-const STORAGE_KEY = 'himmih.pendingCheckout';
+/** The sessionStorage key of the pending checkout; exported so the page tests use the key and not a copy of it. */
+export const PENDING_CHECKOUT_STORAGE_KEY = 'himmih.pendingCheckout';
 
 function checkoutIdOf(value: unknown): string | null {
   return isUuid(value) ? value.toLowerCase() : null;
@@ -57,7 +58,7 @@ export function readPaymentReturn(search: string, stored: PendingCheckout | null
 /** Called just before leaving for the hosted page. Silent when storage is unavailable. */
 export function rememberPendingCheckout(entry: { checkoutId: string; purpose: PaymentPurpose }, nowMs: number = Date.now()): void {
   try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ checkout_id: entry.checkoutId, purpose: entry.purpose, savedAt: nowMs }));
+    sessionStorage.setItem(PENDING_CHECKOUT_STORAGE_KEY, JSON.stringify({ checkout_id: entry.checkoutId, purpose: entry.purpose, savedAt: nowMs }));
   } catch {
     /* private window or blocked storage: the return link still carries the id */
   }
@@ -67,7 +68,7 @@ export function rememberPendingCheckout(entry: { checkoutId: string; purpose: Pa
 export function readPendingCheckout(nowMs: number = Date.now()): PendingCheckout | null {
   let raw: string | null;
   try {
-    raw = sessionStorage.getItem(STORAGE_KEY);
+    raw = sessionStorage.getItem(PENDING_CHECKOUT_STORAGE_KEY);
   } catch {
     return null;
   }
@@ -81,7 +82,7 @@ export function readPendingCheckout(nowMs: number = Date.now()): PendingCheckout
 /** On a cancel, on any terminal state, when another method is chosen, and when the server does not know the id. */
 export function forgetPendingCheckout(): void {
   try {
-    sessionStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem(PENDING_CHECKOUT_STORAGE_KEY);
   } catch {
     /* nothing to clean if storage is unavailable */
   }
