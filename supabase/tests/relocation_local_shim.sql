@@ -193,7 +193,7 @@ revoke all on public.ai_credit_wallets, public.ai_credit_transactions, public.ai
 -- The MANUAL payment flows, as production has them (read from the migrations named at each
 -- block on 2026-11-01). This block exists so supabase/tests/payments_manual_characterization.sql
 -- can pin what the manual plans and credit packs do TODAY, before the card migration
--- (20261101130000_payments_core.sql) restates three of them. Shapes are production's, not what
+-- (20261106100000_payments_core.sql) restates three of them. Shapes are production's, not what
 -- they should be: the ledger columns are signed, the currency columns are free text, the request
 -- tables know four statuses (the card migration adds the fifth).
 -- ============================================================================================
@@ -920,3 +920,54 @@ create table public.platform_security_attempts (
 alter table public.platform_security_attempts enable row level security;
 revoke all on public.platform_security_attempts from anon, authenticated;
 create index platform_security_attempts_key_time_idx on public.platform_security_attempts (key, created_at desc);
+
+-- ============================================================================================
+-- What account_delete_self (20261105140000, the native app's, already production's) writes: the
+-- profile columns it anonymises and the auth.users columns it tombstones, in production's shapes.
+-- All nullable or defaulted, so nothing else in these suites notices them. The member-facing guards
+-- of production (enforce_admin_status_changes, the leadership CHECKs) are not copied: the suite
+-- payments_account_deletion.sql is about the card tables, not about those guards.
+-- ============================================================================================
+alter table public.profiles
+  add column if not exists username text,
+  add column if not exists email text,
+  add column if not exists avatar_url text,
+  add column if not exists poster_url text,
+  add column if not exists poster_background_id text,
+  add column if not exists bio text,
+  add column if not exists gender text,
+  add column if not exists profession text,
+  add column if not exists interests text[] not null default '{}',
+  add column if not exists spoken_languages text[] not null default '{}',
+  add column if not exists language text,
+  add column if not exists preferred_language text,
+  add column if not exists continent text,
+  add column if not exists country text,
+  add column if not exists country_code text,
+  add column if not exists current_city text,
+  add column if not exists current_city_id integer,
+  add column if not exists origin_continent text,
+  add column if not exists origin_country text,
+  add column if not exists origin_country_code text,
+  add column if not exists origin_city text,
+  add column if not exists origin_city_id integer,
+  add column if not exists destination_country text,
+  add column if not exists destination_country_code text,
+  add column if not exists leadership_city text,
+  add column if not exists leadership_country_id uuid,
+  add column if not exists platform_role text not null default 'user',
+  add column if not exists appointed_at timestamptz,
+  add column if not exists appointed_by uuid,
+  add column if not exists deactivated_until timestamptz,
+  add column if not exists deactivation_reason text;
+alter table auth.users
+  add column if not exists encrypted_password text,
+  add column if not exists email_change text,
+  add column if not exists email_change_token_new text,
+  add column if not exists email_change_token_current text,
+  add column if not exists phone text,
+  add column if not exists phone_change text,
+  add column if not exists raw_user_meta_data jsonb not null default '{}'::jsonb,
+  add column if not exists raw_app_meta_data jsonb not null default '{}'::jsonb,
+  add column if not exists banned_until timestamptz,
+  add column if not exists updated_at timestamptz not null default now();

@@ -3,7 +3,7 @@
  * HIMMIH Ads bank-transfer deposits, rehearsed against the LIVE database (release engineer, local only).
  *
  *   node supabase/tests/ads_manual_deposit_live.mjs --rehearse   # BEFORE the migration is applied: apply it inside the rehearsal
- *   node supabase/tests/ads_manual_deposit_live.mjs              # AFTER 20261101130100_himmih_ads_card_and_manual_deposits.sql is live
+ *   node supabase/tests/ads_manual_deposit_live.mjs              # AFTER 20261106100100_himmih_ads_card_and_manual_deposits.sql is live
  *
  * It must run before the owner turns billing.manual_deposits_enabled on. It uses an account, an owner and a staff
  * member that already exist (no user is created). How nothing can be kept: the whole rehearsal is ONE `do` block
@@ -25,7 +25,7 @@ import { parseResults } from './payments_live_rollback.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PROJECT_REF = process.env.SUPABASE_PROJECT_REF || 'aqntoiismiwfjnknjhyk';
-export const ADS_MIGRATION = resolve(REPO, 'supabase', 'migrations', '20261101130100_himmih_ads_card_and_manual_deposits.sql');
+export const ADS_MIGRATION = resolve(REPO, 'supabase', 'migrations', '20261106100100_himmih_ads_card_and_manual_deposits.sql');
 
 /** The functions the migration replaces: `create or replace` must keep their grants, so before and after must match. */
 const REPLACED = ['ads_attach_payment_session', 'ads_complete_deposit', 'ads_admin_money'];

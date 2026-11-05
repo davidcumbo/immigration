@@ -11,8 +11,8 @@ Code: `worker/billing/handypay/` (the provider client, signature check, event pa
 `worker/billing/payments/` (checkout, webhook, confirm, sweeper, refunds), `src/lib/trustedCheckout.ts`
 (the hosts a browser may be sent to), `src/lib/paymentContract.ts` (the wire contract). Database:
 `payment_settings`, `payment_checkouts`, `payment_events`, `payment_refunds` and the `payment_*`
-functions (migration `20261101130000_payments_core.sql`; the Ads one is `20261101130100_...`; the
-contract one that drops the Stripe objects is `20261101130200_...`). Rollback SQL:
+functions (migration `20261106100000_payments_core.sql`; the Ads one is `20261106100100_...`; the
+contract one that drops the Stripe objects is `20261106100200_...`). Rollback SQL:
 `docs/runbooks/payments-rollback.sql`. Tools: `scripts/handypay-register-endpoint.mjs`,
 `scripts/handypay-smoke.mjs`, `scripts/handypay-capture.mjs`. Report template for the sandbox run:
 `docs/runbooks/handypay-contract-report.md`.
@@ -108,14 +108,17 @@ Gates, each a recorded yes / no in the pull request or in the log of this runboo
    select count(*) from public.ad_payments;
    ```
    All `stripe_price_id` null and every count 0.
-3. The highest applied migration is still the one the files assume:
+3. The highest applied migration is still the one the files assume. On 2026-11-06 it is
+   `20261105150000` (the native app's `push_announce_notification_privileges`) and the three card
+   files start at `20261106100000`, so they sort above it:
    ```sh
    ls supabase/migrations
    ```
    ```sql
    select max(version) from supabase_migrations.schema_migrations;
    ```
-   If another session applied a later one, renumber the new files.
+   If another session applied a later one, renumber the new files (`git mv`, then every reference:
+   `git grep -n -E "<old number>"` must find nothing).
 4. Drift check of every replaced function: compare `pg_get_functiondef` of production with the body
    the migration replaces, at authoring time and again just before applying.
 5. The gates, one at a time:
@@ -133,7 +136,7 @@ Gates, each a recorded yes / no in the pull request or in the log of this runboo
 
 Order, each step its own go:
 
-1. The first migration, `20261101130000_payments_core.sql`, applied after a rehearsal inside
+1. The first migration, `20261106100000_payments_core.sql`, applied after a rehearsal inside
    `BEGIN ... ROLLBACK` against production, and after the live suites.
 2. The Worker with the Stripe handlers deleted (built from `release/hp-s1`, section 3a):
    ```sh
@@ -149,9 +152,9 @@ Order, each step its own go:
    ```
 5. Verify "nothing changed" (step 0 of section 4).
 6. Later, per slice: the legal text (step 10a of section 4) before `mode = on`; the Ads
-   slice (`20261101130100_...`, Worker, Pages, console); the Ads USD accounts when approved.
+   slice (`20261106100100_...`, Worker, Pages, console); the Ads USD accounts when approved.
 7. After one soak release with the Worker, Pages AND console all on the new code (check the deployed
-   console version), the contract migration `20261101130200_...` and the regenerated
+   console version), the contract migration `20261106100200_...` and the regenerated
    `database.types.ts`. It is not reversible and is applied last.
 
 | Pair | Safe? |

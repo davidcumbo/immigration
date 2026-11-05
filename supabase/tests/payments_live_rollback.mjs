@@ -38,8 +38,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PROJECT_REF = process.env.SUPABASE_PROJECT_REF || 'aqntoiismiwfjnknjhyk';
 const MIGRATIONS = resolve(REPO, 'supabase', 'migrations');
-export const CORE_MIGRATION = resolve(MIGRATIONS, '20261101130000_payments_core.sql');
-export const CONTRACT_MIGRATION = resolve(MIGRATIONS, '20261101130200_payments_contract_drop_stripe.sql');
+export const CORE_MIGRATION = resolve(MIGRATIONS, '20261106100000_payments_core.sql');
+export const CONTRACT_MIGRATION = resolve(MIGRATIONS, '20261106100200_payments_contract_drop_stripe.sql');
 const ACL_SUITE = resolve(REPO, 'supabase', 'tests', 'payments_acl.sql');
 
 /** The `do $acl$ ... $acl$;` statement of the ACL suite: the part that reads the catalog (the rest is psql chrome). */

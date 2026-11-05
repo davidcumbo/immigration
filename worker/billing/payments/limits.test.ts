@@ -42,7 +42,7 @@ describe('limits that are stated as facts', () => {
     expect(MAX_ACCOUNT_AGE_HOURS).toBe(720);
     expect(parseSwitchRequest({ mode: 'on', min_account_age_hours: 720 })).toEqual({ mode: 'on', min_account_age_hours: 720 });
     expect(parseSwitchRequest({ mode: 'on', min_account_age_hours: 721 })).toBeNull();
-    expect(readFileSync(new URL('../../../supabase/migrations/20261101130000_payments_core.sql', import.meta.url), 'utf8')).toContain('min_account_age_hours integer not null default 24 check (min_account_age_hours between 0 and 720)');
+    expect(readFileSync(new URL('../../../supabase/migrations/20261106100000_payments_core.sql', import.meta.url), 'utf8')).toContain('min_account_age_hours integer not null default 24 check (min_account_age_hours between 0 and 720)');
   });
 
   it('the browser waits 10 s for the methods, 30 s to start, 20 s to confirm and 30 s to cancel', () => {

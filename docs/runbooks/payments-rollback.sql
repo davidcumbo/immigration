@@ -1,4 +1,4 @@
--- ROLLBACK of the card payments core (20261101130000_payments_core.sql, M1). Run in ONE transaction, only with the
+-- ROLLBACK of the card payments core (20261106100000_payments_core.sql, M1). Run in ONE transaction, only with the
 -- owner's go, and only on a database that never took a payment: the guard below refuses otherwise.
 --
 -- Why a guard. After the first real payment the payment_checkouts row is the only record that links a HandyPay payment to
@@ -15,7 +15,7 @@
 -- or none): it restores the three manual functions to the bodies production had before M1 (copied verbatim from the
 -- migrations that last defined them), puts back the narrower CHECKs and NOT NULL, removes the columns M1 added, and
 -- drops the delete trigger, every payment_ function and the eight tables. It does NOT undo S3
--- (20261101130200_payments_contract_drop_stripe.sql): dropped Stripe columns and tables cannot be brought back, which
+-- (20261106100200_payments_contract_drop_stripe.sql): dropped Stripe columns and tables cannot be brought back, which
 -- is why S3 is applied last. It does not touch the Ads migration either.
 --
 -- Rehearse it first inside BEGIN ... ROLLBACK like any migration: everything below sits between begin and commit, so for the

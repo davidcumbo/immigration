@@ -21,13 +21,19 @@ ADMIN_URL="$(printf '%s' "$RELOCATION_TEST_DATABASE_URL" | sed -E "s#/${DB_NAME}
 PSQL=(psql -X -q -v ON_ERROR_STOP=1)
 
 # The migrations under test. A new one is added here, with its suite below.
-# 20261101130200_payments_contract_drop_stripe.sql is NOT in the list on purpose: it drops the Stripe columns that the
+# 20261106100200_payments_contract_drop_stripe.sql is NOT in the list on purpose: it drops the Stripe columns that the
 # manual-flow characterization suite still reads, and a contract migration is applied last. payments_concurrency.mjs
 # (CI job payments-db) proves its precondition against Stripe rows and then applies it, after these suites have run.
+# The native app's three (20261105130000 push tokens, 140000 account_delete_self, 150000 the trigger's privileges) are
+# production's already and come BEFORE the card migration, as they do there: payments_account_deletion.sql runs the real
+# account_delete_self against the card tables.
 MIGRATIONS=(
   20261022100000_immitrip_relocation_foundation.sql
   20261022120000_ai_subscription_stripe.sql
-  20261101130000_payments_core.sql
+  20261105130000_device_push_tokens.sql
+  20261105140000_account_delete_self.sql
+  20261105150000_push_announce_notification_privileges.sql
+  20261106100000_payments_core.sql
 )
 
 "${PSQL[@]}" "$ADMIN_URL" -c "drop database if exists ${DB_NAME}" -c "create database ${DB_NAME}"

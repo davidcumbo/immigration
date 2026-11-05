@@ -547,7 +547,7 @@ describe('card payments rules', () => {
   });
 
   it('fails a migration that carries a payment key or a run of hex digits, and no other', () => {
-    const live = paymentsFixture({}, { 'supabase/migrations/20261101130000_x.sql': '-- key hp_live_abcdefgh\n' });
+    const live = paymentsFixture({}, { 'supabase/migrations/20261106100000_x.sql': '-- key hp_live_abcdefgh\n' });
     expect(cardPaymentsFailures(live.root, live.files)).toEqual([expect.stringContaining('a migration must not carry a payment API key')]);
     const test = paymentsFixture({}, { 'supabase/migrations/20261101090001_x.sql': "select 'hp_test_abcdefgh';\n" });
     expect(cardPaymentsFailures(test.root, test.files)).toEqual([expect.stringContaining('a migration must not carry a payment API key')]);
