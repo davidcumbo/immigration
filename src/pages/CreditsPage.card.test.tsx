@@ -422,7 +422,7 @@ describe('card open for a plan: the Subscribe button becomes the choice', () => 
     expect(cardOption.textContent).toContain(dictionary.payPlanCardTerms.replace('{price}', price));
     expect(manualOption.textContent).toContain(dictionary.payPlanManualTerms);
     // The card is charged in US dollars, named in the member's language, and the bank transfer says nothing of it.
-    expect(cardOption.textContent).toContain(dictionary.payCardChargeNote.replace('{currency}', new Intl.DisplayNames([localeTag(language)], { type: 'currency' }).of('USD') ?? 'USD'));
+    expect(cardOption.textContent).toContain(dictionary.payCardChargeNote.replace('{currency}', new Intl.NumberFormat(localeTag(language), { style: 'currency', currency: 'USD', currencyDisplay: 'name' }).formatToParts(2).find((part) => part.type === 'currency')?.value ?? 'USD'));
     expect(manualOption.textContent).not.toContain(dictionary.payCardChargeNote.slice(0, 8));
   });
 
@@ -433,7 +433,7 @@ describe('card open for a plan: the Subscribe button becomes the choice', () => 
     await click(packButtons()[0]);
     expect(dialog()?.textContent).not.toContain(en.payPlanCardTerms.slice(0, 20));
     expect(dialog()?.textContent).not.toContain(en.payPlanManualTerms);
-    expect(dialog()?.textContent).toContain('US Dollar');
+    expect(dialog()?.textContent).toContain('US dollars');
   });
 
   it('warns that the current plan is replaced when the member has one', async () => {

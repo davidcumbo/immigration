@@ -197,18 +197,22 @@ describe('the sheet is an accessible dialog (6.9)', () => {
     expect(props.onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('sets the failure and the notes on the card colour, with a red border and red text only', async () => {
+  it('sets the failure and the notes on the recessed ground, with a red border and red text only, and hands the focus back to the card button', async () => {
     mocks.startCardCheckout.mockRejectedValue(new PaymentRequestError('card_unavailable'));
     await openSheet({ pendingRequestNote: true });
     await click(options().card);
     await flush();
     const alert = document.body.querySelector('[role="alert"]');
-    expect(alert?.className).toContain('bg-surface');
+    // Not bg-surface: inside a liquid dialog that class becomes the lighter glass veil.
+    expect(alert?.className).toContain('bg-input');
+    expect(alert?.className).not.toContain('bg-surface');
     expect(alert?.className).toContain('border-error');
     expect(alert?.className).toContain('text-error');
     expect(alert?.className).not.toMatch(/bg-(error|red)/);
     const note = Array.from(dialog()?.querySelectorAll('p') ?? []).find((p) => p.textContent === 'payPendingRequestNote');
-    expect(note?.className).toContain('bg-surface');
+    expect(note?.className).toContain('bg-input');
+    await flush();
+    expect(document.activeElement).toBe(options().card);
   });
 
   it('names the busy spinner and marks the busy control', async () => {

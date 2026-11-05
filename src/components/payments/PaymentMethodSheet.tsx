@@ -23,12 +23,20 @@ function startFailureKey(error: unknown): string {
 
 type Choice = 'card' | 'manual';
 
+/** "US dollars", "dólares dos Estados Unidos": the currency in the member's language, in the plural a sentence about a charge needs. */
+function pluralCurrencyName(currency: string, locale: string): string {
+  const code = currency.toUpperCase();
+  const name = new Intl.NumberFormat(locale, { style: 'currency', currency: code, currencyDisplay: 'name' }).formatToParts(2).find((part) => part.type === 'currency');
+  return name?.value ?? code;
+}
+
 /**
- * Notes and failures sit on the card colour (#131315), not on the sheet's lighter glass: the muted note
- * text and the red failure text need that dark ground to keep their contrast. The failure is red text and
- * a red border only, never a red fill.
+ * Notes and failures sit on the recessed field colour (#0A0A0B, `bg-input`), not on the sheet's lighter glass:
+ * the red failure text measured 4.1 to 3.3:1 on the glass and needs this dark ground to reach AA. It is NOT
+ * `bg-surface`: inside a liquid dialog that class is read as the glass's own veil (surface.css), which is lighter
+ * still. The failure is red text and a red border only, never a red fill.
  */
-const INSET_CLASS = 'm-0 rounded-sm border bg-surface px-3 py-2 text-xs font-semibold';
+const INSET_CLASS = 'm-0 rounded-sm border bg-input px-3 py-2 text-xs font-semibold';
 
 /** Both ways to pay are a full-width, thumb-sized button that names itself and its promise. */
 const OPTION_CLASS = 'flex min-h-11 w-full items-start gap-3 rounded-sm border px-4 py-3 text-left transition-all motion-safe:active:scale-95 disabled:opacity-50';
@@ -76,6 +84,7 @@ export function PaymentMethodSheet({
   const [closeRefused, setCloseRefused] = useState(false);
   // State lags a click: the ref is what makes a second click in the same frame a no-op.
   const inFlight = useRef(false);
+  const cardButton = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -93,6 +102,12 @@ export function PaymentMethodSheet({
     window.addEventListener('pageshow', onPageShow);
     return () => window.removeEventListener('pageshow', onPageShow);
   }, []);
+
+  // The pressed button was disabled while it worked, which dropped the focus to the page: after a failure it goes
+  // back to the button, enabled again, so the member can press it once more.
+  useEffect(() => {
+    if (busy === null && failureKey !== null) cardButton.current?.focus();
+  }, [busy, failureKey]);
 
   const startCard = async () => {
     if (inFlight.current) return;
@@ -135,7 +150,7 @@ export function PaymentMethodSheet({
     else onClose();
   };
 
-  const currencyName = new Intl.DisplayNames([localeTag(language)], { type: 'currency' }).of(currency.toUpperCase()) ?? currency.toUpperCase();
+  const currencyName = pluralCurrencyName(currency, localeTag(language));
   const statusKey = busy === 'card' ? (closeRefused ? 'payCardStillOpening' : 'payCardOpening') : null;
   const cardDescription = [`${ids}-card-promise`, ...(recurringPriceLabel === undefined ? [] : [`${ids}-card-terms`]), `${ids}-card-charge`].join(' ');
   const manualDescription = [`${ids}-manual-promise`, ...(recurringPriceLabel === undefined ? [] : [`${ids}-manual-terms`])].join(' ');
@@ -153,6 +168,7 @@ export function PaymentMethodSheet({
 
         <div role="group" aria-labelledby={`${ids}-method`} className="space-y-3">
           <button
+            ref={cardButton}
             type="button"
             onClick={() => void startCard()}
             disabled={busy !== null}
