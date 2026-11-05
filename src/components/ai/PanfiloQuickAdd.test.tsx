@@ -20,6 +20,7 @@ vi.mock('../../hooks/useAiPurchase', () => ({ useAiPurchase: () => ({ busyId: nu
 
 import { PanfiloQuickAdd } from './PanfiloQuickAdd';
 import type { AiUsageStatus } from '../../lib/aiUsageClient';
+import { installNativeBridge, resetNativeBridge, type NativeBridge } from '../../lib/nativeBridge';
 
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -30,7 +31,7 @@ beforeEach(() => {
   mocks.options = { isError: false, data: undefined };
   vi.clearAllMocks();
 });
-afterEach(() => { act(() => root.unmount()); host.remove(); });
+afterEach(() => { act(() => root.unmount()); host.remove(); resetNativeBridge(); });
 
 const LOW = { plan: null, subscription: null, credits: { balance: 3 }, session: { limit: 0, remaining: 0 }, week: { limit: 0, remaining: 0 } } as unknown as AiUsageStatus;
 const FINE = { ...LOW, credits: { balance: 900 } } as unknown as AiUsageStatus;
@@ -76,6 +77,13 @@ describe('the composer\'s one-click credits', () => {
     expect(host.querySelector('.pf-quickadd-link')?.textContent).toBe('aiGoToChat');
     act(() => (host.querySelector('button') as HTMLButtonElement).click());
     expect(mocks.openMessages).toHaveBeenCalledWith(expect.anything(), '/messages?type=admin');
+  });
+
+  it('offers no pack in the native app: credits are bought on the website only', () => {
+    installNativeBridge({ platform: 'android', appVersion: '1.0.0' } as unknown as NativeBridge);
+    mocks.options = { isError: false, data: { packages: [pack('small', 100, 150)], pendingPurchase: null } };
+    render(LOW);
+    expect(host.innerHTML).toBe('');
   });
 
   it('offers nothing when there is no pack, or while the packs could not be read', () => {

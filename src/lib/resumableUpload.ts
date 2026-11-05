@@ -20,6 +20,7 @@
 
 import { supabase } from './supabase';
 import { readVideoMetadata } from './videoFile';
+import { platformUrl } from './platform';
 
 // The poster helpers live in videoFile.ts (framework-free, shared with the Ads Manager).
 export { capturePosterFrame, encodePosterFrame } from './videoFile';
@@ -147,7 +148,7 @@ export async function runResumableUpload(options: {
   onProgress?.({ phase: 'preparing', progress: 0, partsCompleted: 0, partsTotal: 0 });
 
   const headers = await authHeader(pipeline);
-  const initRes = await fetch(`${pipeline.basePath}/upload/init`, {
+  const initRes = await fetch(platformUrl(`${pipeline.basePath}/upload/init`), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify({ ...initFields, size_bytes: file.size, idempotency_key: idempotencyKey }),
@@ -183,7 +184,7 @@ export async function runResumableUpload(options: {
     for (let attempt = 1; attempt <= pipeline.maxPartAttempts; attempt++) {
       try {
         const res = await fetch(
-          `${pipeline.basePath}/upload/part?upload_id=${encodeURIComponent(uploadId)}&part=${part.partNumber}`,
+          platformUrl(`${pipeline.basePath}/upload/part?upload_id=${encodeURIComponent(uploadId)}&part=${part.partNumber}`),
           {
             method: 'PUT',
             headers: { 'Content-Type': 'application/octet-stream', ...headers },
@@ -223,7 +224,7 @@ export async function runResumableUpload(options: {
 
   onProgress?.({ phase: 'finalizing', progress: 1, partsCompleted: completed, partsTotal: plan.length });
 
-  const completeRes = await fetch(`${pipeline.basePath}/upload/complete`, {
+  const completeRes = await fetch(platformUrl(`${pipeline.basePath}/upload/complete`), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify({ upload_id: uploadId }),
@@ -247,7 +248,7 @@ export async function abortResumableUpload(
 ): Promise<void> {
   try {
     const headers = await authHeader(pipeline);
-    await fetch(`${pipeline.basePath}/upload/abort`, {
+    await fetch(platformUrl(`${pipeline.basePath}/upload/abort`), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify({ upload_id: uploadId }),
@@ -271,7 +272,7 @@ export async function uploadPosterFrame(
   try {
     const headers = await authHeader(pipeline);
     const res = await fetch(
-      `${pipeline.basePath}/poster?${queryParam}=${encodeURIComponent(resourceId)}`,
+      platformUrl(`${pipeline.basePath}/poster?${queryParam}=${encodeURIComponent(resourceId)}`),
       {
         method: 'POST',
         // The blob's REAL type, not a hardcoded one — capturePosterFrame falls back to JPEG

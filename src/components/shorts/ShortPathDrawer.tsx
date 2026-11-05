@@ -15,6 +15,7 @@ import {
   type ShortHub, type ShortHubItem, type ShortHubType,
 } from '../../lib/paths/shortHub';
 import { VerifiedBadge } from '../VerifiedBadge';
+import { mediaSrc } from '../../lib/platform';
 
 /**
  * The panel's rendered width in px — the single source of truth for "fully parked".
@@ -383,7 +384,7 @@ export function ShortPathDrawer({
                           <span className={cn('ui-row-thumb flex items-center justify-center text-muted-foreground',
                             item.t === 'business' && 'ui-row-thumb--round')}>
                             {item.thumbnail
-                              ? <img src={item.thumbnail} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+                              ? <img src={mediaSrc(item.thumbnail)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
                               : <Icon size={18} aria-hidden="true" />}
                           </span>
                           <span className="min-w-0">
@@ -408,7 +409,7 @@ export function ShortPathDrawer({
                   >
                     <span className="ui-row-thumb ui-row-thumb--round flex items-center justify-center text-muted-foreground">
                       {hub.publisher.logo
-                        ? <img src={hub.publisher.logo} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+                        ? <img src={mediaSrc(hub.publisher.logo)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
                         : <Building2 size={18} aria-hidden="true" />}
                     </span>
                     <span className="min-w-0">

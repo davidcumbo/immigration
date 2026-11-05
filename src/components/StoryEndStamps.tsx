@@ -12,6 +12,7 @@
 import React, { memo, useEffect, useMemo, useState } from 'react';
 import { PassportStamp } from './stamps/PassportStamp';
 import { AFRICAN_STAMPS, WORLD_STAMPS, type StampSpec } from './stamps/catalog';
+import { mediaSrc } from '../lib/platform';
 
 /** Africa's spread evenly through the rest, so one shows every few seconds. */
 const SEQ: StampSpec[] = (() => {
@@ -85,7 +86,7 @@ function StoryEndStamps({ active, t }: { active: boolean; t: (key: string) => st
         <img
           key={n}
           className="story-end-floater story-end-emoji"
-          src={`/story-end-emoji/v1/${EMOJIS[(m + start) % EMOJIS.length]}.webp`}
+          src={mediaSrc(`/story-end-emoji/v1/${EMOJIS[(m + start) % EMOJIS.length]}.webp`)}
           alt=""
           width={96}
           height={96}

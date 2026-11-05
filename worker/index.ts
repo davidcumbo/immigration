@@ -125,6 +125,10 @@ import { isInterviewMode, isInterviewRole } from '../src/lib/panfiloInterview';
 import { formatPromptNow } from '../src/lib/panfiloText';
 import { callUserRpc, callUserSelect } from './supabaseRpc';
 import { botDefenseResponse } from './botDefense';
+import { appCorsPreflight, isPublicLibraryPath, withAppCors } from './appCors';
+import { APP_VERSION_ROUTE, handleAppVersion } from './appVersion';
+import { PUSH_FORGET_ROUTE, PUSH_REGISTER_ROUTE, handlePushForget, handlePushRegister } from './push/routes';
+import { ACCOUNT_DELETE_ROUTE, handleAccountDelete, purgePrefixes, userObjectPrefixes } from './account/delete';
 import { handleAuthRequest, type AuthGatewayDeps } from './auth/gateway';
 import { applyAuthGuard, parseAuthGuardOp, type AuthGuardOp, type AuthGuardResult, type AuthGuardState } from './auth/guard';
 import { adsServiceRpc, handleAdsRequest, handleAdsStripeEvent, type AdsDeps } from './ads/api';
@@ -255,6 +259,12 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsE
   CF_AI_GATEWAY_TOKEN?: string;
   // AI credits system — see the header comment above for the scoping rule on the service key.
   SUPABASE_SERVICE_ROLE_KEY?: string;
+  /** The native app (worker/appVersion.ts): the oldest version still served, and the store pages. */
+  APP_MIN_VERSION?: string;
+  APP_STORE_URL_IOS?: string;
+  APP_STORE_URL_ANDROID?: string;
+  /** The Firebase service account JSON, for push notifications to the native app (worker/push/fcm.ts). Absent: none sent. */
+  FCM_SERVICE_ACCOUNT?: string;
   // Third-tier chat fallback (GLM/Llama -> Gemini -> ChatGPT). Optional: the chain simply
   // skips this stage when unset, exactly like GEMINI_API_KEY/AI_GATEWAY_ID being optional.
   OPENAI_API_KEY?: string;
@@ -7299,6 +7309,35 @@ const handlers = {
       if (pathname === CONFIG_BUNDLE_ROUTE && request.method === "GET") {
         return await handleConfigBundle(request, env, { getBearerToken, getUserId: (t) => getUserId(t, env), json });
       }
+      // The oldest native app still served (worker/appVersion.ts): public, the same for everyone.
+      if (pathname === APP_VERSION_ROUTE && request.method === "GET") {
+        return handleAppVersion(env, json);
+      }
+      // The native app's push registrations (worker/push/routes.ts): as the member, bounded, capped.
+      if ((pathname === PUSH_REGISTER_ROUTE || pathname === PUSH_FORGET_ROUTE) && request.method === "POST") {
+        const pushDeps = {
+          getBearerToken,
+          getUserId: (t: string) => getUserId(t, env),
+          readBoundedJson: (req: Request, maxBytes: number) => readBoundedJson<unknown>(req, maxBytes),
+          callUserRpc: (fn: string, args: Record<string, unknown>, token: string) => callUserRpc(fn, args, token, env),
+          allowRateLimit: (key: string, kind: string, windowSeconds: number, max: number) => allowRateLimit(key, kind, windowSeconds, max, env),
+          json,
+        };
+        return pathname === PUSH_REGISTER_ROUTE ? await handlePushRegister(request, pushDeps) : await handlePushForget(request, pushDeps);
+      }
+      // The member deletes their own account (worker/account/delete.ts): the session confirmed with
+      // Supabase Auth, the database function as the member, then the member's files out of R2.
+      if (pathname === ACCOUNT_DELETE_ROUTE && request.method === "POST") {
+        return await handleAccountDelete(request, {
+          getBearerToken,
+          getUserIdFresh: (t: string) => getUserIdFresh(t, env),
+          readBoundedJson: (req: Request, maxBytes: number) => readBoundedJson<unknown>(req, maxBytes),
+          allowRateLimit: (key: string, kind: string, windowSeconds: number, max: number) => allowRateLimit(key, kind, windowSeconds, max, env),
+          callUserRpc: (fn: string, args: Record<string, unknown>, token: string) => callUserRpc(fn, args, token, env),
+          purgeObjects: (userId: string) => purgePrefixes(env.MEDIA, userObjectPrefixes(userId, [...ALLOWED_UPLOAD_BUCKETS])),
+          json,
+        });
+      }
       if (pathname === "/api/shorts/playback-token" && request.method === "POST") {
         return await handleShortsPlaybackToken(request, env);
       }
@@ -7319,7 +7358,17 @@ const handlers = {
       // trigger's HMAC signature is verified before anything else. 404 while DB_EVENT_SECRET
       // is not configured, so the route does not exist until the owner turns it on.
       if (pathname === DB_EVENT_ROUTE && request.method === "POST") {
-        return await handleDbEvent(request, env, { readBoundedBody, json, waitUntil: (promise) => ctx.waitUntil(promise) });
+        return await handleDbEvent(request, env, {
+          readBoundedBody,
+          json,
+          waitUntil: (promise) => ctx.waitUntil(promise),
+          // Push notifications to the native app (worker/events/pushEvents.ts): Firebase, and the one
+          // service-role function that forgets a device Firebase reports gone.
+          push: {
+            fetch: (input, init) => fetch(input, init),
+            forgetToken: (token) => callServiceRoleRpc("push_forget_token", { p_token: token }, env).then(() => undefined),
+          },
+        });
       }
       // The session pulse (worker/session/pulse.ts): the caller's own unread/compliance flags from a
       // per-account cache the database invalidates. 404 PULSE_EDGE_OFF while the switch excludes the
@@ -7604,6 +7653,10 @@ const handlers = {
     const assetRes = await env.ASSETS.fetch(request);
     const res = new Response(assetRes.body, assetRes);
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.headers.set(k, v);
+    // The fixed public libraries (covers, canvas, geo, icons, …) are embedded by the native app
+    // from its own origin (worker/appCors.ts): readable cross-origin, as /media already is.
+    // Nothing personal is served under those paths; everything else keeps same-site.
+    if (assetRes.ok && isPublicLibraryPath(pathname)) res.headers.set("Cross-Origin-Resource-Policy", "cross-origin");
     // Vite content-hashes everything under /assets/, so those files never change in
     // place — let browsers keep them for a year instead of revalidating each load.
     // Everything else (index.html, manifest) gets no-cache so deploys —
@@ -7725,8 +7778,14 @@ export default {
    * line may contain, and why it is never the URL.
    */
   fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    // The native app's preflight (worker/appCors.ts): answered here, with no body and before any
+    // route runs; for every other caller no such answer exists. The same module then marks the
+    // real answer readable by the app's origin alone — every other response leaves untouched.
+    const preflight = appCorsPreflight(request);
+    if (preflight) return Promise.resolve(preflight);
     // Outside the request log, so the log keeps its narrow, gated contract: the metrics module
     // (worker/platform/metrics.ts) writes one Analytics Engine data point per /api request.
-    return withRequestMetrics(env, request, () => observeRequest(request, () => handlers.fetch(request, env, ctx)));
+    return withRequestMetrics(env, request, () => observeRequest(request, () => handlers.fetch(request, env, ctx)))
+      .then((response) => withAppCors(request, response));
   },
 };

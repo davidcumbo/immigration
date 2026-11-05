@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { Avatar } from './Avatar';
 import { cn } from '../lib/utils';
 import './storyEnd.css';
+import { mediaSrc } from '../lib/platform';
 
 export interface StoryEndPerson {
   id: string;
@@ -98,7 +99,7 @@ export function StoryEndSlide({ me, companions, active, onClose, onNext, t }: St
     <div className={cn('story-end', active && 'is-active')} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       {/* The member's photo again, blurred into the whole page — the reference's backdrop. */}
       <div className="story-end-backdrop" aria-hidden="true">
-        {me.avatarUrl && <img src={me.avatarUrl} alt="" referrerPolicy="no-referrer" draggable={false} />}
+        {me.avatarUrl && <img src={mediaSrc(me.avatarUrl)} alt="" referrerPolicy="no-referrer" draggable={false} />}
       </div>
 
       {/* No name at the top (the owner, 2026-10-09): only the way out. */}

@@ -6,6 +6,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { markCommunitySuggestionsSeen, type SuggestedCommunity } from '../lib/communitySuggestions';
 import { recommendationReasonText } from '../lib/recommendations/reasons';
 import { recordImpressions, recordRecEvent } from '../lib/recommendations/signals';
+import { mediaSrc } from '../lib/platform';
 
 export interface CommunitySuggestionActions {
   onDismiss: (id: string) => void;
@@ -44,7 +45,7 @@ export function SuggestedCommunityCard({ community, compact = false, surface = c
       <Link to={target} onClick={open} aria-label={community.name}
         className={compact ? 'flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#272729]' : 'mb-1 flex h-12 w-full shrink-0 items-center justify-center overflow-hidden rounded-lg bg-cta-foreground/10 sm:h-[88px]'}>
         {imageUrl && failedImage !== imageUrl
-          ? <img src={imageUrl} alt="" loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'} referrerPolicy="no-referrer" className={`h-full w-full ${flagCode ? 'object-contain' : 'object-cover'}`} onError={() => setFailedImage(imageUrl)} />
+          ? <img src={mediaSrc(imageUrl)} alt="" loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'} referrerPolicy="no-referrer" className={`h-full w-full ${flagCode ? 'object-contain' : 'object-cover'}`} onError={() => setFailedImage(imageUrl)} />
           : community.flag ? <span aria-hidden="true" className="max-w-full truncate text-3xl leading-none sm:text-4xl">{community.flag}</span>
           : <Users size={28} className={compact ? "text-[#818384]" : "h-6 w-6 text-cta-foreground/65 sm:h-9 sm:w-9"} />}
       </Link>

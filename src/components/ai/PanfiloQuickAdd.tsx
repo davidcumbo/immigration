@@ -8,6 +8,7 @@ import { cheapestCreditPackage, formatPrice } from '../../lib/creditsClient';
 import { creditsRunningLow, type AiUsageStatus } from '../../lib/aiUsageClient';
 import { useAiBuyOptions } from '../../hooks/useAiBuyOptions';
 import { useAiPurchase } from '../../hooks/useAiPurchase';
+import { nativeBridge } from '../../lib/nativeBridge';
 
 /**
  * The composer's one-click credits when the wallet is running out (the owner, 2026-11-01): a thick "+" — no outline, no
@@ -17,7 +18,8 @@ import { useAiPurchase } from '../../hooks/useAiPurchase';
  * and the credits are fulfilled. It renders nothing — and reads nothing — until the wallet really is low.
  */
 export function PanfiloQuickAdd({ usage }: { usage: AiUsageStatus | null | undefined }) {
-  return creditsRunningLow(usage) ? <QuickAddOffer /> : null;
+  // Credits are bought on the website only: the native app offers no pack (and reads none).
+  return creditsRunningLow(usage) && nativeBridge() === null ? <QuickAddOffer /> : null;
 }
 
 function QuickAddOffer() {

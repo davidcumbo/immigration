@@ -18,6 +18,8 @@ export default defineConfig({
   // Read by queryClient.ts at load time, as in vite.config.ts.
   define: {
     __BUILD_ID__: JSON.stringify(String(Date.now())),
+    // The console is a web page, never the native app (src/lib/platform.ts).
+    __NATIVE_APP__: 'false',
   },
   plugins: [react(), tailwindcss()],
   resolve: {

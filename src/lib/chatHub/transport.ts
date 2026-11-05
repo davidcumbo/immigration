@@ -19,6 +19,7 @@
 import { fullJitter, jitterAbove, REALTIME_RECONNECT_POLICY, type RandomSource } from '../reconnectBackoff';
 import { realtimeApi, WorkerApiError, type ChatTicketResponse } from '../socialApi';
 import { openHubSocket, type HubSocket } from './hubClient';
+import { platformSocketUrl } from '../platform';
 import { CHANNEL_RE, CLOSE, isChatMessageEvent, type ChatMessageEvent, type ServerFrame } from './protocol';
 import { GAP_TOLERANCE_MS, GapWatch, SequenceLedger } from './sequence';
 
@@ -89,9 +90,9 @@ function deviceIdDefault(): string | null {
   }
 }
 
+/** The page's own host on the web; the site's in the native app (src/lib/platform.ts). */
 function socketUrlDefault(connectPath: string): string {
-  const { protocol, host } = window.location;
-  return `${protocol === 'https:' ? 'wss:' : 'ws:'}//${host}${connectPath}`;
+  return platformSocketUrl(connectPath);
 }
 
 export const defaultTransportDeps: TransportDeps = {

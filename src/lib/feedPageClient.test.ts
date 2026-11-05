@@ -38,7 +38,7 @@ describe('the cached Worker read routes are gated behind a measured kill switch'
     const GUARD = 'if (workerToken) {';
     const guard = FEED_SOURCE.indexOf(GUARD);
     const aggregator = FEED_SOURCE.indexOf('await fetchHomePage(');
-    const cachedPage = FEED_SOURCE.indexOf('fetch(`/api/feed/page?');
+    const cachedPage = FEED_SOURCE.indexOf('fetch(platformUrl(`/api/feed/page?');
     const directReads = FEED_SOURCE.indexOf("supabase.rpc('get_paginated_turismo_posts'");
     expect(FEED_SOURCE.indexOf(SWITCH)).toBeGreaterThan(-1);
     expect(guard).toBeGreaterThan(FEED_SOURCE.indexOf(SWITCH));
@@ -50,7 +50,7 @@ describe('the cached Worker read routes are gated behind a measured kill switch'
     expect(FEED_SOURCE.split(SWITCH)).toHaveLength(2);
     expect(FEED_SOURCE.split(GUARD)).toHaveLength(2);
     expect(FEED_SOURCE.match(/await fetchHomePage\(/g)).toHaveLength(1);
-    expect(FEED_SOURCE.match(/fetch\(`\/api\/feed\/page\?/g)).toHaveLength(1);
+    expect(FEED_SOURCE.match(/fetch\(platformUrl\(`\/api\/feed\/page\?/g)).toHaveLength(1);
     // The guard's block closes before the direct reads begin: between the guard and the direct
     // reads there is no second `WORKER_READ_ROUTES_ENABLED` test — the switch is read once.
     expect(FEED_SOURCE.slice(guard + GUARD.length, directReads)).not.toContain('WORKER_READ_ROUTES_ENABLED');
@@ -72,7 +72,8 @@ describe('the cached Worker read routes are gated behind a measured kill switch'
 
 describe('Feed content is fetched from the cached Worker route, with a direct-read fallback', () => {
   it('calls the /api/feed/page route', () => {
-    expect(FEED_SOURCE).toContain("fetch(`/api/feed/page?");
+    // Through platformUrl (src/lib/platform.ts): the same relative route on the web, the site's on the phone.
+    expect(FEED_SOURCE).toContain("fetch(platformUrl(`/api/feed/page?");
   });
 
   it('sends the caller\'s own session token, never a service credential', () => {

@@ -265,6 +265,18 @@ describe('the institutional pages: honest claims (owner rules and what the code 
     }
   });
 
+  it('names the account-deletion control that exists (Settings › Account › Delete account)', () => {
+    const namesIt: Record<(typeof LANGS)[number], RegExp> = {
+      pt: /Definições › Conta › Eliminar conta/,
+      en: /Settings › Account › Delete account/,
+      fr: /Réglages › Compte › Supprimer le compte/,
+      es: /Ajustes › Cuenta › Eliminar cuenta/,
+    };
+    for (const lang of LANGS) {
+      expect(pageTexts(SITE_PAGES.privacy[lang]).join(' '), lang).toMatch(namesIt[lang]);
+    }
+  });
+
   it('says that consultations are agreed with the specialist, not paid through HIMMIH', () => {
     const doesNotProcess: Record<(typeof LANGS)[number], RegExp> = {
       pt: /HIMMIH não processa o pagamento das consultas/,

@@ -1,0 +1,16 @@
+/* The update screen (UpdateRequired.tsx): black ground, the mark, the one blue action. */
+.update-required {
+  /* Over every sheet and menu (10500); only the welcome stamp's untappable layer (11000) is higher. */
+  position: fixed; inset: 0; z-index: 10900; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 16px; padding: calc(24px + env(safe-area-inset-top)) 28px calc(24px + env(safe-area-inset-bottom));
+  background: #000000; color: #ffffff; text-align: center;
+}
+.update-required-mark { width: 168px; height: auto; margin-bottom: 12px; }
+.update-required-title { margin: 0; font-size: 24px; font-weight: 800; line-height: 1.2; }
+.update-required-body { max-width: 24rem; margin: 0; font-size: 16px; font-weight: 500; line-height: 1.5; color: #d7dadc; }
+.update-required-action {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 200px; height: 48px; margin-top: 12px; padding: 0 24px;
+  border-radius: 999px; background: #1d9bf0; color: #000000; font-size: 16px; font-weight: 800;
+}
+.update-required-action:hover { background: #1a8cd8; }
+.update-required-action:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 3px; }

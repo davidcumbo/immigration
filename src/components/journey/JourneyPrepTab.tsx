@@ -47,6 +47,7 @@ import { ChoiceRow, TopicRow } from './JourneyRows';
 import '../ui/listRows.css';
 import './journey.css';
 
+import { platformUrl } from '../../lib/platform';
 interface PickableDocument {
   id: string;
   title: string;
@@ -554,7 +555,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
     }
     if (!doc || !fetchUrl) throw new AssistantError('invalid', { detail: t('aiDocFetchFailed') });
 
-    const response = await fetch(fetchUrl);
+    const response = await fetch(platformUrl(fetchUrl));
     if (!response.ok) throw new Error(`HTTP error ${response.status}`);
     const blob = await response.blob();
 

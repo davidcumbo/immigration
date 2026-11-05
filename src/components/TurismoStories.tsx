@@ -21,6 +21,7 @@ import { StoryComposer } from './StoryComposer';
 import { StoryVideo } from './StoryVideo';
 import { StoryText } from './StoryText';
 import { useStoryPlaybackTokens } from '../hooks/useStoryPlaybackTokens';
+import { mediaSrc } from '../lib/platform';
 
 interface TurismoPost {
   id: string;
@@ -476,7 +477,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
               onClick={() => handlePostSelect(post)}
             >
               <img
-                src={post.media_url}
+                src={mediaSrc(post.media_url)}
                 loading="lazy"
                 decoding="async"
                 alt=""
@@ -614,7 +615,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
                         </>
                       ) : (
                         <img
-                          src={post.media_url}
+                          src={mediaSrc(post.media_url)}
                           alt=""
                           className="w-full h-full object-contain"
                           referrerPolicy="no-referrer"

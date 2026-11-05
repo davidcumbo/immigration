@@ -5,13 +5,15 @@
  * ProfilePage.tsx fires independent public queries for profile, business summary, posts,
  * reposts and journeys. They can share one Worker response. Without
  * de-duplication here, several queryFns each calling
- * `fetch('/api/profile/view?...')` on mount would just turn 6 direct-to-Postgres round trips
+ * `fetch(platformUrl('/api/profile/view?...'))` on mount would just turn 6 direct-to-Postgres round trips
  * into 6 direct-to-Worker round trips — this module collapses concurrent callers for the same
  * profile id onto one in-flight request.
  *
  * NEVER used for the profile owner's own view — see the module comment in
  * worker/cache/profileView.ts for why (private tabs have no public-safe projection).
  */
+import { platformUrl } from './platform';
+
 
 export interface ProfileViewPayload {
   profile: Record<string, unknown> | null;
@@ -40,7 +42,7 @@ export function fetchProfileView(profileId: string, accessToken: string): Promis
 
   const request = (async (): Promise<ProfileViewPayload | null> => {
     try {
-      const response = await fetch(`/api/profile/view?id=${encodeURIComponent(profileId)}`, {
+      const response = await fetch(platformUrl(`/api/profile/view?id=${encodeURIComponent(profileId)}`), {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
       if (!response.ok) return null;

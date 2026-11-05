@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence, LayoutGroup, useReducedMotion, type Variants } from 'motion/react';
 import { supabase } from '../lib/supabase';
+import { NativeSignInError, nativeBridge, type NativeSignInProvider } from '../lib/nativeBridge';
 import { fetchContinents as fetchContinentsReference, fetchCountriesByContinent } from '../lib/referenceGeo';
 import { checkPickedImage, type PickedImageProblem } from '../lib/storage';
 import {
@@ -29,6 +30,7 @@ import './auth.css';
 import logoDark from '../assets/images/himmih-logo-slogan-dark.png';
 import logoLight from '../assets/images/himmih-logo-slogan-light.png';
 import himmihIcon from '../assets/images/himmih-icon-hd.png';
+import { mediaSrc } from '../lib/platform';
 
 type AuthMode = 'signin' | 'signup' | 'forgot';
 
@@ -117,6 +119,15 @@ function Reveal({ show, instant, children }: { show: boolean; instant: boolean; 
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+/** Apple's mark for its own button (Human Interface Guidelines: white button, black mark and text). */
+function AppleMark() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" />
+    </svg>
   );
 }
 
@@ -556,32 +567,77 @@ export function AuthPage() {
     </div>
   );
 
-  const renderSocial = () => (
-    <>
-      <button
-        type="button"
-        className="auth-google"
-        onClick={handleGoogleLogin}
-        disabled={loading}
-        aria-describedby={fieldId('google-hint')}
-      >
-        <GoogleMark />
-        <span>{t('authContinueWithGoogle')}</span>
-        <motion.span
-          className="auth-google-badge"
-          initial={reduceMotion ? false : { opacity: 0, scale: 0.85 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ type: 'spring', stiffness: 420, damping: 26, delay: reduceMotion ? 0 : 0.18 }}
+  /**
+   * The phone signs in natively (src/native/auth.ts): Apple's own sheet on iOS, Google's on
+   * both, each ending in an identity token Supabase verifies. No browser, no redirect back.
+   */
+  const handleNativeLogin = async (provider: NativeSignInProvider) => {
+    const bridge = nativeBridge();
+    if (!bridge) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await bridge.signIn(provider);
+      const { error } = await supabase.auth.signInWithIdToken({ provider, token: result.idToken, nonce: result.nonce });
+      if (error) throw error;
+    } catch (err) {
+      // A sheet the person closed is not a failure worth a message.
+      if (err instanceof NativeSignInError && err.reason === 'cancelled') return;
+      setError(t('authNativeSignInFailed'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const renderSocial = () => {
+    const bridge = nativeBridge();
+    if (bridge) {
+      if (bridge.signInProviders.length === 0) return null;
+      return (
+        <>
+          {bridge.signInProviders.includes('apple') && (
+            <button type="button" className="auth-google auth-apple" onClick={() => handleNativeLogin('apple')} disabled={loading}>
+              <AppleMark />
+              <span>{t('authContinueWithApple')}</span>
+            </button>
+          )}
+          {bridge.signInProviders.includes('google') && (
+            <button type="button" className="auth-google" onClick={() => handleNativeLogin('google')} disabled={loading}>
+              <GoogleMark />
+              <span>{t('authContinueWithGoogle')}</span>
+            </button>
+          )}
+          <div className="auth-divider" role="separator">{t('authOrDivider')}</div>
+        </>
+      );
+    }
+    return (
+      <>
+        <button
+          type="button"
+          className="auth-google"
+          onClick={handleGoogleLogin}
+          disabled={loading}
+          aria-describedby={fieldId('google-hint')}
         >
-          {t('authGoogleRecommended')}
-        </motion.span>
-      </button>
-      <p id={fieldId('google-hint')} className="auth-google-hint">
-        {mode === 'signup' ? t('authGoogleHintSignUp') : t('authGoogleHintSignIn')}
-      </p>
-      <div className="auth-divider" role="separator">{t('authOrDivider')}</div>
-    </>
-  );
+          <GoogleMark />
+          <span>{t('authContinueWithGoogle')}</span>
+          <motion.span
+            className="auth-google-badge"
+            initial={reduceMotion ? false : { opacity: 0, scale: 0.85 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 26, delay: reduceMotion ? 0 : 0.18 }}
+          >
+            {t('authGoogleRecommended')}
+          </motion.span>
+        </button>
+        <p id={fieldId('google-hint')} className="auth-google-hint">
+          {mode === 'signup' ? t('authGoogleHintSignUp') : t('authGoogleHintSignIn')}
+        </p>
+        <div className="auth-divider" role="separator">{t('authOrDivider')}</div>
+      </>
+    );
+  };
 
   const renderPanel = () => {
     if (mode === 'forgot') {
@@ -612,7 +668,7 @@ export function AuthPage() {
             <div className="auth-photo">
               <div className="auth-avatar">
                 {(avatarPreview || formData.avatar_url) ? (
-                  <img src={avatarPreview || formData.avatar_url} alt={t('avatarAlt')} />
+                  <img src={mediaSrc(avatarPreview || formData.avatar_url)} alt={t('avatarAlt')} />
                 ) : (
                   <User size={24} />
                 )}
@@ -765,7 +821,7 @@ export function AuthPage() {
         >
           <img
             className="auth-logo"
-            src={theme === 'light' ? logoLight : logoDark}
+            src={mediaSrc(theme === 'light' ? logoLight : logoDark)}
             alt={t('authLogoAlt')}
             width={1058}
             height={437}

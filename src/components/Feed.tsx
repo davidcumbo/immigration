@@ -72,6 +72,7 @@ import {
   MODE_BAR_TOP_WITH_HEADER,
 } from './HomeFeedShell';
 import { VerifiedBadge } from './VerifiedBadge';
+import { mediaSrc, platformUrl } from '../lib/platform';
 
 type FeedMode = 'text' | 'video';
 
@@ -213,7 +214,7 @@ export function Feed() {
     queryFn: async ({ signal }) => {
       const token = await freshAccessToken();
       if (!token) return null;
-      const response = await fetch('/api/home/sidebar', {
+      const response = await fetch(platformUrl('/api/home/sidebar'), {
         headers: { Authorization: `Bearer ${token}` },
         signal,
       }).catch(() => null);
@@ -909,7 +910,7 @@ export function Feed() {
                     >
                       {news.cover_image && (
                         <div className="w-14 h-14 rounded-sm overflow-hidden shrink-0 bg-surface-2 border border-border/50">
-                          <img src={news.cover_image} alt={news.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" referrerPolicy="no-referrer" loading="lazy" decoding="async" />
+                          <img src={mediaSrc(news.cover_image)} alt={news.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" referrerPolicy="no-referrer" loading="lazy" decoding="async" />
                         </div>
                       )}
                       <div className="min-w-0 flex-1 flex flex-col justify-between">
@@ -998,7 +999,7 @@ export function Feed() {
                     >
                       {acc.images && acc.images[0] && (
                         <div className="w-14 h-14 rounded-sm overflow-hidden shrink-0 bg-surface-2 border border-border/50">
-                          <img src={acc.images[0]} alt={acc.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" referrerPolicy="no-referrer" loading="lazy" decoding="async" />
+                          <img src={mediaSrc(acc.images[0])} alt={acc.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" referrerPolicy="no-referrer" loading="lazy" decoding="async" />
                         </div>
                       )}
                       <div className="min-w-0 flex-1 flex flex-col justify-between">
@@ -1045,7 +1046,7 @@ export function Feed() {
                     >
                       {article.cover_image && (
                         <div className="w-14 h-14 rounded-sm overflow-hidden shrink-0 bg-surface-2 border border-border/50">
-                          <img src={article.cover_image} alt={article.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" referrerPolicy="no-referrer" loading="lazy" decoding="async" />
+                          <img src={mediaSrc(article.cover_image)} alt={article.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" referrerPolicy="no-referrer" loading="lazy" decoding="async" />
                         </div>
                       )}
                       <div className="min-w-0 flex-1 flex flex-col justify-between">

@@ -1,4 +1,5 @@
 import { freshAccessToken } from './freshAccessToken';
+import { platformUrl } from './platform';
 
 /**
  * Card payment for an AI plan: the Worker creates a Stripe Checkout Session from the plan's own
@@ -19,7 +20,7 @@ const UNAVAILABLE = 'Não foi possível iniciar o pagamento. Tenta novamente.';
 export async function startSubscriptionCheckout(planId: string, userId?: string): Promise<string> {
   const token = await freshAccessToken(userId);
   if (!token) throw new Error('Precisas de iniciar sessão.');
-  const response = await fetch('/api/billing/subscribe', {
+  const response = await fetch(platformUrl('/api/billing/subscribe'), {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ plan_id: planId }),

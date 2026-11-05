@@ -1,6 +1,7 @@
 import React from 'react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { openSafeExternalUrl } from '../../lib/openSafeExternalUrl';
+import { mediaSrc } from '../../lib/platform';
 
 export interface ConversationMessage {
   id: string;
@@ -46,7 +47,7 @@ export const ConversationMessages: React.FC<{
               )}
               {message.image_url && (
                 <button type="button" className="block overflow-hidden rounded-xl" onClick={() => openSafeExternalUrl(message.image_url)} aria-label={t('sentAlt')}>
-                  <img src={message.image_url} alt={t('sentAlt')} className="max-w-full rounded-xl" loading="lazy" />
+                  <img src={mediaSrc(message.image_url)} alt={t('sentAlt')} className="max-w-full rounded-xl" loading="lazy" />
                 </button>
               )}
               {message.message && <p className="whitespace-pre-wrap text-sm leading-relaxed">{message.message}</p>}

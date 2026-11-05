@@ -8,6 +8,7 @@
  */
 import type { CanvasBackground, CanvasCategoryShard, CanvasManifest, CanvasVariant } from './types';
 import { CANVAS_ID_PATTERN } from './constants';
+import { mediaSrc, platformUrl } from '../platform';
 
 const MANIFEST_URL = '/canvas/manifest.json';
 
@@ -24,7 +25,7 @@ const shardPromises = new Map<string, Promise<CanvasCategoryShard>>();
 const entryCache = new Map<string, CanvasBackground>();
 
 async function fetchJson<T>(url: string): Promise<T> {
-  const res = await fetch(url);
+  const res = await fetch(platformUrl(url));
   if (!res.ok) throw new Error(`Canvas catalog fetch failed (${res.status}): ${url}`);
   return res.json() as Promise<T>;
 }
@@ -118,7 +119,7 @@ avifProbe.then((supported) => {
  *  settles it safely defaults to WebP, never to a stale/wrong guess. */
 export function resolveCanvasUrl(entry: CanvasBackground, tier: 'thumb' | 'preview' | 'full'): string {
   const variant = entry[tier];
-  return `/${avifSupported ? variant.avif : variant.webp}`;
+  return mediaSrc(`/${avifSupported ? variant.avif : variant.webp}`);
 }
 
 export function resolveCanvasUrls(entry: CanvasBackground, tier: 'thumb' | 'preview' | 'full') {
@@ -129,5 +130,5 @@ export function resolveCanvasUrls(entry: CanvasBackground, tier: 'thumb' | 'prev
  *  CanvasPopularEntry shape (manifest.json's "popular" list), which only ever
  *  carries a `thumb` variant, not the full entry. */
 export function resolveVariantUrls(variant: CanvasVariant) {
-  return { avif: `/${variant.avif}`, webp: `/${variant.webp}` };
+  return { avif: mediaSrc(`/${variant.avif}`), webp: mediaSrc(`/${variant.webp}`) };
 }

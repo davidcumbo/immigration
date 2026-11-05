@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import { prepareImageForUpload } from './imageCompression';
+import { platformUrl } from './platform';
 
 export interface UploadResult {
   url: string;
@@ -171,7 +172,7 @@ export async function uploadToR2(
   form.append('bucket', bucket);
   if (options.private) form.append('visibility', 'private');
 
-  const res = await fetch('/api/upload', {
+  const res = await fetch(platformUrl('/api/upload'), {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` },
     body: form,
@@ -235,7 +236,7 @@ export async function getSignedUrl(key: string): Promise<string> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   if (!token) throw new Error('You must be signed in.');
-  const res = await fetch('/api/sign', {
+  const res = await fetch(platformUrl('/api/sign'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ key }),
@@ -253,7 +254,7 @@ export async function deleteFromR2(key: string): Promise<void> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   if (!token) return;
-  await fetch('/api/delete', {
+  await fetch(platformUrl('/api/delete'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ key }),

@@ -15,12 +15,13 @@ vi.mock('./AiUsageModal', () => ({ AiUsageModal: () => <div data-testid="usage-m
 
 import { AiLimitInlineNotice, AiUsageBanner } from './AiUsageBanner';
 import { AiLimitError } from '../../lib/aiClient';
+import { installNativeBridge, resetNativeBridge, type NativeBridge } from '../../lib/nativeBridge';
 import type { AiUsageStatus } from '../../lib/aiUsageClient';
 
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 beforeEach(() => { host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host); });
-afterEach(() => { act(() => root.unmount()); host.remove(); });
+afterEach(() => { act(() => root.unmount()); host.remove(); resetNativeBridge(); });
 
 const limitError = (type: 'credits' | 'session' | 'week') => ({ limit: { type, resetsAt: null } }) as unknown as AiLimitError;
 const usage = (percent: number) => ({
@@ -65,5 +66,27 @@ describe('the warning above the composer: the way out opens in place', () => {
     expect(host.querySelector('[data-testid="buy-modal"]')?.getAttribute('data-focus')).toBe('credits');
     act(() => root.render(<AiLimitInlineNotice limitError={null} />));
     expect(host.innerHTML).toBe('');
+  });
+});
+
+describe('in the native app nothing is for sale', () => {
+  beforeEach(() => installNativeBridge({ platform: 'ios', appVersion: '1.0.0' } as unknown as NativeBridge));
+
+  it('the warning still says what happened and offers the usage, but no way to buy credits or a plan', () => {
+    act(() => root.render(<AiUsageBanner usage={null} limitError={limitError('credits')} />));
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
+    expect(button('aiUsageViewUsage')).toBeDefined();
+    expect(button('aiUsageBuyCredits')).toBeUndefined();
+    expect(button('aiBuyUpgradePlan')).toBeUndefined();
+    expect(host.querySelector('[data-testid="buy-modal"]')).toBeNull();
+    act(() => root.render(<AiUsageBanner usage={usage(90)} limitError={null} />));
+    expect(button('aiBuyUpgradePlan')).toBeUndefined();
+  });
+
+  it('the line in the transcript states the limit and nothing else', () => {
+    act(() => root.render(<AiLimitInlineNotice limitError={limitError('credits')} />));
+    expect(host.querySelector('p')?.textContent).toContain('aiUsageOutOfCredits');
+    expect(host.querySelector('button')).toBeNull();
+    expect(host.querySelector('p')?.textContent).not.toContain(' · aiUsageBuyCredits');
   });
 });

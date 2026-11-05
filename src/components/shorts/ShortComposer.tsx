@@ -17,6 +17,7 @@ import { Avatar } from '../Avatar';
 import { ContentTagFields } from '../paths/ContentTagFields';
 import { cleanRoutePhrase, hashtagsError, parseHashtags, routePhraseError } from '../../lib/paths/contentTags';
 import type { RecordedClip } from './ShortCamera';
+import { mediaSrc } from '../../lib/platform';
 
 // The camera is its own chunk, fetched only when someone actually opens it.
 const ShortCamera = lazy(() => import('./ShortCamera'));
@@ -461,7 +462,7 @@ export function ShortComposer({ config, onClose }: ShortComposerProps) {
           {previewUrl && (
             <video
               ref={videoRef}
-              src={previewUrl}
+              src={mediaSrc(previewUrl)}
               className={cn('absolute inset-0 h-full w-full', fit === 'cover' ? 'object-cover' : 'object-contain')}
               autoPlay
               muted={muted}

@@ -34,6 +34,7 @@ import {
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import '../components/ui/listRows.css';
 import './contentPages.css';
+import { mediaSrc } from '../lib/platform';
 
 /**
  * Unified search.
@@ -632,7 +633,7 @@ function SpecialistRow({ result, onOpen, t, awaitingAccompany }: {
     <div className="ui-list-row">
       <Link to={result.link} onClick={() => onOpen(result)} className="ui-row-thumb" aria-label={result.title}>
         {result.thumbnail
-          ? <img src={result.thumbnail} alt="" referrerPolicy="no-referrer" />
+          ? <img src={mediaSrc(result.thumbnail)} alt="" referrerPolicy="no-referrer" />
           : <Briefcase size={20} className="text-accent" aria-hidden="true" />}
       </Link>
       <Link to={result.link} onClick={() => onOpen(result)} className="ui-list-main">
@@ -665,7 +666,7 @@ function GroupRow({ result, onOpen, t }: { result: SearchResult; onOpen: (result
     <Link to={result.link} onClick={() => onOpen(result)} className="ui-list-row">
       <span className="ui-row-thumb" aria-hidden="true">
         {result.thumbnail ? (
-          <img src={result.thumbnail} alt="" referrerPolicy="no-referrer" />
+          <img src={mediaSrc(result.thumbnail)} alt="" referrerPolicy="no-referrer" />
         ) : flagCode ? (
           <img src={`https://flagcdn.com/w160/${flagCode}.png`} alt="" />
         ) : flag ? (
@@ -729,7 +730,7 @@ function MediaTile({
     >
       {posterUrl ? (
         <img
-          src={posterUrl}
+          src={mediaSrc(posterUrl)}
           alt=""
           loading={index < 6 ? 'eager' : 'lazy'}
           fetchPriority={index < 3 ? 'high' : 'auto'}
@@ -785,7 +786,7 @@ function TypedRow({ result, onOpen, t }: { result: SearchResult; onOpen: (result
     <Link to={result.link} onClick={() => onOpen(result)} className="ui-list-row">
       <span className="ui-row-thumb" aria-hidden="true">
         {result.thumbnail
-          ? <img src={result.thumbnail} alt="" referrerPolicy="no-referrer" />
+          ? <img src={mediaSrc(result.thumbnail)} alt="" referrerPolicy="no-referrer" />
           : <ResultIcon type={result.type} />}
       </span>
       <span className="ui-list-main">

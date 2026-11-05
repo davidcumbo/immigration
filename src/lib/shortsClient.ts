@@ -18,6 +18,7 @@ import { loadConfigPart } from './configBundle';
 import { timeoutSignal } from './timeoutSignal';
 import { SHORT_RENDITION_FILE_RE, isRenditionLabel } from './shortsRenditionLadder';
 import type { ShortRendition } from './shortsRenditionLadder';
+import { mediaSrc, platformUrl } from './platform';
 
 export type { ShortRendition } from './shortsRenditionLadder';
 
@@ -246,7 +247,7 @@ async function fetchViralShortsFromEdge(limit: number, exclude: string[]): Promi
   try {
     const params = new URLSearchParams({ limit: String(limit) });
     if (exclude.length > 0) params.set('exclude', exclude.slice(0, EDGE_VIRAL_MAX_EXCLUDE).join(','));
-    const res = await fetch(`/api/shorts/viral?${params.toString()}`, {
+    const res = await fetch(platformUrl(`/api/shorts/viral?${params.toString()}`), {
       method: 'GET',
       headers: { Accept: 'application/json', ...(await authHeader()) },
     });
@@ -556,7 +557,7 @@ async function requestPlaybackTokens(shortIds: string[], warm: string[] = []): P
   let res: Response;
   try {
     const auth = await untilAborted(authHeader(), signal);
-    res = await fetch('/api/shorts/playback-token', {
+    res = await fetch(platformUrl('/api/shorts/playback-token'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...auth },
       body: JSON.stringify(warm.length > 0 ? { short_ids: shortIds, warm } : { short_ids: shortIds }),
@@ -757,7 +758,7 @@ export type ShortMediaFailure = 'expired' | 'missing' | 'transient';
  */
 export async function classifyShortMediaFailure(url: string): Promise<ShortMediaFailure> {
   try {
-    const res = await fetch(url, {
+    const res = await fetch(platformUrl(url), {
       method: 'GET',
       headers: { Range: 'bytes=0-0' },
       signal: timeoutSignal(SHORTS_PLAYBACK.mediaProbeTimeoutMs),
@@ -792,10 +793,10 @@ export function shortMediaUrl(
   if (!file) return null;
   const nowMs = Date.now();
   if (SHORT_THUMBNAIL_FILES.has(file) && posterPairUsable(token, nowMs)) {
-    return `/shorts-media/${shortId}/${encodeURIComponent(file)}?exp=${token.p_exp}&sig=${token.p_sig}`;
+    return mediaSrc(`/shorts-media/${shortId}/${encodeURIComponent(file)}?exp=${token.p_exp}&sig=${token.p_sig}`);
   }
   if (!isPlaybackTokenUsable(token, 'playback', nowMs)) return null;
-  return `/shorts-media/${shortId}/${encodeURIComponent(file)}?exp=${token.exp}&sig=${token.sig}`;
+  return mediaSrc(`/shorts-media/${shortId}/${encodeURIComponent(file)}?exp=${token.exp}&sig=${token.sig}`);
 }
 
 // --- Engagement -----------------------------------------------------------------------
@@ -1030,7 +1031,7 @@ export async function publishShort(input: {
  * for its video.
  */
 export async function deleteShort(shortId: string): Promise<void> {
-  const res = await fetch('/api/shorts/delete', {
+  const res = await fetch(platformUrl('/api/shorts/delete'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
     body: JSON.stringify({ short_id: shortId }),

@@ -36,6 +36,7 @@
 import { invalidatePost, type FeedPool, type LeavesEnv } from '../feed/leaves';
 import { cacheKeys } from '../cache/keys';
 import { applyPulseEvent, isPulseEventBody, parsePulseEvent } from './pulseEvents';
+import { applyPushEvent, isPushEventBody, parsePushEvent, type PushEventsDeps, type PushEventsEnv } from './pushEvents';
 
 export const DB_EVENT_ROUTE = '/api/internal/db-event';
 export const DB_EVENT_MAX_BODY_BYTES = 16 * 1024;
@@ -77,7 +78,7 @@ export interface FeedEventV1 {
   published_at: string;
 }
 
-export interface DbEventsEnv extends LeavesEnv {
+export interface DbEventsEnv extends LeavesEnv, PushEventsEnv {
   DB_EVENT_SECRET?: string;
   /** Producer binding for queue `himmih-feed-events` (fan-out on write). Optional. */
   FEED_QUEUE?: Queue<FeedEventV1>;
@@ -98,6 +99,8 @@ export interface DbEventsDeps {
   waitUntil?: (promise: Promise<unknown>) => void;
   /** Test seam for the pulse events' delay. */
   sleep?: (ms: number) => Promise<void>;
+  /** How a `kind: "push"` event reaches the phones (worker/events/pushEvents.ts). Absent: acknowledged, not sent. */
+  push?: PushEventsDeps;
 }
 
 // ── Signature ───────────────────────────────────────────────────────────────────────────────
@@ -275,6 +278,23 @@ export async function handleDbEvent(request: Request, env: DbEventsEnv, deps: Db
     parsed = JSON.parse(body);
   } catch {
     return deps.json({ error: 'Invalid request body.' }, 400);
+  }
+
+  // A notification for a member who has the native app (worker/events/pushEvents.ts, migration
+  // 20261105130000): sent through Firebase after the database has been answered. Counts only in
+  // the log — never a title, a text or a token.
+  if (isPushEventBody(parsed)) {
+    const pushEvent = parsePushEvent(parsed);
+    if (!pushEvent) return deps.json({ error: 'Unknown event.' }, 400);
+    if (!deps.push) return deps.json({ ok: true, kind: 'push', devices: pushEvent.devices.length, skipped: 'no_sender' }, 200);
+    const sender = deps.push;
+    const work = applyPushEvent(env, pushEvent, sender).then(
+      (outcome) => console.log(JSON.stringify({ msg: 'db_event', kind: 'push', devices: pushEvent.devices.length, ...outcome })),
+      (error) => console.error(JSON.stringify({ msg: 'push_event_failed', reason: (error as Error)?.name ?? 'unknown' })),
+    );
+    if (deps.waitUntil) deps.waitUntil(work);
+    else await work;
+    return deps.json({ ok: true, kind: 'push', devices: pushEvent.devices.length }, 200);
   }
 
   // Whose session pulse may have changed (worker/events/pulseEvents.ts, migration 20261015141000).

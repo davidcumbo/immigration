@@ -2,6 +2,7 @@ import React from 'react';
 import { sanitizeHtml } from '../lib/sanitize';
 import { cn } from '../lib/utils';
 import { TextAlign, VerticalAlign, textAlignClass, verticalAlignClass } from '../lib/postSlides';
+import { mediaSrc } from '../lib/platform';
 
 /**
  * Deliberately tight — near the font's own line box, almost touching. Cover copy
@@ -74,7 +75,7 @@ export const PostCoverView: React.FC<{
   >
     <div className="absolute inset-0">
       <img
-        src={image}
+        src={mediaSrc(image)}
         alt=""
         loading={priority ? 'eager' : 'lazy'}
         fetchPriority={priority ? 'high' : 'auto'}

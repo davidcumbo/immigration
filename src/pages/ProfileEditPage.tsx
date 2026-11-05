@@ -39,6 +39,7 @@ import {
 import { describeSpecialistError, updateSpecialist } from '../lib/specialistProfile';
 import { hasSpecialistIdentity, specialistFormProblem, withCategoryToggled } from '../lib/specialistRegistration';
 import './profileEdit.css';
+import { mediaSrc } from '../lib/platform';
 
 const LANGUAGE_OPTIONS = ['Português', 'Inglês', 'Francês', 'Espanhol', 'Árabe', 'Mandarim', 'Suaíli', 'Lingala', 'Africâner'];
 
@@ -500,9 +501,9 @@ export function ProfileEditPage() {
             <span className="ui-field-label">{t('posterImage')}</span>
             <span className="profile-edit-poster-thumb">
               {posterCanvasEntry
-                ? <img src={resolveCanvasUrl(posterCanvasEntry, 'thumb')} alt={t('posterImage')} referrerPolicy="no-referrer" />
+                ? <img src={mediaSrc(resolveCanvasUrl(posterCanvasEntry, 'thumb'))} alt={t('posterImage')} referrerPolicy="no-referrer" />
                 : form.poster_url
-                ? <img src={form.poster_url} alt={t('posterImage')} referrerPolicy="no-referrer" />
+                ? <img src={mediaSrc(form.poster_url)} alt={t('posterImage')} referrerPolicy="no-referrer" />
                 : <ImagePlus size={18} />}
               {uploading === 'poster' && <span className="profile-edit-avatar-busy"><Loader2 size={18} className="animate-spin" /></span>}
             </span>
@@ -618,7 +619,7 @@ export function ProfileEditPage() {
 
           <div className={cn('profile-edit-preview', picker === 'poster' && 'profile-edit-preview--poster')}>
             {pickerPreview
-              ? <img src={pickerPreview} alt="" referrerPolicy="no-referrer" />
+              ? <img src={mediaSrc(pickerPreview)} alt="" referrerPolicy="no-referrer" />
               : <ImagePlus size={30} />}
           </div>
 

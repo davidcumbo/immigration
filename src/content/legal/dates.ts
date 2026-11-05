@@ -9,6 +9,8 @@ import { FEATURES_UPDATED } from './featureDates';
 import type { SiteSlug } from './types';
 
 export const LEGAL_UPDATED = '2026-10-23';
+/** The Privacy page moved alone on 2026-11-05 (the account-deletion sentence under "Erasure"). */
+export const PRIVACY_UPDATED = '2026-11-05';
 export const ABOUT_UPDATED = '2026-10-23';
 /** The Terms moved alone on 2026-10-29 (the Modo Panfilo.ai paragraph); the other three legal pages did not. */
 export const TERMS_UPDATED = '2026-10-29';
@@ -23,7 +25,7 @@ export const PAGE_UPDATED: Readonly<Record<SiteSlug, string>> = Object.freeze({
   platform: PLATFORM_UPDATED,
   investors: INVESTORS_UPDATED,
   terms: TERMS_UPDATED,
-  privacy: LEGAL_UPDATED,
+  privacy: PRIVACY_UPDATED,
   cookies: LEGAL_UPDATED,
   accessibility: LEGAL_UPDATED,
 });

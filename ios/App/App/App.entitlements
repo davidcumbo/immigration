@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Universal Links: a link to the site opens the app on the same page (src/native/links.ts),
+	     once https://immitrip.com/.well-known/apple-app-site-association names this app
+	     (scripts/mobile-well-known.mjs). -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:immitrip.com</string>
+		<string>applinks:www.immitrip.com</string>
+	</array>
+	<!-- Sign in with Apple (src/native/auth.ts). -->
+	<key>com.apple.developer.applesignin</key>
+	<array>
+		<string>Default</string>
+	</array>
+	<!-- Push notifications (src/native/push.ts). Xcode sets this to "production" in the archive. -->
+	<key>aps-environment</key>
+	<string>development</string>
+</dict>
+</plist>

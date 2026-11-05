@@ -19,6 +19,7 @@ import {
 import type { FeedAd } from '../lib/feedAds';
 import { AD_MARK_STYLE, adCtaLabel, advertiserInitial } from './ads/adCopy';
 import { StoryVideo } from './StoryVideo';
+import { mediaSrc } from '../lib/platform';
 
 // The menu and its sheets (why / hide / report) are downloaded the first time someone opens them,
 // never with the Feed itself.
@@ -244,7 +245,7 @@ export function AdFeedCard({ ad, session, className, priority = false }: AdFeedC
         <div className="relative min-h-0 flex-1 overflow-hidden bg-surface-2">
           {unit.image && (
             <img
-              src={unit.image.url}
+              src={mediaSrc(unit.image.url)}
               alt={unit.headline}
               width={unit.image.width ?? undefined}
               height={unit.image.height ?? undefined}

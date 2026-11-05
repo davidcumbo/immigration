@@ -53,7 +53,8 @@ function sidebarQueryBlock(): string {
 
 describe('Home sidebar is fetched from the cached Worker route, not 4 direct Supabase reads', () => {
   it('calls the /api/home/sidebar route', () => {
-    expect(sidebarQueryBlock()).toContain("fetch('/api/home/sidebar'");
+    // Through platformUrl (src/lib/platform.ts): the same relative route on the web, the site's on the phone.
+    expect(sidebarQueryBlock()).toContain("fetch(platformUrl('/api/home/sidebar')");
   });
 
   it('sends the caller\'s own session token, never a service credential', () => {

@@ -3,6 +3,7 @@ import { Clapperboard, Eye, Heart } from 'lucide-react';
 import { formatShortCount, formatShortDuration } from '../../lib/shortsConfig';
 import { fetchPlaybackTokens, isPlaybackTokenUsable, shortMediaUrl } from '../../lib/shortsClient';
 import type { ShortPlaybackToken } from '../../lib/shortsClient';
+import { mediaSrc } from '../../lib/platform';
 
 /** What a profile tile draws of a Short — a page's own Short or one someone reposted. */
 export interface ShortTileItem {
@@ -59,7 +60,7 @@ export function ShortTile({ item, token, onOpen, children }: {
   const posterUrl = shortMediaUrl(item.id, item.poster_path, token);
   const poster = posterUrl ? (
     <img
-      src={posterUrl}
+      src={mediaSrc(posterUrl)}
       alt={onOpen ? item.caption ?? '' : ''}
       aria-hidden={onOpen ? undefined : true}
       className={onOpen ? 'h-full w-full object-cover' : 'h-full w-full object-cover opacity-60'}

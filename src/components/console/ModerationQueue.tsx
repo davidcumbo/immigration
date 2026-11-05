@@ -8,6 +8,7 @@ import { queryKeys } from '../../lib/queryKeys';
 import { sensitiveQueryOptions } from '../../lib/queryOptions';
 import { safeExternalHref, safeMediaSrc } from '../../lib/safeUrl';
 import { DashCard, DashTabs } from '../../dashboard/DashKit';
+import { mediaSrc } from '../../lib/platform';
 
 export const QUEUE_STATUSES = ['pending', 'active', 'rejected'] as const;
 export type QueueStatus = typeof QUEUE_STATUSES[number];
@@ -132,7 +133,7 @@ export function ModerationQueue<T extends QueueItem>({ definition, onDecided, he
             const image = safeMediaSrc(card.image);
             return (
               <li key={item.id} className="dash-row dash-row--wrap" style={{ alignItems: 'flex-start' }}>
-                {image && <img className="dash-thumb" src={image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />}
+                {image && <img className="dash-thumb" src={mediaSrc(image)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />}
                 <span className="dash-row-main" style={{ gap: 6 }}>
                   {safeExternalHref(card.href) ? (
                     <a className="dash-row-title inline-flex items-center gap-1.5 underline-offset-4 hover:underline" href={safeExternalHref(card.href)} target="_blank" rel="noopener noreferrer">

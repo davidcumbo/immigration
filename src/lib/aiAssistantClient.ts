@@ -4,6 +4,7 @@ import type { AiUsageStatus } from './aiUsageClient';
 import { parseProposalPreview, type ProposalPreview } from './relocationClient';
 import { isWireRecord, wireOneOf, type WireRecord } from './schedulingWire';
 import { timeoutSignal } from './timeoutSignal';
+import { platformUrl } from './platform';
 
 /**
  * Browser client for the v2 assistant (/api/ai/*): the journey's Panfilo.ai chat with the
@@ -217,7 +218,7 @@ const REVIEW_TIMEOUT_MS = 90_000;
 async function requestJson(path: string, init: RequestInit, timeoutMs: number): Promise<{ response: Response; data: unknown }> {
   const signal = timeoutSignal(timeoutMs);
   try {
-    const response = await fetch(path, { ...init, signal });
+    const response = await fetch(platformUrl(path), { ...init, signal });
     // A body that is not JSON (a proxy's error page) is no body; only the clock running out is a failure.
     const data: unknown = await response.json().catch((error: unknown) => {
       if (signal.aborted) throw error;
@@ -401,7 +402,7 @@ export async function streamAssistantTurn(options: AssistantTurnOptions): Promis
     // Started only now: reading the session can wait for a token refresh, which is not the server's silence.
     const headers = await authHeaders(true);
     restartClock();
-    const response = await fetch('/api/ai/turn', {
+    const response = await fetch(platformUrl('/api/ai/turn'), {
       method: 'POST',
       headers,
       signal: controller.signal,

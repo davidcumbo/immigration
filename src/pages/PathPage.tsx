@@ -21,6 +21,7 @@ import { recordPathSignal } from '../lib/paths/signals';
 import type { PathStage } from '../lib/paths/types';
 import '../components/ui/listRows.css';
 import './contentPages.css';
+import { mediaSrc } from '../lib/platform';
 
 /** One stage: its topic as a group heading, then the videos that answer it for this viewer, as rows in its card. */
 function StageCard({ stage }: { stage: PathStage }) {
@@ -61,7 +62,7 @@ function StageCard({ stage }: { stage: PathStage }) {
               <span className="content-thumb">
                 {id && (
                   <img
-                    src={youtubeThumbnail(id, 'mq')}
+                    src={mediaSrc(youtubeThumbnail(id, 'mq'))}
                     alt=""
                     loading="lazy"
                     decoding="async"

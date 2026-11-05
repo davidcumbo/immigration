@@ -27,6 +27,7 @@ import { Avatar } from './Avatar';
 import { UiSegmented } from './ui/Surface';
 import './journey/journey.css';
 import { useLanguage } from '../lib/LanguageContext';
+import { mediaSrc } from '../lib/platform';
 
 interface TurismoJourneyMapProps {
   journey: TurismoJourney;
@@ -918,7 +919,7 @@ export function TurismoJourneyMap({
                   >
                     <img
                       id="vlog-cover-image"
-                      src={journey.media_url}
+                      src={mediaSrc(journey.media_url)}
                       alt={journey.title}
                       className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
                       referrerPolicy="no-referrer"
@@ -1152,7 +1153,7 @@ export function TurismoJourneyMap({
                         style={{ height: Math.round(80 * timelineScale) }}
                       >
                         <img
-                          src={step.media_url}
+                          src={mediaSrc(step.media_url)}
                           alt=""
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                           referrerPolicy="no-referrer"
@@ -1588,7 +1589,7 @@ export function TurismoJourneyMap({
                       {selectedStep.media_url && (
                         <div className="w-full aspect-[21/9] relative bg-background border-b border-border shrink-0 min-h-[180px]">
                           <img
-                            src={selectedStep.media_url}
+                            src={mediaSrc(selectedStep.media_url)}
                             alt={selectedStep.title}
                             className="w-full h-full object-cover"
                             referrerPolicy="no-referrer"

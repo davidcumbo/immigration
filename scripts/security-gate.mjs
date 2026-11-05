@@ -428,10 +428,37 @@ for (const relative of ['worker/ads/session.ts', 'worker/business/session.ts', '
     fail(`${relative}: product session cookies must stay host-only (no Domain attribute)`);
   }
 }
+// CORS is granted to the native app alone (docs/mobile-app.md), and only by worker/appCors.ts — a
+// reviewed module whose invariants are checked right after. Everywhere else the header is forbidden:
+// the Ads and HIMMIH frontends call their APIs same-origin.
+const APP_CORS_MODULE = 'worker/appCors.ts';
+const APP_CORS_ORIGINS = ['capacitor://app.immitrip.com', 'https://app.immitrip.com'];
 for (const relative of sourceFiles) {
   if (!/^(worker|functions)\//.test(relative) && relative !== 'server.ts') continue;
+  if (relative === APP_CORS_MODULE) continue;
   if (fs.readFileSync(path.join(ROOT, relative), 'utf8').includes('Access-Control-Allow-Origin')) {
-    fail(`${relative}: CORS is not granted on this platform; the Ads and HIMMIH frontends call their APIs same-origin`);
+    fail(`${relative}: CORS is granted only to the native app, in ${APP_CORS_MODULE}; the Ads and HIMMIH frontends call their APIs same-origin`);
+  }
+}
+{
+  const appCorsSource = fs.existsSync(path.join(ROOT, APP_CORS_MODULE)) ? fs.readFileSync(path.join(ROOT, APP_CORS_MODULE), 'utf8') : null;
+  if (appCorsSource === null) {
+    fail(`${APP_CORS_MODULE}: missing`);
+  } else {
+    const code = appCorsSource.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+    if (/Allow-Credentials/i.test(code)) fail(`${APP_CORS_MODULE}: must never grant credentials to a cross-origin caller`);
+    if (/['"`]\*['"`]/.test(code)) fail(`${APP_CORS_MODULE}: the allowed origin is never "*"`);
+    for (const origin of APP_CORS_ORIGINS) {
+      if (!code.includes(`'${origin}'`)) fail(`${APP_CORS_MODULE}: must name the app origin ${origin}`);
+    }
+    for (const match of code.matchAll(/['"]((?:capacitor|https?):\/\/[^'"]*)['"]/g)) {
+      if (!APP_CORS_ORIGINS.includes(match[1])) fail(`${APP_CORS_MODULE}: ${match[1]} is not the native app's origin`);
+    }
+    for (const prefix of ['/api/ads', '/api/biz']) {
+      if (!code.includes(`'${prefix}'`)) fail(`${APP_CORS_MODULE}: the ${prefix} cookie session must be excluded`);
+    }
+    if (!code.includes("headers.has('Set-Cookie')")) fail(`${APP_CORS_MODULE}: a response that sets a cookie must never carry the header`);
+    if (!/request\.headers\.get\('Origin'\)/.test(code)) fail(`${APP_CORS_MODULE}: the origin must be read from the request's Origin header, exactly`);
   }
 }
 // ---------------------------------------------------------------------------

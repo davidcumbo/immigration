@@ -46,6 +46,7 @@ import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { ImageUpload } from '../components/ImageUpload';
 import { Skeleton } from '../components/ui/Skeleton';
 import { useHubBusinessProfile, isPublishingSpecialist } from '../lib/professionalHub';
+import { mediaSrc, siteUrl } from '../lib/platform';
 
 // Shape shared by the hardcoded news defaults below and rows fetched from `blog_posts`.
 // `urgency` is only set on news items — articles leave it undefined.
@@ -177,7 +178,7 @@ function NewsTicker({ headlines }: { headlines: string[] }) {
 const FALLBACK_COVER_IMAGE = '/blog-covers/passport-travel.webp';
 function handleCoverImageError(e: React.SyntheticEvent<HTMLImageElement>) {
   if (e.currentTarget.src.endsWith(FALLBACK_COVER_IMAGE)) return;
-  e.currentTarget.src = FALLBACK_COVER_IMAGE;
+  e.currentTarget.src = mediaSrc(FALLBACK_COVER_IMAGE);
 }
 
 export function BlogPage() {
@@ -342,7 +343,7 @@ export function BlogPage() {
   const remainingNews = filteredNews.length > 1 ? filteredNews.slice(1) : filteredNews;
 
   const handleShare = (post: any) => {
-    const url = `${window.location.origin}${blogArticlePath(post.slug)}`;
+    const url = siteUrl(blogArticlePath(post.slug));
     navigator.clipboard.writeText(url).then(() => {
       setCopySuccess(true);
       setTimeout(() => setCopySuccess(false), 2000);
@@ -570,7 +571,7 @@ export function BlogPage() {
         {/* Cover Image */}
         <div id="blog-reader-cover" className="ui-card relative w-full h-[250px] md:h-[420px] mb-8">
           <img
-            src={activeReadingPost.cover_image}
+            src={mediaSrc(activeReadingPost.cover_image)}
             alt={activeReadingPost.title}
             className="w-full h-full object-cover"
             onError={handleCoverImageError}
@@ -771,7 +772,7 @@ export function BlogPage() {
                 <div id="blog-featured-card" className="ui-card ui-card--flush flex flex-col lg:flex-row group transition-all hover:border-muted-foreground">
                   <div className="lg:w-3/5 h-[280px] lg:h-[450px] overflow-hidden relative">
                     <img
-                      src={featuredPost.cover_image}
+                      src={mediaSrc(featuredPost.cover_image)}
                       alt={featuredPost.title}
                       className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-500"
                       onError={handleCoverImageError}
@@ -843,7 +844,7 @@ export function BlogPage() {
                     <div>
                       <div className="h-[200px] overflow-hidden relative border-b border-border">
                         <img
-                          src={post.cover_image}
+                          src={mediaSrc(post.cover_image)}
                           alt={post.title}
                           className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-500"
                           onError={handleCoverImageError}
@@ -941,7 +942,7 @@ export function BlogPage() {
                 <div id="news-featured-card" className="ui-card ui-card--flush flex flex-col lg:flex-row group transition-all hover:border-accent/40">
                   <div className="lg:w-3/5 h-[280px] lg:h-[450px] overflow-hidden relative">
                     <img 
-                      src={featuredNews.cover_image}
+                      src={mediaSrc(featuredNews.cover_image)}
                       alt={featuredNews.title}
                       className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-500"
                       onError={handleCoverImageError}
@@ -1024,7 +1025,7 @@ export function BlogPage() {
                     <div>
                       <div className="h-[200px] overflow-hidden relative border-b border-border">
                         <img
-                          src={post.cover_image}
+                          src={mediaSrc(post.cover_image)}
                           alt={post.title}
                           className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-500"
                           onError={handleCoverImageError}

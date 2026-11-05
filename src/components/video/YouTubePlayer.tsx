@@ -3,6 +3,7 @@ import { Loader2, Play } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { cn } from '../../lib/utils';
 import { youtubeEmbedUrl, youtubeThumbnail } from '../../lib/youtube';
+import { mediaSrc } from '../../lib/platform';
 
 interface YouTubePlayerProps {
   /** A validated id (lib/youtube): nothing else is ever put in the player's address. */
@@ -53,7 +54,7 @@ export function YouTubePlayer({ videoId, title, autoplay = false, className }: Y
     <div className={cn('ui-embed relative aspect-video w-full overflow-hidden rounded-2xl bg-black', className)} data-testid="youtube-player">
       {!shown && (
         <img
-          src={youtubeThumbnail(videoId, 'hq')}
+          src={mediaSrc(youtubeThumbnail(videoId, 'hq'))}
           alt=""
           className="absolute inset-0 h-full w-full object-cover"
           decoding="async"
@@ -69,7 +70,7 @@ export function YouTubePlayer({ videoId, title, autoplay = false, className }: Y
             </span>
           )}
           <iframe
-            src={youtubeEmbedUrl(videoId, { autoplay: true })}
+            src={mediaSrc(youtubeEmbedUrl(videoId, { autoplay: true }))}
             title={title}
             className={cn('absolute inset-0 h-full w-full border-0 transition-opacity duration-300', shown ? 'opacity-100' : 'opacity-0')}
             style={{ colorScheme: 'normal' }}

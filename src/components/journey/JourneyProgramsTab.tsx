@@ -22,6 +22,7 @@ import { ChecklistRow, TopicRow } from './JourneyRows';
 import { storedOptionLabel } from './journeyOptions';
 import '../ui/listRows.css';
 import './journey.css';
+import { mediaSrc } from '../../lib/platform';
 
 interface JourneyProgramsTabProps {
   user: any;
@@ -546,7 +547,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                   {wizardData.photoPreview ? (
                     <div className="ui-row ui-row--media">
                       <span className="ui-row-thumb">
-                        <img src={wizardData.photoPreview} alt={t('applicationAlt')} referrerPolicy="no-referrer" />
+                        <img src={mediaSrc(wizardData.photoPreview)} alt={t('applicationAlt')} referrerPolicy="no-referrer" />
                       </span>
                       <div className="min-w-0">
                         <p className="ui-row-title">{t('applicationPhotoLabel')}</p>

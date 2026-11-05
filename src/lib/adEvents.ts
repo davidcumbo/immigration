@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import type { AdPlacement } from './ads/types';
+import { platformUrl } from './platform';
 
 /**
  * Reports ad delivery events to the server (HIMMIH Ads delivery v2): IMPRESSION when an ad reaches
@@ -116,7 +117,7 @@ async function flush(): Promise<void> {
     try {
       // `keepalive`, not sendBeacon: a beacon cannot carry the Authorization header this API needs,
       // and keepalive gives the same "survives the page closing" guarantee.
-      response = await fetch(ENDPOINT, {
+      response = await fetch(platformUrl(ENDPOINT), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ events: batch.map((event) => event.body), preview }),

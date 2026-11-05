@@ -104,6 +104,7 @@ import { AddRow, TopicRow, ValueRow } from '../components/journey/JourneyRows';
 import { DocumentDetail, DocumentListRow } from '../components/journey/JourneyDocumentParts';
 import { journeyScreen, journeyScreenTitle } from '../lib/journeyScreens';
 
+import { mediaSrc, platformUrl } from '../lib/platform';
 // The Relocação tab is the Intelligent Immigration Dashboard (the same view /relocation draws).
 // Its cards, forms and Panfilo.ai panel load only when the member opens the tab.
 const RelocationDashboardView = lazy(() => import('../components/relocation/RelocationDashboardView').then((m) => ({ default: m.RelocationDashboardView })));
@@ -1907,7 +1908,7 @@ export function MyJourneyPage() {
         if (targetDoc.storage_path && !targetDoc.storage_path.startsWith('http')) {
           try { fetchUrl = await getSignedUrl(targetDoc.storage_path); } catch {}
         }
-        const response = await fetch(fetchUrl);
+        const response = await fetch(platformUrl(fetchUrl));
         if (!response.ok) throw new Error(`HTTP error ${response.status}`);
         blob = await response.blob();
       } catch (fetchErr) {
@@ -1992,7 +1993,7 @@ export function MyJourneyPage() {
   };
 
   const fileToBase64 = async (url: string): Promise<string> => {
-    const response = await fetch(url);
+    const response = await fetch(platformUrl(url));
     const blob = await response.blob();
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -4394,7 +4395,7 @@ export function MyJourneyPage() {
                 ) : (
                   <div className="relative group">
                     <img 
-                      src={viewingDocument.image_url!} 
+                      src={mediaSrc(viewingDocument.image_url!)} 
                       alt={viewingDocument.title} 
                       className="max-w-full max-h-[55vh] object-contain rounded-sm border border-border transition-transform duration-500 group-hover:scale-[1.01]"
                       referrerPolicy="no-referrer"

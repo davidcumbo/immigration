@@ -13,6 +13,7 @@ import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
 import { useImageCropper } from './useImageCropper';
 import { getAdsFromCache, saveAdsToCache } from '../lib/adsCache';
+import { mediaSrc } from '../lib/platform';
 
 interface PublicityScreen {
   id: string;
@@ -379,9 +380,9 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                 >
                   <div className="absolute inset-0 z-0">
                     {item.type === 'video' ? (
-                      <video src={item.mediaUrl} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
+                      <video src={mediaSrc(item.mediaUrl)} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
                     ) : (
-                      <img src={item.mediaUrl} alt={t('storyAlt')} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" referrerPolicy="no-referrer" />
+                      <img src={mediaSrc(item.mediaUrl)} alt={t('storyAlt')} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" referrerPolicy="no-referrer" />
                     )}
                     <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/60" />
                   </div>
@@ -455,7 +456,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                       {item.type === 'video' ? (
                         <div className="relative w-full h-full">
                           <video 
-                            src={item.mediaUrl} 
+                            src={mediaSrc(item.mediaUrl)} 
                             className="w-full h-full object-contain"
                             autoPlay={selectedPublicity.id === item.id} 
                             loop 
@@ -465,7 +466,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                         </div>
                       ) : (
                         <img 
-                          src={item.mediaUrl} 
+                          src={mediaSrc(item.mediaUrl)} 
                           alt="" 
                           className="w-full h-full object-contain"
                           referrerPolicy="no-referrer"
@@ -605,9 +606,9 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                   <div className="w-full space-y-6">
                     <div className="w-full aspect-[9/16] rounded-sm overflow-hidden border border-border relative">
                       {newPublicityFile?.type.startsWith('video') ? (
-                        <video src={newPublicityMedia} className="w-full h-full object-cover" autoPlay muted loop playsInline />
+                        <video src={mediaSrc(newPublicityMedia)} className="w-full h-full object-cover" autoPlay muted loop playsInline />
                       ) : (
-                        <img src={newPublicityMedia} alt={t('previewAlt')} className="w-full h-full object-cover" />
+                        <img src={mediaSrc(newPublicityMedia)} alt={t('previewAlt')} className="w-full h-full object-cover" />
                       )}
                       <button
                         onClick={() => setNewPublicityMedia(null)}

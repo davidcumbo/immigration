@@ -83,6 +83,7 @@ import { fetchSupportContactId } from '../lib/supportContact';
 import { fetchInboxSummary } from '../lib/inboxSummaryClient';
 import { chatSessionOpen, SessionChatGate, SessionChatStrip, useChatSession } from '../components/mentoring/session/SessionChat';
 import { useSessionPhase } from '../components/mentoring/session/useSessionPhase';
+import { mediaSrc } from '../lib/platform';
 
 /**
  * Makes each inbox channel's name unique. supabase-js hands back the EXISTING channel when
@@ -1558,7 +1559,7 @@ export function MessagesPage({
                                     )}
                                   >
                                     <img
-                                      src={msg.story_preview_url}
+                                      src={mediaSrc(msg.story_preview_url)}
                                       alt=""
                                       className="h-14 w-10 shrink-0 rounded-lg object-cover ring-1 ring-border transition-opacity hover:opacity-90"
                                     />
@@ -1575,7 +1576,7 @@ export function MessagesPage({
                                 >
                                   {msg.image_url && (
                                     <div className={cn("overflow-hidden rounded-2xl", hasText && "mb-2")}>
-                                      <img src={msg.image_url} alt={t('sentAlt')} className="block max-h-80 max-w-full cursor-pointer object-cover transition-opacity hover:opacity-90" onClick={(event) => { event.stopPropagation(); openSafeExternalUrl(msg.image_url); }} />
+                                      <img src={mediaSrc(msg.image_url)} alt={t('sentAlt')} className="block max-h-80 max-w-full cursor-pointer object-cover transition-opacity hover:opacity-90" onClick={(event) => { event.stopPropagation(); openSafeExternalUrl(msg.image_url); }} />
                                     </div>
                                   )}
                                   {hasText && <p className="select-text whitespace-pre-wrap break-words">

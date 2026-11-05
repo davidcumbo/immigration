@@ -28,6 +28,7 @@ import {
   type AdUnit,
   type AdVideo,
 } from './types';
+import { platformUrl } from '../platform';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** `/media/` + the key `ads_register_media_asset` writes: `ads/<account>/<uuid>.<ext>`. */
@@ -235,7 +236,7 @@ export function parseAdInventory(value: unknown): AdInventory | null {
 async function fetchPublicInventory(): Promise<AdInventory | null> {
   try {
     // No Authorization header on purpose: this is the shared, edge-cached copy.
-    const response = await fetch('/api/public/ad-inventory');
+    const response = await fetch(platformUrl('/api/public/ad-inventory'));
     if (!response.ok) return null;
     return parseAdInventory(await response.json());
   } catch {
@@ -249,7 +250,7 @@ async function fetchPreviewInventory(): Promise<AdInventory | null> {
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
     if (token) {
-      const response = await fetch('/api/social/ad-inventory-preview', {
+      const response = await fetch(platformUrl('/api/social/ad-inventory-preview'), {
         headers: { Authorization: `Bearer ${token}` },
         cache: 'no-store',
       });

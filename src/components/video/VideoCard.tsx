@@ -6,6 +6,7 @@ import { useLanguage } from '../../lib/LanguageContext';
 import { cn, formatRelativeTime } from '../../lib/utils';
 import { youtubeThumbnail, youtubeThumbnailSrcSet, type VideoWatchState } from '../../lib/youtube';
 import { Skeleton } from '../ui/Skeleton';
+import { mediaSrc } from '../../lib/platform';
 
 /**
  * A list of videos: two columns at every width — on a phone as on the computer (the owner,
@@ -53,7 +54,7 @@ export function VideoCard({
       {opener('group relative block aspect-video overflow-hidden rounded-2xl bg-surface-2', (
         <>
           <img
-            src={youtubeThumbnail(videoId, 'hq')}
+            src={mediaSrc(youtubeThumbnail(videoId, 'hq'))}
             srcSet={youtubeThumbnailSrcSet(videoId)}
             sizes="(min-width: 640px) 240px, 50vw"
             alt=""

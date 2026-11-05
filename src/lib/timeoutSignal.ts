@@ -7,6 +7,9 @@
  * Business and Ads apps call it directly because they do not run on those devices; the
  * consumer code goes through here and gets the same signal, built by hand when it has to be.
  */
+
+import { platformUrl } from './platform';
+
 export function timeoutSignal(ms: number): AbortSignal {
   const native = (AbortSignal as unknown as { timeout?: (ms: number) => AbortSignal }).timeout;
   if (typeof native === 'function') return native.call(AbortSignal, ms);
@@ -32,7 +35,7 @@ export function timeoutSignal(ms: number): AbortSignal {
  */
 export async function fetchWithin(input: string, init: RequestInit, ms: number, failure: () => Error): Promise<Response> {
   try {
-    return await fetch(input, { ...init, signal: timeoutSignal(ms) });
+    return await fetch(platformUrl(input), { ...init, signal: timeoutSignal(ms) });
   } catch {
     throw failure();
   }

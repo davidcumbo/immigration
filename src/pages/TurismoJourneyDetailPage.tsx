@@ -20,6 +20,7 @@ import {
   type TurismoJourneyDetailData,
 } from '../lib/turismoJourneyQuery';
 import { parseStepDescription } from '../types/turismo';
+import { mediaSrc } from '../lib/platform';
 
 interface JourneyPreviewState {
   journeyPreview?: {
@@ -186,7 +187,7 @@ export function TurismoJourneyDetailPage() {
             <div className="aspect-video bg-surface-2">
               {journey.media_url ? (
                 <img
-                  src={journey.media_url}
+                  src={mediaSrc(journey.media_url)}
                   alt={journey.title}
                   className="h-full w-full object-cover"
                   referrerPolicy="no-referrer"

@@ -7,6 +7,7 @@ import { shortMediaUrl, type ShortPlaybackToken } from '../../lib/shortsClient';
 import type { ShortTileItem } from '../shorts/ShortTile';
 import { cn } from '../../lib/utils';
 import '../saved/saved.css';
+import { mediaSrc } from '../../lib/platform';
 
 /**
  * A profile's posts and Shorts, drawn exactly as the Guardados grid draws them (the owner,
@@ -64,7 +65,7 @@ export function ProfilePostTile({ post, fallbackLabel }: { post: ProfileGridPost
       aria-label={words}
       className={cn('saved-tile', canvasPhoto && 'saved-tile--over-photo')}
     >
-      {src && <img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />}
+      {src && <img src={mediaSrc(src)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />}
       {(!src || canvasPhoto) && (
         <span className="saved-tile-text">
           <span className="saved-tile-title">{words}</span>
@@ -86,7 +87,7 @@ export function ProfileShortGridTile({ item, token, onOpen, label }: {
   return (
     <button type="button" className="saved-tile" onClick={onOpen} aria-label={item.caption ? `${label}: ${item.caption}` : label}>
       {poster ? (
-        <img src={poster} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+        <img src={mediaSrc(poster)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
       ) : (
         <span className="saved-tile-text">
           {item.caption ? <span className="saved-tile-title">{item.caption}</span> : <Clapperboard size={20} aria-hidden="true" />}

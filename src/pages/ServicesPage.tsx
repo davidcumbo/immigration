@@ -20,6 +20,7 @@ import {
 } from '../lib/servicesDirectory';
 import '../components/ui/listRows.css';
 import './contentPages.css';
+import { mediaSrc } from '../lib/platform';
 
 export function ServicesPage() {
   const { t, language } = useLanguage();
@@ -150,7 +151,7 @@ export function ServicesPage() {
                   <article key={service.id} className="ui-list-row">
                     <Link to={`/profile/${service.businessOwnerId}`} className="ui-row-thumb" aria-label={`${t('viewProfile') || 'Ver perfil'}: ${service.businessName}`}>
                       {service.businessLogo ? (
-                        <img src={service.businessLogo} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+                        <img src={mediaSrc(service.businessLogo)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
                       ) : (
                         <span aria-hidden="true">{service.businessName.charAt(0)}</span>
                       )}
