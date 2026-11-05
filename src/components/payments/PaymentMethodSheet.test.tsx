@@ -295,6 +295,19 @@ describe('coming back through the browser cache', () => {
     expect(options().manual.disabled).toBe(false);
   });
 
+  it('a persisted pageshow forgets the remembered checkout: he left without paying', async () => {
+    const props = await openSheet();
+    await click(options().card);
+    await flush();
+    expect(mocks.rememberPendingCheckout).toHaveBeenCalledTimes(1);
+    expect(mocks.forgetPendingCheckout).not.toHaveBeenCalled();
+    await pageshow(false);
+    expect(mocks.forgetPendingCheckout).not.toHaveBeenCalled();
+    await pageshow(true);
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+    expect(mocks.forgetPendingCheckout).toHaveBeenCalledTimes(1);
+  });
+
   it('a pageshow that is not from the cache changes nothing', async () => {
     mocks.startCardCheckout.mockReturnValue(deferred<StartCheckoutResponse>().promise);
     const props = await openSheet();

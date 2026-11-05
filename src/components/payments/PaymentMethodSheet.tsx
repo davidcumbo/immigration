@@ -64,10 +64,12 @@ export function PaymentMethodSheet({
   onCloseRef.current = onClose;
 
   // Back from the hosted page through the browser cache: this page comes back frozen as it was left,
-  // so nothing is leaving any more and the buttons must work again.
+  // so nothing is leaving any more and the buttons must work again. The member left without paying (a
+  // paid checkout returns through its own link), so the remembered checkout is forgotten with it.
   useEffect(() => {
     const onPageShow = (event: PageTransitionEvent) => {
       if (!event.persisted) return;
+      forgetPendingCheckout();
       inFlight.current = false;
       setBusy(null);
       onCloseRef.current();

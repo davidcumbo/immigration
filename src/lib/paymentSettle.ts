@@ -9,6 +9,13 @@ import { isTerminalCheckoutState, type ConfirmResponse } from './paymentContract
  */
 export const PAYMENT_SETTLE_OFFSETS_MS: readonly number[] = [0, 3000, 8000, 16000, 29000, 45000];
 
+/**
+ * A checkout the page found WITHOUT the hosted page's own return link (a stored entry after a sign-in or
+ * after the member pressed Back, or a cancel link) is asked once: nothing says he paid, so waiting for a
+ * confirmation that may never come would only spend his confirm allowance and the provider's requests.
+ */
+export const PAYMENT_RESUME_OFFSETS_MS: readonly number[] = [0];
+
 export interface SettleOptions {
   confirm: () => Promise<ConfirmResponse>;
   sleep: (ms: number) => Promise<void>;

@@ -10,6 +10,10 @@ import { isPaymentPurpose, type PaymentPurpose, type PaymentReturn } from './pay
  * in `sessionStorage` when the member leaves for the hosted page. It is a per-viewer convenience (the
  * page works without it, and storage can be unavailable or throw), and it expires: an entry with no age
  * would resurrect a "confirming" state for a payment that was abandoned long ago.
+ *
+ * An entry found WITHOUT the return link proves nothing about the member: it is also what is left when he
+ * pressed Back from the hosted page without paying. `fromStorage` says so, and the page asks the server
+ * once and promises nothing (`PAYMENT_RESUME_OFFSETS_MS`).
  */
 
 /** How long a stored checkout is still worth resuming. */
@@ -34,25 +38,30 @@ function isFresh(savedAt: number, nowMs: number): boolean {
   return age >= 0 && age < PENDING_CHECKOUT_MAX_AGE_MS;
 }
 
+/** What the page should settle, and whether the id came from the return link (false) or only from the stored entry (true). */
+export interface ReadPaymentReturn extends PaymentReturn {
+  fromStorage: boolean;
+}
+
 /**
  * What the page should settle, or null. The query wins and decides alone: with a `payment` parameter in
  * the address, a malformed id is "nothing to settle", never a reason to fall back to a stored entry the
  * link did not name. Without one, a stored entry that is still fresh resumes as a return.
  */
-export function readPaymentReturn(search: string, stored: PendingCheckout | null, nowMs: number = Date.now()): PaymentReturn | null {
+export function readPaymentReturn(search: string, stored: PendingCheckout | null, nowMs: number = Date.now()): ReadPaymentReturn | null {
   const query = new URLSearchParams(search);
   const payment = query.get('payment');
   if (payment !== null) {
     const checkoutId = checkoutIdOf(query.get('checkout'));
     if (checkoutId === null) return null;
-    if (payment === 'return') return { kind: 'return', checkoutId };
-    if (payment === 'cancelled') return { kind: 'cancelled', checkoutId };
+    if (payment === 'return') return { kind: 'return', checkoutId, fromStorage: false };
+    if (payment === 'cancelled') return { kind: 'cancelled', checkoutId, fromStorage: false };
     return null;
   }
   if (stored === null) return null;
   const checkoutId = checkoutIdOf(stored.checkoutId);
   if (checkoutId === null || !isFresh(stored.savedAt, nowMs)) return null;
-  return { kind: 'return', checkoutId };
+  return { kind: 'return', checkoutId, fromStorage: true };
 }
 
 /** Called just before leaving for the hosted page. Silent when storage is unavailable. */

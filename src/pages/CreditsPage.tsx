@@ -35,7 +35,7 @@ import {
 import { useAiPurchase } from '../hooks/useAiPurchase';
 import { localeTag } from '../lib/i18n/language';
 import { forgetPendingCheckout, readPaymentReturn, readPendingCheckout } from '../lib/paymentReturn';
-import { settleCheckout } from '../lib/paymentSettle';
+import { PAYMENT_RESUME_OFFSETS_MS, settleCheckout } from '../lib/paymentSettle';
 import { PaymentRequestError, cancelCardSubscription, confirmCardCheckout } from '../lib/paymentsClient';
 import { PaymentMethodSheet, type PaymentMethodSheetProps } from '../components/payments/PaymentMethodSheet';
 import { PaymentReturnCard, type PaymentReturnCardState } from '../components/payments/PaymentReturnCard';
@@ -282,18 +282,19 @@ export function CreditsPage() {
     const found = readPaymentReturn(window.location.search, stored);
     if (found === null) return undefined;
     latest.current.navigate('/credits', { replace: true });
-    if (found.kind === 'cancelled') {
-      forgetPendingCheckout();
-      latest.current.addToast(latest.current.t('aiSubscriptionCheckoutCancelled'), 'info');
-      return undefined;
-    }
+    // Only the hosted page's own return link says the member was there and may have paid. A stored entry
+    // found without it (a sign-in dropped the query, or he pressed Back without paying) and a cancel link
+    // prove nothing: the server is asked once and, unless it already knows an outcome, nothing is promised.
+    const cameFromHostedPage = found.kind === 'return' && !found.fromStorage;
     let cancelled = false;
     let unknownToServer = false;
-    setPaymentReturn({
-      state: 'processing',
-      purpose: stored?.checkoutId === found.checkoutId && stored.purpose === 'ai_plan' ? 'ai_plan' : 'credit_pack',
-      supersededRequest: false,
-    });
+    if (cameFromHostedPage) {
+      setPaymentReturn({
+        state: 'processing',
+        purpose: stored?.checkoutId === found.checkoutId && stored.purpose === 'ai_plan' ? 'ai_plan' : 'credit_pack',
+        supersededRequest: false,
+      });
+    }
     void (async () => {
       const answer = await settleCheckout({
         confirm: async () => {
@@ -306,16 +307,23 @@ export function CreditsPage() {
         },
         sleep: (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }),
         isCancelled: () => cancelled,
+        offsetsMs: cameFromHostedPage ? undefined : PAYMENT_RESUME_OFFSETS_MS,
       });
       if (cancelled) return;
+      // The member chose "cancel" on the hosted page and the server has no payment to show for it: he is told so
+      // without a claim about money (the address alone never decides whether anything was charged).
+      const cancelledWithoutPayment = found.kind === 'cancelled'
+        && (answer === null || answer.checkout.state === 'expired' || answer.checkout.state === 'failed');
+      if (cancelledWithoutPayment) {
+        forgetPendingCheckout();
+        latest.current.addToast(latest.current.t('aiSubscriptionCheckoutCancelled'), 'info');
+        return;
+      }
       if (answer === null) {
-        if (unknownToServer) {
-          // The server has never heard of this id: nothing will ever settle, so nothing is kept or shown.
-          forgetPendingCheckout();
-          setPaymentReturn(null);
-        } else {
-          setPaymentReturn((current) => (current === null ? null : { ...current, state: 'stillConfirming' }));
-        }
+        // Not asked again by a reload: the sweeper finishes a paid checkout without anyone watching.
+        forgetPendingCheckout();
+        // An unknown id will never settle, and a resumed one gave no sign that anything was paid: nothing is shown.
+        setPaymentReturn((current) => (current === null || unknownToServer ? null : { ...current, state: 'stillConfirming' }));
         return;
       }
       forgetPendingCheckout();

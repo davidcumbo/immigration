@@ -83,7 +83,8 @@ vi.mock('../lib/paymentsClient', async (importOriginal) => ({
 // The real loop with no waiting between its attempts: every attempt still goes through the real stop rules.
 vi.mock('../lib/paymentSettle', async (importOriginal) => {
   const real = await importOriginal<typeof import('../lib/paymentSettle')>();
-  return { ...real, settleCheckout: (options: Parameters<typeof real.settleCheckout>[0]) => real.settleCheckout({ ...options, offsetsMs: [0, 0, 0] }) };
+  // An attempt count the page chose itself (a resumed checkout is asked once) stays as the page chose it.
+  return { ...real, settleCheckout: (options: Parameters<typeof real.settleCheckout>[0]) => real.settleCheckout({ ...options, offsetsMs: options.offsetsMs?.map(() => 0) ?? [0, 0, 0] }) };
 });
 
 import { formatPrice } from '../lib/creditsClient';
@@ -318,6 +319,8 @@ describe('card open for a pack: both ways to pay, chosen by the member', () => {
     expect(dialog()).not.toBeNull();
     await pageshow(true);
     expect(dialog()).toBeNull();
+    // Back from the hosted page through the cache means he left without paying: nothing stays to be resumed.
+    expect(readPendingCheckout()).toBeNull();
     expect(packButtons().every((button) => !button.disabled)).toBe(true);
     await click(packButtons()[0]);
     expect(inSheet(en.aiPlanPayByCardButton).disabled).toBe(false);
@@ -528,7 +531,7 @@ describe('coming back from the hosted checkout', () => {
     expect(returnCard()?.textContent).toContain(en.paySupersededNote);
   });
 
-  it('after the last attempt without an answer it says it is still confirming, calmly, and keeps the entry', async () => {
+  it('after the last attempt without an answer it says it is still confirming, calmly, and does not ask again on a reload', async () => {
     comeBack();
     rememberPendingCheckout({ checkoutId: CHECKOUT_ID, purpose: 'credit_pack' });
     mocks.confirmCardCheckout.mockResolvedValue(confirmed('processing'));
@@ -539,9 +542,66 @@ describe('coming back from the hosted checkout', () => {
     expect(returnCard()?.className).not.toContain('error');
     expect(toasts('success')).toEqual([]);
     expect(toasts('error')).toEqual([]);
-    expect(readPendingCheckout()).not.toBeNull();
+    // The sweeper finishes a paid checkout unattended; a reload must not repeat the six asks.
+    expect(readPendingCheckout()).toBeNull();
     // The page keeps working while it waits.
     expect(document.body.querySelectorAll('nav button').length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['en', /If you completed the payment/],
+    ['pt', /Se concluíste o pagamento/],
+    ['es', /Si completaste el pago/],
+    ['fr', /Si vous avez terminé le paiement/],
+  ] as const)('the "still confirming" sentence in %s is conditional on having paid', (language, condition) => {
+    expect(DICTIONARIES[language].payProcessingStill).toMatch(condition);
+    expect(DICTIONARIES[language].aiSubscriptionCheckoutCancelled).not.toMatch(/nothing was charged|nada foi cobrado|no se cobró nada|rien n'a été débité/i);
+  });
+
+  describe('a stored checkout found without the return link (Back from the hosted page, a reload)', () => {
+    it('asks the server once, shows nothing while the payment is open, and forgets it', async () => {
+      rememberPendingCheckout({ checkoutId: CHECKOUT_ID, purpose: 'credit_pack' });
+      mocks.confirmCardCheckout.mockResolvedValue(confirmed('processing'));
+      await openPage();
+      expect(mocks.confirmCardCheckout).toHaveBeenCalledTimes(1);
+      expect(returnCard()).toBeNull();
+      const text = document.body.textContent ?? '';
+      expect(text).not.toContain(en.payProcessingStill);
+      expect(text).not.toContain(en.payProcessingBody);
+      expect(toasts('success')).toEqual([]);
+      expect(readPendingCheckout()).toBeNull();
+
+      // A reload of the same page (the entry is gone) asks nothing more.
+      act(() => root.unmount());
+      root = createRoot(host);
+      await openPage();
+      expect(mocks.confirmCardCheckout).toHaveBeenCalledTimes(1);
+    });
+
+    it('is the whole flow for a member who opens the card checkout, abandons it and presses Back without the cache', async () => {
+      mocks.getCardMethods.mockResolvedValue(methods({ 'pack-1': { amount_minor: 499, currency: 'usd' } }));
+      mocks.confirmCardCheckout.mockResolvedValue(confirmed('processing'));
+      await openPage();
+      await openSection(en.buyCredits);
+      await click(packButtons()[0]);
+      await click(inSheet(en.aiPlanPayByCardButton));
+      await flush();
+      expect(mocks.navigateToCheckout).toHaveBeenCalledTimes(1);
+
+      // Back from the hosted page reloads /credits with no query string.
+      act(() => root.unmount());
+      root = createRoot(host);
+      await openPage();
+      expect(returnCard()).toBeNull();
+      expect(document.body.textContent ?? '').not.toContain(en.payProcessingStill);
+    });
+
+    it('still tells a member whose payment the server already knows', async () => {
+      rememberPendingCheckout({ checkoutId: CHECKOUT_ID, purpose: 'credit_pack' });
+      mocks.confirmCardCheckout.mockResolvedValue(confirmed('expired'));
+      await openPage();
+      expect(returnCard()?.getAttribute('data-state')).toBe('expired');
+    });
   });
 
   it.each([
@@ -591,13 +651,33 @@ describe('coming back from the hosted checkout', () => {
     expect(toasts('error')).toEqual([]);
   });
 
-  it('a cancelled payment is one calm toast and nothing is confirmed', async () => {
+  it('a cancelled payment is one calm toast that claims nothing about money, after one ask of the server', async () => {
     comeBack(`payment=cancelled&checkout=${CHECKOUT_ID}`);
     rememberPendingCheckout({ checkoutId: CHECKOUT_ID, purpose: 'credit_pack' });
+    mocks.confirmCardCheckout.mockResolvedValue(confirmed('processing'));
     await openPage();
     expect(toasts('info')).toEqual([en.aiSubscriptionCheckoutCancelled]);
-    expect(mocks.confirmCardCheckout).not.toHaveBeenCalled();
+    expect(en.aiSubscriptionCheckoutCancelled).toContain('If you did pay');
+    expect(mocks.confirmCardCheckout).toHaveBeenCalledTimes(1);
     expect(readPendingCheckout()).toBeNull();
+    expect(returnCard()).toBeNull();
+  });
+
+  it('a cancel link for a checkout the server shows as paid is a success, not a cancellation', async () => {
+    comeBack(`payment=cancelled&checkout=${CHECKOUT_ID}`);
+    rememberPendingCheckout({ checkoutId: CHECKOUT_ID, purpose: 'credit_pack' });
+    mocks.confirmCardCheckout.mockResolvedValue(confirmed('completed'));
+    await openPage();
+    expect(toasts('success')).toEqual([en.paySuccessPack]);
+    expect(toasts('info')).toEqual([]);
+    expect(readPendingCheckout()).toBeNull();
+  });
+
+  it('a cancel link whose checkout the server cannot be asked about is still only a calm toast', async () => {
+    comeBack(`payment=cancelled&checkout=${CHECKOUT_ID}`);
+    mocks.confirmCardCheckout.mockRejectedValue(new PaymentRequestError('provider_unavailable'));
+    await openPage();
+    expect(toasts('info')).toEqual([en.aiSubscriptionCheckoutCancelled]);
     expect(returnCard()).toBeNull();
   });
 

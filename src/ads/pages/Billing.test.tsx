@@ -295,14 +295,30 @@ describe('Billing, coming back from the payment page', () => {
     expect(sessionStorage.getItem(PENDING_KEY)).toBeNull();
   });
 
-  it('says it is still confirming after the attempts, keeps the entry so a reload resumes, and leaves the page usable', async () => {
+  it('says it is still confirming after the attempts, conditionally, does not ask again on a reload, and leaves the page usable', async () => {
     sessionStorage.setItem(PENDING_KEY, JSON.stringify({ checkout_id: CHECKOUT_ID, purpose: 'ad_deposit', savedAt: Date.now() }));
     mocks.confirmDeposit.mockResolvedValue(confirmation('processing'));
     await renderBilling(RETURN);
-    expect(text()).toContain('We are still waiting for the confirmation. Nothing more is needed: your balance updates automatically.');
+    expect(text()).toContain('We are still waiting for the confirmation. If you completed the payment, nothing more is needed: your balance updates automatically once it is confirmed.');
     expect(alerts()).toEqual([]);
-    expect(sessionStorage.getItem(PENDING_KEY)).not.toBeNull();
+    expect(sessionStorage.getItem(PENDING_KEY)).toBeNull();
+    expect(search()).toBe('');
     expect(buttonNamed('Add funds')).toBeTruthy();
+  });
+
+  it('asks once and promises nothing for a stored checkout found without the return link (Back from the payment page)', async () => {
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify({ checkout_id: CHECKOUT_ID, purpose: 'ad_deposit', savedAt: Date.now() }));
+    mocks.confirmDeposit.mockResolvedValue(confirmation('processing'));
+    await renderBilling('/billing');
+    expect(mocks.confirmDeposit).toHaveBeenCalledTimes(1);
+    expect(text()).not.toContain('still waiting');
+    expect(text()).not.toContain('Confirming your payment');
+    expect(alerts()).toEqual([]);
+    expect(sessionStorage.getItem(PENDING_KEY)).toBeNull();
+    act(() => root.unmount());
+    root = createRoot(host);
+    await renderBilling('/billing');
+    expect(mocks.confirmDeposit).toHaveBeenCalledTimes(1);
   });
 
   it('tells a payment that did not arrive in red text, and an expired one without alarm', async () => {
@@ -327,13 +343,21 @@ describe('Billing, coming back from the payment page', () => {
     expect(alerts()).toEqual([]);
   });
 
-  it('says nothing was charged on a cancel, without asking the server', async () => {
+  it('says a cancel without claiming anything about money, after one ask of the server', async () => {
     sessionStorage.setItem(PENDING_KEY, JSON.stringify({ checkout_id: CHECKOUT_ID, purpose: 'ad_deposit', savedAt: Date.now() }));
+    mocks.confirmDeposit.mockResolvedValue(confirmation('processing'));
     await renderBilling(`/billing?payment=cancelled&checkout=${CHECKOUT_ID}`);
-    expect(text()).toContain('Payment cancelled. Nothing was charged.');
-    expect(mocks.confirmDeposit).not.toHaveBeenCalled();
+    expect(text()).toContain('Payment cancelled. If you did pay, your balance updates automatically once it is confirmed.');
+    expect(mocks.confirmDeposit).toHaveBeenCalledTimes(1);
     expect(sessionStorage.getItem(PENDING_KEY)).toBeNull();
     expect(search()).toBe('');
+  });
+
+  it('a cancel link for a deposit the server shows as paid is a confirmation, not a cancellation', async () => {
+    mocks.confirmDeposit.mockResolvedValue(confirmation('completed'));
+    await renderBilling(`/billing?payment=cancelled&checkout=${CHECKOUT_ID}`);
+    expect(text()).toContain('Payment confirmed. Your balance has been updated.');
+    expect(text()).not.toContain('Payment cancelled');
   });
 
   it('forgets a checkout the server does not know and says nothing about it', async () => {
