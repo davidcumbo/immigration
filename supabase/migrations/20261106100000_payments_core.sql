@@ -1298,6 +1298,28 @@ begin
    order by k.created_at desc limit 1 for update;
   v_has_checkout := found;
   select * into sub from public.ai_subscriptions x where x.provider_subscription_id = p_provider_subscription_id for update;
+  if not found and v_has_checkout and c.user_id is null then
+    -- The member deleted the account (account_delete_self): the cascade took the subscription row, the delete trigger queued the
+    -- cancel and the checkout lost its member. HandyPay's word about a subscription nobody owns any more is not an event to retry
+    -- for a day and then report as failed. An ended subscription is simply done; any other status means HandyPay may still be
+    -- billing someone who left: the cancel is asked again (one open row per subscription), the checkout carries the reason and
+    -- the staff are told once. Nothing is extended and nothing is granted.
+    if p_status in ('canceled', 'unpaid', 'incomplete_expired') then
+      return jsonb_build_object('ok', true, 'result', 'ended', 'subscription_id', null);
+    end if;
+    perform public.payment_enqueue_provider_cancel(p_provider_subscription_id, false, 'review_user_gone');
+    update public.payment_checkouts
+       set review_reason = coalesce(review_reason, 'user_gone'),
+           status = case when status in ('completed', 'refunded', 'closed') then status else 'review' end
+     where id = c.id;
+    if c.review_reason is distinct from 'user_gone' then
+      perform public.fin_audit('payment_review', 'payment_checkout', c.id,
+        jsonb_build_object('purpose', c.purpose, 'reason', 'user_gone'));
+      perform public.payment_notify_admins('review', c.id::text, 'Subscrição por cartão por rever',
+        'Uma subscrição por cartão precisa de atenção (user_gone). O período não foi alargado.');
+    end if;
+    return jsonb_build_object('ok', false, 'reason', 'mismatch', 'review_reason', 'user_gone');
+  end if;
   if not found or not v_has_checkout then
     return jsonb_build_object('ok', false, 'reason', 'unknown_subscription');
   end if;

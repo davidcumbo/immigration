@@ -76,4 +76,8 @@ echo "running payments ACL suite"
 "${PSQL[@]}" "$RELOCATION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/payments_acl.sql" 2>&1 | tee "$WORK/payments_acl.log"
 grep -q "ALL PAYMENTS ACL TESTS PASSED" "$WORK/payments_acl.log"
 
+echo "running payments account deletion suite"
+"${PSQL[@]}" "$RELOCATION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/payments_account_deletion.sql" 2>&1 | tee "$WORK/payments_account_deletion.log"
+grep -q "ALL PAYMENTS ACCOUNT DELETION TESTS PASSED" "$WORK/payments_account_deletion.log"
+
 echo "ALL RELOCATION DATABASE TESTS PASSED"
