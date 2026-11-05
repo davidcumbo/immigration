@@ -14,6 +14,9 @@
  *   2. 50 concurrent payment_event_claim of ONE event id claim it exactly once;
  *   3. concurrent payment_begin_checkout of the same member and item leave exactly one live checkout;
  *   4. two concurrent payment_admin_begin_refund of one checkout reserve exactly one refund (5 independent pairs);
+ *   4b. thirty simultaneous WRONG security codes: at most five are told "invalid_code" and the rest "locked" (L3-2);
+ *   4c. a card payment and the staff's manual fulfilment of the SAME pending request, raced five times: neither is
+ *       aborted by a deadlock and the member ends with the credits of both only when staff really granted twice (L5-1);
  *   5. the contract migration (S3): its precondition raises for every kind of Stripe row, it then applies, applying it
  *      again changes nothing, and the card engine still credits a payment on the contracted schema.
  *
@@ -33,6 +36,8 @@ const APPLIES = 100;
 const CLAIMS = 50;
 const BEGINS = 20;
 const REFUND_PAIRS = 5;
+const WRONG_CODES = 30;
+const FULFIL_PAIRS = 5;
 const STRIPE_FUNCTIONS = ['ai_begin_subscription_checkout', 'create_pending_credit_purchase', 'complete_credit_purchase',
   'expire_credit_purchase', 'apply_credit_chargeback'];
 
@@ -237,6 +242,35 @@ async function main() {
     const blocked = answers.filter((a) => a.ok === false && a.reason === 'refund_in_progress').length;
     const rows = Number(await one(`select count(*) from public.payment_refunds where checkout_id = '${id}' and status = 'pending'`));
     check(reserved === 1 && blocked === 1 && rows === 1, `refund pair ${pair}: one reservation (${reserved}), one refusal (${blocked}), ${rows} pending row`);
+  }
+
+  // ── 4b. thirty simultaneous wrong codes: the lock holds under contention ────────────────────────────────────────────────
+  {
+    const id = await checkout(ids.buyer, 'completed', 600);
+    await one(`delete from public.platform_security_attempts where key = 'card_payments'; select 1;`);
+    const results = await race(WRONG_CODES, () => `${asUser(ids.admin)} select public.payment_admin_begin_refund('${id}', null, 'keep', null, 'wrong-code');`);
+    const answers = results.map((r) => (r.code === 0 ? json(r) : { error: r.err }));
+    const reasons = tally(answers.map((a) => a.reason ?? 'error'));
+    check((reasons.invalid_code ?? 0) <= 5 && (reasons.locked ?? 0) >= WRONG_CODES - 5 && !reasons.error,
+      `${WRONG_CODES} parallel wrong codes: at most five get a guess, the rest are locked (${JSON.stringify(reasons)})`);
+    check(Number(await one(`select count(*) from public.platform_security_attempts where key = 'card_payments' and not succeeded`)) === 5, 'and exactly five failures were recorded');
+    await one(`delete from public.platform_security_attempts where key = 'card_payments'; select 1;`);
+  }
+
+  // ── 4c. a card payment against the manual fulfilment of the same request: no deadlock (the lock order is request, wallet) ──
+  for (let pair = 1; pair <= FULFIL_PAIRS; pair += 1) {
+    const user = randomUUID();
+    await one(`insert into auth.users (id, email) values ('${user}', 'f${pair}-${user.slice(0, 8)}@payments.invalid');
+      insert into public.profiles (id, full_name, role, created_at) values ('${user}', 'fulfil${pair}', 'user', now() - interval '3 days');
+      insert into public.ai_credit_purchase_requests (user_id, package_id, credits_amount) values ('${user}', '${pack}', 20); select 1;`);
+    const id = await checkout(user);
+    const results = await race(2, (i) => (i === 0
+      ? apply(id)
+      : `${asUser(ids.admin)} select public.ai_admin_fulfill_credit_purchase('${user}', '${pack}', null, 'race');`));
+    const deadlocked = results.filter((r) => /deadlock/i.test(r.err ?? '')).length;
+    const wallet = Number(await one(`select coalesce((select balance from public.ai_credit_wallets where id = '${user}'), 0)`));
+    check(deadlocked === 0 && results.every((r) => r.code === 0), `card against manual, pair ${pair}: no deadlock and both answered (${results.map((r) => r.code).join(',')})`);
+    check(wallet === 20 || wallet === 40, `and the member holds the credits of the payment (and of the manual grant only if staff won the race): ${wallet}`);
   }
 
   // ── 5. the contract migration, and the engine on the contracted schema ──────────────────────────────────────────────────
