@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { CreditCard, Landmark, Loader2 } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { localeTag } from '../../lib/i18n/language';
@@ -165,7 +165,7 @@ export function PaymentMethodSheet({
               ? <Loader2 role="img" aria-label={t('payCardOpening')} size={18} className="mt-0.5 shrink-0 motion-safe:animate-spin" />
               : <CreditCard aria-hidden="true" size={18} className="mt-0.5 shrink-0" />}
             <span className="flex min-w-0 flex-col gap-1">
-              <span id={`${ids}-card-title`} className="text-sm font-bold">{t('aiPlanPayByCardButton')}</span>
+              <span id={`${ids}-card-title`} className="text-sm font-bold">{t('payMethodCardTitle')}</span>
               <span id={`${ids}-card-promise`} className="text-xs font-bold">{t('payMethodCardPromise')}</span>
               {recurringPriceLabel !== undefined && (
                 <span id={`${ids}-card-terms`} className="text-xs font-bold">{t('payPlanCardTerms').replace('{price}', recurringPriceLabel)}</span>

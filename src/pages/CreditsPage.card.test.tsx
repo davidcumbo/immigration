@@ -319,7 +319,7 @@ describe('card open for a pack: both ways to pay, chosen by the member', () => {
     await openPage();
     await openSection(en.buyCredits);
     await click(packButtons()[0]);
-    const card = inSheet(en.aiPlanPayByCardButton);
+    const card = inSheet(en.payMethodCardTitle);
     await click(card);
     await flush();
     expect(mocks.startCardCheckout).toHaveBeenCalledWith('credit_pack', 'pack-1', USER_ID);
@@ -339,7 +339,7 @@ describe('card open for a pack: both ways to pay, chosen by the member', () => {
     expect(readPendingCheckout()).toBeNull();
     expect(packButtons().every((button) => !button.disabled)).toBe(true);
     await click(packButtons()[0]);
-    expect(inSheet(en.aiPlanPayByCardButton).disabled).toBe(false);
+    expect(inSheet(en.payMethodCardTitle).disabled).toBe(false);
   });
 
   it('a card start that fails says so in red text inside the sheet and keeps the manual option', async () => {
@@ -347,7 +347,7 @@ describe('card open for a pack: both ways to pay, chosen by the member', () => {
     await openPage();
     await openSection(en.buyCredits);
     await click(packButtons()[0]);
-    const card = inSheet(en.aiPlanPayByCardButton);
+    const card = inSheet(en.payMethodCardTitle);
     await click(card);
     await flush();
     const alert = dialog()?.querySelector('[role="alert"]');
@@ -417,7 +417,7 @@ describe('card open for a plan: the Subscribe button becomes the choice', () => 
     const dictionary = DICTIONARIES[language];
     await click(buttonsLabelled(dictionary.aiPlanSubscribeButton)[0]);
     const price = `${formatPrice(7499, 'usd')}${dictionary.aiBillingIntervalQuarterly}`;
-    const cardOption = inSheet(dictionary.aiPlanPayByCardButton);
+    const cardOption = inSheet(dictionary.payMethodCardTitle);
     const manualOption = inSheet(dictionary.payMethodManualTitle);
     expect(cardOption.textContent).toContain(dictionary.payPlanCardTerms.replace('{price}', price));
     expect(manualOption.textContent).toContain(dictionary.payPlanManualTerms);
@@ -654,7 +654,7 @@ describe('coming back from the hosted checkout', () => {
       await openPage();
       await openSection(en.buyCredits);
       await click(packButtons()[0]);
-      await click(inSheet(en.aiPlanPayByCardButton));
+      await click(inSheet(en.payMethodCardTitle));
       await flush();
       expect(mocks.navigateToCheckout).toHaveBeenCalledTimes(1);
 

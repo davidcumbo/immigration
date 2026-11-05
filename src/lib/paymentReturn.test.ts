@@ -166,7 +166,7 @@ describe('the pending checkout in sessionStorage', () => {
 describe('the Ads bundle can take this file', () => {
   it('imports nothing but the wire contract', () => {
     const source = readSource('src/lib/paymentReturn.ts');
-    expect([...source.matchAll(/^import\s[^;]*?from\s*['"]([^'"]+)['"]/gm)].map((m) => m[1])).toEqual(['./paymentContract']);
+    expect([...source.matchAll(/^import\s[^;]*?from\s*['"]([^'"]+)['"]/gm)].map((m) => m[1])).toEqual(['./isUuid', './paymentContract']);
     expect(source).not.toMatch(/localStorage/);
   });
 });

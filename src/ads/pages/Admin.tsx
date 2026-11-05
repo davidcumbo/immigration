@@ -13,6 +13,7 @@ import {
 import { targetingSentence } from '../targeting';
 import { useAdsT } from '../i18n';
 import { randomUrlToken } from '../../lib/adsHandoff';
+import { isUuid } from '../../lib/isUuid';
 import { AdPreview, Card, EmptyState, ErrorNote, Field, MetricCard, Notice, PageHeader, Spinner } from '../ui';
 import type { Targeting } from '../types';
 
@@ -338,8 +339,6 @@ function BillingCase({ item, onDone }: { item: Queue['billing_cases'][number]; o
 /** The reads of ads_admin_list_manual_deposits, as useRpc returns them. */
 interface TransferQueue { data: AdminManualDeposits | null; error: string | null; loading: boolean; reload(): void }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /**
  * One bank-transfer request. Staff add the funds only for what they VERIFIED arriving, so the form
  * asks for the amount received, its currency, who paid and (from the configured amount, which only
@@ -363,7 +362,7 @@ function TransferItem({ item, isAdmin, onResolved }: { item: AdminManualDepositR
     const cents = parseMoneyToCents(received);
     const trimmedClaim = claim.trim();
     const valid = cents !== null && cents > 0 && cents <= item.amount_cents && /^[A-Za-z]{3}$/.test(currency.trim())
-      && payer.trim().length > 0 && (!trimmedClaim || UUID.test(trimmedClaim));
+      && payer.trim().length > 0 && (!trimmedClaim || isUuid(trimmedClaim));
     setInvalid(!valid);
     if (!valid) return;
     action.run(async () => {

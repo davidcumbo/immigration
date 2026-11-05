@@ -1,4 +1,3 @@
-import React from 'react';
 import { AlertCircle, Info, Loader2, MessageSquare } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { cn } from '../../lib/utils';

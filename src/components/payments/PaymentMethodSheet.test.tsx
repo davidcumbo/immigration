@@ -86,7 +86,7 @@ describe('the sheet shows both ways to pay with the owner promises', () => {
   it('lists card and bank transfer side by side, each with its promise key', async () => {
     await openSheet();
     const { card, manual } = options();
-    expect(card.textContent).toContain('aiPlanPayByCardButton');
+    expect(card.textContent).toContain('payMethodCardTitle');
     expect(card.textContent).toContain('payMethodCardPromise');
     expect(manual.textContent).toContain('payMethodManualTitle');
     expect(manual.textContent).toContain('payMethodManualPromise');
@@ -159,7 +159,7 @@ describe('the sheet is an accessible dialog (6.9)', () => {
   it('gives each option an explicit accessible name and description, and 44 px touch targets', async () => {
     await openSheet();
     const { card, manual } = options();
-    for (const [button, name, promise] of [[card, 'aiPlanPayByCardButton', 'payMethodCardPromise'], [manual, 'payMethodManualTitle', 'payMethodManualPromise']] as const) {
+    for (const [button, name, promise] of [[card, 'payMethodCardTitle', 'payMethodCardPromise'], [manual, 'payMethodManualTitle', 'payMethodManualPromise']] as const) {
       expect(document.getElementById(button.getAttribute('aria-labelledby') ?? '')?.textContent).toBe(name);
       // The promise is the first thing a screen reader adds to the name; the terms and the currency follow it.
       expect(document.getElementById((button.getAttribute('aria-describedby') ?? '').split(' ')[0])?.textContent).toBe(promise);

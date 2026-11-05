@@ -21,6 +21,7 @@ export interface SettleOptions {
   sleep: (ms: number) => Promise<void>;
   /** True once the screen that started the loop is gone: nothing is awaited or confirmed after that. */
   isCancelled: () => boolean;
+  /** The schedule to follow instead of `PAYMENT_SETTLE_OFFSETS_MS`: the pages pass `PAYMENT_RESUME_OFFSETS_MS` for a checkout found without the return link, and the tests pass a schedule with no waiting. */
   offsetsMs?: readonly number[];
 }
 
