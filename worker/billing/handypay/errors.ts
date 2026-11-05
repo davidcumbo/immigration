@@ -12,7 +12,7 @@
  * Worker's catch-all handler prints `error.message`, so what is in it is what is in the logs.
  */
 
-import { isUuid } from '../../../src/lib/paymentContract';
+import { isUuid } from '../../../src/lib/isUuid';
 
 export type HandyPayErrorKind =
   | 'unavailable'

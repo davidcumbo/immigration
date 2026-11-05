@@ -30,7 +30,7 @@ vi.mock('../../lib/paymentsClient', async (importOriginal) => ({
 
 import { PaymentRequestError } from '../../lib/paymentsClient';
 import { PaymentMethodSheet, type PaymentMethodSheetProps } from './PaymentMethodSheet';
-import { cardQuoteFor, useCardMethods } from './useCardMethods';
+import { CARD_ANSWER_PATIENCE_MS, cardQuoteFor, useCardMethods } from './useCardMethods';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -62,7 +62,7 @@ function deferred<T>() {
 
 function sheetProps(overrides: Partial<PaymentMethodSheetProps> = {}): PaymentMethodSheetProps {
   return {
-    purpose: 'credit_pack', itemId: 'pack-1', itemLabel: '75 credits', priceLabel: '$4.99', userId: 'user-1',
+    purpose: 'credit_pack', itemId: 'pack-1', itemLabel: '75 credits', priceLabel: '$4.99', currency: 'usd', userId: 'user-1',
     onChooseManual: vi.fn(async () => {}), onClose: vi.fn(), ...overrides,
   };
 }
@@ -86,7 +86,7 @@ describe('the sheet shows both ways to pay with the owner promises', () => {
   it('lists card and bank transfer side by side, each with its promise key', async () => {
     await openSheet();
     const { card, manual } = options();
-    expect(card.textContent).toContain('aiPlanPayByCardButton');
+    expect(card.textContent).toContain('payMethodCardTitle');
     expect(card.textContent).toContain('payMethodCardPromise');
     expect(manual.textContent).toContain('payMethodManualTitle');
     expect(manual.textContent).toContain('payMethodManualPromise');
@@ -108,7 +108,39 @@ describe('the sheet shows both ways to pay with the owner promises', () => {
   });
 });
 
-describe('the sheet is an accessible dialog (6.9)', () => {
+describe('what the member is told before he commits (L8-3, L8-9)', () => {
+  const RECURRING = '$74.99/quarter';
+
+  it('says a plan paid by card renews by itself, at what price, how to stop it, and that bank transfer is one period', async () => {
+    await openSheet({ purpose: 'ai_plan', recurringPriceLabel: RECURRING });
+    const { card, manual } = options();
+    expect(card.textContent).toContain('payPlanCardTerms');
+    expect(manual.textContent).toContain('payPlanManualTerms');
+  });
+
+  it('shows no renewal sentence for a credit pack, which is paid once', async () => {
+    await openSheet();
+    expect(dialog()?.textContent).not.toContain('payPlanCardTerms');
+    expect(dialog()?.textContent).not.toContain('payPlanManualTerms');
+  });
+
+  it('puts the renewal sentences into the description of their own option', async () => {
+    await openSheet({ purpose: 'ai_plan', recurringPriceLabel: RECURRING });
+    const { card, manual } = options();
+    const described = (button: HTMLButtonElement) => (button.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent);
+    expect(described(card)).toEqual(['payMethodCardPromise', 'payPlanCardTerms', 'payCardChargeNote']);
+    expect(described(manual)).toEqual(['payMethodManualPromise', 'payPlanManualTerms']);
+  });
+
+  it('tells the member which currency the card is charged in, on the card option only', async () => {
+    await openSheet({ currency: 'usd' });
+    const { card, manual } = options();
+    expect(card.textContent).toContain('payCardChargeNote');
+    expect(manual.textContent).not.toContain('payCardChargeNote');
+  });
+});
+
+describe('the sheet is an accessible dialog', () => {
   it('is a modal dialog with a name, moves focus in and gives it back on Escape', async () => {
     const opener = document.createElement('button');
     document.body.append(opener);
@@ -127,9 +159,10 @@ describe('the sheet is an accessible dialog (6.9)', () => {
   it('gives each option an explicit accessible name and description, and 44 px touch targets', async () => {
     await openSheet();
     const { card, manual } = options();
-    for (const [button, name, promise] of [[card, 'aiPlanPayByCardButton', 'payMethodCardPromise'], [manual, 'payMethodManualTitle', 'payMethodManualPromise']] as const) {
+    for (const [button, name, promise] of [[card, 'payMethodCardTitle', 'payMethodCardPromise'], [manual, 'payMethodManualTitle', 'payMethodManualPromise']] as const) {
       expect(document.getElementById(button.getAttribute('aria-labelledby') ?? '')?.textContent).toBe(name);
-      expect(document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent).toBe(promise);
+      // The promise is the first thing a screen reader adds to the name; the terms and the currency follow it.
+      expect(document.getElementById((button.getAttribute('aria-describedby') ?? '').split(' ')[0])?.textContent).toBe(promise);
       expect(button.className).toContain('min-h-11');
     }
     expect(document.getElementById(dialog()?.querySelector('[role="group"]')?.getAttribute('aria-labelledby') ?? '')?.textContent).toBe('payMethodTitle');
@@ -147,6 +180,39 @@ describe('the sheet is an accessible dialog (6.9)', () => {
     await flush();
     expect(document.body.querySelector('[role="status"]')?.textContent).toBe('');
     expect(document.body.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  it('answers a Close, Escape or backdrop press while the checkout opens with a sentence, and closes normally afterwards', async () => {
+    const start = deferred<StartCheckoutResponse>();
+    mocks.startCardCheckout.mockReturnValue(start.promise);
+    const props = await openSheet();
+    await click(options().card);
+    await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+    expect(props.onClose).not.toHaveBeenCalled();
+    expect(document.body.querySelector('[role="status"]')?.textContent).toBe('payCardStillOpening');
+    start.reject(new PaymentRequestError('card_unavailable'));
+    await flush();
+    expect(document.body.querySelector('[role="status"]')?.textContent).toBe('');
+    await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('sets the failure and the notes on the recessed ground, with a red border and red text only, and hands the focus back to the card button', async () => {
+    mocks.startCardCheckout.mockRejectedValue(new PaymentRequestError('card_unavailable'));
+    await openSheet({ pendingRequestNote: true });
+    await click(options().card);
+    await flush();
+    const alert = document.body.querySelector('[role="alert"]');
+    // Not bg-surface: inside a liquid dialog that class becomes the lighter glass veil.
+    expect(alert?.className).toContain('bg-input');
+    expect(alert?.className).not.toContain('bg-surface');
+    expect(alert?.className).toContain('border-error');
+    expect(alert?.className).toContain('text-error');
+    expect(alert?.className).not.toMatch(/bg-(error|red)/);
+    const note = Array.from(dialog()?.querySelectorAll('p') ?? []).find((p) => p.textContent === 'payPendingRequestNote');
+    expect(note?.className).toContain('bg-input');
+    await flush();
+    expect(document.activeElement).toBe(options().card);
   });
 
   it('names the busy spinner and marks the busy control', async () => {
@@ -295,6 +361,19 @@ describe('coming back through the browser cache', () => {
     expect(options().manual.disabled).toBe(false);
   });
 
+  it('a persisted pageshow forgets the remembered checkout: he left without paying', async () => {
+    const props = await openSheet();
+    await click(options().card);
+    await flush();
+    expect(mocks.rememberPendingCheckout).toHaveBeenCalledTimes(1);
+    expect(mocks.forgetPendingCheckout).not.toHaveBeenCalled();
+    await pageshow(false);
+    expect(mocks.forgetPendingCheckout).not.toHaveBeenCalled();
+    await pageshow(true);
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+    expect(mocks.forgetPendingCheckout).toHaveBeenCalledTimes(1);
+  });
+
   it('a pageshow that is not from the cache changes nothing', async () => {
     mocks.startCardCheckout.mockReturnValue(deferred<StartCheckoutResponse>().promise);
     const props = await openSheet();
@@ -425,6 +504,53 @@ describe('useCardMethods', () => {
     second.resolve(OPEN);
     await flush();
     expect(probeText()).toBe('closed');
+  });
+});
+
+describe('useCardMethods.whenAnswered (a tap before the answer)', () => {
+  type Waiter = () => Promise<MethodsResponse | null>;
+  const mountWaiter = async (userId: string | undefined) => {
+    let whenAnswered: Waiter = async () => null;
+    function Grab() {
+      whenAnswered = useCardMethods('credit_pack', userId).whenAnswered;
+      return null;
+    }
+    await act(async () => root.render(<Grab />));
+    return () => whenAnswered();
+  };
+
+  it('is the answer itself as soon as it arrives', async () => {
+    const first = deferred<MethodsResponse | null>();
+    mocks.getCardMethods.mockReturnValue(first.promise);
+    const wait = await mountWaiter('user-1');
+    const pending = wait();
+    first.resolve(OPEN);
+    await expect(pending).resolves.toEqual(OPEN);
+    await expect(wait()).resolves.toEqual(OPEN);
+  });
+
+  it('gives up after the patience with "closed", so a closed or slow card never blocks the manual way', async () => {
+    vi.useFakeTimers();
+    try {
+      mocks.getCardMethods.mockReturnValue(new Promise(() => {}));
+      const wait = await mountWaiter('user-1');
+      const pending = wait();
+      await vi.advanceTimersByTimeAsync(CARD_ANSWER_PATIENCE_MS - 1);
+      let settled = false;
+      void pending.then(() => { settled = true; });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(pending).resolves.toBeNull();
+      expect(CARD_ANSWER_PATIENCE_MS).toBe(3000);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('is closed at once for a visitor with no account, without waiting', async () => {
+    const wait = await mountWaiter(undefined);
+    await expect(wait()).resolves.toBeNull();
   });
 });
 

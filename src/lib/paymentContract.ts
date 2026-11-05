@@ -1,14 +1,5 @@
 // No DOM, no Worker global, no React, no Supabase, no i18n. Wire JSON is snake_case.
 
-/**
- * The one uuid test of the payment flows, for the Worker and the browser: an id here is a boundary (it goes into return URLs,
- * into database arguments and into the pending-checkout storage), so a change to the format must land once (L7-1).
- */
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export function isUuid(value: unknown): value is string {
-  return typeof value === 'string' && UUID.test(value);
-}
-
 export const PAYMENT_PURPOSES = ['credit_pack', 'ai_plan', 'ad_deposit'] as const;
 export type PaymentPurpose = (typeof PAYMENT_PURPOSES)[number];
 const PURPOSES: ReadonlySet<string> = new Set<string>(PAYMENT_PURPOSES);

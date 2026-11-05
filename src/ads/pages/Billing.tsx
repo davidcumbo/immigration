@@ -14,7 +14,7 @@ import { navigateToTrustedOrigin, socialOrigin } from '../../lib/adsHandoff';
 import { navigateToCheckout } from '../../lib/navigateToCheckout';
 import type { AdsMethodsResponse, CheckoutState } from '../../lib/paymentContract';
 import { forgetPendingCheckout, readPaymentReturn, readPendingCheckout, rememberPendingCheckout } from '../../lib/paymentReturn';
-import { settleCheckout } from '../../lib/paymentSettle';
+import { PAYMENT_RESUME_OFFSETS_MS, settleCheckout } from '../../lib/paymentSettle';
 import { Interpolate, useAdsT } from '../i18n';
 
 interface BillingData {
@@ -195,15 +195,13 @@ function useDepositReturn(onCompleted: () => void): DepositReturn | null {
   useEffect(() => {
     const returned = readPaymentReturn(search, readPendingCheckout());
     if (!returned) return;
-    if (returned.kind === 'cancelled') {
-      forgetPendingCheckout();
-      setOutcome({ phase: 'cancelled' });
-      setParams({}, { replace: true });
-      return;
-    }
+    // Only the hosted page's own return link says the advertiser was there and may have paid. A stored entry
+    // found without it (he pressed Back without paying, or a sign-in dropped the query) and a cancel link prove
+    // nothing: the server is asked once and, unless it already knows an outcome, nothing is promised.
+    const cameFromHostedPage = returned.kind === 'return' && !returned.fromStorage;
     let cancelled = false;
     let unknown = false;
-    setOutcome({ phase: 'confirming' });
+    if (cameFromHostedPage) setOutcome({ phase: 'confirming' });
     settleCheckout({
       confirm: async () => {
         try {
@@ -216,15 +214,24 @@ function useDepositReturn(onCompleted: () => void): DepositReturn | null {
       },
       sleep,
       isCancelled: () => cancelled,
+      offsetsMs: cameFromHostedPage ? undefined : PAYMENT_RESUME_OFFSETS_MS,
     }).then((answer) => {
       if (cancelled) return;
-      if (unknown) { setOutcome(null); setParams({}, { replace: true }); return; }
-      // Out of attempts: the sweeper finishes the job unattended, the entry stays so a reload resumes.
-      if (!answer) { setOutcome({ phase: 'still' }); return; }
+      setParams({}, { replace: true });
+      if (returned.kind === 'cancelled' && (!answer || answer.checkout.state === 'expired' || answer.checkout.state === 'failed')) {
+        forgetPendingCheckout();
+        setOutcome({ phase: 'cancelled' });
+        return;
+      }
+      if (!answer) {
+        // Out of attempts: the sweeper finishes a paid deposit unattended, and a reload must not ask again.
+        forgetPendingCheckout();
+        setOutcome(unknown || !cameFromHostedPage ? null : { phase: 'still' });
+        return;
+      }
       forgetPendingCheckout();
       setOutcome({ phase: 'settled', state: answer.checkout.state });
       if (answer.checkout.state === 'completed') completed.current();
-      setParams({}, { replace: true });
     });
     return () => { cancelled = true; };
   }, [search, setParams]);

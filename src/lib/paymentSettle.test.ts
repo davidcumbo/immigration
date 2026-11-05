@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readSource } from '../test/readSource';
 import type { CheckoutState, ConfirmResponse } from './paymentContract';
-import { PAYMENT_SETTLE_OFFSETS_MS, settleCheckout } from './paymentSettle';
+import { PAYMENT_RESUME_OFFSETS_MS, PAYMENT_SETTLE_OFFSETS_MS, settleCheckout } from './paymentSettle';
 
 const ID = '3f2b8c1e-9d4a-4b6e-8f10-2a5c7d9e1b34';
 
@@ -46,6 +46,14 @@ describe('settleCheckout', () => {
     expect(run.confirms()).toBe(6);
     // The first attempt is immediate; each wait is the gap since the previous attempt.
     expect(run.waits).toEqual([3000, 5000, 8000, 13000, 16000]);
+  });
+
+  it('asks a checkout found without the hosted-page return link exactly once, and never waits', async () => {
+    expect(PAYMENT_RESUME_OFFSETS_MS).toEqual([0]);
+    const run = harness([answer('processing')]);
+    expect(await settleCheckout({ ...run.options, offsetsMs: PAYMENT_RESUME_OFFSETS_MS })).toBeNull();
+    expect(run.confirms()).toBe(1);
+    expect(run.waits).toEqual([]);
   });
 
   it('stops at the first terminal state and hands back the answer that proved it', async () => {

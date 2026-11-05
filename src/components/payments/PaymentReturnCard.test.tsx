@@ -28,7 +28,7 @@ const show = (props: Partial<Props> & { state: PaymentReturnCardState }) =>
 const card = () => host.querySelector<HTMLElement>('[data-state]');
 const buttons = () => Array.from(host.querySelectorAll('button'));
 
-describe('the words of each state (6.2)', () => {
+describe('the words of each state', () => {
   it.each([
     ['processing', ['payProcessingTitle', 'payProcessingBody']],
     ['creating', ['payProcessingTitle', 'payProcessingBody']],

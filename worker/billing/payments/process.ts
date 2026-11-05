@@ -27,7 +27,8 @@
  * secret, URL, body or provider id.
  */
 
-import { CHECKOUT_STATUSES, isPaymentPurpose, isUuid, type CheckoutStatus, type PaymentErrorCode, type PaymentPurpose } from '../../../src/lib/paymentContract';
+import { isUuid } from '../../../src/lib/isUuid';
+import { CHECKOUT_STATUSES, isPaymentPurpose, type CheckoutStatus, type PaymentErrorCode, type PaymentPurpose } from '../../../src/lib/paymentContract';
 import { createHandyPayClient, type HandyPayClient } from '../handypay/client';
 import { resolveHandyPayConfig, type HandyPayConfig } from '../handypay/config';
 import { HandyPayError } from '../handypay/errors';

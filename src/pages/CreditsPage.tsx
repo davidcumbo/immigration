@@ -35,17 +35,18 @@ import {
 import { useAiPurchase } from '../hooks/useAiPurchase';
 import { localeTag } from '../lib/i18n/language';
 import { forgetPendingCheckout, readPaymentReturn, readPendingCheckout } from '../lib/paymentReturn';
-import { settleCheckout } from '../lib/paymentSettle';
+import { PAYMENT_RESUME_OFFSETS_MS, settleCheckout } from '../lib/paymentSettle';
 import { PaymentRequestError, cancelCardSubscription, confirmCardCheckout } from '../lib/paymentsClient';
-import { PaymentMethodSheet, type PaymentMethodSheetProps } from '../components/payments/PaymentMethodSheet';
 import { PaymentReturnCard, type PaymentReturnCardState } from '../components/payments/PaymentReturnCard';
-import { cardQuoteFor, useCardMethods } from '../components/payments/useCardMethods';
+import { useCardChoice } from '../components/payments/useCardChoice';
+import { cardQuoteFor } from '../components/payments/useCardMethods';
 import {
   getMyUsageStatus,
   getPlans,
   cancelMyRequest,
   formatResetClock,
   describePlanPrice,
+  planIntervalLabel,
   currentPlanIdOf,
   LOW_CREDIT_BALANCE,
   LOW_PLAN_REMAINING_PERCENT,
@@ -78,9 +79,6 @@ const CHART_DAYS = 7;
  */
 const SCREENS = ['plans', 'plan', 'credits', 'costs', 'usage', 'purchases'] as const;
 type Screen = typeof SCREENS[number];
-
-/** Everything the method sheet needs for the one pack or plan it was opened for. */
-type SheetTarget = Pick<PaymentMethodSheetProps, 'purpose' | 'itemId' | 'itemLabel' | 'priceLabel' | 'pendingRequestNote' | 'replaceNote' | 'onChooseManual'>;
 
 /** Where a card payment the member just came back from stands, for the card at the top of the page. */
 interface PaymentReturnView {
@@ -199,13 +197,16 @@ export function CreditsPage() {
   // Which packs and plans can be paid by card is asked beside the page's own loading and only on the
   // screen that sells them: a failure is "card closed" and the screen stays today's manual-only one, so
   // nothing here waits, shows a skeleton or reports an error.
-  const packMethods = useCardMethods('credit_pack', section === 'credits' ? userId : undefined);
-  const planMethods = useCardMethods('ai_plan', section === 'plan' ? userId : undefined);
-  const reloadPackMethods = packMethods.reload;
-  const reloadPlanMethods = planMethods.reload;
-  const [sheet, setSheet] = useState<SheetTarget | null>(null);
+  const packChoice = useCardChoice('credit_pack', section === 'credits' ? userId : undefined);
+  const planChoice = useCardChoice('ai_plan', section === 'plan' ? userId : undefined);
+  const reloadPackMethods = packChoice.reload;
+  const reloadPlanMethods = planChoice.reload;
   const [paymentReturn, setPaymentReturn] = useState<PaymentReturnView | null>(null);
   const [cardCancel, setCardCancel] = useState<CardCancelStep>('idle');
+  // The cancel steps swap controls in place; focus follows the member to the next one instead of dropping to the page.
+  const cancelOpenButton = useRef<HTMLButtonElement>(null);
+  const cancelQuestion = useRef<HTMLParagraphElement>(null);
+  const cancelStepBefore = useRef<CardCancelStep>('idle');
 
   const loadAll = useCallback(async (force = false) => {
     if (force) await queryClient.invalidateQueries({ queryKey: dashboardKey });
@@ -282,18 +283,19 @@ export function CreditsPage() {
     const found = readPaymentReturn(window.location.search, stored);
     if (found === null) return undefined;
     latest.current.navigate('/credits', { replace: true });
-    if (found.kind === 'cancelled') {
-      forgetPendingCheckout();
-      latest.current.addToast(latest.current.t('aiSubscriptionCheckoutCancelled'), 'info');
-      return undefined;
-    }
+    // Only the hosted page's own return link says the member was there and may have paid. A stored entry
+    // found without it (a sign-in dropped the query, or he pressed Back without paying) and a cancel link
+    // prove nothing: the server is asked once and, unless it already knows an outcome, nothing is promised.
+    const cameFromHostedPage = found.kind === 'return' && !found.fromStorage;
     let cancelled = false;
     let unknownToServer = false;
-    setPaymentReturn({
-      state: 'processing',
-      purpose: stored?.checkoutId === found.checkoutId && stored.purpose === 'ai_plan' ? 'ai_plan' : 'credit_pack',
-      supersededRequest: false,
-    });
+    if (cameFromHostedPage) {
+      setPaymentReturn({
+        state: 'processing',
+        purpose: stored?.checkoutId === found.checkoutId && stored.purpose === 'ai_plan' ? 'ai_plan' : 'credit_pack',
+        supersededRequest: false,
+      });
+    }
     void (async () => {
       const answer = await settleCheckout({
         confirm: async () => {
@@ -306,16 +308,23 @@ export function CreditsPage() {
         },
         sleep: (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }),
         isCancelled: () => cancelled,
+        offsetsMs: cameFromHostedPage ? undefined : PAYMENT_RESUME_OFFSETS_MS,
       });
       if (cancelled) return;
+      // The member chose "cancel" on the hosted page and the server has no payment to show for it: he is told so
+      // without a claim about money (the address alone never decides whether anything was charged).
+      const cancelledWithoutPayment = found.kind === 'cancelled'
+        && (answer === null || answer.checkout.state === 'expired' || answer.checkout.state === 'failed');
+      if (cancelledWithoutPayment) {
+        forgetPendingCheckout();
+        latest.current.addToast(latest.current.t('aiSubscriptionCheckoutCancelled'), 'info');
+        return;
+      }
       if (answer === null) {
-        if (unknownToServer) {
-          // The server has never heard of this id: nothing will ever settle, so nothing is kept or shown.
-          forgetPendingCheckout();
-          setPaymentReturn(null);
-        } else {
-          setPaymentReturn((current) => (current === null ? null : { ...current, state: 'stillConfirming' }));
-        }
+        // Not asked again by a reload: the sweeper finishes a paid checkout without anyone watching.
+        forgetPendingCheckout();
+        // An unknown id will never settle, and a resumed one gave no sign that anything was paid: nothing is shown.
+        setPaymentReturn((current) => (current === null || unknownToServer ? null : { ...current, state: 'stillConfirming' }));
         return;
       }
       forgetPendingCheckout();
@@ -335,45 +344,36 @@ export function CreditsPage() {
     return () => { cancelled = true; };
   }, [userId]);
 
-  const buyPack = (pkg: CreditPackage) => {
-    const quote = cardQuoteFor(packMethods.methods, pkg.id);
-    if (quote === undefined) {
-      void requestPurchase(pkg);
-      return;
-    }
-    setSheet({
-      purpose: 'credit_pack',
-      itemId: pkg.id,
-      itemLabel: pkg.name,
-      priceLabel: formatPrice(quote.amount_minor, quote.currency),
-      pendingRequestNote: pendingPurchaseRequest?.package_id === pkg.id,
-      onChooseManual: () => requestPurchase(pkg),
-    });
-  };
+  const buyPack = (pkg: CreditPackage) => void packChoice.choose({
+    itemId: pkg.id,
+    itemLabel: pkg.name,
+    pendingRequestNote: pendingPurchaseRequest?.package_id === pkg.id,
+    onChooseManual: () => requestPurchase(pkg),
+  });
 
-  const subscribeTo = (plan: AiPlan) => {
-    const quote = cardQuoteFor(planMethods.methods, plan.id);
-    if (quote === undefined) {
-      void subscribe(plan);
-      return;
-    }
-    setSheet({
-      purpose: 'ai_plan',
-      itemId: plan.id,
-      itemLabel: plan.name,
-      priceLabel: formatPrice(quote.amount_minor, quote.currency),
-      pendingRequestNote: usage?.pending_request?.plan_id === plan.id,
-      // Card opens for a plan only while the current one has a few days left, and then replaces it.
-      replaceNote: activeSubscription !== null,
-      onChooseManual: () => subscribe(plan),
-    });
-  };
+  const subscribeTo = (plan: AiPlan) => void planChoice.choose({
+    itemId: plan.id,
+    itemLabel: plan.name,
+    // What the card charges every period until the member cancels is said before he commits to it.
+    periodLabel: planIntervalLabel(plan, t),
+    pendingRequestNote: usage?.pending_request?.plan_id === plan.id,
+    // Card opens for a plan only while the current one has a few days left, and then replaces it.
+    replaceNote: activeSubscription !== null,
+    onChooseManual: () => subscribe(plan),
+  });
+
+  useEffect(() => {
+    const before = cancelStepBefore.current;
+    cancelStepBefore.current = cardCancel;
+    if (cardCancel === 'confirming') cancelQuestion.current?.focus();
+    else if ((cardCancel === 'idle' || cardCancel === 'failed') && (before === 'confirming' || before === 'working')) cancelOpenButton.current?.focus();
+  }, [cardCancel]);
 
   const handleCancelCardSubscription = async () => {
     setCardCancel('working');
     try {
       const done = await cancelCardSubscription(userId);
-      addToast(t('payCancelDone').replace('{date}', formatDate(done.current_period_end ?? planMethods.methods?.subscription?.current_period_end ?? null)), 'info');
+      addToast(t('payCancelDone').replace('{date}', formatDate(done.current_period_end ?? planChoice.methods?.subscription?.current_period_end ?? null)), 'info');
       reloadPlanMethods();
       setCardCancel('idle');
     } catch {
@@ -639,10 +639,12 @@ export function CreditsPage() {
           const description = (language === 'en' ? plan.description_en : plan.description_pt) || plan.description_pt;
           // While a plan is paid by card there is nothing to subscribe to by hand, on any plan: the database
           // would refuse it, and a second subscription is never what the member wants.
-          const cardSubscription = planMethods.methods?.subscription;
+          const cardSubscription = planChoice.methods?.subscription;
           const cardActive = cardSubscription?.card_active === true;
           const managesCardPlan = cardActive && cardSubscription.plan_id === plan.id;
           const hideSubscribe = cardActive && !isFree && !isCurrent;
+          // Another plan's page says why Subscribe is gone and how to switch, instead of ending in blank space.
+          const otherCardPlan = hideSubscribe && !managesCardPlan;
           return (
             <>
               <div className="ui-card">
@@ -693,17 +695,18 @@ export function CreditsPage() {
                   {!cardSubscription.cancel_at_period_end && (
                     <>
                       <div className="ui-row">
-                        <p className="ui-row-desc">{t('aiRenewsOrEndsAt')}: {formatDate(cardSubscription.current_period_end)}</p>
+                        <p className="ui-row-desc">{t('payRenewsOn').replace('{date}', formatDate(cardSubscription.current_period_end))}</p>
                       </div>
                       {cardCancel === 'idle' || cardCancel === 'failed' ? (
                         <div className="ui-row ui-row--actions">
-                          <button type="button" onClick={() => setCardCancel('confirming')} className="ui-pill">{t('payCancelSubscription')}</button>
+                          <button ref={cancelOpenButton} type="button" onClick={() => setCardCancel('confirming')} className="ui-pill">{t('payCancelSubscription')}</button>
                           {cardCancel === 'failed' && <p role="alert" className="ui-row-desc text-error">{t('payCancelFailed')}</p>}
                         </div>
                       ) : (
                         <>
                           <div className="ui-row">
-                            <p role="status" className="ui-row-desc">{t('payCancelConfirm').replace('{date}', formatDate(cardSubscription.current_period_end))}</p>
+                            {/* Focus lands here when the question appears, which is what a screen reader announces. */}
+                            <p ref={cancelQuestion} tabIndex={-1} className="ui-row-desc focus:outline-none">{t('payCancelConfirm').replace('{date}', formatDate(cardSubscription.current_period_end))}</p>
                           </div>
                           <div className="ui-row ui-row--actions">
                             <button
@@ -725,13 +728,23 @@ export function CreditsPage() {
                 </div>
               )}
 
+              {otherCardPlan && (
+                <div className="ui-card">
+                  <div className="ui-row">
+                    <p className="ui-row-desc">
+                      {t(cardSubscription.cancel_at_period_end ? 'payCardOtherPlanEnding' : 'payCardOtherPlanActive').replace('{date}', formatDate(cardSubscription.current_period_end))}
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {!hideSubscribe && (
                 <div className="ui-card">
                   <div className="ui-row ui-row--actions">
                     <button
                       type="button"
                       onClick={() => subscribeTo(plan)}
-                      disabled={isFree || isCurrent || busyId !== null}
+                      disabled={isFree || isCurrent || busyId !== null || planChoice.choosing}
                       className="ui-pill ui-pill--primary disabled:opacity-60"
                     >
                       {isCurrent ? t('aiPlanCurrentBadge') : isFree ? t('aiPlanFreeBadge') : t('aiPlanSubscribeButton')}
@@ -748,7 +761,7 @@ export function CreditsPage() {
         {/* Buy Credits — by card or manually via the support chat (same choice as the plans above) */}
         {view === 'credits' && (
           <>
-            <p className="mb-4 text-sm font-semibold text-muted-foreground">{t(packages.some((pkg) => cardQuoteFor(packMethods.methods, pkg.id) !== undefined) ? 'buyCreditsDesc' : 'buyCreditsDescManual')}</p>
+            <p className="mb-4 text-sm font-semibold text-muted-foreground">{t(packages.some((pkg) => cardQuoteFor(packChoice.methods, pkg.id) !== undefined) ? 'buyCreditsDesc' : 'buyCreditsDescManual')}</p>
             {pendingPurchaseRequest && pendingNotice(`${pendingPurchaseRequest.credits_amount} ${t('creditsUnit')}`, handleCancelPurchaseRequest, cancellingPurchaseRequest)}
             {loading ? <RowsSkeleton /> : packages.length === 0 ? (
               <UiEmptyState icon={<Wallet size={26} />} title={t('noPackagesAvailable')} />
@@ -765,7 +778,7 @@ export function CreditsPage() {
                       type="button"
                       className="ui-list-row"
                       onClick={() => buyPack(pkg)}
-                      disabled={busyId !== null}
+                      disabled={busyId !== null || packChoice.choosing}
                       aria-label={`${t('buyNow')}: ${pkg.name}`}
                     >
                       <Zap className="ui-list-icon" aria-hidden />
@@ -838,7 +851,8 @@ export function CreditsPage() {
             ))}
           </div>
         ))}
-        {sheet !== null && <PaymentMethodSheet {...sheet} userId={userId} onClose={() => setSheet(null)} />}
+        {packChoice.sheet}
+        {planChoice.sheet}
       </div>
     </div>
   );

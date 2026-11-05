@@ -11,17 +11,26 @@ const mocks = vi.hoisted(() => ({
   options: { isPending: false, isError: false, data: undefined as unknown, refetch: vi.fn() },
   requestPurchase: vi.fn(),
   subscribe: vi.fn(),
+  addToast: vi.fn(),
+  getCardMethods: vi.fn(),
+  startCardCheckout: vi.fn(),
 }));
 
 vi.mock('../../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
 vi.mock('../../lib/AuthContext', () => ({ useAuth: () => ({ session: { user: { id: 'viewer-1' } } }) }));
+vi.mock('../../lib/ToastContext', () => ({ useToast: () => ({ addToast: mocks.addToast }) }));
+vi.mock('../../lib/paymentsClient', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/paymentsClient')>()),
+  getCardMethods: mocks.getCardMethods,
+  startCardCheckout: mocks.startCardCheckout,
+}));
 vi.mock('../../hooks/useAiBuyOptions', () => ({ useAiBuyOptions: () => mocks.options }));
 vi.mock('../../hooks/useAiPurchase', () => ({
   useAiPurchase: () => ({ busyId: null, requestPurchase: mocks.requestPurchase, subscribe: mocks.subscribe }),
 }));
 vi.mock('../ui/Modal', () => ({
-  Modal: ({ title, children, footer }: { title: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode }) => (
-    <div role="dialog"><h2>{title}</h2>{children}{footer}</div>
+  Modal: ({ title, children, footer, layer }: { title: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode; layer?: string }) => (
+    <div role="dialog" data-layer={layer}><h2>{title}</h2>{children}{footer}</div>
   ),
 }));
 
@@ -35,6 +44,7 @@ beforeEach(() => {
   root = createRoot(host);
   mocks.options = { isPending: false, isError: false, data: undefined, refetch: vi.fn() };
   vi.clearAllMocks();
+  mocks.getCardMethods.mockResolvedValue(null);
 });
 afterEach(() => { act(() => root.unmount()); host.remove(); });
 
@@ -60,7 +70,9 @@ function render(focus: 'credits' | 'plan', onClose = vi.fn()) {
   ));
   return onClose;
 }
+const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 const buttons = () => Array.from(host.querySelectorAll('button'));
+const dialogs = () => Array.from(document.body.querySelectorAll<HTMLElement>('[role="dialog"]'));
 const headings = () => Array.from(host.querySelectorAll('h2.ui-list-heading')).map((node) => node.textContent);
 
 describe('the "Créditos e planos" modal opened from the chat\'s warning', () => {
@@ -79,15 +91,89 @@ describe('the "Créditos e planos" modal opened from the chat\'s warning', () =>
     expect(headings()).toEqual(['aiPlansSectionTitle', 'buyCredits']);
   });
 
-  it('chooses a pack or a plan by bank transfer with one tap each; card is the Credits page method sheet, not a row here', () => {
+  it('with card closed, chooses a pack or a plan by bank transfer with one tap each, exactly as before', async () => {
     mocks.options = { isPending: false, isError: false, data: DATA, refetch: vi.fn() };
     render('credits');
+    await flush();
     act(() => (host.querySelector('[aria-label="buyNow: big"]') as HTMLButtonElement).click());
     expect(mocks.requestPurchase).toHaveBeenCalledWith(expect.objectContaining({ id: 'big' }));
     act(() => (host.querySelector('[aria-label="aiPlanSubscribeButton: Max"]') as HTMLButtonElement).click());
     expect(mocks.subscribe).toHaveBeenCalledWith(expect.objectContaining({ id: 'max' }));
-    // The old processor's separate card row is gone for every plan.
-    expect(host.querySelector('[aria-label^="aiPlanPayByCardButton"]')).toBeNull();
+    expect(dialogs()).toHaveLength(1);
+  });
+
+  describe('with card open for an item (R2: both ways, the member picks)', () => {
+    const open = (purpose: 'credit_pack' | 'ai_plan', items: Record<string, { amount_minor: number; currency: string }>, extra = {}) =>
+      ({ purpose, card: { open: true, items }, ...extra });
+
+    beforeEach(() => {
+      mocks.getCardMethods.mockImplementation(async (purpose: string) => (purpose === 'credit_pack'
+        ? open('credit_pack', { big: { amount_minor: 999, currency: 'usd' } })
+        : open('ai_plan', { max: { amount_minor: 1499, currency: 'usd' } })));
+      mocks.options = { isPending: false, isError: false, data: DATA, refetch: vi.fn() };
+    });
+
+    it('a pack card is open for opens the method sheet above the modal instead of recording a request; a pack it is not open for stays one tap', async () => {
+      render('credits');
+      await flush();
+      act(() => (host.querySelector('[aria-label="buyNow: small"]') as HTMLButtonElement).click());
+      expect(mocks.requestPurchase).toHaveBeenCalledWith(expect.objectContaining({ id: 'small' }));
+      mocks.requestPurchase.mockClear();
+
+      await act(async () => (host.querySelector('[aria-label="buyNow: big"]') as HTMLButtonElement).click());
+      await flush();
+      expect(mocks.requestPurchase).not.toHaveBeenCalled();
+      const [modal, sheet] = dialogs();
+      expect(modal.dataset.layer).toBe('z-[10000]');
+      expect(sheet.dataset.layer).toBe('z-[10001]');
+      expect(sheet.textContent).toContain('payMethodCardPromise');
+      expect(sheet.textContent).toContain('payMethodManualPromise');
+
+      const manual = Array.from(sheet.querySelectorAll('button')).find((button) => button.textContent?.includes('payMethodManualTitle')) as HTMLButtonElement;
+      await act(async () => manual.click());
+      expect(mocks.requestPurchase).toHaveBeenCalledWith(expect.objectContaining({ id: 'big' }));
+    });
+
+    it('a plan card is open for opens the sheet with the renewal terms; the bank-transfer choice is the unchanged subscribe', async () => {
+      render('plan');
+      await flush();
+      await act(async () => (host.querySelector('[aria-label="aiPlanSubscribeButton: Max"]') as HTMLButtonElement).click());
+      await flush();
+      expect(mocks.subscribe).not.toHaveBeenCalled();
+      const sheet = dialogs()[1];
+      expect(sheet.textContent).toContain('payPlanCardTerms');
+      const manual = Array.from(sheet.querySelectorAll('button')).find((button) => button.textContent?.includes('payMethodManualTitle')) as HTMLButtonElement;
+      await act(async () => manual.click());
+      expect(mocks.subscribe).toHaveBeenCalledWith(expect.objectContaining({ id: 'max' }));
+    });
+
+    it('does not offer a second plan while one is paid by card: it says so, and sends nothing', async () => {
+      mocks.getCardMethods.mockImplementation(async (purpose: string) => (purpose === 'ai_plan'
+        ? open('ai_plan', {}, { subscription: { card_active: true, plan_id: 'pro', current_period_end: '2027-03-14T12:00:00.000Z', cancel_at_period_end: false } })
+        : null));
+      render('plan');
+      await flush();
+      await act(async () => (host.querySelector('[aria-label="aiPlanSubscribeButton: Max"]') as HTMLButtonElement).click());
+      expect(mocks.addToast).toHaveBeenCalledWith('payAlreadySubscribedByCard', 'error');
+      expect(mocks.subscribe).not.toHaveBeenCalled();
+      expect(dialogs()).toHaveLength(1);
+    });
+
+    it('a tap that comes before the methods answer waits for it, so the card choice is not skipped', async () => {
+      let answer!: (value: unknown) => void;
+      mocks.getCardMethods.mockImplementation((purpose: string) => (purpose === 'credit_pack'
+        ? new Promise((resolve) => { answer = resolve; })
+        : Promise.resolve(null)));
+      render('credits');
+      await flush();
+      await act(async () => (host.querySelector('[aria-label="buyNow: big"]') as HTMLButtonElement).click());
+      expect(mocks.requestPurchase).not.toHaveBeenCalled();
+      expect((host.querySelector('[aria-label="buyNow: big"]') as HTMLButtonElement).disabled).toBe(true);
+      await act(async () => answer(open('credit_pack', { big: { amount_minor: 999, currency: 'usd' } })));
+      await flush();
+      expect(mocks.requestPurchase).not.toHaveBeenCalled();
+      expect(dialogs()).toHaveLength(2);
+    });
   });
 
   it('"Detalhes" closes the modal and opens the Credits page', () => {

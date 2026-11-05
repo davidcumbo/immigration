@@ -14,7 +14,7 @@
  * preview host or localhost cannot be a return URL at all. The Ads app has its own fixed target.
  */
 
-import { isUuid } from '../../../src/lib/paymentContract';
+import { isUuid } from '../../../src/lib/isUuid';
 import { canUseHandyPayMode, resolveHandyPayConfig, type HandyPayConfig, type HandyPayEnv } from '../handypay/config';
 
 export interface ReturnTarget {

@@ -1,6 +1,7 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { CreditCard, Landmark, Loader2 } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
+import { localeTag } from '../../lib/i18n/language';
 import { cn } from '../../lib/utils';
 import { navigateToCheckout } from '../../lib/navigateToCheckout';
 import type { PaymentErrorCode } from '../../lib/paymentContract';
@@ -22,6 +23,21 @@ function startFailureKey(error: unknown): string {
 
 type Choice = 'card' | 'manual';
 
+/** "US dollars", "dólares dos Estados Unidos": the currency in the member's language, in the plural a sentence about a charge needs. */
+function pluralCurrencyName(currency: string, locale: string): string {
+  const code = currency.toUpperCase();
+  const name = new Intl.NumberFormat(locale, { style: 'currency', currency: code, currencyDisplay: 'name' }).formatToParts(2).find((part) => part.type === 'currency');
+  return name?.value ?? code;
+}
+
+/**
+ * Notes and failures sit on the recessed field colour (#0A0A0B, `bg-input`), not on the sheet's lighter glass:
+ * the red failure text measured 4.1 to 3.3:1 on the glass and needs this dark ground to reach AA. It is NOT
+ * `bg-surface`: inside a liquid dialog that class is read as the glass's own veil (surface.css), which is lighter
+ * still. The failure is red text and a red border only, never a red fill.
+ */
+const INSET_CLASS = 'm-0 rounded-sm border bg-input px-3 py-2 text-xs font-semibold';
+
 /** Both ways to pay are a full-width, thumb-sized button that names itself and its promise. */
 const OPTION_CLASS = 'flex min-h-11 w-full items-start gap-3 rounded-sm border px-4 py-3 text-left transition-all motion-safe:active:scale-95 disabled:opacity-50';
 
@@ -31,6 +47,10 @@ export interface PaymentMethodSheetProps {
   itemId: string;
   itemLabel: string;
   priceLabel: string;
+  /** The ISO 4217 code (lower case) the card is charged in: a member's bank may convert it, and he is told. */
+  currency: string;
+  /** A plan only: its price per period as the member reads it ("$14.99/month"). Card renews by itself, bank transfer does not, and the sheet says so before he commits. */
+  recurringPriceLabel?: string;
   userId: string | undefined;
   /** The member already has a pending bank-transfer request for this item; paying by card cancels it. */
   pendingRequestNote?: boolean;
@@ -39,6 +59,8 @@ export interface PaymentMethodSheetProps {
   /** Today's manual flow, unchanged: the page's own handler (it reports its own failures). */
   onChooseManual: () => Promise<void>;
   onClose: () => void;
+  /** Stacking layer, for a sheet opened over a surface that sits above the usual dialogs (the chat). */
+  layer?: string;
 }
 
 /**
@@ -52,22 +74,27 @@ export interface PaymentMethodSheetProps {
  * stays available beside it.
  */
 export function PaymentMethodSheet({
-  purpose, itemId, itemLabel, priceLabel, userId, pendingRequestNote, replaceNote, onChooseManual, onClose,
+  purpose, itemId, itemLabel, priceLabel, currency, recurringPriceLabel, userId, pendingRequestNote, replaceNote, onChooseManual, onClose, layer,
 }: PaymentMethodSheetProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const ids = useId();
   const [busy, setBusy] = useState<Choice | null>(null);
   const [failureKey, setFailureKey] = useState<string | null>(null);
+  // The member pressed Close (or Escape, or the backdrop) while the card checkout was still opening: he is told why nothing happened.
+  const [closeRefused, setCloseRefused] = useState(false);
   // State lags a click: the ref is what makes a second click in the same frame a no-op.
   const inFlight = useRef(false);
+  const cardButton = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
   // Back from the hosted page through the browser cache: this page comes back frozen as it was left,
-  // so nothing is leaving any more and the buttons must work again.
+  // so nothing is leaving any more and the buttons must work again. The member left without paying (a
+  // paid checkout returns through its own link), so the remembered checkout is forgotten with it.
   useEffect(() => {
     const onPageShow = (event: PageTransitionEvent) => {
       if (!event.persisted) return;
+      forgetPendingCheckout();
       inFlight.current = false;
       setBusy(null);
       onCloseRef.current();
@@ -76,10 +103,17 @@ export function PaymentMethodSheet({
     return () => window.removeEventListener('pageshow', onPageShow);
   }, []);
 
+  // The pressed button was disabled while it worked, which dropped the focus to the page: after a failure it goes
+  // back to the button, enabled again, so the member can press it once more.
+  useEffect(() => {
+    if (busy === null && failureKey !== null) cardButton.current?.focus();
+  }, [busy, failureKey]);
+
   const startCard = async () => {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy('card');
+    setCloseRefused(false);
     setFailureKey(null);
     try {
       const started = await startCardCheckout(purpose, itemId, userId);
@@ -110,34 +144,49 @@ export function PaymentMethodSheet({
     }
   };
 
-  // Closing while a start is on its way would leave the member's click half done.
+  // Closing while a start is on its way would leave the member's click half done: the sheet stays and says so.
   const requestClose = () => {
-    if (!inFlight.current) onClose();
+    if (inFlight.current) setCloseRefused(true);
+    else onClose();
   };
 
+  const currencyName = pluralCurrencyName(currency, localeTag(language));
+  const statusKey = busy === 'card' ? (closeRefused ? 'payCardStillOpening' : 'payCardOpening') : null;
+  const cardDescription = [`${ids}-card-promise`, ...(recurringPriceLabel === undefined ? [] : [`${ids}-card-terms`]), `${ids}-card-charge`].join(' ');
+  const manualDescription = [`${ids}-manual-promise`, ...(recurringPriceLabel === undefined ? [] : [`${ids}-manual-terms`])].join(' ');
+
   return (
-    <Modal title={`${itemLabel} · ${priceLabel}`} onClose={requestClose}>
+    <Modal title={`${itemLabel} · ${priceLabel}`} onClose={requestClose} layer={layer}>
       <div className="space-y-4">
         <p id={`${ids}-method`} className="m-0 text-sm font-bold text-foreground">{t('payMethodTitle')}</p>
-        {pendingRequestNote && <p className="m-0 text-xs font-semibold text-muted-foreground">{t('payPendingRequestNote')}</p>}
-        {replaceNote && <p className="m-0 text-xs font-semibold text-muted-foreground">{t('payPlanReplaceNote')}</p>}
+        {(pendingRequestNote || replaceNote) && (
+          <div className="space-y-2">
+            {pendingRequestNote && <p className={cn(INSET_CLASS, 'border-border text-muted-foreground')}>{t('payPendingRequestNote')}</p>}
+            {replaceNote && <p className={cn(INSET_CLASS, 'border-border text-muted-foreground')}>{t('payPlanReplaceNote')}</p>}
+          </div>
+        )}
 
         <div role="group" aria-labelledby={`${ids}-method`} className="space-y-3">
           <button
+            ref={cardButton}
             type="button"
             onClick={() => void startCard()}
             disabled={busy !== null}
             aria-busy={busy === 'card'}
             aria-labelledby={`${ids}-card-title`}
-            aria-describedby={`${ids}-card-promise`}
+            aria-describedby={cardDescription}
             className={cn(OPTION_CLASS, 'border-accent bg-accent font-bold text-black hover:bg-accent-hover')}
           >
             {busy === 'card'
               ? <Loader2 role="img" aria-label={t('payCardOpening')} size={18} className="mt-0.5 shrink-0 motion-safe:animate-spin" />
               : <CreditCard aria-hidden="true" size={18} className="mt-0.5 shrink-0" />}
             <span className="flex min-w-0 flex-col gap-1">
-              <span id={`${ids}-card-title`} className="text-sm font-bold">{t('aiPlanPayByCardButton')}</span>
+              <span id={`${ids}-card-title`} className="text-sm font-bold">{t('payMethodCardTitle')}</span>
               <span id={`${ids}-card-promise`} className="text-xs font-bold">{t('payMethodCardPromise')}</span>
+              {recurringPriceLabel !== undefined && (
+                <span id={`${ids}-card-terms`} className="text-xs font-bold">{t('payPlanCardTerms').replace('{price}', recurringPriceLabel)}</span>
+              )}
+              <span id={`${ids}-card-charge`} className="text-xs font-bold">{t('payCardChargeNote').replace('{currency}', currencyName)}</span>
             </span>
           </button>
 
@@ -147,7 +196,7 @@ export function PaymentMethodSheet({
             disabled={busy !== null}
             aria-busy={busy === 'manual'}
             aria-labelledby={`${ids}-manual-title`}
-            aria-describedby={`${ids}-manual-promise`}
+            aria-describedby={manualDescription}
             className={cn(OPTION_CLASS, 'border-cta bg-cta text-cta-foreground hover:opacity-90')}
           >
             {busy === 'manual'
@@ -156,12 +205,16 @@ export function PaymentMethodSheet({
             <span className="flex min-w-0 flex-col gap-1">
               <span id={`${ids}-manual-title`} className="text-sm font-semibold">{t('payMethodManualTitle')}</span>
               <span id={`${ids}-manual-promise`} className="text-xs font-semibold">{t('payMethodManualPromise')}</span>
+              {recurringPriceLabel !== undefined && <span id={`${ids}-manual-terms`} className="text-xs font-semibold">{t('payPlanManualTerms')}</span>}
             </span>
           </button>
         </div>
 
-        <p role="status" className="m-0 min-h-4 text-xs font-semibold text-muted-foreground">{busy === 'card' ? t('payCardOpening') : ''}</p>
-        {failureKey !== null && <p role="alert" className="m-0 text-sm font-semibold text-error">{t(failureKey)}</p>}
+        {/* The live region exists before it is filled, so a screen reader announces what arrives in it. */}
+        <div role="status">
+          {statusKey !== null && <p className={cn(INSET_CLASS, 'border-border text-muted-foreground')}>{t(statusKey)}</p>}
+        </div>
+        {failureKey !== null && <p role="alert" className={cn(INSET_CLASS, 'border-error text-sm text-error')}>{t(failureKey)}</p>}
       </div>
     </Modal>
   );

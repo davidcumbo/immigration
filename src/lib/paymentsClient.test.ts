@@ -68,6 +68,19 @@ describe('every call', () => {
     }
   });
 
+  it('gives each call its own clock: methods 10 s, start 30 s, confirm 20 s, cancel 30 s', async () => {
+    // The Worker waits up to 15 s for HandyPay to create a checkout, so a start shorter than that would abandon a checkout
+    // that exists, and a methods read longer than 10 s would hold the page's quiet request open.
+    const clock = vi.spyOn(AbortSignal, 'timeout');
+    fetchMock.mockResolvedValue(Response.json(view(), { status: 500 }));
+    await getCardMethods('credit_pack', USER);
+    await startCardCheckout('credit_pack', PACK, USER).catch(() => null);
+    await confirmCardCheckout(CHECKOUT, USER).catch(() => null);
+    await cancelCardSubscription(USER).catch(() => null);
+    expect(clock.mock.calls.map(([ms]) => ms)).toEqual([10_000, 30_000, 20_000, 30_000]);
+    clock.mockRestore();
+  });
+
   it('says the provider is unavailable when the request never arrives, instead of the engine\'s words', async () => {
     fetchMock.mockRejectedValue(new TypeError('Load failed'));
     const error = await failureOf(startCardCheckout('ai_plan', PLAN, USER));

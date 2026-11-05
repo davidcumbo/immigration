@@ -83,10 +83,12 @@ vi.mock('../lib/paymentsClient', async (importOriginal) => ({
 // The real loop with no waiting between its attempts: every attempt still goes through the real stop rules.
 vi.mock('../lib/paymentSettle', async (importOriginal) => {
   const real = await importOriginal<typeof import('../lib/paymentSettle')>();
-  return { ...real, settleCheckout: (options: Parameters<typeof real.settleCheckout>[0]) => real.settleCheckout({ ...options, offsetsMs: [0, 0, 0] }) };
+  // An attempt count the page chose itself (a resumed checkout is asked once) stays as the page chose it.
+  return { ...real, settleCheckout: (options: Parameters<typeof real.settleCheckout>[0]) => real.settleCheckout({ ...options, offsetsMs: options.offsetsMs?.map(() => 0) ?? [0, 0, 0] }) };
 });
 
 import { formatPrice } from '../lib/creditsClient';
+import { localeTag } from '../lib/i18n/language';
 import { PaymentRequestError } from '../lib/paymentsClient';
 import { readPendingCheckout, rememberPendingCheckout } from '../lib/paymentReturn';
 import { CreditsPage } from './CreditsPage';
@@ -279,6 +281,21 @@ describe('card open for a pack: both ways to pay, chosen by the member', () => {
     expect(dialog()).toBeNull();
   });
 
+  it('a tap on a pack before the methods answer waits for it, so the card choice is not skipped by a slow network', async () => {
+    let answer!: (value: MethodsResponse) => void;
+    mocks.getCardMethods.mockReturnValue(new Promise<MethodsResponse>((resolve) => { answer = resolve; }));
+    await openPage();
+    await openSection(en.buyCredits);
+    await click(packButtons()[0]);
+    expect(mocks.requestCreditPurchase).not.toHaveBeenCalled();
+    expect(packButtons().every((button) => button.disabled)).toBe(true);
+    await act(async () => answer(methods({ 'pack-1': { amount_minor: 499, currency: 'usd' } })));
+    await flush();
+    expect(mocks.requestCreditPurchase).not.toHaveBeenCalled();
+    expect(dialog()).not.toBeNull();
+    expect(packButtons().every((button) => !button.disabled)).toBe(true);
+  });
+
   it('the bank-transfer option runs today\'s unchanged request and closes the sheet', async () => {
     await openPage();
     await openSection(en.buyCredits);
@@ -302,7 +319,7 @@ describe('card open for a pack: both ways to pay, chosen by the member', () => {
     await openPage();
     await openSection(en.buyCredits);
     await click(packButtons()[0]);
-    const card = inSheet(en.aiPlanPayByCardButton);
+    const card = inSheet(en.payMethodCardTitle);
     await click(card);
     await flush();
     expect(mocks.startCardCheckout).toHaveBeenCalledWith('credit_pack', 'pack-1', USER_ID);
@@ -318,9 +335,11 @@ describe('card open for a pack: both ways to pay, chosen by the member', () => {
     expect(dialog()).not.toBeNull();
     await pageshow(true);
     expect(dialog()).toBeNull();
+    // Back from the hosted page through the cache means he left without paying: nothing stays to be resumed.
+    expect(readPendingCheckout()).toBeNull();
     expect(packButtons().every((button) => !button.disabled)).toBe(true);
     await click(packButtons()[0]);
-    expect(inSheet(en.aiPlanPayByCardButton).disabled).toBe(false);
+    expect(inSheet(en.payMethodCardTitle).disabled).toBe(false);
   });
 
   it('a card start that fails says so in red text inside the sheet and keeps the manual option', async () => {
@@ -328,7 +347,7 @@ describe('card open for a pack: both ways to pay, chosen by the member', () => {
     await openPage();
     await openSection(en.buyCredits);
     await click(packButtons()[0]);
-    const card = inSheet(en.aiPlanPayByCardButton);
+    const card = inSheet(en.payMethodCardTitle);
     await click(card);
     await flush();
     const alert = dialog()?.querySelector('[role="alert"]');
@@ -391,6 +410,32 @@ describe('card open for a plan: the Subscribe button becomes the choice', () => 
     expect(dialog()?.textContent).not.toContain(en.payPlanReplaceNote);
   });
 
+  it.each(['en', 'pt', 'es', 'fr'] as const)('in %s, before he commits, the sheet says the card renews by itself at the plan price and period, and the transfer does not', async (language) => {
+    mocks.language = language;
+    answerPlanMethods(planMethods({ 'plan-2': { amount_minor: 7499, currency: 'usd' } }));
+    await openPage(VISA);
+    const dictionary = DICTIONARIES[language];
+    await click(buttonsLabelled(dictionary.aiPlanSubscribeButton)[0]);
+    const price = `${formatPrice(7499, 'usd')}${dictionary.aiBillingIntervalQuarterly}`;
+    const cardOption = inSheet(dictionary.payMethodCardTitle);
+    const manualOption = inSheet(dictionary.payMethodManualTitle);
+    expect(cardOption.textContent).toContain(dictionary.payPlanCardTerms.replace('{price}', price));
+    expect(manualOption.textContent).toContain(dictionary.payPlanManualTerms);
+    // The card is charged in US dollars, named in the member's language, and the bank transfer says nothing of it.
+    expect(cardOption.textContent).toContain(dictionary.payCardChargeNote.replace('{currency}', new Intl.NumberFormat(localeTag(language), { style: 'currency', currency: 'USD', currencyDisplay: 'name' }).formatToParts(2).find((part) => part.type === 'currency')?.value ?? 'USD'));
+    expect(manualOption.textContent).not.toContain(dictionary.payCardChargeNote.slice(0, 8));
+  });
+
+  it('shows no renewal sentence for a pack, which is paid once', async () => {
+    mocks.getCardMethods.mockResolvedValue(methods({ 'pack-1': { amount_minor: 499, currency: 'usd' } }));
+    await openPage();
+    await openSection(en.buyCredits);
+    await click(packButtons()[0]);
+    expect(dialog()?.textContent).not.toContain(en.payPlanCardTerms.slice(0, 20));
+    expect(dialog()?.textContent).not.toContain(en.payPlanManualTerms);
+    expect(dialog()?.textContent).toContain('US dollars');
+  });
+
   it('warns that the current plan is replaced when the member has one', async () => {
     mocks.getMyUsageStatus.mockResolvedValue(usageWithActivePlan('plan-1'));
     answerPlanMethods(planMethods({ 'plan-2': { amount_minor: 7499, currency: 'usd' } }));
@@ -413,17 +458,45 @@ describe('a plan paid by card', () => {
     await openPage(PASSPORT);
     const text = document.body.textContent ?? '';
     expect(text).toContain(en.payCardActiveNotice);
-    expect(text).toContain(endDate);
+    // A plan that renews says when it renews, never "Ends at" in the line below "renews automatically".
+    expect(text).toContain(en.payRenewsOn.replace('{date}', endDate));
+    expect(text).not.toContain(`${en.aiRenewsOrEndsAt}:`);
     expect(buttonsLabelled(en.payCancelSubscription)).toHaveLength(1);
     expect(buttonsLabelled(en.aiPlanCurrentBadge)).toHaveLength(1);
   });
 
-  it('hides the manual Subscribe button on every other plan', async () => {
+  it('hides the manual Subscribe button on every other plan and says why, and how to switch', async () => {
     answerPlanMethods(cardPlan(false));
     await openPage(VISA);
     expect(buttonsLabelled(en.aiPlanSubscribeButton)).toHaveLength(0);
     expect(buttonsLabelled(en.payCancelSubscription)).toHaveLength(0);
     expect(document.body.textContent ?? '').not.toContain(en.payCardActiveNotice);
+    expect(document.body.textContent).toContain(en.payCardOtherPlanActive.replace('{date}', endDate));
+  });
+
+  it('on another plan, a renewal already cancelled says when the card plan ends instead', async () => {
+    answerPlanMethods(cardPlan(true));
+    await openPage(VISA);
+    expect(buttonsLabelled(en.aiPlanSubscribeButton)).toHaveLength(0);
+    expect(document.body.textContent).toContain(en.payCardOtherPlanEnding.replace('{date}', endDate));
+    expect(document.body.textContent).not.toContain(en.payCardOtherPlanActive.replace('{date}', endDate));
+  });
+
+  it('keeps focus with the member through the cancel steps instead of dropping it to the page', async () => {
+    mocks.cancelCardSubscription.mockRejectedValue(new PaymentRequestError('provider_unavailable'));
+    answerPlanMethods(cardPlan(false));
+    await openPage(PASSPORT);
+    await click(buttonsLabelled(en.payCancelSubscription)[0]);
+    // The question is what a screen reader reads next.
+    expect(document.activeElement?.textContent).toBe(en.payCancelConfirm.replace('{date}', endDate));
+    await click(buttonsLabelled(en.cancel)[0]);
+    expect(document.activeElement?.textContent).toBe(en.payCancelSubscription);
+    await click(buttonsLabelled(en.payCancelSubscription)[0]);
+    await click(buttonsLabelled(en.payCancelSubscription)[0]);
+    await flush();
+    // A failed cancel returns to the first button, with the red sentence beside it.
+    expect(document.activeElement).toBe(buttonsLabelled(en.payCancelSubscription)[0]);
+    expect(document.body.querySelector('[role="alert"]')?.textContent).toBe(en.payCancelFailed);
   });
 
   it('cancels the renewal only after the member confirms, with the end date in the question', async () => {
@@ -528,7 +601,7 @@ describe('coming back from the hosted checkout', () => {
     expect(returnCard()?.textContent).toContain(en.paySupersededNote);
   });
 
-  it('after the last attempt without an answer it says it is still confirming, calmly, and keeps the entry', async () => {
+  it('after the last attempt without an answer it says it is still confirming, calmly, and does not ask again on a reload', async () => {
     comeBack();
     rememberPendingCheckout({ checkoutId: CHECKOUT_ID, purpose: 'credit_pack' });
     mocks.confirmCardCheckout.mockResolvedValue(confirmed('processing'));
@@ -539,9 +612,66 @@ describe('coming back from the hosted checkout', () => {
     expect(returnCard()?.className).not.toContain('error');
     expect(toasts('success')).toEqual([]);
     expect(toasts('error')).toEqual([]);
-    expect(readPendingCheckout()).not.toBeNull();
+    // The sweeper finishes a paid checkout unattended; a reload must not repeat the six asks.
+    expect(readPendingCheckout()).toBeNull();
     // The page keeps working while it waits.
     expect(document.body.querySelectorAll('nav button').length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['en', /If you completed the payment/],
+    ['pt', /Se concluíste o pagamento/],
+    ['es', /Si completaste el pago/],
+    ['fr', /Si vous avez terminé le paiement/],
+  ] as const)('the "still confirming" sentence in %s is conditional on having paid', (language, condition) => {
+    expect(DICTIONARIES[language].payProcessingStill).toMatch(condition);
+    expect(DICTIONARIES[language].aiSubscriptionCheckoutCancelled).not.toMatch(/nothing was charged|nada foi cobrado|no se cobró nada|rien n'a été débité/i);
+  });
+
+  describe('a stored checkout found without the return link (Back from the hosted page, a reload)', () => {
+    it('asks the server once, shows nothing while the payment is open, and forgets it', async () => {
+      rememberPendingCheckout({ checkoutId: CHECKOUT_ID, purpose: 'credit_pack' });
+      mocks.confirmCardCheckout.mockResolvedValue(confirmed('processing'));
+      await openPage();
+      expect(mocks.confirmCardCheckout).toHaveBeenCalledTimes(1);
+      expect(returnCard()).toBeNull();
+      const text = document.body.textContent ?? '';
+      expect(text).not.toContain(en.payProcessingStill);
+      expect(text).not.toContain(en.payProcessingBody);
+      expect(toasts('success')).toEqual([]);
+      expect(readPendingCheckout()).toBeNull();
+
+      // A reload of the same page (the entry is gone) asks nothing more.
+      act(() => root.unmount());
+      root = createRoot(host);
+      await openPage();
+      expect(mocks.confirmCardCheckout).toHaveBeenCalledTimes(1);
+    });
+
+    it('is the whole flow for a member who opens the card checkout, abandons it and presses Back without the cache', async () => {
+      mocks.getCardMethods.mockResolvedValue(methods({ 'pack-1': { amount_minor: 499, currency: 'usd' } }));
+      mocks.confirmCardCheckout.mockResolvedValue(confirmed('processing'));
+      await openPage();
+      await openSection(en.buyCredits);
+      await click(packButtons()[0]);
+      await click(inSheet(en.payMethodCardTitle));
+      await flush();
+      expect(mocks.navigateToCheckout).toHaveBeenCalledTimes(1);
+
+      // Back from the hosted page reloads /credits with no query string.
+      act(() => root.unmount());
+      root = createRoot(host);
+      await openPage();
+      expect(returnCard()).toBeNull();
+      expect(document.body.textContent ?? '').not.toContain(en.payProcessingStill);
+    });
+
+    it('still tells a member whose payment the server already knows', async () => {
+      rememberPendingCheckout({ checkoutId: CHECKOUT_ID, purpose: 'credit_pack' });
+      mocks.confirmCardCheckout.mockResolvedValue(confirmed('expired'));
+      await openPage();
+      expect(returnCard()?.getAttribute('data-state')).toBe('expired');
+    });
   });
 
   it.each([
@@ -591,13 +721,33 @@ describe('coming back from the hosted checkout', () => {
     expect(toasts('error')).toEqual([]);
   });
 
-  it('a cancelled payment is one calm toast and nothing is confirmed', async () => {
+  it('a cancelled payment is one calm toast that claims nothing about money, after one ask of the server', async () => {
     comeBack(`payment=cancelled&checkout=${CHECKOUT_ID}`);
     rememberPendingCheckout({ checkoutId: CHECKOUT_ID, purpose: 'credit_pack' });
+    mocks.confirmCardCheckout.mockResolvedValue(confirmed('processing'));
     await openPage();
     expect(toasts('info')).toEqual([en.aiSubscriptionCheckoutCancelled]);
-    expect(mocks.confirmCardCheckout).not.toHaveBeenCalled();
+    expect(en.aiSubscriptionCheckoutCancelled).toContain('If you did pay');
+    expect(mocks.confirmCardCheckout).toHaveBeenCalledTimes(1);
     expect(readPendingCheckout()).toBeNull();
+    expect(returnCard()).toBeNull();
+  });
+
+  it('a cancel link for a checkout the server shows as paid is a success, not a cancellation', async () => {
+    comeBack(`payment=cancelled&checkout=${CHECKOUT_ID}`);
+    rememberPendingCheckout({ checkoutId: CHECKOUT_ID, purpose: 'credit_pack' });
+    mocks.confirmCardCheckout.mockResolvedValue(confirmed('completed'));
+    await openPage();
+    expect(toasts('success')).toEqual([en.paySuccessPack]);
+    expect(toasts('info')).toEqual([]);
+    expect(readPendingCheckout()).toBeNull();
+  });
+
+  it('a cancel link whose checkout the server cannot be asked about is still only a calm toast', async () => {
+    comeBack(`payment=cancelled&checkout=${CHECKOUT_ID}`);
+    mocks.confirmCardCheckout.mockRejectedValue(new PaymentRequestError('provider_unavailable'));
+    await openPage();
+    expect(toasts('info')).toEqual([en.aiSubscriptionCheckoutCancelled]);
     expect(returnCard()).toBeNull();
   });
 

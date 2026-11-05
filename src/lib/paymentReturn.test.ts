@@ -29,9 +29,9 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('readPaymentReturn', () => {
   it('reads our checkout id and the kind from the return link', () => {
-    expect(readPaymentReturn(`?payment=return&checkout=${ID}`, null, NOW)).toEqual({ kind: 'return', checkoutId: ID });
-    expect(readPaymentReturn(`?payment=cancelled&checkout=${ID}`, null, NOW)).toEqual({ kind: 'cancelled', checkoutId: ID });
-    expect(readPaymentReturn(`payment=return&checkout=${ID}&utm_source=x`, null, NOW)).toEqual({ kind: 'return', checkoutId: ID });
+    expect(readPaymentReturn(`?payment=return&checkout=${ID}`, null, NOW)).toEqual({ kind: 'return', checkoutId: ID, fromStorage: false });
+    expect(readPaymentReturn(`?payment=cancelled&checkout=${ID}`, null, NOW)).toEqual({ kind: 'cancelled', checkoutId: ID, fromStorage: false });
+    expect(readPaymentReturn(`payment=return&checkout=${ID}&utm_source=x`, null, NOW)).toEqual({ kind: 'return', checkoutId: ID, fromStorage: false });
   });
 
   it('accepts only a uuid as the checkout id, whatever else the link says', () => {
@@ -52,15 +52,15 @@ describe('readPaymentReturn', () => {
   });
 
   it('lets the query win, and a broken query never falls back to a stored entry the link did not name', () => {
-    expect(readPaymentReturn(`?payment=cancelled&checkout=${ID}`, stored(), NOW)).toEqual({ kind: 'cancelled', checkoutId: ID });
+    expect(readPaymentReturn(`?payment=cancelled&checkout=${ID}`, stored(), NOW)).toEqual({ kind: 'cancelled', checkoutId: ID, fromStorage: false });
     expect(readPaymentReturn('?payment=return&checkout=nope', stored(), NOW)).toBeNull();
     expect(readPaymentReturn('?payment=other', stored(), NOW)).toBeNull();
   });
 
   it('resumes from a stored entry only while it is younger than thirty minutes', () => {
     expect(PENDING_CHECKOUT_MAX_AGE_MS).toBe(30 * 60 * 1000);
-    expect(readPaymentReturn('', stored(), NOW)).toEqual({ kind: 'return', checkoutId: OTHER });
-    expect(readPaymentReturn('?tab=plans', stored({ savedAt: NOW - PENDING_CHECKOUT_MAX_AGE_MS + 1 }), NOW)).toEqual({ kind: 'return', checkoutId: OTHER });
+    expect(readPaymentReturn('', stored(), NOW)).toEqual({ kind: 'return', checkoutId: OTHER, fromStorage: true });
+    expect(readPaymentReturn('?tab=plans', stored({ savedAt: NOW - PENDING_CHECKOUT_MAX_AGE_MS + 1 }), NOW)).toEqual({ kind: 'return', checkoutId: OTHER, fromStorage: true });
     expect(readPaymentReturn('', stored({ savedAt: NOW - PENDING_CHECKOUT_MAX_AGE_MS }), NOW)).toBeNull();
     expect(readPaymentReturn('', stored({ savedAt: NOW - 2 * PENDING_CHECKOUT_MAX_AGE_MS }), NOW)).toBeNull();
   });
@@ -166,7 +166,7 @@ describe('the pending checkout in sessionStorage', () => {
 describe('the Ads bundle can take this file', () => {
   it('imports nothing but the wire contract', () => {
     const source = readSource('src/lib/paymentReturn.ts');
-    expect([...source.matchAll(/^import\s[^;]*?from\s*['"]([^'"]+)['"]/gm)].map((m) => m[1])).toEqual(['./paymentContract']);
+    expect([...source.matchAll(/^import\s[^;]*?from\s*['"]([^'"]+)['"]/gm)].map((m) => m[1])).toEqual(['./isUuid', './paymentContract']);
     expect(source).not.toMatch(/localStorage/);
   });
 });

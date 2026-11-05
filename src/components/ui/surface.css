@@ -1046,6 +1046,9 @@ body .ui-liquid-dialog :is(.-mx-6, .-mx-7, .-mx-8, .-mx-10, .-mx-12):not(.ui-emb
    same height and insets. */
 body .ui-liquid-dialog .ui-sheet-head { min-height: 52px; padding: 9px 50px; }
 body .ui-liquid-dialog .ui-sheet-head > .ui-control { top: 9px; right: 12px; }
+/* The close control is drawn at the dialog's 34px chip size, but a thumb needs 44px: its hit area
+   grows 5px on every side and nothing is drawn differently. */
+body .ui-liquid-dialog .ui-sheet-head > .ui-control::after { content: ''; position: absolute; inset: -5px; }
 body .ui-liquid-dialog .ui-bar {
   min-height: 52px;
   margin: 0;
