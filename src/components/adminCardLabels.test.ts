@@ -4,7 +4,7 @@ import en from '../lib/i18n/locales/en';
 import pt from '../lib/i18n/locales/pt';
 import es from '../lib/i18n/locales/es';
 import fr from '../lib/i18n/locales/fr';
-import { CHECKOUT_STATUS_KEYS, EVENT_STATUS_KEYS, reviewReasonLabel } from './adminCardLabels';
+import { CHECKOUT_STATUS_KEYS, EVENT_STATUS_KEYS, PROVIDER_STATUS_KEYS, providerCodeLabel, reviewReasonLabel } from './adminCardLabels';
 
 const DICTIONARIES = { en, pt, es, fr };
 const REVIEW_REASONS = [
@@ -38,5 +38,20 @@ describe('the words of the card-payments panel', () => {
     const t = (key: string) => key;
     expect(reviewReasonLabel('ads_insufficient_funds', t)).toBe('ads_insufficient_funds');
     expect(reviewReasonLabel('constructor', t)).toBe('constructor');
+  });
+});
+
+describe('the provider words', () => {
+  it('says each state and each code the health poll writes in four languages, and shows an unknown code as it is', () => {
+    for (const [language, dictionary] of Object.entries(DICTIONARIES)) {
+      const t = (key: string) => dictionary[key] ?? '';
+      for (const status of ['unknown', 'ok', 'degraded', 'down'] as const) expect(t(PROVIDER_STATUS_KEYS[status]), `${language} ${status}`).toBeTruthy();
+      for (const code of ['webhook_missing', 'webhook_inactive', 'webhook_failing', 'unauthorized', 'rate_limited']) {
+        const label = providerCodeLabel(code, t);
+        expect(label, `${language} ${code}`).not.toBe(code);
+        expect(label, `${language} ${code}`).not.toMatch(/_/);
+      }
+    }
+    expect(providerCodeLabel('auth_error', (key) => key)).toBe('auth_error');
   });
 });

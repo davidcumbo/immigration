@@ -63,7 +63,7 @@ const PLAN_A = item({ purpose: 'ai_plan', item_id: 'plan-a', name: 'Passport', a
 function stateFixture(overrides: { settings?: Partial<AdminStateResponse['settings']>; provider?: Partial<AdminStateResponse['provider']>; counts?: Partial<AdminStateResponse['counts']>; ages?: Partial<AdminStateResponse['ages']>; items?: AdminItemRow[]; shapes?: AdminStateResponse['shapes'] } = {}): AdminStateResponse {
   return {
     settings: { card_mode: 'admin', card_purposes: ['credit_pack', 'ai_plan'], card_currencies: ['usd'], min_account_age_hours: 24, updated_at: '2026-11-01T10:00:00Z', ...overrides.settings },
-    provider: { status: 'ok', code: null, webhook_active: true, webhook_consecutive_failures: 0, checked_at: '2026-11-01T10:00:00Z', degraded_until: null, previous_secret_since: null, ...overrides.provider },
+    provider: { status: 'ok', code: null, webhook_active: true, webhook_consecutive_failures: 0, checked_at: new Date().toISOString(), degraded_until: null, previous_secret_since: null, ...overrides.provider },
     counts: { open: 0, review: 0, failed_events: 0, unmatched_events: 0, unusable_deliveries_24h: 0, pending_tasks: 0, failed_tasks: 0, unknown_refunds: 0, ...overrides.counts },
     ages: { oldest_paid_unconfirmed_minutes: null, oldest_review_minutes: null, ...overrides.ages },
     items: overrides.items ?? [PACK_A, PACK_B, PACK_EUR, PLAN_A],
@@ -159,10 +159,19 @@ describe('cardAttention', () => {
     ['a failed delivery', stateFixture({ counts: { failed_events: 1 } })],
     ['an unusable delivery', stateFixture({ counts: { unusable_deliveries_24h: 1 } })],
     ['a refund nobody answered', stateFixture({ counts: { unknown_refunds: 1 } })],
+    ['a cancellation HandyPay never took', stateFixture({ counts: { failed_tasks: 1 } })],
+    ['card on while the provider was last checked over an hour ago', stateFixture({ provider: { checked_at: new Date(Date.now() - 61 * 60_000).toISOString() } })],
+    ['card on and a provider that was never checked', stateFixture({ provider: { checked_at: null } })],
     ['a payment left unconfirmed for over an hour', stateFixture({ ages: { oldest_paid_unconfirmed_minutes: 61 } })],
     ['a review row older than a day', stateFixture({ ages: { oldest_review_minutes: 1441 } })],
   ])('flags %s', (_name, state) => {
     expect(cardAttention(state).any).toBe(true);
+  });
+
+  it('does not flag a provider checked within the hour, pending cancellations, or a dark deploy with card off', () => {
+    expect(cardAttention(stateFixture({ provider: { checked_at: new Date(Date.now() - 59 * 60_000).toISOString() } })).any).toBe(false);
+    expect(cardAttention(stateFixture({ counts: { pending_tasks: 4 } })).any).toBe(false);
+    expect(cardAttention(stateFixture({ settings: { card_mode: 'off' }, provider: { status: 'unknown', webhook_active: null, checked_at: null } })).any).toBe(false);
   });
 
   it('does not flag a degraded provider, an unknown one, or ages exactly at their limits', () => {
@@ -208,7 +217,7 @@ describe('the panel reads once and shows what needs a person in red text', () =>
   it('a degraded provider is information, not an alarm', async () => {
     mocks.admin.getPaymentsAdminState.mockResolvedValue(stateFixture({ provider: { status: 'degraded' } }));
     await renderPanel();
-    expect(text()).toContain('adminCardHealth: degraded');
+    expect(text()).toContain('adminCardHealth: adminCardProviderDegraded');
     expect(redLines()).toEqual([]);
   });
 

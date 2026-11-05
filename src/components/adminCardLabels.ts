@@ -51,3 +51,26 @@ export function reviewReasonLabel(token: string, t: (key: string) => string): st
   const key = REVIEW_REASON_KEYS.get(token);
   return key === undefined ? token : t(key);
 }
+
+/** The provider's own state, as the console words it. */
+export const PROVIDER_STATUS_KEYS: Record<'unknown' | 'ok' | 'degraded' | 'down', string> = {
+  unknown: 'adminCardProviderUnknown',
+  ok: 'adminCardHealthOk',
+  degraded: 'adminCardProviderDegraded',
+  down: 'adminCardProviderDown',
+};
+
+/** Why the provider reads as down: what the health poll writes. */
+const PROVIDER_CODE_KEYS: ReadonlyMap<string, string> = new Map([
+  ['webhook_missing', 'adminCardCodeWebhookMissing'],
+  ['webhook_inactive', 'adminCardCodeWebhookInactive'],
+  ['webhook_failing', 'adminCardCodeWebhookFailing'],
+  ['unauthorized', 'adminCardCodeUnauthorized'],
+  ['rate_limited', 'adminCardCodeRateLimited'],
+]);
+
+/** A provider code as a sentence; a code this screen has no words for is shown as it is. */
+export function providerCodeLabel(code: string, t: (key: string) => string): string {
+  const key = PROVIDER_CODE_KEYS.get(code);
+  return key === undefined ? code : t(key);
+}

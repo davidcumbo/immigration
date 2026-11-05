@@ -32,7 +32,7 @@ import {
 } from '../lib/paymentsAdminClient';
 import { DashCard, DashTabs } from '../dashboard/DashKit';
 import { SecurityCodeGate } from './console/SecurityCodeGate';
-import { CHECKOUT_STATUS_KEYS, EVENT_STATUS_KEYS, reviewReasonLabel } from './adminCardLabels';
+import { CHECKOUT_STATUS_KEYS, EVENT_STATUS_KEYS, PROVIDER_STATUS_KEYS, providerCodeLabel, reviewReasonLabel } from './adminCardLabels';
 import '../dashboard/finance.css';
 
 /** The security code that guards every money-moving action of this panel (checked in the database). */
@@ -40,6 +40,8 @@ const SECURITY_KEY = 'card_payments';
 /** Red beyond one hour for a payment HandyPay took but we have not applied, and beyond a day for a row waiting for staff. */
 const PAID_UNCONFIRMED_RED_MINUTES = 60;
 const REVIEW_RED_MINUTES = 1440;
+/** The health poll runs every 15 minutes and the gate closes card after 75: red from an hour, while there is still time to act. */
+const HEALTH_STALE_RED_MINUTES = 60;
 const PAGE_SIZE = 25;
 const MIN_AGE_HOURS_MAX = 720;
 const NOTE_MIN = 5;
@@ -73,14 +75,19 @@ export interface CardAttention {
   failedEvents: number;
   unusableDeliveries: number;
   unknownRefunds: number;
+  /** Cancellations HandyPay never took: a member may still be billed. */
+  failedTasks: number;
+  /** Card is switched on but the provider has not been checked for an hour (or ever): the gate is about to close, or has. */
+  healthStale: boolean;
   paidUnconfirmedLate: boolean;
   reviewLate: boolean;
   /** True when anything above needs a person: the console home shows its card only then. */
   any: boolean;
 }
 
-export function cardAttention(state: AdminStateResponse): CardAttention {
-  const { provider, counts, ages } = state;
+export function cardAttention(state: AdminStateResponse, nowMs: number = Date.now()): CardAttention {
+  const { provider, counts, ages, settings } = state;
+  const checkedAtMs = provider.checked_at === null ? null : Date.parse(provider.checked_at);
   const attention = {
     providerDown: provider.status === 'down',
     webhookInactive: provider.webhook_active === false,
@@ -89,11 +96,15 @@ export function cardAttention(state: AdminStateResponse): CardAttention {
     failedEvents: counts.failed_events,
     unusableDeliveries: counts.unusable_deliveries_24h,
     unknownRefunds: counts.unknown_refunds,
+    failedTasks: counts.failed_tasks,
+    // With card off nothing polls and nothing is wrong: the dark deploy must show no alert.
+    healthStale: settings.card_mode !== 'off' && (checkedAtMs === null || nowMs - checkedAtMs > HEALTH_STALE_RED_MINUTES * 60_000),
     paidUnconfirmedLate: ages.oldest_paid_unconfirmed_minutes !== null && ages.oldest_paid_unconfirmed_minutes > PAID_UNCONFIRMED_RED_MINUTES,
     reviewLate: ages.oldest_review_minutes !== null && ages.oldest_review_minutes > REVIEW_RED_MINUTES,
   };
   const any = attention.providerDown || attention.webhookInactive || attention.previousSecretSet || attention.paidUnconfirmedLate || attention.reviewLate
-    || attention.review > 0 || attention.failedEvents > 0 || attention.unusableDeliveries > 0 || attention.unknownRefunds > 0;
+    || attention.review > 0 || attention.failedEvents > 0 || attention.unusableDeliveries > 0 || attention.unknownRefunds > 0
+    || attention.failedTasks > 0 || attention.healthStale;
   return { ...attention, any };
 }
 
@@ -121,6 +132,12 @@ function formatAge(minutes: number, locale: string): string {
   return new Intl.NumberFormat(locale, { style: 'unit', unit: hours ? 'hour' : 'minute', unitDisplay: 'narrow', maximumFractionDigits: 0 }).format(hours ? minutes / 60 : minutes);
 }
 
+/** "12 min" since the provider was last checked, or a dash when it never was. */
+function formatLastCheck(checkedAt: string | null, locale: string, nowMs: number = Date.now()): string {
+  const checkedAtMs = checkedAt === null ? Number.NaN : Date.parse(checkedAt);
+  return Number.isNaN(checkedAtMs) ? '-' : formatAge(Math.max(0, Math.round((nowMs - checkedAtMs) / 60_000)), locale);
+}
+
 type Translate = (key: string) => string;
 /** What SecurityCodeGate reads from an action: a refusal's `reason` becomes its sentence. */
 type GateResult = { ok: boolean; reason?: string };
@@ -128,7 +145,7 @@ type GateResult = { ok: boolean; reason?: string };
 /** The provider problems that must read red, each as a sentence; empty when the provider can be trusted. */
 function providerProblems(provider: AdminStateResponse['provider'], t: Translate): string[] {
   const problems: string[] = [];
-  if (provider.status === 'down') problems.push(`${t('adminCardHealth')}: ${provider.code ?? provider.status}`);
+  if (provider.status === 'down') problems.push(`${t('adminCardHealth')}: ${provider.code === null ? t(PROVIDER_STATUS_KEYS.down) : providerCodeLabel(provider.code, t)}`);
   if (provider.webhook_active === false) problems.push(t('adminCardWebhookInactive'));
   if (provider.previous_secret_since !== null) problems.push(t('adminCardPreviousSecret'));
   return problems;
@@ -164,12 +181,15 @@ export function CardPaymentsAttention({ href }: { href: string }) {
   const attention = cardAttention(state);
   if (!attention.any) return null;
   const locale = localeTag(language);
+  const lastCheck = formatLastCheck(state.provider.checked_at, locale);
   const lines: { key: string; text: string }[] = providerProblems(state.provider, t).map((text) => ({ key: text, text }));
   const count = (key: string, label: string, value: number) => { if (value > 0) lines.push({ key, text: `${label}: ${value}` }); };
   count('review', t('adminCardNeedsReview'), attention.review);
   count('failed', `${t('adminCardEvents')} · ${t(EVENT_STATUS_KEYS.failed)}`, attention.failedEvents);
   count('unusable', t('adminCardUnusable'), attention.unusableDeliveries);
   count('refunds', t('adminCardUnknownRefunds'), attention.unknownRefunds);
+  count('tasks', t('adminCardFailedTasks'), attention.failedTasks);
+  if (attention.healthStale) lines.push({ key: 'stale', text: `${t('adminCardLastCheck')}: ${lastCheck}` });
   if (attention.paidUnconfirmedLate && state.ages.oldest_paid_unconfirmed_minutes !== null) {
     lines.push({ key: 'paid', text: `${t('adminCardOldestPaid')}: ${formatAge(state.ages.oldest_paid_unconfirmed_minutes, locale)}` });
   }
@@ -773,7 +793,7 @@ export function AdminCardPayments() {
             ))}
             {!attention.providerDown && !attention.webhookInactive && !attention.previousSecretSet && (
               <p className="m-0 text-xs font-semibold text-muted-foreground">
-                {state.provider.status === 'ok' ? t('adminCardHealthOk') : `${t('adminCardHealth')}: ${state.provider.status}`}
+                {state.provider.status === 'ok' ? t('adminCardHealthOk') : `${t('adminCardHealth')}: ${t(PROVIDER_STATUS_KEYS[state.provider.status])}`}
               </p>
             )}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -782,6 +802,9 @@ export function AdminCardPayments() {
               <Stat label={`${t('adminCardEvents')} · ${t(EVENT_STATUS_KEYS.unmatched)}`} value={state.counts.unmatched_events} />
               <Stat label={t('adminCardUnusable')} value={attention.unusableDeliveries} red={attention.unusableDeliveries > 0} />
               <Stat label={t('adminCardUnknownRefunds')} value={attention.unknownRefunds} red={attention.unknownRefunds > 0} />
+              <Stat label={t('adminCardFailedTasks')} value={attention.failedTasks} red={attention.failedTasks > 0} />
+              <Stat label={t('adminCardPendingTasks')} value={state.counts.pending_tasks} />
+              <Stat label={t('adminCardLastCheck')} value={formatLastCheck(state.provider.checked_at, locale)} red={attention.healthStale} />
               <Stat
                 label={t('adminCardOldestPaid')}
                 value={state.ages.oldest_paid_unconfirmed_minutes === null ? '-' : formatAge(state.ages.oldest_paid_unconfirmed_minutes, locale)}
