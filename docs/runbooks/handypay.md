@@ -179,23 +179,30 @@ deploy command would not avoid it.
 The dark release is the branch `release/hp-s1`: `feat/hp-int` plus ONE commit whose subject starts with
 `Release S1: o texto legal fica de fora`, which restores `terms.ts`, `privacy.ts`, `cookies.ts`, `dates.ts`
 and `content.test.ts` (the only legal-only files) to their `origin/main` state. It is merged into `main`
-WITH that commit, so no other session can publish the text by accident. Before each of `cf:deploy` and
-`pages:deploy`, after the build and before the upload:
+WITH that commit, so no other session can publish the text by accident. The restore is to `origin/main` AS IT IS
+WHEN THE RELEASE IS CUT: on 2026-11-06 that is `2d003968` (the native app), whose Privacy page already carries the
+sentence on deleting the account (Settings > Account > Delete account, dated 2026-11-05). The restore keeps that
+sentence, so the dark release publishes no legal text at all: `git diff origin/main -- src/content` is empty. If `main`
+moves again, re-cut the branch (merge `origin/main` into `feat/hp-int`, resolve, start `release/hp-s1` from it, repeat
+the restore commit). Before each of `cf:deploy` and `pages:deploy`, after the build and before the upload:
 
 ```sh
 node scripts/legal-release-check.mjs dark
 ```
 
 It prints `ok` or names the page or chunk that leaked (exit 1 = stop). The same by hand: `grep -c HandyPay
-dist/terms.html dist/privacy.html dist/cookies.html` prints 0 for each; the `<time datetime>` of the Terms
-and Privacy pages are the dates `main` had before this work.
+dist/terms.html dist/privacy.html dist/cookies.html` prints 0 for each; the `<time datetime>` of the Terms,
+Privacy and Cookies pages are the dates `main` has today: 2026-10-29, 2026-11-05 (the deletion sentence) and
+2026-10-23.
 
 Bringing the text back (step 10a), from a clean worktree off the then-current `origin/main`:
 
 1. `git revert --no-edit <sha>`, where `<sha>` is `git log --grep "Release S1: o texto legal fica de fora" --format=%H -1`.
    If `main` moved and the revert conflicts, apply the same text from the patch kept with the owner's
-   notes (`legal-go-live.patch`, the difference `origin/main` to `feat/hp-int` on exactly those five
-   files): `git apply --3way legal-go-live.patch`.
+   notes (`legal-go-live.patch`, the difference between the release's five files and `feat/hp-int`'s,
+   made on 2026-11-06 against `origin/main` `2d003968`; it keeps the deletion sentence): `git apply --3way
+   legal-go-live.patch`. `git apply --check legal-go-live.patch` on a clean checkout of the release says
+   whether it still applies; if it does not, regenerate it with `git diff <release> <feat/hp-int> -- <the five files>`.
 2. In `src/content/legal/dates.ts` set `TERMS_UPDATED`, `PRIVACY_UPDATED` and `COOKIES_UPDATED` to the UTC
    day of the deploy (`[DateTime]::UtcNow.ToString('yyyy-MM-dd')`). They are plain strings, so a later
    rebuild never moves them; a past date would state a false "last updated". If the deploy slips past
