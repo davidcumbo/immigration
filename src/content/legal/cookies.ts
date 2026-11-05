@@ -1,4 +1,4 @@
-import { COOKIES_UPDATED } from './dates';
+import { LEGAL_UPDATED } from './dates';
 import type { Lang, SitePage } from './types';
 
 const pt: SitePage = {
@@ -14,7 +14,7 @@ const pt: SitePage = {
     title: 'Política de Cookies | HIMMIH',
     description: 'O que a HIMMIH guarda no seu navegador: sessão, idioma e tema. Sem cookies de publicidade nem de análise de terceiros. Como gerir e apagar.',
   },
-  updated: COOKIES_UPDATED,
+  updated: LEGAL_UPDATED,
   summary: {
     title: 'Em resumo',
     points: [
@@ -75,7 +75,6 @@ const pt: SitePage = {
       heading: 'Conteúdos de terceiros',
       blocks: [
         { type: 'p', text: 'Algumas páginas carregam conteúdos de terceiros: vídeos do YouTube, mapas (OpenStreetMap e MapTiler), bandeiras (FlagCDN), tipos de letra (Google Fonts) e a verificação anti-robô (Cloudflare Turnstile). Ao carregar um conteúdo, o fornecedor recebe o seu endereço IP e pode guardar os seus próprios cookies, segundo as suas políticas. Não controlamos esses cookies.' },
-        { type: 'p', text: 'Quando paga por cartão, sai da HIMMIH para a página de pagamento da HandyPay e da Stripe, que podem definir os seus próprios cookies, segundo as suas políticas.' },
         { type: 'p', text: 'Veja a lista de prestadores na [Política de Privacidade](/privacy#sharing).' },
       ],
     },
@@ -129,7 +128,7 @@ const en: SitePage = {
     title: 'Cookie Policy | HIMMIH',
     description: 'What HIMMIH stores in your browser: session, language and theme. No advertising or third-party analytics cookies. How to manage and delete it.',
   },
-  updated: COOKIES_UPDATED,
+  updated: LEGAL_UPDATED,
   summary: {
     title: 'In short',
     points: [
@@ -190,7 +189,6 @@ const en: SitePage = {
       heading: 'Third-party content',
       blocks: [
         { type: 'p', text: 'Some pages load third-party content: YouTube videos, maps (OpenStreetMap and MapTiler), flags (FlagCDN), fonts (Google Fonts) and the anti-bot check (Cloudflare Turnstile). When content loads, the provider receives your IP address and may store its own cookies, under its own policies. We do not control those cookies.' },
-        { type: 'p', text: 'When you pay by card you leave HIMMIH for the payment page of HandyPay and Stripe, which may set their own cookies under their own policies.' },
         { type: 'p', text: 'See the list of providers in the [Privacy Policy](/privacy#sharing).' },
       ],
     },
@@ -244,7 +242,7 @@ const fr: SitePage = {
     title: 'Politique de cookies | HIMMIH',
     description: "Ce que HIMMIH conserve dans votre navigateur : session, langue et thème. Aucun cookie publicitaire ni d'analyse tiers. Comment le gérer et le supprimer.",
   },
-  updated: COOKIES_UPDATED,
+  updated: LEGAL_UPDATED,
   summary: {
     title: 'En bref',
     points: [
@@ -305,7 +303,6 @@ const fr: SitePage = {
       heading: 'Contenus de tiers',
       blocks: [
         { type: 'p', text: "Certaines pages chargent des contenus de tiers : vidéos YouTube, cartes (OpenStreetMap et MapTiler), drapeaux (FlagCDN), polices (Google Fonts) et la vérification anti-robot (Cloudflare Turnstile). Au chargement d'un contenu, le fournisseur reçoit votre adresse IP et peut conserver ses propres cookies, selon ses politiques. Nous ne contrôlons pas ces cookies." },
-        { type: 'p', text: "Lorsque vous payez par carte, vous quittez HIMMIH pour la page de paiement de HandyPay et de Stripe, qui peuvent définir leurs propres cookies, selon leurs politiques." },
         { type: 'p', text: 'Consultez la liste des prestataires dans la [Politique de confidentialité](/privacy#sharing).' },
       ],
     },
@@ -359,7 +356,7 @@ const es: SitePage = {
     title: 'Política de cookies | HIMMIH',
     description: 'Qué guarda HIMMIH en su navegador: sesión, idioma y tema. Sin cookies de publicidad ni de análisis de terceros. Cómo gestionarlo y borrarlo.',
   },
-  updated: COOKIES_UPDATED,
+  updated: LEGAL_UPDATED,
   summary: {
     title: 'En resumen',
     points: [
@@ -420,7 +417,6 @@ const es: SitePage = {
       heading: 'Contenidos de terceros',
       blocks: [
         { type: 'p', text: 'Algunas páginas cargan contenidos de terceros: vídeos de YouTube, mapas (OpenStreetMap y MapTiler), banderas (FlagCDN), tipos de letra (Google Fonts) y la verificación antirrobot (Cloudflare Turnstile). Al cargar un contenido, el proveedor recibe su dirección IP y puede guardar sus propias cookies, según sus políticas. No controlamos esas cookies.' },
-        { type: 'p', text: 'Cuando paga con tarjeta, sale de HIMMIH hacia la página de pago de HandyPay y de Stripe, que pueden definir sus propias cookies, según sus políticas.' },
         { type: 'p', text: 'Consulte la lista de proveedores en la [Política de privacidad](/privacy#sharing).' },
       ],
     },
