@@ -162,7 +162,7 @@ const pt: SitePage = {
       blocks: [
         { type: 'p', text: 'Se criar uma organização no HIMMIH Business, declara ter autoridade para o fazer e que os dados da organização são verdadeiros. Podemos pedir documentos para a verificar e recusar, suspender ou retirar a verificação. Os dados fiscais que fornecer são guardados em separado, com acesso restrito.' },
         { type: 'p', text: 'Se anunciar no HIMMIH Ads, os anúncios têm de cumprir as políticas de publicidade, que incluem regras reforçadas para setores sensíveis (como imigração, educação, seguros, serviços financeiros e alojamento). Revemos os anúncios e podemos recusá-los ou retirá-los. Não segmentamos por categorias sensíveis e quem sabemos ter menos de 18 anos só vê anúncios contextuais.' },
-        { type: 'p', text: 'Os depósitos do HIMMIH Ads podem ser pagos por cartão, através da HandyPay, ou por transferência bancária confirmada pela nossa equipa, nas condições mostradas antes do pagamento.' },
+        { type: 'p', text: 'Os depósitos do HIMMIH Ads são pagos nas condições mostradas antes do pagamento.' },
       ],
     },
     {
@@ -367,7 +367,7 @@ const en: SitePage = {
       blocks: [
         { type: 'p', text: 'If you create an organization on HIMMIH Business, you state that you have the authority to do so and that the organization\'s details are true. We may ask for documents to verify it, and refuse, suspend or withdraw verification. Tax details you provide are stored separately, with restricted access.' },
         { type: 'p', text: 'If you advertise on HIMMIH Ads, your ads must comply with the advertising policies, which include stricter rules for sensitive sectors (such as immigration, education, insurance, financial services and housing). We review ads and may refuse or remove them. We do not target by sensitive categories, and people we know to be under 18 see only contextual ads.' },
-        { type: 'p', text: 'HIMMIH Ads deposits can be paid by card, through HandyPay, or by bank transfer confirmed by our team, on the terms shown before payment.' },
+        { type: 'p', text: 'HIMMIH Ads deposits are paid on the terms shown before payment.' },
       ],
     },
     {
@@ -572,7 +572,7 @@ const fr: SitePage = {
       blocks: [
         { type: 'p', text: "Si vous créez une organisation sur HIMMIH Business, vous déclarez avoir le pouvoir de le faire et que les informations de l'organisation sont exactes. Nous pouvons demander des documents pour la vérifier, et refuser, suspendre ou retirer la vérification. Les données fiscales que vous fournissez sont conservées séparément, avec un accès restreint." },
         { type: 'p', text: "Si vous faites de la publicité sur HIMMIH Ads, vos annonces doivent respecter les politiques publicitaires, qui comprennent des règles renforcées pour les secteurs sensibles (comme l'immigration, la formation, l'assurance, les services financiers et le logement). Nous examinons les annonces et pouvons les refuser ou les retirer. Nous ne ciblons pas selon des catégories sensibles et les personnes que nous savons mineures ne voient que des annonces contextuelles." },
-        { type: 'p', text: "Les dépôts HIMMIH Ads peuvent être payés par carte, via HandyPay, ou par virement bancaire confirmé par notre équipe, aux conditions affichées avant le paiement." },
+        { type: 'p', text: "Les dépôts HIMMIH Ads sont payés aux conditions affichées avant le paiement." },
       ],
     },
     {
@@ -777,7 +777,7 @@ const es: SitePage = {
       blocks: [
         { type: 'p', text: 'Si crea una organización en HIMMIH Business, declara tener autoridad para hacerlo y que los datos de la organización son veraces. Podemos pedir documentos para verificarla y rechazar, suspender o retirar la verificación. Los datos fiscales que facilite se guardan por separado, con acceso restringido.' },
         { type: 'p', text: 'Si anuncia en HIMMIH Ads, sus anuncios deben cumplir las políticas de publicidad, que incluyen reglas reforzadas para sectores sensibles (como inmigración, educación, seguros, servicios financieros y alojamiento). Revisamos los anuncios y podemos rechazarlos o retirarlos. No segmentamos por categorías sensibles y quienes sabemos que son menores de 18 años solo ven anuncios contextuales.' },
-        { type: 'p', text: 'Los depósitos de HIMMIH Ads se pueden pagar con tarjeta, a través de HandyPay, o por transferencia bancaria confirmada por nuestro equipo, en las condiciones mostradas antes del pago.' },
+        { type: 'p', text: 'Los depósitos de HIMMIH Ads se pagan en las condiciones mostradas antes del pago.' },
       ],
     },
     {

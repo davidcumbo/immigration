@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SUPPORTED_LANGUAGES } from '../../lib/i18n/language';
-import { LEGAL_UPDATED, PAGE_UPDATED, PRIVACY_UPDATED, TERMS_UPDATED } from './dates';
+import { COOKIES_UPDATED, LEGAL_UPDATED, PAGE_UPDATED, PRIVACY_UPDATED, TERMS_UPDATED } from './dates';
 import { CONTACT_ADDRESSES } from './entity';
 import { SITE_PAGES, SITE_PATHS, getSitePage, relatedSlugs, slugForPath, toLang } from './index';
 import { findInvalidInline } from './inline';
@@ -288,21 +288,33 @@ describe('the institutional pages: honest claims (owner rules and what the code 
     }
   });
 
-  it('names HandyPay in the Terms Ads deposit paragraph and in both Privacy payment rows, in every language', () => {
+  it('names HandyPay in both Privacy payment rows, and promises nothing about how HIMMIH Ads deposits are paid (L8-2)', () => {
     for (const lang of LANGS) {
-      const business = SITE_PAGES.terms[lang].sections.flatMap((section) => section.blocks.flatMap(blockTexts)).filter((text) => /HIMMIH Ads/.test(text) && /HandyPay/.test(text));
-      expect(business.length, lang).toBeGreaterThan(0);
       const privacy = pageTexts(SITE_PAGES.privacy[lang]);
-      expect(privacy.filter((text) => /HandyPay/.test(text)).length, lang).toBeGreaterThanOrEqual(3);
+      expect(privacy.filter((text) => /HandyPay/.test(text)).length, lang).toBeGreaterThanOrEqual(2);
+      // The Ads card path is closed (every Ads account is in EUR) and the Ads bank transfer starts off, so neither
+      // page may name a method for Ads deposits: the Terms point at the terms shown before payment.
+      const ads = SITE_PAGES.terms[lang].sections.flatMap((section) => section.blocks.flatMap(blockTexts)).filter((text) => /HIMMIH Ads/.test(text) && /\b(?:deposits?|dépôts|depósitos)\b/i.test(text));
+      expect(ads.length, lang).toBeGreaterThan(0);
+      for (const text of ads) expect(text, lang).not.toMatch(/HandyPay|Stripe|\b(?:card|cartão|carte|tarjeta)\b|(?:bank transfer|transferência bancária|virement|transferencia bancaria)/i);
+      const payments = privacy.filter((text) => /HandyPay/.test(text) && /Stripe/.test(text));
+      for (const text of payments) expect(text, lang).not.toMatch(/HIMMIH Ads/);
     }
   });
 
-  it('dates the Privacy page on its own, so the cookies and accessibility pages are not re-dated', () => {
+  it('tells, in every language, that the payment page of HandyPay and Stripe may set its own cookies (L8-14)', () => {
+    for (const lang of LANGS) {
+      expect(pageTexts(SITE_PAGES.cookies[lang]).filter((text) => /HandyPay/.test(text)).length, lang).toBeGreaterThan(0);
+    }
+  });
+
+  it('dates the Privacy and Cookies pages on their own, so the accessibility page is not re-dated', () => {
     expect(PAGE_UPDATED.privacy).toBe(PRIVACY_UPDATED);
     expect(PAGE_UPDATED.terms).toBe(TERMS_UPDATED);
-    expect(PAGE_UPDATED.cookies).toBe(LEGAL_UPDATED);
+    expect(PAGE_UPDATED.cookies).toBe(COOKIES_UPDATED);
     expect(PAGE_UPDATED.accessibility).toBe(LEGAL_UPDATED);
     expect(PRIVACY_UPDATED > LEGAL_UPDATED).toBe(true);
+    expect(COOKIES_UPDATED > LEGAL_UPDATED).toBe(true);
   });
 
   it('says that nothing is sold: not the data, not a guarantee of visas or jobs', () => {
