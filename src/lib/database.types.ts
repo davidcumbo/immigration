@@ -7953,6 +7953,7 @@ export type Database = {
           failures_window_start: string | null
           id: boolean
           livemode: boolean | null
+          missing_events: string[] | null
           previous_secret_since: string | null
           status: string
           updated_at: string
@@ -7967,6 +7968,7 @@ export type Database = {
           failures_window_start?: string | null
           id?: boolean
           livemode?: boolean | null
+          missing_events?: string[] | null
           previous_secret_since?: string | null
           status?: string
           updated_at?: string
@@ -7981,6 +7983,7 @@ export type Database = {
           failures_window_start?: string | null
           id?: boolean
           livemode?: boolean | null
+          missing_events?: string[] | null
           previous_secret_since?: string | null
           status?: string
           updated_at?: string
@@ -14454,6 +14457,7 @@ export type Database = {
         Args: {
           p_code?: string
           p_livemode?: boolean
+          p_missing_events?: string[]
           p_previous_secret?: boolean
           p_status: string
           p_webhook_active?: boolean
