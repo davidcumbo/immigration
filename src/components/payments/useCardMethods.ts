@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { nativeBridge } from '../../lib/nativeBridge';
 import type { CardItemQuote, MethodsResponse } from '../../lib/paymentContract';
 import { getCardMethods } from '../../lib/paymentsClient';
 
@@ -32,7 +33,8 @@ interface Answer {
  * closed"). There is no polling and no refetch on focus; the only other read is `reload`, which the
  * page calls after something changed what card means for the member (a completed payment, a cancelled
  * renewal). An answer is filed under the account and purpose it was asked for, so a sign-in as someone
- * else can never show the previous member's card options.
+ * else can never show the previous member's card options. The native app sells nothing (the stores' rule for digital
+ * goods; the owner, 2026-10-31), so there it never asks: the answer stays "no answer" and no request leaves the phone.
  *
  * `answered` tells "no answer yet" from "card closed", which both read as `methods === null`: a tap that
  * arrives before the answer takes `whenAnswered()` first, so the choice between card and transfer is not
@@ -48,12 +50,13 @@ export function useCardMethods(purpose: CardPurpose, userId: string | undefined)
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [reads, setReads] = useState(0);
   const key = `${purpose}:${userId ?? ''}`;
+  const native = nativeBridge() !== null;
   // The newest answer, set in the same step as the state: a tap in the render before the state shows it still finds it.
   const newest = useRef<Answer | null>(null);
   const waiting = useRef(new Set<(methods: MethodsResponse | null) => void>());
 
   useEffect(() => {
-    if (!userId) return undefined;
+    if (!userId || native) return undefined;
     let stale = false;
     void getCardMethods(purpose, userId).then((methods) => {
       if (stale) return;
@@ -63,12 +66,12 @@ export function useCardMethods(purpose: CardPurpose, userId: string | undefined)
       waiting.current.clear();
     });
     return () => { stale = true; };
-  }, [purpose, userId, reads]);
+  }, [purpose, userId, native, reads]);
 
   const reload = useCallback(() => setReads((count) => count + 1), []);
 
   const whenAnswered = useCallback(() => new Promise<MethodsResponse | null>((resolve) => {
-    if (!userId) {
+    if (!userId || native) {
       resolve(null);
       return;
     }
@@ -85,7 +88,7 @@ export function useCardMethods(purpose: CardPurpose, userId: string | undefined)
       resolve(null);
     }, CARD_ANSWER_PATIENCE_MS);
     waiting.current.add(wake);
-  }), [userId, key]);
+  }), [userId, native, key]);
 
   const answered = answer !== null && answer.key === key;
   return { methods: answered ? answer.methods : null, answered, whenAnswered, reload };

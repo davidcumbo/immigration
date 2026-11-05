@@ -91,6 +91,7 @@ import { formatPrice } from '../lib/creditsClient';
 import { localeTag } from '../lib/i18n/language';
 import { PaymentRequestError } from '../lib/paymentsClient';
 import { readPendingCheckout, rememberPendingCheckout } from '../lib/paymentReturn';
+import { installNativeBridge, resetNativeBridge, type NativeBridge } from '../lib/nativeBridge';
 import { CreditsPage } from './CreditsPage';
 import enDictionary from '../lib/i18n/locales/en';
 import ptDictionary from '../lib/i18n/locales/pt';
@@ -772,6 +773,49 @@ describe('coming back from the hosted checkout', () => {
     expect(mocks.confirmCardCheckout).not.toHaveBeenCalled();
     expect(mocks.navigate).not.toHaveBeenCalled();
     expect(returnCard()).toBeNull();
+  });
+});
+
+describe('in the native app (nothing is sold there: the stores\' rule for digital goods)', () => {
+  const returnAddress = `/credits?payment=return&checkout=${CHECKOUT_ID}`;
+  beforeEach(() => installNativeBridge({ platform: 'ios', appVersion: '1.0.0' } as unknown as NativeBridge));
+  afterEach(() => resetNativeBridge());
+
+  it('settles no payment its address names: nothing is confirmed, announced or asked, and the address is left alone', async () => {
+    window.history.replaceState(null, '', returnAddress);
+    rememberPendingCheckout({ checkoutId: CHECKOUT_ID, purpose: 'credit_pack' });
+    mocks.confirmCardCheckout.mockResolvedValue(confirmed('completed'));
+    await openPage();
+    expect(mocks.confirmCardCheckout).not.toHaveBeenCalled();
+    expect(mocks.navigate).not.toHaveBeenCalled();
+    expect(mocks.addToast).not.toHaveBeenCalled();
+    expect(mocks.getCardMethods).not.toHaveBeenCalled();
+    expect(document.body.querySelector('[data-state]')).toBeNull();
+    expect(document.body.querySelectorAll('nav button').length).toBeGreaterThan(0);
+  });
+
+  it('is the very same address that the web settles (the control of the test above)', async () => {
+    resetNativeBridge();
+    window.history.replaceState(null, '', returnAddress);
+    mocks.confirmCardCheckout.mockResolvedValue(confirmed('completed'));
+    await openPage();
+    expect(mocks.confirmCardCheckout).toHaveBeenCalledWith(CHECKOUT_ID, USER_ID);
+  });
+
+  it.each([
+    ['the credit packs', '/credits?section=credits'],
+    ['the plans', '/credits?section=plans'],
+    ['a plan', PASSPORT],
+  ])('lands on the list from the link to %s: no card question, no sale, no sheet', async (_name, entry) => {
+    await openPage(entry);
+    expect(mocks.getCardMethods).not.toHaveBeenCalled();
+    expect(packButtons()).toHaveLength(0);
+    expect(buttonsLabelled(en.aiPlanSubscribeButton)).toHaveLength(0);
+    expect(dialog()).toBeNull();
+    expect(mocks.requestCreditPurchase).not.toHaveBeenCalled();
+    expect(mocks.requestSubscription).not.toHaveBeenCalled();
+    expect(document.body.textContent).not.toContain(en.buyCredits);
+    expect(document.body.querySelectorAll('nav button').length).toBeGreaterThan(0);
   });
 });
 

@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   addToast: vi.fn(),
   getCardMethods: vi.fn(),
   startCardCheckout: vi.fn(),
+  optionReads: 0,
 }));
 
 vi.mock('../../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
@@ -24,7 +25,7 @@ vi.mock('../../lib/paymentsClient', async (importOriginal) => ({
   getCardMethods: mocks.getCardMethods,
   startCardCheckout: mocks.startCardCheckout,
 }));
-vi.mock('../../hooks/useAiBuyOptions', () => ({ useAiBuyOptions: () => mocks.options }));
+vi.mock('../../hooks/useAiBuyOptions', () => ({ useAiBuyOptions: () => { mocks.optionReads += 1; return mocks.options; } }));
 vi.mock('../../hooks/useAiPurchase', () => ({
   useAiPurchase: () => ({ busyId: null, requestPurchase: mocks.requestPurchase, subscribe: mocks.subscribe }),
 }));
@@ -35,6 +36,7 @@ vi.mock('../ui/Modal', () => ({
 }));
 
 import { AiBuyModal } from './AiBuyModal';
+import { installNativeBridge, resetNativeBridge, type NativeBridge } from '../../lib/nativeBridge';
 
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -43,10 +45,11 @@ beforeEach(() => {
   document.body.appendChild(host);
   root = createRoot(host);
   mocks.options = { isPending: false, isError: false, data: undefined, refetch: vi.fn() };
+  mocks.optionReads = 0;
   vi.clearAllMocks();
   mocks.getCardMethods.mockResolvedValue(null);
 });
-afterEach(() => { act(() => root.unmount()); host.remove(); });
+afterEach(() => { act(() => root.unmount()); host.remove(); resetNativeBridge(); });
 
 const plan = (overrides: Record<string, unknown>) => ({
   id: 'p', code: 'p', name: 'Plano', price_amount: 5, currency: 'EUR', billing_interval: 'monthly', is_default: false, ...overrides,
@@ -209,5 +212,30 @@ describe('the "Créditos e planos" modal opened from the chat\'s warning', () =>
     expect(alert?.querySelector('.text-error')?.textContent).toBe('hubLoadError');
     act(() => (buttons().find((button) => button.textContent === 'retry') as HTMLButtonElement).click());
     expect(refetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('in the native app (credits and plans are bought on the website only)', () => {
+  beforeEach(() => installNativeBridge({ platform: 'ios', appVersion: '1.0.0' } as unknown as NativeBridge));
+
+  it('renders nothing and reads nothing: no modal, no offers, no card question', async () => {
+    mocks.options = { isPending: false, isError: false, data: DATA, refetch: vi.fn() };
+    render('credits');
+    await flush();
+    expect(dialogs()).toHaveLength(0);
+    // Only the harness's own location probe is on the screen.
+    expect(host.innerHTML).toBe('<span data-testid="where">/chat</span>');
+    expect(mocks.optionReads).toBe(0);
+    expect(mocks.getCardMethods).not.toHaveBeenCalled();
+  });
+
+  it('is the same render on the web that offers the packs and asks about card (the control of the test above)', async () => {
+    resetNativeBridge();
+    mocks.options = { isPending: false, isError: false, data: DATA, refetch: vi.fn() };
+    render('credits');
+    await flush();
+    expect(dialogs()).toHaveLength(1);
+    expect(mocks.optionReads).toBeGreaterThan(0);
+    expect(mocks.getCardMethods).toHaveBeenCalled();
   });
 });

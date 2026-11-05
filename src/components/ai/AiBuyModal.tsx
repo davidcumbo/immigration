@@ -10,6 +10,7 @@ import { currentPlanIdOf, describePlanPrice, planIntervalLabel, type AiPlan } fr
 import { useAiBuyOptions } from '../../hooks/useAiBuyOptions';
 import { useAiPurchase } from '../../hooks/useAiPurchase';
 import { useCardChoice } from '../payments/useCardChoice';
+import { nativeBridge } from '../../lib/nativeBridge';
 import { Modal } from '../ui/Modal';
 import { Skeleton } from '../ui/Skeleton';
 import '../ui/listRows.css';
@@ -23,9 +24,14 @@ export type AiBuyFocus = 'credits' | 'plan';
  * the Credits page's own choice (`useCardChoice`): where the server says card is open the member picks card or bank transfer in
  * the method sheet; everywhere else it records the bank-transfer request and takes him to the support conversation
  * (`useAiPurchase`), as before. The offer the warning is about comes first. It is portalled above the chat's full-screen layer,
- * and so is the method sheet.
+ * and so is the method sheet. Credits and plans are bought on the website only: the warning's buttons are hidden in the native
+ * app, and as a second lock this renders nothing there, so none of the reads below ever starts.
  */
-export function AiBuyModal({ focus, onClose }: { focus: AiBuyFocus; onClose: () => void }) {
+export function AiBuyModal(props: { focus: AiBuyFocus; onClose: () => void }) {
+  return nativeBridge() === null ? <AiBuyOffers {...props} /> : null;
+}
+
+function AiBuyOffers({ focus, onClose }: { focus: AiBuyFocus; onClose: () => void }) {
   const { t } = useLanguage();
   const { session } = useAuth();
   const navigate = useNavigate();

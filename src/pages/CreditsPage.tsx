@@ -283,9 +283,10 @@ export function CreditsPage() {
   // Back from the hosted checkout, or resuming one a sign-in interrupted: ask the server what happened.
   // The address only names OUR checkout id and nothing in it is believed as a result; success is
   // whatever the server's confirm says. The loop lives in paymentSettle.ts, outside React Query:
-  // six confirms at most and no polling interval.
+  // six confirms at most and no polling interval. The native app sells nothing, so no card payment starts there and
+  // none is settled there: a return address that reaches the app is left alone, and nothing is asked of the server.
   useEffect(() => {
-    if (!userId) return undefined;
+    if (!userId || native) return undefined;
     const stored = readPendingCheckout();
     const found = readPaymentReturn(window.location.search, stored);
     if (found === null) return undefined;
@@ -349,7 +350,7 @@ export function CreditsPage() {
       await latest.current.loadAll(true).catch(() => undefined);
     })();
     return () => { cancelled = true; };
-  }, [userId]);
+  }, [userId, native]);
 
   const buyPack = (pkg: CreditPackage) => void packChoice.choose({
     itemId: pkg.id,

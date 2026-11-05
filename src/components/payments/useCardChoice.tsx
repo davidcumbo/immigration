@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { formatPrice } from '../../lib/creditsClient';
+import { nativeBridge } from '../../lib/nativeBridge';
 import { PaymentMethodSheet, type PaymentMethodSheetProps } from './PaymentMethodSheet';
 import { cardQuoteFor, useCardMethods } from './useCardMethods';
 
@@ -24,6 +25,8 @@ type SheetTarget = Pick<PaymentMethodSheetProps, 'purpose' | 'itemId' | 'itemLab
  * for this item) `choose` runs the manual handler at once, so a closed card leaves today's screen untouched.
  * A tap that comes before the methods answer waits for it, briefly (`choosing` is true meanwhile), so the choice
  * is not skipped by a slow network. `layer` raises the sheet above a surface that sits above the usual dialogs.
+ * The native app sells nothing, by card or by bank transfer (the stores' rule for digital goods; the owner, 2026-10-31):
+ * the surfaces that call `choose` are hidden there, and as a second lock `choose` does nothing — no sheet, no manual handler.
  */
 export function useCardChoice(purpose: SheetTarget['purpose'], userId: string | undefined, layer?: string) {
   const { methods, answered, whenAnswered, reload } = useCardMethods(purpose, userId);
@@ -31,6 +34,7 @@ export function useCardChoice(purpose: SheetTarget['purpose'], userId: string | 
   const [choosing, setChoosing] = useState(false);
 
   const choose = useCallback(async (item: CardChoiceItem) => {
+    if (nativeBridge() !== null) return;
     let answer = methods;
     if (!answered) {
       setChoosing(true);
