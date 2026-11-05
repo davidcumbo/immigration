@@ -3,7 +3,7 @@ import { checkLegalRelease, LEGAL_PAGES } from './legal-release-check.mjs';
 
 const TODAY = '2026-12-01';
 const datesAt = (day) => ['TERMS_UPDATED', 'PRIVACY_UPDATED', 'COOKIES_UPDATED'].map((name) => `export const ${name} = '${day}';`).join('\n');
-const page = (day, text) => `<html><body><time datetime="${day}">${day}</time><p>${text}</p></body></html>`;
+const page = (day, text) => `<html><body><time dateTime="${day}">${day}</time><p>${text}</p></body></html>`;
 const NEUTRAL = 'Card payments are processed by our payment partners.';
 const NAMED = 'Card payments are processed by HandyPay, which uses Stripe as its payment partner.';
 

@@ -41,7 +41,8 @@ export function checkLegalRelease({ mode, today, pages, assets, datesSource }) {
     if (mode === 'dark' && names) problems.push(`${name} names HandyPay: the legal text leaked into a dark release`);
     if (mode === 'live' && !names) problems.push(`${name} does not name HandyPay: the legal text is not in this build`);
     if (mode === 'live') {
-      const dates = [...html.matchAll(/datetime="(\d{4}-\d{2}-\d{2})"/g)].map((match) => match[1]);
+      // The prerender writes React's attribute spelling (dateTime), so the match ignores case.
+      const dates = [...html.matchAll(/datetime="(\d{4}-\d{2}-\d{2})"/gi)].map((match) => match[1]);
       if (!dates.includes(today)) problems.push(`${name} is dated ${dates.join(', ') || 'nothing'}, not ${today}`);
     }
   }
