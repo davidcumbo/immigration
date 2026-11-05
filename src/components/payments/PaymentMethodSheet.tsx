@@ -51,6 +51,8 @@ export interface PaymentMethodSheetProps {
   /** Today's manual flow, unchanged: the page's own handler (it reports its own failures). */
   onChooseManual: () => Promise<void>;
   onClose: () => void;
+  /** Stacking layer, for a sheet opened over a surface that sits above the usual dialogs (the chat). */
+  layer?: string;
 }
 
 /**
@@ -64,7 +66,7 @@ export interface PaymentMethodSheetProps {
  * stays available beside it.
  */
 export function PaymentMethodSheet({
-  purpose, itemId, itemLabel, priceLabel, currency, recurringPriceLabel, userId, pendingRequestNote, replaceNote, onChooseManual, onClose,
+  purpose, itemId, itemLabel, priceLabel, currency, recurringPriceLabel, userId, pendingRequestNote, replaceNote, onChooseManual, onClose, layer,
 }: PaymentMethodSheetProps) {
   const { t, language } = useLanguage();
   const ids = useId();
@@ -139,7 +141,7 @@ export function PaymentMethodSheet({
   const manualDescription = [`${ids}-manual-promise`, ...(recurringPriceLabel === undefined ? [] : [`${ids}-manual-terms`])].join(' ');
 
   return (
-    <Modal title={`${itemLabel} · ${priceLabel}`} onClose={requestClose}>
+    <Modal title={`${itemLabel} · ${priceLabel}`} onClose={requestClose} layer={layer}>
       <div className="space-y-4">
         <p id={`${ids}-method`} className="m-0 text-sm font-bold text-foreground">{t('payMethodTitle')}</p>
         {(pendingRequestNote || replaceNote) && (

@@ -30,7 +30,7 @@ vi.mock('../../lib/paymentsClient', async (importOriginal) => ({
 
 import { PaymentRequestError } from '../../lib/paymentsClient';
 import { PaymentMethodSheet, type PaymentMethodSheetProps } from './PaymentMethodSheet';
-import { cardQuoteFor, useCardMethods } from './useCardMethods';
+import { CARD_ANSWER_PATIENCE_MS, cardQuoteFor, useCardMethods } from './useCardMethods';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -500,6 +500,53 @@ describe('useCardMethods', () => {
     second.resolve(OPEN);
     await flush();
     expect(probeText()).toBe('closed');
+  });
+});
+
+describe('useCardMethods.whenAnswered (a tap before the answer)', () => {
+  type Waiter = () => Promise<MethodsResponse | null>;
+  const mountWaiter = async (userId: string | undefined) => {
+    let whenAnswered: Waiter = async () => null;
+    function Grab() {
+      whenAnswered = useCardMethods('credit_pack', userId).whenAnswered;
+      return null;
+    }
+    await act(async () => root.render(<Grab />));
+    return () => whenAnswered();
+  };
+
+  it('is the answer itself as soon as it arrives', async () => {
+    const first = deferred<MethodsResponse | null>();
+    mocks.getCardMethods.mockReturnValue(first.promise);
+    const wait = await mountWaiter('user-1');
+    const pending = wait();
+    first.resolve(OPEN);
+    await expect(pending).resolves.toEqual(OPEN);
+    await expect(wait()).resolves.toEqual(OPEN);
+  });
+
+  it('gives up after the patience with "closed", so a closed or slow card never blocks the manual way', async () => {
+    vi.useFakeTimers();
+    try {
+      mocks.getCardMethods.mockReturnValue(new Promise(() => {}));
+      const wait = await mountWaiter('user-1');
+      const pending = wait();
+      await vi.advanceTimersByTimeAsync(CARD_ANSWER_PATIENCE_MS - 1);
+      let settled = false;
+      void pending.then(() => { settled = true; });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(pending).resolves.toBeNull();
+      expect(CARD_ANSWER_PATIENCE_MS).toBe(3000);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('is closed at once for a visitor with no account, without waiting', async () => {
+    const wait = await mountWaiter(undefined);
+    await expect(wait()).resolves.toBeNull();
   });
 });
 

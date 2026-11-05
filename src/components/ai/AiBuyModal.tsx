@@ -4,11 +4,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, Zap } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
+import { useToast } from '../../lib/ToastContext';
 import { queryKeys } from '../../lib/queryKeys';
-import { formatPrice } from '../../lib/creditsClient';
-import { currentPlanIdOf, describePlanPrice, type AiPlan } from '../../lib/aiUsageClient';
+import { formatPrice, type CreditPackage } from '../../lib/creditsClient';
+import { currentPlanIdOf, describePlanPrice, planIntervalLabel, type AiPlan } from '../../lib/aiUsageClient';
 import { useAiBuyOptions } from '../../hooks/useAiBuyOptions';
 import { useAiPurchase } from '../../hooks/useAiPurchase';
+import { useCardChoice } from '../payments/useCardChoice';
 import { Modal } from '../ui/Modal';
 import { Skeleton } from '../ui/Skeleton';
 import '../ui/listRows.css';
@@ -18,17 +20,22 @@ export type AiBuyFocus = 'credits' | 'plan';
 
 /**
  * "Créditos e planos", opened right from the chat's warning (the owner, 2026-11-01): the plans and the credit packs with their
- * prices — and NOTHING else — each a row that chooses it with one tap, then "Detalhes" for the Credits page. Choosing records a
- * request and takes the member to the support conversation (`useAiPurchase`, the Credits page's own flow). The offer the warning
- * is about comes first. It is portalled above the chat's full-screen layer.
+ * prices — and NOTHING else — each a row that chooses it with one tap, then "Detalhes" for the Credits page. Choosing a row is
+ * the Credits page's own choice (`useCardChoice`): where the server says card is open the member picks card or bank transfer in
+ * the method sheet; everywhere else it records the bank-transfer request and takes him to the support conversation
+ * (`useAiPurchase`), as before. The offer the warning is about comes first. It is portalled above the chat's full-screen layer,
+ * and so is the method sheet.
  */
 export function AiBuyModal({ focus, onClose }: { focus: AiBuyFocus; onClose: () => void }) {
   const { t } = useLanguage();
   const { session } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { addToast } = useToast();
   const viewerId = session?.user.id ?? '';
   const options = useAiBuyOptions();
+  const packChoice = useCardChoice('credit_pack', viewerId || undefined, 'z-[10001]');
+  const planChoice = useCardChoice('ai_plan', viewerId || undefined, 'z-[10001]');
 
   const { busyId, requestPurchase, subscribe } = useAiPurchase(async () => {
     await queryClient.invalidateQueries({ queryKey: queryKeys.credits.all });
@@ -44,6 +51,30 @@ export function AiBuyModal({ focus, onClose }: { focus: AiBuyFocus; onClose: () 
   const currentPlanId = currentPlanIdOf(data?.usage ?? null);
   const offeredPlans = (data?.plans ?? []).filter((plan) => !(plan.is_default || plan.price_amount <= 0) || plan.id === currentPlanId);
   const packages = data?.packages ?? [];
+  const cardPlanActive = planChoice.methods?.subscription?.card_active === true;
+
+  const choosePlan = (plan: AiPlan) => {
+    // The database refuses a second subscription while a card plan runs: said here without a round trip.
+    if (cardPlanActive) {
+      addToast(t('payAlreadySubscribedByCard'), 'error');
+      return;
+    }
+    void planChoice.choose({
+      itemId: plan.id,
+      itemLabel: plan.name,
+      periodLabel: planIntervalLabel(plan, t),
+      pendingRequestNote: data?.usage?.pending_request?.plan_id === plan.id,
+      replaceNote: data?.usage?.subscription?.status === 'active',
+      onChooseManual: () => subscribe(plan),
+    });
+  };
+
+  const choosePack = (pkg: CreditPackage) => void packChoice.choose({
+    itemId: pkg.id,
+    itemLabel: pkg.name,
+    pendingRequestNote: data?.pendingPurchase?.package_id === pkg.id,
+    onChooseManual: () => requestPurchase(pkg),
+  });
 
   const planRows = (plan: AiPlan) => {
     const isCurrent = currentPlanId === plan.id;
@@ -52,8 +83,8 @@ export function AiBuyModal({ focus, onClose }: { focus: AiBuyFocus; onClose: () 
         key={plan.id}
         type="button"
         className="ui-list-row"
-        onClick={() => void subscribe(plan)}
-        disabled={isCurrent || busyId !== null}
+        onClick={() => choosePlan(plan)}
+        disabled={isCurrent || busyId !== null || planChoice.choosing}
         aria-label={`${t('aiPlanSubscribeButton')}: ${plan.name}`}
       >
         <Zap className="ui-list-icon" aria-hidden />
@@ -85,8 +116,8 @@ export function AiBuyModal({ focus, onClose }: { focus: AiBuyFocus; onClose: () 
           key={pkg.id}
           type="button"
           className="ui-list-row"
-          onClick={() => void requestPurchase(pkg)}
-          disabled={busyId !== null}
+          onClick={() => choosePack(pkg)}
+          disabled={busyId !== null || packChoice.choosing}
           aria-label={`${t('buyNow')}: ${pkg.name}`}
         >
           <Zap className="ui-list-icon" aria-hidden />
@@ -104,29 +135,33 @@ export function AiBuyModal({ focus, onClose }: { focus: AiBuyFocus; onClose: () 
   );
 
   return (
-    <Modal
-      title={t('aiBuyModalTitle')}
-      onClose={onClose}
-      layer="z-[10000]"
-      footer={<button type="button" className="ui-pill" onClick={goToDetails}>{t('aiBuyDetails')}</button>}
-    >
-      <div className="ui-list-page" data-testid="ai-buy-modal">
-        {options.isPending && viewerId !== '' ? (
-          <div className="ui-card" aria-busy="true">
-            {[0, 1, 2].map((row) => <div key={row} className="ui-list-row"><Skeleton className="h-5 w-full" /></div>)}
-          </div>
-        ) : options.isError ? (
-          <div className="ui-card" role="alert">
-            <div className="ui-list-row">
-              <span className="ui-list-main ui-list-title text-error">{t('hubLoadError')}</span>
-              <button type="button" className="ui-pill" onClick={() => void options.refetch()}>{t('retry')}</button>
+    <>
+      <Modal
+        title={t('aiBuyModalTitle')}
+        onClose={onClose}
+        layer="z-[10000]"
+        footer={<button type="button" className="ui-pill" onClick={goToDetails}>{t('aiBuyDetails')}</button>}
+      >
+        <div className="ui-list-page" data-testid="ai-buy-modal">
+          {options.isPending && viewerId !== '' ? (
+            <div className="ui-card" aria-busy="true">
+              {[0, 1, 2].map((row) => <div key={row} className="ui-list-row"><Skeleton className="h-5 w-full" /></div>)}
             </div>
-          </div>
-        ) : (
-          focus === 'credits' ? [creditsGroup, plansGroup] : [plansGroup, creditsGroup]
-        )}
-      </div>
-    </Modal>
+          ) : options.isError ? (
+            <div className="ui-card" role="alert">
+              <div className="ui-list-row">
+                <span className="ui-list-main ui-list-title text-error">{t('hubLoadError')}</span>
+                <button type="button" className="ui-pill" onClick={() => void options.refetch()}>{t('retry')}</button>
+              </div>
+            </div>
+          ) : (
+            focus === 'credits' ? [creditsGroup, plansGroup] : [plansGroup, creditsGroup]
+          )}
+        </div>
+      </Modal>
+      {packChoice.sheet}
+      {planChoice.sheet}
+    </>
   );
 }
 

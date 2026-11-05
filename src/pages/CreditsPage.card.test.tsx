@@ -281,6 +281,21 @@ describe('card open for a pack: both ways to pay, chosen by the member', () => {
     expect(dialog()).toBeNull();
   });
 
+  it('a tap on a pack before the methods answer waits for it, so the card choice is not skipped by a slow network', async () => {
+    let answer!: (value: MethodsResponse) => void;
+    mocks.getCardMethods.mockReturnValue(new Promise<MethodsResponse>((resolve) => { answer = resolve; }));
+    await openPage();
+    await openSection(en.buyCredits);
+    await click(packButtons()[0]);
+    expect(mocks.requestCreditPurchase).not.toHaveBeenCalled();
+    expect(packButtons().every((button) => button.disabled)).toBe(true);
+    await act(async () => answer(methods({ 'pack-1': { amount_minor: 499, currency: 'usd' } })));
+    await flush();
+    expect(mocks.requestCreditPurchase).not.toHaveBeenCalled();
+    expect(dialog()).not.toBeNull();
+    expect(packButtons().every((button) => !button.disabled)).toBe(true);
+  });
+
   it('the bank-transfer option runs today\'s unchanged request and closes the sheet', async () => {
     await openPage();
     await openSection(en.buyCredits);
@@ -443,17 +458,45 @@ describe('a plan paid by card', () => {
     await openPage(PASSPORT);
     const text = document.body.textContent ?? '';
     expect(text).toContain(en.payCardActiveNotice);
-    expect(text).toContain(endDate);
+    // A plan that renews says when it renews, never "Ends at" in the line below "renews automatically".
+    expect(text).toContain(en.payRenewsOn.replace('{date}', endDate));
+    expect(text).not.toContain(`${en.aiRenewsOrEndsAt}:`);
     expect(buttonsLabelled(en.payCancelSubscription)).toHaveLength(1);
     expect(buttonsLabelled(en.aiPlanCurrentBadge)).toHaveLength(1);
   });
 
-  it('hides the manual Subscribe button on every other plan', async () => {
+  it('hides the manual Subscribe button on every other plan and says why, and how to switch', async () => {
     answerPlanMethods(cardPlan(false));
     await openPage(VISA);
     expect(buttonsLabelled(en.aiPlanSubscribeButton)).toHaveLength(0);
     expect(buttonsLabelled(en.payCancelSubscription)).toHaveLength(0);
     expect(document.body.textContent ?? '').not.toContain(en.payCardActiveNotice);
+    expect(document.body.textContent).toContain(en.payCardOtherPlanActive.replace('{date}', endDate));
+  });
+
+  it('on another plan, a renewal already cancelled says when the card plan ends instead', async () => {
+    answerPlanMethods(cardPlan(true));
+    await openPage(VISA);
+    expect(buttonsLabelled(en.aiPlanSubscribeButton)).toHaveLength(0);
+    expect(document.body.textContent).toContain(en.payCardOtherPlanEnding.replace('{date}', endDate));
+    expect(document.body.textContent).not.toContain(en.payCardOtherPlanActive.replace('{date}', endDate));
+  });
+
+  it('keeps focus with the member through the cancel steps instead of dropping it to the page', async () => {
+    mocks.cancelCardSubscription.mockRejectedValue(new PaymentRequestError('provider_unavailable'));
+    answerPlanMethods(cardPlan(false));
+    await openPage(PASSPORT);
+    await click(buttonsLabelled(en.payCancelSubscription)[0]);
+    // The question is what a screen reader reads next.
+    expect(document.activeElement?.textContent).toBe(en.payCancelConfirm.replace('{date}', endDate));
+    await click(buttonsLabelled(en.cancel)[0]);
+    expect(document.activeElement?.textContent).toBe(en.payCancelSubscription);
+    await click(buttonsLabelled(en.payCancelSubscription)[0]);
+    await click(buttonsLabelled(en.payCancelSubscription)[0]);
+    await flush();
+    // A failed cancel returns to the first button, with the red sentence beside it.
+    expect(document.activeElement).toBe(buttonsLabelled(en.payCancelSubscription)[0]);
+    expect(document.body.querySelector('[role="alert"]')?.textContent).toBe(en.payCancelFailed);
   });
 
   it('cancels the renewal only after the member confirms, with the end date in the question', async () => {
