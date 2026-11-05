@@ -57,8 +57,9 @@
  *   is ever unconfigured (see geminiRequest()).
  *   SUPABASE_SERVICE_ROLE_KEY, HIMMIH_PAY, HIMMIH_PAY_WEBHOOK_SECRET (and, only during a rotation,
  *   HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS) are for the payments system. In this file's own code
- *   SUPABASE_SERVICE_ROLE_KEY is used only by the RateLimiter object below; every other use goes
- *   through an allowlist of named functions, one per module: the payments' `paymentsServiceRpc`
+ *   SUPABASE_SERVICE_ROLE_KEY is used only by the RateLimiter object below and by
+ *   `callServiceRoleRpc` (the native app's push cleanup, `push_forget_token`, and nothing else); every
+ *   other use goes through an allowlist of named functions, one per module: the payments' `paymentsServiceRpc`
  *   (worker/billing/payments/service.ts, the payment_* functions only), HIMMIH Ads'
  *   `adsServiceRpc`, video mentoring's `mentoringServiceRpc` (worker/mentoring/api.ts, the lease
  *   functions only) and the shared-read semaphore's SHARED_READ_SERVICE_RPC_FUNCTIONS (reached
@@ -4532,6 +4533,31 @@ export async function verifySignature(key: string, exp: string | null, sig: stri
   if (Number(exp) < Math.floor(Date.now() / 1000)) return false;
   const expected = await hmacHex(`${key}:${exp}`, env.SIGNING_SECRET);
   return timingSafeEqual(expected, sig);
+}
+
+// --- Service-role RPC call — ONLY used by the push cleanup (`push_forget_token`, in the database-event route below).
+// Never call this with anything other than SUPABASE_SERVICE_ROLE_KEY, and never from any user-facing path. ---
+// (The card payments, HIMMIH Ads and video mentoring each have their own separately allowlisted service-role helper —
+// paymentsServiceRpc in worker/billing/payments/service.ts, adsServiceRpc in worker/ads/api.ts, mentoringServiceRpc in
+// worker/mentoring/api.ts — and this one is deliberately not shared with them.)
+async function callServiceRoleRpc(
+  fn: string,
+  args: Record<string, unknown>,
+  env: Env
+): Promise<{ ok: boolean; status: number; data: any }> {
+  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+      apikey: env.SUPABASE_SERVICE_ROLE_KEY as string,
+    },
+    body: JSON.stringify(args),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) console.error(`${fn} (service_role) failed:`, r.status, data);
+  return { ok: r.ok, status: r.status, data };
 }
 
 // --- Uploads: multipart form { file, bucket, visibility? } → R2 → { key, url } ---
