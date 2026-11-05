@@ -20,6 +20,7 @@ import { UiPage, UiShell, UiCard, UiRow, UiChips } from '../components/ui/Surfac
 import { PageHeader } from '../components/ui/PageHeader';
 import { Switch } from '../components/ui/Switch';
 import { TwoFactorSettings } from '../components/settings/TwoFactorSettings';
+import { DeleteAccountRow } from '../components/settings/DeleteAccount';
 import { BlockedAccounts } from '../components/settings/BlockedAccounts';
 import { ContentPreferences } from '../components/settings/ContentPreferences';
 
@@ -208,6 +209,8 @@ export function SettingsPage() {
                 <span className="ui-row-desc">{t('active') || 'Ativo'}</span>
               </UiRow>
             )}
+            {/* Deleting the account: the Privacy page's "Erasure" right, and what the stores require of the app. */}
+            <DeleteAccountRow />
           </UiCard>
         )}
 
