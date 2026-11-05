@@ -127,6 +127,14 @@ describe('paymentsServiceRpc', () => {
     expect(RPC_TIMEOUT_MS).toBe(10_000);
   });
 
+  it('waits the default deadline unless the caller asks for a shorter one, and the member door never does', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    await paymentsServiceRpc(ENV, 'payment_event_due', {}, answering(jsonResponse(null)).fetchImpl);
+    await paymentsServiceRpc(ENV, 'payment_event_claim', {}, answering(jsonResponse(null)).fetchImpl, 4_000);
+    await memberRpc(ENV, TOKEN, 'payment_my_checkout', {}, answering(jsonResponse(null)).fetchImpl);
+    expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([RPC_TIMEOUT_MS, 4_000, RPC_TIMEOUT_MS]);
+  });
+
   it('sends the service key, never the anon key, and never a member token', async () => {
     const { fetchImpl, sent } = answering(jsonResponse(null));
     await paymentsServiceRpc(ENV, 'payment_event_due', { p_limit: 5 }, fetchImpl);

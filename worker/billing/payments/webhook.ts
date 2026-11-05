@@ -38,6 +38,16 @@ export const HANDYPAY_WEBHOOK_MAX_BODY_BYTES = 256 * 1024;
 
 /** `X-HandyPay-Signature: sha256=<64 hex>`, checked before the body is read and before any HMAC exists. */
 const SIGNATURE_SHAPE = /^sha256=[0-9a-fA-F]{64}$/;
+/**
+ * The database gets its own, shorter deadline for the claim. HandyPay waits ten seconds for the answer and counts a
+ * timeout as a failed delivery (ten in a row deactivate the endpoint), so a database that hangs must be given up on
+ * well before that: the KV spill still has to be written and the 200 sent inside the clock. One attempt waits at most
+ * CLAIM_TIMEOUT_MS; both attempts together (the second runs only after a refusal) at most CLAIM_TOTAL_MS.
+ */
+export const CLAIM_TIMEOUT_MS = 4_000;
+export const CLAIM_TOTAL_MS = 6_000;
+/** A second attempt with less than this left would only time out: the delivery is parked instead. */
+const CLAIM_MIN_USEFUL_MS = 1_000;
 /** What HandyPay is told to wait before it delivers again, when nothing about the event is durable. */
 const RETRY_AFTER_SECONDS = 30;
 /** An authentic body with no usable id is filed under its own hash, so a replay of it still deduplicates. */
@@ -102,6 +112,7 @@ async function claim(
   fields: ClaimFields,
   disposition: Received | Ignored,
   withOptionalFields: boolean,
+  timeoutMs: number,
 ): Promise<ClaimOutcome> {
   let answer: unknown;
   try {
@@ -116,7 +127,7 @@ async function claim(
       p_subject: withOptionalFields ? fields.subject : {},
       p_status: disposition.status,
       p_outcome: disposition.status === 'ignored' ? { reason: disposition.reason } : null,
-    });
+    }, undefined, timeoutMs);
   } catch (error) {
     if (!(error instanceof PaymentRpcError)) throw error;
     return error.kind === 'refused' ? { kind: 'refused' } : { kind: 'unavailable' };
@@ -130,8 +141,11 @@ async function claim(
  * the subject, which can never be the reason an authentic delivery is lost.
  */
 async function claimWithFallback(env: PaymentsEnv, fields: ClaimFields, disposition: Received | Ignored): Promise<ClaimOutcome> {
-  const first = await claim(env, fields, disposition, true);
-  return first.kind === 'refused' ? claim(env, fields, disposition, false) : first;
+  const started = performance.now();
+  const first = await claim(env, fields, disposition, true, CLAIM_TIMEOUT_MS);
+  if (first.kind !== 'refused') return first;
+  const left = Math.min(CLAIM_TIMEOUT_MS, CLAIM_TOTAL_MS - (performance.now() - started));
+  return left < CLAIM_MIN_USEFUL_MS ? { kind: 'unavailable' } : claim(env, fields, disposition, false, left);
 }
 
 // ---------------------------------------------------------------------------------------------

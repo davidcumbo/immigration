@@ -41,7 +41,7 @@ export const PAYMENTS_STAFF_RPCS = new Set([
   'payment_admin_get',
 ]);
 
-/** One database call, answer included. A function that hangs must not hold a webhook past HandyPay's own clock. */
+/** One database call, answer included, unless the caller asks for a shorter deadline: the webhook claim must answer inside HandyPay's own ten seconds (webhook.ts). */
 export const RPC_TIMEOUT_MS = 10_000;
 /** The largest answer that is parsed; the payment functions return small objects, a candidate list at most. */
 const MAX_RESPONSE_CHARS = 1024 * 1024;
@@ -114,6 +114,7 @@ async function callRpc(
   fn: string,
   args: Readonly<Record<string, unknown>>,
   fetchImpl: typeof fetch | undefined,
+  timeoutMs: number,
 ): Promise<unknown> {
   const send = fetchImpl ?? fetch;
   let response: Response;
@@ -123,7 +124,7 @@ async function callRpc(
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${credential.bearer}`, apikey: credential.apikey },
       body: JSON.stringify(args),
-      signal: AbortSignal.timeout(RPC_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     text = await response.text();
   } catch {
@@ -144,16 +145,22 @@ async function callRpc(
 }
 
 /** A payment function that only the Worker may call, with the service-role key. Throws a plain Error for a name outside the list (a bug), a PaymentRpcError for everything the database or the network does. */
-export async function paymentsServiceRpc(env: RpcEnv, fn: string, args: Readonly<Record<string, unknown>>, fetchImpl?: typeof fetch): Promise<unknown> {
+export async function paymentsServiceRpc(
+  env: RpcEnv,
+  fn: string,
+  args: Readonly<Record<string, unknown>>,
+  fetchImpl?: typeof fetch,
+  timeoutMs: number = RPC_TIMEOUT_MS,
+): Promise<unknown> {
   if (!PAYMENTS_SERVICE_RPCS.has(fn)) throw new Error(`payments service rpc not allowed: ${fn}`);
   const key = env.SUPABASE_SERVICE_ROLE_KEY;
   if (typeof key !== 'string' || key === '') throw new PaymentRpcError(fn, 'unavailable');
-  return callRpc(env, { bearer: key, apikey: key }, fn, args, fetchImpl);
+  return callRpc(env, { bearer: key, apikey: key }, fn, args, fetchImpl, timeoutMs);
 }
 
 /** A payment function called AS the member or the staff member whose token it is, so the database decides who they are. */
 export async function memberRpc(env: RpcEnv, token: string, fn: string, args: Readonly<Record<string, unknown>>, fetchImpl?: typeof fetch): Promise<unknown> {
   if (!PAYMENTS_MEMBER_RPCS.has(fn) && !PAYMENTS_STAFF_RPCS.has(fn)) throw new Error(`payments member rpc not allowed: ${fn}`);
   if (typeof token !== 'string' || token === '') throw new PaymentRpcError(fn, 'unauthorized');
-  return callRpc(env, { bearer: token, apikey: env.SUPABASE_ANON_KEY }, fn, args, fetchImpl);
+  return callRpc(env, { bearer: token, apikey: env.SUPABASE_ANON_KEY }, fn, args, fetchImpl, RPC_TIMEOUT_MS);
 }
