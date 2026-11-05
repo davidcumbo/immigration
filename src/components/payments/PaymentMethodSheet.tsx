@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { CreditCard, Landmark, Loader2 } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
+import { localeTag } from '../../lib/i18n/language';
 import { cn } from '../../lib/utils';
 import { navigateToCheckout } from '../../lib/navigateToCheckout';
 import type { PaymentErrorCode } from '../../lib/paymentContract';
@@ -22,6 +23,13 @@ function startFailureKey(error: unknown): string {
 
 type Choice = 'card' | 'manual';
 
+/**
+ * Notes and failures sit on the card colour (#131315), not on the sheet's lighter glass: the muted note
+ * text and the red failure text need that dark ground to keep their contrast. The failure is red text and
+ * a red border only, never a red fill.
+ */
+const INSET_CLASS = 'm-0 rounded-sm border bg-surface px-3 py-2 text-xs font-semibold';
+
 /** Both ways to pay are a full-width, thumb-sized button that names itself and its promise. */
 const OPTION_CLASS = 'flex min-h-11 w-full items-start gap-3 rounded-sm border px-4 py-3 text-left transition-all motion-safe:active:scale-95 disabled:opacity-50';
 
@@ -31,6 +39,10 @@ export interface PaymentMethodSheetProps {
   itemId: string;
   itemLabel: string;
   priceLabel: string;
+  /** The ISO 4217 code (lower case) the card is charged in: a member's bank may convert it, and he is told. */
+  currency: string;
+  /** A plan only: its price per period as the member reads it ("$14.99/month"). Card renews by itself, bank transfer does not, and the sheet says so before he commits. */
+  recurringPriceLabel?: string;
   userId: string | undefined;
   /** The member already has a pending bank-transfer request for this item; paying by card cancels it. */
   pendingRequestNote?: boolean;
@@ -52,12 +64,14 @@ export interface PaymentMethodSheetProps {
  * stays available beside it.
  */
 export function PaymentMethodSheet({
-  purpose, itemId, itemLabel, priceLabel, userId, pendingRequestNote, replaceNote, onChooseManual, onClose,
+  purpose, itemId, itemLabel, priceLabel, currency, recurringPriceLabel, userId, pendingRequestNote, replaceNote, onChooseManual, onClose,
 }: PaymentMethodSheetProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const ids = useId();
   const [busy, setBusy] = useState<Choice | null>(null);
   const [failureKey, setFailureKey] = useState<string | null>(null);
+  // The member pressed Close (or Escape, or the backdrop) while the card checkout was still opening: he is told why nothing happened.
+  const [closeRefused, setCloseRefused] = useState(false);
   // State lags a click: the ref is what makes a second click in the same frame a no-op.
   const inFlight = useRef(false);
   const onCloseRef = useRef(onClose);
@@ -82,6 +96,7 @@ export function PaymentMethodSheet({
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy('card');
+    setCloseRefused(false);
     setFailureKey(null);
     try {
       const started = await startCardCheckout(purpose, itemId, userId);
@@ -112,17 +127,27 @@ export function PaymentMethodSheet({
     }
   };
 
-  // Closing while a start is on its way would leave the member's click half done.
+  // Closing while a start is on its way would leave the member's click half done: the sheet stays and says so.
   const requestClose = () => {
-    if (!inFlight.current) onClose();
+    if (inFlight.current) setCloseRefused(true);
+    else onClose();
   };
+
+  const currencyName = new Intl.DisplayNames([localeTag(language)], { type: 'currency' }).of(currency.toUpperCase()) ?? currency.toUpperCase();
+  const statusKey = busy === 'card' ? (closeRefused ? 'payCardStillOpening' : 'payCardOpening') : null;
+  const cardDescription = [`${ids}-card-promise`, ...(recurringPriceLabel === undefined ? [] : [`${ids}-card-terms`]), `${ids}-card-charge`].join(' ');
+  const manualDescription = [`${ids}-manual-promise`, ...(recurringPriceLabel === undefined ? [] : [`${ids}-manual-terms`])].join(' ');
 
   return (
     <Modal title={`${itemLabel} · ${priceLabel}`} onClose={requestClose}>
       <div className="space-y-4">
         <p id={`${ids}-method`} className="m-0 text-sm font-bold text-foreground">{t('payMethodTitle')}</p>
-        {pendingRequestNote && <p className="m-0 text-xs font-semibold text-muted-foreground">{t('payPendingRequestNote')}</p>}
-        {replaceNote && <p className="m-0 text-xs font-semibold text-muted-foreground">{t('payPlanReplaceNote')}</p>}
+        {(pendingRequestNote || replaceNote) && (
+          <div className="space-y-2">
+            {pendingRequestNote && <p className={cn(INSET_CLASS, 'border-border text-muted-foreground')}>{t('payPendingRequestNote')}</p>}
+            {replaceNote && <p className={cn(INSET_CLASS, 'border-border text-muted-foreground')}>{t('payPlanReplaceNote')}</p>}
+          </div>
+        )}
 
         <div role="group" aria-labelledby={`${ids}-method`} className="space-y-3">
           <button
@@ -131,7 +156,7 @@ export function PaymentMethodSheet({
             disabled={busy !== null}
             aria-busy={busy === 'card'}
             aria-labelledby={`${ids}-card-title`}
-            aria-describedby={`${ids}-card-promise`}
+            aria-describedby={cardDescription}
             className={cn(OPTION_CLASS, 'border-accent bg-accent font-bold text-black hover:bg-accent-hover')}
           >
             {busy === 'card'
@@ -140,6 +165,10 @@ export function PaymentMethodSheet({
             <span className="flex min-w-0 flex-col gap-1">
               <span id={`${ids}-card-title`} className="text-sm font-bold">{t('aiPlanPayByCardButton')}</span>
               <span id={`${ids}-card-promise`} className="text-xs font-bold">{t('payMethodCardPromise')}</span>
+              {recurringPriceLabel !== undefined && (
+                <span id={`${ids}-card-terms`} className="text-xs font-bold">{t('payPlanCardTerms').replace('{price}', recurringPriceLabel)}</span>
+              )}
+              <span id={`${ids}-card-charge`} className="text-xs font-bold">{t('payCardChargeNote').replace('{currency}', currencyName)}</span>
             </span>
           </button>
 
@@ -149,7 +178,7 @@ export function PaymentMethodSheet({
             disabled={busy !== null}
             aria-busy={busy === 'manual'}
             aria-labelledby={`${ids}-manual-title`}
-            aria-describedby={`${ids}-manual-promise`}
+            aria-describedby={manualDescription}
             className={cn(OPTION_CLASS, 'border-cta bg-cta text-cta-foreground hover:opacity-90')}
           >
             {busy === 'manual'
@@ -158,12 +187,16 @@ export function PaymentMethodSheet({
             <span className="flex min-w-0 flex-col gap-1">
               <span id={`${ids}-manual-title`} className="text-sm font-semibold">{t('payMethodManualTitle')}</span>
               <span id={`${ids}-manual-promise`} className="text-xs font-semibold">{t('payMethodManualPromise')}</span>
+              {recurringPriceLabel !== undefined && <span id={`${ids}-manual-terms`} className="text-xs font-semibold">{t('payPlanManualTerms')}</span>}
             </span>
           </button>
         </div>
 
-        <p role="status" className="m-0 min-h-4 text-xs font-semibold text-muted-foreground">{busy === 'card' ? t('payCardOpening') : ''}</p>
-        {failureKey !== null && <p role="alert" className="m-0 text-sm font-semibold text-error">{t(failureKey)}</p>}
+        {/* The live region exists before it is filled, so a screen reader announces what arrives in it. */}
+        <div role="status">
+          {statusKey !== null && <p className={cn(INSET_CLASS, 'border-border text-muted-foreground')}>{t(statusKey)}</p>}
+        </div>
+        {failureKey !== null && <p role="alert" className={cn(INSET_CLASS, 'border-error text-sm text-error')}>{t(failureKey)}</p>}
       </div>
     </Modal>
   );

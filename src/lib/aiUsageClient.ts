@@ -407,10 +407,15 @@ const BILLING_INTERVAL_LABEL_KEYS: Record<AiBillingInterval, string> = {
   annual: 'aiBillingIntervalAnnual',
 };
 
+/** The period of a plan as the lists write it after a price: "/mês", "/trimestre". */
+export function planIntervalLabel(plan: Pick<AiPlan, 'billing_interval'>, t: (key: string) => string): string {
+  return t(BILLING_INTERVAL_LABEL_KEYS[plan.billing_interval] || 'aiBillingIntervalMonthly');
+}
+
 /** A plan's price as a member reads it: "Grátis", or "4,99 € / mês". One place for the Credits page and the chat's modal. */
 export function describePlanPrice(plan: AiPlan, t: (key: string) => string): string {
   if (plan.is_default || plan.price_amount <= 0) return t('aiPlanFreePrice');
-  return `${formatPlanPrice(plan)} ${t(BILLING_INTERVAL_LABEL_KEYS[plan.billing_interval] || 'aiBillingIntervalMonthly')}`;
+  return `${formatPlanPrice(plan)} ${planIntervalLabel(plan, t)}`;
 }
 
 /** A wallet under this many credits is running out; a plan with this share of an allowance left (or less) is too. */

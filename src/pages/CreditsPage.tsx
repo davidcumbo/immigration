@@ -46,6 +46,7 @@ import {
   cancelMyRequest,
   formatResetClock,
   describePlanPrice,
+  planIntervalLabel,
   currentPlanIdOf,
   LOW_CREDIT_BALANCE,
   LOW_PLAN_REMAINING_PERCENT,
@@ -80,7 +81,7 @@ const SCREENS = ['plans', 'plan', 'credits', 'costs', 'usage', 'purchases'] as c
 type Screen = typeof SCREENS[number];
 
 /** Everything the method sheet needs for the one pack or plan it was opened for. */
-type SheetTarget = Pick<PaymentMethodSheetProps, 'purpose' | 'itemId' | 'itemLabel' | 'priceLabel' | 'pendingRequestNote' | 'replaceNote' | 'onChooseManual'>;
+type SheetTarget = Pick<PaymentMethodSheetProps, 'purpose' | 'itemId' | 'itemLabel' | 'priceLabel' | 'currency' | 'recurringPriceLabel' | 'pendingRequestNote' | 'replaceNote' | 'onChooseManual'>;
 
 /** Where a card payment the member just came back from stands, for the card at the top of the page. */
 interface PaymentReturnView {
@@ -354,6 +355,7 @@ export function CreditsPage() {
       itemId: pkg.id,
       itemLabel: pkg.name,
       priceLabel: formatPrice(quote.amount_minor, quote.currency),
+      currency: quote.currency,
       pendingRequestNote: pendingPurchaseRequest?.package_id === pkg.id,
       onChooseManual: () => requestPurchase(pkg),
     });
@@ -370,6 +372,9 @@ export function CreditsPage() {
       itemId: plan.id,
       itemLabel: plan.name,
       priceLabel: formatPrice(quote.amount_minor, quote.currency),
+      currency: quote.currency,
+      // What the card charges, every period, until the member cancels: said before he commits to it.
+      recurringPriceLabel: `${formatPrice(quote.amount_minor, quote.currency)}${planIntervalLabel(plan, t)}`,
       pendingRequestNote: usage?.pending_request?.plan_id === plan.id,
       // Card opens for a plan only while the current one has a few days left, and then replaces it.
       replaceNote: activeSubscription !== null,

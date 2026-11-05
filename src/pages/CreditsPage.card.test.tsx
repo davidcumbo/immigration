@@ -88,6 +88,7 @@ vi.mock('../lib/paymentSettle', async (importOriginal) => {
 });
 
 import { formatPrice } from '../lib/creditsClient';
+import { localeTag } from '../lib/i18n/language';
 import { PaymentRequestError } from '../lib/paymentsClient';
 import { readPendingCheckout, rememberPendingCheckout } from '../lib/paymentReturn';
 import { CreditsPage } from './CreditsPage';
@@ -392,6 +393,32 @@ describe('card open for a plan: the Subscribe button becomes the choice', () => 
     await click(buttonsLabelled(en.aiPlanSubscribeButton)[0]);
     expect(dialog()).not.toBeNull();
     expect(dialog()?.textContent).not.toContain(en.payPlanReplaceNote);
+  });
+
+  it.each(['en', 'pt', 'es', 'fr'] as const)('in %s, before he commits, the sheet says the card renews by itself at the plan price and period, and the transfer does not', async (language) => {
+    mocks.language = language;
+    answerPlanMethods(planMethods({ 'plan-2': { amount_minor: 7499, currency: 'usd' } }));
+    await openPage(VISA);
+    const dictionary = DICTIONARIES[language];
+    await click(buttonsLabelled(dictionary.aiPlanSubscribeButton)[0]);
+    const price = `${formatPrice(7499, 'usd')}${dictionary.aiBillingIntervalQuarterly}`;
+    const cardOption = inSheet(dictionary.aiPlanPayByCardButton);
+    const manualOption = inSheet(dictionary.payMethodManualTitle);
+    expect(cardOption.textContent).toContain(dictionary.payPlanCardTerms.replace('{price}', price));
+    expect(manualOption.textContent).toContain(dictionary.payPlanManualTerms);
+    // The card is charged in US dollars, named in the member's language, and the bank transfer says nothing of it.
+    expect(cardOption.textContent).toContain(dictionary.payCardChargeNote.replace('{currency}', new Intl.DisplayNames([localeTag(language)], { type: 'currency' }).of('USD') ?? 'USD'));
+    expect(manualOption.textContent).not.toContain(dictionary.payCardChargeNote.slice(0, 8));
+  });
+
+  it('shows no renewal sentence for a pack, which is paid once', async () => {
+    mocks.getCardMethods.mockResolvedValue(methods({ 'pack-1': { amount_minor: 499, currency: 'usd' } }));
+    await openPage();
+    await openSection(en.buyCredits);
+    await click(packButtons()[0]);
+    expect(dialog()?.textContent).not.toContain(en.payPlanCardTerms.slice(0, 20));
+    expect(dialog()?.textContent).not.toContain(en.payPlanManualTerms);
+    expect(dialog()?.textContent).toContain('US Dollar');
   });
 
   it('warns that the current plan is replaced when the member has one', async () => {

@@ -62,7 +62,7 @@ function deferred<T>() {
 
 function sheetProps(overrides: Partial<PaymentMethodSheetProps> = {}): PaymentMethodSheetProps {
   return {
-    purpose: 'credit_pack', itemId: 'pack-1', itemLabel: '75 credits', priceLabel: '$4.99', userId: 'user-1',
+    purpose: 'credit_pack', itemId: 'pack-1', itemLabel: '75 credits', priceLabel: '$4.99', currency: 'usd', userId: 'user-1',
     onChooseManual: vi.fn(async () => {}), onClose: vi.fn(), ...overrides,
   };
 }
@@ -108,6 +108,38 @@ describe('the sheet shows both ways to pay with the owner promises', () => {
   });
 });
 
+describe('what the member is told before he commits (L8-3, L8-9)', () => {
+  const RECURRING = '$74.99/quarter';
+
+  it('says a plan paid by card renews by itself, at what price, how to stop it, and that bank transfer is one period', async () => {
+    await openSheet({ purpose: 'ai_plan', recurringPriceLabel: RECURRING });
+    const { card, manual } = options();
+    expect(card.textContent).toContain('payPlanCardTerms');
+    expect(manual.textContent).toContain('payPlanManualTerms');
+  });
+
+  it('shows no renewal sentence for a credit pack, which is paid once', async () => {
+    await openSheet();
+    expect(dialog()?.textContent).not.toContain('payPlanCardTerms');
+    expect(dialog()?.textContent).not.toContain('payPlanManualTerms');
+  });
+
+  it('puts the renewal sentences into the description of their own option', async () => {
+    await openSheet({ purpose: 'ai_plan', recurringPriceLabel: RECURRING });
+    const { card, manual } = options();
+    const described = (button: HTMLButtonElement) => (button.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent);
+    expect(described(card)).toEqual(['payMethodCardPromise', 'payPlanCardTerms', 'payCardChargeNote']);
+    expect(described(manual)).toEqual(['payMethodManualPromise', 'payPlanManualTerms']);
+  });
+
+  it('tells the member which currency the card is charged in, on the card option only', async () => {
+    await openSheet({ currency: 'usd' });
+    const { card, manual } = options();
+    expect(card.textContent).toContain('payCardChargeNote');
+    expect(manual.textContent).not.toContain('payCardChargeNote');
+  });
+});
+
 describe('the sheet is an accessible dialog (6.9)', () => {
   it('is a modal dialog with a name, moves focus in and gives it back on Escape', async () => {
     const opener = document.createElement('button');
@@ -129,7 +161,8 @@ describe('the sheet is an accessible dialog (6.9)', () => {
     const { card, manual } = options();
     for (const [button, name, promise] of [[card, 'aiPlanPayByCardButton', 'payMethodCardPromise'], [manual, 'payMethodManualTitle', 'payMethodManualPromise']] as const) {
       expect(document.getElementById(button.getAttribute('aria-labelledby') ?? '')?.textContent).toBe(name);
-      expect(document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent).toBe(promise);
+      // The promise is the first thing a screen reader adds to the name; the terms and the currency follow it.
+      expect(document.getElementById((button.getAttribute('aria-describedby') ?? '').split(' ')[0])?.textContent).toBe(promise);
       expect(button.className).toContain('min-h-11');
     }
     expect(document.getElementById(dialog()?.querySelector('[role="group"]')?.getAttribute('aria-labelledby') ?? '')?.textContent).toBe('payMethodTitle');
@@ -147,6 +180,35 @@ describe('the sheet is an accessible dialog (6.9)', () => {
     await flush();
     expect(document.body.querySelector('[role="status"]')?.textContent).toBe('');
     expect(document.body.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  it('answers a Close, Escape or backdrop press while the checkout opens with a sentence, and closes normally afterwards', async () => {
+    const start = deferred<StartCheckoutResponse>();
+    mocks.startCardCheckout.mockReturnValue(start.promise);
+    const props = await openSheet();
+    await click(options().card);
+    await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+    expect(props.onClose).not.toHaveBeenCalled();
+    expect(document.body.querySelector('[role="status"]')?.textContent).toBe('payCardStillOpening');
+    start.reject(new PaymentRequestError('card_unavailable'));
+    await flush();
+    expect(document.body.querySelector('[role="status"]')?.textContent).toBe('');
+    await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('sets the failure and the notes on the card colour, with a red border and red text only', async () => {
+    mocks.startCardCheckout.mockRejectedValue(new PaymentRequestError('card_unavailable'));
+    await openSheet({ pendingRequestNote: true });
+    await click(options().card);
+    await flush();
+    const alert = document.body.querySelector('[role="alert"]');
+    expect(alert?.className).toContain('bg-surface');
+    expect(alert?.className).toContain('border-error');
+    expect(alert?.className).toContain('text-error');
+    expect(alert?.className).not.toMatch(/bg-(error|red)/);
+    const note = Array.from(dialog()?.querySelectorAll('p') ?? []).find((p) => p.textContent === 'payPendingRequestNote');
+    expect(note?.className).toContain('bg-surface');
   });
 
   it('names the busy spinner and marks the busy control', async () => {
