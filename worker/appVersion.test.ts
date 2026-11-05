@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appVersionAnswer, handleAppVersion } from './appVersion';
+import { APP_VERSION_ROUTE, appVersionAnswer, handleAppVersion, isAppVersionRequest } from './appVersion';
 
 const json = (data: unknown, status = 200, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...extra } });
@@ -33,5 +33,15 @@ describe('handleAppVersion', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('Cache-Control')).toBe('public, max-age=300');
     expect(await response.json()).toEqual({ v: 1, minVersion: '1.1.0', store: { ios: null, android: null } });
+  });
+});
+
+describe('isAppVersionRequest', () => {
+  it('answers GET and HEAD on the route, and nothing else', () => {
+    expect(isAppVersionRequest(APP_VERSION_ROUTE, 'GET')).toBe(true);
+    expect(isAppVersionRequest(APP_VERSION_ROUTE, 'HEAD')).toBe(true);
+    for (const method of ['POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH']) expect(isAppVersionRequest(APP_VERSION_ROUTE, method)).toBe(false);
+    expect(isAppVersionRequest(`${APP_VERSION_ROUTE}/x`, 'GET')).toBe(false);
+    expect(isAppVersionRequest('/api/public/app-versions', 'GET')).toBe(false);
   });
 });

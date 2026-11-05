@@ -126,7 +126,7 @@ import { formatPromptNow } from '../src/lib/panfiloText';
 import { callUserRpc, callUserSelect } from './supabaseRpc';
 import { botDefenseResponse } from './botDefense';
 import { appCorsPreflight, isPublicLibraryPath, withAppCors } from './appCors';
-import { APP_VERSION_ROUTE, handleAppVersion } from './appVersion';
+import { handleAppVersion, isAppVersionRequest } from './appVersion';
 import { PUSH_FORGET_ROUTE, PUSH_REGISTER_ROUTE, handlePushForget, handlePushRegister } from './push/routes';
 import { ACCOUNT_DELETE_ROUTE, handleAccountDelete, purgePrefixes, userObjectPrefixes } from './account/delete';
 import { handleAuthRequest, type AuthGatewayDeps } from './auth/gateway';
@@ -7310,7 +7310,7 @@ const handlers = {
         return await handleConfigBundle(request, env, { getBearerToken, getUserId: (t) => getUserId(t, env), json });
       }
       // The oldest native app still served (worker/appVersion.ts): public, the same for everyone.
-      if (pathname === APP_VERSION_ROUTE && request.method === "GET") {
+      if (isAppVersionRequest(pathname, request.method)) {
         return handleAppVersion(env, json);
       }
       // The native app's push registrations (worker/push/routes.ts): as the member, bounded, capped.
