@@ -2055,5 +2055,22 @@ select pg_temp.check(pg_temp.sqlstate_of(format($$ select pg_temp.call('A', %L) 
 select pg_temp.check(not exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'payment\_%' and p.prosrc ~ 'PT00[0-9]'),
   'L2-2: no payment function raises a code PostgREST cannot map to an HTTP status');
 
+-- L4-4: the outbox remembers the mode of the subscription it must cancel, so the Worker never takes HandyPay's 404 of
+-- another account for "already cancelled".
+select set_config('test.L44LIVE', pg_temp.mk('U10', 'ai_plan', pg_temp.id('PASS'), 1499, '{}'::jsonb, true, 'expired')::text, false);
+select set_config('test.L44TEST', pg_temp.mk('U11', 'ai_plan', pg_temp.id('PASS'), 1499, '{}'::jsonb, false, 'expired')::text, false);
+update public.payment_checkouts set provider_subscription_id = 'sub_L44live000001' where id = pg_temp.id('L44LIVE');
+update public.payment_checkouts set provider_subscription_id = 'sub_L44test000001' where id = pg_temp.id('L44TEST');
+select public.payment_enqueue_provider_cancel('sub_L44live000001', false, 'review_x');
+select public.payment_enqueue_provider_cancel('sub_L44test000001', false, 'review_x');
+select public.payment_enqueue_provider_cancel('sub_L44unknown0001', false, 'review_x');
+select pg_temp.check((select livemode from public.payment_tasks where provider_subscription_id = 'sub_L44live000001') is true, 'L4-4: a task for a live subscription carries livemode = true');
+select pg_temp.check((select livemode from public.payment_tasks where provider_subscription_id = 'sub_L44test000001') is false, 'L4-4: a task for a test subscription carries livemode = false');
+select pg_temp.check((select livemode from public.payment_tasks where provider_subscription_id = 'sub_L44unknown0001') is null, 'L4-4: a task for a subscription we hold no checkout of carries NULL (unknown), never a guess');
+create function pg_temp.due_mode(p_sub text) returns jsonb language sql as $$
+  select t -> 'livemode' from jsonb_array_elements(public.payment_task_due(50)) t where t ->> 'provider_subscription_id' = p_sub $$;
+select pg_temp.check(pg_temp.due_mode('sub_L44live000001') = 'true'::jsonb and pg_temp.due_mode('sub_L44test000001') = 'false'::jsonb
+  and pg_temp.due_mode('sub_L44unknown0001') = 'null'::jsonb, 'L4-4: payment_task_due hands the mode (true, false, null) to the Worker');
+
 select 'ALL PAYMENTS CORE TESTS PASSED';
 rollback;

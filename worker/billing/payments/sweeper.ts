@@ -140,7 +140,12 @@ function rowsOf(answer: unknown): Record<string, unknown>[] {
 
 type CancelVerdict = { readonly ok: boolean; readonly code: string | null } | 'not_attempted';
 
-async function cancelAtProvider(env: PaymentsEnv, deps: ProviderDeps, config: HandyPayConfig, subscriptionId: string, atPeriodEnd: boolean): Promise<CancelVerdict> {
+/**
+ * `sameMode` is true only when the task KNOWS it belongs to the mode of the key in use. HandyPay answers 404 both for a
+ * subscription that is gone and for one that this key's account has never had (a test key against a live
+ * subscription, a rotated key), so "not found" counts as "already cancelled" only then (L4-4).
+ */
+async function cancelAtProvider(env: PaymentsEnv, deps: ProviderDeps, config: HandyPayConfig, subscriptionId: string, atPeriodEnd: boolean, sameMode: boolean): Promise<CancelVerdict> {
   try {
     await handyPayClientFor(config, deps, 'background', PROVIDER_READ_TIMEOUT_MS).cancelSubscription(subscriptionId, { atPeriodEnd });
     return { ok: true, code: null };
@@ -153,8 +158,8 @@ async function cancelAtProvider(env: PaymentsEnv, deps: ProviderDeps, config: Ha
         // Not a failed attempt: the request was not made. The task stays as it is and is due again.
         return 'not_attempted';
       case 'not_found':
-        // The subscription no longer exists at HandyPay: what the task was for has happened.
-        return { ok: true, code: 'not_found' };
+        // Gone at HandyPay: what the task was for has happened. With the mode unproven it stays a failed attempt, so it is retried and, in the end, rings the staff.
+        return sameMode ? { ok: true, code: 'not_found' } : { ok: false, code: 'not_found_unverified' };
       case 'unauthorized':
         return { ok: false, code: 'key_refused' };
       default:
@@ -165,12 +170,20 @@ async function cancelAtProvider(env: PaymentsEnv, deps: ProviderDeps, config: Ha
 
 async function runTasks(env: PaymentsEnv, deps: ProviderDeps, config: HandyPayConfig, budget: RunBudget): Promise<number> {
   const due = rowsOf(await paymentsServiceRpc(env, 'payment_task_due', { p_limit: SWEEP_FETCH.tasks }));
+  const live = config.mode === 'live';
   let finished = 0;
   for (const task of due) {
     if (budget.remaining() < 1) break;
-    const { task_id: taskId, provider_subscription_id: subscriptionId, at_period_end: atPeriodEnd } = task;
+    const { task_id: taskId, provider_subscription_id: subscriptionId, at_period_end: atPeriodEnd, livemode } = task;
     if (task.kind !== 'cancel_subscription' || !isUuid(taskId) || !isSubscriptionId(subscriptionId) || typeof atPeriodEnd !== 'boolean') continue;
-    const verdict = await cancelAtProvider(env, deps, config, subscriptionId, atPeriodEnd);
+    if (livemode !== null && typeof livemode !== 'boolean') continue;
+    if (livemode !== null && livemode !== live) {
+      // This key cannot see that subscription: no request is made, but the attempt is counted so a key that stays wrong ends as a staff notification.
+      await paymentsServiceRpc(env, 'payment_task_finish', { p_task_id: taskId, p_ok: false, p_code: 'mode_mismatch' });
+      finished += 1;
+      continue;
+    }
+    const verdict = await cancelAtProvider(env, deps, config, subscriptionId, atPeriodEnd, livemode === live);
     if (verdict === 'not_attempted') break;
     await paymentsServiceRpc(env, 'payment_task_finish', { p_task_id: taskId, p_ok: verdict.ok, p_code: verdict.code });
     finished += 1;

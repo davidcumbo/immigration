@@ -157,6 +157,9 @@ create table public.payment_tasks (
   kind text not null check (kind in ('cancel_subscription')),
   provider_subscription_id text not null check (provider_subscription_id ~ '^sub_[A-Za-z0-9_-]{6,200}$'),
   at_period_end boolean not null default false,
+  -- The key mode of the subscription, read from its checkout when the task is queued. NULL = unknown: HandyPay's "no such
+  -- subscription" is then never taken as "already cancelled", because a key of the other mode answers the same (L4-4).
+  livemode boolean,
   reason text check (reason is null or reason ~ '^[a-z0-9_]{1,64}$'),
   status text not null default 'pending' check (status in ('pending', 'done', 'failed')),
   attempts integer not null default 0 check (attempts >= 0),
@@ -343,8 +346,10 @@ begin
   if p_provider_subscription_id is null then
     return;
   end if;
-  insert into public.payment_tasks (kind, provider_subscription_id, at_period_end, reason)
+  insert into public.payment_tasks (kind, provider_subscription_id, at_period_end, livemode, reason)
   values ('cancel_subscription', p_provider_subscription_id, coalesce(p_at_period_end, false),
+          (select c.livemode from public.payment_checkouts c where c.provider_subscription_id = p_provider_subscription_id
+            order by c.created_at limit 1),
           case when p_reason ~ '^[a-z0-9_]{1,64}$' then p_reason end)
   on conflict (kind, provider_subscription_id) where status = 'pending' do nothing;
 end;
@@ -1766,9 +1771,9 @@ declare
   v_out jsonb;
 begin
   select coalesce(jsonb_agg(jsonb_build_object('task_id', d.id, 'kind', d.kind, 'provider_subscription_id', d.provider_subscription_id,
-                                               'at_period_end', d.at_period_end) order by d.next_attempt_at, d.created_at), '[]'::jsonb)
+                                               'at_period_end', d.at_period_end, 'livemode', d.livemode) order by d.next_attempt_at, d.created_at), '[]'::jsonb)
     into v_out
-    from (select t.id, t.kind, t.provider_subscription_id, t.at_period_end, t.next_attempt_at, t.created_at
+    from (select t.id, t.kind, t.provider_subscription_id, t.at_period_end, t.livemode, t.next_attempt_at, t.created_at
             from public.payment_tasks t
            where t.status = 'pending' and t.next_attempt_at <= now()
            order by t.next_attempt_at, t.created_at
