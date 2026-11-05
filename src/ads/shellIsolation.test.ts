@@ -133,7 +133,7 @@ describe('module graph isolation', () => {
       'src/lib/safeUrl.ts',
       'src/lib/scrollLock.ts',
       'src/lib/textSecurity.ts',
-      // The card-payment logic both apps share (DESIGN 6.1): wire types, the checkout host allowlist,
+      // The card-payment logic both apps share: wire types, the checkout host allowlist,
       // the navigation guard, the return-link reader and the confirm loop. No DOM framework, no
       // i18n and no Supabase may enter them; each app brings its own words and look.
       'src/lib/paymentContract.ts',

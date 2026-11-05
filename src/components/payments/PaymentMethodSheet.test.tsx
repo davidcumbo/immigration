@@ -140,7 +140,7 @@ describe('what the member is told before he commits (L8-3, L8-9)', () => {
   });
 });
 
-describe('the sheet is an accessible dialog (6.9)', () => {
+describe('the sheet is an accessible dialog', () => {
   it('is a modal dialog with a name, moves focus in and gives it back on Escape', async () => {
     const opener = document.createElement('button');
     document.body.append(opener);
