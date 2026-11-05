@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHandyPayClient } from '../handypay/client';
-import { CORE_WEBHOOK_EVENTS } from '../handypay/events';
+import { CORE_WEBHOOK_EVENTS, REQUIRED_WEBHOOK_EVENTS } from '../handypay/events';
 import type { HandyPayWebhookEndpoint } from '../handypay/responses';
 import { REST_FIXTURES, TEST_API_KEY, TEST_LIVE_API_KEY, TEST_WEBHOOK_SECRET_PREVIOUS } from '../handypay/testkit';
 import { HP_BUCKETS, HP_BUDGET_MAX } from './budget';
@@ -403,7 +403,7 @@ describe('the outbox', () => {
 
 describe('the health poll', () => {
   const endpoint = (overrides: Partial<HandyPayWebhookEndpoint> = {}): HandyPayWebhookEndpoint => ({
-    id: 'we_Sweep0000001', url: OUR_URL, isActive: true, consecutiveFailures: 0, events: [...CORE_WEBHOOK_EVENTS], ...overrides,
+    id: 'we_Sweep0000001', url: OUR_URL, isActive: true, consecutiveFailures: 0, events: [...REQUIRED_WEBHOOK_EVENTS], ...overrides,
   });
   const health = () => h.rpc.callsOf('payment_record_provider_health').map((call) => call.args);
 
@@ -415,7 +415,7 @@ describe('the health poll', () => {
     expect(operations()).not.toContain('listWebhookEndpoints');
 
     await sweep(scheduled({ health: true, reconcile: false, purge: false }));
-    expect(health()).toEqual([{ p_status: 'ok', p_code: null, p_webhook_active: true, p_webhook_failures: 2, p_livemode: false, p_previous_secret: false }]);
+    expect(health()).toEqual([{ p_status: 'ok', p_code: null, p_webhook_active: true, p_webhook_failures: 2, p_livemode: false, p_previous_secret: false, p_missing_events: [] }]);
     expect(operations()).toEqual(['listWebhookEndpoints']);
     expect(spent(HP_BUCKETS.health)).toBe(1);
     expect(spent(HP_BUCKETS.background)).toBe(0);
@@ -438,8 +438,27 @@ describe('the health poll', () => {
     start();
     h.handypay.setWebhookEndpoints(endpoints.map((item) => ({ ...item, events: [...item.events] })));
     await sweep(scheduled({ health: true, reconcile: false, purge: false }));
-    expect(health()).toEqual([{ p_status: 'down', p_code: code, p_webhook_active: active, p_webhook_failures: failures, p_livemode: false, p_previous_secret: false }]);
+    expect(health()).toEqual([{ p_status: 'down', p_code: code, p_webhook_active: active, p_webhook_failures: failures, p_livemode: false, p_previous_secret: false, p_missing_events: [] }]);
     expect(logged.some((line) => line.includes('endpoint_inactive'))).toBe(true);
+  });
+
+  // L4-11: the two core events are enough to keep card open, but an endpoint without the other ten would never hear of a
+  // refund, a dispute, an invoice or an expiry: the staff are told which ones.
+  it('an endpoint with only the two core events is ok, and the ten it does not listen to are reported', async () => {
+    start();
+    h.handypay.setWebhookEndpoints([endpoint({ events: [...CORE_WEBHOOK_EVENTS] })]);
+    await sweep(scheduled({ health: true, reconcile: false, purge: false }));
+    const [call] = health();
+    expect(call).toMatchObject({ p_status: 'ok', p_code: null });
+    expect(call.p_missing_events).toEqual(REQUIRED_WEBHOOK_EVENTS.filter((type) => !CORE_WEBHOOK_EVENTS.includes(type)));
+    expect((call.p_missing_events as string[]).length).toBe(10);
+  });
+
+  it('reports exactly the event types a healthy endpoint lacks', () => {
+    const lacking = REQUIRED_WEBHOOK_EVENTS.filter((type) => type !== 'charge.refunded' && type !== 'charge.dispute.created');
+    expect(judgeEndpoints([endpoint({ events: [...lacking] })]).missing).toEqual(['charge.refunded', 'charge.dispute.created'].sort((a, b) => REQUIRED_WEBHOOK_EVENTS.indexOf(a as never) - REQUIRED_WEBHOOK_EVENTS.indexOf(b as never)));
+    expect(judgeEndpoints([endpoint()]).missing).toEqual([]);
+    expect(judgeEndpoints([endpoint({ isActive: false })]).missing).toEqual([]);
   });
 
   it('compares the URL after normalising it, and does not take a look-alike', () => {

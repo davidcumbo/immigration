@@ -394,10 +394,10 @@ select set_config('test.CAT', public.payment_card_catalog('ad_deposit', pg_temp.
 select pg_temp.check(jsonb_array_length(pg_temp.j('CAT') -> 'items') = 1 and (pg_temp.j('CAT') -> 'ads' ->> 'min_cents')::int = 2000
   and (pg_temp.j('CAT') -> 'ads' ->> 'max_cents')::int = 1000000 and (pg_temp.j('CAT') -> 'ads' ->> 'manual_open')::boolean = false,
   'the Ads catalog is the one account and its deposit bounds');
--- Cost bound: a hundred packs still cost at most 25 gate evaluations.
+-- Cost bound: a hundred packs still cost at most 50 gate evaluations (the production catalogue has 25 packs; L5-10 gave it headroom).
 insert into public.ai_credit_packages (name, credits_amount, price_cents, currency, sort_order)
 select 'Bulk ' || g, 20, 300, 'usd', 100 + g from generate_series(1, 60) g;
-select pg_temp.check(jsonb_array_length(public.payment_card_catalog('credit_pack') -> 'items') = 25, 'the catalog never lists more than 25 items');
+select pg_temp.check(jsonb_array_length(public.payment_card_catalog('credit_pack') -> 'items') = 50, 'the catalog never lists more than 50 items');
 delete from public.ai_credit_packages where name like 'Bulk %';
 
 -- ───────────────────────────── 5. The member begins a card payment ─────────────────────────────
@@ -410,8 +410,14 @@ select pg_temp.expect_error($$ select public.payment_begin_checkout('donation') 
 select pg_temp.expect_error($$ select public.payment_begin_checkout(null) $$, '^invalid_argument$');
 select pg_temp.expect_error(format($$ select public.payment_begin_checkout('credit_pack', %L, null, null, null) $$, pg_temp.id('P1')), '^invalid_argument$');
 select pg_temp.expect_error(format($$ select public.payment_begin_checkout('credit_pack', %L, null, null, false) $$, pg_temp.id('P1')), '^card_unavailable$');
+select pg_temp.check(coalesce(pg_temp.detail(format($$ select public.payment_begin_checkout('credit_pack', %L) $$, pg_temp.id('P3'))), '') = '',
+  'a member who calls the function straight is not told why the gate said no (the catalog hides the same words, L5-4)');
+reset role;
+select pg_temp.act('S'); set local role authenticated;
 select pg_temp.check(pg_temp.detail(format($$ select public.payment_begin_checkout('credit_pack', %L) $$, pg_temp.id('P3'))) = 'item_not_found',
-  'a refused gate rides in the detail of card_unavailable');
+  'an admin gets the reason in the detail of card_unavailable (the Worker logs it)');
+reset role;
+select pg_temp.act('A'); set local role authenticated;
 select pg_temp.expect_error(format($$ select public.payment_begin_checkout('credit_pack', %L) $$, pg_temp.id('P3')), '^card_unavailable$');
 reset role;
 -- The first attempt: the price and the credits are read HERE and frozen in the row.
@@ -1977,8 +1983,8 @@ select pg_temp.check((select count(*) = 42 from pg_proc p where p.pronamespace =
 select pg_temp.check((select bool_and(p.prosecdef and p.proconfig @> array['search_path=pg_catalog, public'])
   from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'payment\_%' and p.proname <> 'payment_is_currency_list'),
   'all of them are security definers with the fixed search path');
-select pg_temp.check((select p.prosecdef and p.proconfig @> array['search_path=pg_catalog, public, extensions'] from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'platform_check_security_code'),
-  'and so is the code check (it needs pgcrypto, in extensions)');
+select pg_temp.check((select p.prosecdef and p.proconfig = array['search_path=pg_catalog, public'] from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'platform_check_security_code'),
+  'and so is the code check, with the same fixed search path and nothing wider (it names extensions.crypt in full, L3-5)');
 select pg_temp.check((select count(*) = 3 and bool_and(has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute'))
   from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('ai_request_subscription', 'ai_admin_activate_subscription', 'ai_admin_cancel_subscription')),
   'the three restated manual functions keep their ACL: members and staff may call them, anon may not');
@@ -2212,6 +2218,149 @@ select pg_temp.check((select count(*) = 0 from pg_constraint con
    where con.contype = 'f' and con.confrelid = 'public.profiles'::regclass
      and not exists (select 1 from pg_index i where i.indrelid = con.conrelid and i.indkey[0] = con.conkey[1])),
   'L5-3: the foreign keys of the payment tables to profiles are all indexed');
+
+-- ───────────────────────────── FIX1: operations and database findings ───────────────────────────
+-- L4-3 (database half): our own budget saying no hands the attempt back; provider trouble backs off for hours, not minutes.
+select pg_temp.claim('evt_l43budget01');
+do $$
+declare
+  i integer;
+begin
+  for i in 1..30 loop
+    update public.payment_events set next_attempt_at = now() - interval '1 second' where event_id = 'evt_l43budget01';
+    perform public.payment_event_take('evt_l43budget01', 30);
+    perform public.payment_event_finish('evt_l43budget01', 'deferred', '{"reason":"budget_exhausted"}'::jsonb, 120);
+  end loop;
+end $$;
+select pg_temp.check((select status = 'deferred' and attempts = 0 from public.payment_events where event_id = 'evt_l43budget01'), 'L4-3: thirty denials by our own budget leave the event deferred with no attempt spent');
+select pg_temp.claim('evt_l43provider1');
+select set_config('test.L43TOTAL', '0', false);
+do $$
+declare
+  i integer;
+  v_total numeric := 0;
+  v_status text;
+begin
+  for i in 1..12 loop
+    update public.payment_events set next_attempt_at = now() - interval '1 second' where event_id = 'evt_l43provider1';
+    perform public.payment_event_take('evt_l43provider1', 30);
+    v_status := public.payment_event_finish('evt_l43provider1', 'deferred', '{"reason":"unavailable"}'::jsonb) ->> 'status';
+    exit when v_status = 'failed';
+    v_total := v_total + extract(epoch from (select next_attempt_at - now() from public.payment_events where event_id = 'evt_l43provider1'));
+  end loop;
+  perform set_config('test.L43TOTAL', v_total::text, false);
+  perform set_config('test.L43STATUS', v_status, false);
+end $$;
+select pg_temp.check(current_setting('test.L43STATUS') = 'failed' and current_setting('test.L43TOTAL')::numeric > 24 * 3600,
+  'L4-3: with the database backoff, eleven deferrals span more than a day before the twelfth fails (a fixed 120 s spent them all in 24 minutes)');
+
+-- L4-8: a dispute or a refund that matches nothing rings the staff; other unmatched events do not.
+select pg_temp.claim('evt_l48disp0001', 'charge.dispute.created');
+select pg_temp.claim('evt_l48sess0001', 'checkout.session.completed');
+select public.payment_event_take('evt_l48disp0001', 30);
+select public.payment_event_take('evt_l48sess0001', 30);
+select public.payment_event_finish('evt_l48disp0001', 'unmatched', '{"reason":"unknown_subject"}'::jsonb);
+select public.payment_event_finish('evt_l48sess0001', 'unmatched', '{"reason":"unknown_subject"}'::jsonb);
+select pg_temp.check((select count(*) = 1 from public.notifications where user_id = pg_temp.id('S') and dedupe_key = 'payment:dispute_unmatched:evt_l48disp0001:' || pg_temp.id('S')::text), 'L4-8: an unmatched dispute rings the staff');
+select pg_temp.check((select count(*) = 0 from public.notifications where dedupe_key like 'payment:dispute_unmatched:evt_l48sess0001:%'), 'L4-8: an unmatched session event does not');
+
+-- L4-6 / L2-4: the gate for an admin in the admin-only mode passes a failing (not inactive) endpoint; the public never does.
+select pg_temp.open_card('on');
+update public.payment_provider_state set status = 'down', code = 'webhook_failing', webhook_active = true, checked_at = now();
+select pg_temp.check(pg_temp.gate('S', 'credit_pack', pg_temp.id('P1')) = 'provider_unhealthy' and pg_temp.gate('A', 'credit_pack', pg_temp.id('P1')) = 'provider_unhealthy', 'L4-6: in the public mode a failing endpoint closes card for everyone');
+select pg_temp.open_card('admin');
+update public.payment_provider_state set status = 'down', code = 'webhook_failing', webhook_active = true, checked_at = now();
+select pg_temp.check(pg_temp.gate('S', 'credit_pack', pg_temp.id('P1')) = 'OPEN', 'L4-6: in the admin-only mode an admin can still pay, so one real payment can reset the counter');
+select pg_temp.check(pg_temp.gate('A', 'credit_pack', pg_temp.id('P1')) = 'mode_admin_only', 'L4-6: and a member is still outside');
+update public.payment_provider_state set status = 'down', code = 'webhook_inactive', webhook_active = false, checked_at = now();
+select pg_temp.check(pg_temp.gate('S', 'credit_pack', pg_temp.id('P1')) = 'provider_unhealthy', 'L4-6: an inactive endpoint stays closed for the admin too');
+select pg_temp.check(pg_temp.gate('S', 'credit_pack', pg_temp.id('P1')) is not null, 'L4-6: (the gate always answers)');
+
+-- L2-4: while the switch is closed for the caller the catalog answers without evaluating the gate, with the gate's own words.
+select pg_temp.open_card('off');
+select set_config('test.CATOFF', pg_temp.call('S', $$ select public.payment_card_catalog('credit_pack') $$)::text, false);
+select pg_temp.check((pg_temp.j('CATOFF') ->> 'open')::boolean = false and (select bool_and(x ->> 'reason' = 'mode_off' and (x ->> 'open')::boolean = false and x -> 'amount_minor' = 'null'::jsonb) from jsonb_array_elements(pg_temp.j('CATOFF') -> 'items') x),
+  'L2-4: closed, the admin catalog says mode_off for every pack and quotes nothing');
+select set_config('test.CATOFF', pg_temp.call('A', $$ select public.payment_card_catalog('credit_pack') $$)::text, false);
+select pg_temp.check((select bool_and(x -> 'reason' = 'null'::jsonb) and count(*) > 0 from jsonb_array_elements(pg_temp.j('CATOFF') -> 'items') x), 'L2-4: a member never sees a reason');
+select pg_temp.open_card('admin');
+select set_config('test.CATOFF', pg_temp.call('A', $$ select public.payment_card_catalog('credit_pack') $$)::text, false);
+select pg_temp.check(pg_temp.j('CATOFF') ->> 'open' = 'false' and (select bool_and(x ->> 'open' = 'false') from jsonb_array_elements(pg_temp.j('CATOFF') -> 'items') x), 'L2-4: in the admin-only mode a member sees every item closed');
+select pg_temp.open_card('on');
+update public.payment_provider_state set status = 'ok', code = null, webhook_active = true, checked_at = now();
+select set_config('test.CATOPEN', pg_temp.call('A', $$ select public.payment_card_catalog('credit_pack') $$)::text, false);
+select pg_temp.check(pg_temp.j('CATOPEN') ->> 'open' = 'true', 'L2-4: and open, the gate is evaluated as before');
+
+-- L4-1: a health poll that stopped writing is told to the staff while card is open, and the panel can say so.
+update public.payment_provider_state set checked_at = now() - interval '2 hours';
+select public.payment_sweep_candidates(5);
+select pg_temp.check((select count(*) = 1 from public.notifications where user_id = pg_temp.id('S') and dedupe_key like 'payment:health_stale:%:' || pg_temp.id('S')::text), 'L4-1: a poll that has not written for two hours rings the staff');
+select pg_temp.check(pg_temp.call('S', 'select public.payment_admin_state()') -> 'provider' ->> 'health_stale' = 'true', 'L4-1: and the staff state says the poll is stale');
+update public.payment_provider_state set checked_at = now();
+select pg_temp.check(pg_temp.call('S', 'select public.payment_admin_state()') -> 'provider' ->> 'health_stale' = 'false', 'L4-1: a fresh poll is not stale');
+delete from public.notifications where dedupe_key like 'payment:health_stale:%';
+update public.payment_provider_state set checked_at = now() - interval '2 hours';
+update public.payment_settings set card_mode = 'off';
+select public.payment_sweep_candidates(5);
+select pg_temp.check((select count(*) = 0 from public.notifications where dedupe_key like 'payment:health_stale:%'), 'L4-1: with card off a stale poll rings nobody');
+select pg_temp.open_card('on');
+update public.payment_provider_state set status = 'ok', code = null, webhook_active = true, checked_at = now();
+
+-- L4-11: an endpoint that does not listen to every event is told to the staff, without closing card.
+select public.payment_record_provider_health('ok', null, true, 0, true, null, array['charge.refunded', 'charge.dispute.created', 'bad event!!', 'charge.refunded']);
+select pg_temp.check((select missing_events = array['charge.dispute.created', 'charge.refunded'] and status = 'ok' from public.payment_provider_state), 'L4-11: the missing event types are kept (shaped words only, no duplicates) and the provider stays ok');
+select pg_temp.check((select count(*) = 1 from public.notifications where user_id = pg_temp.id('S') and dedupe_key like 'payment:endpoint_events_missing:%:' || pg_temp.id('S')::text), 'L4-11: the staff are told');
+select pg_temp.check(pg_temp.call('S', 'select public.payment_admin_state()') -> 'provider' -> 'missing_events' = '["charge.dispute.created", "charge.refunded"]'::jsonb, 'L4-11: and the panel state lists them');
+select pg_temp.check(pg_temp.gate('A', 'credit_pack', pg_temp.id('P1')) = 'OPEN', 'L4-11: card stays open');
+select public.payment_record_provider_health('ok', null, true, 0, true, null, array[]::text[]);
+select pg_temp.check((select missing_events is null from public.payment_provider_state), 'L4-11: when the endpoint is complete again the list is cleared');
+select public.payment_record_provider_health('ok', null, true, 0, true, null, array[null]::text[]);
+select pg_temp.check((select missing_events is null from public.payment_provider_state), 'L4-11: a NULL element is ignored, not stored');
+
+-- L4-5: a subscription we closed that HandyPay still has alive is cancelled by the daily reconciliation.
+select pg_temp.csub('X7', 'cancelled', now() + interval '5 days', now() + interval '5 days', null, 'sub_f45cancel001');
+select set_config('test.REC45', public.payment_reconcile_subscriptions('[{"provider_subscription_id":"sub_f45cancel001","status":"active"}]'::jsonb)::text, false);
+select pg_temp.check(pg_temp.j('REC45') ->> 'enqueued' = '1', 'L4-5: one cancel is enqueued (' || current_setting('test.REC45') || ')');
+select pg_temp.check(pg_temp.tasks('sub_f45cancel001') = 1 and (select reason = 'reconcile_cancelled' from public.payment_tasks where provider_subscription_id = 'sub_f45cancel001'), 'L4-5: a cancelled card row with a live HandyPay subscription gets its cancel queued');
+delete from public.payment_tasks where provider_subscription_id = 'sub_f45cancel001';
+select pg_temp.check(public.payment_reconcile_subscriptions('[{"provider_subscription_id":"sub_f45cancel001","status":"canceled"}]'::jsonb) ->> 'enqueued' = '0', 'L4-5: and one HandyPay already ended is left alone');
+
+-- L5-2 / L1-7: the period HandyPay reports for the SAME paid period (our end was computed) is adopted, never paid twice.
+select set_config('test.PASSIC', (select included_credits::text from public.ai_plans where id = pg_temp.id('PASS')), false);
+update public.ai_plans set included_credits = 100 where id = pg_temp.id('PASS');
+select set_config('test.F52', pg_temp.mk('X4', 'ai_plan', pg_temp.id('PASS'), 1499, '{}', true, 'open')::text, false);
+select pg_temp.check(pg_temp.apply(pg_temp.id('F52'), p_sub => 'sub_f52cont00001') ->> 'result' = 'completed', 'L5-2: a plan is activated with no provider period (its end is computed here)');
+select set_config('test.F52W', pg_temp.wallet('X4')::text, false);
+select pg_temp.check(public.payment_apply_subscription('sub_f52cont00001', 'active', now() - interval '4 hours', now() + interval '1 month 2 days', false, 1499, 'usd', 1, true) ->> 'result' = 'updated',
+  'L5-2: a later reading of the same period is an update, not a renewal');
+select pg_temp.check(pg_temp.wallet('X4') = current_setting('test.F52W')::int, 'L5-2: the included credits are not granted a second time');
+select pg_temp.check((select count(*) = 1 from public.payment_subscription_periods where provider_subscription_id = 'sub_f52cont00001'), 'L5-2: one period row');
+select pg_temp.check((select current_period_end > now() + interval '1 month 1 day' from public.ai_subscriptions where provider_subscription_id = 'sub_f52cont00001'), 'L5-2: and the real end of the period is adopted');
+select pg_temp.check((select period_end > now() + interval '1 month 1 day' from public.payment_subscription_periods where provider_subscription_id = 'sub_f52cont00001'), 'L5-2: in the period row as well');
+select pg_temp.check(public.payment_apply_subscription('sub_f52cont00001', 'active', (select current_period_end from public.ai_subscriptions where provider_subscription_id = 'sub_f52cont00001'),
+    now() + interval '2 months 3 days', false, 1499, 'usd', 1, true) ->> 'result' in ('renewed', 'awaiting_evidence'), 'L5-2: a genuine next period (it starts where ours ends) still goes the renewal way');
+update public.ai_plans set included_credits = current_setting('test.PASSIC')::int where id = pg_temp.id('PASS');
+
+-- L5-5: staff activating a manual plan over a card row whose period has run out tell HandyPay to stop billing it.
+select pg_temp.csub('X5', 'active', now() - interval '1 hour', now() - interval '1 hour', null, 'sub_f55lapsed001');
+select pg_temp.check(pg_temp.call('S', format($$ select public.ai_admin_activate_subscription(%L, %L, 1) $$, pg_temp.id('X5'), pg_temp.id('PASS'))) ->> 'success' = 'true', 'L5-5: the manual activation over a lapsed card row works');
+select pg_temp.check(pg_temp.tasks('sub_f55lapsed001') = 1 and (select reason = 'replaced_manual' from public.payment_tasks where provider_subscription_id = 'sub_f55lapsed001'), 'L5-5: and the card subscription is cancelled at HandyPay');
+
+-- L5-9: a standing review is audited and rung once, and the subscription is not polled again until staff clear it.
+select pg_temp.csub('X6', 'active', now() + interval '20 days', now() + interval '20 days', null, 'sub_f59amt000001');
+select pg_temp.sub('active', null, now() + interval '50 days', null, 1599, 'usd', 1, true, 'sub_f59amt000001');
+select pg_temp.sub('active', null, now() + interval '50 days', null, 1599, 'usd', 1, true, 'sub_f59amt000001');
+select pg_temp.check(pg_temp.sub('active', null, now() + interval '50 days', null, 1599, 'usd', 1, true, 'sub_f59amt000001') ->> 'review_reason' = 'amount_changed', 'L5-9: the review stands');
+select pg_temp.check((select count(*) = 1 from public.financial_audit_logs where action = 'payment_review' and entity_id = (select id from public.payment_checkouts where provider_subscription_id = 'sub_f59amt000001')), 'L5-9: but it is audited once');
+select pg_temp.check(not exists (select 1 from jsonb_array_elements(public.payment_subscription_candidates(50)) x where x ->> 'provider_subscription_id' = 'sub_f59amt000001'), 'L5-9: and it is not a candidate for another HandyPay read');
+
+-- L5-10: a catalogue that outgrows the lists is said so, never silently cut.
+select pg_temp.check((pg_temp.call('S', 'select public.payment_admin_state()') -> 'counts' ->> 'items_truncated') = 'false', 'L5-10: with the catalogue inside the limit nothing is truncated');
+insert into public.ai_credit_packages (name, credits_amount, price_cents, currency, sort_order)
+select 'Bulk2 ' || g, 20, 300, 'usd', 500 + g from generate_series(1, 60) g;
+select pg_temp.check((pg_temp.call('S', 'select public.payment_admin_state()') -> 'counts' ->> 'items_truncated') = 'true', 'L5-10: with more than 50 active packs the panel is told it is cutting');
+delete from public.ai_credit_packages where name like 'Bulk2 %';
+select pg_temp.open_card('on');
 
 select 'ALL PAYMENTS CORE TESTS PASSED';
 rollback;

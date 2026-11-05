@@ -78,7 +78,7 @@ export const PAYMENT_RPC_SIGNATURES: Readonly<Record<string, RpcSignature>> = Ob
   payment_subscription_candidates: rpc('service', 1, 'p_limit'),
   payment_task_due: rpc('service', 1, 'p_limit'),
   payment_task_finish: rpc('service', 2, 'p_task_id', 'p_ok', 'p_code'),
-  payment_record_provider_health: rpc('service', 1, 'p_status', 'p_code', 'p_webhook_active', 'p_webhook_failures', 'p_livemode', 'p_previous_secret'),
+  payment_record_provider_health: rpc('service', 1, 'p_status', 'p_code', 'p_webhook_active', 'p_webhook_failures', 'p_livemode', 'p_previous_secret', 'p_missing_events'),
   payment_record_provider_failure: rpc('service', 1, 'p_code', 'p_retry_seconds'),
   payment_provider_subscription_for_user: rpc('service', 1, 'p_user_id'),
   payment_reconcile_subscriptions: rpc('service', 1, 'p_items'),

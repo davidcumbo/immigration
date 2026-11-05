@@ -272,11 +272,19 @@ exception when others then
   get stacked diagnostics v = pg_exception_detail;
   return v;
 end $$;
+-- The reason the gate gives this member, and a check that the function itself refuses them WITHOUT handing the reason over
+-- (L5-4: any member can call it straight through PostgREST, which returns the DETAIL).
 create function pg_temp.begin_as(p_user text, p_item text) returns text language plpgsql as $$
+declare
+  v_reason text;
 begin
   perform pg_temp.act(p_user);
+  select g.reason into v_reason from public.payment_card_gate('ai_plan', pg_temp.id(p_item), null) g;
   set local role authenticated;
-  return pg_temp.detail(format($q$ select public.payment_begin_checkout('ai_plan', %L, null, null, true) $q$, pg_temp.id(p_item)));
+  if coalesce(pg_temp.detail(format($q$ select public.payment_begin_checkout('ai_plan', %L, null, null, true) $q$, pg_temp.id(p_item))), '') <> '' then
+    raise exception 'a member was handed the reason of the gate';
+  end if;
+  return v_reason;
 end $$;
 grant execute on all functions in schema pg_temp to authenticated, service_role;
 -- J has a month of manual time left: the card is closed for every plan (D47), so nobody pays twice for the same time.
@@ -334,12 +342,14 @@ select pg_temp.check((public.ai_admin_activate_subscription(pg_temp.id('L'), pg_
 reset role;
 select pg_temp.check(pg_temp.active_rows('L') = 1 and pg_temp.source_of('L') = 'manual' and (select status = 'cancelled' from public.ai_subscriptions where provider_subscription_id = 'sub_coex00009'),
   'the lapsed card row is closed and the manual row is the only active one');
+-- L5-5: closing the lapsed card row by hand also tells HandyPay at once (it was left to the next renewal, which is one charge too late).
+select pg_temp.check(pg_temp.tasks('sub_coex00009') = 1 and (select reason = 'replaced_manual' from public.payment_tasks where provider_subscription_id = 'sub_coex00009'), 'staff replacing it queued the cancel at HandyPay');
 -- HandyPay may still be billing it: the next word about that subscription stops the billing and reopens nothing.
 set local role service_role;
 select set_config('test.LAPSED', public.payment_apply_subscription('sub_coex00009', 'active', now(), now() + interval '30 days', false, 1499, 'usd', 1, true)::text, false);
 reset role;
 select pg_temp.check(pg_temp.j('LAPSED') ->> 'result' = 'cancel_enqueued' and (pg_temp.j('LAPSED') ->> 'ok')::boolean, 'a renewal reported for it is answered with a cancel, not an extension');
-select pg_temp.check(pg_temp.tasks('sub_coex00009') = 1 and (select reason = 'closed_here' from public.payment_tasks where provider_subscription_id = 'sub_coex00009'), 'HandyPay is told to stop billing it');
+select pg_temp.check(pg_temp.tasks('sub_coex00009') = 1 and (select reason = 'replaced_manual' from public.payment_tasks where provider_subscription_id = 'sub_coex00009'), 'HandyPay is told to stop billing it, once (the second request finds the first one still open)');
 select pg_temp.check(pg_temp.active_rows('L') = 1 and pg_temp.source_of('L') = 'manual' and (select current_period_end < now() + interval '40 days' from public.ai_subscriptions where user_id = pg_temp.id('L') and status = 'active'),
   'and the member''s manual subscription is untouched');
 

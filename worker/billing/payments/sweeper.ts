@@ -29,7 +29,7 @@
 
 import { resolveHandyPayConfig, resolveWebhookSecrets, type HandyPayConfig } from '../handypay/config';
 import { HandyPayError } from '../handypay/errors';
-import { CORE_WEBHOOK_EVENTS } from '../handypay/events';
+import { CORE_WEBHOOK_EVENTS, REQUIRED_WEBHOOK_EVENTS } from '../handypay/events';
 import type { HandyPayFetch } from '../handypay/client';
 import { isCheckoutSessionId, isSubscriptionId } from '../handypay/ids';
 import type { HandyPaySubscriptionPage, HandyPayWebhookEndpoint } from '../handypay/responses';
@@ -256,6 +256,8 @@ interface Health {
   readonly code: 'webhook_missing' | 'webhook_inactive' | 'webhook_failing' | null;
   readonly active: boolean;
   readonly failures: number | null;
+  /** Event types the healthy endpoint is not subscribed to. They do not close card (the two core events are there) but are told to the staff (L4-11). */
+  readonly missing: readonly string[];
 }
 
 function isOurUrl(endpoint: HandyPayWebhookEndpoint): boolean {
@@ -275,15 +277,17 @@ const hasCoreEvents = (endpoint: HandyPayWebhookEndpoint): boolean => CORE_WEBHO
  */
 export function judgeEndpoints(endpoints: readonly HandyPayWebhookEndpoint[]): Health {
   const ours = endpoints.filter(isOurUrl);
-  if (ours.length === 0) return { status: 'down', code: 'webhook_missing', active: false, failures: null };
+  if (ours.length === 0) return { status: 'down', code: 'webhook_missing', active: false, failures: null, missing: [] };
   const healthy = ours.find((endpoint) => endpoint.isActive && endpoint.consecutiveFailures < FAILING_FROM_CONSECUTIVE_FAILURES && hasCoreEvents(endpoint));
-  if (healthy !== undefined) return { status: 'ok', code: null, active: true, failures: healthy.consecutiveFailures };
+  if (healthy !== undefined) {
+    return { status: 'ok', code: null, active: true, failures: healthy.consecutiveFailures, missing: REQUIRED_WEBHOOK_EVENTS.filter((type) => !healthy.events.includes(type)) };
+  }
   const active = ours.filter((endpoint) => endpoint.isActive);
-  if (active.length === 0) return { status: 'down', code: 'webhook_inactive', active: false, failures: Math.min(...ours.map((endpoint) => endpoint.consecutiveFailures)) };
+  if (active.length === 0) return { status: 'down', code: 'webhook_inactive', active: false, failures: Math.min(...ours.map((endpoint) => endpoint.consecutiveFailures)), missing: [] };
   const fewestFailures = Math.min(...active.map((endpoint) => endpoint.consecutiveFailures));
   // Active and not failing but missing a core event is a registration that will never hear of a payment: the endpoint is, in effect, missing.
   const code = fewestFailures < FAILING_FROM_CONSECUTIVE_FAILURES ? 'webhook_missing' : 'webhook_failing';
-  return { status: 'down', code, active: true, failures: fewestFailures };
+  return { status: 'down', code, active: true, failures: fewestFailures, missing: [] };
 }
 
 async function pollHealth(env: PaymentsEnv, deps: ProviderDeps, config: HandyPayConfig): Promise<void> {
@@ -306,6 +310,7 @@ async function pollHealth(env: PaymentsEnv, deps: ProviderDeps, config: HandyPay
     p_livemode: config.mode === 'live',
     // A previous secret that is still configured: the panel warns when it has been there for more than a week.
     p_previous_secret: resolveWebhookSecrets(env).length > 1,
+    p_missing_events: health.missing,
   });
 }
 

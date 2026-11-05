@@ -566,12 +566,37 @@ describe('processClaimedEvent: a signed event is only a trigger', () => {
     expect(h.rpc.callsOf('payment_record_provider_failure').map((call) => call.args.p_retry_seconds)).toEqual([240]);
   });
 
-  it('a budget denial is deferred for two minutes and does not touch the failure counter', async () => {
+  // L4-2: HandyPay does not always say how long (no Retry-After): the database must still hear it was a 429.
+  it('a 429 without Retry-After is told to the database with the five minutes we use ourselves', async () => {
+    start();
+    const session = await paidSession();
+    database({ provider_session_id: session });
+    h.handypay.failNext({ type: 'http', status: 429 });
+    expect(await processClaimedEvent(h.env, h.deps, event('checkout.session.completed', { session_id: session }), 'hook')).toBe('deferred');
+    expect(h.rpc.callsOf('payment_record_provider_failure').map((call) => [call.args.p_code, call.args.p_retry_seconds])).toEqual([['rate_limited', 300]]);
+    expect(finished().retry).toBe(300);
+  });
+
+  // L4-3: an hour of provider trouble must not spend the twelve attempts of every event (a fixed two minutes did).
+  it.each([
+    ['a server error', { type: 'http', status: 503 } as const],
+    ['a network failure', { type: 'network_error' } as const],
+    ['an answer that is not JSON', { type: 'malformed_json' } as const],
+  ])('%s of HandyPay is deferred with the own growing backoff of the database, not a fixed two minutes', async (_name, fault) => {
+    start();
+    const session = await paidSession();
+    database({ provider_session_id: session });
+    h.handypay.failNext(fault);
+    expect(await processClaimedEvent(h.env, h.deps, event('checkout.session.completed', { session_id: session }, { attempts: 4 }), 'hook')).toBe('deferred');
+    expect(finished().retry).toBeNull();
+  });
+
+  it('a budget denial is deferred for two minutes, says so (the database hands the attempt back) and does not touch the failure counter', async () => {
     start({ allowRateLimit: (ask) => ask.kind !== 'hp-hook' });
     const session = await paidSession();
     database({ provider_session_id: session });
     expect(await processClaimedEvent(h.env, h.deps, event('checkout.session.completed', { session_id: session }), 'hook')).toBe('deferred');
-    expect(finished().retry).toBe(120);
+    expect(finished()).toMatchObject({ retry: 120, outcome: { reason: 'budget_exhausted' } });
     expect(h.rpc.callsOf('payment_record_provider_failure')).toHaveLength(0);
   });
 

@@ -125,7 +125,9 @@ export async function noteProviderFailure(env: PaymentsEnv, deps: ProviderDeps, 
   switch (error.kind) {
     case 'rate_limited':
       await drainPaymentBudget(deps.allowRateLimit).catch(() => undefined);
-      await report('rate_limited', error.retryAfterSeconds);
+      // A 429 without Retry-After is still a 429: the database reads a missing number as "no 429 at all" and would leave
+      // card open while every request keeps being refused, so the wait we use for events is told to it (L4-2).
+      await report('rate_limited', error.retryAfterSeconds ?? RETRY_SECONDS.rateLimited);
       return;
     case 'unavailable':
     case 'timeout':
@@ -487,9 +489,13 @@ function verdictOfProviderError(event: ClaimedEvent, error: HandyPayError): Verd
       return deferred('rate_limited', error.retryAfterSeconds ?? RETRY_SECONDS.rateLimited);
     case 'unauthorized':
       return deferred('key_refused', RETRY_SECONDS.closed);
+    case 'budget_exhausted':
+      // OUR limit, not the provider's: the database hands the attempt back, so waiting for budget never exhausts the event.
+      return deferred('budget_exhausted', RETRY_SECONDS.provider);
     default:
-      // budget_exhausted, timeout, unavailable and every answer we cannot use: try again later.
-      return deferred(error.kind, RETRY_SECONDS.provider);
+      // timeout, unavailable and every answer we cannot use: the database's own backoff (1, 2, 4 ... minutes), so the twelve
+      // attempts last days and not one hour of provider trouble (L4-3).
+      return deferred(error.kind, null);
   }
 }
 
