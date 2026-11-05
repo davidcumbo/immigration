@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createHandyPayClient } from '../handypay/client';
 import { createFakeHandyPay, TEST_API_KEY } from '../handypay/testkit';
 import {
@@ -8,6 +8,8 @@ import {
   HP_BUDGET_MAX,
   HP_BUDGET_SUBJECT,
   HP_BUDGET_WINDOW_SECONDS,
+  HP_MEMBER_SHARE,
+  takeMemberShare,
   type BudgetLane,
 } from './budget';
 import { createWindowLimiter } from './testkit';
@@ -30,6 +32,52 @@ describe('the constants (D07)', () => {
   it('give every lane its own bucket, and the tests below walk every lane there is', () => {
     expect(Object.keys(HP_BUCKETS).sort()).toEqual([...LANES].sort());
     expect(new Set(Object.values(HP_BUCKETS)).size).toBe(LANES.length);
+  });
+});
+
+describe('the share of a shared lane one member may take (L1-2)', () => {
+  it('is pinned: two reads of the confirm lane and three attempts of the create lane per five minutes', () => {
+    expect(HP_MEMBER_SHARE).toEqual({ confirm: 2, create: 3 });
+    // A single member can never be more than a fifth of the confirm lane, nor more than a seventh of the create lane.
+    expect(HP_MEMBER_SHARE.confirm * 5).toBe(HP_BUDGET_MAX.confirm);
+    expect(HP_MEMBER_SHARE.create * 6).toBeLessThanOrEqual(HP_BUDGET_MAX.create);
+  });
+
+  it.each(['confirm', 'create'] as const)('charges the %s share to the member, in a bucket of its own, for one unit', async (lane) => {
+    const counter = createWindowLimiter();
+    expect(await takeMemberShare(counter.limiter, 'member-1', lane)).toBe(true);
+    expect(counter.asks).toEqual([{ subject: 'member-1', bucket: `${HP_BUCKETS[lane]}-member`, windowSeconds: 300, max: HP_MEMBER_SHARE[lane], cost: 1, granted: true }]);
+    expect(counter.used(HP_BUCKETS[lane])).toBe(0);
+  });
+
+  it('refuses a member beyond the share and leaves the next member their own', async () => {
+    const counter = createWindowLimiter();
+    for (let spent = 0; spent < HP_MEMBER_SHARE.confirm; spent += 1) expect(await takeMemberShare(counter.limiter, 'member-1', 'confirm')).toBe(true);
+    expect(await takeMemberShare(counter.limiter, 'member-1', 'confirm')).toBe(false);
+    expect(await takeMemberShare(counter.limiter, 'member-2', 'confirm')).toBe(true);
+  });
+
+  it('fails closed when the limiter throws or says anything but true', async () => {
+    expect(await takeMemberShare(async () => { throw new Error('down'); }, 'member-1', 'confirm')).toBe(false);
+    expect(await takeMemberShare((async () => 'yes') as never, 'member-1', 'confirm')).toBe(false);
+  });
+});
+
+describe('a denied request leaves a trace (L4-12)', () => {
+  it('logs the lane and nothing else when the limiter says no, and nothing when it says yes', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      expect(await createPaymentBudget(async () => true, 'create').take('read')).toBe(true);
+      expect(log).not.toHaveBeenCalled();
+      expect(await createPaymentBudget(async () => false, 'confirm').take('read')).toBe(false);
+      expect(await createPaymentBudget(async () => { throw new Error('boom secret'); }, 'hook').take('read')).toBe(false);
+      expect(log.mock.calls.map(([line]) => String(line))).toEqual([
+        JSON.stringify({ msg: 'payment_budget_denied', lane: 'confirm' }),
+        JSON.stringify({ msg: 'payment_budget_denied', lane: 'hook' }),
+      ]);
+    } finally {
+      log.mockRestore();
+    }
   });
 });
 

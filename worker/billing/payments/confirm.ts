@@ -32,7 +32,8 @@ import {
   type PaymentErrorCode,
 } from '../../../src/lib/paymentContract';
 import { isCheckoutSessionId } from '../handypay/ids';
-import { isRecord } from '../handypay/untrusted';
+import { isCurrencyCode, isMachineToken, isRecord } from '../handypay/untrusted';
+import { takeMemberShare } from './budget';
 import type { PaymentsDeps, PaymentsEnv } from './env';
 import type { CheckoutPrincipal } from './checkout';
 import { applySessionFromProvider, isUuid, memberReadRefusal } from './process';
@@ -44,9 +45,6 @@ export type ConfirmOutcome =
 
 /** One HandyPay read per checkout per this many seconds, however many tabs, browsers or isolates ask. */
 const CONFIRM_THROTTLE_SECONDS = 10;
-
-const CURRENCY = /^[a-z]{3}$/;
-const FAILURE_CODE = /^[a-z0-9_]{1,64}$/;
 
 const refusal = (code: PaymentErrorCode, status: number): ConfirmOutcome => ({ ok: false, code, status });
 
@@ -69,8 +67,7 @@ function parseMine(answer: unknown): MyCheckout | null {
     !isPaymentPurpose(purpose) ||
     typeof amount !== 'number' ||
     !Number.isSafeInteger(amount) ||
-    typeof currency !== 'string' ||
-    !CURRENCY.test(currency)
+    !isCurrencyCode(currency)
   ) {
     return null;
   }
@@ -84,7 +81,7 @@ function parseMine(answer: unknown): MyCheckout | null {
       amount_minor: amount,
       currency,
       completed_at: typeof completedAt === 'string' && Number.isFinite(Date.parse(completedAt)) ? completedAt : null,
-      failure_code: typeof failureCode === 'string' && FAILURE_CODE.test(failureCode) ? failureCode : null,
+      failure_code: isMachineToken(failureCode) ? failureCode : null,
       superseded_request: answer.superseded_request === true,
     },
   };
@@ -110,6 +107,9 @@ async function readMine(env: PaymentsEnv, principal: CheckoutPrincipal, checkout
  * "nothing changed that we know of": throttled, not allowed, unreadable, or HandyPay would not say.
  */
 async function refresh(env: PaymentsEnv, deps: PaymentsDeps, principal: CheckoutPrincipal, checkoutId: string): Promise<MyCheckout | null> {
+  // The member's own share of the confirm lane comes first, before the database slot and before the lane: one account that
+  // keeps pressing cannot spend what every other buyer's return needs, and the answer falls back to the webhook's state (L1-2).
+  if (!(await takeMemberShare(deps.allowRateLimit, principal.userId, 'confirm'))) return null;
   let touch: unknown;
   try {
     touch = await paymentsServiceRpc(env, 'payment_touch_check', { p_checkout_id: checkoutId, p_min_interval_seconds: CONFIRM_THROTTLE_SECONDS, p_evidence: true });

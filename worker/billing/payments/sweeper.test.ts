@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHandyPayClient } from '../handypay/client';
-import { CORE_WEBHOOK_EVENTS } from '../handypay/events';
+import { CORE_WEBHOOK_EVENTS, REQUIRED_WEBHOOK_EVENTS } from '../handypay/events';
 import type { HandyPayWebhookEndpoint } from '../handypay/responses';
 import { REST_FIXTURES, TEST_API_KEY, TEST_LIVE_API_KEY, TEST_WEBHOOK_SECRET_PREVIOUS } from '../handypay/testkit';
 import { HP_BUCKETS, HP_BUDGET_MAX } from './budget';
@@ -121,8 +121,8 @@ async function populate(count: number, subs = 0): Promise<World> {
 const candidateRows = (world: World, count = world.sessions.length, livemode = false): unknown[] =>
   world.sessions.slice(0, count).map((id, index) => ({ checkout_id: uuid(index + 1), provider_session_id: id, purpose: 'credit_pack', livemode, evidence: true }));
 const subscriptionRows = (world: World, livemode = false): unknown[] => world.subscriptions.map((id) => ({ provider_subscription_id: id, livemode }));
-const taskRows = (count: number, atPeriodEnd = false): unknown[] =>
-  Array.from({ length: count }, (_value, index) => ({ task_id: uuid(500 + index), kind: 'cancel_subscription', provider_subscription_id: subId(index + 1), at_period_end: atPeriodEnd }));
+const taskRows = (count: number, atPeriodEnd = false, livemode: boolean | null = false): unknown[] =>
+  Array.from({ length: count }, (_value, index) => ({ task_id: uuid(500 + index), kind: 'cancel_subscription', provider_subscription_id: subId(index + 1), at_period_end: atPeriodEnd, livemode }));
 const eventRows = (world: World, from = 0, count = world.sessions.length - from): unknown[] =>
   world.sessions.slice(from, from + count).map((id, index) => ({
     event_id: `evt_SweepEvent${String(from + index).padStart(6, '0')}`,
@@ -355,6 +355,44 @@ describe('the outbox', () => {
     expect(h.rpc.callsOf('payment_task_finish')).toHaveLength(0);
   });
 
+  // L4-4: HandyPay answers 404 for a subscription another account owns just as for one that is gone.
+  it('never calls a subscription of the other mode: no request, and the attempt is counted so the staff are told in the end', async () => {
+    start({ apiKey: TEST_LIVE_API_KEY });
+    h.rpc.script('payment_task_due', rpcOk(taskRows(1, false, false)));
+    h.rpc.script('payment_task_finish', rpcOk({ ok: true, status: 'pending' }));
+    expect((await sweep(scheduled(QUIET))).counts.tasks).toBe(1);
+    expect(h.handypay.requests).toHaveLength(0);
+    expect(h.rpc.callsOf('payment_task_finish').map((call) => call.args)).toEqual([{ p_task_id: uuid(500), p_ok: false, p_code: 'mode_mismatch' }]);
+  });
+
+  it('does the same for a live subscription while the key is a test key', async () => {
+    start();
+    h.rpc.script('payment_task_due', rpcOk(taskRows(1, false, true)));
+    h.rpc.script('payment_task_finish', rpcOk({ ok: true, status: 'pending' }));
+    await sweep(scheduled(QUIET));
+    expect(h.handypay.requests).toHaveLength(0);
+    expect(h.rpc.callsOf('payment_task_finish')[0].args).toMatchObject({ p_ok: false, p_code: 'mode_mismatch' });
+  });
+
+  it('does not take a 404 for "already cancelled" when the mode of the task is not known', async () => {
+    start();
+    await populate(0, 1);
+    h.rpc.script('payment_task_due', rpcOk(taskRows(1, false, null)));
+    h.rpc.script('payment_task_finish', rpcOk({ ok: true, status: 'pending' }));
+    h.handypay.failNext({ type: 'http', status: 404, code: 'subscription_not_found' }, { endpoint: 'cancelSubscription' });
+    await sweep(scheduled(QUIET));
+    expect(h.rpc.callsOf('payment_task_finish')[0].args).toEqual({ p_task_id: uuid(500), p_ok: false, p_code: 'not_found_unverified' });
+  });
+
+  it('still cancels a task whose mode is not known (a success is a success)', async () => {
+    start();
+    await populate(0, 1);
+    h.rpc.script('payment_task_due', rpcOk(taskRows(1, false, null)));
+    await sweep(scheduled(QUIET));
+    expect(h.handypay.requests.map((request) => request.operation)).toEqual(['cancelSubscription']);
+    expect(h.rpc.callsOf('payment_task_finish')[0].args).toEqual({ p_task_id: uuid(500), p_ok: true, p_code: null });
+  });
+
   it('ignores rows that are not cancel tasks', async () => {
     start();
     h.rpc.script('payment_task_due', rpcOk([{ task_id: uuid(1), kind: 'other', provider_subscription_id: subId(1), at_period_end: true }, { task_id: 'x', kind: 'cancel_subscription', provider_subscription_id: subId(1), at_period_end: true }, { task_id: uuid(2), kind: 'cancel_subscription', provider_subscription_id: 'cs_wrong_kind_0000', at_period_end: true }, { task_id: uuid(3), kind: 'cancel_subscription', provider_subscription_id: subId(1), at_period_end: 'yes' }]));
@@ -365,7 +403,7 @@ describe('the outbox', () => {
 
 describe('the health poll', () => {
   const endpoint = (overrides: Partial<HandyPayWebhookEndpoint> = {}): HandyPayWebhookEndpoint => ({
-    id: 'we_Sweep0000001', url: OUR_URL, isActive: true, consecutiveFailures: 0, events: [...CORE_WEBHOOK_EVENTS], ...overrides,
+    id: 'we_Sweep0000001', url: OUR_URL, isActive: true, consecutiveFailures: 0, events: [...REQUIRED_WEBHOOK_EVENTS], ...overrides,
   });
   const health = () => h.rpc.callsOf('payment_record_provider_health').map((call) => call.args);
 
@@ -377,7 +415,7 @@ describe('the health poll', () => {
     expect(operations()).not.toContain('listWebhookEndpoints');
 
     await sweep(scheduled({ health: true, reconcile: false, purge: false }));
-    expect(health()).toEqual([{ p_status: 'ok', p_code: null, p_webhook_active: true, p_webhook_failures: 2, p_livemode: false, p_previous_secret: false }]);
+    expect(health()).toEqual([{ p_status: 'ok', p_code: null, p_webhook_active: true, p_webhook_failures: 2, p_livemode: false, p_previous_secret: false, p_missing_events: [] }]);
     expect(operations()).toEqual(['listWebhookEndpoints']);
     expect(spent(HP_BUCKETS.health)).toBe(1);
     expect(spent(HP_BUCKETS.background)).toBe(0);
@@ -400,8 +438,27 @@ describe('the health poll', () => {
     start();
     h.handypay.setWebhookEndpoints(endpoints.map((item) => ({ ...item, events: [...item.events] })));
     await sweep(scheduled({ health: true, reconcile: false, purge: false }));
-    expect(health()).toEqual([{ p_status: 'down', p_code: code, p_webhook_active: active, p_webhook_failures: failures, p_livemode: false, p_previous_secret: false }]);
+    expect(health()).toEqual([{ p_status: 'down', p_code: code, p_webhook_active: active, p_webhook_failures: failures, p_livemode: false, p_previous_secret: false, p_missing_events: [] }]);
     expect(logged.some((line) => line.includes('endpoint_inactive'))).toBe(true);
+  });
+
+  // L4-11: the two core events are enough to keep card open, but an endpoint without the other ten would never hear of a
+  // refund, a dispute, an invoice or an expiry: the staff are told which ones.
+  it('an endpoint with only the two core events is ok, and the ten it does not listen to are reported', async () => {
+    start();
+    h.handypay.setWebhookEndpoints([endpoint({ events: [...CORE_WEBHOOK_EVENTS] })]);
+    await sweep(scheduled({ health: true, reconcile: false, purge: false }));
+    const [call] = health();
+    expect(call).toMatchObject({ p_status: 'ok', p_code: null });
+    expect(call.p_missing_events).toEqual(REQUIRED_WEBHOOK_EVENTS.filter((type) => !CORE_WEBHOOK_EVENTS.includes(type)));
+    expect((call.p_missing_events as string[]).length).toBe(10);
+  });
+
+  it('reports exactly the event types a healthy endpoint lacks', () => {
+    const lacking = REQUIRED_WEBHOOK_EVENTS.filter((type) => type !== 'charge.refunded' && type !== 'charge.dispute.created');
+    expect(judgeEndpoints([endpoint({ events: [...lacking] })]).missing).toEqual(['charge.refunded', 'charge.dispute.created'].sort((a, b) => REQUIRED_WEBHOOK_EVENTS.indexOf(a as never) - REQUIRED_WEBHOOK_EVENTS.indexOf(b as never)));
+    expect(judgeEndpoints([endpoint()]).missing).toEqual([]);
+    expect(judgeEndpoints([endpoint({ isActive: false })]).missing).toEqual([]);
   });
 
   it('compares the URL after normalising it, and does not take a look-alike', () => {

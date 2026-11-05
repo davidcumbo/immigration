@@ -7643,6 +7643,7 @@ export type Database = {
           created_at: string
           currency: string
           failure_code: string | null
+          first_paid_at: string | null
           id: string
           last_checked_at: string | null
           last_provider_payment_status: string | null
@@ -7675,6 +7676,7 @@ export type Database = {
           created_at?: string
           currency: string
           failure_code?: string | null
+          first_paid_at?: string | null
           id?: string
           last_checked_at?: string | null
           last_provider_payment_status?: string | null
@@ -7707,6 +7709,7 @@ export type Database = {
           created_at?: string
           currency?: string
           failure_code?: string | null
+          first_paid_at?: string | null
           id?: string
           last_checked_at?: string | null
           last_provider_payment_status?: string | null
@@ -7950,6 +7953,7 @@ export type Database = {
           failures_window_start: string | null
           id: boolean
           livemode: boolean | null
+          missing_events: string[] | null
           previous_secret_since: string | null
           status: string
           updated_at: string
@@ -7964,6 +7968,7 @@ export type Database = {
           failures_window_start?: string | null
           id?: boolean
           livemode?: boolean | null
+          missing_events?: string[] | null
           previous_secret_since?: string | null
           status?: string
           updated_at?: string
@@ -7978,6 +7983,7 @@ export type Database = {
           failures_window_start?: string | null
           id?: boolean
           livemode?: boolean | null
+          missing_events?: string[] | null
           previous_secret_since?: string | null
           status?: string
           updated_at?: string
@@ -7991,6 +7997,7 @@ export type Database = {
           amount_minor: number
           checkout_id: string
           credits_action: string
+          credits_taken_back: number
           finished_at: string | null
           id: string
           provider_ref: string | null
@@ -8005,6 +8012,7 @@ export type Database = {
           amount_minor: number
           checkout_id: string
           credits_action?: string
+          credits_taken_back?: number
           finished_at?: string | null
           id?: string
           provider_ref?: string | null
@@ -8019,6 +8027,7 @@ export type Database = {
           amount_minor?: number
           checkout_id?: string
           credits_action?: string
+          credits_taken_back?: number
           finished_at?: string | null
           id?: string
           provider_ref?: string | null
@@ -8160,6 +8169,7 @@ export type Database = {
           id: string
           kind: string
           last_code: string | null
+          livemode: boolean | null
           next_attempt_at: string
           provider_subscription_id: string
           reason: string | null
@@ -8173,6 +8183,7 @@ export type Database = {
           id?: string
           kind: string
           last_code?: string | null
+          livemode?: boolean | null
           next_attempt_at?: string
           provider_subscription_id: string
           reason?: string | null
@@ -8186,6 +8197,7 @@ export type Database = {
           id?: string
           kind?: string
           last_code?: string | null
+          livemode?: boolean | null
           next_attempt_at?: string
           provider_subscription_id?: string
           reason?: string | null
@@ -14245,7 +14257,7 @@ export type Database = {
         }
         Returns: Json
       }
-      payment_admin_get: { Args: { p_checkout_id: string }; Returns: Json }
+      payment_admin_get: { Args: { p_admin_only?: boolean; p_checkout_id: string }; Returns: Json }
       payment_admin_list: {
         Args: {
           p_before?: string
@@ -14297,6 +14309,7 @@ export type Database = {
           p_amount_total: number
           p_currency: string
           p_livemode: boolean
+          p_metadata_ok?: boolean
           p_payment_status: string
           p_period_end?: string
           p_period_start?: string
@@ -14444,6 +14457,7 @@ export type Database = {
         Args: {
           p_code?: string
           p_livemode?: boolean
+          p_missing_events?: string[]
           p_previous_secret?: boolean
           p_status: string
           p_webhook_active?: boolean

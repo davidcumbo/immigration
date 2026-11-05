@@ -176,8 +176,8 @@ describe('a failure is never "open"', () => {
 
   it.each([
     ['a rejected session', rpcRaise('42501', 'unauthorized', 403), { code: 'unauthorized', status: 401 }],
-    ['an invalid argument', rpcRaise('PT001', 'invalid_argument'), { code: 'invalid_request', status: 400 }],
-    ['a missing row', rpcRaise('PT002', 'not_found', 404), { code: 'not_found', status: 404 }],
+    ['an invalid argument', rpcRaise('PT400', 'invalid_argument'), { code: 'invalid_request', status: 400 }],
+    ['a missing row', rpcRaise('PT404', 'not_found', 404), { code: 'not_found', status: 404 }],
     ['a database error', rpcRaise('XX000', 'boom', 500), { code: 'provider_unavailable', status: 503 }],
   ])('%s -> %j', async (_name, reply, expected) => {
     start();

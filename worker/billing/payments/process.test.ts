@@ -166,26 +166,39 @@ describe('applySessionFromProvider: ours first, then the provider, then the data
     expect(h.rpc.callsOf('payment_apply_session')[0].args.p_livemode).toBe(true);
   });
 
-  it('a paid session whose order id is another order\'s is never applied', async () => {
+  // L1-4: the database is told the session is not tagged with our order, so it can refuse it WITH a review row, a notification
+  // and the cancel of a plan subscription; dropping it here left a paid row open, polled for ever, and nobody told.
+  const FOREIGN = { ok: false, reason: 'mismatch', review_reason: 'foreign_session' } as const;
+
+  it('a paid session whose order id is another order\'s is handed to the database as foreign, never as ours', async () => {
     start();
     const session = await makeSession('credit_pack', OTHER_CHECKOUT);
     h.handypay.pay(session);
-    database({ provider_session_id: session });
+    database({ provider_session_id: session }, { apply: FOREIGN });
     expect(await applySessionFromProvider(h.env, h.deps, CHECKOUT, session, 'confirm')).toBe('review');
-    expect(h.rpc.callsOf('payment_apply_session')).toHaveLength(0);
+    expect(h.rpc.callsOf('payment_apply_session').map((call) => call.args.p_metadata_ok)).toEqual([false]);
     expect(logged.some((line) => line.includes('payment_mismatch'))).toBe(true);
   });
 
-  it('a paid session whose purpose the row does not match is never applied', async () => {
+  it('a session that is ours says so to the database', async () => {
+    start();
+    const session = await makeSession();
+    h.handypay.pay(session);
+    database({ provider_session_id: session });
+    await applySessionFromProvider(h.env, h.deps, CHECKOUT, session, 'confirm');
+    expect(h.rpc.callsOf('payment_apply_session').map((call) => call.args.p_metadata_ok)).toEqual([true]);
+  });
+
+  it('a paid session whose purpose the row does not match is handed over as foreign, without reading a subscription', async () => {
     start();
     const session = await makeSession('credit_pack');
     h.handypay.pay(session);
-    database({ purpose: 'ai_plan', provider_session_id: session });
+    database({ purpose: 'ai_plan', provider_session_id: session }, { apply: FOREIGN });
     expect(await applySessionFromProvider(h.env, h.deps, CHECKOUT, session, 'confirm')).toBe('review');
-    expect(h.rpc.callsOf('payment_apply_session')).toHaveLength(0);
+    expect(h.rpc.callsOf('payment_apply_session').map((call) => [call.args.p_metadata_ok, call.args.p_period_start, call.args.p_period_end])).toEqual([[false, null, null]]);
   });
 
-  it('a session without our metadata is not ours', async () => {
+  it('a session without our metadata is not ours: flagged for the database, which moves it to review', async () => {
     start();
     const client = createHandyPayClient({ apiKey: TEST_API_KEY, fetch: h.handypay.fetch });
     const bare = await client.createPaymentSession({
@@ -195,9 +208,9 @@ describe('applySessionFromProvider: ours first, then the provider, then the data
       metadata: {},
     });
     h.handypay.pay(bare.id);
-    database({ provider_session_id: bare.id });
+    database({ provider_session_id: bare.id }, { apply: FOREIGN });
     expect(await applySessionFromProvider(h.env, h.deps, CHECKOUT, bare.id, 'confirm')).toBe('review');
-    expect(h.rpc.callsOf('payment_apply_session')).toHaveLength(0);
+    expect(h.rpc.callsOf('payment_apply_session').map((call) => call.args.p_metadata_ok)).toEqual([false]);
   });
 
   it('reports the database\'s mismatch as a review, and the amount mismatch never credits', async () => {
@@ -493,11 +506,11 @@ describe('processClaimedEvent: a signed event is only a trigger', () => {
     expect(await processClaimedEvent(h.env, h.deps, event('checkout.session.expired', { session_id: session }), 'hook')).toBe('done');
   });
 
-  it('an apply that keeps failing is deferred twice and then "failed" with the checkout named, for the sweeper to move to review', async () => {
+  it('an apply the database keeps REFUSING is deferred twice and then "failed" with the checkout named, for the sweeper to move to review', async () => {
     start();
     const session = await paidSession();
     database({ provider_session_id: session });
-    h.rpc.script('payment_apply_session', rpcRaise('XX000', 'boom', 500));
+    h.rpc.script('payment_apply_session', rpcRaise('23514', 'violates check constraint', 400));
     expect(await processClaimedEvent(h.env, h.deps, event('checkout.session.completed', { session_id: session }, { attempts: 1 }), 'hook')).toBe('deferred');
     expect(finished()).toMatchObject({ status: 'deferred', retry: null });
 
@@ -505,6 +518,33 @@ describe('processClaimedEvent: a signed event is only a trigger', () => {
     expect(await processClaimedEvent(h.env, h.deps, event('checkout.session.completed', { session_id: session }, { attempts: 2 }), 'hook')).toBe('failed');
     expect(finished()).toMatchObject({ status: 'failed', outcome: { reason: 'apply_error', checkout_id: CHECKOUT } });
     expect(logged.some((line) => line.includes('event_failed_terminal'))).toBe(true);
+  });
+
+  // L1-9: a paid checkout must not turn into a review because the database was slow or busy for ten minutes. Only a
+  // refusal that repeats counts as an apply failure.
+  it.each([
+    ['a statement timeout', rpcRaise('57014', 'canceling statement due to statement timeout', 500)],
+    ['a deadlock', rpcRaise('40P01', 'deadlock detected', 500)],
+    ['a lock timeout', rpcRaise('55P03', 'could not obtain lock', 500)],
+    ['a gateway error', rpcRaise('XX000', 'bad gateway', 502)],
+  ])('%s of the apply is never counted as an apply failure: the event waits, however often it comes back', async (_name, reply) => {
+    start();
+    const session = await paidSession();
+    database({ provider_session_id: session });
+    h.rpc.script('payment_apply_session', reply);
+    for (const attempts of [0, 2, 5, 9]) {
+      h.rpc.calls.length = 0;
+      expect(await processClaimedEvent(h.env, h.deps, event('checkout.session.completed', { session_id: session }, { attempts }), 'hook')).toBe('deferred');
+      expect(finished()).toMatchObject({ status: 'deferred', retry: null, outcome: { reason: 'database_unavailable' } });
+    }
+  });
+
+  it('a malformed answer of the apply still counts as an apply failure', async () => {
+    start();
+    const session = await paidSession();
+    database({ provider_session_id: session });
+    h.rpc.script('payment_apply_session', rpcOk('nonsense'));
+    expect(await processClaimedEvent(h.env, h.deps, event('checkout.session.completed', { session_id: session }, { attempts: 2 }), 'hook')).toBe('failed');
   });
 
   it('a 404 from HandyPay is deferred three times and then unmatched', async () => {
@@ -526,12 +566,37 @@ describe('processClaimedEvent: a signed event is only a trigger', () => {
     expect(h.rpc.callsOf('payment_record_provider_failure').map((call) => call.args.p_retry_seconds)).toEqual([240]);
   });
 
-  it('a budget denial is deferred for two minutes and does not touch the failure counter', async () => {
+  // L4-2: HandyPay does not always say how long (no Retry-After): the database must still hear it was a 429.
+  it('a 429 without Retry-After is told to the database with the five minutes we use ourselves', async () => {
+    start();
+    const session = await paidSession();
+    database({ provider_session_id: session });
+    h.handypay.failNext({ type: 'http', status: 429 });
+    expect(await processClaimedEvent(h.env, h.deps, event('checkout.session.completed', { session_id: session }), 'hook')).toBe('deferred');
+    expect(h.rpc.callsOf('payment_record_provider_failure').map((call) => [call.args.p_code, call.args.p_retry_seconds])).toEqual([['rate_limited', 300]]);
+    expect(finished().retry).toBe(300);
+  });
+
+  // L4-3: an hour of provider trouble must not spend the twelve attempts of every event (a fixed two minutes did).
+  it.each([
+    ['a server error', { type: 'http', status: 503 } as const],
+    ['a network failure', { type: 'network_error' } as const],
+    ['an answer that is not JSON', { type: 'malformed_json' } as const],
+  ])('%s of HandyPay is deferred with the own growing backoff of the database, not a fixed two minutes', async (_name, fault) => {
+    start();
+    const session = await paidSession();
+    database({ provider_session_id: session });
+    h.handypay.failNext(fault);
+    expect(await processClaimedEvent(h.env, h.deps, event('checkout.session.completed', { session_id: session }, { attempts: 4 }), 'hook')).toBe('deferred');
+    expect(finished().retry).toBeNull();
+  });
+
+  it('a budget denial is deferred for two minutes, says so (the database hands the attempt back) and does not touch the failure counter', async () => {
     start({ allowRateLimit: (ask) => ask.kind !== 'hp-hook' });
     const session = await paidSession();
     database({ provider_session_id: session });
     expect(await processClaimedEvent(h.env, h.deps, event('checkout.session.completed', { session_id: session }), 'hook')).toBe('deferred');
-    expect(finished().retry).toBe(120);
+    expect(finished()).toMatchObject({ retry: 120, outcome: { reason: 'budget_exhausted' } });
     expect(h.rpc.callsOf('payment_record_provider_failure')).toHaveLength(0);
   });
 

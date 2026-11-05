@@ -12,6 +12,8 @@
  * Worker's catch-all handler prints `error.message`, so what is in it is what is in the logs.
  */
 
+import { isUuid } from '../../../src/lib/paymentContract';
+
 export type HandyPayErrorKind =
   | 'unavailable'
   | 'timeout'
@@ -85,7 +87,6 @@ export const UNTRUSTED_CHECKOUT_HOST_CODE = 'untrusted_checkout_host';
 const HOST = /^[a-z0-9.-]{1,100}$/;
 
 const MAX_CODE_LENGTH = 64;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_RETRY_AFTER_SECONDS = 86_400;
 /** The one date format HTTP uses today (RFC 9110 "IMF-fixdate"); the two obsolete ones are not worth a lenient parser. */
 const HTTP_DATE = /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \d{2}:\d{2}:\d{2} GMT$/;
@@ -107,7 +108,7 @@ export function sanitizeHost(value: unknown): string | null {
 
 /** A request id is a UUID (OpenAPI: format uuid) or it is dropped. */
 export function sanitizeRequestId(value: unknown): string | null {
-  return typeof value === 'string' && UUID.test(value) ? value.toLowerCase() : null;
+  return isUuid(value) ? value.toLowerCase() : null;
 }
 
 /**

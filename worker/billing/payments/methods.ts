@@ -21,7 +21,7 @@
  */
 
 import type { CardItemQuote, CardSubscriptionState, MethodsResponse, PaymentErrorCode } from '../../../src/lib/paymentContract';
-import { isRecord } from '../handypay/untrusted';
+import { isCurrencyCode, isMachineToken, isRecord } from '../handypay/untrusted';
 import type { CheckoutPrincipal } from './checkout';
 import type { PaymentsEnv } from './env';
 import { workerCardVerdict, type CardVerdict, type ReturnTarget } from './gate';
@@ -39,8 +39,6 @@ export function isMethodsPurpose(value: unknown): value is MethodsPurpose {
   return value === 'credit_pack' || value === 'ai_plan';
 }
 
-const CURRENCY = /^[a-z]{3}$/;
-const REASON = /^[a-z0-9_]{1,64}$/;
 
 interface CatalogItem {
   readonly itemId: string;
@@ -57,12 +55,12 @@ interface Catalog {
 
 function parseItem(raw: unknown): CatalogItem | null {
   if (!isRecord(raw) || !isUuid(raw.item_id) || typeof raw.open !== 'boolean') return null;
-  const reason = typeof raw.reason === 'string' && REASON.test(raw.reason) ? raw.reason : null;
+  const reason = isMachineToken(raw.reason) ? raw.reason : null;
   if (!raw.open) return { itemId: raw.item_id, quote: null, reason };
   const amount = raw.amount_minor;
   const currency = raw.currency;
   // An item that claims to be open without a price this Worker can read is not open.
-  if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount < 1 || typeof currency !== 'string' || !CURRENCY.test(currency)) return null;
+  if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount < 1 || !isCurrencyCode(currency)) return null;
   return { itemId: raw.item_id, quote: { amount_minor: amount, currency }, reason: null };
 }
 

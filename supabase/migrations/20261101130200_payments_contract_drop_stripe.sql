@@ -12,6 +12,10 @@
 -- Re-running this file on a database that already took it is a no-op (every drop is "if exists", every guard looks
 -- at the catalog first).
 
+-- The drops below take ACCESS EXCLUSIVE on the hot AI tables: a lock that is not granted in five seconds fails the
+-- migration cleanly (it is transactional and can be run again) instead of stalling every AI request behind it (L5-7).
+set local lock_timeout = '5s';
+
 -- ---------------------------------------------------------------------------
 -- 1. Precondition: no row to lose
 -- ---------------------------------------------------------------------------

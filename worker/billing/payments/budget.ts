@@ -32,6 +32,23 @@ export const HP_BUCKETS = { create: 'hp-create', confirm: 'hp-confirm', hook: 'h
 export const HP_BUDGET_MAX = { create: 20, confirm: 10, hook: 15, manage: 5, background: 10, health: 1 } as const;
 export type BudgetLane = keyof typeof HP_BUCKETS;
 
+/**
+ * What ONE member may take of a shared lane per window, asked BEFORE the lane itself. Without it a single account
+ * pressing "confirm" every ten seconds spends the whole platform's confirm lane (10 reads in five minutes) and every
+ * buyer after them is answered from the webhook alone; the same for 24 farmed accounts on the create lane (L1-2, L3-4).
+ * Two reads of HandyPay in five minutes is all a real return from the hosted page needs.
+ */
+export const HP_MEMBER_SHARE = { confirm: 2, create: 3 } as const;
+
+/** True when this member may still use the shared lane in this window. Fails closed, like the lanes. */
+export async function takeMemberShare(limiter: BudgetLimiter, userId: string, lane: keyof typeof HP_MEMBER_SHARE): Promise<boolean> {
+  try {
+    return (await limiter(userId, `${HP_BUCKETS[lane]}-member`, HP_BUDGET_WINDOW_SECONDS, HP_MEMBER_SHARE[lane], 1)) === true;
+  } catch {
+    return false;
+  }
+}
+
 function isLane(name: string): name is BudgetLane {
   return Object.hasOwn(HP_BUCKETS, name);
 }
@@ -46,11 +63,15 @@ const LANES: readonly BudgetLane[] = Object.keys(HP_BUCKETS).filter(isLane);
 export function createPaymentBudget(limiter: BudgetLimiter, lane: BudgetLane): RequestBudget {
   return {
     async take(): Promise<boolean> {
+      let granted: boolean;
       try {
-        return (await limiter(HP_BUDGET_SUBJECT, HP_BUCKETS[lane], HP_BUDGET_WINDOW_SECONDS, HP_BUDGET_MAX[lane], 1)) === true;
+        granted = (await limiter(HP_BUDGET_SUBJECT, HP_BUCKETS[lane], HP_BUDGET_WINDOW_SECONDS, HP_BUDGET_MAX[lane], 1)) === true;
       } catch {
-        return false;
+        granted = false;
       }
+      // The one signal that a lane is starved (the runbook counts these lines): the lane name and nothing else (L4-12).
+      if (!granted) console.log(JSON.stringify({ msg: 'payment_budget_denied', lane }));
+      return granted;
     },
   };
 }

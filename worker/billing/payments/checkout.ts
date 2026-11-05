@@ -30,7 +30,8 @@ import { HandyPayError } from '../handypay/errors';
 import { isCheckoutSessionId } from '../handypay/ids';
 import type { SubscriptionInterval } from '../handypay/requests';
 import type { CreatedCheckoutSession } from '../handypay/responses';
-import { isRecord, own } from '../handypay/untrusted';
+import { isCurrencyCode, isRecord, own } from '../handypay/untrusted';
+import { HP_BUDGET_WINDOW_SECONDS, takeMemberShare } from './budget';
 import type { PaymentsDeps, PaymentsEnv } from './env';
 import { returnUrls, type ReturnTarget } from './gate';
 import { lineItemName, type NameKey } from './names';
@@ -53,7 +54,7 @@ export type CheckoutOutcome =
 type Refusal = Extract<CheckoutOutcome, { readonly ok: false }>;
 
 /** Creating a session is the one slow call (the hosted page is prepared): the foundation's own default, named here. */
-const CREATE_TIMEOUT_MS = 15_000;
+export const CREATE_TIMEOUT_MS = 15_000;
 /** What a member who hit the database's per-purpose cap is told to wait: the cap is per hour. */
 const TOO_MANY_ATTEMPTS_RETRY_SECONDS = 3600;
 
@@ -110,7 +111,6 @@ interface NeedsVerify {
 }
 
 const NAME_KEYS = ['ai_credits', 'ai_plus', 'ai_premium', 'ads_balance'] as const;
-const CURRENCY = /^[a-z]{3}$/;
 
 function parseBegin(answer: unknown): Begun | NeedsVerify | null {
   if (!isRecord(answer)) return null;
@@ -131,8 +131,7 @@ function parseBegin(answer: unknown): Begun | NeedsVerify | null {
     typeof amount !== 'number' ||
     !Number.isSafeInteger(amount) ||
     amount < 1 ||
-    typeof currency !== 'string' ||
-    !CURRENCY.test(currency) ||
+    !isCurrencyCode(currency) ||
     !isRecord(snapshot) ||
     typeof answer.reused !== 'boolean'
   ) {
@@ -275,7 +274,9 @@ async function openNewSession(env: PaymentsEnv, deps: PaymentsDeps, config: Hand
  * The attempt the database says may be older than the reuse window: HandyPay is asked once (lane `confirm`)
  * before anything else. Only an `expired` session allows a new attempt, and only once.
  */
-async function resolveStale(env: PaymentsEnv, deps: PaymentsDeps, stale: NeedsVerify): Promise<'reuse' | 'again' | Refusal> {
+async function resolveStale(env: PaymentsEnv, deps: PaymentsDeps, principal: CheckoutPrincipal, stale: NeedsVerify): Promise<'reuse' | 'again' | Refusal> {
+  // The same per-member share of the confirm lane as the member's return (L1-2).
+  if (!(await takeMemberShare(deps.allowRateLimit, principal.userId, 'confirm'))) return refusal('provider_unavailable', 503);
   switch (await applySessionFromProvider(env, deps, stale.checkoutId, stale.providerSessionId, 'confirm')) {
     case 'not_paid':
       return 'reuse';
@@ -308,10 +309,14 @@ export async function createCardCheckout(
   // A test key is for platform admins: the database refuses anyone else when it sees livemode false (D23).
   const livemode = config.mode === 'live';
 
+  // This member's share of the create lane, before the database counts the attempt (a refused attempt must not use up the
+  // member's ten per hour) and before the shared lane is touched (L1-2).
+  if (!(await takeMemberShare(deps.allowRateLimit, principal.userId, 'create'))) return refusal('rate_limited', 429, HP_BUDGET_WINDOW_SECONDS);
+
   let answer = await begin(env, principal, request, livemode);
   if ('ok' in answer) return answer;
   if (answer.kind === 'needs_verify') {
-    const verdict = await resolveStale(env, deps, answer);
+    const verdict = await resolveStale(env, deps, principal, answer);
     if (typeof verdict !== 'string') return verdict;
     if (verdict === 'reuse') return reusedOutcome(answer.checkoutId, answer.checkoutUrl);
     answer = await begin(env, principal, request, livemode);

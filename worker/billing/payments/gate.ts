@@ -14,6 +14,7 @@
  * preview host or localhost cannot be a return URL at all. The Ads app has its own fixed target.
  */
 
+import { isUuid } from '../../../src/lib/paymentContract';
 import { canUseHandyPayMode, resolveHandyPayConfig, type HandyPayConfig, type HandyPayEnv } from '../handypay/config';
 
 export interface ReturnTarget {
@@ -39,7 +40,6 @@ export function returnTargetFor(requestUrl: URL): ReturnTarget | null {
   return origin === null ? null : Object.freeze({ origin, path: MAIN_RETURN_PATH });
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * The success and cancel URLs of a checkout: `${origin}${path}?payment=return&checkout=${id}` and
@@ -48,7 +48,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * not a uuid is a bug in the caller, not a request to answer, so it throws.
  */
 export function returnUrls(target: ReturnTarget, checkoutId: string): { successUrl: string; cancelUrl: string } {
-  if (typeof checkoutId !== 'string' || !UUID.test(checkoutId)) throw new TypeError('payments: the checkout id of a return URL must be a uuid');
+  if (!isUuid(checkoutId)) throw new TypeError('payments: the checkout id of a return URL must be a uuid');
   const base = `${target.origin}${target.path}`;
   return { successUrl: `${base}?payment=return&checkout=${checkoutId}`, cancelUrl: `${base}?payment=cancelled&checkout=${checkoutId}` };
 }

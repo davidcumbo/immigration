@@ -62,7 +62,7 @@ export const PAYMENT_RPC_SIGNATURES: Readonly<Record<string, RpcSignature>> = Ob
   payment_apply_session: rpc(
     'service', 6,
     'p_provider_session_id', 'p_payment_status', 'p_session_status', 'p_amount_total', 'p_currency', 'p_livemode',
-    'p_provider_subscription_id', 'p_provider_customer_id', 'p_provider_payment_intent', 'p_period_start', 'p_period_end',
+    'p_provider_subscription_id', 'p_provider_customer_id', 'p_provider_payment_intent', 'p_period_start', 'p_period_end', 'p_metadata_ok',
   ),
   payment_apply_subscription: rpc(
     'service', 9,
@@ -78,7 +78,7 @@ export const PAYMENT_RPC_SIGNATURES: Readonly<Record<string, RpcSignature>> = Ob
   payment_subscription_candidates: rpc('service', 1, 'p_limit'),
   payment_task_due: rpc('service', 1, 'p_limit'),
   payment_task_finish: rpc('service', 2, 'p_task_id', 'p_ok', 'p_code'),
-  payment_record_provider_health: rpc('service', 1, 'p_status', 'p_code', 'p_webhook_active', 'p_webhook_failures', 'p_livemode', 'p_previous_secret'),
+  payment_record_provider_health: rpc('service', 1, 'p_status', 'p_code', 'p_webhook_active', 'p_webhook_failures', 'p_livemode', 'p_previous_secret', 'p_missing_events'),
   payment_record_provider_failure: rpc('service', 1, 'p_code', 'p_retry_seconds'),
   payment_provider_subscription_for_user: rpc('service', 1, 'p_user_id'),
   payment_reconcile_subscriptions: rpc('service', 1, 'p_items'),
@@ -92,7 +92,7 @@ export const PAYMENT_RPC_SIGNATURES: Readonly<Record<string, RpcSignature>> = Ob
   payment_admin_begin_refund: rpc('staff', 1, 'p_checkout_id', 'p_amount_minor', 'p_credits_action', 'p_reason', 'p_code'),
   payment_admin_resolve_refund: rpc('staff', 2, 'p_refund_id', 'p_outcome', 'p_amount_minor', 'p_note', 'p_code'),
   payment_admin_resolve: rpc('staff', 2, 'p_checkout_id', 'p_note'),
-  payment_admin_get: rpc('staff', 1, 'p_checkout_id'),
+  payment_admin_get: rpc('staff', 1, 'p_checkout_id', 'p_admin_only'),
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -189,8 +189,14 @@ export type RpcScript = RpcReply | ((args: Readonly<Record<string, unknown>>, ca
 
 /** A successful call: HTTP 200 and the function's result. */
 export const rpcOk = (body: unknown): RpcReply => ({ status: 200, body });
-/** A function that raised: PostgREST maps PT001 to 400, PT002 to 404 and 42501 to 403, with the SQLSTATE as `code` and the token as `message`. */
-export const rpcRaise = (code: string, message: string, status = 400): RpcReply => ({ status, body: { code, message, details: null, hint: null } });
+/** The status PostgREST answers a raised SQLSTATE with: PTxyz is the status xyz (docs.postgrest.org, references/errors), 42501 is 403, anything else 400. */
+const statusOfSqlstate = (code: string): number => {
+  const custom = /^PT(\d{3})$/.exec(code);
+  if (custom !== null) return Number(custom[1]);
+  return code === '42501' ? 403 : 400;
+};
+/** A function that raised, as PostgREST words it: the status of `statusOfSqlstate`, the SQLSTATE as `code` and the token as `message`. */
+export const rpcRaise = (code: string, message: string, status = statusOfSqlstate(code)): RpcReply => ({ status, body: { code, message, details: null, hint: null } });
 
 export interface RpcDouble {
   readonly calls: readonly RpcCall[];

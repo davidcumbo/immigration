@@ -108,7 +108,7 @@ describe('startAdsCardDeposit', () => {
 
   it('the database saying no (EUR account, switch off, not enabled for card) is card_unavailable and HandyPay is never asked', async () => {
     start();
-    depositDatabase(rpcRaise('PT001', 'card_unavailable'));
+    depositDatabase(rpcRaise('PT400', 'card_unavailable'));
     expect(await startAdsCardDeposit(h.env, h.deps, principal(), { accountId: ACCOUNT, amountCents: 5000 })).toEqual({ ok: false, code: 'card_unavailable', status: 409 });
     expect(h.handypay.requests).toHaveLength(0);
     expect(h.rpc.callsOf('payment_attach_session')).toHaveLength(0);
@@ -116,7 +116,7 @@ describe('startAdsCardDeposit', () => {
 
   it('a member of another account is refused by the database\'s own role check, as not found', async () => {
     start();
-    depositDatabase(rpcRaise('PT002', 'not_found', 404));
+    depositDatabase(rpcRaise('PT404', 'not_found', 404));
     expect(await startAdsCardDeposit(h.env, h.deps, principal(), { accountId: OTHER_ACCOUNT, amountCents: 5000 })).toEqual({ ok: false, code: 'not_found', status: 404 });
     expect(h.handypay.requests).toHaveLength(0);
   });
@@ -149,7 +149,7 @@ describe('adsBillingMethods', () => {
   it('asks the database as the advertiser for THIS account and answers the page\'s contract', async () => {
     start({ apiKey: TEST_LIVE_API_KEY });
     h.rpc.script('payment_card_catalog', rpcOk(catalog({ ads: { min_cents: 2000, max_cents: 1_000_000, manual_open: true } })));
-    expect(await adsBillingMethods(h.env, h.deps, principal(), ACCOUNT)).toEqual({
+    expect(await adsBillingMethods(h.env, principal(), ACCOUNT)).toEqual({
       ok: true,
       value: { account_id: ACCOUNT, card: { open: true, currency: 'usd' }, manual: { open: true }, min_cents: 2000, max_cents: 1_000_000 },
     });
@@ -163,14 +163,14 @@ describe('adsBillingMethods', () => {
   it('an EUR account has no card (the database closes it) but still reports the bank transfer: card.open=false, currency null', async () => {
     start({ apiKey: TEST_LIVE_API_KEY });
     h.rpc.script('payment_card_catalog', rpcOk(catalog({ open: false, ads: { min_cents: 2000, max_cents: 1_000_000, manual_open: true } }, { open: false, currency: 'eur', reason: null })));
-    const outcome = await adsBillingMethods(h.env, h.deps, principal(), ACCOUNT);
+    const outcome = await adsBillingMethods(h.env, principal(), ACCOUNT);
     expect(outcome).toEqual({ ok: true, value: { account_id: ACCOUNT, card: { open: false, currency: null }, manual: { open: true }, min_cents: 2000, max_cents: 1_000_000 } });
   });
 
   it('both closed is today\'s behaviour: the answer exists, and says so', async () => {
     start({ apiKey: TEST_LIVE_API_KEY });
     h.rpc.script('payment_card_catalog', rpcOk(catalog({ open: false }, { open: false, currency: 'eur' })));
-    const outcome = await adsBillingMethods(h.env, h.deps, principal(), ACCOUNT);
+    const outcome = await adsBillingMethods(h.env, principal(), ACCOUNT);
     expect(outcome.ok && outcome.value.card.open).toBe(false);
     expect(outcome.ok && outcome.value.manual.open).toBe(false);
   });
@@ -178,13 +178,13 @@ describe('adsBillingMethods', () => {
   it('the Worker\'s half closes what the database opened: no secrets, or a test key for a non-admin, or neither', async () => {
     start({ apiKey: null });
     h.rpc.script('payment_card_catalog', rpcOk(catalog()));
-    const noKey = await adsBillingMethods(h.env, h.deps, principal(), ACCOUNT);
+    const noKey = await adsBillingMethods(h.env, principal(), ACCOUNT);
     expect(noKey.ok && noKey.value.card).toEqual({ open: false, currency: null });
     expect(noKey.ok && noKey.value.reasons).toBeUndefined();
 
     start(); // the default fixture key is a TEST key
     h.rpc.script('payment_card_catalog', rpcOk(catalog()));
-    const testKey = await adsBillingMethods(h.env, h.deps, principal(), ACCOUNT);
+    const testKey = await adsBillingMethods(h.env, principal(), ACCOUNT);
     expect(testKey.ok && testKey.value.card).toEqual({ open: false, currency: null });
     expect(testKey.ok && testKey.value.reasons).toBeUndefined();
   });
@@ -192,41 +192,41 @@ describe('adsBillingMethods', () => {
   it('a platform admin may use a test key, and is told WHY a card is closed; nobody else ever is', async () => {
     start();
     h.rpc.script('payment_card_catalog', rpcOk(catalog({ is_admin: true })));
-    const admin = await adsBillingMethods(h.env, h.deps, principal(), ACCOUNT);
+    const admin = await adsBillingMethods(h.env, principal(), ACCOUNT);
     expect(admin.ok && admin.value.card).toEqual({ open: true, currency: 'usd' });
 
     start({ apiKey: null });
     h.rpc.script('payment_card_catalog', rpcOk(catalog({ is_admin: true })));
-    const closed = await adsBillingMethods(h.env, h.deps, principal(), ACCOUNT);
+    const closed = await adsBillingMethods(h.env, principal(), ACCOUNT);
     expect(closed.ok && closed.value.reasons).toEqual({ [ACCOUNT]: 'worker_not_configured' });
 
     start({ apiKey: TEST_LIVE_API_KEY });
     h.rpc.script('payment_card_catalog', rpcOk(catalog({ is_admin: true, open: false }, { open: false, currency: 'eur', reason: 'currency_not_allowed' })));
-    const database = await adsBillingMethods(h.env, h.deps, principal(), ACCOUNT);
+    const database = await adsBillingMethods(h.env, principal(), ACCOUNT);
     expect(database.ok && database.value.reasons).toEqual({ [ACCOUNT]: 'currency_not_allowed' });
 
     // A database that leaked a reason to a non-admin does not get it forwarded.
     start({ apiKey: TEST_LIVE_API_KEY });
     h.rpc.script('payment_card_catalog', rpcOk(catalog({ open: false }, { open: false, currency: 'eur', reason: 'currency_not_allowed' })));
-    const leaked = await adsBillingMethods(h.env, h.deps, principal(), ACCOUNT);
+    const leaked = await adsBillingMethods(h.env, principal(), ACCOUNT);
     expect(leaked.ok && leaked.value.reasons).toBeUndefined();
   });
 
   it('an account the catalogue does not list has no card', async () => {
     start({ apiKey: TEST_LIVE_API_KEY });
     h.rpc.script('payment_card_catalog', rpcOk(catalog({ items: [] })));
-    const outcome = await adsBillingMethods(h.env, h.deps, principal(), ACCOUNT);
+    const outcome = await adsBillingMethods(h.env, principal(), ACCOUNT);
     expect(outcome.ok && outcome.value.card).toEqual({ open: false, currency: null });
   });
 
   it('a stranger to the account gets the database\'s not found, and a bad id is refused before any call', async () => {
     start({ apiKey: TEST_LIVE_API_KEY });
-    h.rpc.script('payment_card_catalog', rpcRaise('PT002', 'not_found', 404));
-    expect(await adsBillingMethods(h.env, h.deps, principal(), OTHER_ACCOUNT)).toEqual({ ok: false, code: 'not_found', status: 404 });
+    h.rpc.script('payment_card_catalog', rpcRaise('PT404', 'not_found', 404));
+    expect(await adsBillingMethods(h.env, principal(), OTHER_ACCOUNT)).toEqual({ ok: false, code: 'not_found', status: 404 });
     h.rpc.script('payment_card_catalog', rpcRaise('42501', 'unauthorized', 403));
-    expect(await adsBillingMethods(h.env, h.deps, principal(), ACCOUNT)).toEqual({ ok: false, code: 'unauthorized', status: 401 });
+    expect(await adsBillingMethods(h.env, principal(), ACCOUNT)).toEqual({ ok: false, code: 'unauthorized', status: 401 });
     const calls = h.outbound.length;
-    expect(await adsBillingMethods(h.env, h.deps, principal(), 'not-a-uuid')).toEqual({ ok: false, code: 'invalid_request', status: 400 });
+    expect(await adsBillingMethods(h.env, principal(), 'not-a-uuid')).toEqual({ ok: false, code: 'invalid_request', status: 400 });
     expect(h.outbound).toHaveLength(calls);
   });
 
@@ -242,13 +242,13 @@ describe('adsBillingMethods', () => {
   ])('an answer with %s is not an answer: 503, so the page shows both ways closed', async (_name, answer) => {
     start({ apiKey: TEST_LIVE_API_KEY });
     h.rpc.script('payment_card_catalog', rpcOk(answer));
-    expect(await adsBillingMethods(h.env, h.deps, principal(), ACCOUNT)).toEqual({ ok: false, code: 'provider_unavailable', status: 503 });
+    expect(await adsBillingMethods(h.env, principal(), ACCOUNT)).toEqual({ ok: false, code: 'provider_unavailable', status: 503 });
   });
 
   it('a database error is a refusal, never "open"', async () => {
     start({ apiKey: TEST_LIVE_API_KEY });
     h.rpc.script('payment_card_catalog', rpcRaise('XX000', 'boom', 500));
-    expect(await adsBillingMethods(h.env, h.deps, principal(), ACCOUNT)).toEqual({ ok: false, code: 'provider_unavailable', status: 503 });
+    expect(await adsBillingMethods(h.env, principal(), ACCOUNT)).toEqual({ ok: false, code: 'provider_unavailable', status: 503 });
   });
 });
 
@@ -290,7 +290,7 @@ describe('confirmAdsCheckout', () => {
 
   it('someone else\'s deposit is not found, the same words as a row that does not exist', async () => {
     start();
-    h.rpc.script('payment_my_checkout', (_args, call) => (call.userId === MEMBER_ID ? rpcOk(mine('ad_deposit')) : rpcRaise('PT002', 'not_found', 404)));
+    h.rpc.script('payment_my_checkout', (_args, call) => (call.userId === MEMBER_ID ? rpcOk(mine('ad_deposit')) : rpcRaise('PT404', 'not_found', 404)));
     expect(await confirmAdsCheckout(h.env, h.deps, principal(h.signIn(OTHER_MEMBER_ID)), CHECKOUT)).toEqual({ ok: false, code: 'not_found', status: 404 });
   });
 

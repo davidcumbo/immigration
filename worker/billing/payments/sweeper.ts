@@ -29,7 +29,7 @@
 
 import { resolveHandyPayConfig, resolveWebhookSecrets, type HandyPayConfig } from '../handypay/config';
 import { HandyPayError } from '../handypay/errors';
-import { CORE_WEBHOOK_EVENTS } from '../handypay/events';
+import { CORE_WEBHOOK_EVENTS, REQUIRED_WEBHOOK_EVENTS } from '../handypay/events';
 import type { HandyPayFetch } from '../handypay/client';
 import { isCheckoutSessionId, isSubscriptionId } from '../handypay/ids';
 import type { HandyPaySubscriptionPage, HandyPayWebhookEndpoint } from '../handypay/responses';
@@ -73,7 +73,7 @@ const TICK_MS = 300_000;
 const PURGE_BEFORE_MINUTE = 8;
 /** HandyPay's list of subscriptions, a page at a time, at most this many pages in a daily pass. */
 const RECONCILE_PAGE_SIZE = 100;
-const RECONCILE_MAX_PAGES = 10;
+export const RECONCILE_MAX_PAGES = 10;
 
 /** The URL our endpoint is registered under at HandyPay. */
 const WEBHOOK_ENDPOINT_URL = 'https://immitrip.com/api/credits/webhook';
@@ -140,7 +140,12 @@ function rowsOf(answer: unknown): Record<string, unknown>[] {
 
 type CancelVerdict = { readonly ok: boolean; readonly code: string | null } | 'not_attempted';
 
-async function cancelAtProvider(env: PaymentsEnv, deps: ProviderDeps, config: HandyPayConfig, subscriptionId: string, atPeriodEnd: boolean): Promise<CancelVerdict> {
+/**
+ * `sameMode` is true only when the task KNOWS it belongs to the mode of the key in use. HandyPay answers 404 both for a
+ * subscription that is gone and for one that this key's account has never had (a test key against a live
+ * subscription, a rotated key), so "not found" counts as "already cancelled" only then (L4-4).
+ */
+async function cancelAtProvider(env: PaymentsEnv, deps: ProviderDeps, config: HandyPayConfig, subscriptionId: string, atPeriodEnd: boolean, sameMode: boolean): Promise<CancelVerdict> {
   try {
     await handyPayClientFor(config, deps, 'background', PROVIDER_READ_TIMEOUT_MS).cancelSubscription(subscriptionId, { atPeriodEnd });
     return { ok: true, code: null };
@@ -153,8 +158,8 @@ async function cancelAtProvider(env: PaymentsEnv, deps: ProviderDeps, config: Ha
         // Not a failed attempt: the request was not made. The task stays as it is and is due again.
         return 'not_attempted';
       case 'not_found':
-        // The subscription no longer exists at HandyPay: what the task was for has happened.
-        return { ok: true, code: 'not_found' };
+        // Gone at HandyPay: what the task was for has happened. With the mode unproven it stays a failed attempt, so it is retried and, in the end, rings the staff.
+        return sameMode ? { ok: true, code: 'not_found' } : { ok: false, code: 'not_found_unverified' };
       case 'unauthorized':
         return { ok: false, code: 'key_refused' };
       default:
@@ -165,12 +170,20 @@ async function cancelAtProvider(env: PaymentsEnv, deps: ProviderDeps, config: Ha
 
 async function runTasks(env: PaymentsEnv, deps: ProviderDeps, config: HandyPayConfig, budget: RunBudget): Promise<number> {
   const due = rowsOf(await paymentsServiceRpc(env, 'payment_task_due', { p_limit: SWEEP_FETCH.tasks }));
+  const live = config.mode === 'live';
   let finished = 0;
   for (const task of due) {
     if (budget.remaining() < 1) break;
-    const { task_id: taskId, provider_subscription_id: subscriptionId, at_period_end: atPeriodEnd } = task;
+    const { task_id: taskId, provider_subscription_id: subscriptionId, at_period_end: atPeriodEnd, livemode } = task;
     if (task.kind !== 'cancel_subscription' || !isUuid(taskId) || !isSubscriptionId(subscriptionId) || typeof atPeriodEnd !== 'boolean') continue;
-    const verdict = await cancelAtProvider(env, deps, config, subscriptionId, atPeriodEnd);
+    if (livemode !== null && typeof livemode !== 'boolean') continue;
+    if (livemode !== null && livemode !== live) {
+      // This key cannot see that subscription: no request is made, but the attempt is counted so a key that stays wrong ends as a staff notification.
+      await paymentsServiceRpc(env, 'payment_task_finish', { p_task_id: taskId, p_ok: false, p_code: 'mode_mismatch' });
+      finished += 1;
+      continue;
+    }
+    const verdict = await cancelAtProvider(env, deps, config, subscriptionId, atPeriodEnd, livemode === live);
     if (verdict === 'not_attempted') break;
     await paymentsServiceRpc(env, 'payment_task_finish', { p_task_id: taskId, p_ok: verdict.ok, p_code: verdict.code });
     finished += 1;
@@ -243,6 +256,8 @@ interface Health {
   readonly code: 'webhook_missing' | 'webhook_inactive' | 'webhook_failing' | null;
   readonly active: boolean;
   readonly failures: number | null;
+  /** Event types the healthy endpoint is not subscribed to. They do not close card (the two core events are there) but are told to the staff (L4-11). */
+  readonly missing: readonly string[];
 }
 
 function isOurUrl(endpoint: HandyPayWebhookEndpoint): boolean {
@@ -262,15 +277,17 @@ const hasCoreEvents = (endpoint: HandyPayWebhookEndpoint): boolean => CORE_WEBHO
  */
 export function judgeEndpoints(endpoints: readonly HandyPayWebhookEndpoint[]): Health {
   const ours = endpoints.filter(isOurUrl);
-  if (ours.length === 0) return { status: 'down', code: 'webhook_missing', active: false, failures: null };
+  if (ours.length === 0) return { status: 'down', code: 'webhook_missing', active: false, failures: null, missing: [] };
   const healthy = ours.find((endpoint) => endpoint.isActive && endpoint.consecutiveFailures < FAILING_FROM_CONSECUTIVE_FAILURES && hasCoreEvents(endpoint));
-  if (healthy !== undefined) return { status: 'ok', code: null, active: true, failures: healthy.consecutiveFailures };
+  if (healthy !== undefined) {
+    return { status: 'ok', code: null, active: true, failures: healthy.consecutiveFailures, missing: REQUIRED_WEBHOOK_EVENTS.filter((type) => !healthy.events.includes(type)) };
+  }
   const active = ours.filter((endpoint) => endpoint.isActive);
-  if (active.length === 0) return { status: 'down', code: 'webhook_inactive', active: false, failures: Math.min(...ours.map((endpoint) => endpoint.consecutiveFailures)) };
+  if (active.length === 0) return { status: 'down', code: 'webhook_inactive', active: false, failures: Math.min(...ours.map((endpoint) => endpoint.consecutiveFailures)), missing: [] };
   const fewestFailures = Math.min(...active.map((endpoint) => endpoint.consecutiveFailures));
   // Active and not failing but missing a core event is a registration that will never hear of a payment: the endpoint is, in effect, missing.
   const code = fewestFailures < FAILING_FROM_CONSECUTIVE_FAILURES ? 'webhook_missing' : 'webhook_failing';
-  return { status: 'down', code, active: true, failures: fewestFailures };
+  return { status: 'down', code, active: true, failures: fewestFailures, missing: [] };
 }
 
 async function pollHealth(env: PaymentsEnv, deps: ProviderDeps, config: HandyPayConfig): Promise<void> {
@@ -293,6 +310,7 @@ async function pollHealth(env: PaymentsEnv, deps: ProviderDeps, config: HandyPay
     p_livemode: config.mode === 'live',
     // A previous secret that is still configured: the panel warns when it has been there for more than a week.
     p_previous_secret: resolveWebhookSecrets(env).length > 1,
+    p_missing_events: health.missing,
   });
 }
 

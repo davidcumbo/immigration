@@ -17,6 +17,8 @@
  * function, the HTTP status and the SQLSTATE, never an argument, a row, the key or a token.
  */
 
+import { isMachineToken } from '../handypay/untrusted';
+
 /** The part of the environment an RPC needs. */
 export interface RpcEnv {
   SUPABASE_URL: string;
@@ -41,22 +43,20 @@ export const PAYMENTS_STAFF_RPCS = new Set([
   'payment_admin_get',
 ]);
 
-/** One database call, answer included. A function that hangs must not hold a webhook past HandyPay's own clock. */
+/** One database call, answer included, unless the caller asks for a shorter deadline: the webhook claim must answer inside HandyPay's own ten seconds (webhook.ts). */
 export const RPC_TIMEOUT_MS = 10_000;
 /** The largest answer that is parsed; the payment functions return small objects, a candidate list at most. */
 const MAX_RESPONSE_CHARS = 1024 * 1024;
 
 /** PostgREST error codes are the SQLSTATE (five characters) or its own `PGRST…` (eight). */
 const ERROR_CODE = /^[A-Za-z0-9]{5,8}$/;
-/** The machine token the payment functions raise as the message of PT001 and PT002 (and of 42501). */
-const MACHINE_TOKEN = /^[a-z0-9_]{1,64}$/;
 /** SQLSTATE classes 22 (data exception) and 23 (integrity violation): the same input fails the same way every time. */
 const DETERMINISTIC_CLASS = /^(?:22|23)/;
 
 export type PaymentRpcErrorKind = 'refused' | 'not_found' | 'unauthorized' | 'unavailable';
 
 export class PaymentRpcError extends Error {
-  /** PT001 or a data/integrity error | PT002 | 42501 or a rejected JWT | anything else (network, timeout, 5xx, a shape we do not know). */
+  /** PT400 or a data/integrity error | PT404 | 42501 or a rejected JWT | anything else (network, timeout, 5xx, a shape we do not know). */
   readonly kind: PaymentRpcErrorKind;
   /** SQLSTATE class 22 or 23: a retry cannot fix it (the webhook claim retries once without its optional fields, then gives up). */
   readonly deterministic: boolean;
@@ -83,14 +83,20 @@ function errorFieldsOf(body: unknown): { code: string | null; message: string | 
   return { code, message };
 }
 
-/** The typed error for a non-2xx answer. Only the SQLSTATE and a machine token are read out of it; the rest of the body is dropped. */
+/**
+ * The typed error for a non-2xx answer. Only the SQLSTATE and a machine token are read out of it; the rest of the body is dropped.
+ * The payment functions raise PT400 (a refusal) and PT404 (a missing or foreign object) with the machine token as the message:
+ * PostgREST turns a SQLSTATE `PTxyz` into the HTTP status xyz (docs.postgrest.org, references/errors), so only a real status may
+ * be used there. A code such as PT001 would be the status 1, which no gateway can relay, and the refusal would reach this file
+ * as a transport failure.
+ */
 function failureOf(fn: string, status: number, body: unknown): PaymentRpcError {
   const { code, message } = errorFieldsOf(body);
-  const token = code !== null && (code === 'PT001' || code === 'PT002' || code === '42501') && message !== null && MACHINE_TOKEN.test(message) ? message : null;
+  const token = code !== null && (code === 'PT400' || code === 'PT404' || code === '42501') && message !== null && isMachineToken(message) ? message : null;
   const deterministic = code !== null && DETERMINISTIC_CLASS.test(code);
   let kind: PaymentRpcErrorKind = 'unavailable';
-  if (code === 'PT001' || deterministic) kind = 'refused';
-  else if (code === 'PT002') kind = 'not_found';
+  if (code === 'PT400' || deterministic) kind = 'refused';
+  else if (code === 'PT404') kind = 'not_found';
   else if (code === '42501' || status === 401) kind = 'unauthorized';
   console.error(JSON.stringify({ msg: 'payment_rpc_failed', fn, status, code }));
   return new PaymentRpcError(fn, kind, { status, deterministic, token });
@@ -109,6 +115,7 @@ async function callRpc(
   fn: string,
   args: Readonly<Record<string, unknown>>,
   fetchImpl: typeof fetch | undefined,
+  timeoutMs: number,
 ): Promise<unknown> {
   const send = fetchImpl ?? fetch;
   let response: Response;
@@ -118,7 +125,7 @@ async function callRpc(
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${credential.bearer}`, apikey: credential.apikey },
       body: JSON.stringify(args),
-      signal: AbortSignal.timeout(RPC_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     text = await response.text();
   } catch {
@@ -139,16 +146,22 @@ async function callRpc(
 }
 
 /** A payment function that only the Worker may call, with the service-role key. Throws a plain Error for a name outside the list (a bug), a PaymentRpcError for everything the database or the network does. */
-export async function paymentsServiceRpc(env: RpcEnv, fn: string, args: Readonly<Record<string, unknown>>, fetchImpl?: typeof fetch): Promise<unknown> {
+export async function paymentsServiceRpc(
+  env: RpcEnv,
+  fn: string,
+  args: Readonly<Record<string, unknown>>,
+  fetchImpl?: typeof fetch,
+  timeoutMs: number = RPC_TIMEOUT_MS,
+): Promise<unknown> {
   if (!PAYMENTS_SERVICE_RPCS.has(fn)) throw new Error(`payments service rpc not allowed: ${fn}`);
   const key = env.SUPABASE_SERVICE_ROLE_KEY;
   if (typeof key !== 'string' || key === '') throw new PaymentRpcError(fn, 'unavailable');
-  return callRpc(env, { bearer: key, apikey: key }, fn, args, fetchImpl);
+  return callRpc(env, { bearer: key, apikey: key }, fn, args, fetchImpl, timeoutMs);
 }
 
 /** A payment function called AS the member or the staff member whose token it is, so the database decides who they are. */
 export async function memberRpc(env: RpcEnv, token: string, fn: string, args: Readonly<Record<string, unknown>>, fetchImpl?: typeof fetch): Promise<unknown> {
   if (!PAYMENTS_MEMBER_RPCS.has(fn) && !PAYMENTS_STAFF_RPCS.has(fn)) throw new Error(`payments member rpc not allowed: ${fn}`);
   if (typeof token !== 'string' || token === '') throw new PaymentRpcError(fn, 'unauthorized');
-  return callRpc(env, { bearer: token, apikey: env.SUPABASE_ANON_KEY }, fn, args, fetchImpl);
+  return callRpc(env, { bearer: token, apikey: env.SUPABASE_ANON_KEY }, fn, args, fetchImpl, RPC_TIMEOUT_MS);
 }

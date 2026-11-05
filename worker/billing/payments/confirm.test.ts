@@ -64,7 +64,7 @@ function row(status: string, extra: Record<string, unknown> = {}): Record<string
 function database(mine: Record<string, unknown>[], options: { session?: string; allowed?: boolean; purpose?: string } = {}): void {
   let reads = 0;
   h.rpc.script('payment_my_checkout', (_args, call) => {
-    if (call.userId !== MEMBER_ID) return rpcRaise('PT002', 'not_found', 404);
+    if (call.userId !== MEMBER_ID) return rpcRaise('PT404', 'not_found', 404);
     return rpcOk(mine[Math.min(reads++, mine.length - 1)]);
   });
   h.rpc.script('payment_touch_check', rpcOk({ allowed: options.allowed ?? true, status: 'open', provider_session_id: options.session ?? null }));
@@ -109,7 +109,7 @@ describe('who may ask', () => {
 
   it.each([
     ['a rejected session', rpcRaise('42501', 'unauthorized', 403), { code: 'unauthorized', status: 401 }],
-    ['an invalid argument', rpcRaise('PT001', 'invalid_argument'), { code: 'invalid_request', status: 400 }],
+    ['an invalid argument', rpcRaise('PT400', 'invalid_argument'), { code: 'invalid_request', status: 400 }],
     ['a database error', rpcRaise('XX000', 'boom', 500), { code: 'provider_unavailable', status: 503 }],
   ])('%s -> %j', async (_name, reply, expected) => {
     start();
@@ -194,7 +194,41 @@ describe('an open row: one HandyPay read per checkout per ten seconds, decided b
     expect(h.rpc.callsOf('payment_touch_check')[0].args).toEqual({ p_checkout_id: CHECKOUT, p_min_interval_seconds: 10, p_evidence: true });
     expect(h.rpc.callsOf('payment_apply_session')[0].args).toMatchObject({ p_provider_session_id: session, p_payment_status: 'paid', p_amount_total: 1499, p_currency: 'usd' });
     expect(reads()).toEqual(['getPaymentSession']);
-    expect(h.rateLimitAsks.map((ask) => ask.kind)).toEqual(['hp-confirm']);
+    expect(h.rateLimitAsks.map((ask) => ask.kind)).toEqual(['hp-confirm-member', 'hp-confirm']);
+  });
+
+  // L1-2 / L3-4: one account pressing confirm all day cannot spend the platform's confirm lane (10 reads in five minutes).
+  it('a member gets two reads of the lane per five minutes: the third answers from our own state, and spends neither the database slot nor the lane', async () => {
+    const used = new Map<string, number>();
+    start({ allowRateLimit: (ask) => {
+      const key = `${ask.kind}:${ask.key}`;
+      used.set(key, (used.get(key) ?? 0) + ask.cost);
+      return (used.get(key) ?? 0) <= ask.max;
+    } });
+    const session = await makeSession();
+    database([row('open')], { session });
+    for (let press = 0; press < 2; press += 1) await confirmCheckout(h.env, h.deps, principal(), CHECKOUT);
+    expect(used.get('hp-confirm:global')).toBe(2);
+    h.rpc.calls.length = 0;
+    h.handypay.requests.length = 0;
+    expect(settled(await confirmCheckout(h.env, h.deps, principal(), CHECKOUT))).toMatchObject({ state: 'processing', settled: false });
+    expect(h.rpc.callsOf('payment_touch_check')).toHaveLength(0);
+    expect(h.handypay.requests).toHaveLength(0);
+    expect(used.get('hp-confirm:global')).toBe(2);
+  });
+
+  it('the share is per member: another member still has both reads', async () => {
+    const used = new Map<string, number>();
+    start({ allowRateLimit: (ask) => {
+      const key = `${ask.kind}:${ask.key}`;
+      used.set(key, (used.get(key) ?? 0) + ask.cost);
+      return (used.get(key) ?? 0) <= ask.max;
+    } });
+    const session = await makeSession();
+    database([row('open')], { session });
+    for (let press = 0; press < 3; press += 1) await confirmCheckout(h.env, h.deps, principal(), CHECKOUT);
+    expect(used.get(`hp-confirm-member:${MEMBER_ID}`)).toBe(3);
+    expect(used.get('hp-confirm-member:' + OTHER_MEMBER_ID)).toBeUndefined();
   });
 
   it('a second confirm inside the ten seconds asks HandyPay nothing: the database says "not now"', async () => {
@@ -254,19 +288,22 @@ describe('an open row: one HandyPay read per checkout per ten seconds, decided b
     expect(h.handypay.requests).toHaveLength(0);
   });
 
-  it('a paid session whose order or purpose is not the row\'s is never applied: the row stays open', async () => {
+  it('a paid session whose order or purpose is not the row\'s is handed to the database as foreign (it refuses it): nothing is delivered', async () => {
     start();
     const foreign = await makeSession(OTHER_CHECKOUT);
     h.handypay.pay(foreign);
     database([row('open')], { session: foreign });
+    h.rpc.script('payment_apply_session', rpcOk({ ok: false, reason: 'mismatch', review_reason: 'foreign_session' }));
     expect(settled(await confirmCheckout(h.env, h.deps, principal(), CHECKOUT))).toMatchObject({ state: 'processing', settled: false });
-    expect(h.rpc.callsOf('payment_apply_session')).toHaveLength(0);
+    expect(h.rpc.callsOf('payment_apply_session').map((call) => call.args.p_metadata_ok)).toEqual([false]);
 
+    h.rpc.calls.length = 0;
     const wrongPurpose = await makeSession(CHECKOUT, 'ad_deposit');
     h.handypay.pay(wrongPurpose);
     database([row('open')], { session: wrongPurpose });
+    h.rpc.script('payment_apply_session', rpcOk({ ok: false, reason: 'mismatch', review_reason: 'foreign_session' }));
     expect(settled(await confirmCheckout(h.env, h.deps, principal(), CHECKOUT))).toMatchObject({ state: 'processing', settled: false });
-    expect(h.rpc.callsOf('payment_apply_session')).toHaveLength(0);
+    expect(h.rpc.callsOf('payment_apply_session').map((call) => call.args.p_metadata_ok)).toEqual([false]);
   });
 
   it('a touch that fails reads nothing and returns the row as it is', async () => {

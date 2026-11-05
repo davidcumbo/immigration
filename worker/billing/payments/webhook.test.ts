@@ -10,7 +10,7 @@ import {
   TEST_WEBHOOK_SECRET_PREVIOUS,
   type SignedDelivery,
 } from '../handypay/testkit';
-import { HANDYPAY_WEBHOOK_MAX_BODY_BYTES, handleHandyPayWebhook } from './webhook';
+import { CLAIM_TIMEOUT_MS, CLAIM_TOTAL_MS, HANDYPAY_WEBHOOK_MAX_BODY_BYTES, handleHandyPayWebhook } from './webhook';
 import { paymentsHarness, rpcOk, rpcRaise, TEST_NOW_MS, type PaymentsHarness, type PaymentsHarnessOptions } from './testkit';
 
 const URL_OF_WEBHOOK = 'https://immitrip.com/api/credits/webhook';
@@ -405,7 +405,7 @@ describe('a claim that fails', () => {
     const cases: [string, () => void][] = [
       ['claimed', () => h.rpc.script('payment_event_claim', rpcOk({ claimed: true, status: 'received' }))],
       ['duplicate', () => h.rpc.script('payment_event_claim', rpcOk({ claimed: false, status: 'done', body_changed: false }))],
-      ['refused twice', () => h.rpc.script('payment_event_claim', rpcRaise('PT001', 'invalid_argument'))],
+      ['refused twice', () => h.rpc.script('payment_event_claim', rpcRaise('PT400', 'invalid_argument'))],
       ['unavailable, spilled', () => h.rpc.script('payment_event_claim', rpcRaise('XX000', 'down', 500))],
     ];
     for (const [, arrange] of cases) {
@@ -432,7 +432,7 @@ describe('a claim that fails', () => {
 
   it('answers 200 ignored with an alert when the claim is refused for good, with and without the optional fields', async () => {
     start();
-    h.rpc.script('payment_event_claim', rpcRaise('PT001', 'invalid_argument'));
+    h.rpc.script('payment_event_claim', rpcRaise('PT400', 'invalid_argument'));
     const { status, body } = await send(await signedDelivery(wireEvent()));
     expect(status).toBe(200);
     expect(body).toEqual({ received: true, ignored: 'unclaimable' });
@@ -447,6 +447,79 @@ describe('a claim that fails', () => {
     start();
     h.rpc.script('payment_event_claim', (args) => (args.p_shape === null ? rpcRaise('XX000', 'down', 500) : rpcRaise('22001', 'value too long', 400)));
     expect((await send(await signedDelivery(wireEvent()))).body).toEqual({ received: true, spilled: true });
+  });
+});
+
+// HandyPay waits ten seconds and counts a timeout as a failed delivery; ten in a row deactivate the endpoint (L4-13).
+describe('a database that hangs', () => {
+  const HANDYPAY_DEADLINE_MS = 10_000;
+
+  /** Records every deadline asked of AbortSignal.timeout; when asked to be quick the signal fires after 5 ms so a hanging call does not make the test wait. */
+  function recordDeadlines(quick: boolean): number[] {
+    const asked: number[] = [];
+    const real = AbortSignal.timeout.bind(AbortSignal);
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms: number) => {
+      asked.push(ms);
+      return real(quick ? 5 : ms);
+    });
+    return asked;
+  }
+
+  /** Fake time: the clock the handler measures its claim budget with. */
+  function clockAt(read: () => number): void {
+    vi.spyOn(performance, 'now').mockImplementation(read);
+  }
+
+  it('gives the claim its own deadline, well inside HandyPay ten seconds, and parks the delivery', async () => {
+    start();
+    const asked = recordDeadlines(true);
+    const routed = h.fetch;
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      if (!String(input).endsWith('/rest/v1/rpc/payment_event_claim')) return routed(input, init);
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason ?? new Error('aborted')));
+      });
+    });
+    const { status, body } = await send(await signedDelivery(wireEvent()));
+    expect(status).toBe(200);
+    expect(body).toEqual({ received: true, spilled: true });
+    expect(asked).toEqual([CLAIM_TIMEOUT_MS]);
+    expect(CLAIM_TIMEOUT_MS).toBe(4_000);
+    expect(CLAIM_TIMEOUT_MS + 1_000).toBeLessThan(HANDYPAY_DEADLINE_MS);
+    expect(h.kv.keys()).toHaveLength(1);
+  });
+
+  it('keeps both attempts of a refused claim inside the budget: no second attempt when too little is left', async () => {
+    start();
+    let clock = 0;
+    clockAt(() => clock);
+    const attempts: number[] = [];
+    h.rpc.script('payment_event_claim', (args) => {
+      attempts.push(args.p_shape === null ? 2 : 1);
+      clock += 5_500;
+      return rpcRaise('22001', 'value too long', 400);
+    });
+    const { body } = await send(await signedDelivery(wireEvent()));
+    // 5.5 s spent on the first refusal leave 0.5 s: no second attempt, the delivery is parked.
+    expect(attempts).toEqual([1]);
+    expect(body).toEqual({ received: true, spilled: true });
+    expect(CLAIM_TOTAL_MS).toBe(6_000);
+    expect(CLAIM_TOTAL_MS).toBeLessThan(HANDYPAY_DEADLINE_MS - 2_000);
+  });
+
+  it('gives the second attempt of a refused claim only what is left of the budget', async () => {
+    start();
+    let clock = 0;
+    clockAt(() => clock);
+    const asked = recordDeadlines(false);
+    h.rpc.script('payment_event_claim', (args) => {
+      if (args.p_shape === null) return rpcOk({ claimed: true, status: 'received' });
+      clock += 3_000;
+      return rpcRaise('22001', 'value too long', 400);
+    });
+    const { body } = await send(await signedDelivery(wireEvent()));
+    expect(body).toEqual({ received: true });
+    expect(asked.slice(0, 2)).toEqual([CLAIM_TIMEOUT_MS, CLAIM_TOTAL_MS - 3_000]);
   });
 });
 

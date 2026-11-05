@@ -1,5 +1,10 @@
 -- Card payments (HandyPay) next to the MANUAL bank-transfer flows: the database core.
 --
+-- A statement that cannot get its lock in five seconds fails the migration (it is transactional and can be run again)
+-- instead of queueing behind a long transaction while every AI request queues behind IT (the ALTERs below take
+-- ACCESS EXCLUSIVE on the hot AI tables; L5-7).
+set local lock_timeout = '5s';
+--
 -- M1 of the payments work, EXPAND only: new tables, additive columns on the AI tables, the payment_*
 -- functions, and the one guard each of three manual functions learns (those three are restated in a
 -- later part of this file). Nothing opens on apply: payment_settings.card_mode is 'off', no
@@ -12,7 +17,7 @@
 --     PUBLIC/anon/authenticated/service_role first and then GRANTed exactly what its group needs
 --     (this project default-grants EXECUTE to client roles, so a missing REVOKE exposes a function):
 --       M member (authenticated) | S service role | A staff (authenticated, checks inside) | I internal: nobody;
---   * errors: PT001 (payment rule refused) / PT002 (not found or not yours) carry a machine token as the
+--   * errors: PT400 (payment rule refused) / PT404 (not found or not yours) carry a machine token as the
 --     message; 42501 'unauthorized'; expected business outcomes come back as {"ok": false, "reason": ...};
 --   * a value the processor supplies is compared with IS DISTINCT FROM and a NULL one is refused;
 --   * locks: payment_checkouts first, then the domain rows (ai_subscriptions, wallet, ad_payments).
@@ -44,6 +49,7 @@ create table public.payment_settings (
   updated_by uuid references public.profiles(id) on delete set null,
   updated_at timestamptz not null default now()
 );
+create index payment_settings_updated_by_idx on public.payment_settings (updated_by) where updated_by is not null;
 insert into public.payment_settings (id) values (true) on conflict do nothing;
 
 -- 4.2.2 Which packs and plans may be paid by card (owner flips these; nothing opens by itself)
@@ -55,6 +61,7 @@ create table public.payment_card_items (
   updated_at timestamptz not null default now(),
   primary key (purpose, item_id)
 );
+create index payment_card_items_updated_by_idx on public.payment_card_items (updated_by) where updated_by is not null;
 
 -- 4.2.3 Routing + ledger of card checkouts (D03). One row per attempt, created BEFORE the HandyPay session.
 create table public.payment_checkouts (
@@ -92,6 +99,7 @@ create table public.payment_checkouts (
   opened_at timestamptz,
   completed_at timestamptz,
   returned_at timestamptz,                                  -- EVIDENCE: the member came back from the hosted page (confirm was called)
+  first_paid_at timestamptz,                                -- the first time HandyPay said "paid": a plan's grace for a late subscription id counts from here, not from the creation (L1-6)
   provider_open_at timestamptz,                             -- the last time HandyPay itself said the session is still open (reuse rule, D22)
   last_checked_at timestamptz,                              -- the last HandyPay GET for this row: the throttle (D06)
   check_attempts integer not null default 0 check (check_attempts >= 0),
@@ -99,6 +107,7 @@ create table public.payment_checkouts (
   constraint payment_checkouts_completed_has_time check (status <> 'completed' or completed_at is not null)
 );
 create index payment_checkouts_user_idx on public.payment_checkouts (user_id, created_at desc);
+create index payment_checkouts_reviewed_by_idx on public.payment_checkouts (reviewed_by) where reviewed_by is not null;
 create unique index payment_checkouts_one_live_idx
   on public.payment_checkouts (user_id, purpose, reference_id) where status in ('creating', 'open') and purpose <> 'ad_deposit';
 create index payment_checkouts_live_user_idx on public.payment_checkouts (user_id) where status in ('creating', 'open');   -- the 3-live cap
@@ -146,6 +155,7 @@ create table public.payment_provider_state (
   webhook_consecutive_failures integer check (webhook_consecutive_failures is null or webhook_consecutive_failures >= 0),
   livemode boolean,
   previous_secret_since timestamptz,                        -- first poll that saw a _PREVIOUS secret; cleared when it is gone (S15)
+  missing_events text[],                                    -- event types the active endpoint is not subscribed to (does not close card, rings the staff, L4-11)
   checked_at timestamptz,                                   -- set only by the endpoint health poll
   updated_at timestamptz not null default now()
 );
@@ -157,6 +167,9 @@ create table public.payment_tasks (
   kind text not null check (kind in ('cancel_subscription')),
   provider_subscription_id text not null check (provider_subscription_id ~ '^sub_[A-Za-z0-9_-]{6,200}$'),
   at_period_end boolean not null default false,
+  -- The key mode of the subscription, read from its checkout when the task is queued. NULL = unknown: HandyPay's "no such
+  -- subscription" is then never taken as "already cancelled", because a key of the other mode answers the same (L4-4).
+  livemode boolean,
   reason text check (reason is null or reason ~ '^[a-z0-9_]{1,64}$'),
   status text not null default 'pending' check (status in ('pending', 'done', 'failed')),
   attempts integer not null default 0 check (attempts >= 0),
@@ -181,9 +194,15 @@ create table public.payment_refunds (
   requested_at timestamptz not null default now(),
   finished_at timestamptz,
   resolved_by uuid references public.profiles(id) on delete set null,
-  resolve_note text check (resolve_note is null or char_length(resolve_note) <= 500)
+  resolve_note text check (resolve_note is null or char_length(resolve_note) <= 500),
+  -- What this refund really took back of the credits (credit packs). A slice claws back the share of the CUMULATIVE
+  -- refund that earlier slices have not yet taken, so many small refunds add up to the same as one large one (L1-8).
+  credits_taken_back integer not null default 0 check (credits_taken_back >= 0)
 );
 create unique index payment_refunds_one_open_idx on public.payment_refunds (checkout_id) where status in ('pending', 'unknown');
+-- The foreign keys to profiles are indexed like every other one in the schema (L5-3): deleting a profile must not scan these tables.
+create index payment_refunds_requested_by_idx on public.payment_refunds (requested_by) where requested_by is not null;
+create index payment_refunds_resolved_by_idx on public.payment_refunds (resolved_by) where resolved_by is not null;
 
 -- 4.2.8 One row per PAID period of a card subscription (D41): the evidence, the included-credits dedupe key and the trace of a renewal dispute.
 create table public.payment_subscription_periods (
@@ -325,10 +344,10 @@ begin
      where s.user_id = p_user_id and s.status = 'active' and s.source = 'card' and s.current_period_end > now()
   ) then
     if p_member is true then
-      raise exception 'already_subscribed_by_card' using errcode = 'PT001';
+      raise exception 'already_subscribed_by_card' using errcode = 'PT400';
     end if;
     raise exception 'O membro tem uma subscrição por cartão ativa. Cancela-a primeiro (o membro, no botão «Cancelar subscrição»; ou o staff, com «Cancelar subscrição»).'
-      using errcode = 'PT001';
+      using errcode = 'PT400';
   end if;
 end;
 $$;
@@ -343,8 +362,10 @@ begin
   if p_provider_subscription_id is null then
     return;
   end if;
-  insert into public.payment_tasks (kind, provider_subscription_id, at_period_end, reason)
+  insert into public.payment_tasks (kind, provider_subscription_id, at_period_end, livemode, reason)
   values ('cancel_subscription', p_provider_subscription_id, coalesce(p_at_period_end, false),
+          (select c.livemode from public.payment_checkouts c where c.provider_subscription_id = p_provider_subscription_id
+            order by c.created_at limit 1),
           case when p_reason ~ '^[a-z0-9_]{1,64}$' then p_reason end)
   on conflict (kind, provider_subscription_id) where status = 'pending' do nothing;
 end;
@@ -451,9 +472,13 @@ begin
 
     -- 4. The provider is known to be healthy: state ok (or a degraded window that has ended), the webhook
     --    endpoint active, polled within 75 minutes, and the authentic deliveries of the last day not all unusable.
+    --    HandyPay's counter of failed deliveries (3 to 9 in a row, below its limit of ten) only falls after a SUCCESSFUL
+    --    delivery, and a closed card produces none: in the admin-only mode an admin may still pay, so one real payment
+    --    can reset it. The public never passes this (L4-6).
     select * into ps from public.payment_provider_state p where p.id;
     if not found
-       or not coalesce(ps.status = 'ok' or (ps.status = 'degraded' and ps.degraded_until <= now()), false)
+       or not coalesce(ps.status = 'ok' or (ps.status = 'degraded' and ps.degraded_until <= now())
+                       or (v_admin and s.card_mode = 'admin' and ps.status = 'down' and ps.code = 'webhook_failing'), false)
        or ps.webhook_active is distinct from true
        or ps.checked_at is null or ps.checked_at < now() - interval '75 minutes' then
       v_reason := 'provider_unhealthy'; exit judge;
@@ -552,7 +577,9 @@ $$;
 revoke all on function public.payment_card_gate(text, uuid, uuid) from public, anon, authenticated, service_role;
 
 -- 1. The catalog the member's page asks: one verdict per item of the purpose, from the same gate. It reads the
--- singleton rows and loops at most 25 items with indexed lookups (the cost bound the suite asserts). Any member can
+-- singleton rows and loops at most 50 items with indexed lookups (the cost bound the suite asserts; the admin panel says
+-- when there are more). While the master switch is closed for the caller, the answer for every item is already known
+-- and the gate is not evaluated at all: the closed state costs one read, not a gate per pack (L2-4). Any member can
 -- call it straight through PostgREST, so the reasons and the admin flag are stripped HERE, not in the Worker (S18).
 create function public.payment_card_catalog(p_purpose text, p_ad_account_id uuid default null) returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public
@@ -562,6 +589,8 @@ declare
   v_items jsonb := '[]'::jsonb;
   v_open boolean := false;
   v_out jsonb;
+  v_mode text;
+  v_closed text;
   r record;
   g record;
 begin
@@ -569,8 +598,12 @@ begin
     raise exception 'unauthorized' using errcode = '42501';
   end if;
   if not coalesce(p_purpose = any (array['credit_pack', 'ai_plan', 'ad_deposit']), false) then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
+  -- The same words as step 2 of the gate, which is where every item would have stopped.
+  select s.card_mode into v_mode from public.payment_settings s where s.id;
+  v_closed := case when v_mode = 'on' or (v_mode = 'admin' and v_admin) then null
+                   when v_mode = 'admin' then 'mode_admin_only' else 'mode_off' end;
   for r in
     select pk.id as item_id, lower(pk.currency) as cur, pk.sort_order as ord
       from public.ai_credit_packages pk where p_purpose = 'credit_pack' and pk.is_active
@@ -580,8 +613,13 @@ begin
     union all
     select p_ad_account_id, null::text, 0 where p_purpose = 'ad_deposit' and p_ad_account_id is not null
     order by ord, item_id
-    limit 25
+    limit 50
   loop
+    if v_closed is not null then
+      v_items := v_items || jsonb_build_array(jsonb_build_object('item_id', r.item_id, 'open', false, 'amount_minor', null,
+        'currency', r.cur, 'reason', case when v_admin then v_closed end));
+      continue;
+    end if;
     select * into g from public.payment_card_gate(p_purpose, r.item_id, p_ad_account_id);
     v_open := v_open or coalesce(g.open, false);
     v_items := v_items || jsonb_build_array(jsonb_build_object(
@@ -632,7 +670,7 @@ $$;
 revoke all on function public.payment_my_card_subscription() from public, anon, authenticated, service_role;
 grant execute on function public.payment_my_card_subscription() to authenticated;
 
--- 3. The member's own checkout, client-safe: absent and not-yours answer the same (PT002 not_found).
+-- 3. The member's own checkout, client-safe: absent and not-yours answer the same (PT404 not_found).
 create function public.payment_my_checkout(p_checkout_id uuid) returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public
 as $$
@@ -646,7 +684,7 @@ begin
   end if;
   select * into c from public.payment_checkouts k where k.id = p_checkout_id and k.user_id = v_uid;
   if not found then
-    raise exception 'not_found' using errcode = 'PT002';
+    raise exception 'not_found' using errcode = 'PT404';
   end if;
   if c.purpose = 'credit_pack' then
     v_superseded := exists (select 1 from public.ai_credit_purchase_requests r
@@ -690,32 +728,37 @@ begin
     raise exception 'unauthorized' using errcode = '42501';
   end if;
   if not coalesce(p_purpose = any (array['credit_pack', 'ai_plan', 'ad_deposit']), false) or p_livemode is null then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   -- A test-mode checkout is for platform admins only (D23): a test key never reaches the public.
   if p_livemode is not true and not coalesce(public.is_admin(), false) then
-    raise exception 'card_unavailable' using errcode = 'PT001';
+    raise exception 'card_unavailable' using errcode = 'PT400';
   end if;
   -- The Worker's per-member backstops, repeated where they cannot be bypassed (S18, D44).
   select count(*) into v_count from public.payment_checkouts c
    where c.user_id = v_uid and c.purpose = p_purpose and c.created_at > now() - interval '1 hour';
   if v_count > 10 then
-    raise exception 'too_many_attempts' using errcode = 'PT001';
+    raise exception 'too_many_attempts' using errcode = 'PT400';
   end if;
 
   -- The gate first, for every purpose: closing card (mode off, provider down) takes effect on a payable attempt too.
   select * into g from public.payment_card_gate(p_purpose, p_item_id, p_ad_account_id);
   if g.open is not true then
     if g.reason = 'already_subscribed' then
-      raise exception 'already_subscribed' using errcode = 'PT001';
+      raise exception 'already_subscribed' using errcode = 'PT400';
     end if;
-    raise exception 'card_unavailable' using errcode = 'PT001', detail = coalesce(g.reason, 'unknown');
+    -- The reason (mode_admin_only, provider_unhealthy, account_too_new ...) goes to an admin only: any member can call this
+    -- function straight through PostgREST, which hands the DETAIL back, and the catalog hides the same words (S18).
+    if coalesce(public.is_admin(), false) then
+      raise exception 'card_unavailable' using errcode = 'PT400', detail = coalesce(g.reason, 'unknown');
+    end if;
+    raise exception 'card_unavailable' using errcode = 'PT400';
   end if;
   select * into s from public.payment_settings st where st.id;
 
   if p_purpose = 'ad_deposit' then
     if p_amount_minor is null or p_amount_minor <= 0 then
-      raise exception 'invalid_argument' using errcode = 'PT001';
+      raise exception 'invalid_argument' using errcode = 'PT400';
     end if;
     select * into v_live from public.payment_checkouts c
      where c.user_id = v_uid and c.purpose = 'ad_deposit' and c.ad_account_id = p_ad_account_id
@@ -741,15 +784,25 @@ begin
             'currency', v_live.currency, 'livemode', v_live.livemode, 'name_key', g.name_key, 'snapshot', v_live.snapshot,
             'reused', true, 'checkout_url', v_live.checkout_url);
         end if;
-        -- An attempt HandyPay has not confirmed open lately is never abandoned unseen: the Worker reads it once (D22).
-        return jsonb_build_object('needs_verify', true, 'checkout_id', v_live.id,
-          'provider_session_id', v_live.provider_session_id, 'checkout_url', v_live.checkout_url);
+        if v_live.amount_minor is distinct from g.amount_minor or v_live.currency is distinct from g.currency
+           or v_live.livemode is distinct from p_livemode then
+          -- The price (or the mode) is not the one this session was made with, and the member has just been shown today's
+          -- quote: sending them to the old page would charge another number (L1-10). The old session stops being the member's
+          -- attempt; it stays payable at HandyPay and a late payment still completes ITS OWN row at the price it froze, so
+          -- nothing is lost. A fresh session is made below at today's price.
+          update public.payment_checkouts set status = 'expired', checkout_url = null where id = v_live.id;
+        else
+          -- An attempt HandyPay has not confirmed open lately is never abandoned unseen: the Worker reads it once (D22).
+          return jsonb_build_object('needs_verify', true, 'checkout_id', v_live.id,
+            'provider_session_id', v_live.provider_session_id, 'checkout_url', v_live.checkout_url);
+        end if;
+      else
+        if v_live.created_at > now() - interval '60 seconds' then
+          raise exception 'checkout_in_progress' using errcode = 'PT400';
+        end if;
+        update public.payment_checkouts set status = 'failed', failure_code = 'create_unconfirmed', checkout_url = null
+         where id = v_live.id;
       end if;
-      if v_live.created_at > now() - interval '60 seconds' then
-        raise exception 'checkout_in_progress' using errcode = 'PT001';
-      end if;
-      update public.payment_checkouts set status = 'failed', failure_code = 'create_unconfirmed', checkout_url = null
-       where id = v_live.id;
     end if;
   end if;
 
@@ -757,7 +810,7 @@ begin
   select count(*) into v_count from public.payment_checkouts c
    where c.user_id = v_uid and c.status in ('creating', 'open');
   if v_count >= 3 then
-    raise exception 'too_many_attempts' using errcode = 'PT001';
+    raise exception 'too_many_attempts' using errcode = 'PT400';
   end if;
 
   if p_purpose = 'ad_deposit' then
@@ -776,7 +829,7 @@ begin
             v_amount, v_currency, g.snapshot)
     returning id into v_id;
   exception when unique_violation then
-    raise exception 'checkout_in_progress' using errcode = 'PT001';
+    raise exception 'checkout_in_progress' using errcode = 'PT400';
   end;
   return jsonb_build_object('checkout_id', v_id, 'purpose', p_purpose, 'amount_minor', v_amount, 'currency', v_currency,
     'livemode', p_livemode, 'name_key', g.name_key, 'snapshot', g.snapshot, 'reused', false, 'checkout_url', null);
@@ -798,7 +851,7 @@ declare
 begin
   if p_session_id is null or p_session_id !~ '^cs_[A-Za-z0-9_-]{6,200}$'
      or p_checkout_url is null or char_length(p_checkout_url) > 2048 or p_checkout_url !~ '^https://[^[:space:]]+$' then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   select * into c from public.payment_checkouts k where k.id = p_checkout_id for update;
   if not found then
@@ -841,7 +894,7 @@ declare
 begin
   select * into c from public.payment_checkouts k where k.id = p_checkout_id for update;
   if not found then
-    raise exception 'not_found' using errcode = 'PT002';
+    raise exception 'not_found' using errcode = 'PT404';
   end if;
   if c.status not in ('creating', 'open') then
     return jsonb_build_object('ok', true, 'status', c.status);
@@ -874,7 +927,7 @@ declare
 begin
   if (p_session_id is not null)::integer + (p_subscription_id is not null)::integer
      + (p_order_id is not null)::integer + (p_payment_intent is not null)::integer <> 1 then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   if p_session_id is not null then
     select * into c from public.payment_checkouts k where k.provider_session_id = p_session_id;
@@ -909,11 +962,11 @@ declare
   v_allowed boolean;
 begin
   if p_min_interval_seconds is null or p_min_interval_seconds < 0 then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   select * into c from public.payment_checkouts k where k.id = p_checkout_id for update;
   if not found then
-    raise exception 'not_found' using errcode = 'PT002';
+    raise exception 'not_found' using errcode = 'PT404';
   end if;
   v_allowed := c.status in ('open', 'expired') and c.provider_session_id is not null
     and (c.last_checked_at is null or c.last_checked_at <= now() - make_interval(secs => p_min_interval_seconds));
@@ -946,7 +999,11 @@ create function public.payment_apply_session(
   p_provider_customer_id text default null,
   p_provider_payment_intent text default null,
   p_period_start timestamptz default null,
-  p_period_end timestamptz default null
+  p_period_end timestamptz default null,
+  -- False when the session HandyPay returned does not carry OUR order id and purpose in its metadata. A paid session like
+  -- that is never delivered, but it must not be dropped quietly either: it goes to review like every other refusal, so the
+  -- staff hear of it, the row stops being polled and a plan's subscription is not left billing (L1-4).
+  p_metadata_ok boolean default true
 ) returns jsonb
 language plpgsql volatile security definer set search_path = pg_catalog, public
 as $$
@@ -974,7 +1031,8 @@ begin
   if p_provider_session_id is null or p_payment_status is null or p_livemode is null
      or (p_period_end is not null and (p_period_end < timestamptz '2020-01-01' or p_period_end > now() + interval '3 years'))
      or (p_period_start is not null and p_period_start < timestamptz '2020-01-01')
-     or (p_period_start is not null and p_period_end is not null and p_period_start >= p_period_end) then
+     or (p_period_start is not null and p_period_end is not null and p_period_start >= p_period_end)
+     or p_metadata_ok is null then
     return jsonb_build_object('ok', false, 'reason', 'invalid_arguments');
   end if;
 
@@ -1004,6 +1062,7 @@ begin
                                                  then p_provider_payment_intent end, provider_payment_intent),
          last_provider_status = case when p_session_status ~ '^[a-z_]{1,40}$' then p_session_status end,
          last_provider_payment_status = case when p_payment_status ~ '^[a-z_]{1,40}$' then p_payment_status end,
+         first_paid_at = case when p_payment_status = 'paid' then coalesce(first_paid_at, now()) else first_paid_at end,
          check_attempts = check_attempts + 1
    where id = c.id
   returning * into c;
@@ -1034,6 +1093,11 @@ begin
       return jsonb_build_object('ok', true, 'result', 'not_paid');
     end if;
 
+    -- 6b. Paid, but the session is not tagged with this order: never delivered, and never forgotten (L1-4).
+    if not p_metadata_ok then
+      v_review := 'foreign_session'; exit judge;
+    end if;
+
     -- 7. Amount, currency: both present and equal to what was frozen when the checkout began.
     if p_amount_total is null or p_currency is null then
       v_review := 'incomplete_facts'; exit judge;
@@ -1055,6 +1119,16 @@ begin
         v_review := 'item_gone'; exit judge;
       end if;
       select pk.id, pk.name into v_pack_id, v_pack_name from public.ai_credit_packages pk where pk.id = c.reference_id;
+      -- The manual fulfilment (ai_admin_fulfill_credit_purchase, unchanged by R1) locks the REQUEST row and then the wallet.
+      -- This path takes them in the same order, requests first, so the two can never wait for each other (L5-1).
+      -- R4a: a manual request for the same pack that is still waiting is overtaken by this payment, and says so.
+      update public.ai_credit_purchase_requests
+         set status = 'superseded', handled_at = now(), handled_note = 'card:' || c.id::text
+       where user_id = c.user_id and package_id = c.reference_id and status = 'pending';
+      -- S7: staff already granted the same pack by hand after this checkout began: the member now has it twice.
+      v_duplicate := exists (
+        select 1 from public.ai_credit_purchase_requests r
+         where r.user_id = c.user_id and r.package_id = c.reference_id and r.status = 'approved' and r.handled_at >= c.created_at);
       insert into public.ai_credit_purchases (user_id, package_id, credits_amount, amount_cents, currency, status,
                                               checkout_id, provider_session_id, provider_payment_intent)
       values (c.user_id, v_pack_id, v_credits, c.amount_minor::integer, c.currency, 'completed',
@@ -1067,21 +1141,14 @@ begin
       returning balance into v_balance;
       insert into public.ai_credit_transactions (user_id, type, amount, balance_after, reason, related_purchase_id)
       values (c.user_id, 'purchase', v_credits, v_balance, left('Compra por cartão: ' || coalesce(v_pack_name, 'pacote de créditos'), 200), v_purchase_id);
-      -- R4a: a manual request for the same pack that is still waiting is overtaken by this payment, and says so.
-      update public.ai_credit_purchase_requests
-         set status = 'superseded', handled_at = now(), handled_note = 'card:' || c.id::text
-       where user_id = c.user_id and package_id = c.reference_id and status = 'pending';
-      -- S7: staff already granted the same pack by hand after this checkout began: the member now has it twice.
-      v_duplicate := exists (
-        select 1 from public.ai_credit_purchase_requests r
-         where r.user_id = c.user_id and r.package_id = c.reference_id and r.status = 'approved' and r.handled_at >= c.created_at);
       perform public.fin_audit('ai_credit_purchase_card', 'ai_credit_purchase', v_purchase_id,
         jsonb_build_object('checkout_id', c.id, 'credits', v_credits, 'amount_minor', c.amount_minor, 'currency', c.currency));
 
     elsif c.purpose = 'ai_plan' then
       if v_sub is null then
-        -- HandyPay says paid but has not told us the subscription yet: the event stays deferred, for a day.
-        if c.created_at < now() - interval '24 hours' then
+        -- HandyPay says paid but has not told us the subscription yet: the event stays deferred, for a day from the
+        -- first time it said "paid" (a session can be paid long after it was created; review is sticky).
+        if c.first_paid_at < now() - interval '24 hours' then
           v_review := 'subscription_missing'; exit judge;
         end if;
         return jsonb_build_object('ok', false, 'reason', 'not_ready');
@@ -1181,9 +1248,9 @@ begin
 end;
 $$;
 
-revoke all on function public.payment_apply_session(text, text, text, bigint, text, boolean, text, text, text, timestamptz, timestamptz)
+revoke all on function public.payment_apply_session(text, text, text, bigint, text, boolean, text, text, text, timestamptz, timestamptz, boolean)
   from public, anon, authenticated, service_role;
-grant execute on function public.payment_apply_session(text, text, text, bigint, text, boolean, text, text, text, timestamptz, timestamptz)
+grant execute on function public.payment_apply_session(text, text, text, bigint, text, boolean, text, text, text, timestamptz, timestamptz, boolean)
   to service_role;
 
 -- ---------------------------------------------------------------------------
@@ -1271,7 +1338,17 @@ begin
         elsif p_period_start is not null and now() >= p_period_start + make_interval(hours => s.renewal_confirm_hours) then
           v_evidence := 'delay_confirmed';
         end if;
-        if v_evidence is null then
+        if v_pstart < sub.current_period_end - interval '1 day' then
+          -- A period that began before ours ended is not a new one: it is the paid period we already hold, whose end was
+          -- computed here because HandyPay's could not be read at the time. Its real end is adopted and nothing is granted a
+          -- second time (a new period row would, and the included credits with it, L5-2).
+          if sub.status = 'active' then
+            update public.ai_subscriptions set current_period_end = p_period_end, updated_at = now() where id = sub.id;
+            update public.payment_subscription_periods set period_end = p_period_end
+             where provider_subscription_id = p_provider_subscription_id and evidence = 'first_payment' and period_end = sub.current_period_end;
+          end if;
+          v_out := 'updated';
+        elsif v_evidence is null then
           v_out := 'awaiting_evidence';
         elsif sub.status = 'expired' and exists (
             select 1 from public.ai_subscriptions o where o.user_id = sub.user_id and o.status = 'active' and o.id <> sub.id) then
@@ -1309,10 +1386,13 @@ begin
        set review_reason = coalesce(review_reason, v_review),
            status = case when status in ('completed', 'refunded', 'closed') then status else 'review' end
      where id = c.id;
-    perform public.fin_audit('payment_review', 'payment_checkout', c.id,
-      jsonb_build_object('purpose', c.purpose, 'reason', v_review));
-    perform public.payment_notify_admins('review', c.id::text, 'Subscrição por cartão por rever',
-      'Uma subscrição por cartão precisa de atenção (' || v_review || '). O período não foi alargado.');
+    -- A review that stands is not written again on every poll: the audit log is append-only (L5-9).
+    if c.review_reason is distinct from v_review then
+      perform public.fin_audit('payment_review', 'payment_checkout', c.id,
+        jsonb_build_object('purpose', c.purpose, 'reason', v_review));
+      perform public.payment_notify_admins('review', c.id::text, 'Subscrição por cartão por rever',
+        'Uma subscrição por cartão precisa de atenção (' || v_review || '). O período não foi alargado.');
+    end if;
     if v_out is distinct from 'ended' then
       return jsonb_build_object('ok', false, 'reason', 'mismatch', 'review_reason', v_review);
     end if;
@@ -1341,7 +1421,7 @@ declare
   v_hold boolean;
 begin
   if p_kind is null or p_kind not in ('refund', 'dispute_opened', 'dispute_closed') then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   select * into c from public.payment_checkouts k where k.id = p_checkout_id for update;
   if not found then
@@ -1393,12 +1473,14 @@ declare
   v_purchase public.ai_credit_purchases%rowtype;
   v_target integer := 0;
   v_debit integer := 0;
+  v_claw_amount bigint;
+  v_clawed bigint;
   v_balance integer;
   v_ads jsonb;
   v_status text;
 begin
   if p_outcome is null or p_outcome not in ('succeeded', 'rejected', 'unknown') then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   -- 4.1 locking order: the checkout, then the refund row.
   select k.* into c from public.payment_checkouts k
@@ -1425,7 +1507,7 @@ begin
 
   v_new_reversed := c.reversed_minor + r.amount_minor;
   if v_new_reversed > c.amount_minor then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   update public.payment_refunds
      set status = 'succeeded', finished_at = now(), provider_ref = coalesce(v_ref, provider_ref)
@@ -1445,8 +1527,13 @@ begin
              status = case when v_new_reversed = c.amount_minor then 'refunded' else status end
        where id = v_purchase.id;
       if r.credits_action = 'claw_back_unspent' then
+        -- The share of the CUMULATIVE refund that earlier slices have not taken yet (a floor per slice would let a series of
+        -- small refunds return the whole price and take back nothing, L1-8). A shortfall of an earlier slice is tried again.
+        select coalesce(sum(f.amount_minor), 0), coalesce(sum(f.credits_taken_back), 0) into v_claw_amount, v_clawed
+          from public.payment_refunds f
+         where f.checkout_id = c.id and f.status = 'succeeded' and f.credits_action = 'claw_back_unspent' and f.id <> r.id;
+        v_target := greatest((v_purchase.credits_amount::bigint * (v_claw_amount + r.amount_minor) / c.amount_minor - v_clawed)::integer, 0);
         -- Only credits still unspent can come back: the wallet never goes below zero, and the shortfall is audited.
-        v_target := (v_purchase.credits_amount::bigint * r.amount_minor / c.amount_minor)::integer;
         select w.balance into v_balance from public.ai_credit_wallets w where w.id = v_purchase.user_id for update;
         v_debit := least(coalesce(v_balance, 0), v_target);
         if v_debit > 0 then
@@ -1454,6 +1541,7 @@ begin
           returning balance into v_balance;
           insert into public.ai_credit_transactions (user_id, type, amount, balance_after, reason, related_purchase_id)
           values (v_purchase.user_id, 'admin_adjustment', -v_debit, v_balance, 'Reembolso por cartão: créditos retirados', v_purchase.id);
+          update public.payment_refunds set credits_taken_back = v_debit where id = r.id;
         end if;
       end if;
     end if;
@@ -1464,7 +1552,9 @@ begin
        where provider_subscription_id = c.provider_subscription_id and status = 'active';
       perform public.payment_enqueue_provider_cancel(c.provider_subscription_id, false, 'refund');
     end if;
-  else
+  elsif c.status <> 'review' then
+    -- A `review` row never credited the advertiser (like a pack): taking the refund off the balance would destroy value
+    -- that was never added (L1-5). The ledger function refuses an uncredited deposit as well.
     v_ads := public.ads_record_payment_reversal(c.reference_id, v_new_reversed, 'refund', v_ref);
     if coalesce((v_ads ->> 'ok')::boolean, false) is not true then
       -- HandyPay has already paid the money back: the settlement is recorded, the Ads side goes to staff.
@@ -1521,7 +1611,7 @@ begin
      or p_body_sha256 is null or p_body_sha256 !~ '^[0-9a-f]{64}$'
      or p_subject is null or jsonb_typeof(p_subject) <> 'object'
      or p_status is null or p_status not in ('received', 'ignored') then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   -- A type that is not a plain word is filed as 'unknown' (it is a required column: it must never be the reason a claim fails).
   v_type := case when p_type ~ '^[A-Za-z0-9._:/-]{1,80}$' then p_type else 'unknown' end;
@@ -1587,7 +1677,8 @@ grant execute on function public.payment_event_take(text, integer) to service_ro
 
 -- 15. The outcome of one processing attempt. done / ignored / unmatched / failed are final and a final row is never
 -- rewritten (a slow worker whose lease ran out must not undo the one that finished). deferred comes back after the
--- backoff, and after 12 attempts it becomes failed and rings the staff.
+-- backoff, and after 12 attempts it becomes failed and rings the staff. A deferral because OUR budget said no
+-- (reason budget_exhausted) hands the attempt back: the provider was never asked, so it cannot have failed (L4-3).
 create function public.payment_event_finish(p_event_id text, p_status text, p_outcome jsonb default null, p_retry_after_seconds integer default null) returns jsonb
 language plpgsql volatile security definer set search_path = pg_catalog, public
 as $$
@@ -1596,35 +1687,42 @@ declare
   v_status text;
   v_outcome jsonb;
   v_retry integer;
+  v_attempts integer;
 begin
   if p_status is null or p_status not in ('done', 'ignored', 'unmatched', 'deferred', 'failed') then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   select * into e from public.payment_events x where x.event_id = p_event_id for update;
   if not found then
-    raise exception 'not_found' using errcode = 'PT002';
+    raise exception 'not_found' using errcode = 'PT404';
   end if;
   if e.status in ('done', 'ignored', 'unmatched', 'failed') then
     return jsonb_build_object('ok', true, 'status', e.status);
   end if;
 
-  v_status := case when p_status = 'deferred' and e.attempts >= 12 then 'failed' else p_status end;
+  v_attempts := case when p_status = 'deferred' and p_outcome ->> 'reason' = 'budget_exhausted' and e.received_at > now() - interval '3 days'
+                     then greatest(e.attempts - 1, 0) else e.attempts end;
+  v_status := case when p_status = 'deferred' and v_attempts >= 12 then 'failed' else p_status end;
   v_outcome := case when p_outcome is not null and jsonb_typeof(p_outcome) = 'object' and pg_column_size(p_outcome) <= 2048
                     then p_outcome end;
   if v_status is distinct from p_status then
     v_outcome := coalesce(v_outcome, '{}'::jsonb) || jsonb_build_object('reason', 'attempts_exhausted');
   end if;
   v_retry := case when p_retry_after_seconds is not null then least(greatest(p_retry_after_seconds, 0), 86400)
-                  else least((60 * power(2, least(greatest(e.attempts - 1, 0), 12)))::integer, 43200) end;
+                  else least((60 * power(2, least(greatest(v_attempts - 1, 0), 12)))::integer, 43200) end;
 
   update public.payment_events x
-     set status = v_status, lease_until = null, outcome = coalesce(v_outcome, x.outcome),
+     set status = v_status, lease_until = null, outcome = coalesce(v_outcome, x.outcome), attempts = v_attempts,
          processed_at = case when v_status = 'deferred' then x.processed_at else now() end,
          next_attempt_at = case when v_status = 'deferred' then now() + make_interval(secs => v_retry) else x.next_attempt_at end
    where x.event_id = e.event_id;
   if v_status = 'failed' then
     perform public.payment_notify_admins('event_failed', e.event_id, 'Evento do HandyPay falhou',
       'Um evento do HandyPay (' || e.type || ') falhou de vez. Vê a lista de eventos no painel de pagamentos.');
+  elsif v_status = 'unmatched' and (e.type like 'charge.dispute.%' or e.type = 'charge.refunded') then
+    -- A dispute has a deadline measured in days and, unmatched, no hold was applied: this one must not wait for someone to open the list (L4-8).
+    perform public.payment_notify_admins('dispute_unmatched', e.event_id, 'Disputa ou reembolso por associar',
+      'O HandyPay indicou uma disputa ou um reembolso (' || e.type || ') que não conseguimos ligar a nenhum pagamento nosso. Procura-o no painel do HandyPay e age dentro do prazo.');
   end if;
   return jsonb_build_object('ok', true, 'status', v_status);
 end;
@@ -1662,9 +1760,10 @@ grant execute on function public.payment_event_due(integer) to service_role;
 -- ---------------------------------------------------------------------------
 -- 17. Housekeeping first, then the open checkouts worth asking HandyPay about. (a) An attempt that never got a session in
 -- two minutes is over. (b) A checkout an event named as an apply error (a session HandyPay reports paid that our function
--- kept refusing, S3 e) goes to review, rings the staff and cancels the subscription it may carry. (c) Candidates: rows with
--- evidence first (the member came back, or an event named the session), oldest first; rows without evidence back off
--- 3 / 10 / 30 / 120 / 360 minutes between polls. The slot itself is taken by payment_touch_check, not here.
+-- kept refusing, S3 e) goes to review and rings the staff. (b2) An open session nobody came back to in seven days stops
+-- being polled. (b3) A refund reservation without an answer for five minutes becomes `unknown`. (c) Candidates: rows with
+-- evidence first (the member came back, or an event named the session), the one looked at longest ago first; rows without
+-- evidence back off 3 / 10 / 30 / 120 / 360 minutes between polls. The slot itself is taken by payment_touch_check, not here.
 create function public.payment_sweep_candidates(p_limit integer) returns jsonb
 language plpgsql volatile security definer set search_path = pg_catalog, public
 as $$
@@ -1695,18 +1794,56 @@ begin
                        and e.outcome ->> 'reason' = 'apply_error')
     returning k.id, k.purpose, k.provider_subscription_id
   loop
-    if r.purpose = 'ai_plan' and r.provider_subscription_id is not null then
-      perform public.payment_enqueue_provider_cancel(r.provider_subscription_id, false, 'review_apply_error');
-    end if;
+    -- The provider subscription of a plan is NOT cancelled here: the cause is unknown (the apply function refused it for
+    -- good three times), a cancel cannot be undone, and the staff are told below to decide (L1-9).
     perform public.fin_audit('payment_review', 'payment_checkout', r.id,
       jsonb_build_object('purpose', r.purpose, 'reason', 'apply_error'));
     perform public.payment_notify_admins('review', r.id::text, 'Pagamento por cartão por rever',
-      'Um pagamento por cartão que o HandyPay diz estar pago não pôde ser aplicado (apply_error). Nada foi entregue ao membro.');
+      'Um pagamento por cartão que o HandyPay diz estar pago não pôde ser aplicado (apply_error). Nada foi entregue ao membro.'
+      || case when r.purpose = 'ai_plan' and r.provider_subscription_id is not null
+              then ' A subscrição no HandyPay continua ativa: entrega o plano à mão ou cancela-a no HandyPay.' else '' end);
   end loop;
+
+  -- An open session nobody has come back to or heard of in seven days stops being polled. It stays payable and confirmable
+  -- ('expired' rows are still read by a member's return and completed by a late payment); only the polling ends (L4-9).
+  for r in
+    update public.payment_checkouts k
+       set status = 'expired', checkout_url = null
+     where k.status = 'open' and k.returned_at is null and k.created_at < now() - interval '7 days'
+       and not exists (select 1 from public.payment_events e
+                        where e.subject ? 'session_id' and e.subject ->> 'session_id' = k.provider_session_id)
+    returning k.purpose, k.provider_session_id
+  loop
+    if r.purpose = 'ad_deposit' then
+      perform public.ads_expire_deposit(r.provider_session_id);
+    end if;
+  end loop;
+
+  -- A refund reservation still `pending` after five minutes lost its answer (the staff tab closed, both settle writes
+  -- failed): HandyPay may or may not have paid it back. It becomes `unknown`, which staff can reconcile and which keeps
+  -- blocking a second refund, exactly as an answer of "unknown" does (L1-3).
+  for r in
+    update public.payment_refunds f
+       set status = 'unknown', finished_at = now()
+     where f.status = 'pending' and f.requested_at < now() - interval '5 minutes'
+    returning f.id, f.checkout_id
+  loop
+    perform public.fin_audit('payment_refund_unknown', 'payment_checkout', r.checkout_id, jsonb_build_object('refund_id', r.id, 'cause', 'stale_reservation'));
+    perform public.payment_notify_admins('refund_unknown', r.id::text, 'Reembolso por confirmar',
+      'Um reembolso por cartão ficou sem resposta e bloqueia novos reembolsos. Confirma-o no painel do HandyPay e resolve-o no painel de pagamentos.');
+  end loop;
+
+  -- The health poll writes every 15 minutes; one that has not written for an hour while card is open means members will lose
+  -- the card option at 75 minutes without anyone having been told (the panel said "ok" from the last good poll, L4-1).
+  if exists (select 1 from public.payment_settings st cross join public.payment_provider_state p
+              where st.card_mode <> 'off' and coalesce(p.checked_at, st.updated_at) < now() - interval '60 minutes') then
+    perform public.payment_notify_admins('health_stale', to_char(now() at time zone 'utc', 'YYYYMMDDHH24'), 'Verificação do HandyPay parada',
+      'A verificação periódica do HandyPay não grava há mais de uma hora. O cartão fecha sozinho aos 75 minutos. Vê o painel de pagamentos e os registos do Worker.');
+  end if;
 
   select coalesce(jsonb_agg(jsonb_build_object('checkout_id', q.id, 'provider_session_id', q.provider_session_id,
                                                'purpose', q.purpose, 'livemode', q.livemode, 'evidence', q.evidence)
-                            order by q.evidence desc, q.created_at), '[]'::jsonb)
+                            order by q.evidence desc, coalesce(q.last_checked_at, q.created_at)), '[]'::jsonb)
     into v_out
     from (select w.*
             from (select k.id, k.provider_session_id, k.purpose, k.livemode, k.created_at, k.last_checked_at, k.check_attempts,
@@ -1718,7 +1855,9 @@ begin
            where coalesce(w.last_checked_at, w.created_at)
                  <= now() - make_interval(mins => case when w.evidence then 3
                                                        else (array[3, 10, 30, 120, 360])[least(w.check_attempts, 4) + 1] end)
-           order by w.evidence desc, w.created_at
+           -- The row looked at least recently comes first, so the head of the queue rotates: the same oldest few rows polled
+           -- every tick would starve a newer paid one for ever (L1-1).
+           order by w.evidence desc, coalesce(w.last_checked_at, w.created_at)
            limit v_limit) q;
   return v_out;
 end;
@@ -1746,7 +1885,10 @@ begin
            where s.source = 'card' and s.provider_subscription_id is not null
              and ((s.status = 'active'
                    and (s.provider_period_end > s.current_period_end or s.current_period_end <= now() + interval '1 day')
-                   and (s.provider_checked_at is null or s.provider_checked_at < now() - interval '30 minutes'))
+                   and (s.provider_checked_at is null or s.provider_checked_at < now() - interval '30 minutes')
+                   -- a subscription already in review is not asked about again until staff clear the reason (L5-9)
+                   and not exists (select 1 from public.payment_checkouts rc
+                                    where rc.provider_subscription_id = s.provider_subscription_id and rc.review_reason is not null))
                   or (s.status = 'expired' and s.current_period_end > now() - interval '30 days'
                       and (s.provider_checked_at is null or s.provider_checked_at < now() - interval '6 hours')))
            order by s.current_period_end
@@ -1766,9 +1908,9 @@ declare
   v_out jsonb;
 begin
   select coalesce(jsonb_agg(jsonb_build_object('task_id', d.id, 'kind', d.kind, 'provider_subscription_id', d.provider_subscription_id,
-                                               'at_period_end', d.at_period_end) order by d.next_attempt_at, d.created_at), '[]'::jsonb)
+                                               'at_period_end', d.at_period_end, 'livemode', d.livemode) order by d.next_attempt_at, d.created_at), '[]'::jsonb)
     into v_out
-    from (select t.id, t.kind, t.provider_subscription_id, t.at_period_end, t.next_attempt_at, t.created_at
+    from (select t.id, t.kind, t.provider_subscription_id, t.at_period_end, t.livemode, t.next_attempt_at, t.created_at
             from public.payment_tasks t
            where t.status = 'pending' and t.next_attempt_at <= now()
            order by t.next_attempt_at, t.created_at
@@ -1789,11 +1931,11 @@ declare
   v_code text := case when p_code ~ '^[a-z0-9_]{1,64}$' then p_code end;
 begin
   if p_ok is null then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   select * into t from public.payment_tasks x where x.id = p_task_id for update;
   if not found then
-    raise exception 'not_found' using errcode = 'PT002';
+    raise exception 'not_found' using errcode = 'PT404';
   end if;
   if t.status <> 'pending' then
     return jsonb_build_object('ok', true, 'status', t.status);
@@ -1831,7 +1973,8 @@ create function public.payment_record_provider_health(
   p_webhook_active boolean default null,
   p_webhook_failures integer default null,
   p_livemode boolean default null,
-  p_previous_secret boolean default null
+  p_previous_secret boolean default null,
+  p_missing_events text[] default null
 ) returns jsonb
 language plpgsql volatile security definer set search_path = pg_catalog, public
 as $$
@@ -1843,13 +1986,18 @@ declare
   v_live_until timestamptz;
   v_since timestamptz;
   v_hour text := to_char(now() at time zone 'utc', 'YYYYMMDDHH24');
+  v_missing text[];
 begin
   if p_status is null or p_status not in ('unknown', 'ok', 'degraded', 'down') then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
+  -- Event type words only, a short list, nothing else is stored.
+  select array_agg(m order by m) into v_missing
+    from (select distinct x as m from unnest(coalesce(p_missing_events, '{}'::text[])) x
+           where x ~ '^[a-z_]+(\.[a-z_]+){1,3}$' limit 20) t;
   select * into ps from public.payment_provider_state s where s.id for update;
   if not found then
-    raise exception 'not_found' using errcode = 'PT002';
+    raise exception 'not_found' using errcode = 'PT404';
   end if;
 
   v_live_until := case when ps.status = 'degraded' then coalesce(ps.degraded_until, now() + interval '15 minutes') end;
@@ -1867,7 +2015,7 @@ begin
   update public.payment_provider_state s
      set status = v_status, code = v_code, degraded_until = v_until, webhook_active = p_webhook_active,
          webhook_consecutive_failures = case when p_webhook_failures >= 0 then p_webhook_failures end,
-         livemode = p_livemode, previous_secret_since = v_since, checked_at = now(), updated_at = now()
+         livemode = p_livemode, previous_secret_since = v_since, missing_events = v_missing, checked_at = now(), updated_at = now()
    where s.id;
 
   if v_status = 'down' and ps.status is distinct from 'down' then
@@ -1878,6 +2026,11 @@ begin
     perform public.payment_notify_admins('endpoint_inactive', v_hour, 'Endpoint de webhooks inativo',
       'O endpoint de webhooks do HandyPay não está ativo. O cartão fica fechado até voltar a estar.');
   end if;
+  if v_missing is not null then
+    -- Card stays open (the two events that matter most are there), but refunds, disputes, invoices or expiries would never arrive: once a day (L4-11).
+    perform public.payment_notify_admins('endpoint_events_missing', to_char(now() at time zone 'utc', 'YYYYMMDD'), 'Endpoint de webhooks sem todos os eventos',
+      'O endpoint de webhooks do HandyPay não escuta todos os eventos necessários (' || array_to_string(v_missing, ', ') || '). Reembolsos, disputas ou renovações podem não chegar. Regista-o de novo com o script.');
+  end if;
   if v_since < now() - interval '7 days' then
     perform public.payment_notify_admins('previous_secret', to_char(v_since at time zone 'utc', 'YYYYMMDD'), 'Segredo anterior do webhook ainda ativo',
       'O segredo anterior do webhook está configurado há mais de 7 dias. Retira HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS.');
@@ -1885,8 +2038,8 @@ begin
   return jsonb_build_object('ok', true);
 end;
 $$;
-revoke all on function public.payment_record_provider_health(text, text, boolean, integer, boolean, boolean) from public, anon, authenticated, service_role;
-grant execute on function public.payment_record_provider_health(text, text, boolean, integer, boolean, boolean) to service_role;
+revoke all on function public.payment_record_provider_health(text, text, boolean, integer, boolean, boolean, text[]) from public, anon, authenticated, service_role;
+grant execute on function public.payment_record_provider_health(text, text, boolean, integer, boolean, boolean, text[]) to service_role;
 
 -- 39. One HandyPay-originated failure. Three in five minutes degrade the provider for 60 seconds; a 429 degrades it for
 -- the clamped Retry-After (60..900 s); a refused key sets it down, and only an authenticated poll clears that. A window
@@ -1906,7 +2059,7 @@ declare
 begin
   select * into ps from public.payment_provider_state s where s.id for update;
   if not found then
-    raise exception 'not_found' using errcode = 'PT002';
+    raise exception 'not_found' using errcode = 'PT404';
   end if;
   if ps.failures_window_start is null or ps.failures_window_start <= now() - interval '5 minutes' then
     v_count := 1; v_start := now();
@@ -1987,7 +2140,7 @@ declare
   v_owned integer := 0;
 begin
   if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) > 1000 then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   for it in select value from jsonb_array_elements(p_items) loop
     v_sub := case when jsonb_typeof(it -> 'provider_subscription_id') = 'string'
@@ -2001,6 +2154,13 @@ begin
     end if;
     if exists (select 1 from public.ai_subscriptions s where s.provider_subscription_id = v_sub and s.status = 'active') then
       v_owned := v_owned + 1;
+      continue;
+    end if;
+    -- We closed it here (staff cancel, replacement, refund) and HandyPay still has it alive: its cancel never got through, and
+    -- the next renewal would charge a member who was told they were cancelled. Never 'expired': a late renewal reopens those.
+    if exists (select 1 from public.ai_subscriptions s where s.provider_subscription_id = v_sub and s.status = 'cancelled') then
+      perform public.payment_enqueue_provider_cancel(v_sub, false, 'reconcile_cancelled');
+      v_enqueued := v_enqueued + 1;
       continue;
     end if;
     v_order := case when jsonb_typeof(it -> 'order_id') = 'string'
@@ -2039,7 +2199,7 @@ declare
   v_rows integer;
 begin
   if p_keep is null or p_keep < interval '15 days' then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   delete from public.payment_events e
    where e.event_id in (select x.event_id from public.payment_events x
@@ -2056,18 +2216,20 @@ grant execute on function public.payment_purge_events(interval) to service_role;
 -- 13. Staff (group A): the panel, the switches, the lists (DESIGN-FINAL 4.5, 4.5.6)
 -- ---------------------------------------------------------------------------
 -- The security code of platform_security_codes, checked the way admin_set_mentoring_video checks it (five failures in
--- 15 minutes lock the key). It returns the refusal INSTEAD OF raising it: a RAISE would roll the attempt row back with
+-- 15 minutes lock the key; the attempts of one key queue on a transaction lock, so N parallel guesses cannot all read "no
+-- failures yet" before any of them is written, L3-2). It returns the refusal INSTEAD OF raising it: a RAISE would roll the attempt row back with
 -- the rest of the statement and the lock would never engage (header of 20260731180000_post_moderation_toggle.sql).
 -- NULL means the code was right. Four staff functions need it, so it is one function and not four copies; it is internal
 -- like the group I helpers (nobody may execute it) and is not a payment_* object because it knows nothing of payments.
 create function public.platform_check_security_code(p_key text, p_code text) returns text
-language plpgsql volatile security definer set search_path = pg_catalog, public, extensions
+language plpgsql volatile security definer set search_path = pg_catalog, public
 as $$
 declare
   v_uid uuid := auth.uid();
   v_hash text;
   v_failures integer;
 begin
+  perform pg_advisory_xact_lock(hashtextextended('security_code:' || coalesce(p_key, ''), 0));
   select count(*) into v_failures from public.platform_security_attempts a
    where a.key = p_key and not a.succeeded and a.created_at > now() - interval '15 minutes';
   if v_failures >= 5 then
@@ -2089,7 +2251,8 @@ revoke all on function public.platform_check_security_code(text, text) from publ
 
 -- 24. Everything the panel shows in one call: the switches, the provider, the counters, how old the oldest waiting
 -- payment is, one row per pack and plan (price, enabled, what the gate says for the caller today) and the first
--- fingerprint captured for each delivery type. At most 25 packs and 25 plans, like the member's catalog.
+-- fingerprint captured for each delivery type. At most 50 packs and 50 plans, like the member's catalog; items_truncated
+-- says when there are more, so a pack that is missing from the list is never a silent mystery (L5-10).
 create function public.payment_admin_state() returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public
 as $$
@@ -2112,7 +2275,10 @@ begin
     into v_settings from public.payment_settings s where s.id;
   select jsonb_build_object('status', p.status, 'code', p.code, 'webhook_active', p.webhook_active,
                             'webhook_consecutive_failures', p.webhook_consecutive_failures, 'checked_at', p.checked_at,
-                            'degraded_until', p.degraded_until, 'previous_secret_since', p.previous_secret_since)
+                            'degraded_until', p.degraded_until, 'previous_secret_since', p.previous_secret_since,
+                            'missing_events', to_jsonb(coalesce(p.missing_events, '{}'::text[])),
+                            -- the number lives here once: the poll should have written in the last hour (the gate closes card at 75 minutes)
+                            'health_stale', p.checked_at is null or p.checked_at < now() - interval '60 minutes')
     into v_provider from public.payment_provider_state p where p.id;
   v_counts := jsonb_build_object(
     'open', (select count(*) from public.payment_checkouts k where k.status in ('creating', 'open')),
@@ -2124,7 +2290,9 @@ begin
                                    and e.outcome ->> 'reason' in ('malformed', 'bad_id', 'unknown_type')),
     'pending_tasks', (select count(*) from public.payment_tasks t where t.status = 'pending'),
     'failed_tasks', (select count(*) from public.payment_tasks t where t.status = 'failed' and t.created_at > now() - interval '30 days'),
-    'unknown_refunds', (select count(*) from public.payment_refunds f where f.status = 'unknown'));
+    'unknown_refunds', (select count(*) from public.payment_refunds f where f.status = 'unknown'),
+    'items_truncated', (select count(*) from public.ai_credit_packages pk where pk.is_active) > 50
+                       or (select count(*) from public.ai_plans pl where pl.is_active and not pl.is_default) > 50);
   v_ages := jsonb_build_object(
     'oldest_paid_unconfirmed_minutes', (select floor(extract(epoch from now() - min(k.returned_at)) / 60)::integer
                                           from public.payment_checkouts k where k.status = 'open' and k.returned_at is not null),
@@ -2136,14 +2304,14 @@ begin
             case when public.payment_minor_units(lower(pk.currency)) = 2 then pk.price_cents::bigint end as amount_minor,
             pk.sort_order as ord
        from public.ai_credit_packages pk where pk.is_active
-      order by pk.sort_order, pk.id limit 25)
+      order by pk.sort_order, pk.id limit 50)
     union all
     (select 'ai_plan', pl.id, pl.name, lower(pl.currency),
             case when x.scaled = round(x.scaled) and x.scaled between 1 and 99999999 then x.scaled::bigint end, pl.sort_order
        from public.ai_plans pl
        cross join lateral (select pl.price_amount * (10::numeric ^ public.payment_minor_units(lower(pl.currency))) as scaled) x
       where pl.is_active and not pl.is_default
-      order by pl.sort_order, pl.id limit 25)
+      order by pl.sort_order, pl.id limit 50)
   loop
     select * into g from public.payment_card_gate(r.purpose, r.item_id, null);
     v_items := v_items || jsonb_build_array(jsonb_build_object(
@@ -2186,10 +2354,10 @@ begin
      or (p_purposes is not null and (array_position(p_purposes, null::text) is not null
                                      or not (p_purposes <@ array['credit_pack', 'ai_plan', 'ad_deposit']::text[])))
      or (p_min_account_age_hours is not null and p_min_account_age_hours not between 0 and 720) then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   if p_purposes @> array['ad_deposit']::text[] and to_regprocedure('public.ads_fail_deposit(uuid)') is null then
-    raise exception 'invalid_argument' using errcode = 'PT001', detail = 'ads_not_ready';
+    raise exception 'invalid_argument' using errcode = 'PT400', detail = 'ads_not_ready';
   end if;
   if p_mode <> 'off' or p_min_account_age_hours is not null then
     v_refusal := public.platform_check_security_code('card_payments', p_code);
@@ -2235,7 +2403,7 @@ begin
   end if;
   if p_purpose is null or p_purpose not in ('credit_pack', 'ai_plan') or p_enabled is null
      or p_item_ids is null or cardinality(p_item_ids) not between 1 and 100 or array_position(p_item_ids, null::uuid) is not null then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   v_ids := (select array_agg(distinct x) from unnest(p_item_ids) x);
   if p_purpose = 'credit_pack' then
@@ -2244,7 +2412,7 @@ begin
     select count(*) into v_known from public.ai_plans pl where pl.id = any (v_ids) and not pl.is_default;
   end if;
   if v_known <> cardinality(v_ids) then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   if p_enabled then
     v_refusal := public.platform_check_security_code('card_payments', p_code);
@@ -2288,7 +2456,7 @@ begin
   end if;
   if (p_status is not null and p_status not in ('creating', 'open', 'completed', 'expired', 'failed', 'review', 'refunded', 'closed'))
      or (p_flag is not null and p_flag not in ('review', 'superseded', 'unknown_refund')) then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
 
   with page as (
@@ -2356,7 +2524,7 @@ begin
     raise exception 'unauthorized' using errcode = '42501';
   end if;
   if p_status is not null and p_status not in ('received', 'processing', 'done', 'deferred', 'unmatched', 'ignored', 'failed') then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   select coalesce(jsonb_agg(jsonb_build_object(
            'event_id', d.event_id, 'type', d.type, 'status', d.status, 'received_at', d.received_at, 'attempts', d.attempts,
@@ -2376,26 +2544,29 @@ revoke all on function public.payment_admin_list_events(text, integer) from publ
 grant execute on function public.payment_admin_list_events(text, integer) to authenticated;
 
 -- 37. One full row for staff (Re-check and Refund need the provider session id; it never leaves the Worker).
-create function public.payment_admin_get(p_checkout_id uuid) returns jsonb
+-- Whoever may look at the payments may read a row; whoever acts on it (the re-check spends a HandyPay request and can
+-- deliver a paid checkout) must be an admin, so the Worker asks with p_admin_only (L3-3).
+create function public.payment_admin_get(p_checkout_id uuid, p_admin_only boolean default false) returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public
 as $$
 declare
   c public.payment_checkouts%rowtype;
 begin
-  if not coalesce(public.is_admin() or public.ai_can_manage() or public.fin_can_view(), false) then
+  if not coalesce(case when coalesce(p_admin_only, false) then public.is_admin()
+                       else public.is_admin() or public.ai_can_manage() or public.fin_can_view() end, false) then
     raise exception 'unauthorized' using errcode = '42501';
   end if;
   select * into c from public.payment_checkouts k where k.id = p_checkout_id;
   if not found then
-    raise exception 'not_found' using errcode = 'PT002';
+    raise exception 'not_found' using errcode = 'PT404';
   end if;
   return jsonb_build_object('id', c.id, 'purpose', c.purpose, 'status', c.status, 'livemode', c.livemode,
     'amount_minor', c.amount_minor, 'currency', c.currency, 'provider_session_id', c.provider_session_id,
     'provider_subscription_id', c.provider_subscription_id, 'reversed_minor', c.reversed_minor, 'review_reason', c.review_reason);
 end;
 $$;
-revoke all on function public.payment_admin_get(uuid) from public, anon, authenticated, service_role;
-grant execute on function public.payment_admin_get(uuid) to authenticated;
+revoke all on function public.payment_admin_get(uuid, boolean) from public, anon, authenticated, service_role;
+grant execute on function public.payment_admin_get(uuid, boolean) to authenticated;
 
 -- 29. Reserve a refund. The code comes first (a failure returns, so the attempt persists). The checkout must have been paid
 -- at HandyPay (completed, or review), a refund never exceeds what is left, and the reservation (the partial unique index of
@@ -2423,7 +2594,7 @@ begin
   end if;
   if p_credits_action is null or p_credits_action not in ('claw_back_unspent', 'keep')
      or (p_reason is not null and p_reason not in ('duplicate', 'fraudulent', 'requested_by_customer')) then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   v_refusal := public.platform_check_security_code('card_payments', p_code);
   if v_refusal is not null then
@@ -2493,7 +2664,7 @@ begin
   end if;
   if p_outcome is null or p_outcome not in ('succeeded', 'rejected')
      or p_note is null or char_length(btrim(p_note)) not between 5 and 500 then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   v_refusal := public.platform_check_security_code('card_payments', p_code);
   if v_refusal is not null then
@@ -2530,7 +2701,7 @@ begin
    where id = r.id;
   v_done := public.payment_finish_refund(r.id, 'succeeded', null);
   if coalesce((v_done ->> 'ok')::boolean, false) is not true then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   perform public.worker_log_action('ai_credits', 'payment_refund_resolved', 'payment_checkout', c.id);
   perform public.fin_audit('payment_refund_resolved', 'payment_checkout', c.id,
@@ -2555,7 +2726,7 @@ begin
     raise exception 'unauthorized' using errcode = '42501';
   end if;
   if p_note is null or char_length(btrim(p_note)) not between 5 and 500 then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   select * into c from public.payment_checkouts k where k.id = p_checkout_id for update;
   if not found then
@@ -2709,6 +2880,11 @@ BEGIN
             UPDATE public.ai_subscriptions
             SET status = 'cancelled', cancelled_at = now(), cancelled_by = v_uid
             WHERE id = v_existing.id;
+            -- A card row whose renewal failed keeps status 'active' after its period (HandyPay is still retrying the card):
+            -- closing it here must also stop the billing there, as ai_admin_cancel_subscription does.
+            IF v_existing.source = 'card' AND v_existing.provider_subscription_id IS NOT NULL THEN
+                PERFORM public.payment_enqueue_provider_cancel(v_existing.provider_subscription_id, FALSE, 'replaced_manual');
+            END IF;
         END IF;
     END IF;
 

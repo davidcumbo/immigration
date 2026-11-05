@@ -498,6 +498,9 @@ select pg_temp.check((select status from public.ad_payments where id = pg_temp.i
 select pg_temp.check((select status from public.ad_payments where id = pg_temp.id('PAY')) = 'SUCCEEDED', 'a succeeded payment is never failed');
 set local role service_role;
 select pg_temp.check((public.ads_complete_deposit(pg_temp.id('PAY0'), 'cs_test_session_0002', 2500, 'eur', 'pi_0') ->> 'reason') = 'not_pending', 'a failed payment cannot be completed');
+-- A deposit that was never credited cannot be reversed: the refund of its card would debit money the advertiser never got (L1-5).
+select pg_temp.check((public.ads_record_payment_reversal(pg_temp.id('PAY0'), 2500, 'refund', 'ch_0') ->> 'reason') = 'not_credited', 'a payment that was never credited cannot be reversed');
+select pg_temp.check((public.ads_record_payment_reversal(pg_temp.id('PAY0'), 2500, 'dispute', 'dp_0') ->> 'reason') = 'not_credited', 'nor disputed away');
 
 -- Reversals are keyed by OUR payment id and use the cumulative figure: redelivery and out-of-order
 -- calls never double-debit.
