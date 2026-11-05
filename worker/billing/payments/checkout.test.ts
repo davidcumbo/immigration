@@ -209,15 +209,15 @@ describe('closed before anything is spent', () => {
 
 describe('what the database can say at the gate', () => {
   it.each([
-    ['card_unavailable', rpcRaise('PT001', 'card_unavailable'), { code: 'card_unavailable', status: 409 }],
-    ['an unknown token', rpcRaise('PT001', 'something_new'), { code: 'card_unavailable', status: 409 }],
+    ['card_unavailable', rpcRaise('PT400', 'card_unavailable'), { code: 'card_unavailable', status: 409 }],
+    ['an unknown token', rpcRaise('PT400', 'something_new'), { code: 'card_unavailable', status: 409 }],
     ['a refusal without a token', rpcRaise('23514', 'new row violates check'), { code: 'card_unavailable', status: 409 }],
-    ['already_subscribed', rpcRaise('PT001', 'already_subscribed'), { code: 'already_subscribed', status: 409 }],
-    ['checkout_in_progress', rpcRaise('PT001', 'checkout_in_progress'), { code: 'checkout_in_progress', status: 409 }],
-    ['too_many_attempts', rpcRaise('PT001', 'too_many_attempts'), { code: 'rate_limited', status: 429, retryAfter: 3600 }],
-    ['invalid_argument', rpcRaise('PT001', 'invalid_argument'), { code: 'invalid_request', status: 400 }],
+    ['already_subscribed', rpcRaise('PT400', 'already_subscribed'), { code: 'already_subscribed', status: 409 }],
+    ['checkout_in_progress', rpcRaise('PT400', 'checkout_in_progress'), { code: 'checkout_in_progress', status: 409 }],
+    ['too_many_attempts', rpcRaise('PT400', 'too_many_attempts'), { code: 'rate_limited', status: 429, retryAfter: 3600 }],
+    ['invalid_argument', rpcRaise('PT400', 'invalid_argument'), { code: 'invalid_request', status: 400 }],
     ['unauthorized', rpcRaise('42501', 'unauthorized', 403), { code: 'unauthorized', status: 401 }],
-    ['not_found', rpcRaise('PT002', 'not_found', 404), { code: 'not_found', status: 404 }],
+    ['not_found', rpcRaise('PT404', 'not_found', 404), { code: 'not_found', status: 404 }],
     ['a database error', rpcRaise('XX000', 'boom', 500), { code: 'provider_unavailable', status: 503 }],
   ])('%s -> %j, with no HandyPay call', async (_name, reply, expected) => {
     start();

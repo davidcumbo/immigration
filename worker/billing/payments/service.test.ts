@@ -202,13 +202,13 @@ describe('memberRpc', () => {
   });
 });
 
-describe('what a failure says (4.1: PT001 and PT002 carry a machine token; 22 and 23 are final)', () => {
+describe('what a failure says (4.1: PT400 and PT404 carry a machine token; 22 and 23 are final)', () => {
   const failing = (status: number, body: unknown) => answering(jsonResponse(body, status));
   const call = (fetchImpl: typeof fetch) => paymentsServiceRpc(ENV, 'payment_event_claim', { p_event_id: 'evt_secret_arg_value' }, fetchImpl).catch((caught: unknown) => caught);
 
   it.each([
-    ['a business refusal', 400, { code: 'PT001', message: 'card_unavailable' }, 'refused', false, 'card_unavailable'],
-    ['a missing object', 404, { code: 'PT002', message: 'not_found' }, 'not_found', false, 'not_found'],
+    ['a business refusal', 400, { code: 'PT400', message: 'card_unavailable' }, 'refused', false, 'card_unavailable'],
+    ['a missing object', 404, { code: 'PT404', message: 'not_found' }, 'not_found', false, 'not_found'],
     ['a refused caller', 403, { code: '42501', message: 'unauthorized' }, 'unauthorized', false, 'unauthorized'],
     ['a unique violation', 409, { code: '23505', message: 'duplicate key value violates unique constraint "x"' }, 'refused', true, null],
     ['a check violation', 400, { code: '23514', message: 'new row violates check constraint' }, 'refused', true, null],
@@ -230,19 +230,41 @@ describe('what a failure says (4.1: PT001 and PT002 carry a machine token; 22 an
     expect(error).toMatchObject({ kind, deterministic, token, status, fn: 'payment_event_claim' });
   });
 
-  it('reads a token only from PT001, PT002 and 42501, and only when it is a plain machine word', async () => {
-    expect(await call(failing(400, { code: 'PT001', message: 'Some sentence with spaces' }).fetchImpl)).toMatchObject({ kind: 'refused', token: null });
-    expect(await call(failing(400, { code: 'PT001', message: 'UPPER_CASE' }).fetchImpl)).toMatchObject({ token: null });
-    expect(await call(failing(400, { code: 'PT001', message: 'x'.repeat(65) }).fetchImpl)).toMatchObject({ token: null });
-    expect(await call(failing(400, { code: 'PT001', message: 123 }).fetchImpl)).toMatchObject({ token: null });
+  // The bytes PostgREST really sends for `raise exception 'x' using errcode = 'PT400'` (docs.postgrest.org,
+  // references/errors: a SQLSTATE PTxyz answers with HTTP status xyz and the SQLSTATE as `code`).
+  it('reads the refusal exactly as PostgREST words it, status line and body included', async () => {
+    const postgrest = (status: number, body: string) =>
+      answering(new Response(body, { status, headers: { 'Content-Type': 'application/json; charset=utf-8' } }));
+    const refusal = await call(postgrest(400, '{"code":"PT400","details":null,"hint":null,"message":"already_subscribed_by_card"}').fetchImpl);
+    expect(refusal).toMatchObject({ kind: 'refused', token: 'already_subscribed_by_card', status: 400, deterministic: false });
+    const missing = await call(postgrest(404, '{"code":"PT404","details":null,"hint":null,"message":"not_found"}').fetchImpl);
+    expect(missing).toMatchObject({ kind: 'not_found', token: 'not_found', status: 404 });
+  });
+
+  // The migration is the other half of that contract: a code PostgREST cannot turn into a status is a refusal
+  // the browser never sees (L2-2). Every PTxyz the SQL raises must be a status the documentation promises.
+  it('raises, in the migrations, only PT400 and PT404 (a PTxyz is the HTTP status xyz)', () => {
+    const folder = new URL('../../../supabase/migrations/', import.meta.url);
+    const files = readdirSync(folder).filter((name) => /^20261101130\d00_.*\.sql$/.test(name));
+    expect(files.length).toBe(3);
+    const raised = new Set<string>();
+    for (const name of files) for (const found of readFileSync(new URL(name, folder), 'utf8').matchAll(/\bPT\d{3}\b/g)) raised.add(found[0]);
+    expect([...raised].sort()).toEqual(['PT400', 'PT404']);
+  });
+
+  it('reads a token only from PT400, PT404 and 42501, and only when it is a plain machine word', async () => {
+    expect(await call(failing(400, { code: 'PT400', message: 'Some sentence with spaces' }).fetchImpl)).toMatchObject({ kind: 'refused', token: null });
+    expect(await call(failing(400, { code: 'PT400', message: 'UPPER_CASE' }).fetchImpl)).toMatchObject({ token: null });
+    expect(await call(failing(400, { code: 'PT400', message: 'x'.repeat(65) }).fetchImpl)).toMatchObject({ token: null });
+    expect(await call(failing(400, { code: 'PT400', message: 123 }).fetchImpl)).toMatchObject({ token: null });
     expect(await call(failing(500, { code: 'P0001', message: 'looks_like_a_token' }).fetchImpl)).toMatchObject({ token: null });
   });
 
   it('treats a code that is not a SQLSTATE as no code at all', async () => {
-    expect(await call(failing(400, { code: 'PT001; DROP', message: 'card_unavailable' }).fetchImpl)).toMatchObject({ kind: 'unavailable', token: null, deterministic: false });
+    expect(await call(failing(400, { code: 'PT400; DROP', message: 'card_unavailable' }).fetchImpl)).toMatchObject({ kind: 'unavailable', token: null, deterministic: false });
     expect(await call(failing(400, { code: 5, message: 'x' }).fetchImpl)).toMatchObject({ kind: 'unavailable' });
     expect(await call(failing(400, null).fetchImpl)).toMatchObject({ kind: 'unavailable' });
-    expect(await call(failing(400, ['PT001']).fetchImpl)).toMatchObject({ kind: 'unavailable' });
+    expect(await call(failing(400, ['PT400']).fetchImpl)).toMatchObject({ kind: 'unavailable' });
   });
 
   it('is "unavailable" for a network failure and for a timeout, with no status', async () => {
@@ -291,7 +313,7 @@ describe('the harness the payments tests run on', () => {
   });
 
   it('answers an error the way PostgREST does', async () => {
-    harness.rpc.script('payment_my_checkout', rpcRaise('PT002', 'not_found', 404));
+    harness.rpc.script('payment_my_checkout', rpcRaise('PT404', 'not_found', 404));
     await expect(memberRpc(harness.env, harness.member.token, 'payment_my_checkout', { p_checkout_id: 'x' })).rejects.toMatchObject({ kind: 'not_found', token: 'not_found' });
   });
 

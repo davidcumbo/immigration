@@ -108,7 +108,7 @@ describe('startAdsCardDeposit', () => {
 
   it('the database saying no (EUR account, switch off, not enabled for card) is card_unavailable and HandyPay is never asked', async () => {
     start();
-    depositDatabase(rpcRaise('PT001', 'card_unavailable'));
+    depositDatabase(rpcRaise('PT400', 'card_unavailable'));
     expect(await startAdsCardDeposit(h.env, h.deps, principal(), { accountId: ACCOUNT, amountCents: 5000 })).toEqual({ ok: false, code: 'card_unavailable', status: 409 });
     expect(h.handypay.requests).toHaveLength(0);
     expect(h.rpc.callsOf('payment_attach_session')).toHaveLength(0);
@@ -116,7 +116,7 @@ describe('startAdsCardDeposit', () => {
 
   it('a member of another account is refused by the database\'s own role check, as not found', async () => {
     start();
-    depositDatabase(rpcRaise('PT002', 'not_found', 404));
+    depositDatabase(rpcRaise('PT404', 'not_found', 404));
     expect(await startAdsCardDeposit(h.env, h.deps, principal(), { accountId: OTHER_ACCOUNT, amountCents: 5000 })).toEqual({ ok: false, code: 'not_found', status: 404 });
     expect(h.handypay.requests).toHaveLength(0);
   });
@@ -221,7 +221,7 @@ describe('adsBillingMethods', () => {
 
   it('a stranger to the account gets the database\'s not found, and a bad id is refused before any call', async () => {
     start({ apiKey: TEST_LIVE_API_KEY });
-    h.rpc.script('payment_card_catalog', rpcRaise('PT002', 'not_found', 404));
+    h.rpc.script('payment_card_catalog', rpcRaise('PT404', 'not_found', 404));
     expect(await adsBillingMethods(h.env, h.deps, principal(), OTHER_ACCOUNT)).toEqual({ ok: false, code: 'not_found', status: 404 });
     h.rpc.script('payment_card_catalog', rpcRaise('42501', 'unauthorized', 403));
     expect(await adsBillingMethods(h.env, h.deps, principal(), ACCOUNT)).toEqual({ ok: false, code: 'unauthorized', status: 401 });
@@ -290,7 +290,7 @@ describe('confirmAdsCheckout', () => {
 
   it('someone else\'s deposit is not found, the same words as a row that does not exist', async () => {
     start();
-    h.rpc.script('payment_my_checkout', (_args, call) => (call.userId === MEMBER_ID ? rpcOk(mine('ad_deposit')) : rpcRaise('PT002', 'not_found', 404)));
+    h.rpc.script('payment_my_checkout', (_args, call) => (call.userId === MEMBER_ID ? rpcOk(mine('ad_deposit')) : rpcRaise('PT404', 'not_found', 404)));
     expect(await confirmAdsCheckout(h.env, h.deps, principal(h.signIn(OTHER_MEMBER_ID)), CHECKOUT)).toEqual({ ok: false, code: 'not_found', status: 404 });
   });
 

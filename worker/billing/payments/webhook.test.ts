@@ -405,7 +405,7 @@ describe('a claim that fails', () => {
     const cases: [string, () => void][] = [
       ['claimed', () => h.rpc.script('payment_event_claim', rpcOk({ claimed: true, status: 'received' }))],
       ['duplicate', () => h.rpc.script('payment_event_claim', rpcOk({ claimed: false, status: 'done', body_changed: false }))],
-      ['refused twice', () => h.rpc.script('payment_event_claim', rpcRaise('PT001', 'invalid_argument'))],
+      ['refused twice', () => h.rpc.script('payment_event_claim', rpcRaise('PT400', 'invalid_argument'))],
       ['unavailable, spilled', () => h.rpc.script('payment_event_claim', rpcRaise('XX000', 'down', 500))],
     ];
     for (const [, arrange] of cases) {
@@ -432,7 +432,7 @@ describe('a claim that fails', () => {
 
   it('answers 200 ignored with an alert when the claim is refused for good, with and without the optional fields', async () => {
     start();
-    h.rpc.script('payment_event_claim', rpcRaise('PT001', 'invalid_argument'));
+    h.rpc.script('payment_event_claim', rpcRaise('PT400', 'invalid_argument'));
     const { status, body } = await send(await signedDelivery(wireEvent()));
     expect(status).toBe(200);
     expect(body).toEqual({ received: true, ignored: 'unclaimable' });

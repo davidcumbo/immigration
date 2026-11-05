@@ -189,8 +189,14 @@ export type RpcScript = RpcReply | ((args: Readonly<Record<string, unknown>>, ca
 
 /** A successful call: HTTP 200 and the function's result. */
 export const rpcOk = (body: unknown): RpcReply => ({ status: 200, body });
-/** A function that raised: PostgREST maps PT001 to 400, PT002 to 404 and 42501 to 403, with the SQLSTATE as `code` and the token as `message`. */
-export const rpcRaise = (code: string, message: string, status = 400): RpcReply => ({ status, body: { code, message, details: null, hint: null } });
+/** The status PostgREST answers a raised SQLSTATE with: PTxyz is the status xyz (docs.postgrest.org, references/errors), 42501 is 403, anything else 400. */
+const statusOfSqlstate = (code: string): number => {
+  const custom = /^PT(\d{3})$/.exec(code);
+  if (custom !== null) return Number(custom[1]);
+  return code === '42501' ? 403 : 400;
+};
+/** A function that raised, as PostgREST words it: the status of `statusOfSqlstate`, the SQLSTATE as `code` and the token as `message`. */
+export const rpcRaise = (code: string, message: string, status = statusOfSqlstate(code)): RpcReply => ({ status, body: { code, message, details: null, hint: null } });
 
 export interface RpcDouble {
   readonly calls: readonly RpcCall[];

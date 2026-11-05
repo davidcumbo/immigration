@@ -48,7 +48,12 @@ const MAX_RESPONSE_CHARS = 1024 * 1024;
 
 /** PostgREST error codes are the SQLSTATE (five characters) or its own `PGRST…` (eight). */
 const ERROR_CODE = /^[A-Za-z0-9]{5,8}$/;
-/** The machine token the payment functions raise as the message of PT001 and PT002 (and of 42501). */
+/**
+ * The machine token the payment functions raise as the message of PT400 and PT404 (and of 42501). PostgREST turns a
+ * SQLSTATE `PTxyz` into the HTTP status xyz (docs.postgrest.org, references/errors), so only a real status may be
+ * used there: PT400 for a refusal, PT404 for a missing or foreign object. A code such as PT001 would be the status 1,
+ * which no gateway can relay, and the refusal would reach this file as a transport failure.
+ */
 const MACHINE_TOKEN = /^[a-z0-9_]{1,64}$/;
 /** SQLSTATE classes 22 (data exception) and 23 (integrity violation): the same input fails the same way every time. */
 const DETERMINISTIC_CLASS = /^(?:22|23)/;
@@ -56,7 +61,7 @@ const DETERMINISTIC_CLASS = /^(?:22|23)/;
 export type PaymentRpcErrorKind = 'refused' | 'not_found' | 'unauthorized' | 'unavailable';
 
 export class PaymentRpcError extends Error {
-  /** PT001 or a data/integrity error | PT002 | 42501 or a rejected JWT | anything else (network, timeout, 5xx, a shape we do not know). */
+  /** PT400 or a data/integrity error | PT404 | 42501 or a rejected JWT | anything else (network, timeout, 5xx, a shape we do not know). */
   readonly kind: PaymentRpcErrorKind;
   /** SQLSTATE class 22 or 23: a retry cannot fix it (the webhook claim retries once without its optional fields, then gives up). */
   readonly deterministic: boolean;
@@ -86,11 +91,11 @@ function errorFieldsOf(body: unknown): { code: string | null; message: string | 
 /** The typed error for a non-2xx answer. Only the SQLSTATE and a machine token are read out of it; the rest of the body is dropped. */
 function failureOf(fn: string, status: number, body: unknown): PaymentRpcError {
   const { code, message } = errorFieldsOf(body);
-  const token = code !== null && (code === 'PT001' || code === 'PT002' || code === '42501') && message !== null && MACHINE_TOKEN.test(message) ? message : null;
+  const token = code !== null && (code === 'PT400' || code === 'PT404' || code === '42501') && message !== null && MACHINE_TOKEN.test(message) ? message : null;
   const deterministic = code !== null && DETERMINISTIC_CLASS.test(code);
   let kind: PaymentRpcErrorKind = 'unavailable';
-  if (code === 'PT001' || deterministic) kind = 'refused';
-  else if (code === 'PT002') kind = 'not_found';
+  if (code === 'PT400' || deterministic) kind = 'refused';
+  else if (code === 'PT404') kind = 'not_found';
   else if (code === '42501' || status === 401) kind = 'unauthorized';
   console.error(JSON.stringify({ msg: 'payment_rpc_failed', fn, status, code }));
   return new PaymentRpcError(fn, kind, { status, deterministic, token });

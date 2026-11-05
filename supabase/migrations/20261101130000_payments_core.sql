@@ -12,7 +12,7 @@
 --     PUBLIC/anon/authenticated/service_role first and then GRANTed exactly what its group needs
 --     (this project default-grants EXECUTE to client roles, so a missing REVOKE exposes a function):
 --       M member (authenticated) | S service role | A staff (authenticated, checks inside) | I internal: nobody;
---   * errors: PT001 (payment rule refused) / PT002 (not found or not yours) carry a machine token as the
+--   * errors: PT400 (payment rule refused) / PT404 (not found or not yours) carry a machine token as the
 --     message; 42501 'unauthorized'; expected business outcomes come back as {"ok": false, "reason": ...};
 --   * a value the processor supplies is compared with IS DISTINCT FROM and a NULL one is refused;
 --   * locks: payment_checkouts first, then the domain rows (ai_subscriptions, wallet, ad_payments).
@@ -325,10 +325,10 @@ begin
      where s.user_id = p_user_id and s.status = 'active' and s.source = 'card' and s.current_period_end > now()
   ) then
     if p_member is true then
-      raise exception 'already_subscribed_by_card' using errcode = 'PT001';
+      raise exception 'already_subscribed_by_card' using errcode = 'PT400';
     end if;
     raise exception 'O membro tem uma subscrição por cartão ativa. Cancela-a primeiro (o membro, no botão «Cancelar subscrição»; ou o staff, com «Cancelar subscrição»).'
-      using errcode = 'PT001';
+      using errcode = 'PT400';
   end if;
 end;
 $$;
@@ -569,7 +569,7 @@ begin
     raise exception 'unauthorized' using errcode = '42501';
   end if;
   if not coalesce(p_purpose = any (array['credit_pack', 'ai_plan', 'ad_deposit']), false) then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   for r in
     select pk.id as item_id, lower(pk.currency) as cur, pk.sort_order as ord
@@ -632,7 +632,7 @@ $$;
 revoke all on function public.payment_my_card_subscription() from public, anon, authenticated, service_role;
 grant execute on function public.payment_my_card_subscription() to authenticated;
 
--- 3. The member's own checkout, client-safe: absent and not-yours answer the same (PT002 not_found).
+-- 3. The member's own checkout, client-safe: absent and not-yours answer the same (PT404 not_found).
 create function public.payment_my_checkout(p_checkout_id uuid) returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public
 as $$
@@ -646,7 +646,7 @@ begin
   end if;
   select * into c from public.payment_checkouts k where k.id = p_checkout_id and k.user_id = v_uid;
   if not found then
-    raise exception 'not_found' using errcode = 'PT002';
+    raise exception 'not_found' using errcode = 'PT404';
   end if;
   if c.purpose = 'credit_pack' then
     v_superseded := exists (select 1 from public.ai_credit_purchase_requests r
@@ -690,32 +690,32 @@ begin
     raise exception 'unauthorized' using errcode = '42501';
   end if;
   if not coalesce(p_purpose = any (array['credit_pack', 'ai_plan', 'ad_deposit']), false) or p_livemode is null then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   -- A test-mode checkout is for platform admins only (D23): a test key never reaches the public.
   if p_livemode is not true and not coalesce(public.is_admin(), false) then
-    raise exception 'card_unavailable' using errcode = 'PT001';
+    raise exception 'card_unavailable' using errcode = 'PT400';
   end if;
   -- The Worker's per-member backstops, repeated where they cannot be bypassed (S18, D44).
   select count(*) into v_count from public.payment_checkouts c
    where c.user_id = v_uid and c.purpose = p_purpose and c.created_at > now() - interval '1 hour';
   if v_count > 10 then
-    raise exception 'too_many_attempts' using errcode = 'PT001';
+    raise exception 'too_many_attempts' using errcode = 'PT400';
   end if;
 
   -- The gate first, for every purpose: closing card (mode off, provider down) takes effect on a payable attempt too.
   select * into g from public.payment_card_gate(p_purpose, p_item_id, p_ad_account_id);
   if g.open is not true then
     if g.reason = 'already_subscribed' then
-      raise exception 'already_subscribed' using errcode = 'PT001';
+      raise exception 'already_subscribed' using errcode = 'PT400';
     end if;
-    raise exception 'card_unavailable' using errcode = 'PT001', detail = coalesce(g.reason, 'unknown');
+    raise exception 'card_unavailable' using errcode = 'PT400', detail = coalesce(g.reason, 'unknown');
   end if;
   select * into s from public.payment_settings st where st.id;
 
   if p_purpose = 'ad_deposit' then
     if p_amount_minor is null or p_amount_minor <= 0 then
-      raise exception 'invalid_argument' using errcode = 'PT001';
+      raise exception 'invalid_argument' using errcode = 'PT400';
     end if;
     select * into v_live from public.payment_checkouts c
      where c.user_id = v_uid and c.purpose = 'ad_deposit' and c.ad_account_id = p_ad_account_id
@@ -746,7 +746,7 @@ begin
           'provider_session_id', v_live.provider_session_id, 'checkout_url', v_live.checkout_url);
       end if;
       if v_live.created_at > now() - interval '60 seconds' then
-        raise exception 'checkout_in_progress' using errcode = 'PT001';
+        raise exception 'checkout_in_progress' using errcode = 'PT400';
       end if;
       update public.payment_checkouts set status = 'failed', failure_code = 'create_unconfirmed', checkout_url = null
        where id = v_live.id;
@@ -757,7 +757,7 @@ begin
   select count(*) into v_count from public.payment_checkouts c
    where c.user_id = v_uid and c.status in ('creating', 'open');
   if v_count >= 3 then
-    raise exception 'too_many_attempts' using errcode = 'PT001';
+    raise exception 'too_many_attempts' using errcode = 'PT400';
   end if;
 
   if p_purpose = 'ad_deposit' then
@@ -776,7 +776,7 @@ begin
             v_amount, v_currency, g.snapshot)
     returning id into v_id;
   exception when unique_violation then
-    raise exception 'checkout_in_progress' using errcode = 'PT001';
+    raise exception 'checkout_in_progress' using errcode = 'PT400';
   end;
   return jsonb_build_object('checkout_id', v_id, 'purpose', p_purpose, 'amount_minor', v_amount, 'currency', v_currency,
     'livemode', p_livemode, 'name_key', g.name_key, 'snapshot', g.snapshot, 'reused', false, 'checkout_url', null);
@@ -798,7 +798,7 @@ declare
 begin
   if p_session_id is null or p_session_id !~ '^cs_[A-Za-z0-9_-]{6,200}$'
      or p_checkout_url is null or char_length(p_checkout_url) > 2048 or p_checkout_url !~ '^https://[^[:space:]]+$' then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   select * into c from public.payment_checkouts k where k.id = p_checkout_id for update;
   if not found then
@@ -841,7 +841,7 @@ declare
 begin
   select * into c from public.payment_checkouts k where k.id = p_checkout_id for update;
   if not found then
-    raise exception 'not_found' using errcode = 'PT002';
+    raise exception 'not_found' using errcode = 'PT404';
   end if;
   if c.status not in ('creating', 'open') then
     return jsonb_build_object('ok', true, 'status', c.status);
@@ -874,7 +874,7 @@ declare
 begin
   if (p_session_id is not null)::integer + (p_subscription_id is not null)::integer
      + (p_order_id is not null)::integer + (p_payment_intent is not null)::integer <> 1 then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   if p_session_id is not null then
     select * into c from public.payment_checkouts k where k.provider_session_id = p_session_id;
@@ -909,11 +909,11 @@ declare
   v_allowed boolean;
 begin
   if p_min_interval_seconds is null or p_min_interval_seconds < 0 then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   select * into c from public.payment_checkouts k where k.id = p_checkout_id for update;
   if not found then
-    raise exception 'not_found' using errcode = 'PT002';
+    raise exception 'not_found' using errcode = 'PT404';
   end if;
   v_allowed := c.status in ('open', 'expired') and c.provider_session_id is not null
     and (c.last_checked_at is null or c.last_checked_at <= now() - make_interval(secs => p_min_interval_seconds));
@@ -1341,7 +1341,7 @@ declare
   v_hold boolean;
 begin
   if p_kind is null or p_kind not in ('refund', 'dispute_opened', 'dispute_closed') then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   select * into c from public.payment_checkouts k where k.id = p_checkout_id for update;
   if not found then
@@ -1398,7 +1398,7 @@ declare
   v_status text;
 begin
   if p_outcome is null or p_outcome not in ('succeeded', 'rejected', 'unknown') then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   -- 4.1 locking order: the checkout, then the refund row.
   select k.* into c from public.payment_checkouts k
@@ -1425,7 +1425,7 @@ begin
 
   v_new_reversed := c.reversed_minor + r.amount_minor;
   if v_new_reversed > c.amount_minor then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   update public.payment_refunds
      set status = 'succeeded', finished_at = now(), provider_ref = coalesce(v_ref, provider_ref)
@@ -1521,7 +1521,7 @@ begin
      or p_body_sha256 is null or p_body_sha256 !~ '^[0-9a-f]{64}$'
      or p_subject is null or jsonb_typeof(p_subject) <> 'object'
      or p_status is null or p_status not in ('received', 'ignored') then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   -- A type that is not a plain word is filed as 'unknown' (it is a required column: it must never be the reason a claim fails).
   v_type := case when p_type ~ '^[A-Za-z0-9._:/-]{1,80}$' then p_type else 'unknown' end;
@@ -1598,11 +1598,11 @@ declare
   v_retry integer;
 begin
   if p_status is null or p_status not in ('done', 'ignored', 'unmatched', 'deferred', 'failed') then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   select * into e from public.payment_events x where x.event_id = p_event_id for update;
   if not found then
-    raise exception 'not_found' using errcode = 'PT002';
+    raise exception 'not_found' using errcode = 'PT404';
   end if;
   if e.status in ('done', 'ignored', 'unmatched', 'failed') then
     return jsonb_build_object('ok', true, 'status', e.status);
@@ -1789,11 +1789,11 @@ declare
   v_code text := case when p_code ~ '^[a-z0-9_]{1,64}$' then p_code end;
 begin
   if p_ok is null then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   select * into t from public.payment_tasks x where x.id = p_task_id for update;
   if not found then
-    raise exception 'not_found' using errcode = 'PT002';
+    raise exception 'not_found' using errcode = 'PT404';
   end if;
   if t.status <> 'pending' then
     return jsonb_build_object('ok', true, 'status', t.status);
@@ -1845,11 +1845,11 @@ declare
   v_hour text := to_char(now() at time zone 'utc', 'YYYYMMDDHH24');
 begin
   if p_status is null or p_status not in ('unknown', 'ok', 'degraded', 'down') then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   select * into ps from public.payment_provider_state s where s.id for update;
   if not found then
-    raise exception 'not_found' using errcode = 'PT002';
+    raise exception 'not_found' using errcode = 'PT404';
   end if;
 
   v_live_until := case when ps.status = 'degraded' then coalesce(ps.degraded_until, now() + interval '15 minutes') end;
@@ -1906,7 +1906,7 @@ declare
 begin
   select * into ps from public.payment_provider_state s where s.id for update;
   if not found then
-    raise exception 'not_found' using errcode = 'PT002';
+    raise exception 'not_found' using errcode = 'PT404';
   end if;
   if ps.failures_window_start is null or ps.failures_window_start <= now() - interval '5 minutes' then
     v_count := 1; v_start := now();
@@ -1987,7 +1987,7 @@ declare
   v_owned integer := 0;
 begin
   if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) > 1000 then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   for it in select value from jsonb_array_elements(p_items) loop
     v_sub := case when jsonb_typeof(it -> 'provider_subscription_id') = 'string'
@@ -2039,7 +2039,7 @@ declare
   v_rows integer;
 begin
   if p_keep is null or p_keep < interval '15 days' then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   delete from public.payment_events e
    where e.event_id in (select x.event_id from public.payment_events x
@@ -2186,10 +2186,10 @@ begin
      or (p_purposes is not null and (array_position(p_purposes, null::text) is not null
                                      or not (p_purposes <@ array['credit_pack', 'ai_plan', 'ad_deposit']::text[])))
      or (p_min_account_age_hours is not null and p_min_account_age_hours not between 0 and 720) then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   if p_purposes @> array['ad_deposit']::text[] and to_regprocedure('public.ads_fail_deposit(uuid)') is null then
-    raise exception 'invalid_argument' using errcode = 'PT001', detail = 'ads_not_ready';
+    raise exception 'invalid_argument' using errcode = 'PT400', detail = 'ads_not_ready';
   end if;
   if p_mode <> 'off' or p_min_account_age_hours is not null then
     v_refusal := public.platform_check_security_code('card_payments', p_code);
@@ -2235,7 +2235,7 @@ begin
   end if;
   if p_purpose is null or p_purpose not in ('credit_pack', 'ai_plan') or p_enabled is null
      or p_item_ids is null or cardinality(p_item_ids) not between 1 and 100 or array_position(p_item_ids, null::uuid) is not null then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   v_ids := (select array_agg(distinct x) from unnest(p_item_ids) x);
   if p_purpose = 'credit_pack' then
@@ -2244,7 +2244,7 @@ begin
     select count(*) into v_known from public.ai_plans pl where pl.id = any (v_ids) and not pl.is_default;
   end if;
   if v_known <> cardinality(v_ids) then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   if p_enabled then
     v_refusal := public.platform_check_security_code('card_payments', p_code);
@@ -2288,7 +2288,7 @@ begin
   end if;
   if (p_status is not null and p_status not in ('creating', 'open', 'completed', 'expired', 'failed', 'review', 'refunded', 'closed'))
      or (p_flag is not null and p_flag not in ('review', 'superseded', 'unknown_refund')) then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
 
   with page as (
@@ -2356,7 +2356,7 @@ begin
     raise exception 'unauthorized' using errcode = '42501';
   end if;
   if p_status is not null and p_status not in ('received', 'processing', 'done', 'deferred', 'unmatched', 'ignored', 'failed') then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   select coalesce(jsonb_agg(jsonb_build_object(
            'event_id', d.event_id, 'type', d.type, 'status', d.status, 'received_at', d.received_at, 'attempts', d.attempts,
@@ -2387,7 +2387,7 @@ begin
   end if;
   select * into c from public.payment_checkouts k where k.id = p_checkout_id;
   if not found then
-    raise exception 'not_found' using errcode = 'PT002';
+    raise exception 'not_found' using errcode = 'PT404';
   end if;
   return jsonb_build_object('id', c.id, 'purpose', c.purpose, 'status', c.status, 'livemode', c.livemode,
     'amount_minor', c.amount_minor, 'currency', c.currency, 'provider_session_id', c.provider_session_id,
@@ -2423,7 +2423,7 @@ begin
   end if;
   if p_credits_action is null or p_credits_action not in ('claw_back_unspent', 'keep')
      or (p_reason is not null and p_reason not in ('duplicate', 'fraudulent', 'requested_by_customer')) then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   v_refusal := public.platform_check_security_code('card_payments', p_code);
   if v_refusal is not null then
@@ -2493,7 +2493,7 @@ begin
   end if;
   if p_outcome is null or p_outcome not in ('succeeded', 'rejected')
      or p_note is null or char_length(btrim(p_note)) not between 5 and 500 then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   v_refusal := public.platform_check_security_code('card_payments', p_code);
   if v_refusal is not null then
@@ -2530,7 +2530,7 @@ begin
    where id = r.id;
   v_done := public.payment_finish_refund(r.id, 'succeeded', null);
   if coalesce((v_done ->> 'ok')::boolean, false) is not true then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   perform public.worker_log_action('ai_credits', 'payment_refund_resolved', 'payment_checkout', c.id);
   perform public.fin_audit('payment_refund_resolved', 'payment_checkout', c.id,
@@ -2555,7 +2555,7 @@ begin
     raise exception 'unauthorized' using errcode = '42501';
   end if;
   if p_note is null or char_length(btrim(p_note)) not between 5 and 500 then
-    raise exception 'invalid_argument' using errcode = 'PT001';
+    raise exception 'invalid_argument' using errcode = 'PT400';
   end if;
   select * into c from public.payment_checkouts k where k.id = p_checkout_id for update;
   if not found then

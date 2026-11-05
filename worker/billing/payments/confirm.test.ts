@@ -64,7 +64,7 @@ function row(status: string, extra: Record<string, unknown> = {}): Record<string
 function database(mine: Record<string, unknown>[], options: { session?: string; allowed?: boolean; purpose?: string } = {}): void {
   let reads = 0;
   h.rpc.script('payment_my_checkout', (_args, call) => {
-    if (call.userId !== MEMBER_ID) return rpcRaise('PT002', 'not_found', 404);
+    if (call.userId !== MEMBER_ID) return rpcRaise('PT404', 'not_found', 404);
     return rpcOk(mine[Math.min(reads++, mine.length - 1)]);
   });
   h.rpc.script('payment_touch_check', rpcOk({ allowed: options.allowed ?? true, status: 'open', provider_session_id: options.session ?? null }));
@@ -109,7 +109,7 @@ describe('who may ask', () => {
 
   it.each([
     ['a rejected session', rpcRaise('42501', 'unauthorized', 403), { code: 'unauthorized', status: 401 }],
-    ['an invalid argument', rpcRaise('PT001', 'invalid_argument'), { code: 'invalid_request', status: 400 }],
+    ['an invalid argument', rpcRaise('PT400', 'invalid_argument'), { code: 'invalid_request', status: 400 }],
     ['a database error', rpcRaise('XX000', 'boom', 500), { code: 'provider_unavailable', status: 503 }],
   ])('%s -> %j', async (_name, reply, expected) => {
     start();

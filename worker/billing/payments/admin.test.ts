@@ -202,8 +202,8 @@ describe('who is staff is the database\'s answer, with the staff member\'s own t
   });
 
   it.each([
-    ['a missing row', rpcRaise('PT002', 'not_found', 404), { code: 'not_found', status: 404 }],
-    ['an invalid argument', rpcRaise('PT001', 'invalid_argument'), { code: 'invalid_request', status: 400 }],
+    ['a missing row', rpcRaise('PT404', 'not_found', 404), { code: 'not_found', status: 404 }],
+    ['an invalid argument', rpcRaise('PT400', 'invalid_argument'), { code: 'invalid_request', status: 400 }],
     ['a database error', rpcRaise('XX000', 'boom', 500), { code: 'provider_unavailable', status: 503 }],
   ])('%s -> %j', async (_name, reply, expected) => {
     start();
@@ -559,7 +559,7 @@ describe('re-checking an open row', () => {
     start();
     database(null, [row('open', null)]);
     expect(await adminRecheck(h.env, h.deps, { userId: MEMBER_ID, accessToken: h.member.token }, { checkout_id: CHECKOUT })).toEqual({ ok: false, code: 'forbidden', status: 403 });
-    h.rpc.script('payment_admin_get', staffOnly(rpcRaise('PT002', 'not_found', 404)));
+    h.rpc.script('payment_admin_get', staffOnly(rpcRaise('PT404', 'not_found', 404)));
     expect(await adminRecheck(h.env, h.deps, staff(), { checkout_id: CHECKOUT })).toEqual({ ok: false, code: 'not_found', status: 404 });
     h.rpc.script('payment_admin_get', staffOnly(rpcOk(row('open', null, { id: '99999999-2222-4333-8444-555555555555' }))));
     expect(await adminRecheck(h.env, h.deps, staff(), { checkout_id: CHECKOUT })).toEqual({ ok: false, code: 'provider_unavailable', status: 503 });

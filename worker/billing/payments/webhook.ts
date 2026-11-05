@@ -66,7 +66,7 @@ interface Received {
 type ClaimOutcome =
   | { readonly kind: 'claimed' }
   | { readonly kind: 'duplicate'; readonly bodyChanged: boolean }
-  /** The database refused the input for good (SQLSTATE class 22 or 23, or PT001): a retry changes nothing. */
+  /** The database refused the input for good (SQLSTATE class 22 or 23, or PT400): a retry changes nothing. */
   | { readonly kind: 'refused' }
   /** The database could not answer, or answered something this Worker cannot read. */
   | { readonly kind: 'unavailable' };

@@ -2033,5 +2033,27 @@ select pg_temp.check(pg_temp.text_limit_audit(array['payment_audit_probe']) -> '
   and pg_temp.text_limit_audit(array['payment_audit_probe']) -> 'offenders' @> '[{"column": "reference"}]'::jsonb, 'and it does catch a CHECK looser than the trigger (a probe table with one)');
 drop table public.payment_audit_probe;
 
+-- ---------------------------------------------------------------------------------------------------------
+-- Review fixes (FIX1). L2-2: PostgREST turns a SQLSTATE PTxyz into the HTTP status xyz, so a refusal is PT400 and
+-- a missing or foreign object is PT404; PT001 / PT002 would have been the statuses 1 and 2.
+-- ---------------------------------------------------------------------------------------------------------
+create function pg_temp.sqlstate_of(p_sql text) returns text language plpgsql as $$
+begin
+  execute p_sql;
+  return null;
+exception when others then
+  return sqlstate;
+end $$;
+grant execute on all functions in schema pg_temp to authenticated, service_role;
+select pg_temp.open_card('on');
+select pg_temp.act('A');
+select pg_temp.check(pg_temp.sqlstate_of(format($$ select public.payment_begin_checkout('credit_pack', %L) $$, pg_temp.id('P3'))) = 'PT400',
+  'L2-2: a refusal (card_unavailable) carries the SQLSTATE PT400 (HTTP 400 through PostgREST)');
+select pg_temp.check(pg_temp.sqlstate_of($$ select public.payment_begin_checkout('donation') $$) = 'PT400', 'L2-2: an invalid argument is PT400');
+select pg_temp.check(pg_temp.sqlstate_of(format($$ select pg_temp.call('A', %L) $$, format('select public.payment_my_checkout(%L)', gen_random_uuid()))) = 'PT404',
+  'L2-2: a checkout that is absent or not the caller''s is PT404 (HTTP 404 through PostgREST)');
+select pg_temp.check(not exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'payment\_%' and p.prosrc ~ 'PT00[0-9]'),
+  'L2-2: no payment function raises a code PostgREST cannot map to an HTTP status');
+
 select 'ALL PAYMENTS CORE TESTS PASSED';
 rollback;

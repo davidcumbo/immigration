@@ -622,7 +622,7 @@ describe('card deposit routes', () => {
 
   it('deposit: the database refusing the card (EUR account, switch off) is 409 with the new Ads sentence, never a 5xx', async () => {
     const { env, deps, cookie, csrf } = await ready();
-    scriptDeposit(rpcRaise('PT001', 'card_unavailable'));
+    scriptDeposit(rpcRaise('PT400', 'card_unavailable'));
     const response = await run(post('/api/ads/billing/deposit', { account_id: ACCOUNT, amount_cents: 5000 }, { Cookie: cookie, 'X-CSRF-Token': csrf }), env, deps);
     expect(response?.status).toBe(409);
     expect(await response?.json()).toEqual({ error: 'Card payment is not available for this account.', code: 'card_unavailable' });
@@ -631,7 +631,7 @@ describe('card deposit routes', () => {
 
   it('deposit: too many attempts carries Retry-After and the retry_after field', async () => {
     const { env, deps, cookie, csrf } = await ready();
-    scriptDeposit(rpcRaise('PT001', 'too_many_attempts'));
+    scriptDeposit(rpcRaise('PT400', 'too_many_attempts'));
     const response = await run(post('/api/ads/billing/deposit', { account_id: ACCOUNT, amount_cents: 5000 }, { Cookie: cookie, 'X-CSRF-Token': csrf }), env, deps);
     expect(response?.status).toBe(429);
     expect(response?.headers.get('Retry-After')).toBe('3600');

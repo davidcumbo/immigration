@@ -298,10 +298,10 @@ describe('POST /api/credits/checkout and /api/billing/subscribe', () => {
   });
 
   it.each([
-    ['already subscribed', rpcRaise('PT001', 'already_subscribed'), 409, 'already_subscribed'],
-    ['an attempt in progress', rpcRaise('PT001', 'checkout_in_progress'), 409, 'checkout_in_progress'],
-    ['a gate that says no', rpcRaise('PT001', 'card_unavailable'), 409, 'card_unavailable'],
-    ['too many attempts', rpcRaise('PT001', 'too_many_attempts'), 429, 'rate_limited'],
+    ['already subscribed', rpcRaise('PT400', 'already_subscribed'), 409, 'already_subscribed'],
+    ['an attempt in progress', rpcRaise('PT400', 'checkout_in_progress'), 409, 'checkout_in_progress'],
+    ['a gate that says no', rpcRaise('PT400', 'card_unavailable'), 409, 'card_unavailable'],
+    ['too many attempts', rpcRaise('PT400', 'too_many_attempts'), 429, 'rate_limited'],
     ['a database that is down', rpcRaise('XX000', 'boom', 500), 503, 'provider_unavailable'],
   ])('maps %s to %i %s', async (_name, reply, status, code) => {
     start();
@@ -340,7 +340,7 @@ describe('POST /api/billing/confirm', () => {
 
   it('answers 404 for a row that is not the caller\'s and 400 for an id that is not a uuid, spending nothing', async () => {
     start();
-    h.rpc.script('payment_my_checkout', rpcRaise('PT002', 'not_found', 404));
+    h.rpc.script('payment_my_checkout', rpcRaise('PT404', 'not_found', 404));
     expect((await answered('/api/billing/confirm', { body: { checkout_id: CHECKOUT } })).status).toBe(404);
     h.rpc.calls.length = 0;
     for (const body of [{}, { checkout_id: 'x' }, [CHECKOUT], 'text']) {
