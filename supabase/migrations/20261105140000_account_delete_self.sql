@@ -8,6 +8,10 @@
 -- would have refused — references with RESTRICT or NO ACTION: the community contributions
 -- ledger, help requests, the oldest chat rows — stays, pointing at a profile with nothing of
 -- the person left in it (the Privacy page: "except what we must keep by law or for security").
+-- The append-only ledgers and audit trails (financial_*, ad_*, organization_audit_logs, community
+-- contributions…) refuse the update that would clear their reference (SQLSTATE 42501), and a row
+-- that a kept record still points at (an advertiser's creative, a contribution on an event) refuses
+-- the delete (23503); those rows stay too, and the answer counts them as "kept".
 -- Two private modules were built without the cascade although every row in them is the member's
 -- own — the Painel de Viagem (journey_*: documents, notes, tasks, emergency contacts, expenses…)
 -- and the member's publicity screens (name, picture, contact) — so those go too: nothing but the
@@ -60,6 +64,7 @@ declare
   v_prev_sub text := current_setting('request.jwt.claim.sub', true);
   v_prev_claims text := current_setting('request.jwt.claims', true);
   v_cleared integer := 0;
+  v_kept integer := 0;
   v_tombstone text;
   r record;
 begin
@@ -100,12 +105,23 @@ begin
      where k.act is not null
      order by case k.act when 'delete' then 0 else 1 end, k.tbl::text
   loop
-    if r.act = 'delete' then
-      execute format('delete from %s where %I = $1', r.tbl, r.col) using v_uid;
-    else
-      execute format('update %s set %I = null where %I = $1', r.tbl, r.col, r.col) using v_uid;
-    end if;
-    v_cleared := v_cleared + 1;
+    begin
+      if r.act = 'delete' then
+        execute format('delete from %s where %I = $1', r.tbl, r.col) using v_uid;
+      else
+        execute format('update %s set %I = null where %I = $1', r.tbl, r.col, r.col) using v_uid;
+      end if;
+      v_cleared := v_cleared + 1;
+    exception when insufficient_privilege or foreign_key_violation then
+      -- (a) An append-only ledger or audit trail (financial_*, ad_*, organization_audit_logs,
+      -- community contributions…): the guard that makes it append-only answers 42501 to this
+      -- statement as it would to any other. (b) A row a kept record still points at — an advertiser's
+      -- creative on the media asset the member uploaded, a contribution on the event they organised —
+      -- answers 23503, as a hard delete would. Either way the rows stay, pointing at a profile with
+      -- nothing of the person left in it, like the references below. Any other error ends the call
+      -- and leaves the account whole.
+      v_kept := v_kept + 1;
+    end;
     -- Everything else with 'r' (restrict), 'a' (no action) or 'd' (set default) is kept, as a hard
     -- delete would have refused: the ledgers, help requests, advertiser and organisation records.
   end loop;
@@ -177,7 +193,7 @@ begin
   insert into public.account_deletions (user_id, references_cleared) values (v_uid, v_cleared);
   perform set_config('request.jwt.claim.sub', coalesce(v_prev_sub, ''), true);
   perform set_config('request.jwt.claims', coalesce(v_prev_claims, ''), true);
-  return jsonb_build_object('ok', true, 'cleared', v_cleared);
+  return jsonb_build_object('ok', true, 'cleared', v_cleared, 'kept', v_kept);
 end;
 $$;
 
