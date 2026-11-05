@@ -28,6 +28,7 @@ import {
   type TurismoJourneyDetailData,
 } from '../lib/turismoJourneyQuery';
 import { parseStepDescription, type TurismoJourney } from '../types/turismo';
+import { mediaSrc } from '../lib/platform';
 
 interface JourneyPreviewState {
   journeyPreview?: {
@@ -204,7 +205,7 @@ export function TurismoJourneyDetailPage() {
               <div className="relative min-h-[250px] overflow-hidden border-b border-border bg-surface-2 sm:min-h-[330px] lg:min-h-[420px] lg:border-b-0 lg:border-r">
                 {journey.media_url ? (
                   <img
-                    src={journey.media_url}
+                    src={mediaSrc(journey.media_url)}
                     alt={journey.title}
                     className="h-full w-full object-cover transition-transform duration-700 hover:scale-[1.02]"
                     referrerPolicy="no-referrer"

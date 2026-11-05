@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import { safeHttpsHref } from './safeUrl';
+import { platformUrl } from './platform';
 
 // --- AI credits client -------------------------------------------------------------------
 // Reads go straight to Supabase (the ai_credit_* tables are already RLS-scoped to the caller,
@@ -133,7 +134,7 @@ export async function startCheckout(packageId: string): Promise<void> {
   const token = data.session?.access_token;
   if (!token) throw new Error('Precisas de iniciar sessão para comprar créditos.');
 
-  const response = await fetch('/api/credits/checkout', {
+  const response = await fetch(platformUrl('/api/credits/checkout'), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

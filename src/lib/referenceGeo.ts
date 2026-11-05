@@ -23,6 +23,7 @@
  */
 
 import { supabase } from './supabase';
+import { platformUrl } from './platform';
 
 export interface GeoRow {
   id: string;
@@ -54,7 +55,7 @@ function usable(payload: unknown): payload is ReferenceGeoPayload {
 async function fetchFromWorker(): Promise<ReferenceGeoPayload> {
   // No Authorization header, deliberately: this endpoint serves anonymous callers, and sending
   // a token would be the one thing that could make the response vary by caller.
-  const response = await fetch('/api/public/reference/geo');
+  const response = await fetch(platformUrl('/api/public/reference/geo'));
   if (!response.ok) throw new Error(`reference_geo_${response.status}`);
 
   const payload = (await response.json()) as unknown;

@@ -17,6 +17,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { X, ArrowRight, Clock, Rss } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { cn } from '../lib/utils';
+import { mediaSrc } from '../lib/platform';
 
 export interface NewsPreviewItem {
   id: string;
@@ -106,7 +107,7 @@ export function NewsPreviewModal({ news, onClose, onRead }: NewsPreviewModalProp
             {news.cover_image && (
               <div className="w-full aspect-video bg-surface-2 overflow-hidden border-b border-border">
                 <img
-                  src={news.cover_image}
+                  src={mediaSrc(news.cover_image)}
                   alt=""
                   className="w-full h-full object-cover"
                   referrerPolicy="no-referrer"

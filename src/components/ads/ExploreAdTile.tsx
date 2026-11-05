@@ -11,6 +11,7 @@ import {
   useHiddenAdsVersion,
 } from '../../lib/ads/readerState';
 import type { AdSlotChoice } from '../../lib/ads/types';
+import { mediaSrc } from '../../lib/platform';
 
 const AdMenu = lazy(() => import('./AdMenu').then((m) => ({ default: m.AdMenu })));
 
@@ -58,7 +59,7 @@ export function ExploreAdTile({ choice, viewerId }: { choice: AdSlotChoice; view
       >
         {unit.image && (
           <img
-            src={unit.image.url}
+            src={mediaSrc(unit.image.url)}
             alt={unit.headline}
             loading="lazy"
             decoding="async"

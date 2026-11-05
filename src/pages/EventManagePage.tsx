@@ -9,6 +9,7 @@ import { useToast } from '../lib/ToastContext';
 import { cityKey } from '../lib/communityPermissions';
 import { useCommunityContributions, useCommunityEventParticipants } from '../hooks/queries/useCommunityManagement';
 import { formatMoney } from '../lib/money';
+import { mediaSrc } from '../lib/platform';
 
 const QrScanner = React.lazy(() => import('../components/QrScanner').then((module) => ({ default: module.QrScanner })));
 
@@ -437,7 +438,7 @@ export function EventManagePage() {
               <div key={p.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 p-4 sm:gap-4 sm:px-5">
                 <Link to={`/profile/${p.user_id}`} className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-2">
                   {p.profiles?.avatar_url ? (
-                    <img src={p.profiles.avatar_url} alt="" className="h-full w-full object-cover" />
+                    <img src={mediaSrc(p.profiles.avatar_url)} alt="" className="h-full w-full object-cover" />
                   ) : (
                     <Users size={17} className="text-muted-foreground" />
                   )}

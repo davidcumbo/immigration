@@ -45,6 +45,7 @@ import { PanfiloAvatar } from '../PanfiloAvatar';
 import { AiUsageBanner, AiLimitInlineNotice } from '../ai/AiUsageBanner';
 import { PanfiloAnswerHeader, PanfiloChatHeader, PanfiloComposer, PanfiloMessageActions } from '../ai/PanfiloChat';
 import { AssistantTurnNotice } from '../ai/AssistantTurnNotice';
+import { platformUrl } from '../../lib/platform';
 
 interface PickableDocument {
   id: string;
@@ -552,7 +553,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
     }
     if (!doc || !fetchUrl) throw new AssistantError('invalid', { detail: t('aiDocFetchFailed') });
 
-    const response = await fetch(fetchUrl);
+    const response = await fetch(platformUrl(fetchUrl));
     if (!response.ok) throw new Error(`HTTP error ${response.status}`);
     const blob = await response.blob();
 

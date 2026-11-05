@@ -62,8 +62,12 @@ export const CONSOLE_FORBIDDEN = [
   'src/components/auth/TurnstileWidget.tsx',
 ];
 
-/** The zone's published single-label hostnames. Anything else outside a test could be the secret one. */
-export const PUBLISHED_SUBDOMAINS = ['www', 'ads', 'business', 'db-edge', 'media'];
+/**
+ * The zone's published single-label hostnames. Anything else outside a test could be the secret one.
+ * `app` is the native app's WebView origin (capacitor.config.ts, worker/appCors.ts): a name the app
+ * gives its own bundle, not a host on the internet — public by design, and never the console's.
+ */
+export const PUBLISHED_SUBDOMAINS = ['www', 'ads', 'business', 'db-edge', 'media', 'app'];
 
 const SKIP_DIRECTORIES = new Set(['node_modules', '.git', 'dist', 'dist-console', '.wrangler', 'coverage', '.vite', 'build']);
 const TEXT_FILE = /\.(?:[cm]?[jt]sx?|jsonc?|md|html?|css|sql|sh|ya?ml|toml|txt|example)$/i;

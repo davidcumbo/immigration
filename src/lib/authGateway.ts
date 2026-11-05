@@ -8,6 +8,7 @@
  * they explain a problem before a round trip — and the Worker repeats every one of them.
  */
 import { validatePersonName, type PersonNameProblem } from './personName';
+import { platformUrl } from './platform';
 
 export type AuthAction = 'signin' | 'signup' | 'recover';
 /**
@@ -74,7 +75,7 @@ const KNOWN = new Set<string>(AUTH_ERROR_CODES);
 export async function callAuthGateway<T>(action: GatewayRoute, body: Record<string, unknown>): Promise<AuthGatewayResult<T>> {
   let response: Response;
   try {
-    response = await fetch(`/api/auth/${action}`, {
+    response = await fetch(platformUrl(`/api/auth/${action}`), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'same-origin',

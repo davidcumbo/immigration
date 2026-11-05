@@ -26,6 +26,7 @@ import { DirectoryFooter } from '../components/ui/DirectoryFooter';
 import {
   fetchAccommodation, fetchAccommodationsByIds, fetchAccommodationsPage, matchesType, type Accommodation,
 } from '../lib/accommodationsDirectory';
+import { mediaSrc } from '../lib/platform';
 
 export function AccommodationsPage() {
   const { id: accId } = useParams();
@@ -237,7 +238,7 @@ export function AccommodationsPage() {
                 <div className="relative h-64 overflow-hidden">
                   {acc.images?.[0] ? (
                     <img
-                      src={acc.images[0]}
+                      src={mediaSrc(acc.images[0])}
                       alt={acc.title}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       referrerPolicy="no-referrer"
@@ -441,7 +442,7 @@ function AccommodationDetailPage({ accommodation, isOwner }: { accommodation: Ac
                     activeImage === idx ? "border-accent scale-105" : "border-transparent opacity-50 hover:opacity-100"
                   )}
                 >
-                  <img src={img} className="w-full h-full object-cover" />
+                  <img src={mediaSrc(img)} className="w-full h-full object-cover" />
                 </button>
               ))}
             </div>
@@ -927,7 +928,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
               {selectedFiles.map((file, index) => (
                 <div key={index} className="relative aspect-square bg-border rounded-md overflow-hidden border border-border group">
                   <img
-                    src={selectedFilePreviews[index]}
+                    src={mediaSrc(selectedFilePreviews[index])}
                     alt={`Preview ${index}`}
                     className="w-full h-full object-cover"
                   />

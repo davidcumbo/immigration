@@ -1,6 +1,7 @@
 import { isMissingRpc, type RpcErrorLike } from './rpcFallback';
 import { parseNextSession } from './nextSession';
 import type { SessionPulse, SessionPulseFetcher } from './sessionPulseStore';
+import { platformUrl } from './platform';
 
 /**
  * How a pulse is read: the edge first, then one RPC, with the table reads it replaces kept as
@@ -102,7 +103,7 @@ export async function fetchEdgeSessionPulse(
 ): Promise<EdgePulseOutcome> {
   let response: Response;
   try {
-    response = await transport.fetch(fresh ? `${SESSION_PULSE_EDGE_ROUTE}?fresh=1` : SESSION_PULSE_EDGE_ROUTE, {
+    response = await transport.fetch(platformUrl(fresh ? `${SESSION_PULSE_EDGE_ROUTE}?fresh=1` : SESSION_PULSE_EDGE_ROUTE), {
       method: 'GET',
       headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
       cache: 'no-store',

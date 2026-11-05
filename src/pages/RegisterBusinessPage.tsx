@@ -22,6 +22,7 @@ import { resolveCanvasUrl } from '../lib/canvas/catalog';
 import { Avatar } from '../components/Avatar';
 import { PageHeader } from '../components/ui/PageHeader';
 import { SettingsSkeleton } from '../components/ui/Skeleton';
+import { mediaSrc } from '../lib/platform';
 
 /**
  * "Tornar-me especialista": the person's own profile becomes their specialist page (one person,
@@ -198,7 +199,7 @@ export function RegisterBusinessPage() {
       </div>
       <div className="w-11 h-[66px] rounded-sm overflow-hidden border border-border bg-background flex items-center justify-center shrink-0 text-muted-foreground">
         {posterSrc
-          ? <img src={posterSrc} alt={t('posterImage') || 'Cartaz'} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+          ? <img src={mediaSrc(posterSrc)} alt={t('posterImage') || 'Cartaz'} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
           : <ImagePlus size={16} aria-hidden="true" />}
       </div>
     </div>

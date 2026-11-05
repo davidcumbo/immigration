@@ -28,6 +28,7 @@ import {
   type ResumableUploadPipeline,
   type UploadProgress,
 } from './resumableUpload';
+import { mediaSrc, platformUrl } from './platform';
 
 export type { UploadProgress };
 export { MediaUploadError as StoryUploadError };
@@ -279,7 +280,7 @@ export async function publishUploadedStoryVideo(options: {
   const token = data.session?.access_token;
   if (!token) throw new MediaUploadError(STORY_PIPELINE.messages.needSession);
 
-  const res = await fetch('/api/stories/publish', {
+  const res = await fetch(platformUrl('/api/stories/publish'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({
@@ -322,7 +323,7 @@ export async function fetchStoryPlaybackTokens(
   const token = data.session?.access_token;
   if (!token) return {};
 
-  const res = await fetch('/api/stories/playback-token', {
+  const res = await fetch(platformUrl('/api/stories/playback-token'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ story_ids: storyIds }),
@@ -335,5 +336,5 @@ export async function fetchStoryPlaybackTokens(
 /** Builds the playable URL for a story video. Returns null without a token. */
 export function storyVideoUrl(storyId: string, token: StoryPlaybackToken | undefined): string | null {
   if (!token) return null;
-  return `/story-media/${storyId}/video.mp4?exp=${token.exp}&sig=${token.sig}`;
+  return mediaSrc(`/story-media/${storyId}/video.mp4?exp=${token.exp}&sig=${token.sig}`);
 }

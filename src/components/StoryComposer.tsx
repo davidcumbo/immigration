@@ -38,6 +38,7 @@ import { StoryTextLayer } from './story/StoryTextLayer';
 import { StoryTextEditor, type StoryEditorBox } from './story/StoryTextEditor';
 import { STORY_BAR_GAP, STORY_BAR_HEIGHT, useStoryLayout } from './story/useStoryLayout';
 import './story/storyEditor.css';
+import { mediaSrc } from '../lib/platform';
 
 interface StoryComposerProps {
   open: boolean;
@@ -532,14 +533,14 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
   const renderBackground = () => {
     if (mode === 'photo' && mediaUrl) {
       // `cover`: the viewers show a photo story cover-fitted, and the text export paints it so.
-      return <img src={mediaUrl} alt={t('previewAlt')} className="story-ed-fill story-ed-fill--cover" draggable={false} />;
+      return <img src={mediaSrc(mediaUrl)} alt={t('previewAlt')} className="story-ed-fill story-ed-fill--cover" draggable={false} />;
     }
     if (mode === 'video' && mediaUrl) {
       // `contain`: a story video is never cropped, so a clip that is not 9:16 is letterboxed.
       return (
         <video
           ref={videoRef}
-          src={mediaUrl}
+          src={mediaSrc(mediaUrl)}
           className="story-ed-fill story-ed-fill--contain"
           autoPlay
           loop
@@ -562,14 +563,14 @@ export function StoryComposer({ open, onClose, onPosted, onError, initialFile }:
           {thumb && (
             <picture key={`thumb-${canvasId}`}>
               <source srcSet={thumb.avif} type="image/avif" />
-              <img src={thumb.webp} alt="" className="story-ed-fill story-ed-fill--cover" draggable={false} />
+              <img src={mediaSrc(thumb.webp)} alt="" className="story-ed-fill story-ed-fill--cover" draggable={false} />
             </picture>
           )}
           {full && (
             <picture key={`full-${canvasId}`}>
               <source srcSet={full.avif} type="image/avif" />
               <img
-                src={full.webp}
+                src={mediaSrc(full.webp)}
                 alt=""
                 decoding="async"
                 draggable={false}

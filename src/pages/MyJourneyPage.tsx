@@ -107,6 +107,7 @@ import { JourneyLogisticsTab } from '../components/journey/JourneyLogisticsTab';
 import { JourneyExtraTab } from '../components/journey/JourneyExtraTab';
 import { JourneyProgramsTab } from '../components/journey/JourneyProgramsTab';
 import { PanfiloAvatar } from '../components/PanfiloAvatar';
+import { mediaSrc, platformUrl } from '../lib/platform';
 
 // The Relocação tab is the Intelligent Immigration Dashboard (the same view /relocation draws).
 // Its cards, forms and Panfilo.ai panel load only when the member opens the tab.
@@ -1815,7 +1816,7 @@ export function MyJourneyPage() {
         if (targetDoc.storage_path && !targetDoc.storage_path.startsWith('http')) {
           try { fetchUrl = await getSignedUrl(targetDoc.storage_path); } catch {}
         }
-        const response = await fetch(fetchUrl);
+        const response = await fetch(platformUrl(fetchUrl));
         if (!response.ok) throw new Error(`HTTP error ${response.status}`);
         blob = await response.blob();
       } catch (fetchErr) {
@@ -1900,7 +1901,7 @@ export function MyJourneyPage() {
   };
 
   const fileToBase64 = async (url: string): Promise<string> => {
-    const response = await fetch(url);
+    const response = await fetch(platformUrl(url));
     const blob = await response.blob();
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -4198,7 +4199,7 @@ export function MyJourneyPage() {
                           {/* Compact Thumbnail */}
                           <div className="hidden sm:block w-16 h-16 rounded-sm bg-background shrink-0 overflow-hidden relative border border-border group-hover:border-accent/30 transition-all">
                             {doc.image_url ? (
-                              <img src={doc.image_url} alt={doc.title} className="w-full h-full object-cover opacity-45 group-hover:opacity-100 transition-all duration-500 scale-105 group-hover:scale-100" referrerPolicy="no-referrer" />
+                              <img src={mediaSrc(doc.image_url)} alt={doc.title} className="w-full h-full object-cover opacity-45 group-hover:opacity-100 transition-all duration-500 scale-105 group-hover:scale-100" referrerPolicy="no-referrer" />
                             ) : (
                               <div className="w-full h-full flex items-center justify-center">
                                 <FileText size={20} className="text-muted-foreground group-hover:text-accent/50 transition-colors" />
@@ -4430,7 +4431,7 @@ export function MyJourneyPage() {
                           {/* Compact Thumbnail */}
                           <div className="hidden sm:block w-16 h-16 rounded-sm bg-background shrink-0 overflow-hidden relative border border-border group-hover:border-accent/30 transition-all">
                             {doc.image_url ? (
-                              <img src={doc.image_url} alt={doc.title} className="w-full h-full object-cover opacity-45 group-hover:opacity-100 transition-all duration-500 scale-105 group-hover:scale-100" referrerPolicy="no-referrer" />
+                              <img src={mediaSrc(doc.image_url)} alt={doc.title} className="w-full h-full object-cover opacity-45 group-hover:opacity-100 transition-all duration-500 scale-105 group-hover:scale-100" referrerPolicy="no-referrer" />
                             ) : (
                               <div className="w-full h-full flex items-center justify-center">
                                 <FileText size={20} className="text-muted-foreground group-hover:text-accent/50 transition-colors" />
@@ -4848,7 +4849,7 @@ export function MyJourneyPage() {
                 ) : (
                   <div className="relative group">
                     <img 
-                      src={viewingDocument.image_url!} 
+                      src={mediaSrc(viewingDocument.image_url!)} 
                       alt={viewingDocument.title} 
                       className="max-w-full max-h-[55vh] object-contain rounded-sm border border-border transition-transform duration-500 group-hover:scale-[1.01]"
                       referrerPolicy="no-referrer"

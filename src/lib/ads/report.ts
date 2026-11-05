@@ -7,6 +7,7 @@
  */
 
 import { supabase } from '../supabase';
+import { platformUrl } from '../platform';
 
 export const AD_REPORT_REASONS = ['MISLEADING', 'SCAM', 'INAPPROPRIATE', 'ILLEGAL', 'IRRELEVANT', 'OTHER'] as const;
 export type AdReportReason = (typeof AD_REPORT_REASONS)[number];
@@ -27,7 +28,7 @@ export async function reportAdUnit(unitId: string, reason: AdReportReason, detai
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
     if (!token) return 'failed';
-    const response = await fetch('/api/social/ad-report', {
+    const response = await fetch(platformUrl('/api/social/ad-report'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ unitId, reason, details: details.trim() || null }),

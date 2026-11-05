@@ -6,6 +6,7 @@ import { cn } from '../../lib/utils';
 import type { MarketItem } from '../../lib/marketDirectory';
 import { MarketPrice } from './MarketListingFacts';
 import './market.css';
+import { mediaSrc } from '../../lib/platform';
 
 /**
  * One card of the market grid, in eBay's format (owner's rule, 2026-10-08): the picture in a rounded
@@ -42,7 +43,7 @@ export function MarketProductCard({
   return (
     <article className={cn('market-cell', tile && 'market-cell--tile')}>
       <Link ref={media} to={href} className="market-cell-media" aria-label={item.name}>
-        <img src={item.image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+        <img src={mediaSrc(item.image)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
       </Link>
       {canSave && !isOwn && !tile && (
         <button

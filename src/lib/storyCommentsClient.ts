@@ -10,6 +10,8 @@
  * module's own header for why. CommentSection fetches that separately, uncached, exactly as
  * it already does for post/short comments.
  */
+import { platformUrl } from './platform';
+
 
 export interface StoryCommentRow {
   id: string;
@@ -24,7 +26,7 @@ export interface StoryCommentRow {
 
 export async function fetchStoryComments(storyId: string, accessToken: string): Promise<StoryCommentRow[] | null> {
   try {
-    const response = await fetch(`/api/social/story-comments?storyId=${encodeURIComponent(storyId)}`, {
+    const response = await fetch(platformUrl(`/api/social/story-comments?storyId=${encodeURIComponent(storyId)}`), {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
     if (!response.ok) return null;

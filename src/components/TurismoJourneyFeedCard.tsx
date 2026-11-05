@@ -18,6 +18,7 @@ import { turismoJourneyDetailQueryOptions } from '../lib/turismoJourneyQuery';
 import { writeJourneyState, type JourneyCounts } from '../lib/journeyViewerState';
 import { VerifiedBadge } from './VerifiedBadge';
 import { ReactionIcon } from './ui/ReactionIcon';
+import { mediaSrc, siteUrl } from '../lib/platform';
 
 interface TurismoJourneyFeedCardProps {
   journey: {
@@ -224,7 +225,7 @@ export function TurismoJourneyFeedCard({ journey, session, className, priority =
           <div className="relative flex-1 min-h-0 overflow-hidden cursor-pointer" onClick={handleCardClick}>
             {journey.image ? (
               <img
-                src={journey.image}
+                src={mediaSrc(journey.image)}
                 alt={journey.title}
                 loading={priority ? 'eager' : 'lazy'}
                 fetchPriority={priority ? 'high' : 'auto'}
@@ -338,7 +339,7 @@ export function TurismoJourneyFeedCard({ journey, session, className, priority =
         <AnimatePresence>
           {showShareMenu && (
             <ShareMenu
-              url={`${window.location.origin}/turismo/jornada/${journey.id}`}
+              url={siteUrl(`/turismo/jornada/${journey.id}`)}
               title={journey.title}
               onClose={() => setShowShareMenu(false)}
             />

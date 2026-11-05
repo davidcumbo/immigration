@@ -15,6 +15,7 @@ import {
   unlockShortVideoSound,
 } from '../../lib/shortsVideoPool';
 import { cn } from '../../lib/utils';
+import { mediaSrc } from '../../lib/platform';
 
 /**
  * A clip that is not a Short: a sponsored Short (HIMMIH Ads, placement SHORTS). Public and
@@ -742,7 +743,7 @@ export function ShortPlayer({
           on top of it. */}
       {isNear && posterUrl ? (
         <img
-          src={posterUrl}
+          src={mediaSrc(posterUrl)}
           alt=""
           aria-hidden="true"
           decoding="async"

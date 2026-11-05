@@ -2,6 +2,7 @@ import React from 'react';
 import { storyBackgroundById, storyBackgroundCss, storyTextScale, isLegacyStoryGradientId } from '../lib/storyBackgrounds';
 import { useCanvasEntry } from '../hooks/useCanvasCatalog';
 import { resolveVariantUrls } from '../lib/canvas/catalog';
+import { mediaSrc } from '../lib/platform';
 
 interface StoryTextProps {
   /** The story's text. For a text story this is `description` — the story itself, not a caption. */
@@ -41,7 +42,7 @@ export function StoryText({ text, backgroundId, className }: StoryTextProps) {
         <picture>
           <source srcSet={urls.avif} type="image/avif" />
           <img
-            src={urls.webp}
+            src={mediaSrc(urls.webp)}
             alt=""
             className="absolute inset-0 h-full w-full object-cover"
             decoding="async"

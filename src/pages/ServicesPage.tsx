@@ -18,6 +18,7 @@ import {
   type ServiceFilters, type ServiceListing, type ServiceSort,
 } from '../lib/servicesDirectory';
 import '../components/services/services.css';
+import { mediaSrc } from '../lib/platform';
 
 export function ServicesPage() {
   const { t, language } = useLanguage();
@@ -145,7 +146,7 @@ export function ServicesPage() {
               <article key={service.id} className="service-row">
                 <Link to={`/profile/${service.businessOwnerId}`} className="service-row-logo" aria-label={`${t('viewProfile') || 'Ver perfil'}: ${service.businessName}`}>
                   {service.businessLogo ? (
-                    <img src={service.businessLogo} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+                    <img src={mediaSrc(service.businessLogo)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
                   ) : (
                     <span aria-hidden="true">{service.businessName.charAt(0)}</span>
                   )}

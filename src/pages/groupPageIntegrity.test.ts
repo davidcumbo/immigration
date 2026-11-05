@@ -77,7 +77,8 @@ describe('every action is one the database performs', () => {
   });
 
   it('shares the group for real', () => {
-    expect(PAGE).toContain('setShareTarget({ url: `${window.location.origin}/chat-group/${id}`');
+    // The link handed out is always the site's (siteUrl, src/lib/platform.ts), never the app's own origin.
+    expect(PAGE).toContain('setShareTarget({ url: siteUrl(`/chat-group/${id}`)');
   });
 
   it('keeps a topic\'s conversation for members, as the database does', () => {

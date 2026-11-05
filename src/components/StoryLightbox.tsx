@@ -38,6 +38,7 @@ import { fetchStoryComments, type StoryCommentRow } from '../lib/storyCommentsCl
 import { useSessionBlocks } from '../hooks/useSessionBlocks';
 import { lightboxStoriesAllowed, type StoryAllowance } from '../lib/storiesStrip';
 import { freshAccessToken } from '../lib/freshAccessToken';
+import { mediaSrc } from '../lib/platform';
 
 // Opened by very few stories on screen (only poll stories, and only their
 // creator ever taps into it) — same lazy pattern PostCard uses for its own
@@ -1144,7 +1145,7 @@ export function StoryLightbox({
                       />
                     ) : (
                       <img
-                        src={s.media_url}
+                        src={mediaSrc(s.media_url)}
                         decoding="async"
                         alt={s.description || t('storyAlt')}
                         referrerPolicy="no-referrer"

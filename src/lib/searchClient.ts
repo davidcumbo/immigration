@@ -23,6 +23,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { freshAccessToken } from './freshAccessToken';
+import { platformUrl } from './platform';
 
 export type SearchEntityType =
   | 'profile' | 'post' | 'community_group' | 'business' | 'service' | 'job'
@@ -102,7 +103,7 @@ async function dedupedFetch<T>(url: string, token: string, signal?: AbortSignal)
   if (existing) return existing;
 
   const request = (async (): Promise<T> => {
-    const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal });
+    const response = await fetch(platformUrl(url), { headers: { Authorization: `Bearer ${token}` }, signal });
     if (!response.ok) {
       const body = (await response.json().catch(() => ({}))) as { error?: string };
       throw new SearchRequestError(body.error || 'Search failed.', response.status);

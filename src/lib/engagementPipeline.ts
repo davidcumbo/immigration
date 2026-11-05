@@ -29,6 +29,7 @@
  */
 
 import { fullJitter, jitterAbove, type RandomSource } from './reconnectBackoff';
+import { platformUrl } from './platform';
 
 export const ENGAGEMENT_ROUTE = '/api/events/shorts';
 /** How long a "not for you" answer is trusted before asking again. */
@@ -109,7 +110,7 @@ export async function sendToPipeline(
 ): Promise<PipelineOutcome> {
   let response: Response;
   try {
-    response = await transport.fetch(ENGAGEMENT_ROUTE, {
+    response = await transport.fetch(platformUrl(ENGAGEMENT_ROUTE), {
       method: 'POST',
       keepalive: options.keepalive === true,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },

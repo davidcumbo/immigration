@@ -30,6 +30,7 @@ import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilte
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { setDatingParticipating, useDatingParticipating } from '../hooks/useDatingParticipating';
+import { mediaSrc } from '../lib/platform';
 
 function calculateAge(birthDate?: string | null): number | null {
   if (!birthDate) return null;
@@ -522,7 +523,7 @@ export function RelationshipsPage() {
                       <div className="relative aspect-[4/3] overflow-hidden bg-surface-2">
                         {cand.avatar ? (
                           <img
-                            src={cand.avatar}
+                            src={mediaSrc(cand.avatar)}
                             alt={cand.name}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                             referrerPolicy="no-referrer"
@@ -677,7 +678,7 @@ export function RelationshipsPage() {
                       <div className="relative shrink-0">
                         {cand.avatar ? (
                           <img
-                            src={cand.avatar}
+                            src={mediaSrc(cand.avatar)}
                             alt={cand.name}
                             className="w-12 h-12 rounded-full object-cover border border-border"
                             referrerPolicy="no-referrer"
@@ -986,7 +987,7 @@ export function RelationshipsPage() {
                   <div className="relative aspect-[4/3] bg-surface-2">
                     {myProfile.avatar ? (
                       <img
-                        src={myProfile.avatar}
+                        src={mediaSrc(myProfile.avatar)}
                         alt={myProfile.name}
                         className="w-full h-full object-cover"
                         referrerPolicy="no-referrer"

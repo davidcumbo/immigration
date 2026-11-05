@@ -7,6 +7,7 @@ import { uploadToR2 } from '../lib/storage';
 import { useLanguage } from '../lib/LanguageContext';
 import { useImageCropper } from './useImageCropper';
 import { UiSectionLabel, UiCard, UiField, UiSegmented } from './ui/Surface';
+import { mediaSrc } from '../lib/platform';
 
 interface TurismoJourneyEditorProps {
   initialJourney?: TurismoJourney | null;
@@ -389,7 +390,7 @@ export function TurismoJourneyEditor({
             <div className="ui-row">
               <span className="ui-field-label" style={{ paddingTop: 0 }}>{t('mainPhotoBanner')}</span>
               <div className="flex items-center gap-2">
-                <img src={mediaUrl} alt={t('mainAlt')} className="h-[42px] w-[74px] rounded-[8px] border border-border object-cover" />
+                <img src={mediaSrc(mediaUrl)} alt={t('mainAlt')} className="h-[42px] w-[74px] rounded-[8px] border border-border object-cover" />
                 <button type="button" onClick={() => setMediaUrl('')} className="ui-control" aria-label={t('cancel')}>
                   <X size={18} />
                 </button>
@@ -477,7 +478,7 @@ export function TurismoJourneyEditor({
                           </span>
                           {step.media_url && (
                             <div className="w-8 h-8 rounded-sm overflow-hidden shrink-0 border border-border">
-                              <img src={step.media_url} alt="" className="w-full h-full object-cover" />
+                              <img src={mediaSrc(step.media_url)} alt="" className="w-full h-full object-cover" />
                             </div>
                           )}
                           <div className="truncate text-left">
@@ -783,7 +784,7 @@ export function TurismoJourneyEditor({
                 {/* Selected step photo preview */}
                 {stepMedia && (
                   <div className="w-full aspect-[2/1] rounded-sm overflow-hidden relative border border-border">
-                    <img src={stepMedia} alt={t('previewAlt')} className="w-full h-full object-cover" />
+                    <img src={mediaSrc(stepMedia)} alt={t('previewAlt')} className="w-full h-full object-cover" />
                     <button
                       onClick={() => setStepMedia('')}
                       className="ui-control absolute top-2 right-2"
@@ -835,7 +836,7 @@ export function TurismoJourneyEditor({
                             onClick={() => setStepMedia(url)}
                             className="aspect-square border-surface-2 hover:border-accent transition-all cursor-pointer"
                           >
-                            <img src={url} alt="" className="w-full h-full object-cover" />
+                            <img src={mediaSrc(url)} alt="" className="w-full h-full object-cover" />
                           </div>
                         ))}
                       </div>

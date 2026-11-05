@@ -22,6 +22,7 @@
 
 import type { FeedOverlayAnswer } from './feedOverlay';
 import { parseJourneyViewerState, type JourneyViewerAnswer } from './journeyViewerState';
+import { platformUrl } from './platform';
 
 export const HOME_PAGE_ROUTE = '/api/home/page';
 const STORAGE_KEY = 'himmih.home.aggregator';
@@ -335,7 +336,7 @@ export async function fetchHomePage(
   try {
     let response: Response;
     try {
-      response = await transport.fetch(`${HOME_PAGE_ROUTE}${query ? `?${query}` : ''}`, {
+      response = await transport.fetch(platformUrl(`${HOME_PAGE_ROUTE}${query ? `?${query}` : ''}`), {
         headers: { Authorization: `Bearer ${token}` },
         signal: controller.signal,
       });

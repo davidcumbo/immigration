@@ -9,6 +9,8 @@ import { useNavigate } from 'react-router-dom';
 import { StoryLightbox, type LightboxStory } from './StoryLightbox';
 import { CommentSection } from './CommentSection';
 import { recordRecEvent } from '../lib/recommendations/signals';
+import { mediaSrc, siteUrl } from '../lib/platform';
+import { shareSheet } from '../lib/shareSheet';
 
 interface TurismoPost {
   id: string;
@@ -139,12 +141,9 @@ export function TurismoFeedCard({ posts, session, className, priority = false }:
   const allStoriesReacted = authorStories.every((post) => reactedPosts[post.id]);
   const totalViews = authorStories.reduce((total, post) => total + (post.views_count || 0), 0);
   const shareStory = async () => {
-    const url = window.location.origin + '/turismo?post=' + author.id;
-    if (navigator.share) {
-      await navigator.share({ title: author.full_name || t('stories'), text: author.description || undefined, url });
-      return;
-    }
-    await navigator.clipboard?.writeText(url);
+    const url = siteUrl('/turismo?post=' + author.id);
+    const outcome = await shareSheet({ title: author.full_name || t('stories'), text: author.description || undefined, url });
+    if (outcome === 'unavailable') await navigator.clipboard?.writeText(url);
   };
 
   return (
@@ -194,7 +193,7 @@ export function TurismoFeedCard({ posts, session, className, priority = false }:
               onClick={(event) => handleView(post, event.currentTarget)}
               aria-label={post.description || (t('stories') + ' ' + (index + 1))}
             >
-              <img src={post.media_url} loading={priority && index < 3 ? 'eager' : 'lazy'} fetchPriority={priority && index < 3 ? 'high' : 'auto'} decoding="async" alt={post.description || t('storyAlt')} className="h-full w-full object-cover transition-transform duration-300 group-hover/story:scale-[1.02]" referrerPolicy="no-referrer" />
+              <img src={mediaSrc(post.media_url)} loading={priority && index < 3 ? 'eager' : 'lazy'} fetchPriority={priority && index < 3 ? 'high' : 'auto'} decoding="async" alt={post.description || t('storyAlt')} className="h-full w-full object-cover transition-transform duration-300 group-hover/story:scale-[1.02]" referrerPolicy="no-referrer" />
               {(post as LightboxStory).media_type === 'video' && (
                 <span className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-black/65 text-white"><Play size={15} fill="currentColor" /></span>
               )}

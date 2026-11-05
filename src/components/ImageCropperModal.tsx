@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { ZoomIn, ZoomOut, Move, Check, X, RotateCcw } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { CropAspect, cropRatioLabel } from '../lib/imageCropPresets';
+import { mediaSrc } from '../lib/platform';
 
 interface ImageCropperModalProps {
   imageFile: File;
@@ -272,7 +273,7 @@ export function ImageCropperModal({
               <div className="absolute inset-0 pointer-events-none select-none opacity-30 overflow-visible flex items-center justify-center">
                 {imageUrl && (
                   <img
-                    src={imageUrl}
+                    src={mediaSrc(imageUrl)}
                     alt={t('outOfBoundsPreviewAlt')}
                     style={{
                       width: imgWidthStyle,
@@ -291,7 +292,7 @@ export function ImageCropperModal({
                   {imageUrl && (
                     <img
                       ref={imageRef}
-                      src={imageUrl}
+                      src={mediaSrc(imageUrl)}
                       alt={t('toCropAlt')}
                       onLoad={handleImageLoad}
                       style={{

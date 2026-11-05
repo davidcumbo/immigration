@@ -89,6 +89,18 @@
   Cross-Origin-Resource-Policy: same-site
   Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://picsum.photos https://img.youtube.com https://i.ytimg.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://flagcdn.com https://rtk-assets.realtime.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com; media-src 'self' blob: https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com https://rtk-assets.realtime.cloudflare.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co wss://immitrip.com wss://www.immitrip.com wss://immi7.pages.dev https://challenges.cloudflare.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://api.realtime.cloudflare.com https://api-silos.realtime.cloudflare.com https://da-collector.realtime.cloudflare.com https://location.realtime.cloudflare.com wss://api.realtime.cloudflare.com wss://socket-edge.realtime.cloudflare.com https://rtk-assets.realtime.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com https://www.youtube.com https://*.supabase.co https://immi7.pages.dev https://immitrip.com https://www.immitrip.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 
+# The fixed public libraries below (covers, category pictures, the stories' emoji, the geography
+# reference, the canvas backgrounds, blog covers, icons, the founder's photo, the social image)
+# are also embedded by the native app (docs/mobile-app.md) from its own WebView origin, which
+# the same-site policy above would refuse. They carry nothing personal, so each one detaches
+# that policy and allows cross-origin reads — the same answer /media gives (worker/index.ts,
+# serveMedia). The geography files and the canvas catalog are fetched, and a canvas
+# background is drawn onto a <canvas> (a story's picture), which the browser allows across
+# origins only with a CORS header; "*" on these fixed public files grants nothing a server-side
+# request could not already read. API answers never carry it (scripts/security-gate.mjs); the
+# Worker, when it serves these same files, names the app's exact origin instead
+# (worker/appCors.ts). Keep in step with PUBLIC_LIBRARY_PREFIXES there.
+
 # Cover templates are a fixed, shared library: a given filename always holds the
 # same artwork (changing a cover means adding a new id, not editing one in
 # place). Without this they inherit Pages' default max-age=0, which forces a
@@ -96,16 +108,25 @@
 # exists to remove.
 /covers/*
   Cache-Control: public, max-age=31536000, immutable
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+  Access-Control-Allow-Origin: *
 
 # HIMMIH BUY's category pictures (public/market-categories/v<n>/*.webp): a fixed library like
 # the covers — a changed picture gets a new version folder, never a rewrite under the same name.
 /market-categories/*
   Cache-Control: public, max-age=31536000, immutable
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+  Access-Control-Allow-Origin: *
 
 # The stories viewer's 3D emojis (public/story-end-emoji/v<n>/*.webp, Microsoft Fluent Emoji, MIT):
 # a fixed library — a changed picture gets a new version folder, never a rewrite under the same name.
 /story-end-emoji/*
   Cache-Control: public, max-age=31536000, immutable
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+  Access-Control-Allow-Origin: *
 
 # The geography reference (scripts/generate-geo-reference.mjs -> public/geo/v<n>/): every city of every
 # country, one small file per country (and per first letter for the five largest), from GeoNames
@@ -113,6 +134,29 @@
 # same name. Fetched only when someone opens a city field, then never again.
 /geo/*
   Cache-Control: public, max-age=31536000, immutable
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+  Access-Control-Allow-Origin: *
+
+# The founder's photo (the About page) and the social image: fixed files, nothing personal beyond
+# what the public pages already show.
+/people/*
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+  Access-Control-Allow-Origin: *
+/og/*
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+  Access-Control-Allow-Origin: *
+
+# The native app's association files (scripts/mobile-well-known.mjs writes them into dist/ from
+# the owner's identifiers; absent until then). Apple's file has no extension, so its type is
+# stated; both are read by Apple's and Google's servers, never by a page.
+/.well-known/apple-app-site-association
+  Content-Type: application/json
+  Cache-Control: public, max-age=3600, must-revalidate
+/.well-known/assetlinks.json
+  Cache-Control: public, max-age=3600, must-revalidate
 
 # Vite fingerprints every production bundle under /assets/. A changed file always gets a
 # new URL, so revalidating an existing URL wastes a request and can never discover an update.
@@ -125,8 +169,14 @@
 # cache forever, same reasoning as /covers/* and /assets/* above.
 /canvas/img/*
   Cache-Control: public, max-age=31536000, immutable
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+  Access-Control-Allow-Origin: *
 /canvas/catalog/*
   Cache-Control: public, max-age=31536000, immutable
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+  Access-Control-Allow-Origin: *
 
 # manifest.json is the one UNHASHED file in the library â€” the small, stable entry point
 # the picker fetches first to discover the current (hashed) catalog shards and their
@@ -135,6 +185,9 @@
 # happen on a developer's release cadence, not per request.
 /canvas/manifest.json
   Cache-Control: public, max-age=300, must-revalidate
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+  Access-Control-Allow-Origin: *
 
 # Blog article cover photos, self-hosted (not hotlinked from images.unsplash.com)
 # specifically so they can never 404 or rate-limit on us â€” one of the reused
@@ -143,6 +196,9 @@
 # filename-is-the-cache-key convention as /covers/* above.
 /blog-covers/*
   Cache-Control: public, max-age=31536000, immutable
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+  Access-Control-Allow-Origin: *
 
 # The recovery script is the one file that must never be stale: it is what
 # reloads a browser holding an out-of-date index.html, so caching it alongside
@@ -178,3 +234,6 @@
 # edge-cached stale icon after a rebrand would otherwise stick around indefinitely.
 /icons/*
   Cache-Control: public, max-age=0, must-revalidate
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+  Access-Control-Allow-Origin: *

@@ -1,4 +1,5 @@
 import { parsePublicSpecialistProfile, type PublicSpecialistProfile } from './specialistWire';
+import { platformUrl } from './platform';
 
 /**
  * Client-side access to the five public SEO detail endpoints (specialist, blog article, job,
@@ -19,7 +20,7 @@ import { parsePublicSpecialistProfile, type PublicSpecialistProfile } from './sp
 
 async function fetchPublicEntity<T>(path: string): Promise<T | null> {
   try {
-    const response = await fetch(path);
+    const response = await fetch(platformUrl(path));
     if (response.status === 404) return null;
     if (!response.ok) return null;
     return (await response.json()) as T;

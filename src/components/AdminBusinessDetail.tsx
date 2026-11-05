@@ -13,6 +13,7 @@ import { cn } from '../lib/utils';
 import { localeTag } from '../lib/i18n/language';
 import { formatBookingWhen, viewerTimeZone } from '../lib/bookingTime';
 import { CONFIRMATION_LABEL_KEYS, VIDEO_MODE_LABEL_KEYS, formatServicePrice, formatSession } from '../lib/serviceCatalog';
+import { mediaSrc } from '../lib/platform';
 
 interface AdminBusinessDetailProps {
   businessId: string;
@@ -548,7 +549,7 @@ export function AdminBusinessDetail({
                 {posts.map((post) => (
                   <div key={post.id} className="p-6 flex items-start gap-4 group">
                     {post.image_url ? (
-                      <img src={post.image_url} alt="" className="w-12 h-12 object-cover rounded-sm border border-border shrink-0" />
+                      <img src={mediaSrc(post.image_url)} alt="" className="w-12 h-12 object-cover rounded-sm border border-border shrink-0" />
                     ) : (
                       <div className="w-12 h-12 bg-surface border border-border rounded-sm flex items-center justify-center shrink-0">
                         <FileText size={16} className="text-muted-foreground" />

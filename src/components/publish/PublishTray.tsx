@@ -10,6 +10,7 @@ import {
 import {
   cancelPublish, dismissPublish, restorePublishJobs, retryPublish,
 } from '../../lib/publishQueue/engine';
+import { mediaSrc } from '../../lib/platform';
 
 /** How long a success stays on screen once the creator can actually see it. */
 const SUCCESS_VISIBLE_MS = 12_000;
@@ -130,7 +131,7 @@ export default function PublishTray({ userId, restore }: { userId: string; resto
       const body = job.status === 'succeeded'
         ? words.doneDetail
         : (job.error ?? t(job.errorKey ?? 'shortsPublishErrGeneric'));
-      const options: NotificationOptions = { body, tag: `publish-${job.id}`, icon: '/icons/icon-192.png' };
+      const options: NotificationOptions = { body, tag: `publish-${job.id}`, icon: mediaSrc('/icons/icon-192.png') };
       try {
         const notification = new Notification(title, options);
         notification.onclick = () => {
@@ -204,7 +205,7 @@ export default function PublishTray({ userId, restore }: { userId: string; resto
         <div className="flex items-center gap-2.5 p-1.5 pr-2">
           <div className="relative h-10 w-[30px] shrink-0 overflow-hidden rounded-[10px] bg-black/60">
             {job.thumbnailUrl
-              ? <img src={job.thumbnailUrl} alt="" className="h-full w-full object-cover" />
+              ? <img src={mediaSrc(job.thumbnailUrl)} alt="" className="h-full w-full object-cover" />
               : <span className="flex h-full w-full items-center justify-center text-white/70"><Film size={14} aria-hidden="true" /></span>}
             {succeeded && (
               <span className="absolute inset-0 flex items-center justify-center bg-black/45" aria-hidden="true">

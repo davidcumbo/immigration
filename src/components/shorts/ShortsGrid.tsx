@@ -3,6 +3,7 @@ import { Clapperboard, Eye, Loader2 } from 'lucide-react';
 import { formatShortCount } from '../../lib/shortsConfig';
 import type { ShortFeedItem, ShortPlaybackToken } from '../../lib/shortsClient';
 import { shortMediaUrl } from '../../lib/shortsClient';
+import { mediaSrc } from '../../lib/platform';
 
 interface ShortsGridProps {
   items: ShortFeedItem[];
@@ -63,7 +64,7 @@ export function ShortsGrid({ items, tokens, loading, emptyMessage, onSelect, ren
             >
               {posterUrl ? (
                 <img
-                  src={posterUrl}
+                  src={mediaSrc(posterUrl)}
                   alt={short.caption ?? ''}
                   loading={index < 6 ? 'eager' : 'lazy'}
                   fetchPriority={index < 3 ? 'high' : 'auto'}

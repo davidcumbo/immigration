@@ -15,6 +15,7 @@
 
 import { accommodationsLink, jobsLink } from './deepLinks';
 import { COMMUNITIES_PATH } from '../communityRoutes';
+import { platformUrl } from '../platform';
 
 export const SHORT_HUB_TYPES = [
   'job', 'business', 'service', 'accommodation', 'community_group',
@@ -207,7 +208,7 @@ export function fetchShortHub(shortId: string, accessToken: string): Promise<Sho
 
   const request = (async (): Promise<ShortHub | null> => {
     try {
-      const response = await fetch(`/api/paths/short-hub?id=${encodeURIComponent(shortId.toLowerCase())}`, {
+      const response = await fetch(platformUrl(`/api/paths/short-hub?id=${encodeURIComponent(shortId.toLowerCase())}`), {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
       if (!response.ok) return null;

@@ -17,6 +17,8 @@ import { registerServiceWorker } from './lib/serviceWorker';
 import { hideBootSplash, removeSeoStatic } from './lib/bootSplash';
 import { installScrollLockGuard } from './lib/scrollLock';
 import { loadEditorialFont } from './lib/editorialFont';
+import { nativeBridge } from './lib/nativeBridge';
+import { NATIVE_BUILD, isNativeApp } from './lib/platform';
 import './index.css';
 // After index.css on purpose: the surface language refines what the base
 // stylesheet sets, and a page opts into it with `ui-page`.
@@ -48,7 +50,9 @@ if (!storedLanguage || !SUPPORTED_LANGUAGES.includes(storedLanguage as Language)
 
 // Phase 7: app-shell/static-asset offline layer. Fails open by design — see
 // serviceWorker.ts's docstring — and never blocks or delays the render below.
-registerServiceWorker();
+// Not in the native app: its bundle is on the phone, never stale, and iOS's WebView has no
+// Service Worker at all. Updates there come through the stores (src/native/version.ts).
+if (!isNativeApp()) registerServiceWorker();
 
 // Web Vitals are collected behind a dynamic import inside startWebVitals, so the
 // measurement code never lands in the critical-path chunk it exists to measure.
@@ -85,7 +89,9 @@ loadLocale(resolveInitialLanguage())
       <StrictMode>
         <ErrorBoundary>
           <BrowserRouter>
-            <DeployFreshness />
+            {/* The web watches for a newer deployment; the phone's bundle is never stale (its
+                own listeners are mounted by App, inside its providers). */}
+            {!NATIVE_BUILD && <DeployFreshness />}
             <App />
           </BrowserRouter>
         </ErrorBoundary>
@@ -98,6 +104,8 @@ loadLocale(resolveInitialLanguage())
     // never before, so the crossfade never dips to a blank frame.
     requestAnimationFrame(() => requestAnimationFrame(() => {
       hideBootSplash();
+      // The phone's launch screen goes at the same moment, for the same reason (src/native/ui.ts).
+      nativeBridge()?.firstPaint();
       // The static article of /about, /terms, ... (src/lib/staticPages.ts) normally goes when its
       // route has painted; this is the backstop for a route that never does.
       window.setTimeout(removeSeoStatic, 4000);

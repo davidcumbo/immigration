@@ -7,6 +7,7 @@ import { useCanvasCategory, useCanvasManifest } from '../../hooks/useCanvasCatal
 import { canvasCategoryLabel } from '../../lib/canvas/categoryLabels';
 import { resolveVariantUrls } from '../../lib/canvas/catalog';
 import type { CanvasBackground, CanvasPopularEntry } from '../../lib/canvas/types';
+import { mediaSrc } from '../../lib/platform';
 
 interface CanvasPickerProps {
   open: boolean;
@@ -147,7 +148,7 @@ export const CanvasPicker: React.FC<CanvasPickerProps> = ({ open, value, onSelec
                       <picture>
                         <source srcSet={urls.avif} type="image/avif" />
                         <img
-                          src={urls.webp}
+                          src={mediaSrc(urls.webp)}
                           alt=""
                           loading="lazy"
                           decoding="async"

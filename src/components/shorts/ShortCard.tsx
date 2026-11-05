@@ -35,6 +35,8 @@ import { usePathsConfigState, useShortHub } from '../../hooks/usePaths';
 import { recordPathSignal } from '../../lib/paths/signals';
 import { cn } from '../../lib/utils';
 import { useDoubleTap } from '../../lib/doubleTap';
+import { siteUrl } from '../../lib/platform';
+import { shareSheet } from '../../lib/shareSheet';
 
 interface ShortCardProps {
   short: ShortFeedItem;
@@ -611,18 +613,19 @@ export function ShortCard({
   }, [requireAuth, accompanyAuthor, short.id, onCountsChange, addToast, surface]);
 
   const onShare = useCallback(async () => {
-    const url = `${window.location.origin}/shorts/${short.id}`;
+    const url = siteUrl(`/shorts/${short.id}`);
     try {
-      if (navigator.share) {
-        await navigator.share({ title: short.page_name ?? 'Short', url });
-      } else {
+      const outcome = await shareSheet({ title: short.page_name ?? 'Short', url });
+      // The viewer dismissed the share sheet. Not an error worth reporting.
+      if (outcome === 'dismissed') return;
+      if (outcome === 'unavailable') {
         await navigator.clipboard.writeText(url);
         addToast(t('urlCopied'), 'success');
       }
       onCountsChange(short.id, { shares_count: short.shares_count + 1 });
       void recordShortEngagement(short.id, [{ type: 'shared' }], surface);
     } catch {
-      // The viewer dismissed the native share sheet. Not an error worth reporting.
+      // The clipboard refused. Not an error worth reporting.
     }
   }, [short, addToast, t, onCountsChange, surface]);
 

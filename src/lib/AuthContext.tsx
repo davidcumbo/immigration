@@ -14,6 +14,7 @@ import { clearRouteState } from './routeState';
 import { resetHomeAggregator } from './homeAggregatorClient';
 import { adoptSessionBlocksViewer, clearSessionBlocks } from './recommendations/blocking';
 import { loadSessionAccount } from './sessionBootstrap';
+import { nativeBridge } from './nativeBridge';
 import { refreshSessionPulse, resetSessionPulse, seedSessionPulse, startSessionPulse } from './sessionPulse';
 import {
   claimWorkerSessionLog,
@@ -241,6 +242,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setSessionLoading(false);
         if (session?.user) {
           startSessionPulse(session.user.id);
+          // The phone's notifications follow the member (src/native/push.ts); a no-op on the web.
+          void nativeBridge()?.push.register(session.user.id);
           // Must resolve before clearing `loading` — what waits on it needs the profile and
           // `worker` (the staff console decides who is staff off `worker`). Routes wait on
           // `sessionLoading` only, so this does not block first paint. Resuming an existing
@@ -291,6 +294,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (session?.user) {
           // Idempotent for the account already running; switches cleanly to a new one.
           startSessionPulse(session.user.id);
+          // The phone's notifications follow the member (src/native/push.ts); a no-op on the web.
+          void nativeBridge()?.push.register(session.user.id);
           // NOT returned and NOT awaited: supabase-js holds its auth lock while it waits for
           // this callback, and the account request needs that lock to read the token — a
           // returned promise here would deadlock sign-in.
@@ -326,6 +331,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     resetHomeAggregator();
     clearSessionBlocks();
     resetSessionPulse();
+    // This phone stops receiving the member's notifications before the session ends.
+    await nativeBridge()?.push.forget().catch(() => undefined);
     await supabase.auth.signOut();
   };
 

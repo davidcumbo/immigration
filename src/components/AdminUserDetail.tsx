@@ -14,6 +14,7 @@ import { useToast } from '../lib/ToastContext';
 import { cn } from '../lib/utils';
 import { createWorker } from '../lib/financeClient';
 import { VerifiedBadge } from './VerifiedBadge';
+import { mediaSrc } from '../lib/platform';
 
 interface AdminUserDetailProps {
   userId: string;
@@ -583,7 +584,7 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
                 </div>
                 {evidenceUrl ? (
                   <img
-                    src={evidenceUrl}
+                    src={mediaSrc(evidenceUrl)}
                     alt={t('lastPhotoEvidence')}
                     className="w-28 h-28 object-cover rounded-sm border border-border"
                   />
@@ -819,7 +820,7 @@ export function AdminUserDetail({ userId, onBack, onMessage, onAction, refreshKe
                 {posts.map((post) => (
                   <div key={post.id} className="p-6 flex items-start gap-4">
                     {post.image_url ? (
-                      <img src={post.image_url} alt="" className="w-12 h-12 object-cover rounded-sm border border-border shrink-0" />
+                      <img src={mediaSrc(post.image_url)} alt="" className="w-12 h-12 object-cover rounded-sm border border-border shrink-0" />
                     ) : (
                       <div className="w-12 h-12 bg-surface border border-border rounded-sm flex items-center justify-center shrink-0">
                         <FileText size={16} className="text-muted-foreground" />

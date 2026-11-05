@@ -63,6 +63,7 @@ import {
 } from '../lib/specialistProfile';
 import { parseViewedSpecialist } from '../lib/specialistWire';
 import { hasSpecialistIdentity } from '../lib/specialistRegistration';
+import { mediaSrc } from '../lib/platform';
 
 /** A reposted Short opens on its own in the viewer: there is no page of further Shorts to swipe on to. */
 const noFurtherShorts = () => Promise.resolve([]);
@@ -1303,7 +1304,7 @@ export function ProfilePage() {
               {marketItems.map((item: any) => (
                 <Link key={item.id} to="/market" className="group flex gap-3 py-3 first:pt-0 last:pb-0">
                   <span className="w-14 h-14 rounded-sm overflow-hidden shrink-0 bg-surface-2 border border-border/50">
-                    <img src={item.image} alt={item.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" referrerPolicy="no-referrer" loading="lazy" decoding="async" />
+                    <img src={mediaSrc(item.image)} alt={item.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" referrerPolicy="no-referrer" loading="lazy" decoding="async" />
                   </span>
                   <span className="min-w-0 flex-1 self-center">
                     <span className="ui-row-title line-clamp-2 block">{item.name}</span>
@@ -1378,7 +1379,7 @@ export function ProfilePage() {
           marketItems.map((item: any) => (
             <Link key={item.id} to="/market" className="ui-row ui-row--media">
               <span className="ui-row-thumb">
-                <img src={item.image} alt={item.name} referrerPolicy="no-referrer" />
+                <img src={mediaSrc(item.image)} alt={item.name} referrerPolicy="no-referrer" />
               </span>
               <span className="min-w-0">
                 <span className="ui-row-title block truncate">{item.name}</span>

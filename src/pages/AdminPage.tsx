@@ -66,6 +66,7 @@ import { useSearchParams } from 'react-router-dom';
 import { publicSiteUrl } from '../lib/publicSite';
 import { endConsoleSession } from '../console/consoleSession';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { mediaSrc } from '../lib/platform';
 
 function cn(...inputs: any[]) {
   return inputs.filter(Boolean).join(' ');
@@ -1966,7 +1967,7 @@ export function AdminPage() {
                             <td className="py-4 px-4">
                               <div className="flex items-center gap-3">
                                 <div className="w-12 h-12 rounded-sm overflow-hidden bg-background border border-border flex-shrink-0">
-                                  <img src={post.cover_image} alt={post.title} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+                                  <img src={mediaSrc(post.cover_image)} alt={post.title} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                                 </div>
                                 <div className="min-w-0">
                                   <p className="font-bold text-xs text-foreground line-clamp-1 truncate">{post.title}</p>

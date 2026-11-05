@@ -48,6 +48,28 @@ Always respect the following design instructions to maintain a cohesive, profess
     at a time, never a gradient along the bar); then dictation and send. **Send is the platform's blue `#1d9bf0` with a black arrow. No "+" button.**
     (The usage banner still warns near and at the limit.)
 
+# The native app (iPhone and Android)
+
+- `docs/mobile-app.md` first. The app is the site's own code inside a Capacitor WebView with its
+  own origin (`capacitor://app.immitrip.com`, `https://app.immitrip.com`); the site's build folds every
+  native branch away (`__NATIVE_APP__`).
+- **Every platform address goes through `src/lib/platform.ts`** — `platformUrl()` for what the code
+  fetches, `mediaSrc()` for what a screen embeds, `platformSocketUrl()` for the chat socket,
+  `siteUrl()` / `siteOrigin()` for a link handed to someone else. `src/lib/platformUrls.test.ts`
+  refuses a relative `fetch`, a bare `<img src>` or a `window.location.origin`; keep it passing, never
+  add an exception without a reason in the test.
+- **What the phone does differently lives behind `src/lib/nativeBridge.ts`** (null on the web) and
+  `src/native/` (never imported statically from the app). A Capacitor module anywhere else is a bug.
+- **CORS exists for the app's two origins only, in `worker/appCors.ts`** (no credentials, never
+  Ads/Business, never a cookie-setting response). The gate forbids the header everywhere else and
+  checks that module's invariants.
+- **The app sells nothing** (owner's rule, 2026-10-31: "O pagamento deve continuar no site"): no
+  plan, credit pack or purchase link in the native app, and no text pointing at the site to buy.
+  Consultations and the Market may open the system browser.
+- The two migrations the app needs (`20261105130000_device_push_tokens.sql`,
+  `20261105140000_account_delete_self.sql`) follow the same rehearsal rule as every other; until
+  applied the Worker answers `404 PUSH_OFF` / `404 ACCOUNT_DELETE_OFF`.
+
 # Jobs
 
 - **HIMMIH Talent only** (owner's rule, 2026-10-22, "para evitar burlas"): every job a member or

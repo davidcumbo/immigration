@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
 import { X } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
+import { nativeBridge } from '../../lib/nativeBridge';
 import { AiLimitError } from '../../lib/aiClient';
 import { formatResetCountdown, type AiLimitType, type AiUsageStatus } from '../../lib/aiUsageClient';
 import { AiUsageModal } from './AiUsageModal';
@@ -121,10 +122,15 @@ export const AiLimitInlineNotice: React.FC<{ limitError: AiLimitError | null }> 
       <span className="mt-[7px] w-1.5 h-1.5 rounded-full bg-red-500 shrink-0" />
       <p className="text-xs font-semibold text-red-400 leading-relaxed">
         {limitReachedText(limitError.limit, t)}
-        {' · '}
-        <Link to="/credits" className="underline underline-offset-2 hover:text-red-300 transition-colors">
-          {t('aiUsageBuyCredits')}
-        </Link>
+        {/* Credits are bought on the website only; the native app shows the limit and nothing to buy. */}
+        {!nativeBridge() && (
+          <>
+            {' · '}
+            <Link to="/credits" className="underline underline-offset-2 hover:text-red-300 transition-colors">
+              {t('aiUsageBuyCredits')}
+            </Link>
+          </>
+        )}
       </p>
     </div>
   );

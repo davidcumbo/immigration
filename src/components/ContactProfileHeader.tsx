@@ -5,6 +5,7 @@ import { VerifiedBadge } from './VerifiedBadge';
 import { rowDockProgress, rowDockedScale, rowScaleAt } from '../lib/profileRowDock';
 import { stuckScrollTop } from '../lib/stickyHold';
 import './contactProfile.css';
+import { mediaSrc } from '../lib/platform';
 
 /**
  * The area the header's observers watch: from `line` (px from the top of the screen) down to far
@@ -151,7 +152,7 @@ export function ContactProfileHeader({ name, avatar, backgroundImage, seal, subt
     <section ref={header} className={visiblePoster ? 'contact-profile-header contact-profile-header--poster' : 'contact-profile-header'}>
       {visiblePoster && (
         <div ref={poster} className="contact-profile-poster" aria-hidden="true">
-          <img src={visiblePoster} alt="" referrerPolicy="no-referrer" fetchPriority="high" onError={() => setFailedPoster(visiblePoster)} />
+          <img src={mediaSrc(visiblePoster)} alt="" referrerPolicy="no-referrer" fetchPriority="high" onError={() => setFailedPoster(visiblePoster)} />
         </div>
       )}
       {/* `ui-liquid` on every glass surface below: the platform's one liquid material

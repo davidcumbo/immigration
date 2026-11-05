@@ -22,6 +22,7 @@ import { ProfessionalHub, useHubBusinessProfile } from './ProfessionalHub';
 import { PageHeader } from '../components/ui/PageHeader';
 import { BookingCard } from '../components/booking/BookingCard';
 import { useBookingPages } from '../components/booking/useBookings';
+import { mediaSrc } from '../lib/platform';
 
 // Shape returned by the `get_user_stats` RPC.
 interface UserStats {
@@ -360,7 +361,7 @@ export function Dashboard() {
                           )}
                           {msg.image_url && (
                              <div className="rounded-lg overflow-hidden border border-border mb-2 bg-foreground/5">
-                              <img src={msg.image_url} alt={t('sentAlt')} className="max-w-full rounded-lg cursor-pointer hover:scale-105 transition-transform duration-500" onClick={() => openSafeExternalUrl(msg.image_url)} />
+                              <img src={mediaSrc(msg.image_url)} alt={t('sentAlt')} className="max-w-full rounded-lg cursor-pointer hover:scale-105 transition-transform duration-500" onClick={() => openSafeExternalUrl(msg.image_url)} />
                             </div>
                           )}
                           {msg.message && <p className="text-sm leading-relaxed font-medium">{msg.message}</p>}

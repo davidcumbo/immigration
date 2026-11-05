@@ -17,6 +17,7 @@ import { DirectoryFooter } from './ui/DirectoryFooter';
 import { useDirectoryList } from '../hooks/useDirectoryList';
 import { queryKeys } from '../lib/queryKeys';
 import { fetchJourney, fetchJourneysByIds, fetchJourneysPage } from '../lib/journeysDirectory';
+import { mediaSrc } from '../lib/platform';
 
 interface TurismoJourneyListProps {
   onActiveJourneyChange?: (hasActive: boolean) => void;
@@ -693,7 +694,7 @@ export function TurismoJourneyList({
                           {step.media_url && (
                             <div className="md:col-span-4 aspect-video sm:aspect-[4/3] rounded-sm overflow-hidden border border-surface-2">
                               <img
-                                src={step.media_url}
+                                src={mediaSrc(step.media_url)}
                                 alt={step.title}
                                 className="w-full h-full object-cover"
                                 referrerPolicy="no-referrer"
@@ -979,7 +980,7 @@ export function TurismoJourneyList({
                     {journey.media_url ? (
                       <div className="relative aspect-[4/3] w-full overflow-hidden bg-black sm:aspect-[16/11]">
                         <img
-                          src={journey.media_url}
+                          src={mediaSrc(journey.media_url)}
                           alt={journey.title}
                           className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                           referrerPolicy="no-referrer"

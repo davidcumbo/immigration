@@ -24,6 +24,8 @@
  * — no Cloudflare edge, Cache Reserve, R2 or Redis path is involved.
  */
 
+import { platformUrl } from '../platform';
+
 export type MetricRating = 'good' | 'needs-improvement' | 'poor';
 
 export interface PerformanceMetric {
@@ -131,7 +133,7 @@ export function reportPerformanceMetric(metric: Omit<PerformanceMetric, 'timesta
       navigator.sendBeacon(PERF_ENDPOINT, new Blob([body], { type: 'application/json' }));
       return;
     }
-    void fetch(PERF_ENDPOINT, {
+    void fetch(platformUrl(PERF_ENDPOINT), {
       method: 'POST',
       body,
       headers: { 'Content-Type': 'application/json' },

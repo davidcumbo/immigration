@@ -14,6 +14,7 @@ import { uploadPoster } from '../../lib/shortsUpload';
 import { encodePosterFrame } from '../../lib/resumableUpload';
 import { Skeleton } from '../ui/Skeleton';
 import { cn } from '../../lib/utils';
+import { mediaSrc } from '../../lib/platform';
 
 interface Overview {
   totals?: Record<string, number>;
@@ -457,7 +458,7 @@ export function ShortsAdminPanel() {
           <div className="flex flex-col gap-3" onClick={(event) => event.stopPropagation()}>
             <video
               ref={previewVideoRef}
-              src={preview.url}
+              src={mediaSrc(preview.url)}
               controls
               autoPlay
               playsInline

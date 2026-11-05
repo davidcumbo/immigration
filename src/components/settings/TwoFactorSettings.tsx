@@ -5,6 +5,7 @@ import { useToast } from '../../lib/ToastContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { qrImageSrc } from '../../lib/mfaQr';
 import { cn } from '../../lib/utils';
+import { mediaSrc } from '../../lib/platform';
 
 /**
  * Two-factor authentication (TOTP) enrollment + management, shown in Settings > Account.
@@ -200,7 +201,7 @@ export function TwoFactorSettings() {
                 data-URI (not dangerouslySetInnerHTML) so the SVG cannot execute script. */}
             <div className="w-40 h-40 bg-white rounded-md p-2 border border-border">
               <img
-                src={qrImageSrc(enroll.qrSvg)}
+                src={mediaSrc(qrImageSrc(enroll.qrSvg))}
                 alt={t('mfaQrAlt') || 'Código QR de autenticação'}
                 className="w-full h-full"
               />

@@ -32,6 +32,7 @@ import {
   type SearchResult,
 } from '../lib/searchClient';
 import { VerifiedBadge } from '../components/VerifiedBadge';
+import { mediaSrc } from '../lib/platform';
 
 /**
  * Unified search.
@@ -704,7 +705,7 @@ function SpecialistRow({
         className="h-14 w-14 shrink-0 overflow-hidden rounded-sm border border-border bg-surface-2"
       >
         {result.thumbnail
-          ? <img src={result.thumbnail} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
+          ? <img src={mediaSrc(result.thumbnail)} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
           : <div className="flex h-full w-full items-center justify-center"><Briefcase size={20} className="text-accent" /></div>}
       </Link>
       <div className="min-w-0 flex-1">
@@ -761,7 +762,7 @@ function GroupCard({ result, onOpen, t }: { result: SearchResult; onOpen: (resul
     >
       <div className="aspect-[16/9] w-full shrink-0 overflow-hidden bg-surface-2">
         {result.thumbnail ? (
-          <img src={result.thumbnail} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
+          <img src={mediaSrc(result.thumbnail)} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
         ) : flagCode ? (
           <img src={`https://flagcdn.com/w160/${flagCode}.png`} alt="" className="h-full w-full object-cover" />
         ) : flag ? (
@@ -831,7 +832,7 @@ function MediaTile({
     >
       {posterUrl ? (
         <img
-          src={posterUrl}
+          src={mediaSrc(posterUrl)}
           alt=""
           loading={index < 6 ? 'eager' : 'lazy'}
           fetchPriority={index < 3 ? 'high' : 'auto'}
@@ -889,7 +890,7 @@ function ResultCard({ result, onOpen, t }: { result: SearchResult; onOpen: (resu
       <div className="flex items-center gap-4">
         <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-sm border border-border bg-surface-2">
           {result.thumbnail
-            ? <img src={result.thumbnail} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
+            ? <img src={mediaSrc(result.thumbnail)} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
             : <ResultIcon type={result.type} />}
         </div>
 

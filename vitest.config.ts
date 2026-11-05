@@ -9,6 +9,9 @@ export default defineConfig({
   // value doesn't matter for tests, only that it's a stable string.
   define: {
     __BUILD_ID__: JSON.stringify('test'),
+    // Tests run the web build's shape; the native branches are exercised through the pure
+    // functions in src/lib/platform.ts, which take `native` as an argument.
+    __NATIVE_APP__: 'false',
   },
   test: {
     // Node stays the default: almost every test here is pure logic, and node

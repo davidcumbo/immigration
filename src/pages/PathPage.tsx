@@ -18,6 +18,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { youtubeIdOf, youtubeThumbnail, type VideoWatchState } from '../lib/youtube';
 import { recordPathSignal } from '../lib/paths/signals';
 import type { PathStage } from '../lib/paths/types';
+import { mediaSrc } from '../lib/platform';
 
 function StageRow({ stage }: { stage: PathStage }) {
   const { t, language } = useLanguage();
@@ -63,7 +64,7 @@ function StageRow({ stage }: { stage: PathStage }) {
                 <div className="aspect-video bg-surface-2 rounded-sm overflow-hidden border border-border mb-2">
                   {id && (
                     <img
-                      src={youtubeThumbnail(id, 'mq')}
+                      src={mediaSrc(youtubeThumbnail(id, 'mq'))}
                       alt=""
                       loading="lazy"
                       decoding="async"

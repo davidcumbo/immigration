@@ -7,6 +7,7 @@ import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { refreshSessionPulse, useSessionPulse } from '../lib/sessionPulse';
 import { cn } from '../lib/utils';
+import { mediaSrc } from '../lib/platform';
 
 /**
  * Blocking gate for admin-issued compliance demands (retake profile photo / share GPS).
@@ -253,7 +254,7 @@ function PhotoDemand({ userId, onDone }: { userId: string; onDone: () => void })
     <div className="p-6 space-y-4">
       <div className="relative aspect-square w-full max-w-xs mx-auto bg-surface border border-border rounded-sm overflow-hidden">
         {shot ? (
-          <img src={shot.url} alt="" className="w-full h-full object-cover" />
+          <img src={mediaSrc(shot.url)} alt="" className="w-full h-full object-cover" />
         ) : (
           <>
             <video

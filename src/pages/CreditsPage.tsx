@@ -32,6 +32,7 @@ import {
   type CreditPurchaseRequest,
 } from '../lib/creditsClient';
 import { CardCheckoutUnavailableError, startSubscriptionCheckout } from '../lib/billingClient';
+import { nativeBridge } from '../lib/nativeBridge';
 import {
   getMyUsageStatus,
   getPlans,
@@ -323,9 +324,15 @@ export function CreditsPage() {
   }, [transactions, language]);
   const sevenDayUsage = usageChartData.reduce((total, day) => total + day.used, 0);
 
+  // The plans and the credit packs are bought on the website only (the owner, 2026-10-31: "O
+  // pagamento deve continuar no site"): the native app shows the plan, the balance and the
+  // usage, and sells nothing — the stores' rule for digital goods. No text points at the site.
+  const native = nativeBridge() !== null;
   const creditTools: ReadonlyArray<{ id: NonNullable<typeof activeSection>; label: string; icon: typeof Zap }> = [
-    { id: 'plans', label: t('aiPlansSectionTitle'), icon: Zap },
-    { id: 'credits', label: t('buyCredits'), icon: Wallet },
+    ...(native ? [] : [
+      { id: 'plans' as const, label: t('aiPlansSectionTitle'), icon: Zap },
+      { id: 'credits' as const, label: t('buyCredits'), icon: Wallet },
+    ]),
     { id: 'costs', label: t('creditsCosts'), icon: FileText },
     { id: 'usage', label: t('usageHistory'), icon: Activity },
     { id: 'purchases', label: t('purchaseHistory'), icon: Clock },

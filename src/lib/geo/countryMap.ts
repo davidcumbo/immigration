@@ -9,6 +9,8 @@
  * No map library, no tiles, no database read.
  */
 
+import { platformUrl } from '../platform';
+
 export const COUNTRY_MAPS_BASE = '/geo/v1/maps';
 
 export interface CountryMapShape {
@@ -37,7 +39,7 @@ export function parseCountryMap(data: unknown): CountryMapShape | null {
 export async function loadCountryMap(code: string, fetcher: typeof fetch = fetch): Promise<CountryMapShape> {
   const iso = code.toUpperCase();
   if (!/^[A-Z]{2}$/.test(iso)) throw new Error('invalid country code');
-  const response = await fetcher(`${COUNTRY_MAPS_BASE}/${iso}.json`);
+  const response = await fetcher(platformUrl(`${COUNTRY_MAPS_BASE}/${iso}.json`));
   if (!response.ok) throw new Error(`map for ${iso} unavailable`);
   const shape = parseCountryMap(await response.json());
   if (!shape) throw new Error(`map for ${iso} is malformed`);

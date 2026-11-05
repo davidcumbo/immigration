@@ -28,6 +28,7 @@ import { cn } from '../../lib/utils';
 import { generateAI } from '../../lib/aiClient';
 import { useImageCropper } from '../useImageCropper';
 import { PanfiloAvatar } from '../PanfiloAvatar';
+import { mediaSrc } from '../../lib/platform';
 
 interface JourneyProgramsTabProps {
   user: any;
@@ -707,7 +708,7 @@ Do not include any markdown formatting or backticks like \`\`\`json. Output only
                                 {wizardData.photoPreview ? (
                                   <div className="relative w-full max-w-[200px] aspect-square rounded-sm overflow-hidden border border-border mx-auto group">
                                     <img 
-                                      src={wizardData.photoPreview} 
+                                      src={mediaSrc(wizardData.photoPreview)} 
                                       alt={t('applicationAlt')} 
                                       className="w-full h-full object-cover" 
                                       referrerPolicy="no-referrer"

@@ -68,6 +68,7 @@ import { fetchTopicMessageCounts } from '../lib/groupTopicCountsClient';
 import { openConversationChannel } from '../lib/chatHub/transport';
 import { groupRowFromEvent } from '../lib/chatHub/rows';
 import type { ChatMessageEvent } from '../lib/chatHub/protocol';
+import { mediaSrc, siteUrl } from '../lib/platform';
 
 /** Unique channel names: a re-subscribe must never be handed the channel still closing. */
 let groupChannelSerial = 0;
@@ -121,7 +122,7 @@ function ChatImage({ src, onOpen }: { src: string; onOpen: () => void }) {
 
   return (
     <img
-      src={src}
+      src={mediaSrc(src)}
       alt={t('mediaAlt')}
       onError={() => setExpired(true)}
       onClick={(event) => {
@@ -1431,7 +1432,7 @@ export function ChatGroupPage() {
             style={{ backgroundColor: currentTopicId ? getVariant(currentTopicColor, 0.2) : (groupColor || '#1d9bf0') }}
           >
             {groupBannerUrl ? (
-              <img src={groupBannerUrl} alt="" className="w-full h-full object-cover" />
+              <img src={mediaSrc(groupBannerUrl)} alt="" className="w-full h-full object-cover" />
             ) : (
               <div 
                 className="w-full h-full opacity-40 md:opacity-60"
@@ -1500,7 +1501,7 @@ export function ChatGroupPage() {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setShareTarget({ url: `${window.location.origin}/chat-group/${id}`, title: groupName })}
+                    onClick={() => setShareTarget({ url: siteUrl(`/chat-group/${id}`), title: groupName })}
                     aria-label={t('groupShare') || 'Partilhar o grupo'}
                     title={t('groupShare') || 'Partilhar o grupo'}
                     className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-surface-2 text-foreground transition-all hover:bg-foreground/10"
@@ -2113,7 +2114,7 @@ export function ChatGroupPage() {
                               {/* Body Content */}
                               {msg.type === 'audio' && msg.mediaUrl ? (
                                 <div className="flex flex-col gap-1 min-w-[200px]">
-                                  <audio src={msg.mediaUrl} controls className="w-full max-w-[260px] h-10 rounded-lg" />
+                                  <audio src={mediaSrc(msg.mediaUrl)} controls className="w-full max-w-[260px] h-10 rounded-lg" />
                                   {msg.text && <p className="mt-1">{msg.text}</p>}
                                 </div>
                               ) : msg.mediaUrl ? (
@@ -2287,7 +2288,7 @@ export function ChatGroupPage() {
                   {imagePreview && (
                     <div className="mb-2 relative inline-block">
                       <img
-                        src={imagePreview}
+                        src={mediaSrc(imagePreview)}
                         alt={t('previewAlt')}
                         className="h-16 w-16 rounded-lg border-0 object-cover shadow-none"
                       />
@@ -2312,7 +2313,7 @@ export function ChatGroupPage() {
                       </button>
                       
                       <div className="flex-1 flex items-center gap-2">
-                        <audio src={audioUrl} controls className="w-full h-8 max-w-[260px]" />
+                        <audio src={mediaSrc(audioUrl)} controls className="w-full h-8 max-w-[260px]" />
                       </div>
 
                       <button
@@ -2780,7 +2781,7 @@ export function ChatGroupPage() {
                     <div className="w-12 h-12 rounded-xl overflow-hidden bg-surface-2 flex-shrink-0 border border-border">
                       {selectedVideo.author?.avatar_url ? (
                         <img
-                          src={selectedVideo.author.avatar_url}
+                          src={mediaSrc(selectedVideo.author.avatar_url)}
                           alt=""
                           className="w-full h-full object-cover"
                           referrerPolicy="no-referrer"
@@ -2931,7 +2932,7 @@ export function ChatGroupPage() {
                 <X size={20} />
               </button>
               <img
-                src={modalImage}
+                src={mediaSrc(modalImage)}
                 alt={t('fullSizeImage')}
                 className="max-w-full max-h-[85vh] object-contain rounded-xl border border-white/10"
               />
@@ -3016,7 +3017,7 @@ export function ChatGroupPage() {
                         >
                           <div className="w-9 h-9 rounded-full bg-accent/20 border border-accent/30 flex items-center justify-center text-accent font-bold text-xs flex-shrink-0 overflow-hidden group-hover/member:border-accent transition-colors">
                             {profile.avatar_url ? (
-                              <img src={profile.avatar_url} alt={memberName} className="w-full h-full object-cover" />
+                              <img src={mediaSrc(profile.avatar_url)} alt={memberName} className="w-full h-full object-cover" />
                             ) : (
                               memberName.charAt(0).toUpperCase()
                             )}
