@@ -6,6 +6,7 @@ import { Card, Dialog, EmptyState, ErrorNote, Field, Notice, Spinner } from '../
 import { countryName, formatCount, formatDateTime } from '../format';
 import { useBusinessT } from '../i18n';
 import { formatUsd } from '../plans/money';
+import { BusinessTransferEvidence, useBusinessTransferEvidence } from '../TransferEvidence';
 import type { FoundOrganization } from '../plans/types';
 
 interface AdminPack { code: string; name: string; credits: number; price_cents: number; currency: string; is_active: boolean; sort_order: number }
@@ -258,6 +259,8 @@ export function AdminPanfilo() {
   const [editing, setEditing] = useState<{ pack: AdminPack; isNew: boolean } | null>(null);
   const [deciding, setDeciding] = useState<{ request: AdminPanfiloData['requests'][number]; approve: boolean } | null>(null);
   const [capsError, setCapsError] = useState<string | null>(null);
+  // The bank-transfer evidence of the waiting requests (date, time, place, selfie); every read is recorded.
+  const evidence = useBusinessTransferEvidence(data.data?.requests.map((request) => request.reference) ?? []);
 
   if (data.error) return <ErrorNote message={data.error} onRetry={data.reload} />;
   if (!data.data) return <Spinner />;
@@ -332,6 +335,7 @@ export function AdminPanfilo() {
                   <span className="block text-xs text-biz-muted">
                     {request.pack_name} · {formatCount(request.credits)} · {formatUsd(request.amount_cents)} · <span className="font-mono">{request.reference}</span> · {formatDateTime(request.created_at)}
                   </span>
+                  <BusinessTransferEvidence reference={request.reference} state={evidence.stateOf(request.reference)} onChanged={evidence.reload} />
                 </span>
                 {canChange && (
                   <span className="flex gap-2">

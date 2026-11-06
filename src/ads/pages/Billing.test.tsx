@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
   cancelManualDeposit: vi.fn(),
   adminConfirmManualDeposit: vi.fn(),
   adminRejectManualDeposit: vi.fn(),
+  captureManualDepositEvidence: vi.fn(async () => undefined),
+  adminTransferEvidence: vi.fn(async () => [] as unknown[]),
   navigateToCheckout: vi.fn(),
   navigateToTrustedOrigin: vi.fn(),
   reload: vi.fn(),
@@ -31,6 +33,8 @@ vi.mock('../api', async () => ({
   cancelManualDeposit: mocks.cancelManualDeposit,
   adminConfirmManualDeposit: mocks.adminConfirmManualDeposit,
   adminRejectManualDeposit: mocks.adminRejectManualDeposit,
+  captureManualDepositEvidence: mocks.captureManualDepositEvidence,
+  adminTransferEvidence: mocks.adminTransferEvidence,
 }));
 vi.mock('../AdsContext', () => ({
   useAds: () => ({ account: mocks.ads.account, can: () => true, summary: mocks.ads.summary, bootstrap: mocks.ads.bootstrap }),
@@ -167,6 +171,9 @@ describe('Add funds, only the bank transfer open', () => {
     const onRequested = await renderDialog(methods(false, true));
     await click(buttonNamed('Request bank transfer'));
     expect(mocks.requestManualDeposit).toHaveBeenCalledWith('acc-1', 10000);
+    // The location and the selfie are recorded first (20261106170400), so the HA- reference can carry them.
+    expect(mocks.captureManualDepositEvidence).toHaveBeenCalledTimes(1);
+    expect(mocks.captureManualDepositEvidence.mock.invocationCallOrder[0]).toBeLessThan(mocks.requestManualDeposit.mock.invocationCallOrder[0]);
     expect(mocks.startDeposit).not.toHaveBeenCalled();
     expect(onRequested).toHaveBeenCalledTimes(1);
     expect(text()).toContain('Request registered. Reference HA-ANA-LOPES-AB12CD.');
@@ -451,6 +458,20 @@ describe('Admin, the bank-transfer queue', () => {
     expect(text()).toContain('Acme Ltd');
     expect(text()).toContain('Ana');
     expect(text()).toContain('HA-ANA-LOPES-AB12CD');
+  });
+
+  it('shows the transfer evidence of each request: the moment and place from the reference, and what is missing', async () => {
+    const stamped = { ...TRANSFER, reference: 'HA-ANA-LOPES-20261106153045S088383E0132344-AB12CD' };
+    await renderAdmin('/admin?section=transfers', true, { items: [stamped], pending_total: 1 });
+    await tick();
+    expect(mocks.adminTransferEvidence).toHaveBeenCalledWith([stamped.reference]);
+    const panel = host.querySelector('[data-testid="transfer-evidence"]');
+    expect(panel?.textContent).toContain('Transfer evidence');
+    expect(panel?.textContent).toContain('-8.8383, 13.2344');
+    expect(panel?.textContent).toContain('No selfie');
+    const map = panel?.querySelector('a[target="_blank"]');
+    expect(map?.getAttribute('href')).toBe('https://www.openstreetmap.org/?mlat=-8.8383&mlon=13.2344#map=17/-8.8383/13.2344');
+    expect(map?.getAttribute('rel')).toBe('noopener noreferrer');
   });
 
   it('keeps the form to staff who may move money', async () => {

@@ -62,7 +62,8 @@
  *   other use goes through an allowlist of named functions, one per module: the payments' `paymentsServiceRpc`
  *   (worker/billing/payments/service.ts, the payment_* functions only), HIMMIH Ads'
  *   `adsServiceRpc`, video mentoring's `mentoringServiceRpc` (worker/mentoring/api.ts, the lease
- *   functions only) and the shared-read semaphore's SHARED_READ_SERVICE_RPC_FUNCTIONS (reached
+ *   functions only), the bank-transfer evidence's own `serviceRpc` (worker/transferEvidence.ts: record,
+ *   purge_due, forget_keys) and the shared-read semaphore's SHARED_READ_SERVICE_RPC_FUNCTIONS (reached
  *   only through worker/cache/rpc.ts callSharedServiceRpc). The card flow opens only when both
  *   HandyPay secrets exist AND the database says so; a `hp_test_` key belongs in the gitignored
  *   `.dev.vars` of a developer machine, never in production (see .dev.vars.example).
@@ -235,6 +236,10 @@ import { runMentoringProvisioning } from './mentoring/provision';
 import { BOOKING_SLOTS_ROUTE, handleBookingSlots, readServiceSlots, type BookingSlotsDeps } from './bookings/api';
 import { PLAN_TASK_COLUMNS, PLAN_TASK_LIMIT, orderedPlanTasks } from './relocation/tasks';
 import { callSharedServiceRpc } from './cache/rpc';
+import {
+  TRANSFER_EVIDENCE_BODY_MAX_BYTES, TRANSFER_EVIDENCE_FOLDER, TRANSFER_EVIDENCE_PURPOSES, deleteTransferEvidencePhoto, edgeCountry,
+  listMemberTransferEvidence, listTransferEvidence, purgeTransferEvidence, recordTransferEvidence, streamTransferEvidencePhoto, type EvidenceOutcome,
+} from './transferEvidence';
 
 /**
  * Video mentoring's own vars and secrets (MENTORING_VIDEO, REALTIMEKIT_*, MENTORING_TOKEN_KEY…)
@@ -455,6 +460,10 @@ const POST_API_PATHS = new Set([
   "/api/upload",
   "/api/sign",
   "/api/delete",
+  // Bank-transfer evidence (worker/transferEvidence.ts): the member records it; staff list it and delete a selfie.
+  "/api/transfer-evidence",
+  "/api/transfer-evidence/staff",
+  "/api/transfer-evidence/photo/delete",
   "/api/shorts/upload/init",
   "/api/shorts/upload/complete",
   "/api/shorts/upload/abort",
@@ -508,6 +517,8 @@ const POST_API_PATHS = new Set([
 /** Read-only API paths. Kept beside POST_API_PATHS so a wrong method gets a 405, not a 404. */
 const GET_API_PATHS = new Set([
   "/api/search",
+  // A staff member opens a bank-transfer selfie (worker/transferEvidence.ts).
+  "/api/transfer-evidence/photo",
   // The card payments' reads (worker/billing/payments/api.ts): what the member may pay with, and the staff panel.
   "/api/billing/methods",
   "/api/billing/admin/state",
@@ -4769,6 +4780,73 @@ async function handleDelete(request: Request, env: Env): Promise<Response> {
   return json({ ok: true });
 }
 
+// --- Bank-transfer evidence (worker/transferEvidence.ts) -----------------------------------
+/** Per member per hour: a few requests' evidence, with room for a retry; the database caps it at 20 too. */
+const TRANSFER_EVIDENCE_RATE_MAX = 30;
+
+function evidenceJson(outcome: EvidenceOutcome): Response {
+  return json(outcome.body, outcome.status);
+}
+
+/**
+ * immitrip.com's evidence routes, Bearer like every route here (a token is not ambient, so no CSRF is needed):
+ *   POST /api/transfer-evidence               the member's location and selfie before an HP/HK/HT request (multipart)
+ *   POST /api/transfer-evidence/staff         { references } — what a staff queue shows, or { user_id } — the admin's
+ *                                             user page (the database decides who)
+ *   GET  /api/transfer-evidence/photo?id=…     one selfie, streamed to staff (fetched with the token, shown as a blob)
+ *   POST /api/transfer-evidence/photo/delete  { id } — staff delete a selfie
+ */
+async function handleTransferEvidence(request: Request, url: URL, env: Env): Promise<Response | null> {
+  const { pathname } = url;
+  const token = getBearerToken(request);
+  if (pathname === "/api/transfer-evidence" && request.method === "POST") {
+    // Storage is spent here: confirmed with Auth whatever AUTH_REMOTE_CHECK says.
+    const userId = await getUserIdFresh(token, env);
+    if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+    if (contentLengthExceeds(request, TRANSFER_EVIDENCE_BODY_MAX_BYTES)) return json({ error: "Upload too large." }, 413);
+    if (!(await allowRateLimit(userId, "transfer-evidence", 3600, TRANSFER_EVIDENCE_RATE_MAX, env))) {
+      return json({ error: "Too many requests. Please wait a moment and try again.", retry_after: 3600 }, 429, { "Retry-After": "3600" });
+    }
+    let form: FormData;
+    try {
+      const body = await readBoundedBody(request, TRANSFER_EVIDENCE_BODY_MAX_BYTES);
+      form = await new Response(body, { headers: { "Content-Type": request.headers.get("Content-Type") || "" } }).formData();
+    } catch (error) {
+      return json({ error: error instanceof RangeError ? "Upload too large." : "Invalid upload body." }, error instanceof RangeError ? 413 : 400);
+    }
+    return evidenceJson(await recordTransferEvidence({
+      env, userId, form, allowed: TRANSFER_EVIDENCE_PURPOSES.social,
+      networkCountry: edgeCountry(request), userAgent: request.headers.get("User-Agent"),
+    }));
+  }
+  const staffRoute = (pathname === "/api/transfer-evidence/staff" && request.method === "POST")
+    || (pathname === "/api/transfer-evidence/photo" && request.method === "GET")
+    || (pathname === "/api/transfer-evidence/photo/delete" && request.method === "POST");
+  if (!staffRoute) return null;
+  const userId = await getUserId(token, env);
+  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
+  if (!(await allowRateLimit(userId, "transfer-evidence-staff", 60, 120, env))) {
+    return json({ error: "Too many requests. Please wait a moment and try again.", retry_after: 60 }, 429, { "Retry-After": "60" });
+  }
+  const rpc = (fn: string, args: Record<string, unknown>) => callUserRpc(fn, args, token, env);
+  if (request.method === "GET") {
+    const result = await streamTransferEvidencePhoto(env, rpc, url.searchParams.get("id") || "", SECURITY_HEADERS);
+    return result instanceof Response ? result : evidenceJson(result);
+  }
+  let body: { references?: unknown; user_id?: unknown; id?: unknown };
+  try {
+    body = await readBoundedJson<{ references?: unknown; user_id?: unknown; id?: unknown }>(request, 16 * 1024);
+  } catch (error) {
+    return json({ error: error instanceof RangeError ? "Request body too large." : "Invalid request body." }, error instanceof RangeError ? 413 : 400);
+  }
+  if (pathname === "/api/transfer-evidence/staff" && body?.user_id !== undefined) {
+    return evidenceJson(await listMemberTransferEvidence(rpc, body.user_id));
+  }
+  return evidenceJson(pathname === "/api/transfer-evidence/staff"
+    ? await listTransferEvidence(rpc, body?.references)
+    : await deleteTransferEvidencePhoto(env, rpc, body?.id));
+}
+
 // --- Reference data: cached geography lookup ---------------------------------------------
 /**
  * GET /api/reference/geo → { continents, countries }
@@ -7160,7 +7238,8 @@ const handlers = {
           readBoundedJson: (req: Request, maxBytes: number) => readBoundedJson<unknown>(req, maxBytes),
           allowRateLimit: (key: string, kind: string, windowSeconds: number, max: number) => allowRateLimit(key, kind, windowSeconds, max, env),
           callUserRpc: (fn: string, args: Record<string, unknown>, token: string) => callUserRpc(fn, args, token, env),
-          purgeObjects: (userId: string) => purgePrefixes(env.MEDIA, userObjectPrefixes(userId, [...ALLOWED_UPLOAD_BUCKETS])),
+          // The member's bank-transfer selfies go with the rest (private/transfer-evidence/<member>/).
+          purgeObjects: (userId: string) => purgePrefixes(env.MEDIA, userObjectPrefixes(userId, [...ALLOWED_UPLOAD_BUCKETS, TRANSFER_EVIDENCE_FOLDER])),
           json,
         });
       }
@@ -7323,6 +7402,10 @@ const handlers = {
       }
       if (pathname === "/api/delete" && request.method === "POST") {
         return await handleDelete(request, env);
+      }
+      if (pathname.startsWith("/api/transfer-evidence")) {
+        const evidence = await handleTransferEvidence(request, url, env);
+        if (evidence) return evidence;
       }
       if (pathname === "/api/social/ad-events" && request.method === "POST") {
         return await handleAdsEvents(request, env);
@@ -7556,6 +7639,18 @@ const handlers = {
           (error) => console.error("Payment sweep failed:", (error as Error)?.name),
         ),
       );
+      // Bank-transfer selfies whose time is up (worker/transferEvidence.ts), once an hour on this tick: 90 days after the
+      // request was resolved, or 24 hours when no request used them. A no-op without the service key; counts only.
+      if (new Date(event.scheduledTime).getUTCMinutes() < 5) {
+        ctx.waitUntil(
+          purgeTransferEvidence(env).then(
+            (outcome) => {
+              if (outcome.enabled && outcome.due) console.log(JSON.stringify({ msg: "transfer_evidence_purge", ...outcome }));
+            },
+            (error) => console.error("Transfer evidence purge failed:", (error as Error)?.name),
+          ),
+        );
+      }
       return;
     }
     // The Home aggregator's shared pools (worker/feed/leaves.ts): rebuilt in the background so a

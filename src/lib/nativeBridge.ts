@@ -12,7 +12,16 @@
  * serves. Both are events with memory: a path that arrives before the router has mounted
  * waits for it, as does an update notice.
  */
-import type { SupportedStorage } from '@supabase/supabase-js';
+/**
+ * Where the session is kept, as supabase-js reads it (its SupportedStorage, written out here so this file names no
+ * package: HIMMIH Ads and HIMMIH Business reach it through lib/permissionAsk.ts and carry no Supabase code).
+ */
+export interface NativeSessionStorage {
+  getItem(key: string): string | null | Promise<string | null>;
+  setItem(key: string, value: string): void | Promise<void>;
+  removeItem(key: string): void | Promise<void>;
+  isServer?: boolean;
+}
 
 export type NativePlatform = 'ios' | 'android';
 export type NativeSignInProvider = 'apple' | 'google';
@@ -65,7 +74,7 @@ export interface NativeBridge {
   /** The installed app's marketing version ("1.2.0"). */
   readonly appVersion: string;
   /** Where the session is kept: the phone's keychain / keystore (src/native/sessionStorage.ts). */
-  readonly sessionStorage: SupportedStorage;
+  readonly sessionStorage: NativeSessionStorage;
   /** Which native sign-ins this build on this platform can offer (src/native/auth.ts). */
   readonly signInProviders: readonly NativeSignInProvider[];
   /** The first screen has painted: the launch screen may go. */

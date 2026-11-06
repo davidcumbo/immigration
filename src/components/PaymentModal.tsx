@@ -8,6 +8,7 @@ import { localeTag } from '../lib/i18n/language';
 import * as fin from '../lib/financeClient';
 import type { BankAccount, PaymentReference } from '../lib/financeClient';
 import { formatReferenceAmount } from '../lib/paymentReferences';
+import { captureTransferEvidence } from '../lib/transferEvidenceClient';
 import './ui/listRows.css';
 
 /**
@@ -22,6 +23,10 @@ import './ui/listRows.css';
  * (HP-), waiting credit pack (HK-) or the payment HIMMIH asked for here (HT-) — one to choose when there
  * are several. The claim carries the chosen one, so staff find the money on the bank statement. With a
  * database from before references there are none, and the sheet works as it always did.
+ *
+ * The payment asked for here takes its HT- reference when the member opens the sheet (20261106170400): first HIMMIH
+ * TRIP records the bank-transfer evidence — the location and a selfie after a visible countdown, each only if the
+ * member allows it — and the reference then carries the moment and the place.
  */
 export const PaymentModal: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
   const { t, language } = useLanguage();
@@ -42,7 +47,14 @@ export const PaymentModal: React.FC<{ open: boolean; onClose: () => void }> = ({
     setExpandedId(null);
     setClaimForm(null);
     setLoading(true);
-    Promise.all([fin.getBankAccounts(), fin.getMyPaymentReferences()])
+    // The payment asked for here, once: its reference is claimed after the evidence (a reopened sheet already has it).
+    const openReferences = async () => {
+      const refs = await fin.getMyPaymentReferences();
+      if (refs.some((ref) => ref.kind === 'payment')) return refs;
+      await captureTransferEvidence('HT');
+      return fin.getMyPaymentReferences({ claimPayment: true });
+    };
+    Promise.all([fin.getBankAccounts(), openReferences()])
       .then(([b, refs]) => {
         setBanks(b.filter((x) => x.is_active));
         setReferences(refs);

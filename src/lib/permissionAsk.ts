@@ -15,7 +15,12 @@ import { queryDevicePermission, type DevicePermissionName } from './devicePermis
  */
 
 export type PermissionAsk = DevicePermissionName | 'camera+microphone';
-export interface PendingAsk { ask: PermissionAsk; answer: (go: boolean) => void }
+/**
+ * What the device is asked for, when it is not the usual reason Settings names: the question then says why (the
+ * bank-transfer evidence: the location and a selfie that confirm the payment).
+ */
+export type PermissionAskContext = 'transfer-evidence';
+export interface PendingAsk { ask: PermissionAsk; context?: PermissionAskContext; answer: (go: boolean) => void }
 
 const STORE_KEY = 'himmih-device-permissions-allowed';
 let showAsk: ((pending: PendingAsk | null) => void) | null = null;
@@ -50,7 +55,10 @@ export function rememberPermission(name: DevicePermissionName, allowed: boolean)
   writeRemembered(names);
 }
 
-/** Mounted once by PermissionAskDialog; without it (tests, the Business and Ads apps) the browser asks alone. */
+/**
+ * Mounted once by each app's question (PermissionAskDialog on immitrip.com, src/transferEvidence/PermissionAskHost.tsx in
+ * HIMMIH Ads and HIMMIH Business); without one (tests) the browser asks alone.
+ */
 export function setPermissionAskHost(host: (pending: PendingAsk | null) => void): () => void {
   showAsk = host;
   return () => { if (showAsk === host) showAsk = null; };
@@ -60,7 +68,7 @@ export function setPermissionAskHost(host: (pending: PendingAsk | null) => void)
  * Resolves true when the feature may ask the device now. HIMMIH TRIP's question opens only when the
  * browser would ask and the member has not allowed it here before; one question at a time.
  */
-export function askBeforeDevice(ask: PermissionAsk): Promise<boolean> {
+export function askBeforeDevice(ask: PermissionAsk, context?: PermissionAskContext): Promise<boolean> {
   const turn = queue.then(async () => {
     if (nativeBridge() || !showAsk) return true;
     const parts = permissionParts(ask);
@@ -72,6 +80,7 @@ export function askBeforeDevice(ask: PermissionAsk): Promise<boolean> {
     return new Promise<boolean>((resolve) => {
       host({
         ask,
+        ...(context ? { context } : {}),
         answer: (go) => {
           host(null);
           resolve(go);
@@ -86,9 +95,9 @@ export function askBeforeDevice(ask: PermissionAsk): Promise<boolean> {
 const notNow = () => new DOMException('The member chose "Agora não".', 'NotAllowedError');
 
 /** getUserMedia behind HIMMIH TRIP's question; "Agora não" rejects as a refusal (NotAllowedError) would. */
-export async function requestUserMedia(constraints: MediaStreamConstraints): Promise<MediaStream> {
+export async function requestUserMedia(constraints: MediaStreamConstraints, context?: PermissionAskContext): Promise<MediaStream> {
   const ask: PermissionAsk = constraints.video && constraints.audio ? 'camera+microphone' : constraints.video ? 'camera' : 'microphone';
-  if (!(await askBeforeDevice(ask))) throw notNow();
+  if (!(await askBeforeDevice(ask, context))) throw notNow();
   try {
     const stream = await navigator.mediaDevices.getUserMedia(constraints);
     for (const name of permissionParts(ask)) rememberPermission(name, true);
@@ -100,8 +109,10 @@ export async function requestUserMedia(constraints: MediaStreamConstraints): Pro
 }
 
 /** getCurrentPosition behind HIMMIH TRIP's question; "Agora não" answers as a refusal (PERMISSION_DENIED). */
-export function requestCurrentPosition(success: PositionCallback, failure?: PositionErrorCallback | null, options?: PositionOptions) {
-  void askBeforeDevice('geolocation').then((go) => {
+export function requestCurrentPosition(
+  success: PositionCallback, failure?: PositionErrorCallback | null, options?: PositionOptions, context?: PermissionAskContext,
+) {
+  void askBeforeDevice('geolocation', context).then((go) => {
     if (!go) {
       failure?.({ code: 1, message: 'not now', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 } as GeolocationPositionError);
       return;

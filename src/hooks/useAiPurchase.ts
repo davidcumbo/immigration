@@ -6,6 +6,7 @@ import { openMessages } from '../lib/desktopMessages';
 import { requestCreditPurchase, type CreditPackage } from '../lib/creditsClient';
 import { requestSubscription, type AiPlan } from '../lib/aiUsageClient';
 import { getMyPaymentReference } from '../lib/financeClient';
+import { captureTransferEvidence } from '../lib/transferEvidenceClient';
 
 /** What the database raises when a manual request is refused because a card plan is active. */
 const ALREADY_SUBSCRIBED_BY_CARD = 'already_subscribed_by_card';
@@ -19,7 +20,8 @@ const ALREADY_SUBSCRIBED_BY_CARD = 'already_subscribed_by_card';
  * for the items the server says card is open for. `onRequested` runs after a request was recorded (the caller refreshes
  * what it shows); `onCardPlanActive` runs when the database refused a plan request because a card plan is active (the
  * caller re-reads what it knows about the card plan). `busyId` is the pack or plan being sent, so a second tap cannot
- * send another request.
+ * send another request. Just before a request, HIMMIH TRIP records the bank-transfer evidence (the location and a selfie
+ * after a visible countdown, each only if the member allows it), which the request's reference then carries.
  */
 export function useAiPurchase(onRequested?: () => Promise<unknown> | void, onCardPlanActive?: () => void) {
   const { t } = useLanguage();
@@ -35,6 +37,7 @@ export function useAiPurchase(onRequested?: () => Promise<unknown> | void, onCar
   const requestPurchase = useCallback(async (pkg: CreditPackage, options: { stay?: boolean } = {}) => {
     try {
       setBusyId(pkg.id);
+      await captureTransferEvidence('HK');
       await requestCreditPurchase(pkg.id);
       // The reference to write on the transfer (20261106170000): the request keeps one, read back here.
       const reference = await getMyPaymentReference('credits');
@@ -51,6 +54,7 @@ export function useAiPurchase(onRequested?: () => Promise<unknown> | void, onCar
   const subscribe = useCallback(async (plan: AiPlan) => {
     try {
       setBusyId(plan.id);
+      await captureTransferEvidence('HP');
       await requestSubscription(plan.id, 1);
       const reference = await getMyPaymentReference('plan');
       addToast(reference ? t('aiRequestReferenceToast').replace('{reference}', reference) : t('aiSubscribeRequestedToast'), 'success');
