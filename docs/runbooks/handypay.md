@@ -119,6 +119,14 @@ Gates, each a recorded yes / no in the pull request or in the log of this runboo
    ```
    If another session applied a later one, renumber the new files (`git mv`, then every reference:
    `git grep -n -E "<old number>"` must find nothing).
+
+   The release also carries a fourth, unrelated file, `20261106090000_account_exit_guard.sql` (the
+   owner's rule of 2026-11-06: a specialist with a confirmed service still to perform cannot delete or
+   deactivate the account). It sorts between the native app's last file and the card ones and is NOT
+   dark: it takes effect for specialists the moment it is applied. Its rehearsal is
+   `supabase/tests/account_exit_guard_live.mjs` and its drift check is
+   `tools/drift-check-exit-guard.mjs` (notes folder): it redefines `account_delete_self` and
+   `worker_manage_user`, so re-pull both live definitions just before applying.
 4. Drift check of every replaced function: compare `pg_get_functiondef` of production with the body
    the migration replaces, at authoring time and again just before applying.
 5. The gates, one at a time:
@@ -138,6 +146,8 @@ Gates, each a recorded yes / no in the pull request or in the log of this runboo
 
 Order, each step its own go:
 
+0. The specialist exit guard, `20261106090000_account_exit_guard.sql` (section 2.3), applied first after its
+   own rehearsal (`account_exit_guard_live.mjs`). Unlike everything below it is not dark.
 1. The first migration, `20261106100000_payments_core.sql`, applied after a rehearsal inside
    `BEGIN ... ROLLBACK` against production, and after the live suites.
 2. The Worker with the Stripe handlers deleted (built from `release/hp-s1`, section 3a):
