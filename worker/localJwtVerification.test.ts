@@ -102,6 +102,9 @@ function callWithToken(token: string) {
   );
 }
 
+/** The first fresh import of the whole Worker takes ~12 s alone — over the 20 s hook limit on a busy machine. */
+const FRESH_WORKER_IMPORT_TIMEOUT_MS = 60_000;
+
 beforeEach(async () => {
   vi.resetModules();
   worker = (await import('./index')).default as any;
@@ -111,7 +114,7 @@ beforeEach(async () => {
   delete (jwk as any).key_ops;
   delete (jwk as any).ext;
   vi.spyOn(console, 'error').mockImplementation(() => {});
-});
+}, FRESH_WORKER_IMPORT_TIMEOUT_MS);
 
 afterEach(() => vi.unstubAllGlobals());
 
