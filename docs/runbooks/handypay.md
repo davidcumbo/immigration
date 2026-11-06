@@ -129,8 +129,10 @@ Gates, each a recorded yes / no in the pull request or in the log of this runboo
    npm run build
    npx vitest run
    ```
-   plus both PGlite runners and `supabase/tests/payments_live_rollback.mjs` (it reads `.mcp.json`
-   and runs inside `BEGIN ... ROLLBACK`).
+   plus the PGlite runners (relocation, ads, business), `supabase/tests/payments_live_rollback.mjs` and
+   `supabase/tests/payments_account_deletion_live.mjs` (both read `.mcp.json` and run inside
+   `BEGIN ... ROLLBACK`; the second applies the core migration in the transaction and deletes a real member's account with
+   the native app's `account_delete_self`, to prove the card records survive it without a link to the person).
 
 ## 3. Deploy order and what each pair of versions tolerates
 
