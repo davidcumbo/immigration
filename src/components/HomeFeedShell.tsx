@@ -31,10 +31,11 @@ export const HOME_FEED_LAYOUT = Object.freeze({
   // On a computer the page is the platform's column (`.platform-column`, index.css) with its 16px gutters.
   page: 'max-w-6xl mx-auto px-1 sm:px-4 py-4 relative min-h-screen',
   grid: 'grid grid-cols-1 lg:grid-cols-12 gap-6 relative min-h-screen',
-  // -mt-12: the column is pulled 48 px up over the stories band, so the mode bar sits on the
-  // line between the band and the posts (the owner, 2026-10-09 — as the strip had it before).
-  // The band keeps those 48 px free of cards (StoriesStripFrame's pb-12).
-  column: 'lg:col-span-8 space-y-6 w-full relative z-10 -mt-12',
+  // -mt-16: the column is pulled 64 px up — the band's 48 px kept free of cards (StoriesStripFrame's pb-12)
+  // plus the page's own 16 px top padding (`page` py-4) — so the mode bar's top edge is the band's visible
+  // bottom: 6 px under the circles, as the header is 6 px above them (the owner, 2026-11-06: "muito próximo
+  // do círculo como está o cabeçalho").
+  column: 'lg:col-span-8 space-y-6 w-full relative z-10 -mt-16',
   // At least a screen tall: switching Texto/Vídeos on a stuck mode bar never shortens the page
   // under it (the new mode may be loading, or short).
   columnInner: 'relative z-10 min-h-[100dvh]',
@@ -80,14 +81,15 @@ export const HOME_RAIL_SECTIONS = Object.freeze([
 export function StoriesStripFrame({ children, empty = false }: {
   children: React.ReactNode;
   /**
-   * No stories to show: on a phone the band keeps only the 48px the mode bar is pulled up over,
-   * so Home opens on the bar and the posts (the owner, 2026-10-24); from `sm` it keeps its height,
+   * No stories to show: on a phone the band keeps only the 48 px the mode bar is pulled up over, plus 6 px
+   * so the bar sits 6 px under the header as it does under the circles (54 px), so Home opens on the bar and
+   * the posts (the owner, 2026-10-24); from `sm` it keeps its height,
    * which the side rail's negative margin is measured against.
    */
   empty?: boolean;
 }) {
   return (
-    <div className={cn('relative w-full', empty ? 'h-12 sm:h-[172px]' : 'h-[140px] sm:h-[172px]')}>
+    <div className={cn('relative w-full', empty ? 'h-[54px] sm:h-[172px]' : 'h-[140px] sm:h-[172px]')}>
       {/* The band, painted as its own layer so it can reach past this component on both sides: on a
           computer the page sits in the platform's column (`.platform-column`, index.css), narrower than
           the screen, and the band still runs from edge to edge. Layout's root clips the overflow

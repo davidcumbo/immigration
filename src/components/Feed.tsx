@@ -508,8 +508,8 @@ export function Feed() {
       >
       <div className={HOME_FEED_LAYOUT.grid}>
 
-        {/* Left Column: Feed — pulled 48 px up over the stories band so the mode bar sits on
-            the line between the band and the posts. Fills the full grid column so the feed sits
+        {/* Left Column: Feed — pulled up over the stories band (HOME_FEED_LAYOUT.column) so the mode bar
+            sits 6 px under the circles, between the band and the posts. Fills the full grid column so the feed sits
             flush against the sidebar. */}
         <div className={HOME_FEED_LAYOUT.column}>
           <div ref={columnInner} className={HOME_FEED_LAYOUT.columnInner}>
