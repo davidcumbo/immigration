@@ -1380,7 +1380,6 @@ const fr: Record<string, string> = {
   "status": "Statut",
   "actions": "Actions",
   "error": "Erreur",
-  "warning": "Avertissement",
   "processing": "Traitement...",
   "inProgress": "En cours",
   "completed": "Terminé",

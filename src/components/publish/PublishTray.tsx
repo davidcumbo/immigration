@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, type NavigateFunction } from 'react-router-dom';
 import { AlertCircle, Bell, CheckCircle2, Film, Loader2, RotateCw, WifiOff, X } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { cn } from '../../lib/utils';
@@ -12,6 +12,7 @@ import {
 } from '../../lib/publishQueue/engine';
 import { mediaSrc } from '../../lib/platform';
 import { requestNotificationPermission } from '../../lib/permissionAsk';
+import { openStory } from '../../lib/storyOpen';
 
 /** How long a success stays on screen once the creator can actually see it. */
 const SUCCESS_VISIBLE_MS = 12_000;
@@ -38,7 +39,6 @@ function wordsFor(job: PublishJob, t: (key: string) => string) {
       done: t('storyPublishDone'),
       doneDetail: t('storyPublishDoneBody'),
       failedLong: t('storyPublishFailedTitle'),
-      href: '/turismo',
     };
   }
   return {
@@ -46,8 +46,19 @@ function wordsFor(job: PublishJob, t: (key: string) => string) {
     done: t(live ? 'shortComposerPublished' : 'shortComposerInReview'),
     doneDetail: job.label ?? t(live ? 'shortComposerPublishedBody' : 'shortComposerInReviewBody'),
     failedLong: t('shortsPublishFailedTitle'),
-    href: job.result ? `/shorts/${encodeURIComponent(job.result.id)}` : '/shorts',
   };
+}
+
+/**
+ * Shows what a finished job published. A story opens in the story viewer, over the screen the
+ * creator is on — no page in between (components/StoryOpenHost.tsx); a Short opens its page.
+ */
+function viewPublished(job: PublishJob, navigate: NavigateFunction) {
+  if (job.kind === 'story') {
+    if (job.result) openStory(job.result.id, { justPublished: true });
+    return;
+  }
+  navigate(job.result ? `/shorts/${encodeURIComponent(job.result.id)}` : '/shorts');
 }
 
 const notificationsSupported = () => typeof window !== 'undefined' && 'Notification' in window;
@@ -137,7 +148,7 @@ export default function PublishTray({ userId, restore }: { userId: string; resto
         const notification = new Notification(title, options);
         notification.onclick = () => {
           window.focus();
-          if (job.status === 'succeeded') navigate(words.href);
+          if (job.status === 'succeeded') viewPublished(job, navigate);
           notification.close();
         };
       } catch {
@@ -243,7 +254,7 @@ export default function PublishTray({ userId, restore }: { userId: string; resto
               type="button"
               onClick={() => {
                 dismissPublish(job.id);
-                navigate(words.href);
+                viewPublished(job, navigate);
               }}
               className={SMALL_PRIMARY}
             >

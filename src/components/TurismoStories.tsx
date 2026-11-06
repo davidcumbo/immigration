@@ -1,9 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useScrollLock } from '../lib/scrollLock';
-import { X, Camera, Heart, Trash2, Globe, User, Loader2, Play, Type, Volume2, VolumeX } from 'lucide-react';
+import { X, Camera, Trash2, Loader2, Play, Type } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Avatar } from './Avatar';
+import { useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
@@ -15,55 +14,46 @@ import { filterActiveStories } from '../lib/storyExpiry';
 import { queryKeys } from '../lib/queryKeys';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
 import { fetchBlockedAmong } from '../lib/recommendations/blocking';
+import { fetchStoryById } from '../lib/storyById';
 import { TurismoGridSkeleton } from './ui/Skeleton';
 import { UiEmptyState } from './ui/Surface';
 import { StoryComposer } from './StoryComposer';
-import { StoryVideo } from './StoryVideo';
-import { StoryText } from './StoryText';
-import { useStoryPlaybackTokens } from '../hooks/useStoryPlaybackTokens';
+import { StoryLightbox, type LightboxStory } from './StoryLightbox';
 import { mediaSrc } from '../lib/platform';
-
-interface TurismoPost {
-  id: string;
-  userId: string;
-  mediaUrl: string;
-  description?: string;
-  createdAt: string;
-  expiresAt: string;
-  userName?: string;
-  userAvatar?: string;
-  reactionsCount: number;
-  viewsCount: number;
-}
 
 export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostingExternal?: boolean; onClosePosting?: () => void }) {
   const { t } = useLanguage();
   const queryClient = useQueryClient();
-  const cachedReels = getReelsFromCache();
-  const [selectedPost, setSelectedPost] = useState<TurismoPost | null>(null);
+  const cachedReels = getReelsFromCache() as LightboxStory[] | null;
   const [isPostingInternal, setIsPostingInternal] = useState(false);
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const postIdFromUrl = searchParams.get('post');
-  const hasInitializedFromUrl = useRef(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
-  const [flyingHearts, setFlyingHearts] = useState<{ id: number; x: number; y: number; scale: number; delay: number }[]>([]);
-  const [customAlert, setCustomAlert] = useState<{ message: string; type: 'info' | 'error' | 'confirm'; onConfirm?: () => void } | null>(null);
+  const [customAlert, setCustomAlert] = useState<{ message: string; type: 'error' | 'confirm'; onConfirm?: () => void } | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
+
+  // The story being read, in the platform's one story viewer — StoryLightbox, the same the Home
+  // stories open — growing out of the tile that was tapped.
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [originRect, setOriginRect] = useState<DOMRect | null>(null);
+  // A `?post=` story the pages loaded so far do not hold (a map pin can point at any story in its
+  // radius): read on its own and put first in the list the viewer pages through.
+  const [linkedStory, setLinkedStory] = useState<LightboxStory | null>(null);
 
   const isPosting = isPostingExternal !== undefined ? isPostingExternal : isPostingInternal;
 
-  // Full-screen viewer/composer: `no-nav` hides the app bars (index.css); the page itself is held
-  // by the platform's counted scroll lock (lib/scrollLock.ts), not by the class.
-  useScrollLock(Boolean(selectedPost || isPosting), 'TurismoStoriesViewer');
+  // Full-screen composer: `no-nav` hides the app bars (index.css); the page itself is held
+  // by the platform's counted scroll lock (lib/scrollLock.ts), not by the class. The viewer
+  // needs neither — it is a fixed full-viewport layer of its own (see StoryLightbox).
+  useScrollLock(isPosting, 'TurismoStoriesComposer');
   useEffect(() => {
-    if (selectedPost || isPosting) {
+    if (isPosting) {
       document.body.classList.add('no-nav');
     } else {
       document.body.classList.remove('no-nav');
     }
     return () => document.body.classList.remove('no-nav');
-  }, [selectedPost, isPosting]);
+  }, [isPosting]);
 
   useEffect(() => {
     getCurrentUser();
@@ -93,13 +83,13 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
         console.error('Error fetching turismo posts:', error);
         throw error;
       }
-      
+
       // Save the first page to cache
       if (pageParam === null && data && data.length > 0) {
         saveReelsToCache(data);
       }
-      
-      return data as any[];
+
+      return (data ?? []) as LightboxStory[];
     },
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => {
@@ -119,32 +109,32 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
   // persisted (`turismo-posts` is on the allowlist) and the RPC behind it
   // applies no expiry predicate of its own, so filtering at read time is what
   // covers both a restored snapshot and a fresh response. See storyExpiry.ts.
-  const activeOnly = filterActiveStories(data?.pages.flat() || []);
+  const activeOnly = useMemo(() => filterActiveStories(data?.pages.flat() || []), [data]);
 
   // Same reasoning, for blocking instead of expiry: get_paginated_turismo_posts is a
   // shared, viewer-agnostic RPC on purpose (see 20260829090000's header) and must stay
   // that way, so a block in either direction is filtered here at read time instead —
   // this is the platform's full-grid story view, so it must never show a blocked
   // account's stories, or its own to a viewer who blocked it.
-  const authorIds = Array.from(new Set(activeOnly.map((post: any) => post.user_id))).sort();
+  const authorIds = useMemo(() => Array.from(new Set(activeOnly.map((post) => post.user_id))).sort(), [activeOnly]);
   const { data: blockedAuthorIds } = useQuery({
     ...sensitiveQueryOptions(),
     queryKey: queryKeys.recommendations.blockedAmong(currentUserId, 'turismo-grid', authorIds),
     queryFn: () => fetchBlockedAmong(authorIds),
     enabled: Boolean(currentUserId) && authorIds.length > 0,
   });
-  const posts = blockedAuthorIds && blockedAuthorIds.size > 0
-    ? activeOnly.filter((post: any) => !blockedAuthorIds.has(post.user_id))
-    : activeOnly;
+  const posts = useMemo(
+    () => (blockedAuthorIds && blockedAuthorIds.size > 0
+      ? activeOnly.filter((post) => !blockedAuthorIds.has(post.user_id))
+      : activeOnly),
+    [activeOnly, blockedAuthorIds],
+  );
 
-  // A bounded batch around the open story. See the hook for why an id
-  // that comes back without a token is a normal outcome rather than an error.
-  const selectedIndex = selectedPost ? posts.findIndex((post: any) => post.id === selectedPost.id) : -1;
-  const { tokens: playbackTokens, retryOnError } = useStoryPlaybackTokens(posts, selectedPost?.id ?? null);
-  // Sound on. Muting was only ever a workaround for autoplay policy; story videos no longer
-  // start on their own, so the tap that starts one is the gesture a browser wants. The
-  // speaker button still turns it off.
-  const [videoMuted, setVideoMuted] = useState(false);
+  // What the viewer pages through: the grid's own stories, in the grid's order.
+  const viewerStories = useMemo(
+    () => (linkedStory && !posts.some((post) => post.id === linkedStory.id) ? [linkedStory, ...posts] : posts),
+    [linkedStory, posts],
+  );
 
   // Intersection Observer for Infinite Scroll
   useEffect(() => {
@@ -164,78 +154,6 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
     return () => observer.disconnect();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
-  // Mutations
-  /** Patches one post's counter across every cached page of the infinite query, in place. */
-  const patchTurismoPost = (postId: string, patch: (post: any) => any) => {
-    queryClient.setQueryData(['turismo-posts'], (old: any) => {
-      if (!old?.pages) return old;
-      return {
-        ...old,
-        pages: old.pages.map((page: any[]) =>
-          page.map((post: any) => (post.id === postId ? patch(post) : post))
-        ),
-      };
-    });
-  };
-
-  /**
-   * `increment_turismo_reactions` is an unconditional `UPDATE ... SET
-   * reactions_count = reactions_count + 1` (verified against the live
-   * function) — a deterministic effect, so the optimistic `+1` IS the eventual
-   * server value. That is what makes it safe to update the cache directly and
-   * never invalidate: the previous `onSuccess` refetch of the whole
-   * `turismo-posts` list was re-transferring every loaded page just to learn a
-   * number this component could already compute.
-   */
-  const reactionMutation = useMutation({
-    mutationFn: async (postId: string) => {
-      const { error } = await supabase.rpc('increment_turismo_reactions', { post_id: postId });
-      if (error) throw error;
-    },
-    onMutate: async (postId: string) => {
-      await queryClient.cancelQueries({ queryKey: ['turismo-posts'] });
-      const previous = queryClient.getQueryData(['turismo-posts']);
-      patchTurismoPost(postId, (post) => ({ ...post, reactions_count: (post.reactions_count ?? 0) + 1 }));
-      return { previous };
-    },
-    onError: (_err, _postId, context) => {
-      if (context) queryClient.setQueryData(['turismo-posts'], context.previous);
-    },
-  });
-
-  /**
-   * `increment_turismo_views` is NOT a plain increment (verified against the
-   * live function): it dedupes per (post, viewer) — a repeat view by the same
-   * person never moves the count — and skips the count entirely when the
-   * viewer is the post's own owner or is anonymous. A client-side `+1` would
-   * be wrong in exactly the cases this page hits constantly (an owner
-   * previewing their own story, a viewer swiping back over one they already
-   * saw), so this stays pessimistic rather than optimistic. What changes is
-   * the read-back: the previous `invalidateQueries(['turismo-posts'])`
-   * re-fetched the entire paginated list for every single view; this reads
-   * the one row the RPC just touched and patches only that row.
-   */
-  const viewMutation = useMutation({
-    mutationFn: async (postId: string) => {
-      const { error } = await supabase.rpc('increment_turismo_views', { post_id: postId });
-      if (error) throw error;
-      const { data } = await supabase
-        .from('turismo_posts')
-        .select('views_count')
-        .eq('id', postId)
-        .maybeSingle();
-      return { postId, viewsCount: data?.views_count ?? null };
-    },
-    onSuccess: ({ postId, viewsCount }) => {
-      if (viewsCount === null) return;
-      patchTurismoPost(postId, (post) => ({ ...post, views_count: viewsCount }));
-    },
-    // Never surfaced to the reader — a view counter must not interrupt anyone — but never
-    // discarded either. Without this the RPC's 400 (see 20260906090000) left no trace at all
-    // on this path, which is half of why story views were broken for so long unnoticed.
-    onError: (error) => console.error('increment_turismo_views failed', error),
-  });
-
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       const { error } = await supabase
@@ -246,7 +164,6 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['turismo-posts'] });
-      setSelectedPost(null);
       setCustomAlert(null);
     },
     onError: (err) => {
@@ -255,196 +172,53 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
     }
   });
 
+  // A `?post=` link (a story pin on the map) opens that story in the viewer, once.
+  const linkedLoaded = postIdFromUrl !== null && posts.some((post) => post.id === postIdFromUrl);
+  const handledLink = useRef<string | null>(null);
   useEffect(() => {
-    if (!postIdFromUrl || hasInitializedFromUrl.current) return;
-
-    const loaded = posts.find((p: any) => p.id === postIdFromUrl);
-    if (loaded) {
-      handlePostSelect(loaded);
-      hasInitializedFromUrl.current = true;
+    if (!postIdFromUrl) {
+      handledLink.current = null;
       return;
     }
-
-    // Not in the pages fetched so far. That is the normal case when arriving
-    // from a story pin on the map, which can point at any story in the radius
-    // rather than only the ten most recent — so fetch that one row directly
-    // instead of leaving the link doing nothing. The author's name/avatar live
-    // on `profiles`, which has no FK from turismo_posts to embed through.
+    if (handledLink.current === postIdFromUrl) return;
+    if (linkedLoaded) {
+      handledLink.current = postIdFromUrl;
+      setOpenId(postIdFromUrl);
+      return;
+    }
+    // Not in the pages fetched so far: read that one story (lib/storyById.ts — ready, not expired,
+    // and neither side blocking the other, all decided by the database).
     if (isLoading) return;
+    handledLink.current = postIdFromUrl;
     let cancelled = false;
-
-    (async () => {
-      const { data: post } = await supabase
-        .from('turismo_posts')
-        .select('*')
-        .eq('id', postIdFromUrl)
-        .maybeSingle();
-      if (cancelled || !post) return;
-
-      // A blocked author's story stays unreachable even by direct link — same rule as
-      // the grid above, applied to the one row this fallback fetches outside it.
-      const blocked = await fetchBlockedAmong([post.user_id]);
-      if (cancelled || blocked.has(post.user_id)) return;
-
-      const { data: author } = await supabase
-        .from('profiles')
-        .select('full_name, avatar_url')
-        .eq('id', post.user_id)
-        .maybeSingle();
-      if (cancelled) return;
-
-      hasInitializedFromUrl.current = true;
-      handlePostSelect({ ...post, full_name: author?.full_name, avatar_url: author?.avatar_url });
-    })();
-
+    fetchStoryById(postIdFromUrl).then((story) => {
+      if (cancelled || !story) return;
+      setLinkedStory(story);
+      setOpenId(story.id);
+    }, (error) => console.error('Error opening linked story:', error));
     return () => { cancelled = true; };
-  }, [postIdFromUrl, posts, isLoading]);
+  }, [postIdFromUrl, linkedLoaded, isLoading]);
 
-  const handlePostSelect = (post: any) => {
-    // When a post is selected, set the 'post' param in URL for better UX and sharing
-    setSearchParams({ post: post.id }, { replace: true });
-
-    setSelectedPost({
-      id: post.id,
-      userId: post.user_id,
-      mediaUrl: post.media_url,
-      description: post.description,
-      createdAt: post.created_at,
-      expiresAt: post.expires_at,
-      userName: post.full_name || t('user'),
-      userAvatar: post.avatar_url,
-      reactionsCount: post.reactions_count || 0,
-      viewsCount: post.views_count || 0
-    });
-
-    // If owner is viewing, trigger celebration hearts based on reactions
-    if (currentUserId === post.user_id && post.reactions_count > 0) {
-      const count = Math.min(post.reactions_count, 50); // Cap at 50 for performance
-      const celebrationHearts = Array.from({ length: count }).map((_, i) => ({
-        id: Date.now() + i + 1000,
-        x: Math.random() * 80 - 40,
-        y: Math.random() * 60 - 30,
-        delay: Math.random() * 2,
-        scale: 0.3 + Math.random() * 0.7
-      }));
-      
-      setFlyingHearts(prev => [...prev, ...celebrationHearts]);
-      setTimeout(() => {
-        setFlyingHearts(prev => prev.filter(h => !celebrationHearts.find(ch => ch.id === h.id)));
-      }, 4000);
+  const closeViewer = () => {
+    setOpenId(null);
+    setLinkedStory(null);
+    // A link's story read and closed: the address no longer names it, so a reload stays on the grid.
+    if (postIdFromUrl) {
+      setSearchParams((params) => {
+        params.delete('post');
+        return params;
+      }, { replace: true });
     }
-
-    viewMutation.mutate(post.id);
-  };
-
-  const handleReaction = (e: React.MouseEvent) => {
-    if (!selectedPost) return;
-    e.stopPropagation();
-
-    if (!currentUserId) {
-      setCustomAlert({ message: t('needLoginToReact'), type: 'info' });
-      return;
-    }
-
-    // Add multiple flying hearts animation from the center
-    const newHearts = Array.from({ length: 6 }).map((_, i) => ({
-      id: Date.now() + i,
-      x: Math.random() * 60 - 30,
-      y: Math.random() * 40 - 20,
-      delay: i * 0.1,
-      scale: 0.5 + Math.random()
-    }));
-
-    setFlyingHearts(prev => [...prev, ...newHearts]);
-    
-    setTimeout(() => {
-      setFlyingHearts(prev => prev.filter(h => !newHearts.find(nh => nh.id === h.id)));
-    }, 1500);
-
-    reactionMutation.mutate(selectedPost.id);
   };
 
   const handleDelete = (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    
+
     setCustomAlert({
       message: t('deletePostConfirm'),
       type: 'confirm',
       onConfirm: () => deleteMutation.mutate(id)
     });
-  };
-
-  const handleNext = () => {
-    if (!selectedPost) return;
-    const currentIndex = posts.findIndex(p => p.id === selectedPost.id);
-    if (currentIndex < posts.length - 1) {
-      const nextPost = posts[currentIndex + 1];
-      setSelectedPost({
-        id: nextPost.id,
-        userId: nextPost.user_id,
-        mediaUrl: nextPost.media_url,
-        description: nextPost.description,
-        createdAt: nextPost.created_at,
-        expiresAt: nextPost.expires_at,
-        userName: nextPost.full_name || t('user'),
-        userAvatar: nextPost.avatar_url,
-        reactionsCount: nextPost.reactions_count || 0,
-        viewsCount: nextPost.views_count || 0
-      });
-      setSearchParams({ post: nextPost.id }, { replace: true });
-    } else if (hasNextPage && !isFetchingNextPage) {
-      // Fetch next page and set current post to the first one of the next page after it loads
-      // This is slightly tricky with react-query as we need to wait for the data
-      fetchNextPage().then((result) => {
-        if (result.data) {
-          // Filtered on the same rule as `posts` above — otherwise advancing
-          // past the end of a page could land the viewer on an expired story
-          // that the grid itself does not show.
-          const allPosts = filterActiveStories(result.data.pages.flat());
-          if (allPosts.length > posts.length) {
-            setSelectedPost(allPosts[posts.length]);
-          }
-        }
-      });
-    } else {
-      setSelectedPost(posts[0]);
-    }
-  };
-
-  const handlePrev = () => {
-    if (!selectedPost) return;
-    const currentIndex = posts.findIndex(p => p.id === selectedPost.id);
-    if (currentIndex > 0) {
-      const prevPost = posts[currentIndex - 1];
-      setSelectedPost({
-        id: prevPost.id,
-        userId: prevPost.user_id,
-        mediaUrl: prevPost.media_url,
-        description: prevPost.description,
-        createdAt: prevPost.created_at,
-        expiresAt: prevPost.expires_at,
-        userName: prevPost.full_name || t('user'),
-        userAvatar: prevPost.avatar_url,
-        reactionsCount: prevPost.reactions_count || 0,
-        viewsCount: prevPost.views_count || 0
-      });
-      setSearchParams({ post: prevPost.id }, { replace: true });
-    } else {
-      const lastPost = posts[posts.length - 1];
-      setSelectedPost({
-        id: lastPost.id,
-        userId: lastPost.user_id,
-        mediaUrl: lastPost.media_url,
-        description: lastPost.description,
-        createdAt: lastPost.created_at,
-        expiresAt: lastPost.expires_at,
-        userName: lastPost.full_name || t('user'),
-        userAvatar: lastPost.avatar_url,
-        reactionsCount: lastPost.reactions_count || 0,
-        viewsCount: lastPost.views_count || 0
-      });
-      setSearchParams({ post: lastPost.id }, { replace: true });
-    }
   };
 
   return (
@@ -470,11 +244,14 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
         <UiEmptyState icon={<Camera size={26} />} title={t('noPostsYet')} />
       ) : (
         <div className="grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-4">
-          {posts.map((post: any) => (
-            <div 
-              key={post.id} 
+          {posts.map((post) => (
+            <div
+              key={post.id}
               className="ui-card ui-card--flush aspect-square w-full relative group cursor-pointer"
-              onClick={() => handlePostSelect(post)}
+              onClick={(event) => {
+                setOriginRect(event.currentTarget.getBoundingClientRect());
+                setOpenId(post.id);
+              }}
             >
               <img
                 src={mediaSrc(post.media_url)}
@@ -505,7 +282,7 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
               )}
 
               {currentUserId === post.user_id && (
-                <button 
+                <button
                   onClick={(e) => handleDelete(post.id, e)}
                   className="ui-control absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity z-10"
                 >
@@ -524,238 +301,16 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
         )}
       </div>
 
-      {/* Viewer Modal - TikTok Vertical Pattern */}
-      <AnimatePresence>
-        {selectedPost && (
-          <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            role="dialog"
-            aria-modal="true"
-            aria-label={t('stories')}
-            onClick={(event) => event.stopPropagation()}
-            onWheel={(event) => event.stopPropagation()}
-            className="fixed inset-0 z-[100] flex items-center justify-center overscroll-none bg-black/90 p-0 backdrop-blur-sm md:p-4"
-          >
-            <div className="ui-card ui-card--flush relative w-full max-w-md h-full md:max-h-[90vh]">
-              {/* Vertical Scroll Container */}
-              <div 
-                className="h-full overflow-y-scroll snap-y snap-mandatory scrollbar-hide"
-                onScroll={(e) => {
-                  const container = e.currentTarget;
-                  const index = Math.round(container.scrollTop / container.clientHeight);
-                  const postAtIdx = posts[index];
-                  if (postAtIdx && postAtIdx.id !== selectedPost.id) {
-                    setSelectedPost({
-                      id: postAtIdx.id,
-                      userId: postAtIdx.user_id,
-                      mediaUrl: postAtIdx.media_url,
-                      description: postAtIdx.description,
-                      createdAt: postAtIdx.created_at,
-                      expiresAt: postAtIdx.expires_at,
-                      userName: postAtIdx.full_name || t('user'),
-                      userAvatar: postAtIdx.avatar_url,
-                      reactionsCount: postAtIdx.reactions_count || 0,
-                      viewsCount: postAtIdx.views_count || 0
-                    });
-                  }
-                }}
-                ref={(el) => {
-                  if (el) {
-                    const currentIndex = posts.findIndex(p => p.id === selectedPost.id);
-                    const targetScroll = currentIndex * el.clientHeight;
-                    if (Math.abs(el.scrollTop - targetScroll) > 10) {
-                       el.scrollTop = targetScroll;
-                    }
-                  }
-                }}
-              >
-                {posts.map((post: any, postIndex: number) => (
-                  Math.abs(postIndex - selectedIndex) > 1
-                    ? <div key={post.id} className="h-full w-full snap-start relative bg-background" aria-hidden="true" />
-                    :
-                  <div key={post.id} className="h-full w-full snap-start relative bg-background">
-                    {/* Media */}
-                    <div className="w-full h-full flex items-center justify-center bg-background">
-                      {post.media_type === 'text' ? (
-                        // Drawn natively rather than showing the uploaded image: at this
-                        // size the rendered picture would be visibly soft, and native text
-                        // stays selectable.
-                        <StoryText
-                          text={post.description}
-                          backgroundId={post.background_id}
-                          className="h-full w-full"
-                        />
-                      ) : post.media_type === 'video' ? (
-                        <>
-                          {/* Only the slide being read has a live video. Its neighbours
-                              show posters; distant stories keep empty snap slots. */}
-                          <StoryVideo
-                            storyId={post.id}
-                            posterUrl={post.media_url}
-                            token={playbackTokens[post.id]}
-                            active={selectedPost?.id === post.id}
-                            muted={videoMuted}
-                            onError={retryOnError}
-                            alt={post.description || t('storyVideoAlt')}
-                            playLabel={t('playStoryVideo')}
-                            className="w-full h-full object-contain"
-                          />
-                          {selectedPost?.id === post.id && (
-                            <button
-                              onClick={(e) => { e.stopPropagation(); setVideoMuted((m) => !m); }}
-                              aria-label={videoMuted ? t('unmute') : t('mute')}
-                              aria-pressed={!videoMuted}
-                              className="absolute top-4 left-4 z-30 w-8 h-8 flex items-center justify-center bg-black/50 backdrop-blur-md rounded-sm text-white transition-colors hover:bg-black/70"
-                            >
-                              {videoMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
-                            </button>
-                          )}
-                        </>
-                      ) : (
-                        <img
-                          src={mediaSrc(post.media_url)}
-                          alt=""
-                          className="w-full h-full object-contain"
-                          referrerPolicy="no-referrer"
-                        />
-                      )}
-                    </div>
-
-                    {/* Flying Hearts Container (Local to slide) */}
-                    <AnimatePresence>
-                      {selectedPost?.id === post.id && flyingHearts.map(heart => (
-                        <motion.div
-                          key={heart.id}
-                          initial={{ opacity: 0, scale: 0, x: 0, y: 0 }}
-                          animate={{ 
-                            opacity: [0, 1, 1, 0], 
-                            scale: [0, heart.scale, heart.scale * 1.5, heart.scale * 2],
-                            x: heart.x * 5,
-                            y: -200 + (heart.y * 2)
-                          }}
-                          exit={{ opacity: 0 }}
-                          transition={{ 
-                            duration: 1.5, 
-                            ease: "easeOut",
-                            delay: heart.delay || 0
-                          }}
-                          className="absolute inset-0 m-auto flex items-center justify-center pointer-events-none z-30"
-                        >
-                          <Heart size={72} className="fill-current text-[#f4212e]" />
-                        </motion.div>
-                      ))}
-                    </AnimatePresence>
-
-                    {/* Footer Content */}
-                    <div className="absolute inset-0 z-10 pointer-events-none">
-                      <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/95" />
-                      
-                      {/* Sidebar Actions */}
-                      <div className="absolute right-4 bottom-32 flex flex-col items-center gap-4 pointer-events-auto">
-                        <button 
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (!currentUserId) {
-                              setCustomAlert({ message: t('needLoginToReact'), type: 'info' });
-                              return;
-                            }
-                            // Add hearts
-                            const newHearts = Array.from({ length: 6 }).map((_, i) => ({
-                              id: Date.now() + i,
-                              x: Math.random() * 60 - 30,
-                              y: Math.random() * 40 - 20,
-                              delay: i * 0.1,
-                              scale: 0.5 + Math.random()
-                            }));
-                            setFlyingHearts(prev => [...prev, ...newHearts]);
-                            setTimeout(() => {
-                              setFlyingHearts(prev => prev.filter(h => !newHearts.find(nh => nh.id === h.id)));
-                            }, 1500);
-                            reactionMutation.mutate(post.id);
-                          }}
-                          className="w-11 h-11 bg-surface/95 border border-border/80 hover:bg-surface-2 rounded-sm flex items-center justify-center transition-all active:scale-95 group"
-                        >
-                          <Heart size={20} className="fill-current text-[#f4212e] group-hover:scale-110 transition-transform" />
-                        </button>
-
-                        {currentUserId === post.user_id && (
-                          <button 
-                            onClick={(e) => handleDelete(post.id, e)}
-                            className="w-11 h-11 bg-accent/10 hover:bg-accent/20 text-accent border border-accent/20 rounded-sm flex items-center justify-center transition-all active:scale-95"
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        )}
-                      </div>
-
-                      {/* Header Info (Per Slide) */}
-                      <div className="absolute top-6 left-6 pointer-events-auto">
-                        <div className="flex items-center gap-3 bg-surface/95 px-4 py-2">
-                          <div className="w-8 h-8 rounded-sm overflow-hidden border border-border">
-                            <Avatar src={post.avatar_url} className="w-full h-full object-cover" />
-                          </div>
-                          <div>
-                            <p className="text-xs font-semibold text-foreground">{post.full_name || t('anonymous')}</p>
-                            <p className="text-xs text-accent font-semibold">{t('recommended')}</p>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Footer Info */}
-                      <div className="absolute bottom-0 left-0 right-0 p-6 pt-16 bg-background/90 border-t border-border/40 pointer-events-auto">
-                        <div className="flex items-center gap-4 mb-3 text-foreground">
-                          <div className="ui-chip ui-chip--sm">
-                            <Heart size={13} className="fill-current text-[#f4212e]" />
-                            <span>{post.reactions_count || 0}</span>
-                          </div>
-                          <div className="ui-chip ui-chip--sm">
-                             <Globe size={11} className="text-accent" />
-                             <span>{post.views_count || 0} {t('views')}</span>
-                          </div>
-                        </div>
-
-                        {post.description && (
-                          <p className="text-white text-xs leading-relaxed font-semibold bg-black/40 p-2.5 rounded-sm border border-border/40 select-text max-h-[120px] overflow-y-auto custom-scrollbar">
-                            {post.description}
-                          </p>
-                        )}
-                        {post.help_request_id && (
-                          <button
-                            onClick={() => navigate(`/ajuda-comunidade/${post.help_request_id}`)}
-                            className="mt-3 flex w-full items-center justify-center gap-2 rounded-sm bg-cta px-4 py-2.5 text-xs font-semibold text-cta-foreground transition-all hover:opacity-90 active:scale-95"
-                          >
-                            {t('cmHelpViewRequestCta')}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Static Controls (Global) */}
-              <button 
-                onClick={() => {
-                  setSelectedPost(null);
-                  setSearchParams({}, { replace: true });
-                }} 
-                className="p-4 absolute top-6 right-6 hover:bg-surface-2 text-muted-foreground hover:text-foreground transition-colors z-20"
-              >
-                <X size={14} />
-              </button>
-
-              {/* Scroll Hint */}
-              <div className="absolute left-1/2 -translate-x-1/2 bottom-4 z-10 pointer-events-none flex flex-col items-center gap-1 opacity-40">
-                <div className="w-[1px] h-10 bg-white/30 relative overflow-hidden">
-                  <motion.div animate={{ y: [0, 40, 0] }} transition={{ duration: 2, repeat: Infinity }} className="absolute top-0 w-full h-4 bg-white" />
-                </div>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* The one story viewer (the Home stories' own): it counts the view, reacts, comments,
+          plays a video through its playback tokens, and lets the author delete. */}
+      <StoryLightbox
+        stories={viewerStories}
+        activeId={openId}
+        originRect={originRect}
+        onActiveIdChange={setOpenId}
+        endPrompt
+        onClose={closeViewer}
+      />
 
       {/* The composer now lives in StoryComposer, shared with the feed's + so
           there is one implementation of "post a story", not two. `onError` keeps
@@ -786,18 +341,16 @@ export function TurismoStories({ isPostingExternal, onClosePosting }: { isPostin
             >
               {/* One mark for every kind of alert: the platform has no amber (AGENTS.md). */}
               <div className="w-12 h-12 rounded-sm mb-4 flex items-center justify-center border bg-accent/10 border-accent/20 text-accent">
-                {customAlert.type === 'error' ? <X size={20} /> : 
-                 customAlert.type === 'confirm' ? <Trash2 size={20} /> : <User size={20} />}
+                {customAlert.type === 'error' ? <X size={20} /> : <Trash2 size={20} />}
               </div>
-              
+
               <h3 className="ui-section-label">
-                {customAlert.type === 'error' ? t('error') : 
-                 customAlert.type === 'confirm' ? t('confirm') : t('warning')}
+                {customAlert.type === 'error' ? t('error') : t('confirm')}
               </h3>
               <p className="text-sm text-muted-foreground font-semibold opacity-85 leading-relaxed mb-6">
                 {customAlert.message}
               </p>
-              
+
               <div className="flex gap-3">
                 {customAlert.type === 'confirm' && (
                   <button

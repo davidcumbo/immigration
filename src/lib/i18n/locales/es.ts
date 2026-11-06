@@ -1380,7 +1380,6 @@ const es: Record<string, string> = {
   "status": "Estado",
   "actions": "Acciones",
   "error": "Error",
-  "warning": "Advertencia",
   "processing": "Procesando...",
   "inProgress": "En Curso",
   "completed": "Completado",

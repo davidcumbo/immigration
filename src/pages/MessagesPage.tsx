@@ -55,7 +55,7 @@ import { BookingCard } from '../components/booking/BookingCard';
 import { ModalLayer } from '../components/ui/Modal';
 import { useBookingPages } from '../components/booking/useBookings';
 import type { BookingItem } from '../lib/bookings';
-import { StoryLightbox, type LightboxStory } from '../components/StoryLightbox';
+import { openStory } from '../lib/storyOpen';
 import { getRouteUiState, setRouteUiState } from '../lib/routeState';
 import {
   MESSAGE_PAGE_SIZE,
@@ -309,21 +309,6 @@ export function MessagesPage({
   // The conversation waiting for the reader's "yes" to be deleted (the platform's dialog, never the browser's own).
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
-  // The single story a reply thumbnail was tapped for — StoryLightbox takes a `stories`
-  // array for its own scroll-snap paging, but reopening from a chat message never has a
-  // feed page around it, only this one row, so it always gets an array of exactly one.
-  const [viewingStory, setViewingStory] = useState<LightboxStory | null>(null);
-
-  const openStoryReply = async (storyId: string) => {
-    const { data, error } = await supabase
-      .rpc('get_turismo_post_by_id', { p_post_id: storyId })
-      .maybeSingle();
-    if (error || !data) {
-      addToast(t('storyNoLongerAvailable'), 'info');
-      return;
-    }
-    setViewingStory(data as LightboxStory);
-  };
   const [replyingTo, setReplyingTo] = useState<any>(null);
   const [messages, setMessages] = useState<any[]>(() => initialThread?.messages || []);
   const messagesRef = useRef<any[]>(messages);
@@ -1549,7 +1534,9 @@ export function MessagesPage({
                                     type="button"
                                     onClick={(event) => {
                                       event.stopPropagation();
-                                      if (msg.story_id) openStoryReply(msg.story_id);
+                                      // The one story it answers, in the story viewer over this
+                                      // conversation (components/StoryOpenHost.tsx).
+                                      if (msg.story_id) openStory(msg.story_id);
                                     }}
                                     disabled={!msg.story_id}
                                     className={cn(
@@ -1791,12 +1778,6 @@ export function MessagesPage({
           deleteOnly={selectedConv.type !== 'user'}
         />
       )}
-      <StoryLightbox
-        stories={viewingStory ? [viewingStory] : []}
-        activeId={viewingStory?.id ?? null}
-        onActiveIdChange={() => {}}
-        onClose={() => setViewingStory(null)}
-      />
     </div>
   );
 }

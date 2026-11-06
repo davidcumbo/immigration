@@ -1380,7 +1380,6 @@ const pt: Record<string, string> = {
   "status": "Estado",
   "actions": "Ações",
   "error": "Erro",
-  "warning": "Aviso",
   "processing": "A processar...",
   "inProgress": "Em Curso",
   "completed": "Concluído",

@@ -113,7 +113,10 @@ import path from 'node:path';
 // (lib/panfiloRequests.ts, +1); the member's writes stay behind the Worker's tool route.
 // 2026-11-01: 649 — card payments add no direct call (the member's checkout, confirm and cancel and the
 // staff panel go through Worker routes); the ceiling is brought down to the real count.
-const BASELINE = 649;
+// 2026-11-06: 643 — the stories page opens the one story viewer (StoryLightbox) instead of its own:
+// gone are its view and reaction calls, the views read-back and the three reads of a linked story
+// (TurismoStories, −5; the linked story is lib/storyById.ts, the DM thumbnail's lookup moved there).
+const BASELINE = 643;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.

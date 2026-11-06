@@ -133,6 +133,7 @@ import logoImg from './assets/images/regenerated_image_1778660882384.png';
 import { QueryProvider } from './components/QueryProvider';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PublishSlot } from './components/publish/PublishSlot';
+import { StoryOpenHost } from './components/StoryOpenHost';
 import { ActiveCallHost } from './components/mentoring/call/ActiveCallHost';
 import { SessionCountdownHost } from './components/mentoring/session/SessionCountdownHost';
 import { UpdateAvailableBanner } from './components/UpdateAvailableBanner';
@@ -637,6 +638,9 @@ function AppContent() {
         {session && <Suspense fallback={null}><SaveToCollectionHost /></Suspense>}
         {/* Shorts and stories being published in the background — on every screen, until they finish. */}
         {session?.user?.id && <PublishSlot userId={session.user.id} />}
+        {/* A story opened by id over the screen the member is on — the tray's "Ver", a DM's
+            story thumbnail (lib/storyOpen.ts). Draws nothing, and downloads nothing, until asked. */}
+        {session && <StoryOpenHost />}
         {/* The video call in progress: full screen on its /session page, a floating window on every
             other one (lib/activeCall.ts). Draws nothing — and downloads nothing — without a call. */}
         {session && <ActiveCallHost />}

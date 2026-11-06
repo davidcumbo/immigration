@@ -1374,7 +1374,6 @@ const sw: Record<string, string> = {
   "status": "Hali",
   "actions": "Vitendo",
   "error": "Hitilafu",
-  "warning": "Onyo",
   "processing": "Inashughulikiwa...",
   "inProgress": "Inaendelea",
   "completed": "Imekamilika",
