@@ -123,6 +123,10 @@
 --     check (card_purposes <@ array['credit_pack', 'ai_plan', 'ad_deposit']::text[] and array_position(card_purposes, null::text) is null);
 --   drop table public.ops_business_card_rollback_20261106170300;
 --   delete from supabase_migrations.schema_migrations where version = '20261106170300';
+--   WARNING: once any Business card checkout exists, the restored functions route its later webhooks (a refund, a
+--   dispute) down the Ads path (ads_complete_deposit / ads_record_payment_reversal with the organization's id): they
+--   fail into review and take nothing back. After the first Business card payment, prefer switching the two purposes
+--   off over this rollback.
 --
 -- Not applied by this commit: rehearse inside BEGIN … ROLLBACK first (AGENTS.md).
 

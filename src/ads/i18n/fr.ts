@@ -958,6 +958,7 @@ const fr: Record<string, string> = {
   'server.note_is_too_long': 'La note est trop longue.',
   'server.one_of_the_selected_placements_is_no_longer_available': 'L’un des emplacements choisis n’est plus disponible.',
   'server.one_of_the_selected_placements_is_not_available': 'L’un des emplacements choisis n’est pas disponible.',
+  'server.only_eur_accounts_are_supported': 'Seuls les comptes en EUR sont pris en charge.',
   'server.only_a_campaign_waiting_for_payment_or_review_can_be_withdrawn': 'Seule une campagne en attente de paiement ou d’examen peut être retirée.',
   'server.only_a_running_or_approved_campaign_can_be_paused': 'Seule une campagne active ou approuvée peut être mise en pause.',
   'server.only_an_approved_campaign_can_be_ended': 'Seule une campagne approuvée peut être terminée.',

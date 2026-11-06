@@ -104,6 +104,7 @@ export const SERVER_MESSAGES: readonly string[] = [
   'one of the selected placements has no ad in a format it can show',
   'one of the selected placements is no longer available',
   'one of the selected placements is not available',
+  'only EUR accounts are supported',
   'only a campaign waiting for payment or review can be withdrawn',
   'only a running or approved campaign can be paused',
   'only an approved campaign can be ended',

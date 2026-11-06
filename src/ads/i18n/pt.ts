@@ -957,6 +957,7 @@ const pt: Record<string, string> = {
   'server.note_is_too_long': 'A nota é demasiado longa.',
   'server.one_of_the_selected_placements_is_no_longer_available': 'Um dos posicionamentos escolhidos já não está disponível.',
   'server.one_of_the_selected_placements_is_not_available': 'Um dos posicionamentos escolhidos não está disponível.',
+  'server.only_eur_accounts_are_supported': 'Só são suportadas contas em EUR.',
   'server.only_a_campaign_waiting_for_payment_or_review_can_be_withdrawn': 'Só é possível retirar uma campanha à espera de pagamento ou de revisão.',
   'server.only_a_running_or_approved_campaign_can_be_paused': 'Só é possível pausar uma campanha ativa ou aprovada.',
   'server.only_an_approved_campaign_can_be_ended': 'Só é possível terminar uma campanha aprovada.',

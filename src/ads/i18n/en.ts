@@ -973,6 +973,7 @@ const en: Record<string, string> = {
   'server.note_is_too_long': 'Note is too long.',
   'server.one_of_the_selected_placements_is_no_longer_available': 'One of the selected placements is no longer available.',
   'server.one_of_the_selected_placements_is_not_available': 'One of the selected placements is not available.',
+  'server.only_eur_accounts_are_supported': 'Only EUR accounts are supported.',
   'server.only_a_campaign_waiting_for_payment_or_review_can_be_withdrawn': 'Only a campaign waiting for payment or review can be withdrawn.',
   'server.only_a_running_or_approved_campaign_can_be_paused': 'Only a running or approved campaign can be paused.',
   'server.only_an_approved_campaign_can_be_ended': 'Only an approved campaign can be ended.',
