@@ -24,8 +24,9 @@ import { parseResults } from './payments_live_rollback.mjs';
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PROJECT_REF = process.env.SUPABASE_PROJECT_REF || 'aqntoiismiwfjnknjhyk';
 export const MIGRATION = resolve(REPO, 'supabase', 'migrations', '20261106090000_account_exit_guard.sql');
+export const ROLLBACK = resolve(REPO, 'docs', 'runbooks', 'account-exit-guard-rollback.sql');
 /** How many PASS lines a complete run prints: a rehearsal that skipped a section must not look like a green one. */
-export const EXPECTED_PASSES = 18;
+export const EXPECTED_PASSES = 19;
 
 /** A file embedded as a dollar-quoted string: refuse a file that contains the tag, which would end the string early. */
 function embed(tag, text) {
@@ -33,7 +34,7 @@ function embed(tag, text) {
   return `$${tag}$${text}$${tag}$`;
 }
 
-export function exitGuardRehearsal(migration) {
+export function exitGuardRehearsal(migration, rollback) {
   return String.raw`do $live$
 declare
   msg text := '';
@@ -48,6 +49,7 @@ declare
   v_total integer; v_held integer; v_services integer;
   v_ids jsonb := '{}'::jsonb;
   rec record;
+  v_before_delete text; v_before_manage text; v_injected boolean := false;
   v_ok integer := 0; v_refused integer := 0; v_err integer := 0; v_errs text := ''; v_ms numeric := 0; v_t0 timestamptz;
 begin
   perform set_config('lock_timeout', '5s', true);
@@ -61,8 +63,12 @@ begin
     raise exception 'RESULTS%', E'\nFAIL setup_invalid (needs one real admin to act as the staff)';
   end if;
 
-  -- 1. The migration, inside the transaction, unless it is live already.
+  -- 1. The migration, inside the transaction, unless it is live already. What the two functions read like BEFORE it (CR removed) is kept
+  -- for the rollback check at the end.
   if to_regprocedure('public.account_exit_hold(uuid)') is null then
+    select md5(replace(prosrc, E'\r', '')) into v_before_delete from pg_proc where oid = 'public.account_delete_self()'::regprocedure;
+    select md5(replace(prosrc, E'\r', '')) into v_before_manage from pg_proc where oid = 'public.worker_manage_user(uuid, text, text, integer)'::regprocedure;
+    v_injected := true;
     begin
       execute ${embed('live_migration', migration)};
       msg := msg || E'PASS the migration applies to the real schema (inside this transaction, rolled back at the end)\n';
@@ -305,6 +311,28 @@ begin
     msg := msg || E'FAIL the bystander changed\n';
   end if;
 
+  -- 12. The way back, rehearsed: the rollback SQL is executed here, in this same transaction, and the two functions must read exactly as they did
+  -- before the migration, the two new ones must be gone and the grants must be what they were. (Skipped, and said so, when the migration is live.)
+  if not v_injected then
+    msg := msg || E'PASS the rollback is not rehearsed here: the migration is live already (rehearse it before applying)\n';
+  else
+    begin
+      execute ${embed('live_rollback', rollback)};
+      if md5(replace((select prosrc from pg_proc where oid = 'public.account_delete_self()'::regprocedure), E'\r', '')) = v_before_delete
+         and md5(replace((select prosrc from pg_proc where oid = 'public.worker_manage_user(uuid, text, text, integer)'::regprocedure), E'\r', '')) = v_before_manage
+         and to_regprocedure('public.account_exit_hold(uuid)') is null and to_regprocedure('public.account_exit_hold_self()') is null
+         and has_function_privilege('authenticated', 'public.account_delete_self()', 'execute') and not has_function_privilege('anon', 'public.account_delete_self()', 'execute')
+         and has_function_privilege('authenticated', 'public.worker_manage_user(uuid, text, text, integer)', 'execute')
+         and not has_function_privilege('anon', 'public.worker_manage_user(uuid, text, text, integer)', 'execute') then
+        msg := msg || E'PASS the rollback SQL puts both functions back exactly as they were and removes the two new ones, grants unchanged\n';
+      else
+        msg := msg || E'FAIL after the rollback the functions do not read like the originals (or a new function is still there)\n';
+      end if;
+    exception when others then
+      msg := msg || E'FAIL the rollback SQL did not run: ' || replace(sqlerrm, E'\n', ' | ') || E'\n';
+    end;
+  end if;
+
   raise exception 'RESULTS%', E'\n' || msg;
 end
 $live$;`;
@@ -329,7 +357,7 @@ async function main() {
   const res = await fetch(`https://api.supabase.com/v1/projects/${PROJECT_REF}/database/query`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query: exitGuardRehearsal(readFileSync(MIGRATION, 'utf8')) }),
+    body: JSON.stringify({ query: exitGuardRehearsal(readFileSync(MIGRATION, 'utf8'), readFileSync(ROLLBACK, 'utf8')) }),
   });
   const text = await res.text();
   const lines = parseResults(res.status, text);
