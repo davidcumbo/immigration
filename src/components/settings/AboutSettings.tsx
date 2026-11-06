@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronRight, Code2, Info, ShieldCheck, Smartphone } from 'lucide-react';
+import { ChevronRight, Info, ShieldCheck, Smartphone } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../lib/LanguageContext';
 import { nativeBridge } from '../../lib/nativeBridge';
@@ -26,7 +26,6 @@ export function AboutSettings() {
   const rows: Array<{ icon: typeof Info; label: string; desc?: string; value?: string; go?: () => void }> = [
     { icon: ShieldCheck, label: t('aboutYourAccount'), desc: t('helpAccountStatusDesc'), go: () => navigate('/settings?section=status') },
     { icon: Smartphone, label: t('aboutVersion'), value: versionLabel() },
-    { icon: Code2, label: t('aboutLicenses'), desc: t('aboutLicensesDesc'), go: () => navigate('/settings?section=licenses') },
     { icon: Info, label: t('aboutHimmih'), go: () => navigate('/about') },
   ];
   return (

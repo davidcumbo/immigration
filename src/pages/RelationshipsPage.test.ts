@@ -11,7 +11,7 @@
  */
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -322,9 +322,35 @@ describe('the list and its screens', () => {
     await mount(new QueryClient(), '/relationships');
     expect(button('relDiscover')?.textContent).toContain('2');
     expect(button('relConnections')?.textContent).toContain('1');
-    await click(button('relInterests'));
-    expect(host.querySelector('input[placeholder]')).not.toBeNull();
+    // The relationship profile's rows live in Settings › Modo Relacionamento now (the owner, 2026-11-06).
+    expect(button('relInterests')).toBeUndefined();
+    expect(button('relPreview')).toBeUndefined();
+    await click(button('relConnections'));
+    expect(host.textContent).toContain('Carla');
     expect(button('relDiscover')).toBeUndefined();
+  });
+
+  it('a profile screen opened from Settings goes back to Settings, not to this list', async () => {
+    let where = '';
+    const Probe = () => {
+      const location = useLocation();
+      where = `${location.pathname}${location.search}`;
+      return null;
+    };
+    await act(async () => {
+      root.render(React.createElement(
+        QueryClientProvider,
+        { client: new QueryClient() },
+        React.createElement(MemoryRouter, {
+          initialEntries: ['/settings?section=relationship', { pathname: '/relationships', search: '?section=interests', state: { from: 'settings' } }],
+          initialIndex: 1,
+        }, React.createElement(RelationshipsPage), React.createElement(Probe)),
+      ));
+    });
+    await settle();
+    expect(host.querySelector('input[placeholder]')).not.toBeNull();
+    await back();
+    expect(where).toBe('/settings?section=relationship');
   });
 
   it('ignores a section it does not know and shows the list', async () => {
