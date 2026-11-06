@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { UiCard } from '../ui/Surface';
+import { SettingsHero } from './SettingsHero';
 import './settings.css';
 
 /**
@@ -39,18 +40,14 @@ export function HimmihProduct({ id }: { id: HimmihProductId }) {
   const { t } = useLanguage();
   const navigate = useNavigate();
   const product = HIMMIH_PRODUCTS[id];
-  const ProductIcon = product.icon;
   return (
     <>
-      <div className="settings-hero">
-        <span className="settings-hero-mark" aria-hidden="true"><ProductIcon size={40} /></span>
-        <h2 className="settings-hero-title">{product.name}</h2>
-        <p className="settings-hero-lead">{t(`${product.prefix}Lead`)}</p>
+      <SettingsHero icon={product.icon} title={product.name} lead={t(`${product.prefix}Lead`)}>
         <button type="button" className="ui-pill ui-pill--primary ui-pill--keep-label product-continue" onClick={() => navigate(product.to)}>
           {t(`${product.prefix}Cta`)}
           <ArrowRight size={16} aria-hidden />
         </button>
-      </div>
+      </SettingsHero>
       <UiCard>
         {product.features.map((FeatureIcon, index) => (
           <div key={index} className="ui-list-row">

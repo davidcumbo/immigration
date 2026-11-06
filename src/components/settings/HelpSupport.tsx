@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertTriangle, ChevronRight, CreditCard, HeartHandshake, LifeBuoy, Mail, MessageCircle, Search, ShieldCheck, Sparkles, Trash2 } from 'lucide-react';
+import { AlertTriangle, ChevronRight, CreditCard, HeartHandshake, Mail, MessageCircle, Search, ShieldCheck, Sparkles, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../lib/LanguageContext';
 import { safeContactHref } from '../../lib/safeUrl';
@@ -55,11 +55,6 @@ export function HelpSupport() {
           enterKeyHint="search"
         />
       </form>
-
-      <div className="settings-hero">
-        <span className="settings-hero-mark" aria-hidden="true"><LifeBuoy size={44} /></span>
-        <h2 className="settings-hero-title">{t('settingsHelpTitle')}</h2>
-      </div>
 
       <UiCard>
         <Row icon={AlertTriangle} label={t('helpReportProblem')} desc={t('helpReportProblemDesc')} onClick={() => navigate('/settings?section=report')} />

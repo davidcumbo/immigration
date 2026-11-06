@@ -30,6 +30,7 @@ import { NotificationSettings } from '../components/settings/NotificationSetting
 import { AccessibilitySettings } from '../components/settings/AccessibilitySettings';
 import { AppearanceSettings } from '../components/settings/AppearanceSettings';
 import { HimmihProduct } from '../components/settings/HimmihProducts';
+import { SettingsHero } from '../components/settings/SettingsHero';
 import { HelpSupport } from '../components/settings/HelpSupport';
 import { AccountStatus } from '../components/settings/AccountStatus';
 import { ReportProblem } from '../components/settings/ReportProblem';
@@ -54,27 +55,33 @@ const LEGAL_LINKS: ReadonlyArray<{ path: string; labelKey: string }> = [
  * pages can link straight to a setting, or goes to the page that already does the job (Saved, the
  * wallet, the dashboard, Talent, Panfilo.ai…). Nothing here is a second copy of a feature.
  */
+/**
+ * `hero`: the head every screen opens with (SettingsHero — its row's icon, its name, one line on what it
+ * is for). The screens without one draw their own: Report (its sent state differs), Account status (the
+ * member's photo) and the product pages (their Continue).
+ */
+type ScreenMeta = { labelKey: string; hero?: { icon: typeof UserRound; leadKey: string } };
 const SETTINGS_SCREENS = {
-  account: { labelKey: 'account' },
-  security: { labelKey: 'security' },
-  blocked: { labelKey: 'recBlockedLabel' },
-  language: { labelKey: 'language' },
-  appearance: { labelKey: 'appearance' },
-  accessibility: { labelKey: 'accessibilityTitle' },
-  relationship: { labelKey: 'relationshipMode' },
-  content: { labelKey: 'preferences' },
-  notifications: { labelKey: 'notifications' },
-  help: { labelKey: 'settingsHelpTitle' },
+  account: { labelKey: 'account', hero: { icon: UserRound, leadKey: 'settingsLeadAccount' } },
+  security: { labelKey: 'security', hero: { icon: KeyRound, leadKey: 'settingsLeadSecurity' } },
+  blocked: { labelKey: 'recBlockedLabel', hero: { icon: UserX, leadKey: 'settingsLeadBlocked' } },
+  language: { labelKey: 'language', hero: { icon: Globe, leadKey: 'settingsLeadLanguage' } },
+  appearance: { labelKey: 'appearance', hero: { icon: Moon, leadKey: 'settingsLeadAppearance' } },
+  accessibility: { labelKey: 'accessibilityTitle', hero: { icon: Accessibility, leadKey: 'settingsLeadAccessibility' } },
+  relationship: { labelKey: 'relationshipMode', hero: { icon: Heart, leadKey: 'settingsLeadRelationship' } },
+  content: { labelKey: 'preferences', hero: { icon: SlidersHorizontal, leadKey: 'settingsLeadContent' } },
+  notifications: { labelKey: 'notifications', hero: { icon: Bell, leadKey: 'settingsLeadNotifications' } },
+  help: { labelKey: 'settingsHelpTitle', hero: { icon: LifeBuoy, leadKey: 'settingsLeadHelp' } },
   report: { labelKey: 'helpReportProblem' },
   status: { labelKey: 'settingsAccountStatus' },
-  about: { labelKey: 'settingsAbout' },
-  permissions: { labelKey: 'permissionsTitle' },
+  about: { labelKey: 'settingsAbout', hero: { icon: Info, leadKey: 'settingsLeadAbout' } },
+  permissions: { labelKey: 'permissionsTitle', hero: { icon: Smartphone, leadKey: 'settingsLeadPermissions' } },
   // Também da HIMMIH: a page that explains each product, with Continue to it.
   business: { labelKey: 'productBusinessName' },
   ads: { labelKey: 'productAdsName' },
   talent: { labelKey: 'productTalentName' },
   panfilo: { labelKey: 'productPanfiloName' },
-} as const;
+} satisfies Record<string, ScreenMeta>;
 type SettingsScreen = keyof typeof SETTINGS_SCREENS;
 
 /** The screen ?section= names; "preferences" is the older link to the relationship switch. */
@@ -178,7 +185,7 @@ export function SettingsPage() {
   }
 
   const languageNames: Record<string, string> = { en: '🇬🇧 English', pt: '🇵🇹 Português', fr: '🇫🇷 Français', es: '🇪🇸 Español' };
-  const meta = view ? SETTINGS_SCREENS[view] : null;
+  const meta: ScreenMeta | null = view ? SETTINGS_SCREENS[view] : null;
 
   return (
     <UiPage>
@@ -188,6 +195,7 @@ export function SettingsPage() {
         ) : (
           <PageHeader showOnMobile backTo="/" title={t('accountSettings')} />
         )}
+        {meta?.hero && <SettingsHero icon={meta.hero.icon} title={t(meta.labelKey)} lead={t(meta.hero.leadKey)} />}
 
         {view === null && (
           <div className="ui-list-page">
