@@ -140,7 +140,7 @@ export function RelocationDashboardView({ intro, onOpenAssistant, onOpenTab }: {
         <MilestoneDialog onClose={() => setDialog(null)} onSubmit={(args) => change('create_or_update_milestone', args, 'relocTaskSaved')} />
       )}
       {dialog?.kind === 'budget' && (
-        <BudgetItemDialog currency={dashboard?.profile?.budget_currency ?? 'EUR'} onClose={() => setDialog(null)} onSubmit={(args) => change('create_or_update_budget_item', args, 'relocTaskSaved')} />
+        <BudgetItemDialog currency={dashboard?.profile?.budget_currency ?? 'USD'} onClose={() => setDialog(null)} onSubmit={(args) => change('create_or_update_budget_item', args, 'relocTaskSaved')} />
       )}
     </>
   );

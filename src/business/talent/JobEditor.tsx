@@ -21,7 +21,7 @@ interface JobForm {
 
 const EMPTY: JobForm = {
   title: '', description: '', employment_type: 'FULL_TIME', workplace: 'ONSITE', country_code: '', city: '',
-  salary_min: '', salary_max: '', salary_currency: 'EUR', salary_period: 'MONTH',
+  salary_min: '', salary_max: '', salary_currency: 'USD', salary_period: 'MONTH',
   visa_sponsorship: false, relocation_support: false, closes_at: '',
   accepts_foreign: 'yes', origins: [], min_experience: '', min_education: '', languages: [], skills: [],
 };
@@ -34,7 +34,7 @@ function fromJob(job: TalentJob): JobForm {
     title: job.title, description: job.description, employment_type: job.employment_type, workplace: job.workplace,
     country_code: job.country_code, city: job.city ?? '',
     salary_min: job.salary_min?.toString() ?? '', salary_max: job.salary_max?.toString() ?? '',
-    salary_currency: job.salary_currency ?? 'EUR', salary_period: job.salary_period ?? 'MONTH',
+    salary_currency: job.salary_currency ?? 'USD', salary_period: job.salary_period ?? 'MONTH',
     visa_sponsorship: job.visa_sponsorship, relocation_support: job.relocation_support,
     closes_at: job.closes_at ? job.closes_at.slice(0, 10) : '',
     accepts_foreign: job.accepts_foreign_candidates == null ? '' : job.accepts_foreign_candidates ? 'yes' : 'no',

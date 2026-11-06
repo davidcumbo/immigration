@@ -3,8 +3,9 @@
    the centre, turned 26° about Y with the INNER edge receding, a sliver of a third card where
    the strip is wide enough; the move between cards is a critically damped spring (~0.3 s to
    90 %). Each card is the story's photo in a small circle (the owner, 2026-11-06: "circular e de
-   tamanho pequeno, sem mudar a estrutura e a animação do carrossel"), the author's avatar over it
-   and their name under it — nothing else, and no control bar under the cards.
+   tamanho pequeno, sem mudar a estrutura e a animação do carrossel") with the author's name inside
+   it, following the circle ("o nome dentro do círculo … deve seguir o formato circular") —
+   nothing else, and no control bar under the cards.
 
    Every rule is `:is(#root, body) .cf…`: the strip sits inside `main.ui-page`, whose
    compatibility layer (surface.css) would otherwise turn every padded button into a 38 px pill
@@ -22,9 +23,6 @@
   --cf-w: 80px;
   --cf-h: 80px;
   --cf-r: 50%;
-  /* The circle sits this much above the stage's middle, so the circle and the name under it are
-     centred together in the band. */
-  --cf-lift: 14px;
   /* The band under the strip is black in both themes, so its glass is always the DARK glass
      (the light theme's pale glass under white lettering was unreadable). Same values as
      surface.css's dark :root. */
@@ -55,7 +53,6 @@
   :is(#root, body) .cf {
     --cf-w: 112px;
     --cf-h: 112px;
-    --cf-lift: 16px;
   }
 }
 :is(#root, body) .cf:focus-visible { outline: none; }
@@ -81,11 +78,10 @@
 :is(#root, body) .cf-card {
   position: absolute;
   left: 50%;
-  top: calc(50% - var(--cf-lift));
+  top: 50%;
   width: var(--cf-w);
   height: var(--cf-h);
-  /* Not clipped: the name sits under the circle. The photo clips itself to the circle. */
-  overflow: visible;
+  overflow: hidden;
   border-radius: var(--cf-r);
   background: #000000;
   transform-origin: center center;
@@ -111,7 +107,6 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  border-radius: inherit;
   object-fit: cover;
   -webkit-user-drag: none;
   user-select: none;
@@ -121,59 +116,50 @@
 }
 :is(#root, body) .cf-photo[data-loaded="true"] { opacity: 1; }
 
-/* The author's avatar over the photo, in the story ring (the platform accent). Centred, like
-   the name: a side card's inner edge sits under its neighbour, so anything set against that
-   edge would be cut, and an alignment that changed as a card reached the centre would jump. */
-:is(#root, body) .cf-avatar {
+/* Darkens the circle's lower half, so the name inside it reads on any picture. */
+:is(#root, body) .cf-scrim {
   position: absolute;
-  top: 6px;
-  left: calc(50% - 12px);
-  width: 24px;
-  height: 24px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: #000000;
-  box-shadow: 0 0 0 2px #1d9bf0;
+  inset: 0;
   pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 35%,
+    rgba(0, 0, 0, 0.55) 62%,
+    rgba(0, 0, 0, 0.8) 100%
+  );
 }
-:is(#root, body) .cf-avatar > * {
-  width: 100%;
-  height: 100%;
-  border-radius: 999px;
-}
-/* The photo only: the no-photo fallback (Avatar's flex box) keeps its own centring. */
-:is(#root, body) .cf-avatar > img { display: block; }
 
-/* The author's name, under the circle on the black band: the only words a card carries. A
-   little narrower than the circle, so a neighbour's name stays clear of the centre card's — the
-   same on every card, so a name never re-wraps as its card reaches the centre. */
+/* The author's name, inside the circle and following it: set along the lower part of a ring
+   (CoverflowGallery's NAME_ARC) in an SVG the size of the card, so it scales with the circle. The
+   font size is in the card's 100-unit square: 15 units on an 80 px circle = 12 px (the platform's
+   floor), 13.5 units on a 112 px one = 15 px. A dark outline under the letters keeps the name
+   readable on any photo. */
 :is(#root, body) .cf-name {
   position: absolute;
-  left: 4px;
-  right: 4px;
-  top: calc(100% + 6px);
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  margin: 0;
-  overflow: hidden;
-  color: #ffffff;
-  text-align: center;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1.2;
-  overflow-wrap: break-word;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
   pointer-events: none;
   transition: opacity 180ms ease-out;
 }
+:is(#root, body) .cf-name text {
+  fill: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  paint-order: stroke;
+  stroke: rgba(0, 0, 0, 0.55);
+  stroke-width: 2.4px;
+  stroke-linejoin: round;
+}
+@media (width >= 40rem) {
+  :is(#root, body) .cf-name text { font-size: 13.5px; }
+}
+/* The one arc every name is set on: defined, never drawn. */
+:is(#root, body) .cf-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 /* Past the two neighbours a card's name would sit half under the next card. */
 :is(#root, body) .cf-name--far { opacity: 0; }
-
-@media (width >= 40rem) {
-  :is(#root, body) .cf-avatar { top: 8px; left: calc(50% - 15px); width: 30px; height: 30px; }
-  :is(#root, body) .cf-name { left: 6px; right: 6px; top: calc(100% + 8px); font-size: 13px; }
-}
 
 /* ── Side arrows: a mouse's way through the strip, shown only while it hovers the strip ──── */
 :is(#root, body) .cf-arrow {

@@ -72,7 +72,7 @@ export const HOME_RAIL_SECTIONS = Object.freeze([
  * would drag the whole feed under the header.
  *
  * Height = the room of the centre card (coverflowGallery.css: the circle, `--cf-h`, with the name
- * under it), 140 px on a phone and 208 px from `sm`, plus the 48 px at the bottom that the feed
+ * inside it), 140 px on a phone and 208 px from `sm`, plus the 48 px at the bottom that the feed
  * column is pulled over (its mode bar sits on the band's lower edge): 188 / 256. Keep HOME_FEED_LAYOUT.rail's -mt
  * in step with the `sm` height.
  */

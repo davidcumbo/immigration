@@ -7,7 +7,6 @@ import { useLanguage } from '../lib/LanguageContext';
 import { getReelsFromCache } from '../lib/reelsCache';
 import { FEED_FRESHNESS } from '../lib/feedQuery';
 import { filterActiveStories } from '../lib/storyExpiry';
-import { Avatar } from './Avatar';
 import { StoriesStripFrame, StoriesStripSkeletonCards } from './HomeFeedShell';
 import { CoverflowGallery, type CoverflowLabels, type CoverflowSlide } from './ui/CoverflowGallery';
 import { StoryLightbox, type LightboxStory } from './StoryLightbox';
@@ -315,8 +314,7 @@ export function StoriesCoverflow() {
   }, [draw.clearance, blockAskedAt, checkNeeded, viewerId]);
   const activeStories = draw.shown;
 
-  // What each card says: only the author's name (the owner, 2026-10-08) — the avatar is drawn
-  // over the photo too, by `renderAvatar`.
+  // What each card says: only the author's name, inside the circle (the owner, 2026-11-06: no avatar).
   const slides: CoverflowSlide[] = useMemo(
     () =>
       activeStories
@@ -413,9 +411,6 @@ export function StoriesCoverflow() {
     setOriginRect(rect);
     setOpenId(slide.id);
   }, []);
-  const renderAvatar = useCallback((slide: CoverflowSlide) => (
-    <Avatar src={byId.get(slide.id)?.avatar_url} className="rounded-full" />
-  ), [byId]);
 
   return (
     <>
@@ -458,7 +453,6 @@ export function StoriesCoverflow() {
             onIndexChange={setActiveIndex}
             onSelect={openSlide}
             onSwipeUp={nextUnseen}
-            renderAvatar={renderAvatar}
           />
         )}
       </StoriesStripFrame>

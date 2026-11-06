@@ -38,7 +38,7 @@ function BudgetDialog({ accountId, detail, open, onClose, onDone }: { accountId:
     <Dialog open={open} title={t('budget.change')} onClose={onClose}
       footer={<><button type="button" className="ads-btn" onClick={onClose}>{t('common.cancel')}</button><button type="button" className="ads-btn-primary" onClick={save} disabled={busy}>{t('budget.update')}</button></>}>
       <div className="space-y-3">
-        <Field label={detail.campaign.budget_type === 'DAILY' ? t('budget.dailyEur') : t('budget.lifetimeEur')} htmlFor="budget-change"
+        <Field label={detail.campaign.budget_type === 'DAILY' ? t('budget.dailyAmount') : t('budget.lifetimeAmount')} htmlFor="budget-change"
           hint={t('budget.changeHint')}>
           <input id="budget-change" className="ads-input" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
         </Field>

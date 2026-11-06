@@ -1010,7 +1010,7 @@ export function Feed() {
                           </p>
                         </div>
                         <div className="flex items-center justify-between mt-1 text-sm font-semibold text-accent">
-                          <span>{acc.price} {acc.currency || 'EUR'}</span>
+                          <span>{acc.price} {acc.currency || 'USD'}</span>
                           <span className="ui-chip ui-chip--sm">
                             {acc.property_type}
                           </span>

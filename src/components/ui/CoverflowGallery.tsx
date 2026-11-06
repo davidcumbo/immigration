@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   animate,
   motion,
@@ -45,8 +45,6 @@ export interface CoverflowGalleryProps {
    * from nowhere.
    */
   onSelect?: (slide: CoverflowSlide, index: number, originRect: DOMRect | null) => void;
-  /** The author's avatar, drawn over the card's photo. */
-  renderAvatar?: (slide: CoverflowSlide) => React.ReactNode;
   /**
    * The centre card swiped UP (the owner, 2026-10-09: "deslizar um card para cima para vir o
    * seguinte"). The caller decides which slide comes next; the card lifts with the finger.
@@ -92,6 +90,31 @@ const MAX_FLING = 2;
 const CROSS = 0.5;
 /** The phone size of a card, should the stylesheet's own (`--cf-w` / `--cf-h`) be unreadable. */
 const FALLBACK_SIZE = { w: 80, h: 80 };
+
+/*
+ * The name follows the circle (the owner, 2026-11-06: "deve seguir o formato circular"): it is set
+ * along the lower half of a ring inside the card, in the card's own 100-unit square, so it grows and
+ * shrinks with the circle. NAME_EM is the largest font size the stylesheet gives it, in those units.
+ */
+// 150° of a radius-40 ring, centred on the bottom, so a long name never climbs up the circle's sides.
+const NAME_ARC = 'M 11.36 60.35 A 40 40 0 0 0 88.64 60.35';
+const NAME_ARC_LENGTH = (Math.PI * 40 * 150) / 180;
+const NAME_EM = 15;
+/** A bold letter's average width, in ems: enough to tell whether a name fits the arc. */
+const GLYPH_EM = 0.6;
+const fitsArc = (text: string) => text.length * GLYPH_EM * NAME_EM <= NAME_ARC_LENGTH;
+
+/**
+ * What the arc carries: the whole name when it fits, otherwise the first and last names; only a name
+ * that still does not fit is narrowed to the arc (`squeeze`).
+ */
+export function arcName(title: string): { text: string; squeeze: boolean } {
+  const words = title.trim().split(/\s+/).filter(Boolean);
+  const whole = words.join(' ');
+  if (fitsArc(whole) || words.length < 3) return { text: whole, squeeze: !fitsArc(whole) };
+  const short = `${words[0]} ${words[words.length - 1]}`;
+  return { text: short, squeeze: !fitsArc(short) };
+}
 
 function at(table: number[], a: number): number {
   if (a <= 0) return table[0];
@@ -216,14 +239,15 @@ interface CardProps {
   showName: boolean;
   /** "Story 3 of 7" on the active card, for assistive tech; undefined on the others. */
   counterLabel?: string;
-  renderAvatar?: (slide: CoverflowSlide) => React.ReactNode;
+  /** The id of the gallery's one name arc (NAME_ARC), which every card's name is set on. */
+  arcId: string;
   onTap: (index: number) => void;
   cardRef: (el: HTMLDivElement | null) => void;
 }
 
 /**
- * One card: the story's photo, the author's avatar and name over it — nothing else (the owner,
- * 2026-10-08). Its place, size, turn, opacity and stacking order are functions of the strip's
+ * One card: the story's photo in a circle with the author's name inside it — nothing else (the
+ * owner, 2026-11-06). Its place, size, turn, opacity and stacking order are functions of the strip's
  * continuous position, written by motion values straight to the element's style — React renders
  * a card only when it becomes or stops being the active one, or its photo is mounted, never
  * while it moves. Each value is written only when it changes: the stacking order at a midpoint,
@@ -231,7 +255,7 @@ interface CardProps {
  */
 const Card = React.memo(function Card({
   index, slide, n, loop, ghost, width, progress, hoverX, hoverY, lift, isActive, near, showName,
-  counterLabel, renderAvatar, onTap, cardRef,
+  counterLabel, arcId, onTap, cardRef,
 }: CardProps) {
   const inputs = [progress, hoverX, hoverY, lift] as MotionValue<number>[];
   const transform = useTransform(inputs, ([p, hx, hy, l]: number[]) => transformFor(relOf(index, p, n, loop), width, hx, hy, l));
@@ -256,6 +280,7 @@ const Card = React.memo(function Card({
   const ghostZ = useTransform(progress, (p) => 50 - 10 * Math.min(FAR, Math.abs(Math.round(relOf(index, p, n, loop) + n))));
   const ghostVisibility = useTransform(ghostOpacity, (o) => (o > 0.02 ? 'visible' : 'hidden'));
 
+  const name = useMemo(() => arcName(slide.title), [slide.title]);
   const face = (
     <>
       {near && slide.src && (
@@ -271,8 +296,19 @@ const Card = React.memo(function Card({
           onLoad={markLoaded}
         />
       )}
-      {near && renderAvatar && <span className="cf-avatar" aria-hidden="true">{renderAvatar(slide)}</span>}
-      <p className={cn('cf-name', !showName && 'cf-name--far')}>{slide.title}</p>
+      <div className="cf-scrim" aria-hidden="true" />
+      <svg className={cn('cf-name', !showName && 'cf-name--far')} viewBox="0 0 100 100" role="img" aria-label={slide.title}>
+        <text>
+          <textPath
+            href={`#${arcId}`}
+            startOffset="50%"
+            textAnchor="middle"
+            {...(name.squeeze ? { textLength: NAME_ARC_LENGTH - 4, lengthAdjust: 'spacingAndGlyphs' } : {})}
+          >
+            {name.text}
+          </textPath>
+        </text>
+      </svg>
     </>
   );
 
@@ -324,7 +360,6 @@ export function CoverflowGallery({
   activeIndex: controlledIndex,
   onIndexChange,
   onSelect,
-  renderAvatar,
   onSwipeUp,
   className,
   ariaLabel,
@@ -339,6 +374,8 @@ export function CoverflowGallery({
   const reduceMotion = usePlatformReducedMotion();
 
   const rootRef = useRef<HTMLDivElement>(null);
+  // One arc for every card's name, defined once; letters only, so it is a plain fragment in `href`.
+  const arcId = `cf-arc-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const stageRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
 
@@ -675,6 +712,9 @@ export function CoverflowGallery({
       onFocus={markKeyboardFocus}
       onBlur={clearKeyboardFocus}
     >
+      <svg className="cf-defs" aria-hidden="true" focusable="false">
+        <defs><path id={arcId} d={NAME_ARC} /></defs>
+      </svg>
       <motion.div
         ref={stageRef}
         className="cf-stage"
@@ -711,7 +751,7 @@ export function CoverflowGallery({
               ghost={ghost}
               showName={Math.abs(relOf(i, active, n, loop)) <= 1}
               counterLabel={isActive && n > 1 ? labels.counter(i + 1, n) : undefined}
-              renderAvatar={renderAvatar}
+              arcId={arcId}
               onTap={onTap}
               cardRef={cardRefSetters[i]}
             />

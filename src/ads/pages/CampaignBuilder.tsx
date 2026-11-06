@@ -566,7 +566,7 @@ export function CampaignBuilder() {
                   </div>
                 </fieldset>
                 <div className="max-w-xs">
-                  <Field label={form.budgetType === 'DAILY' ? t('budget.dailyEur') : t('builder.totalEur')} htmlFor="b-amount" hint={t('builder.minDailyHint', { amount: formatMoney(minDaily) })}>
+                  <Field label={form.budgetType === 'DAILY' ? t('budget.dailyAmount') : t('builder.totalAmount')} htmlFor="b-amount" hint={t('builder.minDailyHint', { amount: formatMoney(minDaily) })}>
                     <input id="b-amount" className="ads-input" inputMode="decimal" value={form.budget} onChange={(e) => update({ budget: e.target.value })} placeholder="20" />
                   </Field>
                 </div>
@@ -577,7 +577,7 @@ export function CampaignBuilder() {
                       <option value="CPC">{t('builder.payForCpc')}</option>
                     </select>
                   </Field>
-                  <Field label={t('builder.maxBidEur')} htmlFor="b-bid" hint={t('builder.bidHint', { amount: formatMoney(bidFloor) })}>
+                  <Field label={t('builder.maxBid')} htmlFor="b-bid" hint={t('builder.bidHint', { amount: formatMoney(bidFloor) })}>
                     <input id="b-bid" className="ads-input" inputMode="decimal" value={form.bid} onChange={(e) => update({ bid: e.target.value })} placeholder={centsToInput(bidFloor)} />
                   </Field>
                 </div>

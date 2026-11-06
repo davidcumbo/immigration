@@ -12,7 +12,7 @@ import type { BusinessDictionary } from './load';
  */
 
 /** Region used when the browser does not already say one for the chosen language. HIMMIH is a
- *  European-Portuguese product priced in euros, so the defaults are the European forms. */
+ *  European-Portuguese product, so the defaults are the European forms (prices are in US dollars). */
 const DEFAULT_REGION: Readonly<Record<BusinessLanguage, string>> = {
   pt: 'pt-PT',
   en: 'en-GB',

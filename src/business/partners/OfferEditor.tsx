@@ -17,7 +17,7 @@ interface Form {
 }
 
 const EMPTY: Form = {
-  name: '', category: '', description: '', price: '', currency: 'EUR', discount_text: '', country_codes: [], destination_url: '', image_url: '', expires_at: '',
+  name: '', category: '', description: '', price: '', currency: 'USD', discount_text: '', country_codes: [], destination_url: '', image_url: '', expires_at: '',
 };
 
 function toCents(value: string): number | null {
@@ -47,7 +47,7 @@ export function OfferEditor() {
     if (offer) {
       setForm({
         name: offer.name, category: offer.category, description: offer.description,
-        price: offer.price_cents == null ? '' : String(offer.price_cents / 100), currency: offer.currency ?? 'EUR',
+        price: offer.price_cents == null ? '' : String(offer.price_cents / 100), currency: offer.currency ?? 'USD',
         discount_text: offer.discount_text ?? '', country_codes: offer.country_codes ?? [], destination_url: offer.destination_url ?? '',
         image_url: offer.image_url ?? '', expires_at: offer.expires_at ? offer.expires_at.slice(0, 10) : '',
       });
@@ -134,7 +134,7 @@ export function OfferEditor() {
             </Field>
             <Field label={t('partners.offer.currency')} htmlFor="of-currency">
               <select id="of-currency" className="biz-select" value={form.currency} onChange={(e) => set({ currency: e.target.value })}>
-                {['EUR', 'USD', 'GBP', 'BRL', 'AOA', 'MZN', 'CVE', 'XOF', 'CHF', 'CAD'].map((c) => <option key={c} value={c}>{c}</option>)}
+                {['USD', 'EUR', 'GBP', 'BRL', 'AOA', 'MZN', 'CVE', 'XOF', 'CHF', 'CAD'].map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </Field>
             <Field label={t('partners.offer.discount')} htmlFor="of-discount" hint={t('partners.offer.discountHint')}>

@@ -167,7 +167,7 @@ export function BudgetCard({ dashboard, onAdd, onOpenExpenses }: { dashboard: Re
     <section className="ui-card reloc-card">
       <CardHead icon={<Wallet size={18} />} title={t('relocBudget')} action={<button type="button" className="reloc-btn reloc-btn--sm" onClick={onAdd}>{t('relocAddBudgetItem')}</button>} />
       <dl className="reloc-facts">
-        <div><dt>{t('relocInitialBudget')}</dt><dd>{profile?.initial_budget ? formatMoney(profile.initial_budget, profile.budget_currency ?? 'EUR', language) : '—'}</dd></div>
+        <div><dt>{t('relocInitialBudget')}</dt><dd>{profile?.initial_budget ? formatMoney(profile.initial_budget, profile.budget_currency ?? 'USD', language) : '—'}</dd></div>
         <div><dt>{t('relocPlanned')}</dt><dd>{budget.planned.length > 0 ? money(budget.planned) : '—'}</dd></div>
         <div><dt>{t('relocSpent')}</dt><dd>{budget.spent.length > 0 ? money(budget.spent) : '—'}</dd></div>
       </dl>
