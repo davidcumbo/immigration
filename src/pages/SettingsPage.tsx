@@ -372,7 +372,6 @@ export function SettingsPage() {
 
         {view === 'about' && <AboutSettings />}
 
-
         {view === 'permissions' && <DevicePermissions />}
       </UiShell>
     </UiPage>

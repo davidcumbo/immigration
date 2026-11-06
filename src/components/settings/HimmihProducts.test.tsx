@@ -40,6 +40,8 @@ describe('Settings › Também da HIMMIH: a page for each product', () => {
     expect(host.querySelectorAll('.ui-list-row')).toHaveLength(product.features.length);
     const go = host.querySelector('button.product-continue') as HTMLButtonElement;
     expect(go.textContent).toContain(`${product.prefix}Cta`);
+    // On a phone a pill with an icon shrinks to the icon (surface.css): its words are the point here.
+    expect(go.classList).toContain('ui-pill--keep-label');
     act(() => go.click());
     expect(where).toBe(product.to);
   });

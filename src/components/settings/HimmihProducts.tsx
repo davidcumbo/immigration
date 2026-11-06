@@ -46,7 +46,7 @@ export function HimmihProduct({ id }: { id: HimmihProductId }) {
         <span className="settings-hero-mark" aria-hidden="true"><ProductIcon size={40} /></span>
         <h2 className="settings-hero-title">{product.name}</h2>
         <p className="settings-hero-lead">{t(`${product.prefix}Lead`)}</p>
-        <button type="button" className="ui-pill ui-pill--primary product-continue" onClick={() => navigate(product.to)}>
+        <button type="button" className="ui-pill ui-pill--primary ui-pill--keep-label product-continue" onClick={() => navigate(product.to)}>
           {t(`${product.prefix}Cta`)}
           <ArrowRight size={16} aria-hidden />
         </button>
