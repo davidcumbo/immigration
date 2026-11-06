@@ -253,7 +253,7 @@ describe('what a failure says (4.1: PT400 and PT404 carry a machine token; 22 an
   // the browser never sees (L2-2). Every PTxyz the SQL raises must be a status the documentation promises.
   it('raises, in the migrations, only PT400 and PT404 (a PTxyz is the HTTP status xyz)', () => {
     const folder = new URL('../../../supabase/migrations/', import.meta.url);
-    const files = readdirSync(folder).filter((name) => /^20261101130\d00_.*\.sql$/.test(name));
+    const files = readdirSync(folder).filter((name) => /^20261106100\d00_.*\.sql$/.test(name));
     expect(files.length).toBe(3);
     const raised = new Set<string>();
     for (const name of files) for (const found of readFileSync(new URL(name, folder), 'utf8').matchAll(/\bPT\d{3}\b/g)) raised.add(found[0]);
