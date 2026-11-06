@@ -25,7 +25,7 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PROJECT_REF = process.env.SUPABASE_PROJECT_REF || 'aqntoiismiwfjnknjhyk';
 export const MIGRATION = resolve(REPO, 'supabase', 'migrations', '20261106090000_account_exit_guard.sql');
 /** How many PASS lines a complete run prints: a rehearsal that skipped a section must not look like a green one. */
-export const EXPECTED_PASSES = 17;
+export const EXPECTED_PASSES = 18;
 
 /** A file embedded as a dollar-quoted string: refuse a file that contains the tag, which would end the string early. */
 function embed(tag, text) {
@@ -48,6 +48,7 @@ declare
   v_total integer; v_held integer; v_services integer;
   v_ids jsonb := '{}'::jsonb;
   rec record;
+  v_ok integer := 0; v_refused integer := 0; v_err integer := 0; v_errs text := ''; v_ms numeric := 0; v_t0 timestamptz;
 begin
   perform set_config('lock_timeout', '5s', true);
   perform set_config('statement_timeout', '120s', true);
@@ -104,6 +105,34 @@ begin
          coalesce(sum((public.account_exit_hold(p.id) ->> 'count')::integer), 0)
     into v_total, v_held, v_services from public.profiles p;
   msg := msg || E'PASS the hold answers for all ' || v_total || E' real profiles without error: ' || v_held || ' held today, ' || v_services || E' confirmed services still to perform\n';
+
+  -- 2b. The FINAL account_delete_self (the native app's function with the guard in front) run for EVERY real account, as that member, each
+  -- in its own sub-block that is undone before the next account (the changes of a deletion would otherwise change the next account's
+  -- data). Everything is rolled back with the statement anyway. Expected: every account deleted except the ones the guard holds; no error.
+  for rec in select p.id from public.profiles p order by p.created_at, p.id loop
+    v_t0 := clock_timestamp();
+    begin
+      r := pg_temp.call_as(rec.id, 'public.account_delete_self()');
+      if r ->> 'ok' = 'true' then
+        v_ok := v_ok + 1;
+      elsif r ->> 'hint' = 'confirmed_services' then
+        v_refused := v_refused + 1;
+      else
+        v_err := v_err + 1;
+        v_errs := v_errs || left(r::text, 200) || ' | ';
+      end if;
+      v_ms := greatest(v_ms, extract(milliseconds from clock_timestamp() - v_t0));
+      raise exception 'undo this account' using errcode = 'P0001';
+    exception when sqlstate 'P0001' then
+      null;
+    end;
+  end loop;
+  if v_err = 0 and v_refused = v_held and v_ok + v_refused = v_total then
+    msg := msg || E'PASS the final account_delete_self ran for all ' || v_total || ' real accounts, each undone before the next: ' || v_ok || ' deleted, ' || v_refused
+        || ' refused (held by confirmed services), 0 errors; the slowest took ' || round(v_ms) || E' ms\n';
+  else
+    msg := msg || E'FAIL the final account_delete_self on the real accounts: ' || v_ok || ' ok, ' || v_refused || ' refused (expected ' || v_held || '), ' || v_err || ' errors: ' || v_errs || E'\n';
+  end if;
 
   -- 3. The grants production leaves behind (default privileges, the revokes of the migration).
   if not has_function_privilege('anon', 'public.account_exit_hold(uuid)', 'execute')

@@ -1,19 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { handleAccountDelete, isConfirmed, purgePrefixes, userObjectPrefixes, type AccountDeleteDeps } from './delete';
 
-function deps(overrides: Partial<AccountDeleteDeps> = {}): AccountDeleteDeps & { calls: string[]; purged: string[] } {
+const UNTIL = '2026-11-20T15:00:00+00:00';
+
+/** `limits` records every allowance spent as kind:account; the hold is asked (and answers "nothing held") unless a test says otherwise. */
+function deps(overrides: Partial<AccountDeleteDeps> = {}): AccountDeleteDeps & { calls: string[]; purged: string[]; limits: string[] } {
   const calls: string[] = [];
   const purged: string[] = [];
+  const limits: string[] = [];
   return {
     calls,
     purged,
+    limits,
     getBearerToken: (request) => request.headers.get('Authorization')?.replace('Bearer ', '') ?? null,
     getUserIdFresh: async (token) => (token === 'good' ? 'user-1' : null),
     readBoundedJson: async (request) => request.json(),
-    allowRateLimit: async () => true,
+    allowRateLimit: async (key, kind) => {
+      limits.push(`${kind}:${key}`);
+      return true;
+    },
     callUserRpc: async (fn, _args, token) => {
       calls.push(`${fn}:${token}`);
-      return { ok: true, status: 200, data: { ok: true, cleared: 12 } };
+      return fn === 'account_exit_hold_self'
+        ? { ok: true, status: 200, data: { count: 0, until: null } }
+        : { ok: true, status: 200, data: { ok: true, cleared: 12 } };
     },
     purgeObjects: async (userId) => {
       purged.push(userId);
@@ -46,7 +56,8 @@ describe('handleAccountDelete', () => {
     const d = deps();
     const response = await handleAccountDelete(post({ confirm: true }), d);
     expect(response.status).toBe(200);
-    expect(d.calls).toEqual(['account_delete_self:good']);
+    expect(d.calls).toEqual(['account_exit_hold_self:good', 'account_delete_self:good']);
+    expect(d.limits).toEqual(['account_exit_hold:user-1', 'account_delete:user-1']);
     expect(d.purged).toEqual(['user-1']);
   });
 
@@ -55,7 +66,7 @@ describe('handleAccountDelete', () => {
     expect((await handleAccountDelete(post({ confirm: true }, 'stale'), deps())).status).toBe(401);
     const d = deps();
     expect((await handleAccountDelete(post({}), d)).status).toBe(400);
-    expect(d.calls).toEqual([]);
+    expect(d.calls).toEqual(['account_exit_hold_self:good']);
     const limited = deps({ allowRateLimit: async () => false });
     expect((await handleAccountDelete(post({ confirm: true }), limited)).status).toBe(429);
     expect(limited.calls).toEqual([]);
@@ -83,9 +94,48 @@ describe('handleAccountDelete', () => {
       status: 409,
       data: { code: '409', message: 'Confirmed services must finish first.', hint: 'confirmed_services', details },
     });
+    /** The hold answers nothing held (a service confirmed after the check), and the DATABASE function refuses. */
+    const refusedByTheFunction = (details: unknown) => async (fn: string) => (
+      fn === 'account_exit_hold_self' ? { ok: true, status: 200, data: { count: 0, until: null } } : refusal(details)
+    );
 
-    it('is told how many and until when, and NOTHING of theirs is touched', async () => {
-      const d = deps({ callUserRpc: async () => refusal(JSON.stringify({ count: 2, until: '2026-11-20T15:00:00+00:00' })) });
+    it('is told at once, from the pre-check, without spending a single attempt to delete', async () => {
+      const calls: string[] = [];
+      const d = deps({
+        callUserRpc: async (fn) => {
+          calls.push(fn);
+          return { ok: true, status: 200, data: { count: 2, until: UNTIL } };
+        },
+      });
+      for (let click = 0; click < 5; click += 1) {
+        const response = await handleAccountDelete(post({ confirm: true }), d);
+        expect(response.status).toBe(409);
+        expect(await response.json()).toEqual({
+          error: 'Confirmed services must finish first.', code: 'CONFIRMED_SERVICES', count: 2, until: '2026-11-20T15:00:00.000Z',
+        });
+      }
+      expect(calls).toEqual(Array(5).fill('account_exit_hold_self'));
+      expect(d.limits.filter((entry) => entry.startsWith('account_delete:'))).toEqual([]);
+      expect(d.purged).toEqual([]);
+    });
+
+    it('asks from its own allowance: when that is spent the answer is 429, and nothing is asked of the database', async () => {
+      const d = deps({ allowRateLimit: async (_key, kind) => kind !== 'account_exit_hold' });
+      const response = await handleAccountDelete(post({ confirm: true }), d);
+      expect(response.status).toBe(429);
+      expect(d.calls).toEqual([]);
+    });
+
+    it('still bounds the attempts of a member who is not held', async () => {
+      const d = deps({ allowRateLimit: async (_key, kind) => kind !== 'account_delete' });
+      const response = await handleAccountDelete(post({ confirm: true }), d);
+      expect(response.status).toBe(429);
+      expect(d.calls).toEqual(['account_exit_hold_self:good']);
+      expect(d.purged).toEqual([]);
+    });
+
+    it('is told how many and until when when the database function refuses, and NOTHING of theirs is touched', async () => {
+      const d = deps({ callUserRpc: refusedByTheFunction(JSON.stringify({ count: 2, until: UNTIL })) });
       const response = await handleAccountDelete(post({ confirm: true }), d);
       expect(response.status).toBe(409);
       expect(await response.json()).toEqual({
@@ -95,7 +145,7 @@ describe('handleAccountDelete', () => {
     });
 
     it('is held all the same when the numbers cannot be read', async () => {
-      const d = deps({ callUserRpc: async () => refusal('garbage') });
+      const d = deps({ callUserRpc: refusedByTheFunction('garbage') });
       const response = await handleAccountDelete(post({ confirm: true }), d);
       expect(response.status).toBe(409);
       expect(await response.json()).toMatchObject({ code: 'CONFIRMED_SERVICES', count: null, until: null });
@@ -103,11 +153,31 @@ describe('handleAccountDelete', () => {
     });
 
     it('is not mistaken for any other refusal: another 409 is a failure, and files are still not purged', async () => {
-      const other = deps({ callUserRpc: async () => ({ ok: false, status: 409, data: { code: '409', hint: 'something_else' } }) });
+      const other = deps({
+        callUserRpc: async (fn) => (fn === 'account_exit_hold_self'
+          ? { ok: true, status: 200, data: { count: 0, until: null } }
+          : { ok: false, status: 409, data: { code: '409', hint: 'something_else' } }),
+      });
       const response = await handleAccountDelete(post({ confirm: true }), other);
       expect(response.status).toBe(503);
       expect(await response.json()).toMatchObject({ code: 'ACCOUNT_DELETE_FAILED' });
       expect(other.purged).toEqual([]);
+    });
+
+    it('treats a pre-check that cannot be answered as no answer: the function decides', async () => {
+      for (const answer of [
+        { ok: false, status: 404, data: { code: 'PGRST202' } },
+        { ok: false, status: 500, data: {} },
+        { ok: true, status: 200, data: { count: 'two', until: UNTIL } },
+        { ok: true, status: 200, data: { count: 2, until: null } },
+      ]) {
+        const d = deps({
+          callUserRpc: async (fn) => (fn === 'account_exit_hold_self' ? answer : { ok: true, status: 200, data: { ok: true, cleared: 1 } }),
+        });
+        const response = await handleAccountDelete(post({ confirm: true }), d);
+        expect(response.status).toBe(200);
+        expect(d.purged).toEqual(['user-1']);
+      }
     });
   });
 });

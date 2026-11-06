@@ -14,7 +14,11 @@
  */
 
 export const ACCOUNT_EXIT_HOLD_ROUTE = '/api/account/exit-hold';
-const PER_ACCOUNT_PER_HOUR = 60;
+/**
+ * Every ask of "what holds my account" — this route's and the delete route's pre-check — spends from ONE generous allowance per
+ * account. It is kept apart from the delete route's three attempts a day on purpose: a refusal is not an attempt to delete.
+ */
+export const EXIT_HOLD_RATE = Object.freeze({ kind: 'account_exit_hold', windowSeconds: 3_600, max: 60 });
 /** More confirmed services than a specialist can have at once: a bigger number is not the database's answer. */
 const MAX_COUNT = 100_000;
 
@@ -82,7 +86,7 @@ export async function handleAccountExitHold(request: Request, deps: AccountExitH
   const token = deps.getBearerToken(request);
   const userId = token ? await deps.getUserId(token) : null;
   if (!token || !userId) return deps.json({ error: 'Invalid or expired session.', code: 'UNAUTHORIZED' }, 401);
-  if (!(await deps.allowRateLimit(userId, 'account_exit_hold', 3_600, PER_ACCOUNT_PER_HOUR))) {
+  if (!(await deps.allowRateLimit(userId, EXIT_HOLD_RATE.kind, EXIT_HOLD_RATE.windowSeconds, EXIT_HOLD_RATE.max))) {
     return deps.json({ error: 'Too many requests.', code: 'RATE_LIMITED' }, 429, { 'Retry-After': '600' });
   }
 
