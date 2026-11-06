@@ -7,11 +7,13 @@
  */
 import { useEffect, useId, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAccountExitHold, isHeld } from '../../hooks/useAccountExitHold';
 import { deleteMyAccount } from '../../lib/accountClient';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
 import { UiRow } from '../ui/Surface';
+import { ExitHoldNotice } from './ExitHoldNotice';
 import './deleteAccount.css';
 
 export function DeleteAccountRow() {
@@ -38,6 +40,9 @@ function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
   const inputId = useId();
   const word = t('deleteAccountWord');
   const confirmed = typed.trim().toUpperCase() === word.toUpperCase();
+  // A specialist's confirmed services hold the account until the last one ends: said before the word is typed, and the button waits.
+  const holdQuery = useAccountExitHold();
+  const hold = isHeld(holdQuery.data) ? holdQuery.data : null;
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -48,7 +53,7 @@ function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
   }, [busy, onClose]);
 
   const handleDelete = async () => {
-    if (!confirmed || busy) return;
+    if (!confirmed || busy || hold) return;
     setBusy(true);
     const outcome = await deleteMyAccount();
     if (outcome === 'deleted') {
@@ -59,6 +64,12 @@ function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
       return;
     }
     setBusy(false);
+    if (outcome === 'blocked') {
+      // A service was confirmed after the sheet opened: the database refused and nothing changed. Read the numbers again.
+      void holdQuery.refetch();
+      addToast(t('accountExitHeldGeneric'), 'error');
+      return;
+    }
     addToast(outcome === 'unavailable' ? t('deleteAccountUnavailable') : t('deleteAccountFailed'), 'error');
   };
 
@@ -68,6 +79,7 @@ function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
       <div className="delete-account-sheet ui-card">
         <h2 id={titleId} className="delete-account-title">{t('deleteAccountTitle')}</h2>
         <p className="delete-account-body text-error">{t('deleteAccountBody')}</p>
+        {hold && <ExitHoldNotice hold={hold} />}
         <label htmlFor={inputId} className="delete-account-label">
           {t('deleteAccountTypeWord')} <strong>{word}</strong>
         </label>
@@ -84,7 +96,7 @@ function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
         />
         <div className="delete-account-actions">
           <button type="button" className="delete-account-cancel" onClick={onClose} disabled={busy}>{t('cancel')}</button>
-          <button type="button" className="delete-account-confirm" onClick={handleDelete} disabled={!confirmed || busy}>
+          <button type="button" className="delete-account-confirm" onClick={handleDelete} disabled={!confirmed || busy || hold !== null}>
             {t('deleteAccountConfirm')}
           </button>
         </div>

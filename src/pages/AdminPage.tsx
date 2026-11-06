@@ -41,7 +41,7 @@ import { supabase } from '../lib/supabase';
 import { messageApi } from '../lib/socialApi';
 import { uploadToR2 } from '../lib/storage';
 import { useImageCropper } from '../components/useImageCropper';
-import { getPendingApprovalModules, manageUser as workerManageUser, type WorkerPermission } from '../lib/financeClient';
+import { getPendingApprovalModules, HeldAccountError, manageUser as workerManageUser, type WorkerPermission } from '../lib/financeClient';
 import {
   getAllPlansForAdmin,
   getPendingSubscriptionRequests,
@@ -1245,7 +1245,7 @@ export function AdminPage() {
       addToast(t(action === 'delete' ? 'staffUserDeleted' : action === 'ban' ? 'staffUserBanned' : 'staffUserActivated'), 'success');
     } catch (err) {
       console.error(`Error performing ${action} on user:`, err);
-      addToast(t('staffErrFailed'), 'error');
+      addToast(err instanceof HeldAccountError ? err.message : t('staffErrFailed'), 'error');
     } finally {
       setActionLoading(false);
     }
@@ -1302,7 +1302,7 @@ export function AdminPage() {
       addToast(t('staffDeactivated'), 'success');
     } catch (err) {
       console.error('Error deactivating:', err);
-      addToast(t('staffErrFailed'), 'error');
+      addToast(err instanceof HeldAccountError ? err.message : t('staffErrFailed'), 'error');
     } finally {
       setActionLoading(false);
     }

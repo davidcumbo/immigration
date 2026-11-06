@@ -106,6 +106,7 @@ export const QUERY_ROOTS = Object.freeze([
   'saved-items',
   'dating',
   'panfilo',
+  'account',
 ] as const);
 
 export type QueryRoot = (typeof QUERY_ROOTS)[number];
@@ -496,6 +497,16 @@ export const queryKeys = {
     conversationStarted: (viewerId: ViewerId) => viewerScoped(['panfilo', 'conversation-started'], viewerId),
   },
 
+  /**
+   * The member's own account. `exitHold` is what holds it from being deleted or deactivated: a specialist's confirmed services that
+   * are still to be performed (account_exit_hold_self through the Worker). It is about one person and changes the moment a booking
+   * is confirmed or ends, so the key is viewer-scoped; the root is on PRIVATE_QUERY_ROOTS below, never persisted.
+   */
+  account: {
+    all: ['account'] as const,
+    exitHold: (viewerId: ViewerId) => viewerScoped(['account', 'exit-hold'], viewerId),
+  },
+
   admin: {
     all: ['admin'] as const,
     userStats: (viewerId: ViewerId) => viewerScoped(['admin', 'user-stats'], viewerId),
@@ -552,4 +563,6 @@ export const PRIVATE_QUERY_ROOTS = Object.freeze([
   'dating',
   // Whether the viewer has begun a conversation with Panfilo.ai — see the panfilo key factory.
   'panfilo',
+  // What holds the viewer's own account (confirmed services still to perform) — see the account key factory.
+  'account',
 ] as const);

@@ -6175,7 +6175,10 @@ const en: Record<string, string> = {
   "deleteAccountConfirm": "Delete permanently",
   "deleteAccountFailed": "The account could not be deleted. Please try again.",
   "deleteAccountUnavailable": "Account deletion is not available yet. Write to us through support.",
-  "deleteAccountDone": "Your account has been deleted."
+  "deleteAccountDone": "Your account has been deleted.",
+  "accountExitHeldOne": "You have 1 confirmed service still to be performed. You can delete or deactivate your account only after your last session ends: {date}.",
+  "accountExitHeldMany": "You have {count} confirmed services still to be performed. You can delete or deactivate your account only after your last session ends: {date}.",
+  "accountExitHeldGeneric": "You have confirmed services still to be performed. You can delete or deactivate your account only after your last session ends."
 };
 
 export default en;

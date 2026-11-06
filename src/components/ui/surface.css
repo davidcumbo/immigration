@@ -552,6 +552,7 @@ body .ui-pill {
   font-size: 13px;
   font-weight: 600;
 }
+body .ui-pill:disabled { opacity: 0.45; cursor: not-allowed; }
 /* On a phone a pill that has an icon shows only the icon: the words would push a row
    of controls off the screen, and the symbol already says it (filter, add, share).
    The pill becomes the same 38px circle as `ui-control`.

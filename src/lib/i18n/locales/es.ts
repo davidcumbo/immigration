@@ -6175,7 +6175,10 @@ const es: Record<string, string> = {
   "deleteAccountConfirm": "Eliminar definitivamente",
   "deleteAccountFailed": "No se pudo eliminar la cuenta. Inténtelo de nuevo.",
   "deleteAccountUnavailable": "La eliminación de cuenta aún no está disponible. Escríbanos por soporte.",
-  "deleteAccountDone": "Su cuenta ha sido eliminada."
+  "deleteAccountDone": "Su cuenta ha sido eliminada.",
+  "accountExitHeldOne": "Tiene 1 servicio confirmado pendiente de realizar. Solo podrá eliminar o desactivar la cuenta cuando termine su última sesión: {date}.",
+  "accountExitHeldMany": "Tiene {count} servicios confirmados pendientes de realizar. Solo podrá eliminar o desactivar la cuenta cuando termine su última sesión: {date}.",
+  "accountExitHeldGeneric": "Tiene servicios confirmados pendientes de realizar. Solo podrá eliminar o desactivar la cuenta cuando termine su última sesión."
 };
 
 export default es;

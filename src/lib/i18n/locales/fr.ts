@@ -6175,7 +6175,10 @@ const fr: Record<string, string> = {
   "deleteAccountConfirm": "Supprimer définitivement",
   "deleteAccountFailed": "Le compte n’a pas pu être supprimé. Réessayez.",
   "deleteAccountUnavailable": "La suppression du compte n’est pas encore disponible. Écrivez-nous via le support.",
-  "deleteAccountDone": "Votre compte a été supprimé."
+  "deleteAccountDone": "Votre compte a été supprimé.",
+  "accountExitHeldOne": "Vous avez 1 service confirmé à réaliser. Vous ne pourrez supprimer ou désactiver votre compte qu’après la fin de votre dernière séance : {date}.",
+  "accountExitHeldMany": "Vous avez {count} services confirmés à réaliser. Vous ne pourrez supprimer ou désactiver votre compte qu’après la fin de votre dernière séance : {date}.",
+  "accountExitHeldGeneric": "Vous avez des services confirmés à réaliser. Vous ne pourrez supprimer ou désactiver votre compte qu’après la fin de votre dernière séance."
 };
 
 export default fr;

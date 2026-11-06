@@ -19,6 +19,7 @@ import { UiPage, UiShell, UiCard, UiRow, UiChips } from '../components/ui/Surfac
 import { PageHeader } from '../components/ui/PageHeader';
 import { Switch } from '../components/ui/Switch';
 import { TwoFactorSettings } from '../components/settings/TwoFactorSettings';
+import { DeactivateAccountCard } from '../components/settings/DeactivateAccount';
 import { DeleteAccountRow } from '../components/settings/DeleteAccount';
 import { BlockedAccounts } from '../components/settings/BlockedAccounts';
 import { ContentPreferences } from '../components/settings/ContentPreferences';
@@ -281,23 +282,7 @@ export function SettingsPage() {
           </UiCard>
         )}
 
-        {view === 'deactivate' && (
-          <UiCard padded>
-            <p className="ui-row-desc mb-3">{t('permanentAccountAction')}</p>
-            <button
-              type="button"
-              className="ui-pill ui-pill--danger"
-              onClick={() => {
-                if (confirm(t('confirmAccountDeactivation'))) {
-                  addToast(t('contactSupportToDeactivate'), 'info');
-                }
-              }}
-            >
-              <Trash2 size={16} />
-              {t('deactivateAccount')}
-            </button>
-          </UiCard>
-        )}
+        {view === 'deactivate' && <DeactivateAccountCard />}
       </UiShell>
     </UiPage>
   );
