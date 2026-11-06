@@ -221,6 +221,10 @@ export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
   business_admin_set_plan_ai: "admin",
   business_admin_review_credit_request: "admin",
   business_admin_grant_credits: "admin",
+  // Audience insights (20261106140000_himmih_business_audience.sql): staff read the snapshot's state and
+  // may refresh it; organizations read the groups only through Panfilo.ai's tool, never this gateway.
+  business_admin_audience: "admin",
+  business_admin_audience_refresh: "admin",
   business_admin_queue: "admin",
   business_admin_verification_detail: "admin",
   business_admin_review_verification: "admin",

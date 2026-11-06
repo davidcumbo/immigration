@@ -254,3 +254,10 @@ begin
   return greatest(1, ceil(((greatest(p_input_tokens, 0) * v_price.input_usd_per_mtok + greatest(p_output_tokens, 0) * v_price.output_usd_per_mtok) / 1000000.0) / v_credit_value))::integer;
 end;
 $$;
+
+-- The places and interests a member shows on their profile, as the audience snapshot of Panfilo.ai for
+-- business reads them (20260806140000 interests, the geography work's country_code and
+-- 20261009240000 destination_country_code).
+alter table public.profiles add column if not exists country_code text;
+alter table public.profiles add column if not exists destination_country_code text;
+alter table public.profiles add column if not exists interests text[] not null default '{}'::text[];

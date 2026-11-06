@@ -291,10 +291,19 @@ HIMMIH staff can use it while off, to prepare the launch). The same Panfilo.ai, 
   one change: a job ad saved as a DRAFT, proposed on a card and run only when the member confirms it
   (`POST /api/biz/panfilo/tool`, a token bound to the member, the organization and the exact
   arguments). It never ranks, scores or decides about a person; documents are drafts for a lawyer.
+- **Target groups and country strategies** (`20261106140000_himmih_business_audience.sql`, not
+  applied): the tool `get_audience_insights` (offered whatever products are on) reads a daily
+  snapshot — how many members show on their own profile a destination country, the country they are
+  in and travel interests, and how many discoverable Professional Profiles target a country, with
+  their main skills and languages. **Only groups of 20 or more are ever stored, and every figure is
+  rounded down to tens**; never `journey_profiles`, never a person. The job `business-audience-daily`
+  (03:36 UTC, a free minute) does nothing while the switch is off; a Business administrator can make
+  the snapshot now (Administração › Panfilo.ai, at most once an hour, audited). Campaigns Panfilo.ai
+  proposes on HIMMIH point to HIMMIH Ads (`/ads`). The Privacy page says so (2026-11-06).
 - **Light**: the page is a lazy chunk; a turn reads one context RPC and offers only the tools of the
-  products that are on (none → one plain streamed call); at most 3 tool rounds; no cron, no new
-  Worker binding.
-- **Tests**: `supabase/tests/business_panfilo_authorization.sql` (in `run_business_db_tests.sh`),
+  products that are on (plus the audience figures); at most 3 tool rounds; the audience is one small
+  indexed read of a snapshot made once a day; no new Worker binding.
+- **Tests**: `supabase/tests/business_panfilo_authorization.sql` and `business_audience_authorization.sql` (in `run_business_db_tests.sh`),
   `worker/business/panfilo/panfilo.test.ts`, `worker/business/business.test.ts` (routes, credits
   checkout), `worker/business/billing.test.ts` (credits webhook), `src/business/panfilo/PanfiloPage.test.tsx`,
   `src/components/ai/panfiloChatRule.test.ts`, the dictionaries and server-message catalogues.

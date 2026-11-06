@@ -94,6 +94,7 @@ const pt: SitePage = {
             'As respostas são geradas automaticamente, podem conter erros e não são aconselhamento jurídico. Nenhuma decisão com efeitos legais sobre si é tomada apenas por IA.',
             'As alterações que o assistente propõe ao seu plano só se aplicam depois de as confirmar.',
             'A conversa fica guardada no seu dispositivo. No servidor registamos o consumo (função usada, unidades e créditos) e as ações que o assistente executa na sua conta depois de as confirmar.',
+            '**Panfilo.ai para negócio (HIMMIH Business).** As suas conversas ficam guardadas nos nossos servidores, só para si, para as poder retomar; apaga-as com «Nova conversa» e entram na exportação e no apagamento dos seus dados de IA. Quando uma organização lhe pede para procurar talentos, o Panfilo.ai recebe os factos profissionais dos perfis visíveis às organizações (título, competências, línguas e países), nunca o nome, a fotografia nem os contactos, e não classifica nem escolhe pessoas.',
           ],
         },
         { type: 'p', text: 'Cada fornecedor de IA trata os dados segundo os seus próprios termos, que não controlamos.' },
@@ -109,6 +110,7 @@ const pt: SitePage = {
           items: [
             '**Consigo e com quem escolher.** O perfil, as publicações e os comentários são vistos conforme as definições de visibilidade que escolher. Ao marcar uma consulta, o especialista recebe os dados necessários para a realizar.',
             '**Organizações, com o seu consentimento.** Se ligar o seu plano de relocação a uma organização, ela vê apenas a fase e o número de tarefas, não o conteúdo.',
+            '**Organizações, só em números.** No HIMMIH Business, o Panfilo.ai pode dizer a uma organização quantos membros mostram no perfil um país de destino, o país onde estão ou um interesse de viagem, e quantos perfis profissionais visíveis às organizações procuram um país: apenas totais arredondados de grupos de 20 pessoas ou mais, nunca uma lista de pessoas nem os dados de um membro.',
             '**Prestadores de serviços** que tratam dados em nosso nome, listados abaixo. Escolhemos prestadores que oferecem garantias adequadas e que só podem usar os dados para nos prestar o serviço.',
             '**Autoridades**, quando a lei o exigir ou para proteger direitos, a segurança e a comunidade.',
             '**Reorganização da empresa**, como uma fusão ou venda, com aviso prévio e mantendo estas garantias.',
@@ -318,6 +320,7 @@ const en: SitePage = {
             'Answers are generated automatically, can contain mistakes and are not legal advice. No decision with legal effects on you is made by AI alone.',
             'Changes the assistant proposes to your plan only apply after you confirm them.',
             'The conversation is kept on your device. On our servers we record usage (the feature used, units and credits) and the actions the assistant carries out in your account after you confirm them.',
+            '**Panfilo.ai for business (HIMMIH Business).** Your conversations are kept on our servers, for you alone, so you can come back to them; you delete them with “New conversation”, and they are part of your AI data export and erasure. When an organization asks it to search for talent, Panfilo.ai receives the professional facts of the profiles visible to organizations (headline, skills, languages and countries), never the name, photo or contact details, and it does not rank or choose people.',
           ],
         },
         { type: 'p', text: 'Each AI provider handles data under its own terms, which we do not control.' },
@@ -333,6 +336,7 @@ const en: SitePage = {
           items: [
             '**With you and whoever you choose.** Your profile, posts and comments are seen according to the visibility settings you choose. When you book a consultation, the specialist receives the data needed to carry it out.',
             '**Organizations, with your consent.** If you link your relocation plan to an organization, it sees only the stage and the number of tasks, not the content.',
+            "**Organizations, in numbers only.** In HIMMIH Business, Panfilo.ai can tell an organization how many members show on their profile a destination country, the country they are in or a travel interest, and how many Professional Profiles visible to organizations look for a country: only rounded totals of groups of 20 people or more, never a list of people or any member's details.",
             '**Service providers** that handle data on our behalf, listed below. We choose providers that offer adequate safeguards and may use the data only to provide us with the service.',
             '**Authorities**, when the law requires it or to protect rights, safety and the community.',
             '**Company reorganization**, such as a merger or sale, with prior notice and keeping these safeguards.',
@@ -542,6 +546,7 @@ const fr: SitePage = {
             "Les réponses sont générées automatiquement, peuvent contenir des erreurs et ne constituent pas un conseil juridique. Aucune décision ayant des effets juridiques sur vous n'est prise par l'IA seule.",
             "Les modifications que l'assistant propose à votre plan ne s'appliquent qu'après votre confirmation.",
             "La conversation est conservée sur votre appareil. Sur nos serveurs, nous enregistrons la consommation (fonction utilisée, unités et crédits) et les actions que l'assistant exécute dans votre compte après votre confirmation.",
+            "**Panfilo.ai pour les entreprises (HIMMIH Business).** Vos conversations sont conservées sur nos serveurs, pour vous seul, afin que vous puissiez les reprendre ; vous les supprimez avec « Nouvelle conversation », et elles font partie de l'export et de l'effacement de vos données d'IA. Lorsqu'une organisation lui demande de chercher des talents, Panfilo.ai reçoit les éléments professionnels des profils visibles par les organisations (titre, compétences, langues et pays), jamais le nom, la photo ni les coordonnées, et il ne classe ni ne choisit les personnes.",
           ],
         },
         { type: 'p', text: "Chaque fournisseur d'IA traite les données selon ses propres conditions, que nous ne contrôlons pas." },
@@ -557,6 +562,7 @@ const fr: SitePage = {
           items: [
             "**Avec vous et avec qui vous choisissez.** Votre profil, vos publications et vos commentaires sont visibles selon les paramètres de visibilité choisis. Lorsque vous réservez une consultation, le spécialiste reçoit les données nécessaires pour la réaliser.",
             "**Organisations, avec votre consentement.** Si vous reliez votre plan de relocalisation à une organisation, elle voit seulement l'étape et le nombre de tâches, pas le contenu.",
+            "**Organisations, seulement en chiffres.** Dans HIMMIH Business, Panfilo.ai peut indiquer à une organisation combien de membres affichent sur leur profil un pays de destination, le pays où ils se trouvent ou un intérêt de voyage, et combien de profils professionnels visibles par les organisations visent un pays : uniquement des totaux arrondis de groupes de 20 personnes ou plus, jamais une liste de personnes ni les données d'un membre.",
             "**Prestataires de services** qui traitent des données pour notre compte, listés ci-dessous. Nous choisissons des prestataires offrant des garanties adéquates, qui ne peuvent utiliser les données que pour nous fournir le service.",
             "**Autorités**, lorsque la loi l'exige ou pour protéger les droits, la sécurité et la communauté.",
             "**Réorganisation de l'entreprise**, comme une fusion ou une vente, avec préavis et en maintenant ces garanties.",
@@ -766,6 +772,7 @@ const es: SitePage = {
             'Las respuestas se generan automáticamente, pueden contener errores y no son asesoramiento jurídico. Ninguna decisión con efectos legales sobre usted la toma solo la IA.',
             'Los cambios que el asistente propone a su plan solo se aplican después de que los confirme.',
             'La conversación se guarda en su dispositivo. En el servidor registramos el consumo (función usada, unidades y créditos) y las acciones que el asistente ejecuta en su cuenta después de que las confirme.',
+            '**Panfilo.ai para empresas (HIMMIH Business).** Sus conversaciones se guardan en nuestros servidores, solo para usted, para que pueda retomarlas; las borra con «Nueva conversación» y forman parte de la exportación y el borrado de sus datos de IA. Cuando una organización le pide buscar talentos, Panfilo.ai recibe los datos profesionales de los perfiles visibles para las organizaciones (titular, competencias, idiomas y países), nunca el nombre, la foto ni los contactos, y no clasifica ni elige a las personas.',
           ],
         },
         { type: 'p', text: 'Cada proveedor de IA trata los datos según sus propios términos, que no controlamos.' },
@@ -781,6 +788,7 @@ const es: SitePage = {
           items: [
             '**Con usted y con quien elija.** Su perfil, publicaciones y comentarios se ven según los ajustes de visibilidad que elija. Al reservar una consulta, el especialista recibe los datos necesarios para realizarla.',
             '**Organizaciones, con su consentimiento.** Si vincula su plan de reubicación a una organización, esta ve solo la fase y el número de tareas, no el contenido.',
+            '**Organizaciones, solo en cifras.** En HIMMIH Business, Panfilo.ai puede decir a una organización cuántos miembros muestran en su perfil un país de destino, el país donde están o un interés de viaje, y cuántos perfiles profesionales visibles para las organizaciones buscan un país: solo totales redondeados de grupos de 20 personas o más, nunca una lista de personas ni los datos de un miembro.',
             '**Proveedores de servicios** que tratan datos por cuenta nuestra, indicados abajo. Elegimos proveedores que ofrecen garantías adecuadas y que solo pueden usar los datos para prestarnos el servicio.',
             '**Autoridades**, cuando la ley lo exija o para proteger derechos, la seguridad y a la comunidad.',
             '**Reorganización de la empresa**, como una fusión o venta, con aviso previo y manteniendo estas garantías.',

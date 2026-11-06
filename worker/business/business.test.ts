@@ -910,13 +910,15 @@ describe('Panfilo.ai for business: the routes', () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('must not reach Supabase'); }));
     for (const name of ['business_panfilo_context', 'business_ai_begin_turn', 'business_ai_settle_turn', 'business_ai_release_turn', 'business_ai_move_credits',
       'business_credit_begin_checkout', 'business_credit_attach_checkout', 'business_credit_complete_checkout', 'business_credit_record_reversal',
-      'business_credit_record_purchase', 'business_panfilo_require', 'business_ai_usage_state']) {
+      'business_credit_record_purchase', 'business_panfilo_require', 'business_ai_usage_state',
+      'business_audience_insights', 'business_audience_refresh', 'business_audience_daily', 'business_audience_state']) {
       expect((await call(rpcRequest(name, {}, { Cookie: cookie, 'X-CSRF-Token': csrf })))?.status, name).toBe(404);
     }
     expect(BUSINESS_RPC_ALLOWLIST.business_panfilo_status).toBe('read');
     expect(BUSINESS_RPC_ALLOWLIST.business_credit_request_transfer).toBe('billing');
     expect(BUSINESS_RPC_ALLOWLIST.business_credit_cancel_request).toBe('billing');
-    for (const name of ['business_admin_panfilo', 'business_admin_save_credit_pack', 'business_admin_set_plan_ai', 'business_admin_review_credit_request', 'business_admin_grant_credits']) {
+    for (const name of ['business_admin_panfilo', 'business_admin_save_credit_pack', 'business_admin_set_plan_ai', 'business_admin_review_credit_request', 'business_admin_grant_credits',
+      'business_admin_audience', 'business_admin_audience_refresh']) {
       expect(BUSINESS_RPC_ALLOWLIST[name], name).toBe('admin');
     }
   });
