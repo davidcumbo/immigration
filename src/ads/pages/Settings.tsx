@@ -91,7 +91,7 @@ export function SettingsPage() {
             <Segmented label={t('settings.appearance')} value={theme} onChange={setTheme} options={[{ value: 'dark', label: t('settings.dark') }, { value: 'light', label: t('settings.light') }]} />
           </Card>
           <Card title={t('language.label')} description={t('settings.browserOnly')}>
-            <Segmented<AdsLanguage> label={t('language.choose')} value={language} onChange={setLanguage}
+            <Segmented<AdsLanguage> wrap label={t('language.choose')} value={language} onChange={setLanguage}
               options={ADS_LANGUAGES.map((code) => ({ value: code, label: ADS_LANGUAGE_NAMES[code] }))} />
           </Card>
         </div>
