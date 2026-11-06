@@ -96,24 +96,25 @@ const FALLBACK_SIZE = { w: 80, h: 80 };
  * along the lower half of a ring inside the card, in the card's own 100-unit square, so it grows and
  * shrinks with the circle. NAME_EM is the largest font size the stylesheet gives it, in those units.
  */
-// 150° of a radius-40 ring, centred on the bottom, so a long name never climbs up the circle's sides.
-const NAME_ARC = 'M 11.36 60.35 A 40 40 0 0 0 88.64 60.35';
-const NAME_ARC_LENGTH = (Math.PI * 40 * 150) / 180;
+// The lower half of a radius-40 ring: a name centred on the bottom has room on both sides.
+const NAME_ARC = 'M 10 50 A 40 40 0 0 0 90 50';
+// A little of each end is kept free, so the first and last letters never reach the ends of the path
+// (letters past an end are not drawn — that cut "Kenneth" to "neth" on an iPhone).
+const NAME_ROOM = Math.PI * 40 - 12;
 const NAME_EM = 15;
-/** A bold letter's average width, in ems: enough to tell whether a name fits the arc. */
-const GLYPH_EM = 0.6;
-const fitsArc = (text: string) => text.length * GLYPH_EM * NAME_EM <= NAME_ARC_LENGTH;
+/** A regular letter's average width, in ems, generous for wide capitals: enough to tell whether a name fits. */
+const GLYPH_EM = 0.58;
 
 /**
- * What the arc carries: the whole name when it fits, otherwise the first and last names; only a name
- * that still does not fit is narrowed to the arc (`squeeze`).
+ * What the arc carries (the owner, 2026-11-06): the whole name, never squeezed; a name of more than two
+ * words shows the first two and a full stop ("Maria Da Conceição Mingas" → "Maria Da."). `fit` is the
+ * share of the stylesheet's font size the text takes so it fits the arc: 1, or smaller for a long name.
  */
-export function arcName(title: string): { text: string; squeeze: boolean } {
+export function arcName(title: string): { text: string; fit: number } {
   const words = title.trim().split(/\s+/).filter(Boolean);
-  const whole = words.join(' ');
-  if (fitsArc(whole) || words.length < 3) return { text: whole, squeeze: !fitsArc(whole) };
-  const short = `${words[0]} ${words[words.length - 1]}`;
-  return { text: short, squeeze: !fitsArc(short) };
+  const text = words.length > 2 ? `${words[0]} ${words[1]}.` : words.join(' ');
+  const width = text.length * GLYPH_EM * NAME_EM;
+  return { text, fit: width > NAME_ROOM ? Math.round((NAME_ROOM / width) * 100) / 100 : 1 };
 }
 
 function at(table: number[], a: number): number {
@@ -298,15 +299,9 @@ const Card = React.memo(function Card({
       )}
       <div className="cf-scrim" aria-hidden="true" />
       <svg className={cn('cf-name', !showName && 'cf-name--far')} viewBox="0 0 100 100" role="img" aria-label={slide.title}>
-        <text>
-          <textPath
-            href={`#${arcId}`}
-            startOffset="50%"
-            textAnchor="middle"
-            {...(name.squeeze ? { textLength: NAME_ARC_LENGTH - 4, lengthAdjust: 'spacingAndGlyphs' } : {})}
-          >
-            {name.text}
-          </textPath>
+        {/* The anchor on <text>, where every browser honours it (Safari ignores it on <textPath>). */}
+        <text textAnchor="middle" style={name.fit < 1 ? { fontSize: `calc(var(--cf-name-em) * ${name.fit})` } : undefined}>
+          <textPath href={`#${arcId}`} startOffset="50%">{name.text}</textPath>
         </text>
       </svg>
     </>

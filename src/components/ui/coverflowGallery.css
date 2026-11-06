@@ -132,8 +132,9 @@
 /* The author's name, inside the circle and following it: set along the lower part of a ring
    (CoverflowGallery's NAME_ARC) in an SVG the size of the card, so it scales with the circle. The
    font size is in the card's 100-unit square: 15 units on an 80 px circle = 12 px (the platform's
-   floor), 13.5 units on a 112 px one = 15 px. A dark outline under the letters keeps the name
-   readable on any photo. */
+   floor), 13.5 units on a 112 px one = 15 px; a long name gets a smaller share of it (CoverflowGallery
+   arcName `fit`), never squeezed letters. Regular weight, not bold (the owner, 2026-11-06); a thin dark
+   outline under the letters keeps the name readable on any photo. */
 :is(#root, body) .cf-name {
   position: absolute;
   inset: 0;
@@ -142,19 +143,20 @@
   overflow: visible;
   pointer-events: none;
   transition: opacity 180ms ease-out;
+  --cf-name-em: 15px;
 }
 :is(#root, body) .cf-name text {
   fill: #ffffff;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.4px;
+  font-size: var(--cf-name-em);
+  font-weight: 400;
+  letter-spacing: 0.3px;
   paint-order: stroke;
-  stroke: rgba(0, 0, 0, 0.55);
-  stroke-width: 2.4px;
+  stroke: rgba(0, 0, 0, 0.6);
+  stroke-width: 1.6px;
   stroke-linejoin: round;
 }
 @media (width >= 40rem) {
-  :is(#root, body) .cf-name text { font-size: 13.5px; }
+  :is(#root, body) .cf-name { --cf-name-em: 13.5px; }
 }
 /* The one arc every name is set on: defined, never drawn. */
 :is(#root, body) .cf-defs { position: absolute; width: 0; height: 0; overflow: hidden; }

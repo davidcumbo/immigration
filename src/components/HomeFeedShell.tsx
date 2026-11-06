@@ -42,8 +42,8 @@ export const HOME_FEED_LAYOUT = Object.freeze({
   modeBarRow: 'p-2 flex items-center gap-1.5',
   list: '-mx-1 flex min-w-0 flex-col gap-[14px] relative overflow-hidden sm:mx-0 lg:max-w-[480px] lg:mx-auto',
   listInner: 'relative z-10 flex flex-col gap-[14px]',
-  // -mt-[256px]: exactly the gallery's own height at `lg` (StoriesStripFrame: sm:h-[256px]).
-  rail: 'ui-rail lg:col-span-4 w-full max-w-[340px] ml-auto space-y-4 hidden lg:flex flex-col self-start sticky top-4 -mt-[256px] z-20 max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain custom-scrollbar',
+  // -mt-[172px]: exactly the gallery's own height at `lg` (StoriesStripFrame: sm:h-[172px]).
+  rail: 'ui-rail lg:col-span-4 w-full max-w-[340px] ml-auto space-y-4 hidden lg:flex flex-col self-start sticky top-4 -mt-[172px] z-20 max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain custom-scrollbar',
   railCard: 'ui-card ui-card--padded ui-card--flush',
 });
 
@@ -71,9 +71,10 @@ export const HOME_RAIL_SECTIONS = Object.freeze([
  * Home layout (the rail's negative top margin is this height), so a band that collapsed
  * would drag the whole feed under the header.
  *
- * Height = the room of the centre card (coverflowGallery.css: the circle, `--cf-h`, with the name
- * inside it), 140 px on a phone and 208 px from `sm`, plus the 48 px at the bottom that the feed
- * column is pulled over (its mode bar sits on the band's lower edge): 188 / 256. Keep HOME_FEED_LAYOUT.rail's -mt
+ * Height = the centre circle (coverflowGallery.css `--cf-h`, 80 px on a phone, 112 px from `sm`) with only
+ * 6 px above and below it — the carousel sits right under the header and right over the mode bar (the owner,
+ * 2026-11-06: "muitíssimo próximo") — plus the 48 px at the bottom that the feed column is pulled over (its
+ * mode bar sits on the band's lower edge): 140 / 172. Keep HOME_FEED_LAYOUT.rail's -mt
  * in step with the `sm` height.
  */
 export function StoriesStripFrame({ children, empty = false }: {
@@ -86,7 +87,7 @@ export function StoriesStripFrame({ children, empty = false }: {
   empty?: boolean;
 }) {
   return (
-    <div className={cn('relative w-full', empty ? 'h-12 sm:h-[256px]' : 'h-[188px] sm:h-[256px]')}>
+    <div className={cn('relative w-full', empty ? 'h-12 sm:h-[172px]' : 'h-[140px] sm:h-[172px]')}>
       {/* The band, painted as its own layer so it can reach past this component on both sides: on a
           computer the page sits in the platform's column (`.platform-column`, index.css), narrower than
           the screen, and the band still runs from edge to edge. Layout's root clips the overflow
