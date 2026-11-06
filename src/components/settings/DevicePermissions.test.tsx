@@ -14,7 +14,7 @@ const state = vi.hoisted(() => ({
 vi.mock('../../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
 vi.mock('../../lib/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }));
 vi.mock('../../lib/devicePermissions', () => ({
-  queryDevicePermission: async (name: string) => state.levels[name] ?? 'prompt',
+  shownDevicePermission: async (name: string) => state.levels[name] ?? 'prompt',
   requestDevicePermission: async (name: string, userId?: string) => { state.requested.push([name, userId]); return state.answer; },
   watchDevicePermission: () => () => undefined,
 }));
@@ -70,5 +70,14 @@ describe('Settings › Permissões do dispositivo', () => {
     await settle();
     expect(allowButton('permCamera')).toBeNull();
     expect(state.requested).toEqual([]);
+  });
+
+  it('what the member allowed stays Ativado when the browser forgets it (Safari on an iPhone): no Ativar again', async () => {
+    state.levels.camera = 'remembered';
+    await act(async () => { root.render(<DevicePermissions />); });
+    await settle();
+    expect(allowButton('permCamera')).toBeNull();
+    expect(host.textContent).toContain('permRemembered');
+    expect(host.querySelectorAll('.settings-status-value--on')).toHaveLength(2);
   });
 });

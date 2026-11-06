@@ -16,6 +16,7 @@ import { CreatePinModal } from './CreatePinModal';
 import { TrackingBadge } from './TrackingBadge';
 import { cn } from '../../lib/utils';
 import type { NearbyGeoPin } from '../../types/geoPin';
+import { requestUserMedia } from '../../lib/permissionAsk';
 import './spatial.css';
 
 const FOV_DEGREES = 60;
@@ -84,7 +85,7 @@ export function PinCameraView() {
     let cancelled = false;
     (async () => {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
+        const stream = await requestUserMedia({
           video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
           audio: false,
         });

@@ -7,6 +7,7 @@ import {
   HEADING_FILTER_OPTIONS,
   TILT_FILTER_OPTIONS,
 } from '../poseFilter';
+import { requestCurrentPosition } from '../../lib/permissionAsk';
 
 // Initial fix: a recent cached position is accepted so the UI comes up fast.
 // This is safe here (unlike ComplianceGate's GpsDemand, where a replayed fix
@@ -23,7 +24,7 @@ const WATCH_OPTS: PositionOptions = { enableHighAccuracy: true, maximumAge: 0, t
 
 function getPosition(options: PositionOptions): Promise<GeolocationPosition> {
   return new Promise((resolve, reject) => {
-    navigator.geolocation.getCurrentPosition(resolve, reject, options);
+    requestCurrentPosition(resolve, reject, options);
   });
 }
 

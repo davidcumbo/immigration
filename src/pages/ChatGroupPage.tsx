@@ -69,6 +69,7 @@ import { groupRowFromEvent } from '../lib/chatHub/rows';
 import type { ChatMessageEvent } from '../lib/chatHub/protocol';
 import { mediaSrc, siteUrl } from '../lib/platform';
 import { useScreenBack } from '../hooks/useGoBack';
+import { requestUserMedia } from '../lib/permissionAsk';
 
 /** Unique channel names: a re-subscribe must never be handed the channel still closing. */
 let groupChannelSerial = 0;
@@ -1241,7 +1242,7 @@ export function ChatGroupPage() {
 
   const startRecording = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await requestUserMedia({ audio: true });
       const mimeType = pickVoiceNoteMimeType();
       const recorder = new MediaRecorder(stream, {
         ...(mimeType ? { mimeType } : {}),

@@ -1,4 +1,5 @@
 import { nativeBridge } from './nativeBridge';
+import { askBeforeDevice, permissionRemembered, rememberPermission, requestCurrentPosition, requestNotificationPermission } from './permissionAsk';
 
 /**
  * What the device allows this app (Settings › Permissões do dispositivo). Read without asking, and
@@ -27,6 +28,18 @@ async function permissionStatus(name: Exclude<DevicePermissionName, 'notificatio
   }
 }
 
+/**
+ * What Settings shows: the device's answer, or 'remembered' when the member allowed it on this device
+ * and the browser has since forgotten (Safari on an iPhone, between visits) — it stays active here and
+ * HIMMIH TRIP does not ask again; the browser only confirms.
+ */
+export type DevicePermissionShown = DevicePermissionLevel | 'remembered';
+export async function shownDevicePermission(name: DevicePermissionName): Promise<DevicePermissionShown> {
+  const answer = await queryDevicePermission(name);
+  if (answer === 'denied') rememberPermission(name, false);
+  return (answer === 'prompt' || answer === 'unknown') && permissionRemembered(name) ? 'remembered' : answer;
+}
+
 export async function queryDevicePermission(name: DevicePermissionName): Promise<DevicePermissionLevel> {
   if (name === 'notifications') {
     const bridge = nativeBridge();
@@ -51,31 +64,36 @@ export async function requestDevicePermission(name: DevicePermissionName, userId
       return bridge.push.permission();
     }
     if (typeof Notification === 'undefined' || typeof Notification.requestPermission !== 'function') return 'unknown';
-    const answer = await Notification.requestPermission().catch(() => Notification.permission);
+    const answer = await requestNotificationPermission();
     return answer === 'default' ? 'prompt' : level(answer);
   }
+  // HIMMIH TRIP asks first (lib/permissionAsk.ts); "Agora não" leaves the question unanswered.
   if (name === 'geolocation') {
     const geolocation = typeof navigator !== 'undefined' ? navigator.geolocation : undefined;
     if (!geolocation) return 'unknown';
     return new Promise((resolve) => {
-      geolocation.getCurrentPosition(
+      requestCurrentPosition(
         () => resolve('granted'),
         // Only a refusal says "no": a timeout or no fix still means the location may be used.
-        (error) => resolve(error.code === error.PERMISSION_DENIED ? 'denied' : 'granted'),
+        (error) => resolve(error.code === error.PERMISSION_DENIED ? (error.message === 'not now' ? 'prompt' : 'denied') : 'granted'),
         { maximumAge: Infinity, timeout: 15_000 },
       );
     });
   }
   const media = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
   if (!media || typeof media.getUserMedia !== 'function') return 'unknown';
+  if (!(await askBeforeDevice(name))) return 'prompt';
   try {
     const stream = await media.getUserMedia(name === 'camera' ? { video: true } : { audio: true });
     stream.getTracks().forEach((track) => track.stop());
+    rememberPermission(name, true);
     return 'granted';
   } catch (error) {
     // Dismissing the question leaves it unanswered ("prompt"); a refusal is "denied"; no camera or
     // microphone at all leaves the permission as the API reads it.
     const answered = await queryDevicePermission(name);
+    const refused = (error as { name?: string })?.name === 'NotAllowedError' && (answered === 'unknown' || answered === 'denied');
+    if (refused) rememberPermission(name, false);
     if ((error as { name?: string })?.name === 'NotAllowedError' && answered === 'unknown') return 'denied';
     return answered;
   }

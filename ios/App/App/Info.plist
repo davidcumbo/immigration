@@ -14,7 +14,7 @@
 		<string>es</string>
 	</array>
 	<key>CFBundleDisplayName</key>
-        <string>HIMMIH</string>
+        <string>HIMMIH TRIP</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

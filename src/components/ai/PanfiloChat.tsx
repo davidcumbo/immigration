@@ -6,6 +6,7 @@ import { cn } from '../../lib/utils';
 import { PanfiloAvatar } from '../PanfiloAvatar';
 import { formatResetCountdown, type AiUsageStatus } from '../../lib/aiUsageClient';
 import { PanfiloQuickAdd } from './PanfiloQuickAdd';
+import { askBeforeDevice, rememberPermission } from '../../lib/permissionAsk';
 import './panfiloChat.css';
 
 /**
@@ -246,9 +247,11 @@ function useDictation(language: string, onText: (text: string) => void) {
   onTextRef.current = onText;
 
   const stop = useCallback(() => { recognition.current?.stop(); }, []);
-  const start = useCallback(() => {
+  const start = useCallback(async () => {
     const Recognition = recognitionConstructor();
     if (!Recognition) return;
+    // The browser's dictation opens the microphone: HIMMIH TRIP asks first (lib/permissionAsk.ts).
+    if (!(await askBeforeDevice('microphone'))) return;
     const instance = new Recognition();
     instance.lang = speechLocale(language);
     instance.interimResults = false;
@@ -258,6 +261,7 @@ function useDictation(language: string, onText: (text: string) => void) {
       for (let i = event.resultIndex; i < event.results.length; i++) {
         if (event.results[i].isFinal) text += event.results[i][0].transcript;
       }
+      rememberPermission('microphone', true);
       if (text.trim()) onTextRef.current(text.trim());
     };
     instance.onend = () => { setListening(false); recognition.current = null; };

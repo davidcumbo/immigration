@@ -4,6 +4,7 @@ import { useLanguage } from '../../lib/LanguageContext';
 import { useScrollLock } from '../../lib/scrollLock';
 import { cn } from '../../lib/utils';
 import { canDeliverRecording, cameraDurationOptions, pickRecorderMimeType, recordedFileName } from '../../lib/shortsCamera';
+import { requestUserMedia } from '../../lib/permissionAsk';
 
 export interface RecordedClip {
   file: File;
@@ -97,7 +98,7 @@ export default function ShortCamera({ maxSeconds, onCaptured, onPickFile, onClos
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
+      const stream = await requestUserMedia({
         video: {
           facingMode: side,
           width: { ideal: 720 },

@@ -138,6 +138,7 @@ import { SessionCountdownHost } from './components/mentoring/session/SessionCoun
 import { UpdateAvailableBanner } from './components/UpdateAvailableBanner';
 import { InstallPromptProvider } from './lib/InstallPromptContext';
 import { InstallPromptSheet } from './components/InstallPromptSheet';
+import { PermissionAskDialog } from './components/PermissionAskDialog';
 import { NATIVE_BUILD } from './lib/platform';
 import { NativeShell } from './components/native/NativeShell';
 import { RoutePerformanceProbe } from './lib/performance/RoutePerformanceProbe';
@@ -670,6 +671,8 @@ export default function App() {
               state, so it sits outside AuthProvider. */}
           <InstallPromptProvider>
             <InstallPromptSheet />
+            {/* HIMMIH TRIP asks before the browser does (lib/permissionAsk.ts). */}
+            <PermissionAskDialog />
             <AuthProvider>
               {/* The account's saved theme and language, applied from the profile the
                   session already loaded — see components/AccountPreferencesSync.tsx. */}

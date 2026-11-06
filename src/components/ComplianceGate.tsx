@@ -8,6 +8,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { refreshSessionPulse, useSessionPulse } from '../lib/sessionPulse';
 import { cn } from '../lib/utils';
 import { mediaSrc } from '../lib/platform';
+import { requestUserMedia, requestCurrentPosition } from '../lib/permissionAsk';
 
 /**
  * Blocking gate for admin-issued compliance demands (retake profile photo / share GPS).
@@ -167,7 +168,7 @@ function PhotoDemand({ userId, onDone }: { userId: string; onDone: () => void })
     setStarting(true);
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error('unsupported');
-      const stream = await navigator.mediaDevices.getUserMedia({
+      const stream = await requestUserMedia({
         video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 1280 } },
         audio: false,
       });
@@ -334,7 +335,7 @@ function GpsDemand({ onDone }: { onDone: () => void }) {
       setBusy(false);
       return;
     }
-    navigator.geolocation.getCurrentPosition(
+    requestCurrentPosition(
       async (position) => {
         try {
           const { error: rpcError } = await supabase.rpc('fulfill_gps_demand', {
