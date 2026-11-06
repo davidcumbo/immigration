@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { matchesPaymentSearch } from '../lib/paymentReferences';
+import { AdminTransferEvidence, useAdminTransferEvidence } from './TransferEvidence';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
@@ -602,6 +603,8 @@ const PaymentsSection: React.FC<{ canManage: boolean }> = ({ canManage }) => {
 
   // Part of the reference the member paid with (as on the bank statement), a name or an e-mail.
   const shownClaims = claims.filter((claim) => matchesPaymentSearch(search, claim.reference, claim.user?.full_name, claim.user?.email));
+  // The bank-transfer evidence of the references paid with (date, time, place, selfie).
+  const transferEvidence = useAdminTransferEvidence(shownClaims.map((claim) => claim.reference));
 
   if (loading) return <Placeholders blocks={SECTION_PLACEHOLDER} />;
 
@@ -634,6 +637,7 @@ const PaymentsSection: React.FC<{ canManage: boolean }> = ({ canManage }) => {
                 <span className="dash-row-desc">{claim.user?.email}</span>
                 <span className="dash-row-value">{fin.formatMoney(claim.amount_claimed, claim.currency)}</span>
                 {claim.reference && <span className="dash-row-desc font-mono">{t('finReferenceLabel')}: {claim.reference}</span>}
+                <AdminTransferEvidence reference={claim.reference} state={transferEvidence.stateOf(claim.reference)} onChanged={transferEvidence.reload} />
                 {claim.note && <span className="dash-row-desc fin-wrap-text">"{claim.note}"</span>}
               </div>
               {canManage && (

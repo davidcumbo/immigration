@@ -48,10 +48,13 @@ for migration in $(ls "$MIG"/*_himmih_ads_*.sql "$MIG"/*_himmih_business_*.sql |
     *) "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$migration" >/dev/null ;;
   esac
 done
-# The transfer-reference migrations must be safe to apply twice; the named references (20261106170000) come after.
+# The transfer-reference migrations must be safe to apply twice; the named references (20261106170000) come after, then
+# the evidence in the reference and the selfie (20261106170400).
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261106160400_himmih_business_payment_references.sql" >/dev/null
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261106170000_transfer_references_named.sql" >/dev/null
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261106170000_transfer_references_named.sql" >/dev/null
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261106170400_transfer_evidence.sql" >/dev/null
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261106170400_transfer_evidence.sql" >/dev/null
 # So must the Kiswahili account language (it edits two functions in place).
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261106190000_himmih_business_swahili_language.sql" >/dev/null
 

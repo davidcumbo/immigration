@@ -8,7 +8,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { refreshSessionPulse, useSessionPulse } from '../lib/sessionPulse';
 import { cn } from '../lib/utils';
 import { mediaSrc } from '../lib/platform';
-import { requestUserMedia, requestCurrentPosition } from '../lib/permissionAsk';
+import { captureSquareFrame, locateDevice, openFrontCamera } from '../lib/deviceCapture';
 
 /**
  * Blocking gate for admin-issued compliance demands (retake profile photo / share GPS).
@@ -167,11 +167,7 @@ function PhotoDemand({ userId, onDone }: { userId: string; onDone: () => void })
     setError(null);
     setStarting(true);
     try {
-      if (!navigator.mediaDevices?.getUserMedia) throw new Error('unsupported');
-      const stream = await requestUserMedia({
-        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 1280 } },
-        audio: false,
-      });
+      const stream = await openFrontCamera();
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
@@ -193,26 +189,13 @@ function PhotoDemand({ userId, onDone }: { userId: string; onDone: () => void })
 
   const capture = () => {
     const video = videoRef.current;
-    if (!video || !video.videoWidth) return;
-    const size = Math.min(video.videoWidth, video.videoHeight);
-    const canvas = document.createElement('canvas');
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    // Centre-crop the live frame to a square, mirrored like the preview.
-    ctx.translate(size, 0);
-    ctx.scale(-1, 1);
-    ctx.drawImage(
-      video,
-      (video.videoWidth - size) / 2, (video.videoHeight - size) / 2, size, size,
-      0, 0, size, size
-    );
-    canvas.toBlob((blob) => {
+    if (!video) return;
+    // Centre-cropped to a square, mirrored like the preview (lib/deviceCapture.ts).
+    void captureSquareFrame(video).then((blob) => {
       if (!blob) return;
       setShot({ blob, url: URL.createObjectURL(blob) });
       stopCamera();
-    }, 'image/jpeg', 0.9);
+    });
   };
 
   const retake = () => {
@@ -330,18 +313,13 @@ function GpsDemand({ onDone }: { onDone: () => void }) {
   const share = () => {
     setBusy(true);
     setError(null);
-    if (!navigator.geolocation) {
-      setError(t('gpsUnavailable'));
-      setBusy(false);
-      return;
-    }
-    requestCurrentPosition(
+    locateDevice({ enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }).then(
       async (position) => {
         try {
           const { error: rpcError } = await supabase.rpc('fulfill_gps_demand', {
-            p_latitude: position.coords.latitude,
-            p_longitude: position.coords.longitude,
-            p_accuracy: position.coords.accuracy ?? null,
+            p_latitude: position.latitude,
+            p_longitude: position.longitude,
+            p_accuracy: position.accuracy,
           });
           if (rpcError) throw rpcError;
           onDone();
@@ -350,11 +328,10 @@ function GpsDemand({ onDone }: { onDone: () => void }) {
           setBusy(false);
         }
       },
-      (err) => {
-        setError(err.code === err.PERMISSION_DENIED ? t('gpsDenied') : t('gpsUnavailable'));
+      (reason) => {
+        setError(reason === 'denied' ? t('gpsDenied') : t('gpsUnavailable'));
         setBusy(false);
       },
-      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
     );
   };
 

@@ -145,9 +145,21 @@ describe('module graph isolation', () => {
       'src/lib/isUuid.ts',
       // The bank-transfer reference search the staff queues share (HA- here); it imports nothing.
       'src/lib/paymentReferences.ts',
+      // HIMMIH TRIP's own question before the browser's, and the bank-transfer evidence on the device (the location and
+      // the selfie after a visible countdown): framework-free — no React, no Supabase, no app dictionary; the shell
+      // brings its words (src/transferEvidence/, React and CSS only, is held to this same rule).
+      'src/lib/permissionAsk.ts',
+      'src/lib/devicePermissions.ts',
+      'src/lib/nativeBridge.ts',
+      'src/lib/deviceCapture.ts',
+      'src/lib/transferEvidenceCapture.ts',
+      // Where this bundle runs (a constant on the web): the evidence photo goes through mediaSrc() like every picture.
+      'src/lib/platform.ts',
     ]);
     // The dashboard kit, shared with HIMMIH Business and the staff console (React and CSS only).
-    const outside = adsFiles.filter((file) => !file.startsWith('src/ads/') && !file.startsWith('src/dashboard/') && !SHARED.has(file));
+    // And the bank-transfer evidence's question, selfie countdown and staff panel (React and CSS only, words from each app).
+    const outside = adsFiles.filter((file) => !file.startsWith('src/ads/') && !file.startsWith('src/dashboard/')
+      && !file.startsWith('src/transferEvidence/') && !SHARED.has(file));
     expect(outside).toEqual([]);
   });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatReferenceAmount, matchesPaymentSearch, normalizeReferenceQuery } from './paymentReferences';
+import { formatReferenceAmount, matchesPaymentSearch, normalizeReferenceQuery, openStreetMapHref, parseTransferReference } from './paymentReferences';
 
 describe('payment references', () => {
   it('reads a reference as people type it from a bank statement', () => {
@@ -31,5 +31,44 @@ describe('payment references', () => {
   it('formats an amount in the reader\'s locale, and the code when Intl cannot', () => {
     expect(formatReferenceAmount(75, 'eur', 'pt-PT')).toMatch(/75,00\s€/);
     expect(formatReferenceAmount(5, 'XYZ1', 'en-GB')).toBe('5.00 XYZ1');
+  });
+});
+
+describe('parseTransferReference', () => {
+  it('splits a reference with the moment and the place, joined with no separator', () => {
+    expect(parseTransferReference('HK-MARIA-SANTOS-20261106153045S088383E0132344-7F3K2Q')).toEqual({
+      prefix: 'HK', name: 'MARIA-SANTOS', at: new Date('2026-11-06T15:30:45Z'), latitude: -8.8383, longitude: 13.2344, code: '7F3K2Q',
+    });
+    expect(parseTransferReference('HB-ANA-20261231235959N387223W0091393-ABC123')).toMatchObject({ latitude: 38.7223, longitude: -9.1393 });
+  });
+
+  it('reads the moment alone, a reference without a name, and one typed from a statement', () => {
+    expect(parseTransferReference('HT-JOAO-DA-SILVA-20261106080102-0A1B2C')).toEqual({
+      prefix: 'HT', name: 'JOAO-DA-SILVA', at: new Date('2026-11-06T08:01:02Z'), latitude: null, longitude: null, code: '0A1B2C',
+    });
+    expect(parseTransferReference('HA-20261106080102-0A1B2C3D')).toMatchObject({ name: null, code: '0A1B2C3D', at: new Date('2026-11-06T08:01:02Z') });
+    expect(parseTransferReference(' hp-ana-20261106080102n387223e0091393-abcdef ')).toMatchObject({ prefix: 'HP', latitude: 38.7223, longitude: 9.1393 });
+  });
+
+  it('reads a complete name of any length (the owner, 2026-11-06)', () => {
+    const ref = 'HP-MARIA-DA-CONCEICAO-DE-JESUS-DOS-SANTOS-FERREIRA-20261106153045N387223W0091393-0A1B2C';
+    expect(parseTransferReference(ref)).toMatchObject({ name: 'MARIA-DA-CONCEICAO-DE-JESUS-DOS-SANTOS-FERREIRA', latitude: 38.7223, longitude: -9.1393, code: '0A1B2C' });
+  });
+
+  it('still reads the references issued before the stamp', () => {
+    expect(parseTransferReference('HK-MARIA-SANTOS-7F3K2Q')).toEqual({ prefix: 'HK', name: 'MARIA-SANTOS', at: null, latitude: null, longitude: null, code: '7F3K2Q' });
+    expect(parseTransferReference('HP-4F9A20C1')).toEqual({ prefix: 'HP', name: null, at: null, latitude: null, longitude: null, code: '4F9A20C1' });
+  });
+
+  it('refuses what is not a reference, and does not invent a moment or a place', () => {
+    for (const value of ['', null, undefined, 'HX-ANA-7F3K2Q', 'HK-ANA', 'HK-ANA-2026110615304-7F3K2Q', 'HK ANA 7F3K2Q', 'HK-ANA-20261106153045-7F3K2Q-X']) {
+      expect(parseTransferReference(value as string)).toBeNull();
+    }
+    expect(parseTransferReference('HK-ANA-20261306153045-7F3K2Q')?.at).toBeNull();
+    expect(parseTransferReference('HK-ANA-20261106153045N950000E0000000-7F3K2Q')).toMatchObject({ latitude: null, longitude: null });
+  });
+
+  it('links a point to OpenStreetMap', () => {
+    expect(openStreetMapHref(-8.8383, 13.2344)).toBe('https://www.openstreetmap.org/?mlat=-8.8383&mlon=13.2344#map=17/-8.8383/13.2344');
   });
 });

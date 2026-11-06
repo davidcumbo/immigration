@@ -6,6 +6,7 @@ import { Card, Dialog, EmptyState, ErrorNote, Field, Notice, Spinner } from '../
 import { countryName, formatDate, formatDateTime } from '../format';
 import { useBusinessT } from '../i18n';
 import { formatUsd } from './money';
+import { BusinessTransferEvidence, useBusinessTransferEvidence } from '../TransferEvidence';
 import type { AdminPlan, AdminPlans as AdminPlansData, FoundOrganization } from './types';
 
 type Translate = ReturnType<typeof useBusinessT>['t'];
@@ -277,6 +278,8 @@ export function AdminPlans() {
   const [trialPlan, setTrialPlan] = useState<string | null>(null);
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [settingsSaved, setSettingsSaved] = useState(false);
+  // The bank-transfer evidence of the waiting requests (date, time, place, selfie); every read is recorded.
+  const evidence = useBusinessTransferEvidence(data.data?.requests.map((request) => request.reference) ?? []);
 
   if (data.error) return <ErrorNote message={data.error} onRetry={data.reload} />;
   if (!data.data) return <Spinner />;
@@ -315,6 +318,7 @@ export function AdminPlans() {
                   <span className="block text-xs text-biz-muted">
                     {request.plan_name} · {formatUsd(request.amount_cents)} · <span className="font-mono">{request.reference}</span> · {formatDateTime(request.created_at)}{request.requested_by ? ` · ${request.requested_by}` : ''}
                   </span>
+                  <BusinessTransferEvidence reference={request.reference} state={evidence.stateOf(request.reference)} onChanged={evidence.reload} />
                 </span>
                 {canChange && (
                   <span className="flex gap-2">
