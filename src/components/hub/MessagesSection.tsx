@@ -65,7 +65,7 @@ export function MessagesSection() {
           title={t('hubNavMessages') || 'Mensagens'}
           description={
             t('hubMessagesDesc')
-            || 'Uma camada profissional sobre as conversas HIMMIH. As mensagens continuam no mesmo sítio.'
+            || 'Uma camada profissional sobre as conversas HIMMIH TRIP. As mensagens continuam no mesmo sítio.'
           }
           action={(
             <button type="button" className="dash-btn dash-btn--ink" onClick={() => openMessages(navigate)}>

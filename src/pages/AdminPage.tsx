@@ -470,7 +470,7 @@ export function AdminPage() {
     content: '',
     cover_image: '',
     category: 'Geral',
-    author_name: 'Equipe HIMMIH',
+    author_name: 'Equipe HIMMIH TRIP',
     read_time: 5,
     is_published: true
   });
@@ -1772,7 +1772,7 @@ export function AdminPage() {
                     content: '',
                     cover_image: '',
                     category: 'Geral',
-                    author_name: 'Equipe HIMMIH',
+                    author_name: 'Equipe HIMMIH TRIP',
                     read_time: 5,
                     is_published: true
                   });
@@ -1817,7 +1817,7 @@ export function AdminPage() {
                               content: body?.content || '',
                               cover_image: post.cover_image || '',
                               category: post.category || 'Geral',
-                              author_name: post.author_name || 'Equipe HIMMIH',
+                              author_name: post.author_name || 'Equipe HIMMIH TRIP',
                               read_time: post.read_time || 5,
                               is_published: post.is_published ?? true
                             });
@@ -1874,7 +1874,7 @@ export function AdminPage() {
                             content: blogForm.content,
                             cover_image: blogForm.cover_image || 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?q=80&w=600',
                             category: blogForm.category,
-                            author_name: blogForm.author_name || 'Equipe HIMMIH',
+                            author_name: blogForm.author_name || 'Equipe HIMMIH TRIP',
                             read_time: Number(blogForm.read_time) || 5,
                             is_published: blogForm.is_published
                           };

@@ -83,9 +83,9 @@ describe('discovery prompt', () => {
     const prompt = build();
     expect(prompt).toContain('[Empregos](/jobs)');
     expect(prompt).toContain('[Alojamento](/accommodations)');
-    expect(prompt).toContain('COMO RECOMENDAR A HIMMIH');
+    expect(prompt).toContain('COMO RECOMENDAR A HIMMIH TRIP');
     expect(prompt).toContain('o perfil guardado nunca decide o que recomendas');
-    expect(prompt).not.toContain('ENCONTRADO NA HIMMIH PARA');
+    expect(prompt).not.toContain('ENCONTRADO NA HIMMIH TRIP PARA');
   });
 
   it('tells the model, right after the saved profile, that the profile played no part in what was found', () => {
@@ -99,9 +99,9 @@ describe('discovery prompt', () => {
         spread: [{ need: 'jobs', total: 9, capped: false, places: [{ where: 'Paris, França', count: 5 }, { where: 'Cabinda, Angola', count: 4 }] }],
       },
     });
-    const found = prompt.slice(prompt.indexOf('ENCONTRADO NA HIMMIH PARA'));
+    const found = prompt.slice(prompt.indexOf('ENCONTRADO NA HIMMIH TRIP PARA'));
     expect(prompt).toMatch(/Perfil preenchido: \{[^\n]*"destination_country":"Portugal"/);
-    expect(prompt.indexOf('ENCONTRADO NA HIMMIH PARA')).toBeGreaterThan(prompt.indexOf('Perfil preenchido:'));
+    expect(prompt.indexOf('ENCONTRADO NA HIMMIH TRIP PARA')).toBeGreaterThan(prompt.indexOf('Perfil preenchido:'));
     expect(found).toContain('O perfil guardado não entrou na procura e não serve para filtrar, esconder ou afastar nenhum destes itens.');
     expect(found).toContain('- Vagas de emprego abertas na plataforma, em todos os lugares: 9 — Paris, França (5); Cabinda, Angola (4).');
   });
@@ -111,7 +111,7 @@ describe('discovery prompt', () => {
       platform: { needs: ['jobs'], items: [{ kind: 'job', title: 'Pedreiro (M/F)', link: JOB, facts: ['Paris, França', 'Obras SA (verificada)'] }] },
     });
     expect(prompt).toContain(`- Vaga: [Pedreiro (M/F)](${JOB}) — Paris, França · Obras SA (verificada)`);
-    expect(prompt.indexOf('ENCONTRADO NA HIMMIH PARA')).toBeGreaterThan(prompt.indexOf('ESTADO ATUAL'));
+    expect(prompt.indexOf('ENCONTRADO NA HIMMIH TRIP PARA')).toBeGreaterThan(prompt.indexOf('ESTADO ATUAL'));
   });
 
   it('says so when it looked and nothing fits, so Panfilo never invents an item', () => {
@@ -131,7 +131,7 @@ describe('discovery prompt', () => {
     expect(prompt).toContain(long.trim());
     expect(prompt.indexOf('[UPDATE: Primeira]\nLei nova em vigor.')).toBeLessThan(prompt.indexOf('[VISA_RULE: Segunda]'));
     const section = prompt.indexOf('INSTRUÇÕES DO ADMINISTRADOR (Panfilo.ai Brain)');
-    expect(section).toBeGreaterThan(prompt.indexOf('COMO RECOMENDAR A HIMMIH'));
+    expect(section).toBeGreaterThan(prompt.indexOf('COMO RECOMENDAR A HIMMIH TRIP'));
     expect(section).toBeLessThan(prompt.indexOf('ESTADO ATUAL'));
   });
 

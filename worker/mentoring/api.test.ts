@@ -623,12 +623,12 @@ describe('recordProviderHealth', () => {
 });
 
 describe('the call screen’s header and the meeting’s title', () => {
-  it('the meeting is titled with the service — cleaned, bounded to 100, trimmed — and HIMMIH when there is none, never an id', () => {
+  it('the meeting is titled with the service — cleaned, bounded to 100, trimmed — and HIMMIH TRIP when there is none, never an id', () => {
     expect(meetingTitle('Mentoria de vistos')).toBe('Mentoria de vistos');
     expect(meetingTitle('  Consulta\u0000 ‮jurídica  ')).toBe('Consulta jurídica');
     expect(meetingTitle('x'.repeat(250))).toHaveLength(100);
     for (const raw of [null, undefined, '', '   ', 42, {}]) expect(meetingTitle(raw)).toBe(MEETING_TITLE_FALLBACK);
-    expect(MEETING_TITLE_FALLBACK).toBe('HIMMIH');
+    expect(MEETING_TITLE_FALLBACK).toBe('HIMMIH TRIP');
   });
 
   it('the picture: an https URL, or a path under /media/ on this site, by the platform’s own URL rules (src/lib/safeUrl.ts); anything else is null', () => {

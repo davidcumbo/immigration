@@ -418,18 +418,18 @@ function VerificationReview({ id, onBack }: { id: string; onBack(): void }) {
               <div className="dash-min0 flex flex-col gap-0.5">
                 <p className="dash-row-title">{owner.full_name || '—'}</p>
                 {owner.username && <p className="dash-row-desc">@{owner.username}</p>}
-                {owner.blocked && <p role="alert" className="text-xs font-semibold text-error">{t('verifyAdminAccountBlocked') || 'Esta conta está bloqueada no HIMMIH.'}</p>}
+                {owner.blocked && <p role="alert" className="text-xs font-semibold text-error">{t('verifyAdminAccountBlocked') || 'Esta conta está bloqueada no HIMMIH TRIP.'}</p>}
               </div>
             </div>
             <ul className="dash-rows">
               <Row name={t('email') || 'E-mail'}>{owner.email}</Row>
-              <Row name={t('verifyAdminAccountSince') || 'Conta HIMMIH desde'}>{date(owner.account_created_at)}</Row>
+              <Row name={t('verifyAdminAccountSince') || 'Conta HIMMIH TRIP desde'}>{date(owner.account_created_at)}</Row>
               <Row name={t('verifyAdminAccountPlace') || 'Local no perfil'}>{[owner.city, owner.country].filter(Boolean).join(', ')}</Row>
               <Row name={t('verifyAdminPagesCreated') || 'Páginas criadas'}>{String(owner.pages_created)}</Row>
             </ul>
             <div className="dash-actions">
               <a href={safeExternalHref(publicSiteUrl(`/profile/${owner.id}`))} target="_blank" rel="noopener noreferrer" className="dash-btn">
-                {t('verifyAdminViewProfile') || 'Perfil HIMMIH'}<ExternalLink size={14} aria-hidden="true" />
+                {t('verifyAdminViewProfile') || 'Perfil HIMMIH TRIP'}<ExternalLink size={14} aria-hidden="true" />
               </a>
             </div>
           </>
@@ -455,7 +455,7 @@ function VerificationReview({ id, onBack }: { id: string; onBack(): void }) {
                 </a>
               </div>
             )}
-            <p className="dash-card-desc">{t('verifyAdminLocationPrivacy') || 'Visto apenas pela equipa HIMMIH. Use-o para confirmar o especialista e nunca o partilhe.'}</p>
+            <p className="dash-card-desc">{t('verifyAdminLocationPrivacy') || 'Visto apenas pela equipa HIMMIH TRIP. Use-o para confirmar o especialista e nunca o partilhe.'}</p>
           </>
         )}
       </DashCard>

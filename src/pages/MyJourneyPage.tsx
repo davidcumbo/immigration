@@ -3854,7 +3854,7 @@ export function MyJourneyPage() {
                       <div className="flex min-w-0 items-start gap-3">
                         <PanfiloAvatar className="h-11 w-11 shrink-0 border border-[var(--paper-border)]" />
                         <div className="min-w-0">
-                          <p className="ui-row-desc uppercase">HIMMIH · Panfilo.ai</p>
+                          <p className="ui-row-desc uppercase">HIMMIH TRIP · Panfilo.ai</p>
                           <h1 className="mt-1 font-serif text-xl font-bold leading-tight text-[var(--paper-ink-strong)] sm:text-2xl">
                             {t('jnyPlanTitle')}
                           </h1>

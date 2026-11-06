@@ -52,8 +52,8 @@ describe('SitePageView: the document outline', () => {
     // format and the language mark, so it uses a page whose date is LEGAL_UPDATED.
     const doc = renderPage('accessibility', 'fr');
     expect(doc.querySelector('article')?.getAttribute('lang')).toBe('fr');
-    expect(doc.querySelector('time')?.getAttribute('datetime')).toBe('2026-10-23');
-    expect(doc.querySelector('time')?.textContent).toBe('23 octobre 2026');
+    expect(doc.querySelector('time')?.getAttribute('datetime')).toBe('2026-11-06');
+    expect(doc.querySelector('time')?.textContent).toBe('6 novembre 2026');
     expect(doc.querySelector('.lp-meta')?.textContent).toMatch(/min de lecture/);
   });
 });
@@ -89,7 +89,7 @@ describe('SitePageView: layouts', () => {
   it('links to the other institutional pages in the footer, never to itself', () => {
     const doc = renderPage('cookies', 'es');
     expect([...doc.querySelectorAll('.lp-related a')].map((a) => a.getAttribute('href'))).toEqual(['/about', '/platform', '/investors', '/terms', '/privacy', '/accessibility']);
-    expect(doc.querySelector('.lp-copy')?.textContent).toBe('© 2026 HIMMIH. Todos los derechos reservados.');
+    expect(doc.querySelector('.lp-copy')?.textContent).toBe('© 2026 HIMMIH TRIP. Todos los derechos reservados.');
   });
 });
 

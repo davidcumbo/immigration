@@ -172,7 +172,7 @@ describe('Add funds, only the bank transfer open', () => {
     expect(text()).toContain('Request registered. Reference HADS-AB12CD34.');
     expect(text()).toContain('write the reference HADS-AB12CD34 in the transfer');
     expect(text()).toContain('up to 3 days');
-    await click(buttonNamed('Open HIMMIH messages'));
+    await click(buttonNamed('Open HIMMIH TRIP messages'));
     expect(mocks.navigateToTrustedOrigin).toHaveBeenCalledWith('https://immitrip.com/messages?type=admin');
   });
 
@@ -199,14 +199,14 @@ describe('Add funds, both ways open', () => {
     expect(radios().map((radio) => [radio.value, radio.checked])).toEqual([['card', true], ['manual', false]]);
     expect(text()).toContain('Faster: your balance updates automatically as soon as the payment is confirmed.');
     expect(text()).toContain('We confirm it once your transfer arrives, which may take up to 3 days.');
-    expect(text()).toContain('HIMMIH never receives card numbers or security codes');
+    expect(text()).toContain('HIMMIH TRIP never receives card numbers or security codes');
   });
 
   it('switches to the bank transfer: its button, no card note, and the request goes through the bank-transfer route', async () => {
     mocks.requestManualDeposit.mockResolvedValue({ id: 'dep-1', reference: 'HADS-AB12CD34', amount_cents: 10000, currency: 'EUR', status: 'PENDING' });
     await renderDialog(methods(true, true));
     await click(radios()[1]);
-    expect(text()).not.toContain('HIMMIH never receives card numbers');
+    expect(text()).not.toContain('HIMMIH TRIP never receives card numbers');
     expect(buttonNamed('Continue to payment')).toBeUndefined();
     await click(buttonNamed('Request bank transfer'));
     expect(mocks.requestManualDeposit).toHaveBeenCalledTimes(1);

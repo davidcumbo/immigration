@@ -52,7 +52,7 @@ describe('parsePushEvent', () => {
     expect(event?.devices).toHaveLength(10);
     expect(event?.message.title).toHaveLength(120);
     expect(event?.message.body).toHaveLength(500);
-    expect(parsePushEvent({ ...EVENT, title: '' })?.message.title).toBe('HIMMIH');
+    expect(parsePushEvent({ ...EVENT, title: '' })?.message.title).toBe('HIMMIH TRIP');
   });
 });
 

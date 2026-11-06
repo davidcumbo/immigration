@@ -163,7 +163,7 @@ describe('the panel chat: the member watches the answer being written', () => {
     expect(system).toContain('search_groups');
     expect(system).toContain('ESTADO DO PAINEL DE VIAGEM');
     expect(system).toContain('"progress_percent":25');
-    expect(system).toContain('A HIMMIH (a plataforma onde o utilizador está)');
+    expect(system).toContain('A HIMMIH TRIP (a plataforma onde o utilizador está)');
     expect(system).toContain('Sê caloroso.');
     expect(system).toContain('"destination_country":"Portugal"');
     expect(system).not.toContain('secret text');

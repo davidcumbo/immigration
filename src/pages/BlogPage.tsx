@@ -463,7 +463,7 @@ export function BlogPage() {
           // The byline is the person's name: a specialist's page is their profile (one
           // profile per person, 2026-10-23), so there is no professional name apart from it.
           // Frozen at publish time, as it always was — older articles keep theirs.
-          author_name: profile?.full_name || 'Comunidade HIMMIH',
+          author_name: profile?.full_name || 'Comunidade HIMMIH TRIP',
           author_id: user.id,
           read_time: Math.max(1, Math.round(wordCount / 200)),
           is_published: true,

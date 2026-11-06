@@ -60,7 +60,7 @@ describe('buildHeadSeo', () => {
         expect(seo.title).toBe(SITE_PAGES[slug][lang].seo.title);
         expect(seo.description).toBe(SITE_PAGES[slug][lang].seo.description);
         expect(seo.imageUrl).toBe(`${SITE_ORIGIN}${SOCIAL_IMAGE.path}`);
-        expect(seo.shareTitle).not.toMatch(/\|\s*HIMMIH$/);
+        expect(seo.shareTitle).not.toMatch(/\|\s*HIMMIH TRIP$/);
       }
     }
   });
@@ -89,8 +89,8 @@ describe('buildPageGraph', () => {
       expect(page.mainEntity).toEqual({ '@id': `${SITE_ORIGIN}/#organization` });
       expect(page.dateModified).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(organization['@id']).toBe(`${SITE_ORIGIN}/#organization`);
-      expect(organization.name).toBe('HIMMIH');
-      expect(organization.alternateName).toEqual(expect.arrayContaining(['HIMMIH TRIP', 'Immitrip']));
+      expect(organization.name).toBe('HIMMIH TRIP');
+      expect(organization.alternateName).toEqual(expect.arrayContaining(['HIMMIH', 'Immitrip']));
       expect(organization.foundingDate).toBe(BRAND.foundingYear);
       expect(organization.founder).toEqual({ '@id': person['@id'] });
       expect(person.name).toBe('David Cumbo');
@@ -172,10 +172,10 @@ describe('applyHeadSeo', () => {
 
   it('leaves every other route exactly as it is', () => {
     const doc = indexDocument();
-    doc.title = 'Jobs · HIMMIH';
+    doc.title = 'Jobs · HIMMIH TRIP';
     doc.head.querySelector('link[rel="canonical"]')?.setAttribute('href', 'https://immitrip.com/jobs/1');
     applyHeadSeo(null, doc);
-    expect(doc.title).toBe('Jobs · HIMMIH');
+    expect(doc.title).toBe('Jobs · HIMMIH TRIP');
     expect(doc.head.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe('https://immitrip.com/jobs/1');
   });
 

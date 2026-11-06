@@ -10,10 +10,10 @@ const pt: SitePage = {
   navDescription: 'Que dados tratamos, porquê e quais são os seus direitos.',
   kicker: 'Legal',
   title: 'Política de Privacidade',
-  intro: 'Esta política explica que dados pessoais a HIMMIH trata, para quê, com quem os partilha, durante quanto tempo os guarda e como pode exercer os seus direitos.',
+  intro: 'Esta política explica que dados pessoais a HIMMIH TRIP trata, para quê, com quem os partilha, durante quanto tempo os guarda e como pode exercer os seus direitos.',
   seo: {
-    title: 'Política de Privacidade | HIMMIH',
-    description: 'Que dados pessoais a HIMMIH trata, para quê, com quem os partilha, durante quanto tempo os guarda e como exercer os seus direitos.',
+    title: 'Política de Privacidade | HIMMIH TRIP',
+    description: 'Que dados pessoais a HIMMIH TRIP trata, para quê, com quem os partilha, durante quanto tempo os guarda e como exercer os seus direitos.',
   },
   updated: PRIVACY_UPDATED,
   summary: {
@@ -32,9 +32,9 @@ const pt: SitePage = {
       id: 'controller',
       heading: 'Quem é o responsável pelos seus dados',
       blocks: [
-        { type: 'p', text: 'A HIMMIH é a responsável pelo tratamento dos dados pessoais tratados no site e nas aplicações em immitrip.com e nos produtos ligados à marca, como o HIMMIH Business e o HIMMIH Ads.' },
+        { type: 'p', text: 'A HIMMIH TRIP é a responsável pelo tratamento dos dados pessoais tratados no site e nas aplicações em immitrip.com e nos produtos ligados à marca, como o HIMMIH Business e o HIMMIH Ads.' },
         ...operatorBlocks('pt'),
-        { type: 'p', text: 'Os especialistas, as organizações e os vendedores que encontra na plataforma são independentes. O que lhes enviar diretamente, ou combinar com eles fora da HIMMIH, é tratado por eles segundo as suas próprias políticas.' },
+        { type: 'p', text: 'Os especialistas, as organizações e os vendedores que encontra na plataforma são independentes. O que lhes enviar diretamente, ou combinar com eles fora da HIMMIH TRIP, é tratado por eles segundo as suas próprias políticas.' },
       ],
     },
     {
@@ -234,10 +234,10 @@ const en: SitePage = {
   navDescription: 'What data we handle, why, and what your rights are.',
   kicker: 'Legal',
   title: 'Privacy Policy',
-  intro: 'This policy explains what personal data HIMMIH handles, why, who we share it with, how long we keep it and how you can exercise your rights.',
+  intro: 'This policy explains what personal data HIMMIH TRIP handles, why, who we share it with, how long we keep it and how you can exercise your rights.',
   seo: {
-    title: 'Privacy Policy | HIMMIH',
-    description: 'What personal data HIMMIH handles, why, who it is shared with, how long it is kept and how to exercise your rights.',
+    title: 'Privacy Policy | HIMMIH TRIP',
+    description: 'What personal data HIMMIH TRIP handles, why, who it is shared with, how long it is kept and how to exercise your rights.',
   },
   updated: PRIVACY_UPDATED,
   summary: {
@@ -256,9 +256,9 @@ const en: SitePage = {
       id: 'controller',
       heading: 'Who is responsible for your data',
       blocks: [
-        { type: 'p', text: 'HIMMIH is the controller of the personal data handled on the website and apps at immitrip.com and in the products tied to the brand, such as HIMMIH Business and HIMMIH Ads.' },
+        { type: 'p', text: 'HIMMIH TRIP is the controller of the personal data handled on the website and apps at immitrip.com and in the products tied to the brand, such as HIMMIH Business and HIMMIH Ads.' },
         ...operatorBlocks('en'),
-        { type: 'p', text: 'The specialists, organizations and sellers you find on the platform are independent. What you send them directly, or agree with them outside HIMMIH, is handled by them under their own policies.' },
+        { type: 'p', text: 'The specialists, organizations and sellers you find on the platform are independent. What you send them directly, or agree with them outside HIMMIH TRIP, is handled by them under their own policies.' },
       ],
     },
     {
@@ -458,10 +458,10 @@ const fr: SitePage = {
   navDescription: 'Les données que nous traitons, pourquoi, et vos droits.',
   kicker: 'Mentions légales',
   title: 'Politique de confidentialité',
-  intro: "Cette politique explique quelles données personnelles HIMMIH traite, pourquoi, avec qui nous les partageons, combien de temps nous les conservons et comment exercer vos droits.",
+  intro: "Cette politique explique quelles données personnelles HIMMIH TRIP traite, pourquoi, avec qui nous les partageons, combien de temps nous les conservons et comment exercer vos droits.",
   seo: {
-    title: 'Politique de confidentialité | HIMMIH',
-    description: "Les données personnelles que HIMMIH traite, pourquoi, avec qui elles sont partagées, combien de temps elles sont conservées et comment exercer vos droits.",
+    title: 'Politique de confidentialité | HIMMIH TRIP',
+    description: "Les données personnelles que HIMMIH TRIP traite, pourquoi, avec qui elles sont partagées, combien de temps elles sont conservées et comment exercer vos droits.",
   },
   updated: PRIVACY_UPDATED,
   summary: {
@@ -480,9 +480,9 @@ const fr: SitePage = {
       id: 'controller',
       heading: 'Qui est responsable de vos données',
       blocks: [
-        { type: 'p', text: "HIMMIH est le responsable du traitement des données personnelles traitées sur le site et les applications d'immitrip.com et dans les produits liés à la marque, comme HIMMIH Business et HIMMIH Ads." },
+        { type: 'p', text: "HIMMIH TRIP est le responsable du traitement des données personnelles traitées sur le site et les applications d'immitrip.com et dans les produits liés à la marque, comme HIMMIH Business et HIMMIH Ads." },
         ...operatorBlocks('fr'),
-        { type: 'p', text: "Les spécialistes, organisations et vendeurs que vous trouvez sur la plateforme sont indépendants. Ce que vous leur envoyez directement, ou convenez avec eux en dehors de HIMMIH, est traité par eux selon leurs propres politiques." },
+        { type: 'p', text: "Les spécialistes, organisations et vendeurs que vous trouvez sur la plateforme sont indépendants. Ce que vous leur envoyez directement, ou convenez avec eux en dehors de HIMMIH TRIP, est traité par eux selon leurs propres politiques." },
       ],
     },
     {
@@ -682,10 +682,10 @@ const es: SitePage = {
   navDescription: 'Qué datos tratamos, por qué y cuáles son sus derechos.',
   kicker: 'Legal',
   title: 'Política de privacidad',
-  intro: 'Esta política explica qué datos personales trata HIMMIH, para qué, con quién los comparte, cuánto tiempo los conserva y cómo puede ejercer sus derechos.',
+  intro: 'Esta política explica qué datos personales trata HIMMIH TRIP, para qué, con quién los comparte, cuánto tiempo los conserva y cómo puede ejercer sus derechos.',
   seo: {
-    title: 'Política de privacidad | HIMMIH',
-    description: 'Qué datos personales trata HIMMIH, para qué, con quién los comparte, cuánto tiempo los conserva y cómo ejercer sus derechos.',
+    title: 'Política de privacidad | HIMMIH TRIP',
+    description: 'Qué datos personales trata HIMMIH TRIP, para qué, con quién los comparte, cuánto tiempo los conserva y cómo ejercer sus derechos.',
   },
   updated: PRIVACY_UPDATED,
   summary: {
@@ -704,9 +704,9 @@ const es: SitePage = {
       id: 'controller',
       heading: 'Quién es el responsable de sus datos',
       blocks: [
-        { type: 'p', text: 'HIMMIH es la responsable del tratamiento de los datos personales tratados en el sitio y en las aplicaciones de immitrip.com y en los productos vinculados a la marca, como HIMMIH Business y HIMMIH Ads.' },
+        { type: 'p', text: 'HIMMIH TRIP es la responsable del tratamiento de los datos personales tratados en el sitio y en las aplicaciones de immitrip.com y en los productos vinculados a la marca, como HIMMIH Business y HIMMIH Ads.' },
         ...operatorBlocks('es'),
-        { type: 'p', text: 'Los especialistas, organizaciones y vendedores que encuentra en la plataforma son independientes. Lo que les envíe directamente, o acuerde con ellos fuera de HIMMIH, lo tratan ellos según sus propias políticas.' },
+        { type: 'p', text: 'Los especialistas, organizaciones y vendedores que encuentra en la plataforma son independientes. Lo que les envíe directamente, o acuerde con ellos fuera de HIMMIH TRIP, lo tratan ellos según sus propias políticas.' },
       ],
     },
     {

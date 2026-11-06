@@ -8,17 +8,16 @@
 import { FEATURES_UPDATED } from './featureDates';
 import type { SiteSlug } from './types';
 
-export const LEGAL_UPDATED = '2026-10-23';
-/** The Privacy page moved alone on 2026-11-05 (the account-deletion sentence under "Erasure"). */
-export const PRIVACY_UPDATED = '2026-11-05';
-export const ABOUT_UPDATED = '2026-10-23';
-/** The Terms moved alone on 2026-10-29 (the Modo Panfilo.ai paragraph); the other three legal pages did not. */
-export const TERMS_UPDATED = '2026-10-29';
+/** 2026-11-06: every institutional page now names the platform HIMMIH TRIP (the owner). */
+export const LEGAL_UPDATED = '2026-11-06';
+export const PRIVACY_UPDATED = '2026-11-06';
+export const ABOUT_UPDATED = '2026-11-06';
+export const TERMS_UPDATED = '2026-11-06';
 /** The platform page's last editorial change; the page is dated by the newer of this and its feature registry. */
-export const PLATFORM_TEXT_UPDATED = '2026-10-29';
+export const PLATFORM_TEXT_UPDATED = '2026-11-06';
 /** The platform page follows its feature registry (featureDates.ts): a new feature moves it. */
 export const PLATFORM_UPDATED = FEATURES_UPDATED > PLATFORM_TEXT_UPDATED ? FEATURES_UPDATED : PLATFORM_TEXT_UPDATED;
-export const INVESTORS_UPDATED = '2026-10-25';
+export const INVESTORS_UPDATED = '2026-11-06';
 
 export const PAGE_UPDATED: Readonly<Record<SiteSlug, string>> = Object.freeze({
   about: ABOUT_UPDATED,

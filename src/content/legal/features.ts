@@ -24,10 +24,10 @@ const FEATURES: Readonly<Record<FeatureId, Readonly<Record<Lang, FeatureWords>>>
     es: { title: 'Panel de Viaje con Panfilo.ai', text: 'Las tareas, hitos, presupuesto y documentos del proceso en un solo panel. Panfilo.ai lee el plan real y propone cambios en una tarjeta que muestra cada campo que escribe; nada cambia sin la confirmación del miembro.' },
   },
   videoMentoring: {
-    pt: { title: 'Sessões por vídeo na plataforma', text: 'Consultas e mentorias por videochamada dentro da HIMMIH, com a sala aberta só à hora marcada e só para as duas pessoas da marcação.' },
-    en: { title: 'Video sessions on the platform', text: 'Consultations and mentoring by video call inside HIMMIH, with the room open only at the booked time and only to the two people in the booking.' },
-    fr: { title: 'Séances vidéo sur la plateforme', text: 'Consultations et mentorat par appel vidéo dans HIMMIH, avec la salle ouverte seulement à l\'heure réservée et seulement aux deux personnes de la réservation.' },
-    es: { title: 'Sesiones por vídeo en la plataforma', text: 'Consultas y mentorías por videollamada dentro de HIMMIH, con la sala abierta solo a la hora reservada y solo para las dos personas de la reserva.' },
+    pt: { title: 'Sessões por vídeo na plataforma', text: 'Consultas e mentorias por videochamada dentro da HIMMIH TRIP, com a sala aberta só à hora marcada e só para as duas pessoas da marcação.' },
+    en: { title: 'Video sessions on the platform', text: 'Consultations and mentoring by video call inside HIMMIH TRIP, with the room open only at the booked time and only to the two people in the booking.' },
+    fr: { title: 'Séances vidéo sur la plateforme', text: 'Consultations et mentorat par appel vidéo dans HIMMIH TRIP, avec la salle ouverte seulement à l\'heure réservée et seulement aux deux personnes de la réservation.' },
+    es: { title: 'Sesiones por vídeo en la plataforma', text: 'Consultas y mentorías por videollamada dentro de HIMMIH TRIP, con la sala abierta solo a la hora reservada y solo para las dos personas de la reserva.' },
   },
   servicesBooking: {
     pt: { title: 'Serviços e marcações dos especialistas', text: 'Cada especialista publica os seus serviços, a duração, o preço e o horário. O membro marca num dos horários livres reais, e a marcação fica nas suas reservas.' },

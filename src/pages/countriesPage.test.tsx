@@ -137,7 +137,7 @@ describe('Destinos: a country\'s page', () => {
     expect(host.querySelector('.country-hero-flag')?.textContent).toBe('');
     expect(Array.from(host.querySelectorAll('.country-quick dt')).map((term) => term.textContent)).toEqual(['Capital', 'Línguas oficiais', 'Moeda', 'Indicativo telefónico']);
     const index = Array.from(host.querySelectorAll('nav.country-index a'));
-    expect(index.map((link) => link.textContent)).toEqual(['Essenciais', 'Acordos', 'Guia prático', 'Recomendações', 'Fontes oficiais', 'Na HIMMIH']);
+    expect(index.map((link) => link.textContent)).toEqual(['Essenciais', 'Acordos', 'Guia prático', 'Recomendações', 'Fontes oficiais', 'Na HIMMIH TRIP']);
     for (const link of index) expect(host.querySelector(link.getAttribute('href')!), link.getAttribute('href')!).not.toBeNull();
     expect(host.querySelector('.country-main #country-recommendations')).not.toBeNull();
     expect(host.querySelector('.country-aside #country-essentials')).not.toBeNull();
@@ -226,7 +226,7 @@ describe('Destinos: a country\'s page', () => {
     document.body.insertAdjacentHTML('beforeend', '<div id="seo-static"></div>');
     render('/countries/pt');
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 80)); });
-    expect(document.title).toBe('Portugal: guia para imigrar | HIMMIH');
+    expect(document.title).toBe('Portugal: guia para imigrar | HIMMIH TRIP');
     expect(document.getElementById('seo-static')).toBeNull();
   });
 

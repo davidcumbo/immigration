@@ -80,7 +80,7 @@ export function VerificationCard({ business }: { business: HubBusinessProfile })
       span={12}
       index={1}
       title={t('verifyTitle') || 'Verificação'}
-      description={t('verifyDescription') || 'O HIMMIH confirma que é quem diz ser.'}
+      description={t('verifyDescription') || 'O HIMMIH TRIP confirma que é quem diz ser.'}
       action={(
         <span className={cn('dash-chip', STATUS_CHIPS[state.status])}>
           {state.status === 'VERIFIED' && <VerifiedBadge size={13} />}
@@ -97,7 +97,7 @@ export function VerificationCard({ business }: { business: HubBusinessProfile })
       {state.status === 'PENDING' && (
         <p className="hubd-state hubd-state--wait">
           <Clock size={16} aria-hidden="true" />
-          <span>{(t('verifyPendingSince') || 'Pedido enviado a {date}. A equipa HIMMIH está a analisá-lo.').replace('{date}', date(latest?.created_at))}</span>
+          <span>{(t('verifyPendingSince') || 'Pedido enviado a {date}. A equipa HIMMIH TRIP está a analisá-lo.').replace('{date}', date(latest?.created_at))}</span>
         </p>
       )}
       {state.status === 'REJECTED' && (
@@ -194,7 +194,7 @@ function VerificationRequestForm({ business, state }: { business: HubBusinessPro
           max={40}
           hint={previous?.tax_id_masked
             ? (t('verifyTaxIdPrevious') || 'O último pedido usou {masked}. Escreva-o de novo.').replace('{masked}', previous.tax_id_masked)
-            : t('verifyTaxIdHint') || 'O número fiscal da pessoa ou da empresa. Só os revisores do HIMMIH o veem.'}
+            : t('verifyTaxIdHint') || 'O número fiscal da pessoa ou da empresa. Só os revisores do HIMMIH TRIP o veem.'}
         />
         <TextInput
           label={policies.require_registration ? (t('verifyRegistrationRequiredLabel') || 'Registo profissional (obrigatório)') : (t('verifyRegistration') || 'Registo profissional')}
@@ -216,10 +216,10 @@ function VerificationRequestForm({ business, state }: { business: HubBusinessPro
       </div>
       <DeviceLocationCapture
         required={policies.require_location}
-        why={t('verifyLocationWhy') || 'Enviada uma única vez, com este pedido, para ajudar o HIMMIH a confirmar que é real. Só a equipa HIMMIH a vê.'}
+        why={t('verifyLocationWhy') || 'Enviada uma única vez, com este pedido, para ajudar o HIMMIH TRIP a confirmar que é real. Só a equipa HIMMIH TRIP a vê.'}
         onChange={setLocation}
       />
-      <p className="dash-card-desc">{t('verifyWhatWeCheck') || 'Comparamos o nome legal, o NIF e o registo profissional com registos públicos e podemos contactá-lo. O NIF só é visto pelos revisores do HIMMIH.'}</p>
+      <p className="dash-card-desc">{t('verifyWhatWeCheck') || 'Comparamos o nome legal, o NIF e o registo profissional com registos públicos e podemos contactá-lo. O NIF só é visto pelos revisores do HIMMIH TRIP.'}</p>
       {error && (
         <p role="alert" className="flex items-start gap-2 text-sm font-semibold text-error">
           <CircleAlert size={16} className="mt-0.5 shrink-0" aria-hidden="true" />{error}

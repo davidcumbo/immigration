@@ -36,7 +36,7 @@ export const REPORT_MAX_LENGTH = 2000;
 export function reportContext(language: string): string {
   const bridge = nativeBridge();
   const where = bridge ? `${bridge.platform} ${bridge.appVersion}` : `web ${String(APP_BUILD_VERSION).slice(0, 12)}`;
-  return `HIMMIH ${where} · ${language}`;
+  return `HIMMIH TRIP ${where} · ${language}`;
 }
 
 export function ReportProblem() {

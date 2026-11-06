@@ -161,7 +161,7 @@ export function SettingsPage() {
   /** The phone's share sheet (or the browser's); without one, the link is copied. */
   const inviteFriends = async () => {
     const url = siteUrl('/');
-    const outcome = await shareSheet({ title: 'HIMMIH', text: t('inviteFriendsText'), url });
+    const outcome = await shareSheet({ title: 'HIMMIH TRIP', text: t('inviteFriendsText'), url });
     if (outcome !== 'unavailable') return;
     try {
       await navigator.clipboard.writeText(url);

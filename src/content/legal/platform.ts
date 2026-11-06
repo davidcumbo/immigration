@@ -14,25 +14,25 @@ const pt: SitePage = {
   layout: 'about',
   lang: 'pt',
   nav: 'A plataforma',
-  navDescription: 'O que a HIMMIH faz, o Panfilo.ai e os problemas que resolve.',
+  navDescription: 'O que a HIMMIH TRIP faz, o Panfilo.ai e os problemas que resolve.',
   kicker: 'O que fazemos',
-  title: 'HIMMIH: tudo o que a mudança de país precisa, num só lugar',
-  intro: 'A HIMMIH junta o assistente **Panfilo.ai**, especialistas verificados, organizações, empregos, o HIMMIH Buy, comunidades por país, instituições de ensino e informação sobre os países de destino, para que ninguém prepare a mudança de país sozinho nem às cegas.',
+  title: 'HIMMIH TRIP: tudo o que a mudança de país precisa, num só lugar',
+  intro: 'A HIMMIH TRIP junta o assistente **Panfilo.ai**, especialistas verificados, organizações, empregos, o HIMMIH Buy, comunidades por país, instituições de ensino e informação sobre os países de destino, para que ninguém prepare a mudança de país sozinho nem às cegas.',
   seo: {
-    title: 'A plataforma HIMMIH | Panfilo.ai, especialistas e empregos',
-    description: 'Panfilo.ai prepara o processo de viagem e liga-o a especialistas humanos; empregos, HIMMIH Buy, organizações, comunidades e países de destino na HIMMIH.',
+    title: 'A plataforma HIMMIH TRIP | Panfilo.ai, especialistas e empregos',
+    description: 'Panfilo.ai prepara o processo de viagem e liga-o a especialistas humanos; empregos, HIMMIH Buy, organizações, comunidades e países de destino na HIMMIH TRIP.',
   },
   updated: PLATFORM_UPDATED,
   sections: [
     {
       id: 'problems',
-      heading: 'Os problemas reais que a HIMMIH resolve',
+      heading: 'Os problemas reais que a HIMMIH TRIP resolve',
       blocks: [
         { type: 'p', text: 'Quem muda de país enfrenta ao mesmo tempo burocracia, custos, documentos, idioma e solidão. A informação está espalhada por dezenas de sites, os prazos não perdoam e um erro num documento pode atrasar meses um processo.' },
         {
           type: 'ul',
           items: [
-            '**Informação dispersa e contraditória.** A HIMMIH organiza o processo num painel e aponta sempre para as fontes oficiais do país de destino.',
+            '**Informação dispersa e contraditória.** A HIMMIH TRIP organiza o processo num painel e aponta sempre para as fontes oficiais do país de destino.',
             '**Erros que custam caro.** O Panfilo.ai analisa os documentos carregados, explica o que corrigir e só propõe validar o que a análise aprovou.',
             '**Não saber em quem confiar.** Os especialistas têm selo de verificação, perfil, serviços publicados e marcação com horários reais.',
             '**Procurar trabalho no escuro.** Os empregos são vagas publicadas por organizações na própria plataforma, com os requisitos de cada uma.',
@@ -46,7 +46,7 @@ const pt: SitePage = {
       id: 'panfilo',
       heading: 'Panfilo.ai: a preparação do processo, ligada a pessoas',
       blocks: [
-        { type: 'p', text: 'O **Panfilo.ai** é o assistente de inteligência artificial da HIMMIH. No Painel de Viagem conversa com o membro sobre o destino e o objetivo, lê o plano real e ajuda a preparar cada etapa: tarefas, marcos, orçamento, documentos e a simulação da entrevista.' },
+        { type: 'p', text: 'O **Panfilo.ai** é o assistente de inteligência artificial da HIMMIH TRIP. No Painel de Viagem conversa com o membro sobre o destino e o objetivo, lê o plano real e ajuda a preparar cada etapa: tarefas, marcos, orçamento, documentos e a simulação da entrevista.' },
         {
           type: 'ul',
           items: [
@@ -121,8 +121,8 @@ const pt: SitePage = {
             { q: 'O Panfilo.ai substitui um advogado?', a: 'Não. O Panfilo.ai dá informação geral e ajuda a organizar o processo. Para uma decisão jurídica, encaminha para especialistas verificados.' },
             { q: 'O Panfilo.ai pode mudar o meu plano sozinho?', a: 'Não. Propõe a alteração num cartão que mostra o que escreve, e nada muda até carregar em Confirmar.' },
             { q: 'Como sei se um especialista é de confiança?', a: 'Procure o selo de verificação, que a equipa atribui depois de analisar a identificação e o registo profissional. Confirme sempre as credenciais.' },
-            { q: 'As consultas são pagas através da HIMMIH?', a: 'Não. O preço e o pagamento de uma consulta são combinados diretamente com o especialista.' },
-            { q: 'Quanto custa usar a HIMMIH?', a: 'Criar uma conta é gratuito. Os serviços dos especialistas têm o preço que cada um publica.' },
+            { q: 'As consultas são pagas através da HIMMIH TRIP?', a: 'Não. O preço e o pagamento de uma consulta são combinados diretamente com o especialista.' },
+            { q: 'Quanto custa usar a HIMMIH TRIP?', a: 'Criar uma conta é gratuito. Os serviços dos especialistas têm o preço que cada um publica.' },
           ],
         },
       ],
@@ -140,25 +140,25 @@ const en: SitePage = {
   layout: 'about',
   lang: 'en',
   nav: 'The platform',
-  navDescription: 'What HIMMIH does, Panfilo.ai and the problems it solves.',
+  navDescription: 'What HIMMIH TRIP does, Panfilo.ai and the problems it solves.',
   kicker: 'What we do',
-  title: 'HIMMIH: everything a move abroad needs, in one place',
-  intro: 'HIMMIH brings together the **Panfilo.ai** assistant, verified specialists, organizations, jobs, HIMMIH Buy, communities by country, education institutions and information about destination countries, so nobody prepares a move abroad alone or in the dark.',
+  title: 'HIMMIH TRIP: everything a move abroad needs, in one place',
+  intro: 'HIMMIH TRIP brings together the **Panfilo.ai** assistant, verified specialists, organizations, jobs, HIMMIH Buy, communities by country, education institutions and information about destination countries, so nobody prepares a move abroad alone or in the dark.',
   seo: {
-    title: 'The HIMMIH platform | Panfilo.ai, specialists and jobs',
-    description: 'Panfilo.ai prepares the travel process and links it to human specialists; jobs, HIMMIH Buy, organizations, communities and destination countries on HIMMIH.',
+    title: 'The HIMMIH TRIP platform | Panfilo.ai, specialists and jobs',
+    description: 'Panfilo.ai prepares the travel process and links it to human specialists; jobs, HIMMIH Buy, organizations, communities and destination countries on HIMMIH TRIP.',
   },
   updated: PLATFORM_UPDATED,
   sections: [
     {
       id: 'problems',
-      heading: 'The real problems HIMMIH solves',
+      heading: 'The real problems HIMMIH TRIP solves',
       blocks: [
         { type: 'p', text: 'Moving to another country means facing paperwork, costs, documents, language and loneliness all at once. The information is scattered across dozens of sites, deadlines are unforgiving and one mistake in a document can delay a process by months.' },
         {
           type: 'ul',
           items: [
-            '**Scattered, contradictory information.** HIMMIH organizes the process in a dashboard and always points to the official sources of the destination country.',
+            '**Scattered, contradictory information.** HIMMIH TRIP organizes the process in a dashboard and always points to the official sources of the destination country.',
             '**Costly mistakes.** Panfilo.ai reviews the uploaded documents, explains what to fix and only proposes validating what the review approved.',
             '**Not knowing whom to trust.** Specialists have a verification seal, a profile, published services and booking with real times.',
             '**Job hunting in the dark.** Jobs are openings posted by organizations on the platform itself, with the requirements of each.',
@@ -172,7 +172,7 @@ const en: SitePage = {
       id: 'panfilo',
       heading: 'Panfilo.ai: preparing the process, linked to people',
       blocks: [
-        { type: 'p', text: '**Panfilo.ai** is HIMMIH\'s artificial intelligence assistant. In the Travel Dashboard it talks with the member about the destination and the goal, reads the real plan and helps prepare every stage: tasks, milestones, budget, documents and the interview simulation.' },
+        { type: 'p', text: '**Panfilo.ai** is HIMMIH TRIP\'s artificial intelligence assistant. In the Travel Dashboard it talks with the member about the destination and the goal, reads the real plan and helps prepare every stage: tasks, milestones, budget, documents and the interview simulation.' },
         {
           type: 'ul',
           items: [
@@ -247,8 +247,8 @@ const en: SitePage = {
             { q: 'Does Panfilo.ai replace a lawyer?', a: 'No. Panfilo.ai gives general information and helps organize the process. For a legal decision, it points to verified specialists.' },
             { q: 'Can Panfilo.ai change my plan on its own?', a: 'No. It proposes the change on a card that shows what it writes, and nothing changes until you press Confirm.' },
             { q: 'How do I know a specialist can be trusted?', a: 'Look for the verification seal, which the team grants after reviewing the identification and professional registration. Always confirm the credentials.' },
-            { q: 'Are consultations paid through HIMMIH?', a: 'No. The price and payment of a consultation are agreed directly with the specialist.' },
-            { q: 'How much does HIMMIH cost?', a: 'Creating an account is free. Specialists\' services have the price each one publishes.' },
+            { q: 'Are consultations paid through HIMMIH TRIP?', a: 'No. The price and payment of a consultation are agreed directly with the specialist.' },
+            { q: 'How much does HIMMIH TRIP cost?', a: 'Creating an account is free. Specialists\' services have the price each one publishes.' },
           ],
         },
       ],
@@ -266,25 +266,25 @@ const fr: SitePage = {
   layout: 'about',
   lang: 'fr',
   nav: 'La plateforme',
-  navDescription: 'Ce que fait HIMMIH, Panfilo.ai et les problèmes résolus.',
+  navDescription: 'Ce que fait HIMMIH TRIP, Panfilo.ai et les problèmes résolus.',
   kicker: 'Ce que nous faisons',
-  title: 'HIMMIH : tout ce dont un départ à l\'étranger a besoin, au même endroit',
-  intro: 'HIMMIH réunit l\'assistant **Panfilo.ai**, des spécialistes vérifiés, des organisations, des emplois, HIMMIH Buy, des communautés par pays, des établissements d\'enseignement et des informations sur les pays de destination, pour que personne ne prépare son départ seul ni à l\'aveugle.',
+  title: 'HIMMIH TRIP : tout ce dont un départ à l\'étranger a besoin, au même endroit',
+  intro: 'HIMMIH TRIP réunit l\'assistant **Panfilo.ai**, des spécialistes vérifiés, des organisations, des emplois, HIMMIH Buy, des communautés par pays, des établissements d\'enseignement et des informations sur les pays de destination, pour que personne ne prépare son départ seul ni à l\'aveugle.',
   seo: {
-    title: 'La plateforme HIMMIH | Panfilo.ai, spécialistes et emplois',
+    title: 'La plateforme HIMMIH TRIP | Panfilo.ai, spécialistes et emplois',
     description: 'Panfilo.ai prépare la démarche de voyage et la relie à des spécialistes humains ; emplois, HIMMIH Buy, organisations, communautés et pays de destination.',
   },
   updated: PLATFORM_UPDATED,
   sections: [
     {
       id: 'problems',
-      heading: 'Les vrais problèmes que HIMMIH résout',
+      heading: 'Les vrais problèmes que HIMMIH TRIP résout',
       blocks: [
         { type: 'p', text: 'Partir vivre dans un autre pays, c\'est affronter à la fois la bureaucratie, les coûts, les documents, la langue et la solitude. L\'information est éparpillée sur des dizaines de sites, les délais ne pardonnent pas et une erreur dans un document peut retarder une démarche de plusieurs mois.' },
         {
           type: 'ul',
           items: [
-            '**Une information dispersée et contradictoire.** HIMMIH organise la démarche dans un tableau et renvoie toujours aux sources officielles du pays de destination.',
+            '**Une information dispersée et contradictoire.** HIMMIH TRIP organise la démarche dans un tableau et renvoie toujours aux sources officielles du pays de destination.',
             '**Des erreurs qui coûtent cher.** Panfilo.ai analyse les documents envoyés, explique quoi corriger et ne propose de valider que ce que l\'analyse a approuvé.',
             '**Ne pas savoir à qui faire confiance.** Les spécialistes ont un badge de vérification, un profil, des services publiés et la réservation sur de vrais créneaux.',
             '**Chercher un emploi à l\'aveugle.** Les emplois sont des offres publiées par des organisations sur la plateforme elle-même, avec les exigences de chacune.',
@@ -298,7 +298,7 @@ const fr: SitePage = {
       id: 'panfilo',
       heading: 'Panfilo.ai : préparer la démarche, en lien avec des personnes',
       blocks: [
-        { type: 'p', text: '**Panfilo.ai** est l\'assistant d\'intelligence artificielle de HIMMIH. Dans le Tableau de voyage, il parle avec le membre de sa destination et de son objectif, lit le vrai plan et aide à préparer chaque étape : tâches, étapes, budget, documents et simulation d\'entretien.' },
+        { type: 'p', text: '**Panfilo.ai** est l\'assistant d\'intelligence artificielle de HIMMIH TRIP. Dans le Tableau de voyage, il parle avec le membre de sa destination et de son objectif, lit le vrai plan et aide à préparer chaque étape : tâches, étapes, budget, documents et simulation d\'entretien.' },
         {
           type: 'ul',
           items: [
@@ -373,8 +373,8 @@ const fr: SitePage = {
             { q: 'Panfilo.ai remplace-t-il un avocat ?', a: 'Non. Panfilo.ai donne des informations générales et aide à organiser la démarche. Pour une décision juridique, il oriente vers des spécialistes vérifiés.' },
             { q: 'Panfilo.ai peut-il modifier mon plan seul ?', a: 'Non. Il propose le changement sur une carte qui montre ce qu\'elle écrit, et rien ne change tant que vous n\'appuyez pas sur Confirmer.' },
             { q: 'Comment savoir si un spécialiste est fiable ?', a: 'Cherchez le badge de vérification, que l\'équipe attribue après avoir examiné l\'identification et l\'inscription professionnelle. Vérifiez toujours les références.' },
-            { q: 'Les consultations sont-elles payées via HIMMIH ?', a: 'Non. Le prix et le paiement d\'une consultation sont convenus directement avec le spécialiste.' },
-            { q: 'Combien coûte HIMMIH ?', a: 'Créer un compte est gratuit. Les services des spécialistes ont le prix que chacun publie.' },
+            { q: 'Les consultations sont-elles payées via HIMMIH TRIP ?', a: 'Non. Le prix et le paiement d\'une consultation sont convenus directement avec le spécialiste.' },
+            { q: 'Combien coûte HIMMIH TRIP ?', a: 'Créer un compte est gratuit. Les services des spécialistes ont le prix que chacun publie.' },
           ],
         },
       ],
@@ -392,25 +392,25 @@ const es: SitePage = {
   layout: 'about',
   lang: 'es',
   nav: 'La plataforma',
-  navDescription: 'Lo que hace HIMMIH, Panfilo.ai y los problemas que resuelve.',
+  navDescription: 'Lo que hace HIMMIH TRIP, Panfilo.ai y los problemas que resuelve.',
   kicker: 'Lo que hacemos',
-  title: 'HIMMIH: todo lo que necesita un cambio de país, en un solo lugar',
-  intro: 'HIMMIH reúne al asistente **Panfilo.ai**, especialistas verificados, organizaciones, empleos, HIMMIH Buy, comunidades por país, instituciones educativas e información sobre los países de destino, para que nadie prepare su cambio de país solo ni a ciegas.',
+  title: 'HIMMIH TRIP: todo lo que necesita un cambio de país, en un solo lugar',
+  intro: 'HIMMIH TRIP reúne al asistente **Panfilo.ai**, especialistas verificados, organizaciones, empleos, HIMMIH Buy, comunidades por país, instituciones educativas e información sobre los países de destino, para que nadie prepare su cambio de país solo ni a ciegas.',
   seo: {
-    title: 'La plataforma HIMMIH | Panfilo.ai, especialistas y empleos',
-    description: 'Panfilo.ai prepara el proceso de viaje y lo une a especialistas humanos; empleos, HIMMIH Buy, organizaciones, comunidades y países de destino en HIMMIH.',
+    title: 'La plataforma HIMMIH TRIP | Panfilo.ai, especialistas y empleos',
+    description: 'Panfilo.ai prepara el proceso de viaje y lo une a especialistas humanos; empleos, HIMMIH Buy, organizaciones, comunidades y países de destino en HIMMIH TRIP.',
   },
   updated: PLATFORM_UPDATED,
   sections: [
     {
       id: 'problems',
-      heading: 'Los problemas reales que HIMMIH resuelve',
+      heading: 'Los problemas reales que HIMMIH TRIP resuelve',
       blocks: [
         { type: 'p', text: 'Quien se muda a otro país se enfrenta a la vez a la burocracia, los costes, los documentos, el idioma y la soledad. La información está repartida en decenas de sitios, los plazos no perdonan y un error en un documento puede retrasar meses un proceso.' },
         {
           type: 'ul',
           items: [
-            '**Información dispersa y contradictoria.** HIMMIH organiza el proceso en un panel y remite siempre a las fuentes oficiales del país de destino.',
+            '**Información dispersa y contradictoria.** HIMMIH TRIP organiza el proceso en un panel y remite siempre a las fuentes oficiales del país de destino.',
             '**Errores que salen caros.** Panfilo.ai analiza los documentos subidos, explica qué corregir y solo propone validar lo que el análisis aprobó.',
             '**No saber en quién confiar.** Los especialistas tienen sello de verificación, perfil, servicios publicados y reserva con horarios reales.',
             '**Buscar trabajo a ciegas.** Los empleos son vacantes publicadas por organizaciones en la propia plataforma, con los requisitos de cada una.',
@@ -424,7 +424,7 @@ const es: SitePage = {
       id: 'panfilo',
       heading: 'Panfilo.ai: la preparación del proceso, unida a personas',
       blocks: [
-        { type: 'p', text: '**Panfilo.ai** es el asistente de inteligencia artificial de HIMMIH. En el Panel de Viaje habla con el miembro sobre el destino y el objetivo, lee el plan real y ayuda a preparar cada etapa: tareas, hitos, presupuesto, documentos y la simulación de la entrevista.' },
+        { type: 'p', text: '**Panfilo.ai** es el asistente de inteligencia artificial de HIMMIH TRIP. En el Panel de Viaje habla con el miembro sobre el destino y el objetivo, lee el plan real y ayuda a preparar cada etapa: tareas, hitos, presupuesto, documentos y la simulación de la entrevista.' },
         {
           type: 'ul',
           items: [
@@ -499,8 +499,8 @@ const es: SitePage = {
             { q: '¿Panfilo.ai sustituye a un abogado?', a: 'No. Panfilo.ai da información general y ayuda a organizar el proceso. Para una decisión jurídica, remite a especialistas verificados.' },
             { q: '¿Puede Panfilo.ai cambiar mi plan por sí solo?', a: 'No. Propone el cambio en una tarjeta que muestra lo que escribe, y nada cambia hasta que pulse Confirmar.' },
             { q: '¿Cómo sé si un especialista es de confianza?', a: 'Busque el sello de verificación, que el equipo concede tras revisar la identificación y el registro profesional. Confirme siempre las credenciales.' },
-            { q: '¿Las consultas se pagan a través de HIMMIH?', a: 'No. El precio y el pago de una consulta se acuerdan directamente con el especialista.' },
-            { q: '¿Cuánto cuesta HIMMIH?', a: 'Crear una cuenta es gratis. Los servicios de los especialistas tienen el precio que cada uno publica.' },
+            { q: '¿Las consultas se pagan a través de HIMMIH TRIP?', a: 'No. El precio y el pago de una consulta se acuerdan directamente con el especialista.' },
+            { q: '¿Cuánto cuesta HIMMIH TRIP?', a: 'Crear una cuenta es gratis. Los servicios de los especialistas tienen el precio que cada uno publica.' },
           ],
         },
       ],

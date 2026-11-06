@@ -29,10 +29,10 @@ export function governingLawText(lang: Lang): string {
     es: `Estos Términos se rigen por la ley de ${law}, sin perjuicio de las normas imperativas de protección del consumidor del país en el que resida.`,
   };
   const generic: Record<Lang, string> = {
-    pt: 'Estes Termos regem-se pela lei aplicável ao contrato entre si e a HIMMIH, sem prejuízo das normas imperativas de proteção do consumidor do país onde reside.',
-    en: 'These Terms are governed by the law that applies to the contract between you and HIMMIH, without prejudice to the mandatory consumer-protection rules of the country where you live.',
-    fr: "Les présentes Conditions sont régies par le droit applicable au contrat entre vous et HIMMIH, sans préjudice des règles impératives de protection des consommateurs du pays où vous résidez.",
-    es: 'Estos Términos se rigen por la ley aplicable al contrato entre usted y HIMMIH, sin perjuicio de las normas imperativas de protección del consumidor del país en el que resida.',
+    pt: 'Estes Termos regem-se pela lei aplicável ao contrato entre si e a HIMMIH TRIP, sem prejuízo das normas imperativas de proteção do consumidor do país onde reside.',
+    en: 'These Terms are governed by the law that applies to the contract between you and HIMMIH TRIP, without prejudice to the mandatory consumer-protection rules of the country where you live.',
+    fr: "Les présentes Conditions sont régies par le droit applicable au contrat entre vous et HIMMIH TRIP, sans préjudice des règles impératives de protection des consommateurs du pays où vous résidez.",
+    es: 'Estos Términos se rigen por la ley aplicable al contrato entre usted y HIMMIH TRIP, sin perjuicio de las normas imperativas de protección del consumidor del país en el que resida.',
   };
   return law ? named[lang] : generic[lang];
 }

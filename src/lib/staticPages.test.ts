@@ -79,7 +79,7 @@ describe('buildStaticPages', () => {
         // The article is the layer's main landmark, under a bar with the brand and the sign-in link.
         expect(layer!.querySelectorAll('main')).toHaveLength(1);
         expect(layer!.querySelector('main article')).not.toBeNull();
-        expect(layer!.querySelector('header.seo-topbar a[href="/"]')?.textContent).toBe('HIMMIH');
+        expect(layer!.querySelector('header.seo-topbar a[href="/"]')?.textContent).toBe('HIMMIH TRIP');
         expect(layer!.querySelector('header.seo-topbar a[href="/auth"]')).not.toBeNull();
         // What a crawler reads is the page's text, not a shell.
         const words = (layer!.querySelector('article')?.textContent ?? '').split(/\s+/).filter(Boolean).length;

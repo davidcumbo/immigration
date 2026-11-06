@@ -1713,7 +1713,7 @@ const DEFINITIONS: ToolDefinition[] = [
   },
   {
     name: "search_accommodation",
-    description: "Accommodation published on HIMMIH (real listings by members and organizations): rooms, studios, apartments and houses, by country, city and maximum monthly price.",
+    description: "Accommodation published on HIMMIH TRIP (real listings by members and organizations): rooms, studios, apartments and houses, by country, city and maximum monthly price.",
     input: {
       type: "object",
       properties: {
@@ -1752,7 +1752,7 @@ const DEFINITIONS: ToolDefinition[] = [
   },
   {
     name: "search_groups",
-    description: "HIMMIH community groups for the member's nationality and destination, the exact group first ('Angolanos em Portugal' for an Angolan going to Portugal), then the destination's groups and the nationality's worldwide group. Reasons are codes; each match carries the group's link to suggest joining. Only groups that exist on the platform.",
+    description: "HIMMIH TRIP community groups for the member's nationality and destination, the exact group first ('Angolanos em Portugal' for an Angolan going to Portugal), then the destination's groups and the nationality's worldwide group. Reasons are codes; each match carries the group's link to suggest joining. Only groups that exist on the platform.",
     input: {
       type: "object",
       properties: {
@@ -1802,7 +1802,7 @@ const DEFINITIONS: ToolDefinition[] = [
   },
   {
     name: "search_specialists",
-    description: "HIMMIH specialists (immigration lawyers, visa specialists, translators, consultants, agencies, language schools, banking) for what the member asks, the exact one first: 'advogado de emigração' finds a lawyer listed for visas before a lawyer listed for anything else. Then the member's destination (and city) and the platform's verification. Reasons are codes; each match carries the specialist's page link. Only specialists listed on the platform; never promise an outcome.",
+    description: "HIMMIH TRIP specialists (immigration lawyers, visa specialists, translators, consultants, agencies, language schools, banking) for what the member asks, the exact one first: 'advogado de emigração' finds a lawyer listed for visas before a lawyer listed for anything else. Then the member's destination (and city) and the platform's verification. Reasons are codes; each match carries the specialist's page link. Only specialists listed on the platform; never promise an outcome.",
     input: {
       type: "object",
       properties: {
@@ -1912,7 +1912,7 @@ const DEFINITIONS: ToolDefinition[] = [
   },
   {
     name: "search_education",
-    description: "Teaching institutions in HIMMIH's Education directory (nurseries, primary and secondary schools, technical and higher education, language schools, special and adult education), ranked for the member: the category asked, the words asked, their destination country (an institution elsewhere only when named), a city, free ones first among equals. Facts come from the directory: cost level, languages, application dates, admission requirements, official site. Reasons are codes. Never invent a fee, a deadline or an admission rule the directory does not state.",
+    description: "Teaching institutions in HIMMIH TRIP's Education directory (nurseries, primary and secondary schools, technical and higher education, language schools, special and adult education), ranked for the member: the category asked, the words asked, their destination country (an institution elsewhere only when named), a city, free ones first among equals. Facts come from the directory: cost level, languages, application dates, admission requirements, official site. Reasons are codes. Never invent a fee, a deadline or an admission rule the directory does not state.",
     input: {
       type: "object",
       properties: {
@@ -1966,7 +1966,7 @@ const DEFINITIONS: ToolDefinition[] = [
   },
   {
     name: "search_mentors",
-    description: "HIMMIH video-call sessions (mentoring booked on the platform and held in its own video call) and the specialists who offer mentoring, ranked for the member's CASE — work, study, family (reunification), business (investment, own company), nomad (remote work), retirement (own income), tourism — read from their plan (goal, then visa, then purpose) unless case is given; then destination and city, verified first. Each session says fit: 'case' (about this case), 'immigration' (emigration in general) or null. Reasons are codes; each match carries the specialist's services page link and their video sessions with length and price. Book one with get_service_slots and book_service, mode 'video'. Says whether video sessions can be booked right now; never promises an outcome.",
+    description: "HIMMIH TRIP video-call sessions (mentoring booked on the platform and held in its own video call) and the specialists who offer mentoring, ranked for the member's CASE — work, study, family (reunification), business (investment, own company), nomad (remote work), retirement (own income), tourism — read from their plan (goal, then visa, then purpose) unless case is given; then destination and city, verified first. Each session says fit: 'case' (about this case), 'immigration' (emigration in general) or null. Reasons are codes; each match carries the specialist's services page link and their video sessions with length and price. Book one with get_service_slots and book_service, mode 'video'. Says whether video sessions can be booked right now; never promises an outcome.",
     input: {
       type: "object",
       properties: {
@@ -2027,7 +2027,7 @@ const DEFINITIONS: ToolDefinition[] = [
   },
   {
     name: "get_booking_status",
-    description: "The member's bookings: consultations with specialists on HIMMIH (status, date, specialist, service), their upcoming HIMMIH video sessions (mentoring: when each opens, with whom), and travel bookings when a provider is configured.",
+    description: "The member's bookings: consultations with specialists on HIMMIH TRIP (status, date, specialist, service), their upcoming HIMMIH TRIP video sessions (mentoring: when each opens, with whom), and travel bookings when a provider is configured.",
     input: { type: "object", properties: { reference: { type: "string", maxLength: 80, description: "A travel booking reference, when asking about one." } } },
     kind: "read",
     consequential: false,
@@ -2101,7 +2101,7 @@ const DEFINITIONS: ToolDefinition[] = [
   },
   {
     name: "get_specialist_services",
-    description: "The services one HIMMIH specialist offers and whether they take bookings now: for each, its id, title, minutes, price, how a booking is confirmed (auto: at once; manual: the specialist decides) and whether it can be held by HIMMIH video. Use it before booking; specialist_id is the id search_specialists returned.",
+    description: "The services one HIMMIH TRIP specialist offers and whether they take bookings now: for each, its id, title, minutes, price, how a booking is confirmed (auto: at once; manual: the specialist decides) and whether it can be held by HIMMIH TRIP video. Use it before booking; specialist_id is the id search_specialists returned.",
     input: { type: "object", properties: { specialist_id: { type: "string", pattern: ID_PATTERN } }, required: ["specialist_id"] },
     kind: "read",
     consequential: false,
@@ -2202,7 +2202,7 @@ const DEFINITIONS: ToolDefinition[] = [
   },
   {
     name: "book_service",
-    description: "Books a HIMMIH specialist's service at one of the free times get_service_slots returned. Needs the member's confirmation: a card shows the service, specialist, time, length, price and how it is confirmed, and tells them the booking appears in their bookings page (/reservations). specialist_id and service_id come from get_specialist_services; starts_at exactly as get_service_slots returned it; mode 'video' only for a HIMMIH video session the service offers.",
+    description: "Books a HIMMIH TRIP specialist's service at one of the free times get_service_slots returned. Needs the member's confirmation: a card shows the service, specialist, time, length, price and how it is confirmed, and tells them the booking appears in their bookings page (/reservations). specialist_id and service_id come from get_specialist_services; starts_at exactly as get_service_slots returned it; mode 'video' only for a HIMMIH TRIP video session the service offers.",
     input: {
       type: "object",
       properties: {

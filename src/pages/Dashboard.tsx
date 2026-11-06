@@ -294,7 +294,7 @@ export function Dashboard() {
                   <DashboardLink
                     icon={Briefcase}
                     label={t('becomeSpecialist') || 'Tornar-me especialista'}
-                    desc={t('specialistIntro') || 'Acrescenta ao teu perfil os serviços, a agenda, as avaliações e o selo de especialista. A equipa HIMMIH analisa o pedido antes de a página ficar pública.'}
+                    desc={t('specialistIntro') || 'Acrescenta ao teu perfil os serviços, a agenda, as avaliações e o selo de especialista. A equipa HIMMIH TRIP analisa o pedido antes de a página ficar pública.'}
                     onClick={() => navigate('/register-business')}
                   />
                 ) : (

@@ -517,7 +517,7 @@ describe('classifyChatTier (fast vs reasoning model routing)', () => {
   });
 
   it('does not force reasoning for a system prompt without the FIELD_REQUEST marker (the general site-wide chatbot)', () => {
-    const genericSystem = 'És um assistente da HIMMIH.\nVerificação inicial concluída: sim.';
+    const genericSystem = 'És um assistente da HIMMIH TRIP.\nVerificação inicial concluída: sim.';
     expect(classifyChatTier([{ role: 'user', content: 'Angola' }], genericSystem)).toBe('fast');
   });
 });
@@ -1562,7 +1562,7 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
       // "Tem empregos?": open jobs wherever they are, before any opening check or profile field —
       // how many there are where, a short list from both places, and the profile out of it.
       const first = modelBodies[0].messages[0].content as string;
-      expect(first).toContain('ENCONTRADO NA HIMMIH PARA O QUE O UTILIZADOR DISSE');
+      expect(first).toContain('ENCONTRADO NA HIMMIH TRIP PARA O QUE O UTILIZADOR DISSE');
       expect(first).toContain('O perfil guardado não entrou na procura e não serve para filtrar, esconder ou afastar nenhum destes itens.');
       expect(first).toContain('- Vagas de emprego abertas na plataforma, em todos os lugares: 9 — Paris, França (5); Cabinda, Angola (4).');
       expect(first.match(/- Vaga: \[/g)).toHaveLength(5);

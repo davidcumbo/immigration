@@ -95,7 +95,7 @@ export const PARTICIPANT_NAME_MAX = 80;
 export const COUNTERPART_NAME_MAX = 120;
 export const SERVICE_TITLE_MAX = 100;
 /** The meeting's title when the service has none to give: a name, never an id. */
-export const MEETING_TITLE_FALLBACK = 'HIMMIH';
+export const MEETING_TITLE_FALLBACK = 'HIMMIH TRIP';
 /** How long the Worker remembers the provider verdict it last recorded (recordProviderHealth). */
 export const PROVIDER_HEALTH_MEMORY_SECONDS = 3_600;
 export const UPCOMING_MAX_ROWS = 200;

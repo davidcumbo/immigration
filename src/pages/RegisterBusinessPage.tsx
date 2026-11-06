@@ -154,7 +154,7 @@ export function RegisterBusinessPage() {
       // still mounted — it is this registration, so the guard is told before the row arrives.
       redirected.current = true;
       await queryClient.invalidateQueries({ queryKey: ['business-profile', user.id] });
-      addToast(t('businessRegistrationSuccess') || 'Pedido enviado. A tua página de especialista está em análise pela equipa HIMMIH.', 'success');
+      addToast(t('businessRegistrationSuccess') || 'Pedido enviado. A tua página de especialista está em análise pela equipa HIMMIH TRIP.', 'success');
       navigate('/profile');
     } catch (err) {
       console.error('Error registering as a specialist:', err);
@@ -264,7 +264,7 @@ export function RegisterBusinessPage() {
         ) : screen === null ? (
           <div className="ui-list-page">
             <p className="text-sm font-semibold text-muted-foreground">
-              {t('specialistIntro') || 'Acrescenta ao teu perfil os serviços, a agenda, as avaliações e o selo de especialista. A equipa HIMMIH analisa o pedido antes de a página ficar pública.'}
+              {t('specialistIntro') || 'Acrescenta ao teu perfil os serviços, a agenda, as avaliações e o selo de especialista. A equipa HIMMIH TRIP analisa o pedido antes de a página ficar pública.'}
             </p>
 
             <section className="ui-card">

@@ -64,7 +64,7 @@ export function SpecialistNotice({ specialist, ownerId }: { specialist: Speciali
     <section className="ui-card ui-card--padded ui-liquid space-y-3 text-sm" role={specialist.status === 'pending' ? 'status' : 'alert'}>
       {specialist.status === 'pending' && (
         <p className="font-semibold text-muted-foreground">
-          {t('specialistPendingNotice') || 'A tua página de especialista está em análise pela equipa HIMMIH. Avisamos-te quando for aprovada.'}
+          {t('specialistPendingNotice') || 'A tua página de especialista está em análise pela equipa HIMMIH TRIP. Avisamos-te quando for aprovada.'}
         </p>
       )}
       {specialist.status === 'rejected' && (

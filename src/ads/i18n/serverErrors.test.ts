@@ -55,7 +55,7 @@ describe('server message catalogue', () => {
       .toBe(`Os depósitos têm de estar entre ${formatMoney(2000)} e ${formatMoney(1000000)}.`);
     setActiveAdsLanguage('fr', fr);
     expect(translateServerError('This content breaks HIMMIH advertising policy (FAKE_DOCUMENTS, PHISHING)'))
-      .toBe('Ce contenu enfreint la politique publicitaire de HIMMIH (faux documents, hameçonnage).');
+      .toBe('Ce contenu enfreint la politique publicitaire de HIMMIH TRIP (faux documents, hameçonnage).');
   });
 
   it('shows a message it does not know exactly as the server wrote it', () => {

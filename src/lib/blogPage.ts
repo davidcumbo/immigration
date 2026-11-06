@@ -167,7 +167,7 @@ export function buildBlogHeadSeo(article: BlogArticle): HeadSeo {
   return {
     lang,
     canonical,
-    title: `${clip(plain(article.title), 70)} | HIMMIH`,
+    title: `${clip(plain(article.title), 70)} | HIMMIH TRIP`,
     description,
     imageUrl: image,
     imageAlt: headline,

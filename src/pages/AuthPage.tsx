@@ -802,9 +802,9 @@ export function AuthPage() {
   return (
     <div className="auth-page">
       <header className="auth-top">
-        <Link to="/" className="auth-brand" aria-label="HIMMIH">
+        <Link to="/" className="auth-brand" aria-label="HIMMIH TRIP">
           <img src={himmihIcon} alt="" width={493} height={146} />
-          <span>HIMMIH</span>
+          <span>HIMMIH TRIP</span>
         </Link>
 
         <div className="auth-lang">

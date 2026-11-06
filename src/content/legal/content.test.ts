@@ -205,7 +205,7 @@ describe('the institutional pages: what search engines read', () => {
     for (const [name, page] of ALL_PAGES) {
       expect(page.seo.title.length, name).toBeGreaterThanOrEqual(15);
       expect(page.seo.title.length, name).toBeLessThanOrEqual(65);
-      expect(page.seo.title, name).toMatch(/HIMMIH/);
+      expect(page.seo.title, name).toMatch(/HIMMIH TRIP/);
       expect(page.seo.description.length, name).toBeGreaterThanOrEqual(100);
       expect(page.seo.description.length, name).toBeLessThanOrEqual(170);
       expect(page.seo.description, name).not.toBe(page.seo.title);
@@ -226,7 +226,7 @@ describe('the institutional pages: what search engines read', () => {
       const about = SITE_PAGES.about[lang];
       expect(wordCount(about), lang).toBeGreaterThanOrEqual(800);
       // The H1 says what the site is, not just "About".
-      expect(about.title, lang).toMatch(/HIMMIH/);
+      expect(about.title, lang).toMatch(/HIMMIH TRIP/);
       // Entity and intent: what it is, who is behind it, how it works, the questions people ask.
       const text = pageTexts(about).join(' ');
       expect(text, lang).toMatch(/immitrip\.com/);
@@ -277,12 +277,12 @@ describe('the institutional pages: honest claims (owner rules and what the code 
     }
   });
 
-  it('says that consultations are agreed with the specialist, not paid through HIMMIH', () => {
+  it('says that consultations are agreed with the specialist, not paid through HIMMIH TRIP', () => {
     const doesNotProcess: Record<(typeof LANGS)[number], RegExp> = {
-      pt: /HIMMIH não processa o pagamento das consultas/,
-      en: /HIMMIH does not process payment for consultations/,
-      fr: /HIMMIH ne traite pas le paiement des consultations/,
-      es: /HIMMIH no procesa el pago de las consultas/,
+      pt: /HIMMIH TRIP não processa o pagamento das consultas/,
+      en: /HIMMIH TRIP does not process payment for consultations/,
+      fr: /HIMMIH TRIP ne traite pas le paiement des consultations/,
+      es: /HIMMIH TRIP no procesa el pago de las consultas/,
     };
     for (const lang of LANGS) {
       expect(pageTexts(SITE_PAGES.terms[lang]).join(' '), lang).toMatch(doesNotProcess[lang]);

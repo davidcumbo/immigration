@@ -38,17 +38,17 @@ describe('the panel prompt: the discovery assistant with the plan\'s tools', () 
     const discovery = buildDiscoveryFastSystemPrompt(BASE);
     const panel = buildPanelSystemPrompt({ ...BASE, dashboard: DASHBOARD, hasPlan: false });
     // Every rule the discovery chat has, still there, in the same order.
-    for (const marker of ['REGRAS PRIORITÁRIAS', 'VERIFICAÇÃO INICIAL', 'CAMPOS REAIS DO PERFIL', 'DOCUMENTOS E PLANO', 'A HIMMIH (a plataforma onde o utilizador está)', 'ESTADO ATUAL']) {
+    for (const marker of ['REGRAS PRIORITÁRIAS', 'VERIFICAÇÃO INICIAL', 'CAMPOS REAIS DO PERFIL', 'DOCUMENTOS E PLANO', 'A HIMMIH TRIP (a plataforma onde o utilizador está)', 'ESTADO ATUAL']) {
       expect(panel).toContain(marker);
       expect(panel.indexOf(marker) > 0).toBe(true);
     }
     expect(panel.indexOf('REGRAS PRIORITÁRIAS')).toBeLessThan(panel.indexOf('CAMPOS REAIS DO PERFIL'));
     expect(panel.indexOf('DOCUMENTOS E PLANO')).toBeLessThan(panel.indexOf('FERRAMENTAS E PLANO DO PAINEL'));
-    expect(panel.indexOf('FERRAMENTAS E PLANO DO PAINEL')).toBeLessThan(panel.indexOf('A HIMMIH (a plataforma onde o utilizador está)'));
+    expect(panel.indexOf('FERRAMENTAS E PLANO DO PAINEL')).toBeLessThan(panel.indexOf('A HIMMIH TRIP (a plataforma onde o utilizador está)'));
     expect(panel.indexOf('ESTADO ATUAL')).toBeLessThan(panel.indexOf('ESTADO DO PAINEL DE VIAGEM'));
     // Who it is, here.
-    expect(panel.startsWith('És Panfilo.ai, assistente oficial da HIMMIH no Painel de Viagem')).toBe(true);
-    expect(discovery.startsWith('És Panfilo.ai, assistente oficial da HIMMIH para organizar uma jornada de emigração.')).toBe(true);
+    expect(panel.startsWith('És Panfilo.ai, assistente oficial da HIMMIH TRIP no Painel de Viagem')).toBe(true);
+    expect(discovery.startsWith('És Panfilo.ai, assistente oficial da HIMMIH TRIP para organizar uma jornada de emigração.')).toBe(true);
     // The discovery prompt is not affected by the panel's existence.
     expect(discovery).not.toContain('FERRAMENTAS');
     expect(discovery).not.toContain('ESTADO DO PAINEL');
@@ -107,7 +107,7 @@ describe('the panel prompt: the discovery assistant with the plan\'s tools', () 
     expect(PANEL_TOOL_RULES).toContain('Nunca digas que está marcada antes de ele confirmar');
   });
 
-  it('suggests the HIMMIH video sessions that fit the member\'s case, when they help, and books them by video', () => {
+  it('suggests the HIMMIH TRIP video sessions that fit the member\'s case, when they help, and books them by video', () => {
     expect(PANEL_TOOL_RULES).toContain('SESSÕES POR VÍDEO');
     expect(PANEL_TOOL_RULES).toContain('usa search_mentors (lê o caso do plano)');
     expect(PANEL_TOOL_RULES).toContain('sugere até 3 sessões com fit "case" (senão "immigration")');
