@@ -69,3 +69,45 @@ a.ui-list-row { text-decoration: none; }
 .settings-license-name a { color: inherit; text-decoration: none; }
 .settings-license-name a:hover { color: #1d9bf0; }
 .settings-license-meta { flex: none; color: var(--color-muted-foreground); text-align: right; }
+
+/* Settings › Aparência: each mode drawn in its OWN colours, whatever the current theme, so both can be
+   compared side by side. Dark = the values of src/index.css :root, light = the paper palette the
+   light theme maps to (src/components/settings/appearancePalette.test.ts keeps them equal). */
+.appearance-options { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.appearance-option {
+  display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 0; border: 0; background: none;
+  color: var(--color-foreground); text-align: left; cursor: pointer;
+}
+.appearance-option:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 4px; border-radius: 16px; }
+.appearance-preview--dark {
+  --pv-bg: #000000; --pv-surface: #131315; --pv-soft: #272729; --pv-border: #34353A; --pv-text: #FFFFFF; --pv-muted: #9A9CA3;
+}
+.appearance-preview--light {
+  --pv-bg: var(--paper-canvas); --pv-surface: var(--paper-sheet); --pv-soft: var(--paper-soft); --pv-border: var(--paper-border);
+  --pv-text: var(--paper-ink); --pv-muted: var(--paper-muted);
+}
+.appearance-preview {
+  display: flex; flex-direction: column; gap: 7px; aspect-ratio: 3 / 4; padding: 10px; overflow: hidden;
+  border: 1px solid var(--pv-border); border-radius: 14px; background: var(--pv-bg);
+  box-shadow: 0 0 0 2px transparent; transition: box-shadow 0.15s ease;
+}
+.appearance-option[aria-checked="true"] .appearance-preview { box-shadow: 0 0 0 2px #1d9bf0; }
+.appearance-preview-bar { display: flex; align-items: center; gap: 6px; }
+.appearance-preview-dot { flex: none; width: 14px; height: 14px; border-radius: 999px; background: var(--pv-soft); }
+.appearance-preview-line { display: block; height: 6px; border-radius: 3px; background: var(--pv-text); }
+.appearance-preview-line--muted { background: var(--pv-muted); }
+.appearance-preview-card {
+  display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--pv-border); border-radius: 9px;
+  background: var(--pv-surface);
+}
+.appearance-preview-media { display: block; height: 30px; border-radius: 6px; background: var(--pv-soft); }
+.appearance-preview-pill { display: block; width: 46%; height: 12px; margin-top: auto; border-radius: 999px; background: #1d9bf0; }
+.appearance-option-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 2px; font-size: 15px; font-weight: 700; }
+.appearance-option-radio {
+  display: flex; flex: none; width: 22px; height: 22px; align-items: center; justify-content: center;
+  border: 2px solid var(--color-border); border-radius: 999px;
+}
+.appearance-option[aria-checked="true"] .appearance-option-radio { border-color: #1d9bf0; background: #1d9bf0; color: #000000; }
+
+/* Settings › Também da HIMMIH › a product: Continue sits under the lead, in reach without scrolling. */
+.product-continue { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; }

@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 /**
- * The open-source notices the platform ships (Settings › Sobre › Bibliotecas de código aberto).
+ * The open-source notices the platform ships, published at /third-party.json by every site build: the
+ * attribution the libraries' licences ask for. No screen reads it since the owner removed Settings ›
+ * Sobre › Bibliotecas de código aberto (2026-11-06).
  *
  *   node scripts/third-party-notices.mjs dist
  *
  * Writes <outDir>/third-party.json from package.json's `dependencies` (what the builds carry;
  * devDependencies never reach a bundle) and each package's own package.json: name, the installed
  * version, the licence it declares, its homepage when it names one over https. Part of every site
- * build; the native app reads the file from the site (src/lib/thirdPartyNotices.ts).
+ * build.
  */
 import fs from 'node:fs';
 import path from 'node:path';
