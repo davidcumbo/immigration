@@ -10,7 +10,7 @@ export type BusinessPermission =
   | 'org.read' | 'members.read' | 'org.manage' | 'org.close' | 'members.manage' | 'taxid.reveal' | 'taxid.manage'
   | 'verification.manage' | 'audit.read' | 'talent.read' | 'talent.manage' | 'talent.review'
   | 'partners.read' | 'partners.manage' | 'billing.read' | 'billing.manage' | 'analytics.read' | 'ads.link'
-  | 'market.read' | 'market.manage' | 'relocation.read' | 'relocation.manage';
+  | 'market.read' | 'market.manage' | 'relocation.read' | 'relocation.manage' | 'panfilo.use';
 
 export const ROLE_PERMISSIONS: Readonly<Record<BusinessPermission, readonly OrgRole[]>> = {
   'org.read': ['OWNER', 'ADMIN', 'RECRUITER', 'HIRING_MANAGER', 'PARTNER_MANAGER', 'SALES_MANAGER', 'BILLING_MANAGER', 'ANALYST', 'MEMBER'],
@@ -38,6 +38,8 @@ export const ROLE_PERMISSIONS: Readonly<Record<BusinessPermission, readonly OrgR
   // Relocation (HIMMIH Business product): the people who hire and move people run relocation cases; money and numbers read them.
   'relocation.read': ['OWNER', 'ADMIN', 'RECRUITER', 'HIRING_MANAGER', 'BILLING_MANAGER', 'ANALYST'],
   'relocation.manage': ['OWNER', 'ADMIN', 'RECRUITER', 'HIRING_MANAGER'],
+  // Panfilo.ai for business: every role that runs a part of the organization; what it reads follows each role.
+  'panfilo.use': ['OWNER', 'ADMIN', 'RECRUITER', 'HIRING_MANAGER', 'PARTNER_MANAGER', 'SALES_MANAGER', 'BILLING_MANAGER', 'ANALYST'],
 };
 
 export function roleAllows(role: OrgRole | null | undefined, permission: BusinessPermission): boolean {

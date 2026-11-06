@@ -33,6 +33,36 @@ describe('every Panfilo.ai chat uses the shared chat interface', () => {
     }
   });
 
+  it('HIMMIH Business draws Panfilo.ai for business with the same shared parts', () => {
+    // A screen that streams a business turn (src/business/panfilo/stream.ts) is a Panfilo.ai chat too.
+    const chats = sourceFiles(path.join(process.cwd(), 'src/business'))
+      .map((file) => path.relative(process.cwd(), file).split(path.sep).join('/'))
+      .filter((file) => /streamPanfiloTurn\(/.test(readSource(file)));
+    expect(chats).toEqual(['src/business/panfilo/PanfiloPage.tsx']);
+    const source = readSource(chats[0]);
+    for (const part of ['<PanfiloChatHeader', '<PanfiloAnswerHeader', '<PanfiloMessageActions', '<PanfiloComposer']) {
+      expect(source, part).toContain(part);
+    }
+    expect(source).toContain('title="Panfilo.ai"');
+    expect(source).toContain("from '../../panfiloChat/PanfiloChatParts'");
+    // The session's usage line in the composer; no "+" of its own.
+    const composer = source.slice(source.indexOf('<PanfiloComposer'), source.indexOf('<PanfiloComposer') + 600);
+    expect(composer).toMatch(/usage=\{sessionUsage\(usage\)\}/);
+    expect(composer).not.toContain('extra=');
+  });
+
+  it('the shared chat carries its own CSS only, so every product draws it the same', () => {
+    // HIMMIH Business has its own Tailwind build that never scans src/panfiloChat: a utility class
+    // here would style immitrip.com and silently not HIMMIH Business (an avatar 256px wide).
+    for (const file of sourceFiles(path.join(process.cwd(), 'src/panfiloChat'))) {
+      const source = readSource(path.relative(process.cwd(), file));
+      const classes = [...source.matchAll(/className=(?:"([^"]*)"|\{[^}]*?'([^']*)'[^}]*\})/g)]
+        .flatMap((match) => (match[1] ?? match[2] ?? '').split(/\s+/))
+        .filter(Boolean);
+      expect(classes.filter((name) => !name.startsWith('pf-')), file).toEqual([]);
+    }
+  });
+
   it('the rule is written down for every session', () => {
     expect(readSource('AGENTS.md')).toContain('**Every Panfilo.ai chat looks the same**');
   });

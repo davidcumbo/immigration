@@ -98,6 +98,13 @@ describe('Business dictionaries', () => {
       ...['members', 'jobs', 'talents', 'panfilo'].map((f) => `plan.feature.${f}`),
       ...['card', 'transfer', 'staff'].map((s) => `plan.source.${s}`),
       'admin.plans.approveBody', 'admin.plans.rejectBody', 'admin.tab.plans',
+      // Panfilo.ai for business (src/business/panfilo/*): its switch, the suggestions, the errors a turn
+      // can end in, the salary period on a job card and the Administration tab.
+      'settings.business.panfilo.enabled', 'admin.tab.panfilo',
+      ...['sales', 'marketing', 'job', 'offer', 'report'].map((k) => `panfilo.suggest.${k}`),
+      ...['busy', 'limit', 'compliance', 'session', 'refused', 'invalid', 'unavailable', 'upstream', 'timeout', 'interrupted', 'empty', 'network', 'suspended']
+        .map((k) => `panfilo.error.${k}`),
+      ...['HOUR', 'MONTH', 'YEAR'].map((v) => `panfilo.card.period.${v}`),
     ];
     expect(built.filter((key) => !(key in en))).toEqual([]);
   });

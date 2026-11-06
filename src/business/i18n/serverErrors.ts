@@ -216,6 +216,20 @@ export const SERVER_MESSAGES: readonly string[] = [
   // Plans paid by card (worker/business/api.ts).
   'Card payments are not configured yet.',
   'The payment could not be started. Try again.',
+  // Panfilo.ai for business (20261106130000_himmih_business_panfilo.sql and worker/business/api.ts).
+  'Panfilo.ai for business is not open yet',
+  'complete the pending account verification on HIMMIH first',
+  'Panfilo.ai is not available right now',
+  'this request to Panfilo.ai is too large',
+  'the Panfilo.ai allowance of this organization is used up',
+  'verify your organization before buying credits',
+  'this credit pack is not available',
+  'a credit request is already waiting; cancel it to choose another pack',
+  'the pack code must be 2 to 31 lower-case letters, digits or _',
+  'the pack name must be 2 to 40 characters',
+  'a pack holds 100 to 10000000 credits',
+  'choose one of the Panfilo.ai plans',
+  'give 1 to 10000000 credits',
 ];
 
 export function serverKey(source: string): string {

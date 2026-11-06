@@ -50,7 +50,8 @@ BILLING_MANAGER, ANALYST, MEMBER), `organization_invitations`, `organization_tax
 | `business.partners.enabled` | Partners V1 |
 | `business.adsIntegration.enabled` | Ads linking and "Promote with Ads" |
 | `business.plans.enabled` | Plans: inviting, publishing jobs, Talents and Panfilo.ai need a plan or the free month (§4g) |
-| `business.plans.cardPayments.enabled` | Plans paid by card through Stripe Checkout; bank transfer is always offered |
+| `business.plans.cardPayments.enabled` | Plans and Panfilo.ai credits paid by card through Stripe Checkout; bank transfer is always offered |
+| `business.panfilo.enabled` | Panfilo.ai for business: the chat, its allowance and its credits (§4h) |
 
 While `business.enabled` is off, the SSO issue itself is refused for non-staff.
 
@@ -223,8 +224,8 @@ Migration `20261005260000_himmih_business_review_policies.sql`.
 - **What a plan opens** (checked in the database, `business_plan_require`): inviting
   (`business_invite_member`, patched in place: the places are checked before the account is looked
   up, so the answer still reveals nothing), opening a job (trigger on `talent_jobs`: DRAFT/PAUSED →
-  OPEN), Talents (`business_talents_require`, patched in place) and Panfilo.ai for business (next
-  migration). Pausing, closing, reading applications and the pipeline never need a plan.
+  OPEN), Talents (`business_talents_require`, patched in place) and Panfilo.ai for business
+  (§4h). Pausing, closing, reading applications and the pipeline never need a plan.
 - **Paying by bank transfer** (as the platform already sells plans and credits): a request with a
   reference `HB-XXXXXXXX` and the price fixed at that moment → the organization pays and sends the
   proof in the support conversation on immitrip.com → a Business administrator approves it
@@ -248,6 +249,55 @@ Migration `20261005260000_himmih_business_review_policies.sql`.
 - **Tests**: `supabase/tests/business_plans_authorization.sql` (in `run_business_db_tests.sh`),
   `worker/business/billing.test.ts`, `worker/business/business.test.ts` (checkout route),
   `src/business/plans/money.test.ts`, the dictionaries and server-message catalogues.
+
+## 4h. Panfilo.ai for business
+
+`20261106130000_himmih_business_panfilo.sql` (not applied; switch `business.panfilo.enabled`, OFF —
+HIMMIH staff can use it while off, to prepare the launch). The same Panfilo.ai, for an organization.
+
+- **The same chat** (AGENTS.md, "Panfilo.ai chats"): `business.immitrip.com/panfilo`
+  (`src/business/panfilo/PanfiloPage.tsx`) is drawn with the shared parts of `src/panfiloChat/`
+  — header, answers under the avatar and name with copy / read aloud / star (+ print or save as PDF),
+  the blue status line, the composer with the session's usage line and no "+". The Business tokens
+  are mapped onto the chat's variables (`panfilo.css`). The Markdown renderer moved to
+  `src/panfiloChat/ChatMarkdown.tsx` (immitrip.com re-exports it).
+- **The same engine**: `POST /api/biz/panfilo/turn` runs `runAssistantTurn` (`worker/ai/turn.ts`) —
+  lock and history in the member's own object, money reserved before the model and settled from the
+  provider's counts, the same SSE protocol, the same model chain and fallbacks. Each member keeps one
+  conversation per organization (kind `biz_<organization>`), in an object of their own for business
+  (`business:<user>`, EU), apart from their journey chats: a business turn never takes a journey
+  turn's lock, and a hold a dead turn left is always given back to the ledger that holds it. The
+  member's AI export and erasure on immitrip.com include it.
+- **The same caps, on the organization**: `business_ai_begin_turn` / `settle` / `release` apply the
+  platform's own session and weekly limits (`ai_plans`, the plan chosen per Business plan, VISA by
+  default — Administração › Panfilo.ai), shared by the organization's team; past a cap the
+  organization's credits pay; then the member's own refusal shape (D0005) with the limit and when it
+  resets. An account with a verification pending gets the platform's veto (D0006). Ledger:
+  `business_ai_sessions`, `business_ai_weeks`, `business_ai_turns`, `business_ai_wallets` (+ entries).
+- **Credits, as the platform sells them**: packs in US dollars (`business_ai_credit_packs`: Starter
+  2 500 / $5, Growth 10 000 / $18, Scale 30 000 / $49, edited by Business administrators). By bank
+  transfer (`HC-XXXXXXXX` reference, approved in Administração › Panfilo.ai) or by card behind the
+  plans' card switch (`POST /api/biz/billing/credits` → Stripe Checkout → only the signed webhook
+  credits the wallet, `business_credit_complete_checkout`; refunds and disputes take back what is
+  still in the wallet). Buying is for `billing.manage` in a verified organization with a plan.
+- **Who may use it**: permission `panfilo.use` — every role but MEMBER. What it reads follows the
+  role: `business_panfilo_context` (one call per turn, also the access check) gives the
+  organization, the plan, the team in numbers and, per role and product switch, hiring, shop and
+  relocation aggregates — never an e-mail, a tax ID or a person's details.
+- **Tools** (`worker/business/panfilo/tools.ts`, run as the member through the same database
+  functions as the pages): sales overview and products (HIMMIH BUY), jobs with counts by stage,
+  HIMMIH Talent's discoverable profiles (the model gets professional facts and the profile's link —
+  no name, photo, company or city), relocation figures (no employee names), HIMMIH Ads accounts, and
+  one change: a job ad saved as a DRAFT, proposed on a card and run only when the member confirms it
+  (`POST /api/biz/panfilo/tool`, a token bound to the member, the organization and the exact
+  arguments). It never ranks, scores or decides about a person; documents are drafts for a lawyer.
+- **Light**: the page is a lazy chunk; a turn reads one context RPC and offers only the tools of the
+  products that are on (none → one plain streamed call); at most 3 tool rounds; no cron, no new
+  Worker binding.
+- **Tests**: `supabase/tests/business_panfilo_authorization.sql` (in `run_business_db_tests.sh`),
+  `worker/business/panfilo/panfilo.test.ts`, `worker/business/business.test.ts` (routes, credits
+  checkout), `worker/business/billing.test.ts` (credits webhook), `src/business/panfilo/PanfiloPage.test.tsx`,
+  `src/components/ai/panfiloChatRule.test.ts`, the dictionaries and server-message catalogues.
 
 ## 5. Production steps — each needs explicit approval
 

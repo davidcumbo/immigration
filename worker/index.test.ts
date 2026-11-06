@@ -1014,8 +1014,12 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
 
     const response = await worker.fetch(post('/api/ai/data/delete', { confirm: 'delete-all-ai-data' }), env, ctx);
     expect(response.status).toBe(200);
-    // The object keeps both journey kinds marked as imported, so nothing is ever copied back in.
-    expect(calls).toEqual([expect.objectContaining({ path: '/erase', search: '?legacy=discovery%2Cinterview', method: 'POST', user: USER, jurisdiction: 'eu' })]);
+    // The object keeps both journey kinds marked as imported, so nothing is ever copied back in; the
+    // member's Panfilo.ai for business conversations (an object of their own) go too.
+    expect(calls).toEqual([
+      expect.objectContaining({ name: USER, path: '/erase', search: '?legacy=discovery%2Cinterview', method: 'POST', user: USER, jurisdiction: 'eu' }),
+      expect.objectContaining({ name: `business:${USER}`, path: '/erase', search: '', method: 'POST', user: USER, jurisdiction: 'eu' }),
+    ]);
     expect(legacyCalls.map((c) => [c.method, new URL(c.url).pathname]).sort()).toEqual([
       ['DELETE', '/rest/v1/journey_discovery_messages'],
       ['PATCH', '/rest/v1/journey_ai_outputs'],
@@ -1023,6 +1027,14 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
     expect(legacyCalls.every((c) => c.url.includes(`user_id=eq.${USER}`))).toBe(true);
     // The requests for quotes go through their own function, as the member: withdrawn, deleted or redacted on the server.
     expect(panfiloCalls).toEqual([{ fn: 'panfilo_requests_erase_mine', method: 'POST', authorization: `Bearer ${TEST_JWT}` }]);
+  });
+
+  it('says so when the business conversations could not be erased, so the request can be repeated', async () => {
+    const { namespace } = fakeAssistantNamespace((req) => (new URL(req.url).search === '' ? new Response('down', { status: 503 }) : Response.json({ erased: true })));
+    stubAuth();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const response = await worker.fetch(post('/api/ai/data/delete', { confirm: 'delete-all-ai-data' }), aiEnv({ AI_ASSISTANT: namespace, AI_ASSISTANT_V2: 'on' }), ctx);
+    expect(response.status).toBe(503);
   });
 
   it('says so when the pre-v2 copies could not be erased, so the request can be repeated', async () => {
@@ -1837,7 +1849,11 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
     const response = await worker.fetch(get('/api/ai/export'), aiEnv({ AI_ASSISTANT: namespace, AI_ASSISTANT_V2: 'on' }), ctx);
     expect(response.status).toBe(200);
     expect(response.headers.get('Content-Disposition')).toMatch(/^attachment; filename="panfilo-conversas-\d{4}-\d{2}-\d{2}\.json"$/);
-    expect(await response.json()).toEqual({ schemaVersion: 1, conversations: [], panfilo_requests: { requests: [{ ref: 'P-7KQ2AB' }], events: [] } });
+    // The member's Panfilo.ai for business conversations, from their own business object, are in the same file.
+    expect(await response.json()).toEqual({
+      schemaVersion: 1, conversations: [], panfilo_requests: { requests: [{ ref: 'P-7KQ2AB' }], events: [] },
+      business_conversations: { schemaVersion: 1, conversations: [] },
+    });
     expect(panfiloCalls).toEqual([{ fn: 'panfilo_requests_export_mine', method: 'POST', authorization: `Bearer ${TEST_JWT}` }]);
   });
 
@@ -1846,7 +1862,7 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
     stubAuth({ panfiloExportOk: false });
     const response = await worker.fetch(get('/api/ai/export'), aiEnv({ AI_ASSISTANT: namespace, AI_ASSISTANT_V2: 'on' }), ctx);
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ schemaVersion: 1, conversations: [], panfilo_requests: { unavailable: true } });
+    expect(await response.json()).toEqual({ schemaVersion: 1, conversations: [], panfilo_requests: { unavailable: true }, business_conversations: { schemaVersion: 1, conversations: [] } });
   });
 
   it('refuses an unauthenticated caller, and reports a missing binding as unavailable', async () => {

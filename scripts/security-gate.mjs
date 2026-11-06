@@ -468,7 +468,23 @@ for (const relative of sourceFiles) {
 requireText('worker/business/session.ts', ['__Host-himmih_business', 'salt: "himmih-business"', 'aad: "himmih-business-session-v1"']);
 requireText('worker/business/api.ts', ['requireSameOriginWrite', 'csrfTokenValid', 'BUSINESS_RPC_ALLOWLIST', 'BUSINESS_SERVICE_RPCS', 'p_audience: "business"']);
 requireText('worker/ads/hosts.ts', ['BUSINESS_HOST = "business.immitrip.com"']);
-requireText('worker/index.ts', ['handleBusinessRequest(request, url, env, adsDeps(env))']);
+// The Business gateway gets exactly the reviewed Ads helper set, plus — for Panfilo.ai for business —
+// the journey model chain and the member's own business object (businessDeps). Never a service-role
+// client, a service key or anything else: the gateway's database calls stay the member's own.
+requireText('worker/index.ts', ['handleBusinessRequest(request, url, env, businessDeps(env, ctx))', '    ...adsDeps(env),\n    panfilo: {']);
+{
+  const index = fs.readFileSync(path.join(ROOT, 'worker/index.ts'), 'utf8');
+  const start = index.indexOf('function businessDeps(env: Env, ctx: ExecutionContext): BusinessDeps {');
+  const end = start >= 0 ? index.indexOf('\n}\n', start) : -1;
+  const body = start >= 0 && end > start ? index.slice(start, end) : '';
+  if (!body) fail('worker/index.ts: businessDeps() must exist and hand the Business gateway its helpers');
+  for (const forbidden of ['SERVICE_ROLE', 'callServiceRoleRpc', 'serviceRpc', 'callUserRpc', 'env.STRIPE', 'env.MEDIA']) {
+    if (body.includes(forbidden)) fail(`worker/index.ts: businessDeps() must not hand the Business gateway ${forbidden}`);
+  }
+  if ((body.match(/^\s{4}[a-zA-Z]+: /gm) ?? []).some((line) => !/^\s{4}panfilo: /.test(line))) {
+    fail('worker/index.ts: businessDeps() may add only `panfilo` to the Ads helper set');
+  }
+}
 for (const relative of sourceFiles) {
   if (!relative.startsWith('src/business/')) continue;
   const text = fs.readFileSync(path.join(ROOT, relative), 'utf8');

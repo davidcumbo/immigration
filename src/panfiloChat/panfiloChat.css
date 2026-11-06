@@ -64,6 +64,11 @@ button.pf-round:hover { background: rgba(255, 255, 255, 0.1); }
 .pf-menu-item--active .pf-menu-icon { color: #1d9bf0; }
 .pf-menu-icon { display: inline-flex; color: var(--color-muted-foreground); }
 
+/* Panfilo.ai's face (PanfiloFace). Plain CSS only in this folder: HIMMIH Business has its own
+   Tailwind build, which does not scan src/panfiloChat. */
+.pf-face { flex-shrink: 0; border-radius: 999px; object-fit: cover; }
+.pf-face--32 { width: 32px; height: 32px; }
+
 /* Who answers, above the answer. */
 .pf-answer-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .pf-answer-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 700; color: var(--color-foreground); }
@@ -78,6 +83,7 @@ button.pf-round:hover { background: rgba(255, 255, 255, 0.1); }
 .pf-action { display: inline-flex; width: 38px; height: 38px; align-items: center; justify-content: center; border-radius: 10px; color: var(--color-muted-foreground); }
 .pf-action:hover { background: var(--color-surface-2); color: var(--color-foreground); }
 .pf-action--on { color: #1d9bf0; }
+.pf-star--on { fill: currentColor; }
 
 /* The composer: the text on top, the controls under it, all in one rounded box. */
 .pf-composer-wrap { flex: none; padding: 8px 12px 12px; background: var(--color-background); }

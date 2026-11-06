@@ -440,17 +440,8 @@ export function currentPlanIdOf(usage: AiUsageStatus | null | undefined): string
  * ("30min", "1h", "5d" — no space), since it renders inline mid-sentence in the usage
  * banner and modal where a space would read as a separate word.
  */
-export function formatResetCountdown(resetsAt: string | null): string {
-  if (!resetsAt) return '';
-  const diffMs = new Date(resetsAt).getTime() - Date.now();
-  if (diffMs <= 0) return '';
-  const diffMin = Math.round(diffMs / 60000);
-  if (diffMin < 60) return `${diffMin}min`;
-  const diffH = Math.round(diffMin / 60);
-  if (diffH < 48) return `${diffH}h`;
-  const diffD = Math.round(diffH / 24);
-  return `${diffD}d`;
-}
+// One countdown for every Panfilo.ai chat, immitrip.com's and HIMMIH Business's (src/panfiloChat).
+export { formatResetCountdown } from '../panfiloChat/resetCountdown';
 
 export function formatResetClock(resetsAt: string | null, locale: string): string {
   if (!resetsAt) return '';

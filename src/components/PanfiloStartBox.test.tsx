@@ -17,6 +17,8 @@ vi.mock('./ai/PanfiloChat', async () => {
   return real;
 });
 vi.mock('./PanfiloAvatar', () => ({ PanfiloAvatar: () => <span data-testid="avatar" /> }));
+// The composer (src/panfiloChat) draws the same portrait through its own component.
+vi.mock('../panfiloChat/PanfiloFace', () => ({ PanfiloFace: () => <span data-testid="avatar" /> }));
 vi.mock('motion/react', async () => {
   const { createElement, forwardRef } = await import('react');
   const plain = (tag: string) => forwardRef<HTMLElement, Record<string, unknown>>((props, ref) => {

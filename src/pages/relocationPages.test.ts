@@ -265,7 +265,7 @@ describe('Modo PANFILO.ai in the panel: the tracker, the closed ads and the link
   });
 
   it('keeps the Painel de Viagem as wide as the chat\'s composer on a computer, and its full-screen chats in that column, never over the platform\'s sidebar', () => {
-    const css = readSource('src/components/ai/panfiloChat.css');
+    const css = readSource('src/panfiloChat/panfiloChat.css');
     expect(JOURNEY_SOURCE).toContain('<main className="ui-shell ui-shell--column">');
     expect(readSource('src/components/ui/surface.css')).toContain('.ui-shell--column { max-width: calc(48rem + 2 * var(--ui-gutter)); }');
     // The full-screen chat starts where the main column does (App.tsx's padding beside the sidebar), and is the
@@ -280,8 +280,8 @@ describe('Modo PANFILO.ai in the panel: the tracker, the closed ads and the link
   });
 
   it('lines the full-screen chat up on a computer: the header, the tracker and the questions in the composer\'s 48rem column', () => {
-    expect(readSource('src/components/ai/panfiloChat.css')).toMatch(/@media \(min-width: 768px\) \{\s*\.pf-header--floating \{ padding-left: max\(24px, calc\(\(100% - 48rem\) \/ 2\)\); padding-right: max\(24px, calc\(\(100% - 48rem\) \/ 2\)\); \}/);
-    expect(readSource('src/components/ai/panfiloChat.css')).toMatch(/\.pf-composer \{\s*width: 100%; max-width: 48rem; margin: 0 auto;/);
+    expect(readSource('src/panfiloChat/panfiloChat.css')).toMatch(/@media \(min-width: 768px\) \{\s*\.pf-header--floating \{ padding-left: max\(24px, calc\(\(100% - 48rem\) \/ 2\)\); padding-right: max\(24px, calc\(\(100% - 48rem\) \/ 2\)\); \}/);
+    expect(readSource('src/panfiloChat/panfiloChat.css')).toMatch(/\.pf-composer \{\s*width: 100%; max-width: 48rem; margin: 0 auto;/);
     // The list and the tracker keep the composer's 24px sides, so the four edges are one.
     expect(JOURNEY_SOURCE).toContain('"panfilo-chat px-4 py-6 sm:px-6 bg-background');
     expect(JOURNEY_SOURCE).toContain('"overflow-y-auto border-b border-border/70 bg-background px-4",\n                      isDiscoveryExpanded ? "sm:mx-6 sm:px-0" : "sm:px-6",');

@@ -15,7 +15,7 @@ import { stripInternalContext } from "../../src/lib/panfiloText";
 import { TOOL_NOTES_MAX_CHARS, type TurnHistoryMessage } from "./assistant";
 import type { ContinueAfter } from "./toolStream";
 import { withServerSafetyRules } from "./safety";
-import { TOOL_DEFINITIONS, findTool, type ToolPreview } from "./tools/registry";
+import { TOOL_DEFINITIONS, findTool, type ToolDefinition, type ToolPreview } from "./tools/registry";
 import { toolsForModel, type ToolRunOutcome } from "./tools/executor";
 import type { BeginTurnInput } from "./usage";
 import {
@@ -57,6 +57,18 @@ import {
 
 /** A booking from scratch is four steps: specialist → services → free times → book_service. */
 export const MAX_TOOL_ROUNDS = 4;
+
+/**
+ * What the tool loop reads of a tool besides running it: whether it only reads (a read asked again
+ * with the same arguments is not run twice), what a change acts on (one card per target), and what
+ * the model may read of its answer. The member's registry unless a turn brings its own — HIMMIH
+ * Business has tools of its own (worker/business/panfilo/tools.ts) and never the member's.
+ */
+export interface ToolCatalog {
+  find(name: unknown): Pick<ToolDefinition, "kind" | "target" | "forModel"> | null;
+}
+
+export const MEMBER_TOOL_CATALOG: ToolCatalog = Object.freeze({ find: findTool });
 /** A tool answer the model reads is bounded; the page gets the full result through /api/ai/tools/run. */
 const TOOL_RESULT_MAX_CHARS = 3_500;
 /** The reservation over-estimates the prompt; the settlement estimate does not. */
@@ -253,8 +265,8 @@ function previewFacts(preview: ToolPreview): Record<string, unknown> {
 }
 
 /** What a proposed change acts on — the tool's own target, else its exact arguments: one card each in a turn. */
-function proposalTarget(tool: string, args: Record<string, unknown>): string {
-  return findTool(tool)?.target?.(args) ?? JSON.stringify(args);
+function proposalTarget(tool: string, args: Record<string, unknown>, catalog: ToolCatalog = MEMBER_TOOL_CATALOG): string {
+  return catalog.find(tool)?.target?.(args) ?? JSON.stringify(args);
 }
 
 /** What one turn's tool rounds collect: the tools' answers, the changes proposed, the items they may link. */
@@ -277,8 +289,8 @@ function sentKeys(call: ModelToolCall): ReadonlySet<string> {
 }
 
 /** A read call's identity in a turn — its tool and its arguments in any order — or null for a write or arguments that do not parse. */
-function readKey(call: ModelToolCall): string | null {
-  if (findTool(call.name)?.kind !== "read") return null;
+function readKey(call: ModelToolCall, catalog: ToolCatalog): string | null {
+  if (catalog.find(call.name)?.kind !== "read") return null;
   const parsed = parseArguments(call.arguments);
   if (!parsed.ok || !parsed.value || typeof parsed.value !== "object" || Array.isArray(parsed.value)) return null;
   const args = parsed.value as Record<string, unknown>;
@@ -423,10 +435,13 @@ export async function runToolRounds(input: {
    * run while the answer streams — at any depth — are settled with it.
    */
   extra?: { inputTokens: number; outputTokens: number };
+  /** The tools this turn offers (the member's registry by default). */
+  catalog?: ToolCatalog;
 }): Promise<ToolLoopResult> {
   const { deps, state, signal } = input;
   const allowDirect = input.allowDirect !== false;
   const extra = input.extra ?? { inputTokens: 0, outputTokens: 0 };
+  const catalog = input.catalog ?? MEMBER_TOOL_CATALOG;
   let direct: ToolLoopResult["direct"] = null;
 
   // The round's calls run together — each is a read, or a proposal that writes nothing — each
@@ -437,7 +452,7 @@ export async function runToolRounds(input: {
     // A read that already answered in this turn, asked again with the same arguments, is not run again:
     // four get_service_slots in one answer used up every round and the booking card never came
     // (2026-10-25). One that failed may be tried again.
-    const keys = calls.map(readKey);
+    const keys = calls.map((call) => readKey(call, catalog));
     const repeated = keys.map((key, index) => key !== null && (state.reads.has(key) || keys.indexOf(key) < index));
     const outcomes = await Promise.all(calls.map((call, index) => (repeated[index] ? null : runToolCall(call, deps))));
     let fresh = 0;
@@ -456,7 +471,7 @@ export async function runToolRounds(input: {
       console.log(JSON.stringify({
         event: "ai_tool_outcome",
         // The registry's own name, never whatever string the model sent.
-        tool: TOOL_DEFINITIONS.some((tool) => tool.name === call.name) ? call.name : "unknown",
+        tool: catalog.find(call.name) ? call.name : "unknown",
         status: outcome === "invalid_arguments" ? "invalid_arguments" : outcome.status,
         ...(outcome !== "invalid_arguments" && "code" in outcome && outcome.code ? { code: outcome.code } : {}),
         ...(typeof bookable === "boolean" ? { bookable } : {}),
@@ -471,8 +486,8 @@ export async function runToolRounds(input: {
         // it had proposed — the same, or part of it — the model showed the member the same card three
         // times (2026-10-25): that card stands, and the model is told so. A correction takes the card's
         // place; a different change to the same task gets a card of its own.
-        const target = proposalTarget(outcome.name, outcome.args);
-        const sameTarget = state.proposals.filter((p) => p.tool === outcome.name && proposalTarget(p.tool, p.args) === target);
+        const target = proposalTarget(outcome.name, outcome.args, catalog);
+        const sameTarget = state.proposals.filter((p) => p.tool === outcome.name && proposalTarget(p.tool, p.args, catalog) === target);
         // Related by what the model asked for: a default the tool made explicit in the arguments it signs
         // (a booking's mode) is no correction of a card that says otherwise (review, 2026-10-25).
         const sent = sentKeys(call);
@@ -502,7 +517,7 @@ export async function runToolRounds(input: {
         if (key !== null) state.reads.add(key);
         state.items.push(...platformItemsFromToolResult(outcome.name, outcome.result));
         // The model reads a tool's projection when it has one (a specialist's words never do); the page gets the whole result through /api/ai/tools/run.
-        const tool = findTool(outcome.name);
+        const tool = catalog.find(outcome.name);
         state.toolResults.push({ tool: outcome.name, result: boundedJson(tool?.forModel ? tool.forModel(outcome.result) : outcome.result) });
       } else {
         // The message is the member's (they read it on a card too); where to find a right id is the model's.
@@ -603,13 +618,16 @@ export async function completeToolTurn(input: {
   state: ToolLoopState;
   modelId: string;
   finalCall: () => Promise<TurnModelCall>;
+  /** The tools this turn offered (the member's registry by default). */
+  catalog?: ToolCatalog;
 }): Promise<TurnModelCall> {
   const { loop, state } = input;
+  const catalog = input.catalog ?? MEMBER_TOOL_CATALOG;
   console.log(JSON.stringify({ event: "ai_tool_turn", tools: state.toolResults.length, proposals: state.proposals.length, direct: loop.direct !== null, streamed: loop.streamed !== null }));
   // `target`: the browser keeps one card per change across answers too (the newest replaces the older).
   const proposalsEvent = (proposals: ToolProposal[]) => ({
     type: "proposals",
-    items: proposals.map(({ tool, summary, args, token, expiresAt, preview }) => ({ tool, summary, args, token, expiresAt, target: proposalTarget(tool, args), ...(preview ? { preview } : {}) })),
+    items: proposals.map(({ tool, summary, args, token, expiresAt, preview }) => ({ tool, summary, args, token, expiresAt, target: proposalTarget(tool, args, catalog), ...(preview ? { preview } : {}) })),
   });
   const events = state.proposals.length > 0 ? [proposalsEvent(state.proposals)] : [];
   // A streamed round ended in the model's answer: its own tokens (read from the stream) are settled

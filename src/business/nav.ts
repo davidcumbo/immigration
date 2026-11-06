@@ -1,4 +1,4 @@
-import { Activity, BadgeCheck, Briefcase, Building2, Compass, Gem, Handshake, LayoutDashboard, Megaphone, ShieldCheck, Store, UserSearch, Users } from 'lucide-react';
+import { Activity, BadgeCheck, Briefcase, Building2, Compass, Gem, Handshake, LayoutDashboard, Megaphone, ShieldCheck, Sparkles, Store, UserSearch, Users } from 'lucide-react';
 import type { BusinessPermission } from './permissions';
 
 export interface NavItem {
@@ -21,6 +21,8 @@ export const BUSINESS_NAV: readonly NavItem[] = [
   { to: '/activity', label: 'nav.activity', icon: Activity, section: 'primary', permission: 'audit.read' },
   // The organization's plan: every member sees where it stands; paying is for the billing roles.
   { to: '/plan', label: 'nav.plan', icon: Gem, section: 'primary', flag: 'business.plans.enabled' },
+  // Panfilo.ai for business: the organization's assistant across its products (sales, marketing, hiring, documents).
+  { to: '/panfilo', label: 'nav.panfilo', icon: Sparkles, section: 'products', permission: 'panfilo.use', flag: 'business.panfilo.enabled' },
   // HIMMIH Talent, in two places: Jobs (your openings and their applicants) and Talents (find people).
   { to: '/jobs', label: 'nav.jobs', icon: Briefcase, section: 'products', permission: 'talent.read' },
   { to: '/talents', label: 'nav.talents', icon: UserSearch, section: 'products', permission: 'talent.read' },
