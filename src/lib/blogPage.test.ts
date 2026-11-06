@@ -85,6 +85,7 @@ describe('detectArticleLang', () => {
     expect(detectArticleLang('O visto que precisa depende do motivo da sua mudança e do tempo que pretende ficar no país, com os documentos certos.')).toBe('pt');
     expect(detectArticleLang('Le visa dont vous avez besoin dépend de la raison de votre départ et de la durée du séjour dans le pays pour les familles.')).toBe('fr');
     expect(detectArticleLang('El visado que necesita depende del motivo de su traslado y del tiempo que piensa quedarse en el país con los documentos.')).toBe('es');
+    expect(detectArticleLang('Viza unayohitaji inategemea sababu ya kuhama kwako na muda ambao unapanga kukaa katika nchi hiyo pamoja na familia yako.')).toBe('sw');
   });
 
   it('falls back to Portuguese when there is too little to tell', () => {

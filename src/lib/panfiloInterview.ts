@@ -18,8 +18,9 @@ import { formatPlatformFinding, formatPlatformGuide, type PlatformFinding } from
  * @5: the saved profile never picks, filters or holds back what the platform has, said in the
  * rules and next to what was found; with no place named, how many there are where.
  * @6: the platform guide (questions mode) names the relocation dashboard and the assessment.
+ * @7: Kiswahili openings and answer block.
  */
-export const INTERVIEW_PROMPT_VERSION = 'interview@6';
+export const INTERVIEW_PROMPT_VERSION = 'interview@7';
 
 export type InterviewRole = 'emigration_agent' | 'embassy_agent' | 'asylum_agent';
 export type InterviewMode = 'interview' | 'doubts';
@@ -67,6 +68,24 @@ export function getInterviewOpening(role: InterviewRole, mode: InterviewMode, la
           return "Bonjour ! Je suis Panfilo, spécialiste des visas et de l'immigration. Je suis en mode Questions comme expert consulaire pour vous guider dans le remplissage des formulaires, les frais, les rendez-vous ou comment se comporter à l'ambassade. Quelle question aimeriez-vous poser ?";
         } else {
           return "Bonjour ! Je suis Panfilo, spécialiste du droit d'asile et des réfugiés. Je suis en mode Questions pour vous aider à préparer votre histoire, réunir des preuves et comprendre comment se déroule l'entretien d'éligibilité. Quelle question aimeriez-vous poser ?";
+        }
+      }
+    } else if (language === 'sw') {
+      if (mode === 'interview') {
+        if (role === 'emigration_agent') {
+          return "Habari! Mimi ni afisa wa uhamiaji wa udhibiti wa mpakani. Tunakaribia kuanza mazoezi yako ya mahojiano ya uhamiaji. Tafadhali onyesha pasipoti yako na uniambie: lengo kuu la safari yako ni nini?";
+        } else if (role === 'embassy_agent') {
+          return "Habari za asubuhi/mchana. Mimi ni afisa wa ubalozi ninayehusika na kutathmini ombi lako la viza. Sasa tunaanza mazoezi yako ya mahojiano ya ubalozini. Kwa kuanza, tafadhali eleza lengo la safari yako kwenda nchi unayokusudia.";
+        } else {
+          return "Habari. Mimi ni afisa anayehusika na mahojiano yako ya kustahiki hifadhi ya ukimbizi. Sasa tutaiga mahojiano hayo kwa msingi wa simulizi yako. Kwa kuanza, niambie: ni nini kilichokufanya uondoke nchini mwako na kuomba ulinzi hapa?";
+        }
+      } else {
+        if (role === 'emigration_agent') {
+          return "Habari! Mimi ni Panfilo, mtaalamu wa uhamiaji na usafiri. Niko hapa katika hali ya Maswali kama mtaalamu wa mipaka ili kukueleza kila kinachotokea uwanja wa ndege, nyaraka zinazohitajika na jinsi ya kujibu kwa usalama. Ungependa kuuliza nini?";
+        } else if (role === 'embassy_agent') {
+          return "Habari! Mimi ni Panfilo, mtaalamu wa viza na uhamiaji. Niko katika hali ya Maswali kama mtaalamu wa masuala ya ubalozi ili kukuongoza kujaza fomu, ada, miadi au jinsi ya kujiendesha ubalozini. Ungependa kuuliza nini?";
+        } else {
+          return "Habari! Mimi ni Panfilo, mtaalamu wa sheria ya hifadhi na wakimbizi. Niko katika hali ya Maswali ili kukusaidia kuandaa simulizi yako, kukusanya ushahidi na kuelewa jinsi mahojiano ya kustahiki yanavyofanyika. Ungependa kuuliza nini?";
         }
       }
     } else {
@@ -142,6 +161,12 @@ function interviewPersonaPrompt(
    **How you should have answered:** (insert the ideal answer that would be accepted by immigration or the embassy, in a clear, short, confident, and professional way)
 
    **Strategic Explanation:** (insert quick and direct advice on why their previous answer was poor and what the officer really wants to hear, always in a separate paragraph below the suggested answer)
+   [/CORRECT_ANSWER]`
+      : language === 'sw'
+      ? `[CORRECT_ANSWER]
+   **Jinsi ulivyopaswa kujibu:** (weka jibu bora ambalo lingekubaliwa na uhamiaji au ubalozi, kwa njia iliyo wazi, fupi, yenye kujiamini na ya kitaaluma)
+
+   **Maelezo ya kimkakati:** (weka ushauri mfupi na wa moja kwa moja kuhusu kwa nini jibu lake la awali halikuwa zuri na kile ambacho afisa anataka kusikia hasa, kila mara katika aya tofauti chini ya jibu lililopendekezwa)
    [/CORRECT_ANSWER]`
       : language === 'fr'
       ? `[CORRECT_ANSWER]

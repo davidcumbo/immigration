@@ -5,7 +5,7 @@
  *
  * That article exists so a crawler that does not run JavaScript reads the whole page, and so a
  * Portuguese-speaking visitor sees text at once instead of waiting for the app. A visitor whose
- * language is another of the four the app offers would see Portuguese flash before the app speaks
+ * language is another of the ones the app offers would see Portuguese flash before the app speaks
  * theirs — so for them the article is hidden here, before the first paint.
  *
  * The choice is the app's own (src/lib/i18n/language.ts, resolveInitialLanguage): a stored
@@ -16,7 +16,7 @@
  */
 (function () {
   var root = document.documentElement;
-  var supported = ['en', 'pt', 'fr', 'es'];
+  var supported = ['en', 'pt', 'fr', 'es', 'sw'];
   var wanted = 'en';
   var stored = null;
   try { stored = localStorage.getItem('language'); } catch (e) { /* storage blocked: detect */ }

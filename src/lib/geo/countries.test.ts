@@ -81,6 +81,7 @@ describe('the country list', () => {
     expect(geoLanguage('pt-BR')).toBe('pt');
     expect(geoLanguage('en')).toBe('en');
     expect(geoLanguage('it')).toBe('pt');
+    expect(geoLanguage('sw')).toBe('en');
     expect(countryByCode('AO')?.continent).toBe('africa');
   });
 });

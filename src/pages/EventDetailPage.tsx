@@ -291,7 +291,7 @@ export function EventDetailPage() {
 
   const isOrganizer = profile?.id === event.organizer_id;
   const canManage = isOrganizer || profile?.role === 'admin' || (['leader', 'coordinator'].includes(profile?.platform_role) && profile?.leadership_country_id === event.country_id);
-  const locale = { en: 'en-GB', pt: 'pt-PT', fr: 'fr-FR', es: 'es-ES' }[language] || 'en-GB';
+  const locale = { en: 'en-GB', pt: 'pt-PT', fr: 'fr-FR', es: 'es-ES', sw: 'sw' }[language] || 'en-GB';
   const rawEventDate = event.event_date ? new Date(`${event.event_date}T00:00:00`) : null;
   const validEventDate = rawEventDate && !Number.isNaN(rawEventDate.getTime()) ? rawEventDate : null;
   const longDate = validEventDate

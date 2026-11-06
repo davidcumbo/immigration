@@ -8,12 +8,13 @@
  * whole context module in first.
  */
 
-export type Language = 'en' | 'pt' | 'fr' | 'es';
+/** 'sw' is Kiswahili (Kiswahili sanifu), offered across HIMMIH, HIMMIH Ads and HIMMIH Business. */
+export type Language = 'en' | 'pt' | 'fr' | 'es' | 'sw';
 
-export const SUPPORTED_LANGUAGES: Language[] = ['en', 'pt', 'fr', 'es'];
+export const SUPPORTED_LANGUAGES: Language[] = ['en', 'pt', 'fr', 'es', 'sw'];
 
 /** The BCP-47 tag Intl needs for each interface language — European Portuguese, not Brazilian. */
-const LOCALE_TAGS: Record<Language, string> = { en: 'en-GB', pt: 'pt-PT', fr: 'fr-FR', es: 'es-ES' };
+const LOCALE_TAGS: Record<Language, string> = { en: 'en-GB', pt: 'pt-PT', fr: 'fr-FR', es: 'es-ES', sw: 'sw' };
 
 /** The Intl locale for an interface language; anything unknown formats as British English. */
 export function localeTag(language: string): string {
@@ -23,7 +24,7 @@ export function localeTag(language: string): string {
 /**
  * Picks a default language for a visitor who hasn't chosen one yet, from the
  * browser/device locale (navigator.language, e.g. "pt-BR" -> "pt"). Falls back
- * to English when the visitor's language isn't one of the four offered here.
+ * to English when the visitor's language isn't one of those offered here.
  */
 export function detectBrowserLanguage(): Language {
   if (typeof navigator === 'undefined') return 'en';

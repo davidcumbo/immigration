@@ -6,6 +6,7 @@ import en from './locales/en';
 import pt from './locales/pt';
 import fr from './locales/fr';
 import es from './locales/es';
+import sw from './locales/sw';
 import { SUPPORTED_LANGUAGES, detectBrowserLanguage, resolveInitialLanguage } from './language';
 
 /**
@@ -20,7 +21,7 @@ import { SUPPORTED_LANGUAGES, detectBrowserLanguage, resolveInitialLanguage } fr
  * These tests are what replaces the guarantee the old shape gave for free.
  */
 
-const dictionaries = { en, pt, fr, es } as const;
+const dictionaries = { en, pt, fr, es, sw } as const;
 
 describe('locale dictionaries', () => {
   it('covers every supported language', () => {
@@ -32,7 +33,7 @@ describe('locale dictionaries', () => {
     expect(Object.keys(en).length).toBeGreaterThan(3000);
   });
 
-  it('has an identical key set in all four languages', () => {
+  it('has an identical key set in every language', () => {
     const reference = Object.keys(en).sort();
     for (const [language, dictionary] of Object.entries(dictionaries)) {
       const keys = Object.keys(dictionary).sort();
@@ -64,6 +65,7 @@ describe('locale dictionaries', () => {
     expect(pt.expand).toBe('Expandir');
     expect(fr.expand).toBe('Développer');
     expect(es.expand).toBe('Expandir');
+    expect(sw.expand).toBe('Panua');
   });
 });
 

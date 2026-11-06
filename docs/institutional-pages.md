@@ -20,7 +20,7 @@ response. See "Next steps".)
 
 | What | Where |
 | --- | --- |
-| The words, in `pt` `en` `fr` `es` (one model, plain data) | `src/content/legal/{about,terms,privacy,cookies,accessibility}.ts` |
+| The words, in `pt` `en` `fr` `es` `sw` (one model, plain data) | `src/content/legal/{about,terms,privacy,cookies,accessibility}.ts` |
 | Types (`SitePage`, `Block`) and the registry (`SITE_PAGES`, `SITE_PATHS`) | `src/content/legal/types.ts`, `index.ts` |
 | Words around the content (breadcrumb, buttons, dates) | `src/content/legal/ui.ts` |
 | Dates of last edit — the page, `dateModified` and the sitemap's `<lastmod>` | `src/content/legal/dates.ts` |
@@ -55,7 +55,7 @@ When the app has painted the real page, `SitePageRoute` removes the layer (`remo
 the first render whatever happens. If the app never starts, the article stays — readable text is the right fallback.
 
 The static article is Portuguese (`<html lang="pt">`, like `index.html`). A visitor whose language is another
-of the four would see Portuguese flash first, so `public/seo-static.js` hides the layer for them before the
+of the others would see Portuguese flash first, so `public/seo-static.js` hides the layer for them before the
 first paint, with the app's own rule (stored `language`, else the first browser language the app offers, else
 English). A test runs the script against `resolveInitialLanguage()`.
 
@@ -67,7 +67,7 @@ and puts the home head back (`HOME_HEAD`, which a test keeps equal to `index.htm
 
 ## Changing the text
 
-1. Edit all four languages of the page. `content.test.ts` fails if the sections, block types or list sizes differ
+1. Edit every language of the page (`pt` `en` `fr` `es` `sw`). `content.test.ts` fails if the sections, block types or list sizes differ
    between languages, if an inline mark is malformed or links somewhere not on the allow-list, if a title or
    description is too long, or if a page stops being the length of a real policy / article.
 2. Move the date in `src/content/legal/dates.ts`. It is the "Last updated" line, the JSON-LD `dateModified` and the
@@ -78,7 +78,7 @@ and puts the home head back (`HOME_HEAD`, which a test keeps equal to `index.htm
    button that does not exist, retention periods the database enforces (90 / 120 / 45 days), "HIMMIH does not
    process payment for consultations". Change the product and the text together.
 
-To add a page: a new `SiteSlug` in `types.ts`, the content in four languages, an entry in `index.ts`
+To add a page: a new `SiteSlug` in `types.ts`, the content in every language, an entry in `index.ts`
 (`SITE_PAGES`, `SITE_PATHS`), a route in `App.tsx` and in `isPublicRoute`, a row in the sitemap
 (`functions/sitemap.xml.ts`), and a one-line page file using `SitePageRoute`. The tests cover the rest.
 
@@ -97,9 +97,9 @@ Results Test accepts `https://immitrip.com/about` (breadcrumb and organization a
 
 ## Known limits and next steps
 
-- **One URL, four languages.** Google renders with an English locale, so it indexes the English text of `/about`,
+- **One URL, five languages.** Google renders with an English locale, so it indexes the English text of `/about`,
   while the first response is Portuguese. The fix is a URL per language (`/en/about`, `/fr/about`, `/es/about`)
-  with `hreflang` — a routing change, not done here.
+  (and `/sw/about`) with `hreflang` — a routing change, not done here.
 - **Other public routes** (`/jobs/:id`, `/specialists/:id`, `/accommodations/:id`, `/eventos/:id`, blog) still serve the
   home canonical in the first response. The same approach (a head per route, from the data) would fix them.
 - **`WebSite.potentialAction` (sitelinks search box)** in `index.html` points at `/search?q=`, which needs a

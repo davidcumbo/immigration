@@ -17,13 +17,14 @@ import {
   type PlatformFinding,
 } from './panfiloPlatform';
 
-export type PanfiloLanguage = 'en' | 'pt' | 'fr' | 'es';
+export type PanfiloLanguage = 'en' | 'pt' | 'fr' | 'es' | 'sw';
 
 const AI_LANGUAGE_NAMES: Record<PanfiloLanguage, string> = {
   en: 'English',
   pt: 'Português',
   fr: 'French',
   es: 'Spanish',
+  sw: 'Swahili (Kiswahili sanifu)',
 };
 
 // Human-readable language name for embedding in a Panfilo system prompt, from the
@@ -41,7 +42,7 @@ export function isPanfiloLanguage(value: unknown): value is PanfiloLanguage {
 // Every supported language's word for "yes", as sent by the yes/no buttons. Used to
 // detect that the one-time understanding check has been answered affirmatively, in any
 // language the conversation might have been held in.
-export const DISCOVERY_YES_ANSWERS = new Set(['sim', 'yes', 'oui', 'sí', 'si']);
+export const DISCOVERY_YES_ANSWERS = new Set(['sim', 'yes', 'oui', 'sí', 'si', 'ndiyo']);
 
 // Whitelist of JourneyProfile fields the discovery chat is allowed to write —
 // exactly the fields covered by the classic wizard, so the two paths converge
@@ -77,6 +78,13 @@ Je vais vous aider à organiser votre idée d'émigration à partir de zéro. No
 
 Pour commencer, dites-moi : **qu'est-ce qui vous donne envie de quitter votre pays en ce moment ?**
 (Vous pouvez répondre librement… travail, qualité de vie, famille, études, sécurité, climat… ce qui vous vient à l'esprit)`;
+  }
+  if (language === 'sw') {
+    return `Habari! Mimi ni Panfilo.ai, msaidizi wako.
+Nitakusaidia kupanga wazo lako la kuhamia nchi nyingine tangu mwanzo. Tunaweza kwenda polepole — na pale ambapo hakuna huduma iliyoorodheshwa inayofaa hali yako, au unahitaji uchambuzi wa mtaalamu wa binadamu, ninawaomba wataalamu makadirio ya bei kwa niaba yako, kila mara kwa idhini yako.
+
+Kwa kuanza, niambie: **ni nini kinachokufanya utake kuondoka nchini mwako kwa sasa?**
+(Jibu kwa uhuru… kazi, ubora wa maisha, familia, masomo, usalama, hali ya hewa… chochote kinachokujia akilini)`;
   }
   if (language === 'es') {
     return `¡Hola! Soy Panfilo.ai, tu asistente.

@@ -271,7 +271,7 @@ export function CreditsPage() {
     }
   };
 
-  const locale = language === 'pt' ? 'pt-PT' : language === 'fr' ? 'fr-FR' : language === 'es' ? 'es-ES' : 'en-US';
+  const locale = language === 'pt' ? 'pt-PT' : language === 'fr' ? 'fr-FR' : language === 'es' ? 'es-ES' : language === 'sw' ? 'sw' : 'en-US';
   const purchasedCredits = wallet?.lifetime_purchased ?? 0;
   const usedCredits = wallet?.lifetime_used ?? 0;
   const balance = Math.max(0, purchasedCredits - usedCredits);

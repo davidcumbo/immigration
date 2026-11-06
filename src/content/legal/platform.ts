@@ -97,7 +97,7 @@ const pt: SitePage = {
             { title: 'Pessoas por trás da tecnologia', text: 'A inteligência artificial prepara e organiza; os casos que precisam de uma pessoa vão para especialistas verificados.' },
             { title: 'Nada muda sem si', text: 'Cada alteração ao plano e cada marcação esperam pela sua confirmação, num cartão que diz exatamente o que faz.' },
             { title: 'Confiança verificável', text: 'Selo de verificação dos especialistas, vagas só de organizações da plataforma, moderação e proteção contra burlas.' },
-            { title: 'Feito para quem migra', text: 'Em português, inglês, francês e espanhol, com comunidades por país de origem e de destino.' },
+            { title: 'Feito para quem migra', text: 'Em português, inglês, francês, espanhol e suaíli, com comunidades por país de origem e de destino.' },
             { title: 'Começar não custa nada', text: 'Criar uma conta é gratuito e dá-lhe um perfil, o Painel de Viagem e acesso à comunidade.' },
           ],
         },
@@ -223,7 +223,7 @@ const en: SitePage = {
             { title: 'People behind the technology', text: 'Artificial intelligence prepares and organizes; the cases that need a person go to verified specialists.' },
             { title: 'Nothing changes without you', text: 'Every change to the plan and every booking wait for your confirmation, on a card that says exactly what it does.' },
             { title: 'Trust you can check', text: 'A verification seal for specialists, openings only from organizations on the platform, moderation and protection against scams.' },
-            { title: 'Made for people who migrate', text: 'In Portuguese, English, French and Spanish, with communities by country of origin and of destination.' },
+            { title: 'Made for people who migrate', text: 'In Portuguese, English, French, Spanish and Swahili, with communities by country of origin and of destination.' },
             { title: 'Starting costs nothing', text: 'Creating an account is free and gives you a profile, the Travel Dashboard and access to the community.' },
           ],
         },
@@ -349,7 +349,7 @@ const fr: SitePage = {
             { title: 'Des personnes derrière la technologie', text: 'L\'intelligence artificielle prépare et organise ; les cas qui demandent une personne vont à des spécialistes vérifiés.' },
             { title: 'Rien ne change sans vous', text: 'Chaque changement du plan et chaque réservation attendent votre confirmation, sur une carte qui dit exactement ce qu\'elle fait.' },
             { title: 'Une confiance vérifiable', text: 'Un badge de vérification pour les spécialistes, des offres uniquement d\'organisations de la plateforme, de la modération et une protection contre les arnaques.' },
-            { title: 'Conçu pour ceux qui migrent', text: 'En portugais, anglais, français et espagnol, avec des communautés par pays d\'origine et de destination.' },
+            { title: 'Conçu pour ceux qui migrent', text: 'En portugais, anglais, français, espagnol et swahili, avec des communautés par pays d\'origine et de destination.' },
             { title: 'Commencer ne coûte rien', text: 'Créer un compte est gratuit et vous donne un profil, le Tableau de voyage et l\'accès à la communauté.' },
           ],
         },
@@ -475,7 +475,7 @@ const es: SitePage = {
             { title: 'Personas detrás de la tecnología', text: 'La inteligencia artificial prepara y organiza; los casos que necesitan una persona van a especialistas verificados.' },
             { title: 'Nada cambia sin usted', text: 'Cada cambio en el plan y cada reserva esperan su confirmación, en una tarjeta que dice exactamente lo que hace.' },
             { title: 'Confianza comprobable', text: 'Sello de verificación para los especialistas, vacantes solo de organizaciones de la plataforma, moderación y protección contra estafas.' },
-            { title: 'Hecho para quien migra', text: 'En portugués, inglés, francés y español, con comunidades por país de origen y de destino.' },
+            { title: 'Hecho para quien migra', text: 'En portugués, inglés, francés, español y suajili, con comunidades por país de origen y de destino.' },
             { title: 'Empezar no cuesta nada', text: 'Crear una cuenta es gratis y le da un perfil, el Panel de Viaje y acceso a la comunidad.' },
           ],
         },
@@ -513,4 +513,130 @@ const es: SitePage = {
   ],
 };
 
-export const PLATFORM: Readonly<Record<Lang, SitePage>> = Object.freeze({ pt, en, fr, es });
+const sw: SitePage = {
+  slug: 'platform',
+  layout: 'about',
+  lang: 'sw',
+  nav: 'Jukwaa',
+  navDescription: 'HIMMIH inachofanya, Panfilo.ai na matatizo inayoyatatua.',
+  kicker: 'Tunachofanya',
+  title: 'HIMMIH: kila kitu ambacho kuhamia nchi nyingine kunahitaji, mahali pamoja',
+  intro: 'HIMMIH inaleta pamoja msaidizi **Panfilo.ai**, wataalamu waliothibitishwa, mashirika, nafasi za kazi, HIMMIH Buy, jumuiya kwa kila nchi, taasisi za elimu na taarifa kuhusu nchi za kwenda, ili mtu yeyote asiandae kuhamia nchi nyingine peke yake wala gizani.',
+  seo: {
+    title: 'Jukwaa la HIMMIH | Panfilo.ai, wataalamu na nafasi za kazi',
+    description: 'Panfilo.ai inaandaa mchakato wa safari na kuuunganisha na wataalamu wa kibinadamu; nafasi za kazi, HIMMIH Buy, mashirika, jumuiya na nchi za kwenda kwenye HIMMIH.',
+  },
+  updated: PLATFORM_UPDATED,
+  sections: [
+    {
+      id: 'problems',
+      heading: 'Matatizo halisi ambayo HIMMIH inayatatua',
+      blocks: [
+        { type: 'p', text: 'Kuhamia nchi nyingine kunamaanisha kukabiliana na urasimu, gharama, nyaraka, lugha na upweke kwa wakati mmoja. Taarifa zimetawanyika kwenye tovuti nyingi, tarehe za mwisho hazina huruma na kosa moja kwenye hati linaweza kuchelewesha mchakato kwa miezi.' },
+        {
+          type: 'ul',
+          items: [
+            '**Taarifa zilizotawanyika na zinazopingana.** HIMMIH inapanga mchakato katika dashibodi na daima inaelekeza kwenye vyanzo rasmi vya nchi ya kwenda.',
+            '**Makosa ya gharama kubwa.** Panfilo.ai inakagua nyaraka zilizopakiwa, inaeleza cha kurekebisha na inapendekeza kuthibitisha tu kile ambacho ukaguzi uliidhinisha.',
+            '**Kutojua umwamini nani.** Wataalamu wana muhuri wa uthibitishaji, wasifu, huduma zilizochapishwa na kuweka nafasi kwa nyakati halisi.',
+            '**Kutafuta kazi gizani.** Nafasi za kazi ni zile zilizochapishwa na mashirika kwenye jukwaa lenyewe, pamoja na mahitaji ya kila moja.',
+            '**Kuwasili bila mtandao wa watu.** Jumuiya na vikundi vimeunganishwa na nchi ya asili na ya kwenda, ili kuwapata waliopita njia hiyo hiyo.',
+            '**Kwa wataalamu na mashirika:** kuwafikia watu sahihi kwa wakati sahihi, kwa ukurasa wa kitaaluma, huduma, nafasi na zana za biashara.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'panfilo',
+      heading: 'Panfilo.ai: kuandaa mchakato, pamoja na watu',
+      blocks: [
+        { type: 'p', text: '**Panfilo.ai** ni msaidizi wa akili bandia wa HIMMIH. Katika Dashibodi ya Safari anazungumza na mwanachama kuhusu mahali pa kwenda na lengo, anasoma mpango halisi na kusaidia kuandaa kila hatua: kazi, hatua muhimu, bajeti, nyaraka na mazoezi ya usaili.' },
+        {
+          type: 'ul',
+          items: [
+            '**Anapendekeza, haamui.** Kila mabadiliko kwenye mpango yanakuja kwenye kadi inayoonyesha kila sehemu anayoiandika; hakuna kinachobadilika bila uthibitisho wa mwanachama.',
+            '**Anaona nyaraka.** Anatambua mwenyewe hali ya kila hati, anaeleza jinsi ya kurekebisha kile ambacho ukaguzi ulikataa na anatuma kadi ya uthibitishaji kwa kile ulichoidhinisha.',
+            '**Analijua jukwaa.** Anapata wataalamu, huduma, nafasi za kazi, vikundi, malazi, bidhaa za HIMMIH Buy, taasisi za elimu na washauri kwa kile mwanachama anachoomba.',
+            '**Anaweka nafasi kwa wataalamu.** Anaonyesha nyakati halisi zilizo wazi za huduma na kuandaa nafasi, ambayo mwanachama anaithibitisha.',
+          ],
+        },
+        { type: 'note', tone: 'info', title: 'Kesi nyeti na za kisheria zinaenda kwa mtaalamu wa kibinadamu', text: 'Majibu ya Panfilo.ai ni taarifa za jumla, si ushauri wa kisheria. Kesi inapohitaji uchambuzi wa kina au idhini ya mtu — hali ya kisheria, hati nyeti, huduma ambayo jukwaa halijaorodhesha — Panfilo.ai inaelekeza kwa wataalamu waliothibitishwa na kusaidia kuweka nafasi ya mashauriano.' },
+      ],
+    },
+    {
+      id: 'offer',
+      heading: 'Kila kitu ambacho jukwaa linakileta pamoja',
+      blocks: [
+        {
+          type: 'cards',
+          items: [
+            { title: 'Wataalamu na huduma', text: 'Mawakili, washauri, wafasiri na wataalamu wengine huru, wenye muhuri wa uthibitishaji, huduma zenye bei na muda, kuweka nafasi kwa nyakati halisi na vipindi vya video kwenye jukwaa.' },
+            { title: 'Mashirika yenye wasifu', text: 'Kila shirika lina ukurasa wake wenye maelezo yake, nafasi zake za kazi na bidhaa zake, vinavyosimamiwa katika HIMMIH Business.' },
+            { title: 'Nafasi za kazi za HIMMIH Talent', text: 'Nafasi zilizochapishwa na mashirika kwenye jukwaa, zenye mahitaji yaliyo wazi, na wasifu wa kitaaluma kwa mwombaji. Hatuleti matangazo kutoka kwenye tovuti za nje.' },
+            { title: 'HIMMIH Buy', text: 'Bidhaa na huduma kutoka kwa mashirika kwa watu wanaojiandaa kuhama au waliowasili karibuni, zenye ukurasa wa bidhaa na kikapu.' },
+            { title: 'Jumuiya na vikundi', text: 'Vikundi vya uhamiaji na safari vilivyounganishwa na nchi ya asili na nchi ya kwenda, jumuiya, matukio na ujumbe wa moja kwa moja.' },
+            { title: 'Taasisi za elimu', text: 'Saraka ya taasisi za elimu, ufadhili wa masomo na ushauri kwa watu watakaosoma katika nchi nyingine.' },
+            { title: 'Nchi za kwenda', text: 'Kurasa kwa kila nchi na vyanzo rasmi vya kila mahali pa kwenda, ili kuthibitisha kanuni, tarehe za mwisho na ada kwenye chanzo chenyewe.' },
+            { title: 'Malazi', text: 'Ofa za malazi zilizochapishwa kwenye jukwaa, kwa nchi, jiji na bei.' },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'modo-panfilo',
+      heading: 'Modo Panfilo.ai: inaandaliwa',
+      blocks: [
+        { type: 'p', text: '**Modo Panfilo.ai** inaandaliwa kwa ajili ya kesi ambazo mtaalamu wa kibinadamu pekee anaweza kuzitatua: huduma ambayo jukwaa halijaorodhesha, ukaguzi wa hati unaofanywa na mtu au hali ya kisheria inayohitaji idhini. Kwayo, Panfilo.ai itaweza kuwauliza wataalamu bei na muda wa mashauriano kwa kesi hiyo, na kumpa mwanachama pendekezo moja au kulinganisha matatu.' },
+        { type: 'p', text: 'Modo Panfilo.ai inapatikana kwa wataalamu waliothibitishwa pekee, ambao wanaweza kuizima, kuiwekea kikomo au kuisitisha wakati wowote wanapotaka katika dashibodi yao ya kitaaluma. Mwanachama anathibitisha kila hatua. Maombi yanaanza mara tu kipengele kitakapokuwa tayari.' },
+      ],
+    },
+    {
+      id: 'why',
+      heading: 'Kwa nini HIMMIH TRIP',
+      blocks: [
+        {
+          type: 'cards',
+          items: [
+            { title: 'Kila kitu kimeunganishwa', text: 'Mpango, nyaraka, wataalamu, nafasi za kazi na jumuiya vinawasiliana: Panfilo.ai inaona mchakato mzima, si swali moja tu.' },
+            { title: 'Watu nyuma ya teknolojia', text: 'Akili bandia inaandaa na kupanga; kesi zinazohitaji mtu zinaenda kwa wataalamu waliothibitishwa.' },
+            { title: 'Hakuna kinachobadilika bila wewe', text: 'Kila mabadiliko kwenye mpango na kila nafasi vinasubiri uthibitisho wako, kwenye kadi inayosema hasa inachofanya.' },
+            { title: 'Uaminifu unaoweza kuuthibitisha', text: 'Muhuri wa uthibitishaji kwa wataalamu, nafasi za kazi kutoka kwa mashirika ya jukwaa pekee, udhibiti wa maudhui na ulinzi dhidi ya utapeli.' },
+            { title: 'Imetengenezwa kwa ajili ya watu wanaohama', text: 'Kwa Kireno, Kiingereza, Kifaransa, Kihispania na Kiswahili, pamoja na jumuiya kwa nchi ya asili na ya kwenda.' },
+            { title: 'Kuanza hakugharimu chochote', text: 'Kufungua akaunti ni bure na kunakupa wasifu, Dashibodi ya Safari na ufikiaji wa jumuiya.' },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'news',
+      heading: 'Vipya',
+      blocks: [
+        { type: 'p', text: 'Vipengele vipya zaidi, pamoja na siku vilipowafikia wanachama.' },
+        { type: 'timeline', items: featureNews('sw') },
+      ],
+    },
+    {
+      id: 'faq',
+      heading: 'Maswali yanayoulizwa mara kwa mara',
+      blocks: [
+        {
+          type: 'faq',
+          items: [
+            { q: 'Je, Panfilo.ai inachukua nafasi ya wakili?', a: 'Hapana. Panfilo.ai inatoa taarifa za jumla na kusaidia kupanga mchakato. Kwa uamuzi wa kisheria, inaelekeza kwa wataalamu waliothibitishwa.' },
+            { q: 'Je, Panfilo.ai inaweza kubadilisha mpango wangu yenyewe?', a: 'Hapana. Inapendekeza mabadiliko kwenye kadi inayoonyesha inachoandika, na hakuna kinachobadilika hadi ubonyeze Thibitisha.' },
+            { q: 'Nitajuaje kwamba mtaalamu anaweza kuaminiwa?', a: 'Tafuta muhuri wa uthibitishaji, ambao timu inautoa baada ya kukagua kitambulisho na usajili wa kitaaluma. Daima thibitisha sifa zake.' },
+            { q: 'Je, mashauriano yanalipwa kupitia HIMMIH?', a: 'Hapana. Bei na malipo ya mashauriano yanakubaliwa moja kwa moja na mtaalamu.' },
+            { q: 'HIMMIH inagharimu kiasi gani?', a: 'Kufungua akaunti ni bure. Huduma za wataalamu zina bei ambayo kila mmoja anaichapisha.' },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'contact',
+      heading: 'Zungumza nasi',
+      blocks: [{ type: 'contact', topic: 'support' }],
+    },
+  ],
+};
+
+export const PLATFORM: Readonly<Record<Lang, SitePage>> = Object.freeze({ pt, en, fr, es, sw });

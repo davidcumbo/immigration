@@ -249,6 +249,10 @@ echo "applying 20261030105000_panfilo_agenda_fit.sql"
 echo "applying 20261031100000_panfilo_request_texts.sql"
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261031100000_panfilo_request_texts.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261031100000_panfilo_request_texts.sql" >/dev/null
+# Kiswahili accepted wherever the four languages are (owner, 2026-11-06); safe to apply twice.
+echo "applying 20261106170000_swahili_platform_languages.sql"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261106170000_swahili_platform_languages.sql" >/dev/null
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261106170000_swahili_platform_languages.sql" >/dev/null
 run_suite panfilo_negotiation.sql "ALL PANFILO NEGOTIATION TESTS PASSED"
 run_suite panfilo_accept.sql "ALL PANFILO ACCEPT TESTS PASSED"
 run_suite panfilo_texts.sql "ALL PANFILO TEXTS TESTS PASSED"

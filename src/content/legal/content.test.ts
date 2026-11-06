@@ -94,7 +94,7 @@ function publishedFiles(directory: string): string[] {
 }
 
 describe('the institutional pages: coverage', () => {
-  it('speak the same four languages as the app', () => {
+  it('speak the same languages as the app', () => {
     expect([...LANGS].sort()).toEqual([...SUPPORTED_LANGUAGES].sort());
   });
 
@@ -271,6 +271,7 @@ describe('the institutional pages: honest claims (owner rules and what the code 
       en: /Settings › Account › Delete account/,
       fr: /Réglages › Compte › Supprimer le compte/,
       es: /Ajustes › Cuenta › Eliminar cuenta/,
+      sw: /Mipangilio › Akaunti › Futa akaunti/,
     };
     for (const lang of LANGS) {
       expect(pageTexts(SITE_PAGES.privacy[lang]).join(' '), lang).toMatch(namesIt[lang]);
@@ -283,6 +284,7 @@ describe('the institutional pages: honest claims (owner rules and what the code 
       en: /HIMMIH does not process payment for consultations/,
       fr: /HIMMIH ne traite pas le paiement des consultations/,
       es: /HIMMIH no procesa el pago de las consultas/,
+      sw: /HIMMIH haishughulikii malipo ya mashauriano/,
     };
     for (const lang of LANGS) {
       expect(pageTexts(SITE_PAGES.terms[lang]).join(' '), lang).toMatch(doesNotProcess[lang]);
@@ -295,6 +297,7 @@ describe('the institutional pages: honest claims (owner rules and what the code 
       en: /We do not sell your personal data/,
       fr: /Nous ne vendons pas vos données personnelles/,
       es: /No vendemos sus datos personales/,
+      sw: /Hatuuzi data yako binafsi/,
     };
     for (const lang of LANGS) {
       expect(pageTexts(SITE_PAGES.privacy[lang]).join(' '), lang).toMatch(noSale[lang]);

@@ -9,6 +9,7 @@ const LANGUAGES: { code: Language; label: string }[] = [
   { code: 'pt', label: 'Português' },
   { code: 'fr', label: 'Français' },
   { code: 'es', label: 'Español' },
+  { code: 'sw', label: 'Kiswahili' },
 ];
 
 /**

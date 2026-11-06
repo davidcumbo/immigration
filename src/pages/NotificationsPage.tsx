@@ -204,7 +204,7 @@ export function NotificationsPage() {
     return visible.reduce<Record<Period, Notification[]>>((groups, item) => { groups[getPeriod(item.created_at)].push(item); return groups; }, { today: [], recent: [], older: [] });
   }, [filter, notifications]);
   const visibleCount = Object.values(grouped).flat().length;
-  const locale = { en: 'en-US', pt: 'pt-PT', fr: 'fr-FR', es: 'es-ES' }[language];
+  const locale = { en: 'en-US', pt: 'pt-PT', fr: 'fr-FR', es: 'es-ES', sw: 'sw' }[language];
 
   return (
     <main className="ui-page min-h-screen bg-background pb-24 md:pb-12">

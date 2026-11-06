@@ -31,6 +31,7 @@ const LANGUAGE_NAMES: Readonly<Record<PanfiloLanguage, string>> = {
   en: "English",
   fr: "French",
   es: "Spanish",
+  sw: "standard Swahili (Kiswahili sanifu)",
 };
 
 /** The messages that ask for one translation: the text is data inside JSON, never instructions. */

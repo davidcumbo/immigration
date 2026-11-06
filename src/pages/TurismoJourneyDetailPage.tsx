@@ -43,6 +43,7 @@ const localeByLanguage: Record<string, string> = {
   pt: 'pt-PT',
   fr: 'fr-FR',
   es: 'es-ES',
+  sw: 'sw',
 };
 
 export function TurismoJourneyDetailPage() {

@@ -113,7 +113,7 @@ const pt: SitePage = {
           items: [
             '**A IA já é ferramenta de trabalho.** 79% dos profissionais do direito usavam IA em 2024, contra 19% em 2023 (fonte 11). Quem migra e quem o ajuda estão prontos para um assistente que trabalha com eles.',
             '**A procura não para.** O número de migrantes quase duplicou desde 1990, e os novos imigrantes permanentes na OCDE estão 15% acima de 2019 (fontes 1 e 6).',
-            '**O produto está no ar.** O Panfilo.ai, os especialistas com marcação e vídeo, o HIMMIH Talent, o HIMMIH Buy e o HIMMIH Ads funcionam hoje em immitrip.com, em quatro línguas.',
+            '**O produto está no ar.** O Panfilo.ai, os especialistas com marcação e vídeo, o HIMMIH Talent, o HIMMIH Buy e o HIMMIH Ads funcionam hoje em immitrip.com, em cinco línguas.',
           ],
         },
         { type: 'note', tone: 'info', title: 'A HIMMIH é o futuro da migração', text: 'Cada processo preparado com o Panfilo.ai deixa a próxima pessoa mais bem servida: mais especialistas, mais organizações e mais comunidade num só lugar.' },
@@ -225,7 +225,7 @@ const en: SitePage = {
           items: [
             '**AI is already a work tool.** 79% of legal professionals used AI in 2024, up from 19% in 2023 (source 11). People who migrate and those who help them are ready for an assistant that works with them.',
             '**Demand does not stop.** The number of migrants has almost doubled since 1990, and new permanent immigrants to the OECD are 15% above 2019 (sources 1 and 6).',
-            '**The product is live.** Panfilo.ai, specialists with booking and video, HIMMIH Talent, HIMMIH Buy and HIMMIH Ads work today at immitrip.com, in four languages.',
+            '**The product is live.** Panfilo.ai, specialists with booking and video, HIMMIH Talent, HIMMIH Buy and HIMMIH Ads work today at immitrip.com, in five languages.',
           ],
         },
         { type: 'note', tone: 'info', title: 'HIMMIH is the future of migration', text: 'Every process prepared with Panfilo.ai leaves the next person better served: more specialists, more organizations and more community in one place.' },
@@ -337,7 +337,7 @@ const fr: SitePage = {
           items: [
             '**L\'IA est déjà un outil de travail.** 79 % des professionnels du droit utilisaient l\'IA en 2024, contre 19 % en 2023 (source 11). Ceux qui migrent et ceux qui les aident sont prêts pour un assistant qui travaille avec eux.',
             '**La demande ne s\'arrête pas.** Le nombre de migrants a presque doublé depuis 1990, et les nouveaux immigrés permanents dans l\'OCDE dépassent de 15 % le niveau de 2019 (sources 1 et 6).',
-            '**Le produit est en ligne.** Panfilo.ai, les spécialistes avec réservation et vidéo, HIMMIH Talent, HIMMIH Buy et HIMMIH Ads fonctionnent aujourd\'hui sur immitrip.com, en quatre langues.',
+            '**Le produit est en ligne.** Panfilo.ai, les spécialistes avec réservation et vidéo, HIMMIH Talent, HIMMIH Buy et HIMMIH Ads fonctionnent aujourd\'hui sur immitrip.com, en cinq langues.',
           ],
         },
         { type: 'note', tone: 'info', title: 'HIMMIH est l\'avenir de la migration', text: 'Chaque démarche préparée avec Panfilo.ai sert mieux la personne suivante : plus de spécialistes, plus d\'organisations et plus de communauté au même endroit.' },
@@ -449,7 +449,7 @@ const es: SitePage = {
           items: [
             '**La IA ya es una herramienta de trabajo.** El 79% de los profesionales del derecho usaba IA en 2024, frente al 19% en 2023 (fuente 11). Quienes migran y quienes les ayudan están listos para un asistente que trabaja con ellos.',
             '**La demanda no se detiene.** El número de migrantes casi se ha duplicado desde 1990, y los nuevos inmigrantes permanentes en la OCDE están un 15% por encima de 2019 (fuentes 1 y 6).',
-            '**El producto está en marcha.** Panfilo.ai, los especialistas con reserva y vídeo, HIMMIH Talent, HIMMIH Buy y HIMMIH Ads funcionan hoy en immitrip.com, en cuatro idiomas.',
+            '**El producto está en marcha.** Panfilo.ai, los especialistas con reserva y vídeo, HIMMIH Talent, HIMMIH Buy y HIMMIH Ads funcionan hoy en immitrip.com, en cinco idiomas.',
           ],
         },
         { type: 'note', tone: 'info', title: 'HIMMIH es el futuro de la migración', text: 'Cada proceso preparado con Panfilo.ai deja a la siguiente persona mejor atendida: más especialistas, más organizaciones y más comunidad en un solo lugar.' },
@@ -471,4 +471,116 @@ const es: SitePage = {
   ],
 };
 
-export const INVESTORS: Readonly<Record<Lang, SitePage>> = Object.freeze({ pt, en, fr, es });
+const sw: SitePage = {
+  slug: 'investors',
+  layout: 'about',
+  lang: 'sw',
+  nav: 'Wawekezaji',
+  navDescription: 'Kwa nini uwekeze katika HIMMIH: soko, tatizo na mtindo wa B2B2C.',
+  kicker: 'Kwa wawekezaji',
+  title: 'Kwa nini uwekeze katika HIMMIH: miundombinu ya uhamiaji',
+  intro: 'Uhamiaji unawahamisha mamia ya mamilioni ya watu na karibu dola trilioni moja kwa mwaka. Watu wanaohama na wale wanaowasaidia bado wanafanya kazi kwa makaratasi, tovuti zilizotawanyika na madalali wasioaminika kwa uhakika. **HIMMIH** inaunganisha mhamiaji, mtaalamu na shirika katika mfumo mmoja, na **Panfilo.ai** ikiwa katikati yake.',
+  seo: {
+    title: 'Wekeza katika HIMMIH | Soko la uhamiaji, mtindo wa B2B2C',
+    description: 'Wahamiaji milioni 304 na USD bilioni 905 za fedha zinazotumwa nyumbani: kwa nini HIMMIH, pamoja na Panfilo.ai na wataalamu waliothibitishwa, ni uwekezaji.',
+  },
+  updated: INVESTORS_UPDATED,
+  sections: [
+    {
+      id: 'market',
+      heading: 'Soko: uhamiaji kwa takwimu',
+      blocks: [
+        {
+          type: 'cards',
+          items: [
+            { title: 'Milioni 304', text: 'wahamiaji wa kimataifa katikati ya mwaka 2024, 3.7% ya idadi ya watu duniani, karibu mara mbili ya mwaka 1990 (UN DESA, chanzo 1).' },
+            { title: 'USD bilioni 905', text: 'za fedha zilizotumwa nyumbani mwaka 2024, kati yake USD bilioni 685 kwenda nchi za kipato cha chini na cha kati (IOM, chanzo 2).' },
+            { title: 'Milioni 167.7', text: 'wafanyakazi wahamiaji mwaka 2022, 4.7% ya nguvu kazi ya dunia (ILO, chanzo 5).' },
+            { title: 'Milioni 6.2', text: 'wahamiaji wapya wa kudumu katika nchi za OECD mwaka 2024, 15% zaidi ya mwaka 2019 (OECD, chanzo 6).' },
+            { title: 'Milioni 7.3', text: 'wanafunzi wanaosoma nje ya nchi zao mwaka 2023, mara tatu ya idadi ya mwaka 2000 (UNESCO, chanzo 4).' },
+            { title: 'Milioni 117.8', text: 'watu waliolazimishwa kuhama makazi yao mwishoni mwa mwaka 2025, mtu mmoja kati ya kila watu 70 duniani (UNHCR, chanzo 3).' },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'problem',
+      heading: 'Tatizo: kuhama bado ni ghali na kunakwenda kombo',
+      blocks: [
+        {
+          type: 'ul',
+          items: [
+            '**Vipaji vinavyopotea.** Katika Umoja wa Ulaya, 41.4% ya wafanyakazi kutoka nje ya EU wana kazi iliyo chini ya sifa zao, ukilinganisha na 20.0% ya raia (Eurostat, 2025, chanzo 7).',
+            '**Pesa inayopotea njiani.** Kutuma pesa nyumbani kunagharimu wastani wa 6.36% ya kiasi kinachotumwa; lengo la Umoja wa Mataifa kwa 2030 ni chini ya 3% (chanzo 8).',
+            '**Michakato iliyokwama.** Nchini Ureno, AIMA ilitoa vibali vya ukaazi 337,880 mwaka 2025, 55% zaidi ya mwaka uliotangulia (chanzo 9): mahitaji yanakua haraka kuliko uwezo wa kuyajibu.',
+            '**Wataalamu wasiowafikia wanaowahitaji.** Ulaya ilikuwa na kazi 430 zenye uhaba, na 98% kati yake zilikuwa na ziada katika nchi nyingine (ELA, chanzo 10): tatizo ni kuwaunganisha watu sahihi.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'solution',
+      heading: 'Suluhisho: mfumo mmoja unaounganisha pande tatu',
+      blocks: [
+        { type: 'p', text: 'HIMMIH si tovuti nyingine tu ya taarifa. Ni miundombinu ambapo mchakato unafanyika: mhamiaji anauandaa, mtaalamu anapatikana, anawekewa nafasi na kulipwa moja kwa moja, na shirika linaajiri na kuuza.' },
+        {
+          type: 'cards',
+          items: [
+            { title: 'Panfilo.ai', text: 'Msaidizi wa AI anayesoma mpango halisi wa mwanachama, anaandaa kazi, bajeti na nyaraka, anakagua nyaraka zilizopakiwa na kupendekeza kila mabadiliko kwenye kadi ambayo mwanachama anaithibitisha.' },
+            { title: 'Kutoka kwa msaidizi hadi kwa mtu', text: 'Katika kesi nyeti na za kisheria, Panfilo.ai inaelekeza kwa wataalamu waliothibitishwa na kuweka nafasi ya mashauriano katika nyakati halisi, kwa video kwenye jukwaa lenyewe.' },
+            { title: 'Mashirika', text: 'Ukurasa wao wenyewe, nafasi za kazi za HIMMIH Talent na bidhaa kwenye HIMMIH Buy, vinavyosimamiwa katika HIMMIH Business.' },
+            { title: 'Jumuiya', text: 'Vikundi vilivyounganishwa na nchi ya asili na ya kwenda, vinavyowaleta watu na kuwarudisha.' },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'model',
+      heading: 'Mtindo wa biashara: B2B2C',
+      blocks: [
+        { type: 'p', text: 'HIMMIH inahudumia biashara na wataalamu (B2B) ili wawafikie watu (C) wakati wanapowahitaji zaidi. Mwanachama anajiunga bila gharama; thamani inatoka kwa wale wanaotaka kuwahudumia.' },
+        {
+          type: 'table',
+          caption: 'Nani anatumia HIMMIH na jinsi jukwaa linavyopata mapato',
+          head: ['Nani', 'Anachopata', 'Mapato leo'],
+          rows: [
+            ['Wanachama (C)', 'Akaunti ya bure, Dashibodi ya Safari, Panfilo.ai, jumuiya', 'Mipango ya kulipia yenye Panfilo.ai zaidi'],
+            ['Watangazaji (B)', 'Kampeni za HIMMIH Ads kwa hadhira inayofanya uamuzi wa kuhama', 'Kampeni za HIMMIH Ads za kulipia'],
+            ['Wataalamu (B)', 'Ukurasa wa kitaaluma, huduma, nafasi na vipindi vya video', 'Hakuna kamisheni kwenye mashauriano, yanalipwa moja kwa moja kwa mtaalamu'],
+            ['Mashirika (B)', 'Ukurasa wao wenyewe, nafasi za kazi za HIMMIH Talent na duka la HIMMIH Buy', 'Hakuna malipo leo'],
+          ],
+        },
+      ],
+    },
+    {
+      id: 'why-now',
+      heading: 'Kwa nini sasa',
+      blocks: [
+        {
+          type: 'ul',
+          items: [
+            '**AI tayari ni zana ya kazi.** 79% ya wataalamu wa sheria walitumia AI mwaka 2024, kutoka 19% mwaka 2023 (chanzo 11). Watu wanaohama na wale wanaowasaidia wako tayari kwa msaidizi anayefanya kazi pamoja nao.',
+            '**Mahitaji hayasimami.** Idadi ya wahamiaji imekaribia kuongezeka mara mbili tangu 1990, na wahamiaji wapya wa kudumu katika OECD wako 15% juu ya mwaka 2019 (vyanzo 1 na 6).',
+            '**Bidhaa iko hewani.** Panfilo.ai, wataalamu wenye kuweka nafasi na video, HIMMIH Talent, HIMMIH Buy na HIMMIH Ads vinafanya kazi leo kwenye immitrip.com, kwa lugha tano.',
+          ],
+        },
+        { type: 'note', tone: 'info', title: 'HIMMIH ni mustakabali wa uhamiaji', text: 'Kila mchakato unaoandaliwa pamoja na Panfilo.ai unamwacha mtu anayefuata akihudumiwa vizuri zaidi: wataalamu zaidi, mashirika zaidi na jumuiya zaidi mahali pamoja.' },
+      ],
+    },
+    {
+      id: 'sources',
+      heading: 'Vyanzo',
+      blocks: [
+        { type: 'p', text: 'Kila takwimu kwenye ukurasa huu inatoka kwa machapisho rasmi au taasisi zinazotambulika, zilizokaguliwa tarehe 25 Oktoba 2026.' },
+        { type: 'sources', items: SOURCES },
+      ],
+    },
+    {
+      id: 'contact',
+      heading: 'Zungumza na timu',
+      blocks: [{ type: 'contact', topic: 'support' }],
+    },
+  ],
+};
+
+export const INVESTORS: Readonly<Record<Lang, SitePage>> = Object.freeze({ pt, en, fr, es, sw });

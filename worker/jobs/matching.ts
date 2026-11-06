@@ -105,12 +105,13 @@ export function foldWords(value: unknown): string[] {
     .filter((word) => word.length >= 3);
 }
 
-/** Language names as the four app languages write them, folded to one key. */
+/** Language names as the app languages write them, folded to one key. */
 const LANGUAGE_ALIASES: Readonly<Record<string, string>> = {
   portugues: "pt", portuguese: "pt", portugais: "pt", pt: "pt",
   ingles: "en", english: "en", anglais: "en", en: "en",
   frances: "fr", french: "fr", francais: "fr", fr: "fr",
   espanhol: "es", spanish: "es", espanol: "es", castelhano: "es", es: "es",
+  suaili: "sw", swahili: "sw", kiswahili: "sw", sw: "sw",
   alemao: "de", german: "de", deutsch: "de", allemand: "de", aleman: "de", de: "de",
   italiano: "it", italian: "it", italien: "it", it: "it",
   arabe: "ar", arabic: "ar", ar: "ar",

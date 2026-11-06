@@ -23,6 +23,9 @@ const BY_CODE: ReadonlyMap<string, GeoCountry> = new Map(GEO_COUNTRIES.map((coun
 
 export function geoLanguage(language: string | null | undefined): GeoLanguage {
   const base = String(language ?? '').slice(0, 2).toLowerCase();
+  // Kiswahili has no country-name column yet: English names read closer to the Swahili ones
+  // (Kenya, Tanzania, Uganda…) than the Portuguese default would.
+  if (base === 'sw') return 'en';
   return base === 'en' || base === 'es' || base === 'fr' ? base : 'pt';
 }
 

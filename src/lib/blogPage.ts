@@ -85,6 +85,7 @@ const STOP_WORDS: Record<Lang, readonly string[]> = {
   en: ['the', 'and', 'of', 'to', 'in', 'is', 'for', 'with', 'you', 'that', 'are', 'your', 'on', 'from', 'this', 'it', 'be', 'or'],
   fr: ['le', 'la', 'les', 'des', 'et', 'est', 'pour', 'une', 'du', 'dans', 'que', 'vous', 'en', 'au', 'sur', 'avec', 'sont', 'pas'],
   es: ['el', 'la', 'los', 'las', 'de', 'que', 'y', 'en', 'un', 'una', 'para', 'con', 'por', 'es', 'del', 'se', 'su', 'como'],
+  sw: ['na', 'ya', 'wa', 'kwa', 'za', 'ni', 'katika', 'kwamba', 'la', 'cha', 'hii', 'hiyo', 'kama', 'pia', 'au', 'lakini', 'ili', 'yako'],
 };
 
 /** The language an article is written in, from its own words: the page's <html lang> and inLanguage. Portuguese when unclear. */
@@ -103,7 +104,7 @@ export function detectArticleLang(sample: string): Lang {
 // Head
 // ---------------------------------------------------------------------------------------------
 
-const OG_LOCALES: Record<Lang, string> = { pt: 'pt_PT', en: 'en_US', fr: 'fr_FR', es: 'es_ES' };
+const OG_LOCALES: Record<Lang, string> = { pt: 'pt_PT', en: 'en_US', fr: 'fr_FR', es: 'es_ES', sw: 'sw_TZ' };
 
 /** Markup out, whitespace collapsed: what a description or a headline may say. */
 function plain(value: string): string {

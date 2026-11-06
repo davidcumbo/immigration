@@ -822,4 +822,209 @@ const es: SitePage = {
   ],
 };
 
-export const TERMS: Record<Lang, SitePage> = { pt, en, fr, es };
+const sw: SitePage = {
+  slug: 'terms',
+  layout: 'legal',
+  lang: 'sw',
+  nav: 'Masharti ya Huduma',
+  navDescription: 'Kanuni za kutumia HIMMIH.',
+  kicker: 'Kisheria',
+  title: 'Masharti ya Huduma',
+  intro: 'Masharti haya yanaeleza kanuni za kutumia HIMMIH, jukwaa ambapo wahamiaji, wataalamu, mashirika na jumuiya hukutana. Kwa kufungua akaunti au kutumia huduma, unayakubali.',
+  seo: {
+    title: 'Masharti ya Huduma | HIMMIH',
+    description: 'Masharti ya Huduma ya HIMMIH: jinsi ya kutumia jukwaa la uhamiaji, kanuni za jumuiya, huduma za wahusika wengine, malipo, AI na mipaka ya dhima.',
+  },
+  updated: TERMS_UPDATED,
+  summary: {
+    title: 'Kwa muhtasari',
+    points: [
+      'HIMMIH inawaunganisha watu na wataalamu, nafasi za kazi, makazi, elimu na jumuiya. Ni jukwaa la kuunganisha: haitoi ushauri wa kisheria wala haihakikishi viza, kazi au matokeo.',
+      'Akaunti ni yako: maelezo ya kweli, vitambulisho vya kuingia vilivyolindwa na uwajibikaji kwa shughuli zake. Lazima uwe na umri wa angalau miaka 18.',
+      'Waheshimu watu. Udanganyifu, utapeli, unyanyasaji, ubaguzi na maudhui haramu hayana nafasi hapa na husababisha kuondolewa kwa maudhui au akaunti.',
+      'Wataalamu, mashirika na wauzaji ni huru. Bei na malipo ya mashauriano yanakubaliwa moja kwa moja na mtaalamu: HIMMIH haishughulikii malipo hayo.',
+      'Panfilo.ai na tathmini ni taarifa za jumla zinazotolewa kwa AI. Daima thibitisha kwa vyanzo rasmi kabla ya kuamua.',
+      'Unaweza kuacha kutumia HIMMIH wakati wowote upendapo na kuomba huduma kwa wateja kufunga akaunti yako.',
+    ],
+  },
+  sections: [
+    {
+      id: 'service',
+      heading: 'Sisi ni nani na tunachotoa',
+      blocks: [
+        { type: 'p', text: 'HIMMIH ("HIMMIH", "sisi") ni jukwaa la kidijitali, lililoanzishwa na David Cumbo, linalowasaidia watu kupanga na kuishi uhamisho kwenda nchi nyingine. Tunaendesha tovuti na programu za immitrip.com na bidhaa zinazohusiana na chapa ya HIMMIH.' },
+        ...operatorBlocks('sw'),
+        { type: 'p', text: 'Kwa pamoja, huduma hizi ("Huduma") zinajumuisha:' },
+        {
+          type: 'ul',
+          items: [
+            '**Jumuiya:** wasifu, machapisho, hadithi, video fupi, jumuiya na vikundi kwa nchi, ujumbe wa moja kwa moja na matukio.',
+            '**Wataalamu na huduma:** saraka ya wataalamu huru (kama mawakili, washauri na wafasiri), huduma zao na kuweka nafasi ya mashauriano, ikiwemo vipindi vya video kwenye HIMMIH yenyewe.',
+            '**Fursa:** nafasi za kazi zilizochapishwa na mashirika kwenye HIMMIH Talent, makazi, elimu na ufadhili wa masomo, na duka la HIMMIH BUY.',
+            '**Upangaji kwa AI:** msaidizi Panfilo.ai, dashibodi ya Uhamishaji, tathmini ya uhamiaji na mwongozo wa mchakato hatua kwa hatua.',
+            '**HIMMIH Business na HIMMIH Ads:** zana kwa mashirika na watangazaji.',
+          ],
+        },
+        { type: 'p', text: 'Si kila kipengele kinapatikana katika kila nchi, akaunti au wakati. Tunaweza kuzindua, kubadilisha au kuondoa vipengele.' },
+      ],
+    },
+    {
+      id: 'acceptance',
+      heading: 'Kukubali Masharti haya',
+      blocks: [
+        { type: 'p', text: 'Kwa kufungua akaunti, au kwa kufikia au kutumia Huduma, unathibitisha kwamba umesoma na kukubali Masharti haya, [Sera ya Faragha](/privacy) na [Sera ya Vidakuzi](/cookies). Ikiwa hukubaliani, usitumie Huduma.' },
+        { type: 'p', text: 'Ukitumia HIMMIH kwa niaba ya shirika, unathibitisha kwamba una mamlaka ya kulifunga shirika hilo kwa Masharti haya.' },
+        { type: 'p', text: 'Tunaweza kusasisha Masharti haya, kwa mfano ili kuakisi vipengele vipya au mahitaji ya kisheria. Mabadiliko yanapokuwa makubwa, tunatoa taarifa ya mapema ya kutosha, kwa mfano ndani ya programu au kwa barua pepe. Ukiendelea kutumia Huduma baada ya mabadiliko kuanza kutumika, unakubali Masharti mapya; ikiwa hukubaliani, lazima uache kuitumia.' },
+      ],
+    },
+    {
+      id: 'account',
+      heading: 'Akaunti yako',
+      blocks: [
+        { type: 'p', text: 'Unahitaji akaunti ili kutumia vipengele vingi.' },
+        {
+          type: 'ul',
+          items: [
+            '**Umri.** Lazima uwe na umri wa angalau miaka 18 au, pale ambapo sheria ya nchi yako inaruhusu umri mdogo zaidi, uwe na ruhusa ya mwakilishi wako wa kisheria.',
+            '**Taarifa za kweli.** Toa maelezo sahihi na uyaweke ya kisasa. Usijifanye kuwa mtu mwingine au shirika.',
+            '**Usalama.** Weka nenosiri lako kuwa siri na uwashe uthibitishaji wa hatua mbili katika [Mipangilio](/settings). Unawajibika kwa shughuli za akaunti yako; tuambie mara moja ukishuku ufikiaji usioidhinishwa.',
+            '**Ukaguzi.** Ili kulinda jumuiya, timu yetu inaweza kukuomba picha mpya ya wasifu au kuthibitisha mahali ulipo. Ombi likiwa linasubiri, baadhi ya vitendo vya kuchapisha vinaweza kuzuiwa hadi ulikamilishe.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'community-rules',
+      heading: 'Kanuni za jumuiya',
+      blocks: [
+        { type: 'p', text: 'HIMMIH ipo kuwasaidia watu katika nyakati muhimu na mara nyingi nyeti. Kwa hiyo huwezi kutumia Huduma ili:' },
+        {
+          type: 'ul',
+          items: [
+            'kufanya udanganyifu, kuendesha utapeli au kudanganya, ikiwemo kuomba pesa kwa ajili ya viza, kazi au makazi yasiyokuwepo, au kujifanya kuwa mamlaka, wakili au shirika;',
+            'kumnyanyasa, kumtishia, kumdhalilisha au kumbagua mtu yeyote kwa sababu ya asili, uraia, kabila, dini, jinsia, mwelekeo wa kimapenzi, ulemavu au hali ya uhamiaji;',
+            'kuchapisha maudhui haramu, ya vurugu, ya ngono ya wazi, ya kukashifu au yanayokiuka haki za wengine, ikiwemo hakimiliki;',
+            'kushiriki data binafsi ya watu wengine, kama nyaraka za utambulisho au maelezo ya mawasiliano, bila ruhusa;',
+            'kutuma barua taka, matangazo yasiyoidhinishwa au ujumbe kwa wingi;',
+            'kukusanya data kutoka kwenye Huduma kwa njia ya kiotomatiki, kukwepa usalama au vikomo vya matumizi, au kujaribu kufikia akaunti, mifumo au data isiyo yako;',
+            'kuingiza msimbo hasidi au kudhuru utendaji wa Huduma.',
+          ],
+        },
+        { type: 'note', tone: 'warning', title: 'Jihadhari na utapeli', text: 'HIMMIH haikuombi kamwe nenosiri lako wala misimbo ya uthibitishaji, na hakuna mtaalamu wala shirika linalovihitaji. Kuwa mwangalifu na maombi ya malipo ya haraka au yanayotofautiana na mliyokubaliana. Kitu kikionekana cha kutiliwa shaka, usilipe, ripoti maudhui au wasifu na wasiliana nasi.' },
+        { type: 'p', text: 'Unaweza kuripoti maudhui na kuzuia akaunti kwa kutumia chaguo zinazopatikana ndani ya programu.' },
+      ],
+    },
+    {
+      id: 'your-content',
+      heading: 'Maudhui yako',
+      blocks: [
+        { type: 'p', text: 'Unabaki kuwa mmiliki wa maudhui unayoyachapisha (maandishi, picha, video, ujumbe, wasifu). Ili tuweze kutoa Huduma, unatupa leseni isiyo ya kipekee, isiyo na mrabaha na ya duniani kote ya kuhifadhi kwenye seva, kuhifadhi, kunakili, kurekebisha kiufundi (kwa mfano, kubana picha na video) na kuonyesha maudhui hayo katika Huduma, kulingana na mipangilio ya mwonekano unayoichagua.' },
+        { type: 'p', text: 'Leseni hii inaisha unapofuta maudhui au akaunti, isipokuwa pale ambapo maudhui tayari yameshirikiwa na watu wengine au lazima tuyahifadhi kwa sababu za kisheria au za usalama.' },
+        { type: 'p', text: 'Unawajibika kwa unachokichapisha. Unahakikisha kwamba una haki zinazohitajika na kwamba maudhui yanatii sheria na Masharti haya.' },
+        { type: 'p', text: 'Tunaweza kukagua maudhui, kwa mkono na kwa zana za kiotomatiki, ili kugundua matumizi mabaya, na kuondoa au kuwekea vikwazo maudhui au akaunti zinazokiuka Masharti haya au sheria. Kila inapowezekana na kuwa salama, tunamjulisha mtu anayehusika.' },
+        { type: 'p', text: 'Ikiwa unaamini kwamba maudhui yanakiuka hakimiliki yako au haki nyingine, tutumie maelezo kwa [legal@immigration7.com](mailto:legal@immigration7.com) nasi tutakagua ombi.' },
+      ],
+    },
+    {
+      id: 'third-parties',
+      heading: 'Wataalamu, mashirika na wahusika wengine',
+      blocks: [
+        { type: 'p', text: 'Kwenye HIMMIH unawapata wataalamu, mashirika, watangazaji na wanachama wengine walio huru kutoka kwa HIMMIH. Kila mmoja anawajibika kwa huduma, taarifa, matangazo na ofa zake.' },
+        {
+          type: 'ul',
+          items: [
+            '**HIMMIH si mhusika** wa mkataba kati yako na mtaalamu, mwajiri, muuzaji au mtangazaji wa makazi, na haiwajibiki kwa wanachokifanya au wasichokifanya, kwa kiwango ambacho sheria inaruhusu.',
+            '**Mashauriano.** Unapoweka nafasi ya mashauriano, bei na njia ya kulipa vinakubaliwa moja kwa moja na mtaalamu. HIMMIH haishughulikii malipo ya mashauriano. Kwa vipindi vya video, HIMMIH inatoa chumba cha simu.',
+            '**Beji ya uthibitishaji.** Beji inamaanisha kwamba timu yetu ilikagua maelezo ambayo ukurasa au shirika liliwasilisha (kwa mfano, kitambulisho cha kisheria, namba ya usajili wa kitaaluma, tovuti na mahali, chini ya kanuni zinazotumika). Si dhamana ya ubora wala ya matokeo, wala kwamba mtaalamu ana leseni ya kufanya kazi katika kila nchi: daima thibitisha sifa.',
+            '**Nafasi za kazi, makazi na bidhaa** zinachapishwa na mashirika na wanachama. Kagua taarifa kabla ya kuomba, kusaini au kulipa.',
+            '**Modo Panfilo.ai.** Modo Panfilo.ai inapatikana tu kwa wataalamu wenye ukurasa uliothibitishwa na inawashwa kwa chaguo-msingi. Kwayo, Panfilo.ai itaweza kumuuliza mtaalamu, kwa niaba ya mwanachama, bei na muda wa mashauriano kwa kesi zinazohitaji mtu. Mtaalamu anaweza kuizima, kuwekea kikomo maombi kwa wiki au kuisitisha wakati wowote katika dashibodi yake ya kitaaluma. Maombi yanaanza mara tu kipengele kitakapopatikana, na wataalamu watajulishwa.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'information-ai',
+      heading: 'Taarifa, Panfilo.ai na zana za kupanga',
+      blocks: [
+        { type: 'note', tone: 'info', title: 'Si ushauri wa kitaaluma', text: 'HIMMIH haitoi ushauri wa kisheria, wa kodi wala wa uhamiaji. Maudhui ya taarifa, tathmini na majibu ya Panfilo.ai ni **taarifa za jumla** na yanaweza kuwa na makosa au kupitwa na wakati.' },
+        { type: 'p', text: 'Kanuni za uhamiaji hubadilika na hutegemea kesi yako. Daima tumia vyanzo rasmi vilivyoonyeshwa (kama tovuti za mamlaka za kila nchi) na, ukihitaji ushauri, zungumza na mtaalamu mwenye sifa. Hatuhakikishi matokeo, tarehe za mwisho, gharama wala maamuzi ya mamlaka yoyote.' },
+        { type: 'p', text: 'Panfilo.ai na vipengele vingine vya AI vinatoa majibu kiotomatiki. Unapovitumia, ujumbe wako na muktadha unaohitajika vinachakatwa na watoa huduma wa AI, kama ilivyoelezwa katika [Sera ya Faragha](/privacy). Usishiriki taarifa ambazo hutaki zichakatwe kwa njia hiyo. Mabadiliko ambayo msaidizi anayapendekeza kwenye mpango wako yanatekelezwa tu baada ya wewe kuyathibitisha. Baadhi ya vipengele vya AI vina vikomo vya matumizi au vinatumia krediti.' },
+      ],
+    },
+    {
+      id: 'jobs-housing-shop',
+      heading: 'Nafasi za kazi, makazi, elimu na duka',
+      blocks: [
+        {
+          type: 'ul',
+          items: [
+            '**HIMMIH Talent.** Inaonyesha tu nafasi za kazi zilizochapishwa na mashirika kwenye jukwaa. Kuomba ni mawasiliano kati yako na shirika; HIMMIH haihakikishi jibu, kuajiriwa wala masharti ya kazi.',
+            '**Makazi.** Matangazo yanatoka kwa wamiliki na mawakala. Usilipe amana wala kodi ya nyumba bila kuthibitisha nani anatangaza na kukagua nyumba.',
+            '**HIMMIH BUY.** Bidhaa zinauzwa na mashirika yaliyotajwa kwenye tangazo. Bei, usafirishaji na masharti ya kila agizo ni yale yaliyoonyeshwa wakati wa kununua.',
+            '**Elimu na ufadhili wa masomo.** Saraka na ufadhili ni kwa ajili ya taarifa. Mahitaji, gharama na tarehe za mwisho za taasisi zinaweza kubadilika: thibitisha kwenye tovuti rasmi ya kila taasisi.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'payments',
+      heading: 'Malipo, krediti za AI na usajili wa kulipia',
+      blocks: [
+        { type: 'p', text: 'Baadhi ya vipengele vinaweza kuwa vya kulipia, kama krediti za AI au mipango. Kabla hujathibitisha, tunaonyesha bei, sarafu na kinachojumuishwa. Malipo kwa kadi yanashughulikiwa na Stripe; HIMMIH haipokei wala haihifadhi maelezo kamili ya kadi yako.' },
+        { type: 'p', text: 'Krediti na mipango vinatumika kwa akaunti yako, haviwezi kuhamishwa na haviwezi kubadilishwa kuwa pesa, isipokuwa pale sheria inapotaka vinginevyo. Tunaweza kubadilisha bei na vikomo kwa siku zijazo, tukikujulisha kabla mabadiliko hayajakuathiri.' },
+        { type: 'p', text: 'Haki ulizonazo kama mlaji, ikiwemo haki yoyote ya kujitoa au ya kurejeshewa pesa ambayo sheria ya nchi yako inatoa, zinabaki. Ili kuomba kurejeshewa pesa, au ukiona malipo usiyoyatambua, wasiliana na huduma kwa wateja.' },
+        { type: 'p', text: 'Mashauriano na wataalamu hayalipwi kupitia HIMMIH (tazama "Wataalamu, mashirika na wahusika wengine").' },
+      ],
+    },
+    {
+      id: 'business-ads',
+      heading: 'HIMMIH Business na HIMMIH Ads',
+      blocks: [
+        { type: 'p', text: 'Ukiunda shirika kwenye HIMMIH Business, unathibitisha kwamba una mamlaka ya kufanya hivyo na kwamba maelezo ya shirika ni ya kweli. Tunaweza kuomba nyaraka ili kulithibitisha, na kukataa, kusimamisha au kuondoa uthibitishaji. Maelezo ya kodi unayotoa yanahifadhiwa kando, kwa ufikiaji uliowekewa mipaka.' },
+        { type: 'p', text: 'Ukitangaza kwenye HIMMIH Ads, matangazo yako lazima yatii sera za matangazo, zinazojumuisha kanuni kali zaidi kwa sekta nyeti (kama uhamiaji, elimu, bima, huduma za kifedha na makazi). Tunakagua matangazo na tunaweza kuyakataa au kuyaondoa. Hatulengi kwa makundi nyeti, na watu tunaowajua kuwa chini ya miaka 18 wanaona matangazo ya kimuktadha pekee.' },
+        { type: 'p', text: 'Amana za HIMMIH Ads zinalipwa kwa kadi kupitia Stripe, kwa masharti yanayoonyeshwa kabla ya malipo.' },
+      ],
+    },
+    {
+      id: 'intellectual-property',
+      heading: 'Haki miliki za HIMMIH',
+      blocks: [
+        { type: 'p', text: 'Jina la HIMMIH, nembo, programu, muundo na maudhui tunayoyatengeneza ni mali ya HIMMIH au watoa leseni wake. Tunakupa leseni yenye mipaka, inayoweza kubatilishwa na isiyo ya kipekee ya kutumia Huduma kwa mujibu wa Masharti haya. Huwezi kunakili, kuuza, kurekebisha, kuchambua kinyume au kutoa kwa wingi Huduma au maudhui yake.' },
+      ],
+    },
+    {
+      id: 'availability-liability',
+      heading: 'Upatikanaji na mipaka ya dhima',
+      blocks: [
+        { type: 'p', text: 'Tunafanya kazi kuweka Huduma ikiwa salama na inapatikana, lakini inatolewa "kama ilivyo", bila dhamana kwamba itafanya kazi bila kukatizwa au bila makosa. Tunaweza kusimamisha Huduma kwa ajili ya matengenezo au kwa sababu za usalama.' },
+        { type: 'p', text: 'Kwa kiwango cha juu kabisa kinachoruhusiwa na sheria inayotumika, HIMMIH haiwajibiki kwa hasara zisizo za moja kwa moja, faida zilizopotea, fursa au data zilizopotea, wala kwa vitendo na kutotenda kwa wahusika wengine (wataalamu, mashirika, wauzaji, watangazaji au wanachama wengine). Hakuna chochote katika Masharti haya kinachoondoa au kuweka mipaka kwa dhima ambayo sheria hairuhusu iondolewe au iwekewe mipaka, wala haki za lazima ulizonazo kama mlaji.' },
+      ],
+    },
+    {
+      id: 'suspension',
+      heading: 'Kusimamishwa na kusitishwa',
+      blocks: [
+        { type: 'p', text: 'Unaweza kuacha kutumia HIMMIH wakati wowote. Ili kuomba akaunti yako izimwe, wasiliana na huduma kwa wateja kupitia [Mipangilio](/settings) au anwani iliyotolewa mwishoni mwa Masharti haya.' },
+        { type: 'p', text: 'Tunaweza kusimamisha au kufunga akaunti yako, au kuondoa maudhui, ukikiuka Masharti haya au sheria, ukiwa hatari kwa watu wengine au kwa Huduma, au sheria ikitaka hivyo. Pale inapowezekana, tunakuonya kwanza na kueleza sababu. Sehemu ambazo kwa asili yake zinapaswa kuendelea kutumika (kama haki miliki, mipaka ya dhima na sheria inayoongoza) zinabaki baada ya kusitishwa.' },
+      ],
+    },
+    {
+      id: 'governing-law',
+      heading: 'Sheria inayoongoza na migogoro',
+      blocks: [
+        { type: 'p', text: governingLawText('sw') },
+        { type: 'p', text: 'Kabla ya kwenda mahakamani au kwa njia nyingine, tafadhali tuombe tujaribu kutatua suala hilo kwa mawasiliano ya moja kwa moja. Ikiwa wewe ni mlaji, unaweza pia kwenda kwa vyombo vya kutatua migogoro ya walaji vinavyopatikana katika nchi yako.' },
+      ],
+    },
+    {
+      id: 'contact',
+      heading: 'Mawasiliano',
+      blocks: [
+        { type: 'contact', topic: 'legal' },
+        { type: 'p', text: 'Kwa msaada wa jumla na maswali kuhusu akaunti yako, andika kwa [support@immigration7.com](mailto:support@immigration7.com).' },
+      ],
+    },
+  ],
+};
+
+export const TERMS: Record<Lang, SitePage> = { pt, en, fr, es, sw };

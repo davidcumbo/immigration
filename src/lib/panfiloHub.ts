@@ -57,7 +57,7 @@ export type PanfiloValidityHours = (typeof PANFILO_VALIDITY_HOURS)[number];
  */
 export const PANFILO_REPORT_REASONS = REPORT_REASONS.filter((reason) => reason.code !== 'other');
 
-const PANFILO_LANGUAGES = ['pt', 'en', 'fr', 'es'] as const;
+const PANFILO_LANGUAGES = ['pt', 'en', 'fr', 'es', 'sw'] as const;
 const QUOTE_STATUSES = ['active', 'superseded', 'accepted', 'expired', 'withdrawn', 'not_chosen'] as const;
 const ADJUSTMENT_ANSWERS = ['revised', 'kept', 'expired'] as const;
 const COUNTRY_CODE = /^[A-Z]{2}$/;

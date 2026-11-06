@@ -1,6 +1,6 @@
 /**
- * The words around the content — breadcrumb, dates, buttons, contact cards — in the four
- * languages. Kept here, not in the app dictionaries, so the build-time prerender (Node) can use
+ * The words around the content — breadcrumb, dates, buttons, contact cards — in every
+ * language. Kept here, not in the app dictionaries, so the build-time prerender (Node) can use
  * them without loading the app, and so a legal page never shows a raw key when a dictionary
  * is late.
  */
@@ -139,6 +139,32 @@ export const LEGAL_UI: Record<Lang, LegalUi> = {
     tocLabel: 'Índice del documento',
     breadcrumbLabel: 'Ruta de navegación',
     socialImageAlt: 'Logotipo de HIMMIH: un avión sobre el nombre HIMMIH',
+  },
+  sw: {
+    home: 'HIMMIH',
+    legal: 'Kisheria',
+    updated: 'Ilisasishwa mwisho',
+    readingTime: 'Dakika {n} za kusoma',
+    onThisPage: 'Kwenye ukurasa huu',
+    print: 'Chapisha',
+    copyLink: 'Nakili kiungo',
+    linkCopied: 'Kiungo kimenakiliwa',
+    related: 'Nyaraka nyingine',
+    contactTitle: 'Wasiliana nasi',
+    contactLine: {
+      legal: 'Maswali ya kisheria kuhusu Masharti haya.',
+      privacy: 'Maombi na maswali kuhusu faragha na data binafsi.',
+      accessibility: 'Vizuizi vya ufikivu na maombi ya msaada.',
+      support: 'Msaada wa jumla na maswali kuhusu akaunti yako.',
+    },
+    writeTo: 'Andika kwa',
+    createAccount: 'Fungua akaunti',
+    signIn: 'Ingia',
+    copyright: '© {year} HIMMIH. Haki zote zimehifadhiwa.',
+    locale: 'sw',
+    tocLabel: 'Yaliyomo kwenye hati',
+    breadcrumbLabel: 'Mahali ulipo',
+    socialImageAlt: 'Nembo ya HIMMIH: ndege juu ya jina HIMMIH',
   },
 };
 

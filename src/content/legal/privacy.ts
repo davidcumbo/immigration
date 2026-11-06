@@ -906,4 +906,230 @@ const es: SitePage = {
   ],
 };
 
-export const PRIVACY: Record<Lang, SitePage> = { pt, en, fr, es };
+const sw: SitePage = {
+  slug: 'privacy',
+  layout: 'legal',
+  lang: 'sw',
+  nav: 'Sera ya Faragha',
+  navDescription: 'Data tunazoshughulikia, kwa nini, na haki zako ni zipi.',
+  kicker: 'Kisheria',
+  title: 'Sera ya Faragha',
+  intro: 'Sera hii inaeleza data binafsi ambazo HIMMIH inashughulikia, kwa nini, tunashiriki na nani, tunazihifadhi kwa muda gani na jinsi unavyoweza kutumia haki zako.',
+  seo: {
+    title: 'Sera ya Faragha | HIMMIH',
+    description: 'Data binafsi ambazo HIMMIH inashughulikia, kwa nini, zinashirikiwa na nani, zinahifadhiwa kwa muda gani na jinsi ya kutumia haki zako.',
+  },
+  updated: PRIVACY_UPDATED,
+  summary: {
+    title: 'Kwa ufupi',
+    points: [
+      'Tunashughulikia data tunazohitaji ili kufungua akaunti yako, kukuunganisha na wataalamu, nafasi za kazi, makazi na jumuiya, na kuweka jukwaa salama.',
+      'Hatuuzi data yako binafsi. Kwenye immitrip.com hatutumii takwimu za wahusika wengine wala vidakuzi vya matangazo.',
+      'Ujumbe unaoutuma kwa Panfilo.ai unachakatwa na watoa huduma wa AI. Usiandike humo chochote ambacho hutaki kishirikiwe.',
+      'Unaweza kufikia na kusahihisha data yako, kuomba nakala au kufutwa kwake, kupinga baadhi ya matumizi na kuondoa ridhaa. Tunajibu ndani ya muda wa kisheria, kwa kawaida mwezi mmoja.',
+      'Katika Mipangilio unaweza kuzima ubinafsishaji unaotokana na shughuli zako; ukifanya hivyo, kilichojifunzwa kinafutwa.',
+      'Ili kufunga akaunti yako au kupata nakala ya data yako, tuandikie: timu inashughulikia ombi kwa mkono.',
+    ],
+  },
+  sections: [
+    {
+      id: 'controller',
+      heading: 'Nani anawajibika kwa data yako',
+      blocks: [
+        { type: 'p', text: 'HIMMIH ndiye mdhibiti wa data binafsi zinazoshughulikiwa kwenye tovuti na programu za immitrip.com na katika bidhaa zinazohusiana na chapa, kama HIMMIH Business na HIMMIH Ads.' },
+        ...operatorBlocks('sw'),
+        { type: 'p', text: 'Wataalamu, mashirika na wauzaji unaowapata kwenye jukwaa ni huru. Kile unachowatumia moja kwa moja, au mnachokubaliana nje ya HIMMIH, kinashughulikiwa nao chini ya sera zao wenyewe.' },
+      ],
+    },
+    {
+      id: 'data',
+      heading: 'Data tunazoshughulikia',
+      blocks: [
+        { type: 'p', text: 'Tunashughulikia data unazotupa, data zinazotokana na kutumia Huduma na data zinazotoka kwenye kifaa chako.' },
+        {
+          type: 'table',
+          caption: 'Makundi ya data binafsi',
+          head: ['Kundi', 'Kinachojumuishwa', 'Zinapotoka'],
+          rows: [
+            ['Akaunti na wasifu', 'Jina, jina la mtumiaji, barua pepe, simu (si lazima), picha, nchi, lugha na maelezo mafupi. Nenosiri lako halihifadhiwi kamwe kwa maandishi wazi.', 'Wewe'],
+            ['Wasifu wa uhamiaji', 'Nchi ya asili na ya kwenda, kazi, mambo yanayokuvutia, malengo, kazi za kufanya, bajeti na hatua muhimu katika Dashibodi ya Uhamishaji.', 'Wewe'],
+            ['Maudhui na mawasiliano', 'Machapisho, hadithi, video, maoni, ujumbe wa moja kwa moja, tathmini, uanachama wa jumuiya na vikundi, maombi ya mashauriano na nafasi.', 'Wewe na watu wanaowasiliana nawe'],
+            ['Nyaraka', 'Faili unazopakia kwenye safari yako, kwa mfano ili kuzihifadhi au kuomba uchambuzi wa AI. Zinahifadhiwa katika hifadhi ya faragha.', 'Wewe'],
+            ['Uthibitishaji na usalama', 'Picha au mahali pa kifaa timu yetu inapoviomba, nyenzo zinazowasilishwa kwa beji ya uthibitishaji, uthibitishaji wa hatua mbili na kumbukumbu za usalama.', 'Wewe na kifaa chako'],
+            ['Malipo', 'Kumbukumbu, kiasi na hali ya malipo yaliyofanywa kupitia Stripe (krediti za AI, mipango, amana za HIMMIH Ads). Maelezo ya kadi yanawekwa kwenye Stripe na hayapiti kwenye seva zetu.', 'Wewe na Stripe'],
+            ['Matumizi na mapendekezo', 'Unachotazama, kuhifadhi, kufuata, kutafuta au kuondoa. Kinatumika kupanga maudhui, wataalamu na jumuiya.', 'Matumizi yako ya Huduma'],
+            ['Data za kiufundi', 'Anwani ya IP, aina ya kivinjari na kifaa, na kumbukumbu za makosa na za usalama.', 'Kifaa chako'],
+          ],
+        },
+        { type: 'note', tone: 'info', title: 'Data nyeti', text: 'Hatutumii makundi maalum ya data, kama afya, dini au mwelekeo wa kimapenzi, kuchagua matangazo. Ukiyachapisha au kuyatuma katika ujumbe, huo ni uchaguzi wako mwenyewe: fikiri kabla ya kushiriki.' },
+      ],
+    },
+    {
+      id: 'use',
+      heading: 'Tunatumia data kwa ajili ya nini, na kwa msingi gani',
+      blocks: [
+        { type: 'p', text: 'Kila matumizi ya data yako yana msingi wa kisheria. Kwa ufupi:' },
+        {
+          type: 'table',
+          caption: 'Madhumuni na misingi ya kisheria',
+          head: ['Madhumuni', 'Msingi wa kisheria'],
+          rows: [
+            ['Kufungua na kuendesha akaunti yako na kutoa vipengele unavyoviomba: wasifu, ujumbe, nafasi za mashauriano, Dashibodi ya Uhamishaji.', 'Utekelezaji wa mkataba (Masharti ya Huduma)'],
+            ['Kukuonyesha maudhui, wataalamu, jumuiya, nafasi za kazi na matangazo yanayokuhusu, kulingana na unachotuambia na, usipozima, shughuli zako.', 'Maslahi halali ya kubinafsisha Huduma. Unaweza kupinga katika Mipangilio'],
+            ['Usalama, kuzuia udanganyifu na utapeli, udhibiti wa maudhui, vikomo vya matumizi na ukaguzi unaoombwa na timu.', 'Maslahi halali ya kulinda jumuiya, na wajibu wa kisheria'],
+            ['Kushughulikia malipo na ankara.', 'Utekelezaji wa mkataba na wajibu wa kisheria, wa kodi na wa uhasibu'],
+            ['Kutuma barua pepe za akaunti: uthibitisho, tahadhari za usalama na mabadiliko ya Masharti.', 'Utekelezaji wa mkataba na maslahi halali'],
+            ['Kutumia mahali pa kifaa chako au kushiriki hali ya mpango wako na shirika.', 'Ridhaa, ambayo unaweza kuiondoa wakati wowote'],
+            ['Kuboresha Huduma: takwimu za jumla na kurekebisha hitilafu.', 'Maslahi halali'],
+            ['Kutii sheria na kujibu maombi ya mamlaka husika.', 'Wajibu wa kisheria'],
+          ],
+        },
+      ],
+    },
+    {
+      id: 'ai',
+      heading: 'Akili bandia na Panfilo.ai',
+      blocks: [
+        { type: 'p', text: 'Unapotumia Panfilo.ai, tathmini ya uhamiaji au uchambuzi wa nyaraka, tunatuma ujumbe wako, faili (kwa uchambuzi wa nyaraka) na muktadha unaohitajika kutoka kwenye wasifu wako, kama nchi na hatua ya mchakato, kwa watoa huduma wa AI, wanaorudisha jibu. Tunatumia Cloudflare (Workers AI na AI Gateway) na, kama mbadala, Google (Gemini) na OpenAI.' },
+        {
+          type: 'ul',
+          items: [
+            'Tuma tu kile unachotaka kushiriki. Usiandike manenosiri, namba za kadi wala nyaraka za utambulisho katika ujumbe.',
+            'Majibu yanatolewa kiotomatiki, yanaweza kuwa na makosa na si ushauri wa kisheria. Hakuna uamuzi wenye athari za kisheria kwako unaofanywa na AI peke yake.',
+            'Mabadiliko ambayo msaidizi anayapendekeza kwenye mpango wako yanatekelezwa tu baada ya wewe kuyathibitisha.',
+            'Mazungumzo yanahifadhiwa kwenye kifaa chako. Kwenye seva zetu tunarekodi matumizi (kipengele kilichotumika, vipimo na krediti) na vitendo ambavyo msaidizi anavifanya kwenye akaunti yako baada ya wewe kuvithibitisha.',
+            '**Panfilo.ai kwa biashara (HIMMIH Business).** Mazungumzo yako yanahifadhiwa kwenye seva zetu, kwa ajili yako pekee, ili uweze kuyarudia; unayafuta kwa “Mazungumzo mapya”, na ni sehemu ya uhamishaji na ufutaji wa data zako za AI. Shirika linapoiomba itafute vipaji, Panfilo.ai inapokea ukweli wa kitaaluma wa wasifu unaoonekana kwa mashirika (kichwa, ujuzi, lugha na nchi), kamwe si jina, picha wala maelezo ya mawasiliano, na haipangi wala haichagui watu.',
+          ],
+        },
+        { type: 'p', text: 'Kila mtoa huduma wa AI anashughulikia data chini ya masharti yake mwenyewe, ambayo hatuyadhibiti.' },
+      ],
+    },
+    {
+      id: 'sharing',
+      heading: 'Tunashiriki data na nani',
+      blocks: [
+        { type: 'p', text: 'Hatuuzi data yako binafsi. Tunaishiriki tu katika hali hizi:' },
+        {
+          type: 'ul',
+          items: [
+            '**Na wewe na yeyote unayemchagua.** Wasifu, machapisho na maoni yako yanaonekana kulingana na mipangilio ya mwonekano unayoichagua. Unapoweka nafasi ya mashauriano, mtaalamu anapokea data zinazohitajika ili kuyafanya.',
+            '**Mashirika, kwa ridhaa yako.** Ukiunganisha mpango wako wa uhamishaji na shirika, linaona tu hatua na idadi ya kazi, si maudhui.',
+            '**Mashirika, kwa idadi pekee.** Katika HIMMIH Business, Panfilo.ai inaweza kuliambia shirika ni wanachama wangapi wanaonyesha kwenye wasifu wao nchi ya kwenda, nchi waliyopo au nia ya kusafiri, na ni Wasifu wa Kitaaluma wangapi unaoonekana kwa mashirika unaotafuta nchi fulani: jumla zilizokadiriwa tu za makundi ya watu 20 au zaidi, kamwe si orodha ya watu wala maelezo ya mwanachama yeyote.',
+            '**Watoa huduma** wanaoshughulikia data kwa niaba yetu, walioorodheshwa hapa chini. Tunachagua watoa huduma wanaotoa kinga za kutosha na wanaoweza kutumia data tu kutupa huduma.',
+            '**Mamlaka**, pale sheria inapotaka au ili kulinda haki, usalama na jumuiya.',
+            '**Mabadiliko ya muundo wa kampuni**, kama kuunganishwa au kuuzwa, kwa taarifa ya awali na kudumisha kinga hizi.',
+          ],
+        },
+        {
+          type: 'table',
+          caption: 'Watoa huduma wakuu',
+          head: ['Mtoa huduma', 'Kwa ajili ya nini', 'Data zinazohusika'],
+          rows: [
+            ['Supabase', 'Hifadhidata, uthibitishaji wa kuingia na hifadhi', 'Akaunti, wasifu, maudhui, ujumbe na faili'],
+            ['Cloudflare', 'Kuhifadhi tovuti, kusambaza faili, usalama na uthibitishaji dhidi ya roboti (Turnstile), vipindi vya video na AI (Workers AI, AI Gateway)', 'Anwani ya IP, maombi kwa tovuti, faili, ujumbe unaotumwa kwa AI, na sauti na video za vipindi'],
+            ['Google (Gemini) na OpenAI', 'Watoa huduma mbadala wa AI, kupitia Cloudflare AI Gateway', 'Ujumbe na faili zinazotumwa kwa AI'],
+            ['Stripe', 'Malipo', 'Kiasi, hali na kumbukumbu ya malipo; maelezo ya kadi yanashughulikiwa na Stripe'],
+            ['Resend', 'Kutuma barua pepe za akaunti', 'Anwani ya barua pepe na maudhui ya ujumbe'],
+            ['Google Fonts, YouTube, OpenStreetMap, MapTiler na FlagCDN', 'Fonti, video zilizopachikwa, ramani na bendera, zinazoombwa na kivinjari chako', 'Anwani ya IP na data za kiufundi za ombi'],
+          ],
+        },
+      ],
+    },
+    {
+      id: 'transfers',
+      heading: 'Uhamishaji wa kimataifa',
+      blocks: [
+        { type: 'p', text: 'Watoa huduma wetu wanaweza kushughulikia data nje ya nchi unayoishi, ikiwemo nje ya Eneo la Kiuchumi la Ulaya. Hilo linapotokea, tunatumia mbinu zinazotambuliwa na sheria inayotumika, kama vifungu vya kawaida vya mikataba vya Tume ya Ulaya, maamuzi ya utoshelevu au kinga zinazolingana.' },
+      ],
+    },
+    {
+      id: 'retention',
+      heading: 'Tunahifadhi data kwa muda gani',
+      blocks: [
+        { type: 'p', text: 'Tunahifadhi data kwa muda unaohitajika tu kwa madhumuni yaliyotajwa hapo juu na kutimiza wajibu wa kisheria.' },
+        {
+          type: 'table',
+          caption: 'Vipindi vya kuhifadhi',
+          head: ['Data', 'Kwa muda gani'],
+          rows: [
+            ['Akaunti, wasifu na maudhui', 'Wakati akaunti ipo. Baada ya kuomba ifungwe, tunafuta data au kuzifanya zisijulikane, isipokuwa zile ambazo lazima tuzihifadhi kwa sheria au kwa usalama.'],
+            ['Telemetria ya kutazama video fupi', 'Siku 90.'],
+            ['Ishara za mapendekezo', 'Matukio ghafi hadi siku 120 na rekodi za kuonyeshwa hadi siku 45. Kilichojifunzwa kinahifadhiwa wakati “Tumia shughuli zangu” imewashwa na kinafutwa unapoizima.'],
+            ['Malipo na ankara', 'Kipindi kinachotakiwa na sheria za kodi na uhasibu.'],
+            ['Kumbukumbu za usalama na matumizi mabaya', 'Kwa muda unaohitajika kugundua na kuchunguza matumizi mabaya na kutimiza wajibu wa kisheria.'],
+          ],
+        },
+        { type: 'p', text: 'Nakala za akiba hubadilishwa katika mzunguko wao wa kawaida, kwa hiyo data zilizofutwa zinaweza kuchukua muda kutoweka humo. Kile ambacho watu wengine tayari wamekishiriki, kama nukuu au picha ya skrini, hakiko chini ya udhibiti wetu.' },
+      ],
+    },
+    {
+      id: 'rights',
+      heading: 'Haki zako',
+      blocks: [
+        { type: 'p', text: 'Kulingana na sheria ya ulinzi wa data inayokuhusu, kama GDPR katika Umoja wa Ulaya na Uingereza au LGPD nchini Brazili, una haki ya:' },
+        {
+          type: 'ul',
+          items: [
+            '**Kufikia:** kujua ni data gani tunazishughulikia na kupokea nakala.',
+            '**Kusahihisha:** kusahihisha data zisizo sahihi au zisizokamilika.',
+            '**Kufuta:** kutuomba tufute data zako, pale sheria inaporuhusu. Unaweza kufuta akaunti yako wakati wowote katika Mipangilio › Akaunti › Futa akaunti: wasifu, machapisho, ujumbe, nyaraka na rekodi binafsi zinafutwa au kufanywa zisizojulikana mara moja, isipokuwa kile ambacho sheria inatutaka tuhifadhi.',
+            '**Kuwekea mipaka na kupinga:** kutuomba tusitishe matumizi fulani au kuyapinga, ikiwemo ubinafsishaji unaotokana na maslahi halali.',
+            '**Kuhamisha:** kupokea data ulizotupa katika muundo uliopangwa na unaotumika kwa kawaida.',
+            '**Kuondoa ridhaa** wakati wowote, bila kuathiri kilichofanywa kabla.',
+            '**Kutofanyiwa maamuzi ya kiotomatiki pekee** yenye athari za kisheria. Hatufanyi maamuzi ya aina hiyo.',
+          ],
+        },
+        { type: 'p', text: 'Unaweza kusahihisha data nyingi moja kwa moja kwenye wasifu wako na katika [Mipangilio](/settings), ambapo unaweza pia kuzima mapendekezo yaliyobinafsishwa. Kwa haki nyingine, kama nakala ya data zako au kufunga akaunti yako, andika kutoka kwenye barua pepe ya akaunti yako kwa [privacy@immigration7.com](mailto:privacy@immigration7.com). Tunaweza kukuomba uthibitishe utambulisho wako.' },
+        { type: 'p', text: 'Tunajibu ndani ya muda wa kisheria, kwa kawaida mwezi mmoja. Ikiwa unaamini kwamba tunashughulikia data zako isivyofaa, unaweza kuwasilisha malalamiko kwa mamlaka ya ulinzi wa data ya nchi yako, bila kuathiri kuzungumza nasi kwanza.' },
+      ],
+    },
+    {
+      id: 'security',
+      heading: 'Jinsi tunavyolinda data',
+      blocks: [
+        {
+          type: 'ul',
+          items: [
+            'Miunganisho iliyosimbwa (HTTPS) kwenye tovuti nzima.',
+            'Uthibitishaji wa hatua mbili wa hiari na uthibitishaji dhidi ya roboti wakati wa kujisajili na kuingia.',
+            'Udhibiti wa ufikiaji ndani ya hifadhidata yenyewe: kila mtu anaweza kufikia tu kile kilicho chake au kilicho cha umma.',
+            'Nyaraka na faili za faragha zinahifadhiwa katika hifadhi ya faragha, kwa ufikiaji uliowekewa mipaka.',
+            'Ukaguzi upande wa seva wa faili zinazopakiwa na kusafisha maudhui hasidi katika maandishi.',
+          ],
+        },
+        { type: 'p', text: 'Hakuna mfumo usioweza kukosea. Uvujaji wa data binafsi ukikuweka hatarini, tutakujulisha na kuziarifu mamlaka kama sheria inavyotaka. Kwa upande wako, tumia nenosiri la kipekee, washa uthibitishaji wa hatua mbili na kuwa mwangalifu na ujumbe unaokuomba misimbo.' },
+      ],
+    },
+    {
+      id: 'minors',
+      heading: 'Watoto',
+      blocks: [
+        { type: 'p', text: 'Huduma ni kwa watu wenye umri wa miaka 18 au zaidi. Hatukusanyi kwa makusudi data za watoto na, tukigundua kwamba mtoto amefungua akaunti bila idhini, tunaifuta. Pale sheria inaporuhusu umri mdogo zaidi kwa idhini ya mlezi wa kisheria, mtu huyo anawajibika kwa akaunti. Kwa watoto waliotambuliwa tunaonyesha matangazo ya kimuktadha pekee, bila ubinafsishaji.' },
+      ],
+    },
+    {
+      id: 'cookies',
+      heading: 'Vidakuzi na hifadhi ya ndani',
+      blocks: [
+        { type: 'p', text: 'Kwenye immitrip.com hatutumii vidakuzi vya matangazo wala vya takwimu. Tunahifadhi kwenye kivinjari kile kinachohitajika tu ili ubaki umeingia na tukumbuke lugha na mandhari yako. Maelezo yako katika [Sera ya Vidakuzi](/cookies).' },
+      ],
+    },
+    {
+      id: 'changes',
+      heading: 'Mabadiliko ya sera hii',
+      blocks: [
+        { type: 'p', text: 'Tunasasisha sera hii tunapobadilisha jinsi tunavyoshughulikia data au sheria inapotaka hivyo. Tarehe ya sasisho la mwisho iko juu ya ukurasa. Mabadiliko yanapokuwa makubwa, tunatoa taarifa ya kutosha ndani ya programu au kwa barua pepe.' },
+      ],
+    },
+    {
+      id: 'contact',
+      heading: 'Mawasiliano',
+      blocks: [
+        { type: 'contact', topic: 'privacy' },
+        { type: 'p', text: 'Kwa msaada wa jumla na maswali kuhusu akaunti yako, andika kwa [support@immigration7.com](mailto:support@immigration7.com).' },
+      ],
+    },
+  ],
+};
+
+export const PRIVACY: Record<Lang, SitePage> = { pt, en, fr, es, sw };

@@ -54,6 +54,12 @@ Je peux lire votre plan — tâches, documents, budget, étapes — et vous aide
 
 Par quoi voulez-vous commencer ?`;
   }
+  if (language === 'sw') {
+    return `Habari! Mimi ni Panfilo.ai, hapa kwenye dashibodi yako ya kuhamia.
+Ninaweza kusoma mpango wako — kazi, nyaraka, bajeti, hatua muhimu — na kukusaidia kuusogeza mbele. Mabadiliko kwenye mpango hufanywa tu baada ya wewe kuyathibitisha.
+
+Ungependa kuanza na nini?`;
+  }
   if (language === 'es') {
     return `¡Hola! Soy Panfilo.ai, aquí en tu panel de reubicación.
 Puedo leer tu plan — tareas, documentos, presupuesto, hitos — y ayudarte a avanzar. Los cambios al plan solo se hacen después de que los confirmes.
@@ -82,6 +88,12 @@ What would you like to do first?`;
 Je peux lire votre plan — tâches, documents, budget, étapes —, chercher pour vous des emplois, des groupes de la communauté et des spécialistes, et vous aider à avancer ; et, quand aucun service proposé ne correspond à votre cas ou que vous avez besoin de l'analyse d'un spécialiste humain, je lui demande des propositions pour vous, toujours avec votre confirmation. Les modifications du plan ne sont faites qu'après votre confirmation.
 
 Par quoi voulez-vous commencer ?`;
+  }
+  if (language === 'sw') {
+    return `Habari! Mimi ni Panfilo.ai, hapa kwenye Dashibodi yako ya Safari.
+Ninaweza kusoma mpango wako — kazi, nyaraka, bajeti, hatua muhimu —, kukutafutia nafasi za kazi, vikundi vya jumuiya na wataalamu, na kukusaidia kusonga mbele; na pale ambapo hakuna huduma iliyoorodheshwa inayofaa hali yako, au unahitaji uchambuzi wa mtaalamu wa binadamu, ninawaomba wataalamu makadirio ya bei kwa niaba yako, kila mara kwa idhini yako. Mabadiliko kwenye mpango wako hufanywa tu baada ya wewe kuyathibitisha.
+
+Ungependa kuanza na nini?`;
   }
   if (language === 'es') {
     return `¡Hola! Soy Panfilo.ai, aquí en tu panel de viaje.
@@ -242,6 +254,7 @@ export function reservationsNote(language: string): string {
   if (language === 'en') return `After you confirm, you will see the booking in [My bookings](${RESERVATIONS_PATH}).`;
   if (language === 'fr') return `Une fois confirmée, vous verrez la réservation dans [Mes réservations](${RESERVATIONS_PATH}).`;
   if (language === 'es') return `Cuando confirmes, verás la reserva en [Mis reservas](${RESERVATIONS_PATH}).`;
+  if (language === 'sw') return `Ukishathibitisha, utaona uwekaji huo katika [Nafasi nilizoweka](${RESERVATIONS_PATH}).`;
   return `Depois de confirmares, vês a marcação em [As minhas marcações](${RESERVATIONS_PATH}).`;
 }
 

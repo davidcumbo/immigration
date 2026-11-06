@@ -130,7 +130,7 @@ const pt: SitePage = {
             { q: 'A HIMMIH dá aconselhamento jurídico ou garante vistos?', a: 'Não. A HIMMIH é uma plataforma de ligação e de informação geral: não presta aconselhamento jurídico, não é uma autoridade de imigração e não garante vistos, empregos nem resultados. Para decisões legais, fale com um profissional habilitado e confirme nas fontes oficiais.' },
             { q: 'Como sei que um especialista é de confiança?', a: 'Os especialistas com o selo de verificação foram analisados pela nossa equipa. O selo mostra que os elementos submetidos foram verificados, mas não garante resultados: confirme sempre as credenciais e combine o preço antes de pagar.' },
             { q: 'As vagas de emprego são reais?', a: 'As vagas são publicadas por organizações na própria plataforma (HIMMIH Talent). Não mostramos anúncios de sites externos. Desconfie de qualquer pedido de dinheiro para conseguir um emprego e denuncie-o.' },
-            { q: 'Em que idiomas e países funciona?', a: 'A HIMMIH está disponível em português, inglês, francês e espanhol, e a comunidade reúne pessoas de vários países de origem e de destino.' },
+            { q: 'Em que idiomas e países funciona?', a: 'A HIMMIH está disponível em português, inglês, francês, espanhol e suaíli, e a comunidade reúne pessoas de vários países de origem e de destino.' },
             { q: 'Posso eliminar a minha conta?', a: 'Sim. Escreva a partir do e-mail da conta para [privacy@immigration7.com](mailto:privacy@immigration7.com) e a equipa trata o pedido. Veja a [Política de Privacidade](/privacy).' },
           ],
         },
@@ -273,7 +273,7 @@ const en: SitePage = {
             { q: 'Does HIMMIH give legal advice or guarantee visas?', a: 'No. HIMMIH is a connection and general-information platform: it does not give legal advice, is not an immigration authority and does not guarantee visas, jobs or outcomes. For legal decisions, speak to a qualified professional and confirm with official sources.' },
             { q: 'How do I know a specialist can be trusted?', a: 'Specialists with the verification badge have been reviewed by our team. The badge shows that the submitted details were checked, but it does not guarantee outcomes: always check credentials and agree the price before you pay.' },
             { q: 'Are the job openings real?', a: 'Openings are posted by organizations on the platform itself (HIMMIH Talent). We do not show ads from outside sites. Be wary of any request for money to get a job, and report it.' },
-            { q: 'In which languages and countries does it work?', a: 'HIMMIH is available in Portuguese, English, French and Spanish, and the community brings together people from many home countries and destinations.' },
+            { q: 'In which languages and countries does it work?', a: 'HIMMIH is available in Portuguese, English, French, Spanish and Swahili, and the community brings together people from many home countries and destinations.' },
             { q: 'Can I delete my account?', a: 'Yes. Write from your account email to [privacy@immigration7.com](mailto:privacy@immigration7.com) and the team handles the request. See the [Privacy Policy](/privacy).' },
           ],
         },
@@ -416,7 +416,7 @@ const fr: SitePage = {
             { q: "HIMMIH donne-t-elle des conseils juridiques ou garantit-elle des visas ?", a: "Non. HIMMIH est une plateforme de mise en relation et d'information générale : elle ne donne pas de conseil juridique, n'est pas une autorité d'immigration et ne garantit ni visas, ni emplois, ni résultats. Pour les décisions juridiques, parlez à un professionnel qualifié et vérifiez auprès des sources officielles." },
             { q: 'Comment savoir si un spécialiste est digne de confiance ?', a: "Les spécialistes qui ont le badge de vérification ont été examinés par notre équipe. Le badge montre que les éléments soumis ont été vérifiés, mais il ne garantit pas de résultats : vérifiez toujours les références et convenez du prix avant de payer." },
             { q: "Les offres d'emploi sont-elles réelles ?", a: "Les offres sont publiées par des organisations sur la plateforme elle-même (HIMMIH Talent). Nous n'affichons pas d'annonces de sites externes. Méfiez-vous de toute demande d'argent pour obtenir un emploi et signalez-la." },
-            { q: 'Dans quelles langues et quels pays fonctionne-t-elle ?', a: "HIMMIH est disponible en portugais, anglais, français et espagnol, et la communauté réunit des personnes de nombreux pays d'origine et de destination." },
+            { q: 'Dans quelles langues et quels pays fonctionne-t-elle ?', a: "HIMMIH est disponible en portugais, anglais, français, espagnol et swahili, et la communauté réunit des personnes de nombreux pays d'origine et de destination." },
             { q: 'Puis-je supprimer mon compte ?', a: "Oui. Écrivez depuis l'e-mail du compte à [privacy@immigration7.com](mailto:privacy@immigration7.com) et l'équipe traite la demande. Consultez la [Politique de confidentialité](/privacy)." },
           ],
         },
@@ -559,7 +559,7 @@ const es: SitePage = {
             { q: '¿HIMMIH da asesoramiento jurídico o garantiza visados?', a: 'No. HIMMIH es una plataforma de conexión y de información general: no presta asesoramiento jurídico, no es una autoridad de inmigración y no garantiza visados, empleos ni resultados. Para decisiones legales, hable con un profesional habilitado y confirme en las fuentes oficiales.' },
             { q: '¿Cómo sé si un especialista es de confianza?', a: 'Los especialistas con la insignia de verificación han sido revisados por nuestro equipo. La insignia muestra que se comprobaron los datos enviados, pero no garantiza resultados: compruebe siempre las credenciales y acuerde el precio antes de pagar.' },
             { q: '¿Las ofertas de empleo son reales?', a: 'Las ofertas las publican organizaciones en la propia plataforma (HIMMIH Talent). No mostramos anuncios de sitios externos. Desconfíe de cualquier petición de dinero para conseguir un empleo y denúnciela.' },
-            { q: '¿En qué idiomas y países funciona?', a: 'HIMMIH está disponible en portugués, inglés, francés y español, y la comunidad reúne a personas de muchos países de origen y de destino.' },
+            { q: '¿En qué idiomas y países funciona?', a: 'HIMMIH está disponible en portugués, inglés, francés, español y suajili, y la comunidad reúne a personas de muchos países de origen y de destino.' },
             { q: '¿Puedo eliminar mi cuenta?', a: 'Sí. Escriba desde el correo de la cuenta a [privacy@immigration7.com](mailto:privacy@immigration7.com) y el equipo tramita la solicitud. Vea la [Política de privacidad](/privacy).' },
           ],
         },
@@ -576,4 +576,147 @@ const es: SitePage = {
   ],
 };
 
-export const ABOUT: Record<Lang, SitePage> = { pt, en, fr, es };
+const sw: SitePage = {
+  slug: 'about',
+  layout: 'about',
+  lang: 'sw',
+  nav: 'Kuhusu sisi',
+  navDescription: 'Sisi ni nani, tunachofanya na jinsi tunavyoilinda jumuiya.',
+  kicker: 'Sisi ni nani',
+  title: 'HIMMIH: jukwaa linalotembea pamoja nawe unapohamia nchi nyingine',
+  intro: 'HIMMIH inaleta mahali pamoja kile ambacho mhamiaji anahitaji ili kupanga na kuishi uhamisho: wataalamu waliothibitishwa, nafasi za kazi zilizochapishwa na mashirika, makazi, elimu, msaidizi wa AI na jumuiya ya watu waliopita njia hiyo hiyo.',
+  seo: {
+    title: 'Kuhusu HIMMIH | Jukwaa na jumuiya ya uhamiaji',
+    description: 'HIMMIH inatembea pamoja nawe unapohamia nchi nyingine: wataalamu waliothibitishwa, nafasi za kazi, makazi, elimu na jumuiya ya wahamiaji. Lijue jukwaa.',
+  },
+  updated: ABOUT_UPDATED,
+  sections: [
+    {
+      id: 'what',
+      heading: 'HIMMIH ni nini',
+      blocks: [
+        { type: 'p', text: '**HIMMIH** (pia huandikwa HIMMIH TRIP na hujulikana kwa anwani yake, immitrip.com) ni jukwaa la kidijitali kwa watu wanaopanga, au waliowahi kuishi, uhamisho kwenda nchi nyingine. Linawaunganisha wahamiaji na wataalamu wa uhamiaji, mashirika yanayochapisha nafasi za kazi, makazi, shule na jumuiya za watu kutoka nchi ile ile ya asili na wanaokwenda mahali pale pale.' },
+        { type: 'p', text: 'HIMMIH si kampuni ya mawakili wala mamlaka ya uhamiaji. Haitoi ushauri wa kisheria na haihakikishi viza, kazi wala matokeo. Inakusaidia kumpata anayeweza kukusaidia, kupanga mchakato na kutoupitia peke yako.' },
+      ],
+    },
+    {
+      id: 'offer',
+      heading: 'Unachoweza kufanya kwenye HIMMIH',
+      blocks: [
+        {
+          type: 'cards',
+          items: [
+            { title: 'Jumuiya', text: 'Wasifu, hadithi, video fupi, ujumbe wa moja kwa moja na jumuiya kwa nchi ya asili na ya kwenda, ili uweze kuzungumza na watu waliopita njia hiyo hiyo.' },
+            { title: 'Wataalamu', text: 'Saraka ya mawakili, washauri, wafasiri na wataalamu wengine huru, wenye beji ya uthibitishaji na kuweka nafasi ya mashauriano, ikiwemo kwa video kwenye jukwaa lenyewe.' },
+            { title: 'Nafasi za kazi', text: 'Nafasi zilizochapishwa na mashirika kwenye jukwaa lenyewe (HIMMIH Talent). Hatuorodheshi matangazo kutoka kwenye tovuti za nje.' },
+            { title: 'Makazi na elimu', text: 'Ofa za makazi, shule, ufadhili wa masomo na ushauri kwa watu watakaosoma au kuishi nje ya nchi.' },
+            { title: 'Panfilo.ai na Dashibodi ya Uhamishaji', text: 'Msaidizi wa AI na dashibodi yenye kazi, bajeti, hatua muhimu na nyaraka, ili ujue hatua inayofuata. Majibu ni taarifa za jumla, si ushauri wa kisheria.' },
+            { title: 'Kwa mashirika', text: 'HIMMIH Business inayasaidia mashirika yanayoajiri na kuhamisha wafanyakazi, na HIMMIH Ads inawapa watangazaji mwonekano.' },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'how',
+      heading: 'Jinsi inavyofanya kazi',
+      blocks: [
+        {
+          type: 'steps',
+          items: [
+            { title: 'Fungua akaunti yako', text: 'Tuambie nchi yako ya asili na mahali unapokwenda. Kufungua akaunti hakugharimu chochote na kunakupa wasifu na dashibodi ya mchakato wako.' },
+            { title: 'Panga ukiwa na msaada', text: 'Tumia Dashibodi ya Uhamishaji na Panfilo.ai kupanga kazi, nyaraka na bajeti na kujua cha kufanya baadaye.' },
+            { title: 'Unganika na watu sahihi', text: 'Pata wataalamu waliothibitishwa, jumuiya mahali unapokwenda, nafasi za kazi na makazi, na zungumza nao moja kwa moja.' },
+            { title: 'Thibitisha kwa vyanzo rasmi', text: 'Kabla ya kuamua, daima thibitisha na mamlaka za nchi unayokwenda. HIMMIH inaongoza; mchakato na uamuzi ni vyako.' },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'trust',
+      heading: 'Jinsi tunavyoilinda jumuiya',
+      blocks: [
+        {
+          type: 'ul',
+          items: [
+            '**Beji ya uthibitishaji.** Timu yetu inakagua kile ambacho mtaalamu au shirika linawasilisha, kama kitambulisho cha kisheria, namba ya usajili wa kitaaluma, tovuti na mahali, kabla ya kutoa beji. Beji haihakikishi matokeo: daima kagua sifa.',
+            '**Udhibiti wa maudhui na ripoti.** Unaweza kuripoti maudhui na kuzuia akaunti. Timu inakagua kesi na kuondoa kile kinachokiuka kanuni za jumuiya.',
+            '**Dhidi ya utapeli.** HIMMIH haiombi kamwe nenosiri lako wala misimbo ya uthibitishaji. Kuwa mwangalifu na maombi ya malipo ya haraka au yanayotofautiana na yaliyokubaliwa.',
+            '**Nafasi za kazi za jukwaa pekee.** Nafasi za kazi unazoziona zimechapishwa na mashirika kwenye HIMMIH. Hatuleti matangazo kutoka kwenye tovuti za nje.',
+            '**Faragha.** Hatuuzi data yako binafsi. Soma [Sera ya Faragha](/privacy).',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'founder',
+      heading: 'Nani yuko nyuma yake',
+      blocks: [
+        {
+          type: 'person',
+          name: 'David Cumbo',
+          role: 'Mwanzilishi na Mkurugenzi Mtendaji',
+          text: 'David Cumbo, anayejulikana katika jumuiya kama D.C, aliunda HIMMIH ili kugeuza mchakato wa kiurasimu na uliogawanyika kuwa nafasi ya kidijitali iliyo salama, rahisi na inayowaweka watu katikati.',
+          quote: 'HIMMIH ilizaliwa kuhakikisha kwamba hakuna mhamiaji anayekabiliana na uhamisho wa kimataifa bila uwazi, usalama na utu. Tuliunda dira ya kuaminika ya kuongoza kila safari.',
+          image: { src: FOUNDER_PHOTO, alt: 'David Cumbo (D.C), mwanzilishi wa HIMMIH', ...FOUNDER_PHOTO_SIZE },
+        },
+      ],
+    },
+    {
+      id: 'mission',
+      heading: 'Dhamira, maono na maadili',
+      blocks: [
+        {
+          type: 'cards',
+          items: [
+            { title: 'Dhamira', text: 'Kurahisisha na kulinda kila hatua ya kuhamia nchi nyingine, kwa teknolojia iliyo wazi, wataalamu waliothibitishwa na msaada wa jumuiya.' },
+            { title: 'Maono', text: 'Kuwa mahali pa kuanzia panapoaminika kwa yeyote anayepanga kuishi, kufanya kazi au kusoma katika nchi nyingine.' },
+            { title: 'Uaminifu na umakini', text: 'Taarifa zinazoungwa mkono na vyanzo rasmi, michakato iliyo wazi, ulinzi wa data na kutokuwa na ahadi ambayo hatuwezi kuitimiza.' },
+            { title: 'Jumuiya', text: 'Kusaidiana kati ya wahamiaji, wakaazi na wataalamu wenye sifa, kwa heshima kwa kila mtu.' },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'timeline',
+      heading: 'Historia yetu hadi sasa',
+      blocks: [
+        {
+          type: 'timeline',
+          items: [
+            { year: '2024', title: 'HIMMIH inazaliwa', text: 'David Cumbo anaanzisha HIMMIH akiwa na maono ya kuufanya uhamisho kwenda nchi nyingine kuwa wa kibinadamu zaidi na kuwaunganisha wahamiaji.' },
+            { year: '2025', title: 'Mfumo unakua', text: 'Jukwaa linaleta pamoja makazi, nafasi za kazi, jumuiya za wakati halisi na ufikiaji wa wataalamu.' },
+            { year: '2026', title: 'Uhamishaji na mashirika', text: 'Dashibodi ya Uhamishaji, HIMMIH Business na HIMMIH Ads zinalipanua jukwaa kwa mashirika na watangazaji.' },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'faq',
+      heading: 'Maswali yanayoulizwa mara kwa mara',
+      blocks: [
+        {
+          type: 'faq',
+          items: [
+            { q: 'HIMMIH ni nini?', a: 'HIMMIH (pia HIMMIH TRIP, kwenye immitrip.com) ni jukwaa linalotembea pamoja na watu wanaohamia nchi nyingine. Linawaunganisha wahamiaji na wataalamu, nafasi za kazi, makazi, elimu na jumuiya.' },
+            { q: 'Je, HIMMIH ni bure?', a: 'Kufungua akaunti na kutumia jumuiya hakugharimu chochote. Baadhi ya vipengele vya AI vina vikomo vya matumizi au vinatumia krediti. Bei ya mashauriano inakubaliwa moja kwa moja na mtaalamu.' },
+            { q: 'Je, HIMMIH inatoa ushauri wa kisheria au inahakikisha viza?', a: 'Hapana. HIMMIH ni jukwaa la kuunganisha na la taarifa za jumla: haitoi ushauri wa kisheria, si mamlaka ya uhamiaji na haihakikishi viza, kazi wala matokeo. Kwa maamuzi ya kisheria, zungumza na mtaalamu mwenye sifa na uthibitishe kwa vyanzo rasmi.' },
+            { q: 'Nitajuaje kwamba mtaalamu anaweza kuaminiwa?', a: 'Wataalamu wenye beji ya uthibitishaji wamekaguliwa na timu yetu. Beji inaonyesha kwamba maelezo yaliyowasilishwa yalikaguliwa, lakini haihakikishi matokeo: daima kagua sifa na ukubaliane bei kabla ya kulipa.' },
+            { q: 'Je, nafasi za kazi ni za kweli?', a: 'Nafasi zinachapishwa na mashirika kwenye jukwaa lenyewe (HIMMIH Talent). Hatuonyeshi matangazo kutoka kwenye tovuti za nje. Kuwa mwangalifu na ombi lolote la pesa ili kupata kazi, na uliripoti.' },
+            { q: 'Inafanya kazi kwa lugha gani na katika nchi gani?', a: 'HIMMIH inapatikana kwa Kireno, Kiingereza, Kifaransa, Kihispania na Kiswahili, na jumuiya inawaleta pamoja watu kutoka nchi nyingi za asili na za kwenda.' },
+            { q: 'Je, ninaweza kufuta akaunti yangu?', a: 'Ndiyo. Andika kutoka kwenye barua pepe ya akaunti yako kwa [privacy@immigration7.com](mailto:privacy@immigration7.com) na timu itashughulikia ombi. Tazama [Sera ya Faragha](/privacy).' },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'contact',
+      heading: 'Mawasiliano',
+      blocks: [
+        { type: 'contact', topic: 'support' },
+        { type: 'p', text: 'Kwa maswali ya kisheria, ya faragha au ya ufikivu, tazama mawasiliano katika [Masharti ya Huduma](/terms), [Sera ya Faragha](/privacy) na [Taarifa ya Ufikivu](/accessibility).' },
+      ],
+    },
+  ],
+};
+
+export const ABOUT: Record<Lang, SitePage> = { pt, en, fr, es, sw };

@@ -24,7 +24,7 @@ export function extractYouTubeUrl(text: string): string | null {
   return match ? match[0] : null;
 }
 
-type RelativeTimeLanguage = 'en' | 'pt' | 'fr' | 'es';
+type RelativeTimeLanguage = 'en' | 'pt' | 'fr' | 'es' | 'sw';
 
 // Facebook-style relative timestamps ("agora mesmo", "há 2min", "há 1 dia", "há 1 sem",
 // "há 2 meses", "há 2 anos"), always lowercase. Centralized here because the same logic
@@ -73,6 +73,15 @@ const relativeTimeUnits: Record<RelativeTimeLanguage, {
     week: (n) => `hace ${n}sem`,
     month: (n) => `hace ${n} ${n === 1 ? 'mes' : 'meses'}`,
     year: (n) => `hace ${n} ${n === 1 ? 'año' : 'años'}`,
+  },
+  sw: {
+    justNow: 'sasa hivi',
+    minute: (n) => `dk ${n} zilizopita`,
+    hour: (n) => `saa ${n} zilizopita`,
+    day: (n) => (n === 1 ? 'siku 1 iliyopita' : `siku ${n} zilizopita`),
+    week: (n) => (n === 1 ? 'wiki 1 iliyopita' : `wiki ${n} zilizopita`),
+    month: (n) => (n === 1 ? 'mwezi 1 uliopita' : `miezi ${n} iliyopita`),
+    year: (n) => (n === 1 ? 'mwaka 1 uliopita' : `miaka ${n} iliyopita`),
   },
 };
 

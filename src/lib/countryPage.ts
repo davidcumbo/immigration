@@ -54,7 +54,7 @@ export function isCountryPageCode(value: unknown): value is string {
 // Head
 // ---------------------------------------------------------------------------------------------
 
-const OG_LOCALES: Record<Lang, string> = { pt: 'pt_PT', en: 'en_US', fr: 'fr_FR', es: 'es_ES' };
+const OG_LOCALES: Record<Lang, string> = { pt: 'pt_PT', en: 'en_US', fr: 'fr_FR', es: 'es_ES', sw: 'sw_TZ' };
 
 const CONTINENT_NAME: Record<GeoLanguage, Record<GeoContinent, string>> = {
   pt: { africa: 'África', america: 'América', asia: 'Ásia', europe: 'Europa', oceania: 'Oceânia' },
