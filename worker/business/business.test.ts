@@ -732,3 +732,227 @@ describe('plans: card payment and the gateway', () => {
     }
   });
 });
+
+describe('Panfilo.ai for business: the routes', () => {
+  const JOB_ID = '66666666-6666-4666-8666-666666666666';
+  const CONTEXT = {
+    organization: { name: 'A Travel', type: 'TRAVEL_AGENCY', country: 'PT' },
+    my_role: 'OWNER',
+    talent: { open_jobs: [{ id: JOB_ID, title: 'Tour guide', applications: 2 }] },
+    products_on: { talent: true, market: false, relocation: false, ads: false },
+  };
+
+  function panfiloRequest(path: string, body: unknown, headers: Record<string, string>, origin = BUSINESS) {
+    return new Request(`${BUSINESS}/api/biz/panfilo/${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: origin, 'Sec-Fetch-Site': 'same-origin', ...headers },
+      body: JSON.stringify(body),
+    });
+  }
+
+  /** The member's business object (a real one, in SQLite), the model chain (one streamed answer) and waitUntil. */
+  async function panfiloHarness() {
+    const { AiAssistant, AI_USER_HEADER } = await import('../ai/assistant');
+    const { sqliteState } = await import('../ai/testSupport');
+    const object = new AiAssistant(sqliteState());
+    const background: Promise<unknown>[] = [];
+    const prompts: Array<Array<{ role: string; content: string }>> = [];
+    const objects: string[] = [];
+    const sse = (text: string) => new Response(
+      `data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\ndata: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 800, completion_tokens: 20 } })}\n\ndata: [DONE]\n\n`,
+      { status: 200 },
+    );
+    const panfilo: NonNullable<BusinessDeps['panfilo']> = {
+      configured: () => true,
+      assistant: (userId) => (op, init = {}) => {
+        objects.push(userId);
+        const query = new URLSearchParams(init.params ?? {}).toString();
+        return object.fetch(new Request(`https://ai-assistant${op}${query ? `?${query}` : ''}`, {
+          method: init.method ?? 'GET',
+          headers: { [AI_USER_HEADER]: userId, 'Content-Type': 'application/json' },
+          body: init.body === undefined ? undefined : JSON.stringify(init.body),
+        }));
+      },
+      models: async () => ({
+        modelId: '@cf/zai-org/glm-5.3-flash',
+        callModel: async ({ conversation }) => {
+          prompts.push(conversation);
+          return { upstream: sse(`Olá! [Vaga](/jobs/${JOB_ID}) e [fora](https://evil.example).`), stage: 'primary:journey', modelId: '@cf/zai-org/glm-5.3-flash' };
+        },
+        callModelWithTools: async () => ({ ok: true, calls: [], text: null, usage: null }),
+      }),
+      boundHistory: (messages) => messages,
+      waitUntil: (promise) => { background.push(promise); },
+    };
+    return { panfilo, prompts, objects, object, settle: () => Promise.all(background) };
+  }
+
+  it('answers 503 when Panfilo.ai is not wired in, before anything else', async () => {
+    const { cookie, csrf } = await sessionCookieHeader();
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('must not reach Supabase'); }));
+    const response = await call(panfiloRequest('turn', { org_id: ORG, message: 'Olá' }, { Cookie: cookie, 'X-CSRF-Token': csrf }));
+    expect(response?.status).toBe(503);
+    expect(await response?.json()).toEqual({ error: 'Panfilo.ai is not available right now.' });
+  });
+
+  it('refuses without the Business origin, the CSRF token or a valid body', async () => {
+    const { cookie, csrf } = await sessionCookieHeader();
+    const { panfilo } = await panfiloHarness();
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('must not reach Supabase'); }));
+    const deps = makeDeps({ panfilo });
+    expect((await call(panfiloRequest('turn', { org_id: ORG, message: 'Olá' }, { Cookie: cookie }), makeEnv(), deps))?.status).toBe(403);
+    expect((await call(panfiloRequest('turn', { org_id: ORG, message: 'Olá' }, { Cookie: cookie, 'X-CSRF-Token': csrf }, 'https://evil.example'), makeEnv(), deps))?.status).toBe(403);
+    expect((await call(panfiloRequest('turn', { org_id: 'nope', message: 'Olá' }, { Cookie: cookie, 'X-CSRF-Token': csrf }), makeEnv(), deps))?.status).toBe(400);
+    expect((await call(panfiloRequest('turn', { org_id: ORG, message: '   ' }, { Cookie: cookie, 'X-CSRF-Token': csrf }), makeEnv(), deps))?.status).toBe(400);
+  });
+
+  it('shows the database’s refusal before any lock, money or model', async () => {
+    const { cookie, csrf } = await sessionCookieHeader();
+    const { panfilo, prompts, objects } = await panfiloHarness();
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ code: '42501', message: 'business: your plan does not include this' }), { status: 403 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const response = await call(panfiloRequest('turn', { org_id: ORG, message: 'Olá' }, { Cookie: cookie, 'X-CSRF-Token': csrf }), makeEnv(), makeDeps({ panfilo }));
+    expect(response?.status).toBe(403);
+    expect(await response?.json()).toEqual({ error: 'Your plan does not include this' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(prompts).toEqual([]);
+    expect(objects).toEqual([]);
+  });
+
+  it('streams a turn on the organization’s allowance and keeps it in the member’s business conversation', async () => {
+    const { cookie, csrf } = await sessionCookieHeader();
+    const { panfilo, prompts, objects, settle } = await panfiloHarness();
+    const rpcs: Array<{ fn: string; body: any; auth: string }> = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const fn = url.replace('https://db.test/rest/v1/rpc/', '');
+      rpcs.push({ fn, body: JSON.parse(String(init?.body ?? '{}')), auth: (init?.headers as Record<string, string>).Authorization });
+      if (fn === 'business_panfilo_context') return new Response(JSON.stringify(CONTEXT), { status: 200 });
+      if (fn === 'business_ai_begin_turn') return new Response(JSON.stringify({ success: true, reservation_id: '99999999-9999-4999-8999-999999999999', held_units: 4, source: 'plan', status: {} }), { status: 200 });
+      if (fn === 'business_ai_settle_turn') return new Response(JSON.stringify({ success: true, settled_units: 1, returned_units: 3, already_settled: false, usage: { session: { percent: 1 } } }), { status: 200 });
+      throw new Error(`unexpected ${url}`);
+    }));
+    const deps = makeDeps({ panfilo });
+    const response = await call(panfiloRequest('turn', { org_id: ORG, message: 'Como estão as vagas?', language: 'pt' }, { Cookie: cookie, 'X-CSRF-Token': csrf }), makeEnv(), deps);
+    expect(response?.status).toBe(200);
+    expect(response?.headers.get('Content-Type')).toBe('text/event-stream');
+    const events = (await response!.text()).split('\n\n').filter((chunk) => chunk.startsWith('data: ')).map((chunk) => JSON.parse(chunk.slice(6)));
+    await settle();
+    expect(events[0].type).toBe('start');
+    expect(events.at(-1)).toMatchObject({ type: 'done', usage: { session: { percent: 1 } } });
+    // The outside link becomes its words; the organization's own job stays a link.
+    expect(events.at(-1).text).toBe(`Olá! [Vaga](/jobs/${JOB_ID}) e fora.`);
+
+    expect(rpcs.map((r) => r.fn)).toEqual(['business_panfilo_context', 'business_ai_begin_turn', 'business_ai_settle_turn']);
+    expect(rpcs.every((r) => r.auth === 'Bearer biz-access')).toBe(true);
+    expect(rpcs[1].body).toMatchObject({ p_org_id: ORG, p_feature: 'glm_chat', p_model_id: '@cf/zai-org/glm-5.3-flash' });
+    expect(rpcs[2].body).toMatchObject({ p_reservation_id: '99999999-9999-4999-8999-999999999999', p_input_tokens: 800, p_output_tokens: 20 });
+    expect(prompts[0][0].content).toContain('A Travel');
+    expect(prompts[0][0].content).toContain('Write in European Portuguese');
+    expect(objects.every((id) => id === USER)).toBe(true);
+    expect(deps.limits).toEqual(expect.arrayContaining([`business-panfilo:${USER}`, `business-panfilo_burst:${USER}`]));
+
+    // The page reads it back with the organization's status.
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ enabled: true, can_use: true, planned: true, usage: null, packs: [] }), { status: 200 })));
+    const read = await call(panfiloRequest('conversation', { org_id: ORG }, { Cookie: cookie, 'X-CSRF-Token': csrf }), makeEnv(), deps);
+    const body = await read?.json() as any;
+    expect(body.data.status.enabled).toBe(true);
+    expect(body.data.conversation.kind).toBe(`biz_${ORG.replace(/-/g, '').slice(0, 28)}`);
+    expect(body.data.conversation.messages.map((m: any) => m.role)).toEqual(['assistant', 'user', 'assistant']);
+
+    // "New conversation": the member's own conversation goes.
+    const reset = await call(panfiloRequest('reset', { conversation_id: body.data.conversation.id }, { Cookie: cookie, 'X-CSRF-Token': csrf }), makeEnv(), deps);
+    expect(reset?.status).toBe(200);
+    const after = await call(panfiloRequest('conversation', { org_id: ORG }, { Cookie: cookie, 'X-CSRF-Token': csrf }), makeEnv(), deps);
+    expect(((await after?.json()) as any).data.conversation).toBeNull();
+  });
+
+  it('reads no conversation for a member Panfilo.ai is closed to', async () => {
+    const { cookie, csrf } = await sessionCookieHeader();
+    const { panfilo, objects } = await panfiloHarness();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ enabled: true, can_use: false, planned: true, usage: null }), { status: 200 })));
+    const response = await call(panfiloRequest('conversation', { org_id: ORG }, { Cookie: cookie, 'X-CSRF-Token': csrf }), makeEnv(), makeDeps({ panfilo }));
+    expect(((await response?.json()) as any).data).toMatchObject({ conversation: null, status: { can_use: false } });
+    expect(objects).toEqual([]);
+  });
+
+  it('runs a confirmed job draft through the same executor, for this organization', async () => {
+    const { cookie, csrf } = await sessionCookieHeader();
+    const { panfilo } = await panfiloHarness();
+    const draft = { title: 'Tour guide in Lisbon', description: 'Guide groups of travellers in Lisbon in English and Portuguese, flexible hours.', employment_type: 'FULL_TIME', workplace: 'ONSITE', country_code: 'PT' };
+    const saved: any[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const fn = String(input).replace('https://db.test/rest/v1/rpc/', '');
+      if (fn === 'business_panfilo_context') return new Response(JSON.stringify(CONTEXT), { status: 200 });
+      if (fn === 'business_talent_save_job') {
+        saved.push(JSON.parse(String(init?.body)));
+        return new Response(JSON.stringify({ id: JOB_ID }), { status: 200 });
+      }
+      throw new Error(`unexpected ${fn}`);
+    }));
+    const deps = makeDeps({ panfilo });
+    const proposed = await call(panfiloRequest('tool', { org_id: ORG, tool: 'save_job_draft', args: draft }, { Cookie: cookie, 'X-CSRF-Token': csrf }), makeEnv(), deps);
+    const proposal = ((await proposed?.json()) as any).data;
+    expect(proposal.status).toBe('confirmation_required');
+    expect(saved).toEqual([]);
+    const confirmed = await call(panfiloRequest('tool', { org_id: ORG, tool: 'save_job_draft', args: draft, confirmToken: proposal.token }, { Cookie: cookie, 'X-CSRF-Token': csrf }), makeEnv(), deps);
+    expect(confirmed?.status).toBe(200);
+    expect(((await confirmed?.json()) as any).data.result).toEqual({ id: JOB_ID, status: 'DRAFT', link: `/jobs/${JOB_ID}/edit` });
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({ p_org_id: ORG, p_title: draft.title });
+    const forged = await call(panfiloRequest('tool', { org_id: ORG, tool: 'save_job_draft', args: { ...draft, title: 'Something else entirely' }, confirmToken: proposal.token }, { Cookie: cookie, 'X-CSRF-Token': csrf }), makeEnv(), deps);
+    expect(forged?.status).toBe(400);
+    expect(saved).toHaveLength(1);
+  });
+
+  it('keeps the turn’s money, what the assistant reads and card payments out of the gateway', async () => {
+    const { cookie, csrf } = await sessionCookieHeader();
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('must not reach Supabase'); }));
+    for (const name of ['business_panfilo_context', 'business_ai_begin_turn', 'business_ai_settle_turn', 'business_ai_release_turn', 'business_ai_move_credits',
+      'business_credit_begin_checkout', 'business_credit_attach_checkout', 'business_credit_complete_checkout', 'business_credit_record_reversal',
+      'business_credit_record_purchase', 'business_panfilo_require', 'business_ai_usage_state']) {
+      expect((await call(rpcRequest(name, {}, { Cookie: cookie, 'X-CSRF-Token': csrf })))?.status, name).toBe(404);
+    }
+    expect(BUSINESS_RPC_ALLOWLIST.business_panfilo_status).toBe('read');
+    expect(BUSINESS_RPC_ALLOWLIST.business_credit_request_transfer).toBe('billing');
+    expect(BUSINESS_RPC_ALLOWLIST.business_credit_cancel_request).toBe('billing');
+    for (const name of ['business_admin_panfilo', 'business_admin_save_credit_pack', 'business_admin_set_plan_ai', 'business_admin_review_credit_request', 'business_admin_grant_credits']) {
+      expect(BUSINESS_RPC_ALLOWLIST[name], name).toBe('admin');
+    }
+  });
+
+  it('opens Checkout for a credit pack the database priced, and attaches the session', async () => {
+    const { cookie, csrf } = await sessionCookieHeader();
+    const begun = { checkout_id: '88888888-8888-4888-8888-888888888888', pack_name: 'Starter', credits: 2500, amount_cents: 500, currency: 'USD' };
+    const seen: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      seen.push(url);
+      if (url.endsWith('/rpc/business_credit_begin_checkout')) {
+        expect(JSON.parse(String(init?.body))).toEqual({ p_org_id: ORG, p_pack_code: 'starter' });
+        return new Response(JSON.stringify(begun), { status: 200 });
+      }
+      if (url === 'https://api.stripe.com/v1/checkout/sessions') {
+        const form = new URLSearchParams(String(init?.body));
+        expect((init?.headers as Record<string, string>)['Idempotency-Key']).toBe(`business-credits-${begun.checkout_id}`);
+        expect(form.get('line_items[0][price_data][unit_amount]')).toBe('500');
+        expect(form.get('metadata[purpose]')).toBe('business_credits');
+        return new Response(JSON.stringify({ id: 'cs_test_credits123', url: 'https://checkout.stripe.com/c/pay/cs_test_credits123' }), { status: 200 });
+      }
+      if (url.endsWith('/rpc/business_credit_attach_checkout')) {
+        expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer service-key');
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }
+      throw new Error(`unexpected ${url}`);
+    }));
+    const request = new Request(`${BUSINESS}/api/biz/billing/credits`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: BUSINESS, 'Sec-Fetch-Site': 'same-origin', Cookie: cookie, 'X-CSRF-Token': csrf },
+      body: JSON.stringify({ org_id: ORG, pack_code: 'starter', credits: 999999 }),
+    });
+    const response = await call(request, makeEnv({ STRIPE_SECRET_KEY: 'sk_test_x' }));
+    expect(response?.status).toBe(200);
+    expect(await response?.json()).toEqual({ data: { url: 'https://checkout.stripe.com/c/pay/cs_test_credits123' } });
+    expect(seen.map((url) => url.replace('https://db.test/rest/v1/rpc/', ''))).toEqual(['business_credit_begin_checkout', 'https://api.stripe.com/v1/checkout/sessions', 'business_credit_attach_checkout']);
+  });
+});

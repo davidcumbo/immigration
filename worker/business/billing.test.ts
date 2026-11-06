@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BUSINESS_PLAN_PURPOSE, businessPlanCheckoutForm, handleBusinessPlanStripeEvent, readPlanCheckout, type BusinessPlanBillingDeps } from './billing';
+import { BUSINESS_CREDITS_PURPOSE, BUSINESS_PLAN_PURPOSE, businessCreditsCheckoutForm, businessPlanCheckoutForm, handleBusinessPlanStripeEvent, readCreditCheckout, readPlanCheckout, type BusinessPlanBillingDeps } from './billing';
 
 const CHECKOUT = '44444444-4444-4444-8444-444444444444';
 const ORG = '33333333-3333-4333-8333-333333333333';
@@ -133,5 +133,67 @@ describe('Stripe events for plans', () => {
     const zero = deps();
     expect(await handleBusinessPlanStripeEvent({ type: 'charge.refunded', data: { object: { payment_intent: 'pi_abcdefgh123', amount_refunded: 0 } } }, zero.value)).toBe('not_business');
     expect(zero.calls).toEqual([]);
+  });
+});
+
+describe('Panfilo.ai credits by card', () => {
+  const CREDIT_CHECKOUT = '88888888-8888-4888-8888-888888888888';
+  const pack = { checkout_id: CREDIT_CHECKOUT, pack_name: 'Growth', credits: 10000, amount_cents: 1800, currency: 'USD' };
+  const creditsSession = (type: string, overrides: Record<string, unknown> = {}) =>
+    sessionEvent(type, { amount_total: 1800, ...overrides }, { purpose: BUSINESS_CREDITS_PURPOSE, business_credit_checkout_id: CREDIT_CHECKOUT });
+
+  it('charges the pack the database fixed and comes back to the Panfilo.ai page', () => {
+    const form = businessCreditsCheckoutForm(pack, ORG, 'https://business.immitrip.com');
+    expect(form.get('line_items[0][price_data][unit_amount]')).toBe('1800');
+    expect(form.get('line_items[0][price_data][currency]')).toBe('usd');
+    expect(form.get('line_items[0][price_data][product_data][name]')).toBe('Panfilo.ai for business — Growth (10000 credits)');
+    expect(form.get('metadata[purpose]')).toBe('business_credits');
+    expect(form.get('metadata[business_credit_checkout_id]')).toBe(CREDIT_CHECKOUT);
+    expect(form.get('payment_intent_data[metadata][purpose]')).toBe('business_credits');
+    expect(form.get('success_url')).toBe('https://business.immitrip.com/panfilo?credits=success');
+    expect(readCreditCheckout(pack)).toEqual(pack);
+    for (const bad of [null, { ...pack, credits: 0 }, { ...pack, checkout_id: 'x' }, { ...pack, amount_cents: -1 }, { ...pack, pack_name: '' }]) {
+      expect(readCreditCheckout(bad), JSON.stringify(bad)).toBeNull();
+    }
+  });
+
+  it('records a paid pack, expires an abandoned one, and never mixes it with a plan', async () => {
+    const paid = deps();
+    expect(await handleBusinessPlanStripeEvent(creditsSession('checkout.session.completed'), paid.value)).toBe('handled');
+    expect(paid.calls).toEqual([{ fn: 'business_credit_complete_checkout', args: {
+      p_checkout_id: CREDIT_CHECKOUT, p_session_id: 'cs_test_abcdefgh123', p_amount_cents: 1800, p_currency: 'usd', p_payment_intent: 'pi_abcdefgh123',
+    } }]);
+    const expired = deps();
+    expect(await handleBusinessPlanStripeEvent(creditsSession('checkout.session.expired'), expired.value)).toBe('handled');
+    expect(expired.calls).toEqual([{ fn: 'business_credit_expire_checkout', args: { p_session_id: 'cs_test_abcdefgh123' } }]);
+    expect(await handleBusinessPlanStripeEvent(creditsSession('checkout.session.completed'), deps({ ok: false }).value)).toBe('retry');
+    const malformed = deps();
+    expect(await handleBusinessPlanStripeEvent(creditsSession('checkout.session.completed', { amount_total: 'x' }), malformed.value)).toBe('handled');
+    expect(malformed.calls).toEqual([]);
+  });
+
+  it('takes a refund to a plan first, then to a pack, then hands it on', async () => {
+    const refund = { type: 'charge.refunded', data: { object: { id: 'ch_9', payment_intent: 'pi_abcdefgh123', amount_refunded: 1800 } } };
+    const calls: string[] = [];
+    const answers: Record<string, { ok: boolean; status: number; data: unknown }> = {
+      business_plan_record_reversal: { ok: true, status: 200, data: { ok: false, reason: 'unknown_payment' } },
+      business_credit_record_reversal: { ok: true, status: 200, data: { ok: true } },
+    };
+    const value = { serviceRpc: vi.fn(async (fn: string) => { calls.push(fn); return answers[fn]; }) };
+    expect(await handleBusinessPlanStripeEvent(refund, value)).toBe('handled');
+    expect(calls).toEqual(['business_plan_record_reversal', 'business_credit_record_reversal']);
+
+    answers.business_credit_record_reversal = { ok: true, status: 200, data: { ok: false, reason: 'unknown_payment' } };
+    expect(await handleBusinessPlanStripeEvent(refund, value)).toBe('not_business');
+    answers.business_credit_record_reversal = { ok: false, status: 503, data: null };
+    expect(await handleBusinessPlanStripeEvent(refund, value)).toBe('retry');
+  });
+
+  it('hands a refund on to the platform while the Business migrations are not applied (never an endless retry)', async () => {
+    const refund = { type: 'charge.dispute.created', data: { object: { id: 'dp_9', payment_intent: 'pi_abcdefgh123', amount: 500 } } };
+    const missing = { ok: false, status: 404, data: { code: 'PGRST202', message: 'Could not find the function' } };
+    const value = { serviceRpc: vi.fn(async () => missing) };
+    expect(await handleBusinessPlanStripeEvent(refund, value)).toBe('not_business');
+    expect(value.serviceRpc).toHaveBeenCalledTimes(2);
   });
 });

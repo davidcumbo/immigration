@@ -144,7 +144,7 @@ import type { HandyPayEnv } from './billing/handypay/config';
 import { handlePaymentsRequest } from './billing/payments/api';
 import type { PaymentsDeps } from './billing/payments/env';
 import { runPaymentSweep, type SweepDeps } from './billing/payments/sweeper';
-import { handleBusinessRequest } from './business/api';
+import { handleBusinessRequest, type BusinessDeps } from './business/api';
 import { loadReferenceGeo } from './cache/referenceGeo';
 import { loadHomeSidebar } from './cache/homeSidebar';
 import { loadFeedPage, type FeedPagePayload } from './cache/feed';
@@ -3369,9 +3369,10 @@ async function callAssistant(
   params: Record<string, string> = {},
   method: "GET" | "POST" = "GET",
   body?: unknown,
+  objectName: string = userId,
 ): Promise<Response> {
   const namespace = env.AI_ASSISTANT!.jurisdiction("eu");
-  const stub = namespace.get(namespace.idFromName(userId));
+  const stub = namespace.get(namespace.idFromName(objectName));
   const query = new URLSearchParams(params).toString();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timedOut = new Promise<Response>((resolve) => {
@@ -3393,6 +3394,21 @@ async function callAssistant(
 
 function assistantObjectCall(env: Env, userId: string): AssistantObjectCall {
   return (op, init = {}) => callAssistant(env, userId, op, init.params ?? {}, init.method ?? "GET", init.body);
+}
+
+/**
+ * The object holding a member's Panfilo.ai for business conversations (one per organization): the
+ * member's own, as their journey chats are, but apart from them — a business turn never takes a
+ * journey turn's lock, and a hold a dead turn left is always given back to the ledger it came from
+ * (the organization's, worker/business/panfilo/usage.ts). Same owner pinning, same EU jurisdiction;
+ * the member's export and erasure (/api/ai/export, /api/ai/data/delete) cover it too.
+ */
+function businessAssistantName(userId: string): string {
+  return `business:${userId}`;
+}
+
+function businessAssistantCall(env: Env, userId: string): AssistantObjectCall {
+  return (op, init = {}) => callAssistant(env, userId, op, init.params ?? {}, init.method ?? "GET", init.body, businessAssistantName(userId));
 }
 
 async function relayAssistant(response: Response, extra: Record<string, string> = {}): Promise<Response> {
@@ -3473,15 +3489,22 @@ async function handleAiExport(request: Request, env: Env): Promise<Response> {
   // The conversations from the user's object; the requests for quotes from Postgres, as the user
   // (panfilo_requests_export_mine). One file. A request read that fails never fails the export:
   // the file says that part was unavailable, so the user can ask again.
-  const [conversations, requests] = await Promise.all([
+  const [conversations, requests, business] = await Promise.all([
     callAssistant(env, access.userId, "/export"),
     callUserRpc("panfilo_requests_export_mine", {}, access.token, env).catch(() => null),
+    // Their Panfilo.ai for business conversations (HIMMIH Business), kept in an object of their own.
+    callAssistant(env, access.userId, "/export", {}, "GET", undefined, businessAssistantName(access.userId)).catch(() => null),
   ]);
   if (!conversations.ok) return relayAssistant(conversations);
   const exported = await conversations.json().catch(() => null);
   if (!exported || typeof exported !== "object") return json({ error: "O assistente de IA está temporariamente indisponível." }, 503);
+  const businessExport = business?.ok ? await business.json().catch(() => null) : null;
   const date = new Date().toISOString().slice(0, 10);
-  return json({ ...(exported as Record<string, unknown>), panfilo_requests: requests?.ok ? requests.data : { unavailable: true } }, 200, {
+  return json({
+    ...(exported as Record<string, unknown>),
+    panfilo_requests: requests?.ok ? requests.data : { unavailable: true },
+    business_conversations: businessExport && typeof businessExport === "object" ? businessExport : { unavailable: true },
+  }, 200, {
     "Content-Disposition": `attachment; filename="panfilo-conversas-${date}.json"`,
   });
 }
@@ -3508,6 +3531,12 @@ async function handleAiDataDelete(request: Request, env: Env): Promise<Response>
   // user is told and can simply repeat the (idempotent) request.
   const erased = await callAssistant(env, access.userId, "/erase", { legacy: "discovery,interview" }, "POST");
   if (!erased.ok) return relayAssistant(erased);
+  // Their Panfilo.ai for business conversations too (HIMMIH Business keeps them in an object of their own).
+  const erasedBusiness = await callAssistant(env, access.userId, "/erase", {}, "POST", undefined, businessAssistantName(access.userId)).catch(() => null);
+  if (!erasedBusiness?.ok) {
+    console.error("ai_business_erase_failed");
+    return json({ error: "Não foi possível apagar as conversas do Panfilo.ai para negócio. Tenta novamente." }, 503);
+  }
   if (!(await eraseLegacyConversations(access.token, access.userId, env))) {
     console.error("ai_legacy_erase_failed");
     return json({ error: "Não foi possível apagar todo o histórico antigo do assistente. Tenta novamente." }, 503);
@@ -6987,6 +7016,39 @@ function paymentsSweepDeps(env: Env, scheduledTime: number): SweepDeps {
   };
 }
 
+/**
+ * The Business gateway's helpers: the same reviewed set as Ads, plus what Panfilo.ai for business
+ * borrows from the journey chats — the model chain with its fallbacks and tool rounds, the member's
+ * object for business conversations, the chat's history budget and this request's waitUntil.
+ */
+function businessDeps(env: Env, ctx: ExecutionContext): BusinessDeps {
+  return {
+    ...adsDeps(env),
+    panfilo: {
+      configured: () => chatProviderConfigured(env) && !!env.AI_ASSISTANT,
+      assistant: (userId) => businessAssistantCall(env, userId),
+      models: async (userId) => {
+        const sessionAffinity = await chatSessionAffinity(userId, env);
+        return {
+          modelId: JOURNEY_CHAT_MODEL,
+          callModel: ({ conversation, maxTokens, temperature, signal }) => runJourneyModelChain(conversation, env, {
+            maxTokens,
+            temperature,
+            sessionAffinity,
+            timeoutMs: FETCH_TIMEOUT.CHAT_FIRST_BYTE_MS,
+            includeUsage: true,
+            signal,
+          }),
+          callModelWithTools: (input) => callJourneyModelWithTools(input, env, sessionAffinity),
+          streamRound: (input) => streamJourneyModelWithTools(input, env, sessionAffinity),
+        };
+      },
+      boundHistory: (messages) => sanitizeChatMessages(messages),
+      waitUntil: (promise) => ctx.waitUntil(promise),
+    },
+  };
+}
+
 /** Calls one step of worker/auth/guard.ts on the Durable Object for `key`. Throws when unreachable. */
 async function authGuard(env: Env, key: string, op: AuthGuardOp): Promise<AuthGuardResult> {
   const response = await env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName(key)).fetch("https://rate-limit/auth-guard", {
@@ -7035,7 +7097,7 @@ const handlers = {
       // data and /media reach the backend; elsewhere /api/biz/* is limited to the SSO handoff
       // start. (/api/business/suggestions is an unrelated, older HIMMIH route and stays social.)
       // Same reviewed helpers as Ads (see worker/business/api.ts).
-      const businessResponse = await handleBusinessRequest(request, url, env, adsDeps(env, ctx));
+      const businessResponse = await handleBusinessRequest(request, url, env, businessDeps(env, ctx));
       if (businessResponse) return businessResponse;
 
       // --- Password sign-in, registration and recovery -------------------------------

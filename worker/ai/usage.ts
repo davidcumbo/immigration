@@ -65,7 +65,8 @@ export type ReleaseTurnResult =
 
 const LIMIT_TYPES = new Set(["session", "week", "advanced", "credits"]);
 
-function parseLimit(details: unknown): TurnLimit {
+/** A D0005 refusal's DETAIL, read the same way for a member and for an organization (worker/business/panfilo/usage.ts). */
+export function parseLimit(details: unknown): TurnLimit {
   let detail: Record<string, unknown> = {};
   try {
     detail = typeof details === "string" ? JSON.parse(details) : {};
@@ -87,7 +88,7 @@ function parseLimit(details: unknown): TurnLimit {
 }
 
 /** Tokens are integers within what the database accepts; anything else is clamped to 0. */
-function tokenCount(value: number): number {
+export function tokenCount(value: number): number {
   return Number.isFinite(value) && value > 0 ? Math.min(Math.trunc(value), 2_000_000) : 0;
 }
 

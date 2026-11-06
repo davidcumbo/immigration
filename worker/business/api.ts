@@ -34,7 +34,16 @@ import {
 } from "../sso/core";
 import { BUSINESS_SESSION_COOKIE, businessSessionCodec as codec, type BusinessSession } from "./session";
 import { IMAGE_HARD_LIMITS, IMAGE_PROFILES, judgeImage, measureImage, normalizeImage, storedImageType, type ImagesBinding } from "../imageProfile";
-import { businessPlanCheckoutForm, readPlanCheckout } from "./billing";
+import { businessCreditsCheckoutForm, businessPlanCheckoutForm, readCreditCheckout, readPlanCheckout } from "./billing";
+import { isPanfiloLanguage } from "../../src/lib/panfiloDiscovery";
+import { formatPromptNow } from "../../src/lib/panfiloText";
+import { normalizeUserText } from "../../src/lib/textSecurity";
+import type { TurnHistoryMessage } from "../ai/assistant";
+import type { ToolRoundsDeps } from "../ai/toolTurn";
+import { runAssistantTurn, type AssistantObjectCall, type TextModelDeps } from "../ai/turn";
+import { businessToolsFor, runBusinessTool, type BusinessExecutorDeps } from "./panfilo/tools";
+import { businessConversationKind, businessPanfiloPlan, type BusinessContext } from "./panfilo/turn";
+import { businessTurnUsage } from "./panfilo/usage";
 
 export interface BusinessEnv {
   SUPABASE_URL: string;
@@ -58,13 +67,35 @@ export interface BusinessDeps {
   readBoundedJson<T>(request: Request, maxBytes: number): Promise<T>;
   /** The whole body, refused (RangeError) past `maxBytes` whatever the headers say. */
   readBoundedBody(request: Request, maxBytes: number): Promise<Uint8Array>;
+  /** Panfilo.ai for business: absent (Ads, tests), its routes answer 503. */
+  panfilo?: BusinessPanfiloDeps;
+}
+
+/**
+ * What Panfilo.ai for business borrows from worker/index.ts: the journey model chain (the same
+ * providers and fallbacks as every Panfilo.ai chat), the member's own object for business
+ * conversations, the chat's history budget and the request's waitUntil.
+ */
+export interface BusinessPanfiloDeps {
+  /** The model chain's keys and the assistant object are in place. */
+  configured(): boolean;
+  /** The member's object holding their Panfilo.ai for business conversations (apart from their journey chats). */
+  assistant(userId: string): AssistantObjectCall;
+  models(userId: string): Promise<{
+    modelId: string;
+    callModel: TextModelDeps["callModel"];
+    callModelWithTools: ToolRoundsDeps["callModelWithTools"];
+    streamRound?: ToolRoundsDeps["streamRound"];
+  }>;
+  boundHistory(messages: TurnHistoryMessage[]): TurnHistoryMessage[];
+  waitUntil(promise: Promise<unknown>): void;
 }
 
 const RPC_TIMEOUT_MS = 10_000;
 const STRIPE_TIMEOUT_MS = 15_000;
 const MAX_RPC_BODY_BYTES = 16 * 1024;
 
-type RateClass = "read" | "write" | "create" | "sensitive" | "invite" | "admin" | "talent_write" | "cv" | "partner_write" | "market_write" | "upload" | "talent_search" | "relocation_write" | "billing";
+type RateClass = "read" | "write" | "create" | "sensitive" | "invite" | "admin" | "talent_write" | "cv" | "partner_write" | "market_write" | "upload" | "talent_search" | "relocation_write" | "billing" | "panfilo" | "panfilo_burst";
 
 /** [max, windowSeconds] per user per class. */
 export const BUSINESS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchange_ip", readonly [number, number]> = {
@@ -86,6 +117,9 @@ export const BUSINESS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchang
   relocation_write: [240, 3600],
   // Plans: a transfer request, a card checkout, a cancellation — a handful an hour is plenty.
   billing: [20, 3600],
+  // Panfilo.ai for business: questions per member (the organization's caps and credits come on top).
+  panfilo: [60, 3600],
+  panfilo_burst: [12, 60],
   sso_start: [20, 600],
   sso_exchange_ip: [30, 600],
 };
@@ -176,6 +210,17 @@ export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
   business_admin_grant_plan: "admin",
   business_admin_end_plan: "admin",
   business_admin_find_organizations: "admin",
+  // Panfilo.ai for business (20261106130000_himmih_business_panfilo.sql): the page's state, and buying
+  // credits by transfer. Turns, what the assistant reads and card payments have routes of their own
+  // (/api/biz/panfilo/*, /api/biz/billing/credits) and are never reachable through this gateway.
+  business_panfilo_status: "read",
+  business_credit_request_transfer: "billing",
+  business_credit_cancel_request: "billing",
+  business_admin_panfilo: "admin",
+  business_admin_save_credit_pack: "admin",
+  business_admin_set_plan_ai: "admin",
+  business_admin_review_credit_request: "admin",
+  business_admin_grant_credits: "admin",
   business_admin_queue: "admin",
   business_admin_verification_detail: "admin",
   business_admin_review_verification: "admin",
@@ -184,7 +229,7 @@ export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
 };
 
 /** Service-role functions the Business Worker may call — and nothing else with that key. */
-const BUSINESS_SERVICE_RPCS = new Set(["platform_sso_redeem", "business_plan_attach_checkout"]);
+const BUSINESS_SERVICE_RPCS = new Set(["platform_sso_redeem", "business_plan_attach_checkout", "business_credit_attach_checkout"]);
 
 class BusinessHttpError extends Error {
   constructor(readonly status: number, message: string, readonly clearCookie = false) {
@@ -495,6 +540,215 @@ async function handlePlanCheckout(request: Request, url: URL, env: BusinessEnv, 
   return jsonResponse(deps, { data: { url: stripeSession.url } }, 200, setCookie ? { "Set-Cookie": setCookie } : {});
 }
 
+/**
+ * POST /api/biz/billing/credits {org_id, pack_code} — Panfilo.ai credits by card, exactly as a plan:
+ * the database fixes the pack and its price for a member allowed to buy (business_credit_begin_checkout,
+ * the member's own token), the Worker opens Stripe Checkout for that amount, and only Stripe's signed
+ * webhook puts the credits in the organization's wallet.
+ */
+async function handleCreditsCheckout(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
+  requireJson(request);
+  const { session, setCookie } = await requireSessionWrite(request, url, env, deps);
+  await rateLimit(deps, session.uid, "billing");
+  if (!env.STRIPE_SECRET_KEY || !env.SUPABASE_SERVICE_ROLE_KEY) throw new BusinessHttpError(503, "Card payments are not configured yet.");
+
+  const body = await readSmallJson<{ org_id?: unknown; pack_code?: unknown }>(request, deps, 1024);
+  if (typeof body?.org_id !== "string" || !UUID_RE.test(body.org_id)
+      || typeof body?.pack_code !== "string" || !/^[a-z][a-z0-9_]{1,30}$/.test(body.pack_code)) {
+    throw new BusinessHttpError(400, "Invalid request.");
+  }
+  const begun = await userRpc(env, session.at, "business_credit_begin_checkout", { p_org_id: body.org_id, p_pack_code: body.pack_code });
+  if (!begun.ok) {
+    const mapped = mapBusinessRpcError(begun.status, begun.data);
+    throw new BusinessHttpError(mapped.status, mapped.error);
+  }
+  const checkout = readCreditCheckout(begun.data);
+  if (!checkout) throw new BusinessHttpError(502, "The payment could not be started. Try again.");
+
+  const stripeResponse = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+      "Idempotency-Key": `business-credits-${checkout.checkout_id}`,
+    },
+    body: businessCreditsCheckoutForm(checkout, body.org_id, expectedBusinessOrigin(url)).toString(),
+    signal: AbortSignal.timeout(STRIPE_TIMEOUT_MS),
+  });
+  const stripeSession = await stripeResponse.json().catch(() => ({})) as { id?: string; url?: string };
+  if (!stripeResponse.ok || !stripeSession.id || !stripeSession.url?.startsWith("https://checkout.stripe.com/")) {
+    logEvent("business_credits_checkout_failed", { status: stripeResponse.status });
+    throw new BusinessHttpError(502, "The payment could not be started. Try again.");
+  }
+  await businessServiceRpc(env, "business_credit_attach_checkout", { p_checkout_id: checkout.checkout_id, p_session_id: stripeSession.id });
+  logEvent("business_credits_checkout_started", { user: session.uid, org: body.org_id });
+  return jsonResponse(deps, { data: { url: stripeSession.url } }, 200, setCookie ? { "Set-Cookie": setCookie } : {});
+}
+
+// ── Panfilo.ai for business (worker/business/panfilo/) ───────────────────────────────────
+
+/** A question's length, as in the member's chat (worker/ai/validation.ts AI_LIMITS.messageMaxChars is far larger: a business question is not a document). */
+const PANFILO_MESSAGE_MAX_CHARS = 8_000;
+const PANFILO_HISTORY_READ_LIMIT = "80";
+
+function panfiloDeps(deps: BusinessDeps): BusinessPanfiloDeps {
+  if (!deps.panfilo || !deps.panfilo.configured()) throw new BusinessHttpError(503, "Panfilo.ai is not available right now.");
+  return deps.panfilo;
+}
+
+function requireUuid(value: unknown): string {
+  if (typeof value !== "string" || !UUID_RE.test(value)) throw new BusinessHttpError(400, "Invalid request.");
+  return value.toLowerCase();
+}
+
+/**
+ * What the assistant reads about the organization for this member (business_panfilo_context): its
+ * call is also the access check — role, the switch, the account, the plan — so a turn the member may
+ * not have is refused with the database's own words before any lock, money or model.
+ */
+async function panfiloContext(env: BusinessEnv, session: BusinessSession, orgId: string): Promise<BusinessContext> {
+  const result = await userRpc(env, session.at, "business_panfilo_context", { p_org_id: orgId });
+  if (!result.ok) {
+    const mapped = mapBusinessRpcError(result.status, result.data);
+    if (mapped.status >= 500) logEvent("business_panfilo_context_failed", { status: result.status, code: result.data?.code });
+    throw new BusinessHttpError(mapped.status, mapped.error);
+  }
+  if (!result.data || typeof result.data !== "object" || Array.isArray(result.data)) throw new BusinessHttpError(502, "The request could not be completed. Try again.");
+  return result.data as BusinessContext;
+}
+
+function panfiloExecutor(env: BusinessEnv, deps: BusinessDeps, session: BusinessSession, orgId: string, language: string, context: BusinessContext): BusinessExecutorDeps {
+  return {
+    tools: { orgId, userId: session.uid, language, rpc: (fn, args) => userRpc(env, session.at, fn, args) },
+    secret: env.SIGNING_SECRET,
+    now: () => Date.now(),
+    allowRate: (kind) => deps.allowRateLimit(session.uid, `business-panfilo-tool-${kind}`, 60, kind === "read" ? 60 : 10),
+    offered: new Set(businessToolsFor(context.products_on).map((tool) => tool.name)),
+  };
+}
+
+/**
+ * POST /api/biz/panfilo/turn {org_id, message, language, clientDateTime?, clientTimeZone?, clientMessageId?}
+ * — one turn of Panfilo.ai for business, streamed in the protocol every Panfilo.ai chat speaks
+ * (worker/ai/turn.ts). The browser sends the question only; the prompt, the history and the money
+ * are the server's — the money on the organization's allowance.
+ */
+async function handlePanfiloTurn(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
+  requireJson(request);
+  const { session, setCookie } = await requireSessionWrite(request, url, env, deps);
+  const panfilo = panfiloDeps(deps);
+  await rateLimit(deps, session.uid, "panfilo_burst");
+  await rateLimit(deps, session.uid, "panfilo");
+
+  const body = await readSmallJson<{
+    org_id?: unknown; message?: unknown; language?: unknown; clientDateTime?: unknown; clientTimeZone?: unknown; clientMessageId?: unknown;
+  }>(request, deps, 64 * 1024);
+  const orgId = requireUuid(body?.org_id);
+  const message = normalizeUserText(typeof body?.message === "string" ? body.message : "", PANFILO_MESSAGE_MAX_CHARS);
+  if (!message.trim()) throw new BusinessHttpError(400, "Invalid request.");
+  const language = isPanfiloLanguage(body?.language) ? body.language : "en";
+  const clientDateTime = typeof body?.clientDateTime === "string" ? normalizeUserText(body.clientDateTime, 100) : null;
+  const clientTimeZone = typeof body?.clientTimeZone === "string" ? normalizeUserText(body.clientTimeZone, 100) : null;
+  const clientMessageId = typeof body?.clientMessageId === "string" ? body.clientMessageId : null;
+
+  const context = await panfiloContext(env, session, orgId);
+  const models = await panfilo.models(session.uid);
+  const executor = panfiloExecutor(env, deps, session, orgId, language, context);
+  const cookie: Record<string, string> = setCookie ? { "Set-Cookie": setCookie } : {};
+  const error = (status: number, message: string, headers: Record<string, string> = {}, code?: string) =>
+    jsonResponse(deps, code ? { error: message, code } : { error: message }, status, { ...cookie, ...headers });
+
+  const plan = businessPanfiloPlan({ language, now: formatPromptNow(clientDateTime, clientTimeZone, language), orgId }, {
+    ...models,
+    boundHistory: panfilo.boundHistory,
+    error: (status, text) => error(status, text),
+    context,
+    runTool: (name, args) => runBusinessTool({ name, args }, executor),
+  });
+  logEvent("business_panfilo_turn", { user: session.uid, org: orgId });
+  return runAssistantTurn(message, plan, {
+    assistant: panfilo.assistant(session.uid),
+    usage: businessTurnUsage(orgId, (fn, args) => userRpc(env, session.at, fn, args)),
+    // The page writes the notice from `limit` in its own language (src/business/panfilo/).
+    limitResponse: (limit) => {
+      const retryAfter = limit.resetsAt ? Math.max(1, Math.ceil((new Date(limit.resetsAt).getTime() - Date.now()) / 1000)) : null;
+      return jsonResponse(deps, { error: "The Panfilo.ai allowance of this organization is used up.", limit }, 429, {
+        ...cookie,
+        ...(retryAfter && Number.isFinite(retryAfter) ? { "Retry-After": String(retryAfter) } : {}),
+      });
+    },
+    error,
+    sseHeaders: { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive", ...deps.securityHeaders, ...cookie },
+    complianceMessage: "Complete the pending account verification on HIMMIH first.",
+    waitUntil: (promise) => panfilo.waitUntil(promise),
+  }, clientMessageId);
+}
+
+/**
+ * POST /api/biz/panfilo/conversation {org_id} — the page in one request: whether Panfilo.ai is open for
+ * this member here, the organization's allowance, the packs on sale and a transfer waiting
+ * (business_panfilo_status), and the member's own conversation for this organization.
+ */
+async function handlePanfiloConversation(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
+  requireJson(request);
+  const { session, setCookie } = await requireSessionWrite(request, url, env, deps);
+  await rateLimit(deps, session.uid, "read");
+  const body = await readSmallJson<{ org_id?: unknown }>(request, deps, 1024);
+  const orgId = requireUuid(body?.org_id);
+  const cookie: Record<string, string> = setCookie ? { "Set-Cookie": setCookie } : {};
+
+  const status = await userRpc(env, session.at, "business_panfilo_status", { p_org_id: orgId });
+  if (!status.ok) {
+    const mapped = mapBusinessRpcError(status.status, status.data);
+    return jsonResponse(deps, { error: mapped.error }, mapped.status, cookie);
+  }
+  const open = status.data?.enabled === true && status.data?.can_use === true && status.data?.planned === true;
+  let conversation: unknown = null;
+  if (open && deps.panfilo?.configured()) {
+    const response = await deps.panfilo.assistant(session.uid)("/conversation/by-kind", {
+      params: { kind: businessConversationKind(orgId), limit: PANFILO_HISTORY_READ_LIMIT },
+    }).catch(() => null);
+    const read = response?.ok ? await response.json<{ status?: string; conversation?: unknown }>().catch(() => null) : null;
+    if (!read || read.status !== "ok") return jsonResponse(deps, { error: "Panfilo.ai is not available right now." }, 503, cookie);
+    conversation = read.conversation ?? null;
+  }
+  return jsonResponse(deps, { data: { status: status.data, conversation, available: !!deps.panfilo?.configured() } }, 200, cookie);
+}
+
+/** POST /api/biz/panfilo/reset {conversation_id} — "New conversation": the member's own conversation goes, in their own object. */
+async function handlePanfiloReset(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
+  requireJson(request);
+  const { session, setCookie } = await requireSessionWrite(request, url, env, deps);
+  const panfilo = panfiloDeps(deps);
+  await rateLimit(deps, session.uid, "write");
+  const body = await readSmallJson<{ conversation_id?: unknown }>(request, deps, 1024);
+  const conversationId = requireUuid(body?.conversation_id);
+  const response = await panfilo.assistant(session.uid)("/conversation/delete", { method: "POST", params: { id: conversationId } }).catch(() => null);
+  if (!response?.ok) throw new BusinessHttpError(503, "Panfilo.ai is not available right now.");
+  return jsonResponse(deps, { data: { ok: true } }, 200, setCookie ? { "Set-Cookie": setCookie } : {});
+}
+
+/**
+ * POST /api/biz/panfilo/tool {org_id, tool, args, confirmToken, language?} — the card the member
+ * confirmed: the same executor as the turn, so it runs only with the token minted for this member,
+ * this organization and these exact arguments.
+ */
+async function handlePanfiloTool(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
+  requireJson(request);
+  const { session, setCookie } = await requireSessionWrite(request, url, env, deps);
+  await rateLimit(deps, session.uid, "write");
+  const body = await readSmallJson<{ org_id?: unknown; tool?: unknown; args?: unknown; confirmToken?: unknown; language?: unknown }>(request, deps, 32 * 1024);
+  const orgId = requireUuid(body?.org_id);
+  const language = isPanfiloLanguage(body?.language) ? body.language : "en";
+  const context = await panfiloContext(env, session, orgId);
+  const outcome = await runBusinessTool({ name: body?.tool, args: body?.args ?? {}, confirmToken: body?.confirmToken }, panfiloExecutor(env, deps, session, orgId, language, context));
+  const status = outcome.status === "ok" || outcome.status === "confirmation_required" ? 200
+    : outcome.status === "refused" ? (outcome.code === "rate_limited" ? 429 : outcome.code === "unknown_tool" ? 404 : 400)
+    : outcome.code === "not_found" ? 404 : outcome.code === "invalid" ? 400 : 503;
+  if (outcome.status === "ok") logEvent("business_panfilo_tool_confirmed", { user: session.uid, org: orgId, tool: outcome.name });
+  return jsonResponse(deps, { data: outcome }, status, setCookie ? { "Set-Cookie": setCookie } : {});
+}
+
 // ── HIMMIH Talent: a candidate's CV, streamed to a reviewer ──────────────────────────────
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -736,6 +990,11 @@ export async function handleBusinessRequest(request: Request, url: URL, env: Bus
     if (pathname === "/api/biz/market/image" && request.method === "POST") return await handleMarketImage(request, url, env, deps);
     if (pathname === "/api/biz/org/image" && request.method === "POST") return await handleOrgImage(request, url, env, deps);
     if (pathname === "/api/biz/billing/checkout" && request.method === "POST") return await handlePlanCheckout(request, url, env, deps);
+    if (pathname === "/api/biz/billing/credits" && request.method === "POST") return await handleCreditsCheckout(request, url, env, deps);
+    if (pathname === "/api/biz/panfilo/turn" && request.method === "POST") return await handlePanfiloTurn(request, url, env, deps);
+    if (pathname === "/api/biz/panfilo/conversation" && request.method === "POST") return await handlePanfiloConversation(request, url, env, deps);
+    if (pathname === "/api/biz/panfilo/reset" && request.method === "POST") return await handlePanfiloReset(request, url, env, deps);
+    if (pathname === "/api/biz/panfilo/tool" && request.method === "POST") return await handlePanfiloTool(request, url, env, deps);
     if (pathname.startsWith("/api/biz/rpc/") && request.method === "POST") {
       return await handleRpc(pathname.slice("/api/biz/rpc/".length), request, url, env, deps);
     }

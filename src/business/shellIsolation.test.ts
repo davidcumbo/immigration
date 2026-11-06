@@ -96,11 +96,14 @@ describe('module graph isolation', () => {
       'src/lib/safeUrl.ts',
       'src/lib/scrollLock.ts',
       'src/lib/textSecurity.ts',
+      // Panfilo.ai's face in the shared chat (src/panfiloChat/PanfiloFace.tsx).
+      'src/assets/images/panfilo-avatar.webp',
     ]);
     // The Professional Profile CV templates and HIMMIH BUY's vocabulary are shared with immitrip.com
     // on purpose: framework-free (no Supabase client, no app dictionary), and held to this same graph rule.
-    // So is the dashboard kit, shared with the staff console's dashboards (React and CSS only).
-    const SHARED_DIRS = ['src/business/', 'src/talentProfile/', 'src/market/', 'src/dashboard/'];
+    // So is the dashboard kit, shared with the staff console's dashboards (React and CSS only), and the one
+    // Panfilo.ai chat every product draws (AGENTS.md, "Panfilo.ai chats": React, the router and CSS only).
+    const SHARED_DIRS = ['src/business/', 'src/talentProfile/', 'src/market/', 'src/dashboard/', 'src/panfiloChat/'];
     expect(business.files.filter((file) => !SHARED_DIRS.some((dir) => file.startsWith(dir)) && !SHARED.has(file))).toEqual([]);
   });
 

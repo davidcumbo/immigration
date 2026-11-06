@@ -38,6 +38,8 @@ const OrderView = lazy(() => import('./market/OrderView').then((m) => ({ default
 const RelocationHome = lazy(() => import('./relocation/RelocationHome').then((m) => ({ default: m.RelocationHome })));
 const RelocationCase = lazy(() => import('./relocation/RelocationCase').then((m) => ({ default: m.RelocationCase })));
 const PlanPage = lazy(() => import('./plans/PlanPage').then((m) => ({ default: m.PlanPage })));
+// Panfilo.ai for business: its chat, Markdown and credits load only when it is opened.
+const PanfiloPage = lazy(() => import('./panfilo/PanfiloPage').then((m) => ({ default: m.PanfiloPage })));
 
 function Page({ children }: { children: ReactNode }) {
   return <Suspense fallback={<Spinner />}>{children}</Suspense>;
@@ -92,6 +94,8 @@ function BusinessRoutes() {
   const relocationOpen = bootstrap.flags['business.relocation.enabled'] === true || isStaff;
   const relocation = (element: ReactNode, permission: 'relocation.read' | 'relocation.manage' = 'relocation.read') => withOrg(allowed(can(permission),
     relocationOpen ? <Page>{element}</Page> : <Page><ComingSoon product="relocation" /></Page>));
+  // Panfilo.ai for business: its own switch (staff may test it while off); the database checks role, switch and plan again.
+  const panfiloOpen = bootstrap.flags['business.panfilo.enabled'] === true || isStaff;
 
   return (
     <BusinessShell>
@@ -104,6 +108,7 @@ function BusinessRoutes() {
         <Route path="/activity" element={withOrg(allowed(can('audit.read'), <Page><Activity /></Page>))} />
         {/* Plans: every member sees where the organization stands; the database decides who pays. */}
         <Route path="/plan" element={withOrg(allowed(bootstrap.flags['business.plans.enabled'] === true || isStaff, <Page><PlanPage /></Page>))} />
+        <Route path="/panfilo" element={withOrg(allowed(can('panfilo.use') && panfiloOpen, <Page><PanfiloPage /></Page>))} />
         <Route path="/jobs" element={talent(<TalentHome />)} />
         <Route path="/jobs/new" element={talent(<JobEditor />, can('talent.manage'))} />
         <Route path="/jobs/:id" element={talent(<JobPipeline />)} />

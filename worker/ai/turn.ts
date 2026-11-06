@@ -201,7 +201,8 @@ export interface PreparedTurn {
 }
 
 export interface TurnPlan {
-  assistant: TurnAssistantId;
+  /** For the logs: a journey chat, or Panfilo.ai for business (worker/business/panfilo/turn.ts). */
+  assistant: TurnAssistantId | "business";
   /** Conversation kind in the object; every journey chat keeps one conversation of its kind. */
   kind: string;
   /** The assistant's first message when the conversation has to be created. */

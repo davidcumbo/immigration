@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
 vi.mock('../PanfiloAvatar', () => ({ PanfiloAvatar: () => <span data-testid="panfilo-avatar" /> }));
+// The shared chat (src/panfiloChat) draws the same portrait through its own component.
+vi.mock('../../panfiloChat/PanfiloFace', () => ({ PanfiloFace: () => <span data-testid="panfilo-avatar" /> }));
 // The one-click credits have their own tests (PanfiloQuickAdd.test.tsx); here only WHERE the composer puts them matters.
 vi.mock('./PanfiloQuickAdd', () => ({ PanfiloQuickAdd: () => <span data-testid="quick-add" /> }));
 
@@ -46,7 +48,7 @@ describe('the header keeps the name in the centre, with or without back', () => 
     expect(columns.map((column) => column.className.split(' ')[0])).toEqual(['pf-header-start', 'pf-header-title', 'pf-header-side']);
     expect(host.querySelector('[aria-label="minimize"]')).toBeNull();
     expect(host.querySelector('[data-testid="panfilo-avatar"]')).not.toBeNull();
-    expect(readSource('src/components/ai/panfiloChat.css')).toContain('grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr)');
+    expect(readSource('src/panfiloChat/panfiloChat.css')).toContain('grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr)');
   });
 });
 
@@ -101,12 +103,12 @@ describe('the composer: the text on top, dictation and send under it — no "+",
 
     draw(usageAt(90, 10));
     expect((host.querySelector('.pf-usage-fill') as HTMLElement).getAttribute('style')).toContain('var(--color-error) 90%');
-    expect(readSource('src/components/ai/panfiloChat.css')).toMatch(/\.pf-usage \{[^}]*flex: 1 1 auto;[^}]*margin-left: -12px;/);
+    expect(readSource('src/panfiloChat/panfiloChat.css')).toMatch(/\.pf-usage \{[^}]*flex: 1 1 auto;[^}]*margin-left: -12px;/);
     delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
   });
 
   it('draws the empty track in the quiet text colour, so the line is seen at 0 % — not in the hairline border colour', () => {
-    const css = readSource('src/components/ai/panfiloChat.css');
+    const css = readSource('src/panfiloChat/panfiloChat.css');
     const track = css.split('\n').find((line) => line.startsWith('.pf-usage-track {')) ?? '';
     expect(track).toContain('background: color-mix(in srgb, var(--color-muted-foreground) 75%, transparent);');
     expect(track).not.toContain('var(--color-border)');
@@ -129,13 +131,13 @@ describe('the composer: the text on top, dictation and send under it — no "+",
     const box = host.querySelector('.pf-composer')!;
     expect(Array.from(box.children).map((child) => child.className.split(' ')[0])).toEqual(['pf-composer-field', 'pf-composer-row']);
     expect(host.querySelector('.pf-composer-row [data-testid="quick-add"]')).not.toBeNull();
-    const css = readSource('src/components/ai/panfiloChat.css');
+    const css = readSource('src/panfiloChat/panfiloChat.css');
     expect(css).toMatch(/\.pf-composer-row \{ position: relative; \}/);
     expect(css).toMatch(/\.pf-quickadd \{ position: absolute; left: 0; bottom: 0;/);
   });
 
   it('send is the platform\'s blue with a black arrow', () => {
-    expect(readSource('src/components/ai/panfiloChat.css')).toMatch(/\.pf-send \{[^}]*background: #1d9bf0; color: #000000;/);
+    expect(readSource('src/panfiloChat/panfiloChat.css')).toMatch(/\.pf-send \{[^}]*background: #1d9bf0; color: #000000;/);
   });
 });
 

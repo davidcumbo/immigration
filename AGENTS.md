@@ -34,9 +34,13 @@ Always respect the following design instructions to maintain a cohesive, profess
 # Panfilo.ai chats
 
 - **Every Panfilo.ai chat looks the same** (owner's rule, 2026-10-30: "todo chat de Panfilo será
-  assim"). Build it from `src/components/ai/PanfiloChat.tsx` — `PanfiloChatHeader`,
-  `PanfiloAnswerHeader`, `PanfiloMessageActions`, `PanfiloComposer` — never a chat UI of its own.
-  Today: the Painel de Viagem chat (`MyJourneyPage`) and the interview simulator (`JourneyPrepTab`).
+  assim"). Build it from the shared parts in `src/panfiloChat/PanfiloChatParts.tsx` — `PanfiloChatHeader`,
+  `PanfiloAnswerHeader`, `PanfiloMessageActions`, `PanfiloComposer` — never a chat UI of its own: on
+  immitrip.com through `src/components/ai/PanfiloChat.tsx` (its words, credits page and one-tap
+  credits), on HIMMIH Business through its Panfilo.ai page. The shared folder stays framework-free
+  (no app dictionary, no data client) so both products can draw it.
+  Today: the Painel de Viagem chat (`MyJourneyPage`), the interview simulator (`JourneyPrepTab`) and
+  Panfilo.ai for business (`src/business/panfilo/`).
   - Header: round glass controls; back on the left (when there is somewhere to go back to);
     **"Panfilo.ai" exactly in the centre**, with what the chat is about under it; on the right the
     avatar (a spinner while it writes) and "…" holding every other action.
@@ -87,6 +91,12 @@ Always respect the following design instructions to maintain a cohesive, profess
   administrator) or card behind its own switch, the HIMMIH Ads deposit pattern: the database fixes
   the amount, only Stripe's signed webhook records it. A payment keeps its own price; nothing is
   deleted when a plan ends (the daily task pauses open jobs).
+- **Panfilo.ai for business** (`20261106130000_himmih_business_panfilo.sql`, §4h) spends the
+  ORGANIZATION's allowance — the platform's own session and weekly caps (`ai_plans`, one per Business
+  plan) shared by its team, then credits bought in US dollars like the plans. Its turns run on the
+  shared engine (`worker/ai/turn.ts`) with Business's own tools (`worker/business/panfilo/tools.ts`):
+  reads as the member, changes only through a card the member confirms, and never a ranking or a
+  decision about a person. A new tool keeps personal data out of what the model reads (`forModel`).
 
 # Jobs
 

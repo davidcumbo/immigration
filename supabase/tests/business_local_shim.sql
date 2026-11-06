@@ -210,3 +210,47 @@ create table if not exists public.journey_tasks (
 alter table public.journey_profiles enable row level security;
 alter table public.journey_tasks enable row level security;
 revoke all on public.journey_profiles, public.journey_tasks from anon, authenticated;
+
+-- Panfilo.ai's metering as Panfilo.ai for business reads it (20260726000000, 20260814120000,
+-- 20260814130000, 20261003120000 and 20261005160000): what a feature is, what a model costs, what one
+-- credit is worth, the platform's Panfilo.ai plans (their caps), and the credits-for-tokens rule.
+create table if not exists public.ai_credit_costs (
+  feature_key text primary key, credit_cost integer not null default 1 check (credit_cost > 0), is_advanced boolean not null default false
+);
+insert into public.ai_credit_costs (feature_key, credit_cost, is_advanced) values ('glm_chat', 1, false), ('gemini_generate', 10, true)
+on conflict (feature_key) do nothing;
+create table if not exists public.ai_model_prices (
+  model_id text primary key, label text not null, input_usd_per_mtok numeric(12, 6) not null, output_usd_per_mtok numeric(12, 6) not null,
+  is_active boolean not null default true
+);
+insert into public.ai_model_prices (model_id, label, input_usd_per_mtok, output_usd_per_mtok) values
+  ('@cf/zai-org/glm-5.3-flash', 'GLM-5.3-Flash', 0.15, 0.50), ('@cf/zai-org/glm-4.7-flash', 'GLM-4.7-Flash', 0.0605, 0.40)
+on conflict (model_id) do nothing;
+create table if not exists public.ai_settings (
+  id boolean primary key default true check (id), credit_value_usd numeric(12, 6) not null default 0.001,
+  reservation_ttl_minutes integer not null default 15, max_input_tokens integer not null default 200000, max_output_tokens integer not null default 16384
+);
+insert into public.ai_settings (id) values (true) on conflict (id) do nothing;
+create table if not exists public.ai_plans (
+  id uuid primary key default gen_random_uuid(), code text not null unique, name text not null,
+  session_window_hours integer not null default 5, session_limit integer not null default 0, weekly_limit integer not null default 0,
+  weekly_advanced_limit integer not null default 0, is_default boolean not null default false, is_active boolean not null default true,
+  sort_order integer not null default 100
+);
+insert into public.ai_plans (code, name, session_limit, weekly_limit, weekly_advanced_limit, is_default, sort_order) values
+  ('passaporte', 'Passaporte', 150, 1200, 100, true, 10), ('visa', 'Visa', 300, 2500, 250, false, 20)
+on conflict (code) do nothing;
+create or replace function public.ai_credits_for_tokens(p_model_id text, p_input_tokens bigint, p_output_tokens bigint)
+returns integer language plpgsql stable security definer set search_path = pg_catalog, public as $$
+declare
+  v_price public.ai_model_prices%rowtype;
+  v_credit_value numeric;
+begin
+  select * into v_price from public.ai_model_prices where model_id = p_model_id;
+  if not found then
+    raise exception 'Modelo de IA sem preço configurado: %', p_model_id using errcode = 'P0002';
+  end if;
+  select credit_value_usd into v_credit_value from public.ai_settings where id;
+  return greatest(1, ceil(((greatest(p_input_tokens, 0) * v_price.input_usd_per_mtok + greatest(p_output_tokens, 0) * v_price.output_usd_per_mtok) / 1000000.0) / v_credit_value))::integer;
+end;
+$$;
