@@ -17,7 +17,7 @@ export function useAccountExitHold(enabled = true) {
   const viewerId = user?.id ?? '';
   return useQuery<AccountExitHold | null>({
     queryKey: queryKeys.account.exitHold(viewerId),
-    queryFn: fetchAccountExitHold,
+    queryFn: () => fetchAccountExitHold(viewerId),
     enabled: enabled && !!viewerId,
     staleTime: HOLD_FRESH_MS,
   });

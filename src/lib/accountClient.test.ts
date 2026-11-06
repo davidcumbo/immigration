@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ getSession: vi.fn() }));
-vi.mock('./supabase', () => ({ supabase: { auth: { getSession: mocks.getSession } } }));
+const mocks = vi.hoisted(() => ({ freshAccessToken: vi.fn() }));
+vi.mock('./freshAccessToken', () => ({ freshAccessToken: mocks.freshAccessToken }));
 
 import { deleteMyAccount, fetchAccountExitHold } from './accountClient';
 
@@ -10,12 +10,12 @@ const reply = (status: number, body: unknown) => new Response(JSON.stringify(bod
 
 beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
-  mocks.getSession.mockResolvedValue({ data: { session: { access_token: 'tok' } } });
+  mocks.freshAccessToken.mockResolvedValue('tok');
 });
 afterEach(() => {
   vi.unstubAllGlobals();
   fetchMock.mockReset();
-  mocks.getSession.mockReset();
+  mocks.freshAccessToken.mockReset();
 });
 
 describe('deleteMyAccount', () => {
@@ -48,7 +48,7 @@ describe('deleteMyAccount', () => {
   });
 
   it('asks nothing without a session', async () => {
-    mocks.getSession.mockResolvedValue({ data: { session: null } });
+    mocks.freshAccessToken.mockResolvedValue(null);
     expect(await deleteMyAccount()).toBe('failed');
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -63,13 +63,19 @@ describe('fetchAccountExitHold', () => {
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer tok');
   });
 
+  it('asks for the token of the account the answer will be filed under', async () => {
+    fetchMock.mockResolvedValue(reply(200, { count: 0, until: null }));
+    await fetchAccountExitHold('viewer-1');
+    expect(mocks.freshAccessToken).toHaveBeenCalledWith('viewer-1');
+  });
+
   it('reads nothing held', async () => {
     fetchMock.mockResolvedValue(reply(200, { count: 0, until: null }));
     expect(await fetchAccountExitHold()).toEqual({ count: 0, until: null });
   });
 
   it('is null — "not known" — for a missing session, a failed or odd answer, or the network', async () => {
-    mocks.getSession.mockResolvedValueOnce({ data: { session: null } });
+    mocks.freshAccessToken.mockResolvedValueOnce(null);
     expect(await fetchAccountExitHold()).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
     fetchMock.mockResolvedValueOnce(reply(404, { code: 'ACCOUNT_EXIT_HOLD_OFF' }));
