@@ -368,6 +368,12 @@ function ageQueries(queryClient: QueryClient, queryKey: readonly unknown[]) {
 }
 
 const STEP_MS = 25;
+/**
+ * Six minutes in 25 ms steps take ~5 s alone and over the default 15 s when the whole suite shares
+ * the CPU. A test that times out is not stopped: it keeps running into the next tests and fails
+ * them all (54 at once on 2026-11-06), so the long walk gets room instead.
+ */
+const LONG_WALK_TIMEOUT_MS = 60_000;
 
 /** The clock moves `ms` forward in 25 ms steps, each inside act(). */
 async function advance(ms: number) {
@@ -924,7 +930,7 @@ describe('two first pages in flight at once (a pull to refresh, "back to the top
     expect(shortDrawn('sh1')).toBe(true);
     expect(drawn('s1')).toBe(true);
     expect(stripRequests().filter((kind) => kind.includes('shorts'))).toEqual([]);
-  });
+  }, LONG_WALK_TIMEOUT_MS);
 
   it('… and once uX unblocks the viewer (the pages say nobody is blocked), refreshes four minutes apart bring sX and shX back when that answer is five minutes old', async () => {
     await blockLearntAboutOtherAuthors();

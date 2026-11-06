@@ -2,7 +2,7 @@ import type { OrgRole } from './types';
 
 /**
  * What the interface OFFERS to each role — a mirror of public.business_role_allows, whose
- * latest definition is in supabase/migrations/20261106120000_himmih_business_plans.sql. It only
+ * latest definition is in supabase/migrations/20261106160000_himmih_business_plans.sql. It only
  * hides controls; every action is re-authorized by the database regardless, so a stale or edited
  * copy here can never grant anything. src/business/permissions.test.ts keeps the two in step.
  */

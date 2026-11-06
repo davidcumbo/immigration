@@ -3,11 +3,20 @@
  * session lives in an HttpOnly cookie this code cannot read, and the only secret-ish value
  * held in memory is the per-session CSRF token (useless without the cookie, and never stored).
  */
+import {
+  PAYMENT_ERROR_CODES,
+  type AdsMethodsResponse,
+  type ConfirmResponse,
+  type PaymentErrorCode,
+  type StartAdsDepositRequest,
+  type StartCheckoutResponse,
+} from '../lib/paymentContract';
 import { t } from './i18n/runtime';
 import { translateServerError } from './i18n/serverErrors';
 
 export class AdsApiError extends Error {
-  constructor(readonly status: number, message: string) {
+  /** `code` is the payment routes' machine token; lib/paymentSettle.ts reads it (never the text) to stop asking about a checkout the server does not know. */
+  constructor(readonly status: number, message: string, readonly code?: PaymentErrorCode) {
     super(message);
   }
 }
@@ -28,25 +37,36 @@ export async function loadSession(): Promise<AdsSessionInfo> {
   return { authenticated: Boolean(body.authenticated), user_id: body.user_id };
 }
 
-async function send<T>(path: string, body: BodyInit, json: boolean, timeoutMs = 20000): Promise<T> {
-  const headers: Record<string, string> = {};
-  if (json) headers['Content-Type'] = 'application/json';
-  if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
+async function request<T>(path: string, init: RequestInit, timeoutMs: number): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(path, { method: 'POST', credentials: 'same-origin', headers, body, signal: AbortSignal.timeout(timeoutMs) });
+    response = await fetch(path, { ...init, credentials: 'same-origin', signal: AbortSignal.timeout(timeoutMs) });
   } catch {
     throw new AdsApiError(0, t('error.network'));
   }
-  const payload = await response.json().catch(() => ({})) as { data?: T; error?: string };
+  const payload = await response.json().catch(() => ({})) as { data?: T; error?: string; code?: string };
   if (response.status === 401) {
     csrfToken = null;
     window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
   }
   // `payload.error` is the server's English sentence (worker/ads/api.ts `mapRpcError`); it is
   // translated here by text — see src/ads/i18n/serverErrors.ts.
-  if (!response.ok) throw new AdsApiError(response.status, payload.error ? translateServerError(payload.error) : t('error.generic'));
+  if (!response.ok) {
+    const code = PAYMENT_ERROR_CODES.find((known) => known === payload.code);
+    throw new AdsApiError(response.status, payload.error ? translateServerError(payload.error) : t('error.generic'), code);
+  }
   return payload.data as T;
+}
+
+async function send<T>(path: string, body: BodyInit, json: boolean, timeoutMs = 20000): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (json) headers['Content-Type'] = 'application/json';
+  if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
+  return request<T>(path, { method: 'POST', headers, body }, timeoutMs);
+}
+
+function get<T>(path: string): Promise<T> {
+  return request<T>(path, { method: 'GET', cache: 'no-store' }, 20000);
 }
 
 /** Calls one allowlisted Ads database function. Arguments are named p_* parameters. */
@@ -147,8 +167,62 @@ export function videoUrl(mediaKey: string | null | undefined): string | undefine
   return `/media/${mediaKey}`;
 }
 
-export function startDeposit(accountId: string, amountCents: number): Promise<{ url: string }> {
-  return send<{ url: string }>('/api/ads/billing/deposit', JSON.stringify({ account_id: accountId, amount_cents: amountCents }), true);
+// ── Deposits: card (hosted checkout) and bank transfer (a request staff confirm) ───────────
+
+/** Which ways of adding funds this account may use now. `null` means both are closed: any failure, an older server, an answer of an unknown shape. */
+export async function getBillingMethods(accountId: string): Promise<AdsMethodsResponse | null> {
+  try {
+    const methods = await get<AdsMethodsResponse | null>(`/api/ads/billing/methods?${new URLSearchParams({ account_id: accountId })}`);
+    return methods && typeof methods.card?.open === 'boolean' && typeof methods.manual?.open === 'boolean' ? methods : null;
+  } catch {
+    return null;
+  }
+}
+
+export function startDeposit(accountId: string, amountCents: number): Promise<StartCheckoutResponse> {
+  const body: StartAdsDepositRequest = { account_id: accountId, amount_cents: amountCents };
+  return send<StartCheckoutResponse>('/api/ads/billing/deposit', JSON.stringify(body), true);
+}
+
+/** What happened to a card deposit, asked by OUR checkout id (the only thing the return link carries). */
+export function confirmDeposit(checkoutId: string): Promise<ConfirmResponse> {
+  return send<ConfirmResponse>('/api/ads/billing/confirm', JSON.stringify({ checkout_id: checkoutId }), true);
+}
+
+export type ManualDepositStatus = 'PENDING' | 'CONFIRMED' | 'REJECTED' | 'CANCELLED';
+export interface ManualDepositRow { id: string; reference: string; amount_cents: number; currency: string; status: ManualDepositStatus; created_at: string }
+export interface AdminManualDepositRow extends ManualDepositRow {
+  account_name: string; requester_name: string | null; received_cents: number | null; payment_claim_id: string | null;
+}
+export interface AdminManualDeposits { items: AdminManualDepositRow[]; pending_total: number }
+
+export function requestManualDeposit(accountId: string, amountCents: number, note?: string): Promise<ManualDepositRow & { status: 'PENDING' }> {
+  return rpc('ads_request_manual_deposit', { p_account_id: accountId, p_amount_cents: amountCents, p_note: note ?? null });
+}
+
+export async function cancelManualDeposit(depositId: string): Promise<void> {
+  await rpc('ads_cancel_manual_deposit', { p_deposit_id: depositId });
+}
+
+// The two reads (`ads_list_manual_deposits`, `ads_admin_list_manual_deposits`) go through useRpc, the
+// Ads loader for every read, so they have no wrapper here.
+
+export function adminConfirmManualDeposit(input: {
+  depositId: string; idempotencyKey: string; receivedCents: number; receivedCurrency: string; payerReference: string; paymentClaimId?: string; note?: string;
+}): Promise<{ ok: true; replayed: boolean }> {
+  return rpc('ads_admin_confirm_manual_deposit', {
+    p_deposit_id: input.depositId,
+    p_idempotency_key: input.idempotencyKey,
+    p_received_cents: input.receivedCents,
+    p_received_currency: input.receivedCurrency,
+    p_payer_reference: input.payerReference,
+    p_payment_claim_id: input.paymentClaimId ?? null,
+    p_note: input.note ?? null,
+  });
+}
+
+export async function adminRejectManualDeposit(depositId: string, note: string): Promise<void> {
+  await rpc('ads_admin_reject_manual_deposit', { p_deposit_id: depositId, p_note: note });
 }
 
 /** Public media URL for an uploaded creative (served by the existing /media route). */

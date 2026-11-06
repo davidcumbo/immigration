@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Loader2, MapPin, RefreshCw } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import type { DeviceLocation } from '../lib/specialistVerification';
+import { requestCurrentPosition } from '../lib/permissionAsk';
 
 type State =
   | { kind: 'idle' }
@@ -38,7 +39,7 @@ export function DeviceLocationCapture({ required, why, onChange }: {
       return;
     }
     setState({ kind: 'locating' });
-    navigator.geolocation.getCurrentPosition(
+    requestCurrentPosition(
       (position) => {
         const location: DeviceLocation = {
           latitude: position.coords.latitude,

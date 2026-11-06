@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { PageHeader } from '../components/ui/PageHeader';
 import { SitePageView } from '../components/legal/SitePageView';
 import '../components/legal/legal.css';
@@ -18,7 +18,6 @@ import { useLanguage } from '../lib/LanguageContext';
  * The bar's title is a paragraph, not an H1: the article carries the page's one H1.
  */
 export function SitePageRoute({ slug }: { slug: SiteSlug }) {
-  const navigate = useNavigate();
   const { hash } = useLocation();
   const { language } = useLanguage();
   const { session } = useAuth();
@@ -41,7 +40,7 @@ export function SitePageRoute({ slug }: { slug: SiteSlug }) {
 
   return (
     <div className="px-4 sm:px-6 lg:px-8">
-      <PageHeader titleAs="p" onBack={() => navigate(-1)} title={page.nav} />
+      <PageHeader titleAs="p" backTo="/" title={page.nav} />
       <div className="lp-route">
         <SitePageView page={page} year={new Date().getFullYear()} interactive showSignUp={!session} />
       </div>

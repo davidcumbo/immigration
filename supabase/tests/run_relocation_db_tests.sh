@@ -21,9 +21,25 @@ ADMIN_URL="$(printf '%s' "$RELOCATION_TEST_DATABASE_URL" | sed -E "s#/${DB_NAME}
 PSQL=(psql -X -q -v ON_ERROR_STOP=1)
 
 # The migrations under test. A new one is added here, with its suite below.
+# 20261106120200_payments_contract_drop_stripe.sql is NOT in the list on purpose: it drops the Stripe columns that the
+# manual-flow characterization suite still reads, and a contract migration is applied last. payments_concurrency.mjs
+# (CI job payments-db) proves its precondition against Stripe rows and then applies it, after these suites have run.
+# The native app's three (20261105130000 push tokens, 140000 account_delete_self, 150000 the trigger's privileges) are
+# production's already and come BEFORE the card migration, as they do there: payments_account_deletion.sql runs the real
+# account_delete_self against the card tables. 20261106110000 (the specialist exit guard) redefines account_delete_self, so that suite
+# runs the FINAL function; account_exit_guard.sql proves the rule itself (it needs the bookings stub of relocation_local_shim.sql).
+# 20261106160300 + 170000 give every HIMMIH TRIP bank-transfer request its HP-/HK-/HT- reference with the member's name
+# (payments_transfer_references.sql); the card suites run on top of them, so HandyPay is proven unaffected.
 MIGRATIONS=(
   20261022100000_immitrip_relocation_foundation.sql
   20261022120000_ai_subscription_stripe.sql
+  20261105130000_device_push_tokens.sql
+  20261105140000_account_delete_self.sql
+  20261105150000_push_announce_notification_privileges.sql
+  20261106110000_account_exit_guard.sql
+  20261106120000_payments_core.sql
+  20261106160300_payment_references.sql
+  20261106170000_transfer_references_named.sql
 )
 
 "${PSQL[@]}" "$ADMIN_URL" -c "drop database if exists ${DB_NAME}" -c "create database ${DB_NAME}"
@@ -50,8 +66,32 @@ echo "running relocation foundation suite"
 "${PSQL[@]}" "$RELOCATION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/relocation_foundation.sql" 2>&1 | tee "$WORK/foundation.log"
 grep -q "ALL RELOCATION FOUNDATION TESTS PASSED" "$WORK/foundation.log"
 
-echo "running Stripe subscription suite"
-"${PSQL[@]}" "$RELOCATION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/ai_subscription_stripe.sql" 2>&1 | tee "$WORK/stripe.log"
-grep -q "ALL STRIPE SUBSCRIPTION TESTS PASSED" "$WORK/stripe.log"
+echo "running manual payment flows characterization suite"
+"${PSQL[@]}" "$RELOCATION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/payments_manual_characterization.sql" 2>&1 | tee "$WORK/characterization.log"
+grep -q "ALL MANUAL CHARACTERIZATION TESTS PASSED" "$WORK/characterization.log"
+
+echo "running payments core suite"
+"${PSQL[@]}" "$RELOCATION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/payments_core.sql" 2>&1 | tee "$WORK/payments_core.log"
+grep -q "ALL PAYMENTS CORE TESTS PASSED" "$WORK/payments_core.log"
+
+echo "running manual and card coexistence suite"
+"${PSQL[@]}" "$RELOCATION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/payments_manual_coexistence.sql" 2>&1 | tee "$WORK/coexistence.log"
+grep -q "ALL MANUAL COEXISTENCE TESTS PASSED" "$WORK/coexistence.log"
+
+echo "running payments ACL suite"
+"${PSQL[@]}" "$RELOCATION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/payments_acl.sql" 2>&1 | tee "$WORK/payments_acl.log"
+grep -q "ALL PAYMENTS ACL TESTS PASSED" "$WORK/payments_acl.log"
+
+echo "running bank-transfer references suite"
+"${PSQL[@]}" "$RELOCATION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/payments_transfer_references.sql" 2>&1 | tee "$WORK/transfer_references.log"
+grep -q "ALL TRANSFER REFERENCE TESTS PASSED" "$WORK/transfer_references.log"
+
+echo "running payments account deletion suite"
+"${PSQL[@]}" "$RELOCATION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/payments_account_deletion.sql" 2>&1 | tee "$WORK/payments_account_deletion.log"
+grep -q "ALL PAYMENTS ACCOUNT DELETION TESTS PASSED" "$WORK/payments_account_deletion.log"
+
+echo "running specialist exit guard suite"
+"${PSQL[@]}" "$RELOCATION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/account_exit_guard.sql" 2>&1 | tee "$WORK/account_exit_guard.log"
+grep -q "ALL ACCOUNT EXIT GUARD TESTS PASSED" "$WORK/account_exit_guard.log"
 
 echo "ALL RELOCATION DATABASE TESTS PASSED"

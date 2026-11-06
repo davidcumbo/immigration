@@ -35,8 +35,6 @@ export interface AiPlan {
   sort_order: number;
   perks_pt: string | null;
   perks_en: string | null;
-  /** Set only when the plan accepts card payment through Stripe (20261022120000); null keeps the manual request flow. */
-  stripe_price_id?: string | null;
 }
 
 export interface AiUsageWindow {
@@ -133,8 +131,6 @@ export async function getPlans(): Promise<AiPlan[]> {
 export async function requestSubscription(planId: string, cycles = 1, note?: string): Promise<{
   success: boolean;
   request_id: string;
-  /** The HP- reference to write on the transfer (absent on a database from before references). */
-  reference?: string;
   plan_code: string;
   plan_name: string;
   price_amount: number;
@@ -151,7 +147,6 @@ export async function requestSubscription(planId: string, cycles = 1, note?: str
   return data as unknown as {
     success: boolean;
     request_id: string;
-    reference?: string;
     plan_code: string;
     plan_name: string;
     price_amount: number;
@@ -176,7 +171,7 @@ export interface AiSubscriptionRequestRow {
   status: 'pending' | 'approved' | 'rejected' | 'cancelled';
   note: string | null;
   created_at: string;
-  /** HP- bank-transfer reference (20261106150300); absent on a database from before it. */
+  /** HP- bank-transfer reference with the member's name (20261106170000); absent on a database from before it. */
   reference?: string | null;
   plan?: { code: string; name: string; price_amount: number; currency: string; billing_interval: AiBillingInterval };
   user?: { full_name: string | null; email: string | null; avatar_url: string | null };
@@ -187,6 +182,8 @@ export interface AiSubscriptionRow {
   user_id: string;
   plan_id: string;
   status: 'active' | 'expired' | 'cancelled';
+  /** How the plan was paid: staff activated it after a bank transfer ('manual') or the card payment did ('card'). */
+  source: 'manual' | 'card';
   current_period_start: string;
   current_period_end: string;
   plan?: { code: string; name: string };
@@ -412,10 +409,15 @@ const BILLING_INTERVAL_LABEL_KEYS: Record<AiBillingInterval, string> = {
   annual: 'aiBillingIntervalAnnual',
 };
 
+/** The period of a plan as the lists write it after a price: "/mês", "/trimestre". */
+export function planIntervalLabel(plan: Pick<AiPlan, 'billing_interval'>, t: (key: string) => string): string {
+  return t(BILLING_INTERVAL_LABEL_KEYS[plan.billing_interval] || 'aiBillingIntervalMonthly');
+}
+
 /** A plan's price as a member reads it: "Grátis", or "4,99 € / mês". One place for the Credits page and the chat's modal. */
 export function describePlanPrice(plan: AiPlan, t: (key: string) => string): string {
   if (plan.is_default || plan.price_amount <= 0) return t('aiPlanFreePrice');
-  return `${formatPlanPrice(plan)} ${t(BILLING_INTERVAL_LABEL_KEYS[plan.billing_interval] || 'aiBillingIntervalMonthly')}`;
+  return `${formatPlanPrice(plan)} ${planIntervalLabel(plan, t)}`;
 }
 
 /** A wallet under this many credits is running out; a plan with this share of an allowance left (or less) is too. */

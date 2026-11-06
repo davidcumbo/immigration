@@ -47,8 +47,10 @@ describe('SitePageView: the document outline', () => {
   }
 
   it('marks the language of the article and the date it was last changed', () => {
-    // The Privacy page moved on 2026-11-06 (Panfilo.ai for business and its audience figures; src/content/legal/dates.ts).
-    const doc = renderPage('privacy', 'fr');
+    // The accessibility page, not Privacy, Terms or Cookies: their dates move with their own text (PRIVACY_UPDATED moved
+    // on 2026-11-05 with the account-deletion sentence and moves again with the HandyPay text); this test pins the
+    // format and the language mark, so it uses a page whose date is LEGAL_UPDATED.
+    const doc = renderPage('accessibility', 'fr');
     expect(doc.querySelector('article')?.getAttribute('lang')).toBe('fr');
     expect(doc.querySelector('time')?.getAttribute('datetime')).toBe('2026-11-06');
     expect(doc.querySelector('time')?.textContent).toBe('6 novembre 2026');
@@ -87,7 +89,7 @@ describe('SitePageView: layouts', () => {
   it('links to the other institutional pages in the footer, never to itself', () => {
     const doc = renderPage('cookies', 'es');
     expect([...doc.querySelectorAll('.lp-related a')].map((a) => a.getAttribute('href'))).toEqual(['/about', '/platform', '/investors', '/terms', '/privacy', '/accessibility']);
-    expect(doc.querySelector('.lp-copy')?.textContent).toBe('© 2026 HIMMIH. Todos los derechos reservados.');
+    expect(doc.querySelector('.lp-copy')?.textContent).toBe('© 2026 HIMMIH TRIP. Todos los derechos reservados.');
   });
 });
 

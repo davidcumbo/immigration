@@ -273,6 +273,41 @@ describe('auth gateway — password recovery, once a day per address', () => {
   });
 });
 
+describe('auth gateway — the native app', () => {
+  const APP = ['capacitor://app.immitrip.com', 'https://app.immitrip.com'];
+
+  it('signs in from either of the app origins, with the Turnstile check solved in the app', async () => {
+    for (const origin of APP) {
+      const h = harness({ siteverify: { success: true, hostname: 'app.immitrip.com', action: 'signin' } });
+      const { response, body } = await call(h, post('/api/auth/signin', SIGNIN, { Origin: origin }));
+      expect(response.status).toBe(200);
+      expect(body.session).toMatchObject({ access_token: 'at', refresh_token: 'rt' });
+    }
+  });
+
+  it('asks for e-mail links to the site, never to the app origin', async () => {
+    for (const origin of APP) {
+      const signup = harness({
+        siteverify: { success: true, hostname: 'app.immitrip.com', action: 'signup' },
+        gotrue: () => ({ status: 200, body: { id: 'u1', identities: [{ id: 'i1' }] } }),
+      });
+      expect((await call(signup, post('/api/auth/signup', SIGNUP, { Origin: origin }))).response.status).toBe(200);
+      expect(signup.calls.gotrue[0].url).toBe(`https://project.supabase.co/auth/v1/signup?redirect_to=${encodeURIComponent('https://immitrip.com/')}`);
+      const recover = harness({ siteverify: { success: true, hostname: 'app.immitrip.com', action: 'recover' } });
+      expect((await call(recover, post('/api/auth/recover', { email: 'ana@example.com', turnstileToken: 'token' }, { Origin: origin }))).response.status).toBe(200);
+      expect(recover.calls.gotrue[0].url).toBe(`https://project.supabase.co/auth/v1/recover?redirect_to=${encodeURIComponent('https://immitrip.com/reset-password')}`);
+    }
+  });
+
+  it('accepts those two origins exactly: no other WebView or local origin', async () => {
+    const h = harness();
+    for (const origin of ['capacitor://localhost', 'https://localhost', 'http://app.immitrip.com', 'capacitor://app.immitrip.com.evil.example']) {
+      expect((await call(h, post('/api/auth/signin', SIGNIN, { Origin: origin }))).body.code).toBe('origin_not_allowed');
+    }
+    expect(h.calls.siteverify + h.calls.gotrue.length).toBe(0);
+  });
+});
+
 describe('auth gateway — the staff console sign-in opens only with a console link', () => {
   const CONSOLE_HOST = 'k3x9-test.immitrip.com';
   const CONSOLE_ORIGIN = `https://${CONSOLE_HOST}`;
@@ -327,7 +362,7 @@ describe('auth gateway — the staff console sign-in opens only with a console l
 
   it('accepts only the origin named in the link — not even immitrip.com', async () => {
     const h = harness();
-    for (const origin of [ORIGIN, 'https://evil.example', `https://other.immitrip.com`]) {
+    for (const origin of [ORIGIN, 'https://evil.example', `https://other.immitrip.com`, 'capacitor://app.immitrip.com']) {
       const request = await consolePost(CREDENTIALS, { [CONSOLE_LINK_HEADER]: await link(), Origin: origin });
       expect((await call(h, request, CONSOLE_ENV)).body.code).toBe('origin_not_allowed');
     }

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { matchesPaymentSearch } from '../lib/paymentReferences';
 import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { safeExternalHref } from '../lib/safeUrl';
-import { Shield, Users, FileText, Menu, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Clock, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, Briefcase, Crown, Landmark, Wallet, Package, ShoppingCart, Users2, Clapperboard, Compass, Brain, RefreshCw, BadgeCheck, UserCog } from 'lucide-react';
+import { Shield, Users, FileText, Menu, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Clock, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, Briefcase, Crown, Landmark, Wallet, CreditCard, Package, ShoppingCart, Users2, Clapperboard, Compass, Brain, RefreshCw, BadgeCheck, UserCog } from 'lucide-react';
 import { AdminDashboardSkeleton } from '../components/ui/Skeleton';
 import { Modal } from '../components/ui/Modal';
 import { Avatar } from '../components/Avatar';
@@ -15,6 +15,7 @@ import { AdminPostApprovals } from '../components/AdminPostApprovals';
 import { ModerationQueue } from '../components/console/ModerationQueue';
 import { ACCOMMODATION_QUEUE, BUSINESS_QUEUE, MENU_QUEUE, SERVICE_QUEUE } from '../components/console/moderationQueues';
 import { AdminMentoringVideoSwitch } from '../components/AdminMentoringVideoSwitch';
+import { AdminCardPayments } from '../components/AdminCardPayments';
 import { AdminLeadershipTab } from '../components/AdminLeadershipTab';
 import { AdminWorkersPanel } from '../components/AdminWorkersPanel';
 import { AdminFinancialDashboard } from '../components/AdminFinancialDashboard';
@@ -41,7 +42,7 @@ import { supabase } from '../lib/supabase';
 import { messageApi } from '../lib/socialApi';
 import { uploadToR2 } from '../lib/storage';
 import { useImageCropper } from '../components/useImageCropper';
-import { getPendingApprovalModules, manageUser as workerManageUser, type WorkerPermission } from '../lib/financeClient';
+import { getPendingApprovalModules, HeldAccountError, manageUser as workerManageUser, type WorkerPermission } from '../lib/financeClient';
 import {
   getAllPlansForAdmin,
   getPendingSubscriptionRequests,
@@ -61,6 +62,7 @@ import {
   getPendingPurchaseRequests,
   fulfillPurchaseRequest,
   rejectPurchaseRequest,
+  formatPrice,
   type CreditPurchaseRequest,
 } from '../lib/creditsClient';
 import { BRAIN_MAX_CHARS, brainInstructionChars, selectBrainInstructions, type BrainFeature, type BrainInstruction } from '../lib/panfiloBrain';
@@ -278,6 +280,24 @@ const CONSOLE_TABS: readonly ConsoleTab[] = [
 /** Unique channel names: a re-subscribe must never be handed the channel still closing. */
 let adminChatChannelSerial = 0;
 
+interface CurrencySales { currency: string; cents: number }
+/** What the revenue figure reads of a purchase. `reversed_cents` arrives with the card payments migration and is not in the generated types yet, so the row is stated here. */
+interface PurchaseSalesRow { amount_cents: number | null; credits_amount: number | null; currency: string | null; reversed_cents: number | null }
+
+/**
+ * Card sales per currency, net of what was refunded. A refunded purchase stays `completed` and carries
+ * `reversed_cents`, and after the catalogue moves currencies a plain sum would add dollars to euros, so
+ * there is one number per currency and never a total across them.
+ */
+function netSalesByCurrency(rows: ReadonlyArray<PurchaseSalesRow>): CurrencySales[] {
+  const totals = new Map<string, number>();
+  for (const row of rows) {
+    const currency = (row.currency || 'usd').toLowerCase();
+    totals.set(currency, (totals.get(currency) ?? 0) + (row.amount_cents || 0) - (row.reversed_cents || 0));
+  }
+  return totals.size === 0 ? [{ currency: 'usd', cents: 0 }] : [...totals].map(([currency, cents]) => ({ currency, cents }));
+}
+
 export function AdminPage() {
   const { t, translateValue, language } = useLanguage();
   const { addToast } = useToast();
@@ -375,8 +395,8 @@ export function AdminPage() {
   const [creditWallets, setCreditWallets] = useState<any[]>(() => cachedAdminPage?.creditWallets || []);
   const [creditPackages, setCreditPackages] = useState<any[]>(() => cachedAdminPage?.creditPackages || []);
   const [creditCosts, setCreditCosts] = useState<any[]>(() => cachedAdminPage?.creditCosts || []);
-  const [creditStats, setCreditStats] = useState<{ revenueCents: number; creditsSold: number; creditsUsed: number }>({
-    revenueCents: 0,
+  const [creditStats, setCreditStats] = useState<{ salesByCurrency: CurrencySales[]; creditsSold: number; creditsUsed: number }>({
+    salesByCurrency: netSalesByCurrency([]),
     creditsSold: 0,
     creditsUsed: 0,
   });
@@ -387,7 +407,7 @@ export function AdminPage() {
   const [showPackageModal, setShowPackageModal] = useState(false);
   const [editingPackage, setEditingPackage] = useState<any>(null);
   // Pending manual pack-purchase requests — same "confirm the bank transfer in chat, then
-  // fulfill here" flow as AI plan subscriptions, just for one-off credit packs (no Stripe).
+  // fulfill here" flow as AI plan subscriptions, just for one-off credit packs.
   const [creditPurchaseRequests, setCreditPurchaseRequests] = useState<CreditPurchaseRequest[]>(() => cachedAdminPage?.creditPurchaseRequests || []);
   const [fulfillingRequest, setFulfillingRequest] = useState<CreditPurchaseRequest | null>(null);
   const [fulfillNote, setFulfillNote] = useState('');
@@ -396,14 +416,13 @@ export function AdminPage() {
     credits_amount: 100,
     price_cents: 500,
     currency: 'usd',
-    stripe_price_id: '',
     is_active: true,
     sort_order: 0,
   });
 
   // Horizontal sub-tabs for the Credits admin tab — one screen per concern
   // instead of one long scroll (balances / plans / requests / costs / packages).
-  type CreditsSection = 'balances' | 'ai_plans' | 'pending_subs' | 'active_subs' | 'costs' | 'metering' | 'packages' | 'pending_purchases';
+  type CreditsSection = 'balances' | 'ai_plans' | 'pending_subs' | 'active_subs' | 'costs' | 'metering' | 'packages' | 'pending_purchases' | 'card_payments';
   const [creditsSection, setCreditsSection] = useState<CreditsSection>('balances');
 
   // Same sub-tab treatment for Desativados (users vs. businesses) and Geral
@@ -456,7 +475,7 @@ export function AdminPage() {
     content: '',
     cover_image: '',
     category: 'Geral',
-    author_name: 'Equipe HIMMIH',
+    author_name: 'Equipe HIMMIH TRIP',
     read_time: 5,
     is_published: true
   });
@@ -554,7 +573,6 @@ export function AdminPage() {
         credits_amount: Number(packageForm.credits_amount),
         price_cents: Number(packageForm.price_cents),
         currency: packageForm.currency.trim().toLowerCase() || 'usd',
-        stripe_price_id: (packageForm.stripe_price_id || '').trim() || null,
         is_active: packageForm.is_active,
         sort_order: Number(packageForm.sort_order) || 0,
       };
@@ -568,7 +586,7 @@ export function AdminPage() {
       addToast(t('toastPackageSaved'), 'success');
       setShowPackageModal(false);
       setEditingPackage(null);
-      setPackageForm({ name: '', credits_amount: 100, price_cents: 500, currency: 'usd', stripe_price_id: '', is_active: true, sort_order: 0 });
+      setPackageForm({ name: '', credits_amount: 100, price_cents: 500, currency: 'usd', is_active: true, sort_order: 0 });
       fetchData();
     } catch (err: any) {
       console.error('Error saving credit package:', err);
@@ -741,10 +759,12 @@ export function AdminPage() {
     }
   };
 
-  const handleCancelAiSubscription = async (userId: string) => {
+  const handleCancelAiSubscription = async (sub: AiSubscriptionRow) => {
+    // A card subscription ends now with no refund; the money goes back from the Card payments tab, so staff are told before it happens.
+    if (sub.source === 'card' && !confirm(t('adminSubscriptionCancelCard'))) return;
     try {
       setActionLoading(true);
-      await cancelAiSubscription(userId, 'Cancelled by admin');
+      await cancelAiSubscription(sub.user_id, 'Cancelled by admin');
       addToast(t('aiSubscriptionCancelled'), 'info');
       fetchData();
     } catch (err: any) {
@@ -1157,7 +1177,7 @@ export function AdminPage() {
             .order('balance', { ascending: false }),
           supabase.from('ai_credit_packages').select('*').order('sort_order', { ascending: true }),
           supabase.from('ai_credit_costs').select('*').order('feature_key', { ascending: true }),
-          supabase.from('ai_credit_purchases').select('amount_cents, credits_amount').eq('status', 'completed'),
+          supabase.from('ai_credit_purchases').select<string, PurchaseSalesRow>('amount_cents, credits_amount, currency, reversed_cents').eq('status', 'completed'),
           supabase.from('ai_credit_transactions').select('amount').eq('type', 'usage'),
           getAllPlansForAdmin(),
           getPendingSubscriptionRequests(),
@@ -1169,7 +1189,7 @@ export function AdminPage() {
         setCreditPackages(pkgs || []);
         setCreditCosts(costRows || []);
         setCreditStats({
-          revenueCents: (completedPurchases || []).reduce((sum: number, p: any) => sum + (p.amount_cents || 0), 0),
+          salesByCurrency: netSalesByCurrency(completedPurchases || []),
           creditsSold: (completedPurchases || []).reduce((sum: number, p: any) => sum + (p.credits_amount || 0), 0),
           creditsUsed: (usageTx || []).reduce((sum: number, tx: any) => sum + Math.abs(tx.amount || 0), 0),
         });
@@ -1230,7 +1250,7 @@ export function AdminPage() {
       addToast(t(action === 'delete' ? 'staffUserDeleted' : action === 'ban' ? 'staffUserBanned' : 'staffUserActivated'), 'success');
     } catch (err) {
       console.error(`Error performing ${action} on user:`, err);
-      addToast(t('staffErrFailed'), 'error');
+      addToast(err instanceof HeldAccountError ? err.message : t('staffErrFailed'), 'error');
     } finally {
       setActionLoading(false);
     }
@@ -1287,7 +1307,7 @@ export function AdminPage() {
       addToast(t('staffDeactivated'), 'success');
     } catch (err) {
       console.error('Error deactivating:', err);
-      addToast(t('staffErrFailed'), 'error');
+      addToast(err instanceof HeldAccountError ? err.message : t('staffErrFailed'), 'error');
     } finally {
       setActionLoading(false);
     }
@@ -1757,7 +1777,7 @@ export function AdminPage() {
                     content: '',
                     cover_image: '',
                     category: 'Geral',
-                    author_name: 'Equipe HIMMIH',
+                    author_name: 'Equipe HIMMIH TRIP',
                     read_time: 5,
                     is_published: true
                   });
@@ -1802,7 +1822,7 @@ export function AdminPage() {
                               content: body?.content || '',
                               cover_image: post.cover_image || '',
                               category: post.category || 'Geral',
-                              author_name: post.author_name || 'Equipe HIMMIH',
+                              author_name: post.author_name || 'Equipe HIMMIH TRIP',
                               read_time: post.read_time || 5,
                               is_published: post.is_published ?? true
                             });
@@ -1859,7 +1879,7 @@ export function AdminPage() {
                             content: blogForm.content,
                             cover_image: blogForm.cover_image || 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?q=80&w=600',
                             category: blogForm.category,
-                            author_name: blogForm.author_name || 'Equipe HIMMIH',
+                            author_name: blogForm.author_name || 'Equipe HIMMIH TRIP',
                             read_time: Number(blogForm.read_time) || 5,
                             is_published: blogForm.is_published
                           };
@@ -2226,7 +2246,9 @@ export function AdminPage() {
             <div className="dash-grid">
               {/* Revenue & usage overview */}
               <DashCard span={4} pair index={0} title={t('adminTotalRevenue')} action={<DollarSign size={16} className="dash-muted-text" aria-hidden="true" />}>
-                <DashFigure value={creditStats.revenueCents} format={(n) => `$${(n / 100).toFixed(2)}`} />
+                {creditStats.salesByCurrency.map(({ currency, cents }) => (
+                  <DashFigure key={currency} value={cents} format={(n) => formatPrice(n, currency)} />
+                ))}
               </DashCard>
               <DashCard span={4} pair index={1} title={t('adminTotalCreditsSold')} action={<TrendingUp size={16} className="dash-muted-text" aria-hidden="true" />}>
                 <DashFigure value={creditStats.creditsSold} />
@@ -2247,6 +2269,7 @@ export function AdminPage() {
                     { id: 'metering', label: t('aiMeteringTab'), icon: Zap },
                     { id: 'packages', label: t('adminManagePackages') || 'Pacotes de créditos', icon: Package },
                     { id: 'pending_purchases', label: t('aiCreditPurchaseRequestsTitle') || 'Pedidos de compra de pacotes pendentes', icon: ShoppingCart, count: creditPurchaseRequests.length },
+                    { id: 'card_payments', label: t('adminCardTab'), icon: CreditCard },
                   ] as { id: CreditsSection; label: string; icon: typeof Wallet; count?: number }[]).map((section) => (
                     <button key={section.id} type="button" role="tab" className="dash-tab" aria-selected={creditsSection === section.id} onClick={() => setCreditsSection(section.id)}>
                       <section.icon size={14} aria-hidden="true" />
@@ -2420,9 +2443,10 @@ export function AdminPage() {
                             <span className="dash-row-title">{sub.user?.full_name || '—'}</span>
                             <span className="dash-row-desc">{sub.user?.email}</span>
                             <span className="dash-row-desc">{sub.plan?.name} · {t('aiRenewsOrEndsAt')}: {new Date(sub.current_period_end).toLocaleString()}</span>
+                            {sub.source === 'card' && <span className="dash-chip">{t('adminSubscriptionCardBadge')}</span>}
                           </span>
                           <span className="dash-row-actions">
-                            <button type="button" className="dash-btn" onClick={() => handleCancelAiSubscription(sub.user_id)}>{t('aiCancelSubscription')}</button>
+                            <button type="button" className="dash-btn" onClick={() => handleCancelAiSubscription(sub)}>{t('aiCancelSubscription')}</button>
                           </span>
                         </li>
                       ))}
@@ -2466,6 +2490,9 @@ export function AdminPage() {
                 </DashCard>
               )}
 
+              {/* Card payments (HandyPay): the switch, the payments and the deliveries. It is its own screen with its own security code. */}
+              {creditsSection === 'card_payments' && <AdminCardPayments />}
+
               {/* Token metering for the v2 assistant: credit value + per-model prices. */}
               {creditsSection === 'metering' && <div className="dash-span-12"><AiModelPricesAdmin /></div>}
 
@@ -2481,7 +2508,7 @@ export function AdminPage() {
                       className="dash-btn dash-btn--ink"
                       onClick={() => {
                         setEditingPackage(null);
-                        setPackageForm({ name: '', credits_amount: 100, price_cents: 500, currency: 'usd', stripe_price_id: '', is_active: true, sort_order: 0 });
+                        setPackageForm({ name: '', credits_amount: 100, price_cents: 500, currency: 'usd', is_active: true, sort_order: 0 });
                         setShowPackageModal(true);
                       }}
                     >
@@ -2490,14 +2517,14 @@ export function AdminPage() {
                   )}
                 >
                   {creditPackages.length === 0 ? (
-                    <p className="dash-empty">{t('noPacksYetStripeHint')}</p>
+                    <p className="dash-empty">{t('noPackagesAvailable')}</p>
                   ) : (
                     <ul className="dash-rows">
                       {creditPackages.map((pkg) => (
                         <li key={pkg.id} className="dash-row dash-row--wrap">
                           <span className="dash-row-main">
                             <span className="dash-row-title">{pkg.name}</span>
-                            <span className="dash-row-desc">{pkg.credits_amount} {t('creditsUnit')} · {(pkg.price_cents / 100).toFixed(2)} {String(pkg.currency).toUpperCase()}{pkg.stripe_price_id ? ` · ${pkg.stripe_price_id}` : ''}</span>
+                            <span className="dash-row-desc">{pkg.credits_amount} {t('creditsUnit')} · {(pkg.price_cents / 100).toFixed(2)} {String(pkg.currency).toUpperCase()}</span>
                             <span className="flex flex-wrap items-center gap-1.5">
                               <span className={pkg.is_active ? 'dash-chip dash-chip--good' : 'dash-chip'}>{pkg.is_active ? t('adminActive') : t('adminInactive')}</span>
                             </span>
@@ -2515,7 +2542,6 @@ export function AdminPage() {
                                   credits_amount: pkg.credits_amount,
                                   price_cents: pkg.price_cents,
                                   currency: pkg.currency,
-                                  stripe_price_id: pkg.stripe_price_id || '',
                                   is_active: pkg.is_active,
                                   sort_order: pkg.sort_order,
                                 });
@@ -2755,16 +2781,6 @@ export function AdminPage() {
                               className="dash-input"
                             />
                           </div>
-                        </div>
-                        <div className="dash-field">
-                          <label className="dash-field-label">{t('adminStripePriceId')} <span className="opacity-60">({t('optionalLabel') || 'opcional'})</span></label>
-                          <input
-                            type="text"
-                            value={packageForm.stripe_price_id}
-                            onChange={(e) => setPackageForm({ ...packageForm, stripe_price_id: e.target.value })}
-                            className="dash-input font-mono"
-                            placeholder="price_1AbCdEf... — deixa em branco para venda manual"
-                          />
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                           <div className="dash-field">

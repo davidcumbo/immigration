@@ -9,10 +9,10 @@ const pt: SitePage = {
   navDescription: 'O que guardamos no seu dispositivo e como o gerir.',
   kicker: 'Legal',
   title: 'Política de Cookies',
-  intro: 'Esta página explica o que a HIMMIH guarda no seu navegador e no seu dispositivo, para quê e como pode apagar ou bloquear. Em immitrip.com não usamos cookies de publicidade nem de análise.',
+  intro: 'Esta página explica o que a HIMMIH TRIP guarda no seu navegador e no seu dispositivo, para quê e como pode apagar ou bloquear. Em immitrip.com não usamos cookies de publicidade nem de análise.',
   seo: {
-    title: 'Política de Cookies | HIMMIH',
-    description: 'O que a HIMMIH guarda no seu navegador: sessão, idioma e tema. Sem cookies de publicidade nem de análise de terceiros. Como gerir e apagar.',
+    title: 'Política de Cookies | HIMMIH TRIP',
+    description: 'O que a HIMMIH TRIP guarda no seu navegador: sessão, idioma e tema. Sem cookies de publicidade nem de análise de terceiros. Como gerir e apagar.',
   },
   updated: LEGAL_UPDATED,
   summary: {
@@ -38,10 +38,10 @@ const pt: SitePage = {
       id: 'used',
       heading: 'O que guardamos no seu dispositivo',
       blocks: [
-        { type: 'p', text: 'Este é o resumo do que a HIMMIH guarda.' },
+        { type: 'p', text: 'Este é o resumo do que a HIMMIH TRIP guarda.' },
         {
           type: 'table',
-          caption: 'Cookies e armazenamento usados pela HIMMIH',
+          caption: 'Cookies e armazenamento usados pela HIMMIH TRIP',
           head: ['Nome', 'Tipo', 'Para quê', 'Duração'],
           rows: [
             ['edx-immigration-auth-token', 'Armazenamento local', 'Manter a sessão iniciada.', 'Até terminar a sessão'],
@@ -123,10 +123,10 @@ const en: SitePage = {
   navDescription: 'What we store on your device and how to manage it.',
   kicker: 'Legal',
   title: 'Cookie Policy',
-  intro: 'This page explains what HIMMIH stores in your browser and on your device, why, and how you can delete or block it. On immitrip.com we use no advertising or analytics cookies.',
+  intro: 'This page explains what HIMMIH TRIP stores in your browser and on your device, why, and how you can delete or block it. On immitrip.com we use no advertising or analytics cookies.',
   seo: {
-    title: 'Cookie Policy | HIMMIH',
-    description: 'What HIMMIH stores in your browser: session, language and theme. No advertising or third-party analytics cookies. How to manage and delete it.',
+    title: 'Cookie Policy | HIMMIH TRIP',
+    description: 'What HIMMIH TRIP stores in your browser: session, language and theme. No advertising or third-party analytics cookies. How to manage and delete it.',
   },
   updated: LEGAL_UPDATED,
   summary: {
@@ -152,10 +152,10 @@ const en: SitePage = {
       id: 'used',
       heading: 'What we store on your device',
       blocks: [
-        { type: 'p', text: 'This is a summary of what HIMMIH stores.' },
+        { type: 'p', text: 'This is a summary of what HIMMIH TRIP stores.' },
         {
           type: 'table',
-          caption: 'Cookies and storage used by HIMMIH',
+          caption: 'Cookies and storage used by HIMMIH TRIP',
           head: ['Name', 'Type', 'What for', 'Duration'],
           rows: [
             ['edx-immigration-auth-token', 'Local storage', 'Keep you signed in.', 'Until you sign out'],
@@ -237,10 +237,10 @@ const fr: SitePage = {
   navDescription: 'Ce que nous conservons sur votre appareil et comment le gérer.',
   kicker: 'Mentions légales',
   title: 'Politique de cookies',
-  intro: "Cette page explique ce que HIMMIH conserve dans votre navigateur et sur votre appareil, pourquoi, et comment le supprimer ou le bloquer. Sur immitrip.com, nous n'utilisons ni cookies publicitaires ni cookies d'analyse.",
+  intro: "Cette page explique ce que HIMMIH TRIP conserve dans votre navigateur et sur votre appareil, pourquoi, et comment le supprimer ou le bloquer. Sur immitrip.com, nous n'utilisons ni cookies publicitaires ni cookies d'analyse.",
   seo: {
-    title: 'Politique de cookies | HIMMIH',
-    description: "Ce que HIMMIH conserve dans votre navigateur : session, langue et thème. Aucun cookie publicitaire ni d'analyse tiers. Comment le gérer et le supprimer.",
+    title: 'Politique de cookies | HIMMIH TRIP',
+    description: "Ce que HIMMIH TRIP conserve dans votre navigateur : session, langue et thème. Aucun cookie publicitaire ni d'analyse tiers. Comment le gérer et le supprimer.",
   },
   updated: LEGAL_UPDATED,
   summary: {
@@ -266,10 +266,10 @@ const fr: SitePage = {
       id: 'used',
       heading: 'Ce que nous conservons sur votre appareil',
       blocks: [
-        { type: 'p', text: 'Voici le résumé de ce que HIMMIH conserve.' },
+        { type: 'p', text: 'Voici le résumé de ce que HIMMIH TRIP conserve.' },
         {
           type: 'table',
-          caption: 'Cookies et stockage utilisés par HIMMIH',
+          caption: 'Cookies et stockage utilisés par HIMMIH TRIP',
           head: ['Nom', 'Type', 'Pour quoi', 'Durée'],
           rows: [
             ['edx-immigration-auth-token', 'Stockage local', 'Maintenir la session ouverte.', "Jusqu'à la déconnexion"],
@@ -351,10 +351,10 @@ const es: SitePage = {
   navDescription: 'Qué guardamos en su dispositivo y cómo gestionarlo.',
   kicker: 'Legal',
   title: 'Política de cookies',
-  intro: 'Esta página explica qué guarda HIMMIH en su navegador y en su dispositivo, para qué y cómo puede borrarlo o bloquearlo. En immitrip.com no usamos cookies de publicidad ni de análisis.',
+  intro: 'Esta página explica qué guarda HIMMIH TRIP en su navegador y en su dispositivo, para qué y cómo puede borrarlo o bloquearlo. En immitrip.com no usamos cookies de publicidad ni de análisis.',
   seo: {
-    title: 'Política de cookies | HIMMIH',
-    description: 'Qué guarda HIMMIH en su navegador: sesión, idioma y tema. Sin cookies de publicidad ni de análisis de terceros. Cómo gestionarlo y borrarlo.',
+    title: 'Política de cookies | HIMMIH TRIP',
+    description: 'Qué guarda HIMMIH TRIP en su navegador: sesión, idioma y tema. Sin cookies de publicidad ni de análisis de terceros. Cómo gestionarlo y borrarlo.',
   },
   updated: LEGAL_UPDATED,
   summary: {
@@ -380,10 +380,10 @@ const es: SitePage = {
       id: 'used',
       heading: 'Qué guardamos en su dispositivo',
       blocks: [
-        { type: 'p', text: 'Este es el resumen de lo que guarda HIMMIH.' },
+        { type: 'p', text: 'Este es el resumen de lo que guarda HIMMIH TRIP.' },
         {
           type: 'table',
-          caption: 'Cookies y almacenamiento que usa HIMMIH',
+          caption: 'Cookies y almacenamiento que usa HIMMIH TRIP',
           head: ['Nombre', 'Tipo', 'Para qué', 'Duración'],
           rows: [
             ['edx-immigration-auth-token', 'Almacenamiento local', 'Mantener la sesión iniciada.', 'Hasta cerrar sesión'],
@@ -465,10 +465,10 @@ const sw: SitePage = {
   navDescription: 'Tunachohifadhi kwenye kifaa chako na jinsi ya kukisimamia.',
   kicker: 'Kisheria',
   title: 'Sera ya Vidakuzi',
-  intro: 'Ukurasa huu unaeleza kile ambacho HIMMIH inahifadhi kwenye kivinjari na kifaa chako, kwa nini, na jinsi unavyoweza kukifuta au kukizuia. Kwenye immitrip.com hatutumii vidakuzi vya matangazo wala vya takwimu.',
+  intro: 'Ukurasa huu unaeleza kile ambacho HIMMIH TRIP inahifadhi kwenye kivinjari na kifaa chako, kwa nini, na jinsi unavyoweza kukifuta au kukizuia. Kwenye immitrip.com hatutumii vidakuzi vya matangazo wala vya takwimu.',
   seo: {
-    title: 'Sera ya Vidakuzi | HIMMIH',
-    description: 'Kile ambacho HIMMIH inahifadhi kwenye kivinjari chako: kipindi, lugha na mandhari. Hakuna vidakuzi vya matangazo wala vya takwimu za nje. Jinsi ya kuvisimamia.',
+    title: 'Sera ya Vidakuzi | HIMMIH TRIP',
+    description: 'Kile ambacho HIMMIH TRIP inahifadhi kwenye kivinjari chako: kipindi, lugha na mandhari. Hakuna vidakuzi vya matangazo wala vya takwimu za nje. Jinsi ya kuvisimamia.',
   },
   updated: LEGAL_UPDATED,
   summary: {
@@ -494,10 +494,10 @@ const sw: SitePage = {
       id: 'used',
       heading: 'Tunachohifadhi kwenye kifaa chako',
       blocks: [
-        { type: 'p', text: 'Huu ni muhtasari wa kile ambacho HIMMIH inahifadhi.' },
+        { type: 'p', text: 'Huu ni muhtasari wa kile ambacho HIMMIH TRIP inahifadhi.' },
         {
           type: 'table',
-          caption: 'Vidakuzi na hifadhi vinavyotumiwa na HIMMIH',
+          caption: 'Vidakuzi na hifadhi vinavyotumiwa na HIMMIH TRIP',
           head: ['Jina', 'Aina', 'Kwa ajili ya nini', 'Muda'],
           rows: [
             ['edx-immigration-auth-token', 'Hifadhi ya ndani', 'Kukuweka ukiwa umeingia.', 'Hadi utoke kwenye akaunti'],

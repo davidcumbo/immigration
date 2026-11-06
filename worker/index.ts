@@ -12,12 +12,16 @@
  *                           Gateway when configured. Streams OpenAI-compatible SSE back to the
  *                           client — casual/high-volume conversational use only (the site-wide
  *                           chat widget, the interview-simulation live chat).
- *   - POST /api/credits/checkout → authenticated: creates a Stripe Checkout Session for a
- *                           credit pack (server looks up the package/price itself — never trusts
- *                           a client-supplied amount).
- *   - POST /api/credits/webhook  → PUBLIC (no user session): Stripe webhook. Verifies the
- *                           Stripe-Signature header before touching the DB; credits the buyer's
- *                           wallet via the service_role-only complete_credit_purchase() RPC.
+ *   - POST /api/credits/checkout, POST /api/billing/{subscribe,confirm,cancel}, GET /api/billing/methods
+ *                         → authenticated card payments through HandyPay (worker/billing/payments/api.ts,
+ *                           the only router for these paths): the server looks up the item and its
+ *                           price itself — never trusts a client-supplied amount.
+ *   - POST /api/credits/webhook  → PUBLIC (no user session): the HandyPay webhook. Verifies the
+ *                           X-HandyPay-Signature HMAC over the raw bytes before any database work;
+ *                           the money moves only through the payment_* functions that
+ *                           worker/billing/payments/service.ts allowlists.
+ *   - GET/POST /api/billing/admin/* → staff only (the database decides): the card switch, per-item
+ *                           enablement, refunds and the unmatched-event queue.
  *   - POST /api/upload    → authenticated upload to R2 (public → /media, or private → signed URL)
  *   - POST /api/sign      → authenticated: mint a short-lived signed URL for an own private object
  *   - POST /api/delete    → authenticated delete of an own R2 object
@@ -51,16 +55,17 @@
  *   `google-ai-studio` provider, which holds the Gemini key as a managed Provider Key
  *   (Cloudflare Secrets Store) — the raw key is only needed as a fallback if the gateway
  *   is ever unconfigured (see geminiRequest()).
- *   SUPABASE_SERVICE_ROLE_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET are for the credits
- *   system. In this file's own code SUPABASE_SERVICE_ROLE_KEY is used in exactly ONE code path —
- *   the webhook handler's calls to complete_credit_purchase()/expire_credit_purchase(); every
- *   other use goes through an allowlist of named functions: HIMMIH Ads' `adsServiceRpc` (see
- *   callServiceRoleRpc below for that list), video mentoring's `mentoringServiceRpc`
- *   (worker/mentoring/api.ts, the lease functions only) and the shared-read semaphore's
- *   SHARED_READ_SERVICE_RPC_FUNCTIONS (the RateLimiter object below, reached only through
- *   worker/cache/rpc.ts callSharedServiceRpc). Use `.dev.vars` (gitignored) with Stripe
- *   TEST keys for local `wrangler dev` (verify with `stripe listen --forward-to
- *   .../api/credits/webhook`); only `wrangler secret put` the live keys once ready to ship.
+ *   SUPABASE_SERVICE_ROLE_KEY, HIMMIH_PAY, HIMMIH_PAY_WEBHOOK_SECRET (and, only during a rotation,
+ *   HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS) are for the payments system. In this file's own code
+ *   SUPABASE_SERVICE_ROLE_KEY is used only by the RateLimiter object below and by
+ *   `callServiceRoleRpc` (the native app's push cleanup, `push_forget_token`, and nothing else); every
+ *   other use goes through an allowlist of named functions, one per module: the payments' `paymentsServiceRpc`
+ *   (worker/billing/payments/service.ts, the payment_* functions only), HIMMIH Ads'
+ *   `adsServiceRpc`, video mentoring's `mentoringServiceRpc` (worker/mentoring/api.ts, the lease
+ *   functions only) and the shared-read semaphore's SHARED_READ_SERVICE_RPC_FUNCTIONS (reached
+ *   only through worker/cache/rpc.ts callSharedServiceRpc). The card flow opens only when both
+ *   HandyPay secrets exist AND the database says so; a `hp_test_` key belongs in the gitignored
+ *   `.dev.vars` of a developer machine, never in production (see .dev.vars.example).
  *   REALTIMEKIT_API_TOKEN (an account-owned Cloudflare API token with ONLY the Realtime Admin
  *   permission), MENTORING_TOKEN_KEY and MENTORING_TOKEN_KEY_PREVIOUS (base64 of 32 bytes each)
  *   are video mentoring's — docs/runbooks/mentoring-video.md has the `wrangler secret put` list.
@@ -129,14 +134,17 @@ import { appCorsPreflight, isPublicLibraryPath, withAppCors } from './appCors';
 import { handleAppVersion, isAppVersionRequest } from './appVersion';
 import { PUSH_FORGET_ROUTE, PUSH_REGISTER_ROUTE, handlePushForget, handlePushRegister } from './push/routes';
 import { ACCOUNT_DELETE_ROUTE, handleAccountDelete, purgePrefixes, userObjectPrefixes } from './account/delete';
+import { ACCOUNT_EXIT_HOLD_ROUTE, handleAccountExitHold } from './account/exitHold';
 import { NOTIFICATION_PREFERENCES_ROUTE, handleNotificationPreferences } from './account/notifications';
 import { ACCOUNT_STANDING_ROUTE, handleAccountStanding } from './account/standing';
 import { handleAuthRequest, type AuthGatewayDeps } from './auth/gateway';
 import { applyAuthGuard, parseAuthGuardOp, type AuthGuardOp, type AuthGuardResult, type AuthGuardState } from './auth/guard';
-import { adsServiceRpc, handleAdsRequest, handleAdsStripeEvent, type AdsDeps } from './ads/api';
-import { AI_SUBSCRIPTION_PURPOSE, handleSubscriptionStripeEvent } from './billing/subscriptions';
+import { adsServiceRpc, handleAdsRequest, type AdsDeps } from './ads/api';
+import type { HandyPayEnv } from './billing/handypay/config';
+import { handlePaymentsRequest } from './billing/payments/api';
+import type { PaymentsDeps } from './billing/payments/env';
+import { runPaymentSweep, type SweepDeps } from './billing/payments/sweeper';
 import { handleBusinessRequest, type BusinessDeps } from './business/api';
-import { handleBusinessPlanStripeEvent } from './business/billing';
 import { loadReferenceGeo } from './cache/referenceGeo';
 import { loadHomeSidebar } from './cache/homeSidebar';
 import { loadFeedPage, type FeedPagePayload } from './cache/feed';
@@ -231,9 +239,11 @@ import { callSharedServiceRpc } from './cache/rpc';
 /**
  * Video mentoring's own vars and secrets (MENTORING_VIDEO, REALTIMEKIT_*, MENTORING_TOKEN_KEY…)
  * are declared, with their doc comments, in MentoringEnv (worker/mentoring/config.ts), the one
- * module that reads them — the same arrangement as the chat hub's ChatHubEnv.
+ * module that reads them — the same arrangement as the chat hub's ChatHubEnv. The card payments'
+ * three secrets (HIMMIH_PAY, HIMMIH_PAY_WEBHOOK_SECRET, HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS) are
+ * declared the same way, in HandyPayEnv (worker/billing/handypay/config.ts).
  */
-export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsEnv, ChatHubEnv, MentoringEnv, ConfigBundleEnv, SessionPulseEnv, TravelEnv {
+export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsEnv, ChatHubEnv, MentoringEnv, ConfigBundleEnv, SessionPulseEnv, TravelEnv, HandyPayEnv {
   ASSETS: Fetcher;
   MEDIA: R2Bucket;
   /**
@@ -273,8 +283,6 @@ export interface Env extends EngagementEnv, ApiMetricsEnv, HomeApiEnv, DbEventsE
   OPENAI_API_KEY?: string;
   // Claude (worker/ai/claude.ts): when set, the journey chats' first model, tools included.
   ANTHROPIC_API_KEY?: string;
-  STRIPE_SECRET_KEY?: string;
-  STRIPE_WEBHOOK_SECRET?: string;
   // Upstash Redis (cache only — never authoritative). Both are Cloudflare Worker Secrets and
   // are read exclusively inside worker/cache/redis.ts. Optional by design: with either one
   // absent the cache reports itself disabled and every read falls through to Postgres, which
@@ -404,7 +412,6 @@ const CHAT_RATE_LIMIT_MAX = 100; // GLM-4.7-Flash streaming chat messages per us
 const CHAT_MAX_MESSAGES = 12; // recent turns are enough for continuity and materially reduce TTFT
 const CHAT_MAX_CHARS = 2400; // per-message character cap (defense against abuse/cost)
 const CHAT_MAX_TOTAL_CHARS = 18_000; // total conversation budget, applied newest-first
-const CHECKOUT_RATE_LIMIT_MAX = 10; // credit-purchase checkout attempts per user per hour
 const GLM_MODEL = "@cf/zai-org/glm-4.7-flash"; // reasoning tier
 const LLAMA_FAST_MODEL = "@cf/meta/llama-3.2-3b-instruct"; // fast tier — no hidden reasoning tokens
 // The journey chats' model (discovery and interview, /api/ai/turn). Chosen 2026-10-05 against the
@@ -435,8 +442,16 @@ const POST_API_PATHS = new Set([
   "/api/chat",
   "/api/credits/checkout",
   "/api/credits/webhook",
-  // A Stripe Checkout Session (mode=subscription) for an AI plan; inert until a plan has a price id.
+  // The card payments (worker/billing/payments/api.ts owns the routing; these keep a wrong method a 405).
   "/api/billing/subscribe",
+  "/api/billing/confirm",
+  "/api/billing/cancel",
+  "/api/billing/admin/switch",
+  "/api/billing/admin/items",
+  "/api/billing/admin/refund",
+  "/api/billing/admin/refund/resolve",
+  "/api/billing/admin/resolve",
+  "/api/billing/admin/recheck",
   "/api/upload",
   "/api/sign",
   "/api/delete",
@@ -493,6 +508,11 @@ const POST_API_PATHS = new Set([
 /** Read-only API paths. Kept beside POST_API_PATHS so a wrong method gets a 405, not a 404. */
 const GET_API_PATHS = new Set([
   "/api/search",
+  // The card payments' reads (worker/billing/payments/api.ts): what the member may pay with, and the staff panel.
+  "/api/billing/methods",
+  "/api/billing/admin/state",
+  "/api/billing/admin/payments",
+  "/api/billing/admin/events",
   // GET-only (worker/shortsFeed.ts). Was filed under POST_API_PATHS on first release, so a POST to
   // it answered 405 with `Allow: POST` — the wrong hint. Caught by the 2026-10-09 review.
   "/api/shorts/viral",
@@ -754,14 +774,14 @@ const SECURITY_HEADERS: Record<string, string> = {
 };
 
 // Bounds every outbound fetch this Worker makes. Without this, an upstream hang
-// (Supabase, Stripe, Workers AI, Gemini) propagates into a request that never
+// (Supabase, HandyPay, Workers AI, Gemini) propagates into a request that never
 // resolves — the caller waits until the platform itself kills the connection,
 // with no error surfaced. Durations are per-call-shape, not one global number:
 // auth/RPC calls hit PostgREST and should be fast; the AI calls are given more
 // room since they're bounded by max_tokens anyway, not by us guessing right.
 const FETCH_TIMEOUT = {
   AUTH_MS: 10_000, // getUserId() — on the critical path of every authenticated route
-  RPC_MS: 10_000, // callUserRpc/callServiceRoleRpc — PostgREST RPC calls
+  RPC_MS: 10_000, // PostgREST RPC calls
   GEMINI_MS: 25_000, // callGeminiRaw() — the document review's single call
   // POST /api/generate reads the answer as it is written (worker/ai/geminiStream.ts): silence allowed before the
   // first words (a thinking model can take a while) and between two pieces, and the whole cascade's deadline —
@@ -776,7 +796,6 @@ const FETCH_TIMEOUT = {
   // this, GLM-4.7 — which has the tools too — gets the round, so a "Oi" never waits on a saturated model.
   JOURNEY_TOOL_FIRST_BYTE_MS: 8_000,
   TOOL_ROUND_FIRST_BYTE_MS: 30_000,
-  STRIPE_MS: 15_000,
   ASSISTANT_OBJECT_MS: 8_000, // the member's AI Durable Object (conversation, turn lock): a stuck
   //                            object answers 503 instead of holding a turn — and its lock — forever
 } as const;
@@ -1389,7 +1408,6 @@ async function allowRateLimit(
 
 const allowRequest = (userId: string, env: Env) => allowRateLimit(userId, "ai", 60, RATE_LIMIT_MAX, env);
 const allowChatRequest = (userId: string, env: Env) => allowRateLimit(userId, "chat", 3600, CHAT_RATE_LIMIT_MAX, env);
-const allowCheckoutRequest = (userId: string, env: Env) => allowRateLimit(userId, "checkout", 3600, CHECKOUT_RATE_LIMIT_MAX, env);
 // The client batches ad events (one flush per few seconds of activity, ≤50 events each, and the
 // delivery settings cap a reader at 12 ads per session and 40 per day), so a real reader sends a
 // few dozen batches an hour at most. 60/hour leaves room for Shorts sessions and bounds a scripted
@@ -4533,8 +4551,8 @@ export async function makeSignedUrl(origin: string, key: string, env: Env, ttl =
   return `${origin}/private/${encodeKeyPath(key)}?exp=${exp}&sig=${sig}`;
 }
 
-// Constant-time string compare — shared by the private-URL signature check above and the
-// Stripe webhook signature check below, so neither leaks timing info about a partial match.
+// Constant-time string compare, so the private-URL signature check below leaks no timing
+// information about a partial match.
 function timingSafeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
   let diff = 0;
@@ -4549,38 +4567,11 @@ export async function verifySignature(key: string, exp: string | null, sig: stri
   return timingSafeEqual(expected, sig);
 }
 
-// --- Stripe webhook signature verification (https://stripe.com/docs/webhooks#verify-manually) ---
-// Reuses hmacHex/timingSafeEqual above rather than hand-rolling anything new. 5-minute tolerance
-// on the timestamp, and accepts any matching v1= value since Stripe can send multiple during a
-// webhook-secret rotation.
-async function verifyStripeSignature(rawBody: string, header: string | null, secret: string): Promise<boolean> {
-  if (!header) return false;
-  const parts: Record<string, string> = {};
-  for (const kv of header.split(",")) {
-    const idx = kv.indexOf("=");
-    if (idx < 0) continue;
-    parts[kv.slice(0, idx).trim()] = kv.slice(idx + 1).trim();
-  }
-  const t = parts["t"];
-  if (!t || !/^\d+$/.test(t)) return false;
-  if (Math.abs(Date.now() / 1000 - Number(t)) > 300) return false; // 5 min tolerance
-
-  const expected = await hmacHex(`${t}.${rawBody}`, secret);
-  const candidates = header
-    .split(",")
-    .map((p) => p.trim())
-    .filter((p) => p.startsWith("v1="))
-    .map((p) => p.slice(3));
-  return candidates.some((v1) => timingSafeEqual(expected, v1));
-}
-
-// --- Service-role RPC call — ONLY used by the Stripe webhook handler below. Never call this
-// with anything other than SUPABASE_SERVICE_ROLE_KEY, and never from any user-facing path. ---
-// (HIMMIH Ads has its own, separately allowlisted service-role helper — adsServiceRpc in
-// worker/ads/api.ts — limited to nine named functions: the SSO redeem that by definition runs
-// before a session exists, media registration after byte validation, deposit webhooks, and the
-// three delivery calls made for a verified reader — ad events, ad reports and the staff preview
-// — each of which takes that reader's id from the token, never from the request body.)
+// --- Service-role RPC call — ONLY used by the push cleanup (`push_forget_token`, in the database-event route below).
+// Never call this with anything other than SUPABASE_SERVICE_ROLE_KEY, and never from any user-facing path. ---
+// (The card payments, HIMMIH Ads and video mentoring each have their own separately allowlisted service-role helper —
+// paymentsServiceRpc in worker/billing/payments/service.ts, adsServiceRpc in worker/ads/api.ts, mentoringServiceRpc in
+// worker/mentoring/api.ts — and this one is deliberately not shared with them.)
 async function callServiceRoleRpc(
   fn: string,
   args: Record<string, unknown>,
@@ -5511,272 +5502,6 @@ async function handlePublicSeoDetail(entity: SeoEntity, url: URL, env: Env): Pro
   return json(envelope.data, 200, {
     "Cache-Control": `public, max-age=60, s-maxage=${maxAge}, stale-while-revalidate=3600`,
   });
-}
-
-// --- Credits: create a Stripe Checkout Session for a credit pack -------------------------
-// The package (and therefore the price) is looked up server-side from ai_credit_packages —
-// the client only ever sends a package_id, never an amount.
-async function handleCreditsCheckout(request: Request, env: Env, origin: string): Promise<Response> {
-  const token = getBearerToken(request);
-  const userId = await getUserIdFresh(token, env);
-  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
-
-  if (!env.STRIPE_SECRET_KEY) {
-    return json({ error: "Os pagamentos ainda não estão configurados. Contacta o suporte." }, 503);
-  }
-
-  if (!(await allowCheckoutRequest(userId, env))) {
-    return json(
-      { error: "Demasiadas tentativas de compra. Tenta novamente daqui a pouco.", retry_after: 3600 },
-      429,
-      { "Retry-After": "3600" }
-    );
-  }
-
-  let packageId: string | undefined;
-  try {
-    ({ package_id: packageId } = await readBoundedJson<{ package_id?: string }>(request, 4096));
-  } catch (error) {
-    return json({ error: error instanceof RangeError ? "Request body too large." : "Invalid request body." }, error instanceof RangeError ? 413 : 400);
-  }
-  if (!packageId) return json({ error: "Missing package_id." }, 400);
-
-  // Read the package through the caller's own token: RLS already restricts this to active
-  // packages, so an inactive/nonexistent id simply returns nothing.
-  const pkgRes = await fetch(
-    `${env.SUPABASE_URL}/rest/v1/ai_credit_packages?id=eq.${encodeURIComponent(packageId)}&is_active=eq.true&select=id,name,stripe_price_id`,
-    {
-      headers: { Authorization: `Bearer ${token}`, apikey: env.SUPABASE_ANON_KEY },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
-    }
-  );
-  const pkgs = (await pkgRes.json().catch(() => [])) as Array<{ id: string; name: string; stripe_price_id: string }>;
-  const pkg = Array.isArray(pkgs) ? pkgs[0] : undefined;
-  if (!pkg?.stripe_price_id) return json({ error: "Pacote de créditos não encontrado." }, 404);
-
-  const form = new URLSearchParams({
-    mode: "payment",
-    "line_items[0][price]": pkg.stripe_price_id,
-    "line_items[0][quantity]": "1",
-    client_reference_id: userId,
-    "metadata[package_id]": pkg.id,
-    "metadata[user_id]": userId,
-    success_url: `${origin}/credits?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${origin}/credits?checkout=cancelled`,
-  });
-
-  const stripeRes = await fetch("https://api.stripe.com/v1/checkout/sessions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: form.toString(),
-    signal: AbortSignal.timeout(FETCH_TIMEOUT.STRIPE_MS),
-  });
-  const session = (await stripeRes.json().catch(() => ({}))) as { id?: string; url?: string; error?: any };
-  if (!stripeRes.ok || !session?.url || !session?.id) {
-    console.error("Stripe checkout session creation failed:", stripeRes.status, session?.error);
-    return json({ error: "Não foi possível iniciar o pagamento. Tenta novamente." }, 502);
-  }
-
-  // Record the attempt so an abandoned checkout leaves a trace instead of vanishing silently.
-  await callUserRpc(
-    "create_pending_credit_purchase",
-    { p_package_id: pkg.id, p_stripe_session_id: session.id },
-    token,
-    env
-  );
-
-  return json({ url: session.url, session_id: session.id });
-}
-
-// --- Billing: a Stripe Checkout Session (mode=subscription) for an AI plan -----------------
-// The plan — and so the price — is looked up server-side from ai_plans with the caller's own
-// token; the client only ever sends a plan id. A plan without a stripe_price_id (the state
-// production starts in, 20261022120000) answers `card_unavailable` and the manual request
-// flow (ai_request_subscription) stays. Activation happens only from the signed webhook below.
-async function handleBillingSubscribe(request: Request, env: Env, origin: string): Promise<Response> {
-  const token = getBearerToken(request);
-  const userId = await getUserIdFresh(token, env);
-  if (!userId || !token) return json({ error: "Invalid or expired session." }, 401);
-
-  if (!env.STRIPE_SECRET_KEY) {
-    return json({ error: "Os pagamentos com cartão ainda não estão configurados. Usa o pedido pela conversa de apoio.", code: "card_unavailable" }, 503);
-  }
-  if (!(await allowCheckoutRequest(userId, env))) {
-    return json(
-      { error: "Demasiadas tentativas de compra. Tenta novamente daqui a pouco.", retry_after: 3600 },
-      429,
-      { "Retry-After": "3600" }
-    );
-  }
-
-  let planId: string | undefined;
-  try {
-    ({ plan_id: planId } = await readBoundedJson<{ plan_id?: string }>(request, 4096));
-  } catch (error) {
-    return json({ error: error instanceof RangeError ? "Request body too large." : "Invalid request body." }, error instanceof RangeError ? 413 : 400);
-  }
-  if (!planId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(planId)) return json({ error: "Missing plan_id." }, 400);
-
-  // Read the plan through the caller's own token: RLS restricts this to active plans.
-  const planRes = await fetch(
-    `${env.SUPABASE_URL}/rest/v1/ai_plans?id=eq.${encodeURIComponent(planId)}&is_active=eq.true&select=id,code,name,stripe_price_id`,
-    {
-      headers: { Authorization: `Bearer ${token}`, apikey: env.SUPABASE_ANON_KEY },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT.RPC_MS),
-    }
-  );
-  const plans = (await planRes.json().catch(() => [])) as Array<{ id: string; code: string; name: string; stripe_price_id: string | null }>;
-  const plan = Array.isArray(plans) ? plans[0] : undefined;
-  if (!plan) return json({ error: "Plano não encontrado." }, 404);
-  if (!plan.stripe_price_id) {
-    return json({ error: "Este plano ainda não aceita pagamento com cartão. Usa o pedido pela conversa de apoio.", code: "card_unavailable" }, 409);
-  }
-
-  const form = new URLSearchParams({
-    mode: "subscription",
-    "line_items[0][price]": plan.stripe_price_id,
-    "line_items[0][quantity]": "1",
-    client_reference_id: userId,
-    "metadata[purpose]": AI_SUBSCRIPTION_PURPOSE,
-    "metadata[user_id]": userId,
-    "metadata[plan_id]": plan.id,
-    "subscription_data[metadata][purpose]": AI_SUBSCRIPTION_PURPOSE,
-    "subscription_data[metadata][user_id]": userId,
-    "subscription_data[metadata][plan_id]": plan.id,
-    success_url: `${origin}/credits?subscription=success&session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${origin}/credits?subscription=cancelled`,
-  });
-
-  const stripeRes = await fetch("https://api.stripe.com/v1/checkout/sessions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: form.toString(),
-    signal: AbortSignal.timeout(FETCH_TIMEOUT.STRIPE_MS),
-  });
-  const session = (await stripeRes.json().catch(() => ({}))) as { id?: string; url?: string; error?: any };
-  if (!stripeRes.ok || !session?.url || !session?.id) {
-    console.error("Stripe subscription checkout creation failed:", stripeRes.status, session?.error);
-    return json({ error: "Não foi possível iniciar o pagamento. Tenta novamente." }, 502);
-  }
-
-  // Record the attempt so an abandoned checkout leaves a trace instead of vanishing silently.
-  const recorded = await callUserRpc("ai_begin_subscription_checkout", { p_plan_id: plan.id, p_session_id: session.id }, token, env);
-  if (!recorded.ok) console.error(JSON.stringify({ event: "ai_subscription_checkout_unrecorded", status: recorded.status }));
-
-  return json({ url: session.url, session_id: session.id });
-}
-
-// --- Credits: Stripe webhook (PUBLIC route — no user session) ----------------------------
-// Signature is verified against STRIPE_WEBHOOK_SECRET before any DB work; an unsigned or
-// forged request gets a 400 and touches nothing. This is the ONLY place in the Worker that
-// uses SUPABASE_SERVICE_ROLE_KEY.
-async function handleCreditsWebhook(request: Request, env: Env): Promise<Response> {
-  if (!env.STRIPE_WEBHOOK_SECRET || !env.SUPABASE_SERVICE_ROLE_KEY) {
-    console.error("Stripe webhook hit but STRIPE_WEBHOOK_SECRET/SUPABASE_SERVICE_ROLE_KEY not configured.");
-    return json({ error: "Webhook not configured." }, 503);
-  }
-
-  // Read the exact bytes Stripe signed, before any JSON parsing.
-  const rawBody = await request.text();
-  const valid = await verifyStripeSignature(rawBody, request.headers.get("Stripe-Signature"), env.STRIPE_WEBHOOK_SECRET);
-  if (!valid) return json({ error: "Invalid signature." }, 400);
-
-  let event: any;
-  try {
-    event = JSON.parse(rawBody);
-  } catch {
-    return json({ error: "Invalid payload." }, 400);
-  }
-
-  // HIMMIH Ads deposits share this endpoint and signature check. Ads events are recognised by
-  // their own metadata (or, for refunds/disputes, by a PaymentIntent that belongs to an Ads
-  // payment); everything else falls through to the credits flow below exactly as before.
-  const adsOutcome = await handleAdsStripeEvent(event, env);
-  if (adsOutcome === "retry") return json({ error: "Temporary failure." }, 500);
-  if (adsOutcome === "handled") return json({ received: true });
-
-  // AI plan subscriptions (worker/billing/subscriptions.ts): recognised by the session's purpose
-  // or by a Stripe subscription this product created; claimed by event id so a redelivery is a
-  // no-op. Anything else falls through to the credit-pack flow below.
-  const subscriptionOutcome = await handleSubscriptionStripeEvent(event, {
-    serviceRpc: (fn, args) => callServiceRoleRpc(fn, args, env),
-    log: (name, details) => console.error(JSON.stringify({ event: name, ...details })),
-  });
-  if (subscriptionOutcome === "retry") return json({ error: "Temporary failure." }, 500);
-  if (subscriptionOutcome === "handled") return json({ received: true });
-
-  // HIMMIH Business plans paid by card (worker/business/billing.ts): recognised by the session's
-  // purpose, or — for refunds and disputes — by a PaymentIntent that paid for a plan. Every
-  // database step is idempotent on its own; anything else falls through to the credit packs.
-  const businessPlanOutcome = await handleBusinessPlanStripeEvent(event, {
-    serviceRpc: (fn, args) => callServiceRoleRpc(fn, args, env),
-    log: (name, details) => console.error(JSON.stringify({ event: name, ...details })),
-  });
-  if (businessPlanOutcome === "retry") return json({ error: "Temporary failure." }, 500);
-  if (businessPlanOutcome === "handled") return json({ received: true });
-
-  const obj = event?.data?.object ?? {};
-
-  switch (event?.type) {
-    case "checkout.session.completed": {
-      // Only credit once the payment actually settled.
-      if (obj.payment_status && obj.payment_status !== "paid") break;
-      const sessionId = obj.id;
-      const purchaserId = obj.metadata?.user_id || obj.client_reference_id;
-      const packageId = obj.metadata?.package_id;
-      if (!sessionId || !purchaserId || !packageId) {
-        console.error("checkout.session.completed missing identifiers", { sessionId, purchaserId, packageId });
-        break;
-      }
-      // complete_credit_purchase() re-reads the credit amount from ai_credit_packages itself
-      // and is idempotent under Stripe's concurrent webhook redelivery.
-      await callServiceRoleRpc(
-        "complete_credit_purchase",
-        { p_stripe_session_id: sessionId, p_user_id: purchaserId, p_package_id: packageId },
-        env
-      );
-      break;
-    }
-    case "checkout.session.expired": {
-      if (obj.id) await callServiceRoleRpc("expire_credit_purchase", { p_stripe_session_id: obj.id }, env);
-      break;
-    }
-    case "charge.refunded":
-    case "charge.dispute.created": {
-      // Money was clawed back after the fact. We can't un-run AI calls already made, so the
-      // wallet is clamped at 0 rather than forced negative — the full disputed amount is still
-      // logged in the ledger for admin review (see apply_credit_chargeback).
-      const disputedUserId = obj.metadata?.user_id;
-      const sessionId = obj.metadata?.checkout_session_id;
-      if (!disputedUserId && !sessionId) {
-        console.error(`${event.type}: no user_id/session in metadata, manual review needed`, obj.id);
-        break;
-      }
-      if (disputedUserId) {
-        const credits = Number(obj.metadata?.credits_amount);
-        if (Number.isFinite(credits) && credits > 0) {
-          await callServiceRoleRpc(
-            "apply_credit_chargeback",
-            { p_user_id: disputedUserId, p_disputed_amount: Math.trunc(credits), p_reason: `Stripe ${event.type}` },
-            env
-          );
-        } else {
-          console.error(`${event.type}: no credits_amount in metadata, manual review needed`, obj.id);
-        }
-      }
-      break;
-    }
-    default:
-      break; // Unhandled event types are acknowledged so Stripe stops retrying them.
-  }
-
-  return json({ received: true });
 }
 
 // =====================================================================================
@@ -7254,7 +6979,7 @@ async function servePrivate(key: string, url: URL, env: Env): Promise<Response> 
 }
 
 /** The existing, reviewed helpers handed to the Ads module (nothing is re-implemented there). */
-function adsDeps(env: Env): AdsDeps {
+function adsDeps(env: Env, ctx: ExecutionContext): AdsDeps {
   return {
     securityHeaders: SECURITY_HEADERS,
     getUserId: (token) => getUserId(token, env),
@@ -7262,6 +6987,32 @@ function adsDeps(env: Env): AdsDeps {
     allowRateLimit: (key, kind, windowSeconds, max, cost) => allowRateLimit(key, kind, windowSeconds, max, env, cost),
     readBoundedJson: (request, maxBytes) => readBoundedJson(request, maxBytes),
     readBoundedBody,
+    // The Ads card deposit runs on the same payments modules as the main app (the Business Worker receives this object and ignores the member).
+    payments: paymentsDeps(env, ctx),
+  };
+}
+
+/** The existing, reviewed helpers handed to the card payments (worker/billing/payments/); nothing is re-implemented there. */
+function paymentsDeps(env: Env, ctx: ExecutionContext): PaymentsDeps {
+  return {
+    getUserIdFresh: (token) => getUserIdFresh(token, env),
+    getBearerToken,
+    allowRateLimit: (key, kind, windowSeconds, max, cost) => allowRateLimit(key, kind, windowSeconds, max, env, cost),
+    readBoundedJson: (request, maxBytes) => readBoundedJson<unknown>(request, maxBytes),
+    readBoundedBody,
+    json,
+    clientIp: (request) => request.headers.get("CF-Connecting-IP") || "unknown",
+    waitUntil: (promise) => ctx.waitUntil(promise),
+    now: () => Date.now(),
+  };
+}
+
+/** What the payment sweep needs from a cron tick: the rate limiter (the HandyPay budget) and the tick's own clock. */
+function paymentsSweepDeps(env: Env, scheduledTime: number): SweepDeps {
+  return {
+    allowRateLimit: (key, kind, windowSeconds, max, cost) => allowRateLimit(key, kind, windowSeconds, max, env, cost),
+    now: () => Date.now(),
+    scheduledTime,
   };
 }
 
@@ -7272,7 +7023,7 @@ function adsDeps(env: Env): AdsDeps {
  */
 function businessDeps(env: Env, ctx: ExecutionContext): BusinessDeps {
   return {
-    ...adsDeps(env),
+    ...adsDeps(env, ctx),
     panfilo: {
       configured: () => chatProviderConfigured(env) && !!env.AI_ASSISTANT,
       assistant: (userId) => businessAssistantCall(env, userId),
@@ -7330,7 +7081,7 @@ const handlers = {
       // --- Bot defense ----------------------------------------------------------
       // First thing in the request lifecycle: self-declared scrapers, AI harvesters and
       // vulnerability scanners are turned away before any parsing, auth or database work.
-      // Search engines and the Stripe webhook are exempt by construction — see botDefense.ts.
+      // Search engines and the payment webhook are exempt by construction — see botDefense.ts.
       const botBlock = botDefenseResponse(request, pathname);
       if (botBlock) return botBlock;
 
@@ -7338,7 +7089,7 @@ const handlers = {
       // Host isolation runs before every other route: on the Ads host only the Ads API, public
       // GET data and /media reach the backend; on other hosts /api/ads/* is limited to the SSO
       // handoff start. See worker/ads/hosts.ts for why the host comes only from request.url.
-      const adsResponse = await handleAdsRequest(request, url, env, adsDeps(env));
+      const adsResponse = await handleAdsRequest(request, url, env, adsDeps(env, ctx));
       if (adsResponse) return adsResponse;
 
       // --- HIMMIH Business (business.immitrip.com) ------------------------------
@@ -7410,6 +7161,17 @@ const handlers = {
           allowRateLimit: (key: string, kind: string, windowSeconds: number, max: number) => allowRateLimit(key, kind, windowSeconds, max, env),
           callUserRpc: (fn: string, args: Record<string, unknown>, token: string) => callUserRpc(fn, args, token, env),
           purgeObjects: (userId: string) => purgePrefixes(env.MEDIA, userObjectPrefixes(userId, [...ALLOWED_UPLOAD_BUCKETS])),
+          json,
+        });
+      }
+      // What holds the member's account (worker/account/exitHold.ts): the confirmed services a specialist still has to perform.
+      // Asked in advance by the Settings screens; the database refuses the deletion itself all the same.
+      if (pathname === ACCOUNT_EXIT_HOLD_ROUTE && request.method === "GET") {
+        return await handleAccountExitHold(request, {
+          getBearerToken,
+          getUserId: (t: string) => getUserId(t, env),
+          allowRateLimit: (key: string, kind: string, windowSeconds: number, max: number) => allowRateLimit(key, kind, windowSeconds, max, env),
+          callUserRpc: (fn: string, args: Record<string, unknown>, token: string) => callUserRpc(fn, args, token, env),
           json,
         });
       }
@@ -7551,15 +7313,8 @@ const handlers = {
       if (pathname === "/api/ai/assessment" && request.method === "GET") {
         return await handleAiAssessmentGet(request, url, env);
       }
-      if (pathname === "/api/credits/checkout" && request.method === "POST") {
-        return await handleCreditsCheckout(request, env, origin);
-      }
-      if (pathname === "/api/credits/webhook" && request.method === "POST") {
-        return await handleCreditsWebhook(request, env);
-      }
-      if (pathname === "/api/billing/subscribe" && request.method === "POST") {
-        return await handleBillingSubscribe(request, env, origin);
-      }
+      const payments = await handlePaymentsRequest(request, url, env, paymentsDeps(env, ctx));
+      if (payments) return payments;
       if (pathname === "/api/upload" && request.method === "POST") {
         return await handleUpload(request, env, origin);
       }
@@ -7790,6 +7545,16 @@ const handlers = {
         foldEngagementCounters(env).then((outcome) => {
           console.log(JSON.stringify({ msg: "engagement_maintenance", ...outcome }));
         }),
+      );
+      // The card payments' safety net (worker/billing/payments/sweeper.ts) rides the same tick: it settles what a
+      // missed webhook or a closed browser tab left open. A no-op without the webhook secret; counts only, no payload.
+      ctx.waitUntil(
+        runPaymentSweep(env, paymentsSweepDeps(env, event.scheduledTime)).then(
+          (outcome) => {
+            if (outcome.enabled) console.log(JSON.stringify({ msg: "payment_sweep", ...outcome.counts }));
+          },
+          (error) => console.error("Payment sweep failed:", (error as Error)?.name),
+        ),
       );
       return;
     }

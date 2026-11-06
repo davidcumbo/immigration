@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { AlertTriangle, ChevronRight, CreditCard, HeartHandshake, LifeBuoy, Mail, MessageCircle, Search, ShieldCheck, Sparkles, Trash2 } from 'lucide-react';
+import React from 'react';
+import { AlertTriangle, ChevronRight, CreditCard, HeartHandshake, Mail, MessageCircle, ShieldCheck, Sparkles, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../lib/LanguageContext';
 import { safeContactHref } from '../../lib/safeUrl';
@@ -8,7 +8,7 @@ import { UiCard, UiSectionLabel } from '../ui/Surface';
 import './settings.css';
 
 /**
- * Settings › Ajuda e apoio, after Instagram's own: a search box, the ways to get help that already
+ * Settings › Ajuda e apoio, after Instagram's own: the ways to get help that already
  * exist — reporting a problem to the team, the account's standing, the plan, the community's help
  * requests, the support conversation in Messages, the support mailbox — then "your support
  * activity", and Panfilo.ai as the one wide action. Nothing here is a new channel; this is the one
@@ -33,34 +33,9 @@ function Row({ icon: IconComponent, label, desc, onClick }: { icon: Icon; label:
 export function HelpSupport() {
   const { t } = useLanguage();
   const navigate = useNavigate();
-  const [query, setQuery] = useState('');
-
-  const search = (event: React.FormEvent) => {
-    event.preventDefault();
-    const q = query.trim().slice(0, 120);
-    if (q) navigate(`/search?q=${encodeURIComponent(q)}`);
-  };
 
   return (
     <>
-      <form className="settings-search" role="search" onSubmit={search}>
-        <Search aria-hidden />
-        <input
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={t('helpSearchPlaceholder')}
-          aria-label={t('helpSearchPlaceholder')}
-          maxLength={120}
-          enterKeyHint="search"
-        />
-      </form>
-
-      <div className="settings-hero">
-        <span className="settings-hero-mark" aria-hidden="true"><LifeBuoy size={44} /></span>
-        <h2 className="settings-hero-title">{t('settingsHelpTitle')}</h2>
-      </div>
-
       <UiCard>
         <Row icon={AlertTriangle} label={t('helpReportProblem')} desc={t('helpReportProblemDesc')} onClick={() => navigate('/settings?section=report')} />
         <Row icon={ShieldCheck} label={t('settingsAccountStatus')} desc={t('helpAccountStatusDesc')} onClick={() => navigate('/settings?section=status')} />

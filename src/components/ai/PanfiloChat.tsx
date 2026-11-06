@@ -8,10 +8,15 @@ import {
   PanfiloMessageActions as SharedMessageActions,
   PanfiloUsageLine as SharedUsageLine,
   plainAnswerText,
+  setBeforeDictation,
   type PanfiloChatText,
   type PanfiloMenuItem,
 } from '../../panfiloChat/PanfiloChatParts';
 import { PanfiloQuickAdd } from './PanfiloQuickAdd';
+import { askBeforeDevice } from '../../lib/permissionAsk';
+
+// On immitrip.com the dictation's microphone is asked for by HIMMIH TRIP first (lib/permissionAsk.ts).
+setBeforeDictation(() => askBeforeDevice('microphone'));
 
 /**
  * Panfilo.ai's chat on immitrip.com: the shared chat interface (src/panfiloChat/PanfiloChatParts.tsx —

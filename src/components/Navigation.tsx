@@ -140,7 +140,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
           <img src={himmihIcon} alt="" className="h-7 w-auto shrink-0 object-contain" />
           {/* On Home the name sits in the bar's right corner instead (the owner's call,
               2026-10-06); other routes keep it beside the icon from `lg`, unchanged. */}
-          {!isHome && <span className="hidden lg:block font-bold text-foreground text-base">HIMMIH</span>}
+          {!isHome && <span className="hidden lg:block font-bold text-foreground text-base">HIMMIH TRIP</span>}
         </Link>
       </div>
 
@@ -209,7 +209,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={t('searchPlaceholder') || 'Pesquisar no HIMMIH...'}
+              placeholder={t('searchPlaceholder') || 'Pesquisar no HIMMIH TRIP...'}
               className="w-full bg-input dark:bg-background border border-border dark:border-transparent hover:border-muted-foreground focus:border-accent rounded-[var(--ui-radius)] py-1 pl-10 pr-4 text-base font-medium text-foreground placeholder:text-muted-foreground outline-none transition-all"
             />
           </div>
@@ -287,7 +287,7 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
         </div>
         {/* Home's name, in the right-hand corner of the bar at every width (the owner's
             call, 2026-10-06). The icon on the left is still the link home. */}
-        {isHome && <span className="font-bold text-foreground text-base">HIMMIH</span>}
+        {isHome && <span className="font-bold text-foreground text-base">HIMMIH TRIP</span>}
       </div>
 
     </nav>
@@ -763,7 +763,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
       create: t('createMenuBtn') || 'Criar',
       signOut: t('logOut') || 'Sair',
       signIn: t('signIn') || 'Entrar',
-      brand: 'HIMMIH',
+      brand: 'HIMMIH TRIP',
       pages: t('menu') || 'Menu',
     },
     onPrefetch: prefetchRoute,

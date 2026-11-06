@@ -133,6 +133,18 @@ describe('module graph isolation', () => {
       'src/lib/safeUrl.ts',
       'src/lib/scrollLock.ts',
       'src/lib/textSecurity.ts',
+      // The card-payment logic both apps share: wire types, the checkout host allowlist,
+      // the navigation guard, the return-link reader and the confirm loop. No DOM framework, no
+      // i18n and no Supabase may enter them; each app brings its own words and look.
+      'src/lib/paymentContract.ts',
+      'src/lib/trustedCheckout.ts',
+      'src/lib/navigateToCheckout.ts',
+      'src/lib/paymentReturn.ts',
+      'src/lib/paymentSettle.ts',
+      // The one uuid test the payment screens share; it imports nothing.
+      'src/lib/isUuid.ts',
+      // The bank-transfer reference search the staff queues share (HA- here); it imports nothing.
+      'src/lib/paymentReferences.ts',
     ]);
     // The dashboard kit, shared with HIMMIH Business and the staff console (React and CSS only).
     const outside = adsFiles.filter((file) => !file.startsWith('src/ads/') && !file.startsWith('src/dashboard/') && !SHARED.has(file));

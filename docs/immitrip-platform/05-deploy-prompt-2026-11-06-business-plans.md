@@ -6,9 +6,7 @@ publicar é do dono, passo a passo e pela ordem indicada. O guia é `docs/himmih
 
 ---
 
-Publica os planos do HIMMIH Business **a partir do commit `0f7fc45`** do ramo
-`claude/optimistic-faraday-us4nfd` (`git fetch origin claude/optimistic-faraday-us4nfd && git checkout 0f7fc45`
-antes de tudo: o ramo já tem trabalho mais recente, que NÃO entra nesta publicação) **por esta ordem**,
+Publica os planos do HIMMIH Business (ramo `claude/optimistic-faraday-us4nfd`) **por esta ordem**,
 parando em qualquer passo que falhe. Nunca apliques uma migração sem a ensaiar primeiro dentro de
 `BEGIN … ROLLBACK`, e corre as suites de base de dados locais antes (AGENTS.md). Nunca me peças
 para colar tokens no chat.
@@ -18,7 +16,7 @@ para colar tokens no chat.
    `BUSINESS_TEST_DATABASE_URL=postgresql://…/business_test bash supabase/tests/run_business_db_tests.sh`
    (base descartável terminada em `_test`; inclui a suite nova `business_plans_authorization.sql`).
 
-2. **Migração `supabase/migrations/20261106120000_himmih_business_plans.sql`** — primeiro o ensaio
+2. **Migração `supabase/migrations/20261106160000_himmih_business_plans.sql`** — primeiro o ensaio
    em produção dentro de `BEGIN; … ROLLBACK;` (API de gestão do Supabase com o token do `.mcp.json`,
    como SQL do postgres; mostra-me só ok ou o erro). No ensaio confirma:
    - `select string_agg(code || ':' || price_cents || ':' || duration_months, ',' order by sort_order) from public.business_plans`

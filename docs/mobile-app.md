@@ -33,7 +33,12 @@ lojas) e o que verificar antes de publicar. Lê-se antes de tocar em `ios/`, `an
 4. **Os pagamentos ficam no site** (o dono, 2026-10-31). A app mostra o plano, o saldo e o
    uso e não vende nada: as ferramentas "Planos" e "Comprar créditos" e a ligação "Comprar
    créditos extra" não existem na app (`CreditsPage.tsx`, `AiUsageBanner.tsx`), e nenhum texto
-   aponta para o site — a regra das lojas para bens digitais. Consultas com especialistas e o
+   aponta para o site — a regra das lojas para bens digitais. O mesmo vale para o pagamento por
+   cartão (HandyPay) e para a transferência: a folha "Como queres pagar?", o modal "Créditos e
+   planos" do chat, o "+" de um clique, o cancelar da renovação e o regresso do pagamento
+   (`useCardChoice`, `useCardMethods`, `AiBuyModal.tsx`, `CreditsPage.tsx`) não fazem nada com
+   `nativeBridge() !== null`: nem sheet, nem pedido ao servidor. Quem acrescentar outro ponto de
+   compra esconde-o da mesma maneira e escreve o teste com a ponte instalada. Consultas com especialistas e o
    Market são serviços entre pessoas e bens físicos: o checkout do Stripe abre no browser do
    telemóvel (`openSafeExternalUrl` → `Browser.open`).
 5. **Segurança "a mais" é a regra.** CSP como `<meta>` na app (`vite/appHtml.ts`, verificada
@@ -196,6 +201,12 @@ Assinatura e lojas:
   eliminação em cascata apagaria, limpa referências, anonimiza o perfil, remove identidades,
   sessões e fatores MFA e bane o utilizador com o e-mail substituído por um tombstone) e depois
   remove os ficheiros do membro do R2. O mesmo botão existe no site.
+  **Retenção (regra do dono, 2026-11-06):** um especialista com serviços confirmados por realizar
+  (reservas `approved` cujo fim ainda não passou) não pode eliminar nem desativar a conta até ao fim
+  do último. A função recusa com HTTP 409 `confirmed_services` antes de tocar em nada, o Worker
+  responde `409 CONFIRMED_SERVICES` e **não apaga os ficheiros**, e o ecrã explica o motivo e a data
+  antes de a pessoa escrever a palavra. Convém confirmar com as regras das lojas (Apple 5.1.1(v)):
+  a eliminação existe e é pedida dentro da app, só fica retida enquanto houver serviços confirmados.
 - **Sem Service Worker, sem prompt de instalação, sem DeployFreshness** na app: o pacote está
   no telemóvel, as atualizações vêm das lojas.
 

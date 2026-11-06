@@ -17,8 +17,8 @@ export const SOCIAL_IMAGE = Object.freeze({ path: '/og/himmih.png', width: 1200,
 
 /** The head index.html ships for the home page. A test keeps the two in step. */
 export const HOME_HEAD = Object.freeze({
-  title: 'HIMMIH — Plataforma Global de Imigração, Vistos e Mobilidade Internacional',
-  description: 'Planeie a sua emigração com especialistas verificados, alojamento, empregos e uma comunidade global de migrantes. Do planeamento à chegada, o HIMMIH acompanha todo o processo.',
+  title: 'HIMMIH TRIP — Plataforma Global de Imigração, Vistos e Mobilidade Internacional',
+  description: 'Planeie a sua emigração com especialistas verificados, alojamento, empregos e uma comunidade global de migrantes. Do planeamento à chegada, o HIMMIH TRIP acompanha todo o processo.',
   /** index.html's Twitter description is the shorter one. */
   twitterDescription: 'Planeie a sua emigração com especialistas verificados, alojamento, empregos e uma comunidade global de migrantes.',
   canonical: `${SITE_ORIGIN}/`,

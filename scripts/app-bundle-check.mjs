@@ -31,7 +31,8 @@ export function foreignProductCode(dir) {
   const found = [];
   for (const file of scriptFiles(dir)) {
     const text = fs.readFileSync(file, 'utf8');
-    for (const marker of FOREIGN_MARKERS) if (text.includes(marker)) found.push([path.relative(dir, file), marker]);
+    // The bundle's own path (assets/x.js), the same on Windows and on CI.
+    for (const marker of FOREIGN_MARKERS) if (text.includes(marker)) found.push([path.relative(dir, file).split(path.sep).join('/'), marker]);
   }
   return found;
 }

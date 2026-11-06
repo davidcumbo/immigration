@@ -18,6 +18,7 @@ import { Avatar } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { Skeleton } from '../components/ui/Skeleton';
 import { UiEmptyState, UiField, UiTabStrip } from '../components/ui/Surface';
+import { useScreenBack } from '../hooks/useGoBack';
 import '../components/ui/listRows.css';
 
 const QrScanner = React.lazy(() => import('../components/QrScanner').then((module) => ({ default: module.QrScanner })));
@@ -76,6 +77,7 @@ function formFromEvent(event: any): EditForm {
 export function EventManagePage() {
   const { id } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
+  const screenBack = useScreenBack();
   const { profile } = useAuth();
   const { t, language } = useLanguage();
   const { addToast } = useToast();
@@ -329,7 +331,7 @@ export function EventManagePage() {
         title={t('hubLeaveTitle')}
         message={fillCopy(t('hubLeaveMessage'), { section: t('editEvent') })}
         confirmLabel={t('hubLeaveConfirm')}
-        onConfirm={() => { setDraft(null); setLeaving(false); openScreen(null); }}
+        onConfirm={() => { setDraft(null); setLeaving(false); screenBack(() => openScreen(null)); }}
         onCancel={() => setLeaving(false)}
       />
 
@@ -394,7 +396,7 @@ export function EventManagePage() {
         <>
           <PageHeader
             showOnMobile
-            onBack={() => (dirty ? setLeaving(true) : openScreen(null))}
+            onBack={() => (dirty ? setLeaving(true) : screenBack(() => openScreen(null)))}
             title={t('editEvent')}
             right={(
               <button
@@ -477,7 +479,7 @@ export function EventManagePage() {
 
       {screen === 'participants' && (
         <>
-          <PageHeader showOnMobile onBack={() => openScreen(null)} title={t('participantsList')} />
+          <PageHeader showOnMobile onBack={() => screenBack(() => openScreen(null))} title={t('participantsList')} />
           <div className="ui-list-page">
             <UiTabStrip
               label={t('participantsList')}

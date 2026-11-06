@@ -16,6 +16,7 @@ import { formatHours } from '../components/mentoring/call/callLayout';
 import { loadCallRuntime } from '../components/mentoring/call/loadCallRuntime';
 import { useStoryBox } from '../components/story/useStoryBox';
 import { CallShellSpinner } from '../components/ui/RouteShell';
+import { requestUserMedia } from '../lib/permissionAsk';
 
 /**
  * The video session's page (/session/:bookingId). It resolves the ticket and hands the call over;
@@ -75,7 +76,7 @@ async function probeDevices(): Promise<DeviceProbe> {
   if (await devicesAlreadyAllowed()) return { audio: true, video: true, errorKey: null };
   const release = (stream: MediaStream) => stream.getTracks().forEach((track) => track.stop());
   try {
-    release(await media.getUserMedia({ audio: true, video: true }));
+    release(await requestUserMedia({ audio: true, video: true }));
     return { audio: true, video: true, errorKey: null };
   } catch (err) {
     const name = errorName(err);

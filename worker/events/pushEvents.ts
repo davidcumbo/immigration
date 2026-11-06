@@ -71,7 +71,7 @@ export function parsePushEvent(body: unknown): PushEvent | null {
     devices.push({ token, platform });
   }
   if (devices.length === 0) return null;
-  const title = clean(raw.title, PUSH_TITLE_MAX) || 'HIMMIH';
+  const title = clean(raw.title, PUSH_TITLE_MAX) || 'HIMMIH TRIP';
   const text = clean(raw.body, PUSH_BODY_MAX);
   return {
     notificationId,

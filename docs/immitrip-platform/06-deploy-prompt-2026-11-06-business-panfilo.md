@@ -7,9 +7,8 @@ Pressupõe os planos (`05-deploy-prompt-2026-11-06-business-plans.md`) já aplic
 
 ---
 
-Publica o Panfilo.ai para negócio **a partir do mesmo commit `0f7fc45`** do ramo
-`claude/optimistic-faraday-us4nfd` (o do prompt 05; o trabalho mais recente do ramo NÃO entra nesta
-publicação) **por esta ordem**, parando em qualquer passo que falhe. Nunca apliques uma migração sem a ensaiar primeiro dentro de
+Publica o Panfilo.ai para negócio (ramo `claude/optimistic-faraday-us4nfd`) **por esta ordem**,
+parando em qualquer passo que falhe. Nunca apliques uma migração sem a ensaiar primeiro dentro de
 `BEGIN … ROLLBACK`, e corre as suites de base de dados locais antes (AGENTS.md). Nunca me peças
 para colar tokens no chat.
 
@@ -18,7 +17,7 @@ para colar tokens no chat.
    `BUSINESS_TEST_DATABASE_URL=postgresql://…/business_test bash supabase/tests/run_business_db_tests.sh`
    (base descartável terminada em `_test`; inclui a suite nova `business_panfilo_authorization.sql`).
 
-2. **Migração `supabase/migrations/20261106130000_himmih_business_panfilo.sql`** — depois da dos
+2. **Migração `supabase/migrations/20261106160100_himmih_business_panfilo.sql`** — depois da dos
    planos. Primeiro o ensaio em produção dentro de `BEGIN; … ROLLBACK;` (API de gestão do Supabase
    com o token do `.mcp.json`, como SQL do postgres; mostra-me só ok ou o erro). No ensaio confirma:
    - o interruptor fica **desligado**:
@@ -35,7 +34,7 @@ para colar tokens no chat.
    - `select public.business_role_allows('MEMBER','panfilo.use'), public.business_role_allows('ANALYST','panfilo.use')` → `f`, `t`.
    Depois de aplicar, nada muda para ninguém: o interruptor está desligado.
 
-2b. **Migração `supabase/migrations/20261106140000_himmih_business_audience.sql`** (públicos-alvo) — depois
+2b. **Migração `supabase/migrations/20261106160200_himmih_business_audience.sql`** (públicos-alvo) — depois
    da anterior, com o mesmo ensaio em `BEGIN; … ROLLBACK;`. No ensaio confirma:
    - as tabelas fechadas: `select count(*) from information_schema.role_table_grants where grantee in ('anon','authenticated') and table_name like 'business_audience_%'` → 0;
    - `select public.business_audience_daily()` → `{"ok": true, "skipped": "panfilo_off"}` (com o interruptor desligado não lê nada);

@@ -14,6 +14,7 @@ import { uploadToR2 } from '../lib/storage';
 import { useImageCropper } from './useImageCropper';
 import { getAdsFromCache, saveAdsToCache } from '../lib/adsCache';
 import { mediaSrc } from '../lib/platform';
+import { requestCurrentPosition } from '../lib/permissionAsk';
 
 interface PublicityScreen {
   id: string;
@@ -142,7 +143,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
 
     // Geolocation
     if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
+      requestCurrentPosition(
         (position) => {
           const loc = {
             lat: position.coords.latitude,

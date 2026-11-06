@@ -31,11 +31,11 @@ export function governingLawText(lang: Lang): string {
     sw: `Masharti haya yanaongozwa na sheria ya ${law}, bila kuathiri kanuni za lazima za ulinzi wa mlaji za nchi unayoishi.`,
   };
   const generic: Record<Lang, string> = {
-    pt: 'Estes Termos regem-se pela lei aplicável ao contrato entre si e a HIMMIH, sem prejuízo das normas imperativas de proteção do consumidor do país onde reside.',
-    en: 'These Terms are governed by the law that applies to the contract between you and HIMMIH, without prejudice to the mandatory consumer-protection rules of the country where you live.',
-    fr: "Les présentes Conditions sont régies par le droit applicable au contrat entre vous et HIMMIH, sans préjudice des règles impératives de protection des consommateurs du pays où vous résidez.",
-    es: 'Estos Términos se rigen por la ley aplicable al contrato entre usted y HIMMIH, sin perjuicio de las normas imperativas de protección del consumidor del país en el que resida.',
-    sw: 'Masharti haya yanaongozwa na sheria inayotumika kwa mkataba kati yako na HIMMIH, bila kuathiri kanuni za lazima za ulinzi wa mlaji za nchi unayoishi.',
+    pt: 'Estes Termos regem-se pela lei aplicável ao contrato entre si e a HIMMIH TRIP, sem prejuízo das normas imperativas de proteção do consumidor do país onde reside.',
+    en: 'These Terms are governed by the law that applies to the contract between you and HIMMIH TRIP, without prejudice to the mandatory consumer-protection rules of the country where you live.',
+    fr: "Les présentes Conditions sont régies par le droit applicable au contrat entre vous et HIMMIH TRIP, sans préjudice des règles impératives de protection des consommateurs du pays où vous résidez.",
+    es: 'Estos Términos se rigen por la ley aplicable al contrato entre usted y HIMMIH TRIP, sin perjuicio de las normas imperativas de protección del consumidor del país en el que resida.',
+    sw: 'Masharti haya yanaongozwa na sheria inayotumika kwa mkataba kati yako na HIMMIH TRIP, bila kuathiri kanuni za lazima za ulinzi wa mlaji za nchi unayoishi.',
   };
   return law ? named[lang] : generic[lang];
 }

@@ -33,6 +33,7 @@ import { CommunityIncidentsTab } from './CommunityIncidentsTab';
 import { CommunityReportsTab } from './CommunityReportsTab';
 import { CommunityAuditTab } from './CommunityAuditTab';
 import type { CommunityScopeState } from './types';
+import { useScreenBack } from '../../hooks/useGoBack';
 
 /**
  * Community Management — the tab nav, scope picker and the ten tab panels.
@@ -81,6 +82,7 @@ export function CommunityManagementPanel({
 }) {
   const { t } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
+  const screenBack = useScreenBack();
   const [localTab, setLocalTab] = useState<CommunityTab | null>(null);
   const [localCountry, setLocalCountry] = useState('');
   const { data: context, isLoading, error } = useCommunityContext();
@@ -281,7 +283,7 @@ export function CommunityManagementPanel({
       {onEntry ? (
         <PageHeader backTo="/" title={t('communityManagement')} />
       ) : (
-        <PageHeader onBack={() => selectTab(homeTab)} title={tabLabels[activeTab ?? homeTab]} />
+        <PageHeader onBack={() => (useUrlState ? screenBack(() => selectTab(homeTab)) : selectTab(homeTab))} title={tabLabels[activeTab ?? homeTab]} />
       )}
       {onEntry && summary}
       {content}

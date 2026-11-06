@@ -18,7 +18,7 @@ import './ui/listRows.css';
  * Submitting a claim never touches the ledger by itself — it only tells staff
  * "this user says they paid", exactly per §19.
  *
- * Above the banks, the reference to write on the transfer (20261106150300): the member's waiting plan
+ * Above the banks, the reference to write on the transfer (20261106170000): the member's waiting plan
  * (HP-), waiting credit pack (HK-) or the payment HIMMIH asked for here (HT-) — one to choose when there
  * are several. The claim carries the chosen one, so staff find the money on the bank statement. With a
  * database from before references there are none, and the sheet works as it always did.

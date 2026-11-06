@@ -444,33 +444,362 @@ reset role;
 select pg_temp.check((select status from public.ad_campaigns where id = pg_temp.id('CG')) = 'COMPLETED', 'lifecycle completed ended campaign');
 select pg_temp.check((select reserved_cents from public.ad_campaign_budgets where campaign_id = pg_temp.id('CG')) = 0, 'lifecycle released reserve');
 
--- ── 11. Deposits and provider webhooks ─────────────────────────────────────────────────
+-- ── 11. Card deposits: the functions the payments module calls ────────────────────────
+-- Hardened in 20261106120100 for HandyPay. A client reaches none of them; the payments module reaches
+-- them only through the payment_* definer functions, so here the service role stands in for those.
 select pg_temp.act('A'); set local role authenticated;
 select pg_temp.expect_error(format($q$select public.ads_begin_deposit(%L, 5)$q$, pg_temp.id('AA')), 'between');
 select pg_temp.expect_error(format($q$select public.ads_begin_deposit(%L, 999999999)$q$, pg_temp.id('AA')), 'between');
 select set_config('test.PAY', (public.ads_begin_deposit(pg_temp.id('AA'), 5000) ->> 'payment_id'), false);
+select set_config('test.PAY0', (public.ads_begin_deposit(pg_temp.id('AA'), 2500) ->> 'payment_id'), false);
+-- None of the card functions is executable by a signed-in client, whatever the argument.
+select pg_temp.expect_error(format($q$select public.ads_attach_payment_session(%L, 'cs_test_forged_1')$q$, pg_temp.id('PAY')), 'permission denied');
+select pg_temp.expect_error(format($q$select public.ads_fail_deposit(%L)$q$, pg_temp.id('PAY')), 'permission denied');
+select pg_temp.expect_error(format($q$select public.ads_hold_account(%L, 'dispute')$q$, pg_temp.id('PAY')), 'permission denied');
+select pg_temp.expect_error(format($q$select public.ads_record_payment_reversal(%L, 100, 'refund', 'ch_x')$q$, pg_temp.id('PAY')), 'permission denied');
 reset role;
+-- The old reversal signature (by provider reference) is gone for everyone.
+select pg_temp.check(to_regprocedure('public.ads_record_payment_reversal(text,bigint,text,text)') is null, 'the provider-reference reversal was dropped');
+
 set local role service_role;
+-- Attach is strict: nothing to attach is an error, the same session again is a harmless retry.
+select pg_temp.expect_error($q$select public.ads_attach_payment_session(gen_random_uuid(), 'cs_test_session_9999')$q$, 'not found or already attached');
 select public.ads_attach_payment_session(pg_temp.id('PAY'), 'cs_test_session_0001');
--- A mismatched amount never credits and opens a billing case.
+select public.ads_attach_payment_session(pg_temp.id('PAY'), 'cs_test_session_0001');
+select pg_temp.expect_error(format($q$select public.ads_attach_payment_session(%L, 'cs_test_session_OTHER')$q$, pg_temp.id('PAY')), 'not found or already attached');
+select pg_temp.expect_error(format($q$select public.ads_attach_payment_session(%L, null)$q$, pg_temp.id('PAY')), 'not found or already attached');
+select pg_temp.expect_error(format($q$select public.ads_attach_payment_session(%L, 'not-a-session')$q$, pg_temp.id('PAY0')), 'check constraint');
+-- A NULL argument is refused before any row is read.
+select pg_temp.check((public.ads_complete_deposit(null, 'cs_test_session_0001', 5000, 'eur', 'pi_1') ->> 'reason') = 'invalid_arguments', 'NULL payment refused');
+select pg_temp.check((public.ads_complete_deposit(pg_temp.id('PAY'), null, 5000, 'eur', 'pi_1') ->> 'reason') = 'invalid_arguments', 'NULL session refused');
+select pg_temp.check((public.ads_complete_deposit(pg_temp.id('PAY'), 'cs_test_session_0001', null, 'eur', 'pi_1') ->> 'reason') = 'invalid_arguments', 'NULL amount refused');
+select pg_temp.check((public.ads_complete_deposit(pg_temp.id('PAY'), 'cs_test_session_0001', 5000, null, 'pi_1') ->> 'reason') = 'invalid_arguments', 'NULL currency refused');
+select pg_temp.check((public.ads_complete_deposit(gen_random_uuid(), 'cs_test_session_0001', 5000, 'eur', 'pi_1') ->> 'reason') = 'unknown_payment', 'unknown payment');
+-- A payment with no attached session matches nothing: NULL is not equal to the reported session.
+select pg_temp.check((public.ads_complete_deposit(pg_temp.id('PAY0'), 'cs_test_session_0002', 2500, 'eur', 'pi_0') ->> 'reason') = 'mismatch', 'unattached payment is not completed');
+-- A mismatched amount, currency or session never credits and opens a billing case.
 select pg_temp.check((public.ads_complete_deposit(pg_temp.id('PAY'), 'cs_test_session_0001', 4999, 'eur', 'pi_1') ->> 'reason') = 'mismatch', 'amount mismatch refused');
+select pg_temp.check((public.ads_complete_deposit(pg_temp.id('PAY'), 'cs_test_session_0001', 5000, 'usd', 'pi_1') ->> 'reason') = 'mismatch', 'currency mismatch refused');
 select pg_temp.check((public.ads_complete_deposit(pg_temp.id('PAY'), 'cs_test_session_OTHER', 5000, 'eur', 'pi_1') ->> 'reason') = 'mismatch', 'session mismatch refused');
--- Duplicate webhook deliveries credit once.
+-- Duplicate deliveries credit once.
 select pg_temp.check((public.ads_complete_deposit(pg_temp.id('PAY'), 'cs_test_session_0001', 5000, 'eur', 'pi_test_0001') ->> 'replayed')::boolean = false, 'deposit credited');
-select pg_temp.check((public.ads_complete_deposit(pg_temp.id('PAY'), 'cs_test_session_0001', 5000, 'eur', 'pi_test_0001') ->> 'replayed')::boolean, 'duplicate webhook is a no-op');
+select pg_temp.check((public.ads_complete_deposit(pg_temp.id('PAY'), 'cs_test_session_0001', 5000, 'eur', 'pi_test_0001') ->> 'replayed')::boolean, 'duplicate delivery is a no-op');
 reset role;
 select pg_temp.check((select count(*) from public.ad_ledger_entries where idempotency_key = 'deposit:cs_test_session_0001') = 1, 'exactly one deposit entry');
--- Reversals use Stripe's cumulative figure: redelivery and out-of-order events never double-debit.
+select pg_temp.check((select count(*) from public.ad_moderation_cases where ad_account_id = pg_temp.id('AA') and kind = 'BILLING_REVIEW'
+  and note like 'Card payment amount/currency/session mismatch for payment %') >= 4, 'each mismatch opened a billing case');
+
+-- A checkout that never produced a payable session is failed, once, and can no longer be completed.
 set local role service_role;
-select public.ads_record_payment_reversal('pi_test_0001', 2000, 'refund', 'ch_1');
-select public.ads_record_payment_reversal('pi_test_0001', 2000, 'refund', 'ch_1');
-select public.ads_record_payment_reversal('pi_test_0001', 1000, 'refund', 'ch_1');
-select public.ads_record_payment_reversal('pi_test_0001', 5000, 'refund', 'ch_1');
+select public.ads_fail_deposit(pg_temp.id('PAY0'));
+select public.ads_fail_deposit(pg_temp.id('PAY'));
+reset role;
+select pg_temp.check((select status from public.ad_payments where id = pg_temp.id('PAY0')) = 'FAILED', 'pending payment failed');
+select pg_temp.check((select status from public.ad_payments where id = pg_temp.id('PAY')) = 'SUCCEEDED', 'a succeeded payment is never failed');
+set local role service_role;
+select pg_temp.check((public.ads_complete_deposit(pg_temp.id('PAY0'), 'cs_test_session_0002', 2500, 'eur', 'pi_0') ->> 'reason') = 'not_pending', 'a failed payment cannot be completed');
+-- A deposit that was never credited cannot be reversed: the refund of its card would debit money the advertiser never got (L1-5).
+select pg_temp.check((public.ads_record_payment_reversal(pg_temp.id('PAY0'), 2500, 'refund', 'ch_0') ->> 'reason') = 'not_credited', 'a payment that was never credited cannot be reversed');
+select pg_temp.check((public.ads_record_payment_reversal(pg_temp.id('PAY0'), 2500, 'dispute', 'dp_0') ->> 'reason') = 'not_credited', 'nor disputed away');
+
+-- Reversals are keyed by OUR payment id and use the cumulative figure: redelivery and out-of-order
+-- calls never double-debit.
+select pg_temp.check((public.ads_record_payment_reversal(null, 100, 'refund', 'ch_1') ->> 'reason') = 'invalid_arguments', 'NULL payment refused');
+select pg_temp.check((public.ads_record_payment_reversal(pg_temp.id('PAY'), null, 'refund', 'ch_1') ->> 'reason') = 'invalid_arguments', 'NULL total refused');
+select pg_temp.check((public.ads_record_payment_reversal(pg_temp.id('PAY'), 0, 'refund', 'ch_1') ->> 'reason') = 'invalid_arguments', 'zero total refused');
+select pg_temp.check((public.ads_record_payment_reversal(pg_temp.id('PAY'), -5, 'refund', 'ch_1') ->> 'reason') = 'invalid_arguments', 'negative total refused');
+select pg_temp.check((public.ads_record_payment_reversal(pg_temp.id('PAY'), 100, null, 'ch_1') ->> 'reason') = 'invalid_arguments', 'NULL kind refused');
+select pg_temp.check((public.ads_record_payment_reversal(gen_random_uuid(), 100, 'refund', 'ch_1') ->> 'reason') = 'unknown_payment', 'unknown payment');
+select pg_temp.expect_error(format($q$select public.ads_record_payment_reversal(%L, 100, 'chargeback', 'ch_1')$q$, pg_temp.id('PAY')), 'invalid reversal kind');
+select public.ads_record_payment_reversal(pg_temp.id('PAY'), 2000, 'refund', 'ch_1');
+select public.ads_record_payment_reversal(pg_temp.id('PAY'), 2000, 'refund', 'ch_1');
+select public.ads_record_payment_reversal(pg_temp.id('PAY'), 1000, 'refund', 'ch_1');
+select public.ads_record_payment_reversal(pg_temp.id('PAY'), 5000, 'refund', 'ch_1');
 reset role;
 select pg_temp.check((select refunded_cents from public.ad_payments where id = pg_temp.id('PAY')) = 5000, 'cumulative reversal applied once');
 select pg_temp.check((select sum(amount_cents) from public.ad_ledger_entries where ad_account_id = pg_temp.id('AA') and entry_type = 'REFUND') = 5000, 'refund entries total 5000');
 
--- ── 12. Suspension ─────────────────────────────────────────────────────────────────────
+-- The card-funded refund guard of ads_admin_money. A payment that can still be reversed at the provider
+-- (paid, or partly refunded, within billing.card_refund_hold_days) blocks a staff REFUND of the balance.
+select pg_temp.act('A'); set local role authenticated;
+select set_config('test.PAY2', (public.ads_begin_deposit(pg_temp.id('AA'), 4000) ->> 'payment_id'), false);
+reset role;
+set local role service_role;
+select public.ads_attach_payment_session(pg_temp.id('PAY2'), 'cs_test_session_0004');
+select public.ads_complete_deposit(pg_temp.id('PAY2'), 'cs_test_session_0004', 4000, 'eur', 'pi_test_0004');
+reset role;
+select pg_temp.act('X'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.ads_admin_money(%L, 'REFUND', 1, 500, 'Return of unused balance', 'refund-guard-key-0001')$q$, pg_temp.id('AA')),
+  'goes through the payments panel');
+-- CREDIT and ADJUSTMENT are not refunds of the card money: they stay allowed.
+select public.ads_admin_money(pg_temp.id('AA'), 'CREDIT', 1, 700, 'Goodwill during the card window', 'credit-guard-key-0001');
+reset role;
+-- A partly refunded payment is still card-funded for what remains.
+set local role service_role;
+select public.ads_record_payment_reversal(pg_temp.id('PAY2'), 1000, 'refund', 'ch_2');
+reset role;
+select pg_temp.check((select status = 'REFUNDED' and refunded_cents = 1000 from public.ad_payments where id = pg_temp.id('PAY2')), 'partial refund recorded');
+select pg_temp.act('X'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.ads_admin_money(%L, 'REFUND', 1, 500, 'Return of unused balance', 'refund-guard-key-0002')$q$, pg_temp.id('AA')),
+  'goes through the payments panel');
+reset role;
+-- Fully reversed: nothing is left to charge back, the staff refund is allowed again.
+set local role service_role;
+select public.ads_record_payment_reversal(pg_temp.id('PAY2'), 4000, 'refund', 'ch_2');
+reset role;
+select pg_temp.act('X'); set local role authenticated;
+select public.ads_admin_money(pg_temp.id('AA'), 'REFUND', 1, 300, 'Return of unused balance', 'refund-guard-key-0003');
+reset role;
+-- Outside the window the payment no longer blocks: a second, undisturbed deposit aged past the hold days.
+select pg_temp.act('A'); set local role authenticated;
+select set_config('test.PAY3', (public.ads_begin_deposit(pg_temp.id('AA'), 3000) ->> 'payment_id'), false);
+reset role;
+set local role service_role;
+select public.ads_attach_payment_session(pg_temp.id('PAY3'), 'cs_test_session_0005');
+select public.ads_complete_deposit(pg_temp.id('PAY3'), 'cs_test_session_0005', 3000, 'eur', 'pi_test_0005');
+reset role;
+select pg_temp.act('X'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.ads_admin_money(%L, 'REFUND', 1, 200, 'Return of unused balance', 'refund-guard-key-0004')$q$, pg_temp.id('AA')),
+  'goes through the payments panel');
+reset role;
+update public.ad_payments set completed_at = now() - interval '121 days' where id = pg_temp.id('PAY3');
+select pg_temp.act('X'); set local role authenticated;
+select public.ads_admin_money(pg_temp.id('AA'), 'REFUND', 1, 200, 'Return of unused balance', 'refund-guard-key-0004');
+reset role;
+
+-- The deterministic dispute hold. B's account gets a card deposit, a running campaign, then a dispute.
+select pg_temp.act('B'); set local role authenticated;
+select set_config('test.PAYB', (public.ads_begin_deposit(pg_temp.id('AB'), 3000) ->> 'payment_id'), false);
+reset role;
+set local role service_role;
+select public.ads_attach_payment_session(pg_temp.id('PAYB'), 'cs_test_session_0006');
+select public.ads_complete_deposit(pg_temp.id('PAYB'), 'cs_test_session_0006', 3000, 'eur', 'pi_test_0006');
+reset role;
+insert into public.ad_campaigns (ad_account_id, name, status, created_by) values (pg_temp.id('AB'), 'Running when disputed', 'ACTIVE', pg_temp.id('B'));
+insert into public.ad_campaigns (ad_account_id, name, status, created_by) values (pg_temp.id('AB'), 'Draft stays a draft', 'DRAFT', pg_temp.id('B'));
+select set_config('test.LEVELB', (select verification_level from public.ad_accounts where id = pg_temp.id('AB')), false);
+select set_config('test.LEDGERB', (select count(*)::text from public.ad_ledger_entries where ad_account_id = pg_temp.id('AB')), false);
+set local role service_role;
+select pg_temp.check((public.ads_hold_account(gen_random_uuid(), 'dispute') ->> 'reason') = 'unknown_payment', 'hold of an unknown payment');
+select pg_temp.check((public.ads_hold_account(null, 'dispute') ->> 'reason') = 'invalid_arguments', 'hold needs a payment');
+select pg_temp.check((public.ads_hold_account(pg_temp.id('PAYB'), null) ->> 'reason') = 'invalid_arguments', 'hold needs a kind');
+select pg_temp.check((public.ads_hold_account(pg_temp.id('PAYB'), 'Dispute; drop') ->> 'reason') = 'invalid_arguments', 'hold kind is a plain word');
+select pg_temp.check((public.ads_hold_account(pg_temp.id('PAYB'), 'dispute') ->> 'previous_level') = current_setting('test.LEVELB'), 'hold names the previous level');
+select pg_temp.check((public.ads_hold_account(pg_temp.id('PAYB'), 'dispute') ->> 'replayed')::boolean, 'a second hold changes nothing');
+reset role;
+select pg_temp.check((select verification_level from public.ad_accounts where id = pg_temp.id('AB')) = 'SUSPENDED', 'the held account is suspended');
+select pg_temp.check((select status from public.ad_campaigns where ad_account_id = pg_temp.id('AB') and name = 'Running when disputed') = 'PAUSED', 'running campaign paused');
+select pg_temp.check((select status from public.ad_campaigns where ad_account_id = pg_temp.id('AB') and name = 'Draft stays a draft') = 'DRAFT', 'a draft is left alone');
+select pg_temp.check((select count(*) from public.ad_moderation_cases where ad_account_id = pg_temp.id('AB') and kind = 'BILLING_REVIEW' and status = 'OPEN'
+  and note like '%previous level ' || current_setting('test.LEVELB')) = 1, 'one billing case names the previous level');
+select pg_temp.check((select count(*) from public.ad_audit_logs where ad_account_id = pg_temp.id('AB') and action = 'payment.held') = 1, 'one audit row');
+select pg_temp.check((select count(*)::text from public.ad_ledger_entries where ad_account_id = pg_temp.id('AB')) = current_setting('test.LEDGERB'), 'the hold moved no money');
+select pg_temp.act('B'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.ads_begin_deposit(%L, 5000)$q$, pg_temp.id('AB')), 'suspended');
+reset role;
+select pg_temp.act('X'); set local role authenticated;
+select public.ads_admin_set_account_level(pg_temp.id('AB'), current_setting('test.LEVELB'), 'Dispute closed in our favour');
+reset role;
+select pg_temp.check((select verification_level from public.ad_accounts where id = pg_temp.id('AB')) = current_setting('test.LEVELB'), 'staff released the hold');
+
+-- ── 12. Bank-transfer deposits ──────────────────────────────────────────────────────────
+-- Closed by default. The advertiser asks, staff confirm what ARRIVED, the ledger gets that amount.
+select pg_temp.check((select value = 'false'::jsonb and not is_public from public.ads_settings where key = 'billing.manual_deposits_enabled'), 'bank transfers ship OFF and private');
+select pg_temp.check((select value = '100000'::jsonb and not is_public from public.ads_settings where key = 'billing.manual_deposit_claim_required_cents'), 'claim threshold seeded and private');
+select pg_temp.check((select value = '120'::jsonb and not is_public from public.ads_settings where key = 'billing.card_refund_hold_days'), 'refund hold days seeded and private');
+-- Locked down like the other money tables: no client privilege on the table, no anonymous execute anywhere.
+select pg_temp.check((select relrowsecurity from pg_class where oid = 'public.ad_manual_deposits'::regclass), 'RLS on');
+select pg_temp.check(not has_table_privilege('anon', 'public.ad_manual_deposits', 'select') and not has_table_privilege('authenticated', 'public.ad_manual_deposits', 'select')
+  and not has_table_privilege('authenticated', 'public.ad_manual_deposits', 'insert') and not has_table_privilege('authenticated', 'public.ad_manual_deposits', 'update')
+  and not has_table_privilege('authenticated', 'public.ad_manual_deposits', 'delete'), 'no client privilege on the table');
+select pg_temp.check(has_table_privilege('service_role', 'public.ad_manual_deposits', 'select') and not has_table_privilege('service_role', 'public.ad_manual_deposits', 'delete'), 'service role reads and writes, never deletes');
+select pg_temp.check(not has_function_privilege('anon', 'public.ads_request_manual_deposit(uuid,bigint,text)', 'execute')
+  and not has_function_privilege('anon', 'public.ads_cancel_manual_deposit(uuid)', 'execute')
+  and not has_function_privilege('anon', 'public.ads_list_manual_deposits(uuid)', 'execute')
+  and not has_function_privilege('anon', 'public.ads_admin_list_manual_deposits(text,integer)', 'execute')
+  and not has_function_privilege('anon', 'public.ads_admin_confirm_manual_deposit(uuid,text,bigint,text,text,uuid,text)', 'execute')
+  and not has_function_privilege('anon', 'public.ads_admin_reject_manual_deposit(uuid,text)', 'execute'), 'anonymous cannot execute a manual-deposit RPC');
+select pg_temp.check(has_function_privilege('authenticated', 'public.ads_request_manual_deposit(uuid,bigint,text)', 'execute')
+  and has_function_privilege('authenticated', 'public.ads_admin_confirm_manual_deposit(uuid,text,bigint,text,text,uuid,text)', 'execute'), 'signed-in users execute them (each checks its own permission)');
+-- The card functions are reachable by the service role only.
+select pg_temp.check(not has_function_privilege('authenticated', 'public.ads_attach_payment_session(uuid,text)', 'execute')
+  and not has_function_privilege('authenticated', 'public.ads_complete_deposit(uuid,text,bigint,text,text)', 'execute')
+  and not has_function_privilege('authenticated', 'public.ads_fail_deposit(uuid)', 'execute')
+  and not has_function_privilege('authenticated', 'public.ads_record_payment_reversal(uuid,bigint,text,text)', 'execute')
+  and not has_function_privilege('authenticated', 'public.ads_hold_account(uuid,text)', 'execute')
+  and not has_function_privilege('anon', 'public.ads_hold_account(uuid,text)', 'execute')
+  and has_function_privilege('service_role', 'public.ads_hold_account(uuid,text)', 'execute'), 'card functions are service-role only');
+
+-- Switch OFF: nobody can ask, however well they are placed.
+select pg_temp.act('A'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.ads_request_manual_deposit(%L, 5000)$q$, pg_temp.id('AA')), 'bank transfers are not available yet');
+reset role;
+set local role anon;
+select pg_temp.expect_error(format($q$select public.ads_request_manual_deposit(%L, 5000)$q$, pg_temp.id('AA')), 'permission denied');
+reset role;
+select pg_temp.act('A'); set local role authenticated;
+select pg_temp.expect_error($q$select * from public.ad_manual_deposits$q$, 'permission denied');
+reset role;
+
+update public.ads_settings set value = 'true' where key = 'billing.manual_deposits_enabled';
+
+-- Who may ask: a billing writer of the account. A stranger, and a member of another account, learn nothing.
+select pg_temp.act('N'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.ads_request_manual_deposit(%L, 5000)$q$, pg_temp.id('AA')), 'not found');
+reset role;
+select pg_temp.act('B'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.ads_request_manual_deposit(%L, 5000)$q$, pg_temp.id('AA')), 'not found');
+reset role;
+select pg_temp.act('A'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.ads_request_manual_deposit(%L, 5)$q$, pg_temp.id('AA')), 'between');
+select pg_temp.expect_error(format($q$select public.ads_request_manual_deposit(%L, 999999999)$q$, pg_temp.id('AA')), 'between');
+select pg_temp.expect_error(format($q$select public.ads_request_manual_deposit(%L, null)$q$, pg_temp.id('AA')), 'between');
+select pg_temp.expect_error(format($q$select public.ads_request_manual_deposit(%L, 5000, repeat('n', 501))$q$, pg_temp.id('AA')), 'note is too long');
+select set_config('test.D1', (public.ads_request_manual_deposit(pg_temp.id('AA'), 5000, '  paid from my savings  ') ->> 'id'), false);
+select pg_temp.check((select (r ->> 'reference') ~ '^HA-USER-A-[0-9A-F]{6}$' and (r ->> 'currency') = 'EUR' and (r ->> 'status') = 'PENDING' and (r ->> 'amount_cents')::bigint = 6000
+  from (select public.ads_request_manual_deposit(pg_temp.id('AA'), 6000) as r) q), 'request answers reference (from the registry, with the requester''s name: 20261106170000), currency and status');
+select public.ads_request_manual_deposit(pg_temp.id('AA'), 7000);
+-- At most three pending requests per account.
+select pg_temp.expect_error(format($q$select public.ads_request_manual_deposit(%L, 8000)$q$, pg_temp.id('AA')), 'too many pending bank transfer requests');
+-- The list: the account's own rows, newest first, no internal column.
+select pg_temp.check(jsonb_array_length(public.ads_list_manual_deposits(pg_temp.id('AA'))) = 3, 'the account sees its three requests');
+select pg_temp.check((select bool_and(r ?& array['id', 'reference', 'amount_cents', 'currency', 'status', 'created_at'] and not (r ? 'requested_by') and not (r ? 'note') and not (r ? 'payment_claim_id'))
+  from jsonb_array_elements(public.ads_list_manual_deposits(pg_temp.id('AA'))) r), 'list shows no internal column');
+reset role;
+select pg_temp.check((select note from public.ad_manual_deposits where id = pg_temp.id('D1')) = 'paid from my savings', 'the note is trimmed');
+-- Every request of this transaction shares one now(), so the others are picked by amount, not by order.
+select set_config('test.D2', (select id::text from public.ad_manual_deposits where ad_account_id = pg_temp.id('AA') and amount_cents = 6000), false);
+select set_config('test.D3', (select id::text from public.ad_manual_deposits where ad_account_id = pg_temp.id('AA') and amount_cents = 7000), false);
+select pg_temp.act('B'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.ads_list_manual_deposits(%L)$q$, pg_temp.id('AA')), 'not found');
+select pg_temp.expect_error(format($q$select public.ads_cancel_manual_deposit(%L)$q$, pg_temp.id('D1')), 'not found');
+reset role;
+
+-- Cancelling: the advertiser withdraws what staff have not handled, once.
+select pg_temp.act('A'); set local role authenticated;
+select pg_temp.expect_error($q$select public.ads_cancel_manual_deposit(gen_random_uuid())$q$, 'bank transfer request not found');
+select public.ads_cancel_manual_deposit(pg_temp.id('D2'));
+select pg_temp.expect_error(format($q$select public.ads_cancel_manual_deposit(%L)$q$, pg_temp.id('D2')), 'already handled');
+reset role;
+select pg_temp.check((select status from public.ad_manual_deposits where id = pg_temp.id('D2')) = 'CANCELLED', 'cancelled');
+
+-- Staff side. A reviewer may look; only an Ads admin moves money.
+select pg_temp.act('N'); set local role authenticated;
+select pg_temp.expect_error($q$select public.ads_admin_list_manual_deposits()$q$, 'staff permission');
+reset role;
+select pg_temp.act('A'); set local role authenticated;
+select pg_temp.expect_error($q$select public.ads_admin_list_manual_deposits()$q$, 'staff permission');
+select pg_temp.expect_error(format($q$select public.ads_admin_confirm_manual_deposit(%L, 'confirm-key-by-owner-01', 5000, 'EUR', 'A Consulting')$q$, pg_temp.id('D1')), 'staff permission');
+reset role;
+select pg_temp.act('S'); set local role authenticated;
+select pg_temp.check(jsonb_array_length(public.ads_admin_list_manual_deposits() -> 'items') = 2, 'reviewer sees the two pending requests');
+select pg_temp.check((public.ads_admin_list_manual_deposits() ->> 'pending_total')::integer = 2, 'pending total');
+select pg_temp.check((public.ads_admin_list_manual_deposits() -> 'items' -> 0 ->> 'account_name') = 'A Consulting' and (public.ads_admin_list_manual_deposits() -> 'items' -> 0 ->> 'requester_name') = 'User A', 'queue names the account and the requester');
+select pg_temp.expect_error($q$select public.ads_admin_list_manual_deposits('ALL')$q$, 'invalid status filter');
+select pg_temp.expect_error(format($q$select public.ads_admin_confirm_manual_deposit(%L, 'confirm-key-by-review-1', 5000, 'EUR', 'A Consulting')$q$, pg_temp.id('D1')), 'staff permission');
+select pg_temp.expect_error(format($q$select public.ads_admin_reject_manual_deposit(%L, 'Not seen in the bank')$q$, pg_temp.id('D1')), 'staff permission');
+reset role;
+
+-- Confirming: the received amount is what is credited, never the requested one.
+select pg_temp.act('X'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.ads_admin_confirm_manual_deposit(%L, 'short', 5000, 'EUR', 'A Consulting')$q$, pg_temp.id('D1')), 'invalid idempotency key');
+select pg_temp.expect_error(format($q$select public.ads_admin_confirm_manual_deposit(%L, 'confirm-key-by-admin-01', 5000, 'USD', 'A Consulting')$q$, pg_temp.id('D1')), 'received amount does not match');
+select pg_temp.expect_error(format($q$select public.ads_admin_confirm_manual_deposit(%L, 'confirm-key-by-admin-01', 5001, 'EUR', 'A Consulting')$q$, pg_temp.id('D1')), 'received amount does not match');
+select pg_temp.expect_error(format($q$select public.ads_admin_confirm_manual_deposit(%L, 'confirm-key-by-admin-01', 0, 'EUR', 'A Consulting')$q$, pg_temp.id('D1')), 'received amount does not match');
+select pg_temp.expect_error(format($q$select public.ads_admin_confirm_manual_deposit(%L, 'confirm-key-by-admin-01', null, 'EUR', 'A Consulting')$q$, pg_temp.id('D1')), 'received amount does not match');
+select pg_temp.expect_error(format($q$select public.ads_admin_confirm_manual_deposit(%L, 'confirm-key-by-admin-01', 5000, null, 'A Consulting')$q$, pg_temp.id('D1')), 'received amount does not match');
+select pg_temp.expect_error($q$select public.ads_admin_confirm_manual_deposit(gen_random_uuid(), 'confirm-key-by-admin-01', 5000, 'EUR', 'A Consulting')$q$, 'bank transfer request not found');
+select pg_temp.expect_error(format($q$select public.ads_admin_confirm_manual_deposit(%L, 'confirm-key-by-admin-01', 5000, 'EUR', 'A Consulting')$q$, pg_temp.id('D2')), 'already handled');
+reset role;
+select set_config('test.AVAIL0', (select available_cents::text from public.ad_ledger_accounts where ad_account_id = pg_temp.id('AA')), false);
+select pg_temp.act('X'); set local role authenticated;
+-- 5000 asked, 4800 arrived (the bank kept a fee): 4800 is credited.
+select pg_temp.check((public.ads_admin_confirm_manual_deposit(pg_temp.id('D1'), 'confirm-key-by-admin-01', 4800, 'eur', 'IBAN ...4821 A CONSULTING', null, 'Matched on the statement')
+  ->> 'replayed')::boolean = false, 'confirmed');
+reset role;
+select pg_temp.check((select available_cents from public.ad_ledger_accounts where ad_account_id = pg_temp.id('AA')) = current_setting('test.AVAIL0')::bigint + 4800, 'the ledger got the RECEIVED amount');
+select pg_temp.check((select status = 'CONFIRMED' and received_cents = 4800 and received_currency = 'EUR' and handled_by = pg_temp.id('X') and ledger_transaction_id is not null
+  and payer_reference = 'IBAN ...4821 A CONSULTING' and handled_note = 'Matched on the statement' from public.ad_manual_deposits where id = pg_temp.id('D1')), 'confirmed row carries the received facts');
+select pg_temp.check((select amount_cents = 4800 and idempotency_key = 'manual-deposit:' || pg_temp.id('D1')::text from public.ad_ledger_entries where idempotency_key = 'manual-deposit:' || pg_temp.id('D1')::text), 'one DEPOSIT entry keyed by the request');
+-- A replay returns the stored result and credits nothing more.
+select pg_temp.act('X'); set local role authenticated;
+select pg_temp.check((public.ads_admin_confirm_manual_deposit(pg_temp.id('D1'), 'confirm-key-by-admin-02', 4800, 'EUR', 'again')->> 'replayed')::boolean, 'replay');
+select pg_temp.expect_error(format($q$select public.ads_admin_reject_manual_deposit(%L, 'Too late to reject this')$q$, pg_temp.id('D1')), 'already handled');
+reset role;
+select pg_temp.check((select available_cents from public.ad_ledger_accounts where ad_account_id = pg_temp.id('AA')) = current_setting('test.AVAIL0')::bigint + 4800, 'a replay credits nothing');
+select pg_temp.check((select count(*) from public.ad_ledger_entries where idempotency_key = 'manual-deposit:' || pg_temp.id('D1')::text) = 1, 'still one entry');
+select pg_temp.act('A'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.ads_cancel_manual_deposit(%L)$q$, pg_temp.id('D1')), 'already handled');
+reset role;
+
+-- Rejecting needs a reason the advertiser can read.
+select pg_temp.act('X'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.ads_admin_reject_manual_deposit(%L, 'no')$q$, pg_temp.id('D3')), 'explain the rejection');
+select pg_temp.expect_error(format($q$select public.ads_admin_reject_manual_deposit(%L, null)$q$, pg_temp.id('D3')), 'explain the rejection');
+select pg_temp.expect_error($q$select public.ads_admin_reject_manual_deposit(gen_random_uuid(), 'Not seen in the bank')$q$, 'bank transfer request not found');
+select public.ads_admin_reject_manual_deposit(pg_temp.id('D3'), 'Nothing arrived with this reference');
+select pg_temp.expect_error(format($q$select public.ads_admin_reject_manual_deposit(%L, 'Nothing arrived with this reference')$q$, pg_temp.id('D3')), 'already handled');
+select pg_temp.expect_error(format($q$select public.ads_admin_confirm_manual_deposit(%L, 'confirm-key-by-admin-03', 7000, 'EUR', 'x')$q$, pg_temp.id('D3')), 'already handled');
+select pg_temp.check((select count(*) from jsonb_array_elements(public.ads_admin_list_manual_deposits('REJECTED') -> 'items')) = 1, 'the filter lists rejected requests');
+reset role;
+select pg_temp.check((select status = 'REJECTED' and handled_note = 'Nothing arrived with this reference' from public.ad_manual_deposits where id = pg_temp.id('D3')), 'rejected row');
+
+-- A large transfer needs a verified bank claim. Before payment_claims exists (the Ads-only database)
+-- the id is only required; where it exists it is checked as well.
+select pg_temp.act('A'); set local role authenticated;
+select set_config('test.D4', (public.ads_request_manual_deposit(pg_temp.id('AA'), 150000) ->> 'id'), false);
+select set_config('test.D5', (public.ads_request_manual_deposit(pg_temp.id('AA'), 150000) ->> 'id'), false);
+select set_config('test.D6', (public.ads_request_manual_deposit(pg_temp.id('AA'), 99999) ->> 'id'), false);
+reset role;
+select set_config('test.CLAIM1', gen_random_uuid()::text, false);
+select pg_temp.act('X'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.ads_admin_confirm_manual_deposit(%L, 'confirm-key-by-admin-04', 150000, 'EUR', 'Big transfer')$q$, pg_temp.id('D4')), 'verified bank claim is required');
+-- Just under the threshold needs none.
+select public.ads_admin_confirm_manual_deposit(pg_temp.id('D6'), 'confirm-key-by-admin-05', 99999, 'EUR', 'Small transfer');
+select public.ads_admin_confirm_manual_deposit(pg_temp.id('D4'), 'confirm-key-by-admin-06', 150000, 'EUR', 'Big transfer', pg_temp.id('CLAIM1'));
+-- A claim backs ONE deposit.
+select pg_temp.expect_error(format($q$select public.ads_admin_confirm_manual_deposit(%L, 'confirm-key-by-admin-07', 150000, 'EUR', 'Big transfer', %L)$q$, pg_temp.id('D5'), pg_temp.id('CLAIM1')), 'verified bank claim is required');
+reset role;
+select pg_temp.check((select payment_claim_id = pg_temp.id('CLAIM1') from public.ad_manual_deposits where id = pg_temp.id('D4')), 'the claim is kept on the deposit');
+
+-- Where payment_claims exists the claim must be verified, the requester's, and for the money that arrived.
+create table public.payment_claims (id uuid primary key default gen_random_uuid(), user_id uuid not null, amount_claimed numeric(20, 4) not null, currency text not null, status text not null);
+select set_config('test.CL_OK', (insert_id), false) from (select gen_random_uuid()::text as insert_id) s;
+insert into public.payment_claims (id, user_id, amount_claimed, currency, status) values
+  (pg_temp.id('CL_OK'), pg_temp.id('A'), 1500, 'EUR', 'verified'),
+  (gen_random_uuid(), pg_temp.id('A'), 1500, 'EUR', 'claimed'),
+  (gen_random_uuid(), pg_temp.id('B'), 1500, 'EUR', 'verified'),
+  (gen_random_uuid(), pg_temp.id('A'), 1400, 'EUR', 'verified'),
+  (gen_random_uuid(), pg_temp.id('A'), 1500, 'USD', 'verified');
+select pg_temp.act('X'); set local role authenticated;
+-- A claim id that does not exist, one that is unverified, someone else's, for another amount or currency: all refused.
+select pg_temp.expect_error(format($q$select public.ads_admin_confirm_manual_deposit(%L, 'confirm-key-by-admin-08', 150000, 'EUR', 'x', gen_random_uuid())$q$, pg_temp.id('D5')), 'verified bank claim is required');
+select pg_temp.expect_error(format($q$select public.ads_admin_confirm_manual_deposit(%L, 'confirm-key-by-admin-09', 150000, 'EUR', 'x', %L)$q$, pg_temp.id('D5'),
+  (select id from public.payment_claims where status = 'claimed')), 'verified bank claim is required');
+select pg_temp.expect_error(format($q$select public.ads_admin_confirm_manual_deposit(%L, 'confirm-key-by-admin-10', 150000, 'EUR', 'x', %L)$q$, pg_temp.id('D5'),
+  (select id from public.payment_claims where user_id = pg_temp.id('B'))), 'verified bank claim is required');
+select pg_temp.expect_error(format($q$select public.ads_admin_confirm_manual_deposit(%L, 'confirm-key-by-admin-11', 150000, 'EUR', 'x', %L)$q$, pg_temp.id('D5'),
+  (select id from public.payment_claims where amount_claimed = 1400)), 'verified bank claim is required');
+select pg_temp.expect_error(format($q$select public.ads_admin_confirm_manual_deposit(%L, 'confirm-key-by-admin-12', 150000, 'EUR', 'x', %L)$q$, pg_temp.id('D5'),
+  (select id from public.payment_claims where currency = 'USD')), 'verified bank claim is required');
+select public.ads_admin_confirm_manual_deposit(pg_temp.id('D5'), 'confirm-key-by-admin-13', 150000, 'EUR', 'x', pg_temp.id('CL_OK'));
+reset role;
+drop table public.payment_claims;
+
+-- Everything above left the ledger consistent and wrote its audit trail.
+set local role service_role;
+select pg_temp.check((select count(*) from public.ads_ledger_reconcile()) = 0, 'ledger projections reconcile after bank transfers');
+reset role;
+select pg_temp.check((select count(distinct action) from public.ad_audit_logs where action in
+  ('manual_deposit.requested', 'manual_deposit.confirmed', 'manual_deposit.cancelled', 'manual_deposit.rejected', 'payment.held')) = 5, 'every new action is audited');
+
+-- Switch back OFF: the same advertiser is refused again at once.
+update public.ads_settings set value = 'false' where key = 'billing.manual_deposits_enabled';
+select pg_temp.act('A'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.ads_request_manual_deposit(%L, 5000)$q$, pg_temp.id('AA')), 'bank transfers are not available yet');
+reset role;
+
+-- ── 13. Suspension ─────────────────────────────────────────────────────────────────────
 select pg_temp.act('A'); set local role authenticated;
 select set_config('test.CS', (public.ads_save_campaign(pg_temp.id('AA'), null, null, jsonb_build_object(
   'name', 'Summer', 'objective', 'REACH', 'budget_type', 'LIFETIME', 'budget_cents', 1500,
@@ -501,7 +830,7 @@ select pg_temp.act('A'); set local role authenticated;
 select pg_temp.check((public.ads_withdraw_campaign(pg_temp.id('AA'), pg_temp.id('CS')) ->> 'released_cents')::bigint = 1500, 'withdraw released 1500');
 reset role;
 
--- ── 13. SSO handoff grants ─────────────────────────────────────────────────────────────
+-- ── 14. SSO handoff grants ─────────────────────────────────────────────────────────────
 select pg_temp.act('N'); set local role authenticated;
 select public.ads_sso_issue(encode(sha256('code-1'::bytea), 'hex'), rpad('chal1', 43, 'x'));
 select public.ads_sso_issue(encode(sha256('code-2'::bytea), 'hex'), rpad('chal2', 43, 'x'));
@@ -549,7 +878,7 @@ set local role service_role;
 select pg_temp.check(public.ads_sso_redeem(encode(sha256('code-7'::bytea), 'hex'), rpad('chal7', 43, 'x')) is null, 'unconfirmed email refused');
 reset role;
 
--- ── 14. Append-only history and reconciliation ─────────────────────────────────────────
+-- ── 15. Append-only history and reconciliation ─────────────────────────────────────────
 select pg_temp.expect_error($q$update public.ad_ledger_entries set amount_cents = 1$q$, 'append-only');
 select pg_temp.expect_error($q$delete from public.ad_ledger_entries$q$, 'append-only');
 select pg_temp.expect_error($q$update public.ad_audit_logs set action = 'x.y'$q$, 'append-only');

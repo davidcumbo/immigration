@@ -1,5 +1,5 @@
 /**
- * HIMMIH Business plans as the database returns them (20261106120000_himmih_business_plans.sql:
+ * HIMMIH Business plans as the database returns them (20261106160000_himmih_business_plans.sql:
  * business_plan_status, business_plan_overview, business_admin_plans). Prices are whole US cents.
  */
 

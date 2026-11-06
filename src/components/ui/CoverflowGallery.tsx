@@ -91,7 +91,7 @@ const MAX_FLING = 2;
 /** How much of a step a card takes to dissolve at the far end of a loop and reappear at the other. */
 const CROSS = 0.5;
 /** The phone size of a card, should the stylesheet's own (`--cf-w` / `--cf-h`) be unreadable. */
-const FALLBACK_SIZE = { w: 82, h: 115 };
+const FALLBACK_SIZE = { w: 80, h: 80 };
 
 function at(table: number[], a: number): number {
   if (a <= 0) return table[0];
@@ -271,7 +271,6 @@ const Card = React.memo(function Card({
           onLoad={markLoaded}
         />
       )}
-      <div className="cf-scrim" aria-hidden="true" />
       {near && renderAvatar && <span className="cf-avatar" aria-hidden="true">{renderAvatar(slide)}</span>}
       <p className={cn('cf-name', !showName && 'cf-name--far')}>{slide.title}</p>
     </>

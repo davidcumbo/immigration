@@ -1,5 +1,5 @@
 -- Every notification and e-mail the database writes, in the reader's language — the rules of
--- 20261106180000_notifications_five_languages.sql as executable checks.
+-- 20261106190200_notifications_five_languages.sql as executable checks.
 -- Runs in BEGIN ... ROLLBACK on a DISPOSABLE database (supabase/tests/run_platform_db_tests.sh), after
 -- the migration was applied twice.
 --

@@ -78,7 +78,7 @@ export function CompleteProfilePage({ userId, onComplete }: { userId: string; on
           <div className="w-10 h-10 bg-white rounded-sm border border-border flex items-center justify-center p-1.5">
             <img src={logoImg} alt={t('logoAlt')} className="w-full h-full object-contain" />
           </div>
-          <span className="font-semibold text-lg text-foreground">HIMMIH</span>
+          <span className="font-semibold text-lg text-foreground">HIMMIH TRIP</span>
         </div>
 
         <h1 className="mb-2 text-center text-2xl font-bold tracking-tight text-foreground">

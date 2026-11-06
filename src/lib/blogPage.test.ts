@@ -15,7 +15,7 @@ const INDEX_HTML = [
   '<!doctype html>',
   '<html lang="pt">',
   '  <head>',
-  '    <title>HIMMIH — home</title>',
+  '    <title>HIMMIH TRIP — home</title>',
   '    <meta name="description" content="home description" />',
   '    <link rel="canonical" href="https://immitrip.com/" />',
   '    <meta property="og:title" content="home" />',
@@ -98,7 +98,7 @@ describe('head', () => {
   it('gives the article its own canonical, title, description and card', () => {
     const seo = buildBlogHeadSeo(article());
     expect(seo.canonical).toBe('https://immitrip.com/blog/angola-to-portugal-visa-options');
-    expect(seo.title).toBe('Angola to Portugal: the visa options you have | HIMMIH');
+    expect(seo.title).toBe('Angola to Portugal: the visa options you have | HIMMIH TRIP');
     expect(seo.description).toBe(ROW.summary);
     expect(seo.imageUrl).toBe('https://images.example.com/cover.jpg');
     expect(seo.lang).toBe('en');
@@ -154,7 +154,7 @@ describe('the static page', () => {
   it('turns index.html into the article page, once for every part of the head', () => {
     const html = renderBlogArticlePage(INDEX_HTML, article());
     expect(html).toContain('<html lang="en" data-seo-page>');
-    expect(html).toContain('<title>Angola to Portugal: the visa options you have | HIMMIH</title>');
+    expect(html).toContain('<title>Angola to Portugal: the visa options you have | HIMMIH TRIP</title>');
     expect(html).toContain('<link rel="canonical" href="https://immitrip.com/blog/angola-to-portugal-visa-options" />');
     expect(html).toContain('<meta property="og:type" content="article" />');
     expect(html).not.toContain('content="website"');

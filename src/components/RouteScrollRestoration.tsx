@@ -23,6 +23,20 @@ export function isScrollManagedRoute(pathname: string): boolean {
 type ScrollPoint = { x: number; y: number };
 const TOP: ScrollPoint = { x: 0, y: 0 };
 
+/** The query parameters that address a screen of a page (Settings' ?section=, the journey's ?screen=&doc=). */
+const SCREEN_PARAMS = ['section', 'screen', 'doc'] as const;
+
+/**
+ * What the visitor sees as one page, for the scroll: the path, and the screen the query opens. A screen
+ * is a page of its own (the owner, 2026-11-06: "a página deve sempre abrir no topo, não no meio") — a
+ * Settings row near the bottom of the list used to open its screen halfway down. Any other query (a
+ * conversation, a story, a filter) is view state of the same page.
+ */
+export function scrollViewKey(pathname: string, search: string): string {
+  const params = new URLSearchParams(search);
+  return [pathname, ...SCREEN_PARAMS.map((name) => params.get(name) ?? '')].join('|');
+}
+
 /**
  * Where a navigation leaves the window — or null, to leave it where it is.
  *
@@ -70,8 +84,9 @@ export function RouteScrollRestoration() {
     if (orphans.length > 0) console.warn('scroll_lock_orphan_cleared', orphans.join(','));
 
     const managed = isScrollManagedRoute(location.pathname);
-    const pageChanged = shownPath.current !== location.pathname;
-    shownPath.current = location.pathname;
+    const view = scrollViewKey(location.pathname, location.search);
+    const pageChanged = shownPath.current !== view;
+    shownPath.current = view;
 
     const previousMode = window.history.scrollRestoration;
     window.history.scrollRestoration = 'manual';

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * "Pagar" in the support conversation with transfer references (20261106150300): the member sees the
+ * "Pagar" in the support conversation with transfer references (20261106170000): the member sees the
  * reference to write on the transfer — choosing which, when they have several — and the claim carries
  * it; without references (a database from before them) the sheet works as it always did.
  */

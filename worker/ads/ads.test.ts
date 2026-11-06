@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import worker from '../index';
-import { ADS_RPC_ALLOWLIST, handleAdsRequest, handleAdsStripeEvent, mapRpcError, type AdsDeps, type AdsEnv } from './api';
+import { ADS_RPC_ALLOWLIST, adsServiceRpc, handleAdsRequest, mapRpcError, type AdsDeps, type AdsEnv } from './api';
 import { surfaceForUrl, adsCallbackUrl } from './hosts';
 import {
   ADS_SESSION_COOKIE,
@@ -13,10 +13,13 @@ import {
   sessionCookie,
 } from './session';
 import { AdImageError, inspectAdImage } from './media';
+import { TEST_LIVE_API_KEY } from '../billing/handypay/testkit';
+import { paymentsHarness, rpcOk, rpcRaise, type PaymentsHarness, type PaymentsHarnessOptions, type RpcScript } from '../billing/payments/testkit';
 
 const SECRET = 'ads-test-signing-secret-0123456789';
 const USER = '11111111-1111-4111-8111-111111111111';
 const ACCOUNT = '22222222-2222-4222-8222-222222222222';
+const CHECKOUT = '11111111-2222-4333-8444-555555555555';
 const ADS = 'https://ads.immitrip.com';
 const SOCIAL = 'https://immitrip.com';
 
@@ -34,7 +37,6 @@ function makeEnv(overrides: Partial<AdsEnv> = {}): AdsEnv & { puts: string[]; de
     SUPABASE_ANON_KEY: 'anon-key',
     SUPABASE_SERVICE_ROLE_KEY: 'service-key',
     SIGNING_SECRET: SECRET,
-    STRIPE_SECRET_KEY: 'sk_test_x',
     MEDIA: {
       put: async (key: string, value: Uint8Array) => { puts.push(key); stored.set(key, value); return null; },
       delete: async (key: string) => { deletes.push(key); },
@@ -58,6 +60,7 @@ function makeDeps(overrides: Partial<AdsDeps> = {}): AdsDeps & { limits: string[
     allowRateLimit: async (key, kind) => { limits.push(`${kind}:${key}`); return true; },
     readBoundedJson: async (request) => JSON.parse(await request.text()),
     readBoundedBody: async (request) => new Uint8Array(await request.arrayBuffer()),
+    payments: paymentsHarness().deps,
     limits,
     ...overrides,
   };
@@ -235,33 +238,6 @@ describe('CSRF and origin enforcement', () => {
     expect(Object.keys(ADS_RPC_ALLOWLIST).every((name) => name.startsWith('ads_'))).toBe(true);
   });
 
-  it('routes the bank-transfer deposit through the card deposit budget, and its confirmation through the staff money budget', async () => {
-    const { cookie, csrf } = await sessionCookieHeader();
-    const called: string[] = [];
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      called.push(String(input).split('/rpc/')[1]);
-      expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer ads-access');
-      return new Response(JSON.stringify({ id: 'x', reference: 'HA-1A2B3C4D', status: 'PENDING' }), { status: 200 });
-    }));
-    const deps = makeDeps();
-    for (const [name, args] of [
-      ['ads_request_transfer_deposit', { p_account_id: ACCOUNT, p_amount_cents: 5000 }],
-      ['ads_cancel_transfer_deposit', { p_account_id: ACCOUNT, p_deposit_id: ACCOUNT }],
-      ['ads_admin_transfer_deposits', { p_status: 'PENDING', p_query: 'HA-1A2B' }],
-      ['ads_admin_review_transfer_deposit', { p_deposit_id: ACCOUNT, p_confirm: true, p_note: null }],
-    ] as const) {
-      const request = await rpcRequest(name, args, { Cookie: cookie, 'X-CSRF-Token': csrf });
-      expect((await handleAdsRequest(request, new URL(request.url), makeEnv(), deps))?.status, name).toBe(200);
-    }
-    expect(called).toEqual(['ads_request_transfer_deposit', 'ads_cancel_transfer_deposit', 'ads_admin_transfer_deposits', 'ads_admin_review_transfer_deposit']);
-    expect(deps.limits).toEqual([`ads-deposit:${USER}`, `ads-write:${USER}`, `ads-admin:${USER}`, `ads-admin_money:${USER}`]);
-
-    // The card's own limiter refuses a transfer request too: one budget for adding funds.
-    const refused = await rpcRequest('ads_request_transfer_deposit', { p_account_id: ACCOUNT, p_amount_cents: 5000 }, { Cookie: cookie, 'X-CSRF-Token': csrf });
-    const limited = makeDeps({ allowRateLimit: async (_key, kind) => kind !== 'ads-deposit' });
-    expect((await handleAdsRequest(refused, new URL(refused.url), makeEnv(), limited))?.status).toBe(429);
-  });
-
   it('rejects argument names that are not plain p_ parameters', async () => {
     const { cookie, csrf } = await sessionCookieHeader();
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('must not reach Supabase'); }));
@@ -304,9 +280,6 @@ describe('error redaction', () => {
   it('shows only messages the Ads migrations authored', () => {
     expect(mapRpcError(400, { code: '22023', message: 'ads: insufficient balance' })).toEqual({ status: 400, error: 'Insufficient balance' });
     expect(mapRpcError(400, { code: 'P0002', message: 'ads: not found' }).status).toBe(404);
-    expect(mapRpcError(400, { code: '42501', message: 'ads: bank transfer deposits are not available' }))
-      .toEqual({ status: 403, error: 'Bank transfer deposits are not available' });
-    expect(mapRpcError(400, { code: '54000', message: 'ads: too many transfer requests today; try again tomorrow' }).status).toBe(429);
     const leaked = mapRpcError(400, { code: '23514', message: 'new row violates check constraint "ad_campaigns_dates" on table ad_campaigns', details: 'Failing row contains (...)' });
     expect(leaked.error).not.toMatch(/constraint|ad_campaigns|row/);
     const internal = mapRpcError(500, { code: 'XX000', message: 'relation "x" does not exist at character 15' });
@@ -528,38 +501,253 @@ describe('creative upload route', () => {
   });
 });
 
-describe('Stripe deposit events', () => {
-  const completed = (metadata: Record<string, string>, extra: Record<string, unknown> = {}) => ({
-    type: 'checkout.session.completed',
-    data: { object: { object: 'checkout.session', id: 'cs_test_abc123456', payment_status: 'paid', amount_total: 5000, currency: 'eur', payment_intent: 'pi_1', metadata, ...extra } },
+// ── Card deposits and bank-transfer deposits through the gateway (HandyPay) ────────────────
+
+describe('card deposit routes', () => {
+  interface Ask { key: string; kind: string; windowSeconds: number; max: number }
+  const BEGIN = { checkout_id: CHECKOUT, purpose: 'ad_deposit', amount_minor: 5000, currency: 'usd', livemode: false, name_key: 'ads_balance', snapshot: {}, reused: false, checkout_url: null };
+  let pay: PaymentsHarness;
+  let asks: Ask[];
+
+  async function ready(options: PaymentsHarnessOptions = {}, depsOverrides: Partial<AdsDeps> = {}) {
+    pay = paymentsHarness(options);
+    pay.stubGlobalFetch();
+    asks = [];
+    const session = newSession(pay.member.userId, pay.member.token, 'ads-refresh', Math.floor(Date.now() / 1000) + 3600);
+    const env = makeEnv({ ...pay.env });
+    const deps = makeDeps({
+      getUserId: async (token) => (token === pay.member.token ? pay.member.userId : null),
+      allowRateLimit: async (key, kind, windowSeconds, max) => { asks.push({ key, kind, windowSeconds, max }); return true; },
+      payments: pay.deps,
+      ...depsOverrides,
+    });
+    return { env, deps, cookie: `${ADS_SESSION_COOKIE}=${await sealSession(session, SECRET)}`, csrf: await csrfTokenFor(session, SECRET) };
+  }
+
+  const post = (path: string, body: unknown, headers: Record<string, string>) => new Request(`${ADS}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: ADS, 'Sec-Fetch-Site': 'same-origin', 'CF-Connecting-IP': '203.0.113.7', ...headers },
+    body: JSON.stringify(body),
+  });
+  const run = (request: Request, env: AdsEnv, deps: AdsDeps) => handleAdsRequest(request, new URL(request.url), env, deps);
+  const scriptDeposit = (begin: RpcScript = rpcOk(BEGIN)) => {
+    pay.rpc.script('payment_begin_checkout', begin);
+    pay.rpc.script('payment_attach_session', rpcOk({ ok: true, status: 'open' }));
+    pay.rpc.script('payment_fail_checkout', rpcOk({ ok: true, status: 'failed' }));
+    pay.rpc.script('payment_record_provider_failure', rpcOk({ ok: true, status: 'ok', degraded_until: null }));
+  };
+
+  afterEach(() => pay.verify());
+
+  it('deposit: the advertiser\'s session starts a checkout as themselves and gets the hosted URL in { data }', async () => {
+    const { env, deps, cookie, csrf } = await ready();
+    scriptDeposit();
+    const response = await run(post('/api/ads/billing/deposit', { account_id: ACCOUNT, amount_cents: 5000 }, { Cookie: cookie, 'X-CSRF-Token': csrf }), env, deps);
+    expect(response?.status).toBe(200);
+    const body = await response?.json() as { data: { url: string; checkout_id: string; reused: boolean } };
+    expect(body.data.checkout_id).toBe(CHECKOUT);
+    expect(body.data.url.startsWith('https://')).toBe(true);
+    expect(body.data.reused).toBe(false);
+    expect(response?.headers.get('Cache-Control')).toBe('no-store');
+    expect(response?.headers.get('Access-Control-Allow-Origin')).toBeNull();
+
+    const begin = pay.rpc.callsOf('payment_begin_checkout')[0];
+    expect(begin.credential).toBe('member');
+    expect(begin.userId).toBe(pay.member.userId);
+    expect(begin.args).toEqual({ p_purpose: 'ad_deposit', p_ad_account_id: ACCOUNT, p_amount_minor: 5000, p_livemode: false });
+    expect(pay.handypay.requests[0].body).toMatchObject({
+      success_url: `https://ads.immitrip.com/billing?payment=return&checkout=${CHECKOUT}`,
+      cancel_url: `https://ads.immitrip.com/billing?payment=cancelled&checkout=${CHECKOUT}`,
+    });
   });
 
-  it('credits an Ads deposit from the amount Stripe collected', async () => {
+  it('deposit: spends the per-advertiser and the per-address budgets before anything else', async () => {
+    const { env, deps, cookie, csrf } = await ready();
+    scriptDeposit();
+    await run(post('/api/ads/billing/deposit', { account_id: ACCOUNT, amount_cents: 5000 }, { Cookie: cookie, 'X-CSRF-Token': csrf }), env, deps);
+    expect(asks).toEqual([
+      { key: pay.member.userId, kind: 'ads-deposit', windowSeconds: 3600, max: 10 },
+      { key: '203.0.113.7', kind: 'ads-deposit-ip', windowSeconds: 3600, max: 20 },
+    ]);
+  });
+
+  it.each([['ads-deposit'], ['ads-deposit-ip']])('deposit: %s over budget is 429 and nothing is called', async (exhausted) => {
+    const { env, deps, cookie, csrf } = await ready();
+    const limited = { ...deps, allowRateLimit: async (_key: string, kind: string) => kind !== exhausted };
+    const response = await run(post('/api/ads/billing/deposit', { account_id: ACCOUNT, amount_cents: 5000 }, { Cookie: cookie, 'X-CSRF-Token': csrf }), env, limited);
+    expect(response?.status).toBe(429);
+    expect(pay.outbound).toHaveLength(0);
+  });
+
+  it('deposit: no session, no CSRF token, a foreign origin or a form post never reach the payments module', async () => {
+    const { env, deps, cookie, csrf } = await ready();
+    const body = { account_id: ACCOUNT, amount_cents: 5000 };
+    expect((await run(post('/api/ads/billing/deposit', body, {}), env, deps))?.status).toBe(401);
+    expect((await run(post('/api/ads/billing/deposit', body, { Cookie: cookie }), env, deps))?.status).toBe(403);
+    expect((await run(post('/api/ads/billing/deposit', body, { Cookie: cookie, 'X-CSRF-Token': 'forged' }), env, deps))?.status).toBe(403);
+    expect((await run(post('/api/ads/billing/deposit', body, { Cookie: cookie, 'X-CSRF-Token': csrf, Origin: SOCIAL }), env, deps))?.status).toBe(403);
+    expect((await run(post('/api/ads/billing/deposit', body, { Cookie: cookie, 'X-CSRF-Token': csrf, 'Content-Type': 'text/plain' }), env, deps))?.status).toBe(415);
+    expect(pay.outbound).toHaveLength(0);
+  });
+
+  it.each([
+    ['an account that is not a uuid', { account_id: 'x', amount_cents: 5000 }],
+    ['no account', { amount_cents: 5000 }],
+    ['an amount in a string', { account_id: ACCOUNT, amount_cents: '5000' }],
+    ['a fractional amount', { account_id: ACCOUNT, amount_cents: 50.5 }],
+    ['an array', [ACCOUNT, 5000]],
+    ['null', null],
+  ])('deposit: %s is a 400 before any call', async (_name, body) => {
+    const { env, deps, cookie, csrf } = await ready();
+    const response = await run(post('/api/ads/billing/deposit', body, { Cookie: cookie, 'X-CSRF-Token': csrf }), env, deps);
+    expect(response?.status).toBe(400);
+    expect(pay.outbound).toHaveLength(0);
+  });
+
+  it('deposit: a session the identity provider no longer vouches for cannot spend, whatever the cached lookup says', async () => {
+    const { env, deps, cookie, csrf } = await ready();
+    const revoked = { ...deps, payments: { ...pay.deps, getUserIdFresh: async () => null } };
+    const response = await run(post('/api/ads/billing/deposit', { account_id: ACCOUNT, amount_cents: 5000 }, { Cookie: cookie, 'X-CSRF-Token': csrf }), env, revoked);
+    expect(response?.status).toBe(401);
+    expect(pay.outbound).toHaveLength(0);
+  });
+
+  it('deposit: without the HandyPay secrets it is the existing "not configured" sentence, with the code, and no database call', async () => {
+    const { env, deps, cookie, csrf } = await ready({ apiKey: null });
+    const response = await run(post('/api/ads/billing/deposit', { account_id: ACCOUNT, amount_cents: 5000 }, { Cookie: cookie, 'X-CSRF-Token': csrf }), env, deps);
+    expect(response?.status).toBe(503);
+    expect(await response?.json()).toEqual({ error: 'Card payments are not configured yet.', code: 'card_unavailable' });
+    expect(pay.outbound).toHaveLength(0);
+  });
+
+  it('deposit: the database refusing the card (EUR account, switch off) is 409 with the new Ads sentence, never a 5xx', async () => {
+    const { env, deps, cookie, csrf } = await ready();
+    scriptDeposit(rpcRaise('PT400', 'card_unavailable'));
+    const response = await run(post('/api/ads/billing/deposit', { account_id: ACCOUNT, amount_cents: 5000 }, { Cookie: cookie, 'X-CSRF-Token': csrf }), env, deps);
+    expect(response?.status).toBe(409);
+    expect(await response?.json()).toEqual({ error: 'Card payment is not available for this account.', code: 'card_unavailable' });
+    expect(pay.handypay.requests).toHaveLength(0);
+  });
+
+  it('deposit: too many attempts carries Retry-After and the retry_after field', async () => {
+    const { env, deps, cookie, csrf } = await ready();
+    scriptDeposit(rpcRaise('PT400', 'too_many_attempts'));
+    const response = await run(post('/api/ads/billing/deposit', { account_id: ACCOUNT, amount_cents: 5000 }, { Cookie: cookie, 'X-CSRF-Token': csrf }), env, deps);
+    expect(response?.status).toBe(429);
+    expect(response?.headers.get('Retry-After')).toBe('3600');
+    expect(await response?.json()).toEqual({ error: 'Too many requests. Please wait a moment and try again.', code: 'rate_limited', retry_after: 3600 });
+  });
+
+  it('methods: a GET with the session cookie and no CSRF token, wrapped in { data }', async () => {
+    const { env, deps, cookie } = await ready({ apiKey: TEST_LIVE_API_KEY });
+    pay.rpc.script('payment_card_catalog', rpcOk({
+      open: true,
+      is_admin: false,
+      items: [{ item_id: ACCOUNT, open: true, amount_minor: null, currency: 'usd', reason: null }],
+      ads: { min_cents: 2000, max_cents: 1_000_000, manual_open: true },
+    }));
+    const request = new Request(`${ADS}/api/ads/billing/methods?account_id=${ACCOUNT}`, { headers: { Cookie: cookie } });
+    const response = await run(request, env, deps);
+    expect(response?.status).toBe(200);
+    expect(await response?.json()).toEqual({ data: { account_id: ACCOUNT, card: { open: true, currency: 'usd' }, manual: { open: true }, min_cents: 2000, max_cents: 1_000_000 } });
+    expect(asks).toEqual([{ key: pay.member.userId, kind: 'ads-read', windowSeconds: 60, max: 300 }]);
+    expect(pay.rpc.callsOf('payment_card_catalog')[0].credential).toBe('member');
+  });
+
+  it('methods: no session is 401, a bad or missing account is 400, a POST is not a route', async () => {
+    const { env, deps, cookie, csrf } = await ready();
+    const get = (query: string, headers: Record<string, string> = {}) => run(new Request(`${ADS}/api/ads/billing/methods${query}`, { headers }), env, deps);
+    expect((await get(`?account_id=${ACCOUNT}`))?.status).toBe(401);
+    expect((await get('?account_id=nope', { Cookie: cookie }))?.status).toBe(400);
+    expect((await get('', { Cookie: cookie }))?.status).toBe(400);
+    expect((await run(post('/api/ads/billing/methods', {}, { Cookie: cookie, 'X-CSRF-Token': csrf }), env, deps))?.status).toBe(404);
+    expect(pay.outbound).toHaveLength(0);
+  });
+
+  it('methods: an unreadable answer is a non-200, which the page reads as both ways closed', async () => {
+    const { env, deps, cookie } = await ready({ apiKey: TEST_LIVE_API_KEY });
+    pay.rpc.script('payment_card_catalog', rpcOk('garbage'));
+    const response = await run(new Request(`${ADS}/api/ads/billing/methods?account_id=${ACCOUNT}`, { headers: { Cookie: cookie } }), env, deps);
+    expect(response?.status).toBe(503);
+  });
+
+  const mine = (purpose: string) => ({ id: CHECKOUT, purpose, status: 'completed', amount_minor: 5000, currency: 'usd', completed_at: '2026-11-01T12:00:00Z', failure_code: null, superseded_request: false });
+
+  it('confirm: the advertiser asks about their own deposit, with the confirm budget (30 per 10 minutes)', async () => {
+    const { env, deps, cookie, csrf } = await ready();
+    pay.rpc.script('payment_my_checkout', rpcOk(mine('ad_deposit')));
+    const response = await run(post('/api/ads/billing/confirm', { checkout_id: CHECKOUT }, { Cookie: cookie, 'X-CSRF-Token': csrf }), env, deps);
+    expect(response?.status).toBe(200);
+    expect(await response?.json()).toEqual({ data: { checkout: expect.objectContaining({ id: CHECKOUT, purpose: 'ad_deposit', state: 'completed' }), settled: true } });
+    expect(asks).toEqual([{ key: pay.member.userId, kind: 'ads-confirm', windowSeconds: 600, max: 30 }]);
+    expect(pay.rpc.callsOf('payment_my_checkout')[0].credential).toBe('member');
+  });
+
+  it('confirm: another purpose is 404, a bad id is 400, no CSRF token is 403, an exhausted budget is 429', async () => {
+    const { env, deps, cookie, csrf } = await ready();
+    pay.rpc.script('payment_my_checkout', rpcOk(mine('credit_pack')));
+    expect((await run(post('/api/ads/billing/confirm', { checkout_id: CHECKOUT }, { Cookie: cookie, 'X-CSRF-Token': csrf }), env, deps))?.status).toBe(404);
+    expect((await run(post('/api/ads/billing/confirm', { checkout_id: 'x' }, { Cookie: cookie, 'X-CSRF-Token': csrf }), env, deps))?.status).toBe(400);
+    expect((await run(post('/api/ads/billing/confirm', { checkout_id: CHECKOUT }, { Cookie: cookie }), env, deps))?.status).toBe(403);
+    const calls = pay.rpc.calls.length;
+    const limited = { ...deps, allowRateLimit: async () => false };
+    expect((await run(post('/api/ads/billing/confirm', { checkout_id: CHECKOUT }, { Cookie: cookie, 'X-CSRF-Token': csrf }), env, limited))?.status).toBe(429);
+    expect(pay.rpc.calls).toHaveLength(calls);
+  });
+
+  it('the webhook is not an Ads route: 404 on the Ads host, and there is no Stripe route left', async () => {
+    const { env, deps } = await ready();
+    for (const path of ['/api/credits/webhook', '/api/ads/billing/webhook', '/api/ads/billing/stripe']) {
+      const response = await run(post(path, {}, {}), env, deps);
+      expect(response?.status, path).toBe(404);
+    }
+  });
+});
+
+describe('Ads gateway allowlists after HandyPay', () => {
+  it('reaches the six bank-transfer RPCs with their rate classes', () => {
+    expect(Object.fromEntries(Object.entries(ADS_RPC_ALLOWLIST).filter(([name]) => name.includes('manual_deposit')))).toEqual({
+      ads_request_manual_deposit: 'submit',
+      ads_cancel_manual_deposit: 'write',
+      ads_list_manual_deposits: 'read',
+      ads_admin_list_manual_deposits: 'admin',
+      ads_admin_confirm_manual_deposit: 'admin_money',
+      ads_admin_reject_manual_deposit: 'admin_money',
+    });
+  });
+
+  it('never reaches a card function: not as an RPC and not as a service call', async () => {
+    const { cookie, csrf } = await sessionCookieHeader();
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('must not reach Supabase'); }));
+    const names = ['ads_attach_payment_session', 'ads_complete_deposit', 'ads_expire_deposit', 'ads_fail_deposit', 'ads_record_payment_reversal', 'ads_hold_account', 'ads_begin_deposit', 'payment_begin_checkout'];
+    for (const name of names) {
+      const request = await rpcRequest(name, {}, { Cookie: cookie, 'X-CSRF-Token': csrf });
+      expect((await handleAdsRequest(request, new URL(request.url), makeEnv(), makeDeps()))?.status, name).toBe(404);
+      await expect(adsServiceRpc(makeEnv(), name, {}), name).rejects.toThrow('ads service rpc not allowed');
+    }
+  });
+
+  it.each([
+    ['ads_request_manual_deposit', 'ads-submit', 30, 3600],
+    ['ads_cancel_manual_deposit', 'ads-write', 60, 60],
+    ['ads_list_manual_deposits', 'ads-read', 300, 60],
+    ['ads_admin_list_manual_deposits', 'ads-admin', 300, 60],
+    ['ads_admin_confirm_manual_deposit', 'ads-admin_money', 30, 3600],
+    ['ads_admin_reject_manual_deposit', 'ads-admin_money', 30, 3600],
+  ])('%s goes through the gateway as the advertiser, on the %s budget', async (name, kind, max, windowSeconds) => {
+    const { cookie, csrf } = await sessionCookieHeader();
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      expect(String(input)).toContain('/rpc/ads_complete_deposit');
-      expect(JSON.parse(String(init?.body))).toMatchObject({ p_amount_cents: 5000, p_currency: 'eur', p_session_id: 'cs_test_abc123456' });
+      expect(String(input)).toBe(`https://db.test/rest/v1/rpc/${name}`);
+      expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer ads-access');
       return new Response(JSON.stringify({ ok: true }), { status: 200 });
     });
     vi.stubGlobal('fetch', fetchMock);
-    expect(await handleAdsStripeEvent(completed({ purpose: 'ad_deposit', ad_payment_id: ACCOUNT }), makeEnv())).toBe('handled');
+    const asked: Array<[string, number, number]> = [];
+    const deps = makeDeps({ allowRateLimit: async (_key, k, w, m) => { asked.push([k, m, w]); return true; } });
+    const request = await rpcRequest(name, { p_deposit_id: ACCOUNT }, { Cookie: cookie, 'X-CSRF-Token': csrf });
+    expect((await handleAdsRequest(request, new URL(request.url), makeEnv(), deps))?.status).toBe(200);
+    expect(asked).toEqual([[kind, max, windowSeconds]]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
-  it('leaves credit-pack purchases to the existing flow', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('must not be called'); }));
-    expect(await handleAdsStripeEvent(completed({ package_id: 'x', user_id: USER }), makeEnv())).toBe('not_ads');
-  });
-
-  it('does nothing for an unpaid session and asks Stripe to retry on a database failure', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 503 })));
-    expect(await handleAdsStripeEvent(completed({ purpose: 'ad_deposit', ad_payment_id: ACCOUNT }, { payment_status: 'unpaid' }), makeEnv())).toBe('handled');
-    expect(await handleAdsStripeEvent(completed({ purpose: 'ad_deposit', ad_payment_id: ACCOUNT }), makeEnv())).toBe('retry');
-  });
-
-  it('matches refunds by PaymentIntent and falls through for non-Ads charges', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ok: false, reason: 'unknown_payment' }), { status: 200 })));
-    const refund = { type: 'charge.refunded', data: { object: { id: 'ch_1', payment_intent: 'pi_9', amount_refunded: 2000 } } };
-    expect(await handleAdsStripeEvent(refund, makeEnv())).toBe('not_ads');
   });
 });
 

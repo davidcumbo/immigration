@@ -71,9 +71,9 @@ export const HOME_RAIL_SECTIONS = Object.freeze([
  * Home layout (the rail's negative top margin is this height), so a band that collapsed
  * would drag the whole feed under the header.
  *
- * Height = the centre card (coverflowGallery.css `--cf-h`) with its margins, 115 px + 25 on a
- * phone and 180 px + 28 from `sm`, plus the 48 px at the bottom that the feed column is pulled
- * over (its mode bar sits on the band's lower edge): 188 / 256. Keep HOME_FEED_LAYOUT.rail's -mt
+ * Height = the room of the centre card (coverflowGallery.css: the circle, `--cf-h`, with the name
+ * under it), 140 px on a phone and 208 px from `sm`, plus the 48 px at the bottom that the feed
+ * column is pulled over (its mode bar sits on the band's lower edge): 188 / 256. Keep HOME_FEED_LAYOUT.rail's -mt
  * in step with the `sm` height.
  */
 export function StoriesStripFrame({ children, empty = false }: {

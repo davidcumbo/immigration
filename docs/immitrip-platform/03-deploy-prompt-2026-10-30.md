@@ -58,8 +58,9 @@ Não reimplementes nem refaças nada disto: o teu trabalho é verificar, aplicar
 - `npm run pages:deploy` (o site, com o build de produção e as variáveis de produção). O site leva
   244 ficheiros novos em `public/geo/v1/maps/` (mapas dos países, ~1,7 MB, cada visita só pede um)
   e usa os cabeçalhos `Cache-Control: immutable` de `/geo/*` que já existem em `public/_headers`.
-- Não há segredos novos. Não ligues o interruptor do Modo PANFILO.ai, não definas preços do Stripe,
-  não mudes `MENTORING_VIDEO`: tudo isso fica como está até eu decidir.
+- Não há segredos novos. Não ligues o interruptor do Modo PANFILO.ai, não ligues os pagamentos por
+  cartão (a HandyPay substituiu o Stripe; `payment_settings.card_mode` fica `off`, ver
+  `docs/runbooks/handypay.md`), não mudes `MENTORING_VIDEO`: tudo isso fica como está até eu decidir.
 
 **3. Cache (opcional)**
 A página do feed está em cache partilhada na KV do Worker (`CACHE_KV`, `cacheKeys.feedPage` em

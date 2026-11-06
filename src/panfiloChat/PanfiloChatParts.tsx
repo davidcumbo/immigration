@@ -288,6 +288,16 @@ function recognitionConstructor(): (new () => RecognitionLike) | null {
 }
 
 /** The browser's own dictation, where it has one; the words are added to what is already typed. */
+/**
+ * What runs before dictation opens the microphone. immitrip.com sets HIMMIH TRIP's own question
+ * (components/ai/PanfiloChat.tsx, lib/permissionAsk.ts); elsewhere the browser asks alone. Injected, so
+ * this shared chat keeps to React, the router and CSS.
+ */
+let beforeDictation: () => Promise<boolean> = async () => true;
+export function setBeforeDictation(gate: () => Promise<boolean>) {
+  beforeDictation = gate;
+}
+
 function useDictation(language: string, onText: (text: string) => void) {
   const [listening, setListening] = useState(false);
   const recognition = useRef<RecognitionLike | null>(null);
@@ -296,9 +306,11 @@ function useDictation(language: string, onText: (text: string) => void) {
   onTextRef.current = onText;
 
   const stop = useCallback(() => { recognition.current?.stop(); }, []);
-  const start = useCallback(() => {
+  const start = useCallback(async () => {
     const Recognition = recognitionConstructor();
     if (!Recognition) return;
+    // The browser's dictation opens the microphone: the product asks first (setBeforeDictation).
+    if (!(await beforeDictation())) return;
     const instance = new Recognition();
     instance.lang = speechLocale(language);
     instance.interimResults = false;

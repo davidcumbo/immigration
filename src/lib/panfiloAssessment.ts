@@ -120,7 +120,7 @@ export function buildAssessmentPrompt(input: AssessmentPromptInput): string {
   const sources = input.sources.length > 0
     ? input.sources.map((source) => `- id ${source.id} · ${source.country_code} · ${source.topic} · ${source.authority} — ${source.title} (${source.source_url})`).join('\n')
     : '- (nenhuma fonte registada para este destino)';
-  return `És Panfilo.ai, assistente oficial da HIMMIH. Faz uma avaliação estruturada das vias legais de imigração para o destino do utilizador.
+  return `És Panfilo.ai, assistente oficial da HIMMIH TRIP. Faz uma avaliação estruturada das vias legais de imigração para o destino do utilizador.
 
 REGRAS
 - Responde SÓ com um objeto JSON válido, sem texto antes ou depois, sem cercas de código.

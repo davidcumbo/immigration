@@ -324,7 +324,7 @@ export async function logPaymentInstructionsShown(bankAccountId: string): Promis
 }
 
 /**
- * A reference the member writes on a bank transfer (fin_my_payment_references, 20261106150300): their
+ * A reference the member writes on a bank transfer (fin_my_payment_references, 20261106170000): their
  * waiting plan (HP-), their waiting credit pack (HK-) or, while "Pagar" is on, the payment HIMMIH asked
  * for in the conversation (HT-). `amount` is in the currency's major unit.
  */
@@ -354,6 +354,11 @@ export async function getMyPaymentReferences(): Promise<PaymentReference[]> {
   } catch {
     return [];
   }
+}
+
+/** The open reference of one kind (the plan or the pack just asked for), or null when there is none or it cannot be read. */
+export async function getMyPaymentReference(kind: PaymentReference['kind']): Promise<string | null> {
+  return (await getMyPaymentReferences()).find((item) => item.kind === kind)?.reference ?? null;
 }
 
 export async function createPaymentClaim(params: {
@@ -596,10 +601,19 @@ export async function logWorkerSession(): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+/**
+ * A specialist with confirmed services still to perform cannot be deactivated or deleted (the owner's rule of 2026-11-06):
+ * worker_manage_user answers HTTP 409, hint 'confirmed_services'. Its message — in Portuguese, with the day the last service ends —
+ * is what the staff member must read, so it travels in this error instead of the generic "failed".
+ */
+export class HeldAccountError extends Error {}
+
 /** Ban/activate/deactivate/delete a user. Admins get every action; a worker with the
- * 'users' permission is scoped server-side to ban/activate/deactivate only. */
+ * 'users' permission is scoped server-side to ban/activate/deactivate only. Deactivate and delete are refused (HeldAccountError)
+ * while the person has confirmed services still to perform; ban and activate never are. */
 export async function manageUser(userId: string, action: 'ban' | 'activate' | 'deactivate' | 'delete', reason?: string, months?: number): Promise<{ ok: boolean; user_id: string; action: string }> {
   const { data, error } = await supabase.rpc('worker_manage_user', { p_user_id: userId, p_action: action, p_reason: reason ?? null, p_months: months ?? null });
+  if (error?.hint === 'confirmed_services') throw new HeldAccountError(error.message);
   return unwrap(data as any, error);
 }
 

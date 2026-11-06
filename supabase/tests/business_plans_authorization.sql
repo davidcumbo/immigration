@@ -1,4 +1,4 @@
--- HIMMIH Business plans (20261106120000_himmih_business_plans.sql): the switch, the free month,
+-- HIMMIH Business plans (20261106160000_himmih_business_plans.sql): the switch, the free month,
 -- member places, open jobs, Talents, bank transfer, card (Stripe service functions), reversals,
 -- staff administration and the daily task.
 -- Runs in BEGIN ... ROLLBACK on a DISPOSABLE database (supabase/tests/run_business_db_tests.sh).
@@ -209,9 +209,9 @@ select set_config('test.R1', public.business_plan_request_transfer(pg_temp.id('O
 select pg_temp.expect_error(format($q$select public.business_plan_request_transfer(%L, 'trip')$q$, pg_temp.id('OA')), 'already waiting');
 select pg_temp.check(public.business_plan_overview(pg_temp.id('OA')) -> 'pending_request' ->> 'reference' like 'HB-%', 'the billing manager sees the reference');
 reset role;
-select pg_temp.check((select reference ~ '^HB-[A-Z0-9]{8}$' and amount_cents = 24900 and currency = 'USD' and status = 'pending'
-                        from public.business_plan_requests where id = pg_temp.id('R1')), 'reference, price and currency fixed at the request');
--- The reference was claimed in the platform-wide registry (20261106150200), so no other product hands it out.
+select pg_temp.check((select reference ~ '^HB-USER-B-[0-9A-Z]{6}$' and amount_cents = 24900 and currency = 'USD' and status = 'pending'
+                        from public.business_plan_requests where id = pg_temp.id('R1')), 'reference (with the requester''s name, 20261106170000), price and currency fixed at the request');
+-- The reference was claimed in the platform-wide registry (20261106160400), so no other product hands it out.
 select pg_temp.check((select r.source = 'business_plan_requests' from public.payment_references r
                         join public.business_plan_requests q on q.reference = r.reference where q.id = pg_temp.id('R1')),
   'the plan reference is in the platform-wide registry');

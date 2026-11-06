@@ -21,9 +21,10 @@ export const CONTACT_ADDRESSES: Readonly<Record<ContactTopic, string>> = Object.
 export const CONTACT_ADDRESS_LIST: readonly string[] = Object.freeze(Object.values(CONTACT_ADDRESSES));
 
 export const BRAND = Object.freeze({
-  name: 'HIMMIH',
-  /** Other names people search for: the launch screen says "HIMMIH TRIP", the domain is immitrip.com. */
-  alternateNames: ['HIMMIH TRIP', 'Immitrip'],
+  /** The platform's name, everywhere it is shown (the owner, 2026-11-06). */
+  name: 'HIMMIH TRIP',
+  /** Other names people search for: the short "HIMMIH", and the domain, immitrip.com. */
+  alternateNames: ['HIMMIH', 'Immitrip'],
   founder: 'David Cumbo',
   founderAlias: 'D.C',
   /** The year the owner's About page gives for the foundation. */

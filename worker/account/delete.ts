@@ -5,17 +5,28 @@
  * › Delete account; src/components/settings/DeleteAccount.tsx is the screen). The route:
  *   1. confirms the session WITH Supabase Auth (getUserIdFresh), never from the signature alone —
  *      the most irreversible action on the platform is not taken on a cached verdict;
- *   2. requires an explicit `{ "confirm": true }` body, bounded, and caps a member at a few
+ *   2. tells a specialist held by confirmed services so FIRST (409 CONFIRMED_SERVICES, see below),
+ *      before the day's attempts are spent: a refusal is not an attempt to delete, and three
+ *      refused clicks must not lock the account out for a day after its last service has ended;
+ *   3. requires an explicit `{ "confirm": true }` body, bounded, and caps a member at a few
  *      requests a day (a stuck button must not hammer the function);
- *   3. runs the database function account_delete_self AS THE MEMBER (migration 20261105140000):
+ *   4. runs the database function account_delete_self AS THE MEMBER (migration 20261105140000):
  *      rows deleted or cleared as a hard delete would, the profile anonymised, the auth identity
  *      tombstoned and banned, sessions and provider links gone;
- *   4. then removes the member's files from R2 — their own uploads, public and private, and their
+ *   5. then removes the member's files from R2 — their own uploads, public and private, and their
  *      story media — best-effort, after the database has already said the account is gone.
  *
  * 404 ACCOUNT_DELETE_OFF while the function is not there (the migration unapplied); the screen
- * then says deletion is not available yet. The log line carries counts only, never an id.
+ * then says deletion is not available yet. 409 CONFIRMED_SERVICES while the member is a specialist
+ * with a confirmed service still to be performed (migration 20261106110000; see exitHold.ts): the
+ * pre-check in step 2 says so without touching anything, and the database function refuses all the
+ * same (step 4) — a service confirmed between the two is still caught — and in both cases the
+ * member's files are NOT touched. A pre-check that cannot be answered (function missing, failure, an
+ * odd shape) is no answer: the route goes on and the function decides. The log line carries counts
+ * only, never an id.
  */
+
+import { EXIT_HOLD_RATE, functionMissing, holdOfRefusal, parseHold, type ExitHold } from './exitHold';
 
 export const ACCOUNT_DELETE_ROUTE = '/api/account/delete';
 export const ACCOUNT_DELETE_BODY_MAX_BYTES = 1024;
@@ -37,9 +48,9 @@ export function isConfirmed(body: unknown): boolean {
   return Boolean(body) && typeof body === 'object' && !Array.isArray(body) && (body as { confirm?: unknown }).confirm === true;
 }
 
-function functionMissing(result: { status: number; data: unknown }): boolean {
-  const code = (result.data as { code?: unknown } | null)?.code;
-  return result.status === 404 || code === 'PGRST202';
+/** The 409 for a specialist held by confirmed services; count and until are null when the database's numbers could not be read. */
+function confirmedServices(deps: AccountDeleteDeps, hold: ExitHold | null): Response {
+  return deps.json({ error: 'Confirmed services must finish first.', code: 'CONFIRMED_SERVICES', count: hold?.count ?? null, until: hold?.until ?? null }, 409);
 }
 
 export async function handleAccountDelete(request: Request, deps: AccountDeleteDeps): Promise<Response> {
@@ -47,6 +58,16 @@ export async function handleAccountDelete(request: Request, deps: AccountDeleteD
   if (!token) return deps.json({ error: 'Invalid or expired session.', code: 'UNAUTHORIZED' }, 401);
   const userId = await deps.getUserIdFresh(token);
   if (!userId) return deps.json({ error: 'Invalid or expired session.', code: 'UNAUTHORIZED' }, 401);
+
+  // The hold is asked BEFORE the day's attempts are spent, from its own allowance (exitHold.ts): the limiter below counts every call, and
+  // a refusal is not an attempt to delete.
+  if (!(await deps.allowRateLimit(userId, EXIT_HOLD_RATE.kind, EXIT_HOLD_RATE.windowSeconds, EXIT_HOLD_RATE.max))) {
+    return deps.json({ error: 'Too many requests.', code: 'RATE_LIMITED' }, 429, { 'Retry-After': '600' });
+  }
+  const asked = await deps.callUserRpc('account_exit_hold_self', {}, token);
+  const hold = asked.ok ? parseHold(asked.data) : null;
+  if (hold !== null && hold.count > 0) return confirmedServices(deps, hold);
+
   if (!(await deps.allowRateLimit(userId, 'account_delete', 86_400, PER_ACCOUNT_PER_DAY))) {
     return deps.json({ error: 'Too many requests.', code: 'RATE_LIMITED' }, 429, { 'Retry-After': '3600' });
   }
@@ -62,6 +83,8 @@ export async function handleAccountDelete(request: Request, deps: AccountDeleteD
 
   const result = await deps.callUserRpc('account_delete_self', {}, token);
   if (functionMissing(result)) return deps.json({ error: 'Not found.', code: 'ACCOUNT_DELETE_OFF' }, 404);
+  const refused = holdOfRefusal(result);
+  if (refused !== null) return confirmedServices(deps, refused.hold);
   if (!result.ok) return deps.json({ error: 'The account could not be deleted.', code: 'ACCOUNT_DELETE_FAILED' }, 503, { 'Retry-After': '60' });
 
   let objects = -1;

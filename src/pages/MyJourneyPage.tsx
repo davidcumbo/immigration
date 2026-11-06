@@ -105,6 +105,7 @@ import { DocumentDetail, DocumentListRow } from '../components/journey/JourneyDo
 import { journeyScreen, journeyScreenTitle } from '../lib/journeyScreens';
 
 import { mediaSrc, platformUrl } from '../lib/platform';
+import { useGoBack, useScreenBack } from '../hooks/useGoBack';
 // The Relocação tab is the Intelligent Immigration Dashboard (the same view /relocation draws).
 // Its cards, forms and Panfilo.ai panel load only when the member opens the tab.
 const RelocationDashboardView = lazy(() => import('../components/relocation/RelocationDashboardView').then((m) => ({ default: m.RelocationDashboardView })));
@@ -480,6 +481,8 @@ export function MyJourneyPage() {
   // The member's words from the Home's "Organizar o meu processo de viagem" (lib/panfiloLaunch.ts):
   // taken once the page and the chat's history are read, then cleared from the navigation.
   const navigate = useNavigate();
+  const leavePage = useGoBack('/');
+  const screenBack = useScreenBack();
   const [discoveryHistoryReady, setDiscoveryHistoryReady] = useState(false);
   const launchStageAsked = useRef(false);
   const launchHandled = useRef(false);
@@ -2751,9 +2754,11 @@ export function MyJourneyPage() {
   const screen = screenParam === 'document' && !openDocument ? null : activeTab === 'prep' && !interviewContent ? null : screenParam;
   const screenTitle = screen === 'document' && openDocument ? openDocument.title : screen ? journeyScreenTitle(activeTab, screen, t) : journeyToolLabel;
   const documentListScreen = openDocument?.level === 2 ? 'destination' : 'origin';
+  // A tool's inner screen was a step of its own (openScreen pushes): Back is that step. A tool's list replaced
+  // the overview (setActiveTab replaces), so its Back is the overview, the view the member came from.
   const goBack = () => {
     if (!screen) setActiveTab('overview');
-    else openScreen(screen === 'document' ? documentListScreen : null);
+    else screenBack(() => openScreen(screen === 'document' ? documentListScreen : null));
   };
   // Each tool that has a guide shows it from its bar; the overview's is a row of its profile group.
   const guideTabs: readonly JourneyTab[] = ['documents', 'financial', 'prep', 'logistics', 'extra'];
@@ -2769,7 +2774,7 @@ export function MyJourneyPage() {
         message={launchMessage}
         // The chat's own placeholder (see its composer below), so the field does not change its words when the chat takes over.
         placeholder={profile?.planning_stage === 'has_plans' ? t('relocAssistantPlaceholder') : t('writeYourAnswer')}
-        onBack={() => navigate(-1)}
+        onBack={leavePage}
       />
     );
   }
@@ -3849,7 +3854,7 @@ export function MyJourneyPage() {
                       <div className="flex min-w-0 items-start gap-3">
                         <PanfiloAvatar className="h-11 w-11 shrink-0 border border-[var(--paper-border)]" />
                         <div className="min-w-0">
-                          <p className="ui-row-desc uppercase">HIMMIH · Panfilo.ai</p>
+                          <p className="ui-row-desc uppercase">HIMMIH TRIP · Panfilo.ai</p>
                           <h1 className="mt-1 font-serif text-xl font-bold leading-tight text-[var(--paper-ink-strong)] sm:text-2xl">
                             {t('jnyPlanTitle')}
                           </h1>

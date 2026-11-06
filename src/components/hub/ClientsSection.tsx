@@ -268,7 +268,7 @@ export function ClientsSection() {
           title={t('hubNavClients') || 'Clientes'}
           description={
             t('hubClientsDesc') ||
-            'A mesma identidade HIMMIH do cliente, com a sua camada de acompanhamento profissional.'
+            'A mesma identidade HIMMIH TRIP do cliente, com a sua camada de acompanhamento profissional.'
           }
         >
           <div className="dash-toolbar">

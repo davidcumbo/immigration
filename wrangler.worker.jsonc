@@ -25,6 +25,15 @@
     ]
   },
 
+  // Card payments (HandyPay, worker/billing/payments/). OPTIONAL, so none is in "required" above: with
+  // any of them missing the card option is simply closed and members see the manual bank transfer alone.
+  // They are Worker SECRETS, never "vars" (the security gate fails on one that is), set with
+  //   wrangler secret put <NAME> --config wrangler.worker.jsonc
+  //   HIMMIH_PAY                          the API key (hp_live_... or hp_test_...)
+  //   HIMMIH_PAY_WEBHOOK_SECRET           the signing secret of the webhook endpoint
+  //   HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS  only during a rotation of that secret
+  // Nothing opens on deploy: the database switch (payment_settings.card_mode) also has to be turned on.
+
   // No public *.workers.dev URL. Service Bindings don't need one, so keeping the
   // Worker unroutable removes it as a direct attack surface — the API is only
   // reachable via the Pages project.

@@ -172,7 +172,7 @@ export function Landing() {
 
       <footer className="border-t border-ads-border">
         <div className="mx-auto flex max-w-6xl flex-wrap gap-4 px-4 py-8 text-sm text-ads-muted sm:px-6">
-          <span>© HIMMIH</span>
+          <span>© HIMMIH TRIP</span>
           <button type="button" className="hover:text-ads-text" onClick={() => navigateToTrustedOrigin(`${socialOrigin()}/terms`)}>{t('landing.terms')}</button>
           <button type="button" className="hover:text-ads-text" onClick={() => navigateToTrustedOrigin(`${socialOrigin()}/privacy`)}>{t('landing.privacy')}</button>
           <button type="button" className="hover:text-ads-text" onClick={() => navigateToTrustedOrigin(`${socialOrigin()}/`)}>immitrip.com</button>

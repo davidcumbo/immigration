@@ -109,7 +109,7 @@ export function Landing() {
 
       <footer className="border-t border-biz-border">
         <div className="mx-auto flex max-w-6xl flex-wrap gap-4 px-4 py-8 text-sm text-biz-muted sm:px-6">
-          <span>© HIMMIH</span>
+          <span>© HIMMIH TRIP</span>
           <button type="button" className="hover:text-biz-text" onClick={() => navigateToTrustedBusinessOrigin(`${socialOrigin()}/terms`)}>{t('landing.terms')}</button>
           <button type="button" className="hover:text-biz-text" onClick={() => navigateToTrustedBusinessOrigin(`${socialOrigin()}/privacy`)}>{t('landing.privacy')}</button>
           <button type="button" className="hover:text-biz-text" onClick={() => navigateToTrustedBusinessOrigin(`${socialOrigin()}/`)}>immitrip.com</button>

@@ -15,6 +15,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { Switch } from '../components/ui/Switch';
 import { UiEmptyState, UiField, UiRow } from '../components/ui/Surface';
+import { useGoBack, useScreenBack } from '../hooks/useGoBack';
 import '../components/ui/listRows.css';
 
 /**
@@ -29,6 +30,8 @@ export function CreateEventPage() {
   const { addToast } = useToast();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const screenBack = useScreenBack();
+  const leavePage = useGoBack('/eventos');
 
   // A Country Leader/City Leader may only create events inside their own
   // assignment — events_insert (20260821200000_events_insert_scope_hardening.sql)
@@ -222,14 +225,14 @@ export function CreateEventPage() {
         title={t('hubLeaveTitle')}
         message={fillCopy(t('hubLeaveMessage'), { section: t('createEvent') })}
         confirmLabel={t('hubLeaveConfirm')}
-        onConfirm={() => navigate('/eventos')}
+        onConfirm={leavePage}
         onCancel={() => setLeaving(false)}
       />
 
       {screen === null ? (
-        <PageHeader showOnMobile onBack={() => (hasDraft ? setLeaving(true) : navigate('/eventos'))} title={t('createEvent')} />
+        <PageHeader showOnMobile onBack={() => (hasDraft ? setLeaving(true) : leavePage())} title={t('createEvent')} />
       ) : (
-        <PageHeader showOnMobile onBack={() => openScreen(null)} title={t(CREATE_EVENT_SCREENS[screen].labelKey)} />
+        <PageHeader showOnMobile onBack={() => screenBack(() => openScreen(null))} title={t(CREATE_EVENT_SCREENS[screen].labelKey)} />
       )}
 
       {screen === null && (

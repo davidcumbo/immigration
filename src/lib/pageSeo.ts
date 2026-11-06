@@ -34,7 +34,7 @@ function absolute(path: string): string {
 }
 
 function withoutBrandSuffix(title: string): string {
-  return title.replace(/\s*\|\s*HIMMIH$/, '');
+  return title.replace(/\s*\|\s*HIMMIH TRIP$/, '');
 }
 
 /** The schema.org graph of one page: the page, its breadcrumb and, on About, the organization and its founder. */

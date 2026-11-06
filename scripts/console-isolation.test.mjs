@@ -97,6 +97,14 @@ describe('every rule fails on the fixture that breaks it', () => {
     expect(staffConsoleFailures(root, NO_SECRETS)).toEqual([expect.stringContaining('src/pages/AdminPage.tsx: reachable from a public entry')]);
   });
 
+  it('a public entry that reaches the card payments staff panel or its client (money-moving staff controls)', () => {
+    for (const module of ['src/components/AdminCardPayments.tsx', 'src/lib/paymentsAdminClient.ts']) {
+      const specifier = `./${module.slice('src/'.length)}`;
+      const root = goodTree({ 'src/App.tsx': `import '${specifier}';`, [module]: 'export const staffOnly = 1;' });
+      expect(staffConsoleFailures(root, NO_SECRETS), module).toEqual([expect.stringContaining(`${module}: reachable from a public entry`)]);
+    }
+  });
+
   it('a console that loads the Service Worker or the public shell', () => {
     const root = goodTree({
       [CONSOLE_ENTRY]: "import { installTextInputSecurity } from '../lib/x';\ninstallTextInputSecurity();\nimport '../lib/serviceWorker';\nimport '../App';",

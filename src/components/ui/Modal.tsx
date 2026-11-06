@@ -51,6 +51,7 @@ export function Modal({
   wide,
   flush,
   layer,
+  alert,
 }: {
   title: React.ReactNode;
   onClose: () => void;
@@ -61,6 +62,8 @@ export function Modal({
   flush?: boolean;
   /** Stacking layer. A dialog that can open over the Shorts viewer (z-[120]–[140]) needs more. */
   layer?: string;
+  /** A short question in a compact card with no head — the content brings its own heading (the permission ask). */
+  alert?: boolean;
 }) {
   const { t } = useLanguage();
   const reduceMotion = usePlatformReducedMotion();
@@ -97,7 +100,7 @@ export function Modal({
   // on the page under the overlay. The heading takes the focus, not a control, so nothing is pressed
   // by accident — unless a field inside already asked for it (autoFocus opens the phone's keyboard).
   useEffect(() => {
-    if (!panelRef.current?.contains(document.activeElement)) headingRef.current?.focus();
+    if (!panelRef.current?.contains(document.activeElement)) (headingRef.current ?? panelRef.current)?.focus();
     return () => opener?.focus();
   }, [opener]);
 
@@ -130,14 +133,17 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={typeof title === 'string' ? title : undefined}
-        className={`ui-liquid-dialog ui-liquid-dialog--sheet relative flex max-h-[100dvh] w-full min-w-0 flex-col overflow-hidden sm:max-h-[calc(100dvh-2rem)] ${wide ? 'sm:max-w-4xl' : 'sm:max-w-xl'}`}
+        tabIndex={alert ? -1 : undefined}
+        className={`ui-liquid-dialog ui-liquid-dialog--sheet relative flex max-h-[100dvh] w-full min-w-0 flex-col overflow-hidden sm:max-h-[calc(100dvh-2rem)] ${wide ? 'sm:max-w-4xl' : alert ? 'focus:outline-none sm:max-w-sm' : 'sm:max-w-xl'}`}
       >
-        <div className="ui-sheet-head">
-          <h3 ref={headingRef} tabIndex={-1} className="ui-section-label focus:outline-none">{title}</h3>
-          <button type="button" onClick={onClose} aria-label={t('close')} className="ui-control ui-control--liquid">
-            <X size={18} />
-          </button>
-        </div>
+        {!alert && (
+          <div className="ui-sheet-head">
+            <h3 ref={headingRef} tabIndex={-1} className="ui-section-label focus:outline-none">{title}</h3>
+            <button type="button" onClick={onClose} aria-label={t('close')} className="ui-control ui-control--liquid">
+              <X size={18} />
+            </button>
+          </div>
+        )}
         <div className={`custom-scrollbar min-h-0 grow overflow-y-auto ${flush ? '' : 'p-[14px] sm:p-5'}`}>{children}</div>
         {footer && (
           <div className="ui-dialog-foot flex shrink-0 flex-col-reverse gap-2 border-t border-border p-[14px] pb-[max(14px,env(safe-area-inset-bottom))] sm:flex-row sm:justify-end">

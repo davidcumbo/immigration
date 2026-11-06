@@ -37,12 +37,15 @@ e para em qualquer passo que falhe. Nunca me peças para colar tokens no chat.
 - Só então aplica as três migrações, uma de cada vez, e confirma depois de cada uma:
   `select count(*) from public.official_sources` (47 linhas),
   `select value from public.business_settings where key = 'business.relocation.enabled'` (`false`),
-  `select code, stripe_price_id from public.ai_plans` (todos `null`).
+  `select code, stripe_price_id from public.ai_plans` (todos `null`; verificação histórica: a coluna
+  `stripe_price_id` foi retirada pela migração de contracção dos pagamentos por cartão, e hoje a
+  verificação equivalente é `select card_mode from public.payment_settings` = `off`).
 
 **2. Worker e site**
 - `npm run cf:deploy` (corre o security:check, o build e o `wrangler deploy` do Worker `immigration`).
 - `npm run pages:deploy` (o site, com o build de produção e as variáveis de produção).
-- Não há segredos novos obrigatórios. Não definas preços do Stripe, não ligues
+- Não há segredos novos obrigatórios. Não ligues os pagamentos por cartão (o Stripe foi substituído
+  pela HandyPay; a ordem de arranque está em `docs/runbooks/handypay.md`), não ligues
   `business.relocation.enabled`, não mudes `MENTORING_VIDEO`: tudo isso fica como está até eu decidir.
 
 **3. Cache (opcional, mas recomendado)**

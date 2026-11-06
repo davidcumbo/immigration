@@ -1,5 +1,5 @@
 import React, { useId, useState } from 'react';
-import { CheckCircle2, Loader2, Send } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Loader2, Send } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
@@ -10,6 +10,7 @@ import { messageApi } from '../../lib/socialApi';
 import { nativeBridge } from '../../lib/nativeBridge';
 import { normalizeUserText } from '../../lib/textSecurity';
 import { UiCard, UiChips } from '../ui/Surface';
+import { SettingsHero } from './SettingsHero';
 import './settings.css';
 
 /**
@@ -35,7 +36,7 @@ export const REPORT_MAX_LENGTH = 2000;
 export function reportContext(language: string): string {
   const bridge = nativeBridge();
   const where = bridge ? `${bridge.platform} ${bridge.appVersion}` : `web ${String(APP_BUILD_VERSION).slice(0, 12)}`;
-  return `HIMMIH ${where} · ${language}`;
+  return `HIMMIH TRIP ${where} · ${language}`;
 }
 
 export function ReportProblem() {
@@ -73,11 +74,7 @@ export function ReportProblem() {
   if (sent) {
     return (
       <UiCard padded>
-        <div className="settings-hero">
-          <span className="settings-hero-mark" aria-hidden="true"><CheckCircle2 size={44} /></span>
-          <h2 className="settings-hero-title">{t('reportSentTitle')}</h2>
-          <p className="settings-hero-lead">{t('reportSentBody')}</p>
-        </div>
+        <SettingsHero icon={CheckCircle2} title={t('reportSentTitle')} lead={t('reportSentBody')} />
         <button type="button" className="settings-cta" onClick={() => navigate('/messages')}>{t('reportOpenMessages')}</button>
       </UiCard>
     );
@@ -85,6 +82,7 @@ export function ReportProblem() {
 
   return (
     <form onSubmit={(event) => void send(event)}>
+      <SettingsHero icon={AlertTriangle} title={t('helpReportProblem')} lead={t('settingsLeadReport')} />
       <UiCard padded>
         <p className="settings-form-label" style={{ marginBottom: 10 }}>{t('reportCategoryLabel')}</p>
         <UiChips

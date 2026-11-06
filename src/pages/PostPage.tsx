@@ -1,6 +1,6 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useLocation, useParams, useNavigate } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { PostCard } from '../components/PostCard';
 import { PollDetailView } from '../components/PollDetailView';
@@ -41,7 +41,6 @@ function WatchDetailsSkeleton() {
 
 export function PostPage() {
   const { id } = useParams();
-  const navigate = useNavigate();
   const location = useLocation();
   const { t } = useLanguage();
   const { session } = useAuth();
@@ -112,7 +111,7 @@ export function PostPage() {
     return (
       <div className="ui-page min-h-screen bg-background pb-24 text-foreground">
         <div className="mx-auto max-w-3xl px-3 sm:px-4">
-          <PageHeader onBack={() => navigate(-1)} title={t('video') || 'Vídeo'} />
+          <PageHeader backTo="/" title={t('video') || 'Vídeo'} />
           <YouTubePlayer key={videoId} videoId={videoId} title={videoTitle} autoplay={Boolean(opened?.autoplay)} />
           <h1 className="mt-4 px-0.5 text-[19px] font-black leading-snug text-foreground sm:text-[22px]">{videoTitle}</h1>
           <div className="mt-3">
@@ -135,7 +134,7 @@ export function PostPage() {
     return (
       <div className="ui-page min-h-screen bg-background pb-32">
         <div className="max-w-2xl mx-auto px-4">
-          <PageHeader onBack={() => navigate(-1)} title="Publicação" />
+          <PageHeader backTo="/" title="Publicação" />
           <PostSkeleton />
         </div>
       </div>
@@ -146,7 +145,7 @@ export function PostPage() {
     return (
       <div className="ui-page min-h-screen bg-background text-foreground flex flex-col">
         <div className="max-w-2xl mx-auto w-full px-4">
-          <PageHeader onBack={() => navigate(-1)} title="Publicação" />
+          <PageHeader backTo="/" title="Publicação" />
         </div>
         <div className="flex flex-1 flex-col items-center justify-center p-4">
           <h2 className="text-2xl font-bold">{t('postNotFound') || 'Post não encontrado'}</h2>
@@ -165,7 +164,7 @@ export function PostPage() {
   return (
     <div className="ui-page min-h-screen bg-background pb-20">
       <div className="max-w-2xl mx-auto px-4">
-        <PageHeader onBack={() => navigate(-1)} title="Publicação" />
+        <PageHeader backTo="/" title="Publicação" />
 
         <PostCard post={post} session={session} />
       </div>

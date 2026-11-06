@@ -26,11 +26,11 @@ const FEATURES: Readonly<Record<FeatureId, Readonly<Record<Lang, FeatureWords>>>
     sw: { title: "Dashibodi ya Safari pamoja na Panfilo.ai", text: "Kazi, hatua muhimu, bajeti na nyaraka za mchakato katika dashibodi moja. Panfilo.ai inasoma mpango halisi na kupendekeza mabadiliko kwenye kadi inayoonyesha kila sehemu inayoandika; hakuna kinachobadilika bila uthibitisho wa mwanachama." },
   },
   videoMentoring: {
-    pt: { title: 'Sessões por vídeo na plataforma', text: 'Consultas e mentorias por videochamada dentro da HIMMIH, com a sala aberta só à hora marcada e só para as duas pessoas da marcação.' },
-    en: { title: 'Video sessions on the platform', text: 'Consultations and mentoring by video call inside HIMMIH, with the room open only at the booked time and only to the two people in the booking.' },
-    fr: { title: 'Séances vidéo sur la plateforme', text: 'Consultations et mentorat par appel vidéo dans HIMMIH, avec la salle ouverte seulement à l\'heure réservée et seulement aux deux personnes de la réservation.' },
-    es: { title: 'Sesiones por vídeo en la plataforma', text: 'Consultas y mentorías por videollamada dentro de HIMMIH, con la sala abierta solo a la hora reservada y solo para las dos personas de la reserva.' },
-    sw: { title: "Vipindi vya video kwenye jukwaa", text: "Mashauriano na ushauri kwa simu ya video ndani ya HIMMIH, chumba kikiwa wazi tu wakati uliowekwa na kwa watu wawili wa nafasi hiyo pekee." },
+    pt: { title: 'Sessões por vídeo na plataforma', text: 'Consultas e mentorias por videochamada dentro da HIMMIH TRIP, com a sala aberta só à hora marcada e só para as duas pessoas da marcação.' },
+    en: { title: 'Video sessions on the platform', text: 'Consultations and mentoring by video call inside HIMMIH TRIP, with the room open only at the booked time and only to the two people in the booking.' },
+    fr: { title: 'Séances vidéo sur la plateforme', text: 'Consultations et mentorat par appel vidéo dans HIMMIH TRIP, avec la salle ouverte seulement à l\'heure réservée et seulement aux deux personnes de la réservation.' },
+    es: { title: 'Sesiones por vídeo en la plataforma', text: 'Consultas y mentorías por videollamada dentro de HIMMIH TRIP, con la sala abierta solo a la hora reservada y solo para las dos personas de la reserva.' },
+    sw: { title: "Vipindi vya video kwenye jukwaa", text: "Mashauriano na ushauri kwa simu ya video ndani ya HIMMIH TRIP, chumba kikiwa wazi tu wakati uliowekwa na kwa watu wawili wa nafasi hiyo pekee." },
   },
   servicesBooking: {
     pt: { title: 'Serviços e marcações dos especialistas', text: 'Cada especialista publica os seus serviços, a duração, o preço e o horário. O membro marca num dos horários livres reais, e a marcação fica nas suas reservas.' },

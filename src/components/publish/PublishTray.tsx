@@ -11,6 +11,7 @@ import {
   cancelPublish, dismissPublish, restorePublishJobs, retryPublish,
 } from '../../lib/publishQueue/engine';
 import { mediaSrc } from '../../lib/platform';
+import { requestNotificationPermission } from '../../lib/permissionAsk';
 
 /** How long a success stays on screen once the creator can actually see it. */
 const SUCCESS_VISIBLE_MS = 12_000;
@@ -173,7 +174,7 @@ export default function PublishTray({ userId, restore }: { userId: string; resto
 
   const askForNotifications = () => {
     if (!notificationsSupported()) return;
-    void Notification.requestPermission().then(setPermission).catch(() => undefined);
+    void requestNotificationPermission().then(setPermission).catch(() => undefined);
   };
 
   const card = (job: PublishJob) => {

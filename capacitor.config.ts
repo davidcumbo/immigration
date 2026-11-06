@@ -16,7 +16,7 @@ import { KeyboardResize } from '@capacitor/keyboard';
 
 const config: CapacitorConfig = {
   appId: 'com.immitrip.himmih',
-  appName: 'HIMMIH',
+  appName: 'HIMMIH TRIP',
   webDir: 'dist-app',
   server: {
     hostname: 'app.immitrip.com',

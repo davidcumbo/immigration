@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { collectNotices, writeNotices } from './third-party-notices.mjs';
-import { parseNotices } from '../src/lib/thirdPartyNotices.ts';
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'notices-'));
@@ -30,13 +29,14 @@ describe('third-party notices', () => {
     ]);
   });
 
-  it('writes a file the platform\'s reader accepts', () => {
+  it('writes the notices as a JSON file of packages, each with its version and licence', () => {
     const root = fixture();
     const out = path.join(root, 'dist');
     const { file, count } = writeNotices(out, root);
     expect(count).toBe(3);
-    const parsed = parseNotices(JSON.parse(fs.readFileSync(file, 'utf8')));
-    expect(parsed?.map((n) => n.name)).toEqual(['alpha', 'ghost', 'zeta']);
+    const written = JSON.parse(fs.readFileSync(file, 'utf8'));
+    expect(written.packages.map((n) => n.name)).toEqual(['alpha', 'ghost', 'zeta']);
+    for (const n of written.packages) expect(typeof n.version === 'string' && typeof n.license === 'string').toBe(true);
   });
 
   it('knows a licence for every package this repository ships', () => {

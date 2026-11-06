@@ -37,8 +37,8 @@ awk '/^CREATE OR REPLACE FUNCTION public.platform_text_limit_for_column/,/^COMME
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/business_local_shim.sql" >/dev/null
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$WORK/platform.sql" >/dev/null 2>&1
 # The platform-wide payment reference registry, which Ads (HA-) and Business (HB-, HC-) draw from.
-echo "applying 20261106150000_payment_references.sql"
-"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261106150000_payment_references.sql" >/dev/null
+echo "applying 20261106160300_payment_references.sql"
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261106160300_payment_references.sql" >/dev/null
 for migration in $(ls "$MIG"/*_himmih_ads_*.sql "$MIG"/*_himmih_business_*.sql | sort); do
   echo "applying $(basename "$migration")"
   case "$migration" in
@@ -48,11 +48,12 @@ for migration in $(ls "$MIG"/*_himmih_ads_*.sql "$MIG"/*_himmih_business_*.sql |
     *) "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$migration" >/dev/null ;;
   esac
 done
-# The transfer-reference migrations must be safe to apply twice.
-"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261106150100_himmih_ads_transfer_deposits.sql" >/dev/null
-"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261106150200_himmih_business_payment_references.sql" >/dev/null
+# The transfer-reference migrations must be safe to apply twice; the named references (20261106170000) come after.
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261106160400_himmih_business_payment_references.sql" >/dev/null
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261106170000_transfer_references_named.sql" >/dev/null
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261106170000_transfer_references_named.sql" >/dev/null
 # So must the Kiswahili account language (it edits two functions in place).
-"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261106160000_himmih_business_swahili_language.sql" >/dev/null
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261106190000_himmih_business_swahili_language.sql" >/dev/null
 
 echo "running business authorization suite"
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/business_authorization.sql" 2>&1 | tee "$WORK/auth.log"

@@ -144,7 +144,7 @@ describe('a page for every country', () => {
       expect(new Set(heads.map((head) => head.title)).size).toBe(4);
       for (const head of heads) expect(head.description.length).toBeLessThanOrEqual(160);
     }
-    expect(buildCountryHeadSeo('pt', 'en').title).toBe('Portugal: guide to immigrating | HIMMIH');
+    expect(buildCountryHeadSeo('pt', 'en').title).toBe('Portugal: guide to immigrating | HIMMIH TRIP');
     expect(countryDescription('pt', 'pt')).toBe(
       'Portugal. Capital: Lisboa. Línguas: Português. Moeda: Euro (EUR, €). Vistos, custo de vida, trabalho, saúde e fontes oficiais para quem quer imigrar.',
     );

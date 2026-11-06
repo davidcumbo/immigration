@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
-  Accessibility, Bell, Bookmark, Briefcase, Building2, ChevronRight, CreditCard, Download, FileText, Globe, Heart, Info, KeyRound,
-  LayoutDashboard, LifeBuoy, LogOut, Megaphone, Moon, ShieldCheck, SlidersHorizontal, Smartphone, Sparkles, Trash2, UserPlus, UserRound, UserX, Wallet,
+  Accessibility, Bell, Bookmark, Briefcase, Building2, ChevronRight, CreditCard, Download, Eye, FileText, Globe, Heart, Info, KeyRound,
+  LayoutDashboard, LifeBuoy, LogOut, Megaphone, Moon, ShieldCheck, SlidersHorizontal, Smartphone, Sparkles, Tags, Trash2, UserPlus, UserRound, UserX, Wallet,
 } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import '../components/ui/listRows.css';
@@ -12,6 +12,7 @@ import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { setDatingParticipating, useDatingParticipating } from '../hooks/useDatingParticipating';
+import { useScreenBack } from '../hooks/useGoBack';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { siteUrl } from '../lib/platform';
@@ -28,11 +29,13 @@ import { BlockedAccounts } from '../components/settings/BlockedAccounts';
 import { ContentPreferences } from '../components/settings/ContentPreferences';
 import { NotificationSettings } from '../components/settings/NotificationSettings';
 import { AccessibilitySettings } from '../components/settings/AccessibilitySettings';
+import { AppearanceSettings } from '../components/settings/AppearanceSettings';
+import { HimmihProduct } from '../components/settings/HimmihProducts';
+import { SettingsHero } from '../components/settings/SettingsHero';
 import { HelpSupport } from '../components/settings/HelpSupport';
 import { AccountStatus } from '../components/settings/AccountStatus';
 import { ReportProblem } from '../components/settings/ReportProblem';
 import { AboutSettings } from '../components/settings/AboutSettings';
-import { OpenSourceLicenses } from '../components/settings/OpenSourceLicenses';
 import { DevicePermissions } from '../components/settings/DevicePermissions';
 
 /** The institutional pages, reachable from Settings so a member never has to hunt for them. */
@@ -53,23 +56,33 @@ const LEGAL_LINKS: ReadonlyArray<{ path: string; labelKey: string }> = [
  * pages can link straight to a setting, or goes to the page that already does the job (Saved, the
  * wallet, the dashboard, Talent, Panfilo.ai…). Nothing here is a second copy of a feature.
  */
+/**
+ * `hero`: the head every screen opens with (SettingsHero — its row's icon, its name, one line on what it
+ * is for). The screens without one draw their own: Report (its sent state differs), Account status (the
+ * member's photo) and the product pages (their Continue).
+ */
+type ScreenMeta = { labelKey: string; hero?: { icon: typeof UserRound; leadKey: string } };
 const SETTINGS_SCREENS = {
-  account: { labelKey: 'account' },
-  security: { labelKey: 'security' },
-  blocked: { labelKey: 'recBlockedLabel' },
-  language: { labelKey: 'language' },
-  appearance: { labelKey: 'appearance' },
-  accessibility: { labelKey: 'accessibilityTitle' },
-  relationship: { labelKey: 'relationshipMode' },
-  content: { labelKey: 'preferences' },
-  notifications: { labelKey: 'notifications' },
-  help: { labelKey: 'settingsHelpTitle' },
+  account: { labelKey: 'account', hero: { icon: UserRound, leadKey: 'settingsLeadAccount' } },
+  security: { labelKey: 'security', hero: { icon: KeyRound, leadKey: 'settingsLeadSecurity' } },
+  blocked: { labelKey: 'recBlockedLabel', hero: { icon: UserX, leadKey: 'settingsLeadBlocked' } },
+  language: { labelKey: 'language', hero: { icon: Globe, leadKey: 'settingsLeadLanguage' } },
+  appearance: { labelKey: 'appearance', hero: { icon: Moon, leadKey: 'settingsLeadAppearance' } },
+  accessibility: { labelKey: 'accessibilityTitle', hero: { icon: Accessibility, leadKey: 'settingsLeadAccessibility' } },
+  relationship: { labelKey: 'relationshipMode', hero: { icon: Heart, leadKey: 'settingsLeadRelationship' } },
+  content: { labelKey: 'preferences', hero: { icon: SlidersHorizontal, leadKey: 'settingsLeadContent' } },
+  notifications: { labelKey: 'notifications', hero: { icon: Bell, leadKey: 'settingsLeadNotifications' } },
+  help: { labelKey: 'settingsHelpTitle', hero: { icon: LifeBuoy, leadKey: 'settingsLeadHelp' } },
   report: { labelKey: 'helpReportProblem' },
   status: { labelKey: 'settingsAccountStatus' },
-  about: { labelKey: 'settingsAbout' },
-  licenses: { labelKey: 'aboutLicenses' },
-  permissions: { labelKey: 'permissionsTitle' },
-} as const;
+  about: { labelKey: 'settingsAbout', hero: { icon: Info, leadKey: 'settingsLeadAbout' } },
+  permissions: { labelKey: 'permissionsTitle', hero: { icon: Smartphone, leadKey: 'settingsLeadPermissions' } },
+  // Também da HIMMIH: a page that explains each product, with Continue to it.
+  business: { labelKey: 'productBusinessName' },
+  ads: { labelKey: 'productAdsName' },
+  talent: { labelKey: 'productTalentName' },
+  panfilo: { labelKey: 'productPanfiloName' },
+} satisfies Record<string, ScreenMeta>;
 type SettingsScreen = keyof typeof SETTINGS_SCREENS;
 
 /** The screen ?section= names; "preferences" is the older link to the relationship switch. */
@@ -80,7 +93,7 @@ function settingsScreen(section: string | null): SettingsScreen | null {
 
 export function SettingsPage() {
   const { t, setLanguage, language: currentLanguage } = useLanguage();
-  const { theme, setTheme } = useTheme();
+  const { theme } = useTheme();
   const { addToast } = useToast();
   const { user, profile, refreshProfile, signOut } = useAuth();
   // "Contas Conectadas" should only surface a provider the user actually
@@ -109,6 +122,10 @@ export function SettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const view = settingsScreen(searchParams.get('section'));
   const openView = (next: SettingsScreen | null) => setSearchParams(next ? { section: next } : {});
+  const screenBack = useScreenBack();
+  /** A screen of the relationship profile (RelationshipsPage), whose Back comes back here. */
+  const openRelationshipScreen = (section: 'details' | 'preferences' | 'interests' | 'preview') =>
+    navigate(`/relationships?section=${section}`, { state: { from: 'settings' } });
   const { installed: pwaInstalled, openManually: openInstallPrompt } = useInstallPrompt();
   const [savingDating, setSavingDating] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -144,7 +161,7 @@ export function SettingsPage() {
   /** The phone's share sheet (or the browser's); without one, the link is copied. */
   const inviteFriends = async () => {
     const url = siteUrl('/');
-    const outcome = await shareSheet({ title: 'HIMMIH', text: t('inviteFriendsText'), url });
+    const outcome = await shareSheet({ title: 'HIMMIH TRIP', text: t('inviteFriendsText'), url });
     if (outcome !== 'unavailable') return;
     try {
       await navigator.clipboard.writeText(url);
@@ -170,16 +187,17 @@ export function SettingsPage() {
   }
 
   const languageNames: Record<string, string> = { en: '🇬🇧 English', pt: '🇵🇹 Português', fr: '🇫🇷 Français', es: '🇪🇸 Español', sw: '🇹🇿 Kiswahili' };
-  const meta = view ? SETTINGS_SCREENS[view] : null;
+  const meta: ScreenMeta | null = view ? SETTINGS_SCREENS[view] : null;
 
   return (
     <UiPage>
       <UiShell className="settings-shell pb-16">
         {meta ? (
-          <PageHeader showOnMobile onBack={() => openView(null)} title={t(meta.labelKey)} />
+          <PageHeader showOnMobile onBack={() => screenBack(() => openView(null))} title={t(meta.labelKey)} />
         ) : (
           <PageHeader showOnMobile backTo="/" title={t('accountSettings')} />
         )}
+        {meta?.hero && <SettingsHero icon={meta.hero.icon} title={t(meta.labelKey)} lead={t(meta.hero.leadKey)} />}
 
         {view === null && (
           <div className="ui-list-page">
@@ -254,10 +272,10 @@ export function SettingsPage() {
             </section>
 
             <SettingsGroup title={t('settingsGroupAlso')}>
-              <SettingsLink icon={Building2} label="HIMMIH Business" desc={t('settingsHimmihBusinessDesc')} onClick={() => navigate('/business-sso')} />
-              <SettingsLink icon={Megaphone} label="HIMMIH Ads" desc={t('settingsHimmihAdsDesc')} onClick={() => navigate('/ads-sso')} />
-              <SettingsLink icon={Briefcase} label="HIMMIH Talent" desc={t('settingsHimmihTalentDesc')} onClick={() => navigate('/jobs')} />
-              <SettingsLink icon={Sparkles} label="Panfilo.ai" desc={t('settingsPanfiloDesc')} onClick={() => navigate('/my-journey')} />
+              <SettingsLink icon={Building2} label="HIMMIH Business" desc={t('settingsHimmihBusinessDesc')} onClick={() => openView('business')} />
+              <SettingsLink icon={Megaphone} label="HIMMIH Ads" desc={t('settingsHimmihAdsDesc')} onClick={() => openView('ads')} />
+              <SettingsLink icon={Briefcase} label="HIMMIH Talent" desc={t('settingsHimmihTalentDesc')} onClick={() => openView('talent')} />
+              <SettingsLink icon={Sparkles} label="Panfilo.ai" desc={t('settingsPanfiloDesc')} onClick={() => openView('panfilo')} />
             </SettingsGroup>
 
             <SettingsGroup title={t('settingsGroupSession')}>
@@ -320,33 +338,36 @@ export function SettingsPage() {
           </UiCard>
         )}
 
-        {view === 'appearance' && (
-          <UiCard padded>
-            <UiChips
-              options={['dark', 'light']}
-              selected={[theme]}
-              onToggle={(id) => setTheme(id as any)}
-              renderLabel={(id) => (id === 'dark' ? t('darkMode') : t('lightMode'))}
-            />
-          </UiCard>
-        )}
+        {view === 'appearance' && <AppearanceSettings />}
+
+        {(view === 'business' || view === 'ads' || view === 'talent' || view === 'panfilo') && <HimmihProduct id={view} />}
 
         {view === 'accessibility' && <AccessibilitySettings />}
 
         {view === 'relationship' && (
-          <UiCard>
-            <UiRow
-              title={datingParticipating ? t('relationshipModeVisible') : t('relationshipModeHidden')}
-              desc={t('relationshipModeDesc')}
-            >
-              <Switch
-                checked={datingParticipating === true}
-                label={t('relationshipMode')}
-                disabled={!user || datingParticipating === undefined || savingDating}
-                onChange={() => void toggleRelationshipMode()}
-              />
-            </UiRow>
-          </UiCard>
+          <div className="ui-list-page">
+            <UiCard>
+              <UiRow
+                title={datingParticipating ? t('relationshipModeVisible') : t('relationshipModeHidden')}
+                desc={t('relationshipModeDesc')}
+              >
+                <Switch
+                  checked={datingParticipating === true}
+                  label={t('relationshipMode')}
+                  disabled={!user || datingParticipating === undefined || savingDating}
+                  onChange={() => void toggleRelationshipMode()}
+                />
+              </UiRow>
+            </UiCard>
+            {/* The relationship profile lives here (the owner, 2026-11-06): its screens are the
+                Relationships page's own, and their Back returns to this screen. */}
+            <SettingsGroup title={t('relMyProfile')}>
+              <SettingsLink icon={UserRound} label={t('relProfileData')} onClick={() => openRelationshipScreen('details')} />
+              <SettingsLink icon={SlidersHorizontal} label={t('preferences')} onClick={() => openRelationshipScreen('preferences')} />
+              <SettingsLink icon={Tags} label={t('relInterests')} onClick={() => openRelationshipScreen('interests')} />
+              <SettingsLink icon={Eye} label={t('relPreview')} onClick={() => openRelationshipScreen('preview')} />
+            </SettingsGroup>
+          </div>
         )}
 
         {view === 'content' && <ContentPreferences />}
@@ -360,8 +381,6 @@ export function SettingsPage() {
         {view === 'status' && <AccountStatus />}
 
         {view === 'about' && <AboutSettings />}
-
-        {view === 'licenses' && <OpenSourceLicenses />}
 
         {view === 'permissions' && <DevicePermissions />}
       </UiShell>

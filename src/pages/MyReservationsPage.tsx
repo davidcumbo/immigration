@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Calendar, CalendarClock, ChevronRight, Clock, ExternalLink, MapPin, Ticket } from 'lucide-react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import { useAuth } from '../lib/AuthContext';
@@ -35,7 +35,6 @@ function parseTab(value: string | null): ReservationsTab | null {
  */
 export function MyReservationsPage() {
   const { t } = useLanguage();
-  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = parseTab(params.get('tab')) ?? 'upcoming';
   const business = useHubBusinessProfile();
@@ -50,7 +49,7 @@ export function MyReservationsPage() {
     <div className="ui-page min-h-screen bg-background pb-20 text-foreground md:pb-10">
       <div className="mx-auto max-w-2xl px-1 sm:px-4">
         <PageHeader
-          onBack={() => navigate(-1)}
+          backTo="/accommodations"
           title={t('myReservations')}
           subtitle={t('manageYourBookings')}
         />

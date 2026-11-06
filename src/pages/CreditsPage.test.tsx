@@ -25,7 +25,7 @@ const state = vi.hoisted(() => ({
 const plan = (id: string, extra: Record<string, unknown> = {}) => ({
   id, code: id, name: `Plano ${id}`, description_pt: 'Para quem usa todos os dias.', description_en: '', price_amount: 9.9, currency: 'EUR',
   billing_interval: 'monthly', session_window_hours: 5, session_limit: 80, weekly_limit: 400, weekly_advanced_limit: 40, included_credits: 0,
-  is_default: false, is_active: true, sort_order: 0, perks_pt: 'Primeiro benefício\nSegundo benefício', perks_en: '', stripe_price_id: null, ...extra,
+  is_default: false, is_active: true, sort_order: 0, perks_pt: 'Primeiro benefício\nSegundo benefício', perks_en: '', ...extra,
 });
 
 vi.mock('../lib/supabase', () => ({ supabase: {} }));
@@ -35,10 +35,6 @@ vi.mock('../lib/ToastContext', () => ({
   useToast: () => ({ addToast: (message: string, type: string) => { state.toasts.push({ message, type }); } }),
 }));
 vi.mock('../lib/desktopMessages', () => ({ openMessages: vi.fn() }));
-vi.mock('../lib/billingClient', () => ({
-  startSubscriptionCheckout: vi.fn(),
-  CardCheckoutUnavailableError: class extends Error {},
-}));
 vi.mock('../lib/creditsClient', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/creditsClient')>()),
   getWallet: async () => ({ id: 'w', balance: 8, lifetime_purchased: 120, lifetime_used: 112, created_at: '', updated_at: '' }),
@@ -210,7 +206,7 @@ describe('in the native app (credits and plans are bought on the website only)',
   });
 });
 
-describe('a pack waiting for a bank transfer (20261106150300)', () => {
+describe('a pack waiting for a bank transfer (20261106170000)', () => {
   const waiting = (extra: Record<string, unknown> = {}) => ({
     id: 'r1', user_id: 'u1', package_id: 'k1', credits_amount: 500, status: 'pending', note: null, created_at: '2026-11-06T10:00:00Z', ...extra,
   });

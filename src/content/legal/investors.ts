@@ -28,13 +28,13 @@ const pt: SitePage = {
   layout: 'about',
   lang: 'pt',
   nav: 'Investidores',
-  navDescription: 'Porque investir na HIMMIH: o mercado, o problema e o modelo B2B2C.',
+  navDescription: 'Porque investir na HIMMIH TRIP: o mercado, o problema e o modelo B2B2C.',
   kicker: 'Para investidores',
-  title: 'Porque investir na HIMMIH: a infraestrutura da migração',
-  intro: 'A migração move centenas de milhões de pessoas e quase um bilião de dólares por ano. Quem migra e quem o ajuda continuam a trabalhar com papel, sites dispersos e intermediários de confiança duvidosa. A **HIMMIH** liga num só sistema o migrante, o especialista e a organização, com o **Panfilo.ai** no centro.',
+  title: 'Porque investir na HIMMIH TRIP: a infraestrutura da migração',
+  intro: 'A migração move centenas de milhões de pessoas e quase um bilião de dólares por ano. Quem migra e quem o ajuda continuam a trabalhar com papel, sites dispersos e intermediários de confiança duvidosa. A **HIMMIH TRIP** liga num só sistema o migrante, o especialista e a organização, com o **Panfilo.ai** no centro.',
   seo: {
-    title: 'Investir na HIMMIH | O mercado da migração, modelo B2B2C',
-    description: '304 milhões de migrantes e 905 mil milhões de dólares em remessas: porque a HIMMIH, com o Panfilo.ai e especialistas verificados, é um investimento no futuro da migração.',
+    title: 'Investir na HIMMIH TRIP | O mercado da migração, modelo B2B2C',
+    description: '304 milhões de migrantes e 905 mil milhões de dólares em remessas: porque a HIMMIH TRIP, com o Panfilo.ai e especialistas verificados, é o futuro da migração.',
   },
   updated: INVESTORS_UPDATED,
   sections: [
@@ -74,7 +74,7 @@ const pt: SitePage = {
       id: 'solution',
       heading: 'A solução: um sistema que liga as três partes',
       blocks: [
-        { type: 'p', text: 'A HIMMIH não é mais um site de informação. É a infraestrutura onde o processo acontece: o migrante prepara-o, o especialista é encontrado, marcado e pago diretamente, e a organização contrata e vende.' },
+        { type: 'p', text: 'A HIMMIH TRIP não é mais um site de informação. É a infraestrutura onde o processo acontece: o migrante prepara-o, o especialista é encontrado, marcado e pago diretamente, e a organização contrata e vende.' },
         {
           type: 'cards',
           items: [
@@ -90,10 +90,10 @@ const pt: SitePage = {
       id: 'model',
       heading: 'Modelo de negócio: B2B2C',
       blocks: [
-        { type: 'p', text: 'A HIMMIH serve empresas e profissionais (B2B) para chegarem às pessoas (C) no momento em que mais precisam deles. O membro entra sem custo; o valor vem de quem quer servi-lo.' },
+        { type: 'p', text: 'A HIMMIH TRIP serve empresas e profissionais (B2B) para chegarem às pessoas (C) no momento em que mais precisam deles. O membro entra sem custo; o valor vem de quem quer servi-lo.' },
         {
           type: 'table',
-          caption: 'Quem usa a HIMMIH e como a plataforma ganha',
+          caption: 'Quem usa a HIMMIH TRIP e como a plataforma ganha',
           head: ['Quem', 'O que recebe', 'Receita hoje'],
           rows: [
             ['Membros (C)', 'Conta gratuita, Painel de Viagem, Panfilo.ai, comunidade', 'Planos pagos com mais Panfilo.ai'],
@@ -116,7 +116,7 @@ const pt: SitePage = {
             '**O produto está no ar.** O Panfilo.ai, os especialistas com marcação e vídeo, o HIMMIH Talent, o HIMMIH Buy e o HIMMIH Ads funcionam hoje em immitrip.com, em cinco línguas.',
           ],
         },
-        { type: 'note', tone: 'info', title: 'A HIMMIH é o futuro da migração', text: 'Cada processo preparado com o Panfilo.ai deixa a próxima pessoa mais bem servida: mais especialistas, mais organizações e mais comunidade num só lugar.' },
+        { type: 'note', tone: 'info', title: 'A HIMMIH TRIP é o futuro da migração', text: 'Cada processo preparado com o Panfilo.ai deixa a próxima pessoa mais bem servida: mais especialistas, mais organizações e mais comunidade num só lugar.' },
       ],
     },
     {
@@ -140,13 +140,13 @@ const en: SitePage = {
   layout: 'about',
   lang: 'en',
   nav: 'Investors',
-  navDescription: 'Why invest in HIMMIH: the market, the problem and the B2B2C model.',
+  navDescription: 'Why invest in HIMMIH TRIP: the market, the problem and the B2B2C model.',
   kicker: 'For investors',
-  title: 'Why invest in HIMMIH: the infrastructure of migration',
-  intro: 'Migration moves hundreds of millions of people and almost a trillion dollars a year. People who migrate and those who help them still work with paper, scattered sites and intermediaries of doubtful trust. **HIMMIH** connects the migrant, the specialist and the organization in one system, with **Panfilo.ai** at its centre.',
+  title: 'Why invest in HIMMIH TRIP: the infrastructure of migration',
+  intro: 'Migration moves hundreds of millions of people and almost a trillion dollars a year. People who migrate and those who help them still work with paper, scattered sites and intermediaries of doubtful trust. **HIMMIH TRIP** connects the migrant, the specialist and the organization in one system, with **Panfilo.ai** at its centre.',
   seo: {
-    title: 'Invest in HIMMIH | The migration market, a B2B2C model',
-    description: '304 million migrants and USD 905 billion in remittances: why HIMMIH, with Panfilo.ai and verified specialists, is an investment in the future of migration.',
+    title: 'Invest in HIMMIH TRIP | The migration market, a B2B2C model',
+    description: '304 million migrants and USD 905 billion in remittances: why HIMMIH TRIP, with Panfilo.ai and verified specialists, is an investment in the future of migration.',
   },
   updated: INVESTORS_UPDATED,
   sections: [
@@ -186,7 +186,7 @@ const en: SitePage = {
       id: 'solution',
       heading: 'The solution: one system that connects the three sides',
       blocks: [
-        { type: 'p', text: 'HIMMIH is not one more information site. It is the infrastructure where the process happens: the migrant prepares it, the specialist is found, booked and paid directly, and the organization hires and sells.' },
+        { type: 'p', text: 'HIMMIH TRIP is not one more information site. It is the infrastructure where the process happens: the migrant prepares it, the specialist is found, booked and paid directly, and the organization hires and sells.' },
         {
           type: 'cards',
           items: [
@@ -202,10 +202,10 @@ const en: SitePage = {
       id: 'model',
       heading: 'Business model: B2B2C',
       blocks: [
-        { type: 'p', text: 'HIMMIH serves businesses and professionals (B2B) to reach people (C) at the moment they need them most. The member joins at no cost; the value comes from those who want to serve them.' },
+        { type: 'p', text: 'HIMMIH TRIP serves businesses and professionals (B2B) to reach people (C) at the moment they need them most. The member joins at no cost; the value comes from those who want to serve them.' },
         {
           type: 'table',
-          caption: 'Who uses HIMMIH and how the platform earns',
+          caption: 'Who uses HIMMIH TRIP and how the platform earns',
           head: ['Who', 'What they get', 'Revenue today'],
           rows: [
             ['Members (C)', 'A free account, the Travel Dashboard, Panfilo.ai, the community', 'Paid plans with more Panfilo.ai'],
@@ -228,7 +228,7 @@ const en: SitePage = {
             '**The product is live.** Panfilo.ai, specialists with booking and video, HIMMIH Talent, HIMMIH Buy and HIMMIH Ads work today at immitrip.com, in five languages.',
           ],
         },
-        { type: 'note', tone: 'info', title: 'HIMMIH is the future of migration', text: 'Every process prepared with Panfilo.ai leaves the next person better served: more specialists, more organizations and more community in one place.' },
+        { type: 'note', tone: 'info', title: 'HIMMIH TRIP is the future of migration', text: 'Every process prepared with Panfilo.ai leaves the next person better served: more specialists, more organizations and more community in one place.' },
       ],
     },
     {
@@ -252,13 +252,13 @@ const fr: SitePage = {
   layout: 'about',
   lang: 'fr',
   nav: 'Investisseurs',
-  navDescription: 'Pourquoi investir dans HIMMIH : le marché, le problème et le modèle B2B2C.',
+  navDescription: 'Pourquoi investir dans HIMMIH TRIP : le marché, le problème et le modèle B2B2C.',
   kicker: 'Pour les investisseurs',
-  title: 'Pourquoi investir dans HIMMIH : l\'infrastructure de la migration',
-  intro: 'La migration met en mouvement des centaines de millions de personnes et près de mille milliards de dollars par an. Ceux qui migrent et ceux qui les aident travaillent encore avec du papier, des sites éparpillés et des intermédiaires de confiance douteuse. **HIMMIH** relie dans un seul système le migrant, le spécialiste et l\'organisation, avec **Panfilo.ai** au centre.',
+  title: 'Pourquoi investir dans HIMMIH TRIP : l\'infrastructure de la migration',
+  intro: 'La migration met en mouvement des centaines de millions de personnes et près de mille milliards de dollars par an. Ceux qui migrent et ceux qui les aident travaillent encore avec du papier, des sites éparpillés et des intermédiaires de confiance douteuse. **HIMMIH TRIP** relie dans un seul système le migrant, le spécialiste et l\'organisation, avec **Panfilo.ai** au centre.',
   seo: {
-    title: 'Investir dans HIMMIH | Le marché de la migration, modèle B2B2C',
-    description: '304 millions de migrants et 905 milliards de dollars de transferts : pourquoi HIMMIH, avec Panfilo.ai et des spécialistes vérifiés, est l\'avenir de la migration.',
+    title: 'Investir dans HIMMIH TRIP | Marché de la migration, modèle B2B2C',
+    description: '304 millions de migrants et 905 milliards de dollars de transferts : pourquoi HIMMIH TRIP, avec Panfilo.ai et des spécialistes vérifiés, est l\'avenir de la migration.',
   },
   updated: INVESTORS_UPDATED,
   sections: [
@@ -298,7 +298,7 @@ const fr: SitePage = {
       id: 'solution',
       heading: 'La solution : un système qui relie les trois parties',
       blocks: [
-        { type: 'p', text: 'HIMMIH n\'est pas un site d\'information de plus. C\'est l\'infrastructure où la démarche a lieu : le migrant la prépare, le spécialiste est trouvé, réservé et payé directement, et l\'organisation recrute et vend.' },
+        { type: 'p', text: 'HIMMIH TRIP n\'est pas un site d\'information de plus. C\'est l\'infrastructure où la démarche a lieu : le migrant la prépare, le spécialiste est trouvé, réservé et payé directement, et l\'organisation recrute et vend.' },
         {
           type: 'cards',
           items: [
@@ -314,10 +314,10 @@ const fr: SitePage = {
       id: 'model',
       heading: 'Modèle économique : B2B2C',
       blocks: [
-        { type: 'p', text: 'HIMMIH sert les entreprises et les professionnels (B2B) pour atteindre les personnes (C) au moment où elles en ont le plus besoin. Le membre entre sans frais ; la valeur vient de ceux qui veulent le servir.' },
+        { type: 'p', text: 'HIMMIH TRIP sert les entreprises et les professionnels (B2B) pour atteindre les personnes (C) au moment où elles en ont le plus besoin. Le membre entre sans frais ; la valeur vient de ceux qui veulent le servir.' },
         {
           type: 'table',
-          caption: 'Qui utilise HIMMIH et comment la plateforme gagne',
+          caption: 'Qui utilise HIMMIH TRIP et comment la plateforme gagne',
           head: ['Qui', 'Ce qu\'ils reçoivent', 'Revenus aujourd\'hui'],
           rows: [
             ['Membres (C)', 'Un compte gratuit, le Tableau de voyage, Panfilo.ai, la communauté', 'Des formules payantes avec plus de Panfilo.ai'],
@@ -340,7 +340,7 @@ const fr: SitePage = {
             '**Le produit est en ligne.** Panfilo.ai, les spécialistes avec réservation et vidéo, HIMMIH Talent, HIMMIH Buy et HIMMIH Ads fonctionnent aujourd\'hui sur immitrip.com, en cinq langues.',
           ],
         },
-        { type: 'note', tone: 'info', title: 'HIMMIH est l\'avenir de la migration', text: 'Chaque démarche préparée avec Panfilo.ai sert mieux la personne suivante : plus de spécialistes, plus d\'organisations et plus de communauté au même endroit.' },
+        { type: 'note', tone: 'info', title: 'HIMMIH TRIP est l\'avenir de la migration', text: 'Chaque démarche préparée avec Panfilo.ai sert mieux la personne suivante : plus de spécialistes, plus d\'organisations et plus de communauté au même endroit.' },
       ],
     },
     {
@@ -364,13 +364,13 @@ const es: SitePage = {
   layout: 'about',
   lang: 'es',
   nav: 'Inversores',
-  navDescription: 'Por qué invertir en HIMMIH: el mercado, el problema y el modelo B2B2C.',
+  navDescription: 'Por qué invertir en HIMMIH TRIP: el mercado, el problema y el modelo B2B2C.',
   kicker: 'Para inversores',
-  title: 'Por qué invertir en HIMMIH: la infraestructura de la migración',
-  intro: 'La migración mueve a cientos de millones de personas y casi un billón de dólares al año. Quienes migran y quienes les ayudan siguen trabajando con papel, sitios dispersos e intermediarios de confianza dudosa. **HIMMIH** une en un solo sistema al migrante, al especialista y a la organización, con **Panfilo.ai** en el centro.',
+  title: 'Por qué invertir en HIMMIH TRIP: la infraestructura de la migración',
+  intro: 'La migración mueve a cientos de millones de personas y casi un billón de dólares al año. Quienes migran y quienes les ayudan siguen trabajando con papel, sitios dispersos e intermediarios de confianza dudosa. **HIMMIH TRIP** une en un solo sistema al migrante, al especialista y a la organización, con **Panfilo.ai** en el centro.',
   seo: {
-    title: 'Invertir en HIMMIH | El mercado de la migración, modelo B2B2C',
-    description: '304 millones de migrantes y 905 000 millones de dólares en remesas: por qué HIMMIH, con Panfilo.ai y especialistas verificados, es el futuro de la migración.',
+    title: 'Invertir en HIMMIH TRIP | Mercado de la migración, modelo B2B2C',
+    description: '304 millones de migrantes y 905 000 millones de dólares en remesas: por qué HIMMIH TRIP, con Panfilo.ai y especialistas verificados, es el futuro de la migración.',
   },
   updated: INVESTORS_UPDATED,
   sections: [
@@ -410,7 +410,7 @@ const es: SitePage = {
       id: 'solution',
       heading: 'La solución: un sistema que une a las tres partes',
       blocks: [
-        { type: 'p', text: 'HIMMIH no es un sitio de información más. Es la infraestructura donde ocurre el proceso: el migrante lo prepara, el especialista se encuentra, se reserva y se paga directamente, y la organización contrata y vende.' },
+        { type: 'p', text: 'HIMMIH TRIP no es un sitio de información más. Es la infraestructura donde ocurre el proceso: el migrante lo prepara, el especialista se encuentra, se reserva y se paga directamente, y la organización contrata y vende.' },
         {
           type: 'cards',
           items: [
@@ -426,10 +426,10 @@ const es: SitePage = {
       id: 'model',
       heading: 'Modelo de negocio: B2B2C',
       blocks: [
-        { type: 'p', text: 'HIMMIH sirve a empresas y profesionales (B2B) para llegar a las personas (C) en el momento en que más los necesitan. El miembro entra sin coste; el valor viene de quienes quieren atenderle.' },
+        { type: 'p', text: 'HIMMIH TRIP sirve a empresas y profesionales (B2B) para llegar a las personas (C) en el momento en que más los necesitan. El miembro entra sin coste; el valor viene de quienes quieren atenderle.' },
         {
           type: 'table',
-          caption: 'Quién usa HIMMIH y cómo gana la plataforma',
+          caption: 'Quién usa HIMMIH TRIP y cómo gana la plataforma',
           head: ['Quién', 'Qué recibe', 'Ingresos hoy'],
           rows: [
             ['Miembros (C)', 'Cuenta gratuita, Panel de Viaje, Panfilo.ai, comunidad', 'Planes de pago con más Panfilo.ai'],
@@ -452,7 +452,7 @@ const es: SitePage = {
             '**El producto está en marcha.** Panfilo.ai, los especialistas con reserva y vídeo, HIMMIH Talent, HIMMIH Buy y HIMMIH Ads funcionan hoy en immitrip.com, en cinco idiomas.',
           ],
         },
-        { type: 'note', tone: 'info', title: 'HIMMIH es el futuro de la migración', text: 'Cada proceso preparado con Panfilo.ai deja a la siguiente persona mejor atendida: más especialistas, más organizaciones y más comunidad en un solo lugar.' },
+        { type: 'note', tone: 'info', title: 'HIMMIH TRIP es el futuro de la migración', text: 'Cada proceso preparado con Panfilo.ai deja a la siguiente persona mejor atendida: más especialistas, más organizaciones y más comunidad en un solo lugar.' },
       ],
     },
     {
@@ -476,13 +476,13 @@ const sw: SitePage = {
   layout: 'about',
   lang: 'sw',
   nav: 'Wawekezaji',
-  navDescription: 'Kwa nini uwekeze katika HIMMIH: soko, tatizo na mtindo wa B2B2C.',
+  navDescription: 'Kwa nini uwekeze katika HIMMIH TRIP: soko, tatizo na mtindo wa B2B2C.',
   kicker: 'Kwa wawekezaji',
-  title: 'Kwa nini uwekeze katika HIMMIH: miundombinu ya uhamiaji',
-  intro: 'Uhamiaji unawahamisha mamia ya mamilioni ya watu na karibu dola trilioni moja kwa mwaka. Watu wanaohama na wale wanaowasaidia bado wanafanya kazi kwa makaratasi, tovuti zilizotawanyika na madalali wasioaminika kwa uhakika. **HIMMIH** inaunganisha mhamiaji, mtaalamu na shirika katika mfumo mmoja, na **Panfilo.ai** ikiwa katikati yake.',
+  title: 'Kwa nini uwekeze katika HIMMIH TRIP: miundombinu ya uhamiaji',
+  intro: 'Uhamiaji unawahamisha mamia ya mamilioni ya watu na karibu dola trilioni moja kwa mwaka. Watu wanaohama na wale wanaowasaidia bado wanafanya kazi kwa makaratasi, tovuti zilizotawanyika na madalali wasioaminika kwa uhakika. **HIMMIH TRIP** inaunganisha mhamiaji, mtaalamu na shirika katika mfumo mmoja, na **Panfilo.ai** ikiwa katikati yake.',
   seo: {
-    title: 'Wekeza katika HIMMIH | Soko la uhamiaji, mtindo wa B2B2C',
-    description: 'Wahamiaji milioni 304 na USD bilioni 905 za fedha zinazotumwa nyumbani: kwa nini HIMMIH, pamoja na Panfilo.ai na wataalamu waliothibitishwa, ni uwekezaji.',
+    title: 'Wekeza katika HIMMIH TRIP | Soko la uhamiaji, mtindo wa B2B2C',
+    description: 'Wahamiaji milioni 304 na USD bilioni 905 za fedha zinazotumwa nyumbani: kwa nini HIMMIH TRIP, pamoja na Panfilo.ai na wataalamu waliothibitishwa, ni uwekezaji.',
   },
   updated: INVESTORS_UPDATED,
   sections: [
@@ -522,7 +522,7 @@ const sw: SitePage = {
       id: 'solution',
       heading: 'Suluhisho: mfumo mmoja unaounganisha pande tatu',
       blocks: [
-        { type: 'p', text: 'HIMMIH si tovuti nyingine tu ya taarifa. Ni miundombinu ambapo mchakato unafanyika: mhamiaji anauandaa, mtaalamu anapatikana, anawekewa nafasi na kulipwa moja kwa moja, na shirika linaajiri na kuuza.' },
+        { type: 'p', text: 'HIMMIH TRIP si tovuti nyingine tu ya taarifa. Ni miundombinu ambapo mchakato unafanyika: mhamiaji anauandaa, mtaalamu anapatikana, anawekewa nafasi na kulipwa moja kwa moja, na shirika linaajiri na kuuza.' },
         {
           type: 'cards',
           items: [
@@ -538,10 +538,10 @@ const sw: SitePage = {
       id: 'model',
       heading: 'Mtindo wa biashara: B2B2C',
       blocks: [
-        { type: 'p', text: 'HIMMIH inahudumia biashara na wataalamu (B2B) ili wawafikie watu (C) wakati wanapowahitaji zaidi. Mwanachama anajiunga bila gharama; thamani inatoka kwa wale wanaotaka kuwahudumia.' },
+        { type: 'p', text: 'HIMMIH TRIP inahudumia biashara na wataalamu (B2B) ili wawafikie watu (C) wakati wanapowahitaji zaidi. Mwanachama anajiunga bila gharama; thamani inatoka kwa wale wanaotaka kuwahudumia.' },
         {
           type: 'table',
-          caption: 'Nani anatumia HIMMIH na jinsi jukwaa linavyopata mapato',
+          caption: 'Nani anatumia HIMMIH TRIP na jinsi jukwaa linavyopata mapato',
           head: ['Nani', 'Anachopata', 'Mapato leo'],
           rows: [
             ['Wanachama (C)', 'Akaunti ya bure, Dashibodi ya Safari, Panfilo.ai, jumuiya', 'Mipango ya kulipia yenye Panfilo.ai zaidi'],
@@ -564,7 +564,7 @@ const sw: SitePage = {
             '**Bidhaa iko hewani.** Panfilo.ai, wataalamu wenye kuweka nafasi na video, HIMMIH Talent, HIMMIH Buy na HIMMIH Ads vinafanya kazi leo kwenye immitrip.com, kwa lugha tano.',
           ],
         },
-        { type: 'note', tone: 'info', title: 'HIMMIH ni mustakabali wa uhamiaji', text: 'Kila mchakato unaoandaliwa pamoja na Panfilo.ai unamwacha mtu anayefuata akihudumiwa vizuri zaidi: wataalamu zaidi, mashirika zaidi na jumuiya zaidi mahali pamoja.' },
+        { type: 'note', tone: 'info', title: 'HIMMIH TRIP ni mustakabali wa uhamiaji', text: 'Kila mchakato unaoandaliwa pamoja na Panfilo.ai unamwacha mtu anayefuata akihudumiwa vizuri zaidi: wataalamu zaidi, mashirika zaidi na jumuiya zaidi mahali pamoja.' },
       ],
     },
     {

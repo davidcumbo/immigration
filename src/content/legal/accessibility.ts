@@ -6,13 +6,13 @@ const pt: SitePage = {
   layout: 'legal',
   lang: 'pt',
   nav: 'Acessibilidade',
-  navDescription: 'O que fazemos para que todas as pessoas usem a HIMMIH.',
+  navDescription: 'O que fazemos para que todas as pessoas usem a HIMMIH TRIP.',
   kicker: 'Legal',
   title: 'Declaração de Acessibilidade',
-  intro: 'A HIMMIH existe para ajudar pessoas a mudar de país, e isso não pode depender das capacidades de ninguém. Aqui dizemos o que já fazemos, o que ainda não está bem e como nos pode ajudar a melhorar.',
+  intro: 'A HIMMIH TRIP existe para ajudar pessoas a mudar de país, e isso não pode depender das capacidades de ninguém. Aqui dizemos o que já fazemos, o que ainda não está bem e como nos pode ajudar a melhorar.',
   seo: {
-    title: 'Declaração de Acessibilidade | HIMMIH',
-    description: 'O compromisso da HIMMIH com a acessibilidade: o que já fazemos, as limitações conhecidas e como pedir ajuda ou comunicar uma barreira.',
+    title: 'Declaração de Acessibilidade | HIMMIH TRIP',
+    description: 'O compromisso da HIMMIH TRIP com a acessibilidade: o que já fazemos, as limitações conhecidas e como pedir ajuda ou comunicar uma barreira.',
   },
   updated: ACCESSIBILITY_UPDATED,
   summary: {
@@ -29,8 +29,8 @@ const pt: SitePage = {
       id: 'commitment',
       heading: 'O nosso compromisso',
       blocks: [
-        { type: 'p', text: 'Queremos que a HIMMIH seja utilizável por todas as pessoas, independentemente das suas capacidades visuais, auditivas, motoras ou cognitivas, do dispositivo que usam ou da qualidade da sua ligação. Trabalhamos para alinhar o site e as aplicações com as WCAG 2.1, nível AA.' },
-        { type: 'note', tone: 'info', title: 'Estado de conformidade', text: 'A HIMMIH está **parcialmente conforme** com as WCAG 2.1 AA. Fazemos verificações internas e corrigimos o que encontramos, mas não encomendámos ainda uma auditoria externa independente. As exceções que conhecemos estão na secção «Limitações conhecidas».' },
+        { type: 'p', text: 'Queremos que a HIMMIH TRIP seja utilizável por todas as pessoas, independentemente das suas capacidades visuais, auditivas, motoras ou cognitivas, do dispositivo que usam ou da qualidade da sua ligação. Trabalhamos para alinhar o site e as aplicações com as WCAG 2.1, nível AA.' },
+        { type: 'note', tone: 'info', title: 'Estado de conformidade', text: 'A HIMMIH TRIP está **parcialmente conforme** com as WCAG 2.1 AA. Fazemos verificações internas e corrigimos o que encontramos, mas não encomendámos ainda uma auditoria externa independente. As exceções que conhecemos estão na secção «Limitações conhecidas».' },
       ],
     },
     {
@@ -70,7 +70,7 @@ const pt: SitePage = {
       id: 'technical',
       heading: 'Especificações técnicas',
       blocks: [
-        { type: 'p', text: 'A acessibilidade da HIMMIH depende de HTML, CSS, JavaScript e WAI-ARIA. Estas tecnologias são necessárias para a conformidade com as WCAG e funcionam com os navegadores atuais e as tecnologias de apoio mais comuns.' },
+        { type: 'p', text: 'A acessibilidade da HIMMIH TRIP depende de HTML, CSS, JavaScript e WAI-ARIA. Estas tecnologias são necessárias para a conformidade com as WCAG e funcionam com os navegadores atuais e as tecnologias de apoio mais comuns.' },
       ],
     },
     {
@@ -98,13 +98,13 @@ const en: SitePage = {
   layout: 'legal',
   lang: 'en',
   nav: 'Accessibility',
-  navDescription: 'What we do so that everyone can use HIMMIH.',
+  navDescription: 'What we do so that everyone can use HIMMIH TRIP.',
   kicker: 'Legal',
   title: 'Accessibility Statement',
-  intro: 'HIMMIH exists to help people move countries, and that cannot depend on anyone’s abilities. Here we say what we already do, what is not right yet and how you can help us improve.',
+  intro: 'HIMMIH TRIP exists to help people move countries, and that cannot depend on anyone’s abilities. Here we say what we already do, what is not right yet and how you can help us improve.',
   seo: {
-    title: 'Accessibility Statement | HIMMIH',
-    description: 'HIMMIH’s commitment to accessibility: what we already do, the known limitations and how to ask for help or report a barrier.',
+    title: 'Accessibility Statement | HIMMIH TRIP',
+    description: 'HIMMIH TRIP’s commitment to accessibility: what we already do, the known limitations and how to ask for help or report a barrier.',
   },
   updated: ACCESSIBILITY_UPDATED,
   summary: {
@@ -121,8 +121,8 @@ const en: SitePage = {
       id: 'commitment',
       heading: 'Our commitment',
       blocks: [
-        { type: 'p', text: 'We want HIMMIH to be usable by everyone, whatever their visual, hearing, motor or cognitive abilities, the device they use or the quality of their connection. We work to align the website and apps with WCAG 2.1, level AA.' },
-        { type: 'note', tone: 'info', title: 'Conformance status', text: 'HIMMIH is **partially conformant** with WCAG 2.1 AA. We run internal checks and fix what we find, but we have not yet commissioned an independent external audit. The exceptions we know about are in the “Known limitations” section.' },
+        { type: 'p', text: 'We want HIMMIH TRIP to be usable by everyone, whatever their visual, hearing, motor or cognitive abilities, the device they use or the quality of their connection. We work to align the website and apps with WCAG 2.1, level AA.' },
+        { type: 'note', tone: 'info', title: 'Conformance status', text: 'HIMMIH TRIP is **partially conformant** with WCAG 2.1 AA. We run internal checks and fix what we find, but we have not yet commissioned an independent external audit. The exceptions we know about are in the “Known limitations” section.' },
       ],
     },
     {
@@ -162,7 +162,7 @@ const en: SitePage = {
       id: 'technical',
       heading: 'Technical specifications',
       blocks: [
-        { type: 'p', text: 'HIMMIH’s accessibility relies on HTML, CSS, JavaScript and WAI-ARIA. These technologies are required for WCAG conformance and work with current browsers and the most common assistive technologies.' },
+        { type: 'p', text: 'HIMMIH TRIP’s accessibility relies on HTML, CSS, JavaScript and WAI-ARIA. These technologies are required for WCAG conformance and work with current browsers and the most common assistive technologies.' },
       ],
     },
     {
@@ -190,13 +190,13 @@ const fr: SitePage = {
   layout: 'legal',
   lang: 'fr',
   nav: 'Accessibilité',
-  navDescription: "Ce que nous faisons pour que tout le monde puisse utiliser HIMMIH.",
+  navDescription: "Ce que nous faisons pour que tout le monde puisse utiliser HIMMIH TRIP.",
   kicker: 'Mentions légales',
   title: "Déclaration d'accessibilité",
-  intro: "HIMMIH existe pour aider les personnes à changer de pays, et cela ne peut dépendre des capacités de personne. Nous disons ici ce que nous faisons déjà, ce qui n'est pas encore bien et comment vous pouvez nous aider à nous améliorer.",
+  intro: "HIMMIH TRIP existe pour aider les personnes à changer de pays, et cela ne peut dépendre des capacités de personne. Nous disons ici ce que nous faisons déjà, ce qui n'est pas encore bien et comment vous pouvez nous aider à nous améliorer.",
   seo: {
-    title: "Déclaration d'accessibilité | HIMMIH",
-    description: "L'engagement de HIMMIH en matière d'accessibilité : ce que nous faisons déjà, les limites connues et comment demander de l'aide ou signaler un obstacle.",
+    title: "Déclaration d'accessibilité | HIMMIH TRIP",
+    description: "L'engagement de HIMMIH TRIP en matière d'accessibilité : ce que nous faisons déjà, les limites connues et comment demander de l'aide ou signaler un obstacle.",
   },
   updated: ACCESSIBILITY_UPDATED,
   summary: {
@@ -213,8 +213,8 @@ const fr: SitePage = {
       id: 'commitment',
       heading: 'Notre engagement',
       blocks: [
-        { type: 'p', text: "Nous voulons que HIMMIH soit utilisable par tout le monde, quelles que soient les capacités visuelles, auditives, motrices ou cognitives, l'appareil utilisé ou la qualité de la connexion. Nous travaillons à aligner le site et les applications sur les WCAG 2.1, niveau AA." },
-        { type: 'note', tone: 'info', title: 'État de conformité', text: "HIMMIH est **partiellement conforme** aux WCAG 2.1 AA. Nous effectuons des vérifications internes et corrigeons ce que nous trouvons, mais nous n'avons pas encore commandé d'audit externe indépendant. Les exceptions que nous connaissons figurent dans la section « Limites connues »." },
+        { type: 'p', text: "Nous voulons que HIMMIH TRIP soit utilisable par tout le monde, quelles que soient les capacités visuelles, auditives, motrices ou cognitives, l'appareil utilisé ou la qualité de la connexion. Nous travaillons à aligner le site et les applications sur les WCAG 2.1, niveau AA." },
+        { type: 'note', tone: 'info', title: 'État de conformité', text: "HIMMIH TRIP est **partiellement conforme** aux WCAG 2.1 AA. Nous effectuons des vérifications internes et corrigeons ce que nous trouvons, mais nous n'avons pas encore commandé d'audit externe indépendant. Les exceptions que nous connaissons figurent dans la section « Limites connues »." },
       ],
     },
     {
@@ -254,7 +254,7 @@ const fr: SitePage = {
       id: 'technical',
       heading: 'Spécifications techniques',
       blocks: [
-        { type: 'p', text: "L'accessibilité de HIMMIH repose sur HTML, CSS, JavaScript et WAI-ARIA. Ces technologies sont nécessaires à la conformité aux WCAG et fonctionnent avec les navigateurs actuels et les technologies d'assistance les plus courantes." },
+        { type: 'p', text: "L'accessibilité de HIMMIH TRIP repose sur HTML, CSS, JavaScript et WAI-ARIA. Ces technologies sont nécessaires à la conformité aux WCAG et fonctionnent avec les navigateurs actuels et les technologies d'assistance les plus courantes." },
       ],
     },
     {
@@ -282,13 +282,13 @@ const es: SitePage = {
   layout: 'legal',
   lang: 'es',
   nav: 'Accesibilidad',
-  navDescription: 'Lo que hacemos para que todas las personas puedan usar HIMMIH.',
+  navDescription: 'Lo que hacemos para que todas las personas puedan usar HIMMIH TRIP.',
   kicker: 'Legal',
   title: 'Declaración de accesibilidad',
-  intro: 'HIMMIH existe para ayudar a las personas a cambiar de país, y eso no puede depender de las capacidades de nadie. Aquí decimos lo que ya hacemos, lo que aún no está bien y cómo puede ayudarnos a mejorar.',
+  intro: 'HIMMIH TRIP existe para ayudar a las personas a cambiar de país, y eso no puede depender de las capacidades de nadie. Aquí decimos lo que ya hacemos, lo que aún no está bien y cómo puede ayudarnos a mejorar.',
   seo: {
-    title: 'Declaración de accesibilidad | HIMMIH',
-    description: 'El compromiso de HIMMIH con la accesibilidad: lo que ya hacemos, las limitaciones conocidas y cómo pedir ayuda o comunicar una barrera.',
+    title: 'Declaración de accesibilidad | HIMMIH TRIP',
+    description: 'El compromiso de HIMMIH TRIP con la accesibilidad: lo que ya hacemos, las limitaciones conocidas y cómo pedir ayuda o comunicar una barrera.',
   },
   updated: ACCESSIBILITY_UPDATED,
   summary: {
@@ -305,8 +305,8 @@ const es: SitePage = {
       id: 'commitment',
       heading: 'Nuestro compromiso',
       blocks: [
-        { type: 'p', text: 'Queremos que HIMMIH pueda ser usada por todas las personas, sean cuales sean sus capacidades visuales, auditivas, motoras o cognitivas, el dispositivo que usen o la calidad de su conexión. Trabajamos para alinear el sitio y las aplicaciones con las WCAG 2.1, nivel AA.' },
-        { type: 'note', tone: 'info', title: 'Estado de conformidad', text: 'HIMMIH es **parcialmente conforme** con las WCAG 2.1 AA. Hacemos comprobaciones internas y corregimos lo que encontramos, pero aún no hemos encargado una auditoría externa independiente. Las excepciones que conocemos están en la sección «Limitaciones conocidas».' },
+        { type: 'p', text: 'Queremos que HIMMIH TRIP pueda ser usada por todas las personas, sean cuales sean sus capacidades visuales, auditivas, motoras o cognitivas, el dispositivo que usen o la calidad de su conexión. Trabajamos para alinear el sitio y las aplicaciones con las WCAG 2.1, nivel AA.' },
+        { type: 'note', tone: 'info', title: 'Estado de conformidad', text: 'HIMMIH TRIP es **parcialmente conforme** con las WCAG 2.1 AA. Hacemos comprobaciones internas y corregimos lo que encontramos, pero aún no hemos encargado una auditoría externa independiente. Las excepciones que conocemos están en la sección «Limitaciones conocidas».' },
       ],
     },
     {
@@ -346,7 +346,7 @@ const es: SitePage = {
       id: 'technical',
       heading: 'Especificaciones técnicas',
       blocks: [
-        { type: 'p', text: 'La accesibilidad de HIMMIH depende de HTML, CSS, JavaScript y WAI-ARIA. Estas tecnologías son necesarias para la conformidad con las WCAG y funcionan con los navegadores actuales y las tecnologías de apoyo más comunes.' },
+        { type: 'p', text: 'La accesibilidad de HIMMIH TRIP depende de HTML, CSS, JavaScript y WAI-ARIA. Estas tecnologías son necesarias para la conformidad con las WCAG y funcionan con los navegadores actuales y las tecnologías de apoyo más comunes.' },
       ],
     },
     {
@@ -374,13 +374,13 @@ const sw: SitePage = {
   layout: 'legal',
   lang: 'sw',
   nav: 'Ufikivu',
-  navDescription: 'Tunachofanya ili kila mtu aweze kutumia HIMMIH.',
+  navDescription: 'Tunachofanya ili kila mtu aweze kutumia HIMMIH TRIP.',
   kicker: 'Kisheria',
   title: 'Taarifa ya Ufikivu',
-  intro: 'HIMMIH ipo kusaidia watu kuhamia nchi nyingine, na hilo haliwezi kutegemea uwezo wa mtu yeyote. Hapa tunaeleza tunachokifanya tayari, kisichokaa sawa bado na jinsi unavyoweza kutusaidia kuboresha.',
+  intro: 'HIMMIH TRIP ipo kusaidia watu kuhamia nchi nyingine, na hilo haliwezi kutegemea uwezo wa mtu yeyote. Hapa tunaeleza tunachokifanya tayari, kisichokaa sawa bado na jinsi unavyoweza kutusaidia kuboresha.',
   seo: {
-    title: 'Taarifa ya Ufikivu | HIMMIH',
-    description: 'Ahadi ya HIMMIH kuhusu ufikivu: tunachokifanya tayari, mapungufu yanayojulikana na jinsi ya kuomba msaada au kuripoti kizuizi.',
+    title: 'Taarifa ya Ufikivu | HIMMIH TRIP',
+    description: 'Ahadi ya HIMMIH TRIP kuhusu ufikivu: tunachokifanya tayari, mapungufu yanayojulikana na jinsi ya kuomba msaada au kuripoti kizuizi.',
   },
   updated: ACCESSIBILITY_UPDATED,
   summary: {
@@ -397,8 +397,8 @@ const sw: SitePage = {
       id: 'commitment',
       heading: 'Ahadi yetu',
       blocks: [
-        { type: 'p', text: 'Tunataka HIMMIH iweze kutumiwa na kila mtu, bila kujali uwezo wake wa kuona, kusikia, kutembea au kufikiri, kifaa anachotumia au ubora wa muunganisho wake. Tunafanya kazi ili tovuti na programu ziendane na WCAG 2.1, kiwango AA.' },
-        { type: 'note', tone: 'info', title: 'Hali ya ukidhi', text: 'HIMMIH **inakidhi kwa sehemu** WCAG 2.1 AA. Tunafanya ukaguzi wa ndani na kurekebisha tunachokipata, lakini bado hatujaagiza ukaguzi huru wa nje. Tofauti tunazozijua ziko katika sehemu ya “Mapungufu yanayojulikana”.' },
+        { type: 'p', text: 'Tunataka HIMMIH TRIP iweze kutumiwa na kila mtu, bila kujali uwezo wake wa kuona, kusikia, kutembea au kufikiri, kifaa anachotumia au ubora wa muunganisho wake. Tunafanya kazi ili tovuti na programu ziendane na WCAG 2.1, kiwango AA.' },
+        { type: 'note', tone: 'info', title: 'Hali ya ukidhi', text: 'HIMMIH TRIP **inakidhi kwa sehemu** WCAG 2.1 AA. Tunafanya ukaguzi wa ndani na kurekebisha tunachokipata, lakini bado hatujaagiza ukaguzi huru wa nje. Tofauti tunazozijua ziko katika sehemu ya “Mapungufu yanayojulikana”.' },
       ],
     },
     {
@@ -438,7 +438,7 @@ const sw: SitePage = {
       id: 'technical',
       heading: 'Vipimo vya kiufundi',
       blocks: [
-        { type: 'p', text: 'Ufikivu wa HIMMIH unategemea HTML, CSS, JavaScript na WAI-ARIA. Teknolojia hizi zinahitajika kwa ukidhi wa WCAG na zinafanya kazi na vivinjari vya sasa na teknolojia saidizi zinazotumika zaidi.' },
+        { type: 'p', text: 'Ufikivu wa HIMMIH TRIP unategemea HTML, CSS, JavaScript na WAI-ARIA. Teknolojia hizi zinahitajika kwa ukidhi wa WCAG na zinafanya kazi na vivinjari vya sasa na teknolojia saidizi zinazotumika zaidi.' },
       ],
     },
     {

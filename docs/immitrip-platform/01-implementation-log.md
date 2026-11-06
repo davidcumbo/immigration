@@ -249,6 +249,12 @@ and no route, tool or page reads an outside board. Do not reintroduce one.
   (CI job `platform-database`).
 
 ### Monetization (Stage H) — inert by design
+> **Superseded (2026-11-01).** The Stripe wiring described below was replaced by HandyPay card
+> payments next to the unchanged manual bank-transfer flows (the member chooses). The Stripe
+> columns, tables and handlers were removed by the card payments release; the design, the
+> go-live steps and the rollback are in `docs/runbooks/handypay.md`. Everything below is what
+> Stage H shipped at the time, kept as the record.
+
 - `immitrip_entitlements()` (server-side tiers free/plus/premium/business from `ai_subscriptions`
   and organization membership) gates assessments per month and tool features.
 - Migration `20261022120000_ai_subscription_stripe.sql`: `ai_plans.stripe_price_id` (null),
@@ -274,7 +280,7 @@ and no route, tool or page reads an outside board. Do not reintroduce one.
 | External job sources | Removed by decision | Only HIMMIH Talent is searched (owner, 2026-10-22: no outside jobs, to avoid scams). HIMMIH jobs are offered to Google for Jobs through `JobPosting` structured data; whether Google indexes them is Google's call, not confirmed here. |
 | Web retrieval for the knowledge layer | Not started | `official_sources` is a curated registry; the model cites ids, it does not browse. |
 | Source verification | Seeded, unverified | `verified_at` is null on all 47 rows; `official_sources_admin_upsert` exists for staff. |
-| Stripe live billing | Inert | Products/prices in Stripe, price ids on `ai_plans`, webhook events enabled for `invoice.paid`, `customer.subscription.updated/deleted`, `checkout.session.*`. Customer portal (self-service cancel) not built. |
+| Card billing (HandyPay; was Stripe) | Inert | No catalogue to create: sessions are inline. Needs the secrets `HIMMIH_PAY` and `HIMMIH_PAY_WEBHOOK_SECRET`, the registered webhook endpoint with `REQUIRED_WEBHOOK_EVENTS`, an item enabled for card and `card_mode` moved from `off` by the owner, all in the order of `docs/runbooks/handypay.md`. Self-service cancel is the first-party `POST /api/billing/cancel`. |
 | GLM tool calling | Untested live | `callJourneyModelWithTools` sends OpenAI-style `tools`; if the model ignores them the turn degrades to a direct answer (no tools, no writes). |
 | Business relocation E2E in a browser | Not run | DB and unit suites pass; no Playwright run against the Business shell. |
 
@@ -296,8 +302,10 @@ RELOCATION_TEST_DATABASE_URL=postgresql://postgres@localhost:5432/relocation_tes
 
 ## Secrets and configuration (names only; never values)
 - Worker: `AI_REVIEW_SIGNING_KEY` (already in use; the assessment signs with it), `SIGNING_SECRET`
-  (tool confirmation tokens), `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` (already configured
-  for credits; subscriptions reuse the same webhook endpoint).
+  (tool confirmation tokens). Card payments: `HIMMIH_PAY` (the HandyPay key) and
+  `HIMMIH_PAY_WEBHOOK_SECRET` (plus `HIMMIH_PAY_WEBHOOK_SECRET_PREVIOUS` only while a secret is
+  being rotated); packs, plans and Ads deposits share the one webhook endpoint. There is no
+  `STRIPE_*` secret any more.
 - Travel (optional, pending): `TRAVEL_FLIGHTS_API_KEY`, `TRAVEL_FLIGHTS_API_BASE`.
 - No external job board credential exists or is read: jobs are HIMMIH Talent only.
 - Business flag to open the product: `business.relocation.enabled` in `business_settings` (staff,

@@ -546,11 +546,11 @@ describe('one tick', () => {
     expect(f.rpc('mentoring_provider_health_record').map((c) => c.body)).toEqual([{ p_ok: false, p_code: 'auth_error' }]);
   });
 
-  it('a meeting whose booking has no service title is titled HIMMIH — never with an id', async () => {
+  it('a meeting whose booking has no service title is titled HIMMIH TRIP — never with an id', async () => {
     const f = fakeFetch({ claim: [claimRow(1, { service_title: null }), claimRow(2, { service_title: '  \u0000 ' })] });
     await runMentoringProvisioning(env(), deps(fakeLimiter().limiter, f.doFetch));
     const titles = f.provider().filter((c) => c.url.endsWith('/meetings')).map((c) => c.body.title);
-    expect(titles).toEqual(['HIMMIH', 'HIMMIH']);
+    expect(titles).toEqual(['HIMMIH TRIP', 'HIMMIH TRIP']);
     expect(JSON.stringify(titles)).not.toMatch(/0000-4000/);
   });
 

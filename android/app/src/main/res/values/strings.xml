@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">HIMMIH</string>
-    <string name="title_activity_main">HIMMIH</string>
+    <string name="app_name">HIMMIH TRIP</string>
+    <string name="title_activity_main">HIMMIH TRIP</string>
     <string name="package_name">com.immitrip.himmih</string>
     <string name="custom_url_scheme">com.immitrip.himmih</string>
 </resources>

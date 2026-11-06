@@ -15,6 +15,7 @@ import { Skeleton } from '../components/ui/Skeleton';
 import { UiCard, UiEmptyState, UiField } from '../components/ui/Surface';
 import { AiUsageBanner } from '../components/ai/AiUsageBanner';
 import { fill, formatDate, formatMoney, stageTitleKey } from '../components/relocation/format';
+import { useScreenBack } from '../hooks/useGoBack';
 import '../components/ui/listRows.css';
 import './contentPages.css';
 
@@ -119,6 +120,7 @@ export function AssessmentPage() {
   const [adding, setAdding] = useState(false);
   const pathwayIds = useMemo(() => assessment?.pathways.map((pathway) => pathway.id) ?? [], [assessment]);
   const [view, openView] = useSectionScreen([FORM_SCREEN, ...pathwayIds]);
+  const screenBack = useScreenBack();
 
   useEffect(() => {
     if (!userId) return;
@@ -187,7 +189,7 @@ export function AssessmentPage() {
     <div className="ui-page min-h-screen bg-background text-foreground">
       <div className="ui-shell settings-shell pb-16">
         {assessment && view !== null
-          ? <PageHeader showOnMobile onBack={() => openView(null)} title={formShown ? t('assessNewAssessment') : t('assessPathways')} />
+          ? <PageHeader showOnMobile onBack={() => screenBack(() => openView(null))} title={formShown ? t('assessNewAssessment') : t('assessPathways')} />
           : <PageHeader showOnMobile backTo="/my-journey?tab=relocation" title={t('assessTitle')} />}
 
         {assessment === undefined && !error && (

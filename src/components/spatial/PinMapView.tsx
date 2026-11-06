@@ -14,6 +14,7 @@ import { MapEngine, type MapEngineHandle } from './MapEngine';
 import { attachPinLayer, type PinGlLayerHandle } from './pinGlLayer';
 import { attachStoryLayer, type StoryMarkerLayerHandle } from './storyMarkerLayer';
 import { prefersReducedMotion } from '../../lib/reduceMotion';
+import { useGoBack } from '../../hooks/useGoBack';
 import './spatial.css';
 
 const LISBON_FALLBACK: [number, number] = [-9.1393, 38.7223];
@@ -39,6 +40,7 @@ const SPIN_DEGREES_PER_FRAME = 0.05;
 export function PinMapView() {
   const { t } = useLanguage();
   const navigate = useNavigate();
+  const goBack = useGoBack('/pins');
   const { user, profile } = useAuth();
   const session = useSpatialSession();
   const queryClient = useQueryClient();
@@ -209,7 +211,7 @@ export function PinMapView() {
           the glass stays dark — that combination was unreadable. */}
       <div className="himmih-topbar absolute top-0 left-0 right-0 p-3 md:p-4 flex items-start gap-2.5 pointer-events-none">
         <button
-          onClick={() => navigate('/pins')}
+          onClick={goBack}
           aria-label={t('back')}
           className="himmih-glass himmih-ctrl pointer-events-auto w-11 h-11 flex items-center justify-center rounded-full"
         >

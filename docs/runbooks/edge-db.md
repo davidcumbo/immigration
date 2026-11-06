@@ -439,5 +439,11 @@ wins everywhere, its switch and the `'postgrest'` value — the circuit stays as
 role via the migration header's rollback, the host and its static IP, the Access/tunnel resources
 (`rollback --yes`), the CA certificate, the `[immi-pro]` 1c rule, the `postgres` dependency. If
 PostgREST wins everywhere, `SUPABASE_SERVICE_ROLE_KEY` stays what the batch paths use; if the edge
-wins everywhere, the key is used only by the Stripe webhook, the Ads/Business helpers and the search
-indexer, and the design's security gain is recorded with the decision.
+wins everywhere, the key is still read by every non-test Worker file that names it today: the SSO
+core, the search indexer, the mentoring provisioner, config and API, the jobs, the feed leaves, the
+events fold, fan-out, consumer and API, the shared-read RPC cache, the Business and Ads APIs, the
+auth gateway, `worker/index.ts` and, with the card payments release, `worker/billing/payments/service.ts`
+(the HandyPay webhook claim, the confirm path and the sweeper, which may call only the allowlisted
+`payment_*` RPCs). The security gate pins that list, so a new reader fails the build until a reviewer
+adds it. The design's security gain is therefore recorded with the decision as "fewer paths on the
+key", never as "the key is used only by the webhook".

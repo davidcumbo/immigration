@@ -1,11 +1,9 @@
 import { supabase } from './supabase';
-import { safeHttpsHref } from './safeUrl';
-import { platformUrl } from './platform';
 
 // --- AI credits client -------------------------------------------------------------------
 // Reads go straight to Supabase (the ai_credit_* tables are already RLS-scoped to the caller,
 // so no backend route is needed — same pattern MarketPage uses for market_wallets). Only the
-// Stripe checkout needs the Worker, since that requires the secret Stripe key.
+// card checkout needs the Worker (paymentsClient.ts), since that requires the secret payment key.
 
 export interface CreditWallet {
   id: string;
@@ -59,7 +57,7 @@ export interface CreditPurchaseRequest {
   status: 'pending' | 'approved' | 'rejected' | 'cancelled';
   note: string | null;
   created_at: string;
-  /** HK- bank-transfer reference (20261106150300); absent on a database from before it. */
+  /** HK- bank-transfer reference with the member's name (20261106170000); absent on a database from before it. */
   reference?: string | null;
   package?: { name: string; price_cents: number; currency: string };
   user?: { full_name: string | null; email: string | null; avatar_url: string | null };
@@ -133,51 +131,15 @@ export async function getCosts(): Promise<CreditCost[]> {
 }
 
 /**
- * Starts a Stripe Checkout session for a credit pack and redirects the browser to it.
- * Only the package id is sent — the server looks up the real price itself.
- */
-export async function startCheckout(packageId: string): Promise<void> {
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) throw new Error('Precisas de iniciar sessão para comprar créditos.');
-
-  const response = await fetch(platformUrl('/api/credits/checkout'), {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({ package_id: packageId }),
-  });
-
-  if (response.status === 429) {
-    throw new Error('Demasiadas tentativas de compra. Tenta novamente daqui a pouco.');
-  }
-  if (response.status === 401) {
-    throw new Error('Sessão inválida ou expirada. Inicia sessão novamente.');
-  }
-  if (!response.ok) {
-    const errData = await response.json().catch(() => ({}));
-    throw new Error(errData.error || 'Não foi possível iniciar o pagamento.');
-  }
-
-  const { url } = (await response.json()) as { url?: string };
-  const checkoutUrl = safeHttpsHref(url);
-  if (!checkoutUrl) throw new Error('Invalid payment provider URL.');
-  window.location.assign(checkoutUrl);
-}
-
-/**
  * Records "I want this pack" and hands the browser off to the support conversation — the
  * wallet is only credited once staff confirm the bank transfer in chat and an admin/worker
  * fulfills the request (see PaymentModal.tsx / payment_assistance_sessions), same manual
- * flow as requestSubscription() in aiUsageClient.ts. No Stripe involved.
+ * flow as requestSubscription() in aiUsageClient.ts. The card way to pay the same pack is
+ * paymentsClient.ts.
  */
 export async function requestCreditPurchase(packageId: string, note?: string): Promise<{
   success: boolean;
   request_id: string;
-  /** The HK- reference to write on the transfer (absent on a database from before references). */
-  reference?: string;
   package_name: string;
   credits_amount: number;
   price_cents: number;
@@ -191,7 +153,6 @@ export async function requestCreditPurchase(packageId: string, note?: string): P
   return data as unknown as {
     success: boolean;
     request_id: string;
-    reference?: string;
     package_name: string;
     credits_amount: number;
     price_cents: number;

@@ -22,7 +22,7 @@ function ActivityLog({ accountId }: { accountId: string }) {
               {audit.data.map((row, i) => (
                 <tr key={`${row.created_at}-${i}`}>
                   <td className="whitespace-nowrap">{formatDate(row.created_at, true)}</td>
-                  <td>{row.actor_kind === 'staff' ? t('user.roleStaff') : row.actor_kind === 'system' ? 'HIMMIH' : row.actor || t('team.member')}</td>
+                  <td>{row.actor_kind === 'staff' ? t('user.roleStaff') : row.actor_kind === 'system' ? 'HIMMIH TRIP' : row.actor || t('team.member')}</td>
                   <td>{auditActionLabel(row.action)}</td>
                 </tr>
               ))}

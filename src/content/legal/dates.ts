@@ -8,26 +8,20 @@
 import { FEATURES_UPDATED } from './featureDates';
 import type { SiteSlug } from './types';
 
-export const LEGAL_UPDATED = '2026-10-23';
-/**
- * The Privacy page moved alone on 2026-11-05 (the account-deletion sentence under "Erasure") and again
- * on 2026-11-06 (Panfilo.ai for business: its conversations, the talent facts it reads, and the
- * audience figures organizations get only as rounded totals of groups of 20 or more).
- */
+/** 2026-11-06: every institutional page now names the platform HIMMIH TRIP (the owner). */
+export const LEGAL_UPDATED = '2026-11-06';
 export const PRIVACY_UPDATED = '2026-11-06';
-/** About moved on 2026-11-06 (Kiswahili joins the languages HIMMIH is available in). */
+/** About moved on 2026-11-06 (HIMMIH TRIP; Kiswahili joins the languages it is available in). */
 export const ABOUT_UPDATED = '2026-11-06';
-/** The Terms moved alone on 2026-10-29 (the Modo Panfilo.ai paragraph); the other three legal pages did not. */
-export const TERMS_UPDATED = '2026-10-29';
+export const TERMS_UPDATED = '2026-11-06';
 /** The platform page's last editorial change; the page is dated by the newer of this and its feature registry. */
 export const PLATFORM_TEXT_UPDATED = '2026-11-06';
 /** The platform page follows its feature registry (featureDates.ts): a new feature moves it. */
 export const PLATFORM_UPDATED = FEATURES_UPDATED > PLATFORM_TEXT_UPDATED ? FEATURES_UPDATED : PLATFORM_TEXT_UPDATED;
-/** Investors moved on 2026-11-06 (Kiswahili: "in five languages"). */
 export const INVESTORS_UPDATED = '2026-11-06';
 /**
- * Accessibility moved alone on 2026-11-06 (Kiswahili: the site's languages are five); Cookies
- * stays on LEGAL_UPDATED.
+ * Accessibility moved on 2026-11-06 (Kiswahili: the site's languages are five); Cookies stays on
+ * LEGAL_UPDATED.
  */
 export const ACCESSIBILITY_UPDATED = '2026-11-06';
 

@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { Briefcase, Check, Copy, CreditCard, Gem, Landmark, MessageCircle, Sparkles, UserSearch, Users } from 'lucide-react';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Briefcase, Check, Copy, Gem, Landmark, MessageCircle, Sparkles, UserSearch, Users } from 'lucide-react';
 import { useBusiness, useRpc } from '../BusinessContext';
-import { rpc, startPlanCheckout } from '../api';
+import { rpc } from '../api';
 import { Card, Dialog, EmptyState, ErrorNote, Notice, PageHeader, Spinner } from '../ui';
 import { formatCount, formatDate } from '../format';
 import { useBusinessT } from '../i18n';
@@ -74,9 +74,9 @@ function TransferSteps({ request, onClose }: { request: TransferRequest; onClose
   );
 }
 
-function PlanCard({ offer, plans, data, busy, onTransfer, onCard }: {
+function PlanCard({ offer, plans, data, busy, onTransfer }: {
   offer: PlanOffer; plans: PlanOffer[]; data: PlanOverview; busy: string | null;
-  onTransfer(offer: PlanOffer): void; onCard(offer: PlanOffer): void;
+  onTransfer(offer: PlanOffer): void;
 }) {
   const { t } = useBusinessT();
   const { organization } = useBusiness();
@@ -108,12 +108,7 @@ function PlanCard({ offer, plans, data, busy, onTransfer, onCard }: {
       </ul>
       {canPay && (
         <div className="mt-auto flex flex-col gap-2">
-          {data.card && (
-            <button type="button" className="biz-btn-primary justify-center" disabled={busy !== null} onClick={() => onCard(offer)}>
-              <CreditCard className="h-4 w-4" aria-hidden="true" />{busy === `card:${offer.code}` ? t('plan.opening') : t('plan.payCard')}
-            </button>
-          )}
-          <button type="button" className={data.card ? 'biz-btn justify-center' : 'biz-btn-primary justify-center'} disabled={busy !== null} onClick={() => onTransfer(offer)}>
+          <button type="button" className="biz-btn-primary justify-center" disabled={busy !== null} onClick={() => onTransfer(offer)}>
             <Landmark className="h-4 w-4" aria-hidden="true" />{t('plan.payTransfer')}
           </button>
         </div>
@@ -124,28 +119,14 @@ function PlanCard({ offer, plans, data, busy, onTransfer, onCard }: {
 
 /** business.immitrip.com/plan — where the organization stands, the plans on sale, paying, the payments. */
 export function PlanPage() {
-  const { organization, bootstrap, can, reloadPlan } = useBusiness();
+  const { organization, bootstrap, can } = useBusiness();
   const { t } = useBusinessT();
-  const [params, setParams] = useSearchParams();
   const overview = useRpc<PlanOverview>('business_plan_overview', organization ? { p_org_id: organization.id } : null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [transferPlan, setTransferPlan] = useState<PlanOffer | null>(null);
   const [created, setCreated] = useState<TransferRequest | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
-  const [returned, setReturned] = useState<'success' | 'cancelled' | null>(null);
-
-  // Back from Stripe: say what happened; the webhook may land a few seconds after the browser.
-  const { reload } = overview;
-  useEffect(() => {
-    const outcome = params.get('checkout');
-    if (outcome !== 'success' && outcome !== 'cancelled') return undefined;
-    setReturned(outcome);
-    setParams({}, { replace: true });
-    if (outcome !== 'success') return undefined;
-    const timers = [3000, 9000].map((delay) => window.setTimeout(() => { reload(); reloadPlan(); }, delay));
-    return () => timers.forEach((timer) => window.clearTimeout(timer));
-  }, [params, setParams, reload, reloadPlan]);
 
   if (!organization) return null;
   const data = overview.data;
@@ -162,17 +143,6 @@ export function PlanPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.generic'));
     } finally {
-      setBusy(null);
-    }
-  }
-
-  async function payByCard(offer: PlanOffer) {
-    setBusy(`card:${offer.code}`);
-    setError(null);
-    try {
-      window.location.assign(await startPlanCheckout(organization!.id, offer.code));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('error.generic'));
       setBusy(null);
     }
   }
@@ -199,8 +169,6 @@ export function PlanPage() {
   return (
     <div className="flex flex-col gap-5" data-testid="business-plan">
       <PageHeader eyebrow="HIMMIH Business" title={t('plan.title')} description={t('plan.description')} />
-      {returned === 'success' && <Notice tone="info">{t('plan.returned.success')}</Notice>}
-      {returned === 'cancelled' && <Notice>{t('plan.returned.cancelled')}</Notice>}
       <ErrorNote message={overview.error} onRetry={overview.reload} />
       {!data && !overview.error ? <Spinner /> : data && (
         <>
@@ -259,7 +227,7 @@ export function PlanPage() {
               <div className="mt-3 grid gap-4 md:grid-cols-3">
                 {data.plans.map((offer) => (
                   <PlanCard key={offer.code} offer={offer} plans={data.plans} data={data} busy={busy}
-                    onTransfer={(plan) => { setCreated(null); setError(null); setTransferPlan(plan); }} onCard={(plan) => void payByCard(plan)} />
+                    onTransfer={(plan) => { setCreated(null); setError(null); setTransferPlan(plan); }} />
                 ))}
               </div>
             )}

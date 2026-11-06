@@ -35,6 +35,7 @@ import { VerifiedBadge } from '../components/VerifiedBadge';
 import '../components/ui/listRows.css';
 import './contentPages.css';
 import { mediaSrc } from '../lib/platform';
+import { useGoBack } from '../hooks/useGoBack';
 
 /**
  * Unified search.
@@ -164,6 +165,7 @@ const REC_KIND_BY_TYPE: Partial<Record<SearchEntityType, RecEntityKind>> = {
 
 export function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const goBack = useGoBack('/');
   const urlQuery = searchParams.get('q') || '';
   const { t } = useLanguage();
   const { session } = useAuth();
@@ -418,9 +420,9 @@ export function SearchPage() {
             Enter, or the keyboard's search key, runs the search; the page's name is the bar's heading
             for screen readers. */}
         <header className="ui-bar search-bar">
-          <Link to="/" className="ui-control" aria-label={t('back') || 'Voltar'}>
+          <button type="button" className="ui-control" onClick={goBack} aria-label={t('back') || 'Voltar'}>
             <ArrowLeft size={20} />
-          </Link>
+          </button>
           <h1 className="sr-only">{t('search')}</h1>
           <SearchField
             variant="filled"

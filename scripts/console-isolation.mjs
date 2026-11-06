@@ -36,6 +36,9 @@ export const CONSOLE_ONLY = [
   'src/pages/EmployeeDashboardPage.tsx',
   'src/components/console/',
   'src/components/AdminBusinessDetail.tsx',
+  // The card payments' staff panel and the client of its /api/billing/admin/* routes (money-moving staff controls).
+  'src/components/AdminCardPayments.tsx',
+  'src/lib/paymentsAdminClient.ts',
   'src/components/AdminFinancialDashboard.tsx',
   'src/components/AdminLeadershipCountryDetail.tsx',
   'src/components/AdminLeadershipTab.tsx',

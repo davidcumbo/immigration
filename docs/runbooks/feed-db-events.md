@@ -50,7 +50,8 @@ as `feed_pools_shadow_mismatch`). Switches, kill flag, rollout and rollback: `do
    no cookie and no browser fingerprint. The Worker exempts the path from its own bot defence (the
    HMAC signature is the authentication), but the zone's WAF / Super Bot Fight Mode must not
    challenge it either: add a custom rule for `http.request.uri.path eq "/api/internal/db-event"`
-   that skips SBFM, managed rules and rate limiting — the same shape as the Stripe webhook rule in
+   that skips SBFM, managed rules and rate limiting — the same shape as the card payments webhook
+   rule (`/api/credits/webhook`; the sender is HandyPay since the card payments release, Stripe before) in
    `cloudflare-pro-setup/` (its README documents the skip options and the ordering rule: skips
    before the bot rules). The Pages Function in front of `/api/*` skips its per-IP flood bucket for
    the same calls — only a POST to exactly this path carrying a well-formed `X-Himmih-Signature` whose

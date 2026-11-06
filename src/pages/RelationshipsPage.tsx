@@ -2,11 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   ChevronRight,
   Compass,
-  Eye,
   Heart,
   MessageSquare,
-  SlidersHorizontal,
-  Tags,
   User,
   X,
 } from 'lucide-react';
@@ -25,6 +22,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { setDatingParticipating, useDatingParticipating } from '../hooks/useDatingParticipating';
 import { useSectionScreen } from '../hooks/useSectionScreen';
+import { useScreenBack } from '../hooks/useGoBack';
 import '../components/ui/listRows.css';
 import './screenLists.css';
 
@@ -243,6 +241,7 @@ export function RelationshipsPage() {
   const { addToast } = useToast();
 
   const [screen, openScreen] = useSectionScreen(SCREENS);
+  const screenBack = useScreenBack();
 
   // Discover Filters
   const [filterType, setFilterType] = useState<'all' | 'dating' | 'friendship'>('all');
@@ -511,10 +510,10 @@ export function RelationshipsPage() {
   const leaveScreen = () => {
     if (newInterest.trim() && !window.confirm(t('discardChanges'))) return;
     setNewInterest('');
-    openScreen(null);
+    // Back to where the screen was opened from: this list, or Settings › Modo Relacionamento.
+    screenBack(() => openScreen(null));
   };
 
-  const lookingForLabel = t(LOOKING_SETTING_KEYS[datingSettings.looking_for]);
   const visibilityLabel = participating ? t('relationshipModeVisible') : t('relationshipModeHidden');
   const notAvailable = t('relNotSet');
 
@@ -573,15 +572,6 @@ export function RelationshipsPage() {
               </nav>
             </section>
 
-            <section>
-              <h2 className="ui-list-heading">{t('relMyProfile')}</h2>
-              <nav className="ui-card" aria-label={t('relMyProfile')}>
-                <ScreenRow icon={User} label={t('relProfileData')} value={`${completeness}%`} onClick={() => openScreen('details')} />
-                <ScreenRow icon={SlidersHorizontal} label={t('preferences')} value={lookingForLabel} onClick={() => openScreen('preferences')} />
-                <ScreenRow icon={Tags} label={t('relInterests')} value={datingSettings.interests.length || ''} onClick={() => openScreen('interests')} />
-                <ScreenRow icon={Eye} label={t('relPreview')} onClick={() => openScreen('preview')} />
-              </nav>
-            </section>
           </div>
         )}
 

@@ -12,8 +12,12 @@ import './settings.css';
 /**
  * Settings › Segurança: the password, and the other devices.
  *
- * A new password goes straight to Supabase Auth (the session is the proof of who asks; the
- * gateway's captcha is for sign-in, not for this). When the project asks for a second proof
+ * A new password goes straight to Supabase Auth, with the CURRENT one when the account has a
+ * password (the owner, 2026-11-06: "deve primeiro meter a palavra-passe atual"): Auth checks it
+ * (security_update_password_require_current_password) and answers current_password_required or
+ * current_password_invalid. An account that signed in with Google or Apple only sets its first
+ * password without one, and a recovery link from the e-mail needs none — Auth's own rules. The
+ * gateway's captcha is for sign-in, not for this. When the project asks for a second proof
  * ("secure password change"), Auth answers reauthentication_needed: a code is sent to the account
  * e-mail and asked for here, then the same request is made with it. The field rules are the
  * gateway's (src/lib/authGateway.ts), run before sending as a courtesy; Auth repeats them.
@@ -22,9 +26,10 @@ import './settings.css';
  * way to answer a phone that was lost, or a shared computer.
  */
 
-type Problem = 'short' | 'long' | 'mismatch' | 'same_as_email' | null;
+type Problem = 'current' | 'short' | 'long' | 'mismatch' | 'same_as_email' | null;
 
-function courtesyCheck(password: string, confirm: string, email: string | undefined): Problem {
+function courtesyCheck(password: string, confirm: string, email: string | undefined, current: string | null): Problem {
+  if (current !== null && current.length === 0) return 'current';
   if ([...password].length < PASSWORD_MIN_LENGTH) return 'short';
   if (new TextEncoder().encode(password).length > PASSWORD_MAX_BYTES) return 'long';
   if (password !== confirm) return 'mismatch';
@@ -33,6 +38,7 @@ function courtesyCheck(password: string, confirm: string, email: string | undefi
 }
 
 const PROBLEM_KEYS: Record<NonNullable<Problem>, string> = {
+  current: 'passwordCurrentRequired',
   short: 'authErrPasswordShort',
   long: 'authErrPasswordLong',
   mismatch: 'passwordsDontMatch',
@@ -47,6 +53,8 @@ function refusalKey(error: AuthError): string {
     return Array.isArray(reasons) && reasons.includes('pwned') ? 'authErrPasswordPwned' : 'authErrWeakPassword';
   }
   if (code === 'same_password') return 'passwordSameAsCurrent';
+  if (code === 'current_password_required') return 'passwordCurrentRequired';
+  if (code === 'current_password_invalid') return 'passwordCurrentWrong';
   if (code === 'reauthentication_not_valid') return 'passwordCodeInvalid';
   if (code === 'over_request_rate_limit') return 'passwordTooManyAttempts';
   return 'passwordChangeFailed';
@@ -59,6 +67,7 @@ export function PasswordSettings() {
   // An account that signed up with Google or Apple only has no password yet: it may set one.
   const hasPassword = user?.identities?.some((identity) => identity.provider === 'email') ?? true;
   const [open, setOpen] = useState(false);
+  const [current, setCurrent] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [code, setCode] = useState('');
@@ -66,11 +75,13 @@ export function PasswordSettings() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [busyOthers, setBusyOthers] = useState(false);
+  const currentId = useId();
   const passwordId = useId();
   const confirmId = useId();
   const codeId = useId();
 
   const reset = () => {
+    setCurrent('');
     setPassword('');
     setConfirm('');
     setCode('');
@@ -81,7 +92,7 @@ export function PasswordSettings() {
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (busy) return;
-    const problem = courtesyCheck(password, confirm, user?.email);
+    const problem = courtesyCheck(password, confirm, user?.email, hasPassword ? current : null);
     if (problem) {
       setError(t(PROBLEM_KEYS[problem]));
       return;
@@ -89,7 +100,8 @@ export function PasswordSettings() {
     setBusy(true);
     setError(null);
     try {
-      const { error: refused } = await supabase.auth.updateUser(codeAsked && code ? { password, nonce: code.trim() } : { password });
+      const proof = hasPassword ? { current_password: current } : {};
+      const { error: refused } = await supabase.auth.updateUser(codeAsked && code ? { password, nonce: code.trim(), ...proof } : { password, ...proof });
       if (refused) {
         const refusedCode = (refused as { code?: string }).code;
         if (refusedCode === 'reauthentication_needed' || refusedCode === 'reauth_nonce_missing') {
@@ -142,6 +154,21 @@ export function PasswordSettings() {
       </UiRow>
       {open && (
         <form className="settings-form" onSubmit={(event) => void submit(event)} noValidate>
+          {hasPassword && (
+            <>
+              <label className="settings-form-label" htmlFor={currentId}>{t('currentPassword')}</label>
+              <input
+                id={currentId}
+                className="settings-form-input"
+                type="password"
+                autoComplete="current-password"
+                value={current}
+                onChange={(event) => setCurrent(event.target.value)}
+                disabled={busy}
+                autoFocus
+              />
+            </>
+          )}
           <label className="settings-form-label" htmlFor={passwordId}>{t('newPassword')}</label>
           <input
             id={passwordId}
@@ -151,7 +178,7 @@ export function PasswordSettings() {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             disabled={busy}
-            autoFocus
+            autoFocus={!hasPassword}
           />
           <label className="settings-form-label" htmlFor={confirmId}>{t('confirmNewPassword')}</label>
           <input
