@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
-  Accessibility, Bell, Bookmark, Briefcase, Building2, ChevronRight, CreditCard, Download, FileText, Globe, Heart, KeyRound,
-  LayoutDashboard, LifeBuoy, LogOut, Megaphone, Moon, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, UserPlus, UserRound, UserX, Wallet,
+  Accessibility, Bell, Bookmark, Briefcase, Building2, ChevronRight, CreditCard, Download, FileText, Globe, Heart, Info, KeyRound,
+  LayoutDashboard, LifeBuoy, LogOut, Megaphone, Moon, ShieldCheck, SlidersHorizontal, Smartphone, Sparkles, Trash2, UserPlus, UserRound, UserX, Wallet,
 } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import '../components/ui/listRows.css';
@@ -31,6 +31,10 @@ import { NotificationSettings } from '../components/settings/NotificationSetting
 import { AccessibilitySettings } from '../components/settings/AccessibilitySettings';
 import { HelpSupport } from '../components/settings/HelpSupport';
 import { AccountStatus } from '../components/settings/AccountStatus';
+import { ReportProblem } from '../components/settings/ReportProblem';
+import { AboutSettings } from '../components/settings/AboutSettings';
+import { OpenSourceLicenses } from '../components/settings/OpenSourceLicenses';
+import { DevicePermissions } from '../components/settings/DevicePermissions';
 
 /** The institutional pages, reachable from Settings so a member never has to hunt for them. */
 const LEGAL_LINKS: ReadonlyArray<{ path: string; labelKey: string }> = [
@@ -61,7 +65,11 @@ const SETTINGS_SCREENS = {
   content: { labelKey: 'preferences' },
   notifications: { labelKey: 'notifications' },
   help: { labelKey: 'settingsHelpTitle' },
+  report: { labelKey: 'helpReportProblem' },
   status: { labelKey: 'settingsAccountStatus' },
+  about: { labelKey: 'settingsAbout' },
+  licenses: { labelKey: 'aboutLicenses' },
+  permissions: { labelKey: 'permissionsTitle' },
 } as const;
 type SettingsScreen = keyof typeof SETTINGS_SCREENS;
 
@@ -202,9 +210,13 @@ export function SettingsPage() {
             <SettingsGroup title={t('settingsGroupUse')}>
               <SettingsLink icon={Bookmark} label={t('saved')} onClick={() => navigate('/saved')} />
               <SettingsLink icon={Bell} label={t('notifications')} onClick={() => openView('notifications')} />
+            </SettingsGroup>
+
+            <SettingsGroup title={t('settingsGroupApp')}>
+              <SettingsLink icon={Smartphone} label={t('permissionsTitle')} onClick={() => openView('permissions')} />
+              <SettingsLink icon={Accessibility} label={t('accessibilityTitle')} onClick={() => openView('accessibility')} />
               <SettingsLink icon={Globe} label={t('language')} value={languageNames[currentLanguage] ?? currentLanguage} onClick={() => openView('language')} />
               <SettingsLink icon={Moon} label={t('appearance')} value={theme === 'dark' ? t('darkMode') : t('lightMode')} onClick={() => openView('appearance')} />
-              <SettingsLink icon={Accessibility} label={t('accessibilityTitle')} onClick={() => openView('accessibility')} />
               {!pwaInstalled && <SettingsLink icon={Download} label={t('settingsInstallApp')} onClick={openInstallPrompt} />}
             </SettingsGroup>
 
@@ -230,6 +242,7 @@ export function SettingsPage() {
               <SettingsLink icon={LifeBuoy} label={t('settingsHelpTitle')} onClick={() => openView('help')} />
               <SettingsLink icon={UserPlus} label={t('settingsInviteFriends')} onClick={() => void inviteFriends()} />
               <SettingsLink icon={ShieldCheck} label={t('settingsAccountStatus')} onClick={() => openView('status')} />
+              <SettingsLink icon={Info} label={t('settingsAbout')} onClick={() => openView('about')} />
             </SettingsGroup>
 
             <section>
@@ -343,7 +356,15 @@ export function SettingsPage() {
 
         {view === 'help' && <HelpSupport />}
 
+        {view === 'report' && <ReportProblem />}
+
         {view === 'status' && <AccountStatus />}
+
+        {view === 'about' && <AboutSettings />}
+
+        {view === 'licenses' && <OpenSourceLicenses />}
+
+        {view === 'permissions' && <DevicePermissions />}
       </UiShell>
     </UiPage>
   );

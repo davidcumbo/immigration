@@ -148,6 +148,36 @@ export function ContentPreferences() {
         />
       </UiCard>
 
+      {/* Starting over (Instagram's "reset suggested content"): the behavioural profile is erased
+          server-side — the same erasure the activity switch does when turned off — and learning
+          resumes at once if it was on. The explicit objectives above are kept: they were chosen. */}
+      <UiSectionLabel>{t('recResetTitle')}</UiSectionLabel>
+      <UiCard>
+        <UiRow title={t('recResetLabel')} desc={t('recResetDesc')}>
+          <button
+            type="button"
+            className="ui-chip"
+            disabled={saving}
+            onClick={async () => {
+              if (!confirm(t('recResetConfirm'))) return;
+              setSaving(true);
+              try {
+                await saveRecPreferences({ useActivity: false });
+                if (prefs.useActivity) await saveRecPreferences({ useActivity: true });
+                setProfile(null);
+                addToast(t('recResetDone'), 'success');
+              } catch {
+                addToast(t('recSaveFailed') || 'Could not save', 'error');
+              } finally {
+                setSaving(false);
+              }
+            }}
+          >
+            {t('recResetAction')}
+          </button>
+        </UiRow>
+      </UiCard>
+
       {/* What the engine currently believes. Labels only — no scores, no counts, and
           nothing about how any of it was inferred. */}
       {(inferredTopics.length > 0 || inferredCountries.length > 0) && (

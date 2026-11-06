@@ -126,6 +126,7 @@ import { APP_VERSION_ROUTE, handleAppVersion } from './appVersion';
 import { PUSH_FORGET_ROUTE, PUSH_REGISTER_ROUTE, handlePushForget, handlePushRegister } from './push/routes';
 import { ACCOUNT_DELETE_ROUTE, handleAccountDelete, purgePrefixes, userObjectPrefixes } from './account/delete';
 import { NOTIFICATION_PREFERENCES_ROUTE, handleNotificationPreferences } from './account/notifications';
+import { ACCOUNT_STANDING_ROUTE, handleAccountStanding } from './account/standing';
 import { handleAuthRequest, type AuthGatewayDeps } from './auth/gateway';
 import { applyAuthGuard, parseAuthGuardOp, type AuthGuardOp, type AuthGuardResult, type AuthGuardState } from './auth/guard';
 import { adsServiceRpc, handleAdsRequest, handleAdsStripeEvent, type AdsDeps } from './ads/api';
@@ -7277,6 +7278,17 @@ const handlers = {
           readBoundedJson: (req: Request, maxBytes: number) => readBoundedJson<unknown>(req, maxBytes),
           allowRateLimit: (key: string, kind: string, windowSeconds: number, max: number) => allowRateLimit(key, kind, windowSeconds, max, env),
           callUserRpc: (fn: string, args: Record<string, unknown>, token: string) => callUserRpc(fn, args, token, env),
+          json,
+        });
+      }
+      // What the platform holds against the member's account (worker/account/standing.ts): read as
+      // the member, never cached.
+      if (pathname === ACCOUNT_STANDING_ROUTE && request.method === "GET") {
+        return await handleAccountStanding(request, {
+          getBearerToken,
+          getUserId: (t: string) => getUserId(t, env),
+          allowRateLimit: (key: string, kind: string, windowSeconds: number, max: number) => allowRateLimit(key, kind, windowSeconds, max, env),
+          callUserSelect: (query: string, token: string) => callUserSelect(query, token, env),
           json,
         });
       }

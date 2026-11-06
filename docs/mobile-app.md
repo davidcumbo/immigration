@@ -59,6 +59,8 @@ lojas) e o que verificar antes de publicar. Lê-se antes de tocar em `ios/`, `an
 | `worker/push/` + `worker/events/pushEvents.ts` | Registo de dispositivos e envio por Firebase Cloud Messaging. |
 | `worker/account/delete.ts` | `POST /api/account/delete`. |
 | `worker/account/notifications.ts` | `GET`/`PUT /api/account/notifications`: as preferências de notificação (push, e-mail, categorias). |
+| `worker/account/standing.ts` | `GET /api/account/standing`: o estado da conta (publicações recusadas pela moderação), lido como o membro. |
+| `scripts/third-party-notices.mjs` | Escreve `dist/third-party.json` (as bibliotecas de código aberto e as licenças) em cada build do site; a app lê-o do site. |
 | `supabase/migrations/20261105130000_device_push_tokens.sql` | Tabela e funções do push, e o trigger que anuncia uma notificação. **Por aplicar.** |
 | `supabase/migrations/20261105140000_account_delete_self.sql` | `account_delete_self()`. **Por aplicar.** |
 | `supabase/migrations/20261106100000_notification_preferences.sql` | `notification_preferences` e as funções que o push e o e-mail consultam antes de enviar. **Por aplicar.** Suite em CI: `supabase/tests/notification_preferences.sql`. |

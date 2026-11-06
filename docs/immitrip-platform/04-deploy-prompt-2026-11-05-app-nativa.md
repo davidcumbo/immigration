@@ -46,10 +46,11 @@ parando em qualquer passo que falhe. Nunca apliques uma migração sem a ensaiar
      `APP_STORE_URL_ANDROID` (vazias até as páginas das lojas existirem).
    - `npm run cf:deploy`. O Worker passa a: responder ao preflight e marcar as respostas para as
      duas origens da app (`worker/appCors.ts`), servir `GET /api/public/app-version`,
-     `POST /api/push/register|forget`, `POST /api/account/delete` e
-     `GET`/`PUT /api/account/notifications`, aceitar `kind: "push"` no canal de eventos da base
-     de dados, e dar `Cross-Origin-Resource-Policy: cross-origin` às bibliotecas públicas fixas
-     (capas, canvas, geo, ícones…).
+     `POST /api/push/register|forget`, `POST /api/account/delete`,
+     `GET`/`PUT /api/account/notifications` e `GET /api/account/standing`, aceitar `kind: "push"`
+     no canal de eventos da base de dados, e dar `Cross-Origin-Resource-Policy: cross-origin` às
+     bibliotecas públicas fixas (capas, canvas, geo, ícones…). O build do site passa a escrever
+     `dist/third-party.json` (Definições › Sobre › Bibliotecas de código aberto).
    - O `public/_headers` (deploy Pages, se ainda em uso) ganhou as mesmas regras para as
      bibliotecas públicas e os tipos dos ficheiros `.well-known`.
 
@@ -66,6 +67,11 @@ parando em qualquer passo que falhe. Nunca apliques uma migração sem a ensaiar
      palavra-passe funciona numa conta de e-mail; "Terminar sessão nos outros dispositivos"
      mantém a sessão atual; Acessibilidade › Reduzir movimento pára as animações nesta
      janela; Terminar sessão no fim da lista.
+   - Definições por dentro (2026-11-06): Estado da conta mostra o cabeçalho e as verificações
+     (`curl -sI https://immitrip.com/api/account/standing` sem sessão → 401); Ajuda e apoio ›
+     Comunicar um problema chega à conversa com o suporte em Mensagens; Sobre › Bibliotecas de
+     código aberto lista `https://immitrip.com/third-party.json` (200, JSON com `packages`);
+     Permissões do dispositivo lê sem pedir nada.
 
 5. **Só depois, do lado do dono (fora do git — `docs/mobile-app.md` §4)**: contas Apple Developer e
    Google Play, projeto Firebase (ficheiros `google-services.json` / `GoogleService-Info.plist`
