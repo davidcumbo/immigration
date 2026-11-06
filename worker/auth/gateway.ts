@@ -28,6 +28,7 @@
  * person at the edge — and no sign-up or recovery.
  */
 import { validatePersonName } from '../../src/lib/personName';
+import { APP_ORIGINS } from '../appCors';
 import { sha256Hex } from '../sso/core';
 import { CONSOLE_LINK_HEADER, CONSOLE_SIGNIN_PATH, consoleLinkSecrets, verifyConsoleLink, type ConsoleLink } from '../console/link';
 import type { AuthGuardOp, AuthGuardResult, LockPolicy } from './guard';
@@ -483,9 +484,14 @@ export async function handleAuthRequest(
       }
       consoleLink = verified;
     }
-    const origins = consoleLink ? [`https://${consoleLink.host}`] : allowedOrigins(env);
-    const origin = request.headers.get('Origin') ?? '';
-    if (!origins.includes(origin)) throw refuse(403, 'origin_not_allowed');
+    // The native app's two origins (worker/appCors.ts) sign in, register and recover too — never the
+    // console's route. An e-mail link cannot open the app's own origin, so the links it asks for
+    // point at the site, whose Universal Links / App Links hand them to the app.
+    const siteOrigins = consoleLink ? [`https://${consoleLink.host}`] : allowedOrigins(env);
+    const origins = consoleLink ? siteOrigins : [...siteOrigins, ...APP_ORIGINS];
+    const requestOrigin = request.headers.get('Origin') ?? '';
+    if (!origins.includes(requestOrigin)) throw refuse(403, 'origin_not_allowed');
+    const origin = APP_ORIGINS.includes(requestOrigin) ? siteOrigins[0] : requestOrigin;
     if (!(request.headers.get('Content-Type') ?? '').toLowerCase().startsWith('application/json')) throw refuse(415, 'invalid_request');
 
     let body: Record<string, unknown>;

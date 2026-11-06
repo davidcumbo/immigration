@@ -49,8 +49,10 @@ describe('reduce motion, the member\'s own switch', () => {
   });
 
   it('survives a storage that refuses', () => {
-    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
-    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked'); });
+    // The page's own storage class: from Node 25 the global `Storage` is Node's, not jsdom's.
+    const storage = Object.getPrototypeOf(localStorage) as Storage;
+    const setItem = vi.spyOn(storage, 'setItem').mockImplementation(() => { throw new Error('quota'); });
+    const getItem = vi.spyOn(storage, 'getItem').mockImplementation(() => { throw new Error('blocked'); });
     expect(() => setReduceMotion(true)).not.toThrow();
     expect(document.documentElement.dataset.reduceMotion).toBe('true');
     expect(reduceMotionChosen()).toBe(false);

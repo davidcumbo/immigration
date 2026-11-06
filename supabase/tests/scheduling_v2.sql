@@ -880,6 +880,9 @@ select pg_temp.check(exists (select 1 from pg_temp.candidates('SSET', '2026-10-2
 -- A business that has its own bookings elsewhere keeps its slots: another business never blocks (the exclusion is per business).
 select pg_temp.check(exists (select 1 from pg_temp.candidates('SB2', '2026-10-27T00:00:00Z', '2026-10-28T00:00:00Z', true, '2026-10-20T00:00:00Z') c where c = '2026-10-27T10:00:00Z'),
   'another business keeps its slots');
+-- These bookings are dated (the generator is read at a fixed now, 2026-10-20) and are past by the
+-- real clock: they leave here, so the housekeeping below, which runs at now(), meets only its own fixtures.
+delete from public.bookings where business_id = pg_temp.id('BSET');
 -- Load bound (§4): a 31-day window of a 15 minute session on a full-day rule is set-based and bounded by 31 x 96.
 select pg_temp.check(
   (select count(*) between 2800 and 2976 from pg_temp.candidates('S15', '2026-10-20T00:00:00Z', '2026-11-20T00:00:00Z', true, '2026-10-20T00:00:00Z')),
