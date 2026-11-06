@@ -1,8 +1,6 @@
 import { useCallback, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
-import { openMessages } from '../lib/desktopMessages';
 import { requestCreditPurchase, type CreditPackage } from '../lib/creditsClient';
 import { requestSubscription, type AiPlan } from '../lib/aiUsageClient';
 import { getMyPaymentReference } from '../lib/financeClient';
@@ -12,10 +10,11 @@ const ALREADY_SUBSCRIBED_BY_CARD = 'already_subscribed_by_card';
 
 /**
  * What choosing a pack or a plan does, in ONE place — the Credits page and the chat's "Créditos e planos" modal both
- * call it. Choosing never charges anything by itself: it records the request and hands the member to the support
- * conversation, where staff confirm the bank transfer and only then fulfil it (the manual flow of every paid product
- * here; the request's HP-/HK- reference, with the member's name, is said in the toast and shown on the Credits page
- * and in "Pagar"). Paying by card is not here: it is the payment method sheet (components/payments), opened by the Credits page
+ * call it. Choosing never charges anything by itself: it records the request, and staff confirm the bank transfer in
+ * the support conversation and only then fulfil it (the manual flow of every paid product here; the request's HP-/HK-
+ * reference, with the member's name, is said in the toast and shown on the Credits page and in "Pagar"). The member
+ * STAYS where they are — the chat never opens by itself (the owner, 2026-11-06: "não deve abrir directamente o chat");
+ * the pending notice on the Credits page has "Ir para o chat". Paying by card is not here: it is the payment method sheet (components/payments), opened by the Credits page
  * for the items the server says card is open for. `onRequested` runs after a request was recorded (the caller refreshes
  * what it shows); `onCardPlanActive` runs when the database refused a plan request because a card plan is active (the
  * caller re-reads what it knows about the card plan). `busyId` is the pack or plan being sent, so a second tap cannot
@@ -24,29 +23,26 @@ const ALREADY_SUBSCRIBED_BY_CARD = 'already_subscribed_by_card';
 export function useAiPurchase(onRequested?: () => Promise<unknown> | void, onCardPlanActive?: () => void) {
   const { t } = useLanguage();
   const { addToast } = useToast();
-  const navigate = useNavigate();
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const failed = useCallback((error: unknown) => {
     addToast(error instanceof Error && error.message ? error.message : t('aiPurchaseRequestFailed'), 'error');
   }, [addToast, t]);
 
-  /** `stay`: record the request and keep the member where they are (the chat's one-click offer) instead of opening support. */
-  const requestPurchase = useCallback(async (pkg: CreditPackage, options: { stay?: boolean } = {}) => {
+  const requestPurchase = useCallback(async (pkg: CreditPackage) => {
     try {
       setBusyId(pkg.id);
       await requestCreditPurchase(pkg.id);
       // The reference to write on the transfer (20261106170000): the request keeps one, read back here.
       const reference = await getMyPaymentReference('credits');
       addToast(reference ? t('aiRequestReferenceToast').replace('{reference}', reference) : t('aiCreditPurchaseRequestedToast'), 'success');
-      if (!options.stay) openMessages(navigate, '/messages?type=admin');
       await onRequested?.();
     } catch (error) {
       failed(error);
     } finally {
       setBusyId(null);
     }
-  }, [addToast, failed, navigate, onRequested, t]);
+  }, [addToast, failed, onRequested, t]);
 
   const subscribe = useCallback(async (plan: AiPlan) => {
     try {
@@ -54,7 +50,6 @@ export function useAiPurchase(onRequested?: () => Promise<unknown> | void, onCar
       await requestSubscription(plan.id, 1);
       const reference = await getMyPaymentReference('plan');
       addToast(reference ? t('aiRequestReferenceToast').replace('{reference}', reference) : t('aiSubscribeRequestedToast'), 'success');
-      openMessages(navigate, '/messages?type=admin');
       await onRequested?.();
     } catch (error) {
       // The database refuses a manual request while a card plan is active with a token, not a sentence:
@@ -68,7 +63,7 @@ export function useAiPurchase(onRequested?: () => Promise<unknown> | void, onCar
     } finally {
       setBusyId(null);
     }
-  }, [addToast, failed, navigate, onCardPlanActive, onRequested, t]);
+  }, [addToast, failed, onCardPlanActive, onRequested, t]);
 
   return { busyId, requestPurchase, subscribe };
 }

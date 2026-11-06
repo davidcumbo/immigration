@@ -78,7 +78,7 @@ describe('the composer\'s one-click credits', () => {
     expect(host.querySelector('.pf-quickadd-pack')?.textContent).toContain('·');
     act(() => button.click());
     expect(mocks.requestPurchase).toHaveBeenCalledTimes(1);
-    expect(mocks.requestPurchase).toHaveBeenCalledWith(expect.objectContaining({ id: 'small' }), { stay: true });
+    expect(mocks.requestPurchase).toHaveBeenCalledWith(expect.objectContaining({ id: 'small' }));
     expect(mocks.openMessages).not.toHaveBeenCalled();
   });
 
@@ -95,7 +95,7 @@ describe('the composer\'s one-click credits', () => {
     expect(sheet?.dataset.layer).toBe('z-[10001]');
     const manual = Array.from(sheet?.querySelectorAll('button') ?? []).find((button) => button.textContent?.includes('payMethodManualTitle')) as HTMLButtonElement;
     await act(async () => manual.click());
-    expect(mocks.requestPurchase).toHaveBeenCalledWith(expect.objectContaining({ id: 'small' }), { stay: true });
+    expect(mocks.requestPurchase).toHaveBeenCalledWith(expect.objectContaining({ id: 'small' }));
   });
 
   it('asks the server nothing about card while a request is already waiting', async () => {

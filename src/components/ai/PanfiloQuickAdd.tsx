@@ -57,7 +57,7 @@ function QuickAddOffer() {
         <button
           type="button"
           className="pf-quickadd-button"
-          onClick={() => void choice.choose({ itemId: pack.id, itemLabel: pack.name, onChooseManual: () => requestPurchase(pack, { stay: true }) })}
+          onClick={() => void choice.choose({ itemId: pack.id, itemLabel: pack.name, onChooseManual: () => requestPurchase(pack) })}
           disabled={busyId !== null || choice.choosing}
           aria-label={`${t('aiQuickAddButton')}: ${summary}`}
           title={`${t('aiQuickAddButton')}: ${summary}`}
