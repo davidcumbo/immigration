@@ -5,6 +5,7 @@ import { useToast } from '../lib/ToastContext';
 import { openMessages } from '../lib/desktopMessages';
 import { requestCreditPurchase, type CreditPackage } from '../lib/creditsClient';
 import { requestSubscription, type AiPlan } from '../lib/aiUsageClient';
+import { getMyPaymentReference } from '../lib/financeClient';
 
 /** What the database raises when a manual request is refused because a card plan is active. */
 const ALREADY_SUBSCRIBED_BY_CARD = 'already_subscribed_by_card';
@@ -13,7 +14,8 @@ const ALREADY_SUBSCRIBED_BY_CARD = 'already_subscribed_by_card';
  * What choosing a pack or a plan does, in ONE place — the Credits page and the chat's "Créditos e planos" modal both
  * call it. Choosing never charges anything by itself: it records the request and hands the member to the support
  * conversation, where staff confirm the bank transfer and only then fulfil it (the manual flow of every paid product
- * here). Paying by card is not here: it is the payment method sheet (components/payments), opened by the Credits page
+ * here; the request's HP-/HK- reference, with the member's name, is said in the toast and shown on the Credits page
+ * and in "Pagar"). Paying by card is not here: it is the payment method sheet (components/payments), opened by the Credits page
  * for the items the server says card is open for. `onRequested` runs after a request was recorded (the caller refreshes
  * what it shows); `onCardPlanActive` runs when the database refused a plan request because a card plan is active (the
  * caller re-reads what it knows about the card plan). `busyId` is the pack or plan being sent, so a second tap cannot
@@ -34,7 +36,9 @@ export function useAiPurchase(onRequested?: () => Promise<unknown> | void, onCar
     try {
       setBusyId(pkg.id);
       await requestCreditPurchase(pkg.id);
-      addToast(t('aiCreditPurchaseRequestedToast'), 'success');
+      // The reference to write on the transfer (20261106170000): the request keeps one, read back here.
+      const reference = await getMyPaymentReference('credits');
+      addToast(reference ? t('aiRequestReferenceToast').replace('{reference}', reference) : t('aiCreditPurchaseRequestedToast'), 'success');
       if (!options.stay) openMessages(navigate, '/messages?type=admin');
       await onRequested?.();
     } catch (error) {
@@ -48,7 +52,8 @@ export function useAiPurchase(onRequested?: () => Promise<unknown> | void, onCar
     try {
       setBusyId(plan.id);
       await requestSubscription(plan.id, 1);
-      addToast(t('aiSubscribeRequestedToast'), 'success');
+      const reference = await getMyPaymentReference('plan');
+      addToast(reference ? t('aiRequestReferenceToast').replace('{reference}', reference) : t('aiSubscribeRequestedToast'), 'success');
       openMessages(navigate, '/messages?type=admin');
       await onRequested?.();
     } catch (error) {

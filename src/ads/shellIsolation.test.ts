@@ -143,6 +143,8 @@ describe('module graph isolation', () => {
       'src/lib/paymentSettle.ts',
       // The one uuid test the payment screens share; it imports nothing.
       'src/lib/isUuid.ts',
+      // The bank-transfer reference search the staff queues share (HA- here); it imports nothing.
+      'src/lib/paymentReferences.ts',
     ]);
     // The dashboard kit, shared with HIMMIH Business and the staff console (React and CSS only).
     const outside = adsFiles.filter((file) => !file.startsWith('src/ads/') && !file.startsWith('src/dashboard/') && !SHARED.has(file));

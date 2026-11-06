@@ -1139,6 +1139,8 @@ const es: Record<string, string> = {
   'admin.manual.title': 'Transferencias bancarias',
   'admin.manual.rule': 'Añade fondos solo por una transferencia que hayas verificado en la cuenta bancaria, y solo el importe que llegó. Rechazar requiere una nota.',
   'admin.manual.empty': 'No hay transferencias bancarias esperando',
+  'admin.manual.search': 'Buscar por referencia, anunciante o solicitante',
+  'admin.manual.noMatch': 'Nada coincide con esta búsqueda',
   'admin.manual.pending.one': '{count} transferencia bancaria esperando',
   'admin.manual.pending.other': '{count} transferencias bancarias esperando',
   'admin.manual.reference': 'Referencia',

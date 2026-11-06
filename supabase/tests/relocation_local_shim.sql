@@ -341,6 +341,44 @@ create table public.payment_claims (
 alter table public.payment_claims enable row level security;
 revoke all on public.payment_claims from anon, authenticated;
 
+-- "Pagar" and the "Já paguei" claim (20260813130000:22, :224, :298 and 20260813100000_financial_core.sql:307), for the
+-- HT- references and the claim that names one (payments_transfer_references.sql): the bank accounts, the categories
+-- and the per-member assistance switch, with the columns the claim writes.
+create table public.bank_accounts (
+  id uuid primary key default gen_random_uuid(),
+  bank_name text not null,
+  account_number text not null,
+  account_holder text not null,
+  currency text not null references public.financial_currencies(code),
+  is_active boolean not null default true
+);
+alter table public.bank_accounts enable row level security;
+revoke all on public.bank_accounts from anon, authenticated;
+create table public.financial_categories (
+  id uuid primary key default gen_random_uuid(),
+  code text not null unique check (code ~ '^[a-z][a-z0-9_]{2,49}$'),
+  name_pt text not null,
+  name_en text not null
+);
+alter table public.financial_categories enable row level security;
+revoke all on public.financial_categories from anon, authenticated;
+alter table public.payment_claims
+  add column bank_account_id uuid references public.bank_accounts(id) on delete set null,
+  add column category_id uuid references public.financial_categories(id) on delete set null;
+create table public.payment_assistance_sessions (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  active boolean not null default false,
+  activated_by uuid references public.profiles(id) on delete set null,
+  activated_at timestamptz,
+  deactivated_by uuid references public.profiles(id) on delete set null,
+  deactivated_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+-- Production's own-row select policy (payment_assistance_sessions_select) is left out: nothing here reads the sessions
+-- as a member, and payments_core.sql pins "no policy" on the card tables by their payment_ prefix.
+alter table public.payment_assistance_sessions enable row level security;
+revoke all on public.payment_assistance_sessions from anon, authenticated;
+
 -- Plans and subscriptions: the columns the two plan files and 20260814130000 added beyond the
 -- minimal slice above.
 alter table public.ai_plans

@@ -656,8 +656,8 @@ select pg_temp.expect_error(format($q$select public.ads_request_manual_deposit(%
 select pg_temp.expect_error(format($q$select public.ads_request_manual_deposit(%L, null)$q$, pg_temp.id('AA')), 'between');
 select pg_temp.expect_error(format($q$select public.ads_request_manual_deposit(%L, 5000, repeat('n', 501))$q$, pg_temp.id('AA')), 'note is too long');
 select set_config('test.D1', (public.ads_request_manual_deposit(pg_temp.id('AA'), 5000, '  paid from my savings  ') ->> 'id'), false);
-select pg_temp.check((select (r ->> 'reference') ~ '^HADS-[0-9A-F]{8}$' and (r ->> 'currency') = 'EUR' and (r ->> 'status') = 'PENDING' and (r ->> 'amount_cents')::bigint = 6000
-  from (select public.ads_request_manual_deposit(pg_temp.id('AA'), 6000) as r) q), 'request answers reference, currency and status');
+select pg_temp.check((select (r ->> 'reference') ~ '^HA-USER-A-[0-9A-F]{6}$' and (r ->> 'currency') = 'EUR' and (r ->> 'status') = 'PENDING' and (r ->> 'amount_cents')::bigint = 6000
+  from (select public.ads_request_manual_deposit(pg_temp.id('AA'), 6000) as r) q), 'request answers reference (from the registry, with the requester''s name: 20261106170000), currency and status');
 select public.ads_request_manual_deposit(pg_temp.id('AA'), 7000);
 -- At most three pending requests per account.
 select pg_temp.expect_error(format($q$select public.ads_request_manual_deposit(%L, 8000)$q$, pg_temp.id('AA')), 'too many pending bank transfer requests');

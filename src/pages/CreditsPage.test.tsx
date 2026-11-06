@@ -18,6 +18,8 @@ const state = vi.hoisted(() => ({
   language: { t: (key: string) => key, language: 'pt' },
   plans: [] as unknown[],
   purchases: [] as unknown[],
+  pendingPurchase: null as unknown,
+  references: [] as unknown[],
 }));
 
 const plan = (id: string, extra: Record<string, unknown> = {}) => ({
@@ -40,7 +42,7 @@ vi.mock('../lib/creditsClient', async (importOriginal) => ({
   getPurchases: async () => state.purchases,
   getPackages: async () => [],
   getCosts: async () => [],
-  getMyPendingPurchaseRequest: async () => null,
+  getMyPendingPurchaseRequest: async () => state.pendingPurchase,
   requestCreditPurchase: vi.fn(),
   cancelMyPurchaseRequest: vi.fn(),
 }));
@@ -50,6 +52,10 @@ vi.mock('../lib/aiUsageClient', async (importOriginal) => ({
   getPlans: async () => state.plans,
   requestSubscription: async (planId: string, cycles: number) => { state.subscribed.push([planId, cycles]); },
   cancelMyRequest: vi.fn(),
+}));
+vi.mock('../lib/financeClient', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/financeClient')>()),
+  getMyPaymentReferences: async () => state.references,
 }));
 vi.mock('recharts', () => {
   const Nothing = () => null;
@@ -85,7 +91,7 @@ const mount = async (entry: string) => {
 };
 
 beforeEach(() => {
-  Object.assign(state, { toasts: [], subscribed: [], plans: [plan('p1', { is_default: true, price_amount: 0 }), plan('p2')], purchases: [] });
+  Object.assign(state, { toasts: [], subscribed: [], plans: [plan('p1', { is_default: true, price_amount: 0 }), plan('p2')], purchases: [], pendingPurchase: null, references: [] });
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -197,5 +203,34 @@ describe('in the native app (credits and plans are bought on the website only)',
       expect(host.querySelector('h1')?.textContent).toBe('aiCredits');
       expect(host.textContent).not.toContain('Plano p2');
     }
+  });
+});
+
+describe('a pack waiting for a bank transfer (20261106170000)', () => {
+  const waiting = (extra: Record<string, unknown> = {}) => ({
+    id: 'r1', user_id: 'u1', package_id: 'k1', credits_amount: 500, status: 'pending', note: null, created_at: '2026-11-06T10:00:00Z', ...extra,
+  });
+
+  it('shows the reference to write on the transfer, with a way to copy it', async () => {
+    state.pendingPurchase = waiting({ reference: 'HK-1A2B3C4D' });
+    await mount('/credits?section=credits');
+    const row = host.querySelector('[data-testid="credits-transfer-reference"]');
+    expect(row?.textContent).toContain('HK-1A2B3C4D');
+    expect(row?.textContent).toContain('aiTransferReference');
+    expect(row?.querySelector('button[aria-label="copyText"]')).not.toBeNull();
+  });
+
+  it('takes the reference from the member\'s open references when the request row does not carry it', async () => {
+    state.pendingPurchase = waiting();
+    state.references = [{ reference: 'HK-9F8E7D6C', kind: 'credits', credits: 500, amount: 5, currency: 'USD', created_at: null }];
+    await mount('/credits?section=credits');
+    expect(host.querySelector('[data-testid="credits-transfer-reference"]')?.textContent).toContain('HK-9F8E7D6C');
+  });
+
+  it('works as before when the database hands out no reference', async () => {
+    state.pendingPurchase = waiting();
+    await mount('/credits?section=credits');
+    expect(host.querySelector('[data-testid="credits-transfer-reference"]')).toBeNull();
+    expect(host.textContent).toContain('aiPendingRequestPrefix');
   });
 });

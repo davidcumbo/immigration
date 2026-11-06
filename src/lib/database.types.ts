@@ -1574,6 +1574,7 @@ export type Database = {
           id: string
           note: string | null
           package_id: string
+          reference: string | null
           status: string
           transaction_id: string | null
           updated_at: string
@@ -1588,6 +1589,7 @@ export type Database = {
           id?: string
           note?: string | null
           package_id: string
+          reference?: string | null
           status?: string
           transaction_id?: string | null
           updated_at?: string
@@ -1602,6 +1604,7 @@ export type Database = {
           id?: string
           note?: string | null
           package_id?: string
+          reference?: string | null
           status?: string
           transaction_id?: string | null
           updated_at?: string
@@ -2033,6 +2036,7 @@ export type Database = {
           id: string
           note: string | null
           plan_id: string
+          reference: string | null
           status: string
           subscription_id: string | null
           updated_at: string
@@ -2047,6 +2051,7 @@ export type Database = {
           id?: string
           note?: string | null
           plan_id: string
+          reference?: string | null
           status?: string
           subscription_id?: string | null
           updated_at?: string
@@ -2061,6 +2066,7 @@ export type Database = {
           id?: string
           note?: string | null
           plan_id?: string
+          reference?: string | null
           status?: string
           subscription_id?: string | null
           updated_at?: string
@@ -7528,6 +7534,7 @@ export type Database = {
           active: boolean
           deactivated_at: string | null
           deactivated_by: string | null
+          reference: string | null
           updated_at: string
           user_id: string
         }
@@ -7537,6 +7544,7 @@ export type Database = {
           active?: boolean
           deactivated_at?: string | null
           deactivated_by?: string | null
+          reference?: string | null
           updated_at?: string
           user_id: string
         }
@@ -7546,6 +7554,7 @@ export type Database = {
           active?: boolean
           deactivated_at?: string | null
           deactivated_by?: string | null
+          reference?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -7775,6 +7784,7 @@ export type Database = {
           id: string
           note: string | null
           payment_transaction_id: string | null
+          reference: string | null
           review_note: string | null
           reviewed_at: string | null
           reviewed_by: string | null
@@ -7791,6 +7801,7 @@ export type Database = {
           id?: string
           note?: string | null
           payment_transaction_id?: string | null
+          reference?: string | null
           review_note?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
@@ -7807,6 +7818,7 @@ export type Database = {
           id?: string
           note?: string | null
           payment_transaction_id?: string | null
+          reference?: string | null
           review_note?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
@@ -13655,6 +13667,7 @@ export type Database = {
           p_category_code?: string
           p_currency: string
           p_note?: string
+          p_reference?: string
         }
         Returns: Json
       }
@@ -13694,6 +13707,7 @@ export type Database = {
         Args: { p_bank_account_id: string }
         Returns: undefined
       }
+      fin_my_payment_references: { Args: never; Returns: Json }
       fin_my_rank: { Args: never; Returns: number }
       fin_pending_approval_modules: {
         Args: never

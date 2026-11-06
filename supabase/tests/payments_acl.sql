@@ -45,11 +45,12 @@ declare
     'payment_minor_units', 'I', 'payment_card_gate', 'I', 'payment_assert_no_card_subscription', 'I',
     'payment_enqueue_provider_cancel', 'I', 'payment_grant_included_credits', 'I', 'payment_notify_admins', 'I',
     'payment_is_currency_list', 'I', 'payment_enqueue_cancel_on_subscription_delete', 'I');
-  -- The tables of this work, and the two finance tables that already carried the payment_ prefix (their own ACLs are
-  -- the finance system's business: here they only have to stay closed to anon and PUBLIC with RLS on).
+  -- The tables of this work, and the finance tables that carry the payment_ prefix (their own ACLs are the finance
+  -- system's business: here they only have to stay closed to anon and PUBLIC with RLS on). payment_references is the
+  -- bank-transfer reference registry (20261106160300, 170000), read only through definer functions.
   v_tables constant text[] := array['payment_settings', 'payment_card_items', 'payment_checkouts', 'payment_events',
     'payment_provider_state', 'payment_tasks', 'payment_refunds', 'payment_subscription_periods'];
-  v_finance constant text[] := array['payment_claims', 'payment_assistance_sessions'];
+  v_finance constant text[] := array['payment_claims', 'payment_assistance_sessions', 'payment_references'];
   v_problems text[] := '{}';
   v_seen text[] := '{}';
   v_group text;

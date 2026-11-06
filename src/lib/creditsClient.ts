@@ -57,6 +57,8 @@ export interface CreditPurchaseRequest {
   status: 'pending' | 'approved' | 'rejected' | 'cancelled';
   note: string | null;
   created_at: string;
+  /** HK- bank-transfer reference with the member's name (20261106170000); absent on a database from before it. */
+  reference?: string | null;
   package?: { name: string; price_cents: number; currency: string };
   user?: { full_name: string | null; email: string | null; avatar_url: string | null };
 }

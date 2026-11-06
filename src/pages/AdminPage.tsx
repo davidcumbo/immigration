@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { matchesPaymentSearch } from '../lib/paymentReferences';
 import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { safeExternalHref } from '../lib/safeUrl';
 import { Shield, Users, FileText, Menu, MessageSquare, BarChart3, CheckCircle2, XCircle, Eye, Plus, Globe, User, Loader2, Send, X, Trash2, Building2, Home, DollarSign, Clock, AlertTriangle, ShieldCheck, Ban, ExternalLink, Zap, Edit, BookOpen, LogOut, Sparkles, TrendingUp, ThumbsDown, Briefcase, Crown, Landmark, Wallet, CreditCard, Package, ShoppingCart, Users2, Clapperboard, Compass, Brain, RefreshCw, BadgeCheck, UserCog } from 'lucide-react';
@@ -430,6 +431,10 @@ export function AdminPage() {
   // --- AI plans (Claude-Code-style session/week allowances) + manual subscriptions ---
   const [aiPlans, setAiPlans] = useState<AiPlan[]>(() => cachedAdminPage?.aiPlans || []);
   const [aiPendingRequests, setAiPendingRequests] = useState<AiSubscriptionRequestRow[]>(() => cachedAdminPage?.aiPendingRequests || []);
+  // One search for both request queues: part of a transfer reference (HP-/HK-, as on the bank statement), a name or an e-mail.
+  const [requestSearch, setRequestSearch] = useState('');
+  const shownPendingRequests = aiPendingRequests.filter((req) => matchesPaymentSearch(requestSearch, req.reference, req.user?.full_name, req.user?.email));
+  const shownPurchaseRequests = creditPurchaseRequests.filter((req) => matchesPaymentSearch(requestSearch, req.reference, req.user?.full_name, req.user?.email));
   const [aiActiveSubscriptions, setAiActiveSubscriptions] = useState<AiSubscriptionRow[]>(() => cachedAdminPage?.aiActiveSubscriptions || []);
   const [showPlanModal, setShowPlanModal] = useState(false);
   const [editingPlan, setEditingPlan] = useState<AiPlan | null>(null);
@@ -2366,13 +2371,26 @@ export function AdminPage() {
                   {aiPendingRequests.length === 0 ? (
                     <p className="dash-empty">{t('aiNoPendingRequests')}</p>
                   ) : (
+                    <>
+                    <input
+                      type="search"
+                      className="dash-input"
+                      value={requestSearch}
+                      onChange={(e) => setRequestSearch(e.target.value)}
+                      placeholder={t('finSearchByReference')}
+                      aria-label={t('finSearchByReference')}
+                    />
+                    {shownPendingRequests.length === 0 ? (
+                      <p className="dash-empty">{t('finNoReferenceMatch')}</p>
+                    ) : (
                     <ul className="dash-rows">
-                      {aiPendingRequests.map((req) => (
+                      {shownPendingRequests.map((req) => (
                         <li key={req.id} className="dash-row dash-row--wrap">
                           <span className="dash-row-main">
                             <span className="dash-row-title">{req.user?.full_name || '—'}</span>
                             <span className="dash-row-desc">{req.user?.email}</span>
                             <span className="dash-row-desc">{req.plan?.name} · {t('aiRequestedCycles')}: {req.cycles} · {new Date(req.created_at).toLocaleString()}</span>
+                            {req.reference && <span className="dash-row-desc font-mono">{t('finReferenceLabel')}: {req.reference}</span>}
                           </span>
                           <span className="dash-row-actions">
                             <button
@@ -2406,6 +2424,8 @@ export function AdminPage() {
                         </li>
                       ))}
                     </ul>
+                    )}
+                    </>
                   )}
                 </DashCard>
               )}
@@ -2549,13 +2569,26 @@ export function AdminPage() {
                   {creditPurchaseRequests.length === 0 ? (
                     <p className="dash-empty">{t('aiNoCreditPurchaseRequests')}</p>
                   ) : (
+                    <>
+                    <input
+                      type="search"
+                      className="dash-input"
+                      value={requestSearch}
+                      onChange={(e) => setRequestSearch(e.target.value)}
+                      placeholder={t('finSearchByReference')}
+                      aria-label={t('finSearchByReference')}
+                    />
+                    {shownPurchaseRequests.length === 0 ? (
+                      <p className="dash-empty">{t('finNoReferenceMatch')}</p>
+                    ) : (
                     <ul className="dash-rows">
-                      {creditPurchaseRequests.map((req) => (
+                      {shownPurchaseRequests.map((req) => (
                         <li key={req.id} className="dash-row dash-row--wrap">
                           <span className="dash-row-main">
                             <span className="dash-row-title">{req.user?.full_name || '—'}</span>
                             <span className="dash-row-desc">{req.user?.email}</span>
                             <span className="dash-row-desc">{req.package?.name} · {req.credits_amount} {t('creditsUnit')} · {new Date(req.created_at).toLocaleString()}</span>
+                            {req.reference && <span className="dash-row-desc font-mono">{t('finReferenceLabel')}: {req.reference}</span>}
                           </span>
                           <span className="dash-row-actions">
                             <button
@@ -2588,6 +2621,8 @@ export function AdminPage() {
                         </li>
                       ))}
                     </ul>
+                    )}
+                    </>
                   )}
                 </DashCard>
               )}

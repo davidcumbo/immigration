@@ -1140,6 +1140,8 @@ const fr: Record<string, string> = {
   'admin.manual.title': 'Virements bancaires',
   'admin.manual.rule': 'Ajoutez des fonds uniquement pour un virement que vous avez vérifié sur le compte bancaire, et seulement le montant reçu. Un rejet exige une note.',
   'admin.manual.empty': 'Aucun virement bancaire en attente',
+  'admin.manual.search': 'Rechercher par référence, annonceur ou demandeur',
+  'admin.manual.noMatch': 'Rien ne correspond à cette recherche',
   'admin.manual.pending.one': '{count} virement bancaire en attente',
   'admin.manual.pending.other': '{count} virements bancaires en attente',
   'admin.manual.reference': 'Référence',

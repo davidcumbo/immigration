@@ -171,6 +171,8 @@ export interface AiSubscriptionRequestRow {
   status: 'pending' | 'approved' | 'rejected' | 'cancelled';
   note: string | null;
   created_at: string;
+  /** HP- bank-transfer reference with the member's name (20261106170000); absent on a database from before it. */
+  reference?: string | null;
   plan?: { code: string; name: string; price_amount: number; currency: string; billing_interval: AiBillingInterval };
   user?: { full_name: string | null; email: string | null; avatar_url: string | null };
 }

@@ -1155,6 +1155,8 @@ const en: Record<string, string> = {
   'admin.manual.title': 'Bank transfers',
   'admin.manual.rule': 'Add funds only for a transfer you have verified in the bank account, and only the amount that arrived. Rejecting needs a note.',
   'admin.manual.empty': 'No bank transfers waiting',
+  'admin.manual.search': 'Search by reference, advertiser or requester',
+  'admin.manual.noMatch': 'Nothing matches this search',
   'admin.manual.pending.one': '{count} bank transfer waiting',
   'admin.manual.pending.other': '{count} bank transfers waiting',
   'admin.manual.reference': 'Reference',

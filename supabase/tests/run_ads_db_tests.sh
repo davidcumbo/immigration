@@ -40,6 +40,10 @@ for migration in "$MIG"/*_himmih_ads_*.sql; do
   echo "applying $(basename "$migration")"
   "${PSQL[@]}" "$ADS_TEST_DATABASE_URL" -f "$migration" >/dev/null
 done
+# Bank-transfer references (HA-) come from the platform-wide registry, with the requester's name; twice: idempotent.
+"${PSQL[@]}" "$ADS_TEST_DATABASE_URL" -f "$MIG/20261106160300_payment_references.sql" >/dev/null
+"${PSQL[@]}" "$ADS_TEST_DATABASE_URL" -f "$MIG/20261106170000_transfer_references_named.sql" >/dev/null
+"${PSQL[@]}" "$ADS_TEST_DATABASE_URL" -f "$MIG/20261106170000_transfer_references_named.sql" >/dev/null
 
 echo "running authorization suite"
 "${PSQL[@]}" "$ADS_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/ads_authorization.sql" 2>&1 | tee "$WORK/auth.log"

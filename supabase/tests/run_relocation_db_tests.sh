@@ -28,6 +28,8 @@ PSQL=(psql -X -q -v ON_ERROR_STOP=1)
 # production's already and come BEFORE the card migration, as they do there: payments_account_deletion.sql runs the real
 # account_delete_self against the card tables. 20261106110000 (the specialist exit guard) redefines account_delete_self, so that suite
 # runs the FINAL function; account_exit_guard.sql proves the rule itself (it needs the bookings stub of relocation_local_shim.sql).
+# 20261106160300 + 170000 give every HIMMIH TRIP bank-transfer request its HP-/HK-/HT- reference with the member's name
+# (payments_transfer_references.sql); the card suites run on top of them, so HandyPay is proven unaffected.
 MIGRATIONS=(
   20261022100000_immitrip_relocation_foundation.sql
   20261022120000_ai_subscription_stripe.sql
@@ -36,6 +38,8 @@ MIGRATIONS=(
   20261105150000_push_announce_notification_privileges.sql
   20261106110000_account_exit_guard.sql
   20261106120000_payments_core.sql
+  20261106160300_payment_references.sql
+  20261106170000_transfer_references_named.sql
 )
 
 "${PSQL[@]}" "$ADMIN_URL" -c "drop database if exists ${DB_NAME}" -c "create database ${DB_NAME}"
@@ -77,6 +81,10 @@ grep -q "ALL MANUAL COEXISTENCE TESTS PASSED" "$WORK/coexistence.log"
 echo "running payments ACL suite"
 "${PSQL[@]}" "$RELOCATION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/payments_acl.sql" 2>&1 | tee "$WORK/payments_acl.log"
 grep -q "ALL PAYMENTS ACL TESTS PASSED" "$WORK/payments_acl.log"
+
+echo "running bank-transfer references suite"
+"${PSQL[@]}" "$RELOCATION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/payments_transfer_references.sql" 2>&1 | tee "$WORK/transfer_references.log"
+grep -q "ALL TRANSFER REFERENCE TESTS PASSED" "$WORK/transfer_references.log"
 
 echo "running payments account deletion suite"
 "${PSQL[@]}" "$RELOCATION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/payments_account_deletion.sql" 2>&1 | tee "$WORK/payments_account_deletion.log"

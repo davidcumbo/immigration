@@ -14,6 +14,7 @@ import { targetingSentence } from '../targeting';
 import { useAdsT } from '../i18n';
 import { randomUrlToken } from '../../lib/adsHandoff';
 import { isUuid } from '../../lib/isUuid';
+import { matchesPaymentSearch } from '../../lib/paymentReferences';
 import { AdPreview, Card, EmptyState, ErrorNote, Field, MetricCard, Notice, PageHeader, Spinner } from '../ui';
 import type { Targeting } from '../types';
 
@@ -426,6 +427,9 @@ function TransfersSection({ isAdmin, queue }: { isAdmin: boolean; queue: Transfe
   const { t } = useAdsT();
   const items = queue.data?.items ?? [];
   const [outcome, setOutcome] = useState<string | null>(null);
+  // Part of the HA- reference as it reads on the bank statement, the account or who asked.
+  const [search, setSearch] = useState('');
+  const shown = items.filter((item) => matchesPaymentSearch(search, item.reference, item.account_name, item.requester_name));
   return (
     <>
       <Notice>{t('admin.manual.rule')}</Notice>
@@ -434,9 +438,13 @@ function TransfersSection({ isAdmin, queue }: { isAdmin: boolean; queue: Transfe
       {queue.loading && !queue.data ? <Spinner /> : null}
       {queue.data && (items.length ? (
         <Card title={t('admin.manual.title')}>
+          <input type="search" className="ads-input" value={search} maxLength={120} onChange={(e) => setSearch(e.target.value)}
+            placeholder={t('admin.manual.search')} aria-label={t('admin.manual.search')} />
+          {!shown.length ? <EmptyState title={t('admin.manual.noMatch')} /> : (
           <ul className="divide-y divide-ads-border">
-            {items.map((item) => <TransferItem key={item.id} item={item} isAdmin={isAdmin} onResolved={(message) => { setOutcome(message); queue.reload(); }} />)}
+            {shown.map((item) => <TransferItem key={item.id} item={item} isAdmin={isAdmin} onResolved={(message) => { setOutcome(message); queue.reload(); }} />)}
           </ul>
+          )}
         </Card>
       ) : <Card><EmptyState title={t('admin.manual.empty')} /></Card>)}
     </>

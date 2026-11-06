@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { AlertTriangle, Check, ChevronRight, Loader2, Zap, Wallet, TrendingUp, Activity, FileText, Clock } from 'lucide-react';
+import { AlertTriangle, Check, ChevronRight, Copy, Loader2, Zap, Wallet, TrendingUp, Activity, FileText, Clock } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
@@ -40,6 +40,7 @@ import { PaymentRequestError, cancelCardSubscription, confirmCardCheckout } from
 import { PaymentReturnCard, type PaymentReturnCardState } from '../components/payments/PaymentReturnCard';
 import { useCardChoice } from '../components/payments/useCardChoice';
 import { cardQuoteFor } from '../components/payments/useCardMethods';
+import { getMyPaymentReferences, type PaymentReference } from '../lib/financeClient';
 import { nativeBridge } from '../lib/nativeBridge';
 import {
   getMyUsageStatus,
@@ -199,6 +200,7 @@ export function CreditsPage() {
   const [usage, setUsage] = useState<AiUsageStatus | null>(() => cached?.usage || null);
   const [plans, setPlans] = useState<AiPlan[]>(() => cached?.plans || []);
   const [pendingPurchaseRequest, setPendingPurchaseRequest] = useState<CreditPurchaseRequest | null>(() => cached?.pendingPurchaseRequest || null);
+  const [references, setReferences] = useState<PaymentReference[]>(() => cached?.references || []);
   const [loading, setLoading] = useState(() => !cached);
   const [cancellingPurchaseRequest, setCancellingPurchaseRequest] = useState(false);
   const [cancellingRequest, setCancellingRequest] = useState(false);
@@ -223,11 +225,11 @@ export function CreditsPage() {
       ...sensitiveQueryOptions(),
       queryKey: dashboardKey,
       queryFn: async () => {
-        const [w, tx, p, pkgs, c, u, pl, pr] = await Promise.all([
+        const [w, tx, p, pkgs, c, u, pl, pr, refs] = await Promise.all([
           getWallet(), getTransactions(), getPurchases(), getPackages(),
-          getCosts(), getMyUsageStatus(), getPlans(), getMyPendingPurchaseRequest(),
+          getCosts(), getMyUsageStatus(), getPlans(), getMyPendingPurchaseRequest(), getMyPaymentReferences(),
         ]);
-        return { wallet: w, transactions: tx, purchases: p, packages: pkgs, costs: c, usage: u, plans: pl, pendingPurchaseRequest: pr };
+        return { wallet: w, transactions: tx, purchases: p, packages: pkgs, costs: c, usage: u, plans: pl, pendingPurchaseRequest: pr, references: refs };
       },
     });
     setWallet(snapshot.wallet);
@@ -238,6 +240,7 @@ export function CreditsPage() {
     setUsage(snapshot.usage);
     setPlans(snapshot.plans);
     setPendingPurchaseRequest(snapshot.pendingPurchaseRequest);
+    setReferences(snapshot.references ?? []);
     return snapshot.wallet;
   }, [dashboardKey, queryClient]);
 
@@ -465,12 +468,31 @@ export function CreditsPage() {
   /** "Semana:" → "Semana": the prefixes were written to sit before a number. */
   const unprefixed = (text: string) => text.replace(/:\s*$/, '');
 
-  /** Somebody asked for a plan or a pack and is waiting for support: where to go, and how to withdraw. */
-  const pendingNotice = (what: React.ReactNode, withdraw: () => void, withdrawing: boolean) => (
+  /** The reference of the waiting plan (HP-) or pack (HK-), when the database hands them out (20261106170000). */
+  const planReference = references.find((r) => r.kind === 'plan')?.reference ?? null;
+  const packReference = pendingPurchaseRequest?.reference ?? references.find((r) => r.kind === 'credits')?.reference ?? null;
+  const copyReference = (reference: string) => {
+    navigator.clipboard?.writeText(reference).then(() => addToast(t('finCopied'), 'success')).catch(() => {});
+  };
+
+  /** Somebody asked for a plan or a pack and is waiting for support: the reference to transfer with, where to go, and how to withdraw. */
+  const pendingNotice = (what: React.ReactNode, withdraw: () => void, withdrawing: boolean, reference: string | null) => (
     <div className="ui-card">
       <div className="ui-list-row ui-list-notice">
         <span className="ui-list-main ui-list-desc">{t('aiPendingRequestPrefix')} <strong className="text-foreground">{what}</strong> — {t('aiPendingRequestSuffix')}</span>
       </div>
+      {reference && (
+        <div className="ui-list-row" data-testid="credits-transfer-reference">
+          <span className="ui-list-main">
+            <span className="ui-list-desc">{t('aiTransferReference')}</span>
+            <span className="ui-list-title font-mono tracking-wider">{reference}</span>
+            <span className="ui-list-desc">{t('finReferenceHint')}</span>
+          </span>
+          <button type="button" onClick={() => copyReference(reference)} className="ui-control" title={t('copyText')} aria-label={t('copyText')}>
+            <Copy size={16} />
+          </button>
+        </div>
+      )}
       <div className="ui-row ui-row--actions">
         <button type="button" onClick={() => openMessages(navigate, '/messages?type=admin')} className="ui-pill ui-pill--primary">{t('aiGoToChat')}</button>
         <button type="button" onClick={withdraw} disabled={withdrawing} className="ui-pill disabled:opacity-60">{t('aiPlanCancelRequest')}</button>
@@ -622,7 +644,7 @@ export function CreditsPage() {
         {view === 'plans' && (
           <>
             <p className="mb-4 text-sm font-semibold text-muted-foreground">{t('aiPlansSectionSubtitle')}</p>
-            {pendingRequest && pendingNotice(pendingRequest.plan_name, handleCancelRequest, cancellingRequest)}
+            {pendingRequest && pendingNotice(pendingRequest.plan_name, handleCancelRequest, cancellingRequest, planReference)}
             {loading ? <RowsSkeleton /> : (
               <nav className="ui-card" aria-label={t('aiPlansSectionTitle')}>
                 {plans.map((plan) => (
@@ -772,7 +794,7 @@ export function CreditsPage() {
         {view === 'credits' && (
           <>
             <p className="mb-4 text-sm font-semibold text-muted-foreground">{t(packages.some((pkg) => cardQuoteFor(packChoice.methods, pkg.id) !== undefined) ? 'buyCreditsDesc' : 'buyCreditsDescManual')}</p>
-            {pendingPurchaseRequest && pendingNotice(`${pendingPurchaseRequest.credits_amount} ${t('creditsUnit')}`, handleCancelPurchaseRequest, cancellingPurchaseRequest)}
+            {pendingPurchaseRequest && pendingNotice(`${pendingPurchaseRequest.credits_amount} ${t('creditsUnit')}`, handleCancelPurchaseRequest, cancellingPurchaseRequest, packReference)}
             {loading ? <RowsSkeleton /> : packages.length === 0 ? (
               <UiEmptyState icon={<Wallet size={26} />} title={t('noPackagesAvailable')} />
             ) : (
