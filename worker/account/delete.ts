@@ -14,8 +14,13 @@
  *      story media — best-effort, after the database has already said the account is gone.
  *
  * 404 ACCOUNT_DELETE_OFF while the function is not there (the migration unapplied); the screen
- * then says deletion is not available yet. The log line carries counts only, never an id.
+ * then says deletion is not available yet. 409 CONFIRMED_SERVICES while the member is a specialist
+ * with a confirmed service still to be performed (migration 20261106090000; see exitHold.ts): the
+ * database refused, nothing changed, and the member's files are NOT touched. The log line carries
+ * counts only, never an id.
  */
+
+import { functionMissing, holdOfRefusal } from './exitHold';
 
 export const ACCOUNT_DELETE_ROUTE = '/api/account/delete';
 export const ACCOUNT_DELETE_BODY_MAX_BYTES = 1024;
@@ -35,11 +40,6 @@ export interface AccountDeleteDeps {
 
 export function isConfirmed(body: unknown): boolean {
   return Boolean(body) && typeof body === 'object' && !Array.isArray(body) && (body as { confirm?: unknown }).confirm === true;
-}
-
-function functionMissing(result: { status: number; data: unknown }): boolean {
-  const code = (result.data as { code?: unknown } | null)?.code;
-  return result.status === 404 || code === 'PGRST202';
 }
 
 export async function handleAccountDelete(request: Request, deps: AccountDeleteDeps): Promise<Response> {
@@ -62,6 +62,10 @@ export async function handleAccountDelete(request: Request, deps: AccountDeleteD
 
   const result = await deps.callUserRpc('account_delete_self', {}, token);
   if (functionMissing(result)) return deps.json({ error: 'Not found.', code: 'ACCOUNT_DELETE_OFF' }, 404);
+  const held = holdOfRefusal(result);
+  if (held !== null) {
+    return deps.json({ error: 'Confirmed services must finish first.', code: 'CONFIRMED_SERVICES', count: held.hold?.count ?? null, until: held.hold?.until ?? null }, 409);
+  }
   if (!result.ok) return deps.json({ error: 'The account could not be deleted.', code: 'ACCOUNT_DELETE_FAILED' }, 503, { 'Retry-After': '60' });
 
   let objects = -1;

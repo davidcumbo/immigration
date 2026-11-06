@@ -76,6 +76,40 @@ describe('handleAccountDelete', () => {
     const d = deps({ purgeObjects: async () => { throw new Error('r2'); } });
     expect((await handleAccountDelete(post({ confirm: true }), d)).status).toBe(200);
   });
+
+  describe('a specialist with confirmed services still to perform', () => {
+    const refusal = (details: unknown) => ({
+      ok: false,
+      status: 409,
+      data: { code: '409', message: 'Confirmed services must finish first.', hint: 'confirmed_services', details },
+    });
+
+    it('is told how many and until when, and NOTHING of theirs is touched', async () => {
+      const d = deps({ callUserRpc: async () => refusal(JSON.stringify({ count: 2, until: '2026-11-20T15:00:00+00:00' })) });
+      const response = await handleAccountDelete(post({ confirm: true }), d);
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({
+        error: 'Confirmed services must finish first.', code: 'CONFIRMED_SERVICES', count: 2, until: '2026-11-20T15:00:00.000Z',
+      });
+      expect(d.purged).toEqual([]);
+    });
+
+    it('is held all the same when the numbers cannot be read', async () => {
+      const d = deps({ callUserRpc: async () => refusal('garbage') });
+      const response = await handleAccountDelete(post({ confirm: true }), d);
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ code: 'CONFIRMED_SERVICES', count: null, until: null });
+      expect(d.purged).toEqual([]);
+    });
+
+    it('is not mistaken for any other refusal: another 409 is a failure, and files are still not purged', async () => {
+      const other = deps({ callUserRpc: async () => ({ ok: false, status: 409, data: { code: '409', hint: 'something_else' } }) });
+      const response = await handleAccountDelete(post({ confirm: true }), other);
+      expect(response.status).toBe(503);
+      expect(await response.json()).toMatchObject({ code: 'ACCOUNT_DELETE_FAILED' });
+      expect(other.purged).toEqual([]);
+    });
+  });
 });
 
 describe('userObjectPrefixes', () => {

@@ -134,6 +134,7 @@ import { appCorsPreflight, isPublicLibraryPath, withAppCors } from './appCors';
 import { handleAppVersion, isAppVersionRequest } from './appVersion';
 import { PUSH_FORGET_ROUTE, PUSH_REGISTER_ROUTE, handlePushForget, handlePushRegister } from './push/routes';
 import { ACCOUNT_DELETE_ROUTE, handleAccountDelete, purgePrefixes, userObjectPrefixes } from './account/delete';
+import { ACCOUNT_EXIT_HOLD_ROUTE, handleAccountExitHold } from './account/exitHold';
 import { handleAuthRequest, type AuthGatewayDeps } from './auth/gateway';
 import { applyAuthGuard, parseAuthGuardOp, type AuthGuardOp, type AuthGuardResult, type AuthGuardState } from './auth/guard';
 import { adsServiceRpc, handleAdsRequest, type AdsDeps } from './ads/api';
@@ -7096,6 +7097,17 @@ const handlers = {
           allowRateLimit: (key: string, kind: string, windowSeconds: number, max: number) => allowRateLimit(key, kind, windowSeconds, max, env),
           callUserRpc: (fn: string, args: Record<string, unknown>, token: string) => callUserRpc(fn, args, token, env),
           purgeObjects: (userId: string) => purgePrefixes(env.MEDIA, userObjectPrefixes(userId, [...ALLOWED_UPLOAD_BUCKETS])),
+          json,
+        });
+      }
+      // What holds the member's account (worker/account/exitHold.ts): the confirmed services a specialist still has to perform.
+      // Asked in advance by the Settings screens; the database refuses the deletion itself all the same.
+      if (pathname === ACCOUNT_EXIT_HOLD_ROUTE && request.method === "GET") {
+        return await handleAccountExitHold(request, {
+          getBearerToken,
+          getUserId: (t: string) => getUserId(t, env),
+          allowRateLimit: (key: string, kind: string, windowSeconds: number, max: number) => allowRateLimit(key, kind, windowSeconds, max, env),
+          callUserRpc: (fn: string, args: Record<string, unknown>, token: string) => callUserRpc(fn, args, token, env),
           json,
         });
       }
