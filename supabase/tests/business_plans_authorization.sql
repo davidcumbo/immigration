@@ -211,6 +211,10 @@ select pg_temp.check(public.business_plan_overview(pg_temp.id('OA')) -> 'pending
 reset role;
 select pg_temp.check((select reference ~ '^HB-[A-Z0-9]{8}$' and amount_cents = 24900 and currency = 'USD' and status = 'pending'
                         from public.business_plan_requests where id = pg_temp.id('R1')), 'reference, price and currency fixed at the request');
+-- The reference was claimed in the platform-wide registry (20261106150200), so no other product hands it out.
+select pg_temp.check((select r.source = 'business_plan_requests' from public.payment_references r
+                        join public.business_plan_requests q on q.reference = r.reference where q.id = pg_temp.id('R1')),
+  'the plan reference is in the platform-wide registry');
 -- A price change afterwards does not change what this request costs.
 update public.business_plans set price_cents = 29900 where code = 'visa';
 select pg_temp.act('S'); set local role authenticated;

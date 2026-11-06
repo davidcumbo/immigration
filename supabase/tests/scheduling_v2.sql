@@ -1392,11 +1392,20 @@ do $$
 declare
   x0 bigint;
   x1 bigint;
+  c0 bigint;
   r1 jsonb;
   r2 jsonb;
   r3 jsonb;
 begin
   select count(*) into x0 from public.bookings where status = 'pending' and starts_at <= now();
+  -- What housekeeping must complete: F_HDONE and F_PAST, plus — once the real clock has passed them — the
+  -- two approved bookings the SLOTS section pins to 2026-10-27 and 2026-10-29 (its candidates run at a
+  -- fixed "now", this does not). Counted here so the check holds on any date; F_HNOT stays out (below).
+  select count(*) into c0 from public.bookings
+   where status = 'approved' and starts_at <= now() - interval '30 minutes' and ends_at + interval '30 minutes' <= now();
+  if c0 < 2 then
+    raise exception 'HOUSEKEEPING fixture: % finished appointments, wanted at least F_HDONE and F_PAST', c0;
+  end if;
   r1 := public.booking_housekeeping();
   if (r1->>'expired')::bigint <> least(500, x0) then
     raise exception 'HOUSEKEEPING first run expired % wanted % (500 per run)', r1->>'expired', least(500, x0);
@@ -1412,8 +1421,8 @@ begin
   if (r1->>'specialist_unavailable')::int + (r2->>'specialist_unavailable')::int <> 2 then
     raise exception 'HOUSEKEEPING cancelled % ownerless bookings, wanted 2', (r1->>'specialist_unavailable')::int + (r2->>'specialist_unavailable')::int;
   end if;
-  if (r1->>'completed')::int + (r2->>'completed')::int <> 2 then
-    raise exception 'HOUSEKEEPING completed % appointments, wanted 2', (r1->>'completed')::int + (r2->>'completed')::int;
+  if (r1->>'completed')::int + (r2->>'completed')::int <> c0 then
+    raise exception 'HOUSEKEEPING completed % appointments, wanted %', (r1->>'completed')::int + (r2->>'completed')::int, c0;
   end if;
   r3 := public.booking_housekeeping();
   if r3 <> '{"expired": 0, "completed": 0, "specialist_unavailable": 0}'::jsonb then

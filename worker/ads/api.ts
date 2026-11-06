@@ -69,7 +69,7 @@ const STRIPE_TIMEOUT_MS = 15_000;
 const MAX_RPC_BODY_BYTES = 32 * 1024;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-type RateClass = "read" | "write" | "save" | "account" | "invite" | "submit" | "admin" | "admin_money";
+type RateClass = "read" | "write" | "save" | "account" | "invite" | "submit" | "admin" | "admin_money" | "deposit";
 
 /** [max, windowSeconds] per user per class. Separate budgets, never one global limiter. */
 export const ADS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchange_ip" | "upload" | "upload_bytes" | "deposit", readonly [number, number]> = {
@@ -135,6 +135,12 @@ export const ADS_RPC_ALLOWLIST: Record<string, RateClass> = {
   ads_admin_money: "admin_money",
   // "Promote with HIMMIH Ads" from a Talent job (database checks account, organization and job).
   ads_talent_job_reference: "read",
+  // Adding funds by bank transfer (20261106150100): the request shares the card deposit's budget; only
+  // an Ads administrator's confirmation moves money, so it spends the staff money budget.
+  ads_request_transfer_deposit: "deposit",
+  ads_cancel_transfer_deposit: "write",
+  ads_admin_transfer_deposits: "admin",
+  ads_admin_review_transfer_deposit: "admin_money",
 };
 
 /**

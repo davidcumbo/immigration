@@ -15,6 +15,7 @@ import { useAdsT } from '../i18n';
 import { randomUrlToken } from '../../lib/adsHandoff';
 import { AdPreview, Card, EmptyState, ErrorNote, Field, MetricCard, Notice, PageHeader, Spinner } from '../ui';
 import type { Targeting } from '../types';
+import type { TransferDeposit } from './Billing';
 
 type Section = 'overview' | 'reviews' | 'reports' | 'verification' | 'advertisers' | 'billing' | 'policy' | 'system' | 'risk';
 
@@ -317,6 +318,87 @@ function AccountsTool({ isAdmin }: { isAdmin: boolean }) {
   );
 }
 
+/** ads_admin_transfer_deposits: the bank transfers advertisers asked to pay, for Ads staff. */
+interface TransferQueue {
+  enabled: boolean;
+  pending_count: number;
+  items: Array<TransferDeposit & { account: { id: string; name: string; verification_level: string }; requested_by_name: string | null }>;
+}
+
+const TRANSFER_FILTERS = ['PENDING', 'CONFIRMED', 'REJECTED', 'CANCELLED', 'ALL'] as const;
+type TransferFilter = typeof TRANSFER_FILTERS[number];
+
+function TransferItem({ item, isAdmin, onDone }: { item: TransferQueue['items'][number]; isAdmin: boolean; onDone(): void }) {
+  const { t } = useAdsT();
+  const [note, setNote] = useState('');
+  const action = useAction(onDone);
+  const amount = formatMoney(item.amount_cents, item.currency);
+  const reason = note.trim();
+  return (
+    <li className="flex flex-col gap-2 py-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-sm text-ads-text"><span className="font-bold">{item.account.name}</span> · {amount} · {formatDate(item.created_at, true)}</p>
+        <span className="font-mono text-sm font-bold tracking-wider text-ads-text">{item.reference}</span>
+      </div>
+      {item.requested_by_name && <p className="text-xs text-ads-muted">{t('admin.transfers.requestedBy', { name: item.requested_by_name })}</p>}
+      {item.status !== 'PENDING' ? (
+        <p className="text-xs text-ads-text-2">{t(`billing.transferStatus.${item.status}`)}{item.review_note ? ` · ${item.review_note}` : ''}</p>
+      ) : isAdmin ? (
+        <div className="flex flex-wrap gap-2">
+          <input className="ads-input min-w-[12rem] flex-1" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)}
+            placeholder={t('admin.transfers.note')} aria-label={t('admin.transfers.note')} />
+          <button type="button" className="ads-btn-primary" disabled={action.busy} onClick={() => {
+            if (!window.confirm(t('admin.transfers.confirmQuestion', { amount, reference: item.reference, name: item.account.name }))) return;
+            action.run(() => rpc('ads_admin_review_transfer_deposit', { p_deposit_id: item.id, p_confirm: true, p_note: reason || null }), t('admin.transfers.confirmed'));
+          }}>{t('admin.transfers.confirm')}</button>
+          <button type="button" className="ads-btn" disabled={action.busy || reason.length < 5} title={reason.length < 5 ? t('admin.transfers.rejectNeedsReason') : undefined}
+            onClick={() => action.run(() => rpc('ads_admin_review_transfer_deposit', { p_deposit_id: item.id, p_confirm: false, p_note: reason }), t('admin.transfers.rejected'))}>
+            {t('admin.transfers.reject')}
+          </button>
+        </div>
+      ) : null}
+      {action.message && <p className="text-xs text-ads-text">{action.message}</p>}
+      <ErrorNote message={action.error} />
+    </li>
+  );
+}
+
+/**
+ * Bank transfers advertisers asked to pay. Any Ads staff member finds one by part of its reference or
+ * the advertiser's name; only an Ads administrator confirms one (the balance goes up at once) or rejects
+ * it with a reason the advertiser reads.
+ */
+function TransfersSection({ isAdmin, onChanged }: { isAdmin: boolean; onChanged(): void }) {
+  const { t } = useAdsT();
+  const [status, setStatus] = useState<TransferFilter>('PENDING');
+  const [query, setQuery] = useState('');
+  const [submitted, setSubmitted] = useState('');
+  const list = useRpc<TransferQueue>('ads_admin_transfer_deposits', { p_status: status === 'ALL' ? null : status, p_query: submitted || null });
+  const reload = () => { list.reload(); onChanged(); };
+  return (
+    <Card title={t('admin.transfers.title')} description={t('admin.transfers.description')}>
+      <div className="space-y-3">
+        {list.data && !list.data.enabled && <Notice>{t('admin.transfers.off')}</Notice>}
+        {!isAdmin && <Notice>{t('admin.transfers.needsAdmin')}</Notice>}
+        <form className="flex flex-wrap gap-2" onSubmit={(e: FormEvent) => { e.preventDefault(); setSubmitted(query.trim()); }}>
+          <input className="ads-input min-w-[12rem] flex-1" value={query} maxLength={120} onChange={(e) => setQuery(e.target.value)}
+            placeholder={t('admin.transfers.search')} aria-label={t('admin.transfers.search')} />
+          <select className="ads-select w-auto" value={status} onChange={(e) => setStatus(e.target.value as TransferFilter)} aria-label={t('admin.transfers.statusFilter')}>
+            {TRANSFER_FILTERS.map((s) => <option key={s} value={s}>{s === 'ALL' ? t('admin.transfers.all') : t(`billing.transferStatus.${s}`)}</option>)}
+          </select>
+          <button type="submit" className="ads-btn">{t('shell.search')}</button>
+        </form>
+        <ErrorNote message={list.error} onRetry={list.reload} />
+        {list.loading && !list.data ? <Spinner /> : !list.data?.items.length ? <EmptyState title={t('admin.transfers.empty')} /> : (
+          <ul className="divide-y divide-ads-border">
+            {list.data.items.map((item) => <TransferItem key={item.id} item={item} isAdmin={isAdmin} onDone={reload} />)}
+          </ul>
+        )}
+      </div>
+    </Card>
+  );
+}
+
 function BillingCase({ item, onDone }: { item: Queue['billing_cases'][number]; onDone(): void }) {
   const { t } = useAdsT();
   const [note, setNote] = useState('');
@@ -450,12 +532,15 @@ export function Admin() {
   const section: Section = SECTIONS.some((s) => s.id === requested && !s.disabled) ? requested as Section : 'overview';
   const isStaff = Boolean(bootstrap?.access.is_staff);
   const queue = useRpc<Queue>('ads_admin_queue', isStaff ? {} : null);
+  const transfers = useRpc<TransferQueue>('ads_admin_transfer_deposits', isStaff ? { p_status: 'PENDING', p_query: null } : null);
   if (!isStaff) return <EmptyState title={t('admin.notAvailable')} body={t('admin.staffOnly')} />;
   const isAdmin = Boolean(bootstrap?.access.is_ads_admin);
   const q = queue.data;
   const go = (id: Section) => setParams(id === 'overview' ? {} : { section: id });
   const reports = q?.ad_reports ?? [];
-  const counts: Partial<Record<Section, number>> = { reviews: q?.campaigns.length, reports: reports.length, verification: q?.verifications.length, billing: q?.billing_cases.length };
+  const pendingTransfers = transfers.data?.pending_count ?? 0;
+  const counts: Partial<Record<Section, number>> = { reviews: q?.campaigns.length, reports: reports.length, verification: q?.verifications.length,
+    billing: (q?.billing_cases.length ?? 0) + pendingTransfers };
   const needsQueue = section === 'overview' || section === 'reviews' || section === 'reports' || section === 'verification' || section === 'billing';
   const settings = bootstrap?.config.settings ?? {};
   const livePlacements = Object.entries(FLAG_PLACEMENT).filter(([flag]) => settings[flag] === true).map(([, code]) => placementLabel(code));
@@ -488,6 +573,7 @@ export function Admin() {
                 <MetricCard label={t('admin.overview.adReports')} value={reports.length} />
                 <MetricCard label={t('admin.overview.verifications')} value={q.verifications.length} />
                 <MetricCard label={t('admin.overview.billingCases')} value={q.billing_cases.length} />
+                <MetricCard label={t('admin.overview.transfers')} value={pendingTransfers} />
               </section>
               <Card title={t('admin.overview.delivery')}>
                 <p className="text-sm font-semibold text-ads-text">
@@ -512,6 +598,7 @@ export function Admin() {
           {section === 'advertisers' && <AccountsTool isAdmin={isAdmin} />}
           {section === 'billing' && q && (
             <>
+              <TransfersSection isAdmin={isAdmin} onChanged={transfers.reload} />
               <Notice>{t('admin.cases.refundNotice')}</Notice>
               {q.billing_cases.length ? (
                 <Card title={t('admin.overview.billingCases')}>

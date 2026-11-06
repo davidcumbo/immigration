@@ -230,7 +230,9 @@ Migration `20261005260000_himmih_business_review_policies.sql`.
   reference `HB-XXXXXXXX` and the price fixed at that moment → the organization pays and sends the
   proof in the support conversation on immitrip.com → a Business administrator approves it
   (`business_admin_review_plan_request`) and the time is added after whatever the organization
-  already has. One request waits at a time; unanswered requests expire after 30 days.
+  already has. One request waits at a time; unanswered requests expire after 30 days. Since
+  `20261106150200` every `HB-`/`HC-` reference is claimed in the platform-wide registry, so it can never
+  equal an Ads or HIMMIH one (`docs/payment-references.md`).
 - **Paying by card** (switch `business.plans.cardPayments.enabled`, OFF): the HIMMIH Ads deposit
   pattern. `POST /api/biz/billing/checkout {org_id, plan_code}` → `business_plan_begin_checkout`
   (member's token: billing role, verified organization, plan on sale, at most 10 attempts an hour)

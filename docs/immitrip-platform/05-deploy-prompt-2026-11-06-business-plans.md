@@ -6,7 +6,9 @@ publicar é do dono, passo a passo e pela ordem indicada. O guia é `docs/himmih
 
 ---
 
-Publica os planos do HIMMIH Business (ramo `claude/optimistic-faraday-us4nfd`) **por esta ordem**,
+Publica os planos do HIMMIH Business **a partir do commit `0f7fc45`** do ramo
+`claude/optimistic-faraday-us4nfd` (`git fetch origin claude/optimistic-faraday-us4nfd && git checkout 0f7fc45`
+antes de tudo: o ramo já tem trabalho mais recente, que NÃO entra nesta publicação) **por esta ordem**,
 parando em qualquer passo que falhe. Nunca apliques uma migração sem a ensaiar primeiro dentro de
 `BEGIN … ROLLBACK`, e corre as suites de base de dados locais antes (AGENTS.md). Nunca me peças
 para colar tokens no chat.

@@ -69,6 +69,8 @@ export interface PaymentClaim {
   reviewed_at: string | null;
   review_note: string | null;
   created_at: string;
+  /** The reference the member paid with (one of their open HP-/HK-/HT- ones), when they gave one. */
+  reference?: string | null;
 }
 
 export interface EmployeeShift {
@@ -321,14 +323,50 @@ export async function logPaymentInstructionsShown(bankAccountId: string): Promis
   if (error) throw new Error(error.message);
 }
 
+/**
+ * A reference the member writes on a bank transfer (fin_my_payment_references, 20261106150300): their
+ * waiting plan (HP-), their waiting credit pack (HK-) or, while "Pagar" is on, the payment HIMMIH asked
+ * for in the conversation (HT-). `amount` is in the currency's major unit.
+ */
+export interface PaymentReference {
+  reference: string;
+  kind: 'plan' | 'credits' | 'payment';
+  name?: string;
+  cycles?: number;
+  billing_interval?: string;
+  credits?: number;
+  amount?: number;
+  currency?: string;
+  created_at: string | null;
+}
+
+/**
+ * The member's open references, in the order the sheet offers them (plan, pack, other payment). Empty
+ * when there are none — and when this database does not hand them out yet: the sheet then works exactly
+ * as it did before references existed.
+ */
+export async function getMyPaymentReferences(): Promise<PaymentReference[]> {
+  // An extra on screens that work without it: no failure here may ever take the credits page or "Pagar" down.
+  try {
+    const { data, error } = await supabase.rpc('fin_my_payment_references');
+    if (error || !Array.isArray(data)) return [];
+    return data as unknown as PaymentReference[];
+  } catch {
+    return [];
+  }
+}
+
 export async function createPaymentClaim(params: {
-  bankAccountId: string; amount: number; currency: string; categoryCode?: string; note?: string;
-}): Promise<{ ok: boolean; claim_id?: string }> {
-  const { data, error } = await supabase.rpc('fin_create_payment_claim', {
+  bankAccountId: string; amount: number; currency: string; categoryCode?: string; note?: string; reference?: string | null;
+}): Promise<{ ok: boolean; claim_id?: string; reference?: string | null }> {
+  const args: { p_bank_account_id: string; p_amount: number; p_currency: string; p_category_code?: string; p_note?: string; p_reference?: string } = {
     p_bank_account_id: params.bankAccountId, p_amount: params.amount, p_currency: params.currency,
-    p_category_code: params.categoryCode ?? null, p_note: params.note ?? null,
-  });
-  return unwrap(data as { ok: boolean; claim_id?: string } | null, error);
+    p_category_code: params.categoryCode ?? undefined, p_note: params.note ?? undefined,
+  };
+  // Sent only when there is one: a database from before references knows the five-argument claim alone.
+  if (params.reference) args.p_reference = params.reference;
+  const { data, error } = await supabase.rpc('fin_create_payment_claim', args);
+  return unwrap(data as { ok: boolean; claim_id?: string; reference?: string | null } | null, error);
 }
 
 export async function getMyPaymentClaims(): Promise<PaymentClaim[]> {

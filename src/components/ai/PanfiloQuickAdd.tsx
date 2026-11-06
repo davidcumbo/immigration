@@ -34,7 +34,9 @@ function QuickAddOffer() {
     return (
       <div className="pf-quickadd" data-testid="pf-quickadd-sent">
         <button type="button" className="pf-quickadd-button" onClick={() => openMessages(navigate, '/messages?type=admin')}>
-          <span role="status" className="pf-quickadd-pack">{t('aiQuickAddPending')}</span>
+          <span role="status" className="pf-quickadd-pack">
+            {waiting.reference ? t('aiQuickAddPendingReference').replace('{reference}', waiting.reference) : t('aiQuickAddPending')}
+          </span>
           <span className="pf-quickadd-link">{t('aiGoToChat')}</span>
         </button>
       </div>

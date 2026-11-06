@@ -101,6 +101,16 @@ Always respect the following design instructions to maintain a cohesive, profess
   on their profile, as totals of groups of 20 or more rounded down to tens — never `journey_profiles`,
   never a list of people; keep the Privacy page's sentence true when this changes.
 
+# Bank transfers
+
+- **Every payment by bank transfer has a reference** (owner's rule, 2026-11-06), drawn by
+  `payment_reference_new(prefix, table)` from the platform-wide registry `payment_references`
+  (`20261106150000_payment_references.sql`, `docs/payment-references.md`): `HB-`/`HC-` Business,
+  `HP-`/`HK-`/`HT-` HIMMIH, `HA-` Ads. A new transfer flow claims its reference there (a new prefix is
+  added to the generator and the registry together), shows it to the payer before they pay, carries it
+  to the claim and to the staff queue, and lets staff search by it. The money still moves only on a
+  staff confirmation (or Stripe's signed webhook), never on the payer's word.
+
 # Jobs
 
 - **HIMMIH Talent only** (owner's rule, 2026-10-22, "para evitar burlas"): every job a member or

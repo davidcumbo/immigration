@@ -387,6 +387,12 @@ is live — `src/lib/database.types.ts` keeps their generated types until then.
   - HIMMIH never sees card data.
 - Staff credits, adjustments and refunds need an ads admin, a reason and an idempotency key, and
   are audited.
+- **Bank transfer** (`20261106150100`, switch `billing.transfer_deposits`, OFF): the advertiser asks
+  for a deposit in the card's bounds and gets an `HA-` reference from the platform-wide registry
+  (`docs/payment-references.md`); one waits per account, ten a day, cancellable while it waits. Only an
+  Ads administrator's confirmation (`ads_admin_review_transfer_deposit`, once the money arrived) posts
+  the `DEPOSIT`, keyed `transfer:<id>`; a rejection needs a reason the advertiser reads. Admin ›
+  Billing › Bank transfers lists them and finds one by part of its reference or the advertiser's name.
 
 ## 7. Moderation and policy
 

@@ -12,7 +12,8 @@ import { CardCheckoutUnavailableError, startSubscriptionCheckout } from '../lib/
  * What choosing a pack or a plan does, in ONE place — the Credits page and the chat's "Créditos e planos" modal both
  * call it. Choosing never charges anything by itself: it records the request and hands the member to the support
  * conversation, where staff confirm the bank transfer and only then fulfil it (the manual flow of every paid product
- * here); a plan that carries a Stripe price can also go to card checkout, which the Worker opens and whose signed
+ * here; the request's HP-/HK- reference is said in the toast and shown on the credits page and in "Pagar");
+ * a plan that carries a Stripe price can also go to card checkout, which the Worker opens and whose signed
  * webhook (never this code) activates the plan. `onRequested` runs after a request was recorded (the caller refreshes
  * what it shows). `busyId` is the pack or plan being sent, so a second tap cannot send another request.
  */
@@ -31,8 +32,9 @@ export function useAiPurchase(onRequested?: () => Promise<unknown> | void) {
   const requestPurchase = useCallback(async (pkg: CreditPackage, options: { stay?: boolean } = {}) => {
     try {
       setBusyId(pkg.id);
-      await requestCreditPurchase(pkg.id);
-      addToast(t('aiCreditPurchaseRequestedToast'), 'success');
+      const request = await requestCreditPurchase(pkg.id);
+      // The reference to write on the transfer, when the database hands one out (20261106150300).
+      addToast(request.reference ? t('aiRequestReferenceToast').replace('{reference}', request.reference) : t('aiCreditPurchaseRequestedToast'), 'success');
       if (!options.stay) openMessages(navigate, '/messages?type=admin');
       await onRequested?.();
     } catch (error) {
@@ -45,8 +47,8 @@ export function useAiPurchase(onRequested?: () => Promise<unknown> | void) {
   const subscribe = useCallback(async (plan: AiPlan) => {
     try {
       setBusyId(plan.id);
-      await requestSubscription(plan.id, 1);
-      addToast(t('aiSubscribeRequestedToast'), 'success');
+      const request = await requestSubscription(plan.id, 1);
+      addToast(request.reference ? t('aiRequestReferenceToast').replace('{reference}', request.reference) : t('aiSubscribeRequestedToast'), 'success');
       openMessages(navigate, '/messages?type=admin');
       await onRequested?.();
     } catch (error) {

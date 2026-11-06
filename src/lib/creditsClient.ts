@@ -59,6 +59,8 @@ export interface CreditPurchaseRequest {
   status: 'pending' | 'approved' | 'rejected' | 'cancelled';
   note: string | null;
   created_at: string;
+  /** HK- bank-transfer reference (20261106150300); absent on a database from before it. */
+  reference?: string | null;
   package?: { name: string; price_cents: number; currency: string };
   user?: { full_name: string | null; email: string | null; avatar_url: string | null };
 }
@@ -174,6 +176,8 @@ export async function startCheckout(packageId: string): Promise<void> {
 export async function requestCreditPurchase(packageId: string, note?: string): Promise<{
   success: boolean;
   request_id: string;
+  /** The HK- reference to write on the transfer (absent on a database from before references). */
+  reference?: string;
   package_name: string;
   credits_amount: number;
   price_cents: number;
@@ -187,6 +191,7 @@ export async function requestCreditPurchase(packageId: string, note?: string): P
   return data as unknown as {
     success: boolean;
     request_id: string;
+    reference?: string;
     package_name: string;
     credits_amount: number;
     price_cents: number;

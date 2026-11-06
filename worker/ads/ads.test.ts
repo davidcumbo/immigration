@@ -235,6 +235,33 @@ describe('CSRF and origin enforcement', () => {
     expect(Object.keys(ADS_RPC_ALLOWLIST).every((name) => name.startsWith('ads_'))).toBe(true);
   });
 
+  it('routes the bank-transfer deposit through the card deposit budget, and its confirmation through the staff money budget', async () => {
+    const { cookie, csrf } = await sessionCookieHeader();
+    const called: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      called.push(String(input).split('/rpc/')[1]);
+      expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer ads-access');
+      return new Response(JSON.stringify({ id: 'x', reference: 'HA-1A2B3C4D', status: 'PENDING' }), { status: 200 });
+    }));
+    const deps = makeDeps();
+    for (const [name, args] of [
+      ['ads_request_transfer_deposit', { p_account_id: ACCOUNT, p_amount_cents: 5000 }],
+      ['ads_cancel_transfer_deposit', { p_account_id: ACCOUNT, p_deposit_id: ACCOUNT }],
+      ['ads_admin_transfer_deposits', { p_status: 'PENDING', p_query: 'HA-1A2B' }],
+      ['ads_admin_review_transfer_deposit', { p_deposit_id: ACCOUNT, p_confirm: true, p_note: null }],
+    ] as const) {
+      const request = await rpcRequest(name, args, { Cookie: cookie, 'X-CSRF-Token': csrf });
+      expect((await handleAdsRequest(request, new URL(request.url), makeEnv(), deps))?.status, name).toBe(200);
+    }
+    expect(called).toEqual(['ads_request_transfer_deposit', 'ads_cancel_transfer_deposit', 'ads_admin_transfer_deposits', 'ads_admin_review_transfer_deposit']);
+    expect(deps.limits).toEqual([`ads-deposit:${USER}`, `ads-write:${USER}`, `ads-admin:${USER}`, `ads-admin_money:${USER}`]);
+
+    // The card's own limiter refuses a transfer request too: one budget for adding funds.
+    const refused = await rpcRequest('ads_request_transfer_deposit', { p_account_id: ACCOUNT, p_amount_cents: 5000 }, { Cookie: cookie, 'X-CSRF-Token': csrf });
+    const limited = makeDeps({ allowRateLimit: async (_key, kind) => kind !== 'ads-deposit' });
+    expect((await handleAdsRequest(refused, new URL(refused.url), makeEnv(), limited))?.status).toBe(429);
+  });
+
   it('rejects argument names that are not plain p_ parameters', async () => {
     const { cookie, csrf } = await sessionCookieHeader();
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('must not reach Supabase'); }));
@@ -277,6 +304,9 @@ describe('error redaction', () => {
   it('shows only messages the Ads migrations authored', () => {
     expect(mapRpcError(400, { code: '22023', message: 'ads: insufficient balance' })).toEqual({ status: 400, error: 'Insufficient balance' });
     expect(mapRpcError(400, { code: 'P0002', message: 'ads: not found' }).status).toBe(404);
+    expect(mapRpcError(400, { code: '42501', message: 'ads: bank transfer deposits are not available' }))
+      .toEqual({ status: 403, error: 'Bank transfer deposits are not available' });
+    expect(mapRpcError(400, { code: '54000', message: 'ads: too many transfer requests today; try again tomorrow' }).status).toBe(429);
     const leaked = mapRpcError(400, { code: '23514', message: 'new row violates check constraint "ad_campaigns_dates" on table ad_campaigns', details: 'Failing row contains (...)' });
     expect(leaked.error).not.toMatch(/constraint|ad_campaigns|row/);
     const internal = mapRpcError(500, { code: 'XX000', message: 'relation "x" does not exist at character 15' });

@@ -6,6 +6,7 @@ import {
   Ban, Wallet, ReceiptText, Pencil,
 } from 'lucide-react';
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { matchesPaymentSearch } from '../lib/paymentReferences';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
@@ -559,6 +560,7 @@ const PaymentsSection: React.FC<{ canManage: boolean }> = ({ canManage }) => {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [categoryChoice, setCategoryChoice] = useState<Record<string, string>>({});
+  const [search, setSearch] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -598,6 +600,9 @@ const PaymentsSection: React.FC<{ canManage: boolean }> = ({ canManage }) => {
     } finally { setBusyId(null); }
   };
 
+  // Part of the reference the member paid with (as on the bank statement), a name or an e-mail.
+  const shownClaims = claims.filter((claim) => matchesPaymentSearch(search, claim.reference, claim.user?.full_name, claim.user?.email));
+
   if (loading) return <Placeholders blocks={SECTION_PLACEHOLDER} />;
 
   return (
@@ -610,14 +615,25 @@ const PaymentsSection: React.FC<{ canManage: boolean }> = ({ canManage }) => {
       {claims.length === 0 ? (
         <p className="dash-empty">{t('finNoClaims') || 'Nenhum pagamento pendente.'}</p>
       ) : (
+        <>
+        <input
+          type="search"
+          className="dash-input"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={t('finSearchByReference')}
+          aria-label={t('finSearchByReference')}
+        />
+        {!shownClaims.length ? <p className="dash-empty">{t('finNoReferenceMatch')}</p> : (
         <ul className="dash-rows">
-          {claims.map((claim) => (
+          {shownClaims.map((claim) => (
             <li key={claim.id} className="dash-row dash-row--wrap" style={{ alignItems: 'flex-start' }}>
               <DashAvatar name={claim.user?.full_name || claim.user?.email || '?'} />
               <div className="dash-row-main" style={{ gap: 4 }}>
                 <span className="dash-row-title">{claim.user?.full_name || claim.user_id}</span>
                 <span className="dash-row-desc">{claim.user?.email}</span>
                 <span className="dash-row-value">{fin.formatMoney(claim.amount_claimed, claim.currency)}</span>
+                {claim.reference && <span className="dash-row-desc font-mono">{t('finReferenceLabel')}: {claim.reference}</span>}
                 {claim.note && <span className="dash-row-desc fin-wrap-text">"{claim.note}"</span>}
               </div>
               {canManage && (
@@ -642,6 +658,8 @@ const PaymentsSection: React.FC<{ canManage: boolean }> = ({ canManage }) => {
             </li>
           ))}
         </ul>
+        )}
+        </>
       )}
     </DashCard>
   );

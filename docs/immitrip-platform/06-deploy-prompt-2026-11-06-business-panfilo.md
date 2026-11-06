@@ -7,8 +7,9 @@ Pressupõe os planos (`05-deploy-prompt-2026-11-06-business-plans.md`) já aplic
 
 ---
 
-Publica o Panfilo.ai para negócio (ramo `claude/optimistic-faraday-us4nfd`) **por esta ordem**,
-parando em qualquer passo que falhe. Nunca apliques uma migração sem a ensaiar primeiro dentro de
+Publica o Panfilo.ai para negócio **a partir do mesmo commit `0f7fc45`** do ramo
+`claude/optimistic-faraday-us4nfd` (o do prompt 05; o trabalho mais recente do ramo NÃO entra nesta
+publicação) **por esta ordem**, parando em qualquer passo que falhe. Nunca apliques uma migração sem a ensaiar primeiro dentro de
 `BEGIN … ROLLBACK`, e corre as suites de base de dados locais antes (AGENTS.md). Nunca me peças
 para colar tokens no chat.
 

@@ -133,6 +133,8 @@ export async function getPlans(): Promise<AiPlan[]> {
 export async function requestSubscription(planId: string, cycles = 1, note?: string): Promise<{
   success: boolean;
   request_id: string;
+  /** The HP- reference to write on the transfer (absent on a database from before references). */
+  reference?: string;
   plan_code: string;
   plan_name: string;
   price_amount: number;
@@ -149,6 +151,7 @@ export async function requestSubscription(planId: string, cycles = 1, note?: str
   return data as unknown as {
     success: boolean;
     request_id: string;
+    reference?: string;
     plan_code: string;
     plan_name: string;
     price_amount: number;
@@ -173,6 +176,8 @@ export interface AiSubscriptionRequestRow {
   status: 'pending' | 'approved' | 'rejected' | 'cancelled';
   note: string | null;
   created_at: string;
+  /** HP- bank-transfer reference (20261106150300); absent on a database from before it. */
+  reference?: string | null;
   plan?: { code: string; name: string; price_amount: number; currency: string; billing_interval: AiBillingInterval };
   user?: { full_name: string | null; email: string | null; avatar_url: string | null };
 }
