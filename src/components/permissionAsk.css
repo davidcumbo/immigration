@@ -1,6 +1,6 @@
 /* HIMMIH TRIP's question before the browser's (PermissionAskDialog): the logo, the name, the ask. */
 .permission-ask { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 26px 6px 6px; text-align: center; }
-.permission-ask-logo { width: 132px; height: auto; margin-bottom: 6px; }
+.permission-ask-logo { width: 132px; height: auto; aspect-ratio: 493 / 146; margin-bottom: 6px; }
 /* The plane is black with blue engines: on the dark canvas it is drawn white and the engines stay blue. */
 :root:not([data-theme="light"]) .permission-ask-logo { filter: invert(1) hue-rotate(180deg); }
 .permission-ask-brand { margin: 0; font-size: 13px; font-weight: 800; letter-spacing: 0.12em; color: var(--color-foreground); }

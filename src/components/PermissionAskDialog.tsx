@@ -24,6 +24,8 @@ export function PermissionAskDialog() {
   const { t } = useLanguage();
   const [pending, setPending] = useState<PendingAsk | null>(null);
   useEffect(() => setPermissionAskHost(setPending), []);
+  // The logo is fetched before the first question, so the card never opens without it and grows after.
+  useEffect(() => { new Image().src = himmihIcon; }, []);
   if (!pending) return null;
   const text = TEXT[pending.ask];
   return (
