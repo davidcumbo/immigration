@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, ThumbsUp, ThumbsDown, Flag, Pencil, Trash2, Loader2, AlertCircle, Check } from 'lucide-react';
+import { X, ThumbsUp, ThumbsDown, Check } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
 import { cn } from '../../lib/utils';
@@ -10,6 +10,7 @@ import {
   PIN_CATEGORIES, PIN_VISIBILITIES, pinCategoryLabel, pinVisibilityLabel,
   type NearbyGeoPin, type PinCategory, type PinVisibility,
 } from '../../types/geoPin';
+import { UiChips, UiSegmented } from '../ui/Surface';
 
 interface PinDetailSheetProps {
   pin: NearbyGeoPin;
@@ -19,6 +20,9 @@ interface PinDetailSheetProps {
   onChanged: () => void;
   floating?: boolean;
 }
+
+const CATEGORY_CODES = PIN_CATEGORIES.map((c) => c.code);
+const VISIBILITY_CODES = PIN_VISIBILITIES.map((v) => v.code);
 
 export function PinDetailSheet({ pin, currentUserId, isAdmin, onClose, onChanged, floating = false }: PinDetailSheetProps) {
   const { t } = useLanguage();
@@ -107,46 +111,55 @@ export function PinDetailSheet({ pin, currentUserId, isAdmin, onClose, onChanged
           />
           <motion.div
             initial={{ opacity: 0, scale: 0.95, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 20 }}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('report')}
             className="ui-liquid-dialog relative w-full max-w-sm overflow-hidden max-h-[85vh] flex flex-col"
           >
-            <div className="p-6 pb-4 text-center shrink-0">
-              <div className="w-16 h-16 bg-accent/10 rounded-sm border border-accent/20 flex items-center justify-center mx-auto mb-4">
-                <AlertCircle className="text-accent" size={32} />
-              </div>
-              <h3 className="text-base font-semibold text-foreground mb-2">{t('report')}</h3>
-              <p className="text-muted-foreground text-sm leading-relaxed font-semibold">{t('selectReportReason')}</p>
+            <div className="ui-sheet-head">
+              <h3 className="ui-section-label">{t('report')}</h3>
+              <button type="button" onClick={() => setShowReport(false)} disabled={busy} aria-label={t('close')} className="ui-control">
+                <X size={18} />
+              </button>
             </div>
-            <div className="px-6 overflow-y-auto flex-1 min-h-0 space-y-2">
-              {REPORT_REASONS.map((r) => (
-                <button
-                  key={r.code}
-                  onClick={() => setReportReason(r.code)}
-                  disabled={busy}
-                  className={cn(
-                    'w-full text-left px-4 py-2.5 rounded-sm border text-sm font-semibold transition-all disabled:opacity-50',
-                    reportReason === r.code ? 'bg-accent/10 border-accent text-accent' : 'bg-surface-2 border-border text-foreground hover:border-accent/30'
-                  )}
-                >
-                  {t(r.translationKey)}
-                </button>
-              ))}
+            <p className="ui-row-desc px-4 pb-2 text-center">{t('selectReportReason')}</p>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <div className="divide-y divide-border">
+                {REPORT_REASONS.map((r) => (
+                  <button
+                    key={r.code}
+                    type="button"
+                    role="radio"
+                    aria-checked={reportReason === r.code}
+                    onClick={() => setReportReason(r.code)}
+                    disabled={busy}
+                    className="ui-row w-full text-left disabled:opacity-60"
+                  >
+                    <span className="ui-row-title">{t(r.translationKey)}</span>
+                    {reportReason === r.code && <Check size={16} aria-hidden="true" />}
+                  </button>
+                ))}
+              </div>
               {reportReason === 'other' && (
-                <textarea
-                  value={customReason}
-                  onChange={(e) => setCustomReason(e.target.value)}
-                  placeholder={t('reportReasonOtherPlaceholder')}
-                  rows={3}
-                  autoFocus
-                  className="w-full bg-surface border border-border rounded-sm px-4 py-3 text-sm focus:outline-none focus:border-accent/50 transition-all text-foreground placeholder-muted-foreground/60 font-semibold resize-none"
-                />
+                <div className="p-4">
+                  <textarea
+                    value={customReason}
+                    onChange={(e) => setCustomReason(e.target.value)}
+                    placeholder={t('reportReasonOtherPlaceholder')}
+                    aria-label={t('reportReasonOtherPlaceholder')}
+                    rows={3}
+                    autoFocus
+                    className="ui-input"
+                  />
+                </div>
               )}
             </div>
-            <div className="p-6 pt-4 flex gap-3 shrink-0 border-t border-border mt-4">
-              <button onClick={() => setShowReport(false)} disabled={busy} className="flex-1 py-3 bg-surface-2 text-foreground font-semibold text-sm rounded-sm border border-border disabled:opacity-50">
+            <div className="ui-dialog-foot flex shrink-0 gap-2 border-t border-border p-4">
+              <button type="button" onClick={() => setShowReport(false)} disabled={busy} className="ui-pill flex-1 disabled:opacity-60">
                 {t('cancel')}
               </button>
-              <button onClick={submitReport} disabled={busy || !canSubmitReport} className="flex-1 py-3 bg-cta text-cta-foreground font-semibold text-sm rounded-sm border border-cta disabled:opacity-50 flex items-center justify-center gap-2">
-                {busy ? <Loader2 size={16} className="animate-spin" /> : t('report')}
+              <button type="button" onClick={submitReport} disabled={busy || !canSubmitReport} className="ui-pill ui-pill--primary flex-1 disabled:opacity-60">
+                {t('report')}
               </button>
             </div>
           </motion.div>
@@ -168,108 +181,101 @@ export function PinDetailSheet({ pin, currentUserId, isAdmin, onClose, onChanged
         />}
         <motion.div
           initial={{ opacity: 0, scale: 0.95, y: floating ? 18 : 0 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: floating ? 18 : 0 }}
-          className={cn('ui-liquid-dialog relative pointer-events-auto w-full max-w-md p-6 overflow-y-auto', floating ? 'max-h-[72vh] mb-16 md:mb-0' : 'max-h-[85vh]')}
+          role="dialog"
+          aria-modal={!floating}
+          aria-label={editing ? t('editPin') : pin.title}
+          className={cn('ui-liquid-dialog relative pointer-events-auto w-full max-w-md overflow-y-auto', floating ? 'max-h-[72vh] mb-16 md:mb-0' : 'max-h-[85vh]')}
         >
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-base font-semibold text-foreground">{editing ? t('editPin') : pin.title}</h3>
-            <button onClick={onClose} className="p-1.5 text-muted-foreground hover:text-foreground transition-colors">
+          <div className="ui-sheet-head">
+            {editing ? <h3 className="ui-section-label">{t('editPin')}</h3> : <h3 className="ui-row-title">{pin.title}</h3>}
+            <button type="button" onClick={onClose} aria-label={t('close')} className="ui-control">
               <X size={18} />
             </button>
           </div>
 
           {!editing ? (
-            <>
-              <p className="text-xs font-bold text-muted-foreground mb-3">{pinCategoryLabel(pin.category, t)} · {pinVisibilityLabel(pin.visibility, t)}</p>
-              {pin.message && <p className="text-sm font-semibold text-foreground mb-6 leading-relaxed whitespace-pre-wrap">{pin.message}</p>}
+            <div className="space-y-3 px-4 pb-4">
+              <p className="ui-row-desc">{pinCategoryLabel(pin.category, t)} · {pinVisibilityLabel(pin.visibility, t)}</p>
+              {pin.message && <p className="ui-row-title whitespace-pre-wrap">{pin.message}</p>}
 
-              <div className="flex items-center gap-2 mb-6">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
+                  type="button"
                   onClick={() => react('like')}
                   disabled={busy}
-                  className={cn(
-                    'flex items-center gap-1.5 px-3 py-2 rounded-sm border text-xs font-semibold transition-all disabled:opacity-50',
-                    pin.user_reaction === 'like' ? 'bg-accent/10 border-accent/20 text-accent' : 'bg-surface-2 border-border text-muted-foreground'
-                  )}
+                  aria-pressed={pin.user_reaction === 'like'}
+                  aria-label={t('like')}
+                  className={cn('ui-chip disabled:opacity-60', pin.user_reaction === 'like' && 'ui-chip--on')}
                 >
                   <ThumbsUp size={14} /> {pin.like_count}
                 </button>
                 <button
+                  type="button"
                   onClick={() => react('dislike')}
                   disabled={busy}
-                  className={cn(
-                    'flex items-center gap-1.5 px-3 py-2 rounded-sm border text-xs font-semibold transition-all disabled:opacity-50',
-                    pin.user_reaction === 'dislike' ? 'bg-accent/10 border-accent/20 text-accent' : 'bg-surface-2 border-border text-muted-foreground'
-                  )}
+                  aria-pressed={pin.user_reaction === 'dislike'}
+                  aria-label={t('pinsDislike')}
+                  className={cn('ui-chip disabled:opacity-60', pin.user_reaction === 'dislike' && 'ui-chip--on')}
                 >
                   <ThumbsDown size={14} /> {pin.dislike_count}
                 </button>
                 {!isOwner && (
-                  <button onClick={() => setShowReport(true)} className="flex items-center gap-1.5 px-3 py-2 rounded-sm border border-border bg-surface-2 text-muted-foreground text-xs font-semibold ml-auto">
-                    <Flag size={14} /> {t('report')}
+                  <button type="button" onClick={() => setShowReport(true)} className="ui-chip ml-auto">
+                    {t('report')}
                   </button>
                 )}
               </div>
 
               {canModerate && (
-                <div className="flex gap-3 pt-4 border-t border-border">
-                  <button onClick={() => setEditing(true)} className="flex-1 py-3 bg-surface-2 border border-border text-xs font-semibold text-foreground rounded-sm flex items-center justify-center gap-2">
-                    <Pencil size={14} /> {t('edit')}
-                  </button>
-                  <button onClick={remove} disabled={busy} className="flex-1 py-3 bg-surface-2 border border-border text-xs font-semibold text-foreground rounded-sm flex items-center justify-center gap-2 disabled:opacity-50">
-                    {busy ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />} {t('delete')}
-                  </button>
+                <div className="ui-dialog-foot flex gap-2 border-t border-border pt-4">
+                  <button type="button" onClick={() => setEditing(true)} className="ui-pill flex-1">{t('edit')}</button>
+                  <button type="button" onClick={remove} disabled={busy} className="ui-pill flex-1 disabled:opacity-60">{t('delete')}</button>
                 </div>
               )}
-            </>
+            </div>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-4 px-4 pb-4">
               <input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
+                aria-label={t('pinTitleOptionalPlaceholder')}
                 maxLength={80}
-                className="w-full px-4 py-3 bg-surface-2 border border-border rounded-sm text-sm font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-accent/50"
+                className="ui-input"
               />
               <textarea
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
+                aria-label={t('pinMessagePlaceholder')}
                 maxLength={500}
                 rows={3}
-                className="w-full px-4 py-3 bg-surface-2 border border-border rounded-sm text-sm font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-accent/50 resize-none"
+                className="ui-input"
               />
-              <div className="grid grid-cols-2 gap-2">
-                {PIN_CATEGORIES.map((c) => (
-                  <button
-                    key={c.code}
-                    onClick={() => setCategory(c.code)}
-                    className={cn(
-                      'px-3 py-2 rounded-sm border text-xs font-semibold text-left',
-                      category === c.code ? 'bg-accent/10 border-accent/20 text-accent' : 'bg-surface-2 border-border text-muted-foreground'
-                    )}
-                  >
-                    {t(c.translationKey)}
-                  </button>
-                ))}
-              </div>
-              <div className="flex gap-2">
-                {PIN_VISIBILITIES.map((v) => (
-                  <button
-                    key={v.code}
-                    onClick={() => setVisibility(v.code)}
-                    className={cn(
-                      'flex-1 px-3 py-2 rounded-sm border text-xs font-semibold',
-                      visibility === v.code ? 'bg-accent/10 border-accent/20 text-accent' : 'bg-surface-2 border-border text-muted-foreground'
-                    )}
-                  >
-                    {t(v.translationKey)}
-                  </button>
-                ))}
-              </div>
-              <div className="flex gap-3 pt-2">
-                <button onClick={() => setEditing(false)} disabled={busy} className="flex-1 py-3 bg-surface-2 border border-border text-xs font-semibold text-foreground rounded-sm disabled:opacity-50">
+              <UiChips
+                options={CATEGORY_CODES}
+                selected={[category]}
+                mode="single"
+                label={t('pinCategory')}
+                onToggle={(code) => {
+                  const picked = PIN_CATEGORIES.find((c) => c.code === code);
+                  if (picked) setCategory(picked.code);
+                }}
+                renderLabel={(code) => t(PIN_CATEGORIES.find((c) => c.code === code)?.translationKey ?? code)}
+              />
+              <UiSegmented<PinVisibility>
+                options={VISIBILITY_CODES}
+                value={visibility}
+                onChange={setVisibility}
+                renderLabel={(code) => pinVisibilityLabel(code, t)}
+                semantics="radiogroup"
+                label={t('pinVisibility')}
+                className="ui-segmented--fill w-full"
+              />
+              <div className="ui-dialog-foot flex gap-2 pt-2">
+                <button type="button" onClick={() => setEditing(false)} disabled={busy} className="ui-pill flex-1 disabled:opacity-60">
                   {t('cancel')}
                 </button>
-                <button onClick={saveEdit} disabled={busy || !title.trim()} className="flex-1 py-3 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm disabled:opacity-50 flex items-center justify-center gap-2">
-                  {busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} {t('save')}
+                <button type="button" onClick={saveEdit} disabled={busy || !title.trim()} className="ui-pill ui-pill--primary flex-1 disabled:opacity-60">
+                  {t('save')}
                 </button>
               </div>
             </div>

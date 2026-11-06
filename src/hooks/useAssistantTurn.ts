@@ -45,6 +45,11 @@ export interface PendingTurn {
   conversation: ChatBubble[];
   /** The interview simulation: the journey document handed to the officer. */
   documentId?: string;
+  /**
+   * The panel chat: Panfilo's own word on a specialist's answer (src/lib/panfiloUpdates.ts). Its
+   * question is the server's and hidden; when it cannot be said, nothing is shown — no failure, no limit.
+   */
+  panfiloEvent?: { recipientId: string };
 }
 
 export interface TurnIo {
@@ -172,7 +177,8 @@ async function runTurn(session: TurnSession, pending: PendingTurn, generation: n
   // a failed attempt's tokens stay valid for minutes, and showing them too made two of one change.
   const cardsByAnswer = new Map<string, AssistantProposal[]>();
 
-  const attempt = async (): Promise<Answer> => {
+  // null: an event turn with nothing (any more) to say.
+  const attempt = async (): Promise<Answer | null> => {
     const config = chat();
     let answerId: string = crypto.randomUUID();
     let text = '';
@@ -265,17 +271,22 @@ async function runTurn(session: TurnSession, pending: PendingTurn, generation: n
             ...(config.proposals ? { onProposals: (items: AssistantProposal[]) => { cardsByAnswer.set(answerId, [...(cardsByAnswer.get(answerId) ?? []), ...items]); } } : {}),
             ...(config.interview ? { interview: config.interview } : {}),
             ...(pending.documentId ? { documentId: pending.documentId } : {}),
+            ...(pending.panfiloEvent ? { panfiloEvent: pending.panfiloEvent } : {}),
           });
           session.engine.current = 'v2';
+          if (!turn) return null;
           await finishReveal();
           return { ids: turn, answerId, text: turn.text };
         } catch (error) {
           if (!isAssistantOff(error)) throw error;
           // v2 is off for this account: this chat answers through /api/chat from now on.
           session.engine.current = 'legacy';
+          // /api/chat has no event turn: the specialist's answer stays on its card.
+          if (pending.panfiloEvent) return null;
           await config.onLegacy?.(pending);
         }
       }
+      if (pending.panfiloEvent) return null;
       const legacyText = await config.legacy(pending, { signal, onToken });
       if (!legacyText.trim()) throw new AssistantError('empty');
       await finishReveal();
@@ -290,7 +301,13 @@ async function runTurn(session: TurnSession, pending: PendingTurn, generation: n
   };
 
   const finished = { sending: false, awaitingFirstToken: false };
+  // An event turn that says nothing leaves nothing: its hidden question goes, and no row or banner takes its place.
+  const quiet = (): Partial<TurnView> => {
+    paint((messages) => messages.filter((message) => message.id !== pending.question.id));
+    return { ...finished, pending: null };
+  };
   const stop = (error: AssistantError): Partial<TurnView> => {
+    if (pending.panfiloEvent) return quiet();
     // The question stays where it was asked, with what stopped it: the limit banner, or the row.
     paint((messages) => withQuestion(messages, pending.question));
     if (error.limitError) return { ...finished, failure: null, limitError: error.limitError };
@@ -304,6 +321,7 @@ async function runTurn(session: TurnSession, pending: PendingTurn, generation: n
     // A reset or a new conversation while the last words were being revealed: this answer is over.
     if (signal.aborted || !isCurrent()) return { ...finished, pending: null };
     if (!('answer' in outcome)) return stop(outcome.error);
+    if (!outcome.answer) return quiet();
     const { ids, answerId, text } = outcome.answer;
     // The ids the server stored: the bubbles' own on a first answer, the original ones on a replay.
     const messages: ChatBubble[] = [

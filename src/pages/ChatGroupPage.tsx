@@ -1,10 +1,13 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { useScrollLock } from '../lib/scrollLock';
+import { useSectionScreen } from '../hooks/useSectionScreen';
+import { GROUP_SCREENS, GROUP_SECTIONS, visibleGroupScreen, type GroupScreen } from '../lib/groupScreens';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { recordRecEvent } from '../lib/recommendations/signals';
 import { PageHeader } from '../components/ui/PageHeader';
-import { Skeleton } from '../components/ui/Skeleton';
+import { UiPage, UiShell, UiSegmented } from '../components/ui/Surface';
+import { GroupAboutCard, GroupInfoScreen, GroupMembersScreen, GroupRow, GroupRulesScreen } from '../components/chatgroup/GroupScreens';
 import { createPortal } from 'react-dom';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { ShareMenu } from '../components/ShareMenu';
@@ -18,7 +21,6 @@ import {
   Paperclip,
   Mic,
   Send,
-  User as UserIcon,
   Trash2,
   Reply,
   Copy,
@@ -27,23 +29,20 @@ import {
   Check,
   Search,
   Loader2,
-  Video,
   Users,
   Ghost,
   Pause,
   Play,
   MessageSquare,
-  Cake,
   Maximize2,
   Minimize2,
   Square,
   UserMinus,
-  UserX,
   AlertTriangle,
-  Calendar,
-  Info,
   ImageOff,
   Lock,
+  ChevronRight,
+  UserPlus,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn, formatRelativeTime } from '../lib/utils';
@@ -224,8 +223,13 @@ export function ChatGroupPage() {
   const [inputText, setInputText] = useState('');
   const [isFullChat, setIsFullChat] = useState(false);
 
-  // Full-chat mode holds the platform's counted scroll lock (lib/scrollLock.ts).
-  useScrollLock(isFullChat, 'ChatGroupFullChat');
+  // The group's information, members and rules are screens of this page (?section=): the topic's conversation stays
+  // mounted under them, so what was typed, loaded and scrolled is still there on Back.
+  const [section, openSection] = useSectionScreen(GROUP_SECTIONS);
+
+  // Full-chat mode holds the platform's counted scroll lock (lib/scrollLock.ts) — released while a screen is open,
+  // because a screen is a page to scroll.
+  useScrollLock(isFullChat && section === null, 'ChatGroupFullChat');
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
@@ -237,12 +241,9 @@ export function ChatGroupPage() {
   /** Seconds recorded so far, outside React state so the cap can stop the recorder without a stale closure. */
   const recordingSecondsRef = useRef(0);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
-  const [showRulesModal, setShowRulesModal] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(() => authUser?.id ?? null);
   const [isMember, setIsMember] = useState<boolean | null>(null);
   const [isJoining, setIsJoining] = useState(false);
-  // The group's own menu (rules, members, leave), opened from the header.
-  const [showGroupMenu, setShowGroupMenu] = useState(false);
   const [shareTarget, setShareTarget] = useState<{ url: string; title: string } | null>(null);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
@@ -389,9 +390,9 @@ export function ChatGroupPage() {
   const isAdmin = authProfile?.role === 'admin';
   const [showChatHeaderMenu, setShowChatHeaderMenu] = useState(false);
 
-  const [showMembersModal, setShowMembersModal] = useState(false);
   const [groupMembersList, setGroupMembersList] = useState<any[]>([]);
-  const [loadingMembers, setLoadingMembers] = useState(false);
+  // True until the member list is read: its screen asks for it the moment it opens, so it never shows "no members" first.
+  const [loadingMembers, setLoadingMembers] = useState(true);
   const [loadingMoreMembers, setLoadingMoreMembers] = useState(false);
   const [hasMoreMembers, setHasMoreMembers] = useState(false);
   const [groupCreatorId, setGroupCreatorId] = useState<string | null>(null);
@@ -411,6 +412,19 @@ export function ChatGroupPage() {
   }, [id]);
 
   const isCreator = isAdmin || Boolean(groupCreatorId && currentUserId && groupCreatorId === currentUserId);
+  const screen = visibleGroupScreen(section, isCreator);
+
+  // Opening a screen hides the page, topic and all (display: none). Chromium keeps a hidden scroller's offset; an
+  // engine that forgets it gets the conversation's place back here, on Back.
+  const hiddenChatScroll = useRef<number | null>(null);
+  const openScreen = (next: GroupScreen | null) => {
+    if (next !== null && screen === null) hiddenChatScroll.current = scrollRef.current?.scrollTop ?? null;
+    openSection(next);
+  };
+  useLayoutEffect(() => {
+    const node = scrollRef.current;
+    if (screen === null && node && hiddenChatScroll.current !== null) node.scrollTop = hiddenChatScroll.current;
+  }, [screen]);
 
   const fetchGroupName = async () => {
     if (!id) return;
@@ -429,8 +443,8 @@ export function ChatGroupPage() {
         const displayName = data.name || nationalityLabel || t('community') || 'Comunidade';
         setGroupName(displayName);
         // The group's own flag and nothing else (the owner, 2026-10-09: "a bandeira verdadeira,
-        // não uma coisa inventada"): 🇦🇴 for "Angolanos em Portugal", a themed emoji like
-        // 🤝/🌍/💻 for the rest. Never borrowed — not from the country the name ends in
+        // não uma coisa inventada"): the Angolan flag for "Angolanos em Portugal", a themed emoji
+        // (a handshake, a globe, a laptop) for the rest. Never borrowed — not from the country the name ends in
         // (Portugal's flag is not the Angolans' flag), and not from country_code, which a themed
         // group carries only as where it was seeded ("Comunidade Global CPLP" → br).
         setGroupFlag(data.flag || '');
@@ -513,6 +527,11 @@ export function ChatGroupPage() {
       addToast(t('toastErrRemoveMember'), 'error');
     }
   };
+
+  // The member list is read as its screen opens — from the menu, from a link, or on a reload of it.
+  useEffect(() => {
+    if (screen === 'members') void fetchMembersList(0);
+  }, [screen, id]);
 
   // The viewer and their profile, kept in step with the session (they can arrive a moment
   // after this page mounts, and change on sign-in). No request: AuthContext already has both.
@@ -1412,29 +1431,101 @@ export function ChatGroupPage() {
     msg.senderName.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  /**
+   * The group's picture, filling its circle (the owner, 2026-10-09: "a bandeira verdadeira, não uma coisa inventada"): the
+   * real flag of the country its flag emoji names — the same picture the group lists, search and suggestions show — as
+   * ONE small image: flagcdn 160px wide, or 320px on a phone's denser screen (a 3:2 flag covering the 72px circle is 107px
+   * tall at 160px, soft at 2x and 3x); the browser fetches one of the two, never both. A themed group (a globe, a
+   * handshake) has no country flag and shows its own emoji as large as the circle; so does a flag that cannot be fetched.
+   * Only a group with neither shows its initial — never the browser's broken-image glyph. `emojiClass` sizes the emoji
+   * for the circle it fills.
+   */
+  const groupAvatarFace = (emojiClass: string) => {
+    const code = flagEmojiToCountryCode(groupFlag);
+    if (code && code !== failedFlagCode) {
+      return (
+        <img
+          src={`https://flagcdn.com/w160/${code}.png`}
+          srcSet={`https://flagcdn.com/w320/${code}.png 2x`}
+          alt=""
+          decoding="async"
+          draggable={false}
+          onError={() => setFailedFlagCode(code)}
+          className="h-full w-full object-cover"
+        />
+      );
+    }
+    if (groupFlag) {
+      return <span className={cn('block leading-none', emojiClass)} aria-hidden="true">{groupFlag}</span>;
+    }
+    return groupName?.charAt(0);
+  };
+
+  const shareGroup = () => setShareTarget({ url: siteUrl(`/chat-group/${id}`), title: groupName });
+
   return (
-    <div className="flex flex-col min-h-[calc(100vh-32px)] bg-background text-foreground overflow-y-auto overflow-x-hidden">
+    <>
+      {/* The group's information, members and rules: screens of this page, as Settings has its own. The page below
+          stays mounted under them (hidden), so the topic's conversation is as it was on Back. */}
+      {screen !== null && (
+        <UiPage>
+          <UiShell className="settings-shell pb-16">
+            <PageHeader showOnMobile onBack={() => openScreen(null)} title={t(GROUP_SCREENS[screen].labelKey)} />
+            {screen === 'info' && (
+              <GroupInfoScreen
+                avatar={groupAvatarFace('text-[28px]')}
+                color={groupColor || '#1d9bf0'}
+                name={groupName}
+                membersCount={groupMembersCount}
+                topicsCount={allTopics.length}
+                description={groupDescription || t('communityPurposeDesc')}
+                createdAt={groupCreatedAt}
+                canManageMembers={isCreator}
+                canLeave={isMember === true && !isCreator}
+                onOpenMembers={() => openScreen('members')}
+                onOpenRules={() => openScreen('rules')}
+                onShare={shareGroup}
+                onLeave={() => setPendingConfirm({ kind: 'leave' })}
+              />
+            )}
+            {screen === 'members' && (
+              <GroupMembersScreen
+                members={groupMembersList}
+                loading={loadingMembers}
+                loadingMore={loadingMoreMembers}
+                hasMore={hasMoreMembers}
+                creatorId={groupCreatorId}
+                viewerId={currentUserId}
+                onOpenProfile={(userId) => navigate(`/profile/${userId}`)}
+                onRemove={(userId, name) => setPendingConfirm({ kind: 'removeMember', userId, name })}
+                onMore={() => void fetchMembersList(groupMembersList.length)}
+              />
+            )}
+            {screen === 'rules' && <GroupRulesScreen />}
+          </UiShell>
+        </UiPage>
+      )}
+
+    <div className={screen !== null ? 'hidden' : 'flex flex-col min-h-[calc(100vh-32px)] bg-background text-foreground overflow-y-auto overflow-x-hidden'}>
+      <UiShell wide>
       {/* The reference bar. The banner below keeps its own group identity (avatar, name,
           share/join, tabs) as page content — this strip is only the back control and the
           title, so the floating one that used to sit on the banner itself is gone; two
           "back"s on one screen was the thing being fixed. */}
-      <div className="max-w-7xl mx-auto w-full px-1 sm:px-4">
-        <PageHeader backTo="/community" title={groupName || t('discussionTopicsHeader') || 'Grupo'} />
-      </div>
+      <PageHeader backTo="/community" title={groupName || t('discussionTopicsHeader') || 'Grupo'} />
       {/* Reddit Style Header */}
       <div className="relative bg-transparent">
-        {/* Centered Banner Wrapper — close under the page bar (the owner, 2026-10-09): the bar's
-            own 18px margin less 8px, instead of that margin plus another 16px. */}
-        <div className="max-w-7xl mx-auto px-1 sm:px-4 -mt-2">
-          {/* Banner Area */}
-          <div 
+        {/* Banner — close under the page bar (the owner, 2026-10-09): the bar's own 18px margin
+            less 8px, instead of that margin plus another 16px. */}
+        <div className="-mt-2">
+          <div
             className="h-32 md:h-48 w-full transition-colors duration-500 relative rounded-lg overflow-hidden"
             style={{ backgroundColor: currentTopicId ? getVariant(currentTopicColor, 0.2) : (groupColor || '#1d9bf0') }}
           >
             {groupBannerUrl ? (
               <img src={mediaSrc(groupBannerUrl)} alt="" className="w-full h-full object-cover" />
             ) : (
-              <div 
+              <div
                 className="w-full h-full opacity-40 md:opacity-60"
                 style={{ backgroundImage: 'linear-gradient(45deg, rgba(0,0,0,0.1) 25%, transparent 25%, transparent 50%, rgba(0,0,0,0.1) 50%, rgba(0,0,0,0.1) 75%, transparent 75%, transparent)' , backgroundSize: '40px 40px' }}
               />
@@ -1443,45 +1534,18 @@ export function ChatGroupPage() {
         </div>
 
         {/* Community Info Section */}
-        <div className="max-w-7xl mx-auto px-1 sm:px-4 pb-4">
+        <div className="pb-4">
           <div className="flex items-start gap-4 -mt-4 md:-mt-10">
             <div className="relative group">
-              {/* The group's flag fills the whole avatar (the owner, 2026-10-09): the real flag of
-                  the country its flag emoji names — the same picture the group lists, search and
-                  suggestions show — as ONE small image: flagcdn 160px wide, or 320px on a phone's
-                  denser screen (a 3:2 flag covering the 72px circle is 107px tall at 160px, soft
-                  at 2x and 3x); the browser fetches one of the two, never both. A themed group
-                  (🌍, 🤝) has no country flag and shows its own emoji as large as the circle; so
-                  does a flag that cannot be fetched. Only a group with neither shows its initial —
-                  never the browser's broken-image glyph. */}
               <div
                 className="w-20 h-20 rounded-full border-4 border-surface flex items-center justify-center text-accent-foreground text-3xl font-bold overflow-hidden bg-accent shrink-0"
                 style={{ backgroundColor: groupColor || '#1d9bf0' }}
                 data-testid="group-avatar"
               >
-                {(() => {
-                  const code = flagEmojiToCountryCode(groupFlag);
-                  if (code && code !== failedFlagCode) {
-                    return (
-                      <img
-                        src={`https://flagcdn.com/w160/${code}.png`}
-                        srcSet={`https://flagcdn.com/w320/${code}.png 2x`}
-                        alt=""
-                        decoding="async"
-                        draggable={false}
-                        onError={() => setFailedFlagCode(code)}
-                        className="h-full w-full object-cover"
-                      />
-                    );
-                  }
-                  if (groupFlag) {
-                    return <span className="block scale-[1.45] text-[56px] leading-none" aria-hidden="true">{groupFlag}</span>;
-                  }
-                  return groupName?.charAt(0);
-                })()}
+                {groupAvatarFace('scale-[1.45] text-[56px]')}
               </div>
             </div>
-            
+
             <div className="flex-1 min-w-0 pt-6 md:pt-12">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4">
                 <div className="min-w-0">
@@ -1501,25 +1565,26 @@ export function ChatGroupPage() {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setShareTarget({ url: siteUrl(`/chat-group/${id}`), title: groupName })}
+                    onClick={shareGroup}
                     aria-label={t('groupShare') || 'Partilhar o grupo'}
                     title={t('groupShare') || 'Partilhar o grupo'}
-                    className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-surface-2 text-foreground transition-all hover:bg-foreground/10"
+                    className="ui-control"
                   >
-                    <Share2 size={15} />
+                    <Share2 size={16} />
                   </button>
+                  {/* The group's information: its description and figures, its rules, its members for whoever
+                      manages them, and leaving. */}
                   <button
                     type="button"
-                    onClick={() => setShowGroupMenu(true)}
+                    onClick={() => openScreen('info')}
                     aria-label={t('groupOptions') || 'Opções do grupo'}
                     title={t('groupOptions') || 'Opções do grupo'}
-                    aria-haspopup="dialog"
-                    className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-surface-2 text-foreground transition-all hover:bg-foreground/10"
+                    className="ui-control"
                   >
-                    <MoreHorizontal size={16} />
+                    <MoreHorizontal size={18} />
                   </button>
                   {isMember === true ? (
-                    <span className="flex h-8 items-center justify-center gap-1.5 rounded-full border border-border bg-surface-2 px-4 text-xs font-semibold text-muted-foreground">
+                    <span className="ui-chip">
                       <Check size={14} aria-hidden="true" />
                       {t('groupJoined') || 'Aderido'}
                     </span>
@@ -1528,8 +1593,8 @@ export function ChatGroupPage() {
                       type="button"
                       onClick={handleJoinGroup}
                       disabled={isJoining || isMember === null}
-                      className="flex h-8 items-center justify-center rounded-full border px-4 text-xs font-bold text-black transition-all hover:opacity-90 active:scale-95 disabled:opacity-60"
-                      style={{ backgroundColor: groupColor || '#1d9bf0', borderColor: groupColor || '#1d9bf0' }}
+                      className="ui-pill ui-pill--primary ui-pill--keep-label disabled:opacity-60"
+                      style={{ backgroundColor: groupColor || '#1d9bf0' }}
                     >
                       {isJoining ? <Loader2 className="animate-spin" size={14} /> : (t('groupJoin') || 'Participar')}
                     </button>
@@ -1539,63 +1604,35 @@ export function ChatGroupPage() {
             </div>
           </div>
 
-          {/* Navigation Tabs */}
-          <div className="flex items-center gap-8 mt-6 border-b border-border overflow-x-auto scrollbar-hide">
-             <button 
-               onClick={() => {
-                 setActiveTab('topics');
-                 setCurrentTopicId(null);
-               }}
-               className={cn(
-                 "flex items-center gap-2 pb-3 border-b-2 font-semibold text-sm md:text-xs shrink-0 transition-all",
-                 activeTab === 'topics' ? "" : "border-transparent text-muted-foreground hover:text-foreground"
-               )}
-               style={activeTab === 'topics' ? { borderColor: groupColor, color: groupColor } : {}}
-             >
-               <Hash size={16} /> {t('discussionTopicsHeader')}
-             </button>
-             <button 
-               onClick={() => {
-                 setActiveTab('content');
-                 setCurrentTopicId(null);
-               }}
-               className={cn(
-                 "flex items-center gap-2 pb-3 border-b-2 font-semibold text-sm md:text-xs shrink-0 transition-all",
-                 activeTab === 'content' ? "" : "border-transparent text-muted-foreground hover:text-foreground"
-               )}
-               style={activeTab === 'content' ? { borderColor: groupColor, color: groupColor } : {}}
-             >
-               <Video size={16} /> {t('contentHeader')}
-             </button>
-          </div>
+          {/* The two views of the group: its topics, and the videos shared to it. */}
+          <UiSegmented<'topics' | 'content'>
+            options={['topics', 'content']}
+            value={activeTab}
+            onChange={(tab) => {
+              setActiveTab(tab);
+              setCurrentTopicId(null);
+            }}
+            renderLabel={(tab) => (tab === 'topics' ? t('discussionTopicsHeader') : t('contentHeader'))}
+            className="ui-segmented--fill mt-6 w-full"
+          />
         </div>
       </div>
 
         {/* Main Content Grid */}
-        <div className="max-w-7xl mx-auto px-1 sm:px-4 py-4 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="py-4 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Column: Topics or Chat */}
           <div className="lg:col-span-8 space-y-4">
             {!currentTopicId ? (
               activeTab === 'topics' ? (
                 <>
-                  {/* A member opens a topic from here, not only from the sidebar (which a phone
-                      shows last, far below the list). */}
-                  {isMember === true && (
-                    <div className="mb-3 flex justify-end">
-                      <button
-                        type="button"
-                        onClick={() => setShowTopicSelector(true)}
-                        className="ui-pill ui-pill--primary ui-pill--keep-label"
-                      >
-                        <Plus size={15} className="shrink-0" />
-                        {t('groupNewTopic') || 'Novo tema'}
-                      </button>
-                    </div>
-                  )}
-                  {/* One bordered list with hairline dividers: the group's own channel first, then
-                      the topics, liveliest first. Each row says what is real about it — who
-                      opened it, when, and how many messages it holds. */}
-                  <div className="bg-surface border border-border rounded-sm overflow-hidden divide-y divide-border" data-testid="group-topics">
+                  {/* One card of rows: a member's way to a new topic first (a member opens a topic from here, not
+                      only from the sidebar, which a phone shows last), then the group's own channel and the topics,
+                      liveliest first. Each row says what is real about it — who opened it, when, and how many
+                      messages it holds. */}
+                  <div className="ui-card" data-testid="group-topics">
+                    {isMember === true && (
+                      <GroupRow icon={Plus} accent label={t('groupNewTopic') || 'Novo tema'} onClick={() => setShowTopicSelector(true)} />
+                    )}
                     {sortedTopics.map((topic) => {
                       const count = topicMessageCounts[topic.id] || 0;
                       const isGeneral = topic.id === 'general';
@@ -1607,19 +1644,17 @@ export function ChatGroupPage() {
                           tabIndex={0}
                           onClick={() => setCurrentTopicId(topic.id)}
                           onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setCurrentTopicId(topic.id); } }}
-                          className="group flex cursor-pointer items-start gap-3 p-4 transition-colors hover:bg-surface-2"
+                          className="ui-list-row cursor-pointer"
                         >
-                          <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: topic.color || groupColor || '#1d9bf0' }} aria-hidden="true" />
-                          <div className="min-w-0 flex-1">
-                            <h2 className="mb-0 truncate text-base font-semibold text-foreground transition-colors group-hover:text-accent">
-                              {topic.name}
-                            </h2>
+                          <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: topic.color || groupColor || '#1d9bf0' }} aria-hidden="true" />
+                          <span className="ui-list-main">
+                            <span className="ui-list-title">{topic.name}</span>
                             {isGeneral && topic.description && (
-                              <div className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{topic.description}</div>
+                              <span className="ui-list-desc line-clamp-2">{topic.description}</span>
                             )}
                             {/* One line — who opened it, when, how many messages — the name giving way
                                 first on a narrow screen, so no separator is ever left at a line's end. */}
-                            <div className="mt-1 flex min-w-0 items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                            <span className="ui-list-desc flex min-w-0 items-center gap-1.5">
                               <span className="truncate text-foreground" title={`${t('createdBy')} ${isGeneral ? t('administrationLabel') : (topic.creator_name || t('groupMemberFallback'))}`}>
                                 {isGeneral ? t('administrationLabel') : (topic.creator_name || t('groupMemberFallback') || 'Membro')}
                               </span>
@@ -1631,8 +1666,8 @@ export function ChatGroupPage() {
                                 <MessageSquare size={12} aria-hidden="true" />
                                 {(count === 1 ? t('groupMessagesOne') : t('groupMessagesMany')).replace('{count}', count.toLocaleString(language))}
                               </span>
-                            </div>
-                          </div>
+                            </span>
+                          </span>
                           {canDeleteTopic && (
                             <button
                               type="button"
@@ -1640,13 +1675,14 @@ export function ChatGroupPage() {
                                 e.stopPropagation();
                                 setPendingConfirm({ kind: 'deleteTopic', topic: { id: topic.id, name: topic.name } });
                               }}
-                              className="shrink-0 rounded-full p-2 text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+                              className="ui-control"
                               title={t('deleteTopic')}
                               aria-label={`${t('deleteTopic')}: ${topic.name}`}
                             >
-                              <Trash2 size={15} />
+                              <Trash2 size={16} />
                             </button>
                           )}
+                          <ChevronRight className="ui-list-chevron" aria-hidden="true" />
                         </div>
                       );
                     })}
@@ -1832,10 +1868,7 @@ export function ChatGroupPage() {
                                   {/* The platform's sheet head. The topic's name is what a member wrote,
                                       so it keeps its own case. */}
                                   <div className="ui-sheet-head">
-                                    <h3 className="flex max-w-full items-center justify-center gap-2">
-                                        <Info size={15} className="shrink-0" />
-                                        <span className="truncate">{t('topicInfoHash')}{activeTopic.name}</span>
-                                    </h3>
+                                    <h3 className="max-w-full truncate">{t('topicInfoHash')}{activeTopic.name}</h3>
                                     <button
                                       type="button"
                                       onClick={() => setShowChatHeaderMenu(false)}
@@ -1846,118 +1879,76 @@ export function ChatGroupPage() {
                                     </button>
                                   </div>
 
-                                  <div className="border-b border-border px-4 py-3">
-                                    <div className="space-y-1.5 text-xs">
-                                      <div className="flex items-center justify-between gap-2 text-foreground">
-                                        <span className="text-sm text-muted-foreground flex items-center gap-1 shrink-0">
-                                          <UserIcon size={12} className="text-muted-foreground" />
-                                          {t('createdByLabel')}
-                                        </span>
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            if (activeTopic.created_by) {
-                                              setShowChatHeaderMenu(false);
-                                              navigate(`/profile/${activeTopic.created_by}`);
-                                            }
-                                          }}
-                                          className={cn(
-                                            "font-bold text-foreground truncate max-w-[160px] text-right transition-colors",
-                                            activeTopic.created_by ? "hover:text-accent hover:underline cursor-pointer" : "cursor-default"
-                                          )}
-                                          title={activeTopicCreatorName}
-                                        >
-                                          {activeTopicCreatorName}
-                                        </button>
-                                      </div>
+                                  {/* The topic, then what a member does about it — as rows, the group's own
+                                      actions last. */}
+                                  <div className="max-h-[70vh] overflow-y-auto pb-[env(safe-area-inset-bottom)]">
+                                    <GroupRow
+                                      label={t('createdBy')}
+                                      value={activeTopicCreatorName}
+                                      onClick={activeTopic.created_by ? () => {
+                                        setShowChatHeaderMenu(false);
+                                        navigate(`/profile/${activeTopic.created_by}`);
+                                      } : undefined}
+                                    />
+                                    {activeTopic.created_at && (
+                                      <GroupRow
+                                        label={t('topicCreatedOn')}
+                                        value={new Date(activeTopic.created_at).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })}
+                                      />
+                                    )}
+                                    <GroupRow
+                                      icon={Shield}
+                                      label={t('viewGroupRules')}
+                                      onClick={() => {
+                                        setShowChatHeaderMenu(false);
+                                        openScreen('rules');
+                                      }}
+                                    />
+                                    <GroupRow
+                                      icon={Search}
+                                      label={t('searchMessages')}
+                                      onClick={() => {
+                                        setShowChatHeaderMenu(false);
+                                        setShowSearch(true);
+                                      }}
+                                    />
 
-                                      {activeTopic.created_at && (
-                                        <div className="flex items-center justify-between gap-2 text-foreground">
-                                          <span className="text-sm text-muted-foreground flex items-center gap-1 shrink-0">
-                                            <Calendar size={12} className="text-muted-foreground" />
-                                            {t('createdOnLabel')}
-                                          </span>
-                                          <span className="font-semibold text-foreground text-sm">
-                                            {new Date(activeTopic.created_at).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })}
-                                          </span>
-                                        </div>
-                                      )}
-                                    </div>
-                                  </div>
-
-                                  <button
-                                    onClick={() => {
-                                      setShowChatHeaderMenu(false);
-                                      setShowRulesModal(true);
-                                    }}
-                                    className="w-full px-4 py-2.5 text-left text-xs font-bold hover:bg-foreground/10 flex items-center gap-2.5 transition-colors"
-                                  >
-                                    <Shield size={16} className="text-accent" />
-                                    {t('viewGroupRules')}
-                                  </button>
-
-                                  <button
-                                    onClick={() => {
-                                      setShowChatHeaderMenu(false);
-                                      setShowSearch(true);
-                                    }}
-                                    className="w-full px-4 py-2.5 text-left text-xs font-bold hover:bg-foreground/10 flex items-center gap-2.5 transition-colors"
-                                  >
-                                    <Search size={16} className="text-accent" />
-                                    {t('searchMessages')}
-                                  </button>
-
-                                  {/* Topic Deletion ONLY for Topic Creator / Admin */}
-                                  {activeTopic.id !== 'general' && (isAdmin || (currentUserId && activeTopic.created_by === currentUserId)) && (
-                                    <>
-                                      <div className="my-1 border-t border-border" />
-                                      <button
+                                    {/* Topic Deletion ONLY for Topic Creator / Admin */}
+                                    {activeTopic.id !== 'general' && (isAdmin || (currentUserId && activeTopic.created_by === currentUserId)) && (
+                                      <GroupRow
+                                        icon={Trash2}
+                                        label={t('deleteTopic')}
                                         onClick={() => {
                                           setShowChatHeaderMenu(false);
                                           setPendingConfirm({ kind: 'deleteTopic', topic: { id: activeTopic.id, name: activeTopic.name } });
                                         }}
-                                        className="w-full px-4 py-2.5 text-left text-xs font-bold hover:bg-surface-2 flex items-center gap-2.5 text-muted-foreground hover:text-foreground transition-colors"
-                                      >
-                                        <Trash2 size={16} />
-                                        {t('deleteTopic')}
-                                      </button>
-                                    </>
-                                  )}
+                                      />
+                                    )}
 
-                                  {/* Membership is the group's, not a topic's: only the platform admin manages it
-                                      (policy group_members_delete_by_admin). */}
-                                  {isCreator && (
-                                    <>
-                                      <div className="my-1 border-t border-border" />
-                                      <button
+                                    {/* Membership is the group's, not a topic's: only the platform admin manages it
+                                        (policy group_members_delete_by_admin). */}
+                                    {isCreator && (
+                                      <GroupRow
+                                        icon={Users}
+                                        label={t('manageMembers')}
                                         onClick={() => {
                                           setShowChatHeaderMenu(false);
-                                          void fetchMembersList(0);
-                                          setShowMembersModal(true);
+                                          openScreen('members');
                                         }}
-                                        className="w-full px-4 py-2.5 text-left text-xs font-bold hover:bg-surface-2 flex items-center gap-2.5 text-foreground transition-colors"
-                                      >
-                                        <Users size={16} />
-                                        {t('manageMembers')}
-                                      </button>
-                                    </>
-                                  )}
+                                      />
+                                    )}
 
-                                  {isMember && !isCreator && (
-                                    <>
-                                      <div className="my-1 border-t border-border" />
-                                      <button
+                                    {isMember && !isCreator && (
+                                      <GroupRow
+                                        icon={UserMinus}
+                                        label={t('leaveGroupBtn')}
                                         onClick={() => {
                                           setShowChatHeaderMenu(false);
                                           setPendingConfirm({ kind: 'leave' });
                                         }}
-                                        className="w-full px-4 py-2.5 text-left text-xs font-bold hover:bg-surface-2 flex items-center gap-2.5 text-muted-foreground hover:text-foreground transition-colors"
-                                      >
-                                        <UserMinus size={16} />
-                                        {t('leaveGroupBtn')}
-                                      </button>
-                                    </>
-                                  )}
+                                      />
+                                    )}
+                                  </div>
                                 </motion.div>
                               </div>
                           ), document.body)}
@@ -2041,7 +2032,7 @@ export function ChatGroupPage() {
                           )}
                         >
                           {!msg.isMe && (
-                            <span className="mb-1 ml-2 flex items-center gap-1 text-[11px] leading-4 font-medium text-muted-foreground">
+                            <span className="mb-1 ml-2 flex items-center gap-1 text-xs leading-4 font-medium text-muted-foreground">
                               <button
                                 type="button"
                                 onClick={(e) => {
@@ -2105,7 +2096,7 @@ export function ChatGroupPage() {
                                       {parentMsg ? parentMsg.senderName : (t('groupMessageLabel') || 'Mensagem')}
                                     </p>
                                     <p className="truncate opacity-80">
-                                      {parentMsg ? (parentMsg.text || (parentMsg.type === 'audio' ? t('catAudio') : `📷 ${t('groupImageLabel') || 'Imagem'}`)) : (t('groupMessageUnavailable') || 'Mensagem indisponível')}
+                                      {parentMsg ? (parentMsg.text || (parentMsg.type === 'audio' ? t('catAudio') : t('groupImageLabel') || 'Imagem')) : (t('groupMessageUnavailable') || 'Mensagem indisponível')}
                                     </p>
                                   </div>
                                 );
@@ -2271,7 +2262,7 @@ export function ChatGroupPage() {
                         <Reply size={14} className="text-accent shrink-0" />
                         <div className="min-w-0">
                           <span className="font-bold text-accent">{(t('groupReplyingTo') || 'A responder a {name}').replace('{name}', replyingTo.senderName)}</span>
-                          <p className="text-muted-foreground truncate text-sm">{replyingTo.text || (replyingTo.type === 'audio' ? t('catAudio') : `📷 ${t('groupImageLabel') || 'Imagem'}`)}</p>
+                          <p className="text-muted-foreground truncate text-sm">{replyingTo.text || (replyingTo.type === 'audio' ? t('catAudio') : t('groupImageLabel') || 'Imagem')}</p>
                         </div>
                       </div>
                       <button 
@@ -2446,200 +2437,133 @@ export function ChatGroupPage() {
           )}
           </div>
 
-          {/* Right Column: the group's card — on a computer only; a phone has the same figures
-              under the group's name and the same actions in the header's menu. Everything in it
-              is the group's own: its description, members (kept by a trigger), topics, and the
-              day it began. */}
-          <aside className="hidden lg:block lg:col-span-4 space-y-4 sticky top-4" data-testid="group-about">
-            <div className="bg-surface border border-border rounded-sm overflow-hidden">
-              <div className="h-8" style={{ backgroundColor: groupColor || '#1d9bf0' }} />
-              <div className="p-3">
-                <div className="flex items-center gap-3 mb-3">
-                  <div
-                    className="w-10 h-10 rounded-sm flex items-center justify-center text-black font-bold text-xl border-2 border-surface"
-                    style={{ backgroundColor: groupColor || '#1d9bf0' }}
-                  >
-                    <Users size={20} />
-                  </div>
-                  <span className="text-sm font-semibold text-foreground">{t('aboutTheCommunity')}</span>
-                </div>
-
-                <p className="text-xs text-muted-foreground mb-4 leading-relaxed">
+          {/* Right Column: the group's card — on a computer only; a phone has the same information on the screen the
+              group's options control opens. Everything in it is the group's own: its description, members (kept by a trigger),
+              topics, and the day it began. */}
+          <aside className="hidden lg:block lg:col-span-4 sticky top-4" data-testid="group-about">
+            <div className="ui-list-page !pt-0">
+              <section>
+                <h2 className="ui-list-heading">{t('aboutTheCommunity')}</h2>
+                <GroupAboutCard membersCount={groupMembersCount} topicsCount={allTopics.length} createdAt={groupCreatedAt}>
                   {groupDescription || t('communityPurposeDesc')}
-                </p>
-
-                <div className="grid grid-cols-2 gap-4 mb-4 border-t border-border pt-4">
-                  <div>
-                    <p className="mb-0 text-sm font-semibold text-foreground">{groupMembersCount === null ? '—' : groupMembersCount.toLocaleString(language)}</p>
-                    <p className="mb-0 text-sm text-muted-foreground">{t('members')}</p>
-                  </div>
-                  <div>
-                    <p className="mb-0 text-sm font-semibold text-foreground">{allTopics.length.toLocaleString(language)}</p>
-                    <p className="mb-0 text-sm text-muted-foreground">{t('groupTopicsLabel') || 'temas'}</p>
-                  </div>
-                </div>
-
-                {groupCreatedAt && (
-                  <div className="flex items-center gap-2 mb-4 text-sm text-muted-foreground font-semibold border-t border-border pt-4">
-                    <Cake size={14} />
-                    <span>{t('createdOn')} {new Date(groupCreatedAt).toLocaleDateString(language, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-                  </div>
+                </GroupAboutCard>
+              </section>
+              <div className="ui-card">
+                {isMember === true ? (
+                  <GroupRow icon={Plus} accent label={t('groupNewTopic') || 'Novo tema'} onClick={() => setShowTopicSelector(true)} />
+                ) : (
+                  <GroupRow
+                    icon={UserPlus}
+                    accent
+                    label={isJoining ? <Loader2 size={16} className="animate-spin" /> : (t('groupJoin') || 'Participar')}
+                    onClick={handleJoinGroup}
+                    disabled={isJoining || isMember === null}
+                  />
                 )}
-
-                <div className="space-y-2">
-                  {isMember === true ? (
-                    <button
-                      type="button"
-                      onClick={() => setShowTopicSelector(true)}
-                      className="w-full py-2 text-black rounded-sm font-bold text-xs transition-all active:scale-95 flex items-center justify-center gap-2 hover:opacity-90"
-                      style={{ backgroundColor: groupColor || '#1d9bf0' }}
-                    >
-                      <Plus size={14} />
-                      {t('groupNewTopic') || 'Novo tema'}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleJoinGroup}
-                      disabled={isJoining || isMember === null}
-                      className="w-full py-2 text-black rounded-sm font-bold text-xs transition-all active:scale-95 flex items-center justify-center gap-2 hover:opacity-90 disabled:opacity-60"
-                      style={{ backgroundColor: groupColor || '#1d9bf0' }}
-                    >
-                      {isJoining ? <Loader2 size={14} className="animate-spin" /> : (t('groupJoin') || 'Participar')}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setShowRulesModal(true)}
-                    className="w-full py-2 border rounded-sm font-semibold text-xs transition-all hover:bg-foreground/5 active:scale-95"
-                    style={{ borderColor: groupColor || '#1d9bf0', color: groupColor || '#1d9bf0' }}
-                  >{t('viewRules')}</button>
-                </div>
+                <GroupRow icon={Shield} label={t('viewRules')} onClick={() => openScreen('rules')} />
               </div>
             </div>
           </aside>
         </div>
+      </UiShell>
 
       {/* Dynamic Topic Selector Modal (Overlay) */}
       <AnimatePresence>
         {showTopicSelector && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0, scale: 0.9, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              className="ui-liquid-dialog w-full max-w-md p-6 text-foreground flex flex-col max-h-[85vh]"
+              className="ui-liquid-dialog w-full max-w-md text-foreground flex flex-col max-h-[85vh]"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between mb-6">
-                <h4 className="ui-section-label">
-                  {t('groupTopics')}
-                </h4>
-                <button onClick={() => setShowTopicSelector(false)} className="text-muted-foreground hover:text-foreground p-2 bg-surface-2 rounded-full transition-colors">
-                  <X size={24} />
+              <div className="ui-sheet-head">
+                <h3 className="ui-section-label">{t('groupTopics')}</h3>
+                <button type="button" onClick={() => setShowTopicSelector(false)} className="ui-control" aria-label={t('close')}>
+                  <X size={18} />
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto space-y-3 mb-6 pr-1 custom-scrollbar scroll-smooth">
-                <button 
-                  onClick={() => {
-                    setCurrentTopicId('general');
+              {/* The group's own channel, then its topics: one row each, the open one ticked. */}
+              <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar">
+                {allTopics.map((topic) => {
+                  const canDeleteTopic = topic.id !== 'general' && (topic.created_by === currentUserId || isAdmin);
+                  const openTopic = () => {
+                    setCurrentTopicId(topic.id);
                     setShowTopicSelector(false);
-                  }}
-                  className={cn(
-                    "w-full text-left p-2 rounded-2xl transition-all flex items-center justify-between border-[3px]",
-                    currentTopicId === 'general' ? "text-black font-bold scale-[1.02] border-transparent" : "bg-surface-2 text-foreground hover:bg-foreground/10 border-transparent"
-                  )}
-                  style={{ backgroundColor: currentTopicId === 'general' ? groupColor : undefined }}
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-7 h-7 rounded-lg bg-foreground/10 flex items-center justify-center">
-                      <Hash size={16} />
-                    </div>
-                    <span className="font-bold text-sm">{t('generalLabel')}</span>
-                  </div>
-                  {currentTopicId === 'general' && <Check size={16} />}
-                </button>
-
-                {topics.map((topic) => (
-                  <div key={topic.id} className="relative group/topic">
-                    <button 
-                      onClick={() => {
-                        setCurrentTopicId(topic.id);
-                        setShowTopicSelector(false);
-                      }}
-                      className={cn(
-                        "w-full text-left p-2 rounded-2xl transition-all flex items-center justify-between pr-12 border-[3px]",
-                        currentTopicId === topic.id ? "text-black font-bold scale-[1.02]" : "bg-surface-2 text-foreground hover:bg-foreground/10"
-                      )}
-                      style={{ 
-                        backgroundColor: currentTopicId === topic.id ? groupColor : undefined,
-                        borderColor: currentTopicId === topic.id ? 'transparent' : groupColor
-                      }}
+                  };
+                  return (
+                    <div
+                      key={topic.id}
+                      role="button"
+                      tabIndex={0}
+                      onClick={openTopic}
+                      onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openTopic(); } }}
+                      className="ui-list-row cursor-pointer"
                     >
-                      <div className="flex items-center gap-3">
-                        <div className="w-7 h-7 rounded-lg bg-foreground/10 flex items-center justify-center">
-                          <Hash size={16} style={{ color: currentTopicId === topic.id ? 'black' : groupColor }} />
-                        </div>
-                        <span className="truncate font-bold text-sm">{topic.name}</span>
-                      </div>
-                      {currentTopicId === topic.id && <Check size={16} />}
-                    </button>
-                    {(topic.created_by === currentUserId || isAdmin) && (
-                      <button 
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setPendingConfirm({ kind: 'deleteTopic', topic: { id: topic.id, name: topic.name } });
-                        }}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 p-2 text-muted-foreground hover:text-foreground opacity-0 group-hover/topic:opacity-100 focus:opacity-100 transition-opacity bg-background/80 rounded-full"
-                        title={t('deleteTopic')}
-                        aria-label={`${t('deleteTopic')}: ${topic.name}`}
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    )}
-                  </div>
-                ))}
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: topic.color || groupColor || '#1d9bf0' }} aria-hidden="true" />
+                      <span className="ui-list-main ui-list-title">{topic.name}</span>
+                      {canDeleteTopic && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setPendingConfirm({ kind: 'deleteTopic', topic: { id: topic.id, name: topic.name } });
+                          }}
+                          className="ui-control"
+                          title={t('deleteTopic')}
+                          aria-label={`${t('deleteTopic')}: ${topic.name}`}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      )}
+                      {currentTopicId === topic.id && <Check className="ui-list-icon ui-list-icon--accent" aria-hidden="true" />}
+                    </div>
+                  );
+                })}
               </div>
 
-              <div className="pt-6 border-t border-border">
-                <p className="text-xs text-muted-foreground mb-3 font-semibold tracking-[0.2em]">{t('createNewTopic')}</p>
-                
-                <div className="flex flex-wrap gap-2 mb-4 max-h-24 overflow-y-auto p-1 custom-scrollbar">
-                  {TOPIC_COLORS.map(color => (
-                    <button
-                      key={color}
-                      onClick={() => setSelectedColor(color)}
-                      className={cn(
-                        "w-7 h-7 rounded-full border-2 transition-transform active:scale-90",
-                        selectedColor === color ? "border-foreground scale-110" : "border-transparent"
-                      )}
-                      style={{ backgroundColor: color }}
-                    />
-                  ))}
+              <div className="space-y-4 border-t border-border p-4">
+                <div>
+                  <p className="ui-field-label ui-field-label--inline mb-2">{t('createNewTopic')}</p>
+                  <div className="flex flex-wrap gap-2 max-h-24 overflow-y-auto p-1 custom-scrollbar" role="group" aria-label={t('topicColor')}>
+                    {TOPIC_COLORS.map(color => (
+                      <button
+                        key={color}
+                        type="button"
+                        onClick={() => setSelectedColor(color)}
+                        aria-pressed={selectedColor === color}
+                        aria-label={color}
+                        className={cn(
+                          "w-7 h-7 rounded-full border-2 transition-transform active:scale-90",
+                          selectedColor === color ? "border-foreground scale-110" : "border-transparent"
+                        )}
+                        style={{ backgroundColor: color }}
+                      />
+                    ))}
+                  </div>
                 </div>
 
                 <div className="flex gap-3">
-                  <input 
-                    type="text" 
+                  <input
+                    type="text"
                     placeholder={t('topicNamePlaceholder')}
-                    className="flex-1 bg-input border-2 border-border text-foreground placeholder:text-muted-foreground outline-none rounded-xl px-4 py-3 text-sm focus:border-accent transition-colors"
+                    aria-label={t('topicNamePlaceholder')}
+                    className="ui-input min-w-0 flex-1"
                     value={newTopicName}
                     onChange={(e) => setNewTopicName(e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void handleCreateTopic(); } }}
                   />
-                  <button 
+                  <button
+                    type="button"
                     onClick={handleCreateTopic}
                     disabled={!newTopicName.trim() || isCreatingTopic}
-                    className="text-black font-bold p-3 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-95"
-                    style={{ backgroundColor: selectedColor }}
+                    className="ui-control disabled:opacity-50"
+                    style={{ backgroundColor: selectedColor, color: '#000000' }}
+                    aria-label={t('createNewTopic')}
                   >
-                    {isCreatingTopic ? (
-                      <div className="w-6 h-6 border-2 border-black border-t-transparent rounded-full animate-spin" />
-                    ) : (
-                      <Plus size={24} />
-                    )}
+                    {isCreatingTopic ? <Loader2 size={18} className="animate-spin" /> : <Plus size={20} />}
                   </button>
                 </div>
               </div>
@@ -2661,67 +2585,6 @@ export function ChatGroupPage() {
             />
           )}
         </AnimatePresence>,
-        document.body
-      )}
-
-      {/* The group's menu: its rules for everyone, its members for the admin, and leaving
-          for a member — the same sheet as the topic's own menu. */}
-      {showGroupMenu && createPortal(
-        <div
-          className="fixed inset-0 z-[10000] flex flex-col justify-end sm:items-center sm:justify-center"
-          onClick={() => setShowGroupMenu(false)}
-        >
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="absolute inset-0 bg-black/10 backdrop-blur-md dark:bg-black/45"
-          />
-          <motion.div
-            initial={{ y: '100%' }}
-            animate={{ y: 0 }}
-            transition={{ type: 'spring', damping: 28, stiffness: 320 }}
-            role="dialog"
-            aria-modal="true"
-            aria-label={t('groupOptions') || 'Opções do grupo'}
-            onClick={(e) => e.stopPropagation()}
-            className="ui-liquid-dialog ui-liquid-dialog--sheet relative flex w-full flex-col overflow-hidden text-foreground sm:max-w-lg"
-            data-testid="group-menu"
-          >
-            <div className="ui-sheet-head">
-              <h3 className="ui-section-label truncate">{groupName}</h3>
-              <button type="button" onClick={() => setShowGroupMenu(false)} className="ui-control" aria-label={t('close')}>
-                <X size={18} />
-              </button>
-            </div>
-            <div className="divide-y divide-border pb-[env(safe-area-inset-bottom)]">
-              <button
-                type="button"
-                onClick={() => { setShowGroupMenu(false); setShowRulesModal(true); }}
-                className="ui-row w-full text-left transition-colors hover:bg-surface-2"
-              >
-                <span className="flex items-center gap-2.5 ui-row-title"><Shield size={16} className="text-accent" />{t('viewGroupRules')}</span>
-              </button>
-              {isCreator && (
-                <button
-                  type="button"
-                  onClick={() => { setShowGroupMenu(false); void fetchMembersList(0); setShowMembersModal(true); }}
-                  className="ui-row w-full text-left transition-colors hover:bg-surface-2"
-                >
-                  <span className="flex items-center gap-2.5 ui-row-title"><Users size={16} />{t('manageMembers')}</span>
-                </button>
-              )}
-              {isMember === true && !isCreator && (
-                <button
-                  type="button"
-                  onClick={() => { setShowGroupMenu(false); setPendingConfirm({ kind: 'leave' }); }}
-                  className="ui-row w-full text-left transition-colors hover:bg-surface-2"
-                >
-                  <span className="flex items-center gap-2.5 ui-row-title"><UserMinus size={16} />{t('leaveGroupBtn')}</span>
-                </button>
-              )}
-            </div>
-          </motion.div>
-        </div>,
         document.body
       )}
 
@@ -2809,7 +2672,7 @@ export function ChatGroupPage() {
                 </div>
 
                 <div className="space-y-4">
-                   <h3 className="text-xl font-semibold text-foreground tracking-tight">{selectedVideo.title}</h3>
+                   <p className="ui-row-title">{selectedVideo.title}</p>
                    <div className="max-h-[150px] overflow-y-auto custom-scrollbar">
                      <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
                        {toPlainText(selectedVideo.content, 4000)}
@@ -2817,93 +2680,6 @@ export function ChatGroupPage() {
                    </div>
                 </div>
 
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
-      {/* Rules Modal */}
-      <AnimatePresence>
-        {showRulesModal && (
-          <div 
-            className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
-            onClick={() => setShowRulesModal(false)}
-          >
-            <motion.div 
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="ui-liquid-dialog w-full max-w-lg p-6 flex flex-col max-h-[85vh] relative"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between pb-4 border-b border-border mb-6">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
-                    <Shield size={22} />
-                  </div>
-                  <div>
-                    <h3 className="ui-section-label">{t('communityRules')}</h3>
-                    <p className="text-sm text-muted-foreground font-bold">{t('guidelinesGoodConduct')}</p>
-                  </div>
-                </div>
-                <button 
-                  onClick={() => setShowRulesModal(false)}
-                  className="p-2 text-muted-foreground hover:text-foreground hover:bg-foreground/10 rounded-full transition-colors"
-                >
-                  <X size={20} />
-                </button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto space-y-4 pr-1 custom-scrollbar">
-                <div className="p-4 bg-surface-2 rounded-xl border border-border space-y-1">
-                  <div className="flex items-center gap-2 text-accent font-bold text-xs">
-                    <span className="w-5 h-5 rounded-full bg-accent text-accent-foreground flex items-center justify-center text-sm font-bold">1</span>
-                    <span>{t('mutualRespect')}</span>
-                  </div>
-                  <p className="text-xs text-muted-foreground leading-relaxed pl-7">
-                    {t('ruleRespectBody')}
-                  </p>
-                </div>
-
-                <div className="p-4 bg-surface-2 rounded-xl border border-border space-y-1">
-                  <div className="flex items-center gap-2 text-accent font-bold text-xs">
-                    <span className="w-5 h-5 rounded-full bg-accent text-accent-foreground flex items-center justify-center text-sm font-bold">2</span>
-                    <span>{t('noSpamSelfPromotion')}</span>
-                  </div>
-                  <p className="text-xs text-muted-foreground leading-relaxed pl-7">
-                    {t('ruleSpamBody')}
-                  </p>
-                </div>
-
-                <div className="p-4 bg-surface-2 rounded-xl border border-border space-y-1">
-                  <div className="flex items-center gap-2 text-accent font-bold text-xs">
-                    <span className="w-5 h-5 rounded-full bg-accent text-accent-foreground flex items-center justify-center text-sm font-bold">3</span>
-                    <span>{t('helpAndSharing')}</span>
-                  </div>
-                  <p className="text-xs text-muted-foreground leading-relaxed pl-7">
-                    {t('ruleHelpBody')}
-                  </p>
-                </div>
-
-                <div className="p-4 bg-surface-2 rounded-xl border border-border space-y-1">
-                  <div className="flex items-center gap-2 text-accent font-bold text-xs">
-                    <span className="w-5 h-5 rounded-full bg-accent text-accent-foreground flex items-center justify-center text-sm font-bold">4</span>
-                    <span>{t('relevantTopics')}</span>
-                  </div>
-                  <p className="text-xs text-muted-foreground leading-relaxed pl-7">
-                    {t('ruleRelevantBody')}
-                  </p>
-                </div>
-              </div>
-
-              <div className="pt-4 border-t border-border mt-6 flex justify-end">
-                <button 
-                  onClick={() => setShowRulesModal(false)}
-                  className="px-6 py-2.5 bg-cta hover:bg-cta-hover text-cta-foreground font-bold text-xs rounded-xl transition-all active:scale-95"
-                >
-                  {t('understood')}
-                </button>
               </div>
             </motion.div>
           </div>
@@ -2941,135 +2717,8 @@ export function ChatGroupPage() {
         )}
       </AnimatePresence>
 
-      {/* Manage Members Modal */}
-      <AnimatePresence>
-        {showMembersModal && (
-          <div 
-            className="fixed inset-0 z-[300] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
-            onClick={() => setShowMembersModal(false)}
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="ui-liquid-dialog w-full max-w-lg p-6 relative text-foreground flex flex-col max-h-[80vh]"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between border-b border-border pb-4 mb-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
-                    <Users size={20} />
-                  </div>
-                  <div>
-                    <h3 className="ui-section-label">{t('chatMembers')}</h3>
-                    <p className="text-xs text-muted-foreground">{t('manageAndRemoveParticipants')}</p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setShowMembersModal(false)}
-                  className="text-muted-foreground hover:text-foreground p-1 rounded-lg hover:bg-foreground/10"
-                >
-                  <X size={20} />
-                </button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto space-y-3 pr-1 custom-scrollbar">
-                {loadingMembers ? (
-                  // Rows in the member row's own shape: avatar, name, "member since", button.
-                  <div className="space-y-3" aria-busy="true" aria-label={t('loadingMembers')}>
-                    {Array.from({ length: 4 }, (_, index) => (
-                      <div key={index} className="flex items-center justify-between gap-3 p-3 bg-surface-2 rounded-xl border border-border">
-                        <div className="flex items-center gap-3 min-w-0 flex-1">
-                          <Skeleton className="w-9 h-9 shrink-0 rounded-full" />
-                          <div className="min-w-0 flex-1 space-y-1.5">
-                            <Skeleton className="h-3 w-32" />
-                            <Skeleton className="h-3.5 w-40" />
-                          </div>
-                        </div>
-                        <Skeleton className="h-8 w-20 rounded-lg" />
-                      </div>
-                    ))}
-                  </div>
-                ) : groupMembersList.length === 0 ? (
-                  <div className="text-center py-12 text-muted-foreground text-xs font-medium">
-                    {t('noOtherMemberFound')}
-                  </div>
-                ) : (
-                  groupMembersList.map((member) => {
-                    const profile = member.profile || {};
-                    const memberName = profile.full_name || t('groupMemberFallback') || 'Membro';
-                    const memberUserId = member.user_id;
-                    const isOwner = memberUserId === groupCreatorId;
-
-                    return (
-                      <div 
-                        key={member.id || memberUserId}
-                        className="flex items-center justify-between p-3 bg-surface-2 hover:bg-foreground/10 rounded-xl border border-border transition-all"
-                      >
-                        <div 
-                          className="flex items-center gap-3 min-w-0 cursor-pointer group/member"
-                          onClick={() => {
-                            if (memberUserId) {
-                              setShowMembersModal(false);
-                              navigate(`/profile/${memberUserId}`);
-                            }
-                          }}
-                        >
-                          <div className="w-9 h-9 rounded-full bg-accent/20 border border-accent/30 flex items-center justify-center text-accent font-bold text-xs flex-shrink-0 overflow-hidden group-hover/member:border-accent transition-colors">
-                            {profile.avatar_url ? (
-                              <img src={mediaSrc(profile.avatar_url)} alt={memberName} className="w-full h-full object-cover" />
-                            ) : (
-                              memberName.charAt(0).toUpperCase()
-                            )}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="font-bold text-xs text-foreground truncate flex items-center gap-1.5 group-hover/member:text-accent transition-colors">
-                              {memberName}
-                              {isOwner && (
-                                <span className="px-1.5 py-0.5 bg-accent/20 text-accent text-xs font-semibold rounded">
-                                  {t('creator')}
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-sm text-muted-foreground truncate">
-                              {member.joined_at && (t('groupMemberSince') || 'Membro desde {date}').replace('{date}', new Date(member.joined_at).toLocaleDateString(language, { day: 'numeric', month: 'short', year: 'numeric' }))}
-                            </div>
-                          </div>
-                        </div>
-
-                        {!isOwner && memberUserId !== currentUserId && (
-                          <button
-                            onClick={() => setPendingConfirm({ kind: 'removeMember', userId: memberUserId, name: memberName })}
-                            className="px-3 py-1.5 bg-surface hover:bg-foreground/10 text-muted-foreground hover:text-foreground border border-border rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 active:scale-95"
-                            title={t('removeMemberFromGroup')}
-                          >
-                            <UserX size={14} />
-                            {t('remove')}
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })
-                )}
-                {/* The next page starts after the members listed now — so a member removed
-                    from this list moves the offset with it, and nobody is skipped. */}
-                {!loadingMembers && hasMoreMembers && (
-                  <button
-                    type="button"
-                    onClick={() => void fetchMembersList(groupMembersList.length)}
-                    disabled={loadingMoreMembers}
-                    className="ui-pill ui-pill--keep-label w-full"
-                  >
-                    {loadingMoreMembers && <Loader2 size={14} className="animate-spin shrink-0" />}
-                    {t('seeMore') || 'Ver mais'}
-                  </button>
-                )}
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
       {cropper}
     </div>
+    </>
   );
 }

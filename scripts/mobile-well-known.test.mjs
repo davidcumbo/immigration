@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { APP_ID, NOT_A_SCREEN, appleAppSiteAssociation, assetLinks, wellKnownFiles, writeWellKnown } from './mobile-well-known.mjs';
 import { NOT_A_SCREEN as APP_NOT_A_SCREEN } from '../src/native/paths.ts';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+// fileURLToPath, not URL.pathname: on Windows the latter is "/C:/…" and joins into "C:\C:\…".
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FINGERPRINT = Array.from({ length: 32 }, (_, i) => (i * 7 % 256).toString(16).padStart(2, '0').toUpperCase()).join(':');
 
 describe('the association files', () => {

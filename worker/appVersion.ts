@@ -1,5 +1,5 @@
 /**
- * GET /api/public/app-version — the oldest native app this platform still serves.
+ * GET (and HEAD) /api/public/app-version — the oldest native app this platform still serves.
  *
  * The app (src/native/version.ts) asks at launch and after a long time in the background; an
  * app older than APP_MIN_VERSION shows its update screen and nothing else. The answer is the
@@ -11,6 +11,11 @@
  * variable must never lock every phone out.
  */
 export const APP_VERSION_ROUTE = '/api/public/app-version';
+
+/** GET, and HEAD for `curl -I` and uptime probes: the runtime drops the body of a HEAD answer. */
+export function isAppVersionRequest(pathname: string, method: string): boolean {
+  return pathname === APP_VERSION_ROUTE && (method === 'GET' || method === 'HEAD');
+}
 export const DEFAULT_MIN_VERSION = '1.0.0';
 const VERSION = /^\d+(?:\.\d+){0,3}$/;
 const STORE_LINK = /^https:\/\/[^\s]{1,500}$/;

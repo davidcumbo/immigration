@@ -38,6 +38,13 @@ export interface TurismoJourneyStep {
   turismo_journey_sub_steps?: TurismoJourneySubStep[];
 }
 
+const DIFFICULTY_LABEL_KEYS = ['jnyDifficultyVeryEasy', 'jnyDifficultyEasy', 'jnyDifficultyMedium', 'jnyDifficultyHard', 'jnyDifficultyVeryHard'];
+
+/** The dictionary key that names a step's difficulty (1 = very easy … 5 = very hard); any other value reads as medium. */
+export function difficultyLabelKey(difficulty: number): string {
+  return DIFFICULTY_LABEL_KEYS[difficulty - 1] ?? 'jnyDifficultyMedium';
+}
+
 export function parseStepDescription(description?: string): { text: string; sub_steps: TurismoJourneySubStep[] } {
   if (!description) return { text: '', sub_steps: [] };
   const trimmed = description.trim();

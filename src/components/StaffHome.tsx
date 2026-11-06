@@ -246,20 +246,20 @@ export const StaffHome: React.FC<{ approvalsHref: string }> = ({ approvalsHref }
         {closeSummary && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[10000] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setCloseSummary(null)}>
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} role="dialog" aria-modal="true"
-              aria-label={t('finShiftSummaryTitle') || 'Resumo do turno'} className="ui-liquid-dialog w-full max-w-sm p-6 space-y-4 text-center" onClick={(e) => e.stopPropagation()}>
-              <CheckCircle2 className="mx-auto" size={32} aria-hidden="true" />
-              <h3 className="text-sm font-semibold text-foreground">{t('finShiftSummaryTitle') || 'Resumo do turno'}</h3>
+              aria-label={t('finShiftSummaryTitle') || 'Resumo do turno'} className="dash-dialog ui-liquid-dialog w-full max-w-sm space-y-4 p-6 text-center sm:p-8" onClick={(e) => e.stopPropagation()}>
+              <CheckCircle2 className="dash-good-text mx-auto" size={32} aria-hidden="true" />
+              <h3 className="dash-dialog-title" style={{ margin: 0, padding: 0 }}>{t('finShiftSummaryTitle') || 'Resumo do turno'}</h3>
               <div className="grid grid-cols-2 gap-3 text-left">
-                <div className="bg-surface-2 border border-border rounded-sm p-3">
-                  <p className="text-xs text-muted-foreground">{t('finApprovals') || 'Aprovações'}</p>
-                  <p className="text-lg font-bold text-foreground">{closeSummary.total_approvals}</p>
+                <div className="dash-tile">
+                  <span className="dash-tile-label">{t('finApprovals') || 'Aprovações'}</span>
+                  <span className="dash-tile-value dash-tile-value--lg">{closeSummary.total_approvals}</span>
                 </div>
-                <div className="bg-surface-2 border border-border rounded-sm p-3">
-                  <p className="text-xs text-muted-foreground">{t('finGrossRevenue') || 'Receita'}</p>
-                  <p className="text-lg font-bold text-foreground">{fin.formatUsd(closeSummary.revenue_generated_usd)}</p>
+                <div className="dash-tile">
+                  <span className="dash-tile-label">{t('finGrossRevenue') || 'Receita'}</span>
+                  <span className="dash-tile-value dash-tile-value--lg">{fin.formatUsd(closeSummary.revenue_generated_usd)}</span>
                 </div>
               </div>
-              <button type="button" onClick={() => setCloseSummary(null)} className="w-full py-2.5 bg-surface-2 border border-border text-foreground rounded-sm text-sm font-semibold hover:bg-border transition-all">
+              <button type="button" onClick={() => setCloseSummary(null)} className="dash-btn dash-btn--ink w-full">
                 {t('close') || 'Fechar'}
               </button>
             </motion.div>

@@ -128,7 +128,7 @@ export function platformItemsFromToolResult(tool: string, result: unknown): Plat
   const kind = tool === "search_jobs" ? "job"
     : tool === "search_accommodation" ? "accommodation"
       : tool === "search_groups" ? "community_group"
-        : tool === "search_specialists" || tool === "search_mentors" ? "specialist"
+        : tool === "search_specialists" || tool === "search_mentors" || tool === "find_case_specialists" ? "specialist"
           : tool === "search_products" ? "product"
             : null;
   if (!kind) return [];
@@ -196,19 +196,60 @@ function cleanHistory(history: TurnHistoryMessage[]): TurnHistoryMessage[] {
 /** A change the model asked for, with the token the executor minted for those exact arguments. */
 export type ToolProposal = DashboardProposal & { args: Record<string, unknown>; token: string; expiresAt: number; preview?: ToolPreview };
 
-/** What the model is told about a change that waits for the member: the facts the card shows, so what it says matches the card. */
+/**
+ * What the model is told about a change that waits for the member: the facts the card shows, so what it
+ * says matches the card — never the brief the member wrote for the specialists, nor any specialist's words.
+ */
 function previewFacts(preview: ToolPreview): Record<string, unknown> {
-  return {
-    service: preview.serviceTitle,
-    specialist: preview.businessName,
-    starts_at: preview.startsAt,
-    minutes: preview.minutes,
-    price: preview.price,
-    currency: preview.currency,
-    // auto: confirmed at once; manual: the specialist has to approve it.
-    confirmation: preview.confirmation,
-    mode: preview.mode,
-  };
+  switch (preview.kind) {
+    case "booking":
+      return {
+        service: preview.serviceTitle,
+        specialist: preview.businessName,
+        starts_at: preview.startsAt,
+        minutes: preview.minutes,
+        price: preview.price,
+        currency: preview.currency,
+        // auto: confirmed at once; manual: the specialist has to approve it.
+        confirmation: preview.confirmation,
+        mode: preview.mode,
+      };
+    case "quote_request":
+      return {
+        recipients: preview.recipients.length,
+        specialists: preview.recipients.map((recipient) => recipient.name),
+        title: preview.title,
+        case_type: preview.caseType,
+        kind: preview.helpKind,
+        country: preview.country,
+        mode: preview.mode,
+        window: preview.window,
+        answer_hours: preview.answerHours,
+        sensitive: preview.sensitive,
+      };
+    case "quote_accept":
+      return {
+        specialist: preview.specialist,
+        request_ref: preview.requestRef,
+        starts_at: preview.startsAt,
+        minutes: preview.minutes,
+        price: preview.price,
+        currency: preview.currency,
+        includes_taxes: preview.includesTaxes,
+        mode: preview.mode,
+        confirmation: preview.confirmation,
+        valid_until: preview.validUntil,
+      };
+    case "quote_adjust":
+      return {
+        specialist: preview.specialist,
+        request_ref: preview.requestRef,
+        target_price: preview.targetPrice,
+        currency: preview.currency,
+        target_minutes: preview.targetMinutes,
+        other_times: preview.otherTimes,
+      };
+  }
 }
 
 /** What a proposed change acts on — the tool's own target, else its exact arguments: one card each in a turn. */
@@ -250,9 +291,10 @@ const TOOL_NOTE_ENTRY_MAX_CHARS = 1_200;
 const TOOL_NOTES_TOTAL_MAX_CHARS = 3_000;
 /**
  * Tools whose answer the next turns' prompt carries fresh anyway (the profile, the plan, the dashboard,
- * the budget): their notes only say they ran — the member's profile is not kept a second time.
+ * the budget): their notes only say they ran — the member's profile is not kept a second time. The
+ * quotes specialists sent change and expire: they are read again, never carried forward.
  */
-const NOTE_RAN_ONLY = new Set(["get_user_profile", "get_relocation_plan", "get_dashboard_summary", "get_budget_summary"]);
+const NOTE_RAN_ONLY = new Set(["get_user_profile", "get_relocation_plan", "get_dashboard_summary", "get_budget_summary", "get_quote_requests"]);
 
 /**
  * Where a right id comes from, for the model, when a write tool did not find the one it sent: the tool's
@@ -265,10 +307,16 @@ const ID_SOURCES: Readonly<Record<string, string>> = {
   create_or_update_budget_item: "get_budget_summary",
   validate_document: "get_document_checklist (the documents above)",
   book_service: "get_specialist_services",
+  request_specialist_quotes: "find_case_specialists",
+  accept_specialist_quote: "get_quote_requests",
+  ask_quote_adjustment: "get_quote_requests",
+  withdraw_quote_request: "get_quote_requests",
 };
 
 /** One tool answer as the notes keep it: in short, only that it ran, or that a booking's state is to be read again. */
 function noteFor(tool: string, result: string): string {
+  // Quotes and deadlines change between turns: never told as they were.
+  if (tool === "get_quote_requests") return "(lido; propostas e prazos mudam: chama get_quote_requests de novo antes de os afirmar)";
   if (NOTE_RAN_ONLY.has(tool)) return "(lido; os dados de agora estão acima)";
   // Bookings are not in the prompt, and they change: never told as they were, and no other member's name kept.
   if (tool === "get_booking_status") return "(lido; o estado pode ter mudado: chama get_booking_status de novo antes de o afirmar)";
@@ -453,7 +501,9 @@ export async function runToolRounds(input: {
         const key = keys[index];
         if (key !== null) state.reads.add(key);
         state.items.push(...platformItemsFromToolResult(outcome.name, outcome.result));
-        state.toolResults.push({ tool: outcome.name, result: boundedJson(outcome.result) });
+        // The model reads a tool's projection when it has one (a specialist's words never do); the page gets the whole result through /api/ai/tools/run.
+        const tool = findTool(outcome.name);
+        state.toolResults.push({ tool: outcome.name, result: boundedJson(tool?.forModel ? tool.forModel(outcome.result) : outcome.result) });
       } else {
         // The message is the member's (they read it on a card too); where to find a right id is the model's.
         const source = outcome.code === "not_found" ? ID_SOURCES[outcome.name ?? call.name] : undefined;

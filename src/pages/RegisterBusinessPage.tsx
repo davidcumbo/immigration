@@ -1,10 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  ArrowLeft, ArrowRight, Briefcase, CheckCircle2, CircleAlert, ImagePlus, Loader2, MapPin, Pencil, Tags, User, X,
-} from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { CheckCircle2, ChevronRight, ImagePlus, MapPin, Tags } from 'lucide-react';
 import { countryByName, fetchContinents, fetchCountriesByContinent, type GeoRow } from '../lib/referenceGeo';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
@@ -14,33 +11,35 @@ import { SPECIALIST_CATEGORIES, SPECIALIST_CATEGORIES_MAX } from '../lib/special
 import { EMPTY_SPECIALIST_EDIT_FORM, type SpecialistEditForm } from '../lib/specialistEditForm';
 import { describeSpecialistError, registerSpecialist } from '../lib/specialistProfile';
 import {
-  REGISTRATION_STEPS, hasSpecialistIdentity, registrationInput, registrationStepComplete,
+  REGISTRATION_STEPS, SPECIALIST_EMAIL_RE, SPECIALIST_PHONE_RE, hasSpecialistIdentity, registrationInput, registrationStepComplete,
   specialistFormProblem, withCategoryToggled, type RegistrationStep,
 } from '../lib/specialistRegistration';
 import { useCanvasEntry } from '../hooks/useCanvasCatalog';
+import { useSectionScreen } from '../hooks/useSectionScreen';
 import { resolveCanvasUrl } from '../lib/canvas/catalog';
 import { Avatar } from '../components/Avatar';
 import { PageHeader } from '../components/ui/PageHeader';
 import { SettingsSkeleton } from '../components/ui/Skeleton';
+import { UiChips } from '../components/ui/Surface';
+import '../components/ui/listRows.css';
+import './screenLists.css';
 import { mediaSrc } from '../lib/platform';
 
 /**
  * "Tornar-me especialista": the person's own profile becomes their specialist page (one person,
  * one profile — the owner, 2026-10-22). Nothing here asks for a name, a photo, a cartaz or a
- * bio: the first step only shows the profile's, with the way to the editor, and the database
+ * bio: the first screen only shows the profile's, with the way to the editor, and the database
  * copies them onto the page. What the registration adds are the professional facts — the
  * categories, where the person works and how clients reach them — through specialist_register,
  * which refuses a profile without a name or a photo (a specialist is never anonymous) and
  * leaves the page pending until HIMMIH staff approve it; the notice lives on the profile.
+ *
+ * Laid out as Settings is (the owner, 2026-11-01): a list — the profile, then one row per topic with
+ * what it holds so far — and a screen for each row, addressed by ?section= (the registration's steps).
+ * What was typed stays while the person moves between screens; leaving the page asks first.
  */
 
-const INPUT = 'w-full bg-background border border-border rounded-sm p-4 text-sm text-foreground outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-all font-medium placeholder-slate-600';
-const SELECT = `${INPUT} appearance-none disabled:opacity-50`;
-const LABEL = 'text-sm font-bold text-muted-foreground mb-2 block';
-const PRIMARY = 'py-4 bg-cta text-cta-foreground font-bold rounded-sm hover:bg-cta-hover transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] text-sm';
-const SECONDARY = 'flex-1 py-4 bg-surface-2 text-muted-foreground border border-border font-semibold rounded-sm hover:bg-border hover:text-foreground transition-all flex items-center justify-center gap-2 text-xs';
-
-const STEP_MOTION = { initial: { opacity: 0, x: 20 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: -20 } };
+const CATEGORY_OPTIONS = [...SPECIALIST_CATEGORIES];
 
 export function RegisterBusinessPage() {
   const { t } = useLanguage();
@@ -51,12 +50,11 @@ export function RegisterBusinessPage() {
   const { session, sessionLoading, user, profile, loading: accountLoading } = useAuth();
   const page = useHubBusinessProfile();
   const { data: posterCanvasEntry } = useCanvasEntry(profile?.poster_background_id || null);
+  const [screen, openScreen] = useSectionScreen(REGISTRATION_STEPS);
 
-  const [step, setStep] = useState<RegistrationStep>('identity');
   const [form, setForm] = useState<SpecialistEditForm>(EMPTY_SPECIALIST_EDIT_FORM);
   const [continents, setContinents] = useState<GeoRow[]>([]);
   const [countries, setCountries] = useState<GeoRow[]>([]);
-  const [categoriesExpanded, setCategoriesExpanded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -66,9 +64,10 @@ export function RegisterBusinessPage() {
     location: t('locationAndContact') || 'Localização e contacto',
     review: t('reviewAndSubmit') || 'Revisão e envio',
   };
-  const stepNumber = REGISTRATION_STEPS.indexOf(step) + 1;
   const identityComplete = hasSpecialistIdentity(profile);
   const stepComplete = (which: RegistrationStep) => registrationStepComplete(which, { identity: profile, form });
+  /** Something was typed or chosen here — leaving the page would lose it. */
+  const dirty = form.categories.length > 0 || Boolean(form.address.trim() || form.email.trim() || form.phone.trim());
 
   // One page per person: whoever already has one (in any state) is sent to the profile, where
   // its notice and the Hub live. Said once, however many times the row re-renders.
@@ -96,7 +95,7 @@ export function RegisterBusinessPage() {
     return () => { alive = false; };
   }, [form.continent_id]);
 
-  // The profile already says where the person lives: the place step starts there, when the
+  // The profile already says where the person lives: the place starts there, when the
   // stored country name matches a reference row, and only while nothing was chosen yet.
   const profileCountry: unknown = profile?.country;
   useEffect(() => {
@@ -123,24 +122,17 @@ export function RegisterBusinessPage() {
       return;
     }
     set('categories', next);
-    if (next.length === SPECIALIST_CATEGORIES_MAX) setCategoriesExpanded(false);
   };
 
-  const goTo = (next: RegistrationStep) => {
+  const open = (next: RegistrationStep | null) => {
     setError(null);
-    setStep(next);
+    openScreen(next);
   };
-  const back = () => goTo(REGISTRATION_STEPS[Math.max(0, stepNumber - 2)]);
-  /** Moving on from the place step is where a wrong email or phone is said, in red, before the round trip. */
-  const next = () => {
-    if (step === 'location') {
-      const problem = specialistFormProblem(form);
-      if (problem) {
-        setError(t(problem) || 'Verifica a morada, o email e o telefone.');
-        return;
-      }
-    }
-    goTo(REGISTRATION_STEPS[Math.min(REGISTRATION_STEPS.length - 1, stepNumber)]);
+
+  /** Back from the list leaves the page: what was typed is a draft, so asks first. */
+  const leavePage = () => {
+    if (dirty && !window.confirm(t('discardChanges'))) return;
+    navigate('/profile');
   };
 
   const submit = async () => {
@@ -184,380 +176,251 @@ export function RegisterBusinessPage() {
   const title = t('registerBusinessTitle') || 'Tornar-me especialista';
   const identityHint = t('specialistIdentityHint')
     || 'Um especialista nunca é anónimo: a tua página usa o nome, a fotografia e o cartaz do teu perfil, e nenhum deles pode ficar vazio.';
-  const continentName = continents.find((row) => row.id === form.continent_id)?.name ?? '';
-  const countryName = countries.find((row) => row.id === form.country_id)?.name ?? '';
+  // The reference ids are numbers in the payload and strings in the form: compared as text.
+  const continentName = continents.find((row) => String(row.id) === String(form.continent_id))?.name ?? '';
+  const countryName = countries.find((row) => String(row.id) === String(form.country_id))?.name ?? '';
   const posterSrc = posterCanvasEntry ? resolveCanvasUrl(posterCanvasEntry, 'thumb') : profile?.poster_url || '';
-
-  const identityCard = (
-    <div className="flex items-center gap-4 p-4 bg-surface-2 border border-border rounded-sm">
-      <div className="w-16 h-16 rounded-full overflow-hidden border border-border shrink-0">
-        <Avatar src={profile?.avatar_url} alt={profile?.full_name || ''} className="w-full h-full" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-base font-semibold text-foreground truncate">{profile?.full_name || ''}</p>
-        {profile?.profession && <p className="text-xs font-bold text-muted-foreground truncate mt-0.5">{profile.profession}</p>}
-      </div>
-      <div className="w-11 h-[66px] rounded-sm overflow-hidden border border-border bg-background flex items-center justify-center shrink-0 text-muted-foreground">
-        {posterSrc
-          ? <img src={mediaSrc(posterSrc)} alt={t('posterImage') || 'Cartaz'} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
-          : <ImagePlus size={16} aria-hidden="true" />}
-      </div>
-    </div>
-  );
-
-  const categoryChips = (
-    <div className="flex flex-wrap gap-1.5">
-      {form.categories.map((key) => (
-        <span key={key} className="px-2 py-0.5 bg-accent/10 text-accent border border-accent/20 rounded-sm text-xs font-semibold">
-          {t(key) || key}
-        </span>
-      ))}
-    </div>
-  );
+  // The shape of a contact is said as it is typed (the rest of the form is said by what the rows hold).
+  const email = form.email.trim();
+  const phone = form.phone.trim();
+  const contactProblem = Boolean(email && !SPECIALIST_EMAIL_RE.test(email)) || Boolean(phone && !SPECIALIST_PHONE_RE.test(phone));
 
   const errorLine = error && (
-    <p role="alert" className="flex items-start gap-2 text-sm font-semibold text-error">
-      <CircleAlert size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-      {error}
-    </p>
+    <p role="alert" className="px-1 text-sm font-semibold text-error">{error}</p>
   );
+
+  /** The profile's own name, picture, profession and cartaz, as the page will show them. */
+  const identityRow = (
+    <div className="ui-list-row">
+      <span className="settings-avatar"><Avatar src={profile?.avatar_url} alt={profile?.full_name || ''} className="w-full h-full" /></span>
+      <span className="ui-list-main">
+        <span className="ui-list-title settings-name">{profile?.full_name || ''}</span>
+        {profile?.profession && <span className="ui-list-desc">{profile.profession}</span>}
+      </span>
+      <span className="ui-row-thumb" aria-hidden={posterSrc ? undefined : true}>
+        {posterSrc
+          ? <img src={mediaSrc(posterSrc)} alt={t('posterImage') || 'Cartaz'} referrerPolicy="no-referrer" />
+          : <ImagePlus size={16} aria-hidden="true" />}
+      </span>
+    </div>
+  );
+
+  /** A fact the review lists: the label, and what was chosen on the right. */
+  const factRow = (label: string, value: string) => (
+    <div className="ui-list-row">
+      <span className="ui-list-main ui-list-title">{label}</span>
+      <span className="ui-list-value ui-list-value--quiet">{value}</span>
+    </div>
+  );
+
+  const topicRow = (icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>, step: RegistrationStep, value: string) => {
+    const Icon = icon;
+    return (
+      <button type="button" className="ui-list-row" onClick={() => open(step)}>
+        <Icon className="ui-list-icon" aria-hidden />
+        <span className="ui-list-main ui-list-title">{stepLabels[step]}</span>
+        {value && <span className="ui-list-value ui-list-value--quiet">{value}</span>}
+        <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+      </button>
+    );
+  };
 
   return (
     <div className="ui-page min-h-screen bg-background text-foreground pb-20">
-      <div className="max-w-4xl mx-auto px-1 sm:px-4">
-        {/* Same shared page header used by My Groups and other platform pages. */}
-        <PageHeader
-          backTo="/profile"
-          icon={<Briefcase className="text-accent shrink-0" size={28} />}
-          title={title}
-        />
-        <p className="text-sm font-semibold text-muted-foreground mb-6">
-          {t('specialistIntro') || 'Acrescenta ao teu perfil os serviços, a agenda, as avaliações e o selo de especialista. A equipa HIMMIH analisa o pedido antes de a página ficar pública.'}
-        </p>
+      <div className="ui-shell settings-shell screen-list">
+        {screen === null || page.isError || !identityComplete
+          ? <PageHeader showOnMobile onBack={leavePage} title={title} />
+          : <PageHeader showOnMobile onBack={() => open(null)} title={stepLabels[screen]} />}
 
         {page.isError ? (
-          <div className="bg-surface border border-border rounded-sm p-5 sm:p-8 space-y-4">
-            <p role="alert" className="flex items-start gap-2 text-sm font-semibold text-error">
-              <CircleAlert size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-              {t('hubLoadError') || 'Não foi possível carregar os dados. Tenta novamente.'}
-            </p>
-            <button type="button" className="ui-pill" onClick={() => void page.refetch()}>{t('retry') || 'Tentar novamente'}</button>
-          </div>
+          <section className="ui-card ui-card--padded" role="alert">
+            <p className="text-sm font-semibold text-error">{t('hubLoadError') || 'Não foi possível carregar os dados. Tenta novamente.'}</p>
+            <button type="button" className="ui-pill mt-3" onClick={() => void page.refetch()}>{t('retry') || 'Tentar novamente'}</button>
+          </section>
         ) : !identityComplete ? (
           // A specialist is never anonymous: without a name and a photo there is no form, only the way to add them.
-          <div className="bg-surface border border-border rounded-sm p-5 sm:p-8 space-y-6">
-            <h2 className="text-xl font-semibold text-foreground flex items-center gap-2">
-              <User className="text-accent" size={20} /> {t('completeYourProfile') || 'Completa o teu perfil'}
-            </h2>
-            <p className="text-sm font-semibold text-muted-foreground leading-relaxed">
-              {t('completeProfileToBecomeSpecialist') || 'Para te tornares especialista, o teu perfil precisa de um nome e de uma fotografia.'}
+          <div className="ui-list-page">
+            <section>
+              <h2 className="ui-list-heading">{t('completeYourProfile') || 'Completa o teu perfil'}</h2>
+              <div className="ui-card">
+                <div className="ui-list-row ui-list-notice">
+                  <span className="ui-list-main ui-list-desc">
+                    {t('completeProfileToBecomeSpecialist') || 'Para te tornares especialista, o teu perfil precisa de um nome e de uma fotografia.'}
+                  </span>
+                </div>
+                {identityRow}
+              </div>
+            </section>
+            <nav className="ui-card" aria-label={t('editProfile') || 'Editar perfil'}>
+              <button type="button" className="ui-list-row" onClick={() => navigate('/profile/edit')}>
+                <span className="ui-list-main ui-list-title">{t('editProfile') || 'Editar perfil'}</span>
+                <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+              </button>
+            </nav>
+          </div>
+        ) : screen === null ? (
+          <div className="ui-list-page">
+            <p className="text-sm font-semibold text-muted-foreground">
+              {t('specialistIntro') || 'Acrescenta ao teu perfil os serviços, a agenda, as avaliações e o selo de especialista. A equipa HIMMIH analisa o pedido antes de a página ficar pública.'}
             </p>
-            {identityCard}
-            <button type="button" onClick={() => navigate('/profile/edit')} className={`w-full ${PRIMARY}`}>
-              <Pencil size={16} /> {t('editProfile') || 'Editar perfil'}
-            </button>
+
+            <section className="ui-card">
+              <button type="button" className="ui-list-row" onClick={() => open('identity')}>
+                <span className="settings-avatar"><Avatar src={profile?.avatar_url} alt={profile?.full_name || ''} className="w-full h-full" /></span>
+                <span className="ui-list-main">
+                  <span className="ui-list-title settings-name">{profile?.full_name || ''}</span>
+                  <span className="ui-list-desc">{profile?.profession || stepLabels.identity}</span>
+                </span>
+                <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+              </button>
+            </section>
+
+            <section>
+              <h2 className="ui-list-heading">{t('registerAsSpecialist') || 'Registar como especialista'}</h2>
+              <nav className="ui-card" aria-label={t('registerAsSpecialist') || 'Registar como especialista'}>
+                {topicRow(Tags, 'categories', form.categories.length ? `${form.categories.length}/${SPECIALIST_CATEGORIES_MAX}` : '')}
+                {topicRow(MapPin, 'location', countryName)}
+                {topicRow(CheckCircle2, 'review', '')}
+              </nav>
+            </section>
           </div>
         ) : (
           <>
-            {/* Progress navigation */}
-            <div className="mb-5 rounded-sm border border-border bg-surface px-3 py-4 sm:px-6">
-              <div className="relative grid grid-cols-4">
-                <div className="absolute left-[12.5%] right-[12.5%] top-5 h-px bg-border" />
-                <div
-                  className="absolute left-[12.5%] top-5 h-px bg-accent transition-all duration-500"
-                  style={{ width: `${((stepNumber - 1) / 3) * 75}%` }}
-                />
-                {REGISTRATION_STEPS.map((item, index) => {
-                  const number = index + 1;
-                  const complete = stepNumber > number;
-                  const active = step === item;
-                  return (
-                    <div key={item} className="relative z-10 flex min-w-0 flex-col items-center px-1">
-                      <button
-                        type="button"
-                        onClick={() => complete && goTo(item)}
-                        disabled={!complete}
-                        aria-current={active ? 'step' : undefined}
-                        className={`flex h-10 w-10 items-center justify-center rounded-full border-2 text-sm font-bold transition-all ${
-                          complete ? 'cursor-pointer border-cta bg-cta text-cta-foreground' : active ? 'border-cta bg-[#1a1a1b] text-white' : 'border-border bg-[#1a1a1b] text-muted-foreground'
-                        }`}
-                      >
-                        {complete ? <CheckCircle2 size={16} /> : number}
-                      </button>
-                      <span className={`mt-2 hidden max-w-[9rem] text-center text-xs font-semibold leading-snug sm:block ${active || complete ? 'text-foreground' : 'text-muted-foreground'}`}>
-                        {stepLabels[item]}
-                      </span>
-                      <span className={`mt-2 text-[10px] font-bold sm:hidden ${active ? 'text-accent' : 'text-muted-foreground'}`}>
-                        {number}/4
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+            {screen === 'identity' && (
+              <>
+                {/* Read only: the page is the profile. Changing any of this is editing the profile. */}
+                <div className="ui-card">{identityRow}</div>
+                <p className="ui-card-hint">{identityHint}</p>
+                <nav className="ui-card" aria-label={t('editProfile') || 'Editar perfil'}>
+                  <button type="button" className="ui-list-row" onClick={() => navigate('/profile/edit')}>
+                    <span className="ui-list-main ui-list-title">{t('editProfile') || 'Editar perfil'}</span>
+                    <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+                  </button>
+                </nav>
+              </>
+            )}
 
-            {/* Card Form */}
-            <div className="bg-surface border border-border rounded-sm overflow-hidden">
-              <div className="border-b border-border px-5 py-3 sm:px-8">
-                <p className="text-xs font-bold text-muted-foreground">{t('registerAsSpecialist') || 'Registar como especialista'} · {stepNumber}/4</p>
-              </div>
-              <div className="p-5 sm:p-8">
-                <AnimatePresence mode="wait">
-                  {step === 'identity' && (
-                    <motion.div key="identity" {...STEP_MOTION} className="space-y-6">
-                      <div className="space-y-6">
-                        <h2 className="text-xl font-semibold text-foreground flex items-center gap-2">
-                          <User className="text-accent" size={20} /> {stepLabels.identity}
-                        </h2>
-                        {/* Read only: the page is the profile. Changing any of this is editing the profile. */}
-                        {identityCard}
-                        <p className="text-xs font-semibold text-muted-foreground leading-relaxed">{identityHint}</p>
-                        <button
-                          type="button"
-                          onClick={() => navigate('/profile/edit')}
-                          className="text-sm font-semibold text-accent bg-accent/10 px-3 py-1.5 rounded-sm border border-accent/20 hover:bg-accent/20 transition-all inline-flex items-center gap-1.5"
-                        >
-                          <Pencil size={14} /> {t('editProfile') || 'Editar perfil'}
-                        </button>
-                      </div>
-                      <button type="button" onClick={next} disabled={!stepComplete('identity')} className={`w-full ${PRIMARY}`}>
-                        {t('next') || 'Seguinte'} <ArrowRight size={16} />
-                      </button>
-                    </motion.div>
-                  )}
+            {screen === 'categories' && (
+              <>
+                <div className="ui-list-heading-row">
+                  <h2 className="ui-list-heading">{t('categories') || 'Categorias'} *</h2>
+                  <span className="ui-list-value--quiet">{form.categories.length}/{SPECIALIST_CATEGORIES_MAX}</span>
+                </div>
+                <div className="ui-card ui-card--padded">
+                  <UiChips
+                    options={CATEGORY_OPTIONS}
+                    selected={form.categories}
+                    onToggle={toggleCategory}
+                    renderLabel={(key) => t(key) || key}
+                    label={t('categories') || 'Categorias'}
+                  />
+                </div>
+                <p className="ui-card-hint">{t('selectMultiple') || 'selecionar múltiplos'} - max {SPECIALIST_CATEGORIES_MAX}</p>
+              </>
+            )}
 
-                  {step === 'categories' && (
-                    <motion.div key="categories" {...STEP_MOTION} className="space-y-6">
-                      <div className="space-y-4">
-                        <h2 className="text-xl font-semibold text-foreground flex items-center gap-2">
-                          <Tags className="text-accent" size={20} /> {stepLabels.categories}
-                        </h2>
-                        <div className="flex items-center justify-between">
-                          <label className="text-sm font-bold text-muted-foreground block">
-                            {t('categories') || 'Categorias'} * <span className="lowercase font-medium opacity-60">({t('selectMultiple') || 'selecionar múltiplos'} - max {SPECIALIST_CATEGORIES_MAX})</span>
-                            <span className="ml-2 font-semibold text-accent">
-                              {form.categories.length}/{SPECIALIST_CATEGORIES_MAX}
-                            </span>
-                          </label>
-                          <button
-                            type="button"
-                            onClick={() => setCategoriesExpanded(!categoriesExpanded)}
-                            className="text-sm font-semibold text-accent bg-accent/10 px-3 py-1.5 rounded-sm border border-accent/20 hover:bg-accent/20 transition-all"
-                          >
-                            {categoriesExpanded ? t('collapse') || 'Recolher' : t('expand') || 'Expandir'}
-                          </button>
-                        </div>
+            {screen === 'location' && (
+              <>
+                <div className="ui-card">
+                  <label className="ui-field">
+                    <span className="ui-field-label">{t('continent') || 'Continente'} *</span>
+                    <select id="specialist-continent" value={form.continent_id} onChange={(e) => pickContinent(e.target.value)}>
+                      <option value="">{t('selectContinent') || 'Selecionar continente'}</option>
+                      {continents.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+                    </select>
+                  </label>
+                  <label className="ui-field">
+                    <span className="ui-field-label">{t('country') || 'País'} *</span>
+                    <select id="specialist-country" value={form.country_id} disabled={!form.continent_id} onChange={(e) => set('country_id', e.target.value)}>
+                      <option value="">{t('selectCountry') || 'Selecionar país'}</option>
+                      {countries.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+                    </select>
+                  </label>
+                  <label className="ui-field">
+                    <span className="ui-field-label">{t('fullAddress') || 'Morada'}</span>
+                    <input
+                      id="specialist-address"
+                      type="text"
+                      value={form.address}
+                      maxLength={200}
+                      onChange={(e) => set('address', e.target.value)}
+                      placeholder={t('streetAddressPlaceholder') || 'Rua das Camélias, 123...'}
+                    />
+                  </label>
+                </div>
 
-                        {form.categories.length > 0 && !categoriesExpanded && (
-                          <div className="flex flex-wrap gap-2 mb-2 p-3 bg-surface-2 border border-border rounded-sm">
-                            {form.categories.map((key) => (
-                              <span
-                                key={key}
-                                className="px-2.5 py-1 bg-accent/10 text-accent border border-accent/20 rounded-sm text-xs font-semibold flex items-center gap-1.5"
-                              >
-                                {t(key) || key}
-                                <button type="button" onClick={() => toggleCategory(key)} aria-label={`${t('remove') || 'Remover'}: ${t(key) || key}`} className="text-slate-400 hover:text-foreground">
-                                  <X size={11} />
-                                </button>
-                              </span>
-                            ))}
-                          </div>
-                        )}
+                <h2 className="ui-list-heading">{t('professionalContacts') || 'Contactos profissionais'}</h2>
+                <div className="ui-card">
+                  <label className="ui-field">
+                    <span className="ui-field-label">{t('emailContact') || 'Email de contacto'}</span>
+                    <input
+                      id="specialist-email"
+                      type="email"
+                      inputMode="email"
+                      autoComplete="email"
+                      value={form.email}
+                      onChange={(e) => set('email', e.target.value)}
+                      placeholder={t('businessEmailPlaceholder') || 'contacto@exemplo.com'}
+                    />
+                  </label>
+                  <label className="ui-field">
+                    <span className="ui-field-label">{t('phoneContact') || 'Telefone de contacto'}</span>
+                    <input
+                      id="specialist-phone"
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel"
+                      value={form.phone}
+                      onChange={(e) => set('phone', e.target.value)}
+                      placeholder="+351 912 345 678"
+                    />
+                  </label>
+                </div>
+                {contactProblem && <p role="alert" className="px-1 text-sm font-semibold text-error">{t('specialistErrContact')}</p>}
+              </>
+            )}
 
-                        <AnimatePresence>
-                          {categoriesExpanded && (
-                            <motion.div
-                              initial={{ height: 0, opacity: 0 }}
-                              animate={{ height: 'auto', opacity: 1 }}
-                              exit={{ height: 0, opacity: 0 }}
-                              className="overflow-hidden"
-                            >
-                              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2 pb-4">
-                                {SPECIALIST_CATEGORIES.map((key) => {
-                                  const selected = form.categories.includes(key);
-                                  return (
-                                    <button
-                                      key={key}
-                                      type="button"
-                                      aria-pressed={selected}
-                                      onClick={() => toggleCategory(key)}
-                                      className={`px-3 py-2.5 rounded-sm text-left transition-all border ${
-                                        selected
-                                          ? 'bg-accent/10 border-accent/30 text-accent font-bold'
-                                          : 'bg-surface-2 border-border text-slate-400 hover:border-accent/40'
-                                      }`}
-                                    >
-                                      <div className="flex items-center justify-between gap-2 overflow-hidden">
-                                        <span className="text-sm truncate">{t(key) || key}</span>
-                                        {selected && <CheckCircle2 size={12} className="shrink-0 text-accent" />}
-                                      </div>
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
-                      </div>
+            {screen === 'review' && (
+              <>
+                <p className="ui-card-hint">{t('reviewDesc') || ''}</p>
 
-                      <div className="flex gap-4">
-                        <button type="button" onClick={back} className={SECONDARY}>
-                          <ArrowLeft size={16} /> {t('back') || 'Voltar'}
-                        </button>
-                        <button type="button" onClick={next} disabled={!stepComplete('categories')} className={`flex-[2] ${PRIMARY}`}>
-                          {t('next') || 'Seguinte'} <ArrowRight size={16} />
-                        </button>
-                      </div>
-                    </motion.div>
-                  )}
+                <div className="ui-list-heading-row">
+                  <h2 className="ui-list-heading">{stepLabels.identity}</h2>
+                </div>
+                <div className="ui-card">{identityRow}</div>
 
-                  {step === 'location' && (
-                    <motion.div key="location" {...STEP_MOTION} className="space-y-6">
-                      <div className="space-y-6">
-                        <h2 className="text-xl font-semibold text-foreground flex items-center gap-2">
-                          <MapPin className="text-accent" size={20} /> {stepLabels.location}
-                        </h2>
+                <div className="ui-list-heading-row">
+                  <h2 className="ui-list-heading">{stepLabels.categories}</h2>
+                  <button type="button" className="ui-list-link" onClick={() => open('categories')}>{t('edit') || 'Editar'}</button>
+                </div>
+                <div className="ui-card ui-card--padded">
+                  <div className="ui-chips">
+                    {form.categories.map((key) => <span key={key} className="ui-chip ui-chip--on">{t(key) || key}</span>)}
+                  </div>
+                </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          <div>
-                            <label htmlFor="specialist-continent" className={LABEL}>{t('continent') || 'Continente'} *</label>
-                            <select id="specialist-continent" value={form.continent_id} onChange={(e) => pickContinent(e.target.value)} className={SELECT}>
-                              <option value="">{t('selectContinent') || 'Selecionar continente'}</option>
-                              {continents.map((row) => <option key={row.id} value={row.id} className="bg-black">{row.name}</option>)}
-                            </select>
-                          </div>
-                          <div>
-                            <label htmlFor="specialist-country" className={LABEL}>{t('country') || 'País'} *</label>
-                            <select id="specialist-country" value={form.country_id} disabled={!form.continent_id} onChange={(e) => set('country_id', e.target.value)} className={SELECT}>
-                              <option value="">{t('selectCountry') || 'Selecionar país'}</option>
-                              {countries.map((row) => <option key={row.id} value={row.id} className="bg-black">{row.name}</option>)}
-                            </select>
-                          </div>
-                        </div>
+                <div className="ui-list-heading-row">
+                  <h2 className="ui-list-heading">{stepLabels.location}</h2>
+                  <button type="button" className="ui-list-link" onClick={() => open('location')}>{t('edit') || 'Editar'}</button>
+                </div>
+                <div className="ui-card">
+                  {factRow(`${t('continent') || 'Continente'} / ${t('country') || 'País'}`, `${continentName} / ${countryName}`)}
+                  {form.address && factRow(t('fullAddress') || 'Morada', form.address)}
+                  {form.email && factRow(t('emailContact') || 'Email de contacto', form.email)}
+                  {form.phone && factRow(t('phoneContact') || 'Telefone de contacto', form.phone)}
+                </div>
 
-                        <div>
-                          <label htmlFor="specialist-address" className={LABEL}>{t('fullAddress') || 'Morada'}</label>
-                          <input
-                            id="specialist-address"
-                            type="text"
-                            value={form.address}
-                            maxLength={200}
-                            onChange={(e) => set('address', e.target.value)}
-                            className={INPUT}
-                            placeholder={t('streetAddressPlaceholder') || 'Rua das Camélias, 123...'}
-                          />
-                        </div>
-
-                        <h3 className="text-xs font-semibold text-accent">{t('professionalContacts') || 'Contactos profissionais'}</h3>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          <div>
-                            <label htmlFor="specialist-email" className={LABEL}>{t('emailContact') || 'Email de contacto'}</label>
-                            <input
-                              id="specialist-email"
-                              type="email"
-                              inputMode="email"
-                              autoComplete="email"
-                              value={form.email}
-                              onChange={(e) => set('email', e.target.value)}
-                              className={INPUT}
-                              placeholder={t('businessEmailPlaceholder') || 'contacto@exemplo.com'}
-                            />
-                          </div>
-                          <div>
-                            <label htmlFor="specialist-phone" className={LABEL}>{t('phoneContact') || 'Telefone de contacto'}</label>
-                            <input
-                              id="specialist-phone"
-                              type="tel"
-                              inputMode="tel"
-                              autoComplete="tel"
-                              value={form.phone}
-                              onChange={(e) => set('phone', e.target.value)}
-                              className={INPUT}
-                              placeholder="+351 912 345 678"
-                            />
-                          </div>
-                        </div>
-                        {errorLine}
-                      </div>
-
-                      <div className="flex gap-4">
-                        <button type="button" onClick={back} className={SECONDARY}>
-                          <ArrowLeft size={16} /> {t('back') || 'Voltar'}
-                        </button>
-                        <button type="button" onClick={next} disabled={!stepComplete('location')} className={`flex-[2] ${PRIMARY}`}>
-                          {t('next') || 'Seguinte'} <ArrowRight size={16} />
-                        </button>
-                      </div>
-                    </motion.div>
-                  )}
-
-                  {step === 'review' && (
-                    <motion.div key="review" {...STEP_MOTION} className="space-y-6">
-                      <div className="space-y-6">
-                        <h2 className="text-xl font-semibold text-foreground flex items-center gap-2">
-                          <CheckCircle2 className="text-accent" size={20} /> {t('reviewTitle') || 'Revê o teu pedido'}
-                        </h2>
-                        <p className="text-xs text-muted-foreground leading-relaxed">{t('reviewDesc') || ''}</p>
-
-                        <div className="space-y-4 divide-y divide-border">
-                          <div className="pt-0 pb-4 space-y-3">
-                            <h3 className="text-xs font-semibold text-accent">{stepLabels.identity}</h3>
-                            {identityCard}
-                          </div>
-
-                          <div className="py-4 space-y-3">
-                            <h3 className="text-xs font-semibold text-accent">{stepLabels.categories}</h3>
-                            {categoryChips}
-                          </div>
-
-                          <div className="py-4 space-y-3">
-                            <h3 className="text-xs font-semibold text-accent">{stepLabels.location}</h3>
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                              <span className="text-sm font-semibold text-muted-foreground">{t('continent') || 'Continente'} / {t('country') || 'País'}:</span>
-                              <span className="text-xs text-foreground font-bold md:col-span-2">{continentName} / {countryName}</span>
-                            </div>
-                            {form.address && (
-                              <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                                <span className="text-sm font-semibold text-muted-foreground">{t('fullAddress') || 'Morada'}:</span>
-                                <span className="text-xs text-foreground font-medium md:col-span-2">{form.address}</span>
-                              </div>
-                            )}
-                            {form.email && (
-                              <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                                <span className="text-sm font-semibold text-muted-foreground">{t('emailContact') || 'Email de contacto'}:</span>
-                                <span className="text-xs text-foreground font-medium md:col-span-2">{form.email}</span>
-                              </div>
-                            )}
-                            {form.phone && (
-                              <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                                <span className="text-sm font-semibold text-muted-foreground">{t('phoneContact') || 'Telefone de contacto'}:</span>
-                                <span className="text-xs text-foreground font-medium md:col-span-2">{form.phone}</span>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="p-4 bg-accent/5 border border-accent/10 rounded-sm flex gap-3">
-                          <CircleAlert className="text-accent shrink-0" size={18} />
-                          <p className="text-sm text-accent/80 leading-relaxed font-semibold">{t('verificationNotice') || ''}</p>
-                        </div>
-                        {errorLine}
-                      </div>
-
-                      <div className="flex gap-4">
-                        <button type="button" onClick={back} disabled={submitting} className={SECONDARY}>
-                          <ArrowLeft size={16} /> {t('back') || 'Voltar'}
-                        </button>
-                        <button type="button" onClick={() => void submit()} disabled={submitting || !stepComplete('review')} className={`flex-[2] ${PRIMARY}`}>
-                          {submitting ? <Loader2 className="animate-spin" size={16} /> : <CheckCircle2 size={16} />}
-                          {t('completeRegistration') || 'Concluir registo'}
-                        </button>
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            </div>
+                <p className="ui-card-hint">{t('verificationNotice') || ''}</p>
+                {errorLine}
+                <div className="ui-card">
+                  <div className="ui-row ui-row--actions">
+                    <button type="button" className="ui-pill ui-pill--primary disabled:opacity-60" onClick={() => void submit()} disabled={submitting || !stepComplete('review')}>
+                      {t('completeRegistration') || 'Concluir registo'}
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
           </>
         )}
       </div>

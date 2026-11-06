@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Video } from 'lucide-react';
+import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { localeTag } from '../lib/i18n/language';
@@ -10,8 +11,29 @@ import {
 import { Modal } from './ui/Modal';
 import { Switch } from './ui/Switch';
 import { FormError } from './hub/FormError';
+import '../dashboard/finance.css';
 
 type Dialog = 'off' | 'on' | 'code' | null;
+
+/**
+ * A dialog's two buttons in the dashboard's controls. The dialog itself is the platform's (it traps
+ * the focus, answers Escape and holds the page still) and is drawn outside the console, so the
+ * wrapper brings the kit's tokens with it and adds no box of its own.
+ */
+function DialogActions({ confirm, disabled, onCancel, onConfirm }: {
+  confirm: string;
+  disabled: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const { t } = useLanguage();
+  return (
+    <div className="dash fin-scope">
+      <button type="button" className="dash-btn" onClick={onCancel}>{t('cancel')}</button>
+      <button type="button" className="dash-btn dash-btn--ink" disabled={disabled} onClick={onConfirm}>{confirm}</button>
+    </div>
+  );
+}
 
 /**
  * The console's face-to-face switch. Off is immediate after a confirmation: it stops every video
@@ -82,60 +104,50 @@ export function AdminMentoringVideoSwitch() {
     : null;
 
   return (
-    <section className="p-5 sm:p-6 border-b border-border">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <Video size={16} aria-hidden="true" />
-            {t('adminVideoTitle')}
-          </h3>
-          <p className="text-xs font-semibold text-muted-foreground mt-1">{t('adminVideoDesc')}</p>
-          {state && (
-            <p className="text-xs font-semibold text-foreground mt-2">
-              {t(state.enabled ? 'adminVideoStateOn' : 'adminVideoStateOff')}
-              {state.enabled && state.pilotBusinesses > 0 && ` · ${fillCopy(t('adminVideoPilot'), { n: String(state.pilotBusinesses) })}`}
-            </p>
-          )}
-          {changed && <p className="text-xs text-muted-foreground mt-1">{changed}</p>}
-          {providerAlert && <p className="text-xs font-semibold text-error mt-2">{providerAlert}</p>}
-          {loadFailed && (
-            <p className="text-xs font-semibold text-error mt-2">
-              {t('hubLoadError')}{' '}
-              <button type="button" onClick={() => void load()} className="underline">{t('retry')}</button>
-            </p>
-          )}
-        </div>
-        <Switch
-          checked={state?.enabled ?? false}
-          label={t('adminVideoTitle')}
-          disabled={!state || busy}
-          onChange={(next) => setDialog(next ? (state?.hasCode ? 'on' : 'code') : 'off')}
-        />
+    <section className="fin-switch dash-switch">
+      <div className="fin-switch-main">
+        <h3 className="fin-switch-title">
+          <Video size={16} aria-hidden="true" />
+          {t('adminVideoTitle')}
+        </h3>
+        <p className="dash-card-desc">{t('adminVideoDesc')}</p>
+        {state && (
+          <span className="fin-chips">
+            <span className={cn('dash-chip', state.enabled && 'dash-chip--good')}>{t(state.enabled ? 'adminVideoStateOn' : 'adminVideoStateOff')}</span>
+            {state.enabled && state.pilotBusinesses > 0 && <span className="dash-chip">{fillCopy(t('adminVideoPilot'), { n: String(state.pilotBusinesses) })}</span>}
+          </span>
+        )}
+        {changed && <p className="dash-card-desc">{changed}</p>}
+        {providerAlert && <p className="text-xs font-semibold text-error" role="alert">{providerAlert}</p>}
+        {loadFailed && (
+          <p className="flex flex-wrap items-center gap-3 text-xs font-semibold text-error" role="alert">
+            {t('hubLoadError')}
+            <button type="button" className="dash-btn" onClick={() => void load()}>{t('retry')}</button>
+          </p>
+        )}
+        {state?.hasCode && (
+          <button type="button" className="dash-btn" onClick={() => setDialog('code')}>
+            {t('adminVideoChangeCode')}
+          </button>
+        )}
       </div>
-      {state?.hasCode && (
-        <button type="button" onClick={() => setDialog('code')} className="mt-3 text-xs font-semibold text-accent">
-          {t('adminVideoChangeCode')}
-        </button>
-      )}
+      <Switch
+        checked={state?.enabled ?? false}
+        label={t('adminVideoTitle')}
+        disabled={!state || busy}
+        onChange={(next) => setDialog(next ? (state?.hasCode ? 'on' : 'code') : 'off')}
+      />
 
       {dialog === 'off' && (
         <Modal
           title={t('adminVideoTurnOffTitle')}
           onClose={close}
-          footer={<>
-            <button type="button" onClick={close} className="ui-pill ui-pill--keep-label">{t('cancel')}</button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void run(() => setMentoringVideo(false, null), t('adminVideoOffToast'))}
-              className="ui-pill ui-pill--primary ui-pill--keep-label"
-            >
-              {t('adminVideoTurnOff')}
-            </button>
-          </>}
+          footer={<DialogActions confirm={t('adminVideoTurnOff')} disabled={busy} onCancel={close} onConfirm={() => void run(() => setMentoringVideo(false, null), t('adminVideoOffToast'))} />}
         >
-          <p className="text-sm text-foreground">{t('adminVideoTurnOffBody')}</p>
-          <FormError message={error} />
+          <div className="dash fin-dialog">
+            <p className="fin-dialog-text">{t('adminVideoTurnOffBody')}</p>
+            <FormError message={error} />
+          </div>
         </Modal>
       )}
 
@@ -143,24 +155,16 @@ export function AdminMentoringVideoSwitch() {
         <Modal
           title={t('adminVideoTurnOnTitle')}
           onClose={close}
-          footer={<>
-            <button type="button" onClick={close} className="ui-pill ui-pill--keep-label">{t('cancel')}</button>
-            <button
-              type="button"
-              disabled={busy || code.trim() === ''}
-              onClick={() => void run(() => setMentoringVideo(true, code), t('adminVideoOnToast'))}
-              className="ui-pill ui-pill--primary ui-pill--keep-label"
-            >
-              {t('adminVideoTurnOn')}
-            </button>
-          </>}
+          footer={<DialogActions confirm={t('adminVideoTurnOn')} disabled={busy || code.trim() === ''} onCancel={close} onConfirm={() => void run(() => setMentoringVideo(true, code), t('adminVideoOnToast'))} />}
         >
-          <p className="text-sm text-foreground mb-3">{t('adminVideoTurnOnBody')}</p>
-          <label className="ui-field">
-            <span className="ui-field-label">{t('adminVideoCodeLabel')}</span>
-            <input type="password" autoComplete="off" value={code} onChange={(event) => setCode(event.target.value)} autoFocus />
-          </label>
-          <FormError message={error} />
+          <div className="dash fin-dialog">
+            <p className="fin-dialog-text">{t('adminVideoTurnOnBody')}</p>
+            <label className="dash-field">
+              <span className="dash-field-label">{t('adminVideoCodeLabel')}</span>
+              <input type="password" className="dash-input" autoComplete="off" value={code} onChange={(event) => setCode(event.target.value)} autoFocus />
+            </label>
+            <FormError message={error} />
+          </div>
         </Modal>
       )}
 
@@ -168,30 +172,22 @@ export function AdminMentoringVideoSwitch() {
         <Modal
           title={t('adminVideoSetCodeTitle')}
           onClose={close}
-          footer={<>
-            <button type="button" onClick={close} className="ui-pill ui-pill--keep-label">{t('cancel')}</button>
-            <button
-              type="button"
-              disabled={busy || code.trim().length < 8}
-              onClick={() => void run(() => setMentoringVideoCode(code.trim(), state?.hasCode ? currentCode : null), t('adminCodeSaved'))}
-              className="ui-pill ui-pill--primary ui-pill--keep-label"
-            >
-              {t('adminVideoSaveCode')}
-            </button>
-          </>}
+          footer={<DialogActions confirm={t('adminVideoSaveCode')} disabled={busy || code.trim().length < 8} onCancel={close} onConfirm={() => void run(() => setMentoringVideoCode(code.trim(), state?.hasCode ? currentCode : null), t('adminCodeSaved'))} />}
         >
-          <p className="text-sm text-foreground mb-3">{t('adminVideoSetCodeBody')}</p>
-          {state?.hasCode && (
-            <label className="ui-field">
-              <span className="ui-field-label">{t('adminVideoCurrentCode')}</span>
-              <input type="password" autoComplete="off" value={currentCode} onChange={(event) => setCurrentCode(event.target.value)} />
+          <div className="dash fin-dialog">
+            <p className="fin-dialog-text">{t('adminVideoSetCodeBody')}</p>
+            {state?.hasCode && (
+              <label className="dash-field">
+                <span className="dash-field-label">{t('adminVideoCurrentCode')}</span>
+                <input type="password" className="dash-input" autoComplete="off" value={currentCode} onChange={(event) => setCurrentCode(event.target.value)} />
+              </label>
+            )}
+            <label className="dash-field">
+              <span className="dash-field-label">{t('adminVideoNewCode')}</span>
+              <input type="password" className="dash-input" autoComplete="new-password" value={code} onChange={(event) => setCode(event.target.value)} autoFocus={!state?.hasCode} />
             </label>
-          )}
-          <label className="ui-field">
-            <span className="ui-field-label">{t('adminVideoNewCode')}</span>
-            <input type="password" autoComplete="new-password" value={code} onChange={(event) => setCode(event.target.value)} autoFocus={!state?.hasCode} />
-          </label>
-          <FormError message={error} />
+            <FormError message={error} />
+          </div>
         </Modal>
       )}
     </section>

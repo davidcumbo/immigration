@@ -24,12 +24,16 @@ const state = vi.hoisted(() => ({
   /** The caller's own dating_profiles row. */
   mine: null as Record<string, unknown> | null,
   likeError: null as unknown,
+  discoverError: null as unknown,
   calls: [] as Call[],
   toasts: [] as Array<{ message: string; type: string }>,
   // Stable identities: the page's loader depends on `user`, so a new object per render
   // would reload forever.
   auth: { user: { id: 'me' }, profile: { full_name: 'Eu', current_city: 'Luanda', country: 'Angola' } },
-  language: { t: (key: string) => key, language: 'pt' },
+  // The page asks the dictionary for every word; the keys read back as themselves, but for the two
+  // messages that name a person, which carry the {name} the page fills in.
+  words: { relConnectedWith: 'Connected with {name}!', relInterestSent: 'Your interest was sent to {name}!' } as Record<string, string>,
+  language: { t: (key: string) => state.words[key] ?? key, language: 'pt' },
 }));
 
 vi.mock('../lib/supabase', () => ({
@@ -56,6 +60,7 @@ vi.mock('../lib/supabase', () => ({
     },
     rpc: async (fn: string) => {
       state.calls.push({ kind: 'rpc', name: fn, op: 'rpc', filters: [] });
+      if (fn === 'dating_discover' && state.discoverError) return { data: null, error: state.discoverError };
       return { data: fn === 'dating_discover' ? state.discover : state.matches, error: null };
     },
   },
@@ -84,7 +89,11 @@ vi.mock('motion/react', async () => {
     AnimatePresence: ({ children }: { children?: unknown }) => children ?? null,
   };
 });
-vi.mock('../components/ui/PageHeader', () => ({ PageHeader: () => null }));
+// The bar is only its Back control here: what the page does when it is pressed is what is tested.
+vi.mock('../components/ui/PageHeader', () => ({
+  PageHeader: ({ onBack, backTo }: { onBack?: () => void; backTo?: string }) =>
+    React.createElement('button', { 'aria-label': 'Back', 'data-back-to': backTo, onClick: onBack }),
+}));
 vi.mock('../components/ui/PageFilters', () => ({
   PageFilterBar: ({ children }: { children?: React.ReactNode }) => React.createElement('div', null, children),
   filterSelectClassName: '',
@@ -94,11 +103,11 @@ import { RelationshipsPage } from './RelationshipsPage';
 import { setDatingParticipating } from '../hooks/useDatingParticipating';
 import { queryKeys } from '../lib/queryKeys';
 
-const person = (id: string, name: string, extra: Record<string, unknown> = {}) => ({
+const person = (id: string, name: string | null, extra: Record<string, unknown> = {}, profile: Record<string, unknown> = {}) => ({
   user_id: id,
   looking_for: 'both',
   interests: ['viagens'],
-  profile: { id, full_name: name, avatar_url: null, bio: `Bio de ${name}`, gender: null, birth_date: null, origin_city: null, origin_country: null, current_city: 'Luanda', country: 'Angola' },
+  profile: { id, full_name: name, avatar_url: null, bio: `Bio de ${name}`, gender: null, birth_date: null, origin_city: null, origin_country: null, current_city: 'Luanda', country: 'Angola', ...profile },
   ...extra,
 });
 
@@ -110,23 +119,26 @@ const click = async (element: Element | undefined) => {
   await act(async () => { element?.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
   await settle();
 };
+const back = () => click(host.querySelector('[aria-label="Back"]') ?? undefined);
 const button = (text: string) => Array.from(host.querySelectorAll('button')).find((b) => b.textContent?.includes(text));
 const contactLinks = () => Array.from(host.querySelectorAll('a'))
   .map((a) => a.getAttribute('href') ?? '')
   .filter((href) => href.includes('wa.me') || href.includes('instagram.com'));
-const mount = async (client = new QueryClient()) => {
+const mount = async (client = new QueryClient(), entry = '/relationships?section=discover') => {
   await act(async () => {
     root.render(React.createElement(
       QueryClientProvider,
       { client },
-      React.createElement(MemoryRouter, null, React.createElement(RelationshipsPage)),
+      React.createElement(MemoryRouter, { initialEntries: [entry] }, React.createElement(RelationshipsPage)),
     ));
   });
   await settle();
 };
 
 beforeEach(() => {
-  Object.assign(state, { discover: [], matches: [], mine: null, likeError: null, calls: [], toasts: [] });
+  Object.assign(state, { discover: [], matches: [], mine: null, likeError: null, discoverError: null, calls: [], toasts: [] });
+  window.scrollTo = vi.fn();
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -154,22 +166,44 @@ describe('where a contact appears', () => {
   it('shows a discovered person without contacts, and a connection with the ones the database handed over', async () => {
     state.discover = [person('b', 'Beatriz')];
     state.matches = [person('c', 'Carla', { whatsapp: '+244 900 000 003', instagram: 'carla.ao' })];
-    await mount();
+    await mount(new QueryClient(), '/relationships');
 
+    // The page opens on its list, not on the people.
+    expect(host.textContent).not.toContain('Beatriz');
+    await click(button('relDiscover'));
     expect(host.textContent).toContain('Beatriz');
     expect(contactLinks()).toEqual([]);
 
-    await click(button('Minhas Conexões'));
+    await back();
+    await click(button('relConnections'));
     expect(host.textContent).toContain('Carla');
     expect(contactLinks().sort()).toEqual(['https://wa.me/244900000003', 'https://www.instagram.com/carla.ao/']);
   });
 
   it('shows a connection that left discovery, with no contact at all', async () => {
     state.matches = [person('c', 'Carla', { looking_for: null, interests: [], whatsapp: null, instagram: null })];
-    await mount();
-    await click(button('Minhas Conexões'));
+    await mount(new QueryClient(), '/relationships?section=connections');
     expect(host.textContent).toContain('Carla');
     expect(contactLinks()).toEqual([]);
+  });
+});
+
+describe('what a person is called and described', () => {
+  it('says gender and a missing name through the dictionary, not in a language of its own', async () => {
+    state.discover = [person('e', null, {}, { gender: 'feminino' }), person('f', 'Fernando', {}, { gender: 'masculino' })];
+    await mount();
+    expect(host.textContent).toContain('unknownUser');
+    expect(host.textContent).toContain('relTagBoth · female');
+    expect(host.textContent).toContain('relTagBoth · male');
+  });
+
+  it('filters by the stored gender while the options read as the dictionary words', async () => {
+    state.discover = [person('f', 'Fernando', {}, { gender: 'masculino' })];
+    await mount();
+    const options = Array.from(host.querySelectorAll('option')).map((option) => [option.value, option.textContent]);
+    expect(options).toContainEqual(['feminino', 'female']);
+    expect(options).toContainEqual(['masculino', 'male']);
+    expect(options).toContainEqual(['all', 'relBoth']);
   });
 });
 
@@ -182,24 +216,26 @@ describe('sending an interest', () => {
     // Beatriz had already sent hers: after ours the database returns the connection.
     state.matches = [person('b', 'Beatriz', { whatsapp: '+244900000002', instagram: 'bia' })];
     state.calls = [];
-    await click(button('Conectar'));
+    await click(button('relConnect'));
 
     expect(state.calls.find((c) => c.op === 'upsert')).toMatchObject({ name: 'dating_likes', row: { liker_id: 'me', liked_id: 'b' } });
     // Whether it is mutual is asked of the database — never read from interests received.
     expect(state.calls.some((c) => c.kind === 'rpc' && c.name === 'dating_matches')).toBe(true);
     expect(state.calls.some((c) => c.kind === 'from' && c.filters.some(([column]) => column === 'liked_id'))).toBe(false);
-    expect(state.toasts.some((toast) => toast.message.includes('Conexão estabelecida com Beatriz'))).toBe(true);
+    expect(state.toasts.some((toast) => toast.message === 'Connected with Beatriz!')).toBe(true);
 
-    await click(button('Minhas Conexões'));
+    await back();
+    await click(button('relConnections'));
     expect(contactLinks().sort()).toEqual(['https://wa.me/244900000002', 'https://www.instagram.com/bia/']);
   });
 
   it('is only an interest while it is one-sided: no connection, no contact', async () => {
     state.discover = [person('b', 'Beatriz')];
     await mount();
-    await click(button('Conectar'));
-    expect(state.toasts.some((toast) => toast.message.includes('Conexão estabelecida'))).toBe(false);
-    await click(button('Minhas Conexões'));
+    await click(button('relConnect'));
+    expect(state.toasts.some((toast) => toast.message.startsWith('Connected with'))).toBe(false);
+    await back();
+    await click(button('relConnections'));
     expect(contactLinks()).toEqual([]);
   });
 
@@ -207,8 +243,8 @@ describe('sending an interest', () => {
     state.discover = [person('b', 'Beatriz')];
     await mount();
     state.likeError = { code: '409', hint: 'dating_unavailable', message: 'This profile is not available.' };
-    await click(button('Conectar'));
-    expect(state.toasts).toEqual([{ message: 'Este perfil já não está disponível.', type: 'error' }]);
+    await click(button('relConnect'));
+    expect(state.toasts).toEqual([{ message: 'relUnavailable', type: 'error' }]);
     expect(host.textContent).not.toContain('Beatriz');
   });
 
@@ -216,8 +252,8 @@ describe('sending an interest', () => {
     state.discover = [person('b', 'Beatriz')];
     await mount();
     state.likeError = { code: '429', hint: 'rate_limited', message: 'Too many requests. Please slow down.' };
-    await click(button('Conectar'));
-    expect(state.toasts).toEqual([{ message: 'Enviou demasiados interesses. Tente novamente mais tarde.', type: 'error' }]);
+    await click(button('relConnect'));
+    expect(state.toasts).toEqual([{ message: 'relTooMany', type: 'error' }]);
     expect(host.textContent).toContain('Beatriz');
   });
 });
@@ -243,8 +279,7 @@ describe('the discoverability switch belongs to Settings', () => {
   it('stays off after Settings turns it off, when this page is opened again and a field is saved', async () => {
     state.mine = { user_id: 'me', participating: true, looking_for: 'both', interests: ['viagens'], whatsapp: null, instagram: null };
     const client = new QueryClient();
-    await mount(client);
-    await click(button('Meu Perfil'));
+    await mount(client, '/relationships?section=preferences');
     expect(host.textContent).toContain('relationshipModeVisible');
 
     // Settings turns Relationship Mode off: the row's participating, and the entry it shares.
@@ -255,8 +290,7 @@ describe('the discoverability switch belongs to Settings', () => {
     // Opened again while its own copy of the row is still cached (the warm path).
     root = createRoot(host);
     state.calls = [];
-    await mount(client);
-    await click(button('Meu Perfil'));
+    await mount(client, '/relationships?section=preferences');
     expect(host.textContent).toContain('relationshipModeHidden');
     expect(host.textContent).not.toContain('relationshipModeVisible');
 
@@ -268,12 +302,67 @@ describe('the discoverability switch belongs to Settings', () => {
   });
 
   it('never writes it when a field is saved for someone without a row yet: a new row starts hidden', async () => {
-    await mount();
-    await click(button('Meu Perfil'));
+    await mount(new QueryClient(), '/relationships?section=preferences');
     expect(host.textContent).toContain('relationshipModeHidden');
     await selectLookingFor('friendship');
     const saved = state.calls.find((call) => call.name === 'dating_profiles' && call.op === 'upsert');
     expect(saved?.row).toMatchObject({ user_id: 'me', looking_for: 'friendship' });
     expect(saved?.row).not.toHaveProperty('participating');
+  });
+});
+
+/**
+ * The page is a list and a screen per row, as Settings is (owner, 2026-11-01): ?section= names the
+ * screen, anything else is the list, Back returns to it, and a draft is not lost silently.
+ */
+describe('the list and its screens', () => {
+  it('lists the screens with how many people each holds, and opens one by its row', async () => {
+    state.discover = [person('b', 'Beatriz'), person('d', 'Diana')];
+    state.matches = [person('c', 'Carla')];
+    await mount(new QueryClient(), '/relationships');
+    expect(button('relDiscover')?.textContent).toContain('2');
+    expect(button('relConnections')?.textContent).toContain('1');
+    await click(button('relInterests'));
+    expect(host.querySelector('input[placeholder]')).not.toBeNull();
+    expect(button('relDiscover')).toBeUndefined();
+  });
+
+  it('ignores a section it does not know and shows the list', async () => {
+    await mount(new QueryClient(), '/relationships?section=nope');
+    expect(button('relDiscover')).toBeDefined();
+  });
+
+  it('goes back to the list from a screen', async () => {
+    await mount(new QueryClient(), '/relationships?section=connections');
+    expect(button('relDiscover')).toBeUndefined();
+    await back();
+    expect(button('relDiscover')).toBeDefined();
+  });
+
+  it('asks before leaving the interests screen with an interest typed but not added', async () => {
+    await mount(new QueryClient(), '/relationships?section=interests');
+    const field = host.querySelector('input') as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(field, 'surf');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    vi.mocked(window.confirm).mockReturnValueOnce(false);
+    await back();
+    expect(window.confirm).toHaveBeenCalledWith('discardChanges');
+    expect(button('relDiscover')).toBeUndefined();
+    await back();
+    expect(button('relDiscover')).toBeDefined();
+  });
+
+  it('says in red that the people could not be loaded, and tries again on request', async () => {
+    state.discoverError = { message: 'boom' };
+    await mount();
+    const alert = host.querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain('relLoadError');
+    expect(alert?.querySelector('p')?.className).toContain('text-error');
+    state.discoverError = null;
+    state.discover = [person('b', 'Beatriz')];
+    await click(button('retry'));
+    expect(host.textContent).toContain('Beatriz');
   });
 });

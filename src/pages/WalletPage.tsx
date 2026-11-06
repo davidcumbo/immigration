@@ -1,19 +1,18 @@
-import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Wallet, AlertCircle, ArrowDownLeft, ArrowUpRight, Coins, TrendingUp, ShoppingBag,
+  AlertCircle, ArrowDownLeft, ArrowUpRight, Coins, ShoppingBag, TrendingUp, type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
 import { sensitiveQueryOptions } from '../lib/queryOptions';
-import { PageHeader } from '../components/ui/PageHeader';
-import {
-  SectionHeading, HubCard, EmptyState, MetricCard, MetricSkeletons, RowSkeletons,
-  StatusBadge, HubButton,
-} from '../components/hub/HubPrimitives';
-import { COIN_NAME, fetchWalletOverview } from '../lib/panfiloCoins';
+import { fetchWalletOverview, type WalletMovement } from '../lib/panfiloCoins';
+import { Avatar } from '../components/Avatar';
 import { CoinAmount } from '../components/CoinAmount';
+import { PageHeader } from '../components/ui/PageHeader';
+import { Skeleton } from '../components/ui/Skeleton';
+import { UiEmptyState, UiPage, UiShell } from '../components/ui/Surface';
+import '../components/ui/listRows.css';
 
 /**
  * The digital wallet, on its own page.
@@ -22,7 +21,9 @@ import { CoinAmount } from '../components/CoinAmount';
  * on. Holding and spending are different jobs, so the balance now has a route
  * of its own and the Market links to it.
  *
- * What makes this surface safe is mostly not in this file:
+ * It is laid out like Settings: whose wallet it is, the balance in rows, then
+ * the movements as rows. Nothing about that layout touches what makes the
+ * surface safe, which is mostly not in this file:
  *   - the balance is whatever wallet_overview() returns, computed server-side;
  *     nothing here adds, subtracts, or reconciles a figure.
  *   - that RPC derives the holder from auth.uid(), so no wallet id is sent from
@@ -38,10 +39,9 @@ import { CoinAmount } from '../components/CoinAmount';
  */
 export function WalletPage() {
   const { t } = useLanguage();
-  const { user } = useAuth();
-  const navigate = useNavigate();
+  const { user, profile } = useAuth();
 
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     ...sensitiveQueryOptions(),
     queryKey: ['wallet', 'overview', user?.id],
     queryFn: fetchWalletOverview,
@@ -51,122 +51,141 @@ export function WalletPage() {
   const movements = data?.movements ?? [];
 
   return (
-    <div className="ui-page min-h-screen bg-background text-foreground overflow-x-hidden">
-      <div className="max-w-5xl mx-auto px-3 sm:px-4 pb-16">
+    <UiPage>
+      <UiShell className="settings-shell pb-16">
         <PageHeader
-          icon={<Wallet className="text-accent shrink-0" size={28} />}
-          title={t('yourDigitalWallet') || 'Carteira digital'}
-          backTo="/"
           showOnMobile
-          right={
-            <HubButton onClick={() => navigate('/market')}>
-              <ShoppingBag size={12} />
-              {t('marketTitle') || 'Mercado'}
-            </HubButton>
-          }
+          backTo="/"
+          title={t('yourDigitalWallet')}
+          right={(
+            <Link to="/market" className="ui-control" aria-label={t('marketCentral')}>
+              <ShoppingBag size={20} aria-hidden="true" />
+            </Link>
+          )}
         />
-        <p className="text-sm font-semibold text-muted-foreground mb-6">{t('walletPageSubtitle')}</p>
 
         {isError ? (
-          <EmptyState
-            icon={<AlertCircle size={16} />}
-            title={t('hubLoadError') || 'Não foi possível carregar os dados. Tente novamente.'}
-          />
+          <div className="ui-list-page">
+            <section className="ui-card ui-card--padded flex flex-col items-start gap-3">
+              <div className="flex items-center gap-3">
+                <AlertCircle size={20} className="shrink-0 text-error" aria-hidden="true" />
+                <p role="alert" className="text-error text-sm font-semibold">{t('hubLoadError')}</p>
+              </div>
+              <button type="button" className="ui-pill" onClick={() => void refetch()}>{t('retry')}</button>
+            </section>
+          </div>
+        ) : isLoading ? (
+          <WalletSkeleton />
         ) : (
-          <div className="space-y-8">
-            <section>
-              <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-                {isLoading ? (
-                  <MetricSkeletons count={3} />
-                ) : (
-                  <>
-                    <MetricCard
-                      icon={<Coins size={14} />}
-                      label={t('hubCoinBalance') || 'Saldo'}
-                      value={<CoinAmount value={data?.balance} />}
-                      hint={COIN_NAME}
-                    />
-                    <MetricCard
-                      icon={<TrendingUp size={14} />}
-                      label={t('coinsEarned') || 'Ganhas'}
-                      value={<CoinAmount value={data?.total_earned} />}
-                    />
-                    <MetricCard
-                      icon={<ArrowUpRight size={14} />}
-                      label={t('coinsSpent') || 'Gastas'}
-                      value={<CoinAmount value={data?.total_spent} />}
-                    />
-                  </>
-                )}
+          <div className="ui-list-page">
+            <section className="ui-card">
+              <div className="ui-list-row">
+                <span className="settings-avatar"><Avatar src={profile?.avatar_url ?? ''} className="w-full h-full" /></span>
+                <span className="ui-list-main">
+                  <span className="ui-list-title settings-name">{profile?.full_name || t('user')}</span>
+                  <span className="ui-list-desc">{t('walletPageSubtitle')}</span>
+                </span>
               </div>
             </section>
 
             <section>
-              <SectionHeading
-                title={t('hubRecentActivity') || 'Atividade recente'}
-                description={t('walletMovementsDesc') || undefined}
-              />
-
-              <HubCard>
-                {isLoading ? (
-                  <RowSkeletons count={5} />
-                ) : movements.length === 0 ? (
-                  <div className="p-3">
-                    <EmptyState
-                      icon={<Coins size={16} />}
-                      title={t('hubNoTransactions') || 'Sem movimentos.'}
-                    />
-                  </div>
-                ) : (
-                  <ul className="divide-y divide-border">
-                    {movements.map((m) => {
-                      const incoming = m.direction === 'in';
-                      return (
-                        <li key={m.id} className="flex items-center gap-3 p-3">
-                          <span
-                            className="shrink-0 text-muted-foreground"
-                            aria-hidden="true"
-                          >
-                            {incoming ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-sm font-semibold text-foreground truncate">
-                              {m.item_name}
-                            </p>
-                            <p className="text-xs font-bold text-muted-foreground truncate mt-0.5">
-                              {/* The label carries the direction, so it never
-                                  depends on the arrow or on colour alone. */}
-                              {incoming
-                                ? (t('walletSold') || 'Venda')
-                                : (t('walletBought') || 'Compra')}
-                              {m.counterparty ? ` · ${m.counterparty}` : ''}
-                              {m.created_at ? ` · ${new Date(m.created_at).toLocaleDateString()}` : ''}
-                            </p>
-                          </div>
-                          <span
-                            className={
-                              incoming
-                                ? 'text-sm font-semibold text-accent shrink-0 tabular-nums'
-                                : 'text-sm font-semibold text-foreground shrink-0 tabular-nums'
-                            }
-                          >
-                            {incoming ? '+' : '−'} <CoinAmount value={m.price_paid} />
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </HubCard>
+              <h2 className="ui-list-heading">{t('hubCoinBalance')}</h2>
+              <div className="ui-card">
+                <WalletValueRow icon={Coins} label={t('hubCoinBalance')} value={data?.balance} />
+                <WalletValueRow icon={TrendingUp} label={t('coinsEarned')} value={data?.total_earned} />
+                <WalletValueRow icon={ArrowUpRight} label={t('coinsSpent')} value={data?.total_spent} />
+              </div>
+              <p className="ui-row-desc px-1 pt-2">{t('walletServerNote')}</p>
             </section>
 
-            <p className="text-xs font-bold text-muted-foreground">
-              {t('walletServerNote')
-                || 'O saldo é calculado no servidor. Esta carteira é separada da receita dos seus serviços.'}
-            </p>
+            <section>
+              <h2 className="ui-list-heading">{t('hubRecentActivity')}</h2>
+              {movements.length === 0 ? (
+                <UiEmptyState icon={<Coins size={26} />} title={t('hubNoTransactions')} />
+              ) : (
+                <>
+                  <ul className="ui-card">
+                    {movements.map((movement) => <WalletMovementRow key={movement.id} movement={movement} />)}
+                  </ul>
+                  <p className="ui-row-desc px-1 pt-2">{t('walletMovementsDesc')}</p>
+                </>
+              )}
+            </section>
           </div>
         )}
-      </div>
+      </UiShell>
+    </UiPage>
+  );
+}
+
+/** One figure of the balance: an icon, its name, and the amount as the row's quiet value. */
+function WalletValueRow({ icon: Icon, label, value }: {
+  icon: LucideIcon;
+  label: string;
+  value: number | undefined;
+}) {
+  return (
+    <div className="ui-list-row">
+      <Icon className="ui-list-icon" aria-hidden />
+      <span className="ui-list-main ui-list-title">{label}</span>
+      <span className="ui-list-value ui-list-value--quiet"><CoinAmount value={value} /></span>
+    </div>
+  );
+}
+
+/** One purchase or sale: the direction as an arrow and as a word, the counterparty and day, the signed amount. */
+function WalletMovementRow({ movement }: { movement: WalletMovement }) {
+  const { t } = useLanguage();
+  const incoming = movement.direction === 'in';
+  const Arrow = incoming ? ArrowDownLeft : ArrowUpRight;
+  return (
+    <li className="ui-list-row">
+      <Arrow className="ui-list-icon" aria-hidden />
+      <span className="ui-list-main">
+        <span className="ui-list-title">{movement.item_name}</span>
+        {/* The label carries the direction, so it never depends on the arrow or on colour alone. */}
+        <span className="ui-list-desc break-words">
+          {incoming ? t('walletSold') : t('walletBought')}
+          {movement.counterparty ? ` · ${movement.counterparty}` : ''}
+          {movement.created_at ? ` · ${new Date(movement.created_at).toLocaleDateString()}` : ''}
+        </span>
+      </span>
+      {/* The sign stays with its amount: a narrow row may wrap the value at its spaces, never between the two. */}
+      <span className={incoming ? 'ui-list-value text-accent' : 'ui-list-value'}>
+        <span className="whitespace-nowrap">{incoming ? '+' : '−'} <CoinAmount value={movement.price_paid} /></span>
+      </span>
+    </li>
+  );
+}
+
+/** The page before its balance arrives: the same cards and rows, empty. */
+function WalletSkeleton() {
+  return (
+    <div className="ui-list-page" aria-busy="true">
+      <section className="ui-card">
+        <div className="ui-list-row">
+          {/* A plain element, not <Skeleton>: its rounded-* class would put the platform's 14px radius over the circle. */}
+          <span className="settings-avatar animate-pulse platform-skeleton bg-surface-2" aria-hidden="true" />
+          <span className="ui-list-main">
+            <Skeleton className="h-4 w-2/5" />
+            <Skeleton className="h-3 w-4/5" />
+          </span>
+        </div>
+      </section>
+      {[3, 5].map((rows) => (
+        <section key={rows}>
+          <Skeleton className="mx-1 mb-[10px] h-5 w-32" />
+          <div className="ui-card">
+            {Array.from({ length: rows }, (_, index) => (
+              <div key={index} className="ui-list-row">
+                <Skeleton className="size-6 shrink-0" />
+                <Skeleton className="h-4 flex-1" />
+                <Skeleton className="h-4 w-16" />
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }

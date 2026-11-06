@@ -13,15 +13,14 @@ import {
   ShieldAlert,
   UserCog,
   Users,
-  Users2,
 } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useCommunityContext } from '../../hooks/queries/useCommunityManagement';
 import { visibleTabs, type CommunityTab } from '../../lib/communityPermissions';
 import { PageHeader } from '../ui/PageHeader';
+import { UiField, UiShell, UiTabStrip } from '../ui/Surface';
 import '../ui/listRows.css';
-import { filterSelectClassName } from '../ui/PageFilters';
-import { ForbiddenState, StatCardSkeleton } from './CommunityShared';
+import { ForbiddenState, ListRow, RowsSkeleton, SectionCard } from './CommunityShared';
 import { CommunityOverviewTab } from './CommunityOverviewTab';
 import { CommunityMembersTab } from './CommunityMembersTab';
 import { CommunityTeamTab } from './CommunityTeamTab';
@@ -45,6 +44,10 @@ import type { CommunityScopeState } from './types';
  * row AdminPage already renders itself — a second PageHeader there would be a
  * second back button and a second "Gestão de Comunidade" heading stacked on
  * top of the first.
+ *
+ * On its own page it is laid out as Settings is (the owner, 2026-11-01): the entry screen is a card with
+ * who and where you are looking as, the overview's figures grouped under a heading, and one list of the
+ * sections; each row opens its own screen (`?tab=`) whose bar comes back to the entry.
  *
  * The route guard here is UX, not security either way: nothing is fetched
  * until community_context() has come back from the server, and every tab
@@ -119,21 +122,16 @@ export function CommunityManagementPanel({
 
   if (isLoading) {
     const skeleton = (
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {Array.from({ length: 8 }).map((_, i) => <StatCardSkeleton key={i} />)}
+      <div className="ui-list-page">
+        <SectionCard title={t('cmVisualSummary')}><RowsSkeleton rows={5} /></SectionCard>
       </div>
     );
     if (embedded) return skeleton;
     return (
-      <div className="max-w-7xl mx-auto px-1 sm:px-4 pb-24 bg-background min-h-screen text-foreground">
-        <PageHeader
-          backTo="/"
-          icon={<Users2 className="text-accent shrink-0" size={28} />}
-          title={t('communityManagement')}
-        />
-        <div className="mb-6 h-4 w-40 animate-pulse rounded-sm bg-surface-2" />
+      <UiShell className="settings-shell pb-16">
+        <PageHeader backTo="/" title={t('communityManagement')} />
         {skeleton}
-      </div>
+      </UiShell>
     );
   }
 
@@ -145,7 +143,12 @@ export function CommunityManagementPanel({
   if (error || !context || tabs.length === 0) {
     const forbidden = <ForbiddenState title={t('cmNoAccessTitle')} message={t('cmNoAccessBody')} />;
     if (embedded) return forbidden;
-    return <div className="bg-background min-h-screen text-foreground">{forbidden}</div>;
+    return (
+      <UiShell className="settings-shell pb-16">
+        <PageHeader backTo="/" title={t('communityManagement')} />
+        {forbidden}
+      </UiShell>
+    );
   }
 
   const roleLabel =
@@ -201,85 +204,47 @@ export function CommunityManagementPanel({
   const tabProps = { context, scope };
   const homeTab = tabs[0];
 
+  // What the overview's figures count lives in these sections: a figure opens its own screen.
+  const links: Partial<Record<CommunityTab, () => void>> = {};
+  for (const tab of tabs) if (tab !== homeTab) links[tab] = () => selectTab(tab);
+
   // Nothing left to pick when the host page has already fixed the country.
-  const countrySelector = !forcedCountryId && context.role === 'global_admin' && (
-    <select
-      value={scope.countryId ?? ''}
-      onChange={(e) => selectCountry(e.target.value)}
-      className={filterSelectClassName}
-      aria-label={t('cmSelectCountry')}
-    >
-      <option value="">{t('cmGlobalScope')}</option>
-      {context.countries.map((country) => (
-        <option key={country.id} value={country.id}>{country.name}</option>
-      ))}
-    </select>
+  const countryPicker = !forcedCountryId && context.role === 'global_admin';
+
+  // Who and where the figures below are read as — a Global Admin chooses the country here.
+  const summary = (
+    <div className="ui-list-page pb-2.5">
+      <section className="ui-card">
+        <ListRow
+          title={t('cmViewingAs')}
+          trailing={<span className="ui-list-value ui-list-value--quiet">{roleLabel}</span>}
+        />
+        {countryPicker ? (
+          <UiField label={t('country')}>
+            <select
+              value={scope.countryId ?? ''}
+              onChange={(e) => selectCountry(e.target.value)}
+              aria-label={t('cmSelectCountry')}
+            >
+              <option value="">{t('cmGlobalScope')}</option>
+              {context.countries.map((country) => (
+                <option key={country.id} value={country.id}>{country.name}</option>
+              ))}
+            </select>
+          </UiField>
+        ) : scopeLabel && (
+          <ListRow
+            title={t('country')}
+            trailing={<span className="ui-list-value ui-list-value--quiet">{scopeLabel}</span>}
+          />
+        )}
+      </section>
+    </div>
   );
 
-  return (
-    <div className={embedded ? '' : 'max-w-3xl mx-auto px-1 sm:px-4 pb-24 bg-background min-h-screen text-foreground'}>
-      {embedded ? (
-        // Lighter than PageHeader on purpose: AdminPage's own <header> already
-        // shows the "Gestão de Comunidade" title and description for this tab —
-        // this row is just the two pieces of state that title can't carry
-        // (which role/scope the RPCs resolved the admin into, and, for a
-        // global admin, the country picker every scoped tab below depends on).
-        (roleLabel || scopeLabel || countrySelector) && (
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-            <p className="text-xs font-semibold text-muted-foreground">
-              {t('cmViewingAs')}: {roleLabel}
-              {scopeLabel && <> <span className="text-accent">•</span> {scopeLabel}</>}
-            </p>
-            {countrySelector}
-          </div>
-        )
-      ) : activeTab !== homeTab ? (
-        <PageHeader onBack={() => selectTab(homeTab)} title={tabLabels[activeTab]} />
-      ) : (
-        <PageHeader
-          backTo="/"
-          title={t('communityManagement')}
-          right={<div className="flex flex-wrap items-center gap-2">{countrySelector}</div>}
-        />
-      )}
-      {/* Same role/scope line as the embedded branch above — the reference bar carries no
-          subtitle, so this is page content either way, not header chrome. */}
-      {!embedded && activeTab === homeTab && (roleLabel || scopeLabel) && (
-        <p className="mb-6 text-xs font-semibold text-muted-foreground">
-          {t('cmViewingAs')}: {roleLabel}
-          {scopeLabel && <> <span aria-hidden="true" className="text-accent">•</span> {scopeLabel}</>}
-        </p>
-      )}
-
-      {embedded && (
-      <nav
-        aria-label={t('communityManagement')}
-        className="flex items-center gap-1 overflow-x-auto scrollbar-hide border-b border-border mb-8"
-      >
-        {tabs.map((tab) => {
-          const TabIcon = tabIcons[tab];
-
-          return (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => selectTab(tab)}
-              aria-current={activeTab === tab ? 'page' : undefined}
-              className={`shrink-0 flex items-center gap-2 px-4 py-3 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap ${
-                activeTab === tab
-                  ? 'border-accent text-accent'
-                  : 'border-transparent text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <TabIcon size={14} />
-              <span>{tabLabels[tab]}</span>
-            </button>
-          );
-        })}
-      </nav>
-      )}
-
-      {activeTab === 'overview' && <CommunityOverviewTab {...tabProps} />}
+  const content = (
+    <>
+      {activeTab === 'overview' && <CommunityOverviewTab {...tabProps} links={links} />}
       {activeTab === 'members' && <CommunityMembersTab {...tabProps} />}
       {activeTab === 'team' && <CommunityTeamTab {...tabProps} />}
       {activeTab === 'cities' && <CommunityCitiesTab {...tabProps} />}
@@ -290,26 +255,56 @@ export function CommunityManagementPanel({
       {activeTab === 'incidents' && <CommunityIncidentsTab {...tabProps} />}
       {activeTab === 'reports' && <CommunityReportsTab {...tabProps} />}
       {activeTab === 'audit' && <CommunityAuditTab {...tabProps} />}
+    </>
+  );
 
-      {/* On its own page the sections are one list under the first one, like a phone's settings
-          (the owner, 2026-10-24); each opens as its own screen whose bar comes back here. */}
-      {!embedded && activeTab === homeTab && tabs.length > 1 && (
-        <section className="mt-6">
-          <h2 className="ui-list-heading">{t('hubYourTools')}</h2>
-          <nav className="ui-card" aria-label={t('communityManagement')}>
-            {tabs.filter((tab) => tab !== homeTab).map((tab) => {
-              const TabIcon = tabIcons[tab];
-              return (
-                <button key={tab} type="button" className="ui-list-row" onClick={() => selectTab(tab)}>
-                  <TabIcon className="ui-list-icon" />
-                  <span className="ui-list-main ui-list-title">{tabLabels[tab]}</span>
-                  <ChevronRight className="ui-list-chevron" aria-hidden="true" />
-                </button>
-              );
-            })}
-          </nav>
-        </section>
+  // Embedded, AdminPage owns the title: this is the summary, the tabs as one sliding row, the tab.
+  if (embedded) {
+    return (
+      <div>
+        {summary}
+        <UiTabStrip
+          label={t('communityManagement')}
+          tabs={tabs.map((tab) => ({ id: tab, label: tabLabels[tab] }))}
+          value={activeTab ?? homeTab}
+          onChange={selectTab}
+        />
+        {content}
+      </div>
+    );
+  }
+
+  // On its own page each section is its own screen, and the first is the entry (the owner, 2026-10-24).
+  const onEntry = activeTab === homeTab;
+  return (
+    <UiShell className="settings-shell pb-16">
+      {onEntry ? (
+        <PageHeader backTo="/" title={t('communityManagement')} />
+      ) : (
+        <PageHeader onBack={() => selectTab(homeTab)} title={tabLabels[activeTab ?? homeTab]} />
       )}
-    </div>
+      {onEntry && summary}
+      {content}
+
+      {onEntry && tabs.length > 1 && (
+        <div className="ui-list-page mt-[22px] !pt-0">
+          <section>
+            <h2 className="ui-list-heading">{t('hubYourTools')}</h2>
+            <nav className="ui-card" aria-label={t('communityManagement')}>
+              {tabs.filter((tab) => tab !== homeTab).map((tab) => {
+                const TabIcon = tabIcons[tab];
+                return (
+                  <button key={tab} type="button" className="ui-list-row" onClick={() => selectTab(tab)}>
+                    <TabIcon className="ui-list-icon" />
+                    <span className="ui-list-main ui-list-title">{tabLabels[tab]}</span>
+                    <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+                  </button>
+                );
+              })}
+            </nav>
+          </section>
+        </div>
+      )}
+    </UiShell>
   );
 }

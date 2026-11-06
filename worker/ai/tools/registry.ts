@@ -1,6 +1,15 @@
 import { countryCodeFromText } from "../../../src/lib/ads/geoNames";
-import { addLocalDays, groupByLocalDay, localDayOf, localMidnightIso } from "../../../src/lib/bookingTime";
-import { RESERVATIONS_PATH, cleanItemText } from "../../../src/lib/panfiloPlatform";
+import { addLocalDays, fillCopy, groupByLocalDay, localDayOf, localMidnightIso } from "../../../src/lib/bookingTime";
+import { isPanfiloLanguage, type PanfiloLanguage } from "../../../src/lib/panfiloDiscovery";
+import { PROPOSALS_PATH, RESERVATIONS_PATH, cleanItemText } from "../../../src/lib/panfiloPlatform";
+import {
+  PANFILO_CASE_TYPES, PANFILO_MODES_WANTED, PANFILO_REQUEST_REF, PANFILO_TIME_WINDOWS,
+  activeQuotes, compareQuotes, parsePanfiloRequestsPayload, requestProgress,
+  type PanfiloQuote, type PanfiloRecipient, type PanfiloRequest, type PanfiloRequestsPayload,
+} from "../../../src/lib/panfiloQuotes";
+import { DISCOVERY_BLOCK_MARKERS } from "../../../src/lib/panfiloText";
+import { SESSION_MINUTE_OPTIONS } from "../../../src/lib/serviceTerms";
+import { containsContactDetails, containsWebAddress, stripContactDetails } from "../../../src/lib/textSecurity";
 import { VISA_PROCESS_STAGES } from "../../../src/lib/visaProcessStages";
 import type { SlotsAnswer } from "../../bookings/api";
 import type { PanfiloList } from "../../cache/keys";
@@ -10,10 +19,13 @@ import { foldWords, rankJobs, type MatchProfile, type MatchableJob } from "../..
 import { HELP_KIND_IDS, kindsAsked, rankSpecialists, toMatchableSpecialist, toSpecialistService, type HelpKind, type MatchableSpecialist, type SpecialistService } from "../../specialists/matching";
 import { rankMentors, toMentoringService, type MentoringService } from "../../specialists/mentoring";
 import { CASE_KINDS, caseOfPlan, isCaseKind, type MemberCase } from "../../specialists/caseKinds";
+import { rankCandidates, toCandidateFacts, type CandidateFacts, type RankedCandidate } from "../../specialists/qualification";
 import { rankProducts, toMatchableProduct, type MatchableProduct } from "../../products/matching";
 import { EDUCATION_CATEGORIES, loadEducationIndex, rankInstitutions, type EducationCategory } from "../../education/directory";
 import { TRAVEL_PENDING_MESSAGE, type TravelKind, type TravelProvider } from "../../travel/providers";
-import type { ObjectSchema } from "./schema";
+import { sha256Hex } from "../documentReview";
+import { requestTranslations, type RequestText } from "../panfiloTranslate";
+import { canonicalJson, type ObjectSchema } from "./schema";
 
 /**
  * Panfilo.ai's typed tools — what the assistant (and the dashboard's own buttons) may read and
@@ -55,6 +67,8 @@ export interface ToolDeps {
   timeZone: string | null;
   /** A service's free times in [from, to) (epoch ms) from the platform's shared weekly cache; null when a week cannot be read. */
   bookingSlots(serviceId: string, from: number, to: number): Promise<SlotsAnswer | null>;
+  /** A request's title and brief in another language (worker/ai/panfiloTranslate.ts); null when it could not be written. */
+  translate?(text: RequestText, from: PanfiloLanguage, to: PanfiloLanguage): Promise<RequestText | null>;
 }
 
 export interface MentoringUpcoming {
@@ -95,7 +109,80 @@ export interface BookingPreview {
   note: string | null;
 }
 
-export type ToolPreview = BookingPreview;
+/** One specialist on the request card: who, whether the platform verified them, and why Panfilo ranked them. */
+export interface QuoteRequestCandidate {
+  id: string;
+  /**
+   * The page's name as the model may read it too (modelName): nothing in it reaches anyone. Null when
+   * the name was nothing but a way to reach the page: the card then says "a specialist".
+   */
+  name: string | null;
+  verified: boolean;
+  /** Reason codes the page translates (worker/specialists/qualification.ts). */
+  reasons: string[];
+}
+
+/**
+ * What a request for quotes would send, read from the platform for the exact arguments: the
+ * specialists it reaches (eligible right now, by the database's gate), the alternatives the card's
+ * 1-or-3 control may swap in, and the EXACT text — so the member approves what the specialists read.
+ */
+export interface QuoteRequestPreview {
+  kind: "quote_request";
+  recipients: QuoteRequestCandidate[];
+  alternatives: QuoteRequestCandidate[];
+  /** The one ranked first of all, one of the recipients or the first alternative: the card's "only the most qualified". */
+  mostQualifiedId: string;
+  title: string;
+  brief: string;
+  caseType: string;
+  helpKind: string;
+  /** The case's country, ISO. */
+  country: string;
+  language: string;
+  mode: string;
+  window: string;
+  sensitive: boolean;
+  /** How long each specialist has to answer. */
+  answerHours: number;
+}
+
+/** A quote the member is about to accept, as the database states its terms (panfilo_quote_terms): the booking that will be made. */
+export interface QuoteAcceptPreview {
+  kind: "quote_accept";
+  quoteId: string;
+  requestId: string;
+  requestRef: string;
+  title: string | null;
+  specialist: string | null;
+  startsAt: string;
+  endsAt: string;
+  /** The specialist's time zone: the card reads the time in the member's and says the specialist's too. */
+  timeZone: string;
+  minutes: number;
+  price: number;
+  currency: string | null;
+  includesTaxes: boolean;
+  mode: "standard" | "video";
+  confirmation: "auto" | "manual";
+  validUntil: string;
+  version: number;
+}
+
+/** What the member asks one specialist to change in a quote: a target, never free text. */
+export interface QuoteAdjustPreview {
+  kind: "quote_adjust";
+  quoteId: string;
+  requestRef: string;
+  specialist: string | null;
+  /** The quote's currency — the target price is in it, never converted. */
+  currency: string | null;
+  targetPrice: number | null;
+  targetMinutes: number | null;
+  otherTimes: boolean;
+}
+
+export type ToolPreview = BookingPreview | QuoteRequestPreview | QuoteAcceptPreview | QuoteAdjustPreview;
 
 /** What a consequential tool shows before it runs. */
 export interface ToolConfirmation {
@@ -126,7 +213,20 @@ export interface ToolDefinition {
    * they agreed to is what is booked. Every consequential tool has one: its summary is the card's headline.
    */
   prepare?(args: Record<string, unknown>, deps: ToolDeps): Promise<ToolConfirmation>;
+  /**
+   * A confirm already carried out — its answer lost, the button tapped twice: what it made, read back for
+   * the signed arguments, or null when nothing was made and the confirm runs as any other. Read-only (an
+   * acceptance asks the database for the booking it already made); the executor calls it for a verified
+   * token only, before prepare — whose re-read no longer finds possible what the first confirm made.
+   */
+  replayed?(args: Record<string, unknown>, deps: ToolDeps): Promise<Record<string, unknown> | null>;
   run(args: Record<string, unknown>, deps: ToolDeps): Promise<unknown>;
+  /**
+   * What the MODEL reads of the result, when that is less than the result: the page (/api/ai/tools/run)
+   * keeps the whole answer, the model gets this projection — typed facts, never a third party's words
+   * (a specialist's note is shown to the member and to nobody else).
+   */
+  forModel?(result: unknown): unknown;
 }
 
 export class ToolError extends Error {
@@ -458,6 +558,692 @@ function menuServices(menu: Record<string, unknown>): Array<Record<string, unkno
 
 function menuBusiness(menu: Record<string, unknown>): Record<string, unknown> {
   return menu.business && typeof menu.business === "object" ? menu.business as Record<string, unknown> : {};
+}
+
+/** A booking the database just made (booking_items' item), as the tools answer it: the same shape from book_service and from an accepted quote. */
+function bookingMade(data: unknown, language: string): Record<string, unknown> {
+  const item = data && typeof data === "object" ? data as Record<string, unknown> : null;
+  if (!item || typeof item.id !== "string") throw new ToolError("unavailable", bookingSay(language, "generic"));
+  const service = item.service && typeof item.service === "object" ? item.service as Record<string, unknown> : null;
+  const business = item.business && typeof item.business === "object" ? item.business as Record<string, unknown> : null;
+  return {
+    booking: {
+      id: item.id,
+      status: text(item.status, 20),
+      mode: text(item.mode, 10),
+      starts_at: text(item.starts_at, 40),
+      ends_at: text(item.ends_at, 40),
+      minutes: number(item.duration_minutes),
+      price: number(item.price),
+      currency: text(item.currency, 5),
+      service: cleanItemText(service?.title, 120) || null,
+      specialist: modelName(business?.name),
+    },
+    // Where the member sees it: the same page as a booking made on the specialist's own page.
+    link: RESERVATIONS_PATH,
+  };
+}
+
+// ---------------------------------------------------------------------------------------
+// Modo PANFILO.ai. Panfilo asks specialists for quotes on the member's behalf — only for a case
+// no listed service covers, a document a person must analyse, or a legal review — through the
+// member's own RPCs (supabase/migrations/20261030100000_panfilo_negotiation.sql and
+// 20261030101000_panfilo_accept.sql). Who may receive a request is the database's to say
+// (panfilo_case_candidates, read live for the exact ids — the catalogue cache ranks, it never
+// decides); every write waits for the member's card and is idempotent in the database (a replayed
+// token makes nothing twice), and a confirm already carried out is read back, never refused
+// (replayed); of what a specialist writes, the model reads only a page's name or a service's title,
+// through modelName — forModel drops the rest.
+// ---------------------------------------------------------------------------------------
+
+/** The Modo PANFILO.ai tools: an answer written after one ran or was proposed is cleared of what a specialist's words could carry (worker/ai/panelTurn.ts). */
+export const PANFILO_TOOL_NAMES: ReadonlySet<string> = new Set([
+  "find_case_specialists", "request_specialist_quotes", "get_quote_requests", "withdraw_quote_request", "accept_specialist_quote", "ask_quote_adjustment",
+]);
+
+/** How many ids one gate read takes (panfilo_case_candidates refuses more). */
+const CASE_CANDIDATES_MAX = 20;
+/** How many specialists one request may reach — and how many alternatives the card's 1-or-3 control offers. */
+const QUOTE_RECIPIENTS_MAX = 3;
+const CASE_MATCHES_DEFAULT = 5;
+const QUOTE_REQUESTS_DEFAULT = 20;
+/** How long a specialist has to answer (the database's answer_due_at). */
+const QUOTE_ANSWER_HOURS = 48;
+/** The card the member confirms; recorded with the request's consent so a later card never passes for it. */
+const QUOTE_REQUEST_CARD_VERSION = "quote_request@1";
+/** A key of a refused field the database may name in `details`. */
+const FIELD_NAME = /^[a-z_]{1,40}$/;
+
+const PANFILO_MESSAGES = {
+  pt: {
+    closed: "Os pedidos de proposta a especialistas não estão disponíveis neste momento.",
+    unavailable: "Os especialistas não estão disponíveis neste momento. Tenta daqui a instantes.",
+    recipientUnavailable: "Um dos especialistas já não está disponível para este pedido. Pede ao Panfilo.ai outra lista.",
+    limitOpen: "Já tens 2 pedidos em aberto. Espera pelas respostas ou retira um.",
+    limitDaily: "Já fizeste 3 pedidos nas últimas 24 horas; tenta amanhã.",
+    textContact: "O texto não pode levar contactos, links, IBAN nem o teu nome: tira-os e tenta de novo.",
+    requestInvalid: "O pedido tem um campo inválido{field}.",
+    requestCompliance: "Há um pedido de conformidade pendente na tua conta: resolve-o antes de pedires propostas a especialistas.",
+    requestBlocked: "Esta conta não pode pedir propostas a especialistas.",
+    requestClosed: "Este pedido já não está em aberto.",
+    requestNotFound: "Esse pedido não existe ou não é teu.",
+    quoteNotFound: "Essa proposta não existe ou não é de um pedido teu.",
+    quoteExpired: "Essa proposta expirou: já não pode ser aceite nem ajustada. Podes pedir ao Panfilo.ai que faça um novo pedido de propostas.",
+    quoteReplaced: "O especialista substituiu essa proposta: vê a nova.",
+    quoteSpecialistUnavailable: "Essa proposta já não pode ser aceite: o especialista deixou de estar disponível.",
+    quoteVideoClosed: "As sessões por vídeo deste especialista não estão abertas de momento: essa proposta não pode ser aceite.",
+    specialist: "um especialista",
+    slotInvalid: "Esse horário já não pode ser marcado (não é um dos propostos, já passou ou saiu da agenda do especialista): escolhe outro dos propostos ou pede outros horários.",
+    adjustDone: "Já pediste um ajuste a este especialista; só há uma ronda.",
+    adjustRevised: "Este especialista já reviu a proposta uma vez: podes aceitá-la, mas já não pedir um ajuste.",
+    adjustInvalid: "O ajuste não é válido: um preço-alvo na moeda da proposta (não numa proposta gratuita), uma das durações possíveis ou outros horários.",
+    nothingToChange: "Diz o que pedir: um preço-alvo, outra duração ou outros horários.",
+    generic: "Não foi possível concluir o pedido. Tenta de novo.",
+    cardRequest: "Pedir propostas a {n} especialistas: {names}",
+    cardRequestOne: "Pedir proposta a {names}",
+    cardWithdraw: "Retirar o pedido {ref}",
+    cardAccept: "Aceitar a proposta de {name} e marcar: {when} · {price}",
+    cardAdjust: "Pedir um ajuste a {name}: {targets}",
+    free: "Gratuito",
+    otherTimes: "outros horários",
+  },
+  en: {
+    closed: "Requests for specialists' quotes are not available right now.",
+    unavailable: "Specialists are unavailable right now. Try again in a moment.",
+    recipientUnavailable: "One of the specialists is no longer available for this request. Ask Panfilo.ai for another list.",
+    limitOpen: "You already have 2 open requests. Wait for the answers or withdraw one.",
+    limitDaily: "You already made 3 requests in the last 24 hours; try tomorrow.",
+    textContact: "The text cannot carry contacts, links, an IBAN or your name: remove them and try again.",
+    requestInvalid: "The request has an invalid field{field}.",
+    requestCompliance: "A compliance request is pending on your account: resolve it before asking specialists for quotes.",
+    requestBlocked: "This account cannot ask specialists for quotes.",
+    requestClosed: "This request is no longer open.",
+    requestNotFound: "That request does not exist or is not yours.",
+    quoteNotFound: "That quote does not exist or is not from one of your requests.",
+    quoteExpired: "That quote has expired: it can no longer be accepted or adjusted. You can ask Panfilo.ai to make a new request for quotes.",
+    quoteReplaced: "The specialist replaced that quote: see the new one.",
+    quoteSpecialistUnavailable: "That quote can no longer be accepted: the specialist is no longer available.",
+    quoteVideoClosed: "This specialist's video sessions are not open at the moment: that quote cannot be accepted.",
+    specialist: "a specialist",
+    slotInvalid: "That time can no longer be booked (not one of those proposed, past, or out of the specialist's schedule): choose another proposed time or ask for other times.",
+    adjustDone: "You already asked this specialist for an adjustment; there is only one round.",
+    adjustRevised: "This specialist already revised the proposal once: you can accept it, but no longer ask for an adjustment.",
+    adjustInvalid: "The adjustment is not valid: a target price in the quote's currency (not on a free quote), one of the possible lengths, or other times.",
+    nothingToChange: "Say what to ask for: a target price, another length or other times.",
+    generic: "The request could not be completed. Try again.",
+    cardRequest: "Ask {n} specialists for quotes: {names}",
+    cardRequestOne: "Ask {names} for a quote",
+    cardWithdraw: "Withdraw request {ref}",
+    cardAccept: "Accept {name}'s quote and book: {when} · {price}",
+    cardAdjust: "Ask {name} for an adjustment: {targets}",
+    free: "Free",
+    otherTimes: "other times",
+  },
+  fr: {
+    closed: "Les demandes de propositions aux spécialistes ne sont pas disponibles pour le moment.",
+    unavailable: "Les spécialistes ne sont pas disponibles pour le moment. Réessayez dans un instant.",
+    recipientUnavailable: "L'un des spécialistes n'est plus disponible pour cette demande. Demandez une autre liste à Panfilo.ai.",
+    limitOpen: "Vous avez déjà 2 demandes en cours. Attendez les réponses ou retirez-en une.",
+    limitDaily: "Vous avez déjà fait 3 demandes ces dernières 24 heures ; réessayez demain.",
+    textContact: "Le texte ne peut pas contenir de contacts, de liens, d'IBAN ni votre nom : retirez-les et réessayez.",
+    requestInvalid: "La demande contient un champ invalide{field}.",
+    requestCompliance: "Une demande de conformité est en attente sur votre compte : traitez-la avant de demander des propositions aux spécialistes.",
+    requestBlocked: "Ce compte ne peut pas demander de propositions aux spécialistes.",
+    requestClosed: "Cette demande n'est plus en cours.",
+    requestNotFound: "Cette demande n'existe pas ou n'est pas la vôtre.",
+    quoteNotFound: "Cette proposition n'existe pas ou ne vient pas d'une de vos demandes.",
+    quoteExpired: "Cette proposition a expiré : elle ne peut plus être acceptée ni ajustée. Vous pouvez demander à Panfilo.ai de faire une nouvelle demande de propositions.",
+    quoteReplaced: "Le spécialiste a remplacé cette proposition : voyez la nouvelle.",
+    quoteSpecialistUnavailable: "Cette proposition ne peut plus être acceptée : le spécialiste n'est plus disponible.",
+    quoteVideoClosed: "Les séances en visio de ce spécialiste ne sont pas ouvertes pour le moment : cette proposition ne peut pas être acceptée.",
+    specialist: "un spécialiste",
+    slotInvalid: "Cet horaire ne peut plus être réservé (pas parmi ceux proposés, passé ou sorti de l'agenda du spécialiste) : choisissez-en un autre ou demandez d'autres horaires.",
+    adjustDone: "Vous avez déjà demandé un ajustement à ce spécialiste ; il n'y a qu'un seul tour.",
+    adjustRevised: "Ce spécialiste a déjà révisé sa proposition une fois : vous pouvez l'accepter, mais plus demander d'ajustement.",
+    adjustInvalid: "L'ajustement n'est pas valide : un prix cible dans la devise de la proposition (pas sur une proposition gratuite), une des durées possibles ou d'autres horaires.",
+    nothingToChange: "Dites ce qu'il faut demander : un prix cible, une autre durée ou d'autres horaires.",
+    generic: "La demande n'a pas pu être terminée. Réessayez.",
+    cardRequest: "Demander des propositions à {n} spécialistes : {names}",
+    cardRequestOne: "Demander une proposition à {names}",
+    cardWithdraw: "Retirer la demande {ref}",
+    cardAccept: "Accepter la proposition faite par {name} et réserver : {when} · {price}",
+    cardAdjust: "Demander un ajustement à {name} : {targets}",
+    free: "Gratuit",
+    otherTimes: "d'autres horaires",
+  },
+  es: {
+    closed: "Las solicitudes de propuestas a especialistas no están disponibles en este momento.",
+    unavailable: "Los especialistas no están disponibles en este momento. Inténtalo dentro de un momento.",
+    recipientUnavailable: "Uno de los especialistas ya no está disponible para esta solicitud. Pide a Panfilo.ai otra lista.",
+    limitOpen: "Ya tienes 2 solicitudes abiertas. Espera las respuestas o retira una.",
+    limitDaily: "Ya hiciste 3 solicitudes en las últimas 24 horas; prueba mañana.",
+    textContact: "El texto no puede llevar contactos, enlaces, IBAN ni tu nombre: quítalos e inténtalo de nuevo.",
+    requestInvalid: "La solicitud tiene un campo inválido{field}.",
+    requestCompliance: "Hay una solicitud de cumplimiento pendiente en tu cuenta: resuélvela antes de pedir propuestas a especialistas.",
+    requestBlocked: "Esta cuenta no puede pedir propuestas a especialistas.",
+    requestClosed: "Esta solicitud ya no está abierta.",
+    requestNotFound: "Esa solicitud no existe o no es tuya.",
+    quoteNotFound: "Esa propuesta no existe o no es de una solicitud tuya.",
+    quoteExpired: "Esa propuesta expiró: ya no se puede aceptar ni ajustar. Puedes pedir a Panfilo.ai que haga una nueva solicitud de propuestas.",
+    quoteReplaced: "El especialista reemplazó esa propuesta: mira la nueva.",
+    quoteSpecialistUnavailable: "Esa propuesta ya no se puede aceptar: el especialista ya no está disponible.",
+    quoteVideoClosed: "Las sesiones por vídeo de este especialista no están abiertas en este momento: esa propuesta no se puede aceptar.",
+    specialist: "un especialista",
+    slotInvalid: "Ese horario ya no se puede reservar (no es uno de los propuestos, ya pasó o salió de la agenda del especialista): elige otro de los propuestos o pide otros horarios.",
+    adjustDone: "Ya pediste un ajuste a este especialista; solo hay una ronda.",
+    adjustRevised: "Este especialista ya revisó la propuesta una vez: puedes aceptarla, pero ya no pedir un ajuste.",
+    adjustInvalid: "El ajuste no es válido: un precio objetivo en la moneda de la propuesta (no en una propuesta gratuita), una de las duraciones posibles u otros horarios.",
+    nothingToChange: "Di qué pedir: un precio objetivo, otra duración u otros horarios.",
+    generic: "No se pudo completar la solicitud. Inténtalo de nuevo.",
+    cardRequest: "Pedir propuestas a {n} especialistas: {names}",
+    cardRequestOne: "Pedir propuesta a {names}",
+    cardWithdraw: "Retirar la solicitud {ref}",
+    cardAccept: "Aceptar la propuesta de {name} y reservar: {when} · {price}",
+    cardAdjust: "Pedir un ajuste a {name}: {targets}",
+    free: "Gratis",
+    otherTimes: "otros horarios",
+  },
+} as const;
+
+type PanfiloMessage = keyof (typeof PANFILO_MESSAGES)["pt"];
+
+function panfiloSay(language: string, key: PanfiloMessage, values: Readonly<Record<string, string>> = {}): string {
+  const table = (PANFILO_MESSAGES as Record<string, Record<PanfiloMessage, string>>)[language] ?? PANFILO_MESSAGES.pt;
+  return fillCopy(table[key], values);
+}
+
+/**
+ * What the database refused about a request or a quote, as the member reads it (the hints are the
+ * contract of the two Modo PANFILO.ai migrations). The page as it is now — no longer taking bookings,
+ * its video sessions closed — is said about the quote, no service being involved; a hint the booking
+ * rules own — the caps, the slot, the compliance and ban gates an acceptance meets, as it makes a
+ * booking — is bookingFailure's. A new request's own gates are quoteRequestFailure's.
+ */
+function panfiloFailure(result: RpcResult, language: string): ToolError {
+  const hint = typeof result.data?.hint === "string" ? result.data.hint : "";
+  switch (hint) {
+    case "panfilo_closed": return new ToolError("invalid", panfiloSay(language, "closed"));
+    // One of the ids no longer resolves to an eligible specialist (and nobody is told why): the model is pointed back to find_case_specialists.
+    case "panfilo_recipient_unavailable": return new ToolError("not_found", panfiloSay(language, "recipientUnavailable"));
+    case "panfilo_limit_open": return new ToolError("invalid", panfiloSay(language, "limitOpen"));
+    case "panfilo_limit_daily": return new ToolError("invalid", panfiloSay(language, "limitDaily"));
+    case "panfilo_text_contact": return new ToolError("invalid", panfiloSay(language, "textContact"));
+    case "panfilo_request_invalid": {
+      const details = typeof result.data?.details === "string" && FIELD_NAME.test(result.data.details) ? result.data.details : "";
+      return new ToolError("invalid", panfiloSay(language, "requestInvalid", { field: details ? ` (${details})` : "" }));
+    }
+    case "panfilo_request_closed": return new ToolError("invalid", panfiloSay(language, "requestClosed"));
+    case "panfilo_request_unavailable": return new ToolError("not_found", panfiloSay(language, "requestNotFound"));
+    case "panfilo_quote_unavailable": return new ToolError("not_found", panfiloSay(language, "quoteNotFound"));
+    case "panfilo_quote_expired": return new ToolError("invalid", panfiloSay(language, "quoteExpired"));
+    case "panfilo_quote_replaced": return new ToolError("invalid", panfiloSay(language, "quoteReplaced"));
+    case "panfilo_slot_invalid": return new ToolError("invalid", panfiloSay(language, "slotInvalid"));
+    case "panfilo_adjust_done": return new ToolError("invalid", panfiloSay(language, "adjustDone"));
+    case "panfilo_adjust_revised": return new ToolError("invalid", panfiloSay(language, "adjustRevised"));
+    case "panfilo_adjust_invalid": return new ToolError("invalid", panfiloSay(language, "adjustInvalid"));
+    // Whether the page stopped taking bookings or a block stands between the two, nobody is told which.
+    // "invalid", not "not_found": the quote's id is right, so the model is not sent looking for another.
+    case "booking_unavailable": return new ToolError("invalid", panfiloSay(language, "quoteSpecialistUnavailable"));
+    case "booking_mode_invalid": return new ToolError("invalid", panfiloSay(language, "quoteVideoClosed"));
+    default:
+      return hint.startsWith("booking_") || hint === "compliance_pending" || hint === "account_blocked"
+        ? bookingFailure(result, language)
+        : new ToolError("unavailable", panfiloSay(language, "generic"));
+  }
+}
+
+/** What the database refused about a new request: asking for quotes books nothing, so the account's own gates say what they stop. */
+function quoteRequestFailure(result: RpcResult, language: string): ToolError {
+  const hint = typeof result.data?.hint === "string" ? result.data.hint : "";
+  if (hint === "compliance_pending") return new ToolError("invalid", panfiloSay(language, "requestCompliance"));
+  if (hint === "account_blocked") return new ToolError("invalid", panfiloSay(language, "requestBlocked"));
+  return panfiloFailure(result, language);
+}
+
+/** "80 EUR", or the word for free: a quote's price as a card says it. */
+function priceText(price: number, currency: string | null, language: string): string {
+  if (price === 0 || currency === null) return panfiloSay(language, "free");
+  return `${new Intl.NumberFormat(LOCALES[language] ?? "pt-PT", { maximumFractionDigits: 2 }).format(price)} ${currency}`;
+}
+
+/** "terça-feira, 3 de novembro, 09:00 (Europe/Lisbon)": one instant as the member reads it. */
+function instantIn(ms: number, zone: string, language: string): string {
+  return `${dayIn(ms, zone, language)}, ${clockIn(ms, zone, language)} (${zone})`;
+}
+
+/** The conversation's language, one of the four the database accepts for a request. */
+function requestLanguage(deps: ToolDeps): PanfiloLanguage {
+  return isPanfiloLanguage(deps.language) ? deps.language : "pt";
+}
+
+/**
+ * The request's title and brief in each language its specialists' accounts read, other than the member's
+ * (worker/ai/panfiloTranslate.ts). None when the Worker cannot translate or the languages cannot be read:
+ * the request then goes in the member's words.
+ */
+async function quoteRequestTexts(deps: ToolDeps, specialistIds: string[], caseType: string, text: RequestText): Promise<Array<{ language: PanfiloLanguage } & RequestText>> {
+  if (!deps.translate) return [];
+  const languages = await deps.rpc("panfilo_recipient_languages", { p_business_ids: specialistIds, p_case_type: caseType });
+  return languages.ok ? requestTranslations(text, requestLanguage(deps), languages.data, deps.translate) : [];
+}
+
+interface CaseGate {
+  /** Whether requests may be made at all (the platform switch): false, and nobody is eligible. Null when nothing was asked. */
+  open: boolean | null;
+  candidates: CandidateFacts[];
+}
+
+/**
+ * Who may receive this member's request, from the database (panfilo_case_candidates, as the member):
+ * the ELIGIBLE subset of the ids, with the facts the ranking needs. Read live for every card and
+ * every run — never the catalogue cache, which knows nothing of the mode, blocks, bans or capacity —
+ * and a gate that cannot be read means nobody: unavailable, never "everyone".
+ */
+async function readCaseCandidates(deps: ToolDeps, ids: readonly string[], caseType: string): Promise<CaseGate> {
+  if (ids.length === 0) return { open: null, candidates: [] };
+  const result = await deps.rpc("panfilo_case_candidates", { p_business_ids: ids, p_case_type: caseType });
+  if (!result.ok || !result.data || typeof result.data !== "object") throw new ToolError("unavailable", panfiloSay(deps.language, "unavailable"));
+  const gate = result.data as Record<string, unknown>;
+  const open = gate.open === true;
+  return {
+    open,
+    // With the switch closed nobody is eligible, whatever rows came with the answer.
+    candidates: (open && Array.isArray(gate.candidates) ? gate.candidates : [])
+      .filter((row): row is Record<string, unknown> => !!row && typeof row === "object")
+      .map(toCandidateFacts)
+      .filter((row): row is CandidateFacts => row !== null),
+  };
+}
+
+interface CaseCatalogue {
+  /** The specialists who offer the kind of help asked, best fit first (at most CASE_CANDIDATES_MAX). */
+  ids: string[];
+  /** By id: whether the fit is exact; nobody when no kind was asked. */
+  kindMatches: Map<string, { exact: boolean }>;
+  /** By id: up to three listed services. */
+  services: Map<string, string[]>;
+}
+
+/** The cached catalogue's say on who offers the kind of help asked (matching.ts); null when the lists cannot be read. */
+/**
+ * The kinds a case is ranked on: the kind asked for and those the member's own words name. One rule for
+ * find_case_specialists and the request card, so "the most qualified" is the same person in both.
+ */
+function caseKinds(kind: unknown, need: unknown): HelpKind[] {
+  return [...new Set<HelpKind>([...HELP_KIND_IDS.filter((id) => id === kind), ...kindsAsked(foldWords(String(need ?? "")))])];
+}
+
+/** The city a case names, as the catalogue ranks it: none when the member named none. */
+function cityWordsOf(city: unknown): string[] {
+  return typeof city === "string" ? foldWords(city) : [];
+}
+
+async function rankCaseCatalogue(deps: ToolDeps, kinds: readonly HelpKind[], country: string, cityWords: readonly string[]): Promise<CaseCatalogue | null> {
+  const [businesses, services] = await Promise.all([deps.list("businesses"), deps.list("services")]);
+  if (businesses === null) return null;
+  const matches = rankSpecialists(
+    businesses.map(toMatchableSpecialist).filter((row): row is MatchableSpecialist => row !== null),
+    (services ?? []).map(toSpecialistService).filter((row): row is SpecialistService => row !== null),
+    { destinationCode: country, cityWords, kinds },
+    CASE_CANDIDATES_MAX,
+  );
+  const idOf = (match: { specialist: MatchableSpecialist }) => match.specialist.id.toLowerCase();
+  return {
+    ids: matches.map(idOf),
+    kindMatches: new Map(kinds.length > 0 ? matches.map((match): [string, { exact: boolean }] => [idOf(match), { exact: match.exact }]) : []),
+    services: new Map(matches.map((match): [string, string[]] => [idOf(match), match.services])),
+  };
+}
+
+/** The member's requests, as the member (panfilo_requests_mine); a shape the contract does not promise throws, and the tool is unavailable. */
+async function readQuoteRequests(deps: ToolDeps, requestId: string | null, limit: number): Promise<PanfiloRequestsPayload> {
+  const result = await deps.rpc("panfilo_requests_mine", { p_request_id: requestId, p_limit: limit });
+  if (!result.ok) throw panfiloFailure(result, deps.language);
+  return parsePanfiloRequestsPayload(result.data);
+}
+
+function findQuote(requests: readonly PanfiloRequest[], quoteId: string): { request: PanfiloRequest; recipient: PanfiloRecipient; quote: PanfiloQuote } | null {
+  for (const request of requests) {
+    for (const recipient of request.recipients) {
+      const quote = recipient.quotes.find((candidate) => candidate.id.toLowerCase() === quoteId);
+      if (quote) return { request, recipient, quote };
+    }
+  }
+  return null;
+}
+
+/** Letters and digits only, lower case, accents folded: the way two names are compared. */
+function foldName(value: string): string {
+  return value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+/** Whether the text names the member (their full name, whole, in any case or accent): what a request must not carry before acceptance. */
+function namesPerson(value: string, fullName: string): boolean {
+  const name = foldName(fullName);
+  if (name.length < 3) return false;
+  return ` ${foldName(value)} `.includes(` ${name} `);
+}
+
+interface QuoteRequestFacts {
+  /** The specialists the request reaches, the most qualified first (the database keeps this order as `rank`). */
+  recipients: RankedCandidate[];
+  /** Other eligible specialists, by rank: what the card's 1-or-3 control may swap in. */
+  alternatives: RankedCandidate[];
+  /** The specialist ranked first among all of them, asked or not: who "only the most qualified" means. */
+  mostQualifiedId: string;
+  country: string;
+}
+
+/**
+ * What a request for quotes would really do, for the exact arguments: the text is checked for what
+ * it must not carry, and every specialist the member named is read again through the database's gate
+ * (one read, with the catalogue's ranking for the alternatives). Run by prepare for the card, and
+ * again by run for the reasons the database records with each recipient — the same facts, read twice
+ * rather than carried in an argument the schema does not declare.
+ */
+async function readQuoteRequest(args: Record<string, unknown>, deps: ToolDeps): Promise<QuoteRequestFacts> {
+  const asked = [...new Set((Array.isArray(args.specialist_ids) ? args.specialist_ids : []).map((id) => String(id).toLowerCase()))];
+  if (asked.length === 0) throw new ToolError("invalid", "Name at least one specialist, by an id find_case_specialists returned.");
+  const country = countryCode(args.country, "country");
+  const written = `${String(args.title)}\n${String(args.brief)}`;
+  if (containsWebAddress(written) || containsContactDetails(written)) throw new ToolError("invalid", panfiloSay(deps.language, "textContact"));
+  const account = await loadAccountProfile(deps);
+  const fullName = text(account?.full_name, 120);
+  if (fullName && namesPerson(written, fullName)) throw new ToolError("invalid", panfiloSay(deps.language, "textContact"));
+
+  // Ranked exactly as find_case_specialists ranked it for the member: the same kinds, the same city.
+  const catalogue = await rankCaseCatalogue(deps, caseKinds(args.kind, args.need), country, cityWordsOf(args.city));
+  const ids = [...asked, ...(catalogue?.ids ?? []).filter((id) => !asked.includes(id))].slice(0, CASE_CANDIDATES_MAX);
+  const gate = await readCaseCandidates(deps, ids, String(args.case_type));
+  if (gate.open === false) throw new ToolError("invalid", panfiloSay(deps.language, "closed"));
+  const ranked = rankCandidates({ candidates: gate.candidates, kindMatches: catalogue?.kindMatches ?? new Map(), country, language: deps.language });
+  const recipients = ranked.filter((entry) => asked.includes(entry.candidate.id));
+  // Every specialist the member named must still be eligible — one who is not makes the whole request impossible, and nobody is told why.
+  if (recipients.length !== asked.length) throw new ToolError("not_found", panfiloSay(deps.language, "recipientUnavailable"));
+  // Both lists keep the ranking's order, so the first of all is the first of one of them.
+  return { recipients, alternatives: ranked.filter((entry) => !asked.includes(entry.candidate.id)).slice(0, QUOTE_RECIPIENTS_MAX), mostQualifiedId: ranked[0].candidate.id, country };
+}
+
+function cardCandidate(entry: RankedCandidate): QuoteRequestCandidate {
+  return { id: entry.candidate.id, name: modelName(entry.candidate.name), verified: entry.candidate.verified, reasons: entry.reasons };
+}
+
+/** The terms of a quote the member is about to accept, as panfilo_quote_terms states them. */
+interface QuoteTerms {
+  quoteId: string;
+  requestId: string;
+  requestRef: string;
+  title: string | null;
+  businessName: string | null;
+  timeZone: string;
+  startsAt: string;
+  endsAt: string;
+  minutes: number;
+  price: number;
+  currency: string | null;
+  includesTaxes: boolean;
+  mode: "standard" | "video";
+  confirmation: "auto" | "manual";
+  validUntil: string;
+  version: number;
+  slotFree: boolean;
+}
+
+function readQuoteTerms(raw: unknown): QuoteTerms | null {
+  if (!raw || typeof raw !== "object") return null;
+  const terms = raw as Record<string, unknown>;
+  const instant = (value: unknown) => (typeof value === "string" && Number.isFinite(Date.parse(value)) ? value : null);
+  const quoteId = text(terms.quote_id, 36);
+  const requestId = text(terms.request_id, 36);
+  const requestRef = text(terms.request_ref, 10);
+  const timeZone = knownZone(terms.time_zone);
+  const startsAt = instant(terms.starts_at);
+  const endsAt = instant(terms.ends_at);
+  const validUntil = instant(terms.valid_until);
+  const minutes = number(terms.minutes);
+  const price = number(terms.price);
+  const version = number(terms.version);
+  const includesTaxes = typeof terms.price_includes_taxes === "boolean" ? terms.price_includes_taxes : null;
+  const slotFree = typeof terms.slot_free === "boolean" ? terms.slot_free : null;
+  const mode = terms.mode === "standard" || terms.mode === "video" ? terms.mode : null;
+  const confirmation = terms.confirmation === "auto" || terms.confirmation === "manual" ? terms.confirmation : null;
+  if (!quoteId || !requestId || !requestRef || !PANFILO_REQUEST_REF.test(requestRef) || !timeZone || !startsAt || !endsAt || !validUntil) return null;
+  if (minutes === null || price === null || version === null || includesTaxes === null || slotFree === null || mode === null || confirmation === null) return null;
+  return {
+    quoteId: quoteId.toLowerCase(),
+    requestId: requestId.toLowerCase(),
+    requestRef,
+    title: cleanItemText(terms.title, 80) || null,
+    businessName: modelName(terms.business_name),
+    timeZone,
+    startsAt,
+    endsAt,
+    minutes,
+    price,
+    currency: text(terms.currency, 5),
+    includesTaxes,
+    mode,
+    confirmation,
+    validUntil,
+    version,
+    slotFree,
+  };
+}
+
+/** A quote as the tools answer it: typed terms, the proposed times also as text in the member's zone, the note for the member (forModel drops it). */
+function quoteFacts(quote: PanfiloQuote, memberZone: string | null, language: string): Record<string, unknown> {
+  const zone = memberZone ?? knownZone(quote.timeZone) ?? "UTC";
+  return {
+    id: quote.id,
+    version: quote.version,
+    status: quote.status,
+    price: quote.price,
+    currency: quote.currency,
+    price_includes_taxes: quote.priceIncludesTaxes,
+    duration_minutes: quote.durationMinutes,
+    mode: quote.mode,
+    panfilo_may_book: quote.panfiloMayBook,
+    proposed_times: quote.proposedTimes.map((iso) => new Date(Date.parse(iso)).toISOString()),
+    proposed_times_text: quote.proposedTimes.map((iso) => instantIn(Date.parse(iso), zone, language)),
+    time_zone: quote.timeZone,
+    turnaround: quote.turnaroundValue !== null && quote.turnaroundUnit !== null ? { value: quote.turnaroundValue, unit: quote.turnaroundUnit } : null,
+    note: quote.note,
+    valid_until: quote.validUntil,
+    booking_id: quote.bookingId,
+    created_at: quote.createdAt,
+  };
+}
+
+function recipientFacts(recipient: PanfiloRecipient, memberZone: string | null, language: string): Record<string, unknown> {
+  return {
+    id: recipient.id,
+    specialist_id: recipient.businessId,
+    specialist: cleanItemText(recipient.businessName, 120) || null,
+    // What the model reads of the name, through modelName from the name as written: the page's cleaned copy
+    // turns invisible characters into spaces, and an address split by one would then read as two words.
+    specialist_for_model: modelName(recipient.businessName),
+    verified: recipient.verified,
+    rank: recipient.rank,
+    reasons: recipient.reasons,
+    status: recipient.status,
+    seen_at: recipient.seenAt,
+    answer_due_at: recipient.answerDueAt,
+    adjustment: recipient.adjRequestedAt !== null
+      ? { target_price: recipient.adjTargetPrice, target_minutes: recipient.adjTargetMinutes, other_times: recipient.adjOtherTimes, requested_at: recipient.adjRequestedAt, answer: recipient.adjAnswer }
+      : null,
+    quotes: recipient.quotes.map((quote) => quoteFacts(quote, memberZone, language)),
+  };
+}
+
+/** One request as get_quote_requests answers it: the states, the quotes, and the two readings made by code (panfiloQuotes.ts). */
+function requestFacts(request: PanfiloRequest, memberZone: string | null, language: string): Record<string, unknown> {
+  return {
+    id: request.id,
+    ref: request.ref,
+    status: request.status,
+    title: request.title,
+    brief: request.brief,
+    case_type: request.caseType,
+    help_kind: request.helpKind,
+    country_code: request.countryCode,
+    language: request.language,
+    mode_wanted: request.modeWanted,
+    time_window: request.timeWindow,
+    strategy: request.strategy,
+    sensitive: request.sensitive,
+    created_at: request.createdAt,
+    expires_at: request.expiresAt,
+    closed_at: request.closedAt,
+    progress: requestProgress(request.recipients),
+    comparison: compareQuotes(activeQuotes(request.recipients)),
+    recipients: request.recipients.map((recipient) => recipientFacts(recipient, memberZone, language)),
+  };
+}
+
+const CANDIDATE_REASONS: ReadonlySet<string> = new Set(["exact_kind", "verified", "rating", "country", "language"]);
+
+/** The page's own markers, as words: cleanItemText drops their brackets, and a name is no place for them either. */
+const MARKER_WORDS = new RegExp(`\\b(?:${[...DISCOVERY_BLOCK_MARKERS, "FINAL_PLAN", "YESNO_CHECK"].join("|")})\\b`, "g");
+
+/**
+ * What a specialist wrote — a page's name, a service's title — as the MODEL may read it: cleaned, with no
+ * marker and no address or number to reach anyone by. Every such text the Modo PANFILO.ai tools answer
+ * goes through it, the cards' too: what the member confirms names nobody's contact either.
+ */
+function modelName(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  // Stripped as written first (an address with a symbol or an invisible character inside is still one
+  // run there; the strip also reads the text with the invisible characters deleted). Then cleaned and
+  // the markers taken out — a marker glued to a number stands alone once the number is gone — and
+  // stripped again: cleaning only turns characters into spaces.
+  const cleaned = cleanItemText(stripContactDetails(value), Number.MAX_SAFE_INTEGER).replace(MARKER_WORDS, " ");
+  const name = cleanItemText(stripContactDetails(cleaned), 120);
+  // What is left of a name that was only ways to reach someone ("-", "/") names nobody.
+  return /[\p{L}\p{N}]/u.test(name) ? name : null;
+}
+
+function record(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
+}
+
+function records(value: unknown): Array<Record<string, unknown>> {
+  return Array.isArray(value) ? value.map(record).filter((row): row is Record<string, unknown> => row !== null) : [];
+}
+
+function strings(value: unknown, max: number): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string").slice(0, max) : [];
+}
+
+/**
+ * get_quote_requests as the MODEL reads it — built field by field from the result, an allowlist: typed
+ * values, the proposed times as the Worker wrote them, specialists' names through modelName, and
+ * of a specialist's note only whether there is one. Nothing a specialist typed is in it.
+ */
+function quoteRequestsForModel(result: unknown): unknown {
+  const whole = record(result);
+  if (!whole) return result;
+  return {
+    open_count: number(whole.open_count),
+    link: text(whole.link, 80),
+    requests: records(whole.requests).map((request) => ({
+      id: text(request.id, 36),
+      ref: text(request.ref, 10),
+      status: text(request.status, 20),
+      title: cleanItemText(request.title, 80) || null,
+      case_type: text(request.case_type, 40),
+      help_kind: text(request.help_kind, 20),
+      country_code: text(request.country_code, 2),
+      mode_wanted: text(request.mode_wanted, 10),
+      time_window: text(request.time_window, 20),
+      strategy: text(request.strategy, 10),
+      sensitive: request.sensitive === true,
+      created_at: text(request.created_at, 40),
+      expires_at: text(request.expires_at, 40),
+      closed_at: text(request.closed_at, 40),
+      progress: record(request.progress),
+      comparison: record(request.comparison),
+      recipients: records(request.recipients).map((recipient) => {
+        const adjustment = record(recipient.adjustment);
+        return {
+          id: text(recipient.id, 36),
+          specialist_id: text(recipient.specialist_id, 36),
+          specialist: text(recipient.specialist_for_model, 120),
+          verified: recipient.verified === true,
+          rank: number(recipient.rank),
+          reasons: strings(recipient.reasons, 6).filter((reason) => CANDIDATE_REASONS.has(reason)),
+          status: text(recipient.status, 30),
+          seen_at: text(recipient.seen_at, 40),
+          answer_due_at: text(recipient.answer_due_at, 40),
+          adjustment: adjustment
+            ? { target_price: number(adjustment.target_price), target_minutes: number(adjustment.target_minutes), other_times: adjustment.other_times === true, requested_at: text(adjustment.requested_at, 40), answer: text(adjustment.answer, 10) }
+            : null,
+          quotes: records(recipient.quotes).map((quote) => {
+            const turnaround = record(quote.turnaround);
+            return {
+              id: text(quote.id, 36),
+              version: number(quote.version),
+              status: text(quote.status, 20),
+              price: number(quote.price),
+              currency: text(quote.currency, 5),
+              price_includes_taxes: quote.price_includes_taxes === true,
+              duration_minutes: number(quote.duration_minutes),
+              mode: text(quote.mode, 10),
+              panfilo_may_book: quote.panfilo_may_book === true,
+              proposed_times: strings(quote.proposed_times, 3),
+              proposed_times_text: strings(quote.proposed_times_text, 3),
+              time_zone: text(quote.time_zone, 64),
+              turnaround: turnaround ? { value: number(turnaround.value), unit: text(turnaround.unit, 10) } : null,
+              has_note: typeof quote.note === "string" && quote.note.trim() !== "",
+              valid_until: text(quote.valid_until, 40),
+              booking_id: text(quote.booking_id, 36),
+            };
+          }),
+        };
+      }),
+    })),
+  };
+}
+
+/** A request as request_specialist_quotes answers it: when it sends one, and when a confirm it already carried out is read back. */
+function quoteRequestSent(request: PanfiloRequest): Record<string, unknown> {
+  return {
+    request: {
+      id: request.id,
+      ref: request.ref,
+      status: request.status,
+      recipients: request.recipients.map((recipient) => ({ id: recipient.businessId, name: modelName(recipient.businessName), status: recipient.status })),
+      expires_at: request.expiresAt,
+    },
+    link: PROPOSALS_PATH,
+  };
+}
+
+/** A withdrawn request as withdraw_quote_request answers it. */
+function requestWithdrawn(request: PanfiloRequest): Record<string, unknown> {
+  return { request: { id: request.id, ref: request.ref, status: request.status } };
+}
+
+/** An adjustment asked of one specialist, as ask_quote_adjustment answers it. */
+function adjustmentAsked(request: PanfiloRequest, recipient: PanfiloRecipient): Record<string, unknown> {
+  return { request_ref: request.ref, recipient_status: recipient.status, answer_due_at: recipient.answerDueAt };
+}
+
+/** An adjustment's targets as the database takes and keeps them: null where none was asked. */
+function adjustmentTargets(args: Record<string, unknown>): { price: number | null; minutes: number | null; otherTimes: true | null } {
+  return {
+    price: typeof args.target_price === "number" ? args.target_price : null,
+    minutes: typeof args.target_minutes === "number" ? args.target_minutes : null,
+    otherTimes: args.other_times === true ? true : null,
+  };
+}
+
+/** panfilo_quote_accept for the signed arguments, as the member, in their zone: it books — or, for a quote it already accepted, answers that booking. */
+function acceptQuote(args: Record<string, unknown>, deps: ToolDeps): Promise<RpcResult> {
+  return deps.rpc("panfilo_quote_accept", {
+    p_quote_id: String(args.quote_id).toLowerCase(),
+    p_starts_at: args.starts_at,
+    p_customer_time_zone: knownZone(deps.timeZone),
+  });
 }
 
 const PENDING_TASKS_MAX = 50;
@@ -1207,7 +1993,9 @@ const DEFINITIONS: ToolDefinition[] = [
       if (businesses === null) throw new ToolError("unavailable", "Specialists are unavailable right now.");
       const matches = rankMentors(
         businesses.map(toMatchableSpecialist).filter((row): row is MatchableSpecialist => row !== null),
-        (services ?? []).map(toMentoringService).filter((row): row is MentoringService => row !== null),
+        // A session whose title cleans to nothing could never be named or booked: it is not ranked either,
+        // so no reason ("video_sessions", "fits_case") rests on a session the answer leaves out.
+        (services ?? []).map(toMentoringService).filter((row): row is MentoringService => row !== null && cleanItemText(row.title, 120) !== ""),
         {
           destinationCode,
           cityWords: typeof args.city === "string" ? foldWords(args.city) : [],
@@ -1229,7 +2017,8 @@ const DEFINITIONS: ToolDefinition[] = [
           verified: specialist.verified,
           address: specialist.address,
           country_code: country,
-          video_sessions: videoServices.map((service) => ({ id: service.id, title: service.title, minutes: service.minutes, price: service.price, currency: service.currency, video: service.video_mode, fit: service.fit })),
+          // Cleaned as every title the model reads (the nameless ones never reached the ranking).
+          video_sessions: videoServices.map((service) => ({ id: service.id, title: cleanItemText(service.title, 120), minutes: service.minutes, price: service.price, currency: service.currency, video: service.video_mode, fit: service.fit })),
           reasons,
           link: `/specialists/${specialist.id}?tab=services`,
         })),
@@ -1324,17 +2113,21 @@ const DEFINITIONS: ToolDefinition[] = [
         bookable: menu.bookable === true,
         reason: text(menu.reason, 20),
         video_available: menu.video_available === true,
-        services: menuServices(menu).slice(0, 30).map((service) => ({
-          id: text(service.id, 36),
-          title: cleanItemText(service.title, 120),
-          description: cleanItemText(service.description, 160) || null,
-          minutes: number(service.session_minutes),
-          price: number(service.price),
-          currency: text(service.currency, 5),
-          confirmation: service.confirmation === "auto" ? "auto" : "manual",
-          video_mode: text(service.video_mode, 10),
-          bookable: service.bookable === true,
-        })),
+        services: menuServices(menu).slice(0, 30).map((service) => {
+          const title = cleanItemText(service.title, 120);
+          return {
+            id: text(service.id, 36),
+            title,
+            description: cleanItemText(service.description, 160) || null,
+            minutes: number(service.session_minutes),
+            price: number(service.price),
+            currency: text(service.currency, 5),
+            confirmation: service.confirmation === "auto" ? "auto" : "manual",
+            video_mode: text(service.video_mode, 10),
+            // A title with nothing left to name it leaves book_service no card to draw: never offered as bookable.
+            bookable: service.bookable === true && title !== "",
+          };
+        }),
         link: `/specialists/${String(business.id ?? args.specialist_id)}?tab=services`,
       };
     },
@@ -1457,10 +2250,14 @@ const DEFINITIONS: ToolDefinition[] = [
       const startsAt = new Date(startsMs).toISOString();
       const endsAt = new Date(startsMs + minutes * 60_000).toISOString();
       const note = typeof args.note === "string" && args.note.trim() ? args.note.trim() : null;
+      // The card names the service. A title made only of symbols the page never draws leaves nothing to
+      // name, and a card the page cannot draw could never be confirmed: such a service is not offered.
+      const serviceTitle = cleanItemText(service.title, 120);
+      if (!serviceTitle) throw new ToolError("invalid", bookingSay(language, "notFound"));
       const preview: BookingPreview = {
         kind: "booking",
         serviceId,
-        serviceTitle: cleanItemText(service.title, 120),
+        serviceTitle,
         businessName: cleanItemText(business.name, 120) || null,
         startsAt,
         endsAt,
@@ -1492,26 +2289,368 @@ const DEFINITIONS: ToolDefinition[] = [
         p_customer_time_zone: knownZone(deps.timeZone),
       });
       if (!result.ok) throw bookingFailure(result, deps.language);
-      const item = result.data && typeof result.data === "object" ? result.data as Record<string, unknown> : null;
-      if (!item || typeof item.id !== "string") throw new ToolError("unavailable", bookingSay(deps.language, "generic"));
-      const service = item.service && typeof item.service === "object" ? item.service as Record<string, unknown> : null;
-      const business = item.business && typeof item.business === "object" ? item.business as Record<string, unknown> : null;
+      return bookingMade(result.data, deps.language);
+    },
+  },
+  {
+    name: "find_case_specialists",
+    description: "Modo PANFILO.ai: who may receive the member's request for quotes now, most qualified first, with reason codes. Only for a case no listed service covers, a document to analyse or a legal review. need, case_type, kind, country come from this conversation, never the profile; the request reuses them.",
+    input: {
+      type: "object",
+      properties: {
+        need: { type: "string", minLength: 1, maxLength: 120, description: "The help asked for, in the member's words." },
+        case_type: { type: "string", enum: PANFILO_CASE_TYPES },
+        kind: { type: "string", enum: HELP_KIND_IDS, description: "The kind of help; ask the member when it is not clear." },
+        country: { type: "string", minLength: 2, maxLength: 60, description: "The case's country (name or ISO code), as said in this conversation." },
+        city: { type: "string", maxLength: 80 },
+        limit: { type: "integer", minimum: 1, maximum: CASE_MATCHES_DEFAULT },
+      },
+      required: ["need", "case_type", "kind", "country"],
+    },
+    kind: "read",
+    consequential: false,
+    async run(args, deps) {
+      const country = countryCode(args.country, "country");
+      const catalogue = await rankCaseCatalogue(deps, caseKinds(args.kind, args.need), country, cityWordsOf(args.city));
+      if (catalogue === null) throw new ToolError("unavailable", panfiloSay(deps.language, "unavailable"));
+      // The database decides who is eligible (switch, mode, capacity, blocks, bans): the catalogue only says who to ask about.
+      const gate = await readCaseCandidates(deps, catalogue.ids, String(args.case_type));
+      const ranked = rankCandidates({ candidates: gate.candidates, kindMatches: catalogue.kindMatches, country, language: deps.language });
+      const shown = ranked.slice(0, typeof args.limit === "number" ? args.limit : CASE_MATCHES_DEFAULT);
+      const listed = shown.flatMap((entry) => {
+        const titles = (catalogue.services.get(entry.candidate.id) ?? []).map(modelName).filter((title): title is string => title !== null);
+        return titles.length > 0 ? [{ id: entry.candidate.id, name: modelName(entry.candidate.name), services: titles }] : [];
+      });
       return {
-        booking: {
-          id: item.id,
-          status: text(item.status, 20),
-          mode: text(item.mode, 10),
-          starts_at: text(item.starts_at, 40),
-          ends_at: text(item.ends_at, 40),
-          minutes: number(item.duration_minutes),
-          price: number(item.price),
-          currency: text(item.currency, 5),
-          service: cleanItemText(service?.title, 120) || null,
-          specialist: cleanItemText(business?.name, 120) || null,
-        },
-        // Where the member sees it: the same page as a booking made on the specialist's own page.
-        link: RESERVATIONS_PATH,
+        open: gate.open,
+        exact_count: ranked.filter((entry) => entry.exact).length,
+        most_qualified: shown[0] ? { id: shown[0].candidate.id, name: modelName(shown[0].candidate.name), reasons: shown[0].reasons } : null,
+        matches: shown.map((entry) => ({
+          id: entry.candidate.id,
+          owner_id: entry.candidate.ownerId,
+          name: modelName(entry.candidate.name),
+          verified: entry.candidate.verified,
+          rating: entry.candidate.ratingAvg,
+          reviews: entry.candidate.ratingCount,
+          reasons: entry.reasons,
+          link: `/specialists/${entry.candidate.id}`,
+        })),
+        // Some of them list services: a listed service that fits is booked (get_specialist_services, book_service), not asked for a quote.
+        listed_services_hint: listed.length > 0 ? { services: listed, use: "get_specialist_services" } : null,
+        open_with: "request_specialist_quotes",
       };
+    },
+  },
+  {
+    name: "request_specialist_quotes",
+    description: "Modo PANFILO.ai: asks 1–3 specialists find_case_specialists returned for a quote, without naming the member. Needs the member's confirmation: a card shows the text and who receives it. The brief holds only what the member said about the case: no name, contact, document number, address or budget.",
+    input: {
+      type: "object",
+      properties: {
+        specialist_ids: { type: "array", items: { type: "string", pattern: ID_PATTERN }, maxItems: QUOTE_RECIPIENTS_MAX, description: "Ids find_case_specialists returned, exactly as they came." },
+        title: { type: "string", minLength: 3, maxLength: 80 },
+        brief: { type: "string", minLength: 20, maxLength: 1200, description: "The case as the member described it, for the specialists to read." },
+        case_type: { type: "string", enum: PANFILO_CASE_TYPES },
+        kind: { type: "string", enum: HELP_KIND_IDS, description: "The kind given to find_case_specialists, exactly." },
+        country: { type: "string", minLength: 2, maxLength: 60, description: "The case's country (name or ISO code), from this conversation." },
+        need: { type: "string", minLength: 1, maxLength: 120, description: "The need exactly as given to find_case_specialists: the card ranks the specialists the same way." },
+        city: { type: "string", maxLength: 80, description: "The city given to find_case_specialists, if one was." },
+        mode_wanted: { type: "string", enum: PANFILO_MODES_WANTED },
+        window: { type: "string", enum: PANFILO_TIME_WINDOWS },
+        sensitive: { type: "boolean", description: "True only when the member chose to share health, criminal-record or persecution facts." },
+      },
+      required: ["specialist_ids", "title", "brief", "case_type", "kind", "country", "need"],
+    },
+    kind: "write",
+    consequential: true,
+    // One request card per conversation: a new choice of specialists, or a new text, takes the card's place.
+    target: () => "quote_request",
+    async prepare(args, deps) {
+      const facts = await readQuoteRequest(args, deps);
+      const title = String(args.title).trim();
+      const brief = String(args.brief).trim();
+      const mode = typeof args.mode_wanted === "string" ? args.mode_wanted : "any";
+      const timeWindow = typeof args.window === "string" ? args.window : "flexible";
+      const sensitive = args.sensitive === true;
+      const preview: QuoteRequestPreview = {
+        kind: "quote_request",
+        recipients: facts.recipients.map(cardCandidate),
+        alternatives: facts.alternatives.map(cardCandidate),
+        mostQualifiedId: facts.mostQualifiedId,
+        title,
+        brief,
+        caseType: String(args.case_type),
+        helpKind: String(args.kind),
+        country: facts.country,
+        language: requestLanguage(deps),
+        mode,
+        window: timeWindow,
+        sensitive,
+        answerHours: QUOTE_ANSWER_HOURS,
+      };
+      const names = preview.recipients.map((recipient) => recipient.name ?? panfiloSay(deps.language, "specialist")).join(", ");
+      return {
+        summary: panfiloSay(deps.language, preview.recipients.length === 1 ? "cardRequestOne" : "cardRequest", { n: String(preview.recipients.length), names }),
+        // The need and the city ride along, signed, so the card's 1-or-3 choice is ranked as this card was.
+        args: {
+          specialist_ids: facts.recipients.map((entry) => entry.candidate.id), title, brief, case_type: preview.caseType, kind: preview.helpKind, country: facts.country,
+          need: String(args.need), ...(typeof args.city === "string" ? { city: args.city } : {}), mode_wanted: mode, window: timeWindow, sensitive,
+        },
+        preview,
+      };
+    },
+    // Sent already: the member's open request to exactly these specialists, with every term this card
+    // signs, is the one this confirm made (the database admits no second). Another card with the same
+    // text but another mode, window or case is not it: it is refused as it always was.
+    async replayed(args, deps) {
+      const asked = new Set(strings(args.specialist_ids, QUOTE_RECIPIENTS_MAX).map((id) => id.toLowerCase()));
+      const sent = (await readQuoteRequests(deps, null, QUOTE_REQUESTS_DEFAULT)).requests.find((request) =>
+        request.status === "open"
+        && request.title === String(args.title).trim()
+        && request.brief === String(args.brief).trim()
+        && request.caseType === String(args.case_type)
+        && request.helpKind === String(args.kind)
+        && request.countryCode === String(args.country)
+        && request.modeWanted === (typeof args.mode_wanted === "string" ? args.mode_wanted : "any")
+        && request.timeWindow === (typeof args.window === "string" ? args.window : "flexible")
+        && request.sensitive === (args.sensitive === true)
+        && request.recipients.length === asked.size
+        && request.recipients.every((recipient) => asked.has(recipient.businessId.toLowerCase())));
+      return sent ? quoteRequestSent(sent) : null;
+    },
+    async run(args, deps) {
+      const facts = await readQuoteRequest(args, deps);
+      const specialistIds = facts.recipients.map((entry) => entry.candidate.id);
+      const text = { title: String(args.title).trim(), brief: String(args.brief).trim() };
+      // Each specialist reads it in their account's language (worker/ai/panfiloTranslate.ts): written now, stored
+      // the moment the request exists, so no specialist opens it before its translation is there.
+      const texts = await quoteRequestTexts(deps, specialistIds, String(args.case_type), text);
+      // The same arguments always make the same request: a token replayed within its ten minutes creates nothing twice.
+      const clientKey = await sha256Hex(canonicalJson(args));
+      const result = await deps.rpc("panfilo_request_create", {
+        p_payload: {
+          specialist_ids: specialistIds,
+          title: text.title,
+          brief: text.brief,
+          case_type: String(args.case_type),
+          help_kind: String(args.kind),
+          country_code: facts.country,
+          language: requestLanguage(deps),
+          mode_wanted: typeof args.mode_wanted === "string" ? args.mode_wanted : "any",
+          time_window: typeof args.window === "string" ? args.window : "flexible",
+          sensitive: args.sensitive === true,
+          reasons: Object.fromEntries(facts.recipients.map((entry): [string, string[]] => [entry.candidate.id, entry.reasons])),
+          client_key: clientKey,
+          card_version: QUOTE_REQUEST_CARD_VERSION,
+        },
+      });
+      if (!result.ok) throw quoteRequestFailure(result, deps.language);
+      const request = parsePanfiloRequestsPayload(result.data).requests[0];
+      if (!request) throw new ToolError("unavailable", panfiloSay(deps.language, "generic"));
+      // A translation that cannot be stored leaves the request in the member's words: it was sent all the same.
+      const stored = texts.length > 0 ? await deps.rpc("panfilo_request_texts_add", { p_request_id: request.id, p_texts: texts }) : null;
+      // What happened, never to whom or what was written.
+      console.log(JSON.stringify({ event: "panfilo_request_created", recipients: request.recipients.length, translations: texts.length, stored: stored ? stored.ok : null }));
+      return quoteRequestSent(request);
+    },
+  },
+  {
+    name: "get_quote_requests",
+    description: "Modo PANFILO.ai: the member's requests for quotes — each specialist's state and deadline, the quotes as typed terms (price, currency, length, mode, proposed times in their zone, validity), the comparison by code (same_basis, cheapest_quote_id) and the progress. Read it before saying anyone answered.",
+    input: {
+      type: "object",
+      properties: {
+        request_id: { type: "string", pattern: ID_PATTERN, description: "One request; all of them when omitted." },
+        limit: { type: "integer", minimum: 1, maximum: QUOTE_REQUESTS_DEFAULT },
+      },
+    },
+    kind: "read",
+    consequential: false,
+    async run(args, deps) {
+      const payload = await readQuoteRequests(deps, typeof args.request_id === "string" ? args.request_id.toLowerCase() : null, typeof args.limit === "number" ? args.limit : QUOTE_REQUESTS_DEFAULT);
+      const memberZone = knownZone(deps.timeZone);
+      return {
+        open_count: payload.openCount,
+        requests: payload.requests.map((request) => requestFacts(request, memberZone, deps.language)),
+        link: PROPOSALS_PATH,
+      };
+    },
+    forModel(result) {
+      return quoteRequestsForModel(result);
+    },
+  },
+  {
+    name: "withdraw_quote_request",
+    description: "Modo PANFILO.ai: withdraws one of the member's open requests for quotes — the specialists stop seeing it at once. Needs the member's confirmation. request_id is an id get_quote_requests returned.",
+    input: { type: "object", properties: { request_id: { type: "string", pattern: ID_PATTERN } }, required: ["request_id"] },
+    kind: "write",
+    consequential: true,
+    target: (args) => `withdraw:${String(args.request_id ?? "").toLowerCase()}`,
+    async prepare(args, deps) {
+      const requestId = String(args.request_id).toLowerCase();
+      const request = (await readQuoteRequests(deps, requestId, 1)).requests[0];
+      if (!request) throw new ToolError("not_found", panfiloSay(deps.language, "requestNotFound"));
+      if (request.status !== "open") throw new ToolError("invalid", panfiloSay(deps.language, "requestClosed"));
+      return { summary: panfiloSay(deps.language, "cardWithdraw", { ref: request.ref }), args: { request_id: requestId } };
+    },
+    // Withdrawn already: the request as it stands.
+    async replayed(args, deps) {
+      const request = (await readQuoteRequests(deps, String(args.request_id).toLowerCase(), 1)).requests[0];
+      return request?.status === "withdrawn" ? requestWithdrawn(request) : null;
+    },
+    async run(args, deps) {
+      const result = await deps.rpc("panfilo_request_withdraw", { p_request_id: String(args.request_id).toLowerCase() });
+      if (!result.ok) throw panfiloFailure(result, deps.language);
+      const request = parsePanfiloRequestsPayload(result.data).requests[0];
+      if (!request) throw new ToolError("unavailable", panfiloSay(deps.language, "generic"));
+      console.log(JSON.stringify({ event: "panfilo_request_withdrawn" }));
+      return requestWithdrawn(request);
+    },
+  },
+  {
+    name: "accept_specialist_quote",
+    description: "Modo PANFILO.ai: accepts one specialist's quote at one of its proposed times and books the consultation. Needs the member's confirmation: a card shows the specialist, time, length, price, taxes and how it is confirmed. quote_id and starts_at come from get_quote_requests, starts_at as it came.",
+    input: {
+      type: "object",
+      properties: {
+        quote_id: { type: "string", pattern: ID_PATTERN },
+        starts_at: { type: "string", pattern: INSTANT_PATTERN, description: "One of the quote's proposed_times, unchanged." },
+        request_id: { type: "string", pattern: ID_PATTERN, description: "Filled by the tool; may be omitted." },
+      },
+      required: ["quote_id", "starts_at"],
+    },
+    kind: "write",
+    consequential: true,
+    // One acceptance card per request: choosing another quote, or another time, takes the card's place.
+    target: (args) => `accept:${String(args.request_id ?? args.quote_id ?? "").toLowerCase()}`,
+    async prepare(args, deps) {
+      const language = deps.language;
+      const quoteId = String(args.quote_id).toLowerCase();
+      const startsMs = Date.parse(String(args.starts_at));
+      if (!Number.isFinite(startsMs)) throw new ToolError("invalid", panfiloSay(language, "slotInvalid"));
+      const startsAt = new Date(startsMs).toISOString();
+      // The database states the terms for exactly this quote and time (and refuses what could never work): they are what the card shows and the token signs.
+      const result = await deps.rpc("panfilo_quote_terms", { p_quote_id: quoteId, p_starts_at: startsAt });
+      if (!result.ok) throw panfiloFailure(result, language);
+      const terms = readQuoteTerms(result.data);
+      if (!terms) throw new ToolError("unavailable", panfiloSay(language, "generic"));
+      if (!terms.slotFree) throw new ToolError("invalid", bookingSay(language, "slotTaken"));
+      const preview: QuoteAcceptPreview = {
+        kind: "quote_accept",
+        quoteId: terms.quoteId,
+        requestId: terms.requestId,
+        requestRef: terms.requestRef,
+        title: terms.title,
+        specialist: terms.businessName,
+        startsAt: terms.startsAt,
+        endsAt: terms.endsAt,
+        timeZone: terms.timeZone,
+        minutes: terms.minutes,
+        price: terms.price,
+        currency: terms.currency,
+        includesTaxes: terms.includesTaxes,
+        mode: terms.mode,
+        confirmation: terms.confirmation,
+        validUntil: terms.validUntil,
+        version: terms.version,
+      };
+      const when = bookingWhen(Date.parse(terms.startsAt), Date.parse(terms.endsAt), knownZone(deps.timeZone) ?? terms.timeZone, language);
+      return {
+        summary: panfiloSay(language, "cardAccept", { name: terms.businessName ?? panfiloSay(language, "specialist"), when, price: priceText(terms.price, terms.currency, language) }),
+        args: { quote_id: terms.quoteId, starts_at: startsAt, request_id: terms.requestId },
+        preview,
+      };
+    },
+    // Accepted already: the database answers the booking that quote made — at the time confirmed, or this confirm is not what was booked.
+    async replayed(args, deps) {
+      if (typeof args.request_id !== "string") return null;
+      const found = findQuote((await readQuoteRequests(deps, args.request_id.toLowerCase(), 1)).requests, String(args.quote_id).toLowerCase());
+      if (!found || found.quote.status !== "accepted" || found.quote.bookingId === null) return null;
+      const result = await acceptQuote(args, deps);
+      const booking = result.ok ? record(result.data) : null;
+      return booking && Date.parse(String(booking.starts_at)) === Date.parse(String(args.starts_at)) ? bookingMade(booking, deps.language) : null;
+    },
+    async run(args, deps) {
+      const result = await acceptQuote(args, deps);
+      if (!result.ok) throw panfiloFailure(result, deps.language);
+      console.log(JSON.stringify({ event: "panfilo_quote_accepted" }));
+      return bookingMade(result.data, deps.language);
+    },
+  },
+  {
+    name: "ask_quote_adjustment",
+    description: "Modo PANFILO.ai: asks one specialist to adjust their quote — a target price the member said (in the quote's currency), another length, or other times; no free text, one round per specialist. Needs the member's confirmation. quote_id comes from get_quote_requests.",
+    input: {
+      type: "object",
+      properties: {
+        quote_id: { type: "string", pattern: ID_PATTERN },
+        target_price: { type: "number", minimum: 0, maximum: 10000000000, description: "Only a figure the member said, in the quote's currency." },
+        target_minutes: { type: "integer", minimum: 15, maximum: 240, description: "One of 15, 30, 45, 60, 75, 90, 120, 150, 180, 240." },
+        other_times: { type: "boolean" },
+      },
+      required: ["quote_id"],
+    },
+    kind: "write",
+    consequential: true,
+    target: (args) => `adjust:${String(args.quote_id ?? "").toLowerCase()}`,
+    async prepare(args, deps) {
+      const language = deps.language;
+      const quoteId = String(args.quote_id).toLowerCase();
+      const targetPrice = typeof args.target_price === "number" ? args.target_price : null;
+      const targetMinutes = typeof args.target_minutes === "number" ? args.target_minutes : null;
+      const otherTimes = args.other_times === true;
+      if (targetPrice === null && targetMinutes === null && !otherTimes) throw new ToolError("invalid", panfiloSay(language, "nothingToChange"));
+      if (targetMinutes !== null && !SESSION_MINUTE_OPTIONS.some((minutes) => minutes === targetMinutes)) throw new ToolError("invalid", panfiloSay(language, "adjustInvalid"));
+      if (targetPrice !== null && Math.abs(targetPrice * 100 - Math.round(targetPrice * 100)) > 1e-6) throw new ToolError("invalid", panfiloSay(language, "adjustInvalid"));
+      const found = findQuote((await readQuoteRequests(deps, null, QUOTE_REQUESTS_DEFAULT)).requests, quoteId);
+      if (!found) throw new ToolError("not_found", panfiloSay(language, "quoteNotFound"));
+      const { request, recipient, quote } = found;
+      if (quote.status === "superseded") throw new ToolError("invalid", panfiloSay(language, "quoteReplaced"));
+      if (quote.status === "expired") throw new ToolError("invalid", panfiloSay(language, "quoteExpired"));
+      if (recipient.adjRequestedAt !== null || recipient.status === "adjustment_requested") throw new ToolError("invalid", panfiloSay(language, "adjustDone"));
+      if (quote.status !== "active" || request.status !== "open" || recipient.status !== "quoted") throw new ToolError("invalid", panfiloSay(language, "requestClosed"));
+      // A revised proposal already used the specialist's one change (panfilo_adjustment_ask refuses it too).
+      if (quote.version === 2) throw new ToolError("invalid", panfiloSay(language, "adjustRevised"));
+      // A target price on a free quote asks for nothing the specialist can give.
+      if (targetPrice !== null && (quote.price === 0 || quote.currency === null)) throw new ToolError("invalid", panfiloSay(language, "adjustInvalid"));
+      const specialist = modelName(recipient.businessName);
+      const preview: QuoteAdjustPreview = { kind: "quote_adjust", quoteId, requestRef: request.ref, specialist, currency: quote.currency, targetPrice, targetMinutes, otherTimes };
+      const targets = [
+        ...(targetPrice !== null ? [priceText(targetPrice, quote.currency, language)] : []),
+        ...(targetMinutes !== null ? [`${targetMinutes} min`] : []),
+        ...(otherTimes ? [panfiloSay(language, "otherTimes")] : []),
+      ].join(" · ");
+      return {
+        summary: panfiloSay(language, "cardAdjust", { name: specialist ?? panfiloSay(language, "specialist"), targets }),
+        args: { quote_id: quoteId, ...(targetPrice !== null ? { target_price: targetPrice } : {}), ...(targetMinutes !== null ? { target_minutes: targetMinutes } : {}), ...(otherTimes ? { other_times: true } : {}) },
+        preview,
+      };
+    },
+    // Asked already, for these very targets: the state as it stands (the database answers the same; other targets are the spent round).
+    async replayed(args, deps) {
+      const found = findQuote((await readQuoteRequests(deps, null, QUOTE_REQUESTS_DEFAULT)).requests, String(args.quote_id).toLowerCase());
+      if (!found || found.recipient.adjRequestedAt === null) return null;
+      const { request, recipient } = found;
+      const targets = adjustmentTargets(args);
+      return recipient.adjTargetPrice === targets.price && recipient.adjTargetMinutes === targets.minutes && recipient.adjOtherTimes === targets.otherTimes
+        ? adjustmentAsked(request, recipient)
+        : null;
+    },
+    async run(args, deps) {
+      const quoteId = String(args.quote_id).toLowerCase();
+      const targets = adjustmentTargets(args);
+      const result = await deps.rpc("panfilo_adjustment_ask", {
+        p_quote_id: quoteId,
+        p_target_price: targets.price,
+        p_target_minutes: targets.minutes,
+        p_other_times: targets.otherTimes,
+      });
+      if (!result.ok) throw panfiloFailure(result, deps.language);
+      const request = parsePanfiloRequestsPayload(result.data).requests[0];
+      const recipient = request?.recipients.find((entry) => entry.quotes.some((quote) => quote.id.toLowerCase() === quoteId));
+      if (!request || !recipient) throw new ToolError("unavailable", panfiloSay(deps.language, "generic"));
+      console.log(JSON.stringify({ event: "panfilo_adjustment_asked" }));
+      return adjustmentAsked(request, recipient);
     },
   },
 ];

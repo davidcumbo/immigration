@@ -1,15 +1,17 @@
 import React from 'react';
 import { useLanguage } from '../lib/LanguageContext';
+import { useAuth } from '../lib/AuthContext';
 import { TurismoStories } from '../components/TurismoStories';
 import { TurismoJourneyList } from '../components/TurismoJourneyList';
 import { Plus } from 'lucide-react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { TurismoJourney } from '../types/turismo';
 import { PageHeader } from '../components/ui/PageHeader';
-import { UiSegmented } from '../components/ui/Surface';
+import { UiCard, UiRow, UiSectionLabel, UiSegmented } from '../components/ui/Surface';
 
 export function TurismoPage() {
   const { t } = useLanguage();
+  const { user } = useAuth();
   const [searchParams] = useSearchParams();
   // `?compose=1` opens the story composer straight away — the "+" on the feed's
   // stories gallery, which has nowhere of its own to post from.
@@ -28,6 +30,8 @@ export function TurismoPage() {
   // The journey editor draws the reference screen's own bar (cancel, title, save).
   // A page never shows two headers, so this one stands down while that is open.
   const [isEditingJourney, setIsEditingJourney] = React.useState(false);
+  // The "create" row is the page's; the list owns the editor it opens (it counts the requests).
+  const [createRequest, setCreateRequest] = React.useState(0);
 
   // Preserve old shared links without mounting the journey list (and therefore
   // without querying every journey) before opening the dedicated detail route.
@@ -35,6 +39,8 @@ export function TurismoPage() {
   if (legacyJourneyId) {
     return <Navigate to={`/turismo/jornada/${legacyJourneyId}`} replace />;
   }
+
+  const showsList = !hasActiveJourney && !isEditingJourney;
 
   return (
     <div className="ui-page">
@@ -64,15 +70,36 @@ export function TurismoPage() {
           />
         )}
 
-        {!hasActiveJourney && !isEditingJourney && (
-          <div className="mb-4 flex justify-center">
-            <UiSegmented<'journeys' | 'stories'>
-              options={['journeys', 'stories']}
-              value={activeTab}
-              onChange={setActiveTab}
-              renderLabel={(tab) => (tab === 'journeys' ? t('journeysTab') : t('storiesTab'))}
-            />
-          </div>
+        {showsList && (
+          <>
+            <div className="mb-4 flex justify-center">
+              <UiSegmented<'journeys' | 'stories'>
+                options={['journeys', 'stories']}
+                value={activeTab}
+                onChange={setActiveTab}
+                renderLabel={(tab) => (tab === 'journeys' ? t('journeysTab') : t('storiesTab'))}
+              />
+            </div>
+
+            {/* A group of the page, introduced the way the platform's lists are: its name, then its rows. */}
+            <UiSectionLabel>{activeTab === 'stories' ? t('storiesTab') : t('journeysTab')}</UiSectionLabel>
+            {activeTab === 'journeys' && (
+              <UiCard>
+                <UiRow title={t('discoverShareAchievements')}>
+                  {user && (
+                    <button
+                      type="button"
+                      onClick={() => setCreateRequest((count) => count + 1)}
+                      aria-label={t('createExperienceBtn')}
+                      className="ui-pill ui-pill--primary shrink-0"
+                    >
+                      {t('createExperienceBtn')}
+                    </button>
+                  )}
+                </UiRow>
+              </UiCard>
+            )}
+          </>
         )}
 
         {activeTab === 'stories' ? (
@@ -86,6 +113,7 @@ export function TurismoPage() {
             onEditingChange={setIsEditingJourney}
             activeJourney={activeJourney}
             setActiveJourney={setActiveJourney}
+            createRequest={createRequest}
           />
         )}
       </div>

@@ -9,6 +9,7 @@
  */
 
 import { GEO_COUNTRIES } from './countries.generated';
+import { normalizeGeoText } from './cities';
 import type { GeoContinent, GeoCountry, GeoLanguage } from './types';
 
 export const GEO_CONTINENTS: readonly GeoContinent[] = ['africa', 'america', 'asia', 'europe', 'oceania'];
@@ -31,6 +32,24 @@ export function countryByCode(code: string | null | undefined): GeoCountry | nul
 
 export function countryName(code: string | null | undefined, language: GeoLanguage): string {
   return countryByCode(code)?.names[language] ?? '';
+}
+
+let codeByName: ReadonlyMap<string, string> | null = null;
+
+/**
+ * The ISO code of a country known by its NAME in any of the four languages, ignoring case and accents ("Portugal",
+ * "Espanha", "Espagne"): the bridge from a place the database keeps by name (an event's country row) to the code the city
+ * files are named by. None when no country has that name.
+ */
+export function countryCodeByName(name: string | null | undefined): string | null {
+  if (!codeByName) {
+    const index = new Map<string, string>();
+    for (const country of GEO_COUNTRIES) {
+      for (const language of ['pt', 'en', 'es', 'fr'] as const) index.set(normalizeGeoText(country.names[language]), country.code);
+    }
+    codeByName = index;
+  }
+  return codeByName.get(normalizeGeoText(String(name ?? ''))) ?? null;
 }
 
 /** The continent a stored name ("Europa") stands for, or null for anything else. */

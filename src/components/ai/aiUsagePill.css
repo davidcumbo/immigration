@@ -1,0 +1,3 @@
+/* The usage pill past its warning threshold: red words and border, never a red fill (AGENTS.md). A rule of
+   its own because .ui-chip sets its colours, so a utility beside it would be ignored. */
+body .ui-chip.ai-usage-pill--hot { border-color: var(--color-error); color: var(--color-error); }

@@ -1,13 +1,12 @@
 import React, { useState } from 'react';
-import { ArrowRight, Calendar, CalendarDays, MapPin, PlusCircle } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Calendar, PlusCircle } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useCommunityEvents } from '../../hooks/queries/useCommunityManagement';
 import { PageFilterBar, filterToggleClassName } from '../ui/PageFilters';
-import { Skeleton } from '../ui/Skeleton';
+import { UiEmptyState } from '../ui/Surface';
 import type { CommunityTabProps } from './types';
 import {
-  EmptyState, Pagination, SectionCard, formatDate, primaryButtonClass,
+  EmptyState, ListRow, Pagination, RowsSkeleton, SectionCard, formatDate,
 } from './CommunityShared';
 
 const PAGE_SIZE = 25;
@@ -41,17 +40,14 @@ export function CommunityEventsTab({ context, scope }: CommunityTabProps) {
   const rows = data ?? [];
   const total = rows[0]?.total_count ?? 0;
 
-  if (!isOrganizer && !scope.countryId) return <EmptyState message={t('cmSelectCountry')} />;
+  if (!isOrganizer && !scope.countryId) return <UiEmptyState icon={<Calendar size={26} />} title={t('cmSelectCountry')} />;
 
   return (
-    <div className="space-y-6">
+    <div className="ui-list-page">
       {canCreateEvent && (
-        <div className="flex justify-end">
-          <Link to="/eventos/criar" className={primaryButtonClass}>
-            <PlusCircle size={14} />
-            {t('createEvent')}
-          </Link>
-        </div>
+        <section className="ui-card">
+          <ListRow to="/eventos/criar" lead={<PlusCircle className="ui-list-icon" aria-hidden="true" />} title={t('createEvent')} />
+        </section>
       )}
 
       <PageFilterBar
@@ -59,7 +55,7 @@ export function CommunityEventsTab({ context, scope }: CommunityTabProps) {
         searchValue={search}
         onSearchChange={(value) => { setSearch(value); setOffset(0); }}
         searchPlaceholder={t('search')}
-        className="mb-6"
+        className="mb-0"
       >
         {(['all', 'upcoming', 'past'] as const).map((value) => (
           <button
@@ -77,43 +73,23 @@ export function CommunityEventsTab({ context, scope }: CommunityTabProps) {
         ))}
       </PageFilterBar>
 
-      <SectionCard title={t('cmTabEvents')} icon={<Calendar size={16} className="text-accent shrink-0" />}>
+      <SectionCard title={t('cmTabEvents')}>
         {isLoading ? (
-          <div className="p-4 space-y-3">
-            {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
-          </div>
+          <RowsSkeleton rows={4} />
         ) : error ? (
           <EmptyState message={t('cmForbidden')} />
         ) : rows.length === 0 ? (
           <EmptyState message={t('cmNoEvents')} />
         ) : (
           <>
-            <div className="space-y-2 p-1 sm:p-4">
-              {rows.map((row) => (
-                <Link
-                  key={row.event_id}
-                  to={`/eventos/${row.event_id}`}
-                  className="group flex min-w-0 items-center gap-3 rounded-sm border border-border bg-surface-2/30 p-3 transition-colors hover:border-accent sm:p-4"
-                >
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm border border-accent/25 bg-accent/10 text-accent">
-                    <CalendarDays size={19} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <h3 className="truncate text-sm font-bold text-foreground transition-colors group-hover:text-accent sm:text-base">
-                      {row.title}
-                    </h3>
-                    <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                      <MapPin size={12} className="shrink-0 text-accent" />
-                      <span className="truncate">{row.city}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="shrink-0">{formatDate(row.event_date)}</span>
-                    </p>
-                  </div>
-                  <ArrowRight size={17} className="shrink-0 text-muted-foreground transition-colors group-hover:text-accent" />
-                </Link>
-              ))}
-            </div>
-
+            {rows.map((row) => (
+              <ListRow
+                key={row.event_id}
+                to={`/eventos/${row.event_id}`}
+                title={row.title}
+                hints={[`${row.city} · ${formatDate(row.event_date)}`]}
+              />
+            ))}
             <Pagination
               offset={offset}
               limit={PAGE_SIZE}
@@ -128,7 +104,6 @@ export function CommunityEventsTab({ context, scope }: CommunityTabProps) {
           </>
         )}
       </SectionCard>
-
     </div>
   );
 }

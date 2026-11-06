@@ -13,6 +13,7 @@ import {
   type PlatformFinding,
 } from "../../src/lib/panfiloPlatform";
 import { finalizeAssistantText, stripInternalContext } from "../../src/lib/panfiloText";
+import { isPanfiloUpdateMessage } from "../../src/lib/panfiloUpdates";
 import {
   INTERVIEW_PROMPT_VERSION,
   buildInterviewDocumentPrompt,
@@ -887,9 +888,14 @@ function textTurn(
  */
 export type FindPlatform = (userMessages: string[]) => Promise<PlatformFinding>;
 
-/** The user's own messages of a conversation, oldest first, then the one being answered. */
+/**
+ * The user's own messages of a conversation, oldest first, then the one being answered. A specialist's
+ * answer the platform put in the chat (src/lib/panfiloUpdates.ts) is stored as a question but is not theirs.
+ */
 export function userMessagesOf(history: readonly TurnHistoryMessage[], message: string): string[] {
-  return [...history.filter((m) => m.role === "user").map((m) => m.content), message];
+  return [...history, { role: "user", content: message }]
+    .filter((m) => m.role === "user" && !isPanfiloUpdateMessage(m.content))
+    .map((m) => m.content);
 }
 
 /**

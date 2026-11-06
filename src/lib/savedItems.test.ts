@@ -112,7 +112,7 @@ describe('presentSavedItem', () => {
       market_item_id: STAY,
       market_item: { id: STAY, name: 'Ténis', price: '125', image: 'https://immitrip.com/t.jpg', is_digital: false, status: 'active' },
     }));
-    expect(view).toMatchObject({ type: 'market_item', available: true, title: 'Ténis', context: 'PpC 125.0', image: 'https://immitrip.com/t.jpg', destination: `/market/${STAY}` });
+    expect(view).toMatchObject({ type: 'market_item', available: true, title: 'Ténis', context: 'Pc 125.0', image: 'https://immitrip.com/t.jpg', destination: `/market/${STAY}` });
     // A listing RLS no longer returns, or one that is not on sale (paused, sold out, archived), reads as unavailable.
     expect(presentSavedItem(row({ item_type: 'market_item', market_item_id: STAY, market_item: null })).available).toBe(false);
     expect(presentSavedItem(row({ item_type: 'market_item', market_item_id: STAY, market_item: { id: STAY, name: 'Ténis', price: '125', image: null, is_digital: false, status: 'sold_out' } })).available).toBe(false);

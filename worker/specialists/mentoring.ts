@@ -12,7 +12,7 @@
  */
 import { foldWords } from "../jobs/matching";
 import { sessionFit, type CaseKind, type SessionFit } from "./caseKinds";
-import { addressCountry, stemsIn, type MatchableSpecialist } from "./matching";
+import { addressCountry, cleanText, stemsIn, type MatchableSpecialist } from "./matching";
 
 export type VideoMode = "off" | "optional" | "only";
 
@@ -38,10 +38,6 @@ const MENTOR_CATEGORIES: readonly string[] = ["mentorshipCategory", "expatCoachi
 const MENTOR_STEMS: readonly string[] = ["mentor", "coach", "orientac", "orientad", "acompanh", "tutor"];
 const SERVICES_SHOWN = 4;
 const DESCRIPTION_READ = 240;
-
-function cleanText(value: unknown, max: number): string | null {
-  return typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null;
-}
 
 function amount(value: unknown): number | null {
   const n = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;

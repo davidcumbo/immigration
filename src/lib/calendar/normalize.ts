@@ -1,4 +1,4 @@
-import type { BookingItem } from '../bookings';
+import { bookingTitle, type BookingItem } from '../bookings';
 import { parseDateAndTime, utcDateTimeOf } from './datetime';
 import { sanitizeText } from './describe';
 import { CalendarError, type CalendarEvent } from './types';
@@ -100,13 +100,14 @@ export function buildEventUrl(eventId: string, origin?: string): string {
  * standard one links to the booking list. Nothing else leaves the app: no note, no price.
  *
  * The words are the viewer's language: the caller hands in its translator, so this module stays
- * free of React and of any one language.
+ * free of React and of any one language. The event is named as the booking card names the booking
+ * (bookingTitle): a booking Panfilo.ai negotiated carries its request's title instead of a service's.
  */
 export function toBookingCalendarEvent(
   item: BookingItem,
   options: { origin?: string; t: (key: string) => string },
 ): CalendarEvent {
-  const serviceTitle = sanitizeText(item.service?.title, 200);
+  const serviceTitle = sanitizeText(bookingTitle(item), 200);
   const businessName = sanitizeText(item.business.name, 200);
   const title = serviceTitle && businessName
     ? `${serviceTitle} — ${businessName}`

@@ -13510,8 +13510,54 @@ export type Database = {
         Args: { p_follower_id: string; p_target_id: string }
         Returns: undefined
       }
+      panfilo_adjustment_ask: {
+        Args: {
+          p_other_times?: boolean | null
+          p_quote_id: string
+          p_target_minutes?: number | null
+          p_target_price?: number | null
+        }
+        Returns: Json
+      }
+      panfilo_adjustment_keep: { Args: { p_recipient_id: string }; Returns: Json }
+      panfilo_case_candidates: {
+        Args: { p_business_ids: string[]; p_case_type: string }
+        Returns: Json
+      }
+      panfilo_inbox: {
+        Args: { p_cursor?: string | null; p_limit?: number; p_view: string }
+        Returns: Json
+      }
       panfilo_mode_set: { Args: { p_payload: Json }; Returns: Json }
       panfilo_mode_state: { Args: never; Returns: Json }
+      panfilo_quote_accept: {
+        Args: { p_customer_time_zone?: string | null; p_quote_id: string; p_starts_at: string }
+        Returns: Json
+      }
+      panfilo_quote_send: { Args: { p_recipient_id: string; p_terms: Json }; Returns: Json }
+      panfilo_quote_terms: { Args: { p_quote_id: string; p_starts_at: string }; Returns: Json }
+      panfilo_recipient_decline: {
+        Args: { p_block?: boolean; p_reason: string; p_recipient_id: string }
+        Returns: Json
+      }
+      panfilo_recipients_decline_open: { Args: never; Returns: number }
+      panfilo_request_create: { Args: { p_payload: Json }; Returns: Json }
+      panfilo_request_open: { Args: { p_recipient_id: string }; Returns: Json }
+      panfilo_request_report: {
+        Args: { p_reason: string; p_recipient_id: string }
+        Returns: undefined
+      }
+      panfilo_request_withdraw: { Args: { p_request_id: string }; Returns: Json }
+      panfilo_requests_erase_mine: { Args: never; Returns: Json }
+      panfilo_requests_export_mine: { Args: never; Returns: Json }
+      panfilo_requests_mine: {
+        Args: { p_limit?: number; p_request_id?: string | null }
+        Returns: Json
+      }
+      panfilo_slots: {
+        Args: { p_from: string; p_minutes: number; p_to: string }
+        Returns: Json
+      }
       paths_admin_classify_pending_shorts: {
         Args: { p_limit?: number }
         Returns: Json

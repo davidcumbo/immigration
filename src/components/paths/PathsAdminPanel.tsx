@@ -13,9 +13,12 @@
  *
  * WHAT THIS IS NOT: a way to look at what any individual watched. Every number here is an
  * aggregate and no user id is fetched (§29).
+ *
+ * Drawn with the dashboard kit: its own `dash-grid` of cards (one per section), so it stands
+ * alone inside the console's <main>.
  */
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Bar,
@@ -45,6 +48,8 @@ import {
   runPathsEnrichment,
   type PathsAdminRange,
 } from '../../lib/paths/pathsAdminClient';
+import { DashCard, DashFigure, DashTabs } from '../../dashboard/DashKit';
+import '../../dashboard/content.css';
 
 const RANGES: Array<{ value: PathsAdminRange; labelKey: string; fallback: string }> = [
   { value: 1, labelKey: 'pathsRange24h', fallback: '24 horas' },
@@ -52,42 +57,43 @@ const RANGES: Array<{ value: PathsAdminRange; labelKey: string; fallback: string
   { value: 30, labelKey: 'pathsRange30d', fallback: '30 dias' },
 ];
 
-/** One headline number. Static shell — renders immediately, value fills in (§35). */
+/** What a path's coverage chip says it is: green when it has enough videos, orange when it has none. */
+const COVERAGE_CHIP = {
+  good: 'dash-chip dash-chip--good',
+  none: 'dash-chip dash-chip--accent',
+  ok: 'dash-chip',
+  weak: 'dash-chip',
+} as const;
+
+/**
+ * A headline number. A whole number counts up to its value (the kit's figure); anything else — a
+ * score with decimals, "3/45", the dash of a number not yet loaded — is shown exactly as it is.
+ */
+function Figure({ value }: { value: ReactNode }) {
+  const { language } = useLanguage();
+  const format = useMemo(() => new Intl.NumberFormat(language), [language]);
+  if (typeof value === 'number' && Number.isInteger(value)) {
+    return <DashFigure value={value} format={(n) => format.format(Math.round(n))} small />;
+  }
+  return <p className="dash-figure dash-figure--sm">{value}</p>;
+}
+
+/** One small figure tile. Static shell — renders immediately, value fills in (§35). */
 function Stat({
   label,
   value,
   hint,
 }: {
   label: string;
-  value: React.ReactNode;
+  value: ReactNode;
   hint?: string;
 }) {
   return (
-    <div className="bg-surface border border-border rounded-sm p-4">
-      <div className="text-3xl font-semibold mb-1 tabular-nums">{value}</div>
-      <div className="text-muted-foreground text-sm font-semibold">{label}</div>
-      {hint && <div className="text-xs font-bold text-muted-foreground/70 mt-1">{hint}</div>}
+    <div className="dash-tile dc-tile">
+      <span className="dash-tile-label">{label}</span>
+      <Figure value={value} />
+      {hint && <span className="dc-tile-hint">{hint}</span>}
     </div>
-  );
-}
-
-function Section({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="mb-10">
-      <h3 className="text-sm font-semibold text-foreground mb-1">{title}</h3>
-      {description && (
-        <p className="text-xs font-bold text-muted-foreground mb-3">{description}</p>
-      )}
-      {children}
-    </section>
   );
 }
 
@@ -96,26 +102,21 @@ function Table({
   children,
 }: {
   headers: string[];
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     // Wide tables scroll inside their own container so the admin page never scrolls
     // horizontally on a phone.
-    <div className="bg-surface border border-border rounded-sm overflow-x-auto">
-      <table className="w-full text-sm">
+    <div className="dc-table-wrap">
+      <table className="dc-table">
         <thead>
-          <tr className="border-b border-border">
+          <tr>
             {headers.map((h) => (
-              <th
-                key={h}
-                className="text-left px-3 py-2 text-xs font-bold text-muted-foreground whitespace-nowrap"
-              >
-                {h}
-              </th>
+              <th key={h} scope="col">{h}</th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-border">{children}</tbody>
+        <tbody>{children}</tbody>
       </table>
     </div>
   );
@@ -168,6 +169,9 @@ export function PathsAdminPanel() {
 
   const [enriching, setEnriching] = useState(false);
   const [enrichResult, setEnrichResult] = useState<string | null>(null);
+  // The result line is a count when the run worked and an error message when it did not; only the
+  // latter is red.
+  const [enrichFailed, setEnrichFailed] = useState(false);
 
   /**
    * Fetches missing video titles, then refreshes the coverage numbers.
@@ -179,6 +183,7 @@ export function PathsAdminPanel() {
   const runEnrichment = async () => {
     setEnriching(true);
     setEnrichResult(null);
+    setEnrichFailed(false);
     try {
       const result = await runPathsEnrichment(25);
       setEnrichResult(
@@ -189,6 +194,7 @@ export function PathsAdminPanel() {
       );
       await Promise.all([coverage.refetch(), overview.refetch()]);
     } catch (error) {
+      setEnrichFailed(true);
       setEnrichResult(
         error instanceof Error ? error.message : t('pathsAdminError') || 'Falhou.'
       );
@@ -262,71 +268,76 @@ export function PathsAdminPanel() {
 
   const anyError = overview.error || distance.error || coverage.error;
 
+  // Each card's place in the page's entrance.
+  let order = 0;
+  const next = () => order++;
+
   return (
-    <div>
+    <div className="dash-grid">
       {/* Range selector. Static, always interactive, never blocked by a pending query. */}
-      <div className="flex items-center gap-2 mb-6">
-        {RANGES.map((r) => (
-          <button
-            key={r.value}
-            type="button"
-            onClick={() => setRange(r.value)}
-            className={cn(
-              'px-3 py-1.5 text-xs font-semibold rounded-sm border transition-colors',
-              range === r.value
-                ? 'bg-cta text-cta-foreground border-cta'
-                : 'bg-surface text-muted-foreground border-border hover:text-foreground'
-            )}
-          >
-            {t(r.labelKey) || r.fallback}
-          </button>
-        ))}
+      <div className="dash-span-12 dash-toolbar">
+        <DashTabs label={t('cmPeriod') || 'Período'} role="tablist">
+          {RANGES.map((r) => (
+            <button
+              key={r.value}
+              type="button"
+              role="tab"
+              className="dash-tab"
+              aria-selected={range === r.value}
+              onClick={() => setRange(r.value)}
+            >
+              {t(r.labelKey) || r.fallback}
+            </button>
+          ))}
+        </DashTabs>
         {(overview.isFetching || coverage.isFetching) && (
-          <Loader2 size={14} className="animate-spin text-muted-foreground ml-1" />
+          <Loader2 size={14} className="dash-muted-text animate-spin" aria-hidden="true" />
         )}
       </div>
 
       {anyError && (
-        <div className="mb-6 flex items-start gap-2 p-3 bg-surface border border-border rounded-sm">
-          <AlertTriangle size={16} className="text-accent shrink-0 mt-0.5" />
-          <p className="text-sm font-semibold text-foreground">
+        <DashCard span={12} index={next()}>
+          <p role="alert" className="flex items-start gap-2 text-sm font-semibold text-error">
+            <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
             {t('pathsAdminError') || 'Não foi possível carregar parte das métricas.'}
           </p>
-        </div>
+        </DashCard>
       )}
 
-      {/* THE DIAGNOSIS — stated plainly, before any table. */}
+      {/* THE DIAGNOSIS — stated plainly, before any table. Orange when someone has to act on it. */}
       {diagnosis && (
-        <div
-          className={cn(
-            'mb-8 p-4 rounded-sm border',
-            diagnosis.tone === 'ok'
-              ? 'bg-accent/10 border-accent/20'
-              : 'bg-surface border-border'
-          )}
+        <DashCard
+          span={12}
+          index={next()}
+          tone={diagnosis.tone === 'content' || diagnosis.tone === 'threshold' ? 'accent' : 'default'}
+          className="dc-headline"
         >
           <div className="flex items-start gap-3">
-            <Compass size={18} className="text-accent shrink-0 mt-0.5" />
-            <div>
-              <p className="text-base font-semibold text-foreground mb-1">
+            <Compass
+              size={18}
+              className={cn('mt-0.5 shrink-0', diagnosis.tone === 'ok' && 'dash-good-text')}
+              aria-hidden="true"
+            />
+            <div className="dash-min0">
+              <h2 className="dash-card-title">
                 {t(diagnosis.titleKey) || diagnosis.titleFallback}
-              </p>
-              <p className="text-sm font-semibold text-muted-foreground leading-relaxed">
-                {diagnosis.bodyFallback}
-              </p>
+              </h2>
+              <p className="dc-lead">{diagnosis.bodyFallback}</p>
             </div>
           </div>
-        </div>
+        </DashCard>
       )}
 
-      <Section
+      <DashCard
+        span={8}
+        index={next()}
         title={t('pathsAdminSignals') || 'Sinais'}
         description={
           t('pathsAdminSignalsDesc') ||
           'Se estes números forem zero, a ingestão não está a chegar à base de dados.'
         }
       >
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="dc-tiles">
           <Stat label={t('pathsSignalsToday') || 'Sinais hoje'} value={o?.signals.today ?? '—'} />
           <Stat label={t('pathsSignals7d') || 'Sinais (7 dias)'} value={o?.signals.last_7d ?? '—'} />
           <Stat
@@ -338,16 +349,18 @@ export function PathsAdminPanel() {
             value={o?.intent.total_intents ?? '—'}
           />
         </div>
-      </Section>
+      </DashCard>
 
-      <Section
+      <DashCard
+        span={4}
+        index={next()}
         title={t('pathsAdminIntent') || 'Distribuição de confiança'}
         description={
           t('pathsAdminIntentDesc') ||
           'LOW é interno, MEDIUM influencia o ranking em silêncio, HIGH pode mostrar um Path personalizado.'
         }
       >
-        <div className="grid grid-cols-3 gap-4">
+        <div className="dc-tiles dc-tiles--3">
           <Stat
             label="LOW"
             value={o?.intent.low_users ?? '—'}
@@ -364,46 +377,48 @@ export function PathsAdminPanel() {
             hint={t('pathsUsersLabel') || 'utilizadores'}
           />
         </div>
-      </Section>
+      </DashCard>
 
       {/* CALIBRATION — read together with Coverage below. */}
-      <Section
+      <DashCard
+        span={12}
+        index={next()}
         title={t('pathsAdminDistance') || 'Distância até HIGH'}
         description={
           t('pathsAdminDistanceDesc') ||
           'Onde estão realmente as intenções em relação ao limiar. Se estiverem todas em 0-25%, o limiar não é o problema.'
         }
       >
-        <div className="bg-surface border border-border rounded-sm p-4 mb-4">
-          <div style={{ width: '100%', height: 200 }}>
-            <ResponsiveContainer>
-              <BarChart data={distanceChart}>
-                <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.1} />
-                <XAxis dataKey="name" tick={{ fontSize: 11 }} stroke="currentColor" opacity={0.6} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} stroke="currentColor" opacity={0.6} />
-                <Tooltip
-                  contentStyle={{
-                    background: 'var(--color-surface, #fff)',
-                    border: '1px solid var(--color-border, #ddd)',
-                    borderRadius: 2,
-                    fontSize: 12,
-                  }}
-                />
-                <Bar dataKey="value" radius={[2, 2, 0, 0]}>
-                  {distanceChart.map((entry) => (
-                    <Cell
-                      key={entry.name}
-                      className={entry.name === 'HIGH' ? 'fill-accent' : 'fill-muted-foreground'}
-                      opacity={entry.name === 'HIGH' ? 1 : 0.45}
-                    />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+        <div className="dc-chart">
+          <ResponsiveContainer>
+            <BarChart data={distanceChart}>
+              <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.1} />
+              <XAxis dataKey="name" tick={{ fontSize: 11, fill: 'var(--dash-muted)' }} stroke="currentColor" opacity={0.6} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'var(--dash-muted)' }} stroke="currentColor" opacity={0.6} />
+              <Tooltip
+                cursor={{ fill: 'var(--dash-tile)' }}
+                contentStyle={{
+                  background: 'var(--dash-card)',
+                  border: '1px solid var(--dash-border)',
+                  borderRadius: 12,
+                  fontSize: 12,
+                }}
+                itemStyle={{ color: 'var(--dash-text)' }}
+                labelStyle={{ color: 'var(--dash-muted)' }}
+              />
+              <Bar isAnimationActive={false} dataKey="value" radius={[8, 8, 0, 0]} maxBarSize={44}>
+                {distanceChart.map((entry) => (
+                  <Cell
+                    key={entry.name}
+                    fill={entry.name === 'HIGH' ? 'var(--dash-accent)' : 'var(--dash-bar)'}
+                  />
+                ))}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-4">
+        <div className="dc-tiles">
           <Stat label="média" value={d?.effective_score.avg ?? '—'} />
           <Stat label="p50" value={d?.effective_score.p50 ?? '—'} />
           <Stat label="p75" value={d?.effective_score.p75 ?? '—'} />
@@ -421,22 +436,22 @@ export function PathsAdminPanel() {
             ]}
           >
             <tr>
-              <td className="px-3 py-2 font-semibold text-foreground">
+              <td className="dc-strong">
                 {t('pathsBlockedScore') || 'Score insuficiente'}
               </td>
-              <td className="px-3 py-2 tabular-nums">{d.blockers.blocked_by_score}</td>
+              <td>{d.blockers.blocked_by_score}</td>
             </tr>
             <tr>
-              <td className="px-3 py-2 font-semibold text-foreground">
+              <td className="dc-strong">
                 {t('pathsBlockedSignals') || 'Poucos sinais'}
               </td>
-              <td className="px-3 py-2 tabular-nums">{d.blockers.blocked_by_signals}</td>
+              <td>{d.blockers.blocked_by_signals}</td>
             </tr>
             <tr>
-              <td className="px-3 py-2 font-semibold text-foreground">
+              <td className="dc-strong">
                 {t('pathsBlockedEntities') || 'Poucos vídeos distintos'}
               </td>
-              <td className="px-3 py-2 tabular-nums">{d.blockers.blocked_by_entities}</td>
+              <td>{d.blockers.blocked_by_entities}</td>
             </tr>
           </Table>
         )}
@@ -445,7 +460,7 @@ export function PathsAdminPanel() {
             editing path is paths_admin_update_settings, and V1 wants data before
             recalibration. */}
         {d && (
-          <p className="text-xs font-bold text-muted-foreground mt-3">
+          <p className="dash-card-desc">
             {t('pathsThresholdsLabel') || 'Configuração atual (só leitura)'}: HIGH ≥{' '}
             {d.thresholds.high} · {t('pathsMinSignals') || 'sinais'} ≥ {d.thresholds.min_signals} ·{' '}
             {t('pathsMinVideos') || 'vídeos distintos'} ≥ {d.thresholds.min_entities} · MEDIUM ≥{' '}
@@ -454,17 +469,19 @@ export function PathsAdminPanel() {
             {t('pathsCooldown') || 'cooldown'} {d.thresholds.dismiss_cooldown_days}d
           </p>
         )}
-      </Section>
+      </DashCard>
 
       {/* COVERAGE — the other half of the calibration answer. */}
-      <Section
+      <DashCard
+        span={12}
+        index={next()}
         title={t('pathsAdminCoverage') || 'Cobertura de conteúdo'}
         description={
           t('pathsAdminCoverageDesc') ||
           'A inferência precisa de vídeos variados. Esta secção mostra se o problema é falta de conteúdo.'
         }
       >
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+        <div className="dc-tiles">
           <Stat
             label={t('pathsClassifiedVideos') || 'Vídeos classificados'}
             value={c?.totals.classified ?? '—'}
@@ -489,70 +506,66 @@ export function PathsAdminPanel() {
           the most common cause of an empty content graph: a video post whose author pasted
           an embed and no text at all, leaving the classifier nothing to read.
         */}
-        <div className="bg-surface border border-border rounded-sm p-4 mb-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-foreground mb-1">
-                {t('pathsEnrichTitle') || 'Metadados do YouTube'}
+        <div className="dc-panel">
+          <div className="dc-panel-main">
+            <p className="dc-panel-title">
+              {t('pathsEnrichTitle') || 'Metadados do YouTube'}
+            </p>
+            <p className="dash-card-desc">
+              {t('pathsEnrichDesc') ||
+                'Vídeos sem título nem texto não podem ser classificados. Isto vai buscar o título real ao YouTube (endpoint público, sem API key) e guarda-o à parte — o post do autor não é alterado.'}
+            </p>
+            {c && (
+              <p className="dash-card-desc">
+                {c.totals.enriched} {t('pathsEnriched') || 'enriquecidos'} ·{' '}
+                {c.totals.awaiting_enrichment} {t('pathsAwaiting') || 'por processar'} ·{' '}
+                {c.totals.no_text_at_all} {t('pathsNoText') || 'sem texto nenhum'}
+                {c.totals.enrichment_failed > 0 &&
+                  ` · ${c.totals.enrichment_failed} ${t('pathsEnrichFailed') || 'falharam'}`}
               </p>
-              <p className="text-xs font-bold text-muted-foreground leading-relaxed max-w-xl">
-                {t('pathsEnrichDesc') ||
-                  'Vídeos sem título nem texto não podem ser classificados. Isto vai buscar o título real ao YouTube (endpoint público, sem API key) e guarda-o à parte — o post do autor não é alterado.'}
-              </p>
-              {c && (
-                <p className="text-xs font-bold text-muted-foreground mt-2">
-                  {c.totals.enriched} {t('pathsEnriched') || 'enriquecidos'} ·{' '}
-                  {c.totals.awaiting_enrichment} {t('pathsAwaiting') || 'por processar'} ·{' '}
-                  {c.totals.no_text_at_all} {t('pathsNoText') || 'sem texto nenhum'}
-                  {c.totals.enrichment_failed > 0 &&
-                    ` · ${c.totals.enrichment_failed} ${t('pathsEnrichFailed') || 'falharam'}`}
-                </p>
-              )}
-              {enrichResult && (
-                <p className="text-xs font-bold text-accent mt-2">{enrichResult}</p>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={runEnrichment}
-              disabled={enriching || !c || c.totals.awaiting_enrichment === 0}
-              className="shrink-0 flex items-center justify-center gap-2 px-4 py-3 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-40 disabled:active:scale-100"
-            >
-              {enriching && <Loader2 size={14} className="animate-spin" />}
-              {t('pathsEnrichRun') || 'Buscar títulos'}
-            </button>
+            )}
+            {enrichResult && (
+              enrichFailed
+                ? <p role="alert" className="text-xs font-semibold text-error">{enrichResult}</p>
+                : <p className="dash-good-text text-xs font-semibold">{enrichResult}</p>
+            )}
           </div>
+
+          <button
+            type="button"
+            onClick={runEnrichment}
+            disabled={enriching || !c || c.totals.awaiting_enrichment === 0}
+            className="dash-btn dash-btn--ink"
+          >
+            {enriching && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
+            {t('pathsEnrichRun') || 'Buscar títulos'}
+          </button>
         </div>
 
         {c && c.by_destination.length > 0 && (
-          <div className="mb-4">
-            <Table
-              headers={[
-                t('pathsDestination') || 'Destino',
-                t('pathsTopic_visa') || 'Vistos',
-                t('pathsTopic_documents') || 'Documentos',
-                t('pathsTopic_jobs') || 'Trabalho',
-                t('pathsTopic_accommodation') || 'Alojamento',
-                t('pathsTopic_cost_of_living') || 'Custo de vida',
-                'Total',
-              ]}
-            >
-              {c.by_destination.map((row) => (
-                <tr key={row.destination}>
-                  <td className="px-3 py-2 font-semibold text-foreground whitespace-nowrap">
-                    {row.destination}
-                  </td>
-                  <td className="px-3 py-2 tabular-nums">{row.visa}</td>
-                  <td className="px-3 py-2 tabular-nums">{row.documents}</td>
-                  <td className="px-3 py-2 tabular-nums">{row.work}</td>
-                  <td className="px-3 py-2 tabular-nums">{row.housing}</td>
-                  <td className="px-3 py-2 tabular-nums">{row.cost_of_living}</td>
-                  <td className="px-3 py-2 tabular-nums font-semibold">{row.total}</td>
-                </tr>
-              ))}
-            </Table>
-          </div>
+          <Table
+            headers={[
+              t('pathsDestination') || 'Destino',
+              t('pathsTopic_visa') || 'Vistos',
+              t('pathsTopic_documents') || 'Documentos',
+              t('pathsTopic_jobs') || 'Trabalho',
+              t('pathsTopic_accommodation') || 'Alojamento',
+              t('pathsTopic_cost_of_living') || 'Custo de vida',
+              'Total',
+            ]}
+          >
+            {c.by_destination.map((row) => (
+              <tr key={row.destination}>
+                <td className="dc-strong dc-nowrap">{row.destination}</td>
+                <td>{row.visa}</td>
+                <td>{row.documents}</td>
+                <td>{row.work}</td>
+                <td>{row.housing}</td>
+                <td>{row.cost_of_living}</td>
+                <td className="dc-strong">{row.total}</td>
+              </tr>
+            ))}
+          </Table>
         )}
 
         {c && c.path_coverage.weakest.length > 0 && (
@@ -568,18 +581,11 @@ export function PathsAdminPanel() {
               const label = coverageLabel(row.videos, c.path_coverage.thresholds);
               return (
                 <tr key={row.slug}>
-                  <td className="px-3 py-2 font-semibold text-foreground">{row.title_pt}</td>
-                  <td className="px-3 py-2 text-muted-foreground">{row.destination ?? '—'}</td>
-                  <td className="px-3 py-2 tabular-nums">{row.videos}</td>
-                  <td className="px-3 py-2">
-                    <span
-                      className={cn(
-                        'text-xs font-bold px-2 py-1 rounded-sm border',
-                        label.tone === 'good'
-                          ? 'bg-accent/10 text-accent border-accent/20'
-                          : 'bg-surface-2 text-muted-foreground border-border'
-                      )}
-                    >
+                  <td className="dc-strong">{row.title_pt}</td>
+                  <td className="dc-muted">{row.destination ?? '—'}</td>
+                  <td>{row.videos}</td>
+                  <td>
+                    <span className={COVERAGE_CHIP[label.tone]}>
                       {t(label.key) || label.key}
                     </span>
                   </td>
@@ -588,63 +594,55 @@ export function PathsAdminPanel() {
             })}
           </Table>
         )}
-      </Section>
+      </DashCard>
 
-      <Section
+      <DashCard
+        span={12}
+        index={next()}
         title={t('pathsAdminSurfaces') || 'Superfícies'}
         description={
           t('pathsAdminSurfacesDesc') ||
           'Temático e personalizado são contados em separado: um clique numa etiqueta de tema não é o mesmo que aceitar uma inferência.'
         }
       >
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-surface border border-border rounded-sm p-4">
-            <p className="text-sm font-semibold text-foreground mb-2">
-              {t('pathsThematic') || 'Path temático'}
-            </p>
-            <p className="text-xs font-bold text-muted-foreground">
+        <div className="dc-tiles">
+          <div className="dash-tile dc-tile">
+            <span className="dash-tile-label">{t('pathsThematic') || 'Path temático'}</span>
+            <p className="dash-figure dash-figure--sm">{asPercent(o?.surfaces.contextual.ctr)}</p>
+            <span className="dc-tile-hint">
               {o?.surfaces.contextual.impressions ?? '—'} impressões ·{' '}
               {o?.surfaces.contextual.opens ?? '—'} aberturas
-            </p>
-            <p className="text-3xl font-semibold mt-2 tabular-nums">
-              {asPercent(o?.surfaces.contextual.ctr)}
-            </p>
+            </span>
           </div>
-          <div className="bg-surface border border-border rounded-sm p-4">
-            <p className="text-sm font-semibold text-foreground mb-2">
-              {t('pathsPersonalized') || 'Path personalizado'}
-            </p>
-            <p className="text-xs font-bold text-muted-foreground">
+          <div className="dash-tile dc-tile">
+            <span className="dash-tile-label">{t('pathsPersonalized') || 'Path personalizado'}</span>
+            <p className="dash-figure dash-figure--sm">{asPercent(o?.surfaces.personalized.ctr)}</p>
+            <span className="dc-tile-hint">
               {o?.surfaces.personalized.impressions ?? '—'} impressões ·{' '}
               {o?.surfaces.personalized.dismissals ?? '—'} dispensas
-            </p>
-            <p className="text-3xl font-semibold mt-2 tabular-nums">
-              {asPercent(o?.surfaces.personalized.ctr)}
-            </p>
+            </span>
           </div>
-          <div className="bg-surface border border-border rounded-sm p-4">
-            <p className="text-sm font-semibold text-foreground mb-2">
-              {t('pathsRelatedVideos') || 'Vídeos relacionados'}
-            </p>
-            <p className="text-xs font-bold text-muted-foreground">
+          <div className="dash-tile dc-tile">
+            <span className="dash-tile-label">{t('pathsRelatedVideos') || 'Vídeos relacionados'}</span>
+            <p className="dash-figure dash-figure--sm">{asPercent(o?.surfaces.related_videos.ctr)}</p>
+            <span className="dc-tile-hint">
               {o?.surfaces.related_videos.impressions ?? '—'} impressões ·{' '}
               {o?.surfaces.related_videos.clicks ?? '—'} cliques
-            </p>
-            <p className="text-3xl font-semibold mt-2 tabular-nums">
-              {asPercent(o?.surfaces.related_videos.ctr)}
-            </p>
+            </span>
           </div>
         </div>
-      </Section>
+      </DashCard>
 
-      <Section
+      <DashCard
+        span={12}
+        index={next()}
         title={t('pathsAdminFunnel') || 'Funil'}
         description={
           t('pathsAdminFunnelDesc') ||
           'Contado em pessoas distintas, não em eventos.'
         }
       >
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-4">
+        <div className="dc-tiles">
           <Stat label={t('pathsFunnelImpression') || 'Viram'} value={funnel.data?.funnel.impression ?? '—'} />
           <Stat label={t('pathsFunnelOpen') || 'Abriram'} value={funnel.data?.funnel.open ?? '—'} />
           <Stat label={t('pathsFunnelContent') || 'Clicaram conteúdo'} value={funnel.data?.funnel.content_interaction ?? '—'} />
@@ -654,34 +652,38 @@ export function PathsAdminPanel() {
 
         {/* Named as a proxy in the UI itself, not only in the code (§21). */}
         {funnel.data && (
-          <div className="bg-surface border border-border rounded-sm p-4">
-            <p className="text-sm font-semibold text-foreground mb-1">
-              {t('pathsMismatchProxy') || 'Proxy de desajuste'}:{' '}
-              {asPercent(funnel.data.mismatch.mismatch_proxy_rate)}
-            </p>
-            <p className="text-xs font-bold text-muted-foreground leading-relaxed">
-              {t('pathsMismatchProxyDesc') ||
-                'Paths personalizados mostrados que foram dispensados ou nunca abertos, sobre o total mostrado. NÃO é uma taxa de erro medida — alguém pode concordar com um Path e simplesmente não clicar. Serve para investigar, não para concluir.'}
-            </p>
+          <div className="dc-panel">
+            <div className="dc-panel-main">
+              <p className="dc-panel-title">
+                {t('pathsMismatchProxy') || 'Proxy de desajuste'}:{' '}
+                {asPercent(funnel.data.mismatch.mismatch_proxy_rate)}
+              </p>
+              <p className="dash-card-desc">
+                {t('pathsMismatchProxyDesc') ||
+                  'Paths personalizados mostrados que foram dispensados ou nunca abertos, sobre o total mostrado. NÃO é uma taxa de erro medida — alguém pode concordar com um Path e simplesmente não clicar. Serve para investigar, não para concluir.'}
+              </p>
+            </div>
           </div>
         )}
-      </Section>
+      </DashCard>
 
-      <Section
+      <DashCard
+        span={12}
+        index={next()}
         title={t('pathsAdminActions') || 'Ações a partir de Paths'}
         description={t('pathsAdminActionsDesc') || 'Para onde os Paths encaminharam pessoas.'}
       >
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+        <div className="dc-tiles">
           <Stat label={t('pathsActionJobs') || 'Empregos'} value={o?.actions.jobs ?? '—'} />
           <Stat label={t('pathsActionAccommodation') || 'Alojamento'} value={o?.actions.accommodation ?? '—'} />
           <Stat label={t('pathsActionSpecialists') || 'Especialistas'} value={o?.actions.specialists ?? '—'} />
           <Stat label={t('pathsActionCommunities') || 'Comunidades'} value={o?.actions.communities ?? '—'} />
           <Stat label={t('pathsActionEvents') || 'Eventos'} value={o?.actions.events ?? '—'} />
         </div>
-      </Section>
+      </DashCard>
 
       {breakdown.data && breakdown.data.destinations.length > 0 && (
-        <Section title={t('pathsAdminDestinations') || 'Destinos inferidos'}>
+        <DashCard span={12} index={next()} title={t('pathsAdminDestinations') || 'Destinos inferidos'}>
           <Table
             headers={[
               t('pathsDestination') || 'Destino',
@@ -695,23 +697,23 @@ export function PathsAdminPanel() {
           >
             {breakdown.data.destinations.map((row) => (
               <tr key={row.destination}>
-                <td className="px-3 py-2 font-semibold text-foreground whitespace-nowrap">
-                  {row.destination}
-                </td>
-                <td className="px-3 py-2 tabular-nums">{row.users}</td>
-                <td className="px-3 py-2 tabular-nums">{row.low}</td>
-                <td className="px-3 py-2 tabular-nums">{row.medium}</td>
-                <td className="px-3 py-2 tabular-nums">{row.high}</td>
-                <td className="px-3 py-2 tabular-nums">{row.avg_score ?? '—'}</td>
-                <td className="px-3 py-2 tabular-nums">{row.avg_distinct_videos ?? '—'}</td>
+                <td className="dc-strong dc-nowrap">{row.destination}</td>
+                <td>{row.users}</td>
+                <td>{row.low}</td>
+                <td>{row.medium}</td>
+                <td>{row.high}</td>
+                <td>{row.avg_score ?? '—'}</td>
+                <td>{row.avg_distinct_videos ?? '—'}</td>
               </tr>
             ))}
           </Table>
-        </Section>
+        </DashCard>
       )}
 
       {performance.data && performance.data.rows.length > 0 && (
-        <Section
+        <DashCard
+          span={12}
+          index={next()}
           title={t('pathsAdminPerformance') || 'Desempenho por Path'}
           description={`${performance.data.total} ${t('pathsWithActivity') || 'Paths com atividade no período'}`}
         >
@@ -727,24 +729,26 @@ export function PathsAdminPanel() {
           >
             {performance.data.rows.map((row) => (
               <tr key={row.slug}>
-                <td className="px-3 py-2 font-semibold text-foreground">{row.title_pt}</td>
-                <td className="px-3 py-2 text-muted-foreground">{row.destination ?? '—'}</td>
-                <td className="px-3 py-2 tabular-nums whitespace-nowrap">
+                <td className="dc-strong">{row.title_pt}</td>
+                <td className="dc-muted">{row.destination ?? '—'}</td>
+                <td className="dc-nowrap">
                   {row.ctx_opens}/{row.ctx_impressions} ({asPercent(row.ctx_ctr, 0)})
                 </td>
-                <td className="px-3 py-2 tabular-nums whitespace-nowrap">
+                <td className="dc-nowrap">
                   {row.pers_opens}/{row.pers_impressions} ({asPercent(row.pers_ctr, 0)})
                 </td>
-                <td className="px-3 py-2 tabular-nums">{row.dismissals}</td>
-                <td className="px-3 py-2 tabular-nums">{row.action_clicks}</td>
+                <td>{row.dismissals}</td>
+                <td>{row.action_clicks}</td>
               </tr>
             ))}
           </Table>
-        </Section>
+        </DashCard>
       )}
 
       {funnel.data && funnel.data.transitions.length > 0 && (
-        <Section
+        <DashCard
+          span={12}
+          index={next()}
           title={t('pathsAdminTransitions') || 'Continuação entre vídeos'}
           description={
             t('pathsAdminTransitionsDesc') ||
@@ -756,13 +760,13 @@ export function PathsAdminPanel() {
           >
             {funnel.data.transitions.map((row, index) => (
               <tr key={`${row.from_video}-${row.to_video}-${index}`}>
-                <td className="px-3 py-2 text-muted-foreground">{row.from_video}</td>
-                <td className="px-3 py-2 font-semibold text-foreground">{row.to_video}</td>
-                <td className="px-3 py-2 tabular-nums">{row.transitions}</td>
+                <td className="dc-muted">{row.from_video}</td>
+                <td className="dc-strong">{row.to_video}</td>
+                <td>{row.transitions}</td>
               </tr>
             ))}
           </Table>
-        </Section>
+        </DashCard>
       )}
     </div>
   );

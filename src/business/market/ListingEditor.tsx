@@ -7,7 +7,7 @@ import { ErrorNote, Notice, PageHeader, Spinner } from '../ui';
 import { useBusinessT } from '../i18n';
 import { normalizeUserText } from '../../lib/textSecurity';
 import {
-  MARKET_CATEGORIES, MARKET_COIN_ID, MARKET_COIN_NAME, MARKET_CONDITIONS, MARKET_CURRENCIES, MARKET_PRESET_IMAGES,
+  MARKET_CATEGORIES, MARKET_COIN_ID, MARKET_COIN_SYMBOL, MARKET_CONDITIONS, MARKET_CURRENCIES, MARKET_PRESET_IMAGES,
   MARKET_PRICE_LIMITS, MARKET_STOCK_MAX, MARKET_TEXT_LIMITS, SHIPPING_LIMITS, countryName, countryOptions, currencyOf,
   isCoins, isMarketPresetImage, parseShippingOptions, shippingOptionsFromDrafts,
   type MarketCondition, type ShippingDraft, type ShippingProblem,
@@ -345,7 +345,7 @@ export function ListingEditor() {
           <input type="text" inputMode="decimal" value={form.price} onChange={(event) => set('price', event.target.value)} placeholder={t('market.sell.pricePlaceholder')} maxLength={14} autoComplete="off" />
         </Field>
         {!isCoins(form.currency) && Number.isFinite(priceInCoins) && priceInCoins > 0 && (
-          <p className="biz-form-hint">{t('market.sell.converted')} {priceInCoins.toFixed(1)} {MARKET_COIN_NAME}</p>
+          <p className="biz-form-hint">{t('market.sell.converted')} {MARKET_COIN_SYMBOL} {priceInCoins.toFixed(1)}</p>
         )}
         {!form.is_digital && (
           <>

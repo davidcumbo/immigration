@@ -27,9 +27,18 @@ const RELOCATION_SOURCES = [
   'src/components/relocation/QuickActions.tsx',
   'src/components/relocation/dialogs.tsx',
   'src/components/ai/AssistantProposals.tsx',
+  // Modo PANFILO.ai's member screens act only through the Worker's tools; their one read is lib/panfiloRequests.ts.
+  'src/components/panfilo/PanfiloRequestTracker.tsx',
+  'src/components/panfilo/QuoteRow.tsx',
+  'src/components/panfilo/PanfiloAdjustDialog.tsx',
+  'src/components/panfilo/QuoteRequestDetails.tsx',
+  'src/components/panfilo/QuoteAcceptDetails.tsx',
+  'src/components/panfilo/QuoteAdjustDetails.tsx',
+  'src/components/panfilo/requestFacts.ts',
   'src/lib/relocationClient.ts',
   'src/lib/assessmentClient.ts',
 ].map((file) => [file, readSource(file)] as const);
+const PREP_SOURCE = readSource('src/components/journey/JourneyPrepTab.tsx');
 
 const exists = (file: string) => fs.existsSync(path.join(process.cwd(), file));
 
@@ -129,12 +138,49 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
     expect(readSource('src/components/ai/AssistantProposals.tsx')).toContain('confirmToken: proposal.token');
   });
 
-  it('keeps the words on its buttons on a phone, where a pill with an icon is otherwise a bare circle (surface.css)', () => {
+  it('keeps the words on its rows and buttons on a phone, where a pill with an icon is otherwise a bare circle (surface.css)', () => {
     const card = JOURNEY_SOURCE.slice(JOURNEY_SOURCE.indexOf("profile?.planning_stage === 'has_plans' && panelChatAvailable"));
-    expect(card).toContain('<button onClick={() => openAssistant()} className="ui-pill ui-pill--primary ui-pill--keep-label">');
-    expect(card).toContain("<button onClick={() => openAssistant(t('relocBriefingPrompt'))} className=\"ui-pill ui-pill--keep-label\">");
+    // The panel is a list of labelled rows (as Settings is): the words are always there, at every width.
+    expect(card).toContain("<TopicRow icon={MessageSquare} label={discoveryMessages.length > 0 ? t('continueConversation') : t('panfiloPanelOpen')} onOpen={() => openAssistant()} />");
+    expect(card).toContain("<TopicRow icon={Sparkles} label={t('relocBriefingButton')} onOpen={() => openAssistant(t('relocBriefingPrompt'))} />");
     const proposals = readSource('src/components/ai/AssistantProposals.tsx');
     expect(proposals.match(/ui-pill--keep-label/g)).toHaveLength(2);
+  });
+
+  it('opens the Painel de Viagem with the profile readiness in the card that names the member, and Panfilo above the tools (owner, 2026-11-01)', () => {
+    const at = (needle: string) => {
+      const index = JOURNEY_SOURCE.indexOf(needle);
+      expect(index, needle).toBeGreaterThan(-1);
+      return index;
+    };
+    const identity = at('onClick={handleOpenProfileWizard}>\n                  <span className="settings-avatar">');
+    const readiness = at("<span className=\"ui-list-title\">{t('profileReadinessAI')}</span>");
+    const panfilo = at("<h2 className=\"ui-list-heading\">{t('panfiloPanelTitle')}</h2>");
+    const process = at("<h2 className=\"ui-list-heading\">{t('jnyProcessHeading')}</h2>");
+    const tools = at("<h2 className=\"ui-list-heading\">{t('hubYourTools')}</h2>");
+    const profile = at("<h2 className=\"ui-list-heading\">{t('profile')}</h2>");
+    expect(identity).toBeLessThan(readiness);
+    // The readiness is in the identity card (before the first group's heading), and nowhere else on the page.
+    expect(readiness).toBeLessThan(panfilo);
+    expect(JOURNEY_SOURCE.match(/profileReadinessAI'\)\}<\/span>/g)).toHaveLength(1);
+    expect(panfilo).toBeLessThan(process);
+    expect(process).toBeLessThan(tools);
+    expect(tools).toBeLessThan(profile);
+    // One list, not two stacked ones: the entry screen has a single `ui-list-page` for the overview tab.
+    expect(JOURNEY_SOURCE).not.toContain('className="ui-list-page mb-2.5"');
+  });
+
+  it('offers "Adicionar documento" in the Documentos entry, and the dialog asks for the level itself (owner, 2026-11-01)', () => {
+    const entry = JOURNEY_SOURCE.slice(JOURNEY_SOURCE.indexOf("aria-label={t('jnyDocCenter')}"));
+    const addRow = "<AddRow label={t('addDocument')} onAdd={() => setIsAddingDocument({ level: 1 })} />";
+    // The first row of the entry's card, before the personalised list and the levels.
+    expect(entry.indexOf(addRow)).toBeGreaterThan(-1);
+    expect(entry.indexOf(addRow)).toBeLessThan(entry.indexOf("label={`${t('levelOne')}: ${t('origin')}`}"));
+    // The dialog the row opens lets the member pick Origem or Destino, and files the document under that level.
+    const dialog = JOURNEY_SOURCE.slice(JOURNEY_SOURCE.indexOf('{isAddingDocument && ('));
+    expect(dialog).toContain('<UiSegmented<DocumentLevelChoice>');
+    expect(dialog).toContain('onChange={(choice) => setIsAddingDocument({ level: Number(choice) })}');
+    expect(JOURNEY_SOURCE).toContain('level: isAddingDocument.level,');
   });
 
   it('refreshes the tabs in place after a change is applied: from the database, with no skeleton, and without touching the conversation on screen', () => {
@@ -189,6 +235,78 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
   });
 });
 
+describe('Modo PANFILO.ai in the panel: the tracker, the closed ads and the links that open the chat', () => {
+  it('closes the sponsored card on both Panfilo surfaces while a request is open, from the one shared read', () => {
+    expect(JOURNEY_SOURCE).toContain('closed: isPanfiloClosedFor(profile) || panfiloRequests.hasOpen,');
+    expect(PREP_SOURCE).toContain("closed: chatRole === 'asylum_agent' || isPanfiloClosedFor(profile) || panfiloRequests.hasOpen,");
+    for (const source of [JOURNEY_SOURCE, PREP_SOURCE]) expect(source).toContain('const panfiloRequests = usePanfiloRequests();');
+  });
+
+  it('pins the request in progress between the chat\'s header and its message list, outside what the list follows', () => {
+    const tracker = JOURNEY_SOURCE.indexOf('<PanfiloRequestTracker variant="chat" onPropose={assistantProposals.propose} onExpandedChange={setDiscoveryTrackerExpanded} />');
+    expect(tracker).toBeGreaterThan(JOURNEY_SOURCE.indexOf('ref={discoveryChatCardRef}'));
+    expect(tracker).toBeLessThan(JOURNEY_SOURCE.indexOf('ref={discoveryFollow.setList}'));
+    const follow = JOURNEY_SOURCE.slice(JOURNEY_SOURCE.indexOf('const discoveryFollow = useChatFollow('), JOURNEY_SOURCE.indexOf(');', JOURNEY_SOURCE.indexOf('const discoveryFollow = useChatFollow(')));
+    expect(follow).not.toContain('panfiloRequests');
+    // A card the tracker minted has no message of its own: it stays reachable at the end of the list (the orphan branch).
+    expect(JOURNEY_SOURCE).toContain('{proposalCards(assistantProposals.proposals.filter((card) => !discoveryMessages.some((msg) => msg.id === card.messageId)))}');
+  });
+
+  it('lets Panfilo speak first when a specialist answers — one answer at a time, never over an answer being written, a failed question or a draft — and never shows or reads the hidden question as the member\'s', () => {
+    expect(JOURNEY_SOURCE).toContain("if (!discoveryHistoryReady || discoveryEngineRef.current !== 'v2' || isDiscoverySending || discoveryInput.trim()) return;");
+    expect(JOURNEY_SOURCE).toContain('if (discoveryTurn.pending || discoveryTurn.loadFailed || discoveryTurn.limitError) return;');
+    expect(JOURNEY_SOURCE).toContain('panfiloEvent: { recipientId: update.recipientId }');
+    // Asked once per page: a stored one is found among the messages under the id derived from the answer.
+    expect(JOURNEY_SOURCE).toContain('!panfiloUpdatesAsked.current.has(id) && !discoveryMessages.some((message) => message.id === id)');
+    expect(JOURNEY_SOURCE).toContain('{shownDiscoveryMessages.map((msg, index) => {');
+    expect(JOURNEY_SOURCE).toContain('isDiscoveryUnderstandingConfirmed(shownDiscoveryMessages)');
+    expect(JOURNEY_SOURCE).toContain('readPanfiloConversation(shownDiscoveryMessages,');
+    expect(JOURNEY_SOURCE).not.toContain('{discoveryMessages.map(');
+  });
+
+  it('keeps the Painel de Viagem as wide as the chat\'s composer on a computer, and its full-screen chats in that column, never over the platform\'s sidebar', () => {
+    const css = readSource('src/components/ai/panfiloChat.css');
+    expect(JOURNEY_SOURCE).toContain('<main className="ui-shell ui-shell--column">');
+    expect(readSource('src/components/ui/surface.css')).toContain('.ui-shell--column { max-width: calc(48rem + 2 * var(--ui-gutter)); }');
+    // The full-screen chat starts where the main column does (App.tsx's padding beside the sidebar), and is the
+    // composer's 48rem plus its 24px sides, centred as the page's column is.
+    expect(APP_SOURCE).toContain('"md:pl-[296px] lg:pl-[392px]"');
+    expect(css).toMatch(/@media \(min-width: 768px\) \{\s*\.pf-fullscreen \{ top: 2rem; left: 296px; right: 0; bottom: 0; height: calc\(100vh - 2rem\); max-width: 51rem; margin: 0 auto; \}\s*\}/);
+    expect(css).toMatch(/@media \(min-width: 1024px\) \{\s*\.pf-fullscreen \{ left: 392px; \}\s*\}/);
+    for (const source of [JOURNEY_SOURCE, PREP_SOURCE]) {
+      expect(source).toContain('"pf-fullscreen"');
+      expect(source).not.toContain('md:left-56');
+    }
+  });
+
+  it('lines the full-screen chat up on a computer: the header, the tracker and the questions in the composer\'s 48rem column', () => {
+    expect(readSource('src/components/ai/panfiloChat.css')).toMatch(/@media \(min-width: 768px\) \{\s*\.pf-header--floating \{ padding-left: max\(24px, calc\(\(100% - 48rem\) \/ 2\)\); padding-right: max\(24px, calc\(\(100% - 48rem\) \/ 2\)\); \}/);
+    expect(readSource('src/components/ai/panfiloChat.css')).toMatch(/\.pf-composer \{\s*width: 100%; max-width: 48rem; margin: 0 auto;/);
+    // The list and the tracker keep the composer's 24px sides, so the four edges are one.
+    expect(JOURNEY_SOURCE).toContain('"panfilo-chat px-4 py-6 sm:px-6 bg-background');
+    expect(JOURNEY_SOURCE).toContain('"overflow-y-auto border-b border-border/70 bg-background px-4",\n                      isDiscoveryExpanded ? "sm:mx-6 sm:px-0" : "sm:px-6",');
+    expect(JOURNEY_SOURCE).toContain('<div className={cn(isDiscoveryExpanded && "mx-auto w-full max-w-3xl")}>');
+    expect(JOURNEY_SOURCE).toContain('isUser && isDiscoveryExpanded && "mx-auto max-w-3xl"');
+    expect(PREP_SOURCE).toContain("isUser && isExpanded ? 'mx-auto max-w-3xl' : ''");
+  });
+
+  it('opens Panfilo.ai from a notification (?pedido=) or a directory (?panfilo=) once the conversation was read, drops the flags, and never reads a prompt from the address', () => {
+    // The effect waits for the one flag that says the conversation was read (set once by loadDiscoveryConversation).
+    const anchor = "if (!discoveryHistoryReady || (!searchParams.has('pedido') && !searchParams.has('panfilo'))) return;";
+    expect(JOURNEY_SOURCE).toContain(anchor);
+    const effect = JOURNEY_SOURCE.slice(JOURNEY_SOURCE.indexOf(anchor));
+    expect(effect.slice(0, 400)).toContain('openAssistant();');
+    expect(effect.slice(0, 400)).toContain("next.delete('pedido');");
+    expect(effect.slice(0, 400)).toContain("next.delete('panfilo');");
+    expect(effect.slice(0, 400)).toContain('}, { replace: true });');
+    expect(JOURNEY_SOURCE).toContain('setDiscoveryHistoryReady(true);');
+    expect(JOURNEY_SOURCE).not.toMatch(/searchParams\.get\(['"](prompt|message|q|text)['"]\)/);
+    for (const file of ['src/pages/SpecialistsPage.tsx', 'src/pages/ServicesPage.tsx']) {
+      expect(readSource(file), file).toContain('to="/my-journey?tab=overview&panfilo=1"');
+    }
+  });
+});
+
 describe('the Painel de Viagem draws each thing once, and its places link to each other', () => {
   const CARDS = readSource('src/components/relocation/RelocationCards.tsx');
   const VIEW = readSource('src/components/relocation/RelocationDashboardView.tsx');
@@ -212,7 +330,7 @@ describe('the Painel de Viagem draws each thing once, and its places link to eac
   it('keeps one list of tasks — the action plan — and the Mais tab opens it', () => {
     expect(VIEW).toContain('all={payload?.allTasks ?? null}');
     expect(EXTRA).not.toMatch(/handleAddTask|handleToggleTask|tasks\.map/);
-    expect(EXTRA).toContain('onClick={onOpenActionPlan}');
+    expect(EXTRA).toContain('onOpen={onOpenActionPlan}');
     expect(JOURNEY_SOURCE).toContain("onOpenActionPlan={() => openTabFromCard('relocation')}");
     expect(JOURNEY_SOURCE).not.toMatch(/from\('journey_tasks'\)\.(insert|update)\(/);
   });

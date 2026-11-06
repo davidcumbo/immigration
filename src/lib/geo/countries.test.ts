@@ -2,8 +2,27 @@ import { describe, expect, it } from 'vitest';
 import { readSource } from '../../test/readSource';
 import { GEO_COUNTRIES } from './countries.generated';
 import {
-  GEO_CONTINENTS, continentFromStoredName, countriesOf, countryByCode, countryName, geoLanguage,
+  GEO_CONTINENTS, continentFromStoredName, countriesOf, countryByCode, countryCodeByName, countryName, geoLanguage,
 } from './countries';
+
+describe('the ISO code of a country known by its name (the bridge from a place stored by name)', () => {
+  it('finds the code from the name in any of the four languages, ignoring case and accents', () => {
+    expect(countryCodeByName('Portugal')).toBe('PT');
+    expect(countryCodeByName('portugal')).toBe('PT');
+    expect(countryCodeByName('Espanha')).toBe('ES');
+    expect(countryCodeByName('Spain')).toBe('ES');
+    expect(countryCodeByName('Espagne')).toBe('ES');
+    expect(countryCodeByName('Brasil')).toBe('BR');
+  });
+
+  it('resolves every country the platform stores by its Portuguese name, and nothing else', () => {
+    for (const [code, name] of Object.entries(PLATFORM_NAMES)) expect(countryCodeByName(name)).toBe(code);
+    expect(countryCodeByName('Atlantida')).toBeNull();
+    expect(countryCodeByName('')).toBeNull();
+    expect(countryCodeByName(null)).toBeNull();
+    expect(countryCodeByName(undefined)).toBeNull();
+  });
+});
 
 const MIGRATION = readSource('supabase/migrations/20261009210000_geo_reference.sql');
 const PLATFORM_NAMES = JSON.parse(readSource('supabase/seed/countries_platform_names.json')) as Record<string, string>;

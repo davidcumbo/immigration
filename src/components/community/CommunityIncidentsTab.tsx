@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, Loader2, Plus } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
 import { can } from '../../lib/communityPermissions';
@@ -13,12 +13,12 @@ import {
   useUpdateIncident,
 } from '../../hooks/queries/useCommunityManagement';
 import { filterToggleClassName } from '../ui/PageFilters';
-import { Skeleton } from '../ui/Skeleton';
+import { UiEmptyState, UiField } from '../ui/Surface';
 import { CommunityModal } from './CommunityModal';
 import type { CommunityTabProps } from './types';
 import {
-  Badge, EmptyState, Pagination, SectionCard,
-  errorMessage, fieldClass, formatDateTime, primaryButtonClass,
+  Badge, EmptyState, FactRows, ListRow, Pagination, RowsSkeleton, SectionCard,
+  errorMessage, formatDateTime, primaryButtonClass, secondaryButtonClass,
 } from './CommunityShared';
 
 const PAGE_SIZE = 25;
@@ -71,73 +71,65 @@ export function CommunityIncidentsTab({ context, scope }: CommunityTabProps) {
     city: scope.city,
   });
 
-  if (!scope.countryId) return <EmptyState message={t('cmSelectCountry')} />;
+  if (!scope.countryId) return <UiEmptyState icon={<AlertTriangle size={26} />} title={t('cmSelectCountry')} />;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-2">
-        {mayManage && (
-          <button type="button" onClick={() => setCreating(true)} className={primaryButtonClass}>
-            <Plus size={14} /> {t('cmNewIncident')}
-          </button>
-        )}
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => { setStatus(''); setOffset(0); }}
-            className={filterToggleClassName(status === '')}
-          >
-            {t('all')}
-          </button>
-          {INCIDENT_STATUSES.map((value) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => { setStatus(value); setOffset(0); }}
-              className={filterToggleClassName(status === value)}
-            >
-              {labels.status[value]}
-            </button>
-          ))}
-        </div>
-      </div>
+    <div className="ui-list-page">
+      {mayManage && (
+        <section className="ui-card">
+          <ListRow title={t('cmNewIncident')} onClick={() => setCreating(true)} />
+        </section>
+      )}
 
       <SectionCard
         title={t('cmTabIncidents')}
-        icon={<AlertTriangle size={16} className="text-accent shrink-0" />}
+        toolbar={
+          <div className="ui-chips">
+            <button
+              type="button"
+              onClick={() => { setStatus(''); setOffset(0); }}
+              className={filterToggleClassName(status === '')}
+            >
+              {t('all')}
+            </button>
+            {INCIDENT_STATUSES.map((value) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => { setStatus(value); setOffset(0); }}
+                className={filterToggleClassName(status === value)}
+              >
+                {labels.status[value]}
+              </button>
+            ))}
+          </div>
+        }
       >
         {isLoading ? (
-          <div className="p-4 space-y-3">
-            {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-14 w-full" />)}
-          </div>
+          <RowsSkeleton rows={3} />
         ) : error ? (
           <EmptyState message={t('cmForbidden')} />
         ) : rows.length === 0 ? (
           <EmptyState message={t('cmNoIncidents')} />
         ) : (
           <>
-            <div className="divide-y divide-border">
-              {rows.map((row) => (
-                <button
-                  key={row.incident_id}
-                  type="button"
-                  onClick={() => setOpen(row)}
-                  className="w-full text-left p-4 space-y-1.5 hover:bg-foreground/[0.02] transition-colors"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    {/* Rendered as text — never through dangerouslySetInnerHTML. */}
-                    <p className="text-sm font-semibold text-foreground min-w-0 break-words">{row.title}</p>
-                    <Badge tone={row.status === 'escalated' ? 'danger' : row.status === 'resolved' ? 'accent' : 'muted'}>
-                      {labels.status[row.status]}
-                    </Badge>
-                  </div>
-                  <p className="text-xs font-bold text-muted-foreground">
-                    {labels.category[row.category]} · {labels.severity[row.severity]}
-                    {row.city ? ` · ${row.city}` : ''} · {formatDateTime(row.created_at)}
-                  </p>
-                </button>
-              ))}
-            </div>
+            {rows.map((row) => (
+              <ListRow
+                key={row.incident_id}
+                // Rendered as text — never through dangerouslySetInnerHTML.
+                title={row.title}
+                hints={[
+                  `${labels.category[row.category]} · ${labels.severity[row.severity]}${row.city ? ` · ${row.city}` : ''}`,
+                  formatDateTime(row.created_at),
+                ]}
+                badges={
+                  <Badge tone={row.status === 'escalated' ? 'danger' : row.status === 'resolved' ? 'accent' : 'muted'}>
+                    {labels.status[row.status]}
+                  </Badge>
+                }
+                onClick={() => setOpen(row)}
+              />
+            ))}
             <Pagination
               offset={offset}
               limit={PAGE_SIZE}
@@ -202,66 +194,42 @@ function CreateIncidentModal({ scope, onClose }: CommunityTabProps & { onClose: 
       onClose={onClose}
       footer={
         <>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex-1 py-3 bg-surface-2 border border-border text-foreground rounded-sm text-xs font-semibold"
-          >
+          <button type="button" onClick={onClose} className={secondaryButtonClass}>
             {t('cancel')}
           </button>
           <button
             type="button"
             onClick={handleCreate}
             disabled={!title.trim() || !description.trim() || create.isPending}
-            className={`flex-1 py-3 ${primaryButtonClass}`}
+            className={primaryButtonClass}
           >
-            {create.isPending ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
             {t('submit')}
           </button>
         </>
       }
     >
-      <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="text-xs font-bold text-muted-foreground mb-1.5 block">{t('category')}</label>
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value as IncidentCategory)}
-              className={fieldClass}
-            >
-              {INCIDENT_CATEGORIES.map((value) => (
-                <option key={value} value={value}>{labels.category[value]}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="text-xs font-bold text-muted-foreground mb-1.5 block">{t('cmSeverity')}</label>
-            <select
-              value={severity}
-              onChange={(e) => setSeverity(e.target.value as typeof severity)}
-              className={fieldClass}
-            >
-              {(['low', 'medium', 'high'] as const).map((value) => (
-                <option key={value} value={value}>{labels.severity[value]}</option>
-              ))}
-            </select>
-          </div>
-        </div>
-        <div>
-          <label className="text-xs font-bold text-muted-foreground mb-1.5 block">{t('title')}</label>
-          <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} className={fieldClass} />
-        </div>
-        <div>
-          <label className="text-xs font-bold text-muted-foreground mb-1.5 block">{t('description')}</label>
-          <textarea
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            rows={6}
-            className={fieldClass}
-          />
-        </div>
-      </div>
+      <section className="ui-card">
+        <UiField label={t('category')}>
+          <select value={category} onChange={(e) => setCategory(e.target.value as IncidentCategory)}>
+            {INCIDENT_CATEGORIES.map((value) => (
+              <option key={value} value={value}>{labels.category[value]}</option>
+            ))}
+          </select>
+        </UiField>
+        <UiField label={t('cmSeverity')}>
+          <select value={severity} onChange={(e) => setSeverity(e.target.value as typeof severity)}>
+            {(['low', 'medium', 'high'] as const).map((value) => (
+              <option key={value} value={value}>{labels.severity[value]}</option>
+            ))}
+          </select>
+        </UiField>
+        <UiField label={t('title')}>
+          <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} />
+        </UiField>
+        <UiField label={t('description')}>
+          <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={6} />
+        </UiField>
+      </section>
     </CommunityModal>
   );
 }
@@ -306,83 +274,63 @@ function IncidentDetailModal({
       footer={
         locked ? undefined : (
           <>
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 py-3 bg-surface-2 border border-border text-foreground rounded-sm text-xs font-semibold"
-            >
+            <button type="button" onClick={onClose} className={secondaryButtonClass}>
               {t('cancel')}
             </button>
-            <button
-              type="button"
-              onClick={handleUpdate}
-              disabled={update.isPending}
-              className={`flex-1 py-3 ${primaryButtonClass}`}
-            >
-              {update.isPending && <Loader2 size={14} className="animate-spin" />}
+            <button type="button" onClick={handleUpdate} disabled={update.isPending} className={primaryButtonClass}>
               {t('save')}
             </button>
           </>
         )
       }
     >
-      <div className="space-y-4">
-        <div className="flex flex-wrap gap-2">
-          <Badge tone="muted">{labels.category[incident.category]}</Badge>
-          <Badge tone={incident.severity === 'high' ? 'danger' : 'muted'}>
-            {labels.severity[incident.severity]}
-          </Badge>
-          <Badge tone={incident.status === 'escalated' ? 'danger' : 'accent'}>
-            {labels.status[incident.status]}
-          </Badge>
-        </div>
+      <div className="ui-list-page !pt-0">
+        <section className="ui-card">
+          <FactRows
+            rows={[
+              { label: t('category'), value: labels.category[incident.category] },
+              {
+                label: t('cmSeverity'),
+                value: incident.severity === 'high'
+                  ? <Badge tone="danger">{labels.severity[incident.severity]}</Badge>
+                  : labels.severity[incident.severity],
+              },
+              {
+                label: t('status'),
+                value: <Badge tone={incident.status === 'escalated' ? 'danger' : 'accent'}>{labels.status[incident.status]}</Badge>,
+              },
+              { label: t('cmActor'), value: incident.reporter_name || '—' },
+              { label: t('date'), value: formatDateTime(incident.created_at) },
+              ...(incident.subject_name ? [{ label: t('cmMember'), value: incident.subject_name }] : []),
+              ...(incident.event_title ? [{ label: t('cmTabEvents'), value: incident.event_title }] : []),
+            ]}
+          />
+        </section>
 
-        <p className="text-sm font-semibold text-muted-foreground whitespace-pre-wrap break-words">
-          {incident.description}
-        </p>
-
-        <p className="text-xs font-bold text-muted-foreground/70">
-          {incident.reporter_name || '—'} · {formatDateTime(incident.created_at)}
-          {incident.subject_name ? ` · ${incident.subject_name}` : ''}
-          {incident.event_title ? ` · ${incident.event_title}` : ''}
-        </p>
+        <section className="ui-card ui-card--padded">
+          <p className="ui-row-title whitespace-pre-wrap break-words">{incident.description}</p>
+        </section>
 
         {locked ? (
-          <p className="text-xs font-bold text-red-500 leading-relaxed border border-red-500/20 bg-red-500/10 rounded-sm p-3">
-            {t('cmEscalatedLocked')}
-          </p>
+          <p role="alert" className="px-1 text-xs font-semibold text-error">{t('cmEscalatedLocked')}</p>
         ) : (
-          <div className="space-y-3 border-t border-border pt-4">
-            <div>
-              <label className="text-xs font-bold text-muted-foreground mb-1.5 block">{t('status')}</label>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value as IncidentStatus)}
-                className={fieldClass}
-              >
+          <section className="ui-card">
+            <UiField label={t('status')}>
+              <select value={status} onChange={(e) => setStatus(e.target.value as IncidentStatus)}>
                 {INCIDENT_STATUSES.map((value) => (
                   <option key={value} value={value}>{labels.status[value]}</option>
                 ))}
               </select>
-            </div>
-            <div>
-              <label className="text-xs font-bold text-muted-foreground mb-1.5 block">{t('cmAddNote')}</label>
-              <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} className={fieldClass} />
-            </div>
+            </UiField>
+            <UiField label={t('cmAddNote')}>
+              <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} />
+            </UiField>
             {(status === 'resolved' || status === 'dismissed') && (
-              <div>
-                <label className="text-xs font-bold text-muted-foreground mb-1.5 block">
-                  {t('cmResolution')}
-                </label>
-                <textarea
-                  value={resolution}
-                  onChange={(e) => setResolution(e.target.value)}
-                  rows={3}
-                  className={fieldClass}
-                />
-              </div>
+              <UiField label={t('cmResolution')}>
+                <textarea value={resolution} onChange={(e) => setResolution(e.target.value)} rows={3} />
+              </UiField>
             )}
-          </div>
+          </section>
         )}
       </div>
     </CommunityModal>

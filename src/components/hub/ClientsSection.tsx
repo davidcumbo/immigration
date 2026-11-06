@@ -1,9 +1,7 @@
-import React, { useState } from 'react';
+import { useId, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Users, Search, AlertCircle, X, MessageSquare, Lock, Trash2, Calendar,
-} from 'lucide-react';
+import { Calendar, Lock, MessageSquare, Trash2, Users, X } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
@@ -15,13 +13,30 @@ import {
   fetchHubClients, hubQueryKeys, hubStageLabelKey,
   setHubClientStage, type ClientStage,
 } from '../../lib/professionalHub';
-import { cn } from '../../lib/utils';
 import { openMessages } from '../../lib/desktopMessages';
-import { Avatar } from '../Avatar';
-import {
-  SectionHeading, HubCard, EmptyState, RowSkeletons, StatusBadge, HubButton,
-} from './HubPrimitives';
+import { DashAvatar, DashCard, DashGrid, DashPage, DashSearch, DashTabs } from '../../dashboard/DashKit';
+import '../../dashboard/hub-agenda.css';
+import { HubLoadError } from './HubLoadError';
 
+/** What a stage says at a glance: orange asks the specialist for a move, green is going well, grey is quiet. */
+const STAGE_CHIP: Record<string, string> = {
+  new_lead: 'dash-chip dash-chip--accent',
+  waiting_documents: 'dash-chip dash-chip--accent',
+  active: 'dash-chip dash-chip--good',
+  in_progress: 'dash-chip dash-chip--good',
+  completed: 'dash-chip dash-chip--good',
+};
+
+/** The word and the colour of a booking's status in a client's history. */
+const BOOKING_STATUS: Record<string, { key: string; chip: string }> = {
+  pending: { key: 'bookingStatusPending', chip: 'dash-chip dash-chip--accent' },
+  approved: { key: 'bookingStatusApproved', chip: 'dash-chip dash-chip--good' },
+  completed: { key: 'bookingStatusCompleted', chip: 'dash-chip' },
+  rejected: { key: 'bookingStatusRejected', chip: 'dash-chip dash-chip--bad' },
+  cancelled: { key: 'bookingStatusCancelled', chip: 'dash-chip dash-chip--bad' },
+};
+
+/** One client's page, as a drawer: the stage, the bookings with them and the private notes. */
 function ClientDetail({
   clientId,
   onClose,
@@ -34,9 +49,11 @@ function ClientDetail({
   const { addToast } = useToast();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const titleId = useId();
   const [noteDraft, setNoteDraft] = useState('');
+  const locale = localeTag(language);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     ...sensitiveQueryOptions(),
     queryKey: hubQueryKeys.clientDetail(user?.id ?? '', clientId),
     queryFn: () => fetchHubClientDetail(clientId),
@@ -72,56 +89,45 @@ function ClientDetail({
     onError: () => addToast(t('hubNoteError') || 'Não foi possível apagar a nota.', 'error'),
   });
 
+  const name = data?.client?.fullName || t('hubUnknownClient');
+  const bookings = data?.bookings ?? [];
+  const notes = data?.notes ?? [];
+
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/50" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/50" role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <button
         type="button"
         aria-label={t('close') || 'Fechar'}
         className="absolute inset-0 cursor-default"
         onClick={onClose}
       />
-      <div className="ui-liquid-dialog ui-liquid-dialog--drawer relative w-full sm:max-w-md h-full overflow-y-auto">
-        <div className="sticky top-0 backdrop-blur-xl border-b border-border px-3 sm:px-4 py-3 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-full overflow-hidden border border-border shrink-0">
-            <Avatar src={data?.client?.avatarUrl ?? ''} className="w-full h-full" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <h2 className="text-sm font-semibold text-foreground break-words">
-              {data?.client?.fullName || t('hubUnknownClient')}
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('close') || 'Fechar'}
-            className="p-1.5 rounded-sm text-muted-foreground hover:text-foreground hover:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent shrink-0"
-          >
-            <X size={18} />
+      <div className="dash-dialog ui-liquid-dialog ui-liquid-dialog--drawer hubd-drawer relative h-full w-full sm:max-w-md">
+        <div className="dash-dialog-head">
+          <DashAvatar name={name} />
+          <h2 id={titleId} className="dash-dialog-title min-w-0 flex-1 break-words">{name}</h2>
+          <button type="button" className="dash-icon-btn" onClick={onClose} aria-label={t('close') || 'Fechar'}>
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
 
-        <div className="p-3 sm:p-4 space-y-5">
+        <div className="hubd-drawer-body">
           {isLoading ? (
-            <RowSkeletons count={3} />
+            <div className="dash-skeleton" style={{ height: 220 }} />
+          ) : isError ? (
+            <HubLoadError onRetry={() => void refetch()} />
           ) : (
             <>
               <section>
-                <h3 className="text-xs font-bold text-muted-foreground mb-2">
-                  {t('hubStage') || 'Estado'}
-                </h3>
-                <div className="flex flex-wrap gap-1.5">
+                <h3 className="hubd-label">{t('hubStage') || 'Estado'}</h3>
+                <div className="dash-actions">
                   {CLIENT_STAGES.map((stage) => (
                     <button
                       key={stage}
                       type="button"
+                      aria-pressed={data?.stage === stage}
                       disabled={stageMutation.isPending}
                       onClick={() => stageMutation.mutate(stage)}
-                      className={cn(
-                        'px-2 py-1 rounded-sm border text-xs font-semibold transition-colors disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
-                        data?.stage === stage
-                          ? 'bg-accent/10 border-accent/20 text-accent'
-                          : 'bg-surface border-border text-muted-foreground hover:text-foreground',
-                      )}
+                      className={data?.stage === stage ? 'dash-btn dash-btn--ink' : 'dash-btn'}
                     >
                       {t(hubStageLabelKey(stage)) || stage}
                     </button>
@@ -129,104 +135,97 @@ function ClientDetail({
                 </div>
               </section>
 
-              <section>
-                <HubButton
-                  className="w-full"
-                  onClick={() => openMessages(navigate, `/messages?type=user&id=${clientId}`)}
-                >
-                  <MessageSquare size={13} />
-                  {t('hubOpenConversation') || 'Abrir conversa'}
-                </HubButton>
-              </section>
+              <button
+                type="button"
+                className="dash-btn hubd-wide"
+                onClick={() => openMessages(navigate, `/messages?type=user&id=${clientId}`)}
+              >
+                <MessageSquare size={14} aria-hidden="true" />
+                {t('hubOpenConversation') || 'Abrir conversa'}
+              </button>
 
               <section>
-                <h3 className="text-xs font-bold text-muted-foreground mb-2">
-                  {t('hubAppointmentsAndServices') || 'Marcações e serviços'}
-                </h3>
-                {(data?.bookings?.length ?? 0) === 0 ? (
-                  <EmptyState
-                    icon={<Calendar size={15} />}
-                    title={t('hubNoBookingsForClient') || 'Sem marcações.'}
-                  />
+                <h3 className="hubd-label">{t('hubAppointmentsAndServices') || 'Marcações e serviços'}</h3>
+                {bookings.length === 0 ? (
+                  <p className="dash-empty">
+                    <Calendar className="mr-2 inline h-4 w-4" aria-hidden="true" />
+                    {t('hubNoBookingsForClient') || 'Sem marcações.'}
+                  </p>
                 ) : (
-                  <HubCard className="divide-y divide-border">
-                    {data!.bookings.map((b) => (
-                      <div key={b.id} className="p-2.5">
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="text-sm font-semibold text-foreground min-w-0 break-words">
-                            {b.serviceTitle || t('hubNoService')}
-                          </p>
-                          <StatusBadge
-                            tone={b.status === 'approved' ? 'accent' : 'neutral'}
-                            label={b.status || '—'}
-                          />
-                        </div>
-                        <p className="text-xs font-bold text-muted-foreground mt-0.5 break-words">
-                          {formatBookingWhen(b, 'specialist', viewerTimeZone(), localeTag(language), t)}
-                        </p>
-                      </div>
-                    ))}
-                  </HubCard>
+                  <ul className="dash-rows">
+                    {bookings.map((b) => {
+                      const status = BOOKING_STATUS[b.status];
+                      return (
+                        <li key={b.id} className="dash-row">
+                          <span className="dash-row-main">
+                            <span className="dash-row-title dash-row-title--wrap">{b.serviceTitle || t('hubNoService')}</span>
+                            <span className="dash-row-desc hubd-wrap">
+                              {formatBookingWhen(b, 'specialist', viewerTimeZone(), locale, t)}
+                            </span>
+                          </span>
+                          <span className={status?.chip ?? 'dash-chip'}>{status ? t(status.key) : b.status || '—'}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 )}
               </section>
 
               <section>
-                <h3 className="text-xs font-bold text-muted-foreground mb-2 flex items-center gap-1.5">
-                  <Lock size={11} />
+                <h3 className="hubd-label">
+                  <Lock size={12} aria-hidden="true" />
                   {t('hubPrivateNotes') || 'Notas privadas'}
                 </h3>
-                <p className="text-xs font-semibold text-muted-foreground mb-2">
-                  {t('hubPrivateNotesHint') ||
-                    'Só você vê estas notas. Nunca aparecem na página pública nem para o cliente.'}
-                </p>
                 <form
+                  className="hubd-form"
                   onSubmit={(e) => {
                     e.preventDefault();
                     const body = noteDraft.trim();
                     if (body) noteMutation.mutate(body);
                   }}
-                  className="space-y-2"
                 >
-                  <label htmlFor="hub-note" className="sr-only">
+                  <p className="hubd-hint">
+                    {t('hubPrivateNotesHint') ||
+                      'Só você vê estas notas. Nunca aparecem na página pública nem para o cliente.'}
+                  </p>
+                  <label htmlFor="hub-note" className="dash-sr-only">
                     {t('hubPrivateNotes') || 'Notas privadas'}
                   </label>
                   <textarea
                     id="hub-note"
+                    className="dash-textarea"
                     value={noteDraft}
                     maxLength={4000}
                     onChange={(e) => setNoteDraft(e.target.value)}
                     placeholder={t('hubNotePlaceholder') || 'Escreva uma nota...'}
-                    className="w-full bg-surface border border-border rounded-sm p-2.5 text-sm font-semibold text-foreground focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent/50 resize-none h-20 placeholder-muted-foreground"
                   />
-                  <HubButton
+                  <button
                     type="submit"
-                    variant="primary"
+                    className="dash-btn dash-btn--ink"
                     disabled={!noteDraft.trim() || noteMutation.isPending}
                   >
                     {t('hubAddNote') || 'Guardar nota'}
-                  </HubButton>
+                  </button>
                 </form>
 
-                {(data?.notes?.length ?? 0) > 0 && (
-                  <ul className="mt-3 space-y-2">
-                    {data!.notes.map((n) => (
-                      <li key={n.id} className="rounded-sm border border-border bg-surface p-2.5">
-                        <p className="text-sm font-semibold text-foreground whitespace-pre-wrap break-words">
-                          {n.body}
-                        </p>
-                        <div className="flex items-center justify-between gap-2 mt-1.5">
-                          <span className="text-xs font-bold text-muted-foreground">
-                            {new Date(n.createdAt).toLocaleDateString()}
+                {notes.length > 0 && (
+                  <ul className="dash-rows">
+                    {notes.map((n) => (
+                      <li key={n.id} className="dash-row hubd-note">
+                        <span className="dash-row-main">
+                          <span className="hubd-note-text">{n.body}</span>
+                          <span className="hubd-note-meta">
+                            {new Date(n.createdAt).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' })}
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => deleteNote.mutate(n.id)}
-                            aria-label={t('delete') || 'Apagar'}
-                            className="p-1 rounded-sm text-muted-foreground hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        </div>
+                        </span>
+                        <button
+                          type="button"
+                          className="dash-icon-btn"
+                          onClick={() => deleteNote.mutate(n.id)}
+                          aria-label={t('delete') || 'Apagar'}
+                        >
+                          <Trash2 size={14} aria-hidden="true" />
+                        </button>
                       </li>
                     ))}
                   </ul>
@@ -241,134 +240,102 @@ function ClientDetail({
 }
 
 export function ClientsSection() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { user } = useAuth();
   const [stage, setStage] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [openClient, setOpenClient] = useState<string | null>(null);
+  const locale = localeTag(language);
 
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     ...sensitiveQueryOptions(),
     queryKey: hubQueryKeys.clients(user?.id ?? '', stage, search),
     queryFn: () => fetchHubClients(stage, search),
     enabled: !!user?.id,
   });
+  const clients = data ?? [];
 
-  if (isError) {
-    return (
-      <EmptyState
-        icon={<AlertCircle size={16} />}
-        title={t('hubLoadError') || 'Não foi possível carregar os dados. Tente novamente.'}
-      />
-    );
-  }
+  const stages: Array<{ id: string | null; label: string }> = [
+    { id: null, label: t('hubAllStages') || 'Todos' },
+    ...CLIENT_STAGES.map((s) => ({ id: s, label: t(hubStageLabelKey(s)) || s })),
+  ];
 
   return (
-    <div className="space-y-4">
-      <SectionHeading
-        title={t('hubNavClients') || 'Clientes'}
-        description={
-          t('hubClientsDesc') ||
-          'A mesma identidade HIMMIH do cliente, com a sua camada de acompanhamento profissional.'
-        }
-      />
-
-      <div className="relative">
-        <Search
-          size={15}
-          className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
-        />
-        <label htmlFor="hub-client-search" className="sr-only">
-          {t('hubSearchClients') || 'Procurar clientes'}
-        </label>
-        <input
-          id="hub-client-search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={t('hubSearchClients') || 'Procurar clientes'}
-          className="w-full bg-surface border border-border rounded-sm py-2 pl-8 pr-3 text-sm font-semibold text-foreground focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent/50 placeholder-muted-foreground"
-        />
-      </div>
-
-      <div className="flex gap-1 overflow-x-auto -mx-1 px-1">
-        <button
-          type="button"
-          onClick={() => setStage(null)}
-          className={cn(
-            'shrink-0 px-3 py-1.5 rounded-sm border text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
-            stage === null
-              ? 'bg-accent/10 border-accent/20 text-accent'
-              : 'bg-surface border-border text-muted-foreground hover:text-foreground',
-          )}
+    <DashPage className="hubd-agenda">
+      <DashGrid>
+        <DashCard
+          span={12}
+          title={t('hubNavClients') || 'Clientes'}
+          description={
+            t('hubClientsDesc') ||
+            'A mesma identidade HIMMIH do cliente, com a sua camada de acompanhamento profissional.'
+          }
         >
-          {t('hubAllStages') || 'Todos'}
-        </button>
-        {CLIENT_STAGES.map((s) => (
-          <button
-            key={s}
-            type="button"
-            onClick={() => setStage(s)}
-            className={cn(
-              'shrink-0 px-3 py-1.5 rounded-sm border text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
-              stage === s
-                ? 'bg-accent/10 border-accent/20 text-accent'
-                : 'bg-surface border-border text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {t(hubStageLabelKey(s)) || s}
-          </button>
-        ))}
-      </div>
-
-      <HubCard>
-        {isLoading ? (
-          <RowSkeletons count={4} />
-        ) : (data?.length ?? 0) === 0 ? (
-          <div className="p-3">
-            <EmptyState
-              icon={<Users size={16} />}
-              title={t('hubNoClients') || 'Ainda não há clientes neste estado.'}
-            />
+          <div className="dash-toolbar">
+            <DashSearch value={search} onChange={setSearch} label={t('hubSearchClients') || 'Procurar clientes'} />
           </div>
-        ) : (
-          <ul className="divide-y divide-border">
-            {data!.map((c) => (
-              <li key={c.client_id}>
+
+          <div className="hubd-tabs">
+            <DashTabs label={t('hubStage') || 'Estado'} role="tablist">
+              {stages.map((s) => (
                 <button
+                  key={s.id ?? 'all'}
                   type="button"
-                  onClick={() => setOpenClient(c.client_id)}
-                  className="w-full text-left p-3 flex items-start gap-3 hover:bg-surface-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
+                  role="tab"
+                  aria-selected={stage === s.id}
+                  className="dash-tab"
+                  onClick={() => setStage(s.id)}
                 >
-                  <div className="w-8 h-8 rounded-full overflow-hidden border border-border shrink-0">
-                    <Avatar src={c.avatar_url ?? ''} className="w-full h-full" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-foreground break-words">
-                      {c.full_name || t('hubUnknownClient') || 'Cliente'}
-                    </p>
-                    <p className="text-xs font-bold text-muted-foreground break-words">
-                      {c.bookings_total} {t('hubBookingsShort') || 'marcações'}
-                      {c.next_appointment_at
-                        ? ` · ${t('hubNext') || 'próxima'} ${c.next_appointment_at.slice(0, 10)}`
-                        : ''}
-                      {c.note_count > 0 ? ` · ${c.note_count} ${t('hubNotesShort') || 'notas'}` : ''}
-                    </p>
-                  </div>
-                  <StatusBadge
-                    tone={c.bookings_pending > 0 ? 'accent' : 'neutral'}
-                    label={t(hubStageLabelKey(c.stage)) || c.stage}
-                  />
+                  {s.label}
                 </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </HubCard>
+              ))}
+            </DashTabs>
+          </div>
+
+          {isLoading ? (
+            <div className="dash-skeleton" style={{ height: 240 }} />
+          ) : isError ? (
+            <HubLoadError onRetry={() => void refetch()} />
+          ) : clients.length === 0 ? (
+            <p className="dash-empty">
+              <Users className="mr-2 inline h-4 w-4" aria-hidden="true" />
+              {t('hubNoClients') || 'Ainda não há clientes neste estado.'}
+            </p>
+          ) : (
+            <ul className="dash-rows">
+              {clients.map((c) => {
+                const name = c.full_name || t('hubUnknownClient') || 'Cliente';
+                const next = c.next_appointment_at
+                  ? new Date(c.next_appointment_at).toLocaleDateString(locale, { day: 'numeric', month: 'short' })
+                  : null;
+                return (
+                  <li key={c.client_id}>
+                    <button type="button" className="dash-row" onClick={() => setOpenClient(c.client_id)}>
+                      <DashAvatar name={name} />
+                      <span className="dash-row-main">
+                        <span className="dash-row-title dash-row-title--wrap">{name}</span>
+                        <span className="dash-row-desc hubd-wrap">
+                          {c.bookings_total} {t('hubBookingsShort') || 'marcações'}
+                          {next ? ` · ${t('hubNext') || 'próxima'} ${next}` : ''}
+                          {c.note_count > 0 ? ` · ${c.note_count} ${t('hubNotesShort') || 'notas'}` : ''}
+                        </span>
+                      </span>
+                      <span className={c.bookings_pending > 0 ? 'dash-chip dash-chip--accent' : STAGE_CHIP[c.stage] ?? 'dash-chip'}>
+                        {t(hubStageLabelKey(c.stage)) || c.stage}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </DashCard>
+      </DashGrid>
 
       {openClient && (
         <ClientDetail clientId={openClient} onClose={() => setOpenClient(null)} />
       )}
-    </div>
+    </DashPage>
   );
 }
 

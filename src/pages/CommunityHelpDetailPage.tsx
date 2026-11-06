@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
 import { PageHeader } from '../components/ui/PageHeader';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { HandHeart, MapPin, Users } from 'lucide-react';
+import { Check, ChevronRight, Clock } from 'lucide-react';
 import { useEntityView } from '../lib/recommendations/useEntityView';
 import { useLanguage } from '../lib/LanguageContext';
 import { useHelpDetail } from '../hooks/queries/useCommunityManagement';
 import { Avatar } from '../components/Avatar';
+import { Skeleton } from '../components/ui/Skeleton';
+import { UiEmptyState } from '../components/ui/Surface';
+import '../components/ui/listRows.css';
 import { CommunityHelpContributeModal } from '../components/community/CommunityHelpContributeModal';
 import { helpStageLabel } from '../components/community/CommunityShared';
 import { formatMoney } from '../lib/money';
@@ -20,79 +23,57 @@ const STAGE_RANK: Record<HelpFulfillmentStage, number> = {
 };
 
 /**
- * A read-only tracking timeline mirroring the requester's own three-button
+ * A read-only tracking list mirroring the requester's own three-button
  * stepper (CommunityHelpMemberSection) for anyone viewing the request, not
  * just its owner. No click handlers here: only the requester's own
  * dashboard can advance a stage, and only a leader's confirmation can ever
  * reach 'resolved' — community_help_update_stage() refuses 'resolved' as a
  * target for the requester server-side, regardless of what any UI shows.
  *
- * Three visual states per node, not two: a self-reported-but-unconfirmed
+ * Three visual states per row, not two: a self-reported-but-unconfirmed
  * final stage must never look identical to a leader-confirmed one, or the
  * public reads "Resolvido" as official when it is only a claim awaiting
- * review. 'todo' = grey filled. 'pending' = red OUTLINE, unfilled — visibly
- * "in progress, not certified". 'done' = red filled — the only state that
- * ever shows the word "Resolvido".
+ * review. 'todo' = muted, no mark. 'pending' = a clock — "in progress, not
+ * certified". 'done' = a check — the only state that ever shows the word
+ * "Resolvido".
  */
 type StepState = 'done' | 'todo' | 'pending';
 
-function HelpStageTimeline({ stage }: Readonly<{ stage: HelpFulfillmentStage }>) {
+function HelpStageList({ stage }: Readonly<{ stage: HelpFulfillmentStage }>) {
   const { t } = useLanguage();
   const rank = STAGE_RANK[stage];
   const thirdIsPending = rank === 2;
-  const steps: { key: string; label: string; state: StepState; align: string }[] = [
-    { key: 'received', label: t('cmHelpStageReceived'), state: 'done', align: 'text-left' },
-    { key: 'resolving', label: t('cmHelpStageResolving'), state: rank >= 1 ? 'done' : 'todo', align: 'text-center' },
+  const steps: { key: string; label: string; state: StepState }[] = [
+    { key: 'received', label: t('cmHelpStageReceived'), state: 'done' },
+    { key: 'resolving', label: t('cmHelpStageResolving'), state: rank >= 1 ? 'done' : 'todo' },
     {
       key: 'resolved',
       label: thirdIsPending ? t('cmHelpStagePendingConfirmation') : t('cmHelpStageResolved'),
       state: rank >= 3 ? 'done' : thirdIsPending ? 'pending' : 'todo',
-      align: 'text-right',
     },
   ];
-  // The line arriving at a node reflects the requester's own progress
-  // (self-reported OR confirmed both count), distinct from the node's own
-  // filled/outline/grey treatment above.
-  const lineReached = [rank >= 1, rank >= 2];
 
   return (
-    <div className="mb-5">
-      <div className="flex items-center">
-        {steps.map((step, i) => (
-          <React.Fragment key={step.key}>
-            {i > 0 && <div className={`h-0.5 flex-1 ${lineReached[i - 1] ? 'bg-red-500' : 'bg-border'}`} />}
-            <span
-              className={
-                step.state === 'done' ? 'h-2.5 w-2.5 shrink-0 rounded-full border-2 border-surface-2 bg-red-500'
-                : step.state === 'pending' ? 'h-2.5 w-2.5 shrink-0 rounded-full border-2 border-red-500 bg-surface-2'
-                : 'h-2.5 w-2.5 shrink-0 rounded-full border-2 border-surface-2 bg-border'
-              }
-            />
-          </React.Fragment>
-        ))}
-      </div>
-      <div className="mt-1.5 grid grid-cols-3 text-[10px] font-bold uppercase tracking-wide">
-        {steps.map((step) => (
-          <span
-            key={step.key}
-            className={`${step.align} ${step.state === 'todo' ? 'text-muted-foreground/50' : 'text-red-500'}`}
-          >
-            {step.label}
-          </span>
-        ))}
-      </div>
-    </div>
+    <>
+      {steps.map((step) => (
+        <div key={step.key} className={step.state === 'todo' ? 'ui-list-row opacity-60' : 'ui-list-row'}>
+          {step.state === 'done' ? <Check className="ui-list-icon ui-list-icon--accent" aria-hidden="true" />
+            : step.state === 'pending' ? <Clock className="ui-list-icon" aria-hidden="true" />
+            : <span className="ui-list-icon" aria-hidden="true" />}
+          <span className="ui-list-main ui-list-title">{step.label}</span>
+        </div>
+      ))}
+    </>
   );
 }
 
 /**
- * /ajuda-comunidade/:id — the Community Help analogue of /eventos/:id.
- * Same visual language as EventDetailPage (icon-box header, no hero image,
- * 2-column body with a sticky aside for the action), but data comes through
- * community_help_detail() via React Query, matching how the rest of this
- * feature already reads — not EventDetailPage's manual fetch/sessionStorage
- * pattern, which exists there for anonymous-visitor support this surface
- * does not have (Community Help is authenticated-only end to end).
+ * /ajuda-comunidade/:id — the Community Help analogue of /eventos/:id, laid out the same way (the owner,
+ * 2026-11-01: as Settings): the request, then groups of rows — the person, the situation, the progress —
+ * and the action. Data comes through community_help_detail() via React Query, matching how the rest of
+ * this feature already reads — not EventDetailPage's manual fetch/sessionStorage pattern, which exists
+ * there for anonymous-visitor support this surface does not have (Community Help is authenticated-only
+ * end to end).
  */
 export function CommunityHelpDetailPage() {
   const { id } = useParams();
@@ -105,23 +86,30 @@ export function CommunityHelpDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 md:py-8">
-        <div className="h-64 animate-pulse rounded-sm border border-border bg-surface" />
+      <div className="ui-shell settings-shell pb-28">
+        <PageHeader showOnMobile backTo="/community" title={t('cmHelpSectionTitle')} />
+        <div className="ui-list-page" aria-busy="true">
+          <section className="ui-card">
+            {[0, 1].map((i) => (
+              <div key={i} className="ui-list-row">
+                <Skeleton className="h-11 w-11 shrink-0 rounded-full" />
+                <span className="ui-list-main"><Skeleton className="h-4 w-56 max-w-full" /><Skeleton className="h-3 w-32" /></span>
+              </div>
+            ))}
+          </section>
+        </div>
       </div>
     );
   }
 
   if (isError || !row) {
     return (
-      <div className="mx-auto max-w-5xl px-4 py-10 text-center sm:px-6">
-        <p className="text-sm font-semibold text-muted-foreground">{t('cmHelpDetailNotFound')}</p>
-        <button
-          type="button"
-          onClick={() => navigate('/community')}
-          className="mt-4 rounded-sm border border-border px-4 py-2 text-xs font-semibold text-foreground hover:border-accent/30"
-        >
-          {t('cmHelpSectionTitle')}
-        </button>
+      <div className="ui-shell settings-shell pb-28">
+        <PageHeader showOnMobile backTo="/community" title={t('cmHelpSectionTitle')} />
+        <UiEmptyState
+          title={<span className="text-error">{t('cmHelpDetailNotFound')}</span>}
+          action={<button type="button" onClick={() => navigate('/community')} className="ui-pill">{t('cmHelpSectionTitle')}</button>}
+        />
       </div>
     );
   }
@@ -132,100 +120,81 @@ export function CommunityHelpDetailPage() {
     ? row.category_other
     : t(`cmHelpCategory_${row.category}`);
   const stageLabel = helpStageLabel(t, row.fulfillment_stage);
+  const requesterHints = [
+    location,
+    row.requester_trust_count > 0 && t('cmHelpTrustCount').replace('{n}', String(row.requester_trust_count)),
+  ].filter(Boolean);
 
   return (
-    <div className="mx-auto max-w-5xl px-4 pb-28 sm:px-6">
+    <div className="ui-shell settings-shell pb-28">
       {/* No top padding on the wrapper: `.ui-bar` owns the space above it, so this header
           lands on /profile/edit's line instead of a further 24-32px down. */}
-      <PageHeader backTo="/community" title={t('cmHelpSectionTitle')} />
+      <PageHeader showOnMobile backTo="/community" title={t('cmHelpSectionTitle')} />
 
-      <article className="overflow-hidden rounded-sm border border-border bg-surface">
-        <header className="border-b border-border p-5 sm:p-7">
-          <div className="flex items-start justify-between gap-4 sm:gap-6">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-block rounded-sm border border-accent/20 bg-accent/10 px-2.5 py-1 text-xs font-semibold text-accent">
-                  {categoryLabel}
-                </span>
-                <span className="inline-block rounded-sm border border-border bg-surface-2 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-                  {stageLabel}
-                </span>
-              </div>
-              <h1 className="mt-3 text-2xl font-bold leading-tight text-foreground sm:text-3xl">{row.title}</h1>
-              <div className="mt-4 flex flex-col gap-2 text-sm font-semibold text-muted-foreground sm:flex-row sm:flex-wrap sm:gap-x-5">
-                <Link to={`/profile/${row.requester_id}`} className="flex items-center gap-2 hover:text-accent">
-                  <Avatar src={row.requester_avatar_url} className="h-6 w-6 rounded-full border border-border" iconClassName="h-3.5 w-3.5" />
-                  {row.requester_name || row.requester_username || '—'}
-                </Link>
-                {location && (
-                  <span className="flex items-center gap-1.5">
-                    <MapPin size={14} className="text-accent" /> {location}
-                  </span>
-                )}
-                {row.requester_trust_count > 0 && (
-                  <span className="flex items-center gap-1.5">
-                    <Users size={14} className="text-accent" />
-                    {t('cmHelpTrustCount').replace('{n}', String(row.requester_trust_count))}
-                  </span>
-                )}
-              </div>
+      <div className="ui-list-page">
+        <section className="ui-card">
+          <div className="ui-list-row">
+            <span className="ui-list-main">
+              <span className="ui-list-title settings-name">{row.title}</span>
+              <span className="ui-list-desc">{categoryLabel} · {stageLabel}</span>
+            </span>
+          </div>
+          <Link to={`/profile/${row.requester_id}`} className="ui-list-row">
+            <span className="ui-row-thumb ui-row-thumb--round shrink-0">
+              <Avatar src={row.requester_avatar_url} className="h-full w-full" iconClassName="h-5 w-5" />
+            </span>
+            <span className="ui-list-main">
+              <span className="ui-list-title">{row.requester_name || row.requester_username || '—'}</span>
+              {requesterHints.map((hint, index) => <span key={index} className="ui-list-desc">{hint}</span>)}
+            </span>
+            <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+          </Link>
+        </section>
+
+        <section>
+          <h2 className="ui-list-heading">{t('cmHelpFieldDescription')}</h2>
+          <div className="ui-card ui-card--padded">
+            <p className="ui-row-title whitespace-pre-wrap">{row.description}</p>
+          </div>
+        </section>
+
+        <section>
+          <h2 className="ui-list-heading">{t('cmHelpFieldObjective')}</h2>
+          <div className="ui-card ui-card--padded">
+            <p className="ui-row-title whitespace-pre-wrap">{row.objective}</p>
+          </div>
+        </section>
+
+        <section>
+          <h2 className="ui-list-heading">{t('cmHelpProgress')}</h2>
+          <div className="ui-card">
+            <div className="ui-list-row">
+              <span className="ui-list-main ui-list-title">{formatMoney(row.confirmed_gross, row.currency, language)} / {formatMoney(row.target_amount, row.currency, language)}</span>
+              <span className="ui-list-value text-accent">{row.progress_pct}%</span>
             </div>
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-sm border border-accent/20 bg-accent/10 sm:h-14 sm:w-14">
-              <HandHeart size={25} className="text-accent" />
+            <div className="ui-list-row">
+              <span className="ui-list-main ui-list-title">{t('cmHelpConfirmedContributors').replace('{n}', String(row.contributor_count))}</span>
             </div>
           </div>
-        </header>
+        </section>
 
-        <div className="grid lg:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="p-5 sm:p-7">
-            <section>
-              <h2 className="text-sm font-bold text-foreground">{t('cmHelpFieldDescription')}</h2>
-              <p className="mt-2 whitespace-pre-wrap text-sm font-semibold leading-relaxed text-muted-foreground">
-                {row.description}
-              </p>
-            </section>
-            <section className="mt-6 border-t border-border pt-6">
-              <h2 className="text-sm font-bold text-foreground">{t('cmHelpFieldObjective')}</h2>
-              <p className="mt-2 whitespace-pre-wrap text-sm font-semibold leading-relaxed text-muted-foreground">
-                {row.objective}
-              </p>
-            </section>
+        <section>
+          <h2 className="ui-list-heading">{t('status')}</h2>
+          <div className="ui-card">
+            <HelpStageList stage={row.fulfillment_stage} />
           </div>
+          <p className="ui-row-desc px-1 pt-2">{t('cmHelpApprovedBadge')}</p>
+        </section>
 
-          <aside className="border-t border-border bg-surface-2 p-5 sm:p-7 lg:border-l lg:border-t-0">
-            <HelpStageTimeline stage={row.fulfillment_stage} />
-
-            <div className="space-y-1.5">
-              <div className="h-2 w-full overflow-hidden rounded-full bg-surface">
-                <div
-                  className={`h-full rounded-full transition-all ${reachedGoal ? 'bg-green-500' : 'bg-accent'}`}
-                  style={{ width: `${Math.min(100, row.progress_pct)}%` }}
-                />
-              </div>
-              <div className="flex items-center justify-between text-xs font-bold">
-                <span className="text-foreground">
-                  {formatMoney(row.confirmed_gross, row.currency, language)} / {formatMoney(row.target_amount, row.currency, language)}
-                </span>
-                <span className={reachedGoal ? 'text-green-500' : 'text-accent'}>{row.progress_pct}%</span>
-              </div>
-              <p className="text-xs font-bold text-muted-foreground">
-                {t('cmHelpConfirmedContributors').replace('{n}', String(row.contributor_count))}
-              </p>
-            </div>
-
-            <p className="mt-4 text-[11px] font-semibold text-muted-foreground/70">{t('cmHelpApprovedBadge')}</p>
-
-            <button
-              type="button"
-              disabled={reachedGoal}
-              onClick={() => setContributing(true)}
-              className="mt-4 flex w-full items-center justify-center gap-2 rounded-sm border border-cta bg-cta px-4 py-3 text-sm font-semibold text-cta-foreground transition-all hover:opacity-90 active:scale-95 disabled:opacity-40"
-            >
-              <HandHeart size={16} /> {reachedGoal ? t('cmHelpGoalReached') : t('cmHelpContributeCta')}
-            </button>
-          </aside>
-        </div>
-      </article>
+        <button
+          type="button"
+          disabled={reachedGoal}
+          onClick={() => setContributing(true)}
+          className="ui-pill ui-pill--primary w-full disabled:opacity-40"
+        >
+          {reachedGoal ? t('cmHelpGoalReached') : t('cmHelpContributeCta')}
+        </button>
+      </div>
 
       {contributing && (
         <CommunityHelpContributeModal

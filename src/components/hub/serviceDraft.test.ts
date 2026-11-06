@@ -4,7 +4,7 @@ import type { ServiceCurrency, ServiceOwner } from '../../lib/serviceCatalog';
 vi.mock('../../lib/supabase', () => ({ supabase: {} }));
 
 import {
-  blankDraft, draftFromService, reviewDraft, setFree, type ServiceDraft,
+  blankDraft, blankTermsDraft, draftFromService, readTermsDraft, reviewDraft, setFree, termsDraftFromService, type ServiceDraft,
 } from './serviceDraft';
 
 const EURO: ServiceCurrency = { code: 'EUR', name: 'Euro', symbol: '€', minor_units: 2 };
@@ -68,6 +68,43 @@ describe('draftFromService', () => {
   it('reads a turnaround as digits and keeps its unit, or none', () => {
     expect(draftFromService(service({ turnaroundValue: 3, turnaroundUnit: 'weeks' }))).toMatchObject({ turnaroundValue: '3', turnaroundUnit: 'weeks' });
     expect(draftFromService(service())).toMatchObject({ turnaroundValue: '', turnaroundUnit: 'days' });
+  });
+});
+
+describe('the terms a quote shares with a service', () => {
+  it('start free, an hour long, with no turnaround — and a service draft is built on the same defaults', () => {
+    expect(blankTermsDraft()).toEqual({ sessionMinutes: 60, turnaroundValue: '', turnaroundUnit: 'days', free: true, price: '', currency: null });
+    expect(blankDraft()).toMatchObject(blankTermsDraft());
+  });
+
+  it('are read from a saved service as text, the way its own editor reads them', () => {
+    expect(termsDraftFromService(service({ turnaroundValue: 2, turnaroundUnit: 'weeks' })))
+      .toEqual({ sessionMinutes: 60, turnaroundValue: '2', turnaroundUnit: 'weeks', free: false, price: '49.9', currency: 'EUR' });
+    expect(termsDraftFromService(service({ price: 0, currency: null }))).toMatchObject({ free: true, price: '', currency: null });
+  });
+
+  it('read a typed price in the currency’s decimals, with its currency', () => {
+    expect(readTermsDraft({ ...blankTermsDraft(), free: false, price: '49,9', currency: 'EUR' }, CURRENCIES))
+      .toEqual({ sessionMinutes: 60, turnaroundValue: null, turnaroundUnit: null, price: 49.9, currency: 'EUR', priceUnreadable: false });
+  });
+
+  it('name a price the currency cannot hold instead of guessing it', () => {
+    const terms = readTermsDraft({ ...blankTermsDraft(), free: false, price: '1500,5', currency: 'XOF' }, CURRENCIES);
+    expect(terms.price).toBeNull();
+    expect(terms.priceUnreadable).toBe(true);
+    expect(readTermsDraft({ ...blankTermsDraft(), free: false, price: '', currency: 'EUR' }, CURRENCIES).priceUnreadable).toBe(true);
+  });
+
+  it('read a free price as zero with no currency, whatever currency was chosen before', () => {
+    expect(readTermsDraft({ ...blankTermsDraft(), free: true, price: '20', currency: 'EUR' }, CURRENCIES))
+      .toMatchObject({ price: 0, currency: null, priceUnreadable: false });
+  });
+
+  it('read the turnaround as a pair: digits with their unit, or neither', () => {
+    expect(readTermsDraft({ ...blankTermsDraft(), turnaroundValue: '3', turnaroundUnit: 'weeks' }, CURRENCIES))
+      .toMatchObject({ turnaroundValue: 3, turnaroundUnit: 'weeks' });
+    expect(readTermsDraft({ ...blankTermsDraft(), turnaroundValue: '  ', turnaroundUnit: 'weeks' }, CURRENCIES))
+      .toMatchObject({ turnaroundValue: null, turnaroundUnit: null });
   });
 });
 

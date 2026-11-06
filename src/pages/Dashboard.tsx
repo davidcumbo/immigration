@@ -1,12 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import {
-  Calendar, MessageSquare, Settings, LogOut, Briefcase, Pencil, Send, Image as ImageIcon, Loader2, XCircle, Shield, Users, Compass,
+  Calendar, ChevronRight, MessageSquare, Settings, LogOut, Briefcase, Pencil, Send, Image as ImageIcon, Loader2, Users, Compass,
 } from 'lucide-react';
-import { DashboardSkeleton, MessageSkeleton } from '../components/ui/Skeleton';
-import { motion, AnimatePresence } from 'motion/react';
+import { DashboardSkeleton, MessageSkeleton, Skeleton } from '../components/ui/Skeleton';
 import { cn } from '../lib/utils';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
@@ -20,8 +19,12 @@ import { fetchSupportContactId } from '../lib/supportContact';
 import { hasSpecialistIdentity } from '../lib/specialistRegistration';
 import { ProfessionalHub, useHubBusinessProfile } from './ProfessionalHub';
 import { PageHeader } from '../components/ui/PageHeader';
+import { Avatar } from '../components/Avatar';
 import { BookingCard } from '../components/booking/BookingCard';
 import { useBookingPages } from '../components/booking/useBookings';
+import { useSectionScreen } from '../hooks/useSectionScreen';
+import '../components/ui/listRows.css';
+import './contentPages.css';
 import { mediaSrc } from '../lib/platform';
 
 // Shape returned by the `get_user_stats` RPC.
@@ -30,6 +33,9 @@ interface UserStats {
   messages?: number;
   groups?: number;
 }
+
+/** The screens a member's dashboard opens from its list (?section=). */
+const SCREENS = ['support'] as const;
 
 /** Unique channel names: a re-subscribe must never be handed the channel still closing. */
 let supportChannelSerial = 0;
@@ -40,14 +46,16 @@ export function Dashboard() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user, profile, signOut } = useAuth();
-  const [showChat, setShowChat] = useState(false);
+  const [view, openView] = useSectionScreen(SCREENS);
+  const showChat = view === 'support';
+  const [searchParams, setSearchParams] = useSearchParams();
   const [messages, setMessages] = useState<any[]>([]);
   const [newMessage, setNewMessage] = useState('');
   const [uploadingImage, setUploadingImage] = useState(false);
   const { requestCrop, cropper } = useImageCropper();
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [adminId, setAdminId] = useState<string | null>(null);
-  const chatEndRef = useRef<HTMLDivElement>(null);
+  const chatLogRef = useRef<HTMLDivElement>(null);
 
   // Owning a business page is what makes /dashboard the Professional Hub. The
   // professional workspace used to be a tab in here (and a second panel inside
@@ -61,11 +69,11 @@ export function Dashboard() {
     if (id) setAdminId(id);
   }
 
+  // The older link to the support chat (?chat=true) opens the screen that replaced it.
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('chat') === 'true') {
-      setShowChat(true);
-    }
+    if (searchParams.get('chat') === 'true') setSearchParams({ section: 'support' }, { replace: true });
+    // Read once, on arrival: the address is rewritten to the screen's own right away.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -120,11 +128,11 @@ export function Dashboard() {
     }
   }, [showChat, user?.id, adminId]);
 
+  // The newest message stays in view: the log scrolls, never the page (a page opens at its top).
   useEffect(() => {
-    if (chatEndRef.current) {
-      chatEndRef.current.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [messages]);
+    const log = chatLogRef.current;
+    if (log) log.scrollTop = log.scrollHeight;
+  }, [messages, showChat, loadingMessages]);
 
   const fetchMessages = async () => {
     if (!user || !adminId) return;
@@ -206,166 +214,121 @@ export function Dashboard() {
     return <ProfessionalHub business={businessProfile} />;
   }
 
-  const USER_STATS = [
-    { label: t('bookings'), value: (stats?.bookings || 0).toString(), icon: Calendar },
-    { label: t('messages'), value: (stats?.messages || 0).toString(), icon: MessageSquare },
-    { label: t('groups'), value: (stats?.groups || 0).toString(), icon: Users },
-  ];
-
   // Becoming a specialist adds the page to THIS profile, so the profile must name and show the
   // person first (a specialist is never anonymous — the owner, 2026-10-22): without a name and a
-  // photo the card leads to the editor instead of the registration.
+  // photo the row leads to the editor instead of the registration.
   const identityComplete = hasSpecialistIdentity(profile);
 
   return (
-    <div className="ui-page min-h-screen bg-background px-4 pb-20 text-foreground sm:px-6 md:px-6 md:pb-6 lg:px-8 lg:pb-8 overflow-x-hidden">
-      <div className="max-w-6xl mx-auto">
-        <PageHeader
-          showOnMobile
-          backTo="/"
-          title="Dashboard"
-          right={
-            <>
-              <button type="button" onClick={() => navigate('/my-journey?tab=relocation')} className="ui-pill">
-                <Compass size={14} /> {t('relocTab')}
-              </button>
-              <button type="button" onClick={() => navigate('/settings')} className="ui-pill">
-                <Settings size={14} /> {t('settings')}
-              </button>
-              <button type="button" onClick={() => { void signOut(); }} className="ui-pill ui-pill--danger">
-                <LogOut size={14} /> {t('logout')}
-              </button>
-            </>
-          }
-        />
-        <p className="text-sm font-semibold text-muted-foreground mb-6">{t('manageJourney')}</p>
-      </div>
+    <div className="ui-page min-h-screen bg-background text-foreground">
+      <div className="ui-shell settings-shell pb-16">
+        {showChat ? (
+          <PageHeader showOnMobile onBack={() => openView(null)} title={t('supportLabel')} />
+        ) : (
+          <PageHeader showOnMobile backTo="/" title="Dashboard" />
+        )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 max-w-6xl mx-auto text-left">
-        <div className="lg:col-span-2 space-y-8">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-            {USER_STATS.map((stat) => (
-              <button
-                key={stat.label}
-                type="button"
-                onClick={() => stat.label === t('messages') && setShowChat(true)}
-                className="bg-surface border border-border rounded-sm p-6 text-left hover:border-accent/30 transition-all active:scale-95 group focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              >
-                <div className="p-3 bg-accent/10 text-accent w-fit rounded-sm border border-accent/20 mb-4 transition-transform group-hover:scale-105">
-                  <stat.icon size={20} />
+        {!showChat && (
+          // The member's own page as Settings is laid out (the owner, 2026-11-01): who they are, then groups of rows,
+          // each leading to its own screen.
+          <div className="ui-list-page content-page">
+            <p className="content-intro">{t('manageJourney')}</p>
+            <section className="ui-card">
+              <button type="button" className="ui-list-row" onClick={() => navigate('/profile/edit')}>
+                <span className="settings-avatar"><Avatar src={profile?.avatar_url ?? ''} className="w-full h-full" /></span>
+                <span className="ui-list-main">
+                  <span className="ui-list-title settings-name">{profile?.full_name || t('user')}</span>
+                  <span className="ui-list-desc">{t('editProfile')}</span>
+                </span>
+                <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+              </button>
+            </section>
+
+            <section>
+              <h2 className="ui-list-heading">{t('memberActivityGroup')}</h2>
+              <nav className="ui-card" aria-label={t('memberActivityGroup')}>
+                <DashboardLink icon={Calendar} label={t('bookings')} value={stats?.bookings || 0} onClick={() => navigate('/reservations')} />
+                <DashboardLink icon={MessageSquare} label={t('messages')} value={stats?.messages || 0} onClick={() => openView('support')} />
+                <DashboardLink icon={Users} label={t('groups')} value={stats?.groups || 0} onClick={() => navigate('/my-groups')} />
+              </nav>
+            </section>
+
+            <section>
+              <div className="ui-list-heading-row">
+                <h2 className="ui-list-heading">{t('upcomingConsultations')}</h2>
+                <Link to="/reservations" className="ui-list-link">{t('viewAll')}</Link>
+              </div>
+              {/* A failed read is said in red, never shown as "none" nor as the cards of an older read. */}
+              {upcoming.isPending ? (
+                <div className="ui-card" aria-busy="true">
+                  <div className="ui-list-row content-skeleton-row" aria-hidden="true">
+                    <div className="ui-list-main"><Skeleton className="h-4 w-1/2" /><Skeleton className="h-3 w-2/3" /></div>
+                  </div>
                 </div>
-                <div className="text-3xl font-semibold mb-1 text-foreground tabular-nums">{stat.value}</div>
-                <div className="text-xs text-muted-foreground font-semibold opacity-85">{stat.label}</div>
-              </button>
-            ))}
-          </div>
+              ) : upcoming.isError ? (
+                <div className="ui-card ui-card--padded">
+                  <p role="alert" className="content-error">{t('hubLoadError')}</p>
+                  <button type="button" className="ui-pill mt-3" onClick={() => void upcoming.refetch()}>{t('retry')}</button>
+                </div>
+              ) : upcomingItems.length === 0 ? (
+                <div className="ui-card"><div className="ui-list-row"><p className="ui-list-desc">{t('hubNoUpcoming')}</p></div></div>
+              ) : (
+                <ul className="flex flex-col gap-3.5">
+                  {upcomingItems.map((item) => (
+                    <li key={item.id}>
+                      <BookingCard item={item} variant="compact" />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
 
-          <div className="bg-surface border border-border rounded-sm p-6 sm:p-8">
-            <div className="flex items-center justify-between gap-3 mb-6">
-              <h3 className="text-sm font-semibold text-foreground">{t('upcomingConsultations')}</h3>
-              <Link
-                to="/reservations"
-                className="text-sm text-accent font-semibold hover:text-accent/80 transition-colors border-b border-accent/20 pb-0.5 shrink-0"
-              >
-                {t('viewAll')}
-              </Link>
-            </div>
-            {/* A failed read is said in red, never shown as "none" nor as the cards of an older read. */}
-            {upcoming.isPending ? (
-              <div className="flex justify-center py-6">
-                <Loader2 className="animate-spin text-accent" size={20} aria-label={t('loading')} />
-              </div>
-            ) : upcoming.isError ? (
-              <div className="flex flex-col items-start gap-3">
-                <p role="alert" className="text-sm font-semibold text-error">{t('hubLoadError')}</p>
-                <button type="button" className="ui-pill" onClick={() => void upcoming.refetch()}>{t('retry')}</button>
-              </div>
-            ) : upcomingItems.length === 0 ? (
-              <p className="text-sm font-semibold text-muted-foreground">{t('hubNoUpcoming')}</p>
-            ) : (
-              <ul className="space-y-3">
-                {upcomingItems.map((item) => (
-                  <li key={item.id}>
-                    <BookingCard item={item} variant="compact" />
-                  </li>
-                ))}
-              </ul>
-            )}
+            <section>
+              <h2 className="ui-list-heading">{t('memberToolsGroup')}</h2>
+              <nav className="ui-card" aria-label={t('memberToolsGroup')}>
+                <DashboardLink icon={Compass} label={t('relocTab')} onClick={() => navigate('/my-journey?tab=relocation')} />
+                <DashboardLink icon={Settings} label={t('settings')} onClick={() => navigate('/settings')} />
+                {identityComplete ? (
+                  <DashboardLink
+                    icon={Briefcase}
+                    label={t('becomeSpecialist') || 'Tornar-me especialista'}
+                    desc={t('specialistIntro') || 'Acrescenta ao teu perfil os serviços, a agenda, as avaliações e o selo de especialista. A equipa HIMMIH analisa o pedido antes de a página ficar pública.'}
+                    onClick={() => navigate('/register-business')}
+                  />
+                ) : (
+                  <DashboardLink
+                    icon={Pencil}
+                    label={t('completeYourProfile') || 'Completa o teu perfil'}
+                    desc={t('completeProfileToBecomeSpecialist') || 'Para te tornares especialista, o teu perfil precisa de um nome e de uma fotografia.'}
+                    onClick={() => navigate('/profile/edit')}
+                  />
+                )}
+                <DashboardLink icon={LogOut} label={t('logout')} onClick={() => { void signOut(); }} />
+              </nav>
+            </section>
           </div>
-        </div>
+        )}
 
-        <div className="space-y-8 text-left">
-          <div className="bg-surface border border-border rounded-sm p-6 sm:p-8">
-            <h3 className="text-sm font-semibold text-foreground mb-6">{t('becomeSpecialist') || 'Tornar-me especialista'}</h3>
-            <p className="text-sm text-muted-foreground leading-relaxed font-semibold opacity-85 mb-6">
-              {identityComplete
-                ? t('specialistIntro') || 'Acrescenta ao teu perfil os serviços, a agenda, as avaliações e o selo de especialista. A equipa HIMMIH analisa o pedido antes de a página ficar pública.'
-                : t('completeProfileToBecomeSpecialist') || 'Para te tornares especialista, o teu perfil precisa de um nome e de uma fotografia.'}
-            </p>
-            {identityComplete ? (
-              <button type="button" onClick={() => navigate('/register-business')} className="ui-pill ui-pill--primary">
-                <Briefcase size={14} /> {t('becomeSpecialist') || 'Tornar-me especialista'}
-              </button>
-            ) : (
-              <button type="button" onClick={() => navigate('/profile/edit')} className="ui-pill ui-pill--primary">
-                <Pencil size={14} /> {t('completeYourProfile') || 'Completa o teu perfil'}
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <AnimatePresence>
         {showChat && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setShowChat(false)} className="absolute inset-0 bg-black/80 backdrop-blur-sm" />
-            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="ui-liquid-dialog relative w-full max-w-2xl flex flex-col h-[80vh] overflow-hidden">
-              {/* Header */}
-              <div className="p-6 border-b border-border flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 bg-accent rounded-lg flex items-center justify-center">
-                    <Shield size={24} className="text-black" />
-                  </div>
-                  <div>
-                    <h3 className="ui-section-label">{t('supportLabel')}</h3>
-                    <p className="text-sm text-accent font-semibold">{t('administration')}</p>
-                  </div>
-                </div>
-                <button onClick={() => setShowChat(false)} className="p-2 hover:bg-foreground/5 rounded-full transition-colors text-slate-500 hover:text-foreground">
-                  <XCircle size={28} />
-                </button>
-              </div>
-
-              {/* Chat Area */}
-              <div className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide">
+          <div className="ui-list-page content-page">
+            <section className="ui-card">
+              <div ref={chatLogRef} className="content-chat-log">
                 {loadingMessages ? (
                   <MessageSkeleton />
                 ) : messages.length === 0 ? (
-                  <div className="h-full flex flex-col items-center justify-center text-slate-500 space-y-4">
-                    <MessageSquare size={64} className="opacity-10" />
-                    <p className="text-sm font-semibold opacity-50">{t('startConversationWithAdmin')}</p>
-                  </div>
+                  <p className="content-chat-empty">{t('startConversationWithAdmin')}</p>
                 ) : (
                   messages.map((msg) => {
                     const isMe = msg.sender_id === user?.id;
                     return (
-                      <div key={msg.id} className={cn("flex", isMe ? "justify-end" : "justify-start")}>
-                        <div className={cn(
-                          "max-w-[80%] p-4 rounded-lg space-y-2 relative",
-                          isMe ? "bg-accent text-black rounded-tr-none px-5" : "bg-border border border-border rounded-tl-none px-5"
-                        )}>
-                          {!isMe && (
-                            <p className="text-xs font-semibold text-accent">
-                              {t('teamLabel')}
-                            </p>
-                          )}
+                      <div key={msg.id} className={cn('flex', isMe ? 'justify-end' : 'justify-start')}>
+                        <div className={cn('content-chat-bubble', isMe ? 'content-chat-bubble--mine' : 'content-chat-bubble--theirs')}>
+                          {!isMe && <p className="content-chat-meta content-chat-meta--team">{t('teamLabel')}</p>}
                           {msg.image_url && (
-                             <div className="rounded-lg overflow-hidden border border-border mb-2 bg-foreground/5">
-                              <img src={mediaSrc(msg.image_url)} alt={t('sentAlt')} className="max-w-full rounded-lg cursor-pointer hover:scale-105 transition-transform duration-500" onClick={() => openSafeExternalUrl(msg.image_url)} />
-                            </div>
+                            <img src={mediaSrc(msg.image_url)} alt={t('sentAlt')} className="content-chat-image" onClick={() => openSafeExternalUrl(msg.image_url)} />
                           )}
-                          {msg.message && <p className="text-sm leading-relaxed font-medium">{msg.message}</p>}
-                          <p className={cn("text-xs font-semibold opacity-50", isMe ? "text-right" : "text-left")}>
+                          {msg.message && <p className="content-chat-text">{msg.message}</p>}
+                          <p className="content-chat-meta">
                             {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </p>
                         </div>
@@ -373,45 +336,61 @@ export function Dashboard() {
                     );
                   })
                 )}
-                <div ref={chatEndRef} />
               </div>
-
-              {/* Input Area */}
-              <div className="p-6 border-t border-border">
-                <div className="flex items-end gap-3">
-                  <div className="flex-1 relative">
-                    <textarea
-                      value={newMessage}
-                      onChange={(e) => setNewMessage(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && !e.shiftKey) {
-                          e.preventDefault();
-                          sendMessage();
-                        }
-                      }}
-                      className="w-full px-5 py-4 bg-border border border-border rounded-2xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all resize-none pr-12 placeholder:text-slate-500 placeholder:italic"
-                      rows={1}
-                      placeholder={t('writeMessage')}
-                    />
-                    <label className="absolute right-3 bottom-3 p-2 hover:bg-foreground/10 rounded-xl cursor-pointer transition-all active:scale-95">
-                      <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} disabled={uploadingImage} />
-                      {uploadingImage ? <Loader2 className="animate-spin text-accent" size={20} /> : <ImageIcon size={20} className="text-slate-500" />}
-                    </label>
-                  </div>
-                  <button
-                    onClick={() => sendMessage()}
-                    disabled={!newMessage.trim() && !uploadingImage}
-                    className="p-4 bg-accent hover:bg-accent-hover text-black rounded-2xl transition-all flex items-center justify-center disabled:opacity-50 active:scale-90"
-                  >
-                    <Send size={24} />
-                  </button>
-                </div>
+              <div className="content-chat-composer">
+                <textarea
+                  value={newMessage}
+                  onChange={(e) => setNewMessage(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      sendMessage();
+                    }
+                  }}
+                  className="ui-input"
+                  rows={1}
+                  placeholder={t('writeMessage')}
+                />
+                <label className="ui-control" aria-label={t('sentAlt')}>
+                  <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} disabled={uploadingImage} />
+                  {uploadingImage ? <Loader2 className="animate-spin" size={18} aria-hidden="true" /> : <ImageIcon size={18} aria-hidden="true" />}
+                </label>
+                <button
+                  type="button"
+                  onClick={() => sendMessage()}
+                  disabled={!newMessage.trim() && !uploadingImage}
+                  className="ui-control ui-control--primary"
+                  aria-label={t('send') || 'Enviar'}
+                >
+                  <Send size={18} aria-hidden="true" />
+                </button>
               </div>
-            </motion.div>
+            </section>
           </div>
         )}
-      </AnimatePresence>
+      </div>
       {cropper}
     </div>
+  );
+}
+
+/** One row of the member's list: its mark, its label, what it holds (a number, a hint) and the chevron. */
+function DashboardLink({ icon: Icon, label, desc, value, onClick }: {
+  icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+  label: string;
+  desc?: string;
+  value?: number;
+  onClick: () => void;
+}) {
+  return (
+    <button type="button" className="ui-list-row" onClick={onClick}>
+      <Icon className="ui-list-icon" aria-hidden />
+      <span className="ui-list-main">
+        <span className="ui-list-title">{label}</span>
+        {desc && <span className="ui-list-desc">{desc}</span>}
+      </span>
+      {value !== undefined && <span className="ui-list-value">{value}</span>}
+      <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+    </button>
   );
 }

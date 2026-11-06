@@ -1,12 +1,13 @@
-import React, { useState, useEffect } from 'react';
-import { TurismoJourney, TurismoJourneyStep, TurismoJourneySubStep, parseStepDescription, serializeStepDescription } from '../types/turismo';
+import { useState, useEffect } from 'react';
+import { TurismoJourney, TurismoJourneyStep, TurismoJourneySubStep, difficultyLabelKey, parseStepDescription, serializeStepDescription } from '../types/turismo';
 import { TurismoJourneyMap } from './TurismoJourneyMap';
-import { Plus, X, Camera, Image as ImageIcon, Star, Loader2, AlertCircle, Trash2, Edit3, ArrowUp, ArrowDown, Save, Globe, Check, CheckCircle, Circle, ChevronDown, ChevronUp, ListPlus } from 'lucide-react';
+import { Plus, X, Camera, Star, Loader2, Trash2, Edit3, ArrowUp, ArrowDown, Save, Check, ListPlus } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { uploadToR2 } from '../lib/storage';
 import { useLanguage } from '../lib/LanguageContext';
 import { useImageCropper } from './useImageCropper';
 import { UiSectionLabel, UiCard, UiField, UiSegmented } from './ui/Surface';
+import './journey/journey.css';
 import { mediaSrc } from '../lib/platform';
 
 interface TurismoJourneyEditorProps {
@@ -427,235 +428,198 @@ export function TurismoJourneyEditor({
           </div>
         </UiCard>
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <UiSectionLabel>{t('step2JourneySteps')}</UiSectionLabel>
-          <button
-            type="button"
-            onClick={() => handleOpenStepModal(null, null)}
-            disabled={stepsLimitReached}
-            className="ui-pill disabled:opacity-35"
-          >
-            {t('addStep')}
-          </button>
-        </div>
+        <UiSectionLabel>{t('step2JourneySteps')}</UiSectionLabel>
+        <UiCard>
+          <div className="ui-row">
+            <p className="ui-row-desc">
+              {t('stepsLabel')} {steps.length}/30
+            </p>
+          </div>
 
-        <div className="space-y-6">
-          <div className="space-y-6">
-            <UiCard padded className="space-y-4">
-              <p className="ui-row-desc">
-                {t('stepsLabel')} <span className="text-foreground">{steps.length}/30</span>
-              </p>
+          {stepsLimitReached && (
+            <div className="ui-row">
+              <p className="ui-row-desc journey-error">{t('maxThirtyStepsReached')}</p>
+            </div>
+          )}
 
-            {stepsLimitReached && (
-              <p className="ui-row-desc" style={{ color: '#f4212e' }}>{t('maxThirtyStepsReached')}</p>
-            )}
+          {steps.length === 0 && (
+            <div className="ui-row">
+              <p className="ui-row-desc">{t('noStepAddedToJourney')}</p>
+            </div>
+          )}
 
-            {steps.length === 0 ? (
-              <div className="ui-card ui-card--flush border-dashed py-12 text-center text-muted-foreground">
-                <p className="text-sm font-semibold">
-                  {t('noStepAddedToJourney')}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => handleOpenStepModal(null, null)}
-                  className="mt-3 text-xs font-semibold text-accent hover:underline"
-                >
-                  {t('clickToAddFirstStep')}
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-3 max-h-[500px] overflow-y-auto custom-scrollbar">
-                {steps.map((step, idx) => {
-                  const parsed = parseStepDescription(step.description);
-                  const isAddingSub = editorAddingSubStepStepId === step.id;
-                  
-                  return (
-                    <div key={step.id} className="ui-card ui-card--flush p-3.5 space-y-3 hover:border-border transition-colors">
-                      <div className="flex items-center justify-between gap-4">
-                        <div className="flex items-center gap-3 overflow-hidden">
-                          <span className="w-6 h-6 bg-surface-2 text-xs font-semibold text-foreground flex items-center justify-center rounded-full shrink-0">
-                            {String(idx + 1).padStart(2, '0')}
-                          </span>
-                          {step.media_url && (
-                            <div className="w-8 h-8 rounded-sm overflow-hidden shrink-0 border border-border">
-                              <img src={mediaSrc(step.media_url)} alt="" className="w-full h-full object-cover" />
-                            </div>
+          {steps.map((step, idx) => {
+            const parsed = parseStepDescription(step.description);
+            const isAddingSub = editorAddingSubStepStepId === step.id;
+
+            return (
+              <div key={step.id} className="journey-step">
+                <div className="journey-step-head">
+                  <span className="ui-chip ui-chip--sm">{String(idx + 1).padStart(2, '0')}</span>
+                  {step.media_url && (
+                    <span className="ui-row-thumb"><img src={mediaSrc(step.media_url)} alt="" /></span>
+                  )}
+                  <div className="min-w-0">
+                    <p className="ui-row-title">{step.title}</p>
+                    <p className="ui-row-desc">
+                      {step.location || t('jnyNoLocation')} • {step.step_date || t('jnyNoDate')} • {t('difficulty')}: {step.difficulty}/5
+                    </p>
+                  </div>
+                </div>
+
+                <div className="journey-step-actions">
+                  {/* Reordering */}
+                  <button
+                    type="button"
+                    onClick={() => moveStep(idx, 'up')}
+                    disabled={idx === 0}
+                    className="ui-control"
+                    title={t('moveUp')}
+                    aria-label={t('moveUp')}
+                  >
+                    <ArrowUp size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => moveStep(idx, 'down')}
+                    disabled={idx === steps.length - 1}
+                    className="ui-control"
+                    title={t('moveDown')}
+                    aria-label={t('moveDown')}
+                  >
+                    <ArrowDown size={16} />
+                  </button>
+
+                  {/* Add Sub-step inline */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isAddingSub) {
+                        setEditorAddingSubStepStepId(null);
+                      } else {
+                        setEditorAddingSubStepStepId(step.id);
+                        setEditorSubTitle('');
+                        setEditorSubDate('');
+                        setEditorSubLocation('');
+                        setEditorSubDesc('');
+                      }
+                    }}
+                    className={isAddingSub ? 'ui-chip ui-chip--on' : 'ui-chip'}
+                    title={t('addSubStepTitle')}
+                  >
+                    <ListPlus size={14} />
+                    <span>{t('addSubStepShort')}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleOpenStepModal(step, idx)}
+                    className="ui-control"
+                    title={t('editStep')}
+                    aria-label={t('editStep')}
+                  >
+                    <Edit3 size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteStep(idx, step.id)}
+                    className="ui-control"
+                    title={t('deleteStep')}
+                    aria-label={t('deleteStep')}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+
+                {/* Sub-steps nested directly below */}
+                {(parsed.sub_steps.length > 0 || isAddingSub) && (
+                  <div className="journey-substeps">
+                    {parsed.sub_steps.map((sub, sIdx) => (
+                      <div key={sub.id} className="journey-substep">
+                        <div className="min-w-0">
+                          <p className="ui-row-title">
+                            <span className="ui-row-desc">Sub {idx + 1}.{sIdx + 1}</span> {sub.title}
+                          </p>
+                          {sub.description && <p className="ui-row-desc">{sub.description}</p>}
+                          {(sub.step_date || sub.location) && (
+                            <p className="ui-row-desc">{[sub.step_date, sub.location].filter(Boolean).join(' • ')}</p>
                           )}
-                          <div className="truncate text-left">
-                            <p className="text-sm font-semibold text-foreground tracking-tight truncate">
-                              {step.title}
-                            </p>
-                            <p className="text-xs text-muted-foreground font-semibold truncate">
-                              {step.location || 'Sem local'} • {step.step_date || 'Sem data'} • Dificuldade: {step.difficulty}/5
-                            </p>
-                          </div>
                         </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveSubStepInline(step.id, sub.id)}
+                          className="ui-control"
+                          title={t('removeSubStep')}
+                          aria-label={t('removeSubStep')}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    ))}
 
-                        {/* Actions */}
-                        <div className="flex items-center gap-1 shrink-0">
-                          {/* Reordering */}
-                          <button
-                            type="button"
-                            onClick={() => moveStep(idx, 'up')}
-                            disabled={idx === 0}
-                            className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-20 rounded-sm"
-                            title={t('moveUp')}
-                          >
-                            <ArrowUp size={12} />
+                    {/* Inline Sub-step Add Form */}
+                    {isAddingSub && (
+                      <div className="journey-substep-form">
+                        <p className="ui-row-desc">{t('newSubStepForStep')} {idx + 1}</p>
+                        <UiField label={t('titleRequired')}>
+                          <input
+                            type="text"
+                            placeholder={t('bookInternalTicketsPlaceholder')}
+                            value={editorSubTitle}
+                            onChange={(e) => setEditorSubTitle(e.target.value)}
+                          />
+                        </UiField>
+                        <UiField label={t('dateDay')}>
+                          <input
+                            type="text"
+                            placeholder={t('dayTwoPlaceholder')}
+                            value={editorSubDate}
+                            onChange={(e) => setEditorSubDate(e.target.value)}
+                          />
+                        </UiField>
+                        <UiField label={t('place')}>
+                          <input
+                            type="text"
+                            placeholder={t('luandaPlaceholder')}
+                            value={editorSubLocation}
+                            onChange={(e) => setEditorSubLocation(e.target.value)}
+                          />
+                        </UiField>
+                        <UiField label={t('additionalDescription')}>
+                          <input
+                            type="text"
+                            placeholder={t('extraDetailsLinksNotes')}
+                            value={editorSubDesc}
+                            onChange={(e) => setEditorSubDesc(e.target.value)}
+                          />
+                        </UiField>
+                        <div className="flex justify-end gap-2 pt-1">
+                          <button type="button" onClick={() => setEditorAddingSubStepStepId(null)} className="ui-pill">
+                            {t('cancel')}
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => moveStep(idx, 'down')}
-                            disabled={idx === steps.length - 1}
-                            className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-20 rounded-sm"
-                            title={t('moveDown')}
-                          >
-                            <ArrowDown size={12} />
-                          </button>
-                          
-                          {/* Add Sub-step inline */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (isAddingSub) {
-                                setEditorAddingSubStepStepId(null);
-                              } else {
-                                setEditorAddingSubStepStepId(step.id);
-                                setEditorSubTitle('');
-                                setEditorSubDate('');
-                                setEditorSubLocation('');
-                                setEditorSubDesc('');
-                              }
-                            }}
-                            className={`p-1.5 px-2 bg-surface-2 border rounded-sm text-xs font-semibold flex items-center gap-1 transition-all ml-1 ${
-                              isAddingSub
-                                ? 'border-violet-500/50 text-violet-400 bg-violet-950/10'
-                                : 'border-border text-muted-foreground hover:border-accent/40 hover:text-foreground'
-                            }`}
-                            title={t('addSubStepTitle')}
-                          >
-                            <ListPlus size={11} className={isAddingSub ? 'text-violet-400' : 'text-accent'} />
-                            <span>{t('addSubStepShort')}</span>
-                          </button>
-
-                          {/* Edit */}
-                          <button
-                            type="button"
-                            onClick={() => handleOpenStepModal(step, idx)}
-                            className="p-4 text-foreground hover:border-accent/40 transition-all ml-1"
-                            title={t('editStep')}
-                          >
-                            <Edit3 size={11} />
-                          </button>
-                          {/* Delete */}
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteStep(idx, step.id)}
-                            className="p-1.5 bg-accent/10 border border-accent/20 text-accent hover:bg-accent hover:text-foreground rounded-sm transition-all"
-                            title={t('deleteStep')}
-                          >
-                            <Trash2 size={11} />
+                          <button type="button" onClick={() => handleAddSubStepInline(step.id)} className="ui-pill ui-pill--primary">
+                            {t('saveSubStep')}
                           </button>
                         </div>
                       </div>
-
-                      {/* Sub-steps nested directly below */}
-                      {(parsed.sub_steps.length > 0 || isAddingSub) && (
-                        <div className="ml-8 pl-4 border-l border-border space-y-2 mt-2">
-                          {parsed.sub_steps.map((sub, sIdx) => (
-                            <div key={sub.id} className="p-4 flex items-center justify-between border-surface-2/60">
-                              <div className="text-left flex-1 min-w-0 pr-4">
-                                <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className="text-xs font-semibold bg-accent/10 text-accent px-1 py-0.5 rounded-sm">
-                                    Sub {idx + 1}.{sIdx + 1}
-                                  </span>
-                                  <span className="text-xs font-bold text-foreground truncate">{sub.title}</span>
-                                </div>
-                                {sub.description && <p className="text-sm text-muted-foreground mt-0.5">{sub.description}</p>}
-                                <div className="flex gap-3 text-xs font-semibold text-muted-foreground mt-1">
-                                  {sub.step_date && <span>{sub.step_date}</span>}
-                                  {sub.location && <span className="text-foreground">{sub.location}</span>}
-                                </div>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveSubStepInline(step.id, sub.id)}
-                                className="p-1 text-muted-foreground hover:text-accent transition-colors shrink-0"
-                                title={t('removeSubStep')}
-                              >
-                                <Trash2 size={11} />
-                              </button>
-                            </div>
-                          ))}
-
-                          {/* Inline Sub-step Add Form */}
-                          {isAddingSub && (
-                            <div className="p-4 space-y-2.5 text-left">
-                              <span className="text-[8.5px] font-semibold text-accent block">
-                                {t('newSubStepForStep')} {idx + 1}
-                              </span>
-                              
-                              <UiField label={t('titleRequired')}>
-                                <input
-                                  type="text"
-                                  placeholder={t('bookInternalTicketsPlaceholder')}
-                                  value={editorSubTitle}
-                                  onChange={(e) => setEditorSubTitle(e.target.value)}
-                                />
-                              </UiField>
-                              <UiField label={t('dateDay')}>
-                                <input
-                                  type="text"
-                                  placeholder={t('dayTwoPlaceholder')}
-                                  value={editorSubDate}
-                                  onChange={(e) => setEditorSubDate(e.target.value)}
-                                />
-                              </UiField>
-                              <UiField label={t('place')}>
-                                <input
-                                  type="text"
-                                  placeholder={t('luandaPlaceholder')}
-                                  value={editorSubLocation}
-                                  onChange={(e) => setEditorSubLocation(e.target.value)}
-                                />
-                              </UiField>
-                              <UiField label={t('additionalDescription')}>
-                                <input
-                                  type="text"
-                                  placeholder={t('extraDetailsLinksNotes')}
-                                  value={editorSubDesc}
-                                  onChange={(e) => setEditorSubDesc(e.target.value)}
-                                />
-                              </UiField>
-
-                              <div className="flex gap-2 justify-end pt-1">
-                                <button
-                                  type="button"
-                                  onClick={() => setEditorAddingSubStepStepId(null)}
-                                  className="px-2.5 py-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
-                                >
-                                  {t('cancel')}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleAddSubStepInline(step.id)}
-                                  className="ui-pill ui-pill--primary"
-                                >
-                                  {t('saveSubStep')}
-                                </button>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                    )}
+                  </div>
+                )}
               </div>
-            )}
-            </UiCard>
+            );
+          })}
+
+          <div className="ui-row ui-row--actions">
+            <button
+              type="button"
+              onClick={() => handleOpenStepModal(null, null)}
+              disabled={stepsLimitReached}
+              className="ui-pill ui-pill--keep-label disabled:opacity-35"
+            >
+              <Plus size={14} /> {t('addStep')}
+            </button>
           </div>
-        </div>
+        </UiCard>
 
         <UiSectionLabel>{t('realTimeMapPreview')}</UiSectionLabel>
         <UiCard>
@@ -664,8 +628,8 @@ export function TurismoJourneyEditor({
               journey={{
                 id: 'preview',
                 user_id: 'preview',
-                title: title || 'Título de Exemplo',
-                objective: objective || 'Seu Objetivo',
+                title: title || t('jnyPreviewTitle'),
+                objective: objective || t('jnyPreviewObjective'),
                 status: 'published',
               }}
               steps={steps}
@@ -747,11 +711,7 @@ export function TurismoJourneyEditor({
                     ))}
                   </div>
                   <span className="text-sm font-semibold text-accent ml-3">
-                    {stepDifficulty === 1 && 'Muy fácil'}
-                    {stepDifficulty === 2 && 'Fácil'}
-                    {stepDifficulty === 3 && 'Médio'}
-                    {stepDifficulty === 4 && 'Difícil'}
-                    {stepDifficulty === 5 && 'Muito difícil'}
+                    {t(difficultyLabelKey(stepDifficulty))}
                   </span>
                 </div>
               </div>
@@ -803,7 +763,7 @@ export function TurismoJourneyEditor({
                       <Camera size={18} className="text-muted-foreground" />
                     )}
                     <span className="text-xs font-semibold text-muted-foreground">
-                      {isUploading ? 'Enviando...' : 'Carregar Nova Foto'}
+                      {isUploading ? t('jnyUploading') : t('jnyUploadNewPhoto')}
                     </span>
                     <input
                       type="file"
@@ -845,30 +805,21 @@ export function TurismoJourneyEditor({
                 )}
               </div>
 
-              {/* Connections (Dependencies) */}
+              {/* Connections (Dependencies): the other steps, a check on each one this step follows */}
               <div className="ui-row" style={{ display: 'block' }}>
                 <span className="ui-field-label mb-2 block" style={{ paddingTop: 0 }}>{t('connectionsDependsOn')}</span>
-                
+
                 {steps.filter((_, idx) => idx !== editingIndex).length === 0 ? (
-                  <p className="text-xs font-semibold text-muted-foreground bg-surface-2 p-3 rounded-sm">
-                    {t('addOneMoreStepForConnections')}
-                  </p>
+                  <p className="ui-row-desc">{t('addOneMoreStepForConnections')}</p>
                 ) : (
-                  <div className="p-4 grid grid-cols-2 gap-2 border-surface-2 max-h-[140px] overflow-y-auto custom-scrollbar">
+                  <div className="max-h-[180px] overflow-y-auto custom-scrollbar">
                     {steps
                       .map((s, idx) => ({ s, idx }))
                       .filter(({ idx }) => idx !== editingIndex)
                       .map(({ s }) => {
                         const isConnected = stepConnections.includes(s.id);
                         return (
-                          <label
-                            key={s.id}
-                            className={`p-2.5 rounded-sm border cursor-pointer flex items-center gap-2.5 transition-all text-left ${
-                              isConnected
-                                ? 'bg-accent/10 border-accent/30 text-accent'
-                                : 'bg-surface border-transparent text-muted-foreground hover:border-border'
-                            }`}
-                          >
+                          <label key={s.id} className="ui-list-row cursor-pointer">
                             <input
                               type="checkbox"
                               checked={isConnected}
@@ -881,14 +832,8 @@ export function TurismoJourneyEditor({
                               }}
                               className="hidden"
                             />
-                            <div className={`w-3.5 h-3.5 rounded-sm border flex items-center justify-center shrink-0 ${
-                              isConnected ? 'bg-accent border-accent' : 'border-border'
-                            }`}>
-                              {isConnected && <Check size={14} className="text-foreground" />}
-                            </div>
-                            <span className="text-sm font-bold tracking-tight truncate">
-                              {s.title}
-                            </span>
+                            <span className="ui-list-main ui-list-title">{s.title}</span>
+                            {isConnected && <Check className="ui-list-icon ui-list-icon--accent" aria-hidden="true" />}
                           </label>
                         );
                       })}

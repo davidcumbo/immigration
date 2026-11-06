@@ -56,12 +56,12 @@ describe('the switch', () => {
 });
 
 describe('the run', () => {
-  it('calls all four one at a time: housekeeping first, then the order pg_cron fired them', async () => {
+  it('calls all five one at a time: the two housekeepings first, then the order pg_cron fired them', async () => {
     const { calls, doFetch } = recorder();
     const outcome = await runDatabaseJobs(makeEnv(), doFetch);
     // Housekeeping before the reminders and the emails: an expiry is emailed in the same tick, and
     // no reminder is written for a booking that tick expired.
-    expect(calls).toEqual(['booking_housekeeping', 'create_booking_reminders', 'dispatch_pending_notification_emails', 'ads_lifecycle_tick']);
+    expect(calls).toEqual(['booking_housekeeping', 'panfilo_housekeeping', 'create_booking_reminders', 'dispatch_pending_notification_emails', 'ads_lifecycle_tick']);
     expect(calls).toEqual(DB_JOBS.map((job) => job.fn));
     expect(outcome).toMatchObject({ enabled: true, failed: [] });
     expect(outcome.ran).toEqual(DB_JOBS.map((job) => job.name));
@@ -74,7 +74,7 @@ describe('the run', () => {
       return new Response(null, { status: 200 });
     }) as unknown as typeof fetch;
     await runDatabaseJobs(makeEnv(), doFetch);
-    expect(seen).toHaveLength(4);
+    expect(seen).toHaveLength(5);
     for (const init of seen) {
       const headers = init.headers as Record<string, string>;
       expect(init.method).toBe('POST');
@@ -88,17 +88,17 @@ describe('the run', () => {
   it('isolates a failing job: the rest still run and it is reported', async () => {
     const { calls, doFetch } = recorder((fn) => (fn === 'dispatch_pending_notification_emails' ? { status: 500 } : { status: 200 }));
     const outcome = await runDatabaseJobs(makeEnv(), doFetch);
-    expect(calls).toHaveLength(4);
+    expect(calls).toHaveLength(5);
     expect(outcome.failed).toEqual(['dispatch_pending_notification_emails']);
-    expect(outcome.ran).toEqual(['booking_housekeeping', 'create_booking_reminders', 'ads_lifecycle_tick']);
+    expect(outcome.ran).toEqual(['booking_housekeeping', 'panfilo_housekeeping', 'create_booking_reminders', 'ads_lifecycle_tick']);
   });
 
   it('never lets a thrown error escape, and still runs what follows', async () => {
     const { calls, doFetch } = recorder((fn) => (fn === 'booking_housekeeping' ? new Error('TimeoutError') : { status: 200 }));
     const outcome = await runDatabaseJobs(makeEnv(), doFetch);
-    expect(calls).toHaveLength(4);
+    expect(calls).toHaveLength(5);
     expect(outcome.failed).toEqual(['booking_housekeeping']);
-    expect(outcome.ran).toEqual(['create_booking_reminders', 'dispatch_pending_notification_emails', 'ads_lifecycle_tick']);
+    expect(outcome.ran).toEqual(['panfilo_housekeeping', 'create_booking_reminders', 'dispatch_pending_notification_emails', 'ads_lifecycle_tick']);
   });
 
   it('logs the failure without the credential or a payload', async () => {
@@ -110,7 +110,7 @@ describe('the run', () => {
     } finally {
       spy.mockRestore();
     }
-    expect(lines).toHaveLength(4);
+    expect(lines).toHaveLength(5);
     for (const line of lines) {
       expect(line).not.toContain(KEY);
       const parsed = JSON.parse(line);
@@ -122,7 +122,7 @@ describe('the run', () => {
 
 describe('what it replaces', () => {
   it('records the pg_cron schedule each job took over, so the cutover can be checked', () => {
-    // 'none': booking_housekeeping replaced no pg_cron job, so nothing else runs it.
-    expect(DB_JOBS.map((job) => job.was)).toEqual(['none', '*/5 * * * *', '2-59/5 * * * *', '4-59/5 * * * *']);
+    // 'none': booking_housekeeping and panfilo_housekeeping replaced no pg_cron job, so nothing else runs them.
+    expect(DB_JOBS.map((job) => job.was)).toEqual(['none', 'none', '*/5 * * * *', '2-59/5 * * * *', '4-59/5 * * * *']);
   });
 });

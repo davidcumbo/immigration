@@ -1,9 +1,7 @@
-import React from 'react';
 import { X } from 'lucide-react';
 import { useLanguage } from '../../../lib/LanguageContext';
 import { TIME_OPTIONS, WEEKDAYS, minutesToHHMM, copyDayToAll, type Weekday, type WeeklyRule } from '../../../lib/availability';
 import { Switch } from '../../ui/Switch';
-import { HubButton } from '../HubPrimitives';
 import { FormError } from '../FormError';
 import { addInterval, changeInterval, dayIntervals, removeInterval, setDayOpen } from './availabilityDraft';
 
@@ -24,7 +22,7 @@ export function WeeklyHoursEditor({ rules, dayErrors, labels, onChange }: {
 }) {
   const { t } = useLanguage();
   return (
-    <div className="divide-y divide-border">
+    <ul className="hubd-week">
       {WEEKDAYS.map((day) => {
         const name = labels[day - 1];
         const intervals = dayIntervals(rules, day);
@@ -32,15 +30,18 @@ export function WeeklyHoursEditor({ rules, dayErrors, labels, onChange }: {
         const next = addInterval(rules, day);
         const dayError = dayErrors[day];
         return (
-          <div key={day} className="space-y-2 py-3">
-            <div className="flex items-center justify-between gap-3">
-              <span className="ui-row-title">{name}</span>
-              <Switch checked={open} label={name} onChange={(on) => onChange(setDayOpen(rules, day, on))} />
+          <li key={day} className="hubd-day-row">
+            <div className="hubd-day-head">
+              <span className="hubd-day-name">{name}</span>
+              {!open && <span className="dash-chip hubd-day-closed">{t('availabilityClosed')}</span>}
+              <span className="dash-switch">
+                <Switch checked={open} label={name} onChange={(on) => onChange(setDayOpen(rules, day, on))} />
+              </span>
             </div>
-            {!open && <p className="ui-card-hint">{t('availabilityClosed')}</p>}
             {intervals.map((interval, index) => (
-              <div key={index} className="flex flex-wrap items-center gap-2">
+              <div key={index} className="hubd-interval">
                 <select
+                  className="dash-input"
                   aria-label={`${name} · ${t('availabilityStart')}`}
                   value={interval.startMinute}
                   onChange={(event) => onChange(changeInterval(rules, day, index, { startMinute: Number(event.target.value) }))}
@@ -49,8 +50,9 @@ export function WeeklyHoursEditor({ rules, dayErrors, labels, onChange }: {
                     <option key={minute} value={minute}>{minutesToHHMM(minute)}</option>
                   ))}
                 </select>
-                <span aria-hidden="true">–</span>
+                <span className="hubd-interval-dash" aria-hidden="true">–</span>
                 <select
+                  className="dash-input"
                   aria-label={`${name} · ${t('availabilityEnd')}`}
                   value={interval.endMinute}
                   onChange={(event) => onChange(changeInterval(rules, day, index, { endMinute: Number(event.target.value) }))}
@@ -61,26 +63,28 @@ export function WeeklyHoursEditor({ rules, dayErrors, labels, onChange }: {
                 </select>
                 <button
                   type="button"
+                  className="dash-icon-btn"
                   aria-label={`${t('availabilityRemoveInterval')} · ${name}`}
                   onClick={() => onChange(removeInterval(rules, day, index))}
-                  className="ui-control"
                 >
-                  <X size={16} aria-hidden="true" />
+                  <X size={14} aria-hidden="true" />
                 </button>
               </div>
             ))}
             <FormError message={dayError ? t(dayError) : null} />
             {open && (
-              <div className="flex flex-wrap gap-2">
-                <HubButton disabled={next === null} onClick={() => { if (next) onChange(next); }}>
+              <div className="dash-actions">
+                <button type="button" className="dash-btn" disabled={next === null} onClick={() => { if (next) onChange(next); }}>
                   {t('availabilityAddInterval')}
-                </HubButton>
-                <HubButton onClick={() => onChange(copyDayToAll(rules, day))}>{t('availabilityCopyToAll')}</HubButton>
+                </button>
+                <button type="button" className="dash-btn" onClick={() => onChange(copyDayToAll(rules, day))}>
+                  {t('availabilityCopyToAll')}
+                </button>
               </div>
             )}
-          </div>
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 }

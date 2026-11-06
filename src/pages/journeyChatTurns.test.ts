@@ -36,7 +36,8 @@ describe('both journey chats run their turns through the one shared hook', () =>
   it('brings both chats to their end when a question or a document goes, and follows what changes their height', () => {
     expect(PREP).toContain('if (prepTurn.send({ question, conversation: [...messages, question], documentId: doc.id })) {\n      chatFollow.follow();\n      setDocPickerOpenFor(null);\n    }');
     expect(PREP).toContain('useChatFollow([messages, awaitingFirstToken, isExpanded])');
-    expect(JOURNEY).toContain('useChatFollow([discoveryMessages, discoveryAwaitingFirstToken, assistantProposals.proposals, assistantProposals.notice, isDiscoverySending, isDiscoveryExpanded, discoveryAd?.slotKey])');
+    // The tracker's card folding back gives the list its room again: the list then shows its end.
+    expect(JOURNEY).toContain('useChatFollow([discoveryMessages, discoveryAwaitingFirstToken, assistantProposals.proposals, assistantProposals.notice, isDiscoverySending, isDiscoveryExpanded, discoveryTrackerExpanded, discoveryAd?.slotKey])');
   });
 
   it('says what happened to a card under the answer the card belonged to, and at the end only for a card whose answer is gone', () => {
@@ -79,6 +80,9 @@ describe('the interview simulation', () => {
     // The document picker's two buttons, and the composer's field (PanfiloComposer disables it while sending).
     expect(PREP.match(/disabled=\{isSendingMessage\}/g)).toHaveLength(2);
     expect(PREP).toContain('sending={isSendingMessage}');
-    expect(readSource('src/components/ai/PanfiloChat.tsx')).toContain('disabled={sending}');
+    // `locked` is `sending || disabled`: a turn under way closes the field, and so does a chat that is not there yet.
+    const composer = readSource('src/components/ai/PanfiloChat.tsx');
+    expect(composer).toContain('const locked = sending || disabled;');
+    expect(composer).toContain('disabled={locked}');
   });
 });

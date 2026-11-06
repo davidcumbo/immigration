@@ -15,7 +15,7 @@ import { toJsonSchema, validateInput } from "./schema";
 
 export type ToolRunOutcome =
   | { status: "ok"; name: string; kind: ToolKind; result: unknown }
-  | { status: "confirmation_required"; name: string; args: Record<string, unknown>; token: string; expiresAt: number; summary: string; preview?: ToolPreview }
+  | { status: "confirmation_required"; name: string; args: Record<string, unknown>; token: string; expiresAt: number; summary: string; preview?: ToolPreview; target?: string }
   | { status: "refused"; name: string | null; code: "unknown_tool" | "invalid_args" | "entitlement" | "rate_limited" | "confirmation_invalid"; message: string }
   | { status: "error"; name: string; code: "unavailable" | "not_found" | "invalid"; message: string };
 
@@ -37,6 +37,8 @@ export interface ToolCallRequest {
   name: unknown;
   args: unknown;
   confirmToken?: unknown;
+  /** The card the member confirmed, as the page received it: signed with the token, so it is checked, never trusted. */
+  preview?: unknown;
 }
 
 function featureOn(entitlements: ToolEntitlements | null, feature: ToolDefinition["feature"]): boolean {
@@ -62,6 +64,17 @@ export async function runTool(call: ToolCallRequest, deps: ExecutorDeps): Promis
 
   if (tool.consequential) {
     const offered = call.confirmToken !== undefined && call.confirmToken !== null;
+    // A confirm already carried out — its answer lost, the button tapped twice — gets what it made, read back
+    // for the signed arguments: never made twice, and never refused by a prepare that no longer finds
+    // possible what the first confirm made. Only for a token minted here for these arguments and this card.
+    if (offered && tool.replayed && (await verifyConfirmation(deps.secret, call.confirmToken, deps.tools.userId, tool.name, args, deps.now(), call.preview))) {
+      // A read that fails finds nothing: the confirm runs as any other.
+      const replay = await tool.replayed(args, deps.tools).catch(() => null);
+      if (replay !== null) {
+        console.log(JSON.stringify({ event: "ai_tool_replayed", tool: tool.name }));
+        return { status: "ok", name: tool.name, kind: tool.kind, result: replay };
+      }
+    }
     // A tool that reads what its arguments would really do (a booking: the service, the price, whether the
     // time is still free) shows it on the card, and signs it with the token. It reads again when the member
     // confirms, so what they agreed to is what happens — and a token that is only junk costs no read.
@@ -88,6 +101,8 @@ export async function runTool(call: ToolCallRequest, deps: ExecutorDeps): Promis
         expiresAt: confirmation.expiresAt,
         summary: prepared?.summary ?? tool.name,
         ...(prepared?.preview ? { preview: prepared.preview } : {}),
+        // What the change acts on, so the page keeps one card per target across answers too (worker/ai/toolTurn.ts computes the same for the model's proposals).
+        ...(tool.target ? { target: tool.target(proposed) } : {}),
       };
     }
   }

@@ -153,6 +153,15 @@ describe('the prompt', () => {
     expect(keepKnownPlatformLinks('Vê [as de outro](/reservations/abc).', allowed)).toBe('Vê as de outro.');
   });
 
+  it('sends a member to the quotes Panfilo.ai asked specialists for: the Propostas tab is a section, the page itself stays one', () => {
+    expect(formatPlatformGuide('discovery')).toContain('[Propostas dos especialistas](/reservations?tab=proposals)');
+    expect(isPlatformSectionPath('/reservations?tab=proposals')).toBe(true);
+    expect(isPlatformSectionPath('/reservations')).toBe(true);
+    const allowed = allowedPlatformLinks([], []);
+    expect(keepKnownPlatformLinks('Vê [as propostas](/reservations?tab=proposals).', allowed)).toBe('Vê [as propostas](/reservations?tab=proposals).');
+    expect(keepKnownPlatformLinks('Vê [isto](/reservations?tab=admin).', allowed)).toBe('Vê isto.');
+  });
+
   it('never lets the saved profile pick, filter or hold back an item (the owner’s rule), in both chats', () => {
     for (const guide of [formatPlatformGuide('discovery'), formatPlatformGuide('doubts')]) {
       expect(guide).toContain('o perfil guardado nunca decide o que recomendas — o destino, a origem e a profissão do perfil não escolhem, não filtram nem escondem itens');

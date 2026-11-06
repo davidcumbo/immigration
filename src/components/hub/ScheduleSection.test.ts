@@ -28,7 +28,10 @@ vi.mock('../../lib/professionalHub', () => ({
   hubQueryKeys: { overview: (userId: string) => ['professional-hub', 'overview', userId] },
 }));
 vi.mock('../../lib/availability', () => ({ fetchAvailability: mocks.fetchAvailability }));
-vi.mock('../../lib/bookings', () => ({
+vi.mock('../../lib/supabase', () => ({ supabase: { rpc: vi.fn(), from: vi.fn() } }));
+// The pure helpers (bookingTitle) stay real; only the calls are stubbed.
+vi.mock('../../lib/bookings', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/bookings')>()),
   listBookings: mocks.listBookings,
   decideBooking: mocks.decideBooking,
   cancelBooking: mocks.cancelBooking,
@@ -65,6 +68,7 @@ function overview(pendingRequests: number) {
   return {
     todayAppointments: 0,
     pendingRequests,
+    panfiloOpen: 0,
     upcomingAppointments: [],
     activeClients: 0,
     newLeads: 0,
@@ -84,6 +88,15 @@ function availability(ready: boolean) {
   };
 }
 
+/** Lets what the page asked for land: a few turns of the event loop, each inside `act`. */
+async function settle(): Promise<void> {
+  for (let turn = 0; turn < 5; turn += 1) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  }
+}
+
 /** Renders the Agenda at an address and lets its queries settle. */
 async function renderAt(path: string): Promise<void> {
   host = document.createElement('div');
@@ -97,11 +110,7 @@ async function renderAt(path: string): Promise<void> {
       createElement(MemoryRouter, { initialEntries: [path] }, createElement(ScheduleSection), createElement(Probe)),
     ));
   });
-  for (let turn = 0; turn < 5; turn += 1) {
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
-  }
+  await settle();
 }
 
 function tab(label: string): HTMLElement | undefined {
@@ -132,7 +141,9 @@ describe('which view opens', () => {
     mocks.fetchHubOverview.mockResolvedValue(overview(2));
     await renderAt('/dashboard?section=schedule');
     expect(scopesRequested()).toContain('requests');
-    expect(tab('agendaTabRequests')?.textContent).toBe('agendaTabRequests (2)');
+    expect(tab('agendaTabRequests')?.textContent).toBe('agendaTabRequests2');
+    expect(tab('agendaTabRequests')?.querySelector('.dash-chip--accent')?.textContent).toBe('2');
+    expect(tab('agendaTabUpcoming')?.querySelector('.dash-chip')).toBeNull();
   });
 
   it('opens on the coming bookings when nothing waits', async () => {
@@ -225,5 +236,48 @@ describe('the schedule set-up and paging', () => {
     mocks.fetchHubOverview.mockResolvedValue(overview(0));
     await renderAt('/dashboard?section=schedule&view=upcoming');
     expect(host.textContent).toContain('agendaEmptyUpcoming');
+  });
+});
+
+describe('the dashboard look', () => {
+  it('draws every booking as a dash row, with its status in the colour of what it asks', async () => {
+    mocks.fetchHubOverview.mockResolvedValue(overview(1));
+    const customer = { id: 'cust-1', name: 'Bruno', avatarUrl: null };
+    mocks.listBookings.mockImplementation(async (query: BookingListQuery) => (
+      'scope' in query && query.scope === 'requests'
+        ? page([bookingFixture({ id: 'r-1', status: 'pending', viewerRole: 'specialist', customer, can: { ...NO_ACTIONS, approve: true, reject: true } })])
+        : page([])
+    ));
+    await renderAt('/dashboard?section=schedule&view=requests');
+    expect(host.querySelectorAll('.hubd-booking')).toHaveLength(1);
+    expect(host.querySelector('.hubd-booking .dash-chip--accent')?.textContent).toBe('bookingStatusPending');
+    expect(host.querySelector('.hubd-booking .ui-card')).toBeNull();
+    expect(host.querySelector('.hubd-booking .dash-btn--ink')?.textContent).toBe('approve');
+  });
+
+  it('keeps the Agenda title and its tabs when the booking list cannot be read, and asks again on request', async () => {
+    mocks.fetchHubOverview.mockResolvedValue(overview(0));
+    mocks.listBookings.mockRejectedValue(new Error('down'));
+    await renderAt('/dashboard?section=schedule&view=upcoming');
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe('hubLoadError');
+    expect(host.querySelector('.dash-card-title')?.textContent).toBe('hubNavSchedule');
+    expect(tab('agendaTabUpcoming')).toBeDefined();
+
+    mocks.listBookings.mockResolvedValue(page([]));
+    await act(async () => {
+      buttons('retry')[0]?.click();
+    });
+    // The new read lands a turn or more later, as slowly as a loaded machine runs the suite.
+    await settle();
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    expect(host.textContent).toContain('agendaEmptyUpcoming');
+  });
+
+  it('says the Hub could not be read when the counts fail, with no list under it', async () => {
+    mocks.fetchHubOverview.mockRejectedValue(new Error('down'));
+    await renderAt('/dashboard?section=schedule');
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe('hubLoadError');
+    expect(host.querySelector('[role="tab"]')).toBeNull();
+    expect(mocks.listBookings).not.toHaveBeenCalled();
   });
 });

@@ -281,7 +281,7 @@ export function PinCameraView() {
         // pointing, so world-anchoring is impossible — not broken. Saying so
         // stops the docked strip below from reading as a failed AR overlay.
         <div className="absolute top-16 left-4 right-4 flex justify-center pointer-events-none">
-          <p className="himmih-glass px-3 py-2 rounded-sm text-xs font-bold text-white/80 text-center max-w-sm">
+          <p className="himmih-glass himmih-notice text-xs font-bold text-white/80 text-center max-w-sm">
             {t('pinsNoSensorsNotice')}
           </p>
         </div>
@@ -363,7 +363,7 @@ export function PinCameraView() {
                 <div className="w-16 h-16 bg-accent/10 rounded-sm border border-accent/20 flex items-center justify-center mx-auto mb-4">
                   <Camera size={28} className="text-accent" />
                 </div>
-                <h2 className="text-base font-semibold mb-2">{t('pinsOpenCamera')}</h2>
+                <p className="himmih-title">{t('pinsOpenCamera')}</p>
                 <p className="text-sm font-semibold text-white/60 mb-6 leading-relaxed">{t('pinsCameraPermissionsNote')}</p>
                 <button onClick={handleOpenCamera} className="w-full py-3 bg-cta text-cta-foreground border border-cta font-semibold text-xs rounded-sm flex items-center justify-center gap-2">
                   <Camera size={14} /> {t('pinsOpenCamera')}

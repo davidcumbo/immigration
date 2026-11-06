@@ -188,7 +188,7 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
   return (
     <div className="flex w-full flex-col gap-0">
       {canPublishHere && (
-        <div className="border-b border-border px-3 py-3 sm:px-0">
+        <div className="pb-[14px]">
           <button
             type="button"
             onClick={() => setComposing(true)}
@@ -201,7 +201,7 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
       )}
 
       {isLoading ? (
-        <div className="grid grid-cols-3 gap-[2px] bg-background sm:gap-1">
+        <div className="ui-card ui-card--flush grid grid-cols-3 gap-[2px] sm:gap-1">
           {[0, 1, 2].map((index) => (
             <Skeleton key={index} className="aspect-square w-full" />
           ))}
@@ -219,7 +219,8 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-3 gap-[2px] bg-background sm:gap-1">
+        // In the Guardados cart's frame, like every grid of contents (the owner, 2026-10-30).
+        <div className="ui-card ui-card--flush grid grid-cols-3 gap-[2px] sm:gap-1">
           {items.map((item) => {
             const isLive = item.status === 'published';
             return (

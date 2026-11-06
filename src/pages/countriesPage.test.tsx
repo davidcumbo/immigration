@@ -23,6 +23,9 @@ const community = vi.hoisted(() => ({
     ],
   },
 }));
+// A country's page is public: the Comunidade tab (the only part that reads the database) needs a session.
+const auth = vi.hoisted(() => ({ session: { user: { id: 'u1' } } as { user: { id: string } } | null }));
+vi.mock('../lib/AuthContext', () => ({ useAuth: () => ({ session: auth.session }) }));
 vi.mock('../hooks/queries/useCommunity', () => ({ useCommunityData: () => ({ data: community.data, isLoading: false, isError: false }) }));
 vi.mock('../hooks/useMyGroupIds', () => ({ useMyGroupIds: () => new Set(['g1']) }));
 vi.mock('../components/Avatar', () => ({ Avatar: () => <span data-testid="avatar" /> }));
@@ -43,7 +46,10 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
-beforeEach(() => { host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host); });
+beforeEach(() => {
+  auth.session = { user: { id: 'u1' } };
+  host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host);
+});
 afterEach(() => { act(() => root.unmount()); host.remove(); });
 
 // The map files are static: serve them from public/, as the site does.
@@ -67,6 +73,7 @@ function render(path: string) {
         <Routes>
           <Route path="/countries" element={<CountriesPage />} />
           <Route path="/countries/:id" element={<CountryDetailPage />} />
+          <Route path="/auth" element={<div data-testid="login" />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -179,6 +186,53 @@ describe('Destinos: a country\'s page', () => {
     expect(host.querySelectorAll('[role="tab"]')[1].getAttribute('aria-selected')).toBe('true');
     expect(host.textContent).toContain('Ainda não há grupos na Comunidade para este país.');
     expect(host.querySelector('a[href="/community"]')).not.toBeNull();
+  });
+
+  // The owner, 2026-10-30: the bars are there for everyone, and a visitor without a session who taps the
+  // groups is asked to log in. The facts and the guide are the page — they are what search engines index.
+  it('without a session the page keeps both tabs, and Comunidade asks for the login instead of reading the groups', () => {
+    auth.session = null;
+    render('/countries/pt');
+    const tabs = Array.from(host.querySelectorAll('[role="tab"]'));
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Visão geral', 'Comunidade']);
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+    expect(host.textContent).toContain('Lisboa');
+    expect(host.textContent).toContain('Guia prático');
+    expect(host.querySelector('#country-recommendations')).not.toBeNull();
+    expect(host.querySelector('a[aria-label="Back"]')?.getAttribute('href')).toBe('/');
+    expect(host.querySelector('[data-testid="login"]')).toBeNull();
+
+    act(() => { (tabs[1] as HTMLButtonElement).click(); });
+    expect(host.querySelector('[data-testid="login"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="country-community-group"]')).toBeNull();
+  });
+
+  it('without a session, the link to the groups and a shared ?tab=comunidade address both lead to the login', () => {
+    auth.session = null;
+    render('/countries/pt');
+    expect(host.querySelector('a[href="/countries/pt?tab=comunidade"]')).not.toBeNull();
+    act(() => { (host.querySelector('a[href="/countries/pt?tab=comunidade"]') as HTMLAnchorElement).click(); });
+    expect(host.querySelector('[data-testid="login"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="country-community-group"]')).toBeNull();
+
+    act(() => root.unmount());
+    root = createRoot(host);
+    render('/countries/jp?tab=comunidade');
+    expect(host.querySelector('[data-testid="login"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="country-community-group"]')).toBeNull();
+  });
+
+  it('owns the head on its path: the same title the server wrote, and the static layer goes once drawn', async () => {
+    document.body.insertAdjacentHTML('beforeend', '<div id="seo-static"></div>');
+    render('/countries/pt');
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 80)); });
+    expect(document.title).toBe('Portugal: guia para imigrar | HIMMIH');
+    expect(document.getElementById('seo-static')).toBeNull();
+  });
+
+  // The public-route list itself (and that the bare list is not in it) is pinned by publicRouteNarrowing.test.ts.
+  it('the page owns its head on its path, which App\'s title hook leaves alone', () => {
+    expect(readSource('src/App.tsx')).toContain("location.pathname.startsWith('/countries/')) return undefined;");
   });
 
   it('the list and the country page are two routes, two pages', () => {

@@ -1,36 +1,32 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import {
+  ChevronRight,
+  Compass,
+  Eye,
   Heart,
-  Users,
-  MapPin,
-  Sparkles,
-  MessageCircle,
-  Plus,
   MessageSquare,
+  SlidersHorizontal,
+  Tags,
   User,
   X,
-  Compass,
-  Instagram,
-  Send,
-  Bookmark,
-  Pencil,
-  LogIn,
-  Loader2
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
-import { cn } from '../lib/utils';
 import { safeInstagramHref, safeWhatsAppHref } from '../lib/safeUrl';
+import { Avatar } from '../components/Avatar';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PageFilterBar, filterSelectClassName } from '../components/ui/PageFilters';
+import { Skeleton } from '../components/ui/Skeleton';
+import { UiEmptyState } from '../components/ui/Surface';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { setDatingParticipating, useDatingParticipating } from '../hooks/useDatingParticipating';
-import { mediaSrc } from '../lib/platform';
+import { useSectionScreen } from '../hooks/useSectionScreen';
+import '../components/ui/listRows.css';
+import './screenLists.css';
 
 function calculateAge(birthDate?: string | null): number | null {
   if (!birthDate) return null;
@@ -43,16 +39,43 @@ function calculateAge(birthDate?: string | null): number | null {
   return age;
 }
 
-const GENDER_DISPLAY: Record<string, string> = { masculino: 'Masculino', feminino: 'Feminino' };
+/** What profiles.gender holds, and the dictionary key that names each value. */
+type Gender = 'masculino' | 'feminino' | '';
+const GENDER_LABEL_KEYS = { masculino: 'male', feminino: 'female' } as const;
+
+function toGender(value?: string | null): Gender {
+  return value === 'masculino' || value === 'feminino' ? value : '';
+}
+
+type LookingFor = 'dating' | 'friendship' | 'both';
+
+function toLookingFor(value?: string | null): LookingFor {
+  return value === 'dating' || value === 'friendship' ? value : 'both';
+}
+
+/** The short tag a person shows for what they are looking for. */
+const LOOKING_TAG_KEYS: Record<LookingFor, string> = {
+  dating: 'relTagDating',
+  friendship: 'relTagFriendship',
+  both: 'relTagBoth',
+};
+
+/** The same choice as a setting: a value on the list row and an option of the preferences select. */
+const LOOKING_SETTING_KEYS: Record<LookingFor, string> = {
+  dating: 'relDatingOnly',
+  friendship: 'relFriendshipOnly',
+  both: 'relBoth',
+};
 
 interface Candidate {
   id: string;
+  /** Empty when the account has no name: the fallback is the reader's language, so it is applied on screen. */
   name: string;
   age: number | null;
-  gender: string;
+  gender: Gender;
   origin: string;
   current_location: string;
-  looking_for: 'dating' | 'friendship' | 'both';
+  looking_for: LookingFor;
   bio: string;
   interests: string[];
   avatar: string;
@@ -87,7 +110,7 @@ interface DatingRow {
  * had just turned it off.
  */
 interface DatingSettings {
-  looking_for: Candidate['looking_for'];
+  looking_for: LookingFor;
   interests: string[];
   whatsapp: string;
   instagram: string;
@@ -97,7 +120,7 @@ const EMPTY_DATING_SETTINGS: DatingSettings = { looking_for: 'both', interests: 
 
 function toDatingSettings(row: DatingRow): DatingSettings {
   return {
-    looking_for: (row.looking_for as Candidate['looking_for']) || 'both',
+    looking_for: toLookingFor(row.looking_for),
     interests: row.interests || [],
     whatsapp: row.whatsapp || '',
     instagram: row.instagram || '',
@@ -105,16 +128,16 @@ function toDatingSettings(row: DatingRow): DatingSettings {
 }
 
 // Turns a real profiles row (+ optional dating_profiles row) into the shape the
-// discover/connections UI renders. `language` only picks the fallback display name.
-function toCandidate(p: ProfileRow, dating: DatingRow | undefined, language: string): Candidate {
+// discover/connections UI renders.
+function toCandidate(p: ProfileRow, dating: DatingRow | undefined): Candidate {
   return {
     id: p.id,
-    name: p.full_name || (language === 'pt' ? 'Usuário' : 'User'),
+    name: p.full_name || '',
     age: calculateAge(p.birth_date),
-    gender: GENDER_DISPLAY[p.gender || ''] || '',
+    gender: toGender(p.gender),
     origin: [p.origin_city, p.origin_country].filter(Boolean).join(', '),
     current_location: [p.current_city, p.country].filter(Boolean).join(', '),
-    looking_for: (dating?.looking_for as Candidate['looking_for']) || 'both',
+    looking_for: toLookingFor(dating?.looking_for),
     bio: p.bio || '',
     interests: dating?.interests || [],
     avatar: p.avatar_url || '',
@@ -131,11 +154,87 @@ interface DatingAnswerRow extends DatingRow {
   profile: ProfileRow | null;
 }
 
-function toCandidates(answer: unknown, language: string): Candidate[] {
+function toCandidates(answer: unknown): Candidate[] {
   if (!Array.isArray(answer)) return [];
   return (answer as DatingAnswerRow[])
-    .map((row) => (row?.profile ? toCandidate(row.profile, row, language) : null))
+    .map((row) => (row?.profile ? toCandidate(row.profile, row) : null))
     .filter((c): c is Candidate => c !== null);
+}
+
+/** The name a person goes by on screen: their own, or the word for "user" in the reader's language. */
+const displayName = (person: Candidate, t: (key: string) => string) => person.name || t('unknownUser');
+
+/** The screens of the page, addressed by ?section= (the Settings pattern: a list, a screen per row). */
+const SCREENS = ['discover', 'connections', 'details', 'preferences', 'interests', 'preview'] as const;
+type Screen = typeof SCREENS[number];
+
+const SCREEN_LABEL_KEYS: Record<Screen, string> = {
+  discover: 'relDiscover',
+  connections: 'relConnections',
+  details: 'relProfileData',
+  preferences: 'preferences',
+  interests: 'relInterests',
+  preview: 'relPreview',
+};
+
+/** One row of a list that opens a screen — the Settings row (icon, label, quiet value, chevron). */
+function ScreenRow({ icon: Icon, label, value, onClick }: {
+  icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+  label: string;
+  value?: React.ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <button type="button" className="ui-list-row" onClick={onClick}>
+      <Icon className="ui-list-icon" aria-hidden />
+      <span className="ui-list-main ui-list-title">{label}</span>
+      {value !== undefined && value !== '' && <span className="ui-list-value ui-list-value--quiet">{value}</span>}
+      <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+    </button>
+  );
+}
+
+/** A person in a list: picture, name and age, where from and where now, what they look for, bio, interests. */
+function PersonRow({ person, action, contacts }: { person: Candidate; action?: React.ReactNode; contacts?: React.ReactNode }) {
+  const { t } = useLanguage();
+  const name = displayName(person, t);
+  const lookingFor = t(LOOKING_TAG_KEYS[person.looking_for]);
+  const place = [person.origin, person.current_location].filter(Boolean).join(' → ');
+  const gender = person.gender ? t(GENDER_LABEL_KEYS[person.gender]) : '';
+  const interests = person.interests.slice(0, 4).map((tag) => `#${tag}`).join(' ') + (person.interests.length > 4 ? ` +${person.interests.length - 4}` : '');
+  return (
+    <div className="ui-list-row ui-list-row--top">
+      <span className="settings-avatar"><Avatar src={person.avatar} alt={name} className="w-full h-full" /></span>
+      <span className="ui-list-main">
+        <span className="ui-list-title">{name}{person.age ? `, ${person.age}` : ''}</span>
+        {place && <span className="ui-list-desc">{place}</span>}
+        <span className="ui-list-desc">{[lookingFor, gender].filter(Boolean).join(' · ')}</span>
+        {person.bio && <span className="ui-list-desc line-clamp-2">{person.bio}</span>}
+        {interests && <span className="ui-list-desc">{interests}</span>}
+        {contacts}
+      </span>
+      {action}
+    </div>
+  );
+}
+
+/** The list before its people arrive: rows of the same shape. */
+function PeopleSkeleton() {
+  return (
+    <div className="ui-card" aria-busy="true">
+      {[1, 2, 3, 4].map((row) => (
+        <div key={row} className="ui-list-row">
+          <Skeleton className="size-12 shrink-0 rounded-full" />
+          <span className="ui-list-main">
+            <Skeleton className="h-4 w-3/5" />
+            <Skeleton className="h-3 w-4/5" />
+            <Skeleton className="h-3 w-2/5" />
+          </span>
+          <Skeleton className="h-9 w-24 shrink-0 rounded-full" />
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export function RelationshipsPage() {
@@ -143,8 +242,7 @@ export function RelationshipsPage() {
   const { user, profile } = useAuth();
   const { addToast } = useToast();
 
-  // Navigation State: 'discover' | 'my-profile' | 'messages'
-  const [activeTab, setActiveTab] = useState<'discover' | 'my-profile' | 'messages'>('discover');
+  const [screen, openScreen] = useSectionScreen(SCREENS);
 
   // Discover Filters
   const [filterType, setFilterType] = useState<'all' | 'dating' | 'friendship'>('all');
@@ -167,6 +265,7 @@ export function RelationshipsPage() {
   const [likedIds, setLikedIds] = useState<string[]>(() => cachedRelationships?.likedIds || []);
   const [matches, setMatches] = useState<Candidate[]>(() => cachedRelationships?.matches || []);
   const [loadingCandidates, setLoadingCandidates] = useState(() => !cachedRelationships);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   // Identity fields (name, age, gender, origin, location, bio, photo) come straight from the
   // user's account profile — no separate dating-profile form to keep in sync with it.
@@ -174,15 +273,15 @@ export function RelationshipsPage() {
     const currentLocation = [profile?.current_city, profile?.country].filter(Boolean).join(', ');
     const origin = [profile?.origin_city, profile?.origin_country].filter(Boolean).join(', ');
     return {
-      name: profile?.full_name || (language === 'pt' ? 'Seu Nome' : 'Your Name'),
+      name: profile?.full_name || t('relYourName'),
       age: calculateAge(profile?.birth_date),
-      gender: GENDER_DISPLAY[profile?.gender || ''] || '',
-      origin: origin || (language === 'pt' ? 'Não informado' : 'Not set'),
-      current_location: currentLocation || (language === 'pt' ? 'Não informado' : 'Not set'),
+      gender: toGender(profile?.gender),
+      origin: origin || t('relNotSet'),
+      current_location: currentLocation || t('relNotSet'),
       bio: profile?.bio || '',
       avatar: profile?.avatar_url || ''
     };
-  }, [profile, language]);
+  }, [profile, t]);
 
   // Dating-specific fields that have no equivalent on the account profile, backed by
   // dating_profiles.
@@ -199,12 +298,12 @@ export function RelationshipsPage() {
   const [newInterest, setNewInterest] = useState('');
 
   // Load real discovery candidates, my own dating settings, and my likes/matches.
-  const loadDatingData = useCallback(async () => {
+  const loadDatingData = useCallback(async (force = false) => {
     if (!user) {
       setLoadingCandidates(false);
       return;
     }
-    const warm = queryClient.getQueryData<any>(relationshipsKey);
+    const warm = force ? undefined : queryClient.getQueryData<any>(relationshipsKey);
     if (warm) {
       setDatingSettings(warm.datingSettings);
       setCandidates(warm.candidates);
@@ -214,6 +313,7 @@ export function RelationshipsPage() {
       return;
     }
     setLoadingCandidates(true);
+    setLoadFailed(false);
     try {
       // Discovery and connections are answered by the database, not read from the tables: it
       // applies blocks and account status, and it hands over another person's contacts only
@@ -231,7 +331,7 @@ export function RelationshipsPage() {
       if (mineRes.data) setDatingSettings(resolvedSettings);
 
       if (discoverRes.error) throw discoverRes.error;
-      const discovered = toCandidates(discoverRes.data, language);
+      const discovered = toCandidates(discoverRes.data);
       setCandidates(discovered);
 
       const sentIds = (sentRes.data || []).map((l: any) => l.liked_id as string);
@@ -240,7 +340,7 @@ export function RelationshipsPage() {
       // A connection whose other side has since left discovery is still returned, without
       // the discovery fields and without contacts.
       if (matchesRes.error) console.error('Error loading connections:', matchesRes.error);
-      const resolvedMatches = toCandidates(matchesRes.data, language);
+      const resolvedMatches = toCandidates(matchesRes.data);
       setMatches(resolvedMatches);
       queryClient.setQueryData(relationshipsKey, {
         datingSettings: resolvedSettings,
@@ -250,11 +350,12 @@ export function RelationshipsPage() {
       });
     } catch (err) {
       console.error('Error loading dating data:', err);
-      addToast(language === 'pt' ? 'Erro ao carregar perfis.' : 'Error loading profiles.', 'error');
+      setLoadFailed(true);
+      addToast(t('relLoadError'), 'error');
     } finally {
       setLoadingCandidates(false);
     }
-  }, [user, language, queryClient, relationshipsKey]);
+  }, [user, t, queryClient, relationshipsKey]);
 
   useEffect(() => {
     loadDatingData();
@@ -281,7 +382,7 @@ export function RelationshipsPage() {
     );
     if (error) {
       console.error('Error saving dating profile:', error);
-      addToast(language === 'pt' ? 'Erro ao salvar suas preferências.' : 'Error saving your preferences.', 'error');
+      addToast(t('relSaveError'), 'error');
       return;
     }
     queryClient.setQueryData(relationshipsKey, (current: any) => ({
@@ -298,11 +399,9 @@ export function RelationshipsPage() {
   // Handle Like Action
   const handleLike = async (candidate: Candidate) => {
     if (!user) return;
+    const name = displayName(candidate, t);
     if (likedIds.includes(candidate.id)) {
-      addToast(
-        language === 'pt' ? `Você já enviou um interesse para ${candidate.name}.` : `You have already sent interest to ${candidate.name}.`,
-        'info'
-      );
+      addToast(t('relAlreadySent').replace('{name}', name), 'info');
       return;
     }
 
@@ -320,31 +419,25 @@ export function RelationshipsPage() {
         // No longer in discovery (or no longer reachable): the database says only "not
         // available", so the card simply leaves the list.
         setCandidates((prev) => prev.filter((c) => c.id !== candidate.id));
-        addToast(language === 'pt' ? 'Este perfil já não está disponível.' : 'This profile is no longer available.', 'error');
+        addToast(t('relUnavailable'), 'error');
       } else if (error.hint === 'rate_limited') {
-        addToast(language === 'pt' ? 'Enviou demasiados interesses. Tente novamente mais tarde.' : 'You have sent too many interests. Please try again later.', 'error');
+        addToast(t('relTooMany'), 'error');
       } else {
-        addToast(language === 'pt' ? 'Erro ao enviar interesse.' : 'Error sending interest.', 'error');
+        addToast(t('relSendError'), 'error');
       }
       return;
     }
 
-    addToast(
-      language === 'pt' ? `Seu interesse foi enviado para ${candidate.name}! 💖` : `Your interest was sent to ${candidate.name}! 💖`,
-      'success'
-    );
+    addToast(t('relInterestSent').replace('{name}', name), 'success');
 
     // A match is a mutual like. Only the database can say so (an interest someone sent is
     // not readable until it is mutual) — and only then does it hand over their contacts.
     const { data: matchRows } = await supabase.rpc('dating_matches');
-    const connection = toCandidates(matchRows, language).find((match) => match.id === candidate.id) ?? null;
+    const connection = toCandidates(matchRows).find((match) => match.id === candidate.id) ?? null;
 
     if (connection) {
       setMatches((prev) => [connection, ...prev.filter((m) => m.id !== connection.id)]);
-      addToast(
-        language === 'pt' ? `Conexão estabelecida com ${candidate.name}! 🎉❤️` : `Connected with ${candidate.name}! 🎉❤️`,
-        'success'
-      );
+      addToast(t('relConnectedWith').replace('{name}', name), 'success');
     }
     queryClient.setQueryData(relationshipsKey, (current: any) => ({
       ...current,
@@ -394,6 +487,7 @@ export function RelationshipsPage() {
     if (profile?.gender) score += 15;
     return score;
   };
+  const completeness = calculateCompleteness();
 
   const handleAddInterest = () => {
     const trimmed = newInterest.trim();
@@ -413,712 +507,352 @@ export function RelationshipsPage() {
     });
   };
 
+  /** Back to the list. An interest typed but not added is a draft: leaving asks first. */
+  const leaveScreen = () => {
+    if (newInterest.trim() && !window.confirm(t('discardChanges'))) return;
+    setNewInterest('');
+    openScreen(null);
+  };
+
+  const lookingForLabel = t(LOOKING_SETTING_KEYS[datingSettings.looking_for]);
+  const visibilityLabel = participating ? t('relationshipModeVisible') : t('relationshipModeHidden');
+  const notAvailable = t('relNotSet');
+
+  /** What a read-only field of the account shows: the label, and its value on the right. */
+  const factRow = (label: string, value: React.ReactNode) => (
+    <div className="ui-list-row">
+      <span className="ui-list-main ui-list-title">{label}</span>
+      <span className="ui-list-value ui-list-value--quiet">{value}</span>
+    </div>
+  );
+
+  const signInPrompt = (
+    <UiEmptyState
+      icon={<User size={26} />}
+      title={t('relSignInTitle')}
+      desc={t('relSignInDesc')}
+      action={<Link to="/auth" className="ui-pill ui-pill--primary">{t('signInTitle')}</Link>}
+    />
+  );
+
+  const loadFailure = (
+    <section className="ui-card ui-card--padded" role="alert">
+      <p className="text-sm font-semibold text-error">{t('relLoadError')}</p>
+      <button type="button" className="ui-pill mt-3" onClick={() => void loadDatingData(true)}>{t('retry')}</button>
+    </section>
+  );
+
   return (
     <div className="ui-page min-h-screen bg-background text-foreground pb-32">
-      {/* Dynamic Header */}
-      <div className="max-w-7xl mx-auto px-1 sm:px-4 relative z-10">
-        <PageHeader
-          backTo="/"
-          icon={<Heart className="text-accent shrink-0 animate-pulse" size={28} />}
-          title={language === 'pt' ? 'Amores e Amizades Transfronteiriças' : 'Cross-Border Love & Friendships'}
-        />
-        {/* The reference bar carries no subtitle; the description is page content instead. */}
-        <p className="text-sm font-semibold text-muted-foreground mb-6">
-          {language === 'pt'
-            ? 'Conecte-se com expatriados, imigrantes e compatriotas. Encontre um amor em terras distantes ou grandes amigos!'
-            : 'Connect with expats, immigrants, and compatriots. Find romance abroad or great friends!'}
-        </p>
-      </div>
+      <div className="ui-shell settings-shell screen-list">
+        {screen === null
+          ? <PageHeader showOnMobile backTo="/" title={t('relationships')} />
+          : <PageHeader showOnMobile onBack={leaveScreen} title={t(SCREEN_LABEL_KEYS[screen])} />}
 
-      <div className="max-w-7xl mx-auto px-1 sm:px-4">
-        {activeTab === 'discover' && (
-          <PageFilterBar
-            label={language === 'pt' ? 'Filtrar por:' : 'Filters:'}
-            searchValue={searchTerm}
-            onSearchChange={setSearchTerm}
-            searchPlaceholder={language === 'pt' ? 'Pesquisar interesses ou cidades...' : 'Search interests or cities...'}
-            className="mb-6"
-          >
-            <select value={filterType} onChange={(e) => setFilterType(e.target.value as any)} className={filterSelectClassName}>
-              <option value="all">{language === 'pt' ? 'Dating & Amizades' : 'Dating & Friendship'}</option>
-              <option value="dating">{language === 'pt' ? t('romanceOnly') : 'Romance / Dating Only'}</option>
-              <option value="friendship">{language === 'pt' ? t('friendshipsOnly') : 'Friendship Only'}</option>
-            </select>
-            <select value={filterOrigin} onChange={(e) => setFilterOrigin(e.target.value)} className={filterSelectClassName}>
-              <option value="all">{language === 'pt' ? t('anyOriginCountry') : 'Any Origin Country'}</option>
-              {originCountries.map(country => (
-                <option key={country} value={country}>{country}</option>
-              ))}
-            </select>
-            <select value={filterGender} onChange={(e) => setFilterGender(e.target.value)} className={filterSelectClassName}>
-              <option value="all">{language === 'pt' ? t('anyGender') : 'Any Gender'}</option>
-              <option value="Feminino">{language === 'pt' ? 'Feminino' : 'Female'}</option>
-              <option value="Masculino">{language === 'pt' ? 'Masculino' : 'Male'}</option>
-            </select>
-          </PageFilterBar>
-        )}
-        {/* Horizontal tab bar — same underline style used across the platform. */}
-        <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide border-b border-border mb-6">
-          {([
-            { id: 'discover', label: language === 'pt' ? 'Descobrir' : 'Discover', icon: Compass },
-            { id: 'messages', label: language === 'pt' ? 'Minhas Conexões' : 'My Connections', icon: MessageSquare, count: matches.length },
-            { id: 'my-profile', label: language === 'pt' ? 'Meu Perfil' : 'My Profile', icon: User },
-          ] as { id: typeof activeTab; label: string; icon: typeof Compass; count?: number }[]).map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={cn(
-                "shrink-0 flex items-center gap-2 px-4 py-3 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap",
-                activeTab === tab.id
-                  ? "border-accent text-accent"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <tab.icon size={14} />
-              {tab.label}
-              {!!tab.count && (
-                <span className={cn(
-                  "px-1.5 py-0.5 rounded-sm text-xs font-bold leading-none",
-                  activeTab === tab.id ? "bg-accent text-accent-foreground" : "bg-surface-2 text-muted-foreground"
-                )}>
-                  {tab.count}
+        {screen === null && (
+          <div className="ui-list-page">
+            {/* The reference bar carries no subtitle; the description is page content instead. */}
+            <p className="text-sm font-semibold text-muted-foreground">{t('relSubtitle')}</p>
+
+            <section className="ui-card">
+              <button type="button" className="ui-list-row" onClick={() => openScreen('details')}>
+                <span className="settings-avatar"><Avatar src={accountProfile.avatar} alt={accountProfile.name} className="w-full h-full" /></span>
+                <span className="ui-list-main">
+                  <span className="ui-list-title settings-name">{accountProfile.name}</span>
+                  <span className="ui-list-desc">{visibilityLabel}</span>
                 </span>
-              )}
-            </button>
-          ))}
-        </div>
+                <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+              </button>
+            </section>
 
-        {/* Main Tab Rendering */}
-        <AnimatePresence mode="wait">
-          {activeTab === 'discover' && (
-            <motion.div
-              key="discover-tab"
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -15 }}
-            transition={{ duration: 0.25 }}
-            className="space-y-6"
-          >
-            {loadingCandidates ? (
-              <div className="py-20 flex items-center justify-center">
-                <Loader2 size={28} className="animate-spin text-accent" />
-              </div>
-            ) : (
-            /* Profile Feed Cards Grid */
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-1">
-              {filteredCandidates.length > 0 ? (
-                filteredCandidates.map(cand => {
-                  const hasLiked = likedIds.includes(cand.id);
-                  const isMatched = matches.some(m => m.id === cand.id);
+            <section>
+              <h2 className="ui-list-heading">{t('people')}</h2>
+              <nav className="ui-card" aria-label={t('relationships')}>
+                <ScreenRow icon={Compass} label={t('relDiscover')} value={loadingCandidates ? '' : candidates.length} onClick={() => openScreen('discover')} />
+                <ScreenRow icon={MessageSquare} label={t('relConnections')} value={loadingCandidates ? '' : matches.length} onClick={() => openScreen('connections')} />
+              </nav>
+            </section>
 
-                  return (
-                    <motion.div
-                      key={cand.id}
-                      layout
-                      initial={{ opacity: 0, scale: 0.95 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      className="group relative flex flex-col justify-between overflow-hidden bg-surface border border-border hover:border-accent/40 rounded-sm transition-all"
-                    >
-                      {/* Avatar Image container */}
-                      <div className="relative aspect-[4/3] overflow-hidden bg-surface-2">
-                        {cand.avatar ? (
-                          <img
-                            src={mediaSrc(cand.avatar)}
-                            alt={cand.name}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                            referrerPolicy="no-referrer"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-gray-600">
-                            <User size={40} />
-                          </div>
-                        )}
-                        <div className="absolute inset-0 bg-gradient-to-t from-surface via-transparent to-black/40" />
-
-                        {/* Top corner tags */}
-                        <div className="absolute top-3 left-3 flex flex-col gap-1.5 items-start">
-                          {cand.origin && (
-                            <span className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-black/60 backdrop-blur-md border border-border text-white flex items-center gap-1">
-                              <span className="text-xs">🌍</span> {cand.origin}
-                            </span>
-                          )}
-                          {cand.current_location && (
-                            <span className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-black/60 backdrop-blur-md border border-border text-accent flex items-center gap-1">
-                              <MapPin size={9} /> {cand.current_location}
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Looking for badge */}
-                        <div className="absolute bottom-3 right-3">
-                          {cand.looking_for === 'dating' && (
-                            <span className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-accent text-accent-foreground flex items-center gap-1">
-                              <Heart size={9} className="fill-white animate-pulse" />
-                              {language === 'pt' ? 'Namoro' : 'Dating'}
-                            </span>
-                          )}
-                          {cand.looking_for === 'friendship' && (
-                            <span className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-blue-600 text-black flex items-center gap-1">
-                              <Users size={9} />
-                              {language === 'pt' ? 'Amizade' : 'Friendship'}
-                            </span>
-                          )}
-                          {cand.looking_for === 'both' && (
-                            <span className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-accent text-accent-foreground flex items-center gap-1">
-                              <Sparkles size={9} />
-                              {language === 'pt' ? 'Amor & Amigos' : 'Love & Friends'}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Content details */}
-                      <div className="p-4 flex-grow flex flex-col justify-between">
-                        <div className="space-y-2">
-                          <div className="flex items-baseline justify-between">
-                            <h3 className="text-sm font-semibold tracking-wide text-foreground group-hover:text-accent transition-colors">
-                              {cand.name}
-                              {cand.age && <span className="text-gray-300 font-medium not-italic">, {cand.age}</span>}
-                            </h3>
-                            <span className="text-gray-500 text-sm font-bold">{cand.gender}</span>
-                          </div>
-
-                          <p className="text-xs text-gray-400 leading-relaxed line-clamp-3">
-                            {cand.bio}
-                          </p>
-                        </div>
-
-                        {/* Interests Tags */}
-                        <div className="mt-4 flex flex-wrap gap-1">
-                          {cand.interests.slice(0, 4).map((tag: string) => (
-                            <span
-                              key={tag}
-                              className="text-xs bg-surface-2 text-gray-300 px-2 py-0.5 rounded-sm border border-border font-medium"
-                            >
-                              #{tag}
-                            </span>
-                          ))}
-                          {cand.interests.length > 4 && (
-                            <span className="text-xs bg-surface-2 text-gray-500 px-1.5 py-0.5 rounded font-bold">
-                              +{cand.interests.length - 4}
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Actions buttons */}
-                        <div className="mt-5 pt-3 border-t border-border flex gap-2">
-                          {isMatched ? (
-                            <Link
-                              to={`/messages?type=user&id=${cand.id}`}
-                              className="w-full py-2 bg-cta hover:bg-cta-hover text-cta-foreground rounded-sm text-sm font-semibold flex items-center justify-center gap-1.5 transition-all"
-                            >
-                              <MessageCircle size={12} />
-                              {language === 'pt' ? 'Conversar' : 'Chat'}
-                            </Link>
-                          ) : (
-                            <button
-                              onClick={() => handleLike(cand)}
-                              disabled={hasLiked}
-                              className={cn(
-                                "w-full py-2.5 rounded-sm text-sm font-semibold flex items-center justify-center gap-1.5 transition-all border",
-                                hasLiked
-                                  ? "bg-surface-2 text-muted-foreground cursor-not-allowed border-transparent"
-                                  : "bg-cta hover:bg-cta-hover text-cta-foreground border-transparent active:scale-95"
-                              )}
-                            >
-                              <Heart size={12} className={cn(hasLiked ? "" : "fill-white animate-pulse")} />
-                              {hasLiked
-                                ? (language === 'pt' ? 'Interessado(a)' : 'Interested')
-                                : (cand.looking_for === 'dating'
-                                  ? (language === 'pt' ? 'Dar Match' : 'Match')
-                                  : (language === 'pt' ? 'Conectar' : 'Connect'))}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </motion.div>
-                  );
-                })
-              ) : (
-                <div className="col-span-full py-12 text-center bg-surface border border-border rounded-sm">
-                  <Heart size={36} className="mx-auto text-gray-600 mb-3" />
-                  <p className="text-gray-300 font-bold mb-1 text-xs">
-                    {language === 'pt' ? 'Nenhum resultado encontrado' : 'No matches found'}
-                  </p>
-                  <p className="text-gray-500 text-sm">
-                    {language === 'pt'
-                      ? 'Ninguém disponível com esses filtros ainda. Ative "Visível" no seu perfil para aparecer para outras pessoas também.'
-                      : 'Nobody available with these filters yet. Turn on "Visible" on your profile to show up for others too.'}
-                  </p>
-                </div>
-              )}
-            </div>
-            )}
-          </motion.div>
+            <section>
+              <h2 className="ui-list-heading">{t('relMyProfile')}</h2>
+              <nav className="ui-card" aria-label={t('relMyProfile')}>
+                <ScreenRow icon={User} label={t('relProfileData')} value={`${completeness}%`} onClick={() => openScreen('details')} />
+                <ScreenRow icon={SlidersHorizontal} label={t('preferences')} value={lookingForLabel} onClick={() => openScreen('preferences')} />
+                <ScreenRow icon={Tags} label={t('relInterests')} value={datingSettings.interests.length || ''} onClick={() => openScreen('interests')} />
+                <ScreenRow icon={Eye} label={t('relPreview')} onClick={() => openScreen('preview')} />
+              </nav>
+            </section>
+          </div>
         )}
 
-        {/* Tab Conexões */}
-        {activeTab === 'messages' && (
-          <motion.div
-            key="messages-tab"
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -15 }}
-            transition={{ duration: 0.25 }}
-          >
-            {loadingCandidates ? (
-              <div className="py-20 flex items-center justify-center">
-                <Loader2 size={28} className="animate-spin text-accent" />
-              </div>
-            ) : matches.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {matches.map(cand => (
-                  <div key={cand.id} className="bg-surface border border-border rounded-sm p-4 flex flex-col gap-3">
-                    <div className="flex items-center gap-3">
-                      <div className="relative shrink-0">
-                        {cand.avatar ? (
-                          <img
-                            src={mediaSrc(cand.avatar)}
-                            alt={cand.name}
-                            className="w-12 h-12 rounded-full object-cover border border-border"
-                            referrerPolicy="no-referrer"
-                          />
+        {screen === 'discover' && (
+          <>
+            <PageFilterBar
+              label={t('relFilterBy')}
+              searchValue={searchTerm}
+              onSearchChange={setSearchTerm}
+              searchPlaceholder={t('relSearchPlaceholder')}
+              className="mb-6"
+            >
+              <select value={filterType} onChange={(e) => setFilterType(e.target.value as any)} className={filterSelectClassName}>
+                <option value="all">{t('relBoth')}</option>
+                <option value="dating">{t('romanceOnly')}</option>
+                <option value="friendship">{t('friendshipsOnly')}</option>
+              </select>
+              <select value={filterOrigin} onChange={(e) => setFilterOrigin(e.target.value)} className={filterSelectClassName}>
+                <option value="all">{t('anyOriginCountry')}</option>
+                {originCountries.map(country => (
+                  <option key={country} value={country}>{country}</option>
+                ))}
+              </select>
+              <select value={filterGender} onChange={(e) => setFilterGender(e.target.value)} className={filterSelectClassName}>
+                <option value="all">{t('anyGender')}</option>
+                <option value="feminino">{t('female')}</option>
+                <option value="masculino">{t('male')}</option>
+              </select>
+            </PageFilterBar>
+
+            {loadingCandidates ? <PeopleSkeleton />
+              : loadFailed ? loadFailure
+              : filteredCandidates.length > 0 ? (
+                <div className="ui-card">
+                  {filteredCandidates.map((cand) => {
+                    const hasLiked = likedIds.includes(cand.id);
+                    const isMatched = matches.some((m) => m.id === cand.id);
+                    return (
+                      <PersonRow
+                        key={cand.id}
+                        person={cand}
+                        action={isMatched ? (
+                          <Link to={`/messages?type=user&id=${cand.id}`} className="ui-pill ui-pill--primary">
+                            {t('relChat')}
+                          </Link>
                         ) : (
-                          <div className="w-12 h-12 rounded-full bg-surface-2 border border-border flex items-center justify-center text-gray-600">
-                            <User size={20} />
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleLike(cand)}
+                            disabled={hasLiked}
+                            className={hasLiked ? 'ui-pill disabled:opacity-60' : 'ui-pill ui-pill--primary'}
+                          >
+                            {hasLiked
+                              ? t('relInterested')
+                              : cand.looking_for === 'dating' ? t('relMatch') : t('relConnect')}
+                          </button>
                         )}
-                        <span className="absolute bottom-0 right-0 w-3 h-3 bg-accent rounded-full border-2 border-surface" />
-                      </div>
+                      />
+                    );
+                  })}
+                </div>
+              ) : (
+                <UiEmptyState
+                  icon={<Heart size={26} />}
+                  title={t('relNoResults')}
+                  desc={t('relNoResultsDesc')}
+                />
+              )}
+          </>
+        )}
 
-                      <div className="min-w-0">
-                        <div className="flex items-baseline gap-1">
-                          <span className="font-semibold text-xs tracking-wide text-foreground truncate">{cand.name}</span>
-                          {cand.age && <span className="text-xs text-gray-400 font-medium">, {cand.age}</span>}
-                        </div>
-                        {(cand.origin || cand.current_location) && (
-                          <span className="text-xs text-gray-500 font-bold">
-                            🌍 {cand.origin}{cand.origin && cand.current_location ? ' ➔ ' : ''}{cand.current_location}
-                          </span>
+        {screen === 'connections' && (
+          loadingCandidates ? <PeopleSkeleton />
+            : matches.length > 0 ? (
+              <div className="ui-card">
+                {matches.map((cand) => (
+                  <PersonRow
+                    key={cand.id}
+                    person={cand}
+                    contacts={(cand.whatsapp || cand.instagram) && (
+                      <span className="mt-1 flex flex-wrap gap-2">
+                        {cand.whatsapp && (
+                          <a href={safeWhatsAppHref(cand.whatsapp)} target="_blank" rel="noopener noreferrer" className="ui-chip" title="WhatsApp">WhatsApp</a>
                         )}
-                      </div>
-                    </div>
-
-                    <p className="text-xs text-gray-400 leading-relaxed line-clamp-2 min-h-[2rem]">
-                      {cand.bio}
-                    </p>
-
-                    <div className="flex gap-2 pt-2 border-t border-border">
-                      <Link
-                        to={`/messages?type=user&id=${cand.id}`}
-                        className="flex-1 py-2 bg-cta hover:bg-cta-hover text-cta-foreground rounded-sm text-xs font-semibold flex items-center justify-center gap-1.5 transition-all"
-                      >
-                        <MessageCircle size={12} />
-                        {language === 'pt' ? 'Conversar' : 'Chat'}
+                        {cand.instagram && (
+                          <a href={safeInstagramHref(cand.instagram)} target="_blank" rel="noopener noreferrer" className="ui-chip" title="Instagram">Instagram</a>
+                        )}
+                      </span>
+                    )}
+                    action={(
+                      <Link to={`/messages?type=user&id=${cand.id}`} className="ui-pill ui-pill--primary">
+                        {t('relChat')}
                       </Link>
-                      {cand.whatsapp && (
-                        <a
-                          href={safeWhatsAppHref(cand.whatsapp)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="p-2 bg-[#25d366]/10 hover:bg-[#25d366]/20 text-[#25d366] rounded-sm transition-all border border-[#25d366]/20 flex items-center justify-center"
-                          title="WhatsApp"
-                        >
-                          <Send size={14} className="rotate-45" />
-                        </a>
-                      )}
-                      {cand.instagram && (
-                        <a
-                          href={safeInstagramHref(cand.instagram)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="p-2 bg-accent/10 hover:bg-accent/20 text-accent rounded-sm transition-all border border-accent/20 flex items-center justify-center"
-                          title="Instagram"
-                        >
-                          <Instagram size={14} />
-                        </a>
-                      )}
-                    </div>
-                  </div>
+                    )}
+                  />
                 ))}
               </div>
             ) : (
-              <div className="p-8 text-center text-gray-500 text-xs flex flex-col items-center justify-center h-64 bg-surface border border-border rounded-sm">
-                <Heart size={24} className="text-gray-700 mb-2" />
-                <p className="font-semibold text-gray-400 mb-1 text-xs">
-                  {language === 'pt' ? 'Nenhuma conexão ativa' : 'No connections yet'}
-                </p>
-                <p className="text-sm max-w-[220px] mx-auto text-gray-500">
-                  {language === 'pt'
-                    ? 'Explore a aba Descobrir e envie interesse. O amor na diáspora te espera!'
-                    : 'Explore the Discover tab and send interest. Connection is just a tap away!'}
-                </p>
-                <button
-                  onClick={() => setActiveTab('discover')}
-                  className="mt-4 px-4 py-2 bg-accent/10 hover:bg-accent/20 text-accent border border-accent/20 rounded-sm text-xs font-semibold transition-colors"
+              <UiEmptyState
+                icon={<Heart size={26} />}
+                title={t('relNoConnections')}
+                desc={t('relNoConnectionsDesc')}
+                action={<button type="button" className="ui-pill" onClick={() => openScreen('discover')}>{t('relFindPeople')}</button>}
+              />
+            )
+        )}
+
+        {screen === 'details' && (!user ? signInPrompt : (
+          <>
+            <div className="ui-card">
+              {factRow(t('displayName'), accountProfile.name)}
+              {factRow(t('yourAge'), accountProfile.age ?? notAvailable)}
+              {factRow(t('gender'), accountProfile.gender ? t(GENDER_LABEL_KEYS[accountProfile.gender]) : notAvailable)}
+              {factRow(t('originCountryLabel'), accountProfile.origin)}
+              {factRow(t('currentLocationLabel'), accountProfile.current_location)}
+              <div className="ui-list-row">
+                <span className="ui-list-main">
+                  <span className="ui-list-title">{t('yourBio')}</span>
+                  <span className="ui-list-desc whitespace-pre-wrap">
+                    {accountProfile.bio || t('relBioHint')}
+                  </span>
+                </span>
+              </div>
+            </div>
+            <nav className="ui-card" aria-label={t('editProfile')}>
+              <Link to="/settings" className="ui-list-row">
+                <span className="ui-list-main ui-list-title">{t('relEditInProfile')}</span>
+                <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+              </Link>
+            </nav>
+          </>
+        ))}
+
+        {screen === 'preferences' && (!user ? signInPrompt : (
+          <>
+            <div className="ui-card">
+              {/* Looking for — dating-specific, not part of the account profile */}
+              <label className="ui-field">
+                <span className="ui-field-label">{t('relLookingFor')}</span>
+                <select
+                  value={datingSettings.looking_for}
+                  onChange={(e) => saveDatingSettings({ ...datingSettings, looking_for: toLookingFor(e.target.value) })}
                 >
-                  {language === 'pt' ? 'Buscar Pessoas' : 'Find People'}
-                </button>
+                  <option value="both">{t(LOOKING_SETTING_KEYS.both)}</option>
+                  <option value="dating">{t(LOOKING_SETTING_KEYS.dating)}</option>
+                  <option value="friendship">{t(LOOKING_SETTING_KEYS.friendship)}</option>
+                </select>
+              </label>
+              {/* Social media connections — dating-specific contact details */}
+              <label className="ui-field">
+                <span className="ui-field-label">{t('instagramOptional')}</span>
+                <input
+                  type="text"
+                  value={datingSettings.instagram}
+                  placeholder={t('yourHandlePlaceholder')}
+                  onChange={(e) => updateDatingSettings({ ...datingSettings, instagram: e.target.value })}
+                  onBlur={() => persistDatingSettings(datingSettings)}
+                />
+              </label>
+              <label className="ui-field">
+                <span className="ui-field-label">{t('whatsappOptional')}</span>
+                <input
+                  type="text"
+                  value={datingSettings.whatsapp}
+                  placeholder="+55 11 99999-9999"
+                  onChange={(e) => updateDatingSettings({ ...datingSettings, whatsapp: e.target.value })}
+                  onBlur={() => persistDatingSettings(datingSettings)}
+                />
+              </label>
+            </div>
+            {/* Discoverability is an account-level privacy preference, so the switch itself lives in
+                Settings → Preferences. This is the read-only status plus a link to it. */}
+            <nav className="ui-card" aria-label={t('relationshipMode')}>
+              <Link to="/settings?section=preferences" className="ui-list-row">
+                <Heart className="ui-list-icon" aria-hidden />
+                <span className="ui-list-main ui-list-title">{t('relationshipMode')}</span>
+                <span className="ui-list-value ui-list-value--quiet">{visibilityLabel}</span>
+                <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+              </Link>
+            </nav>
+            <p className="ui-card-hint">{t('relPrefsHint')}</p>
+          </>
+        ))}
+
+        {screen === 'interests' && (!user ? signInPrompt : (
+          <>
+            {datingSettings.interests.length > 0 && (
+              <div className="ui-card ui-card--padded">
+                <div className="ui-chips">
+                  {datingSettings.interests.map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      className="ui-chip"
+                      aria-label={`${t('remove')}: ${tag}`}
+                      onClick={() => handleRemoveInterest(tag)}
+                    >
+                      #{tag}
+                      <X size={13} aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
-          </motion.div>
-        )}
-
-        {/* Tab Meu Perfil */}
-        {activeTab === 'my-profile' && (
-          <motion.div
-            key="profile-tab"
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -15 }}
-            transition={{ duration: 0.25 }}
-            className="grid grid-cols-1 lg:grid-cols-12 gap-8"
-          >
-            {/* Left Col: Setup form */}
-            <div className="lg:col-span-7 bg-surface border border-border rounded-sm p-6 space-y-6">
-              <div className="flex items-center justify-between border-b border-border pb-4">
-                <div>
-                  <h2 className="text-sm font-semibold text-foreground">
-                    {language === 'pt' ? 'Configuração do Perfil' : 'Profile Settings'}
-                  </h2>
-                  <p className="text-xs text-gray-400">
-                    {language === 'pt' ? 'Defina suas informações para o sistema de namoro e amizades.' : 'Define your details for the dating and friendship system.'}
-                  </p>
-                </div>
-
-                {/* Discoverability is an account-level privacy preference, so the
-                    switch itself lives in Settings → Preferences. This is the
-                    read-only status plus a link to it. */}
-                <Link
-                  to="/settings?section=preferences"
-                  className={cn(
-                    'flex items-center gap-1.5 px-2 py-1 rounded-sm border text-xs font-bold transition-colors shrink-0',
-                    participating
-                      ? 'bg-accent/10 text-accent border-accent/20 hover:bg-accent/20'
-                      : 'bg-surface-2 text-muted-foreground border-border hover:border-accent/40'
-                  )}
-                >
-                  {participating ? t('relationshipModeVisible') : t('relationshipModeHidden')}
-                  <Pencil size={11} />
-                </Link>
+            <div className="ui-card">
+              <label className="ui-field">
+                <span className="ui-field-label">{t('add')}</span>
+                <input
+                  type="text"
+                  placeholder={t('relAddInterestPlaceholder')}
+                  value={newInterest}
+                  onChange={(e) => setNewInterest(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddInterest(); } }}
+                />
+              </label>
+              <div className="ui-row ui-row--actions">
+                <button type="button" onClick={handleAddInterest} disabled={!newInterest.trim()} className="ui-pill ui-pill--primary disabled:opacity-60">
+                  {t('add')}
+                </button>
               </div>
-
-              {!user ? (
-                <div className="py-10 text-center">
-                  <LogIn size={32} className="mx-auto text-gray-600 mb-3" />
-                  <p className="text-gray-300 font-bold mb-1 text-xs">
-                    {language === 'pt' ? 'Faça login para configurar seu perfil' : 'Sign in to set up your profile'}
-                  </p>
-                  <p className="text-gray-500 text-sm mb-4">
-                    {language === 'pt' ? 'Seus dados de nome, foto e bio vêm da sua conta.' : 'Your name, photo, and bio come from your account.'}
-                  </p>
-                  <Link
-                    to="/auth"
-                    className="inline-flex px-4 py-2 bg-cta hover:bg-cta-hover text-cta-foreground rounded-sm text-xs font-semibold transition-colors"
-                  >
-                    {language === 'pt' ? 'Entrar' : 'Sign In'}
-                  </Link>
-                </div>
-              ) : (
-              <div className="space-y-4">
-                {/* Read-only identity block, sourced from the account profile */}
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold text-gray-400">
-                    {language === 'pt' ? 'Dados do seu perfil' : 'Your profile details'}
-                  </span>
-                  <Link
-                    to="/settings"
-                    className="flex items-center gap-1.5 text-xs font-semibold text-accent hover:text-accent-hover transition-colors"
-                  >
-                    <Pencil size={11} />
-                    {language === 'pt' ? 'Editar no Perfil' : 'Edit in Profile'}
-                  </Link>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? t('displayName') : 'Display Name'}</label>
-                    <div className="w-full bg-surface-2 border border-border rounded-sm text-xs px-3.5 py-2.5 text-foreground">
-                      {accountProfile.name}
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? t('yourAge') : 'Your Age'}</label>
-                    <div className="w-full bg-surface-2 border border-border rounded-sm text-xs px-3.5 py-2.5 text-foreground">
-                      {accountProfile.age ?? (language === 'pt' ? 'Não informado' : 'Not set')}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? t('gender') : 'Gender'}</label>
-                    <div className="w-full bg-surface-2 border border-border rounded-sm text-xs px-3.5 py-2.5 text-foreground">
-                      {accountProfile.gender
-                        ? (language === 'pt' ? accountProfile.gender : (accountProfile.gender === 'Feminino' ? 'Female' : 'Male'))
-                        : (language === 'pt' ? 'Não informado' : 'Not set')}
-                    </div>
-                  </div>
-
-                  {/* Looking for field — dating-specific, not part of the account profile */}
-                  <div className="space-y-1.5">
-                    <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? 'O que busca?' : 'Looking For?'}</label>
-                    <select
-                      value={datingSettings.looking_for}
-                      onChange={(e) => saveDatingSettings({ ...datingSettings, looking_for: e.target.value as any })}
-                      className="w-full bg-surface border border-border hover:border-gray-500 rounded-sm text-xs px-3.5 py-2.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent cursor-pointer"
-                    >
-                      <option value="both">{language === 'pt' ? 'Dating & Amigos' : 'Dating & Friends'}</option>
-                      <option value="dating">{language === 'pt' ? t('datingOnly') : 'Romance / Dating Only'}</option>
-                      <option value="friendship">{language === 'pt' ? t('newFriendshipsOnly') : 'Friendship Only'}</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? t('originCountryLabel') : 'Country of Origin'}</label>
-                    <div className="w-full bg-surface-2 border border-border rounded-sm text-xs px-3.5 py-2.5 text-foreground">
-                      {accountProfile.origin}
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? t('currentLocationLabel') : 'Current Location'}</label>
-                    <div className="w-full bg-surface-2 border border-border rounded-sm text-xs px-3.5 py-2.5 text-foreground">
-                      {accountProfile.current_location}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Bio, read-only */}
-                <div className="space-y-1.5">
-                  <label className="text-sm font-semibold text-gray-400">{language === 'pt' ? t('yourBio') : 'Your Bio / Presentation'}</label>
-                  <div className="w-full min-h-[6rem] bg-surface-2 border border-border rounded-sm text-xs px-3.5 py-2.5 text-foreground whitespace-pre-wrap leading-relaxed">
-                    {accountProfile.bio || (language === 'pt' ? 'Adicione uma bio no seu Perfil para aparecer aqui.' : 'Add a bio in your Profile to have it show up here.')}
-                  </div>
-                </div>
-
-                {/* Social media connections — dating-specific contact details */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                  <div className="space-y-1.5">
-                    <label className="text-sm font-semibold text-gray-400 flex items-center gap-1.5">
-                      <Instagram size={12} className="text-accent" />
-                      {t('instagramOptional')}
-                    </label>
-                    <input
-                      type="text"
-                      value={datingSettings.instagram}
-                      placeholder={t('yourHandlePlaceholder')}
-                      onChange={(e) => updateDatingSettings({ ...datingSettings, instagram: e.target.value })}
-                      onBlur={() => persistDatingSettings(datingSettings)}
-                      className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-foreground transition-all"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-sm font-semibold text-gray-400 flex items-center gap-1.5">
-                      <Send size={12} className="text-accent rotate-45" />
-                      {t('whatsappOptional')}
-                    </label>
-                    <input
-                      type="text"
-                      value={datingSettings.whatsapp}
-                      placeholder="+55 11 99999-9999"
-                      onChange={(e) => updateDatingSettings({ ...datingSettings, whatsapp: e.target.value })}
-                      onBlur={() => persistDatingSettings(datingSettings)}
-                      className="w-full bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3.5 py-2.5 text-foreground transition-all"
-                    />
-                  </div>
-                </div>
-
-                {/* Interests Tag manager */}
-                <div className="space-y-2 pt-2">
-                  <label className="text-sm font-semibold text-gray-400 block">
-                    {language === 'pt' ? 'Interesses & Hobbies' : 'Interests & Hobbies'}
-                  </label>
-                  <div className="flex flex-wrap gap-1.5 mb-2">
-                    {myProfile.interests.map(tag => (
-                      <span
-                        key={tag}
-                        className="text-xs bg-accent/10 border border-accent/20 text-accent px-3 py-1 rounded-sm flex items-center gap-1 font-semibold"
-                      >
-                        #{tag}
-                        <button type="button" onClick={() => handleRemoveInterest(tag)} className="hover:text-foreground transition-colors">
-                          <X size={10} />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      placeholder={language === 'pt' ? 'Adicionar interesse (ex: Futebol, Café, Livros)' : 'Add interest...'}
-                      value={newInterest}
-                      onChange={(e) => setNewInterest(e.target.value)}
-                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddInterest(); } }}
-                      className="flex-1 bg-surface border border-border focus:border-accent focus:outline-none rounded-sm text-xs px-3 py-1.5 text-foreground transition-all"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleAddInterest}
-                      className="px-4 py-1.5 bg-cta hover:bg-cta-hover text-cta-foreground rounded-sm text-sm font-semibold transition-colors flex items-center gap-1"
-                    >
-                      <Plus size={12} />
-                      {language === 'pt' ? 'Adicionar' : 'Add'}
-                    </button>
-                  </div>
-                </div>
-              </div>
-              )}
             </div>
+          </>
+        ))}
 
-            {/* Right Col: Interactive Live Preview Card */}
-            <div className="lg:col-span-5 space-y-6">
-              {/* Profile Card Preview */}
-              <div className="bg-surface border border-border rounded-sm p-4 space-y-4">
-                <span className="text-xs font-semibold tracking-[0.15em] text-accent bg-accent/10 px-2.5 py-1 rounded-sm border border-accent/20">
-                  {language === 'pt' ? 'Visualização em Tempo Real' : 'Live Card Preview'}
+        {screen === 'preview' && (!user ? signInPrompt : (
+          <>
+            <div className="ui-card">
+              <PersonRow
+                person={{
+                  id: 'me',
+                  name: myProfile.name,
+                  age: myProfile.age,
+                  gender: myProfile.gender,
+                  origin: myProfile.origin,
+                  current_location: myProfile.current_location,
+                  looking_for: myProfile.looking_for,
+                  bio: myProfile.bio,
+                  interests: myProfile.interests,
+                  avatar: myProfile.avatar,
+                  whatsapp: myProfile.whatsapp,
+                  instagram: myProfile.instagram,
+                }}
+              />
+            </div>
+            <h2 className="ui-list-heading">{t('relCompleteness')}</h2>
+            <div className="ui-card">
+              <div className="ui-list-row">
+                <span className="relative flex size-12 shrink-0 items-center justify-center" aria-hidden="true">
+                  <svg viewBox="0 0 64 64" className="size-full -rotate-90">
+                    <circle cx="32" cy="32" r="28" className="fill-transparent stroke-border stroke-[4]" />
+                    <circle
+                      cx="32"
+                      cy="32"
+                      r="28"
+                      className="fill-transparent stroke-accent stroke-[4]"
+                      strokeDasharray={175.9}
+                      strokeDashoffset={175.9 - (175.9 * completeness) / 100}
+                    />
+                  </svg>
                 </span>
-
-                <div className="bg-background border border-border rounded-sm overflow-hidden flex flex-col justify-between">
-                  <div className="relative aspect-[4/3] bg-surface-2">
-                    {myProfile.avatar ? (
-                      <img
-                        src={mediaSrc(myProfile.avatar)}
-                        alt={myProfile.name}
-                        className="w-full h-full object-cover"
-                        referrerPolicy="no-referrer"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex flex-col items-center justify-center text-gray-600 space-y-2">
-                        <User size={48} />
-                        <span className="text-xs">{language === 'pt' ? t('noPhotoUploaded') : 'No photo uploaded'}</span>
-                      </div>
-                    )}
-
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#111111] via-transparent to-black/35" />
-
-                    <div className="absolute top-3 left-3 flex flex-col gap-1.5">
-                      <span className="px-2.5 py-0.5 rounded-sm text-xs font-semibold bg-black/60 border border-border text-white flex items-center gap-1">
-                        🌍 {myProfile.origin}
-                      </span>
-                      <span className="px-2.5 py-0.5 rounded-sm text-xs font-semibold bg-black/60 border border-border text-accent flex items-center gap-1">
-                        <MapPin size={9} /> {myProfile.current_location}
-                      </span>
-                    </div>
-
-                    <div className="absolute bottom-3 right-3">
-                      {myProfile.looking_for === 'dating' && (
-                        <span className="px-2.5 py-0.5 rounded-sm text-xs font-semibold bg-accent text-accent-foreground flex items-center gap-1">
-                          <Heart size={9} className="fill-white" />
-                          {language === 'pt' ? 'Dating' : 'Dating'}
-                        </span>
-                      )}
-                      {myProfile.looking_for === 'friendship' && (
-                        <span className="px-2.5 py-0.5 rounded-sm text-xs font-semibold bg-blue-600 text-black flex items-center gap-1">
-                          <Users size={9} />
-                          {language === 'pt' ? 'Amizade' : 'Friendship'}
-                        </span>
-                      )}
-                      {myProfile.looking_for === 'both' && (
-                        <span className="px-2.5 py-0.5 rounded-sm text-xs font-semibold bg-accent text-accent-foreground flex items-center gap-1">
-                          <Sparkles size={9} />
-                          {language === 'pt' ? 'Amor & Amigos' : 'Love & Friends'}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="p-4 space-y-2">
-                    <div className="flex items-baseline justify-between">
-                      <h4 className="font-semibold text-sm tracking-wide text-foreground">
-                        {myProfile.name}
-                        {myProfile.age && <span className="font-medium text-gray-300 not-italic">, {myProfile.age}</span>}
-                      </h4>
-                      <span className="text-gray-500 text-sm font-bold">{myProfile.gender}</span>
-                    </div>
-
-                    <p className="text-xs text-gray-400 leading-relaxed min-h-[40px]">
-                      "{myProfile.bio || (language === 'pt' ? 'Escreva algo cativante...' : 'Write something captivating...')}"
-                    </p>
-
-                    <div className="flex flex-wrap gap-1 pt-2">
-                      {myProfile.interests.map(tag => (
-                        <span key={tag} className="text-xs bg-surface-2 text-gray-300 px-2 py-0.5 rounded-sm border border-border font-medium">
-                          #{tag}
-                        </span>
-                      ))}
-                    </div>
-
-                    {/* Social networks check indicators */}
-                    <div className="mt-4 pt-3 border-t border-border flex gap-2 justify-end">
-                      {myProfile.instagram && (
-                        <span className="text-xs text-accent bg-accent/5 px-2 py-1 rounded-sm border border-accent/20 flex items-center gap-1 font-bold">
-                          <Instagram size={9} /> {myProfile.instagram}
-                        </span>
-                      )}
-                      {myProfile.whatsapp && (
-                        <span className="text-xs text-accent bg-accent/5 px-2 py-1 rounded-sm border border-accent/10 flex items-center gap-1 font-bold">
-                          <Send size={9} className="rotate-45" /> WhatsApp
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Completeness index box */}
-              <div className="bg-surface border border-border rounded-sm p-4 space-y-4">
-                <h3 className="text-sm font-semibold text-gray-400 flex items-center gap-1.5">
-                  <Bookmark size={12} className="text-accent" />
-                  {language === 'pt' ? 'Completude do Perfil' : 'Profile Completeness'}
-                </h3>
-
-                <div className="flex items-center gap-4">
-                  <div className="relative w-16 h-16 flex items-center justify-center">
-                    {/* SVG Circle progress */}
-                    <svg className="w-full h-full -rotate-90">
-                      <circle
-                        cx="32"
-                        cy="32"
-                        r="28"
-                        className="stroke-white/5 fill-transparent stroke-2"
-                      />
-                      <circle
-                        cx="32"
-                        cy="32"
-                        r="28"
-                        className="stroke-accent fill-transparent stroke-2 transition-all duration-500"
-                        strokeDasharray={175.9}
-                        strokeDashoffset={175.9 - (175.9 * calculateCompleteness()) / 100}
-                      />
-                    </svg>
-                    <span className="absolute font-semibold text-xs text-foreground">
-                      {calculateCompleteness()}%
-                    </span>
-                  </div>
-
-                  <div className="space-y-1">
-                    <h4 className="text-xs font-semibold text-foreground">
-                      {calculateCompleteness() === 100
-                        ? (language === 'pt' ? 'Perfil 100% Irresistível! ✨' : '100% Irresistible Profile! ✨')
-                        : (language === 'pt' ? 'Melhore sua visibilidade!' : 'Increase your visibility!')}
-                    </h4>
-                    <p className="text-sm text-gray-400 leading-relaxed">
-                      {language === 'pt'
-                        ? 'Perfis com bio detalhada, foto e pelo menos 3 interesses aumentam as chances de matches em até 300%.'
-                        : 'Profiles with a detailed bio, photo, and at least 3 interests boost match chances by up to 300%.'}
-                    </p>
-                  </div>
-                </div>
+                <span className="ui-list-main">
+                  <span className="ui-list-title">
+                    {completeness === 100 ? t('relProfileFull') : t('relProfileBoost')}
+                  </span>
+                  <span className="ui-list-desc">{t('relProfileTip')}</span>
+                </span>
+                <span className="ui-list-value">{completeness}%</span>
               </div>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </>
+        ))}
       </div>
     </div>
   );

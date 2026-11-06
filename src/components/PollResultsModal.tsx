@@ -1,7 +1,7 @@
 import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BarChart3, Loader2, Trash2, X } from 'lucide-react';
+import { Loader2, Trash2, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { queryKeys, type ViewerId } from '../lib/queryKeys';
 import { useLanguage } from '../lib/LanguageContext';
@@ -182,7 +182,7 @@ export function PollResultsModal({ pollId, viewerId, onClose, onDeleted }: PollR
                       <button
                         onClick={() => setConfirmingDelete(false)}
                         disabled={deleteMutation.isPending}
-                        className="ui-pill ui-pill--keep-label flex-1 transition-colors hover:bg-border disabled:opacity-50"
+                        className="ui-pill ui-pill--keep-label flex-1 transition-colors disabled:opacity-50"
                       >
                         {t('cancel') || 'Cancelar'}
                       </button>

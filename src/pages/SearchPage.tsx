@@ -1,10 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Search as SearchIcon, Users, Briefcase, ArrowLeft, ArrowRight, FileText, GraduationCap, Home, User,
-  MapPin, ShoppingBag, Calendar, Globe, Video, HeartHandshake, Newspaper, Compass, Loader2,
+  Search as SearchIcon, Users, Briefcase, ArrowLeft, FileText, GraduationCap, Home, User,
+  ShoppingBag, Calendar, Globe, Video, HeartHandshake, Newspaper, Compass, Loader2, ChevronRight,
   AlertTriangle, ThumbsUp, Eye, MessageCircle, Clapperboard, Play,
 } from 'lucide-react';
-import { motion } from 'motion/react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/AuthContext';
 import { useLanguage } from '../lib/LanguageContext';
@@ -12,8 +11,9 @@ import { cn } from '../lib/utils';
 import { Avatar } from '../components/Avatar';
 import { AccompanyButton } from '../components/AccompanyButton';
 import { useAccompanyStatusBatch } from '../hooks/useAccompanyRelationship';
-import { SearchResultSkeleton } from '../components/ui/Skeleton';
-import { SearchField, filterSelectClassName } from '../components/ui/PageFilters';
+import { Skeleton } from '../components/ui/Skeleton';
+import { UiEmptyState } from '../components/ui/Surface';
+import { FilterDialog, SearchField, filterSelectClassName, filterToggleClassName } from '../components/ui/PageFilters';
 import { ShortsBrowseGrid } from '../components/shorts/ShortsBrowseGrid';
 import { CompactAdCard } from '../components/ads/CompactAdCard';
 import { useSearchAd } from '../lib/searchAds';
@@ -32,6 +32,8 @@ import {
   type SearchResult,
 } from '../lib/searchClient';
 import { VerifiedBadge } from '../components/VerifiedBadge';
+import '../components/ui/listRows.css';
+import './contentPages.css';
 import { mediaSrc } from '../lib/platform';
 
 /**
@@ -406,12 +408,15 @@ export function SearchPage() {
 
   return (
     <div className="ui-page min-h-screen bg-background text-foreground">
-      {/* The field IS the header, as on Instagram (the owner, 2026-10-29: "mais profissional, não
-          fugindo do cabeçalho"): the back circle and the search pill on the bar's one line, the pill
-          the same height and roundness as the bar's circles, filled, with no outline — and nothing
-          between the bar and the results but the type chips. Enter, or the keyboard's search key,
-          runs the search; the page's name is the bar's heading for screen readers. */}
-      <div className="max-w-5xl mx-auto px-4">
+      <div className="ui-shell">
+        {/* The field IS the header, as on Instagram (the owner, 2026-10-29: "mais profissional, não
+            fugindo do cabeçalho"): the back circle and the search pill on the bar's one line, the pill
+            the same height and roundness as the bar's circles, filled, with no outline — and nothing
+            between the bar and the results. Once a search has run, the types and the order are the
+            funnel's, in the bar's corner, in the sheet every page's filters open in (the owner,
+            2026-10-30: "no canto superior dentro do botão de filtro e abrir em modal como os outros").
+            Enter, or the keyboard's search key, runs the search; the page's name is the bar's heading
+            for screen readers. */}
         <header className="ui-bar search-bar">
           <Link to="/" className="ui-control" aria-label={t('back') || 'Voltar'}>
             <ArrowLeft size={20} />
@@ -428,76 +433,77 @@ export function SearchPage() {
             autoFocus
             wrapperClassName="min-w-0 flex-1 md:w-auto"
           />
+          {/* Only once there is something to narrow: before a query the funnel would open onto a lone
+              "Todos". The slot is PageHeader's own, where FilterDialog seats its trigger. */}
+          {hasQuery && (
+            <>
+              <div id="page-header-filter-actions" className="flex items-center" />
+              <FilterDialog title={t('filters')} triggerLabel={t('filters')}>
+                <div role="group" aria-label={t('category') || 'Categoria'} className="flex flex-wrap gap-2">
+                  {visibleTabs.map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      aria-pressed={activeCategory === tab.id}
+                      onClick={() => setActiveCategory(tab.id)}
+                      className={filterToggleClassName(activeCategory === tab.id)}
+                    >
+                      {t(tab.labelKey) || tab.labelKey}
+                    </button>
+                  ))}
+                </div>
+                <select
+                  value={sortBy}
+                  onChange={(event) => setSortBy(event.target.value as 'relevance' | 'new')}
+                  className={filterSelectClassName}
+                  aria-label={t('sortBy') || 'Ordenar'}
+                >
+                  <option value="relevance">{t('relevance')}</option>
+                  <option value="new">{t('new')}</option>
+                </select>
+              </FilterDialog>
+            </>
+          )}
         </header>
-      </div>
 
-      <div className={cn('bg-background z-40', hasQuery && 'border-b border-border')}>
-        <div className={cn('max-w-5xl mx-auto px-4', hasQuery ? 'pb-4' : 'pb-2')}>
-          {/* Only once there is something to narrow. Before a query `visibleTabs` is a
-              single lone "Todos" pill — a control that filters nothing, sitting exactly
-              where the reference screen has the first row of tiles. */}
-          <div className={cn('flex items-center gap-2 overflow-x-auto scrollbar-hide pb-2', !hasQuery && 'hidden')}>
-            {visibleTabs.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveCategory(tab.id)}
-                className={cn(
-                  'px-5 py-2.5 rounded-sm text-xs font-bold whitespace-nowrap transition-all border',
-                  activeCategory === tab.id
-                    ? 'bg-cta border-cta text-cta-foreground'
-                    : 'bg-surface border-border text-muted-foreground hover:bg-surface-2 active:scale-95',
-                )}
-              >
-                {t(tab.labelKey) || tab.labelKey}
-              </button>
-            ))}
-            <select
-              value={sortBy}
-              onChange={(event) => setSortBy(event.target.value as 'relevance' | 'new')}
-              className={cn(filterSelectClassName, 'ml-auto h-9 w-auto shrink-0 border-0 bg-surface text-xs font-bold text-muted-foreground focus:ring-0')}
-              aria-label={t('sortBy') || 'Ordenar'}
-            >
-              <option value="relevance">{t('relevance')}</option>
-              <option value="new">{t('new')}</option>
-            </select>
-          </div>
-        </div>
-      </div>
+        {/* No top padding before the browse grid: in the reference the first row of tiles
+            starts directly under the search field. The results are the list of Settings (the owner,
+            2026-11-01): a heading per group, a card of rows under it, each row leading to its own screen. */}
+        <div className={cn(hasQuery ? 'ui-list-page content-page' : 'py-0')}>
+          {degraded && !loading && (
+            <div className="ui-card">
+              <div className="ui-list-row">
+                <AlertTriangle size={18} className="ui-list-icon" aria-hidden="true" />
+                <p className="ui-list-desc">{t('searchKeywordFallback')}</p>
+              </div>
+            </div>
+          )}
 
-      {/* No top padding before the browse grid: in the reference the first row of tiles
-          starts directly under the search field. A real result list still gets its normal
-          breathing room. */}
-      <div className={cn('max-w-5xl mx-auto px-4', hasQuery ? 'py-8' : 'py-0')}>
-        {degraded && !loading && (
-          <div className="mb-6 flex items-center gap-3 rounded-sm border border-border bg-surface-2 px-4 py-3">
-            <AlertTriangle size={16} className="shrink-0 text-accent" />
-            <p className="text-xs font-bold text-muted-foreground">
-              {t('searchKeywordFallback') || 'A mostrar resultados por palavra-chave.'}
-            </p>
-          </div>
-        )}
-
-        {loading ? (
-          <div className="space-y-4">
-            {Array.from({ length: 6 }).map((_, index) => (
-              <SearchResultSkeleton key={index} />
-            ))}
-          </div>
-        ) : error ? (
-          <EmptyState
-            icon={<AlertTriangle size={32} className="text-muted-foreground" />}
-            title={t('somethingWentWrong') || 'Algo correu mal'}
-            description={error}
-          />
-        ) : !hasQuery ? (
-          // Instagram's own Explore/search tab is never a blank "type something" prompt —
-          // it opens straight into a full grid to browse. This is that surface here: the
-          // same infinite Shorts browse grid /videos mounts (fetchBrowseFeed, tokenized
-          // posters, the real full-screen player on tap), reused rather than forked, filling
-          // the page edge-to-edge (`-mx-4` cancels this container's own gutter for just this
-          // block) the way the reference screenshot showed it.
-          <div className="-mx-4">
+          {loading ? (
+            <div className="ui-card" aria-busy="true">
+              {Array.from({ length: 6 }).map((_, index) => (
+                <div key={index} className="ui-list-row content-skeleton-row" aria-hidden="true">
+                  <Skeleton className="size-11 shrink-0" />
+                  <div className="ui-list-main">
+                    <Skeleton className="h-4 w-2/3" />
+                    <Skeleton className="h-3 w-1/2" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : error ? (
+            <UiEmptyState
+              icon={<AlertTriangle size={26} />}
+              title={t('somethingWentWrong') || 'Algo correu mal'}
+              desc={<span role="alert" className="text-error">{error}</span>}
+            />
+          ) : !hasQuery ? (
+            // Instagram's own Explore/search tab is never a blank "type something" prompt —
+            // it opens straight into a full grid to browse. This is that surface here: the
+            // same infinite Shorts browse grid /videos mounts (fetchBrowseFeed, tokenized
+            // posters, the real full-screen player on tap), reused rather than forked. It is framed
+            // like the Guardados cart's grid (the owner, 2026-10-30), at this container's own gutter:
+            // the 4px the bar and the cart keep on a phone (platform-mobile-card-gutter), 16px from 640px.
             <ShortsBrowseGrid
               enabled={Boolean(session)}
               // The Explore grid carries sponsored tiles (HIMMIH Ads, placement EXPLORE).
@@ -505,175 +511,105 @@ export function SearchPage() {
               emptyMessage={t('noShortsYet') || 'Ainda não há Shorts para mostrar.'}
               endMessage={t('noMoreShorts') || 'Viste todos os Shorts por agora.'}
             />
-          </div>
-        ) : results.length === 0 ? (
-          <EmptyState
-            icon={<SearchIcon size={32} className="text-muted-foreground" />}
-            title={`${t('noResultsFor')} "${urlQuery}"`}
-            description={t('tryDifferentKeywords')}
-          />
-        ) : (
-          <div className="space-y-10">
-            {searchAd && (
-              <CompactAdCard key={searchAd.slotKey} choice={searchAd} viewerId={session?.user?.id ?? null} />
-            )}
+          ) : results.length === 0 ? (
+            <UiEmptyState
+              icon={<SearchIcon size={26} />}
+              title={`${t('noResultsFor')} "${urlQuery}"`}
+              desc={t('tryDifferentKeywords')}
+            />
+          ) : (
+            <>
+              {searchAd && (
+                <CompactAdCard key={searchAd.slotKey} choice={searchAd} viewerId={session?.user?.id ?? null} />
+              )}
 
-            {topGridResults.length > 0 && (
-              <section>
-                {/* Edge-to-edge, no per-tile border/padding — the same tight grid every
-                    poster grid on this platform uses (ShortsGrid.tsx). Identification
-                    lives on the tile the tap lands on, not on a caption card; a search
-                    result exists to be opened, and a Short in this grid carries its own
-                    play badge so it still reads as video, Instagram's own convention for
-                    mixing Reels into a single results grid instead of a section of their
-                    own. */}
-                <div className="grid grid-cols-2 gap-[2px] bg-background sm:grid-cols-3">
-                  {topGridResults.map((result, index) => (
-                    <MediaTile
-                      key={`${result.type}-${result.id}`}
-                      result={result}
-                      index={index}
-                      onOpen={trackOpen}
-                      token={result.type === 'short' ? shortPosterTokens[result.id] : undefined}
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {sections.map((section, sectionIndex) => (
-              <section key={section.group ?? `section-${sectionIndex}`}>
-                {section.group && (
-                  <h2 className="mb-4 text-sm font-semibold text-foreground">
-                    {t(GROUP_LABEL_KEYS[section.group]) || section.group}
-                  </h2>
-                )}
-                {section.group === 'people' ? (
-                  <div className="divide-y divide-border rounded-sm border border-border bg-surface">
-                    {section.results.map((result, index) => (
-                      <motion.div
+              {topGridResults.length > 0 && (
+                <section>
+                  {/* No per-tile border/padding, in the card every grid of contents wears (the
+                      Guardados cart's, ShortsGrid.tsx). Identification
+                      lives on the tile the tap lands on, not on a caption card; a search
+                      result exists to be opened, and a Short in this grid carries its own
+                      play badge so it still reads as video, Instagram's own convention for
+                      mixing Reels into a single results grid instead of a section of their
+                      own. */}
+                  <div className="ui-card ui-card--flush grid grid-cols-2 gap-[2px] sm:grid-cols-3">
+                    {topGridResults.map((result, index) => (
+                      <MediaTile
                         key={`${result.type}-${result.id}`}
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: Math.min(index * 0.02, 0.2) }}
-                      >
-                        {result.type === 'business'
-                          ? <SpecialistRow result={result} onOpen={trackOpen} t={t} awaitingAccompany={awaitingAccompany} />
-                          : <PersonRow result={result} onOpen={trackOpen} t={t} awaitingAccompany={awaitingAccompany} />}
-                      </motion.div>
+                        result={result}
+                        index={index}
+                        onOpen={trackOpen}
+                        token={result.type === 'short' ? shortPosterTokens[result.id] : undefined}
+                      />
                     ))}
                   </div>
-                ) : section.group === 'communities' ? (
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
-                    {section.results.map((result, index) => (
-                      <motion.div
-                        key={`${result.type}-${result.id}`}
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: Math.min(index * 0.02, 0.2) }}
-                      >
-                        <GroupCard result={result} onOpen={trackOpen} t={t} />
-                      </motion.div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 gap-4">
-                    {section.results.map((result, index) => (
-                      <motion.div
-                        key={`${result.type}-${result.id}`}
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: Math.min(index * 0.02, 0.2) }}
-                      >
-                        {result.type === 'profile'
-                          ? <PersonRow result={result} onOpen={trackOpen} t={t} awaitingAccompany={awaitingAccompany} bordered />
-                          : result.type === 'business'
-                            ? <SpecialistRow result={result} onOpen={trackOpen} t={t} awaitingAccompany={awaitingAccompany} bordered />
-                            : <ResultCard result={result} onOpen={trackOpen} t={t} />}
-                      </motion.div>
-                    ))}
-                  </div>
-                )}
-              </section>
-            ))}
+                </section>
+              )}
 
-            {nextCursor && (
-              <div className="flex justify-center pt-2">
+              {sections.map((section, sectionIndex) => (
+                <section key={section.group ?? `section-${sectionIndex}`}>
+                  {section.group && (
+                    <h2 className="ui-list-heading">{t(GROUP_LABEL_KEYS[section.group]) || section.group}</h2>
+                  )}
+                  <div className="ui-card">
+                    {section.results.map((result) => (
+                      <ResultRow key={`${result.type}-${result.id}`} result={result} onOpen={trackOpen} t={t} awaitingAccompany={awaitingAccompany} />
+                    ))}
+                  </div>
+                </section>
+              ))}
+
+              {nextCursor && (
                 <button
                   type="button"
                   disabled={loadingMore}
                   onClick={() => void execute(urlQuery.trim(), activeTypes, nextCursor)}
-                  className="flex min-h-10 items-center justify-center gap-2 rounded-sm border border-border bg-surface px-6 py-2.5 text-xs font-bold text-foreground transition-colors hover:bg-surface-2 disabled:opacity-60"
+                  className="ui-pill ui-pill--keep-label w-full"
                 >
                   {loadingMore && <Loader2 size={14} className="animate-spin" />}
-                  {t('loadMore') || 'Ver mais'}
+                  {t('seeMore')}
                 </button>
-              </div>
-            )}
-          </div>
-        )}
+              )}
+            </>
+          )}
+        </div>
       </div>
     </div>
   );
 }
 
-function EmptyState({ icon, title, description }: { icon: React.ReactNode; title: string; description: string }) {
-  return (
-    <div className="flex flex-col items-center justify-center py-20 text-center">
-      <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full border border-border bg-surface-2">
-        {icon}
-      </div>
-      <h3 className="mb-2 text-base font-semibold text-foreground">{title}</h3>
-      <p className="max-w-md text-sm font-semibold text-muted-foreground">{description}</p>
-    </div>
-  );
+type Translate = (key: string) => string;
+
+/** One result as a row, whatever it is: the row of its kind. */
+function ResultRow({ result, onOpen, t, awaitingAccompany }: {
+  result: SearchResult; onOpen: (result: SearchResult) => void; t: Translate; awaitingAccompany: boolean;
+}) {
+  if (result.type === 'profile') return <PersonRow result={result} onOpen={onOpen} t={t} awaitingAccompany={awaitingAccompany} />;
+  if (result.type === 'business') return <SpecialistRow result={result} onOpen={onOpen} t={t} awaitingAccompany={awaitingAccompany} />;
+  if (result.type === 'community_group') return <GroupRow result={result} onOpen={onOpen} t={t} />;
+  return <TypedRow result={result} onOpen={onOpen} t={t} />;
 }
 
 /**
- * The "Pessoas" row: one dense line per person — avatar, name, a location/profession
- * subtitle, and the accompany action on the right — matching the compact list density a
- * broad search's People section uses everywhere else on the platform (MyGroups' member
- * rows, the specialists list), rather than the tall standalone card the old SearchPage
- * built one-off for this single surface.
+ * The "Pessoas" row: avatar, name, a location/profession line, and the actions on the right — the compact
+ * list density a broad search's People section uses everywhere else on the platform.
  */
-function PersonRow({
-  result, onOpen, t, awaitingAccompany, bordered,
-}: {
-  result: SearchResult; onOpen: (result: SearchResult) => void; t: (key: string) => string;
-  awaitingAccompany: boolean; bordered?: boolean;
+function PersonRow({ result, onOpen, t, awaitingAccompany }: {
+  result: SearchResult; onOpen: (result: SearchResult) => void; t: Translate; awaitingAccompany: boolean;
 }) {
   return (
-    <div className={cn('flex items-center gap-3 p-4', bordered && 'rounded-sm border border-border bg-surface')}>
-      <Link
-        to={result.link}
-        onClick={() => onOpen(result)}
-        className="h-14 w-14 shrink-0 overflow-hidden rounded-full border border-border bg-surface-2"
-      >
+    <div className="ui-list-row">
+      <Link to={result.link} onClick={() => onOpen(result)} className="settings-avatar" aria-label={result.title || t('user')}>
         <Avatar src={result.thumbnail} className="h-full w-full object-cover" />
       </Link>
-      <div className="min-w-0 flex-1">
-        <Link to={result.link} onClick={() => onOpen(result)} className="block">
-          <h3 className="truncate text-sm font-semibold text-foreground">{result.title || t('user')}</h3>
-        </Link>
+      <Link to={result.link} onClick={() => onOpen(result)} className="ui-list-main">
+        <span className="ui-list-title">{result.title || t('user')}</span>
         {(result.category || result.location) && (
-          <p className="mt-0.5 flex items-center gap-1 truncate text-xs font-bold text-muted-foreground">
-            {result.category && <span className="truncate">{result.category}</span>}
-            {result.category && result.location && <span>·</span>}
-            {result.location && (
-              <span className="flex items-center gap-1 truncate">
-                <MapPin size={10} className="shrink-0 text-accent" />
-                {result.location}
-              </span>
-            )}
-          </p>
+          <span className="ui-list-desc">{[result.category, result.location].filter(Boolean).join(' · ')}</span>
         )}
-      </div>
+      </Link>
       <div className="flex shrink-0 items-center gap-2">
-        <Link
-          to={`/messages?type=user&id=${result.id}`}
-          aria-label={t('messageBtn')}
-          className="hidden h-9 items-center justify-center rounded-sm border border-border bg-surface-2 px-3 text-xs font-bold text-foreground transition-colors hover:bg-border sm:flex"
-        >
+        <Link to={`/messages?type=user&id=${result.id}`} aria-label={t('messageBtn')} className="ui-pill content-phone-hidden">
           {t('messageBtn')}
         </Link>
         <AccompanyButton userId={result.id} userName={result.title} surface="search" iconOnly awaitingList={awaitingAccompany} />
@@ -683,51 +619,30 @@ function PersonRow({
 }
 
 /**
- * A specialist result — same dense row density as PersonRow, with the "Especialista" badge
- * and the category that say what this person does. A specialist's page is their profile
- * (one profile per person, 2026-10-23): the row opens it, and the action is the same
- * person-to-person Acompanhar as PersonRow's, on the person behind the page (`author`). A
- * result that names no person offers no action rather than one on the wrong id.
+ * A specialist result — the person row's density, with "Especialista" and the category that say what this
+ * person does. A specialist's page is their profile (one profile per person, 2026-10-23): the row opens it,
+ * and the action is the same person-to-person Acompanhar as the person row's, on the person behind the page
+ * (`author`). A result that names no person offers no action rather than one on the wrong id.
  */
-function SpecialistRow({
-  result, onOpen, t, awaitingAccompany, bordered,
-}: {
-  result: SearchResult; onOpen: (result: SearchResult) => void; t: (key: string) => string;
-  awaitingAccompany: boolean; bordered?: boolean;
+function SpecialistRow({ result, onOpen, t, awaitingAccompany }: {
+  result: SearchResult; onOpen: (result: SearchResult) => void; t: Translate; awaitingAccompany: boolean;
 }) {
   const verified = Boolean((result.meta as { verified?: boolean } | undefined)?.verified);
 
   return (
-    <div className={cn('flex items-center gap-3 p-4', bordered && 'rounded-sm border border-border bg-surface')}>
-      <Link
-        to={result.link}
-        onClick={() => onOpen(result)}
-        className="h-14 w-14 shrink-0 overflow-hidden rounded-sm border border-border bg-surface-2"
-      >
+    <div className="ui-list-row">
+      <Link to={result.link} onClick={() => onOpen(result)} className="ui-row-thumb" aria-label={result.title}>
         {result.thumbnail
-          ? <img src={mediaSrc(result.thumbnail)} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
-          : <div className="flex h-full w-full items-center justify-center"><Briefcase size={20} className="text-accent" /></div>}
+          ? <img src={mediaSrc(result.thumbnail)} alt="" referrerPolicy="no-referrer" />
+          : <Briefcase size={20} className="text-accent" aria-hidden="true" />}
       </Link>
-      <div className="min-w-0 flex-1">
-        <Link to={result.link} onClick={() => onOpen(result)} className="block">
-          <div className="flex items-center gap-1.5">
-            <h3 className="truncate text-sm font-semibold text-foreground">{result.title}</h3>
-            {verified && <VerifiedBadge size={15} label={t('verified') || 'Verificado'} />}
-          </div>
-        </Link>
-        <p className="mt-0.5 flex items-center gap-1 truncate text-xs font-bold text-muted-foreground">
-          <span className="shrink-0 rounded-sm border border-accent/20 bg-accent/10 px-1 py-0 text-[10px] font-bold text-accent">
-            {t('specialist')}
-          </span>
-          {result.category && <span className="truncate">· {result.category}</span>}
-          {result.location && (
-            <span className="flex items-center gap-1 truncate">
-              <MapPin size={10} className="shrink-0 text-accent" />
-              {result.location}
-            </span>
-          )}
-        </p>
-      </div>
+      <Link to={result.link} onClick={() => onOpen(result)} className="ui-list-main">
+        <span className="ui-list-title content-meta">
+          <span className="truncate">{result.title}</span>
+          {verified && <VerifiedBadge size={15} label={t('verified') || 'Verificado'} />}
+        </span>
+        <span className="ui-list-desc">{[t('specialist'), result.category, result.location].filter(Boolean).join(' · ')}</span>
+      </Link>
       {result.author && (
         <div className="shrink-0">
           <AccompanyButton userId={result.author.id} userName={result.title} surface="search" iconOnly awaitingList={awaitingAccompany} />
@@ -738,52 +653,35 @@ function SpecialistRow({
 }
 
 /**
- * The community/group tile: cover image (or the group's flag, the same avatar
- * community_groups already carries and the group page already renders via
- * flagcdn.com — reused verbatim rather than falling back to a generic icon) + name +
+ * The community/group row: the group's cover (or its flag, the same avatar community_groups already carries and
+ * the group page already renders via flagcdn.com — reused verbatim rather than a generic icon), the name and the
  * member count.
- *
- * `h-full` + `flex flex-col` on the root and `flex-1 justify-between` on the content block
- * are what make every tile in a row match height regardless of a one-line vs. two-line
- * name or a present-vs-absent member count: CSS Grid already stretches each grid item
- * (the motion.div wrapper) to the row's tallest neighbor, but that stretch only reaches
- * the tile's own visible border if the tile itself is told to fill it.
  */
-function GroupCard({ result, onOpen, t }: { result: SearchResult; onOpen: (result: SearchResult) => void; t: (key: string) => string }) {
+function GroupRow({ result, onOpen, t }: { result: SearchResult; onOpen: (result: SearchResult) => void; t: Translate }) {
   const members = result.metrics?.members;
   const flag = typeof result.meta?.flag === 'string' ? (result.meta.flag as string) : null;
   const flagCode = flag ? flagEmojiToCountryCode(flag) : null;
 
   return (
-    <Link
-      to={result.link}
-      onClick={() => onOpen(result)}
-      className="group flex h-full flex-col overflow-hidden rounded-sm border border-border bg-surface transition-colors hover:border-accent/40"
-    >
-      <div className="aspect-[16/9] w-full shrink-0 overflow-hidden bg-surface-2">
+    <Link to={result.link} onClick={() => onOpen(result)} className="ui-list-row">
+      <span className="ui-row-thumb" aria-hidden="true">
         {result.thumbnail ? (
-          <img src={mediaSrc(result.thumbnail)} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
+          <img src={mediaSrc(result.thumbnail)} alt="" referrerPolicy="no-referrer" />
         ) : flagCode ? (
-          <img src={`https://flagcdn.com/w160/${flagCode}.png`} alt="" className="h-full w-full object-cover" />
+          <img src={`https://flagcdn.com/w160/${flagCode}.png`} alt="" />
         ) : flag ? (
-          <div className="flex h-full w-full items-center justify-center text-2xl">{flag}</div>
+          flag
         ) : (
-          <div className="flex h-full w-full items-center justify-center">
-            <Users size={20} className="text-accent" />
-          </div>
+          <Users size={20} className="text-accent" />
         )}
-      </div>
-      <div className="flex flex-1 flex-col justify-between p-2">
-        <h3 className="line-clamp-2 text-xs font-semibold leading-snug text-foreground transition-colors group-hover:text-accent">
-          {result.title}
-        </h3>
+      </span>
+      <span className="ui-list-main">
+        <span className="ui-list-title content-clamp-2">{result.title}</span>
         {typeof members === 'number' && members > 0 && (
-          <p className="mt-1 flex items-center gap-1 text-[11px] font-bold text-muted-foreground">
-            <Users size={10} className="shrink-0 text-accent" />
-            {formatShortCount(members)} {t('members')}
-          </p>
+          <span className="ui-list-desc">{formatShortCount(members)} {t('members')}</span>
         )}
-      </div>
+      </span>
+      <ChevronRight className="ui-list-chevron" aria-hidden="true" />
     </Link>
   );
 }
@@ -853,7 +751,7 @@ function MediaTile({
       )}
 
       {metric && MetricIcon && (
-        <span className="pointer-events-none absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-sm bg-black/55 px-1.5 py-0.5 text-[11px] font-bold text-white">
+        <span className="pointer-events-none absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-sm bg-black/55 px-1.5 py-0.5 text-xs font-bold text-white">
           <MetricIcon size={11} />
           {metric.value}
         </span>
@@ -877,72 +775,28 @@ function typeSpecificFact(result: SearchResult): string | null {
   return null;
 }
 
-function ResultCard({ result, onOpen, t }: { result: SearchResult; onOpen: (result: SearchResult) => void; t: (key: string) => string }) {
+/** Any other result: its picture or the mark of its type, what it is and where, a line of it, who and how many. */
+function TypedRow({ result, onOpen, t }: { result: SearchResult; onOpen: (result: SearchResult) => void; t: Translate }) {
   const metricEntries = Object.entries(result.metrics ?? {}).slice(0, 2);
   const fact = typeSpecificFact(result);
+  const about = [t(TYPE_LABEL_KEYS[result.type]) || result.type, result.category, result.location].filter(Boolean).join(' · ');
+  const people = [result.author?.name, ...metricEntries.map(([key, value]) => `${value} ${t(key) || key}`)].filter(Boolean).join(' · ');
 
   return (
-    <Link
-      to={result.link}
-      onClick={() => onOpen(result)}
-      className="group block rounded-sm border border-border bg-surface p-4 transition-colors hover:border-accent/40 sm:p-5"
-    >
-      <div className="flex items-center gap-4">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-sm border border-border bg-surface-2">
-          {result.thumbnail
-            ? <img src={mediaSrc(result.thumbnail)} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
-            : <ResultIcon type={result.type} />}
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <div className="mb-1 flex flex-wrap items-center gap-2">
-            <span className="rounded-sm border border-accent/20 bg-accent/10 px-1.5 py-0.5 text-xs font-bold text-accent">
-              {t(TYPE_LABEL_KEYS[result.type]) || result.type}
-            </span>
-            {result.category && (
-              <span className="truncate text-xs font-bold text-muted-foreground">{result.category}</span>
-            )}
-            {result.location && (
-              <span className="flex items-center gap-1 truncate text-xs font-bold text-muted-foreground">
-                <MapPin size={10} className="shrink-0 text-accent" />
-                {result.location}
-              </span>
-            )}
-          </div>
-
-          <h3 className="line-clamp-1 text-base font-semibold text-foreground transition-colors group-hover:text-accent">
-            {result.title}
-          </h3>
-
-          {fact && (
-            <p className="mt-0.5 truncate text-xs font-bold text-accent">{fact}</p>
-          )}
-
-          {result.description && (
-            <p className="mt-1 line-clamp-2 text-sm font-semibold text-muted-foreground">{result.description}</p>
-          )}
-
-          {(result.author || metricEntries.length > 0) && (
-            <div className="mt-2 flex flex-wrap items-center gap-3">
-              {result.author && (
-                <span className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
-                  <span className="h-4 w-4 overflow-hidden rounded-full border border-border">
-                    <Avatar src={result.author.avatar} className="h-full w-full object-cover" />
-                  </span>
-                  {result.author.name}
-                </span>
-              )}
-              {metricEntries.map(([key, value]) => (
-                <span key={key} className="text-xs font-bold text-muted-foreground">
-                  {value} {t(key) || key}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <ArrowRight size={18} className="shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-foreground" />
-      </div>
+    <Link to={result.link} onClick={() => onOpen(result)} className="ui-list-row">
+      <span className="ui-row-thumb" aria-hidden="true">
+        {result.thumbnail
+          ? <img src={mediaSrc(result.thumbnail)} alt="" referrerPolicy="no-referrer" />
+          : <ResultIcon type={result.type} />}
+      </span>
+      <span className="ui-list-main">
+        <span className="ui-list-title content-clamp-2">{result.title}</span>
+        <span className="ui-list-desc">{about}</span>
+        {fact && <span className="ui-list-desc content-strong">{fact}</span>}
+        {result.description && <span className="ui-list-desc content-clamp-2">{result.description}</span>}
+        {people && <span className="ui-list-desc">{people}</span>}
+      </span>
+      <ChevronRight className="ui-list-chevron" aria-hidden="true" />
     </Link>
   );
 }

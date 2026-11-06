@@ -104,6 +104,16 @@ export async function getMyUsageStatus(): Promise<AiUsageStatus | null> {
   return (data as unknown as AiUsageStatus) ?? null;
 }
 
+/**
+ * The usage the screen holds after a newer snapshot arrives (a read, a turn's header, its final event). A snapshot
+ * that lacks a part — no plan, no session — never wipes what was already known: the session line under the input
+ * keeps drawing the last good figures until a whole one replaces them.
+ */
+export function mergeUsageStatus(previous: AiUsageStatus | null, next: AiUsageStatus | null | undefined): AiUsageStatus | null {
+  if (!next || typeof next !== 'object') return previous;
+  return previous ? { ...previous, ...next, plan: next.plan ?? previous.plan, session: next.session ?? previous.session } : next;
+}
+
 /** Active plans available to subscribe to, cheapest/free first. */
 export async function getPlans(): Promise<AiPlan[]> {
   const { data, error } = await supabase
@@ -388,6 +398,41 @@ export function formatPlanPrice(plan: Pick<AiPlan, 'price_amount' | 'currency'>)
   } catch {
     return `${plan.price_amount.toFixed(2)} ${plan.currency}`;
   }
+}
+
+const BILLING_INTERVAL_LABEL_KEYS: Record<AiBillingInterval, string> = {
+  monthly: 'aiBillingIntervalMonthly',
+  quarterly: 'aiBillingIntervalQuarterly',
+  semiannual: 'aiBillingIntervalSemiannual',
+  annual: 'aiBillingIntervalAnnual',
+};
+
+/** A plan's price as a member reads it: "Grátis", or "4,99 € / mês". One place for the Credits page and the chat's modal. */
+export function describePlanPrice(plan: AiPlan, t: (key: string) => string): string {
+  if (plan.is_default || plan.price_amount <= 0) return t('aiPlanFreePrice');
+  return `${formatPlanPrice(plan)} ${t(BILLING_INTERVAL_LABEL_KEYS[plan.billing_interval] || 'aiBillingIntervalMonthly')}`;
+}
+
+/** A wallet under this many credits is running out; a plan with this share of an allowance left (or less) is too. */
+export const LOW_CREDIT_BALANCE = 10;
+export const LOW_PLAN_REMAINING_PERCENT = 10;
+
+/**
+ * The wallet is about to run dry: under `LOW_CREDIT_BALANCE` credits AND nothing else to spend — no active plan, or a
+ * plan whose session or week allowance is nearly used (a healthy plan pays for the calls, so the wallet is not the
+ * member's problem yet). The chat then offers the cheapest pack right at the composer.
+ */
+export function creditsRunningLow(usage: AiUsageStatus | null | undefined): boolean {
+  if (!usage || usage.credits.balance >= LOW_CREDIT_BALANCE) return false;
+  if (usage.subscription?.status !== 'active') return true;
+  const remainingPercent = (window: { limit: number; remaining: number }) => (window.limit > 0 ? (window.remaining / window.limit) * 100 : 100);
+  return remainingPercent(usage.session) <= LOW_PLAN_REMAINING_PERCENT || remainingPercent(usage.week) <= LOW_PLAN_REMAINING_PERCENT;
+}
+
+/** The plan the member is on now: the one with an active subscription, or the free default; none otherwise. */
+export function currentPlanIdOf(usage: AiUsageStatus | null | undefined): string | null {
+  if (usage?.subscription?.status === 'active') return usage.plan?.id ?? null;
+  return usage?.plan?.is_default ? usage.plan.id : null;
 }
 
 /**

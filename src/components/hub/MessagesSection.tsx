@@ -1,17 +1,15 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, MessageSquare, Inbox } from 'lucide-react';
+import { Inbox, MessageSquare } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { QUERY_TIMING } from '../../lib/queryPolicy';
 import { fetchHubClients, hubQueryKeys } from '../../lib/professionalHub';
-import { cn } from '../../lib/utils';
 import { openMessages } from '../../lib/desktopMessages';
-import {
-  SectionHeading, HubCard, EmptyState, RowSkeletons, HubButton, StatusBadge,
-} from './HubPrimitives';
-import { Avatar } from '../Avatar';
+import { DashAvatar, DashCard, DashGrid, DashPage, DashTabs } from '../../dashboard/DashKit';
+import '../../dashboard/hub-agenda.css';
+import { HubLoadError } from './HubLoadError';
 
 /**
  * Messages.
@@ -33,7 +31,7 @@ export function MessagesSection() {
   const navigate = useNavigate();
   const [filter, setFilter] = useState<Filter>('all');
 
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: hubQueryKeys.clients(user?.id ?? '', null, ''),
     queryFn: () => fetchHubClients(null, ''),
     enabled: !!user?.id,
@@ -49,15 +47,6 @@ export function MessagesSection() {
 
   const leadCount = (data ?? []).filter((r) => r.bookings_pending > 0).length;
 
-  if (isError) {
-    return (
-      <EmptyState
-        icon={<AlertCircle size={16} />}
-        title={t('hubLoadError') || 'Não foi possível carregar os dados. Tente novamente.'}
-      />
-    );
-  }
-
   const FILTERS: { id: Filter; label: string; count?: number }[] = [
     { id: 'all', label: t('hubAllStages') || 'Todos' },
     { id: 'leads', label: t('hubStageNewLead') || 'Novo contacto', count: leadCount },
@@ -69,82 +58,83 @@ export function MessagesSection() {
     : (t('hubNoClientsToMessage') || 'Sem clientes para contactar.');
 
   return (
-    <div className="space-y-4">
-      <SectionHeading
-        title={t('hubNavMessages') || 'Mensagens'}
-        description={
-          t('hubMessagesDesc')
-          || 'Uma camada profissional sobre as conversas HIMMIH. As mensagens continuam no mesmo sítio.'
-        }
-        right={
-          <HubButton onClick={() => openMessages(navigate)}>
-            <Inbox size={12} />
-            {t('hubOpenInbox') || 'Abrir caixa de entrada'}
-          </HubButton>
-        }
-      />
-
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label={t('hubNavMessages') || 'Mensagens'}>
-        {FILTERS.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            role="tab"
-            aria-selected={filter === f.id}
-            onClick={() => setFilter(f.id)}
-            className={cn(
-              'px-3 py-1.5 rounded-sm border text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent',
-              filter === f.id
-                ? 'bg-accent/10 border-accent/30 text-accent'
-                : 'bg-surface border-border text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {f.label}
-            {f.count ? ` (${f.count})` : ''}
-          </button>
-        ))}
-      </div>
-
-      <HubCard>
-        {isLoading ? (
-          <RowSkeletons count={4} />
-        ) : rows.length === 0 ? (
-          <div className="p-3">
-            <EmptyState icon={<MessageSquare size={16} />} title={emptyLabel} />
-          </div>
-        ) : (
-          <ul className="divide-y divide-border">
-            {rows.map((row) => (
-              <li key={row.client_id} className="flex items-center gap-3 p-3">
-                <div className="w-8 h-8 rounded-full overflow-hidden border border-border shrink-0">
-                  <Avatar src={row.avatar_url || ''} className="w-full h-full" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-foreground truncate">
-                    {row.full_name || t('hubUnknownClient') || 'Cliente'}
-                  </p>
-                  <p className="text-xs font-bold text-muted-foreground truncate mt-0.5">
-                    {row.bookings_total} {t('hubBookingsShort') || 'marcações'}
-                  </p>
-                </div>
-                {row.bookings_pending > 0 && (
-                  <StatusBadge label={t('hubStageNewLead') || 'Novo contacto'} tone="accent" />
-                )}
-                <HubButton
-                  onClick={() => openMessages(navigate, `/messages?type=user&id=${row.client_id}`)}
-                  title={t('hubOpenConversation') || 'Abrir conversa'}
+    <DashPage className="hubd-agenda">
+      <DashGrid>
+        <DashCard
+          span={12}
+          title={t('hubNavMessages') || 'Mensagens'}
+          description={
+            t('hubMessagesDesc')
+            || 'Uma camada profissional sobre as conversas HIMMIH. As mensagens continuam no mesmo sítio.'
+          }
+          action={(
+            <button type="button" className="dash-btn dash-btn--ink" onClick={() => openMessages(navigate)}>
+              <Inbox size={14} aria-hidden="true" />
+              {t('hubOpenInbox') || 'Abrir caixa de entrada'}
+            </button>
+          )}
+        >
+          <div className="hubd-tabs">
+            <DashTabs label={t('hubNavMessages') || 'Mensagens'} role="tablist">
+              {FILTERS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={filter === f.id}
+                  className="dash-tab"
+                  onClick={() => setFilter(f.id)}
                 >
-                  <MessageSquare size={12} />
-                  <span className="hidden sm:inline">
-                    {t('hubOpenConversation') || 'Abrir conversa'}
-                  </span>
-                </HubButton>
-              </li>
-            ))}
-          </ul>
-        )}
-      </HubCard>
-    </div>
+                  {f.label}
+                  {f.count ? <span className="dash-chip dash-chip--accent">{f.count}</span> : null}
+                </button>
+              ))}
+            </DashTabs>
+          </div>
+
+          {isLoading ? (
+            <div className="dash-skeleton" style={{ height: 240 }} />
+          ) : isError ? (
+            <HubLoadError onRetry={() => void refetch()} />
+          ) : rows.length === 0 ? (
+            <p className="dash-empty">
+              <MessageSquare className="mr-2 inline h-4 w-4" aria-hidden="true" />
+              {emptyLabel}
+            </p>
+          ) : (
+            <ul className="dash-rows">
+              {rows.map((row) => {
+                const name = row.full_name || t('hubUnknownClient') || 'Cliente';
+                return (
+                  <li key={row.client_id} className="dash-row">
+                    <DashAvatar name={name} />
+                    <span className="dash-row-main">
+                      <span className="dash-row-title">{name}</span>
+                      <span className="dash-row-desc">{row.bookings_total} {t('hubBookingsShort') || 'marcações'}</span>
+                    </span>
+                    {row.bookings_pending > 0 && (
+                      <span className="dash-chip dash-chip--accent">{t('hubStageNewLead') || 'Novo contacto'}</span>
+                    )}
+                    <button
+                      type="button"
+                      className="dash-btn"
+                      onClick={() => openMessages(navigate, `/messages?type=user&id=${row.client_id}`)}
+                      title={t('hubOpenConversation') || 'Abrir conversa'}
+                      aria-label={t('hubOpenConversation') || 'Abrir conversa'}
+                    >
+                      <MessageSquare size={14} aria-hidden="true" />
+                      <span className="hidden sm:inline">
+                        {t('hubOpenConversation') || 'Abrir conversa'}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </DashCard>
+      </DashGrid>
+    </DashPage>
   );
 }
 

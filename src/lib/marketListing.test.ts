@@ -110,9 +110,9 @@ describe('the vocabulary both sites share mirrors the database (20261008120000)'
 
 describe('prices', () => {
   it('show the listing currency, with coins to one decimal and money to two', () => {
-    expect(listingPriceParts(45, 'E')).toEqual({ symbol: 'PpC', amount: '45.0' });
+    expect(listingPriceParts(45, 'E')).toEqual({ symbol: 'Pc', amount: '45.0' });
     expect(formatListingPrice(125, 'EUR')).toBe('€ 12.50');
-    expect(formatListingPrice(45, undefined)).toBe('PpC 45.0');
+    expect(formatListingPrice(45, undefined)).toBe('Pc 45.0');
   });
 });
 

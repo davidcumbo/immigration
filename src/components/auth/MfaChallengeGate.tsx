@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
-import { ShieldCheck, Loader2, LogOut, HelpCircle, Mail, Check } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useLanguage } from '../../lib/LanguageContext';
-import { cn } from '../../lib/utils';
+import { Skeleton } from '../ui/Skeleton';
+import '../ui/surface.css';
 
 /** "4h 12m" / "12m" — turns the server's retry_after_seconds into something a person can read. */
 function formatWait(seconds: number): string {
@@ -125,11 +125,8 @@ export function MfaChallengeGate({ onVerified }: { onVerified: () => void }) {
 
   return (
     <div className="min-h-screen bg-background text-foreground flex items-center justify-center px-4">
-      <div className="w-full max-w-sm bg-surface border border-border rounded-lg p-8">
-        <div className="w-12 h-12 rounded-md bg-accent/10 border border-accent/20 flex items-center justify-center mx-auto">
-          <ShieldCheck size={24} className="text-accent" />
-        </div>
-        <h1 className="text-base font-semibold text-foreground text-center mt-4">
+      <div className="ui-card ui-card--padded ui-card--flush w-full max-w-sm">
+        <h1 className="text-base font-semibold text-foreground text-center">
           {t('mfaVerifyTitle') || 'Verificação em dois passos'}
         </h1>
         <p className="text-sm text-muted-foreground text-center mt-1 leading-relaxed">
@@ -137,9 +134,10 @@ export function MfaChallengeGate({ onVerified }: { onVerified: () => void }) {
         </p>
 
         {preparing ? (
-          <div className="flex items-center justify-center gap-2 mt-8 text-muted-foreground">
-            <Loader2 size={16} className="animate-spin" />
-            <span className="text-sm">{t('loading') || 'A carregar…'}</span>
+          <div className="mt-6 space-y-3" aria-busy="true">
+            <Skeleton className="h-11 w-full" />
+            <Skeleton className="h-9 w-full rounded-full" />
+            <span className="sr-only">{t('loading') || 'A carregar…'}</span>
           </div>
         ) : (
           <div className="mt-6 space-y-4">
@@ -149,25 +147,23 @@ export function MfaChallengeGate({ onVerified }: { onVerified: () => void }) {
               autoComplete="one-time-code"
               maxLength={6}
               value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              onChange={(e) => setCode(e.target.value.replace(/D/g, '').slice(0, 6))}
               onKeyDown={(e) => e.key === 'Enter' && submit()}
               placeholder="000000"
-              className={cn(
-                'w-full bg-surface-2 border border-border focus:border-accent focus:outline-none',
-                'rounded-md text-center text-xl font-semibold tracking-[0.5em] px-3 py-3 text-foreground transition-all',
-              )}
+              aria-label={t('mfaEnterCode') || 'Código de 6 dígitos'}
+              aria-invalid={error ? true : undefined}
+              className="ui-input text-center tracking-[0.5em]"
               autoFocus
             />
 
-            {error && <p role="alert" className="text-xs text-error text-center">{error}</p>}
+            {error && <p role="alert" className="text-sm font-semibold text-error text-center">{error}</p>}
 
             <button
               type="button"
               onClick={submit}
               disabled={busy || code.length < 6 || !challengeId}
-              className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-cta text-cta-foreground rounded-md text-sm font-medium transition-all hover:opacity-90 disabled:opacity-50"
+              className="ui-pill ui-pill--primary w-full disabled:opacity-60"
             >
-              {busy ? <Loader2 size={16} className="animate-spin" /> : <ShieldCheck size={16} />}
               {t('mfaVerify') || 'Verificar'}
             </button>
           </div>
@@ -177,29 +173,19 @@ export function MfaChallengeGate({ onVerified }: { onVerified: () => void }) {
             requirement — a person who lost their phone must never be stranded here. */}
         <div className="mt-6 pt-5 border-t border-border">
           {!helpOpen && !sentTo && (
-            <button
-              type="button"
-              onClick={() => setHelpOpen(true)}
-              className="w-full flex items-center justify-center gap-2 text-sm font-medium text-accent hover:opacity-80 transition-all"
-            >
-              <HelpCircle size={14} />
+            <button type="button" onClick={() => setHelpOpen(true)} className="ui-pill w-full">
               {t('mfaLostAccess')}
             </button>
           )}
 
           {helpOpen && !sentTo && (
             <div className="text-left">
-              <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                <HelpCircle size={14} className="text-accent" />
-                {t('mfaRecoveryHowTitle')}
-              </h2>
+              <h2 className="ui-section-label">{t('mfaRecoveryHowTitle')}</h2>
               <ol className="mt-3 space-y-2">
                 {[t('mfaRecoveryStep1'), t('mfaRecoveryStep2'), t('mfaRecoveryStep3'), t('mfaRecoveryStep4')].map(
                   (step, i) => (
-                    <li key={step} className="flex gap-2.5 text-xs text-muted-foreground leading-relaxed">
-                      <span className="shrink-0 w-4 h-4 rounded-full bg-accent/10 border border-accent/20 text-accent text-[10px] font-semibold flex items-center justify-center mt-0.5">
-                        {i + 1}
-                      </span>
+                    <li key={step} className="flex gap-2 text-xs text-muted-foreground leading-relaxed">
+                      <span className="shrink-0 font-semibold text-foreground">{i + 1}.</span>
                       <span>{step}</span>
                     </li>
                   ),
@@ -207,16 +193,15 @@ export function MfaChallengeGate({ onVerified }: { onVerified: () => void }) {
               </ol>
 
               {recoveryNotice && (
-                <p role="alert" className="text-xs text-error mt-3 leading-relaxed">{recoveryNotice}</p>
+                <p role="alert" className="text-sm font-semibold text-error mt-3 leading-relaxed">{recoveryNotice}</p>
               )}
 
               <button
                 type="button"
                 onClick={requestRecovery}
                 disabled={sending}
-                className="w-full flex items-center justify-center gap-2 mt-4 px-4 py-2.5 bg-accent/10 hover:bg-accent/20 text-accent rounded-md text-sm font-medium transition-all border border-accent/20 disabled:opacity-50"
+                className="ui-pill ui-pill--primary w-full mt-4 disabled:opacity-60"
               >
-                {sending ? <Loader2 size={14} className="animate-spin" /> : <Mail size={14} />}
                 {t('mfaSendRecovery')}
               </button>
             </div>
@@ -224,10 +209,7 @@ export function MfaChallengeGate({ onVerified }: { onVerified: () => void }) {
 
           {sentTo && (
             <div className="text-left">
-              <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                <Check size={14} className="text-accent" />
-                {t('mfaRecoverySentTitle')}
-              </h2>
+              <h2 className="ui-section-label">{t('mfaRecoverySentTitle')}</h2>
               <p className="text-xs text-muted-foreground mt-2 leading-relaxed">{t('mfaRecoverySentDesc')}</p>
               <p className="text-sm font-semibold text-foreground mt-1 break-all">{sentTo}</p>
               <p className="text-xs text-muted-foreground mt-3 leading-relaxed">{t('mfaRecoveryExpiry')}</p>
@@ -236,12 +218,7 @@ export function MfaChallengeGate({ onVerified }: { onVerified: () => void }) {
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={signOut}
-          className="w-full flex items-center justify-center gap-2 mt-4 px-4 py-2.5 text-muted-foreground hover:text-foreground text-sm font-medium transition-all"
-        >
-          <LogOut size={14} />
+        <button type="button" onClick={signOut} className="ui-pill w-full mt-4">
           {t('signOut') || 'Terminar sessão'}
         </button>
       </div>

@@ -32,10 +32,11 @@ export const HELP_KINDS: Readonly<Record<HelpKind, readonly string[]>> = {
 export const HELP_KIND_IDS: readonly HelpKind[] = Object.keys(HELP_KINDS) as HelpKind[];
 
 /** The directory's category keys (src/lib/specialistCategories.ts) that mean each kind of help. */
-const KIND_CATEGORIES: Readonly<Record<HelpKind, readonly string[]>> = {
+export const KIND_CATEGORIES: Readonly<Record<HelpKind, readonly string[]>> = {
   lawyer: ["lawyer", "legalAdvisory"],
-  visa: ["visaSpecialist", "relocation"],
-  consultant: ["consultant", "expatCoaching", "mentorshipCategory", "culturalIntegration"],
+  // Citizenship and golden-visa pages answer a visa case: a member asking for "visto" or "nacionalidade" means them too.
+  visa: ["visaSpecialist", "relocation", "citizenship", "goldenVisa"],
+  consultant: ["consultant", "expatCoaching", "mentorshipCategory", "culturalIntegration", "compliance"],
   translator: ["translation"],
   agency: ["travelAgency", "recruitment", "expatConcierge", "logistics"],
   language: ["education"],
@@ -95,8 +96,14 @@ export interface SpecialistMatch {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SERVICES_SHOWN = 3;
 
-function cleanText(value: unknown, max: number): string | null {
-  return typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null;
+/** Trimmed and at most `max` long, cut between words: half an address or a number left at the cut would still read as one. */
+export function cleanText(value: unknown, max: number): string | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const text = value.trim();
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max + 1);
+  const atWord = cut.replace(/\s+\S*$/u, "");
+  return atWord !== cut ? atWord : text.slice(0, max);
 }
 
 /** A cached business_profiles row → the shape the ranking reads; null when it is not a specialist. */

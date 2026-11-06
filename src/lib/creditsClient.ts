@@ -115,6 +115,11 @@ export async function getPackages(): Promise<CreditPackage[]> {
   return (data as CreditPackage[]) ?? [];
 }
 
+/** The pack that costs least — what the chat offers first when the wallet is running out; none when there are no packs. */
+export function cheapestCreditPackage(packages: readonly CreditPackage[]): CreditPackage | null {
+  return packages.reduce<CreditPackage | null>((cheapest, pkg) => (cheapest === null || pkg.price_cents < cheapest.price_cents ? pkg : cheapest), null);
+}
+
 /** How many credits each AI feature costs (admin-tunable). */
 export async function getCosts(): Promise<CreditCost[]> {
   const { data, error } = await supabase

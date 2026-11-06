@@ -24,9 +24,11 @@ export function ReviewRows({ rows }: { rows: ReadonlyArray<readonly [string, str
  * What is being booked, line by line, and what the customer should know about payment, the hold and
  * video. The last look before a request made on the specialist's page (ReviewStep) and the card
  * Panfilo.ai shows before it books for the member (AssistantProposals) are this same block, so the
- * two can never say different things. Every line states a rule the server enforces.
+ * two can never say different things. Every line states a rule the server enforces. A booking that
+ * comes from a negotiated quote adds its own line (the taxes) and notes (until when it stands, the
+ * payment, the name) after these.
  */
-export function BookingReviewRows({ title, specialist, mode, when, minutes, price, currency, confirmation, customerZone }: {
+export function BookingReviewRows({ title, specialist, mode, when, minutes, price, currency, confirmation, customerZone, extraRows = [], extraNotes = [] }: {
   title: string;
   /** The specialist's name, when the screen has not already said whose page this is. */
   specialist?: string | null;
@@ -39,18 +41,23 @@ export function BookingReviewRows({ title, specialist, mode, when, minutes, pric
   confirmation: ServiceConfirmation;
   /** The device's zone, which the request carries so the specialist also sees the customer's clock. */
   customerZone: string;
+  /** Lines after the booking's own, label and value. */
+  extraRows?: ReadonlyArray<readonly [string, string]>;
+  /** Rules after the booking's own, one sentence each. */
+  extraNotes?: readonly string[];
 }) {
   const { t, language } = useLanguage();
   const locale = localeTag(language);
   const paid = (price ?? 0) > 0;
-  const rows: Array<[string, string]> = [
+  const rows: ReadonlyArray<readonly [string, string]> = [
     [t('bookingReviewService'), title],
-    ...(specialist ? [[t('specialist'), specialist] as [string, string]] : []),
+    ...(specialist ? [[t('specialist'), specialist] as const] : []),
     [t('bookingReviewMode'), t(mode === 'video' ? 'bookingModeVideo' : 'bookingModeStandard')],
     [t('bookingReviewWhen'), when],
     [t('bookingReviewDuration'), formatSession(minutes, locale)],
     [t('bookingReviewPrice'), formatServicePrice(price, currency, locale, t('serviceFree'))],
     [t('bookingReviewConfirmation'), t(confirmation === 'auto' ? 'bookingConfirmImmediate' : 'bookingConfirmBySpecialist')],
+    ...extraRows,
   ];
 
   return (
@@ -63,6 +70,7 @@ export function BookingReviewRows({ title, specialist, mode, when, minutes, pric
         {mode === 'video' && <li>{t('bookingVideoNote')}</li>}
         {/* The zone goes with the request (createBooking): the customer is told before sending it. */}
         <li>{fillCopy(t('bookingZoneShared'), { zone: customerZone })}</li>
+        {extraNotes.map((note) => <li key={note}>{note}</li>)}
       </ul>
     </>
   );

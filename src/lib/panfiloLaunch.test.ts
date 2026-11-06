@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PANFILO_START_MAX_LENGTH, panfiloStartState, readPanfiloStart } from './panfiloLaunch';
+import { PANFILO_START_MAX_LENGTH, panfiloOpenState, panfiloStartState, readPanfiloOpen, readPanfiloStart } from './panfiloLaunch';
 import { readSource } from '../test/readSource';
 
 describe('the first words that take the member from the Home to Panfilo.ai\'s chat', () => {
@@ -18,16 +18,52 @@ describe('the first words that take the member from the Home to Panfilo.ai\'s ch
   });
 });
 
+describe('Panfilo.ai\'s avatar and name on the Home open the chat with nothing typed', () => {
+  it('travel as a marker that is only ever read as the boolean true', () => {
+    expect(panfiloOpenState()).toEqual({ panfiloOpen: true });
+    expect(readPanfiloOpen(panfiloOpenState())).toBe(true);
+    // It carries no words, so it is never mistaken for a first message, nor a message for it.
+    expect(readPanfiloStart(panfiloOpenState())).toBeNull();
+    expect(readPanfiloOpen(panfiloStartState('Olá'))).toBe(false);
+    for (const bad of [null, undefined, 'panfiloOpen', 1, {}, { panfiloOpen: 'true' }, { panfiloOpen: 1 }, { panfiloOpen: false }]) {
+      expect(readPanfiloOpen(bad)).toBe(false);
+    }
+  });
+});
+
 describe('the Painel de Viagem receives them', () => {
   const page = readSource('src/pages/MyJourneyPage.tsx');
 
   it('waits for the page and the chat\'s history, puts a member with no plan on the "no idea" path, opens the chat full screen and sends once', () => {
-    expect(page).toContain('const message = readPanfiloStart(location.state);');
-    expect(page).toContain('if (!message || loading || !profile || !user?.id || !discoveryHistoryReady) return;');
+    expect(page).toContain('const launchMessage = readPanfiloStart(location.state);');
+    expect(page).toContain('const launchRequested = launchMessage !== null || readPanfiloOpen(location.state);');
+    expect(page).toContain('if (launchHandled.current || loading || !profile || !user?.id || !discoveryHistoryReady) return;');
     expect(page).toContain("void handleUpdateProfile({ planning_stage: 'exploring' });");
     expect(page).toContain("navigate(`${location.pathname}${location.search}`, { replace: true, state: null });");
     expect(page).toContain('setIsDiscoveryExpanded(true);');
-    expect(page).toContain('openAssistant(discoveryTurn.loadFailed ? undefined : message);');
+    // Opened from the avatar and name there is no message: the chat opens full screen and nothing is sent.
+    expect(page).toContain('openAssistant(launchMessage && !discoveryTurn.loadFailed ? launchMessage : undefined);');
     expect(page).toContain('setDiscoveryHistoryReady(true);');
+  });
+
+  it('is the chat from the first frame: open and full screen at once, and its own frame instead of the page\'s skeleton until the chat is there', () => {
+    expect(page.match(/useState\(launchRequested\)/g)).toHaveLength(2);
+    const shell = page.indexOf('<PanfiloOpeningShell');
+    const skeleton = page.indexOf('return <JourneySkeleton />;');
+    expect(shell).toBeGreaterThan(-1);
+    expect(shell).toBeLessThan(skeleton);
+    // Never held for ever: a hand-over that cannot complete gives the page back.
+    expect(page).toContain('launchRequested && !launchGaveUp && !chatOnScreen');
+    expect(page).toContain('setLaunchGaveUp(true)');
+  });
+
+  it('hands over once: a profile change under the effect never opens the chat and sends the words a second time', () => {
+    expect(page).toContain('if (launchHandled.current || loading || !profile || !user?.id || !discoveryHistoryReady) return;');
+    expect(page).toContain('launchHandled.current = true;');
+    expect(page).toContain('launchHandled.current = false;');
+    // Full screen the chat takes the shell's place at once, with no fade over the page behind it.
+    expect(page).toContain('initial={isDiscoveryExpanded ? false : { opacity: 0, y: 20 }}');
+    // ...and neither does the wrapper that holds it (the card is fixed, but it follows an ancestor's opacity and offset).
+    expect(page.split('initial={isDiscoveryExpanded ? false : { opacity: 0, y: 20 }}')).toHaveLength(3);
   });
 });

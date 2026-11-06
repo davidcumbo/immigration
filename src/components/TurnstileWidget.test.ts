@@ -15,21 +15,33 @@ let container: HTMLDivElement;
 let root: Root;
 let counter = 0;
 
-const silentPass: Scenario = (options) => setTimeout(() => options.callback(`token-${++counter}`), 0);
+/**
+ * Runs a widget's callback on a later tick — unless the widget was removed by then: Cloudflare's
+ * remove() cancels every callback, and a check left running by one test must not answer in the next.
+ */
+const later = (options: Options, answer: () => void) =>
+  setTimeout(() => { if ([...widgets.values()].includes(options)) answer(); }, 0);
+
+const silentPass: Scenario = (options) => later(options, () => options.callback(`token-${++counter}`));
 
 beforeEach(() => {
   vi.stubEnv('VITE_TURNSTILE_SITE_KEY', '0x4AAAA-test');
   widgets = new Map();
   scenario = silentPass;
   counter = 0;
+  // Like Cloudflare with execution 'render': the check runs on render, and again on reset.
   window.turnstile = {
     render: vi.fn((_el: HTMLElement | string, options: Options) => {
       const id = `w${widgets.size + 1}`;
       widgets.set(id, options);
+      scenario(options);
       return id;
     }),
-    execute: vi.fn((id: string | HTMLElement) => scenario(widgets.get(String(id))!)),
-    reset: vi.fn(),
+    execute: vi.fn(),
+    reset: vi.fn((id?: string) => {
+      const options = id ? widgets.get(id) : undefined;
+      if (options) scenario(options);
+    }),
     remove: vi.fn((id?: string) => { if (id) widgets.delete(id); }),
   };
   container = document.createElement('div');
@@ -42,6 +54,7 @@ afterEach(() => {
   container.remove();
   delete window.turnstile;
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
 });
 
 async function mount(props: Partial<React.ComponentProps<typeof TurnstileWidget>> = {}) {
@@ -57,69 +70,70 @@ async function mount(props: Partial<React.ComponentProps<typeof TurnstileWidget>
 const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 
 describe('TurnstileWidget', () => {
-  it('renders an invisible, on-demand widget bound to its action', async () => {
+  it('renders a visible widget, bound to its action, whose check starts at once', async () => {
     await mount({ action: 'signup' });
     const options = [...widgets.values()][0];
     expect(options).toMatchObject({
       sitekey: '0x4AAAA-test',
       action: 'signup',
-      appearance: 'interaction-only',
-      execution: 'execute',
+      appearance: 'always',
+      execution: 'render',
       'refresh-expired': 'auto',
     });
+    expect(window.turnstile!.render).toHaveBeenCalledTimes(1);
     expect(window.turnstile!.execute).not.toHaveBeenCalled();
   });
 
-  it('runs the check when a token is asked for, and resolves with it', async () => {
+  it('hands over the token the check earned, only once; reset earns the next', async () => {
     const ref = await mount();
-    let token = '';
-    await act(async () => { token = await ref.current!.getToken(); });
-    expect(token).toBe('token-1');
-    expect(window.turnstile!.execute).toHaveBeenCalledTimes(1);
-  });
-
-  it('a token earned in the background (prime) is handed over at once, and only once', async () => {
-    const ref = await mount();
-    act(() => ref.current!.prime());
     await flush();
     let first = '';
     await act(async () => { first = await ref.current!.getToken(); });
     expect(first).toBe('token-1');
-    expect(window.turnstile!.execute).toHaveBeenCalledTimes(1);
     act(() => ref.current!.reset());
     let second = '';
     await act(async () => { second = await ref.current!.getToken(); });
     expect(second).toBe('token-2');
-    expect(window.turnstile!.execute).toHaveBeenCalledTimes(2);
+    expect(window.turnstile!.reset).toHaveBeenCalledTimes(1);
   });
 
-  it('a failed check rejects the request and the next one can still succeed', async () => {
+  it('a request made before the visitor ticks the box waits for the tick', async () => {
+    let tick = () => {};
+    scenario = (options) => { tick = () => options.callback('ticked-token'); };
     const ref = await mount();
-    scenario = (options) => setTimeout(() => options['error-callback']('600010'), 0);
+    let token = '';
+    const waiting = ref.current!.getToken().then((value) => { token = value; });
+    await flush();
+    expect(token).toBe('');
+    await act(async () => { tick(); await waiting; });
+    expect(token).toBe('ticked-token');
+    expect(window.turnstile!.reset).not.toHaveBeenCalled();
+  });
+
+  it('a failed check rejects the request, and the next request runs it again', async () => {
+    scenario = (options) => later(options, () => options['error-callback']('600010'));
+    const ref = await mount();
+    await flush();
     await act(async () => {
       await expect(ref.current!.getToken()).rejects.toThrow('turnstile_600010');
     });
     scenario = silentPass;
-    act(() => ref.current!.reset());
     let token = '';
     await act(async () => { token = await ref.current!.getToken(); });
     expect(token).toMatch(/^token-/);
+    expect(window.turnstile!.reset).toHaveBeenCalledTimes(2);
   });
 
-  it('tells the page when Cloudflare needs the visitor to interact, and when it is done', async () => {
-    const seen: boolean[] = [];
-    const ref = await mount({ onInteractiveChange: (value) => seen.push(value) });
-    scenario = (options) => {
-      options['before-interactive-callback']();
-      setTimeout(() => {
-        options.callback('solved-token');
-        options['after-interactive-callback']();
-      }, 0);
-    };
+  it('a token too old to trust is not used: the check runs again', async () => {
+    const start = Date.now();
+    const now = vi.spyOn(Date, 'now').mockReturnValue(start);
+    const ref = await mount();
+    await flush();
+    now.mockReturnValue(start + 280_000);
     let token = '';
     await act(async () => { token = await ref.current!.getToken(); });
-    expect(token).toBe('solved-token');
-    expect(seen).toEqual([true, false]);
+    expect(token).toBe('token-2');
+    expect(window.turnstile!.reset).toHaveBeenCalledTimes(1);
   });
 
   it('a new action renders a new widget for it', async () => {

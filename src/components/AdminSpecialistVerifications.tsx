@@ -23,6 +23,8 @@ import {
   type VerificationRequestStatus,
   type VerificationStatus,
 } from '../lib/specialistVerification';
+import { DashCard, DashTabs } from '../dashboard/DashKit';
+import '../dashboard/content.css';
 import { Avatar } from './Avatar';
 import { VerifiedBadge } from './VerifiedBadge';
 import { Switch } from './ui/Switch';
@@ -35,6 +37,9 @@ import { Switch } from './ui/Switch';
  * Administrators and workers holding 'verifications' see it; the database checks that on every
  * call and records every read. Text the specialist wrote is shown as text, and their website is
  * never a live link: a reviewer opens it deliberately, by copying it.
+ *
+ * Drawn with the dashboard kit: every screen is its own `dash-grid` of cards, so it stands alone
+ * inside the console's <main> (the caller adds no wrapper).
  */
 const REQUEST_STATUS_KEYS: Record<VerificationRequestStatus, string> = {
   PENDING: 'verifyAdminRequestPending',
@@ -54,10 +59,19 @@ const POLICY_LABEL_KEYS: Record<keyof VerificationPolicies, string> = {
   require_location: 'verifyPolicyLocation',
 };
 
-const card = 'bg-background border border-border rounded-sm overflow-hidden';
-const cardHead = 'p-6 border-b border-border';
-const fieldLabel = 'text-xs font-semibold text-muted-foreground';
-const fieldValue = 'text-xs text-foreground mt-1 break-words';
+/** The status chips: orange asks someone to look, green is the seal given, red is a refusal. */
+const REQUEST_CHIP: Record<VerificationRequestStatus, string> = {
+  PENDING: 'dash-chip dash-chip--accent',
+  APPROVED: 'dash-chip dash-chip--good',
+  REJECTED: 'dash-chip dash-chip--bad',
+  REVOKED: 'dash-chip dash-chip--bad',
+};
+const PAGE_CHIP: Record<VerificationStatus, string> = {
+  UNVERIFIED: 'dash-chip',
+  PENDING: 'dash-chip dash-chip--accent',
+  VERIFIED: 'dash-chip dash-chip--good',
+  REJECTED: 'dash-chip dash-chip--bad',
+};
 
 function useDates() {
   const { language } = useLanguage();
@@ -67,6 +81,18 @@ function useDates() {
     date: (v: string | null | undefined) => (v ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(v)) : '—'),
     dateTime: (v: string | null | undefined) => (v ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(v)) : '—'),
   };
+}
+
+/** A refused read, in red, with the way to try again. */
+function LoadError({ message, onRetry }: { message: string; onRetry(): void }) {
+  const { t } = useLanguage();
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-3 text-sm font-semibold text-error">
+      <CircleAlert size={16} className="shrink-0" aria-hidden="true" />
+      <p className="min-w-[12rem] flex-1">{message}</p>
+      <button type="button" className="dash-btn" onClick={onRetry}>{t('retry') || 'Tentar novamente'}</button>
+    </div>
+  );
 }
 
 export function AdminSpecialistVerifications() {
@@ -90,102 +116,96 @@ function VerificationQueue({ onOpen }: { onOpen(id: string): void }) {
 
   if (queue.isLoading) {
     return (
-      <div className={card} aria-hidden="true">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="p-6 border-b border-border last:border-b-0 flex items-center gap-4">
-            <div className="h-10 w-10 rounded-sm bg-surface-2 animate-pulse" />
-            <div className="flex-1 space-y-2">
-              <div className="h-3 w-48 bg-surface-2 animate-pulse rounded-sm" />
-              <div className="h-3 w-72 max-w-full bg-surface-2 animate-pulse rounded-sm" />
-            </div>
-          </div>
-        ))}
+      <div className="dash-grid" aria-hidden="true">
+        <div className="dash-skeleton dash-span-12" style={{ height: 44 }} />
+        <div className="dash-skeleton dash-span-12" style={{ height: 300 }} />
       </div>
     );
   }
   if (queue.isError || !queue.data) {
     return (
-      <div role="alert" className={cn(card, 'p-6 flex flex-wrap items-center gap-3')}>
-        <CircleAlert size={16} className="text-error shrink-0" aria-hidden="true" />
-        <p className="text-sm font-semibold text-error flex-1">{t(verificationErrorKey(queue.error))}</p>
-        <button type="button" onClick={() => void queue.refetch()} className="ui-pill">{t('retry') || 'Tentar novamente'}</button>
+      <div className="dash-grid">
+        <DashCard span={12} title={t('tabVerifications') || 'Verificações'}>
+          <LoadError message={t(verificationErrorKey(queue.error))} onRetry={() => void queue.refetch()} />
+        </DashCard>
       </div>
     );
   }
   const data: StaffQueue = queue.data;
   const tabs = [
-    { id: 'pending' as const, label: `${t('verifyAdminPending') || 'Pedidos'} (${data.pending.length})` },
-    { id: 'decided' as const, label: t('verifyAdminDecided') || 'Decididos' },
-    { id: 'policies' as const, label: t('verifyAdminPolicies') || 'Políticas' },
+    { id: 'pending' as const, label: t('verifyAdminPending') || 'Pedidos', count: data.pending.length },
+    { id: 'decided' as const, label: t('verifyAdminDecided') || 'Decididos', count: 0 },
+    { id: 'policies' as const, label: t('verifyAdminPolicies') || 'Políticas', count: 0 },
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label={t('tabVerifications') || 'Verificações'}>
-        {tabs.map((tab) => (
-          <button key={tab.id} type="button" role="tab" aria-selected={section === tab.id}
-            onClick={() => setSection(tab.id)}
-            className={cn('ui-pill', section === tab.id && 'ui-pill--primary')}>
-            {tab.label}
-          </button>
-        ))}
+    <div className="dash-grid">
+      {/* One section at a time; what waits for a decision is counted on its pill. */}
+      <div className="dash-span-12">
+        <DashTabs label={t('tabVerifications') || 'Verificações'} role="tablist">
+          {tabs.map((tab) => (
+            <button key={tab.id} type="button" role="tab" className="dash-tab" aria-selected={section === tab.id} onClick={() => setSection(tab.id)}>
+              {tab.label}
+              {tab.count > 0 && <span className="dash-nav-count">{tab.count}</span>}
+            </button>
+          ))}
+        </DashTabs>
       </div>
 
       {section === 'pending' && (
-        <div className={card}>
+        <DashCard span={12} index={1} title={t('verifyAdminPending') || 'Pedidos'}>
           {data.pending.length === 0 ? (
-            <p className="p-8 text-center text-xs text-muted-foreground">{t('verifyAdminQueueEmpty') || 'Sem pedidos em espera.'}</p>
+            <p className="dash-empty">{t('verifyAdminQueueEmpty') || 'Sem pedidos em espera.'}</p>
           ) : (
-            <ul className="divide-y divide-border">
+            <ul className="dash-rows">
               {data.pending.map((item) => (
                 <li key={item.id}>
-                  <button type="button" onClick={() => onOpen(item.id)}
-                    className="w-full p-4 sm:p-6 flex items-center gap-4 text-left hover:bg-white/[0.02] transition-colors group">
-                    <Avatar src={item.logo_url} alt="" className="w-10 h-10 rounded-sm border border-border shrink-0" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold text-foreground truncate">{item.business_name || '—'}</span>
-                      <span className="block text-xs text-muted-foreground truncate mt-0.5">
+                  <button type="button" onClick={() => onOpen(item.id)} className="dash-row w-full text-left">
+                    <Avatar src={item.logo_url} alt="" className="dash-photo" />
+                    <span className="dash-row-main">
+                      <span className="dash-row-title">{item.business_name || '—'}</span>
+                      <span className="dash-row-desc">
                         {item.legal_name} · {countryName(locale, item.country_code)} · {dateTime(item.created_at)}{item.submitted_by ? ` · ${item.submitted_by}` : ''}
                       </span>
                     </span>
-                    <span className="flex shrink-0 items-center gap-1 text-xs font-bold text-accent">
-                      {t('verifyAdminReview') || 'Analisar'}<ChevronRight size={14} aria-hidden="true" />
+                    <span className="dash-chip dash-chip--accent">
+                      {t('verifyAdminReview') || 'Analisar'}<ChevronRight size={12} aria-hidden="true" />
                     </span>
                   </button>
                 </li>
               ))}
             </ul>
           )}
-        </div>
+        </DashCard>
       )}
 
       {section === 'decided' && (
-        <div className={card}>
+        <DashCard span={12} index={1} title={t('verifyAdminDecided') || 'Decididos'}>
           {data.decided.length === 0 ? (
-            <p className="p-8 text-center text-xs text-muted-foreground">{t('verifyAdminDecidedEmpty') || 'Ainda não há decisões.'}</p>
+            <p className="dash-empty">{t('verifyAdminDecidedEmpty') || 'Ainda não há decisões.'}</p>
           ) : (
-            <ul className="divide-y divide-border">
+            <ul className="dash-rows">
               {data.decided.map((item) => (
                 <li key={item.id}>
-                  <button type="button" onClick={() => onOpen(item.id)}
-                    className="w-full p-4 sm:p-6 flex items-center gap-4 text-left hover:bg-white/[0.02] transition-colors">
-                    <Avatar src={item.logo_url} alt="" className="w-10 h-10 rounded-sm border border-border shrink-0" />
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                  <button type="button" onClick={() => onOpen(item.id)} className="dash-row w-full text-left">
+                    <Avatar src={item.logo_url} alt="" className="dash-photo" />
+                    <span className="dash-row-main">
+                      <span className="dash-row-title flex min-w-0 items-center gap-1.5">
                         <span className="truncate">{item.business_name || '—'}</span>
                         {item.status === 'APPROVED' && <VerifiedBadge size={14} />}
                       </span>
-                      <span className="block text-xs text-muted-foreground truncate mt-0.5">
-                        {t(REQUEST_STATUS_KEYS[item.status])} · {countryName(locale, item.country_code)} · {dateTime(item.decided_at)}
+                      <span className="dash-row-desc">
+                        {countryName(locale, item.country_code)} · {dateTime(item.decided_at)}
                       </span>
                     </span>
-                    <ChevronRight size={14} className="text-muted-foreground shrink-0" aria-hidden="true" />
+                    <span className={REQUEST_CHIP[item.status]}>{t(REQUEST_STATUS_KEYS[item.status])}</span>
+                    <ChevronRight size={14} className="dash-muted-text shrink-0" aria-hidden="true" />
                   </button>
                 </li>
               ))}
             </ul>
           )}
-        </div>
+        </DashCard>
       )}
 
       {section === 'policies' && <PolicyList policies={data.policies} canChange={data.can_change_policies} />}
@@ -213,18 +233,17 @@ function PolicyList({ policies, canChange }: { policies: VerificationPolicies; c
   }
 
   return (
-    <div className={card}>
-      <div className={cardHead}>
-        <h3 className="text-sm font-semibold text-foreground">{t('verifyAdminPolicies') || 'Políticas'}</h3>
-        <p className="text-xs text-muted-foreground mt-1">{t('verifyAdminPoliciesDesc') || 'O que um especialista tem de enviar para pedir a verificação.'}</p>
-      </div>
-      <ul className="divide-y divide-border">
+    <DashCard span={12} index={1} title={t('verifyAdminPolicies') || 'Políticas'}
+      description={t('verifyAdminPoliciesDesc') || 'O que um especialista tem de enviar para pedir a verificação.'}>
+      <ul className="dash-rows">
         {(Object.keys(POLICY_LABEL_KEYS) as Array<keyof VerificationPolicies>).map((key) => (
-          <li key={key} className="p-4 sm:p-6 flex flex-wrap items-center justify-between gap-3">
-            <span className="text-sm font-semibold text-foreground">{t(POLICY_LABEL_KEYS[key])}</span>
-            <div className="flex items-center gap-3">
+          <li key={key} className="dash-row">
+            <span className="dash-row-main">
+              <span className="dash-row-title dc-wrap">{t(POLICY_LABEL_KEYS[key])}</span>
+            </span>
+            <span className="dash-row-actions dash-switch">
               {busy === key && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
-              <span className="text-xs font-semibold text-muted-foreground">
+              <span className="dash-row-meta">
                 {policies[key] ? t('verifyAdminOn') : t('verifyAdminOff')}
               </span>
               <Switch
@@ -233,27 +252,26 @@ function PolicyList({ policies, canChange }: { policies: VerificationPolicies; c
                 disabled={!canChange || busy !== null}
                 onChange={() => void toggle(key)}
               />
-            </div>
+            </span>
           </li>
         ))}
       </ul>
-      {(error || !canChange) && (
-        <div className="p-4 sm:p-6 border-t border-border">
-          {error
-            ? <p role="alert" className="text-xs font-semibold text-error">{error}</p>
-            : <p className="text-xs text-muted-foreground">{t('verifyAdminPoliciesAdminOnly') || 'Só administradores alteram as políticas.'}</p>}
-        </div>
-      )}
-    </div>
+      {error
+        ? <p role="alert" className="text-sm font-semibold text-error">{error}</p>
+        : !canChange && <p className="dash-card-desc">{t('verifyAdminPoliciesAdminOnly') || 'Só administradores alteram as políticas.'}</p>}
+    </DashCard>
   );
 }
 
+/** One fact of a request: its name over its value (a row of the card's list). */
 function Row({ name, children, mono = false }: { name: string; children: React.ReactNode; mono?: boolean }) {
   return (
-    <div className="px-6 py-3">
-      <p className={fieldLabel}>{name}</p>
-      <div className={cn(fieldValue, mono && 'font-mono')}>{children || '—'}</div>
-    </div>
+    <li className="dash-row dc-fact">
+      <span className="dash-row-main">
+        <span className="dash-row-desc">{name}</span>
+        <span className={cn('dc-fact-value', mono && 'font-mono')}>{children || '—'}</span>
+      </span>
+    </li>
   );
 }
 
@@ -273,34 +291,31 @@ function VerificationReview({ id, onBack }: { id: string; onBack(): void }) {
   const [error, setError] = useState<string | null>(null);
 
   const back = (
-    <button type="button" onClick={onBack}
-      className="flex items-center gap-3 text-xs font-semibold text-muted-foreground hover:text-accent transition-colors">
-      <span className="p-2 bg-surface border border-border rounded-sm"><ArrowLeft size={16} /></span>
-      {t('tabVerifications') || 'Verificações'}
-    </button>
+    <div className="dash-span-12">
+      <button type="button" className="dash-btn" onClick={onBack}>
+        <ArrowLeft size={15} aria-hidden="true" />
+        {t('tabVerifications') || 'Verificações'}
+      </button>
+    </div>
   );
 
   if (detail.isLoading) {
     return (
-      <div className="space-y-8" aria-hidden="true">
+      <div className="dash-grid" aria-hidden="true">
         {back}
-        <div className="h-28 bg-background border border-border rounded-sm animate-pulse" />
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          <div className="h-72 bg-background border border-border rounded-sm animate-pulse" />
-          <div className="h-72 bg-background border border-border rounded-sm animate-pulse" />
-        </div>
+        <div className="dash-skeleton dash-span-12" style={{ height: 96 }} />
+        <div className="dash-skeleton dash-span-6" style={{ height: 288 }} />
+        <div className="dash-skeleton dash-span-6" style={{ height: 288 }} />
       </div>
     );
   }
   if (detail.isError || !detail.data) {
     return (
-      <div className="space-y-8">
+      <div className="dash-grid">
         {back}
-        <div role="alert" className={cn(card, 'p-6 flex flex-wrap items-center gap-3')}>
-          <CircleAlert size={16} className="text-error shrink-0" aria-hidden="true" />
-          <p className="text-sm font-semibold text-error flex-1">{t(verificationErrorKey(detail.error))}</p>
-          <button type="button" onClick={() => void detail.refetch()} className="ui-pill">{t('retry') || 'Tentar novamente'}</button>
-        </div>
+        <DashCard span={12}>
+          <LoadError message={t(verificationErrorKey(detail.error))} onRetry={() => void detail.refetch()} />
+        </DashCard>
       </div>
     );
   }
@@ -349,166 +364,162 @@ function VerificationReview({ id, onBack }: { id: string; onBack(): void }) {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="dash-grid">
       {back}
 
-      <div className={cn(card, 'p-6 flex flex-wrap items-center gap-4')}>
-        <Avatar src={page.logo_url} alt="" className="w-16 h-16 rounded-sm border border-border shrink-0" />
-        <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-            <span className="truncate">{page.name || '—'}</span>
-            {page.is_verified && <VerifiedBadge size={16} label={t('verified') || 'Verificado'} />}
-          </p>
-          <p className="text-xs text-muted-foreground mt-1">
-            {ver.legal_name} · {countryName(locale, ver.country_code)} · {t(PAGE_STATUS_KEYS[page.verification_status])}
-          </p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <div className={card}>
-          <div className={cardHead}><h3 className="text-sm font-semibold text-foreground">{t('verifyAdminSectionRequest') || 'Pedido de verificação'}</h3></div>
-          <div className="divide-y divide-border/40">
-            <Row name={t('verifyAdminRequestStatus') || 'Estado do pedido'}>{t(REQUEST_STATUS_KEYS[ver.status])}</Row>
-            <Row name={t('verifyLegalName') || 'Nome legal'}>{ver.legal_name}</Row>
-            <Row name={t('verifyCountry') || 'País do NIF'}>{countryName(locale, ver.country_code)}</Row>
-            <Row name={t('verifyTaxId') || 'NIF'} mono>{ver.tax_id}</Row>
-            <Row name={t('verifyRegistration') || 'Registo profissional'}>{ver.registration_number}</Row>
-            {/* Shown as text, never as a link. */}
-            <Row name={t('verifyWebsite') || 'Site'}>{ver.website_url}</Row>
-            <Row name={t('verifyAdminSubmitted') || 'Enviado'}>{dateTime(ver.created_at)}{ver.submitted_by?.full_name ? ` · ${ver.submitted_by.full_name}` : ''}</Row>
-            {ver.reviewed_at && <Row name={t('verifyAdminReviewedAt') || 'Analisado'}>{dateTime(ver.reviewed_at)}{ver.reviewed_by ? ` · ${ver.reviewed_by}` : ''}</Row>}
-            {ver.review_note && <Row name={t('verifyAdminNote') || 'Nota para o especialista'}><span className="whitespace-pre-line">{ver.review_note}</span></Row>}
-            {ver.revoked_at && <Row name={t('verifyAdminRevokedAt') || 'Retirada'}>{dateTime(ver.revoked_at)}{ver.revoked_by ? ` · ${ver.revoked_by}` : ''}{ver.revoke_reason ? ` — ${ver.revoke_reason}` : ''}</Row>}
+      <DashCard span={12} index={1}>
+        <div className="dc-hero">
+          <Avatar src={page.logo_url} alt="" className="dash-thumb" />
+          <div className="dc-hero-main">
+            <h2 className="dash-card-title dc-hero-name flex min-w-0 items-center gap-1.5">
+              <span className="truncate">{page.name || '—'}</span>
+              {page.is_verified && <VerifiedBadge size={16} label={t('verified') || 'Verificado'} />}
+            </h2>
+            <p className="dash-card-desc">{ver.legal_name} · {countryName(locale, ver.country_code)}</p>
           </div>
+          <span className={PAGE_CHIP[page.verification_status]}>{t(PAGE_STATUS_KEYS[page.verification_status])}</span>
         </div>
+      </DashCard>
 
-        <div className={card}>
-          <div className={cardHead}><h3 className="text-sm font-semibold text-foreground">{t('verifyAdminSectionPage') || 'Página do especialista'}</h3></div>
-          <div className="divide-y divide-border/40">
-            <Row name={t('category') || 'Categoria'}>{page.categories.map((c) => t(c) || c).join(', ')}</Row>
-            <Row name={t('address') || 'Morada'}>{page.address}</Row>
-            <Row name={t('email') || 'E-mail'}>{page.email}</Row>
-            <Row name={t('phone') || 'Telefone'}>{page.phone}</Row>
-            <Row name={t('status') || 'Estado'}>{t(page.status) || page.status}</Row>
-            <Row name={t('memberSince') || 'Criada em'}>{date(page.created_at)}</Row>
-            <Row name={t('publicIdLabel') || 'ID público'} mono>{page.public_id}</Row>
-          </div>
-          {page.bio && <p className="px-6 py-4 border-t border-border text-xs text-foreground leading-relaxed whitespace-pre-line">{page.bio}</p>}
-        </div>
+      <DashCard span={6} index={2} title={t('verifyAdminSectionRequest') || 'Pedido de verificação'}>
+        <ul className="dash-rows">
+          <Row name={t('verifyAdminRequestStatus') || 'Estado do pedido'}>{t(REQUEST_STATUS_KEYS[ver.status])}</Row>
+          <Row name={t('verifyLegalName') || 'Nome legal'}>{ver.legal_name}</Row>
+          <Row name={t('verifyCountry') || 'País do NIF'}>{countryName(locale, ver.country_code)}</Row>
+          <Row name={t('verifyTaxId') || 'NIF'} mono>{ver.tax_id}</Row>
+          <Row name={t('verifyRegistration') || 'Registo profissional'}>{ver.registration_number}</Row>
+          {/* Shown as text, never as a link. */}
+          <Row name={t('verifyWebsite') || 'Site'}>{ver.website_url}</Row>
+          <Row name={t('verifyAdminSubmitted') || 'Enviado'}>{dateTime(ver.created_at)}{ver.submitted_by?.full_name ? ` · ${ver.submitted_by.full_name}` : ''}</Row>
+          {ver.reviewed_at && <Row name={t('verifyAdminReviewedAt') || 'Analisado'}>{dateTime(ver.reviewed_at)}{ver.reviewed_by ? ` · ${ver.reviewed_by}` : ''}</Row>}
+          {ver.review_note && <Row name={t('verifyAdminNote') || 'Nota para o especialista'}><span className="whitespace-pre-line">{ver.review_note}</span></Row>}
+          {ver.revoked_at && <Row name={t('verifyAdminRevokedAt') || 'Retirada'}>{dateTime(ver.revoked_at)}{ver.revoked_by ? ` · ${ver.revoked_by}` : ''}{ver.revoke_reason ? ` — ${ver.revoke_reason}` : ''}</Row>}
+        </ul>
+      </DashCard>
 
-        <div className={card}>
-          <div className={cardHead}><h3 className="text-sm font-semibold text-foreground">{t('verifyAdminSectionOwner') || 'Conta do dono'}</h3></div>
-          {!owner ? <p className="p-6 text-xs text-muted-foreground">—</p> : (
-            <>
-              <div className="px-6 py-4 flex items-center gap-3 border-b border-border">
-                <Avatar src={owner.avatar_url} alt="" className="w-12 h-12 rounded-sm border border-border shrink-0" />
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-foreground truncate">{owner.full_name || '—'}</p>
-                  {owner.username && <p className="text-xs text-muted-foreground truncate">@{owner.username}</p>}
-                  {owner.blocked && <p role="alert" className="text-xs font-semibold text-error">{t('verifyAdminAccountBlocked') || 'Esta conta está bloqueada no HIMMIH.'}</p>}
-                </div>
+      <DashCard span={6} index={3} title={t('verifyAdminSectionPage') || 'Página do especialista'}>
+        <ul className="dash-rows">
+          <Row name={t('category') || 'Categoria'}>{page.categories.map((c) => t(c) || c).join(', ')}</Row>
+          <Row name={t('address') || 'Morada'}>{page.address}</Row>
+          <Row name={t('email') || 'E-mail'}>{page.email}</Row>
+          <Row name={t('phone') || 'Telefone'}>{page.phone}</Row>
+          <Row name={t('status') || 'Estado'}>{t(page.status) || page.status}</Row>
+          <Row name={t('memberSince') || 'Criada em'}>{date(page.created_at)}</Row>
+          <Row name={t('publicIdLabel') || 'ID público'} mono>{page.public_id}</Row>
+        </ul>
+        {page.bio && <p className="dc-body dc-divided">{page.bio}</p>}
+      </DashCard>
+
+      <DashCard span={6} index={4} title={t('verifyAdminSectionOwner') || 'Conta do dono'}>
+        {!owner ? <p className="dash-empty">—</p> : (
+          <>
+            <div className="flex items-center gap-3">
+              <Avatar src={owner.avatar_url} alt="" className="dash-thumb" />
+              <div className="dash-min0 flex flex-col gap-0.5">
+                <p className="dash-row-title">{owner.full_name || '—'}</p>
+                {owner.username && <p className="dash-row-desc">@{owner.username}</p>}
+                {owner.blocked && <p role="alert" className="text-xs font-semibold text-error">{t('verifyAdminAccountBlocked') || 'Esta conta está bloqueada no HIMMIH.'}</p>}
               </div>
-              <div className="divide-y divide-border/40">
-                <Row name={t('email') || 'E-mail'}>{owner.email}</Row>
-                <Row name={t('verifyAdminAccountSince') || 'Conta HIMMIH desde'}>{date(owner.account_created_at)}</Row>
-                <Row name={t('verifyAdminAccountPlace') || 'Local no perfil'}>{[owner.city, owner.country].filter(Boolean).join(', ')}</Row>
-                <Row name={t('verifyAdminPagesCreated') || 'Páginas criadas'}>{String(owner.pages_created)}</Row>
-              </div>
-              <div className="px-6 py-4 border-t border-border">
-                <a href={safeExternalHref(publicSiteUrl(`/profile/${owner.id}`))} target="_blank" rel="noopener noreferrer" className="ui-pill">
-                  {t('verifyAdminViewProfile') || 'Perfil HIMMIH'}<ExternalLink size={14} aria-hidden="true" />
+            </div>
+            <ul className="dash-rows">
+              <Row name={t('email') || 'E-mail'}>{owner.email}</Row>
+              <Row name={t('verifyAdminAccountSince') || 'Conta HIMMIH desde'}>{date(owner.account_created_at)}</Row>
+              <Row name={t('verifyAdminAccountPlace') || 'Local no perfil'}>{[owner.city, owner.country].filter(Boolean).join(', ')}</Row>
+              <Row name={t('verifyAdminPagesCreated') || 'Páginas criadas'}>{String(owner.pages_created)}</Row>
+            </ul>
+            <div className="dash-actions">
+              <a href={safeExternalHref(publicSiteUrl(`/profile/${owner.id}`))} target="_blank" rel="noopener noreferrer" className="dash-btn">
+                {t('verifyAdminViewProfile') || 'Perfil HIMMIH'}<ExternalLink size={14} aria-hidden="true" />
+              </a>
+            </div>
+          </>
+        )}
+      </DashCard>
+
+      <DashCard span={6} index={5} title={t('verifyAdminSectionLocation') || 'Onde foi feito o pedido'}>
+        {!location ? (
+          <p className="dash-empty">{t('verifyAdminNoLocation') || 'Sem localização: o pedido foi enviado sem ela, com a política desligada.'}</p>
+        ) : (
+          <>
+            <ul className="dash-rows">
+              <Row name={t('verifyAdminCoordinates') || 'Coordenadas GPS'} mono>{coord(location.latitude)}, {coord(location.longitude)}</Row>
+              <Row name={t('verifyAdminAccuracy') || 'Precisão'}>
+                {location.accuracy_m != null ? (t('verifyAdminAccuracyValue') || 'cerca de {meters} m').replace('{meters}', String(Math.max(1, Math.round(location.accuracy_m)))) : '—'}
+              </Row>
+              <Row name={t('verifyAdminLocatedAt') || 'Obtida em'}>{dateTime(location.located_at)}</Row>
+            </ul>
+            {mapHref && (
+              <div className="dash-actions">
+                <a href={safeExternalHref(mapHref)} target="_blank" rel="noopener noreferrer" className="dash-btn">
+                  <MapPin size={14} aria-hidden="true" />{t('verifyAdminOpenMap') || 'Abrir no mapa'}<ExternalLink size={14} aria-hidden="true" />
                 </a>
               </div>
-            </>
-          )}
-        </div>
+            )}
+            <p className="dash-card-desc">{t('verifyAdminLocationPrivacy') || 'Visto apenas pela equipa HIMMIH. Use-o para confirmar o especialista e nunca o partilhe.'}</p>
+          </>
+        )}
+      </DashCard>
 
-        <div className={card}>
-          <div className={cardHead}><h3 className="text-sm font-semibold text-foreground">{t('verifyAdminSectionLocation') || 'Onde foi feito o pedido'}</h3></div>
-          {!location ? (
-            <p className="p-6 text-xs text-muted-foreground">{t('verifyAdminNoLocation') || 'Sem localização: o pedido foi enviado sem ela, com a política desligada.'}</p>
-          ) : (
-            <>
-              <div className="divide-y divide-border/40">
-                <Row name={t('verifyAdminCoordinates') || 'Coordenadas GPS'} mono>{coord(location.latitude)}, {coord(location.longitude)}</Row>
-                <Row name={t('verifyAdminAccuracy') || 'Precisão'}>
-                  {location.accuracy_m != null ? (t('verifyAdminAccuracyValue') || 'cerca de {meters} m').replace('{meters}', String(Math.max(1, Math.round(location.accuracy_m)))) : '—'}
-                </Row>
-                <Row name={t('verifyAdminLocatedAt') || 'Obtida em'}>{dateTime(location.located_at)}</Row>
-              </div>
-              <div className="px-6 py-4 border-t border-border space-y-3">
-                {mapHref && (
-                  <a href={safeExternalHref(mapHref)} target="_blank" rel="noopener noreferrer" className="ui-pill">
-                    <MapPin size={14} aria-hidden="true" />{t('verifyAdminOpenMap') || 'Abrir no mapa'}<ExternalLink size={14} aria-hidden="true" />
-                  </a>
-                )}
-                <p className="text-xs text-muted-foreground">{t('verifyAdminLocationPrivacy') || 'Visto apenas pela equipa HIMMIH. Use-o para confirmar o especialista e nunca o partilhe.'}</p>
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-
-      <div className={card}>
-        <div className={cardHead}><h3 className="text-sm font-semibold text-foreground">{t('verifyAdminSectionHistory') || 'Pedidos anteriores'}</h3></div>
+      <DashCard span={12} index={6} title={t('verifyAdminSectionHistory') || 'Pedidos anteriores'}>
         {history.length === 0 ? (
-          <p className="p-6 text-xs text-muted-foreground">{t('verifyAdminFirstRequest') || 'É o primeiro pedido desta página.'}</p>
+          <p className="dash-empty">{t('verifyAdminFirstRequest') || 'É o primeiro pedido desta página.'}</p>
         ) : (
-          <ul className="divide-y divide-border/40">
+          <ul className="dash-rows">
             {history.map((item) => (
-              <li key={item.id} className="px-6 py-3 text-xs">
-                <span className="font-semibold text-foreground">{t(REQUEST_STATUS_KEYS[item.status])}</span>
-                <span className="text-muted-foreground"> · {date(item.created_at)}</span>
-                {item.review_note && <p className="mt-1 whitespace-pre-line text-muted-foreground">{item.review_note}</p>}
-                {item.revoke_reason && <p className="mt-1 whitespace-pre-line text-muted-foreground">{item.revoke_reason}</p>}
+              <li key={item.id} className="dash-row" style={{ alignItems: 'flex-start' }}>
+                <span className="dash-row-main" style={{ gap: 6 }}>
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className={REQUEST_CHIP[item.status]}>{t(REQUEST_STATUS_KEYS[item.status])}</span>
+                    <span className="dash-row-desc">{date(item.created_at)}</span>
+                  </span>
+                  {item.review_note && <span className="dc-note">{item.review_note}</span>}
+                  {item.revoke_reason && <span className="dc-note">{item.revoke_reason}</span>}
+                </span>
               </li>
             ))}
           </ul>
         )}
-      </div>
+      </DashCard>
 
       {ver.status === 'PENDING' && (
-        <div className={card}>
-          <div className={cardHead}><h3 className="text-sm font-semibold text-foreground">{t('verifyAdminDecision') || 'Decisão'}</h3></div>
-          <div className="p-6 space-y-3">
-            <label htmlFor="verification-note" className={fieldLabel}>{t('verifyAdminNote') || 'Nota para o especialista'}</label>
-            <textarea id="verification-note" className="ui-input w-full" rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
-            <p className="text-xs text-muted-foreground">{t('verifyAdminNoteHint') || 'Mostrada ao especialista. Obrigatória para não aprovar.'}</p>
-            {error && <p role="alert" className="text-xs font-semibold text-error">{error}</p>}
-            <div className="flex flex-wrap justify-end gap-2">
-              <button type="button" className="ui-pill" disabled={busy} onClick={() => decide(false)}>{t('verifyAdminReject') || 'Não aprovar'}</button>
-              <button type="button" className="ui-pill ui-pill--primary" disabled={busy} onClick={() => decide(true)}>
-                {busy && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}{t('verifyAdminApprove') || 'Aprovar'}
-              </button>
-            </div>
+        <DashCard span={12} index={7} title={t('verifyAdminDecision') || 'Decisão'}>
+          <div className="dc-field">
+            <label htmlFor="verification-note" className="dc-label">{t('verifyAdminNote') || 'Nota para o especialista'}</label>
+            <textarea id="verification-note" className="dash-textarea" rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
+            <p className="dash-card-desc">{t('verifyAdminNoteHint') || 'Mostrada ao especialista. Obrigatória para não aprovar.'}</p>
           </div>
-        </div>
+          {error && <p role="alert" className="text-sm font-semibold text-error">{error}</p>}
+          <div className="dash-actions justify-end">
+            <button type="button" className="dash-btn" disabled={busy} onClick={() => decide(false)}>{t('verifyAdminReject') || 'Não aprovar'}</button>
+            <button type="button" className="dash-btn dash-btn--ink" disabled={busy} onClick={() => decide(true)}>
+              {busy && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}{t('verifyAdminApprove') || 'Aprovar'}
+            </button>
+          </div>
+        </DashCard>
       )}
 
       {ver.status === 'APPROVED' && page.is_verified && (
-        <div className={card}>
-          <div className={cardHead}>
-            <h3 className="text-sm font-semibold text-foreground">{t('verifyAdminRevokeTitle') || 'Retirar a verificação'}</h3>
-            <p className="text-xs text-muted-foreground mt-1">{t('verifyAdminRevokeDesc') || 'Por exemplo, uma cédula caducada ou uma página que mudou de dono. O selo desaparece e o especialista é avisado com o motivo.'}</p>
+        <DashCard span={12} index={7} title={t('verifyAdminRevokeTitle') || 'Retirar a verificação'}
+          description={t('verifyAdminRevokeDesc') || 'Por exemplo, uma cédula caducada ou uma página que mudou de dono. O selo desaparece e o especialista é avisado com o motivo.'}>
+          <div className="dc-field">
+            <label htmlFor="verification-revoke" className="dc-label">{t('verifyAdminRevokeReason') || 'Motivo'}</label>
+            <textarea id="verification-revoke" className="dash-textarea" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
           </div>
-          <div className="p-6 space-y-3">
-            <label htmlFor="verification-revoke" className={fieldLabel}>{t('verifyAdminRevokeReason') || 'Motivo'}</label>
-            <textarea id="verification-revoke" className="ui-input w-full" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
-            {error && <p role="alert" className="text-xs font-semibold text-error">{error}</p>}
-            <div className="flex justify-end">
-              <button type="button" className="ui-pill" disabled={busy} onClick={revoke}>
-                {busy && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}{t('verifyAdminRevokeAction') || 'Retirar verificação'}
-              </button>
-            </div>
+          {error && <p role="alert" className="text-sm font-semibold text-error">{error}</p>}
+          <div className="dash-actions justify-end">
+            <button type="button" className="dash-btn" disabled={busy} onClick={revoke}>
+              {busy && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}{t('verifyAdminRevokeAction') || 'Retirar verificação'}
+            </button>
           </div>
-        </div>
+        </DashCard>
       )}
 
       {ver.status !== 'PENDING' && !(ver.status === 'APPROVED' && page.is_verified) && (
-        <p className="text-xs text-muted-foreground">
-          {(t('verifyAdminAlreadyDecided') || 'Este pedido já foi decidido. A página está agora: {status}.').replace('{status}', t(PAGE_STATUS_KEYS[page.verification_status]))}
-        </p>
+        <div className="dash-span-12">
+          <p className="dash-card-desc">
+            {(t('verifyAdminAlreadyDecided') || 'Este pedido já foi decidido. A página está agora: {status}.').replace('{status}', t(PAGE_STATUS_KEYS[page.verification_status]))}
+          </p>
+        </div>
       )}
     </div>
   );

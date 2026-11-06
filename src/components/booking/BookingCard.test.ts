@@ -29,6 +29,7 @@ vi.mock('../../lib/bookings', () => ({
   cancelBooking: mocks.cancelBooking,
   invalidateScheduling: mocks.invalidateScheduling,
   bookingErrorMessageKey: mocks.bookingErrorMessageKey,
+  bookingTitle: (item: BookingItem) => item.service?.title ?? item.panfilo?.title ?? null,
 }));
 vi.mock('../../lib/calendar', () => ({
   toBookingCalendarEvent: mocks.toBookingCalendarEvent,
@@ -46,14 +47,14 @@ vi.mock('../ui/Modal', () => ({
     createElement('section', { role: 'dialog', 'aria-label': title }, children),
 }));
 
-import { BookingCard, type BookingCardVariant } from './BookingCard';
+import { BookingCard, type BookingCardTone, type BookingCardVariant } from './BookingCard';
 import { nextBookingCursor } from './useBookings';
 import { INFINITE_QUERY_MAX_PAGES } from '../../lib/queryPolicy';
 
 let host: HTMLDivElement;
 let root: Root;
 
-function render(item: BookingItem, variant: BookingCardVariant, onBookAgain?: () => void): HTMLDivElement {
+function render(item: BookingItem, variant: BookingCardVariant, onBookAgain?: () => void, tone?: BookingCardTone): HTMLDivElement {
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
@@ -63,7 +64,7 @@ function render(item: BookingItem, variant: BookingCardVariant, onBookAgain?: ()
       createElement(
         QueryClientProvider,
         { client },
-        createElement(MemoryRouter, null, createElement(BookingCard, { item, variant, onBookAgain })),
+        createElement(MemoryRouter, null, createElement(BookingCard, { item, variant, onBookAgain, tone })),
       ),
     );
   });
@@ -149,6 +150,26 @@ describe('the customer view', () => {
     render(bookingFixture({ mode: 'video' }), 'customer');
     expect(host.querySelector('[aria-label="serviceFaceAria"]')?.textContent).toContain('bookingFaceBadge');
     expect(host.textContent).toContain('join-b-1');
+  });
+
+  it('names a booking Panfilo.ai negotiated by its request and says where it came from, with no "Book again" for a service it never had', () => {
+    render(bookingFixture({ service: null, panfilo: { quoteId: 'q-1', requestRef: 'P-7KQ2AB', title: 'Análise de contrato' }, can: { ...NO_ACTIONS, bookAgain: true } }), 'customer');
+    expect(host.textContent).toContain('Análise de contrato');
+    expect(host.textContent).not.toContain('hubNoService');
+    expect(host.querySelector('[aria-label="bookingPanfiloChip"]')?.textContent).toContain('bookingPanfiloChip');
+    expect(button('bookingActionBookAgain')).toBeUndefined();
+    act(() => root.unmount());
+    host.remove();
+    // A redacted request: the fixed words for a negotiated consultation, never "no service".
+    render(bookingFixture({ service: null, panfilo: { quoteId: 'q-1', requestRef: 'P-7KQ2AB', title: null } }), 'customer');
+    expect(host.textContent).toContain('bookingPanfiloTitleFallback');
+    expect(host.textContent).not.toContain('hubNoService');
+  });
+
+  it('draws no Panfilo.ai chip on a booking made from the specialist\'s page', () => {
+    render(bookingFixture(), 'customer');
+    expect(host.querySelector('[aria-label="bookingPanfiloChip"]')).toBeNull();
+    expect(host.textContent).toContain('Consulta');
   });
 });
 
@@ -249,5 +270,80 @@ describe('the compact variant', () => {
     }), 'compact');
     expect(host.textContent).toContain('Bruno');
     expect(button('approve')).toBeDefined();
+  });
+});
+
+describe('the tone', () => {
+  const customer = { id: 'cust-9', name: 'Bruno', avatarUrl: null };
+  const request = (overrides: Partial<BookingItem> = {}) => bookingFixture({
+    status: 'pending',
+    viewerRole: 'specialist',
+    customer,
+    can: { ...NO_ACTIONS, approve: true, reject: true, message: true },
+    ...overrides,
+  });
+
+  it("is the platform's own card unless the Hub asks for the dashboard look", () => {
+    render(request(), 'specialist');
+    expect(host.querySelector('article')?.className).toContain('ui-card');
+    expect(host.querySelector('.hubd-booking')).toBeNull();
+    expect(host.querySelector('.dash-btn')).toBeNull();
+    expect(host.querySelector('.ui-pill--primary')?.textContent).toBe('approve');
+  });
+
+  it('draws the dashboard look with the same words and the same actions', () => {
+    render(request(), 'specialist', undefined, 'dash');
+    expect(host.querySelector('article')?.className).toBe('hubd-booking');
+    expect(host.querySelector('.ui-card')).toBeNull();
+    expect(host.textContent).toContain('Bruno');
+    expect(host.querySelector('.dash-btn--ink')?.textContent).toBe('approve');
+    expect(Array.from(host.querySelectorAll('.dash-btn')).map((node) => node.textContent)).toEqual(['approve', 'bookingActionReject', 'message']);
+  });
+
+  it('colours the status by what it asks: orange waits, green is settled, red fell through', () => {
+    const chip = () => host.querySelector('.hubd-booking-head > .dash-chip')?.className;
+    render(request(), 'specialist', undefined, 'dash');
+    expect(chip()).toContain('dash-chip--accent');
+    act(() => root.unmount());
+    host.remove();
+    render(request({ status: 'approved' }), 'specialist', undefined, 'dash');
+    expect(chip()).toContain('dash-chip--good');
+    act(() => root.unmount());
+    host.remove();
+    render(request({ status: 'cancelled', cancelledBy: 'customer' }), 'specialist', undefined, 'dash');
+    expect(chip()).toContain('dash-chip--bad');
+  });
+
+  it('still decides a request through the server', async () => {
+    mocks.decideBooking.mockResolvedValue(bookingFixture());
+    render(request(), 'specialist', undefined, 'dash');
+    await press('approve');
+    expect(mocks.decideBooking).toHaveBeenCalledWith('b-1', 'approve');
+  });
+
+  it('asks for the reason in the dashboard look too, and sends it with the decline', async () => {
+    mocks.decideBooking.mockResolvedValue(bookingFixture());
+    render(request(), 'specialist', undefined, 'dash');
+    await press('bookingActionReject');
+    expect(host.querySelector('form.hubd-reason textarea.dash-textarea')).not.toBeNull();
+    const textarea = host.querySelector('textarea');
+    if (!textarea) throw new Error('no reason field');
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(textarea, 'Fora do meu horário');
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await press('bookingRejectConfirm');
+    expect(mocks.decideBooking).toHaveBeenCalledWith('b-1', 'reject', 'Fora do meu horário');
+  });
+
+  it('keeps the video and Panfilo.ai chips, as dashboard chips', () => {
+    render(request({
+      mode: 'video',
+      service: null,
+      panfilo: { quoteId: 'q-1', requestRef: 'rq-1', title: 'Visto de estudante' },
+    }), 'specialist', undefined, 'dash');
+    expect(host.querySelector('[aria-label="serviceFaceAria"]')?.className).toBe('dash-chip');
+    expect(host.querySelector('[aria-label="bookingPanfiloChip"]')?.className).toBe('dash-chip');
+    expect(host.textContent).toContain('Visto de estudante');
   });
 });

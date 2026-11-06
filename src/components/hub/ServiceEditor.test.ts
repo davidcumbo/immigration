@@ -162,8 +162,12 @@ describe('ServiceEditor: a new service', () => {
   it('opens empty and quiet: a field says what is wrong only once the specialist has been there', () => {
     render(null);
     expect(host!.textContent).not.toContain('serviceErrorTitle');
+    expect(fieldOf('serviceTitle').getAttribute('aria-invalid')).toBeNull();
     act(() => setValue(fieldOf('serviceTitle'), 'Co'));
     expect(host!.textContent).toContain('serviceErrorTitle');
+    // The message under the field is red text, and the field itself is marked invalid (the kit outlines it in red).
+    expect(host!.querySelector('[role="alert"]')?.className).toContain('text-error');
+    expect(fieldOf('serviceTitle').getAttribute('aria-invalid')).toBe('true');
   });
 
   it('creates one service on a double click, since a create cannot be repeated safely', async () => {
@@ -232,6 +236,8 @@ describe('ServiceEditor: an existing service', () => {
     const message = 'Preço em $& e $\' e $` — reveja.';
     render(owner({ status: 'rejected', adminMessage: message }));
     expect(host!.textContent).toContain(`Mensagem da equipa: ${message}`);
+    // A refusal is red text (with a red border), never a fill.
+    expect(host!.querySelector('.hubd-offer-reason')?.className).toContain('text-error');
   });
 
   it('can save again after a refusal', async () => {

@@ -1,107 +1,20 @@
-import React, { useState } from 'react';
-import { createPortal } from 'react-dom';
-import { motion, AnimatePresence } from 'motion/react';
-import { X, Plus, Trash2, CheckCircle, Save, Settings, Info, DollarSign, Clock, Layers, Globe, ShieldCheck, Zap, Briefcase, Package, HelpCircle, ChevronRight, AlertCircle } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import {
+  AlignLeft, Briefcase, Check, ChevronRight, Clock, FileText, Landmark, ListChecks, Loader2, Package, Palette, Plus, X,
+  type LucideIcon,
+} from 'lucide-react';
+import type { InteractiveMenuData } from './InteractiveMenu';
+import { Modal } from './ui/Modal';
+import { Switch } from './ui/Switch';
+import { UiField, UiRow } from './ui/Surface';
 import { cn } from '../lib/utils';
-import { InteractiveMenuData } from './InteractiveMenu';
 import { useLanguage } from '../lib/LanguageContext';
+import { safeExternalHref } from '../lib/safeUrl';
+import { slideTextColor } from '../lib/slideThemes';
+import './ui/listRows.css';
 
-const FIELD_EXAMPLES = (t: (key: string) => string) => ({
-  paleta: t('helpPaleta'),
-  identidade: t('helpIdentidade'),
-  descricao_geral: t('helpDescricaoGeral'),
-  service_name: t('helpServiceName'),
-  service_description: t('helpServiceDescription'),
-  urgencia: t('helpUrgencia'),
-  includes: t('helpIncludes'),
-  moeda: t('helpMoeda'),
-  preco: t('helpPreco'),
-  steps: t('helpSteps'),
-  time: t('helpTime'),
-  requirements: t('helpRequirements'),
-  plano_nome: t('helpPlanoNome'),
-  benefits: t('helpBenefits'),
-  checklist_geral: t('helpChecklistGeral'),
-  links_externos: t('helpLinksExternos')
-});
-
-function HelpTooltip({ content }: { content: string }) {
-  const { t } = useLanguage();
-  const [show, setShow] = useState(false);
-  return (
-    <span className="relative inline-block ml-1">
-      <span 
-        role="button"
-        tabIndex={0}
-        onClick={(e) => { 
-          e.preventDefault(); 
-          e.stopPropagation(); 
-          setShow(true); 
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            e.stopPropagation();
-            setShow(true);
-          }
-        }}
-        className="p-1 rounded-sm hover:bg-accent/10 text-accent transition-all active:scale-95 cursor-pointer inline-flex items-center justify-center"
-      >
-        <AlertCircle size={12} className="fill-current bg-surface rounded-sm" />
-      </span>
-      
-      {typeof document !== 'undefined' && createPortal(
-        <AnimatePresence>
-          {show && (
-            <div className="fixed inset-0 z-[300] flex items-center justify-center p-6 text-left">
-              <motion.div 
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShow(false);
-                }}
-                className="absolute inset-0 bg-black/80 backdrop-blur-sm"
-              />
-              <motion.div 
-                initial={{ scale: 0.9, opacity: 0, y: 20 }}
-                animate={{ scale: 1, opacity: 1, y: 0 }}
-                exit={{ scale: 0.9, opacity: 0, y: 20 }}
-                className="ui-liquid-dialog relative w-full max-w-sm p-8"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <div className="flex items-center gap-3 mb-6">
-                  <div className="p-3 bg-accent/10 text-accent rounded-sm">
-                    <AlertCircle size={24} />
-                  </div>
-                  <h3 className="text-sm font-semibold text-foreground">{t('strategicHelp')}</h3>
-                </div>
-                
-                <div className="bg-surface-2 p-6 rounded-sm border border-border">
-                  <p className="text-sm text-foreground font-semibold leading-relaxed opacity-90 whitespace-pre-line">
-                    {content}
-                  </p>
-                </div>
-
-                <button 
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setShow(false);
-                  }}
-                  className="mt-8 w-full py-4 bg-cta text-cta-foreground font-semibold text-sm rounded-sm hover:opacity-90 transition-all"
-                >
-                  {t('done')}
-                </button>
-              </motion.div>
-            </div>
-          )}
-        </AnimatePresence>,
-        document.body
-      )}
-    </span>
-  );
-}
+type MenuService = InteractiveMenuData['services'][number];
+type MenuPackage = InteractiveMenuData['packages'][number];
 
 interface InteractiveMenuEditorProps {
   initialData: InteractiveMenuData;
@@ -110,8 +23,9 @@ interface InteractiveMenuEditorProps {
   isSaving?: boolean;
 }
 
+/** The colours a specialist can give the flyer: data, not theme — they are the choice itself. */
 const MENU_COLORS = [
-  '#10b981', '#e11d48', '#2563eb', '#f59e0b', '#8b5cf6', 
+  '#10b981', '#e11d48', '#2563eb', '#f59e0b', '#8b5cf6',
   '#f43f5e', '#06b6d4', '#f97316', '#6366f1', '#d946ef',
   '#84cc16', '#eab308', '#ef4444', '#0ea5e9', '#14b8a6',
   '#475569', '#78350f', '#a855f7', '#22c55e', '#312e81'
@@ -224,16 +138,124 @@ const FIX_PACKAGES_DATA = [
   }
 ];
 
+/**
+ * The screens the editor opens from its list, each one a sheet over it: one thing to edit, as rows. A
+ * service and a package are named by their id so the sheet always edits the row it was opened from.
+ */
+type EditorScreen =
+  | { kind: 'color' }
+  | { kind: 'description' }
+  | { kind: 'service'; id: string }
+  | { kind: 'package'; id: string }
+  | { kind: 'checklist' }
+  | { kind: 'links' };
+
+/** The editor's own stacking layers: above the page's bars, the sheet above the editor. */
+const EDITOR_LAYER = 'z-[150]';
+const SHEET_LAYER = 'z-[160]';
+
+/** An id that is short on purpose: the saver (interactiveMenuSave.ts) tells a row made here from a stored one by its length. */
+const newId = () => Math.random().toString(36).slice(2, 11);
+
+/** One field of a card: its label on the left, the control on the right, the help in words under it. */
+function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <UiField label={label}>
+      <div className="min-w-0">
+        {children}
+        {hint && <p className="ui-row-desc px-1 pt-1">{hint}</p>}
+      </div>
+    </UiField>
+  );
+}
+
+/** A row of the editor's list: an icon, the label, what it holds, and the chevron of the sheet it opens. */
+function EditorLink({ icon: Icon, label, desc, truncate = false, value, onClick }: {
+  icon: LucideIcon;
+  label: string;
+  desc?: string;
+  /** The text may be long and free: one line, cut with an ellipsis, instead of wrapping. */
+  truncate?: boolean;
+  value?: ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <button type="button" className="ui-list-row" onClick={onClick}>
+      <Icon className="ui-list-icon" aria-hidden />
+      <span className="ui-list-main">
+        <span className="ui-list-title">{label}</span>
+        {desc && <span className={cn('ui-list-desc', truncate && 'truncate')}>{desc}</span>}
+      </span>
+      {value}
+      <ChevronRight className="ui-list-chevron" aria-hidden="true" />
+    </button>
+  );
+}
+
+/**
+ * A list of short texts: each one a row with its remove control, then a row to type the next one into.
+ * Enter adds it, as it always did here; the round control beside the field is the same thing for a keyboard
+ * that has no Enter.
+ */
+function ListEditor({ items, onChange, placeholder, numbered = false }: {
+  items: string[];
+  onChange: (items: string[]) => void;
+  placeholder: string;
+  numbered?: boolean;
+}) {
+  const { t } = useLanguage();
+  const [draft, setDraft] = useState('');
+  const add = () => {
+    const value = draft.trim();
+    if (!value) return;
+    onChange([...items, value]);
+    setDraft('');
+  };
+  return (
+    <div className="ui-card">
+      {items.map((item, index) => (
+        <div key={index} className="ui-row">
+          <p className="ui-row-title">{numbered ? `${index + 1}. ${item}` : item}</p>
+          <button
+            type="button"
+            className="ui-control"
+            aria-label={`${t('remove')}: ${item}`}
+            onClick={() => onChange(items.filter((_, position) => position !== index))}
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+      ))}
+      <div className="ui-row">
+        <input
+          className="ui-input"
+          value={draft}
+          placeholder={placeholder}
+          aria-label={placeholder}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            add();
+          }}
+        />
+        <button type="button" className="ui-control ui-control--primary" aria-label={t('add')} onClick={add}>
+          <Plus size={18} aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }: InteractiveMenuEditorProps) {
   const { t } = useLanguage();
-  const examples = FIELD_EXAMPLES(t);
   const [data, setData] = useState<InteractiveMenuData>(() => {
     // Merge fixed packages with price data if already exists
     const existingPackages = initialData.packages || [];
     const mergedPackages = FIX_PACKAGES_DATA.map(fixed => {
       const existing = existingPackages.find(p => p.name === fixed.name);
       return {
-        id: existing?.id || Math.random().toString(36).substr(2, 9),
+        id: existing?.id || newId(),
         name: fixed.name,
         description: fixed.description,
         focus: fixed.focus,
@@ -254,22 +276,21 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
       }
     };
   });
-  const [activeTab, setActiveTab] = useState<'general' | 'services' | 'packages' | 'additional'>('general');
-  const [editingDetail, setEditingDetail] = useState<{id: string, field: 'steps' | 'time' | 'requirements' | 'includes'} | null>(null);
+  const [screen, setScreen] = useState<EditorScreen | null>(null);
 
-  const handleServiceChange = (id: string, field: string, value: any) => {
+  const patchService = (id: string, patch: Partial<MenuService>) => {
     setData(prev => ({
       ...prev,
-      services: prev.services.map(s => s.id === id ? { ...s, [field]: value } : s)
+      services: prev.services.map(s => s.id === id ? { ...s, ...patch } : s)
     }));
   };
 
   const addService = () => {
-    const newId = Math.random().toString(36).substr(2, 9);
+    const id = newId();
     setData(prev => ({
       ...prev,
       services: [...prev.services, {
-        id: newId,
+        id,
         name: '',
         price: 0,
         currency: 'USD',
@@ -281,689 +302,366 @@ export function InteractiveMenuEditor({ initialData, onSave, onClose, isSaving }
         requirements: []
       }]
     }));
+    setScreen({ kind: 'service', id });
   };
 
   const removeService = (id: string) => {
     setData(prev => ({ ...prev, services: prev.services.filter(s => s.id !== id) }));
+    setScreen(null);
   };
 
-  const handlePackageChange = (id: string, field: string, value: any) => {
+  const patchPackage = (id: string, patch: Partial<MenuPackage>) => {
     setData(prev => ({
       ...prev,
-      packages: prev.packages.map(p => p.id === id ? { ...p, [field]: value } : p)
+      packages: prev.packages.map(p => p.id === id ? { ...p, ...patch } : p)
     }));
   };
 
-  const addPackage = () => {
-    const newId = Math.random().toString(36).substr(2, 9);
-    setData(prev => ({
-      ...prev,
-      packages: [...prev.packages, {
-        id: newId,
-        name: 'Plano de Assessoria',
-        price: 0,
-        currency: 'USD',
-        benefits: [],
-        type: 'basic'
-      }]
-    }));
-  };
-
-  const removePackage = (id: string) => {
-    setData(prev => ({ ...prev, packages: prev.packages.filter(p => p.id !== id) }));
+  const setFeature = (patch: Partial<InteractiveMenuData['immigrationFeatures']>) => {
+    setData(prev => ({ ...prev, immigrationFeatures: { ...prev.immigrationFeatures, ...patch } }));
   };
 
   const addEmbassyLink = () => {
-    setData(prev => ({
-      ...prev,
-      immigrationFeatures: {
-        ...prev.immigrationFeatures,
-        embassyLinks: [...prev.immigrationFeatures.embassyLinks, { label: '', url: '' }]
-      }
-    }));
+    setFeature({ embassyLinks: [...data.immigrationFeatures.embassyLinks, { label: '', url: '' }] });
   };
 
+  const changeEmbassyLink = (index: number, patch: Partial<{ label: string; url: string }>) => {
+    setFeature({
+      embassyLinks: data.immigrationFeatures.embassyLinks.map((link, position) => position === index ? { ...link, ...patch } : link),
+    });
+  };
+
+  const removeEmbassyLink = (index: number) => {
+    setFeature({ embassyLinks: data.immigrationFeatures.embassyLinks.filter((_, position) => position !== index) });
+  };
+
+  const closeSheet = () => setScreen(null);
+  const editingService = screen?.kind === 'service' ? data.services.find(s => s.id === screen.id) : undefined;
+  const editingPackage = screen?.kind === 'package' ? data.packages.find(p => p.id === screen.id) : undefined;
+  const features = data.immigrationFeatures;
+
   return (
-    <div className="fixed inset-0 z-[150] flex items-center justify-center p-4">
-      <motion.div 
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={onClose}
-        className="absolute inset-0 bg-black/90 backdrop-blur-xl"
-      />
-      
-      <motion.div 
-        initial={{ scale: 0.95, opacity: 0, y: 30 }}
-        animate={{ scale: 1, opacity: 1, y: 0 }}
-        className="ui-liquid-dialog relative w-full max-w-5xl max-h-[90vh] overflow-hidden flex flex-col"
+    <>
+      <Modal
+        title={t('menuConfigurator')}
+        onClose={onClose}
+        layer={EDITOR_LAYER}
+        footer={(
+          <>
+            <button type="button" className="ui-pill ui-pill--keep-label" onClick={onClose}>{t('exitWithoutSaving')}</button>
+            <button type="button" className="ui-pill ui-pill--primary ui-pill--keep-label" disabled={isSaving} onClick={() => onSave(data)}>
+              {isSaving && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
+              {t('publishServiceMenu')}
+            </button>
+          </>
+        )}
       >
-        {/* Header */}
-        <div className="p-8 border-b border-border flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <div className="p-3 rounded-sm bg-accent/10 text-accent border border-accent/20">
-              <Zap size={24} className="fill-current" />
-            </div>
-            <div>
-              <h2 className="ui-section-label">{t('menuConfigurator')}</h2>
-              <p className="text-sm text-muted-foreground font-semibold">{t('menuStrategyDesc')}</p>
-            </div>
-          </div>
-          <button onClick={onClose} className="p-3 hover:bg-surface-2 rounded-sm transition-all text-muted-foreground hover:text-foreground">
-            <X size={28} />
-          </button>
+        <p className="ui-row-desc px-1">{t('menuStrategyDesc')}</p>
+
+        <h2 className="ui-section-label">{t('flyerStyle')}</h2>
+        <div className="ui-card">
+          <EditorLink
+            icon={Palette}
+            label={t('profileColorPalette')}
+            value={<span className="size-5 shrink-0 rounded-full border border-border" style={{ backgroundColor: data.color }} aria-hidden="true" />}
+            onClick={() => setScreen({ kind: 'color' })}
+          />
+          <EditorLink
+            icon={AlignLeft}
+            label={t('mainDescription')}
+            desc={data.description || t('mainDescriptionPlaceholder')}
+            truncate
+            onClick={() => setScreen({ kind: 'description' })}
+          />
         </div>
 
-        {/* Tabs */}
-        <div className="px-8 border-b border-border flex gap-8 overflow-x-auto scrollbar-hide">
-          {[
-            { id: 'general', label: t('flyerStyle'), icon: Settings },
-            { id: 'services', label: t('services'), icon: Globe },
-            { id: 'packages', label: t('plans'), icon: Layers },
-            { id: 'additional', label: t('migrationExtras'), icon: ShieldCheck },
-          ].map(tab => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
-              className={cn(
-                "flex items-center gap-2 py-5 text-sm font-semibold border-b-2 transition-all whitespace-nowrap",
-                activeTab === tab.id ? "border-accent text-accent" : "border-transparent text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <tab.icon size={16} />
-              {tab.label}
-            </button>
+        <h2 className="ui-section-label">{t('services')}</h2>
+        <div className="ui-card">
+          {data.services.map(service => (
+            <EditorLink
+              key={service.id}
+              icon={Briefcase}
+              label={service.name || t('customService')}
+              desc={`${service.currency || 'USD'} ${service.price.toLocaleString()} · ${service.includes.length} ${t('included')} · ${service.steps.length} ${t('steps')} · ${service.requirements.length} ${t('requirements')}`}
+              onClick={() => setScreen({ kind: 'service', id: service.id })}
+            />
+          ))}
+          <button type="button" className="ui-list-row" onClick={addService}>
+            <Plus className="ui-list-icon ui-list-icon--accent" aria-hidden />
+            <span className="ui-list-main ui-list-title">{t('addNewServiceToFeed')}</span>
+          </button>
+        </div>
+        <p className="ui-row-desc px-1">{t('priceConfigHelp')}</p>
+
+        <h2 className="ui-section-label">{t('plans')}</h2>
+        <div className="ui-card">
+          {data.packages.map(pkg => (
+            <EditorLink
+              key={pkg.id}
+              icon={Package}
+              label={pkg.name}
+              desc={`${pkg.currency || 'USD'} ${pkg.price.toLocaleString()} · ${pkg.type.toUpperCase()}`}
+              onClick={() => setScreen({ kind: 'package', id: pkg.id })}
+            />
           ))}
         </div>
+        <p className="ui-row-desc px-1">{t('packageQualityHelp')}</p>
 
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto p-10 scrollbar-hide">
-          {activeTab === 'general' && (
-            <div className="space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-500">
-               <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-                 <div className="space-y-6">
-                    <label className="text-sm font-semibold text-muted-foreground flex items-center gap-2">
-                      <div className="w-1.5 h-1.5 bg-accent rounded-full" />
-                      {t('profileColorPalette')}
-                      <HelpTooltip content={examples.paleta} />
-                    </label>
-                    <div className="grid grid-cols-5 gap-4">
-                       {MENU_COLORS.map(color => (
-                         <button
-                           key={color}
-                           onClick={() => setData(prev => ({ ...prev, color }))}
-                           className={cn(
-                             "w-12 h-12 rounded-sm border-2 transition-all transform hover:scale-110 active:scale-95",
-                             data.color === color ? "border-white scale-110" : "border-transparent opacity-60 hover:opacity-100"
-                           )}
-                           style={{ backgroundColor: color }}
-                         />
-                       ))}
-                    </div>
-                 </div>
+        <h2 className="ui-section-label">{t('migrationExtras')}</h2>
+        <div className="ui-card">
+          <div className="ui-list-row">
+            <Clock className="ui-list-icon" aria-hidden />
+            <span className="ui-list-main">
+              <span className="ui-list-title">{t('processTimeline')}</span>
+              <span className="ui-list-desc">{t('showTimelineHelp')}</span>
+            </span>
+            <Switch checked={features.showTimeline} label={t('processTimeline')} onChange={(next) => setFeature({ showTimeline: next })} />
+          </div>
+          <div className="ui-list-row">
+            <FileText className="ui-list-icon" aria-hidden />
+            <span className="ui-list-main">
+              <span className="ui-list-title">{t('documentaryHelp')}</span>
+              <span className="ui-list-desc">{t('showDocumentHelp')}</span>
+            </span>
+            <Switch checked={features.requiredDocumentsHelper} label={t('documentaryHelp')} onChange={(next) => setFeature({ requiredDocumentsHelper: next })} />
+          </div>
+          <EditorLink
+            icon={ListChecks}
+            label={t('generalChecklist')}
+            value={<span className="ui-list-value ui-list-value--quiet">{data.checklist.length}</span>}
+            onClick={() => setScreen({ kind: 'checklist' })}
+          />
+          <EditorLink
+            icon={Landmark}
+            label={t('officialPortalsEmbassies')}
+            value={<span className="ui-list-value ui-list-value--quiet">{features.embassyLinks.length}</span>}
+            onClick={() => setScreen({ kind: 'links' })}
+          />
+        </div>
+      </Modal>
 
-                 <div className="space-y-8">
-                    <div className="space-y-4">
-                      <label className="text-sm font-semibold text-muted-foreground flex items-center gap-2">
-                        {t('menuIdentity')}
-                        <HelpTooltip content={examples.identidade} />
-                      </label>
-                      <div className="p-6 bg-surface-2 border border-border rounded-sm text-center">
-                         <span className="text-lg font-semibold opacity-40 text-foreground">{t('ourServiceMenu')}</span>
-                         <p className="text-sm text-accent/60 font-semibold mt-2">{t('exclusiveTitle')}</p>
-                      </div>
-                    </div>
-                    <div className="p-6 bg-surface-2 border border-border rounded-sm text-left">
-                       <h4 className="text-sm font-semibold text-accent">{t('strategicHelp')}</h4>
-                       <p className="text-xs text-muted-foreground font-semibold mt-2">{t('priceConfigHelp')}</p>
-                    </div>
-                 </div>
-               </div>
+      {screen?.kind === 'color' && (
+        <Modal title={t('profileColorPalette')} onClose={closeSheet} layer={SHEET_LAYER}>
+          <div className="ui-card ui-card--padded">
+            <div className="grid grid-cols-5 justify-items-center gap-3" role="group" aria-label={t('profileColorPalette')}>
+              {MENU_COLORS.map(color => {
+                const selected = data.color === color;
+                return (
+                  <button
+                    key={color}
+                    type="button"
+                    aria-label={color}
+                    aria-pressed={selected}
+                    onClick={() => setData(prev => ({ ...prev, color }))}
+                    className="grid size-11 place-items-center rounded-full border border-border"
+                    style={{ backgroundColor: color, color: slideTextColor(color) }}
+                  >
+                    {selected && <Check size={20} aria-hidden="true" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <p className="ui-row-desc px-1">{t('helpPaleta')}</p>
+        </Modal>
+      )}
 
-               <div className="space-y-4">
-                <label className="text-sm font-semibold text-muted-foreground flex items-center gap-2">
-                  {t('mainDescription')}
-                  <HelpTooltip content={examples.descricao_geral} />
-                </label>
-                <textarea 
-                  value={data.description}
-                  onChange={e => setData(prev => ({ ...prev, description: e.target.value }))}
-                  className="w-full bg-surface-2 border border-border rounded-sm px-6 py-4 focus:border-accent/50 outline-none transition-all h-32 resize-none text-sm font-semibold text-foreground"
-                  placeholder={t('mainDescriptionPlaceholder')}
-                />
+      {screen?.kind === 'description' && (
+        <Modal title={t('mainDescription')} onClose={closeSheet} layer={SHEET_LAYER}>
+          <div className="ui-card">
+            <Field label={t('mainDescription')} hint={t('helpDescricaoGeral')}>
+              <textarea
+                rows={5}
+                value={data.description}
+                onChange={e => setData(prev => ({ ...prev, description: e.target.value }))}
+                placeholder={t('mainDescriptionPlaceholder')}
+              />
+            </Field>
+          </div>
+
+          <h2 className="ui-section-label">{t('menuIdentity')}</h2>
+          <div className="ui-card">
+            <div className="ui-row">
+              <div className="min-w-0">
+                <p className="ui-row-title">{t('ourServiceMenu')}</p>
+                <p className="ui-row-desc">{t('exclusiveTitle')}</p>
               </div>
             </div>
-          )}
+          </div>
+          <p className="ui-row-desc px-1">{t('helpIdentidade')}</p>
+        </Modal>
+      )}
 
-          {activeTab === 'services' && (
-            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-              {data.services.map((service, index) => (
-                <div key={service.id} className="bg-surface border border-border rounded-md overflow-hidden flex group transition-all hover:border-muted-foreground">
-                  {/* Reddit-style Side Bar */}
-                  <div className="w-10 bg-surface-2 flex flex-col items-center py-3 gap-2 border-r border-border">
-                    <div className="text-sm font-semibold text-foreground opacity-50">#{index + 1}</div>
-                    <Briefcase size={14} className="text-blue-500 opacity-60" />
-                  </div>
-                  
-                  {/* Card Main Content */}
-                  <div className="flex-1 p-4 space-y-4">
-                    {/* Card Header */}
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2 text-sm font-bold text-muted-foreground">
-                        <span>{t('postedByExpert')}</span>
-                        <span>•</span>
-                        <span>{service.urgencyLevel === 'standard' ? t('normalFlow') : t('highPriority')}</span>
-                      </div>
-                      <button 
-                        onClick={() => removeService(service.id)}
-                        className="text-muted-foreground hover:text-accent transition-colors"
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-
-                    {/* Card Body */}
-                    <div className="space-y-4">
-                      <div className="flex items-center gap-2">
-                        <input 
-                          value={service.name}
-                          onChange={e => handleServiceChange(service.id, 'name', e.target.value)}
-                          placeholder={t('serviceNamePlaceholder')}
-                          className="flex-1 bg-transparent text-lg font-bold text-foreground border-none focus:ring-0 placeholder:opacity-20 p-0 leading-tight"
-                        />
-                        <HelpTooltip content={examples.service_name} />
-                      </div>
-                      <div className="flex items-start gap-2">
-                        <textarea 
-                          value={service.description}
-                          onChange={e => handleServiceChange(service.id, 'description', e.target.value)}
-                          placeholder={t('serviceDescriptionPlaceholder')}
-                          className="flex-1 bg-transparent text-sm text-foreground opacity-80 border-none focus:ring-0 placeholder:opacity-20 p-0 min-h-[60px] resize-none"
-                        />
-                        <HelpTooltip content={examples.service_description} />
-                      </div>
-                    </div>
-
-                    {/* Card Meta Inputs */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-y border-border py-4">
-                      <div className="space-y-1">
-                        <label className="text-sm font-semibold text-muted-foreground flex items-center gap-1">
-                          {t('urgency')}
-                          <HelpTooltip content={examples.urgencia} />
-                        </label>
-                        <select 
-                          value={service.urgencyLevel}
-                          onChange={e => handleServiceChange(service.id, 'urgencyLevel', e.target.value)}
-                          className="w-full bg-surface-2 text-foreground border border-border rounded px-3 py-1.5 text-xs font-bold outline-none"
-                        >
-                          <option value="standard">{t('standard')}</option>
-                          <option value="urgent">{t('urgent')}</option>
-                          <option value="emergency">{t('emergency')}</option>
-                        </select>
-                      </div>
-                      <div className="space-y-1">
-                        <label className="text-sm font-semibold text-muted-foreground flex items-center gap-1">
-                          {t('currency')}
-                          <HelpTooltip content={examples.moeda} />
-                        </label>
-                        <select 
-                          value={service.currency || 'USD'}
-                          onChange={e => handleServiceChange(service.id, 'currency', e.target.value)}
-                          className="w-full bg-surface-2 text-foreground border border-border rounded px-3 py-1.5 text-xs font-bold outline-none"
-                        >
-                          {CURRENCIES.map(c => <option key={c.value} value={c.value}>{c.value}</option>)}
-                        </select>
-                      </div>
-                      <div className="space-y-1">
-                        <label className="text-sm font-semibold text-muted-foreground flex items-center gap-1">
-                          {t('price')}
-                          <HelpTooltip content={examples.preco} />
-                        </label>
-                        <input 
-                          type="number"
-                          value={service.price}
-                          onChange={e => handleServiceChange(service.id, 'price', parseInt(e.target.value) || 0)}
-                          className="w-full bg-surface-2 text-foreground border border-border rounded px-3 py-1.5 text-xs font-bold outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Card Footer Style Actions */}
-                    <div className="flex flex-wrap items-center gap-4 text-xs font-bold text-muted-foreground">
-                       <div 
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => setEditingDetail(editingDetail?.id === service.id && editingDetail.field === 'includes' ? null : { id: service.id, field: 'includes' })}
-                        className={cn(
-                          "flex items-center gap-1 hover:bg-foreground/5 p-1 px-2 rounded transition-colors border border-transparent cursor-pointer",
-                          editingDetail?.id === service.id && editingDetail.field === 'includes' ? "text-blue-500 border-blue-500/30 bg-blue-500/10" : ""
-                        )}
-                       >
-                         <CheckCircle size={14} />
-                         <span>{service.includes.length} {t('included')}</span>
-                         <HelpTooltip content={examples.includes} />
-                       </div>
-                       <div 
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => setEditingDetail(editingDetail?.id === service.id && editingDetail.field === 'steps' ? null : { id: service.id, field: 'steps' })}
-                        onKeyDown={(e: any) => { if (e.key === 'Enter' || e.key === ' ') setEditingDetail(editingDetail?.id === service.id && editingDetail.field === 'steps' ? null : { id: service.id, field: 'steps' }); }}
-                        className={cn(
-                          "flex items-center gap-1 hover:bg-foreground/5 p-1 px-2 rounded transition-colors border border-transparent cursor-pointer",
-                          editingDetail?.id === service.id && editingDetail.field === 'steps' ? "text-blue-500 border-blue-500/30 bg-blue-500/10" : ""
-                        )}
-                       >
-                         <Layers size={14} />
-                         <span>{service.steps.length} {t('steps')}</span>
-                         <HelpTooltip content={examples.steps} />
-                       </div>
-                       <div 
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => setEditingDetail(editingDetail?.id === service.id && editingDetail.field === 'time' ? null : { id: service.id, field: 'time' })}
-                        onKeyDown={(e: any) => { if (e.key === 'Enter' || e.key === ' ') setEditingDetail(editingDetail?.id === service.id && editingDetail.field === 'time' ? null : { id: service.id, field: 'time' }); }}
-                        className={cn(
-                          "flex items-center gap-1 hover:bg-foreground/5 p-1 px-2 rounded transition-colors border border-transparent cursor-pointer",
-                          editingDetail?.id === service.id && editingDetail.field === 'time' ? "text-accent border-accent/30 bg-accent/10" : ""
-                        )}
-                       >
-                         <Clock size={14} />
-                         <span>{service.time || t('deadline')}</span>
-                         <HelpTooltip content={examples.time} />
-                       </div>
-                       <div 
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => setEditingDetail(editingDetail?.id === service.id && editingDetail.field === 'requirements' ? null : { id: service.id, field: 'requirements' })}
-                        onKeyDown={(e: any) => { if (e.key === 'Enter' || e.key === ' ') setEditingDetail(editingDetail?.id === service.id && editingDetail.field === 'requirements' ? null : { id: service.id, field: 'requirements' }); }}
-                        className={cn(
-                          "flex items-center gap-1 hover:bg-foreground/5 p-1 px-2 rounded transition-colors border border-transparent cursor-pointer",
-                          editingDetail?.id === service.id && editingDetail.field === 'requirements' ? "text-amber-500 border-amber-500/30 bg-amber-500/10" : ""
-                        )}
-                       >
-                         <ShieldCheck size={14} />
-                         <span>{service.requirements.length} {t('requirements')}</span>
-                         <HelpTooltip content={examples.requirements} />
-                       </div>
-                    </div>
-
-                    {/* Expanded Detail Editor */}
-                    <AnimatePresence>
-                       {editingDetail?.id === service.id && (
-                         <motion.div 
-                           initial={{ height: 0, opacity: 0 }}
-                           animate={{ height: 'auto', opacity: 1 }}
-                           exit={{ height: 0, opacity: 0 }}
-                           className="overflow-hidden"
-                         >
-                           <div className="mt-4 p-4 bg-surface-2 border border-border rounded-xl space-y-4">
-                              {editingDetail.field === 'includes' && (
-                                <div className="space-y-4">
-                                  <div className="flex items-center justify-between">
-                                     <h4 className="text-sm font-semibold text-blue-500">{t('serviceIncludes')}</h4>
-                                     <button onClick={() => setEditingDetail(null)} className="text-muted-foreground"><X size={14} /></button>
-                                  </div>
-                                  <div className="flex gap-2">
-                                     <input 
-                                       className="flex-1 bg-surface-2 border border-border rounded px-4 py-2 text-xs font-bold text-foreground"
-                                       placeholder={t('initialConsultPlaceholder')}
-                                       onKeyDown={(e: any) => {
-                                         if (e.key === 'Enter' && e.target.value) {
-                                           handleServiceChange(service.id, 'includes', [...service.includes, e.target.value]);
-                                           e.target.value = '';
-                                         }
-                                       }}
-                                     />
-                                  </div>
-                                  <div className="flex flex-wrap gap-2">
-                                     {service.includes.map((item, ii) => (
-                                       <div key={ii} className="flex items-center gap-2 bg-blue-500/10 text-blue-500 border border-blue-500/30 px-3 py-1.5 rounded-lg text-sm font-semibold">
-                                         {item}
-                                         <X size={12} className="cursor-pointer" onClick={() => handleServiceChange(service.id, 'includes', service.includes.filter((_, idx) => idx !== ii))} />
-                                       </div>
-                                     ))}
-                                  </div>
-                                </div>
-                              )}
-
-                              {editingDetail.field === 'steps' && (
-                                <div className="space-y-4">
-                                  <div className="flex items-center justify-between">
-                                     <h4 className="text-sm font-semibold text-blue-500">{t('manageProcessSteps')}</h4>
-                                     <button onClick={() => setEditingDetail(null)} className="text-muted-foreground"><X size={14} /></button>
-                                  </div>
-                                  <div className="flex gap-2">
-                                     <input 
-                                       className="flex-1 bg-surface-2 border border-border rounded px-4 py-2 text-xs font-bold text-foreground"
-                                       placeholder={t('processStepPlaceholder')}
-                                       onKeyDown={(e: any) => {
-                                         if (e.key === 'Enter') {
-                                           handleServiceChange(service.id, 'steps', [...service.steps, e.target.value]);
-                                           e.target.value = '';
-                                         }
-                                       }}
-                                     />
-                                  </div>
-                                  <div className="flex flex-wrap gap-2">
-                                     {service.steps.map((step, si) => (
-                                       <div key={si} className="flex items-center gap-2 bg-blue-500/10 text-blue-500 border border-blue-500/30 px-3 py-1.5 rounded-lg text-sm font-semibold">
-                                         {si + 1}. {step}
-                                         <X size={12} className="cursor-pointer" onClick={() => handleServiceChange(service.id, 'steps', service.steps.filter((_, idx) => idx !== si))} />
-                                       </div>
-                                     ))}
-                                     {service.steps.length === 0 && <span className="text-sm text-muted-foreground">{t('noneAddedPressEnter')}</span>}
-                                  </div>
-                                </div>
-                              )}
-
-                              {editingDetail.field === 'time' && (
-                                <div className="space-y-4">
-                                   <div className="flex items-center justify-between">
-                                     <h4 className="text-sm font-semibold text-blue-500">{t('deadline')}</h4>
-                                     <button onClick={() => setEditingDetail(null)} className="text-muted-foreground"><X size={14} /></button>
-                                  </div>
-                                  <input 
-                                     value={service.time}
-                                     onChange={e => handleServiceChange(service.id, 'time', e.target.value)}
-                                     className="w-full bg-surface-2 border border-border rounded px-4 py-3 text-xs font-bold text-foreground"
-                                     placeholder={t('deadlineExample')}
-                                  />
-                                  <p className="text-xs text-muted-foreground">{t('deadlineExpectationDesc')}</p>
-                                </div>
-                              )}
-
-                              {editingDetail.field === 'requirements' && (
-                                <div className="space-y-4">
-                                   <div className="flex items-center justify-between">
-                                     <h4 className="text-sm font-semibold text-amber-500">{t('requirements')}</h4>
-                                     <button onClick={() => setEditingDetail(null)} className="text-muted-foreground"><X size={14} /></button>
-                                  </div>
-                                  <div className="flex gap-2">
-                                     <input 
-                                       className="flex-1 bg-surface-2 border border-border rounded px-4 py-2 text-xs font-bold text-foreground"
-                                       placeholder={t('requirementsPlaceholder')}
-                                       onKeyDown={(e: any) => {
-                                         if (e.key === 'Enter') {
-                                           handleServiceChange(service.id, 'requirements', [...service.requirements, e.target.value]);
-                                           e.target.value = '';
-                                         }
-                                       }}
-                                     />
-                                  </div>
-                                  <div className="flex flex-wrap gap-2">
-                                     {service.requirements.map((req, ri) => (
-                                       <div key={ri} className="flex items-center gap-2 bg-amber-500/10 text-amber-500 border border-amber-500/30 px-3 py-1.5 rounded-lg text-sm font-semibold">
-                                         {req}
-                                         <X size={12} className="cursor-pointer" onClick={() => handleServiceChange(service.id, 'requirements', service.requirements.filter((_, idx) => idx !== ri))} />
-                                       </div>
-                                     ))}
-                                  </div>
-                                </div>
-                              )}
-                           </div>
-                         </motion.div>
-                       )}
-                    </AnimatePresence>
-                  </div>
-                </div>
-              ))}
-              <button 
-                onClick={addService}
-                className="w-full py-6 border-2 border-dashed border-border rounded-md text-muted-foreground hover:text-foreground hover:border-blue-500/50 transition-all flex flex-col items-center justify-center gap-2 group"
+      {editingService && (
+        <Modal title={t('services')} onClose={closeSheet} layer={SHEET_LAYER}>
+          <div className="ui-card">
+            <Field label={t('serviceName')}>
+              <input
+                value={editingService.name}
+                onChange={e => patchService(editingService.id, { name: e.target.value })}
+                placeholder={t('serviceNamePlaceholder')}
+              />
+            </Field>
+            <Field label={t('description')} hint={t('helpServiceDescription')}>
+              <textarea
+                rows={3}
+                value={editingService.description}
+                onChange={e => patchService(editingService.id, { description: e.target.value })}
+                placeholder={t('serviceDescriptionPlaceholder')}
+              />
+            </Field>
+            <Field label={t('urgency')}>
+              <select
+                value={editingService.urgencyLevel}
+                onChange={e => patchService(editingService.id, { urgencyLevel: e.target.value })}
               >
-                <Plus size={20} />
-                <span className="font-bold text-xs">{t('addNewServiceToFeed')}</span>
-              </button>
-            </div>
-          )}
+                <option value="standard">{t('standard')}</option>
+                <option value="urgent">{t('urgent')}</option>
+                <option value="emergency">{t('emergency')}</option>
+              </select>
+            </Field>
+            <Field label={t('currency')}>
+              <select
+                value={editingService.currency || 'USD'}
+                onChange={e => patchService(editingService.id, { currency: e.target.value })}
+              >
+                {CURRENCIES.map(c => <option key={c.value} value={c.value}>{c.value}</option>)}
+              </select>
+            </Field>
+            <Field label={t('price')}>
+              <input
+                type="number"
+                inputMode="numeric"
+                value={editingService.price}
+                onChange={e => patchService(editingService.id, { price: parseInt(e.target.value) || 0 })}
+              />
+            </Field>
+            <Field label={t('deadline')} hint={`${t('helpTime')} ${t('deadlineExpectationDesc')}`}>
+              <input
+                value={editingService.time}
+                onChange={e => patchService(editingService.id, { time: e.target.value })}
+                placeholder={t('deadlineExample')}
+              />
+            </Field>
+          </div>
 
-          {activeTab === 'packages' && (
-            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-              <div className="p-6 bg-accent/10 border border-accent/20 rounded-sm mb-8">
-                <div className="flex items-center gap-3 mb-2">
-                  <ShieldCheck className="text-accent" size={20} />
-                  <h3 className="text-sm font-semibold text-accent">{t('immutableStructuralPackages')}</h3>
+          <h2 className="ui-section-label">{t('serviceIncludes')}</h2>
+          <ListEditor
+            items={editingService.includes}
+            onChange={(includes) => patchService(editingService.id, { includes })}
+            placeholder={t('initialConsultPlaceholder')}
+          />
+          <p className="ui-row-desc px-1">{t('helpIncludes')}</p>
+
+          <h2 className="ui-section-label">{t('manageProcessSteps')}</h2>
+          <ListEditor
+            items={editingService.steps}
+            onChange={(steps) => patchService(editingService.id, { steps })}
+            placeholder={t('processStepPlaceholder')}
+            numbered
+          />
+          <p className="ui-row-desc px-1">{t('helpSteps')}</p>
+
+          <h2 className="ui-section-label">{t('requirements')}</h2>
+          <ListEditor
+            items={editingService.requirements}
+            onChange={(requirements) => patchService(editingService.id, { requirements })}
+            placeholder={t('requirementsPlaceholder')}
+          />
+          <p className="ui-row-desc px-1">{t('helpRequirements')}</p>
+
+          <div className="pt-4">
+            <button type="button" className="ui-pill ui-pill--danger ui-pill--keep-label" onClick={() => removeService(editingService.id)}>
+              {t('delete')}
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {editingPackage && (
+        <Modal title={editingPackage.name} onClose={closeSheet} layer={SHEET_LAYER}>
+          <div className="ui-card">
+            <UiRow title={t('officialImmigrationPlan')} desc={`"${editingPackage.description}" · ${t('focus')}: ${editingPackage.focus}`}>
+              <span className="ui-chip ui-chip--sm ui-chip--accent">{editingPackage.type.toUpperCase()}</span>
+            </UiRow>
+            <Field label={t('configureCurrency')}>
+              <select
+                value={editingPackage.currency || 'USD'}
+                onChange={e => patchPackage(editingPackage.id, { currency: e.target.value })}
+              >
+                {CURRENCIES.map(c => <option key={c.value} value={c.value}>{c.value}</option>)}
+              </select>
+            </Field>
+            <Field label={t('adjustPriceFees')}>
+              <input
+                type="number"
+                inputMode="numeric"
+                value={editingPackage.price}
+                onChange={e => patchPackage(editingPackage.id, { price: parseInt(e.target.value) || 0 })}
+              />
+            </Field>
+          </div>
+
+          <h2 className="ui-section-label">{t('packageContent')} ({editingPackage.benefits.length} {t('itemsIncluded')})</h2>
+          <ul className="ui-card">
+            {editingPackage.benefits.map((benefit, index) => (
+              <li key={index} className="ui-row">
+                <p className="ui-row-title">{benefit}</p>
+              </li>
+            ))}
+          </ul>
+          <p className="ui-row-desc px-1">{t('packageQualityHelp')}</p>
+        </Modal>
+      )}
+
+      {screen?.kind === 'checklist' && (
+        <Modal title={t('generalChecklist')} onClose={closeSheet} layer={SHEET_LAYER}>
+          <ListEditor
+            items={data.checklist}
+            onChange={(items) => setData(prev => ({ ...prev, checklist: items }))}
+            placeholder={t('generalChecklistPlaceholder')}
+          />
+          <p className="ui-row-desc px-1">{t('helpChecklistGeral')}</p>
+        </Modal>
+      )}
+
+      {screen?.kind === 'links' && (
+        <Modal title={t('officialPortalsEmbassies')} onClose={closeSheet} layer={SHEET_LAYER}>
+          {features.embassyLinks.map((link, index) => {
+            const invalid = link.url.trim() !== '' && !safeExternalHref(link.url);
+            return (
+              <div key={index} className="ui-card">
+                <Field label={t('name')}>
+                  <input
+                    value={link.label}
+                    onChange={e => changeEmbassyLink(index, { label: e.target.value })}
+                    placeholder={t('linkNamePlaceholder')}
+                  />
+                </Field>
+                <Field label={t('link')}>
+                  <input
+                    value={link.url}
+                    inputMode="url"
+                    aria-invalid={invalid || undefined}
+                    onChange={e => changeEmbassyLink(index, { url: e.target.value })}
+                    placeholder="https://..."
+                  />
+                  {invalid && <p role="alert" className="px-1 pt-1 text-xs font-semibold text-error">{t('menuLinkInvalid')}</p>}
+                </Field>
+                <div className="ui-row ui-row--actions">
+                  <button type="button" className="ui-pill ui-pill--keep-label justify-self-start" onClick={() => removeEmbassyLink(index)}>
+                    {t('delete')}
+                  </button>
                 </div>
-                <p className="text-sm text-muted-foreground font-semibold leading-relaxed">{t('packageQualityHelp')}</p>
               </div>
-
-              {data.packages.map((pkg, index) => (
-                <div key={pkg.id} className="bg-surface border border-border rounded-sm overflow-hidden flex group transition-all hover:border-muted-foreground">
-                  {/* Reddit-style Side Bar */}
-                  <div className="w-10 bg-surface-2 flex flex-col items-center py-3 gap-2 border-r border-border">
-                    <div className="text-sm font-semibold text-muted-foreground opacity-50">#{index + 1}</div>
-                    <Package size={14} className="text-accent opacity-60" />
-                  </div>
-                  
-                  {/* Card Main Content */}
-                  <div className="flex-1 p-6 space-y-4">
-                    {/* Card Header */}
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
-                        <span>{t('officialImmigrationPlan')}</span>
-                        <span>•</span>
-                        <span>{pkg.type.toUpperCase()}</span>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1">
-                      <div className="text-sm font-semibold text-foreground leading-tight flex items-center gap-2">
-                        {pkg.name}
-                        <span className="text-xs font-semibold px-2 py-0.5 bg-accent/10 text-accent rounded-sm border border-accent/20">{t('active')}</span>
-                      </div>
-                      <p className="text-sm text-muted-foreground font-semibold">"{pkg.description}" • {t('focus')}: {pkg.focus}</p>
-                    </div>
-
-                    {/* Card Meta Inputs */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-y border-border py-6">
-                      <div className="space-y-2">
-                        <label className="text-sm font-semibold text-muted-foreground flex items-center gap-2">
-                          {t('configureCurrency')}
-                          <HelpTooltip content={examples.moeda} />
-                        </label>
-                        <select 
-                          value={pkg.currency || 'USD'}
-                          onChange={e => handlePackageChange(pkg.id, 'currency', e.target.value)}
-                          className="w-full bg-surface-2 text-foreground border border-border rounded-sm px-4 py-3 text-sm font-semibold outline-none focus:border-accent/50"
-                        >
-                          {CURRENCIES.map(c => <option key={c.value} value={c.value}>{c.value}</option>)}
-                        </select>
-                      </div>
-                      <div className="space-y-2">
-                        <label className="text-sm font-semibold text-muted-foreground flex items-center gap-2">
-                          {t('adjustPriceFees')}
-                          <HelpTooltip content={examples.preco} />
-                        </label>
-                        <div className="relative">
-                          <input 
-                            type="number"
-                            value={pkg.price}
-                            onChange={e => handlePackageChange(pkg.id, 'price', parseInt(e.target.value) || 0)}
-                            className="w-full bg-surface-2 text-foreground border border-border rounded-sm px-4 py-3 text-sm font-semibold outline-none focus:border-accent/50"
-                          />
-                          <div className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-accent/40">{t('finalPrice')}</div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Benefits Section (Read Only) */}
-                    <div className="space-y-3">
-                      <label className="text-sm font-semibold text-muted-foreground flex items-center gap-2">
-                        {t('packageContent')} ({pkg.benefits.length} {t('itemsIncluded')})
-                        <Info size={12} className="text-accent/50" />
-                      </label>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 p-6 bg-surface-2 rounded-sm border border-border">
-                        {pkg.benefits.map((benefit, bi) => (
-                          <div key={bi} className="flex items-start gap-2 text-sm text-muted-foreground font-semibold">
-                            <div className="w-1 h-1 bg-accent/40 rounded-full mt-1.5 flex-shrink-0" />
-                            {benefit}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {activeTab === 'additional' && (
-            <div className="space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-500">
-               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                  <div className="p-8 bg-surface-2 border border-border rounded-sm space-y-6">
-                     <h3 className="text-sm font-semibold text-accent">{t('processTimeline')}</h3>
-                     <div className="flex items-center justify-between">
-                        <span className="text-sm font-semibold text-muted-foreground">{t('showTimelineHelp')}</span>
-                        <button
-                          onClick={() => setData(prev => ({ ...prev, immigrationFeatures: { ...prev.immigrationFeatures, showTimeline: !prev.immigrationFeatures.showTimeline } }))}
-                          className={cn(
-                            "w-12 h-6 rounded-sm transition-all relative border border-border",
-                            data.immigrationFeatures.showTimeline ? "bg-accent" : "bg-border"
-                          )}
-                        >
-                          <motion.div animate={{ x: data.immigrationFeatures.showTimeline ? 26 : 4 }} className="absolute top-1 left-0 w-3.5 h-3.5 bg-white rounded-sm" />
-                        </button>
-                     </div>
-                  </div>
-                  <div className="p-8 bg-surface-2 border border-border rounded-sm space-y-6">
-                     <h3 className="text-sm font-semibold text-accent">{t('documentaryHelp')}</h3>
-                     <div className="flex items-center justify-between">
-                        <span className="text-sm font-semibold text-muted-foreground">{t('showDocumentHelp')}</span>
-                        <button
-                          onClick={() => setData(prev => ({ ...prev, immigrationFeatures: { ...prev.immigrationFeatures, requiredDocumentsHelper: !prev.immigrationFeatures.requiredDocumentsHelper } }))}
-                          className={cn(
-                            "w-12 h-6 rounded-sm transition-all relative border border-border",
-                            data.immigrationFeatures.requiredDocumentsHelper ? "bg-accent" : "bg-border"
-                          )}
-                        >
-                          <motion.div animate={{ x: data.immigrationFeatures.requiredDocumentsHelper ? 26 : 4 }} className="absolute top-1 left-0 w-3.5 h-3.5 bg-white rounded-sm" />
-                        </button>
-                     </div>
-                  </div>
-               </div>
-
-                <div className="space-y-8 bg-surface-2 border border-border rounded-sm p-10 relative overflow-hidden">
-                   <h3 className="text-sm font-semibold text-accent flex items-center gap-2">
-                    {t('generalChecklist')}
-                    <HelpTooltip content={examples.checklist_geral} />
-                   </h3>
-                   <div className="flex gap-4">
-                     <input 
-                       className="flex-1 bg-surface border border-border rounded-sm px-6 py-4 outline-none focus:border-accent/50 transition-all font-semibold text-sm text-foreground"
-                       placeholder={t('generalChecklistPlaceholder')}
-                       onKeyDown={(e: any) => {
-                         if (e.key === 'Enter' && e.target.value) {
-                           setData(prev => ({ ...prev, checklist: [...prev.checklist, e.target.value] }));
-                           e.target.value = '';
-                         }
-                       }}
-                     />
-                     <button 
-                        onClick={(e: any) => {
-                          const input = e.currentTarget.parentElement.querySelector('input');
-                          if (input.value) {
-                            setData(prev => ({ ...prev, checklist: [...prev.checklist, input.value] }));
-                            input.value = '';
-                          }
-                        }}
-                        className="bg-cta text-cta-foreground px-8 rounded-sm font-semibold active:scale-95 transition-all text-sm"
-                     >
-                      <Plus size={20} />
-                     </button>
-                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-                     {data.checklist.map((item, i) => (
-                       <div key={i} className="flex items-center justify-between p-5 bg-surface rounded-sm border border-border hover:border-accent/30 transition-all">
-                          <div className="flex items-center gap-4">
-                             <CheckCircle size={18} className="text-accent" />
-                             <span className="font-semibold text-sm text-foreground">{item}</span>
-                          </div>
-                          <button onClick={() => setData(prev => ({ ...prev, checklist: prev.checklist.filter((_, idx) => idx !== i) }))} className="text-muted-foreground hover:text-accent transition-colors">
-                            <Trash2 size={18} />
-                          </button>
-                       </div>
-                     ))}
-                  </div>
-               </div>
-
-               <div className="space-y-8">
-                  <div className="flex items-center justify-between">
-                     <h3 className="text-sm font-semibold text-accent flex items-center gap-2">
-                        {t('officialPortalsEmbassies')}
-                        <HelpTooltip content={examples.links_externos} />
-                     </h3>
-                     <button onClick={addEmbassyLink} className="flex items-center gap-2 px-6 py-2.5 bg-accent/10 text-accent rounded-sm text-sm font-semibold hover:bg-accent hover:text-foreground transition-all border border-accent/20">
-                        <Plus size={16} /> {t('addLink')}
-                     </button>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                     {data.immigrationFeatures.embassyLinks.map((link, i) => (
-                       <div key={i} className="p-8 bg-surface-2 border border-border rounded-sm space-y-4">
-                          <input 
-                            value={link.label}
-                            onChange={e => {
-                               const links = [...data.immigrationFeatures.embassyLinks];
-                               links[i].label = e.target.value;
-                               setData(prev => ({ ...prev, immigrationFeatures: { ...prev.immigrationFeatures, embassyLinks: links } }));
-                            }}
-                            className="w-full bg-surface border border-border rounded-sm px-4 py-3 text-sm font-semibold text-foreground focus:border-accent/30 outline-none"
-                            placeholder={t('linkNamePlaceholder')}
-                          />
-                          <input 
-                            value={link.url}
-                            onChange={e => {
-                               const links = [...data.immigrationFeatures.embassyLinks];
-                               links[i].url = e.target.value;
-                               setData(prev => ({ ...prev, immigrationFeatures: { ...prev.immigrationFeatures, embassyLinks: links } }));
-                            }}
-                            className="w-full bg-surface border border-border rounded-sm px-4 py-3 text-sm font-semibold text-muted-foreground focus:text-foreground transition-all outline-none"
-                            placeholder="https://..."
-                          />
-                          <button onClick={() => setData(prev => ({ ...prev, immigrationFeatures: { ...prev.immigrationFeatures, embassyLinks: prev.immigrationFeatures.embassyLinks.filter((_, idx) => idx !== i) } }))} className="text-sm font-semibold text-accent/60 hover:text-accent">{t('delete')}</button>
-                       </div>
-                     ))}
-                  </div>
-               </div>
-            </div>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="p-8 border-t border-border flex gap-6">
-          <button 
-            onClick={onClose}
-            className="flex-1 py-5 text-sm font-semibold text-muted-foreground hover:bg-surface-2 rounded-sm transition-all border border-transparent hover:border-border"
-          >
-            {t('exitWithoutSaving')}
+            );
+          })}
+          <button type="button" className="ui-pill ui-pill--keep-label" onClick={addEmbassyLink}>
+            <Plus size={16} aria-hidden="true" />{t('addLink')}
           </button>
-          <button 
-            onClick={() => onSave(data)}
-            disabled={isSaving}
-            className="flex-[2] py-5 bg-cta text-cta-foreground text-sm font-semibold rounded-sm hover:opacity-90 transition-all flex items-center justify-center gap-3 active:scale-95"
-          >
-            {isSaving ? <Loader2 size={24} className="animate-spin" /> : <Save size={24} />}
-            {t('publishServiceMenu')}
-          </button>
-        </div>
-      </motion.div>
-    </div>
-  );
-}
-
-function Loader2({ size, className }: { size?: number, className?: string }) {
-  return (
-    <svg 
-      width={size} 
-      height={size} 
-      viewBox="0 0 24 24" 
-      fill="none" 
-      stroke="currentColor" 
-      strokeWidth="2" 
-      strokeLinecap="round" 
-      strokeLinejoin="round" 
-      className={cn("animate-spin", className)}
-    >
-      <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-    </svg>
+          <p className="ui-row-desc px-1 pt-2">{t('helpLinksExternos')}</p>
+        </Modal>
+      )}
+    </>
   );
 }

@@ -14,7 +14,6 @@ import { useAuth } from '../lib/AuthContext';
 import { setDatingParticipating, useDatingParticipating } from '../hooks/useDatingParticipating';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { COIN_NAME } from '../lib/panfiloCoins';
 import { siteUrl } from '../lib/platform';
 import { shareSheet } from '../lib/shareSheet';
 import { CoinAmount } from '../components/CoinAmount';
@@ -201,7 +200,7 @@ export function SettingsPage() {
               <SettingsLink
                 icon={Wallet}
                 label={t('yourDigitalWallet')}
-                value={<><CoinAmount value={coinWallet?.balance} /> {COIN_NAME}</>}
+                value={<CoinAmount value={coinWallet?.balance} />}
                 onClick={() => navigate('/carteira')}
               />
               <SettingsLink icon={CreditCard} label={t('settingsCreditsPlan')} onClick={() => navigate('/credits')} />

@@ -1,18 +1,20 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  DollarSign, TrendingUp, Clock, CheckCircle2, XCircle, Loader2, ShieldCheck, KeyRound,
-  AlertCircle, Plus, Landmark, Users, Crown, RefreshCw, ArrowUpCircle, ArrowDownCircle,
-  Ban, Power, Wallet, ReceiptText, ChevronDown, ChevronUp, Pencil,
+  DollarSign, TrendingUp, Clock, CheckCircle2, XCircle, Loader2, KeyRound,
+  Plus, Landmark, Crown, RefreshCw, ArrowUpCircle, ArrowDownCircle,
+  Ban, Wallet, ReceiptText, Pencil,
 } from 'lucide-react';
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
-import { AdminWorkersPanel } from './AdminWorkersPanel';
+import { SecurityCodeGate } from './console/SecurityCodeGate';
+import { DashAvatar, DashCard, DashFigure, DashTabs } from '../dashboard/DashKit';
+import '../dashboard/finance.css';
 import * as fin from '../lib/financeClient';
 import type {
-  FinancialCategory, PricingPlan, BankAccount, EmployeeRosterRow, RevenueSummary,
+  FinancialCategory, PricingPlan, BankAccount, RevenueSummary,
   CategoryBreakdownRow, RevenueTimeseriesPoint, RevenueByCurrencyRow, RevenueByEmployeeRow,
   PaymentClaim, Currency,
 } from '../lib/financeClient';
@@ -24,8 +26,9 @@ function rangeToDates(range: RangeKey): { from?: Date; to?: Date } {
   const now = new Date();
   if (range === 'today') return { from: new Date(now.getFullYear(), now.getMonth(), now.getDate()) };
   if (range === 'week') {
+    // The week starts on Monday, as the roster's weekly column does (date_trunc('week') in the database).
     const d = new Date(now);
-    d.setDate(d.getDate() - d.getDay());
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
     d.setHours(0, 0, 0, 0);
     return { from: d };
   }
@@ -33,151 +36,53 @@ function rangeToDates(range: RangeKey): { from?: Date; to?: Date } {
   return {};
 }
 
-/** Small reusable "type the code to confirm" panel — mirrors AdminPostApprovals' kill-switch UI so
- * every sensitive financial action (pricing, banks, reset, real payment notices) behaves identically. */
-const SecurityCodeGate: React.FC<{
-  securityKey: string;
-  onConfirm: (code: string) => Promise<{ ok: boolean; reason?: string }>;
-  confirmLabel: string;
-  busy: boolean;
-}> = ({ securityKey, onConfirm, confirmLabel, busy }) => {
-  const { t } = useLanguage();
-  const { addToast } = useToast();
-  const [hasCode, setHasCode] = useState<boolean | null>(null);
-  const [code, setCode] = useState('');
-  const [newCode, setNewCode] = useState('');
-  const [currentCode, setCurrentCode] = useState('');
-  const [savingCode, setSavingCode] = useState(false);
+/** The charts are drawn in the dashboard's variables (finance.css, dashboard.css), never in a colour of their own. */
+const CHART_AXIS = { stroke: 'var(--dash-muted)', fontSize: 12, tickLine: false, axisLine: false } as const;
+const CHART_TOOLTIP = {
+  contentStyle: { backgroundColor: 'var(--dash-card)', border: '1px solid var(--dash-border)', borderRadius: '12px', color: 'var(--dash-text)' },
+  labelStyle: { color: 'var(--dash-muted)' },
+  itemStyle: { fontSize: '12px', fontWeight: 'bold' },
+  formatter: (value: unknown) => fin.formatUsd(Number(value)),
+} as const;
 
-  useEffect(() => {
-    fin.hasSecurityCode(securityKey).then(setHasCode).catch(() => setHasCode(null));
-  }, [securityKey]);
+/** A card's title with its icon. */
+const Titled: React.FC<{ icon: React.ElementType; children: React.ReactNode }> = ({ icon: Icon, children }) => (
+  <span className="inline-flex items-center gap-2">
+    <Icon size={16} aria-hidden="true" />
+    {children}
+  </span>
+);
 
-  const errorMessage = (reason?: string) => {
-    const messages: Record<string, string> = {
-      locked: t('adminCodeLocked') || 'Demasiadas tentativas falhadas. Tente de novo em 15 minutos.',
-      no_code: t('adminNoCodeSet') || 'Defina primeiro um código de segurança.',
-      invalid_code: t('adminInvalidCode') || 'Código de segurança inválido.',
-    };
-    return messages[reason || ''] || t('adminModerationError') || 'Não foi possível concluir a operação.';
-  };
+/** The shapes of what is coming while a section loads (the kit's empty cards, in the section's own grid). */
+type Block = { span: 3 | 4 | 6 | 8 | 12; height: number };
+const Placeholders: React.FC<{ blocks: ReadonlyArray<Block> }> = ({ blocks }) => (
+  <>
+    {blocks.map((block, index) => (
+      <div
+        key={index}
+        className={cn('dash-skeleton', `dash-span-${block.span}`, block.span === 3 && 'dash-pair')}
+        style={{ height: block.height }}
+        aria-hidden="true"
+      />
+    ))}
+  </>
+);
+const SECTION_PLACEHOLDER: ReadonlyArray<Block> = [{ span: 12, height: 240 }];
+const OVERVIEW_PLACEHOLDER: ReadonlyArray<Block> = [
+  { span: 3, height: 112 }, { span: 3, height: 112 }, { span: 3, height: 112 }, { span: 3, height: 112 },
+  { span: 8, height: 340 }, { span: 4, height: 340 }, { span: 6, height: 320 }, { span: 6, height: 320 },
+];
 
-  const handleConfirm = async () => {
-    const result = await onConfirm(code);
-    if (!result.ok) {
-      addToast(errorMessage(result.reason), 'error');
-      return;
-    }
-    setCode('');
-  };
-
-  const saveCode = async () => {
-    setSavingCode(true);
-    try {
-      const result = await fin.setSecurityCode(securityKey, newCode, currentCode || undefined);
-      if (!result.ok) {
-        const messages: Record<string, string> = {
-          too_short: t('adminCodeTooShort') || 'O código deve ter pelo menos 8 caracteres.',
-          locked: t('adminCodeLocked') || 'Demasiadas tentativas falhadas. Tente de novo em 15 minutos.',
-          invalid_current_code: t('adminInvalidCurrentCode') || 'O código atual está incorreto.',
-        };
-        addToast(messages[result.reason || ''] || t('adminModerationError') || 'Não foi possível guardar.', 'error');
-        return;
-      }
-      setHasCode(true);
-      setNewCode('');
-      setCurrentCode('');
-      addToast(t('adminCodeSaved') || 'Código de segurança guardado.', 'success');
-    } catch (err: any) {
-      addToast(err?.message || 'Erro ao guardar o código.', 'error');
-    } finally {
-      setSavingCode(false);
-    }
-  };
-
-  if (hasCode === false) {
-    return (
-      <div className="space-y-3 bg-surface-2 border border-border rounded-sm p-4">
-        <div className="flex items-start gap-2 text-xs font-bold text-muted-foreground">
-          <AlertCircle size={14} className="shrink-0 mt-0.5 text-accent" />
-          <span>{t('adminNoCodeSet') || 'Ainda não existe código de segurança para esta ação. Defina um primeiro.'}</span>
-        </div>
-        <div className="flex flex-col sm:flex-row gap-2">
-          <input
-            type="password" value={newCode} onChange={(e) => setNewCode(e.target.value)}
-            placeholder={t('adminNewCodePlaceholder') || 'Novo código (mín. 8 caracteres)'} autoComplete="new-password"
-            className="flex-1 min-w-0 bg-surface border border-border rounded-sm px-3 py-2 text-sm text-foreground outline-none focus:border-accent transition-colors"
-          />
-          <button
-            onClick={saveCode} disabled={savingCode || newCode.trim().length < 8}
-            className="px-4 py-2 bg-cta text-cta-foreground border border-cta rounded-sm font-semibold text-xs hover:opacity-90 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
-          >
-            {savingCode ? <Loader2 size={14} className="animate-spin" /> : <KeyRound size={14} />}
-            {t('adminSaveCode') || 'Guardar código'}
-          </button>
-        </div>
+/** Labelled figures on the right of a row; every row gives them the same width, so the columns line up. */
+const Figures: React.FC<{ items: ReadonlyArray<{ label: string; value: React.ReactNode }> }> = ({ items }) => (
+  <dl className="fin-figs">
+    {items.map((item) => (
+      <div key={item.label}>
+        <dt>{item.label}</dt>
+        <dd>{item.value}</dd>
       </div>
-    );
-  }
-
-  return (
-    <div className="space-y-3 bg-surface-2 border border-border rounded-sm p-4">
-      <div className="flex flex-col sm:flex-row gap-2">
-        <input
-          type="password" value={code} onChange={(e) => setCode(e.target.value)}
-          placeholder={t('adminSecurityCode') || 'Código de segurança'} autoComplete="off"
-          className="flex-1 min-w-0 bg-surface border border-border rounded-sm px-3 py-2 text-sm text-foreground outline-none focus:border-accent transition-colors"
-        />
-        <button
-          onClick={handleConfirm} disabled={busy || !code}
-          className="px-4 py-2 bg-cta text-cta-foreground border border-cta rounded-sm font-semibold text-xs hover:opacity-90 transition-all disabled:opacity-50 flex items-center justify-center gap-2 whitespace-nowrap"
-        >
-          {busy ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} />}
-          {confirmLabel}
-        </button>
-      </div>
-      <details className="group">
-        <summary className="text-xs font-bold text-muted-foreground cursor-pointer hover:text-foreground transition-colors list-none">
-          {t('adminRotateCode') || 'Alterar o código de segurança'}
-        </summary>
-        <div className="flex flex-col sm:flex-row gap-2 mt-3">
-          <input
-            type="password" value={currentCode} onChange={(e) => setCurrentCode(e.target.value)}
-            placeholder={t('adminCurrentCode') || 'Código atual'} autoComplete="off"
-            className="flex-1 min-w-0 bg-surface border border-border rounded-sm px-3 py-2 text-sm text-foreground outline-none focus:border-accent transition-colors"
-          />
-          <input
-            type="password" value={newCode} onChange={(e) => setNewCode(e.target.value)}
-            placeholder={t('adminNewCodePlaceholder') || 'Novo código (mín. 8 caracteres)'} autoComplete="new-password"
-            className="flex-1 min-w-0 bg-surface border border-border rounded-sm px-3 py-2 text-sm text-foreground outline-none focus:border-accent transition-colors"
-          />
-          <button
-            onClick={saveCode} disabled={savingCode || newCode.trim().length < 8}
-            className="px-4 py-2 bg-surface-2 text-foreground border border-border rounded-sm font-semibold text-xs hover:bg-border transition-all disabled:opacity-50"
-          >
-            {t('adminSaveCode') || 'Guardar'}
-          </button>
-        </div>
-      </details>
-    </div>
-  );
-};
-
-const StatCard: React.FC<{ icon: React.ElementType; label: string; value: string; tone?: 'default' | 'accent' | 'warn' }> = ({ icon: Icon, label, value, tone = 'default' }) => (
-  <div className="bg-background border border-border rounded-sm p-5">
-    <div className="flex items-center gap-3 mb-3">
-      <div className={cn(
-        "w-9 h-9 rounded-sm flex items-center justify-center border",
-        tone === 'accent' ? "bg-accent/10 text-accent border-accent/20"
-          : tone === 'warn' ? "bg-amber-500/10 text-amber-500 border-amber-500/20"
-          : "bg-surface-2 text-muted-foreground border-border"
-      )}>
-        <Icon size={16} />
-      </div>
-      <p className="text-xs font-semibold text-muted-foreground tracking-wide">{label}</p>
-    </div>
-    <p className="text-xl font-bold text-foreground">{value}</p>
-  </div>
+    ))}
+  </dl>
 );
 
 /** Debounced name/email search-and-pick control for user-targeted admin actions
@@ -205,45 +110,49 @@ const UserPicker: React.FC<{
 
   if (selected) {
     return (
-      <div className="flex-1 min-w-0 flex items-center gap-2 bg-surface border border-accent/30 rounded-sm px-3 py-2">
-        <span className="text-sm font-semibold text-foreground truncate">{selected.full_name || selected.email}</span>
-        <span className="text-xs text-muted-foreground truncate hidden sm:inline">{selected.email}</span>
+      <div className="fin-picked">
+        <span className="dash-row-title">{selected.full_name || selected.email}</span>
+        <span className="dash-row-desc">{selected.email}</span>
         <button
+          type="button"
           onClick={() => { onSelect(null); setQuery(''); }}
-          className="ml-auto shrink-0 p-1 hover:bg-surface-2 rounded-sm text-muted-foreground hover:text-foreground transition-colors"
+          className="dash-icon-btn ml-auto"
+          aria-label={t('cancel') || 'Cancelar'}
         >
-          <XCircle size={14} />
+          <XCircle size={14} aria-hidden="true" />
         </button>
       </div>
     );
   }
 
   return (
-    <div className="flex-1 min-w-0 relative">
+    <div className="fin-picker">
       <input
+        className="dash-input"
         value={query}
         onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         placeholder={placeholder}
-        className="w-full bg-surface border border-border rounded-sm px-3 py-2 text-sm outline-none focus:border-accent"
+        aria-label={placeholder}
       />
       {open && query.trim() && (
-        <div className="absolute z-10 top-full left-0 right-0 mt-1 bg-surface border border-border rounded-sm shadow-lg max-h-56 overflow-y-auto">
+        <div className="fin-picker-menu">
           {searching ? (
-            <div className="p-3 flex justify-center"><Loader2 size={14} className="animate-spin text-muted-foreground" /></div>
+            <div className="fin-picker-note"><Loader2 size={14} className="animate-spin" aria-hidden="true" /></div>
           ) : results.length === 0 ? (
-            <div className="p-3 text-xs text-muted-foreground text-center">{t('noResultsFound') || 'Nenhum utilizador encontrado.'}</div>
+            <div className="fin-picker-note">{t('noResultsFound') || 'Nenhum utilizador encontrado.'}</div>
           ) : (
             results.map((u) => (
               <button
                 key={u.id}
+                type="button"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => { onSelect(u); setQuery(''); setOpen(false); }}
-                className="w-full text-left px-3 py-2 hover:bg-surface-2 transition-colors flex flex-col"
+                className="fin-picker-item"
               >
-                <span className="text-xs font-semibold text-foreground truncate">{u.full_name || t('anonymous') || 'Anónimo'}</span>
-                <span className="text-xs text-muted-foreground truncate">{u.email}</span>
+                <span className="dash-row-title">{u.full_name || t('anonymous') || 'Anónimo'}</span>
+                <span className="dash-row-desc">{u.email}</span>
               </button>
             ))
           )}
@@ -259,10 +168,12 @@ const UserPicker: React.FC<{
  * admin tab. Every write action here calls a SECURITY DEFINER RPC that
  * re-checks authorization server-side; this component only renders whatever
  * fin_can_view()/fin_can_manage()/fin_is_ceo() the database already told it.
+ *
+ * One 12-column grid (the dashboard kit's): the section tabs are its first row and each section
+ * contributes the cards that follow, so every card lines up with the same gutters.
  */
 export const AdminFinancialDashboard: React.FC = () => {
   const { t } = useLanguage();
-  const { addToast } = useToast();
 
   const [access, setAccess] = useState<{ canView: boolean; canManage: boolean; isCeo: boolean } | null>(null);
   const [section, setSection] = useState<Section>('overview');
@@ -273,15 +184,21 @@ export const AdminFinancialDashboard: React.FC = () => {
   }, []);
 
   if (loading) {
-    return <div className="flex items-center justify-center py-24"><Loader2 className="animate-spin text-accent" size={28} /></div>;
+    return (
+      <div className="dash-grid fin" aria-busy="true">
+        <Placeholders blocks={[{ span: 12, height: 48 }, ...OVERVIEW_PLACEHOLDER]} />
+      </div>
+    );
   }
 
   if (!access?.canView) {
     return (
-      <div className="bg-background border border-border rounded-sm p-10 text-center">
-        <Ban className="mx-auto mb-3 text-muted-foreground" size={28} />
-        <p className="text-sm font-semibold text-foreground">{t('finNoAccess') || 'Sem acesso ao módulo financeiro'}</p>
-        <p className="text-xs text-muted-foreground mt-1">{t('finNoAccessDesc') || 'Fala com o CEO/Fundador para receberes um perfil financeiro.'}</p>
+      <div className="dash-grid fin">
+        <DashCard span={12} className="fin-denied">
+          <Ban size={28} aria-hidden="true" />
+          <p className="dash-row-title">{t('finNoAccess') || 'Sem acesso ao módulo financeiro'}</p>
+          <p className="dash-card-desc">{t('finNoAccessDesc') || 'Fala com o CEO/Fundador para receberes um perfil financeiro.'}</p>
+        </DashCard>
       </div>
     );
   }
@@ -291,26 +208,21 @@ export const AdminFinancialDashboard: React.FC = () => {
     { id: 'pricing', label: t('finPricing') || 'Preços', icon: ReceiptText },
     { id: 'payments', label: t('finPayments') || 'Pagamentos', icon: Wallet },
     { id: 'banks', label: t('finBanks') || 'Contas Bancárias', icon: Landmark },
-    { id: 'employees', label: t('finEmployees') || 'Colaboradores', icon: Users },
+    { id: 'employees', label: t('finRolesSection') || 'Perfis', icon: Crown },
     { id: 'settings', label: t('finSettings') || 'Definições', icon: KeyRound },
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide border-b border-border">
-        {sections.map((s) => (
-          <button
-            key={s.id}
-            onClick={() => setSection(s.id)}
-            className={cn(
-              "shrink-0 flex items-center gap-2 px-4 py-3 text-xs font-semibold border-b-2 -mb-px transition-colors whitespace-nowrap",
-              section === s.id ? "border-accent text-accent" : "border-transparent text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <s.icon size={14} />
-            {s.label}
-          </button>
-        ))}
+    <div className="dash-grid fin">
+      <div className="dash-span-12">
+        <DashTabs label={t('finTab') || 'Financeiro'} role="tablist">
+          {sections.map((s) => (
+            <button key={s.id} type="button" role="tab" className="dash-tab" aria-selected={section === s.id} onClick={() => setSection(s.id)}>
+              <s.icon size={14} aria-hidden="true" />
+              {s.label}
+            </button>
+          ))}
+        </DashTabs>
       </div>
 
       {section === 'overview' && <OverviewSection />}
@@ -360,119 +272,131 @@ const OverviewSection: React.FC = () => {
     gross: p.gross_usd, confirmed: p.confirmed_usd,
   })), [timeseries]);
 
+  const ranges = [['today', t('finRangeToday') || 'Hoje'], ['week', t('finRangeWeek') || 'Esta semana'], ['month', t('finRangeMonth') || 'Este mês'], ['all', t('finRangeAll') || 'Tudo']] as [RangeKey, string][];
+
+  // The first card (the gross revenue) is the video's orange one: the main figure.
+  const stats = [
+    { key: 'gross', icon: DollarSign, label: t('finGrossRevenue') || 'Receita Bruta', value: summary?.gross_usd ?? 0 },
+    { key: 'confirmed', icon: CheckCircle2, label: t('finConfirmed') || 'Confirmado', value: summary?.confirmed_usd ?? 0 },
+    { key: 'pending', icon: Clock, label: t('finPending') || 'Pendente', value: summary?.pending_usd ?? 0 },
+    { key: 'reversed', icon: XCircle, label: t('finReversed') || 'Revertido', value: summary?.reversed_usd ?? 0 },
+  ];
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-1 p-0.5 bg-surface-2 border border-border rounded-sm w-fit">
-        {([['today', t('finRangeToday') || 'Hoje'], ['week', t('finRangeWeek') || 'Esta semana'], ['month', t('finRangeMonth') || 'Este mês'], ['all', t('finRangeAll') || 'Tudo']] as [RangeKey, string][]).map(([key, label]) => (
-          <button key={key} onClick={() => setRange(key)} className={cn(
-            "px-3 py-1.5 rounded-sm text-xs font-semibold transition-all",
-            range === key ? "bg-cta text-cta-foreground" : "text-muted-foreground hover:text-foreground"
-          )}>{label}</button>
-        ))}
+    <>
+      <div className="dash-span-12">
+        <DashTabs label={t('finOverview') || 'Visão Geral'} role="tablist">
+          {ranges.map(([key, label]) => (
+            <button key={key} type="button" role="tab" className="dash-tab" aria-selected={range === key} onClick={() => setRange(key)}>
+              {label}
+            </button>
+          ))}
+        </DashTabs>
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-16"><Loader2 className="animate-spin text-accent" size={24} /></div>
+        <Placeholders blocks={OVERVIEW_PLACEHOLDER} />
       ) : (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <StatCard icon={DollarSign} label={t('finGrossRevenue') || 'Receita Bruta'} value={fin.formatUsd(summary?.gross_usd ?? 0)} tone="accent" />
-            <StatCard icon={CheckCircle2} label={t('finConfirmed') || 'Confirmado'} value={fin.formatUsd(summary?.confirmed_usd ?? 0)} />
-            <StatCard icon={Clock} label={t('finPending') || 'Pendente'} value={fin.formatUsd(summary?.pending_usd ?? 0)} tone="warn" />
-            <StatCard icon={XCircle} label={t('finReversed') || 'Revertido'} value={fin.formatUsd(summary?.reversed_usd ?? 0)} />
-          </div>
+          {stats.map((stat, index) => (
+            <DashCard
+              key={stat.key}
+              span={3}
+              pair
+              index={index}
+              tone={index === 0 ? 'accent' : 'default'}
+              className="fin-stat"
+              title={stat.label}
+              action={<stat.icon size={16} className="dash-muted-text" aria-hidden="true" />}
+            >
+              <DashFigure value={stat.value} format={fin.formatUsd} small />
+            </DashCard>
+          ))}
 
-          <div className="bg-background border border-border rounded-sm p-5 sm:p-6">
-            <h3 className="text-sm font-semibold text-foreground mb-4">{t('finRevenueOverTime') || 'Receita ao longo do tempo (últimos 30 dias)'}</h3>
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                <AreaChart data={chartData}>
-                  <defs>
-                    <linearGradient id="finGrossGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="var(--accent)" stopOpacity={0.35} />
-                      <stop offset="95%" stopColor="var(--accent)" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                  <XAxis dataKey="date" tick={{ fontSize: 11 }} stroke="var(--muted-foreground)" />
-                  <YAxis tick={{ fontSize: 11 }} stroke="var(--muted-foreground)" />
-                  <Tooltip contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 4, fontSize: 12 }} />
-                  <Area type="monotone" dataKey="gross" stroke="var(--accent)" fill="url(#finGrossGrad)" strokeWidth={2} name={t('finGrossRevenue') || 'Receita Bruta'} />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          <div className="grid lg:grid-cols-2 gap-6">
-            <div className="bg-background border border-border rounded-sm overflow-hidden">
-              <div className="p-5 border-b border-border"><h3 className="text-sm font-semibold text-foreground">{t('finByCategory') || 'Por categoria'}</h3></div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead><tr className="text-muted-foreground border-b border-border">
-                    <th className="text-left font-semibold p-3">{t('finCategory') || 'Categoria'}</th>
-                    <th className="text-right font-semibold p-3">{t('finCount') || 'Nº'}</th>
-                    <th className="text-right font-semibold p-3">{t('finGross') || 'Bruto'}</th>
-                    <th className="text-right font-semibold p-3">{t('finConfirmed') || 'Confirmado'}</th>
-                  </tr></thead>
-                  <tbody>
-                    {categories.map((c) => (
-                      <tr key={c.category_code} className="border-b border-border/50 last:border-0">
-                        <td className="p-3 font-semibold text-foreground">{c.category_name_pt}</td>
-                        <td className="p-3 text-right text-muted-foreground">{c.charge_count}</td>
-                        <td className="p-3 text-right font-semibold text-foreground">{fin.formatUsd(c.gross_usd)}</td>
-                        <td className="p-3 text-right text-accent font-semibold">{fin.formatUsd(c.confirmed_usd)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <div className="bg-background border border-border rounded-sm overflow-hidden">
-              <div className="p-5 border-b border-border"><h3 className="text-sm font-semibold text-foreground">{t('finByCurrency') || 'Por moeda'}</h3></div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead><tr className="text-muted-foreground border-b border-border">
-                    <th className="text-left font-semibold p-3">{t('finCurrency') || 'Moeda'}</th>
-                    <th className="text-right font-semibold p-3">{t('finOriginalAmount') || 'Valor Original'}</th>
-                    <th className="text-right font-semibold p-3">{t('finUsdEquivalent') || 'Equiv. USD'}</th>
-                  </tr></thead>
-                  <tbody>
-                    {byCurrency.length === 0 && <tr><td colSpan={3} className="p-4 text-center text-muted-foreground">{t('finNoData') || 'Sem dados'}</td></tr>}
-                    {byCurrency.map((c) => (
-                      <tr key={c.currency} className="border-b border-border/50 last:border-0">
-                        <td className="p-3 font-semibold text-foreground">{c.currency}</td>
-                        <td className="p-3 text-right text-muted-foreground">{fin.formatMoney(c.gross_original, c.currency)}</td>
-                        <td className="p-3 text-right font-semibold text-accent">{fin.formatUsd(c.gross_usd)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-background border border-border rounded-sm p-5 sm:p-6">
-            <h3 className="text-sm font-semibold text-foreground mb-4">{t('finTopEmployees') || 'Receita por colaborador'}</h3>
-            {byEmployee.length === 0 ? (
-              <p className="text-xs text-muted-foreground">{t('finNoData') || 'Sem dados'}</p>
+          <DashCard
+            span={8}
+            index={4}
+            title={t('finRevenueOverTime') || 'Receita ao longo do tempo'}
+            description={range === 'all' ? (t('finLast30Days') || 'Últimos 30 dias') : ranges.find(([key]) => key === range)?.[1]}
+          >
+            {chartData.length === 0 ? (
+              <p className="dash-empty">{t('finNoData') || 'Sem dados'}</p>
             ) : (
-              <div className="h-64">
+              <div className="fin-chart">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                  <AreaChart data={chartData}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--dash-border)" />
+                    <XAxis dataKey="date" {...CHART_AXIS} />
+                    <YAxis {...CHART_AXIS} />
+                    <Tooltip {...CHART_TOOLTIP} cursor={{ stroke: 'var(--dash-border)' }} />
+                    <Area isAnimationActive={false} type="monotone" dataKey="gross" stroke="var(--dash-accent)" fill="var(--dash-accent)" fillOpacity={0.14} strokeWidth={2} name={t('finGrossRevenue') || 'Receita Bruta'} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </DashCard>
+
+          <DashCard span={4} index={5} title={t('finByCurrency') || 'Por moeda'}>
+            {byCurrency.length === 0 ? (
+              <p className="dash-empty">{t('finNoData') || 'Sem dados'}</p>
+            ) : (
+              <ul className="dash-rows">
+                {byCurrency.map((c) => (
+                  <li key={c.currency} className="dash-row fin-row">
+                    <div className="dash-row-main">
+                      <span className="dash-row-title">{c.currency}</span>
+                    </div>
+                    <Figures items={[
+                      { label: t('finOriginalAmount') || 'Valor Original', value: fin.formatMoney(c.gross_original, c.currency) },
+                      { label: t('finUsdEquivalent') || 'Equiv. USD', value: fin.formatUsd(c.gross_usd) },
+                    ]} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </DashCard>
+
+          <DashCard span={6} index={6} title={t('finByCategory') || 'Por categoria'}>
+            {categories.length === 0 ? (
+              <p className="dash-empty">{t('finNoData') || 'Sem dados'}</p>
+            ) : (
+              <ul className="dash-rows">
+                {categories.map((c) => (
+                  <li key={c.category_code} className="dash-row fin-row">
+                    <div className="dash-row-main">
+                      <span className="dash-row-title fin-wrap-text">{c.category_name_pt}</span>
+                    </div>
+                    <Figures items={[
+                      { label: t('finCount') || 'Nº', value: c.charge_count },
+                      { label: t('finGross') || 'Bruto', value: fin.formatUsd(c.gross_usd) },
+                      { label: t('finConfirmed') || 'Confirmado', value: fin.formatUsd(c.confirmed_usd) },
+                    ]} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </DashCard>
+
+          <DashCard span={6} index={7} title={t('finTopEmployees') || 'Receita por colaborador'}>
+            {byEmployee.length === 0 ? (
+              <p className="dash-empty">{t('finNoData') || 'Sem dados'}</p>
+            ) : (
+              <div className="fin-chart">
                 <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <BarChart data={byEmployee.map((e) => ({ name: e.full_name?.split(' ')[0] || '—', revenue: e.revenue_usd }))}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                    <XAxis dataKey="name" tick={{ fontSize: 11 }} stroke="var(--muted-foreground)" />
-                    <YAxis tick={{ fontSize: 11 }} stroke="var(--muted-foreground)" />
-                    <Tooltip contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 4, fontSize: 12 }} />
-                    <Bar dataKey="revenue" fill="var(--accent)" radius={[4, 4, 0, 0]} name={t('finGrossRevenue') || 'Receita'} />
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--dash-border)" />
+                    <XAxis dataKey="name" {...CHART_AXIS} />
+                    <YAxis {...CHART_AXIS} />
+                    <Tooltip {...CHART_TOOLTIP} cursor={{ fill: 'var(--dash-tile)' }} />
+                    <Bar isAnimationActive={false} dataKey="revenue" fill="var(--dash-accent)" radius={[6, 6, 0, 0]} barSize={20} name={t('finGrossRevenue') || 'Receita'} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             )}
-          </div>
+          </DashCard>
         </>
       )}
-    </div>
+    </>
   );
 };
 
@@ -535,84 +459,93 @@ const PricingSection: React.FC<{ canManage: boolean }> = ({ canManage }) => {
     }
   };
 
-  if (loading) return <div className="flex justify-center py-16"><Loader2 className="animate-spin text-accent" size={24} /></div>;
+  if (loading) return <Placeholders blocks={SECTION_PLACEHOLDER} />;
 
   return (
-    <div className="space-y-6">
-      <div className="bg-background border border-border rounded-sm overflow-hidden">
-        <div className="p-5 border-b border-border"><h3 className="text-sm font-semibold text-foreground">{t('finActivePrices') || 'Preços ativos'}</h3></div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead><tr className="text-muted-foreground border-b border-border">
-              <th className="text-left font-semibold p-3">{t('finCategory') || 'Categoria'}</th>
-              <th className="text-left font-semibold p-3">{t('finPlan') || 'Plano'}</th>
-              <th className="text-right font-semibold p-3">{t('finAmount') || 'Valor'}</th>
-              <th className="text-left font-semibold p-3">{t('finBillingInterval') || 'Ciclo'}</th>
-              {canManage && <th className="text-right font-semibold p-3">{t('finActions') || 'Ações'}</th>}
-            </tr></thead>
-            <tbody>
-              {plans.length === 0 && <tr><td colSpan={5} className="p-6 text-center text-muted-foreground">{t('finNoPrices') || 'Nenhum preço configurado ainda.'}</td></tr>}
-              {plans.map((p) => (
-                <PriceRow key={p.id} plan={p} categoryName={categoryById.get(p.category_id)?.name_pt || '—'} canManage={canManage} onDeactivate={deactivate} saving={saving} />
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+    <>
+      <DashCard span={12} index={0} title={t('finActivePrices') || 'Preços ativos'}>
+        {plans.length === 0 ? (
+          <p className="dash-empty">{t('finNoPrices') || 'Nenhum preço configurado ainda.'}</p>
+        ) : (
+          <ul className="dash-rows">
+            {plans.map((p) => (
+              <PriceRow key={p.id} plan={p} categoryName={categoryById.get(p.category_id)?.name_pt || '—'} canManage={canManage} onDeactivate={deactivate} saving={saving} />
+            ))}
+          </ul>
+        )}
+      </DashCard>
 
       {canManage && (
-        <div className="bg-background border border-border rounded-sm p-5 sm:p-6 space-y-4">
-          <h3 className="text-sm font-semibold text-foreground flex items-center gap-2"><Plus size={16} className="text-accent" /> {t('finNewPrice') || 'Definir novo preço'}</h3>
-          <div className="grid sm:grid-cols-2 gap-3">
-            <select value={form.categoryCode} onChange={(e) => setForm((f) => ({ ...f, categoryCode: e.target.value }))} className="bg-surface border border-border rounded-sm px-3 py-2 text-sm outline-none focus:border-accent">
-              {categories.map((c) => <option key={c.code} value={c.code}>{c.name_pt}</option>)}
-            </select>
-            <input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder={t('finPlanName') || 'Nome do plano (opcional)'} className="bg-surface border border-border rounded-sm px-3 py-2 text-sm outline-none focus:border-accent" />
-            <input type="number" min="0" step="0.01" value={form.amount} onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))} placeholder={t('finAmount') || 'Valor'} className="bg-surface border border-border rounded-sm px-3 py-2 text-sm outline-none focus:border-accent" />
-            <select value={form.currency} onChange={(e) => setForm((f) => ({ ...f, currency: e.target.value }))} className="bg-surface border border-border rounded-sm px-3 py-2 text-sm outline-none focus:border-accent">
-              {currencies.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.name}</option>)}
-            </select>
-            <select value={form.billingInterval} onChange={(e) => setForm((f) => ({ ...f, billingInterval: e.target.value as PricingPlan['billing_interval'] }))} className="bg-surface border border-border rounded-sm px-3 py-2 text-sm outline-none focus:border-accent">
-              {BILLING_INTERVALS.map((i) => <option key={i} value={i}>{t(`finInterval_${i}`) || i}</option>)}
-            </select>
-            <input type="number" min="0" value={form.graceDays} onChange={(e) => setForm((f) => ({ ...f, graceDays: e.target.value }))} placeholder={t('finGraceDays') || 'Dias de carência'} className="bg-surface border border-border rounded-sm px-3 py-2 text-sm outline-none focus:border-accent" />
+        <DashCard span={12} index={1} title={<Titled icon={Plus}>{t('finNewPrice') || 'Definir novo preço'}</Titled>}>
+          <div className="dash-form">
+            <label className="dash-field">
+              <span className="dash-field-label">{t('finCategory') || 'Categoria'}</span>
+              <select value={form.categoryCode} onChange={(e) => setForm((f) => ({ ...f, categoryCode: e.target.value }))} className="dash-input">
+                {categories.map((c) => <option key={c.code} value={c.code}>{c.name_pt}</option>)}
+              </select>
+            </label>
+            <label className="dash-field">
+              <span className="dash-field-label">{t('finPlanName') || 'Nome do plano (opcional)'}</span>
+              <input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} className="dash-input" />
+            </label>
+            <label className="dash-field">
+              <span className="dash-field-label">{t('finAmount') || 'Valor'}</span>
+              <input type="number" min="0" step="0.01" value={form.amount} onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))} className="dash-input" />
+            </label>
+            <label className="dash-field">
+              <span className="dash-field-label">{t('finCurrency') || 'Moeda'}</span>
+              <select value={form.currency} onChange={(e) => setForm((f) => ({ ...f, currency: e.target.value }))} className="dash-input">
+                {currencies.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.name}</option>)}
+              </select>
+            </label>
+            <label className="dash-field">
+              <span className="dash-field-label">{t('finBillingInterval') || 'Ciclo'}</span>
+              <select value={form.billingInterval} onChange={(e) => setForm((f) => ({ ...f, billingInterval: e.target.value as PricingPlan['billing_interval'] }))} className="dash-input">
+                {BILLING_INTERVALS.map((i) => <option key={i} value={i}>{t(`finInterval_${i}`) || i}</option>)}
+              </select>
+            </label>
+            <label className="dash-field">
+              <span className="dash-field-label">{t('finGraceDays') || 'Dias de carência'}</span>
+              <input type="number" min="0" value={form.graceDays} onChange={(e) => setForm((f) => ({ ...f, graceDays: e.target.value }))} className="dash-input" />
+            </label>
+            <div className="dash-field dash-field--wide">
+              <p className="dash-card-desc">{t('finPricingChangeCodeHint') || 'Esta é uma ação financeira sensível — vais precisar do código de segurança "Preços" para confirmar.'}</p>
+              <SecurityCodeGate securityKey="financial_pricing" confirmLabel={t('finSavePrice') || 'Guardar preço'} busy={saving}
+                onConfirm={(code) => submitPrice(code)} />
+            </div>
           </div>
-          <p className="text-xs text-muted-foreground">{t('finPricingChangeCodeHint') || 'Esta é uma ação financeira sensível — vais precisar do código de segurança "Preços" para confirmar.'}</p>
-          <SecurityCodeGate securityKey="financial_pricing" confirmLabel={t('finSavePrice') || 'Guardar preço'} busy={saving}
-            onConfirm={(code) => submitPrice(code)} />
-        </div>
+        </DashCard>
       )}
-    </div>
+    </>
   );
 };
 
-const PriceRow: React.FC<{ plan: PricingPlan; categoryName: string; canManage: boolean; saving: boolean; onDeactivate: (id: string, code: string) => Promise<any> }> = ({ plan, categoryName, canManage, saving, onDeactivate }) => {
+const PriceRow: React.FC<{ plan: PricingPlan; categoryName: string; canManage: boolean; saving: boolean; onDeactivate: (id: string, code: string) => Promise<fin.SecureActionResult> }> = ({ plan, categoryName, canManage, saving, onDeactivate }) => {
   const { t } = useLanguage();
   const [confirming, setConfirming] = useState(false);
   return (
-    <>
-      <tr className="border-b border-border/50">
-        <td className="p-3 font-semibold text-foreground">{categoryName}</td>
-        <td className="p-3 text-muted-foreground">{plan.name} <span className="text-muted-foreground/60">v{plan.version}</span></td>
-        <td className="p-3 text-right font-semibold text-accent">{fin.formatMoney(plan.amount, plan.currency)}</td>
-        <td className="p-3 text-muted-foreground">{t(`finInterval_${plan.billing_interval}`) || plan.billing_interval}</td>
+    <li>
+      <div className="dash-row fin-row">
+        <div className="dash-row-main">
+          <span className="dash-row-title">{categoryName}</span>
+          <span className="dash-row-desc">{plan.name} · v{plan.version} · {t(`finInterval_${plan.billing_interval}`) || plan.billing_interval}</span>
+        </div>
+        <span className="dash-row-value">{fin.formatMoney(plan.amount, plan.currency)}</span>
         {canManage && (
-          <td className="p-3 text-right">
-            <button onClick={() => setConfirming((v) => !v)} className="text-xs font-semibold text-muted-foreground hover:text-red-400 transition-colors">
+          <span className="dash-row-actions">
+            <button type="button" onClick={() => setConfirming((v) => !v)} aria-expanded={confirming} className="dash-btn">
               {t('finDeactivate') || 'Desativar'}
             </button>
-          </td>
+          </span>
         )}
-      </tr>
+      </div>
       {confirming && (
-        <tr>
-          <td colSpan={5} className="p-3 bg-surface-2">
-            <SecurityCodeGate securityKey="financial_pricing" confirmLabel={t('finConfirmDeactivate') || 'Confirmar desativação'} busy={saving}
-              onConfirm={async (code) => { const r = await onDeactivate(plan.id, code); if (r.ok) setConfirming(false); return r; }} />
-          </td>
-        </tr>
+        <div className="fin-row-gate">
+          <SecurityCodeGate securityKey="financial_pricing" confirmLabel={t('finConfirmDeactivate') || 'Confirmar desativação'} busy={saving}
+            onConfirm={async (code) => { const r = await onDeactivate(plan.id, code); if (r.ok) setConfirming(false); return r; }} />
+        </div>
       )}
-    </>
+    </li>
   );
 };
 
@@ -640,6 +573,8 @@ const PaymentsSection: React.FC<{ canManage: boolean }> = ({ canManage }) => {
   const verify = async (claim: PaymentClaim) => {
     const categoryCode = categoryChoice[claim.id] || categories[0]?.code;
     if (!categoryCode) { addToast(t('finPickCategory') || 'Escolhe uma categoria primeiro.', 'error'); return; }
+    // Verifying writes the payment into the ledger, which only a refund undoes: ask first.
+    if (!confirm(t('finConfirmVerify') || `Registar este pagamento de ${fin.formatMoney(claim.amount_claimed, claim.currency)} no livro-razão?`)) return;
     setBusyId(claim.id);
     try {
       const result = await fin.verifyPaymentClaim({ claimId: claim.id, categoryCode });
@@ -652,6 +587,7 @@ const PaymentsSection: React.FC<{ canManage: boolean }> = ({ canManage }) => {
   };
 
   const reject = async (claim: PaymentClaim) => {
+    if (!confirm(t('finConfirmReject') || 'Rejeitar este pedido de pagamento?')) return;
     setBusyId(claim.id);
     try {
       await fin.rejectPaymentClaim(claim.id);
@@ -662,49 +598,52 @@ const PaymentsSection: React.FC<{ canManage: boolean }> = ({ canManage }) => {
     } finally { setBusyId(null); }
   };
 
-  if (loading) return <div className="flex justify-center py-16"><Loader2 className="animate-spin text-accent" size={24} /></div>;
+  if (loading) return <Placeholders blocks={SECTION_PLACEHOLDER} />;
 
   return (
-    <div className="bg-background border border-border rounded-sm overflow-hidden">
-      <div className="p-5 border-b border-border">
-        <h3 className="text-sm font-semibold text-foreground">{t('finPendingClaims') || 'Pagamentos por confirmar'}</h3>
-        <p className="text-xs text-muted-foreground mt-1">{claims.length} {t('finPendingClaimsCount') || 'à espera de verificação'}</p>
-      </div>
+    <DashCard
+      span={12}
+      index={0}
+      title={t('finPendingClaims') || 'Pagamentos por confirmar'}
+      description={`${claims.length} ${t('finPendingClaimsCount') || 'à espera de verificação'}`}
+    >
       {claims.length === 0 ? (
-        <div className="p-10 text-center text-muted-foreground text-xs">{t('finNoClaims') || 'Nenhum pagamento pendente.'}</div>
+        <p className="dash-empty">{t('finNoClaims') || 'Nenhum pagamento pendente.'}</p>
       ) : (
-        <div className="divide-y divide-border">
+        <ul className="dash-rows">
           {claims.map((claim) => (
-            <div key={claim.id} className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-foreground">{claim.user?.full_name || claim.user_id}</p>
-                <p className="text-xs text-muted-foreground">{claim.user?.email}</p>
-                <p className="text-xs font-bold text-accent mt-1">{fin.formatMoney(claim.amount_claimed, claim.currency)}</p>
-                {claim.note && <p className="text-xs text-muted-foreground mt-1 italic">"{claim.note}"</p>}
+            <li key={claim.id} className="dash-row dash-row--wrap" style={{ alignItems: 'flex-start' }}>
+              <DashAvatar name={claim.user?.full_name || claim.user?.email || '?'} />
+              <div className="dash-row-main" style={{ gap: 4 }}>
+                <span className="dash-row-title">{claim.user?.full_name || claim.user_id}</span>
+                <span className="dash-row-desc">{claim.user?.email}</span>
+                <span className="dash-row-value">{fin.formatMoney(claim.amount_claimed, claim.currency)}</span>
+                {claim.note && <span className="dash-row-desc fin-wrap-text">"{claim.note}"</span>}
               </div>
               {canManage && (
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <span className="dash-row-actions">
                   <select
                     value={categoryChoice[claim.id] || categories[0]?.code || ''}
                     onChange={(e) => setCategoryChoice((prev) => ({ ...prev, [claim.id]: e.target.value }))}
-                    className="bg-surface border border-border rounded-sm px-2 py-1.5 text-xs outline-none focus:border-accent"
+                    aria-label={t('finCategory') || 'Categoria'}
+                    className="dash-input fin-select"
                   >
                     {categories.map((c) => <option key={c.code} value={c.code}>{c.name_pt}</option>)}
                   </select>
-                  <button onClick={() => reject(claim)} disabled={busyId === claim.id} className="px-3 py-1.5 bg-surface-2 border border-border text-muted-foreground rounded-sm text-xs font-semibold hover:text-red-400 hover:border-red-400/30 transition-all disabled:opacity-50">
+                  <button type="button" onClick={() => reject(claim)} disabled={busyId === claim.id} className="dash-btn">
                     {t('finReject') || 'Rejeitar'}
                   </button>
-                  <button onClick={() => verify(claim)} disabled={busyId === claim.id} className="px-3 py-1.5 bg-cta text-cta-foreground border border-cta rounded-sm text-xs font-semibold hover:opacity-90 transition-all disabled:opacity-50 flex items-center gap-1.5">
-                    {busyId === claim.id ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle2 size={12} />}
+                  <button type="button" onClick={() => verify(claim)} disabled={busyId === claim.id} className="dash-btn dash-btn--ink">
+                    {busyId === claim.id ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <CheckCircle2 size={14} aria-hidden="true" />}
                     {t('finVerify') || 'Verificar'}
                   </button>
-                </div>
+                </span>
               )}
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
-    </div>
+    </DashCard>
   );
 };
 
@@ -764,106 +703,129 @@ const BanksSection: React.FC<{ canManage: boolean }> = ({ canManage }) => {
     } finally { setSaving(false); }
   };
 
-  if (loading) return <div className="flex justify-center py-16"><Loader2 className="animate-spin text-accent" size={24} /></div>;
+  if (loading) return <Placeholders blocks={SECTION_PLACEHOLDER} />;
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-end">
-        {canManage && (
-          <button onClick={() => startEdit(null)} className="px-4 py-2 bg-cta text-cta-foreground border border-cta rounded-sm text-xs font-semibold hover:opacity-90 transition-all flex items-center gap-2">
-            <Plus size={14} /> {t('finAddBank') || 'Adicionar conta bancária'}
+    <>
+      <DashCard
+        span={12}
+        index={0}
+        className="fin-head-wrap"
+        title={t('finBanks') || 'Contas Bancárias'}
+        action={canManage && (
+          <button type="button" onClick={() => startEdit(null)} className="dash-btn dash-btn--ink">
+            <Plus size={14} aria-hidden="true" /> {t('finAddBank') || 'Adicionar conta bancária'}
           </button>
         )}
-      </div>
-
-      <div className="grid sm:grid-cols-2 gap-4">
-        {banks.map((bank) => (
-          <div key={bank.id} className={cn("bg-background border rounded-sm p-5", bank.is_active ? "border-border" : "border-border opacity-60")}>
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-foreground truncate">{bank.bank_name}</p>
-                <p className="text-xs text-muted-foreground">{bank.account_holder} · {bank.currency}{bank.country ? ` · ${bank.country}` : ''}</p>
-                <p className="text-xs font-mono text-muted-foreground/80 mt-1 break-all">{bank.account_number}</p>
-                {bank.instructions && <p className="text-xs text-muted-foreground mt-2 italic">{bank.instructions}</p>}
-              </div>
-              <span className={cn("shrink-0 px-2 py-1 rounded-sm text-xs font-semibold", bank.is_active ? "bg-accent/10 text-accent" : "bg-surface-2 text-muted-foreground")}>
-                {bank.is_active ? (t('active') || 'Ativa') : (t('inactive') || 'Inativa')}
-              </span>
-            </div>
-            {canManage && (
-              <div className="flex gap-2 mt-4">
-                <button onClick={() => startEdit(bank)} className="flex-1 px-3 py-1.5 bg-surface-2 border border-border text-foreground rounded-sm text-xs font-semibold hover:bg-border transition-all flex items-center justify-center gap-1.5">
-                  <Pencil size={12} /> {t('finEdit') || 'Editar'}
-                </button>
-                <BankToggleButton bank={bank} onToggle={toggleActive} saving={saving} />
-              </div>
-            )}
-          </div>
-        ))}
-        {banks.length === 0 && <p className="text-xs text-muted-foreground col-span-2 text-center py-10">{t('finNoBanks') || 'Nenhuma conta bancária configurada.'}</p>}
-      </div>
+      >
+        {banks.length === 0 ? (
+          <p className="dash-empty">{t('finNoBanks') || 'Nenhuma conta bancária configurada.'}</p>
+        ) : (
+          <ul className="dash-rows">
+            {banks.map((bank) => (
+              <BankRow key={bank.id} bank={bank} canManage={canManage} saving={saving} onEdit={startEdit} onToggle={toggleActive} />
+            ))}
+          </ul>
+        )}
+      </DashCard>
 
       {showForm && canManage && (
-        <div className="bg-background border border-border rounded-sm p-5 sm:p-6 space-y-4">
-          <h3 className="text-sm font-semibold text-foreground">{editing ? (t('finEditBank') || 'Editar conta bancária') : (t('finNewBank') || 'Nova conta bancária')}</h3>
-          <div className="grid sm:grid-cols-2 gap-3">
-            <input value={form.bankName} onChange={(e) => setForm((f) => ({ ...f, bankName: e.target.value }))} placeholder={t('finBankName') || 'Nome do banco'} className="bg-surface border border-border rounded-sm px-3 py-2 text-sm outline-none focus:border-accent" />
-            <input value={form.accountHolder} onChange={(e) => setForm((f) => ({ ...f, accountHolder: e.target.value }))} placeholder={t('finAccountHolder') || 'Titular da conta'} className="bg-surface border border-border rounded-sm px-3 py-2 text-sm outline-none focus:border-accent" />
-            <input value={form.accountNumber} onChange={(e) => setForm((f) => ({ ...f, accountNumber: e.target.value }))} placeholder={t('finIban') || 'IBAN / Número de conta'} className="bg-surface border border-border rounded-sm px-3 py-2 text-sm outline-none focus:border-accent sm:col-span-2" />
-            <select value={form.currency} onChange={(e) => setForm((f) => ({ ...f, currency: e.target.value }))} className="bg-surface border border-border rounded-sm px-3 py-2 text-sm outline-none focus:border-accent">
-              {currencies.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.name}</option>)}
-            </select>
-            <input value={form.country} onChange={(e) => setForm((f) => ({ ...f, country: e.target.value }))} placeholder={t('finCountry') || 'País'} className="bg-surface border border-border rounded-sm px-3 py-2 text-sm outline-none focus:border-accent" />
-            <textarea value={form.instructions} onChange={(e) => setForm((f) => ({ ...f, instructions: e.target.value }))} placeholder={t('finInstructions') || 'Instruções de pagamento / aviso'} rows={2} className="bg-surface border border-border rounded-sm px-3 py-2 text-sm outline-none focus:border-accent sm:col-span-2" />
+        <DashCard span={12} index={1} title={editing ? (t('finEditBank') || 'Editar conta bancária') : (t('finNewBank') || 'Nova conta bancária')}>
+          <div className="dash-form">
+            <label className="dash-field">
+              <span className="dash-field-label">{t('finBankName') || 'Nome do banco'}</span>
+              <input value={form.bankName} onChange={(e) => setForm((f) => ({ ...f, bankName: e.target.value }))} className="dash-input" />
+            </label>
+            <label className="dash-field">
+              <span className="dash-field-label">{t('finAccountHolder') || 'Titular da conta'}</span>
+              <input value={form.accountHolder} onChange={(e) => setForm((f) => ({ ...f, accountHolder: e.target.value }))} className="dash-input" />
+            </label>
+            <label className="dash-field dash-field--wide">
+              <span className="dash-field-label">{t('finIban') || 'IBAN / Número de conta'}</span>
+              <input value={form.accountNumber} onChange={(e) => setForm((f) => ({ ...f, accountNumber: e.target.value }))} className="dash-input" />
+            </label>
+            <label className="dash-field">
+              <span className="dash-field-label">{t('finCurrency') || 'Moeda'}</span>
+              <select value={form.currency} onChange={(e) => setForm((f) => ({ ...f, currency: e.target.value }))} className="dash-input">
+                {currencies.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.name}</option>)}
+              </select>
+            </label>
+            <label className="dash-field">
+              <span className="dash-field-label">{t('finCountry') || 'País'}</span>
+              <input value={form.country} onChange={(e) => setForm((f) => ({ ...f, country: e.target.value }))} className="dash-input" />
+            </label>
+            <label className="dash-field dash-field--wide">
+              <span className="dash-field-label">{t('finInstructions') || 'Instruções de pagamento / aviso'}</span>
+              <textarea value={form.instructions} onChange={(e) => setForm((f) => ({ ...f, instructions: e.target.value }))} rows={2} className="dash-textarea" />
+            </label>
+            <div className="dash-field dash-field--wide">
+              <SecurityCodeGate securityKey="financial_bank_accounts" confirmLabel={t('finSaveBank') || 'Guardar conta'} busy={saving} onConfirm={submit} />
+            </div>
+            <div className="dash-dialog-actions">
+              <button type="button" onClick={() => { setShowForm(false); setEditing(null); }} className="dash-btn">{t('cancel') || 'Cancelar'}</button>
+            </div>
           </div>
-          <SecurityCodeGate securityKey="financial_bank_accounts" confirmLabel={t('finSaveBank') || 'Guardar conta'} busy={saving} onConfirm={submit} />
-          <button onClick={() => { setShowForm(false); setEditing(null); }} className="text-xs text-muted-foreground hover:text-foreground transition-colors">{t('cancel') || 'Cancelar'}</button>
-        </div>
+        </DashCard>
       )}
-    </div>
+    </>
   );
 };
 
-const BankToggleButton: React.FC<{ bank: BankAccount; saving: boolean; onToggle: (bank: BankAccount, code: string) => Promise<any> }> = ({ bank, saving, onToggle }) => {
+const BankRow: React.FC<{
+  bank: BankAccount;
+  canManage: boolean;
+  saving: boolean;
+  onEdit: (bank: BankAccount) => void;
+  onToggle: (bank: BankAccount, code: string) => Promise<fin.SecureActionResult>;
+}> = ({ bank, canManage, saving, onEdit, onToggle }) => {
   const { t } = useLanguage();
   const [confirming, setConfirming] = useState(false);
-  if (!confirming) {
-    return (
-      <button onClick={() => setConfirming(true)} className="flex-1 px-3 py-1.5 bg-surface-2 border border-border text-foreground rounded-sm text-xs font-semibold hover:bg-border transition-all flex items-center justify-center gap-1.5">
-        <Power size={12} /> {bank.is_active ? (t('finDeactivate') || 'Desativar') : (t('finActivate') || 'Ativar')}
-      </button>
-    );
-  }
   return (
-    <div className="w-full">
-      <SecurityCodeGate securityKey="financial_bank_accounts" confirmLabel={t('confirm') || 'Confirmar'} busy={saving}
-        onConfirm={async (code) => { const r = await onToggle(bank, code); if (r.ok) setConfirming(false); return r; }} />
-    </div>
+    <li>
+      <div className="dash-row dash-row--wrap fin-row--top">
+        <div className={cn('dash-row-main', !bank.is_active && 'fin-off')} style={{ gap: 4 }}>
+          <span className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className="dash-row-title">{bank.bank_name}</span>
+            <span className={cn('dash-chip', bank.is_active && 'dash-chip--good')}>
+              {bank.is_active ? (t('active') || 'Ativa') : (t('inactive') || 'Inativa')}
+            </span>
+          </span>
+          <span className="dash-row-desc">{bank.account_holder} · {bank.currency}{bank.country ? ` · ${bank.country}` : ''}</span>
+          <span className="fin-mono">{bank.account_number}</span>
+          {bank.instructions && <span className="dash-row-desc fin-wrap-text">{bank.instructions}</span>}
+        </div>
+        {canManage && (
+          <span className="dash-row-actions">
+            <button type="button" onClick={() => onEdit(bank)} className="dash-btn">
+              <Pencil size={14} aria-hidden="true" /> {t('finEdit') || 'Editar'}
+            </button>
+            <button type="button" onClick={() => setConfirming((v) => !v)} aria-expanded={confirming} className="dash-btn">
+              {bank.is_active ? (t('finDeactivate') || 'Desativar') : (t('finActivate') || 'Ativar')}
+            </button>
+          </span>
+        )}
+      </div>
+      {confirming && (
+        <div className="fin-row-gate">
+          <SecurityCodeGate securityKey="financial_bank_accounts" confirmLabel={t('confirm') || 'Confirmar'} busy={saving}
+            onConfirm={async (code) => { const r = await onToggle(bank, code); if (r.ok) setConfirming(false); return r; }} />
+        </div>
+      )}
+    </li>
   );
 };
 
-// ── Employees ─────────────────────────────────────────────────────────────────────────────
+// ── Financial profiles ────────────────────────────────────────────────────────────────────
+// The team itself (shifts, results, permissions) is the console's Funcionários tab: one roster for
+// the people, instead of one here and one there. What stays is finance's own: who holds a financial role.
 
 const EmployeesSection: React.FC<{ isCeo: boolean }> = ({ isCeo }) => {
   const { t } = useLanguage();
   const { addToast } = useToast();
-  const [roster, setRoster] = useState<EmployeeRosterRow[]>([]);
-  const [pendingModules, setPendingModules] = useState<{ module: string; pending_count: number }[]>([]);
-  const [loading, setLoading] = useState(true);
   const [assignId, setAssignId] = useState('');
   const [assignUser, setAssignUser] = useState<fin.UserSearchResult | null>(null);
   const [assignRole, setAssignRole] = useState<'employee' | 'finance_admin' | 'ceo'>('employee');
   const [assigning, setAssigning] = useState(false);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [r, p] = await Promise.all([fin.getEmployeeRoster(), fin.getPendingApprovalModules()]);
-      setRoster(r); setPendingModules(p);
-    } finally { setLoading(false); }
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
 
   const assign = async () => {
     if (!assignId.trim()) { addToast(t('finEnterUserId') || 'Introduz o ID do utilizador.', 'error'); return; }
@@ -873,95 +835,40 @@ const EmployeesSection: React.FC<{ isCeo: boolean }> = ({ isCeo }) => {
       addToast(t('finRoleAssigned') || 'Perfil financeiro atribuído.', 'success');
       setAssignId('');
       setAssignUser(null);
-      await load();
     } catch (err: any) {
       addToast(err?.message || t('finGenericError') || 'Erro ao atribuir perfil.', 'error');
     } finally { setAssigning(false); }
   };
 
-  if (loading) return <div className="flex justify-center py-16"><Loader2 className="animate-spin text-accent" size={24} /></div>;
-
   return (
-    <div className="space-y-6">
-      {pendingModules.some((m) => m.pending_count > 0) && (
-        <div className="bg-background border border-border rounded-sm p-5">
-          <h3 className="text-sm font-semibold text-foreground mb-3">{t('finPendingModules') || 'Módulos com aprovações pendentes'}</h3>
-          <div className="grid sm:grid-cols-3 gap-3">
-            {pendingModules.filter((m) => m.pending_count > 0).map((m) => (
-              <div key={m.module} className="bg-red-500/10 border border-red-500/30 rounded-sm p-3 flex items-center justify-between">
-                <span className="text-xs font-semibold text-foreground capitalize">{t(`finModule_${m.module}`) || m.module}</span>
-                <span className="text-sm font-bold text-red-400">{m.pending_count}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div className="bg-background border border-border rounded-sm overflow-hidden">
-        <div className="p-5 border-b border-border flex items-center justify-between gap-3">
-          <h3 className="text-sm font-semibold text-foreground">{t('finEmployeeRoster') || 'Equipa financeira'}</h3>
-          <Link to="/employee" className="text-xs font-semibold text-accent hover:underline">{t('finMyDashboard') || 'O meu painel de colaborador →'}</Link>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead><tr className="text-muted-foreground border-b border-border">
-              <th className="text-left font-semibold p-3">{t('finName') || 'Nome'}</th>
-              <th className="text-left font-semibold p-3">{t('finRole') || 'Perfil'}</th>
-              <th className="text-left font-semibold p-3">{t('finShift') || 'Turno'}</th>
-              <th className="text-right font-semibold p-3">{t('finRangeToday') || 'Hoje'}</th>
-              <th className="text-right font-semibold p-3">{t('finRangeWeek') || 'Semana'}</th>
-              <th className="text-right font-semibold p-3">{t('finRangeMonth') || 'Mês'}</th>
-            </tr></thead>
-            <tbody>
-              {roster.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-muted-foreground">{t('finNoEmployees') || 'Nenhum colaborador financeiro ainda.'}</td></tr>}
-              {roster.map((r) => (
-                <tr key={r.employee_id} className="border-b border-border/50 last:border-0">
-                  <td className="p-3 font-semibold text-foreground">{r.full_name}</td>
-                  <td className="p-3"><span className="px-2 py-0.5 rounded-sm bg-accent/10 text-accent font-semibold capitalize">{r.financial_role}</span></td>
-                  <td className="p-3">
-                    <span className={cn("px-2 py-0.5 rounded-sm font-semibold", r.shift_status === 'open' ? "bg-accent/10 text-accent" : "bg-surface-2 text-muted-foreground")}>
-                      {r.shift_status === 'open' ? (t('finShiftOpen') || 'Aberto') : (t('finShiftClosed') || 'Fechado')}
-                    </span>
-                  </td>
-                  <td className="p-3 text-right">{r.today_approvals} · {fin.formatUsd(r.today_revenue_usd)}</td>
-                  <td className="p-3 text-right">{r.week_approvals} · {fin.formatUsd(r.week_revenue_usd)}</td>
-                  <td className="p-3 text-right">{r.month_approvals} · {fin.formatUsd(r.month_revenue_usd)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+    <DashCard
+      span={12}
+      index={0}
+      title={<Titled icon={Crown}>{t('finAssignRole') || 'Atribuir perfil financeiro'}</Titled>}
+      description={t('finAssignRoleDescSearch') || 'Pesquisa por nome ou email e escolhe o nível de acesso financeiro.'}
+      action={<Link to="/?tab=employees" className="dash-btn">{t('employeesSeeTeam') || 'Ver a equipa →'}</Link>}
+    >
+      <div className="dash-toolbar">
+        <UserPicker
+          selected={assignUser}
+          onSelect={(u) => { setAssignUser(u); setAssignId(u?.id || ''); }}
+          placeholder={t('searchByNameOrEmail') || 'Pesquisar por nome ou email'}
+        />
+        <select
+          value={assignRole}
+          onChange={(e) => setAssignRole(e.target.value as any)}
+          aria-label={t('finRole') || 'Perfil'}
+          className="dash-input fin-select"
+        >
+          <option value="employee">{t('finRoleEmployee') || 'Colaborador'}</option>
+          <option value="finance_admin">{t('finRoleFinanceAdmin') || 'Administrador Financeiro'}</option>
+          {isCeo && <option value="ceo">{t('finRoleCeo') || 'CEO/Fundador'}</option>}
+        </select>
+        <button type="button" onClick={assign} disabled={assigning || !assignId} className="dash-btn dash-btn--ink">
+          {assigning ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : (t('finAssign') || 'Atribuir')}
+        </button>
       </div>
-
-      <div className="bg-background border border-border rounded-sm p-5 sm:p-6 space-y-3">
-        <h3 className="text-sm font-semibold text-foreground flex items-center gap-2"><Crown size={16} className="text-accent" /> {t('finAssignRole') || 'Atribuir perfil financeiro'}</h3>
-        <p className="text-xs text-muted-foreground">{t('finAssignRoleDescSearch') || 'Pesquisa por nome ou email e escolhe o nível de acesso financeiro.'}</p>
-        <div className="flex flex-col sm:flex-row gap-2">
-          <UserPicker
-            selected={assignUser}
-            onSelect={(u) => { setAssignUser(u); setAssignId(u?.id || ''); }}
-            placeholder={t('searchByNameOrEmail') || 'Pesquisar por nome ou email'}
-          />
-          <select value={assignRole} onChange={(e) => setAssignRole(e.target.value as any)} className="bg-surface border border-border rounded-sm px-3 py-2 text-sm outline-none focus:border-accent">
-            <option value="employee">{t('finRoleEmployee') || 'Colaborador'}</option>
-            <option value="finance_admin">{t('finRoleFinanceAdmin') || 'Administrador Financeiro'}</option>
-            {isCeo && <option value="ceo">{t('finRoleCeo') || 'CEO/Fundador'}</option>}
-          </select>
-          <button onClick={assign} disabled={assigning || !assignId} className="px-4 py-2 bg-cta text-cta-foreground border border-cta rounded-sm text-xs font-semibold hover:opacity-90 transition-all disabled:opacity-50 whitespace-nowrap">
-            {assigning ? <Loader2 size={14} className="animate-spin" /> : (t('finAssign') || 'Atribuir')}
-          </button>
-        </div>
-      </div>
-
-      {/* Funcionários — dashboard-permission RBAC (users/approvals/ai_credits/leadership),
-          distinct from the financial_role roster above. Same section, not a separate tab. */}
-      <div className="pt-2 border-t border-border" />
-      <div>
-        <h3 className="text-sm font-semibold text-foreground mb-1">{t('workersManagementTitle') || 'Funcionários (permissões de painel)'}</h3>
-        <p className="text-xs text-muted-foreground mb-4">{t('workersManagementDesc') || 'Concede acesso restrito ao painel admin — utilizadores, aprovações, créditos IA ou liderança — sem tornar ninguém administrador.'}</p>
-        <AdminWorkersPanel />
-      </div>
-    </div>
+    </DashCard>
   );
 };
 
@@ -1013,54 +920,55 @@ const SettingsSection: React.FC<{ canManage: boolean; isCeo: boolean }> = ({ can
     } finally { setSavingReset(false); }
   };
 
-  if (loading) return <div className="flex justify-center py-16"><Loader2 className="animate-spin text-accent" size={24} /></div>;
+  if (loading) return <Placeholders blocks={SECTION_PLACEHOLDER} />;
+
+  // Side by side when the person may do both; the one card takes the whole row otherwise.
+  const span = canManage && isCeo ? 6 : 12;
 
   return (
-    <div className="space-y-6">
+    <>
       {canManage && (
-        <div className="bg-background border border-border rounded-sm p-5 sm:p-6 space-y-4">
-          <div className="flex items-start gap-3">
-            <div className={cn("w-9 h-9 rounded-sm flex items-center justify-center border shrink-0", noticesEnabled ? "bg-accent/10 text-accent border-accent/20" : "bg-surface-2 text-muted-foreground border-border")}>
-              {noticesEnabled ? <ArrowUpCircle size={16} /> : <ArrowDownCircle size={16} />}
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold text-foreground">{t('finRealPaymentNotices') || 'Ativar Avisos de Pagamento Real'}</h3>
-              <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                {t('finRealPaymentNoticesDesc') || 'Quando ativo, submissões de serviços monetizados mostram um aviso do preço antes de submeter.'}
-              </p>
-            </div>
-          </div>
+        <DashCard
+          span={span}
+          index={0}
+          className="fin-head-wrap"
+          title={<Titled icon={noticesEnabled ? ArrowUpCircle : ArrowDownCircle}>{t('finRealPaymentNotices') || 'Ativar Avisos de Pagamento Real'}</Titled>}
+          description={t('finRealPaymentNoticesDesc') || 'Quando ativo, submissões de serviços monetizados mostram um aviso do preço antes de submeter.'}
+          action={<span className={cn('dash-chip', noticesEnabled && 'dash-chip--good')}>{noticesEnabled ? (t('active') || 'Ativo') : (t('inactive') || 'Inativo')}</span>}
+        >
           <SecurityCodeGate securityKey="real_payment_notices_enabled" confirmLabel={noticesEnabled ? (t('finDisable') || 'Desativar') : (t('finEnable') || 'Ativar')} busy={savingNotices} onConfirm={toggleNotices} />
-        </div>
+        </DashCard>
       )}
 
       {isCeo && (
-        <div className="bg-background border border-border rounded-sm p-5 sm:p-6 space-y-4">
-          <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-sm flex items-center justify-center border bg-amber-500/10 text-amber-500 border-amber-500/20 shrink-0">
-              <RefreshCw size={16} />
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold text-foreground">{t('finResetPeriod') || 'Reiniciar Período Atual'}</h3>
-              <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                {t('finResetPeriodDesc') || 'Fecha o período de relatório atual e abre um novo. Nenhuma transação é apagada — o histórico continua acessível.'}
-              </p>
-              {period && <p className="text-xs font-semibold text-accent mt-2">{t('finCurrentPeriod') || 'Período atual'}: {period.name}</p>}
-            </div>
-          </div>
+        <DashCard
+          span={span}
+          index={1}
+          className="fin-head-wrap"
+          title={<Titled icon={RefreshCw}>{t('finResetPeriod') || 'Reiniciar Período Atual'}</Titled>}
+          description={t('finResetPeriodDesc') || 'Fecha o período de relatório atual e abre um novo. Nenhuma transação é apagada — o histórico continua acessível.'}
+          action={period && <span className="dash-chip dash-chip--accent">{t('finCurrentPeriod') || 'Período atual'}: {period.name}</span>}
+        >
           {!showReset ? (
-            <button onClick={() => setShowReset(true)} className="px-4 py-2 bg-surface-2 border border-border text-foreground rounded-sm text-xs font-semibold hover:bg-border transition-all">
-              {t('finResetPeriod') || 'Reiniciar Período Atual'}
-            </button>
+            <div className="dash-actions">
+              <button type="button" onClick={() => setShowReset(true)} className="dash-btn">
+                {t('finResetPeriod') || 'Reiniciar Período Atual'}
+              </button>
+            </div>
           ) : (
-            <div className="space-y-3">
-              <input value={newPeriodName} onChange={(e) => setNewPeriodName(e.target.value)} placeholder={t('finNewPeriodName') || 'Nome do novo período (opcional)'} className="w-full bg-surface border border-border rounded-sm px-3 py-2 text-sm outline-none focus:border-accent" />
+            <div className="dash-form dash-form--one">
+              <label className="dash-field">
+                <span className="dash-field-label">{t('finNewPeriodName') || 'Nome do novo período (opcional)'}</span>
+                <input value={newPeriodName} onChange={(e) => setNewPeriodName(e.target.value)} className="dash-input" />
+              </label>
               <SecurityCodeGate securityKey="financial_reset" confirmLabel={t('finConfirmReset') || 'Confirmar reinício'} busy={savingReset} onConfirm={doReset} />
-              <button onClick={() => setShowReset(false)} className="text-xs text-muted-foreground hover:text-foreground transition-colors">{t('cancel') || 'Cancelar'}</button>
+              <div className="dash-dialog-actions">
+                <button type="button" onClick={() => setShowReset(false)} className="dash-btn">{t('cancel') || 'Cancelar'}</button>
+              </div>
             </div>
           )}
-        </div>
+        </DashCard>
       )}
-    </div>
+    </>
   );
 };

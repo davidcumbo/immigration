@@ -1,14 +1,15 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Video } from 'lucide-react';
+import { Sparkles, Video } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
 import { localeTag } from '../../lib/i18n/language';
 import { useBooking } from '../../lib/BookingContext';
-import { bookingErrorMessageKey, type BookingItem } from '../../lib/bookings';
+import { bookingErrorMessageKey, bookingTitle, type BookingItem } from '../../lib/bookings';
 import { formatBookingWhen, viewerTimeZone } from '../../lib/bookingTime';
 import { CalendarError, toBookingCalendarEvent, type CalendarEvent } from '../../lib/calendar';
 import { openMessages } from '../../lib/desktopMessages';
 import { cn } from '../../lib/utils';
+import { DashAvatar } from '../../dashboard/DashKit';
 import { Avatar } from '../Avatar';
 import { AddToCalendarButton } from '../AddToCalendarButton';
 import { JoinSessionButton } from '../mentoring/JoinSessionButton';
@@ -21,6 +22,58 @@ import { useBookingAction } from './useBookings';
 import { siteOrigin } from '../../lib/platform';
 
 export type BookingCardVariant = 'customer' | 'specialist' | 'compact';
+
+/** The platform's own card, or the dashboard kit's (the specialist's Hub: `tone="dash"`). */
+export type BookingCardTone = 'default' | 'dash';
+
+/** The classes of each tone. The dash look is rows and chips of the dashboard kit (dashboard.css, hub-agenda.css). */
+const LOOK = {
+  default: {
+    article: 'ui-card flex min-w-0 flex-col gap-3 p-3 sm:p-4',
+    head: 'flex min-w-0 items-start gap-3',
+    text: 'min-w-0 flex-1',
+    name: 'break-words text-sm font-semibold text-foreground',
+    line: 'break-words text-xs font-semibold text-muted-foreground',
+    chip: 'ui-chip ui-chip--sm ui-chip--accent w-fit',
+    summary: 'cursor-pointer text-xs font-semibold text-accent',
+    note: 'mt-2 whitespace-pre-line break-words text-sm text-foreground',
+    actions: 'flex flex-wrap items-center gap-2',
+    calendar: 'ui-pill ui-pill--keep-label',
+  },
+  dash: {
+    article: 'hubd-booking',
+    head: 'hubd-booking-head',
+    text: 'dash-row-main',
+    name: 'dash-row-title dash-row-title--wrap',
+    line: 'dash-row-desc hubd-wrap',
+    chip: 'dash-chip',
+    summary: 'hubd-booking-summary',
+    note: 'hubd-booking-note',
+    actions: 'dash-actions',
+    calendar: 'dash-btn',
+  },
+} as const;
+
+/** What colour a status wears in the dash look: orange asks for an answer, green is settled well, red fell through. */
+const DASH_STATUS_CHIP: Record<BookingItem['status'], string> = {
+  pending: 'dash-chip dash-chip--accent',
+  approved: 'dash-chip dash-chip--good',
+  completed: 'dash-chip',
+  rejected: 'dash-chip dash-chip--bad',
+  cancelled: 'dash-chip dash-chip--bad',
+};
+
+/** One action of a card: the platform's pill, or the dashboard's button (ink for the main action). */
+function CardButton({ dash, primary = false, disabled, onClick, children }: {
+  dash: boolean;
+  primary?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  if (!dash) return <HubButton variant={primary ? 'primary' : 'secondary'} disabled={disabled} onClick={onClick}>{children}</HubButton>;
+  return <button type="button" className={cn('dash-btn', primary && 'dash-btn--ink')} disabled={disabled} onClick={onClick}>{children}</button>;
+}
 
 /**
  * The booking as a calendar event, or null when there is nothing to put in a calendar. An old booking
@@ -42,11 +95,13 @@ function bookingCalendarEvent(item: BookingItem, t: (key: string) => string): Ca
  * own role instead, since a conversation lists bookings of both kinds. Every action follows the
  * server's `can` flags, so a button appears only where the server allows the action.
  * `onBookAgain` runs as "Book again" opens the booking dialog, so a sheet holding the card can close
- * first instead of covering that dialog.
+ * first instead of covering that dialog. `tone="dash"` draws the same card in the dashboard kit (the
+ * specialist's Hub); the default is the platform's card, unchanged.
  */
-export function BookingCard({ item, variant, onBookAgain }: {
+export function BookingCard({ item, variant, tone = 'default', onBookAgain }: {
   item: BookingItem;
   variant: BookingCardVariant;
+  tone?: BookingCardTone;
   onBookAgain?: () => void;
 }) {
   const { t, language } = useLanguage();
@@ -64,78 +119,93 @@ export function BookingCard({ item, variant, onBookAgain }: {
   const errorKey = action.isError ? bookingErrorMessageKey(action.error) : null;
   const pendingKind = action.isPending ? action.variables?.kind : undefined;
   const calendarEvent = useMemo(() => (can.calendar ? bookingCalendarEvent(item, t) : null), [can.calendar, item, t]);
+  const dash = tone === 'dash';
+  const look = LOOK[tone];
+  const counterpartName = counterpart.name || counterpart.fallback;
 
   return (
-    <article className={cn('ui-card flex min-w-0 flex-col gap-3 p-3 sm:p-4', variant === 'compact' && 'gap-2 p-3')}>
-      <div className="flex min-w-0 items-start gap-3">
-        <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-border">
-          <Avatar src={counterpart.avatar ?? ''} className="h-full w-full" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="break-words text-sm font-semibold text-foreground">{counterpart.name || counterpart.fallback}</p>
-          <p className="break-words text-xs font-semibold text-muted-foreground">
-            {service?.title || t('hubNoService')}
+    <article className={cn(look.article, !dash && variant === 'compact' && 'gap-2 p-3')}>
+      <div className={look.head}>
+        {dash ? <DashAvatar name={counterpartName} /> : (
+          <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-border">
+            <Avatar src={counterpart.avatar ?? ''} className="h-full w-full" />
+          </div>
+        )}
+        <div className={look.text}>
+          <p className={look.name}>{counterpartName}</p>
+          <p className={look.line}>
+            {bookingTitle(item) ?? t(item.panfilo ? 'bookingPanfiloTitleFallback' : 'hubNoService')}
           </p>
-          <p className="break-words text-xs font-semibold text-muted-foreground">
+          <p className={look.line}>
             {formatBookingWhen(item, role, viewerTimeZone(), localeTag(language), t)}
           </p>
         </div>
-        <span className={cn('ui-chip ui-chip--sm shrink-0', item.status === 'approved' && 'ui-chip--accent')}>
+        <span className={dash ? DASH_STATUS_CHIP[item.status] : cn('ui-chip ui-chip--sm shrink-0', item.status === 'approved' && 'ui-chip--accent')}>
           {t(bookingStatusKey(item))}
         </span>
       </div>
 
       {item.mode === 'video' && (
-        <span role="img" aria-label={t('serviceFaceAria')} className="ui-chip ui-chip--sm ui-chip--accent w-fit">
+        <span role="img" aria-label={t('serviceFaceAria')} className={look.chip}>
           <Video size={12} aria-hidden="true" />
           {t('bookingFaceBadge')}
         </span>
       )}
 
+      {/* A booking Panfilo.ai negotiated from a quote (Modo PANFILO.ai): both sides see where it came from. */}
+      {item.panfilo && (
+        <span role="img" aria-label={t('bookingPanfiloChip')} className={look.chip}>
+          <Sparkles size={12} aria-hidden="true" />
+          {t('bookingPanfiloChip')}
+        </span>
+      )}
+
       {role === 'specialist' && item.customerNote && (
         <details className="text-sm">
-          <summary className="cursor-pointer text-xs font-semibold text-accent">{t('bookingNoteSummary')}</summary>
-          <p className="mt-2 whitespace-pre-line break-words text-sm text-foreground">{item.customerNote}</p>
+          <summary className={look.summary}>{t('bookingNoteSummary')}</summary>
+          <p className={look.note}>{item.customerNote}</p>
         </details>
       )}
 
       {reason && (
-        <p className="break-words text-xs font-semibold text-muted-foreground">
+        <p className={look.line}>
           {t('bookingReasonLabel')}: {reason}
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className={look.actions}>
         {item.mode === 'video' && <JoinSessionButton bookingId={item.id} compact={variant === 'compact'} />}
         {role === 'specialist' && can.approve && (
-          <HubButton variant="primary" disabled={action.isPending} onClick={() => action.mutate({ kind: 'approve' })}>
+          <CardButton dash={dash} primary disabled={action.isPending} onClick={() => action.mutate({ kind: 'approve' })}>
             {pendingKind === 'approve' ? t('bookingSending') : t('approve')}
-          </HubButton>
+          </CardButton>
         )}
         {role === 'specialist' && can.reject && (
-          <HubButton disabled={action.isPending} onClick={() => setReasonKind('reject')}>
+          <CardButton dash={dash} disabled={action.isPending} onClick={() => setReasonKind('reject')}>
             {t('bookingActionReject')}
-          </HubButton>
+          </CardButton>
         )}
-        {calendarEvent && <AddToCalendarButton event={calendarEvent} compact className="ui-pill ui-pill--keep-label" />}
-        {href && <HubButton onClick={() => openMessages(navigate, href)}>{t('message')}</HubButton>}
+        {calendarEvent && <AddToCalendarButton event={calendarEvent} compact className={look.calendar} />}
+        {href && <CardButton dash={dash} onClick={() => openMessages(navigate, href)}>{t('message')}</CardButton>}
         {can.cancel && (
-          <HubButton
+          <CardButton
+            dash={dash}
             disabled={action.isPending}
             onClick={() => setReasonKind(role === 'customer' ? 'cancel_customer' : 'cancel_specialist')}
           >
             {t('cancel')}
-          </HubButton>
+          </CardButton>
         )}
         {role === 'customer' && can.bookAgain && service && (
-          <HubButton
+          <CardButton
+            dash={dash}
             onClick={() => {
               onBookAgain?.();
               openBooking(item.business.id, service.id);
             }}
           >
             {t('bookingActionBookAgain')}
-          </HubButton>
+          </CardButton>
         )}
       </div>
 
@@ -148,6 +218,7 @@ export function BookingCard({ item, variant, onBookAgain }: {
           kind={reasonKind}
           pending={action.isPending}
           error={errorKey ? t(errorKey) : null}
+          tone={tone}
           onConfirm={(text) => action.mutate(reasonAction(reasonKind, text), { onSuccess: () => setReasonKind(null) })}
           onClose={() => setReasonKind(null)}
         />

@@ -19,6 +19,7 @@ import { useDirectoryList } from '../hooks/useDirectoryList';
 import { DirectoryFooter } from '../components/ui/DirectoryFooter';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { DirectorySearchBar } from '../components/ui/DirectorySearchBar';
+import '../components/ui/listRows.css';
 import '../components/specialists/specialists.css';
 
 export function SpecialistsPage() {
@@ -150,7 +151,7 @@ export function SpecialistsPage() {
         label={t('searchSpecialists') || 'Pesquisar especialistas...'}
       />
 
-      <h2 ref={resultsHeading} tabIndex={-1} className="ui-section-label specialist-results-label">{sectionLabel}</h2>
+      <h2 ref={resultsHeading} tabIndex={-1} className="ui-list-heading specialist-results-label">{sectionLabel}</h2>
       {loadingCards ? (
         <div className="specialist-grid" aria-busy="true" aria-label={t('loading')}>
           {Array.from({ length: 8 }, (_, index) => (
@@ -158,7 +159,14 @@ export function SpecialistsPage() {
           ))}
         </div>
       ) : orderedSpecialists.length === 0 && !directory.isError ? (
-        <UiEmptyState icon={<User size={26} />} title={t('noSpecialistsFound')} desc={t('tryDifferentSearchDesc')} />
+        <UiEmptyState
+          icon={<User size={26} />}
+          title={t('noSpecialistsFound')}
+          desc={t('tryDifferentSearchDesc')}
+          // Modo PANFILO.ai: when the directory has nobody, Panfilo.ai can ask specialists for quotes — in the
+          // member's own chat, from what they tell it there (the flag opens the chat; no search text travels).
+          action={<Link to="/my-journey?tab=overview&panfilo=1" className="ui-pill ui-pill--primary">{t('specialistsEmptyAskPanfilo')}</Link>}
+        />
       ) : (
         // Dimmed while the answer for new text or filters is on its way; the cards stay put.
         <div aria-busy={directory.isUpdating} className={cn('specialist-grid transition-opacity', directory.isUpdating && 'opacity-60')}>

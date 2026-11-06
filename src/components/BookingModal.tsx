@@ -252,7 +252,7 @@ function BookingFlow({ businessId, serviceId, viewerId, onClose }: FlowProps) {
           weekFromIso={week.fromIso}
           day={defaultDay(model, day)}
           onDay={(picked) => { setDay(picked); setInstant(null); }}
-          selected={instant}
+          selected={instant ? [instant] : []}
           onSelect={setInstant}
           viewerZone={viewerZone}
           businessZone={businessZone}

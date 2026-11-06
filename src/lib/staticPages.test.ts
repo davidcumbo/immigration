@@ -7,6 +7,7 @@ import { SITE_PAGES, SITE_PATHS } from '../content/legal';
 import { CONTACT_ADDRESS_LIST, SITE_ORIGIN } from '../content/legal/entity';
 import { wordCount } from '../content/legal/text';
 import { SITE_SLUGS } from '../content/legal/types';
+import { isCountryPageCode } from './countryPage';
 import { resolveInitialLanguage } from './i18n/language';
 import { buildHeadSeo } from './pageSeo';
 import { buildStaticPage, buildStaticPages, compactCss, escapeHtml } from './staticPages';
@@ -217,5 +218,21 @@ describe('sitemap.xml', () => {
     for (const slug of SITE_SLUGS) {
       expect(entry(SITE_PATHS[slug]), slug).toContain(`<lastmod>${PAGE_UPDATED[slug]}</lastmod>`);
     }
+  });
+
+  // The owner, 2026-10-30: "indexe todos países". The country pages are built from static data, so the
+  // sitemap lists them whether or not the Worker answers — unlike the database listings beside them.
+  it('lists the 244 country pages, once each, even when the Worker is down', async () => {
+    const modulePath = '../../functions/sitemap.xml.ts';
+    const { onRequest } = (await import(/* @vite-ignore */ modulePath)) as { onRequest: (context: { request: Request; env: unknown }) => Promise<Response> };
+    const down = { API: { fetch: async () => { throw new Error('worker down'); } } };
+    const xml = await (await onRequest({ request: new Request('https://immitrip.com/sitemap.xml'), env: down })).text();
+    const countries = [...xml.matchAll(/<loc>https:\/\/immitrip\.com\/countries\/([a-z]{2})<\/loc>/g)].map((match) => match[1]);
+    expect(countries).toHaveLength(244);
+    expect(new Set(countries).size).toBe(244);
+    // Every listed address is one the page answers 200 for, and nothing else is under /countries/.
+    for (const code of countries) expect(isCountryPageCode(code), code).toBe(true);
+    expect(xml.match(/<loc>https:\/\/immitrip\.com\/countries[^<]*<\/loc>/g)).toHaveLength(244);
+    expect(xml).not.toMatch(/\/countries\/?<\/loc>/);
   });
 });

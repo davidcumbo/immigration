@@ -37,6 +37,7 @@ vi.mock('./sessionPulse', () => ({ refreshSessionPulse: (options: unknown) => { 
 
 import {
   bookingErrorMessageKey,
+  bookingTitle,
   cancelBooking,
   createBooking,
   decideBooking,
@@ -86,9 +87,17 @@ const BOOKING_ROW = {
   decided_at: '2026-10-15T11:00:00+00:00',
   viewer_role: 'customer',
   service: { id: 'service-1', title: 'Consulta' },
+  panfilo: null,
   business: { id: 'biz-1', name: 'Ana', logo_url: null, owner_id: 'owner-1' },
   customer: null,
   can: { cancel: true, approve: false, reject: false, calendar: true, message: true, book_again: false },
+};
+
+/** A booking Panfilo.ai negotiated: no service of its own, the request's title in its place (booking_items 'panfilo'). */
+const PANFILO_ROW = {
+  ...BOOKING_ROW,
+  service: null,
+  panfilo: { quote_id: 'quote-1', request_ref: 'P-7KQ2AB', title: 'Análise de contrato' },
 };
 
 const MENU_ROW = {
@@ -130,6 +139,7 @@ describe('parseBookingItem', () => {
       durationMinutes: 60,
       viewerRole: 'customer',
       service: { id: 'service-1', title: 'Consulta' },
+      panfilo: null,
       business: { id: 'biz-1', name: 'Ana', logoUrl: null, ownerId: 'owner-1' },
       customer: null,
       can: { cancel: true, approve: false, reject: false, calendar: true, message: true, bookAgain: false },
@@ -139,6 +149,20 @@ describe('parseBookingItem', () => {
   it('refuses a row that lacks a key the contract promises, naming the key', () => {
     const { can: _omitted, ...withoutCan } = BOOKING_ROW;
     expect(() => parseBookingItem(withoutCan)).toThrow('parseBookingItem: unexpected can');
+    // The quote link is a key of every row since 20261030101000 (null for an ordinary booking): its absence is a contract bug.
+    const { panfilo: _quote, ...withoutPanfilo } = BOOKING_ROW;
+    expect(() => parseBookingItem(withoutPanfilo)).toThrow('parseBookingItem: unexpected panfilo');
+    expect(() => parseBookingItem({ ...BOOKING_ROW, panfilo: { quote_id: 'quote-1' } })).toThrow('parseBookingItem: unexpected panfilo');
+  });
+
+  it('reads the quote a negotiated booking came from, and names the booking by it when there is no service', () => {
+    const item = parseBookingItem(PANFILO_ROW);
+    expect(item.service).toBeNull();
+    expect(item.panfilo).toEqual({ quoteId: 'quote-1', requestRef: 'P-7KQ2AB', title: 'Análise de contrato' });
+    expect(bookingTitle(item)).toBe('Análise de contrato');
+    // A service's title comes first; a redacted request and no service leave the screen to choose its words.
+    expect(bookingTitle(parseBookingItem(BOOKING_ROW))).toBe('Consulta');
+    expect(bookingTitle(parseBookingItem({ ...PANFILO_ROW, panfilo: { ...PANFILO_ROW.panfilo, title: null } }))).toBeNull();
   });
 
   it('refuses an unknown status instead of rendering it', () => {

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, Calendar } from 'lucide-react';
@@ -10,12 +10,11 @@ import { queryKeys } from '../../lib/queryKeys';
 import { fetchHubOverview, hubQueryKeys } from '../../lib/professionalHub';
 import { fetchAvailability } from '../../lib/availability';
 import { formatLocalDay, groupByLocalDay, viewerTimeZone } from '../../lib/bookingTime';
-import { UiTabStrip } from '../ui/Surface';
+import { DashCard, DashGrid, DashPage, DashTabs } from '../../dashboard/DashKit';
+import '../../dashboard/hub-agenda.css';
 import { BookingCard } from '../booking/BookingCard';
 import { useBookingPages } from '../booking/useBookings';
-import {
-  SectionHeading, HubCard, EmptyState, RowSkeletons, HubButton,
-} from './HubPrimitives';
+import { HubLoadError } from './HubLoadError';
 
 type AgendaView = 'requests' | 'upcoming' | 'history';
 
@@ -76,74 +75,92 @@ export function ScheduleSection() {
     setParams(updated);
   };
 
-  if (overview.isError) {
-    return (
-      <EmptyState
-        icon={<AlertCircle size={16} />}
-        title={t('hubLoadError')}
-      />
-    );
-  }
+  const tabs: Array<{ id: AgendaView; label: string }> = [
+    { id: 'requests', label: t('agendaTabRequests') },
+    { id: 'upcoming', label: t('agendaTabUpcoming') },
+    { id: 'history', label: t('agendaTabHistory') },
+  ];
 
   return (
-    <div className="space-y-4">
-      <SectionHeading title={t('hubNavSchedule')} description={t('agendaDescription')} />
+    <DashPage className="hubd-agenda">
+      <DashGrid>
+        {availability.data && !availability.data.ready && (
+          <DashCard span={12} index={0}>
+            <ul className="dash-rows">
+              <li className="dash-row dash-row--wrap">
+                <AlertCircle className="h-4 w-4 shrink-0" style={{ color: 'var(--dash-accent)' }} aria-hidden="true" />
+                <span className="dash-row-main">
+                  <span className="dash-row-title dash-row-title--wrap">{t('agendaSetupTitle')}</span>
+                  <span className="dash-row-desc hubd-wrap">{t('agendaSetupBody')}</span>
+                </span>
+                <Link to="/dashboard?section=availability" className="dash-btn dash-btn--ink">
+                  {t('agendaSetupAction')}
+                </Link>
+              </li>
+            </ul>
+          </DashCard>
+        )}
 
-      {availability.data && !availability.data.ready && (
-        <HubCard className="flex flex-wrap items-center gap-3 p-3 sm:p-4">
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-foreground">{t('agendaSetupTitle')}</p>
-            <p className="text-xs font-semibold text-muted-foreground">{t('agendaSetupBody')}</p>
-          </div>
-          <Link to="/dashboard?section=availability" className="ui-pill ui-pill--primary">
-            {t('agendaSetupAction')}
-          </Link>
-        </HubCard>
-      )}
+        <DashCard span={12} index={1} title={t('hubNavSchedule')} description={t('agendaDescription')}>
+          {overview.isError ? (
+            <HubLoadError onRetry={() => void overview.refetch()} />
+          ) : (
+            <>
+              <div className="hubd-tabs">
+                <DashTabs label={t('agendaTabsLabel')} role="tablist">
+                  {tabs.map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={view === tab.id}
+                      className="dash-tab"
+                      onClick={() => select(tab.id)}
+                    >
+                      {tab.label}
+                      {tab.id === 'requests' && pending > 0 && <span className="dash-chip dash-chip--accent">{pending}</span>}
+                    </button>
+                  ))}
+                </DashTabs>
+              </div>
 
-      <UiTabStrip
-        label={t('agendaTabsLabel')}
-        value={view}
-        onChange={select}
-        tabs={[
-          { id: 'requests', label: pending > 0 ? `${t('agendaTabRequests')} (${pending})` : t('agendaTabRequests') },
-          { id: 'upcoming', label: t('agendaTabUpcoming') },
-          { id: 'history', label: t('agendaTabHistory') },
-        ]}
-      />
-
-      {!overview.isSuccess || pages.isPending ? (
-        <RowSkeletons count={4} />
-      ) : pages.isError ? (
-        <EmptyState icon={<AlertCircle size={16} />} title={t('hubLoadError')} />
-      ) : items.length === 0 ? (
-        <EmptyState icon={<Calendar size={16} />} title={t(EMPTY_KEYS[view])} />
-      ) : (
-        <div className="space-y-2">
-          {days.map((group) => (
-            <section key={group.day} aria-label={dayLabel(group.day)}>
-              <h3 className="sticky top-0 z-10 bg-background py-2 text-xs font-bold text-muted-foreground">
-                {dayLabel(group.day)}
-              </h3>
-              <ul className="space-y-3">
-                {group.items.map((item) => (
-                  <li key={item.id}>
-                    <BookingCard item={item} variant="specialist" />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-          {pages.hasNextPage && (
-            <div className="flex justify-center pt-2">
-              <HubButton disabled={pages.isFetchingNextPage} onClick={() => pages.fetchNextPage()}>
-                {t('bookingsLoadMore')}
-              </HubButton>
-            </div>
+              {!overview.isSuccess || pages.isPending ? (
+                <div className="dash-skeleton" style={{ height: 240 }} />
+              ) : pages.isError ? (
+                <HubLoadError onRetry={() => void pages.refetch()} />
+              ) : items.length === 0 ? (
+                <p className="dash-empty">
+                  <Calendar className="mr-2 inline h-4 w-4" aria-hidden="true" />
+                  {t(EMPTY_KEYS[view])}
+                </p>
+              ) : (
+                <div className="hubd-days">
+                  {days.map((group) => (
+                    <section key={group.day} aria-label={dayLabel(group.day)}>
+                      <h3 className="hubd-day">{dayLabel(group.day)}</h3>
+                      <ul className="hubd-bookings">
+                        {group.items.map((item) => (
+                          <li key={item.id}>
+                            <BookingCard item={item} variant="specialist" tone="dash" />
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  ))}
+                  {pages.hasNextPage && (
+                    <div className="hubd-more">
+                      <button type="button" className="dash-btn" disabled={pages.isFetchingNextPage} onClick={() => pages.fetchNextPage()}>
+                        {t('bookingsLoadMore')}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
           )}
-        </div>
-      )}
-    </div>
+        </DashCard>
+      </DashGrid>
+    </DashPage>
   );
 }
 

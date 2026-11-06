@@ -7,19 +7,29 @@ import type { EmptyWeekNotice, SlotWeek } from './slotWeek';
 import { StepTitle } from './StepTitle';
 
 /**
- * The day and time choice. Days and times are read in the customer's zone; the specialist's clock is
+ * The day and time choice. Days and times are read in the viewer's zone; the specialist's clock is
  * added wherever it reads differently. The strip only ever says what the server offered: the model
- * (slotWeek.ts) has already dropped refused instants and placed the rest on the customer's days.
+ * (slotWeek.ts) has already dropped refused instants and placed the rest on the viewer's days.
+ *
+ * One instant for a booking (choosing another replaces it); up to `max` for a Panfilo.ai quote,
+ * where the specialist offers the member a few of their own free times. Either way the parent owns
+ * the choice: `onSelect` hands it the instant tapped, and `selected` is what it holds.
  */
 export interface SlotPickerProps {
   titleRef: React.RefObject<HTMLHeadingElement | null>;
+  /** The step's heading; the booking step's by default. */
+  title?: string;
   week: SlotWeek;
   /** The first instant of the local week, so the strip can name its dates. */
   weekFromIso: string;
   day: string | null;
   onDay: (day: string) => void;
-  selected: string | null;
+  selected: readonly string[];
   onSelect: (instant: string) => void;
+  /** How many instants may be held at once. One by default; above one, a full choice disables the rest. */
+  max?: number;
+  /** The time pills at a finger's size (44 px on a touch screen), where choosing them is the only way on. */
+  touch?: boolean;
   viewerZone: string;
   /** The business's zone, once the answer names it. */
   businessZone: string | null;
@@ -37,7 +47,7 @@ export interface SlotPickerProps {
   busy: boolean;
   /**
    * Why the week could not be read, when it could not. The strip and the week arrows stay, so the
-   * customer can move to another week or ask again.
+   * viewer can move to another week or ask again.
    */
   failure: string | null;
   onRetry: () => void;
@@ -49,6 +59,10 @@ export function SlotPicker(props: SlotPickerProps) {
   const { t } = useLanguage();
   const { week, locale, viewerZone, businessZone } = props;
   const differs = (instant: string) => businessZone !== null && !sameOffsetAt(instant, viewerZone, businessZone);
+  // Membership by epoch: the server may spell one instant with another offset than the choice holds.
+  const chosen = (instant: string) => props.selected.some((picked) => Date.parse(picked) === Date.parse(instant));
+  const max = props.max ?? 1;
+  const full = max > 1 && props.selected.length >= max;
   const selectedDay = week.days.find((entry) => entry.day === props.day) ?? null;
   const first = week.days[0]?.day ?? '';
   const last = week.days[week.days.length - 1]?.day ?? '';
@@ -56,7 +70,7 @@ export function SlotPicker(props: SlotPickerProps) {
 
   return (
     <section>
-      <StepTitle titleRef={props.titleRef}>{t('bookingStepSlot')}</StepTitle>
+      <StepTitle titleRef={props.titleRef}>{props.title ?? t('bookingStepSlot')}</StepTitle>
 
       <div className="mb-3 flex items-center justify-between gap-2">
         <button
@@ -113,14 +127,16 @@ export function SlotPicker(props: SlotPickerProps) {
           {selectedDay.slots.map((instant) => {
             const time = formatSlotTime(instant, viewerZone, locale);
             const specialistTime = differs(instant) && businessZone ? formatSlotTime(instant, businessZone, locale) : null;
+            const on = chosen(instant);
             return (
               <button
                 key={instant}
                 type="button"
-                aria-pressed={props.selected !== null && Date.parse(instant) === Date.parse(props.selected)}
+                aria-pressed={on}
                 aria-label={specialistTime ? `${time}, ${t('bookingSpecialistTime')} ${specialistTime}` : time}
+                disabled={full && !on}
                 onClick={() => props.onSelect(instant)}
-                className={cn('ui-chip', props.selected !== null && Date.parse(instant) === Date.parse(props.selected) && 'ui-chip--on')}
+                className={cn('ui-chip disabled:opacity-40', props.touch && 'ui-chip--touch', on && 'ui-chip--on')}
               >
                 {time}
               </button>

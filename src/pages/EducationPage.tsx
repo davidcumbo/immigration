@@ -1,15 +1,17 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { Award, Baby, Book, BookOpen, Building2, Calendar, Check, ChevronRight, ExternalLink, GraduationCap, Heart, Languages, Mail, MapPin, Phone, Users, Wrench, X } from 'lucide-react';
+import { Award, Baby, Book, BookOpen, ChevronRight, ExternalLink, GraduationCap, Heart, Languages, Mail, Phone, Users, Wrench, X } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
-import { useScrollLock } from '../lib/scrollLock';
+import { Modal } from '../components/ui/Modal';
 import { PageHeader } from '../components/ui/PageHeader';
 import { FilterDialog, filterSelectClassName } from '../components/ui/PageFilters';
 import { DirectorySearchBar } from '../components/ui/DirectorySearchBar';
 import { Skeleton } from '../components/ui/Skeleton';
+import { UiEmptyState, UiSectionLabel } from '../components/ui/Surface';
 import { useLanguage } from '../lib/LanguageContext';
 import { safeContactHref, safeExternalHref } from '../lib/safeUrl';
 import { loadInstitutions, type CostTier, type EducationEntry } from '../lib/educationDirectory';
-import '../components/education/education.css';
+import '../components/ui/listRows.css';
+import './contentPages.css';
 
 export type { Institution } from '../lib/educationDirectory';
 
@@ -69,7 +71,7 @@ export function EducationPage() {
 
   return (
     <div className="ui-page min-h-screen bg-background text-foreground">
-      <div className="mx-auto w-full max-w-7xl px-4 pb-10">
+      <div className="ui-shell">
         <PageHeader backTo="/" title={t('eduInstitutions')} />
         <FilterDialog title={t('filters')} triggerLabel={t('filters')}>
           <select aria-label={t('category')} value={category} onChange={(e) => setCategory(e.target.value)} className={filterSelectClassName}>
@@ -93,45 +95,50 @@ export function EducationPage() {
           label={t('searchInstitutions') || 'Pesquisar instituição, cidade ou país...'}
         />
 
-        <div className="edu-summary">
-          <h2 ref={resultsHeading} tabIndex={-1} aria-live="polite">
+        <div className="ui-list-heading-row">
+          <h2 ref={resultsHeading} tabIndex={-1} aria-live="polite" className="ui-section-label content-count">
             {entries ? (results.length === 1 ? t('eduCountOne') : t('eduCountMany')).replace('{n}', results.length.toLocaleString()) : t('eduInstitutions')}
           </h2>
           {active && (
-            <button type="button" onClick={reset} className="edu-clear"><X size={14} aria-hidden="true" />{t('eduClearFilters')}</button>
+            <button type="button" onClick={reset} className="ui-chip"><X size={14} aria-hidden="true" />{t('eduClearFilters')}</button>
           )}
         </div>
 
         {failed ? (
-          <div className="edu-empty" role="alert">
-            <p>{t('eduLoadError')}</p>
-            <button type="button" onClick={load} className="edu-clear">{t('retry') || 'Tentar novamente'}</button>
-          </div>
+          <UiEmptyState
+            icon={<GraduationCap size={26} />}
+            title={<span role="alert" className="text-error">{t('eduLoadError')}</span>}
+            action={<button type="button" onClick={load} className="ui-pill">{t('retry') || 'Tentar novamente'}</button>}
+          />
         ) : !entries ? (
-          <div className="edu-list" aria-busy="true">
+          <div className="ui-card" aria-busy="true">
             {Array.from({ length: 8 }, (_, index) => (
-              <div key={index} className="edu-row" aria-hidden="true">
-                <div className="edu-row-icon" />
-                <div className="min-w-0 flex-1 space-y-2"><Skeleton className="h-3.5 w-2/3" /><Skeleton className="h-3 w-1/2" /></div>
+              <div key={index} className="ui-list-row content-skeleton-row" aria-hidden="true">
+                <Skeleton className="size-6 shrink-0" />
+                <div className="ui-list-main">
+                  <Skeleton className="h-4 w-2/3" />
+                  <Skeleton className="h-3 w-1/2" />
+                  <Skeleton className="h-3 w-1/3" />
+                </div>
               </div>
             ))}
           </div>
         ) : results.length === 0 ? (
-          <div className="edu-empty">
-            <GraduationCap size={28} aria-hidden="true" />
-            <p className="edu-empty-title">{t('noInstitutionFound')}</p>
-            <p>{t('tryChangingFilters')}</p>
-            {active && <button type="button" onClick={reset} className="edu-clear">{t('eduClearFilters')}</button>}
-          </div>
+          <UiEmptyState
+            icon={<GraduationCap size={26} />}
+            title={t('noInstitutionFound')}
+            desc={t('tryChangingFilters')}
+            action={active && <button type="button" onClick={reset} className="ui-pill">{t('eduClearFilters')}</button>}
+          />
         ) : (
           <>
-            <div className="edu-list">
+            <div className="ui-card">
               {results.slice(0, shown).map((entry) => (
                 <InstitutionRow key={entry.id} entry={entry} category={categoryLabel(entry.category)} website={t('officialWebsite')} onOpen={() => setSelected(entry)} />
               ))}
             </div>
             {shown < results.length && (
-              <button type="button" onClick={() => setShown((count) => count + PAGE_SIZE)} className="edu-more">
+              <button type="button" onClick={() => setShown((count) => count + PAGE_SIZE)} className="ui-pill ui-pill--keep-label w-full">
                 {t('seeMore')} · {(results.length - shown).toLocaleString()}
               </button>
             )}
@@ -143,25 +150,22 @@ export function EducationPage() {
   );
 }
 
-/** One institution as a short row: its kind, its name and place, its cost; the row opens the details. */
+/** One institution as a list row: its kind, its name and place, its cost; the row opens the details. */
 function InstitutionRow({ entry, category, website, onOpen }: { entry: EducationEntry; category: string; website: string; onOpen: () => void }) {
   const Icon = icons[entry.category] ?? GraduationCap;
   return (
-    <article className="edu-row">
-      <button type="button" onClick={onOpen} className="edu-row-main">
-        <span className="edu-row-icon" aria-hidden="true"><Icon size={20} /></span>
-        <span className="min-w-0 flex-1">
-          <span className="edu-row-name">{entry.name}</span>
-          <span className="edu-row-meta">
-            <MapPin size={12} aria-hidden="true" />
-            <span className="truncate">{[entry.city, entry.country].filter(Boolean).join(', ')}</span>
-          </span>
-          <span className="edu-row-meta"><span className="truncate">{category}</span>{entry.priceLevel && <span className="edu-row-cost">{entry.priceLevel}</span>}</span>
+    <article className="ui-list-row">
+      <button type="button" onClick={onOpen} className="content-row-main">
+        <Icon className="ui-list-icon ui-list-icon--accent" aria-hidden="true" />
+        <span className="ui-list-main">
+          <span className="ui-list-title content-clamp-2">{entry.name}</span>
+          <span className="ui-list-desc">{[entry.city, entry.country].filter(Boolean).join(', ')}</span>
+          <span className="ui-list-desc">{category}{entry.priceLevel && <> · <span className="content-strong">{entry.priceLevel}</span></>}</span>
         </span>
-        <ChevronRight size={18} className="edu-row-chevron" aria-hidden="true" />
+        <ChevronRight className="ui-list-chevron" aria-hidden="true" />
       </button>
       {entry.link && (
-        <a href={safeExternalHref(entry.link.href)} target="_blank" rel="noopener noreferrer nofollow" referrerPolicy="no-referrer" className="edu-row-link" aria-label={`${website}: ${entry.name} (${entry.link.host})`} title={entry.link.host}>
+        <a href={safeExternalHref(entry.link.href)} target="_blank" rel="noopener noreferrer nofollow" referrerPolicy="no-referrer" className="ui-control" aria-label={`${website}: ${entry.name} (${entry.link.host})`} title={entry.link.host}>
           <ExternalLink size={16} aria-hidden="true" />
         </a>
       )}
@@ -172,77 +176,87 @@ function InstitutionRow({ entry, category, website, onOpen }: { entry: Education
 /** Everything about one institution, in a sheet. The address it opens is written out before the button. */
 function DetailSheet({ entry, category, onClose }: { entry: EducationEntry; category: string; onClose: () => void }) {
   const { t } = useLanguage();
-  const Icon = icons[entry.category] ?? GraduationCap;
-  useScrollLock(true, 'EducationDetailModal');
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-  useEffect(() => {
-    const key = (event: KeyboardEvent) => { if (event.key === 'Escape') onCloseRef.current(); };
-    document.addEventListener('keydown', key);
-    return () => document.removeEventListener('keydown', key);
-  }, []);
+  const facts: Array<[string, string]> = [
+    [t('eduCost'), entry.priceLevel],
+    [t('foundedIn'), entry.founded],
+    [t('rankingLabel'), entry.ranking],
+    [t('curriculumLabel'), entry.curriculum],
+  ].filter((fact): fact is [string, string] => Boolean(fact[1]));
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-5">
-      <button type="button" aria-label={t('close') || 'Fechar'} onClick={onClose} className="absolute inset-0 h-full w-full cursor-default bg-black/70" />
-      <section role="dialog" aria-modal="true" aria-labelledby="institution-title" className="ui-liquid-dialog ui-liquid-dialog--sheet edu-sheet relative flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden">
-        <header className="edu-sheet-head">
-          <span className="edu-row-icon" aria-hidden="true"><Icon size={20} /></span>
-          <div className="min-w-0 flex-1">
-            <h2 id="institution-title" className="edu-sheet-title">{entry.name}</h2>
-            <p className="edu-row-meta"><MapPin size={12} aria-hidden="true" /><span>{[entry.city, entry.country].filter(Boolean).join(', ')} · {category}</span></p>
+    <Modal
+      title={t('institution')}
+      onClose={onClose}
+      footer={entry.link && (
+        <a href={safeExternalHref(entry.link.href)} target="_blank" rel="noopener noreferrer nofollow" referrerPolicy="no-referrer" className="ui-pill ui-pill--primary ui-pill--keep-label">
+          {t('visitWebsite')}<ExternalLink size={14} aria-hidden="true" />
+        </a>
+      )}
+    >
+      <div className="ui-card">
+        <div className="ui-row">
+          <div className="min-w-0">
+            <p className="ui-row-title">{entry.name}</p>
+            <p className="ui-row-desc">{[entry.city, entry.country].filter(Boolean).join(', ')} · {category}</p>
           </div>
-          <button type="button" onClick={onClose} aria-label={t('close') || 'Fechar'} className="ui-control"><X size={18} /></button>
-        </header>
-        <div className="edu-sheet-body">
-          {entry.description && <p className="edu-sheet-text">{entry.description}</p>}
-          {(entry.founded || entry.ranking || entry.curriculum || entry.priceLevel) && (
-            <dl className="edu-facts">
-              {entry.priceLevel && <Fact label={t('eduCost')} value={entry.priceLevel} />}
-              {entry.founded && <Fact label={t('foundedIn')} value={entry.founded} />}
-              {entry.ranking && <Fact label={t('rankingLabel')} value={entry.ranking} />}
-              {entry.curriculum && <Fact label={t('curriculumLabel')} value={entry.curriculum} />}
-            </dl>
-          )}
-          {entry.requirements.length > 0 && (
-            <Section icon={Check} title={t('admissionRequirements')}>
-              <ul className="edu-list-plain">{entry.requirements.map((item) => <li key={item}><Check size={14} aria-hidden="true" />{item}</li>)}</ul>
-            </Section>
-          )}
-          {entry.languages.length > 0 && (
-            <Section icon={Languages} title={t('instructionLanguages')}><p className="edu-sheet-text">{entry.languages.join(' · ')}</p></Section>
-          )}
-          {entry.amenities.length > 0 && (
-            <Section icon={Building2} title={t('campusResources')}><p className="edu-sheet-text">{entry.amenities.join(' · ')}</p></Section>
-          )}
-          {entry.applicationDates && (
-            <Section icon={Calendar} title={t('nextDates')}><p className="edu-sheet-text">{entry.applicationDates}</p></Section>
-          )}
-          {(entry.email || entry.phone) && (
-            <Section icon={Mail} title={t('contactInfo')}>
-              <div className="edu-contacts">
-                {entry.email && <a href={safeContactHref(`mailto:${entry.email}`)} className="edu-contact"><Mail size={15} aria-hidden="true" />{entry.email}</a>}
-                {entry.phone && <a href={safeContactHref(`tel:${entry.phone.replace(/[^+0-9]/g, '')}`)} className="edu-contact"><Phone size={15} aria-hidden="true" />{entry.phone}</a>}
-              </div>
-            </Section>
-          )}
         </div>
+        {facts.map(([label, value]) => (
+          <div key={label} className="ui-row">
+            <p className="ui-row-title">{label}</p>
+            <p className="ui-list-value--quiet">{value}</p>
+          </div>
+        ))}
         {entry.link && (
-          <footer className="edu-sheet-foot">
-            <span className="edu-sheet-host">{entry.link.host}</span>
-            <a href={safeExternalHref(entry.link.href)} target="_blank" rel="noopener noreferrer nofollow" referrerPolicy="no-referrer" className="edu-visit">
-              {t('visitWebsite')}<ExternalLink size={15} aria-hidden="true" />
-            </a>
-          </footer>
+          <div className="ui-row">
+            <p className="ui-row-title">{t('officialWebsite')}</p>
+            <p className="ui-list-value--quiet">{entry.link.host}</p>
+          </div>
         )}
-      </section>
-    </div>
+      </div>
+      {entry.description && <div className="ui-card ui-card--padded"><p className="content-text">{entry.description}</p></div>}
+      {entry.requirements.length > 0 && (
+        <>
+          <UiSectionLabel>{t('admissionRequirements')}</UiSectionLabel>
+          <div className="ui-card">{entry.requirements.map((item) => <div key={item} className="ui-row"><p className="ui-row-title">{item}</p></div>)}</div>
+        </>
+      )}
+      {entry.languages.length > 0 && (
+        <>
+          <UiSectionLabel>{t('instructionLanguages')}</UiSectionLabel>
+          <div className="ui-card ui-card--padded"><p className="content-text">{entry.languages.join(' · ')}</p></div>
+        </>
+      )}
+      {entry.amenities.length > 0 && (
+        <>
+          <UiSectionLabel>{t('campusResources')}</UiSectionLabel>
+          <div className="ui-card ui-card--padded"><p className="content-text">{entry.amenities.join(' · ')}</p></div>
+        </>
+      )}
+      {entry.applicationDates && (
+        <>
+          <UiSectionLabel>{t('nextDates')}</UiSectionLabel>
+          <div className="ui-card ui-card--padded"><p className="content-text">{entry.applicationDates}</p></div>
+        </>
+      )}
+      {(entry.email || entry.phone) && (
+        <>
+          <UiSectionLabel>{t('contactInfo')}</UiSectionLabel>
+          <div className="ui-card">
+            {entry.email && (
+              <a href={safeContactHref(`mailto:${entry.email}`)} className="ui-list-row">
+                <Mail className="ui-list-icon" aria-hidden="true" />
+                <span className="ui-list-main"><span className="ui-list-title">{entry.email}</span></span>
+              </a>
+            )}
+            {entry.phone && (
+              <a href={safeContactHref(`tel:${entry.phone.replace(/[^+0-9]/g, '')}`)} className="ui-list-row">
+                <Phone className="ui-list-icon" aria-hidden="true" />
+                <span className="ui-list-main"><span className="ui-list-title">{entry.phone}</span></span>
+              </a>
+            )}
+          </div>
+        </>
+      )}
+    </Modal>
   );
-}
-
-function Section({ icon: Icon, title, children }: { icon: React.ElementType; title: string; children: React.ReactNode }) {
-  return <section className="edu-section"><h3><Icon size={15} aria-hidden="true" />{title}</h3>{children}</section>;
-}
-function Fact({ label, value }: { label: string; value: string }) {
-  return <div className="edu-fact"><dt>{label}</dt><dd>{value}</dd></div>;
 }

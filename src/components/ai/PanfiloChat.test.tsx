@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
 vi.mock('../PanfiloAvatar', () => ({ PanfiloAvatar: () => <span data-testid="panfilo-avatar" /> }));
+// The one-click credits have their own tests (PanfiloQuickAdd.test.tsx); here only WHERE the composer puts them matters.
+vi.mock('./PanfiloQuickAdd', () => ({ PanfiloQuickAdd: () => <span data-testid="quick-add" /> }));
 
 import { PanfiloAnswerHeader, PanfiloChatHeader, PanfiloComposer, PanfiloMessageActions, plainAnswerText } from './PanfiloChat';
 import { readSource } from '../../test/readSource';
@@ -66,7 +68,9 @@ describe('the composer: the text on top, dictation and send under it — no "+",
     act(() => { field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
     expect(onSend).toHaveBeenCalledTimes(2);
     expect(host.querySelector('.pf-composer [aria-label="moreOptions"]')).toBeNull();
-    expect(host.querySelector('.pf-composer a[href="/credits"]')).toBeNull();
+    // The session line is ALWAYS on the input (owner: "a barra deve aparecer sempre"): empty while the usage is unknown, never a figure.
+    expect(host.querySelector('.pf-composer a.pf-usage[href="/credits"] [role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('0');
+    expect((host.querySelector('.pf-usage-fill') as HTMLElement).style.width).toBe('0%');
     expect(host.querySelector('.pf-composer')?.textContent).not.toMatch(/%/);
 
     render(<PanfiloComposer {...props} sendDisabled sending status="panfiloWritingStatus" />);
@@ -85,7 +89,8 @@ describe('the composer: the text on top, dictation and send under it — no "+",
     const draw = (usage: never) => render(<PanfiloComposer value="" onChange={vi.fn()} onSend={vi.fn()} sending={false} sendDisabled placeholder="…" status={null} usage={usage} safeAreaBottom={false} />);
 
     draw(usageAt(15, 90));
-    const row = Array.from(host.querySelector('.pf-composer-row')!.children).map((child) => child.className.split(' ')[0]);
+    // (The one-click credits sit in this row too, absolutely placed — their own test; the line, the microphone and send are what counts here.)
+    const row = Array.from(host.querySelector('.pf-composer-row')!.children).filter((child) => child.getAttribute('data-testid') !== 'quick-add').map((child) => child.className.split(' ')[0]);
     expect(row).toEqual(['pf-usage', 'pf-round', 'pf-send']);
     expect(host.querySelector('.pf-usage [role="progressbar"]')!.getAttribute('aria-valuenow')).toBe('15');
     const fill = host.querySelector('.pf-usage-fill') as HTMLElement;
@@ -98,6 +103,35 @@ describe('the composer: the text on top, dictation and send under it — no "+",
     expect((host.querySelector('.pf-usage-fill') as HTMLElement).getAttribute('style')).toContain('var(--color-error) 90%');
     expect(readSource('src/components/ai/panfiloChat.css')).toMatch(/\.pf-usage \{[^}]*flex: 1 1 auto;[^}]*margin-left: -12px;/);
     delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
+  });
+
+  it('draws the empty track in the quiet text colour, so the line is seen at 0 % — not in the hairline border colour', () => {
+    const css = readSource('src/components/ai/panfiloChat.css');
+    const track = css.split('\n').find((line) => line.startsWith('.pf-usage-track {')) ?? '';
+    expect(track).toContain('background: color-mix(in srgb, var(--color-muted-foreground) 75%, transparent);');
+    expect(track).not.toContain('var(--color-border)');
+  });
+
+  it('keeps the session line on the input for an account with no plan, and for a snapshot with no session — the Home box alone shows the name there', () => {
+    const base = { value: '', onChange: vi.fn(), onSend: vi.fn(), sending: false, sendDisabled: true, placeholder: '…', status: null, safeAreaBottom: false };
+    render(<PanfiloComposer {...base} usage={{ plan: null, session: null, credits: { balance: 0 } } as never} />);
+    expect(host.querySelector('.pf-composer-row .pf-usage')).not.toBeNull();
+    expect(host.querySelector('.pf-identity')).toBeNull();
+    render(<PanfiloComposer {...base} usage={{ plan: { id: 'p' }, session: null } as never} />);
+    expect(host.querySelector('.pf-usage [role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('0');
+    render(<PanfiloComposer {...base} identity />);
+    expect(host.querySelector('.pf-identity-name')?.textContent).toBe('Panfilo.ai');
+    expect(host.querySelector('.pf-usage')).toBeNull();
+  });
+
+  it('puts the one-click credits INSIDE the row, in the free space under the session line — the box gets no extra row, so it never grows', () => {
+    render(<PanfiloComposer value="" onChange={vi.fn()} onSend={vi.fn()} sending={false} sendDisabled placeholder="…" status={null} safeAreaBottom={false} />);
+    const box = host.querySelector('.pf-composer')!;
+    expect(Array.from(box.children).map((child) => child.className.split(' ')[0])).toEqual(['pf-composer-field', 'pf-composer-row']);
+    expect(host.querySelector('.pf-composer-row [data-testid="quick-add"]')).not.toBeNull();
+    const css = readSource('src/components/ai/panfiloChat.css');
+    expect(css).toMatch(/\.pf-composer-row \{ position: relative; \}/);
+    expect(css).toMatch(/\.pf-quickadd \{ position: absolute; left: 0; bottom: 0;/);
   });
 
   it('send is the platform\'s blue with a black arrow', () => {

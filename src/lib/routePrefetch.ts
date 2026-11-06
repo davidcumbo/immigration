@@ -35,6 +35,23 @@ export const routeImporters = {
   '/profile': importProfilePage,
 } as const;
 
+/**
+ * The Painel de Viagem — the chat Panfilo.ai's box on the Home opens. Kept OUT of `routeImporters`
+ * on purpose: that list is what the idle warm-up downloads for everybody, and this page is heavy.
+ * It is warmed only on a real signal that the member is about to go there (the box opening), by
+ * `prefetchJourneyChat`; App.tsx's `lazy()` shares this same importer.
+ */
+export const importMyJourneyPage = () => import('../pages/MyJourneyPage').then((m) => ({ default: m.MyJourneyPage }));
+
+let journeyChatPrefetched = false;
+
+/** Warms the Painel de Viagem's chunk, once, so the tap that opens the chat finds it already here. Best-effort, never surfaces. */
+export function prefetchJourneyChat(importer: () => Promise<unknown> = importMyJourneyPage): void {
+  if (journeyChatPrefetched) return;
+  journeyChatPrefetched = true;
+  importer().catch(() => { journeyChatPrefetched = false; });
+}
+
 const alreadyPrefetched = new Set<string>();
 
 /** Warms one route's chunk. No-op for a path with no importer, or one already prefetched. */

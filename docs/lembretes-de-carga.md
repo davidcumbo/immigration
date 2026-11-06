@@ -449,6 +449,40 @@ e a página volta a tentar. **Mas responder a todos exige capacidade contratada,
 `select status, count(*) from ai_turn_reservations where created_at > now() - interval '1 day' group by 1`
 (as `expired` são reservas que ninguém liquidou nem devolveu — devem ser zero).
 
+## 15. Modo PANFILO.ai: e-mail, títulos nas listas do Hub, candidatos em SQL
+
+**Hoje (2026-10-30, migrações `20261030100000/101000`):** cada notificação nova do Modo PANFILO.ai
+(`panfilo_request`, `panfilo_quote`, lembretes, recusas, fechos) é só na app, `email_status 'skip'`
+(regra do dono, 2026-10-25: nada se envia por e-mail enquanto os membros não puderem desligar os
+e-mails). A excepção é a aceitação: cria uma marcação normal e `bookings_notify` envia os e-mails de
+sempre. Um especialista que não abre a app perde as 48 h e o pedido expira. As listas Clientes e
+Finanças do Hub (`hub_clients`, `hub_finance_summary`) lêem `service_title` dos serviços: uma marcação
+nascida de uma proposta aparece sem título aí (só `hub_overview` e `booking_items` lêem o título do
+pedido). A escolha dos candidatos (`find_case_specialists`) ordena as listas em cache do Worker (até
+200 páginas) e só depois faz a leitura viva e limitada (`panfilo_case_candidates`, ≤ 20 ids).
+
+**Porque espera:** 2 páginas verificadas e 30 membros; a taxa de resposta ainda não existe para medir;
+as listas do Hub são do especialista e o título é cosmético; 200 páginas em cache cobrem a plataforma.
+
+**Fazer quando:**
+- **`sent → expired` > 30 % dos destinatários numa semana** (consulta abaixo) ou o dono o pedir:
+  e-mail para `panfilo_request` (no máximo um por especialista por 6 h) e `panfilo_quote`, depois de
+  existir a forma de os membros desligarem e-mails (`SettingsPage.tsx:269-273` é um interruptor
+  estático); `render_notification_email` recebe os dois tipos atrás de um guarda md5, com factos
+  estruturados e nunca o título, o texto ou a nota.
+- **Um especialista perguntar pelo título de uma marcação em Clientes ou Finanças:** `hub_clients` e
+  `hub_finance_summary` passam a `coalesce(s.title, pr.title)` pelos três `left join` de `hub_overview`,
+  atrás do mesmo guarda md5.
+- **> 150 páginas de especialistas listadas:** a selecção de candidatos passa para SQL (uma função
+  `panfilo_case_search(kind, country, case_type, limit)` que aplica `panfilo_specialist_eligible` à
+  tabela inteira), e `find_case_specialists` deixa de ler as listas em cache.
+
+**Como medir:** `select count(*) filter (where status = 'expired' and answered_at is null)::numeric /
+nullif(count(*), 0) from panfilo_request_recipients where created_at > now() - interval '7 days'`;
+`select count(*) from business_profiles where status = 'active'` (as listadas) e `select count(*) from
+business_profiles where is_verified and status = 'active'` (as que recebem); nos Workers Logs,
+`ai_tool_outcome` com `tool: "find_case_specialists"` e o campo `exact_count`.
+
 ## Não esperar pela carga (pendentes de segurança/correcção)
 
 - **Avaliações de especialistas (`reviews`):** a inserção continua directa na tabela

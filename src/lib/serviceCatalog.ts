@@ -6,6 +6,7 @@ import { rpcRefusal } from './rpcFallback';
 import {
   isWireInteger, isWireIntegerOrNull, isWireRecord, isWireStringOrNull, wireOneOf, wireShapeError,
 } from './schedulingWire';
+import { SESSION_MINUTE_OPTIONS, type SessionMinutes, type TurnaroundUnit } from './serviceTerms';
 import { WorkerApiError } from './socialApi';
 import { codePointLength } from './textSecurity';
 
@@ -19,10 +20,8 @@ import { codePointLength } from './textSecurity';
 export type ServiceVideoMode = 'off' | 'optional' | 'only';
 export type ServiceConfirmation = 'manual' | 'auto';
 export type ServiceStatus = 'pending' | 'active' | 'rejected';
-export type TurnaroundUnit = 'days' | 'weeks' | 'months';
-
-export const SESSION_MINUTE_OPTIONS = [15, 30, 45, 60, 75, 90, 120, 150, 180, 240] as const;
-export type SessionMinutes = (typeof SESSION_MINUTE_OPTIONS)[number];
+// The session lengths and turnaround units live in serviceTerms.ts (pure, shared with the Worker).
+export { SESSION_MINUTE_OPTIONS, type SessionMinutes, type TurnaroundUnit };
 
 export interface ServiceFields {
   title: string;

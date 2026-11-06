@@ -13,12 +13,14 @@ import { PageHeader } from '../components/ui/PageHeader';
 import '../components/ui/listRows.css';
 import { UiEmptyState, UiTabStrip } from '../components/ui/Surface';
 import { BookingCardSkeleton } from '../components/ui/Skeleton';
+import { AssistantProposalCards, ProposalNoticeLine, useAssistantProposals } from '../components/ai/AssistantProposals';
 import { BookingCard } from '../components/booking/BookingCard';
 import { useBookingPages } from '../components/booking/useBookings';
+import { PanfiloRequestTracker } from '../components/panfilo/PanfiloRequestTracker';
 
-type ReservationsTab = 'upcoming' | 'past' | 'events';
+type ReservationsTab = 'upcoming' | 'past' | 'proposals' | 'events';
 
-const TABS: readonly ReservationsTab[] = ['upcoming', 'past', 'events'];
+const TABS: readonly ReservationsTab[] = ['upcoming', 'past', 'proposals', 'events'];
 
 /** The tab the address names, or null when it names none the page has (the old ?tab=approved|pending too). */
 function parseTab(value: string | null): ReservationsTab | null {
@@ -26,9 +28,10 @@ function parseTab(value: string | null): ReservationsTab | null {
 }
 
 /**
- * The customer's own bookings, upcoming and past, and the events they registered for. A specialist
- * manages the bookings made to them in the Agenda, which this page links to. The tab lives in
- * `?tab=`, and the other parameters are kept as they are.
+ * The customer's own bookings, upcoming and past, the requests for quotes Panfilo.ai sent for them
+ * (Propostas), and the events they registered for. A specialist manages the bookings made to them in
+ * the Agenda, which this page links to. The tab lives in `?tab=`, and the other parameters are kept
+ * as they are.
  */
 export function MyReservationsPage() {
   const { t } = useLanguage();
@@ -72,14 +75,38 @@ export function MyReservationsPage() {
           tabs={[
             { id: 'upcoming', label: t('reservationsTabUpcoming') },
             { id: 'past', label: t('reservationsTabPast') },
+            { id: 'proposals', label: t('reservationsTabProposals') },
             { id: 'events', label: t('reservationsTabEvents') },
           ]}
         />
 
         <div className="py-6">
-          {tab === 'events' ? <EventRows /> : <BookingRows scope={tab} />}
+          {tab === 'events' ? <EventRows /> : tab === 'proposals' ? <ProposalRows /> : <BookingRows scope={tab} />}
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Modo PANFILO.ai: the requests Panfilo.ai sent for the member and the quotes they received, with the
+ * same cards the chat draws for a choice made here — accepting a quote is confirmed on the server's
+ * signed card, on this page as in the chat.
+ */
+function ProposalRows() {
+  const { user } = useAuth();
+  const proposals = useAssistantProposals({ userId: user?.id });
+  return (
+    <div className="space-y-4">
+      <PanfiloRequestTracker variant="page" onPropose={proposals.propose} />
+      <AssistantProposalCards
+        proposals={proposals.proposals}
+        applying={proposals.applying}
+        onApply={(proposal) => void proposals.apply(proposal)}
+        onDismiss={proposals.dismiss}
+        onReprepare={(proposal, args) => void proposals.reprepare(proposal, args)}
+      />
+      <ProposalNoticeLine notice={proposals.notice} />
     </div>
   );
 }

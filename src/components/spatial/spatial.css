@@ -299,6 +299,8 @@ div.himmih-map {
 
 /* Distance chip above each note. */
 .himmih-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
   background: rgba(10, 12, 16, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow: 0 0 12px rgba(29, 155, 240, 0.25);
@@ -361,3 +363,8 @@ div.himmih-map {
    * position by an amount that grows as it scales — i.e. pins would drift with
    * distance, which is precisely the class of bug this work exists to remove. */
 }
+
+/* The camera's one-line notices and prompts, on the glass of the HUD. */
+.himmih-notice { padding: 0.5rem 0.75rem; border-radius: var(--ui-radius, 14px); }
+.himmih-title { margin-bottom: 0.5rem; font-size: 1rem; font-weight: 600; }
+.himmih-search-field { height: 2.75rem; }

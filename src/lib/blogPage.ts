@@ -21,7 +21,7 @@
 import { BRAND, SITE_ORIGIN } from '../content/legal/entity';
 import { LEGAL_UI } from '../content/legal/ui';
 import type { Lang } from '../content/legal/types';
-import { SEO_OVERLAY_CSS, escapeHtml, replaceOnce, setMeta } from './headTransform';
+import { SEO_OVERLAY_CSS, clip, escapeHtml, replaceOnce, setMeta } from './headTransform';
 import { SOCIAL_IMAGE } from './pageHead';
 import type { HeadSeo } from './pageHead';
 import { serializeJsonLd } from './jobPostingSchema';
@@ -108,13 +108,6 @@ const OG_LOCALES: Record<Lang, string> = { pt: 'pt_PT', en: 'en_US', fr: 'fr_FR'
 /** Markup out, whitespace collapsed: what a description or a headline may say. */
 function plain(value: string): string {
   return value.replace(/<[^>]*>/g, ' ').replace(/^[#>\-\s]+/gm, '').replace(/\s+/g, ' ').trim();
-}
-
-function clip(value: string, max: number): string {
-  if (value.length <= max) return value;
-  const cut = value.slice(0, max - 1);
-  const space = cut.lastIndexOf(' ');
-  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,.;:–-]+$/, '')}…`;
 }
 
 /** An absolute https URL for the share card, or null (a cover that is not one is not shared). */

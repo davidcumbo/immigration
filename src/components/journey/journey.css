@@ -1,0 +1,122 @@
+/* The Painel de Viagem's own shapes — what the platform's list language (surface.css, listRows.css) does not
+   already draw. Plain classes, unlayered like those files: never put a Tailwind utility for the same property
+   on the same element (it would be dead). */
+
+/* A progress line: a thin track under a row's text, the blue fill. */
+.journey-meter {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-background);
+}
+.journey-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #1d9bf0;
+  transition: width 400ms ease;
+}
+@media (prefers-reduced-motion: reduce) { .journey-meter > span { transition: none; } }
+
+/* A step of the Turismo journey editor: one item of a list — its number, its name and facts, then its own controls
+   under them, with the card's hairline between items; its sub-steps nested below. */
+.journey-step { display: flex; flex-direction: column; gap: 10px; padding: 13px 16px; }
+body .ui-card > :where(.ui-row, .ui-field, .journey-step) + .journey-step,
+body .ui-card > .journey-step + :where(.ui-row, .ui-field) { border-top: 1px solid var(--color-border); }
+.journey-step-head { display: flex; align-items: center; gap: 10px; }
+.journey-step-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.journey-substeps { display: flex; flex-direction: column; gap: 8px; padding-left: 12px; border-left: 1px solid var(--color-border); }
+.journey-substep { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.journey-substep-form { display: flex; flex-direction: column; gap: 4px; }
+
+/* The plan is a sheet of paper: its ink is its own in both themes. index.css colours every heading with
+   the theme's foreground through `#root`, which is white on the dark theme and vanishes on the sheet. */
+:is(#root, body) .journey-paper :is(h1, h2, h3, h4, h5, h6) { color: var(--paper-ink-strong); }
+
+/* A message that is an error or a warning is red (AGENTS.md). `ui-row-title`/`ui-row-desc`/`ui-list-*` set their own
+   colour in an unlayered stylesheet, so a `text-error` utility beside them would be dead: two classes win. */
+:is(.ui-row-title, .ui-row-desc, .ui-list-title, .ui-list-desc, .ui-list-icon).journey-error { color: var(--color-error); }
+/* A validated document's mark is the green of its status chip (index.css --color-validated), that state only. */
+.ui-list-icon.journey-validated { color: var(--color-validated); }
+
+/* A panel that holds a rich widget of its own — a Panfilo.ai conversation, the journey map — as a card of its own.
+   Not `.ui-card` on purpose: the sponsored card and the map's steps inside it are cards of their own and must not be
+   flattened as cards in a card. */
+.journey-panel {
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--ui-radius);
+  background: var(--color-background);
+}
+
+/* The bar over the journey map: who made it, map | list, share, edit, the zoom and the number of steps. */
+.journey-map-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.journey-map-bar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* A card on the map's canvas: the platform's card look, but one that lets a mark hang over its edge, and that is
+   not flattened as a card in a card when the map sits in another one. */
+.journey-node {
+  border: 1px solid var(--color-border);
+  border-radius: var(--ui-radius);
+  background: var(--color-surface);
+}
+.journey-node--done { border-color: #1d9bf0; }
+
+/* The picture of the journey's share card (JourneyShareModal): the exported PNG is always drawn dark, in these colours,
+   so its preview keeps them in the light theme too instead of following the theme's tokens. */
+.journey-card {
+  --jc-ground: #0a0b0e;
+  --jc-ink: #ffffff;
+  --jc-muted: #a1a1aa;
+  --jc-quiet: #71717a;
+  --jc-line: #27272a;
+  border: 1px solid var(--jc-line);
+  border-radius: var(--ui-radius);
+  background: var(--jc-ground);
+  color: var(--jc-ink);
+}
+.journey-card-cover { background: #131316; color: rgba(29, 155, 240, 0.4); }
+.journey-card-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid rgba(29, 155, 240, 0.3);
+  border-radius: 999px;
+  background: rgba(29, 155, 240, 0.15);
+  color: #1d9bf0;
+  font-size: 12px;
+  font-weight: 700;
+}
+.journey-card-title { color: var(--jc-ink); font-size: 14px; font-weight: 700; line-height: 1.3; }
+.journey-card-route {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--jc-line);
+  border-radius: 8px;
+  color: var(--jc-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.journey-card-dot { width: 6px; height: 6px; border-radius: 999px; background: #1d9bf0; }
+.journey-card-quote { padding-left: 6px; border-left: 1px solid var(--jc-line); color: var(--jc-muted); font-size: 12px; font-weight: 500; }
+.journey-card-foot { padding-top: 8px; border-top: 1px solid var(--jc-line); }
+.journey-card-quiet { color: var(--jc-quiet); font-size: 12px; font-weight: 700; }
+.journey-card-muted { color: var(--jc-muted); font-size: 12px; font-weight: 600; }
+.journey-card-brand {
+  padding: 4px 16px;
+  border-top: 1px solid var(--jc-line);
+  color: #1d9bf0;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}

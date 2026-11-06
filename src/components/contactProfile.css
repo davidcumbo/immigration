@@ -745,6 +745,8 @@
      768px the app's navbar is fixed over it, 2rem plus the notch tall: the toolbar stops under
      it, and the tab row under the toolbar. */
   .contact-profile-page { --contact-toolbar-top: calc(2rem + env(safe-area-inset-top)); }
+  /* In the platform's column (`.platform-column`, index.css) the profile keeps every page's 16px gutter. */
+  .platform-column .contact-profile-page { --contact-gutter: 16px; }
 }
 @media (min-width: 1024px) {
   .contact-profile-page { --contact-gutter: 32px; }

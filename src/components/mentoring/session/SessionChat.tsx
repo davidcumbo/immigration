@@ -65,7 +65,7 @@ export function SessionChatStrip({ session, phase }: { session: NextSession; pha
         (phase === 'ending' || phase === 'over') && 'ui-liquid--alert',
       )}
     >
-      <span className="max-w-[45%] shrink-0 truncate text-[11px] font-bold">{session.serviceTitle || t('sessionFallbackTitle')}</span>
+      <span className="max-w-[45%] shrink-0 truncate text-xs font-bold">{session.serviceTitle || t('sessionFallbackTitle')}</span>
       <SessionTimeLine startsAt={session.startsAt} endsAt={session.endsAt} className="min-w-0 flex-1" />
     </div>
   );

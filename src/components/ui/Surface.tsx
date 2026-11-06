@@ -76,11 +76,12 @@ function moveRadio<T>(event: React.KeyboardEvent<HTMLElement>, options: readonly
 
 /**
  * Two or three options in one track. As a tab list (the default) it switches what the page
- * shows; as a radio group it is one answer inside a form.
+ * shows; as a radio group it is one answer inside a form — or none yet (`value` null), when what
+ * the page holds is none of the options: nothing is checked and the first radio is the Tab stop.
  */
 export function UiSegmented<T extends string>({ options, value, onChange, renderLabel, className, semantics = 'tablist', label }: {
   options: readonly T[];
-  value: T;
+  value: T | null;
   onChange: (value: T) => void;
   renderLabel: (value: T) => React.ReactNode;
   className?: string;
@@ -93,7 +94,7 @@ export function UiSegmented<T extends string>({ options, value, onChange, render
       className={cn('ui-segmented', className)}
       role={semantics}
       aria-label={label}
-      onKeyDown={radio ? (event) => moveRadio(event, options, value, onChange) : undefined}
+      onKeyDown={radio ? (event) => moveRadio(event, options, value ?? undefined, onChange) : undefined}
     >
       {options.map((option) => (
         <button
@@ -102,7 +103,7 @@ export function UiSegmented<T extends string>({ options, value, onChange, render
           role={radio ? 'radio' : 'tab'}
           aria-checked={radio ? value === option : undefined}
           aria-selected={radio ? undefined : value === option}
-          tabIndex={radio ? (value === option ? 0 : -1) : undefined}
+          tabIndex={radio ? (option === (value ?? options[0]) ? 0 : -1) : undefined}
           onClick={() => onChange(option)}
         >
           {renderLabel(option)}
@@ -170,14 +171,16 @@ export function UiTabStrip<T extends string>({ tabs, value, onChange, label, cla
 /**
  * A row of chips. 'multiple' (the default): each chip toggles on its own. 'single': one answer,
  * a radio group — arrow keys move it, and only the chosen chip (or the first) is a Tab stop.
+ * `touch`: the chips are the only way to give this answer, so each is a 44px target under a finger.
  */
-export function UiChips({ options, selected, onToggle, renderLabel, mode = 'multiple', label }: {
+export function UiChips({ options, selected, onToggle, renderLabel, mode = 'multiple', label, touch = false }: {
   options: string[];
   selected: string[];
   onToggle: (value: string) => void;
   renderLabel: (value: string) => string;
   mode?: 'multiple' | 'single';
   label?: string;
+  touch?: boolean;
 }) {
   const single = mode === 'single';
   const current = single ? options.find((value) => selected.includes(value)) ?? options[0] : undefined;
@@ -199,7 +202,7 @@ export function UiChips({ options, selected, onToggle, renderLabel, mode = 'mult
             aria-pressed={single ? undefined : on}
             tabIndex={single ? (value === current ? 0 : -1) : undefined}
             onClick={() => onToggle(value)}
-            className={cn('ui-chip', on && 'ui-chip--on')}
+            className={cn('ui-chip', touch && 'ui-chip--touch', on && 'ui-chip--on')}
           >
             {renderLabel(value)}
             {on && <Check size={13} />}

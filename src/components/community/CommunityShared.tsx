@@ -1,93 +1,77 @@
 import React from 'react';
-import { ShieldAlert, Inbox } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ChevronRight, Inbox, ShieldAlert } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { Avatar } from '../Avatar';
 import { Skeleton } from '../ui/Skeleton';
+import { UiEmptyState } from '../ui/Surface';
 import { CommunityError } from '../../lib/communityClient';
 import type { CommunityRole } from '../../lib/communityPermissions';
+import '../ui/listRows.css';
+import './community.css';
 
-// Shared presentation pieces for Community Management. Everything here follows
-// the platform's existing design language: bg-surface / border-border /
-// rounded-sm, text-base section titles, text-3xl reserved for numeric stats.
+// Shared presentation pieces for Community Management, in the platform's list language (Settings,
+// src/components/ui/listRows.css): a section is a bold heading over ONE card, an item is a row of that
+// card (a person, an event, a case), a figure is a row with its value on the right, and a form is
+// label-left/control-right rows. Nothing here draws a card inside a card.
 //
-// All values rendered here are treated as plain text — React escapes them, and
-// nothing in this module uses dangerouslySetInnerHTML, so a member name or an
-// incident description containing markup is displayed literally.
+// The same components render in the staff console (admin Liderança tab) and on the public
+// /community-management page, so every rule is a class both bundles carry — never a rule that needs
+// `.ui-page` around it.
+//
+// All values rendered here are treated as plain text — React escapes them, and nothing in this
+// module uses dangerouslySetInnerHTML, so a member name or an incident description containing
+// markup is displayed literally.
 
-export function StatCard({
-  label,
-  value,
-  hint,
-}: {
-  label: string;
-  value: React.ReactNode;
-  hint?: string;
-}) {
-  return (
-    <div className="bg-surface border border-border rounded-sm p-6 hover:border-accent/30 transition-all">
-      <div className="text-3xl font-semibold mb-1 text-foreground">{value}</div>
-      <div className="text-muted-foreground text-sm font-semibold">{label}</div>
-      {hint && <div className="text-xs font-bold text-muted-foreground/70 mt-2">{hint}</div>}
-    </div>
-  );
-}
-
-export function StatCardSkeleton() {
-  return (
-    <div className="bg-surface border border-border rounded-sm p-6">
-      <Skeleton className="h-9 w-16 mb-1" />
-      <Skeleton className="h-4 w-24" />
-    </div>
-  );
-}
-
+/**
+ * A section, as Settings and the reference "O teu painel" draw one: a bold heading, optionally a quiet value or a
+ * blue link at its end (`right`), then ONE card of rows. `toolbar` (a filter row) sits between the two. `icon` is
+ * still accepted - InPersonCommunityPage passes one - but no icon is drawn beside a heading.
+ */
 export function SectionCard({
   title,
-  icon,
   right,
+  toolbar,
   children,
   className,
 }: {
   title: React.ReactNode;
   icon?: React.ReactNode;
   right?: React.ReactNode;
+  toolbar?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
 }) {
   return (
-    <div className={cn('bg-surface border border-border rounded-sm overflow-hidden', className)}>
-      <div className="p-4 sm:p-6 border-b border-border flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between">
-        <div className="flex items-center gap-2 min-w-0">
-          {icon}
-          <h3 className="text-sm font-semibold text-foreground truncate">{title}</h3>
-        </div>
+    <section className={className}>
+      <div className="ui-list-heading-row">
+        <h2 className="ui-list-heading min-w-0">{title}</h2>
         {right}
       </div>
-      {children}
-    </div>
+      {toolbar && <div className="mb-3">{toolbar}</div>}
+      <div className="ui-card">{children}</div>
+    </section>
   );
 }
 
+/** A quiet value at the end of a section's heading (a count), where the reference puts "24/09 – 23/10". */
+export function HeadingValue({ children }: { children: React.ReactNode }) {
+  return <span className="ui-list-value--quiet mx-1 mb-2.5">{children}</span>;
+}
+
+/** What a list with nothing in it says, inside its card. */
 export function EmptyState({ message }: { message: string }) {
   return (
-    <div className="p-10 flex flex-col items-center gap-3 text-center">
-      <Inbox size={28} className="text-muted-foreground" />
-      <p className="text-sm font-semibold text-muted-foreground">{message}</p>
+    <div className="cm-empty">
+      <Inbox size={28} aria-hidden="true" />
+      <p>{message}</p>
     </div>
   );
 }
 
 export function ForbiddenState({ title, message }: { title: string; message: string }) {
-  return (
-    <div className="max-w-lg mx-auto px-4 py-24 text-center">
-      <ShieldAlert size={40} className="text-muted-foreground mx-auto mb-4" />
-      <h1 className="text-base font-semibold text-foreground mb-2">{title}</h1>
-      <p className="text-sm font-semibold text-muted-foreground leading-relaxed">{message}</p>
-    </div>
-  );
+  return <UiEmptyState icon={<ShieldAlert size={26} />} title={title} desc={message} />;
 }
-
-const BADGE_BASE =
-  'text-xs font-bold px-2 py-1 rounded-sm inline-flex items-center gap-1 border whitespace-nowrap';
 
 export function Badge({
   tone = 'neutral',
@@ -99,11 +83,10 @@ export function Badge({
   return (
     <span
       className={cn(
-        BADGE_BASE,
-        tone === 'accent' && 'bg-accent/10 text-accent border-accent/20',
-        tone === 'danger' && 'bg-red-500/10 text-red-500 border-red-500/20',
-        tone === 'muted' && 'bg-surface-2 text-muted-foreground border-border',
-        tone === 'neutral' && 'bg-surface-2 text-foreground border-border',
+        'ui-chip ui-chip--sm cm-chip',
+        tone === 'accent' && 'ui-chip--accent',
+        tone === 'danger' && 'cm-chip--danger',
+        tone === 'neutral' && 'cm-chip--strong',
       )}
     >
       {children}
@@ -118,31 +101,96 @@ export function RoleBadge({ role, label }: { role: CommunityRole | string; label
   return <Badge tone={tone}>{label}</Badge>;
 }
 
-/** Table on desktop, stacked cards on mobile — the platform avoids wide
- *  desktop-only tables on small screens. */
-export function ResponsiveTable({
-  head,
-  children,
-}: {
-  head: React.ReactNode;
-  children: React.ReactNode;
-}) {
+/** The round picture at the start of a person's row. */
+export function PersonLead({ url }: { url?: string | null }) {
   return (
-    <div className="hidden md:block overflow-x-auto">
-      <table className="w-full text-left">
-        <thead>
-          <tr className="bg-surface-2/60 text-xs font-semibold text-muted-foreground border-b border-border">
-            {head}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border">{children}</tbody>
-      </table>
-    </div>
+    <span className="ui-row-thumb ui-row-thumb--round shrink-0">
+      <Avatar src={url} className="h-full w-full" iconClassName="h-5 w-5" />
+    </span>
   );
 }
 
-export function MobileList({ children }: { children: React.ReactNode }) {
-  return <div className="md:hidden divide-y divide-border">{children}</div>;
+/**
+ * One item of a card's list, as a phone's settings draw it: a lead, a title, hint lines, and at the
+ * end a value or a chevron. With `to` or `onClick` the whole row is the control (a chevron says so); with
+ * neither it is a plain row, and `actions` (approve, reject…) sit under its words.
+ */
+export function ListRow({
+  lead,
+  title,
+  hints = [],
+  badges,
+  trailing,
+  actions,
+  to,
+  onClick,
+  muted,
+}: {
+  lead?: React.ReactNode;
+  title: React.ReactNode;
+  hints?: (React.ReactNode | false | null | undefined)[];
+  /** Status chips under the hints — a row's words keep the whole line, the chips wrap under them. */
+  badges?: React.ReactNode;
+  trailing?: React.ReactNode;
+  actions?: React.ReactNode;
+  to?: string;
+  onClick?: () => void;
+  muted?: boolean;
+}) {
+  const body = (
+    <>
+      {lead}
+      <span className={cn('ui-list-main', muted && 'opacity-60')}>
+        <span className="ui-list-title">{title}</span>
+        {hints.filter(Boolean).map((hint, index) => <span key={index} className="ui-list-desc">{hint}</span>)}
+        {badges && <span className="cm-badges">{badges}</span>}
+        {actions && <span className="cm-actions">{actions}</span>}
+      </span>
+      {trailing && <span className="ui-list-value ui-list-value--quiet">{trailing}</span>}
+      {(to || onClick) && <ChevronRight className="ui-list-chevron" aria-hidden="true" />}
+    </>
+  );
+  if (to) return <Link to={to} className="ui-list-row">{body}</Link>;
+  if (onClick) return <button type="button" onClick={onClick} className="ui-list-row">{body}</button>;
+  return <div className="ui-list-row">{body}</div>;
+}
+
+/** Figures as rows: the name on the left, the number (and a chevron when the row opens its screen) on the right. */
+export function FactRows({
+  rows,
+}: {
+  rows: { label: React.ReactNode; value: React.ReactNode; hint?: React.ReactNode; accent?: boolean; onOpen?: () => void }[];
+}) {
+  return (
+    <>
+      {rows.map((row, index) => (
+        <ListRow
+          key={index}
+          title={row.label}
+          hints={[row.hint]}
+          trailing={<span className={cn('ui-list-value', row.accent && 'text-accent')}>{row.value}</span>}
+          onClick={row.onOpen}
+        />
+      ))}
+    </>
+  );
+}
+
+/** The rows a card shows while its list is on the way — the same lead, title and hint as the real ones. */
+export function RowsSkeleton({ rows = 3 }: { rows?: number }) {
+  return (
+    <div aria-busy="true">
+      {Array.from({ length: rows }).map((_, index) => (
+        <div key={index} className="ui-list-row">
+          <Skeleton className="h-11 w-11 shrink-0 rounded-full" />
+          <span className="ui-list-main">
+            <Skeleton className="h-4 w-40 max-w-full" />
+            <Skeleton className="h-3 w-28 max-w-full" />
+          </span>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export function Pagination({
@@ -161,17 +209,14 @@ export function Pagination({
   if (total <= limit) return null;
   const from = offset + 1;
   const to = Math.min(offset + limit, total);
-  const button =
-    'h-8 px-3 rounded-sm border border-border bg-background text-xs font-semibold text-foreground ' +
-    'transition-colors hover:border-muted-foreground disabled:opacity-40 disabled:cursor-not-allowed';
 
   return (
-    <div className="flex items-center justify-between gap-3 p-4 border-t border-border">
-      <span className="text-xs font-bold text-muted-foreground">{labels.range(from, to, total)}</span>
-      <div className="flex items-center gap-2">
+    <div className="cm-pager">
+      <span className="ui-row-desc">{labels.range(from, to, total)}</span>
+      <div>
         <button
           type="button"
-          className={button}
+          className="ui-pill disabled:opacity-40"
           disabled={offset === 0}
           onClick={() => onChange(Math.max(offset - limit, 0))}
         >
@@ -179,7 +224,7 @@ export function Pagination({
         </button>
         <button
           type="button"
-          className={button}
+          className="ui-pill disabled:opacity-40"
           disabled={to >= total}
           onClick={() => onChange(offset + limit)}
         >
@@ -210,22 +255,11 @@ export function displayName(row: { full_name: string | null; username: string | 
   return row.full_name?.trim() || row.username?.trim() || '—';
 }
 
-export const primaryButtonClass =
-  'flex items-center justify-center gap-2 px-4 py-3 bg-cta text-cta-foreground border border-cta ' +
-  'font-semibold text-xs rounded-sm transition-all active:scale-95 hover:opacity-90 disabled:opacity-40';
+export const primaryButtonClass = 'ui-pill ui-pill--primary';
 
-export const secondaryButtonClass =
-  'flex items-center justify-center gap-2 px-4 py-2.5 bg-accent/10 hover:bg-accent/20 text-accent ' +
-  'border border-accent/20 rounded-sm text-xs font-semibold transition-all disabled:opacity-40';
+export const secondaryButtonClass = 'ui-pill';
 
-export const dangerButtonClass =
-  'flex items-center justify-center gap-2 px-4 py-2.5 bg-red-500/10 hover:bg-red-500/20 text-red-500 ' +
-  'border border-red-500/20 rounded-sm text-xs font-semibold transition-all disabled:opacity-40';
-
-export const fieldClass =
-  'w-full rounded-sm border border-border bg-background px-3 py-2.5 text-sm font-semibold text-foreground ' +
-  'outline-none transition-colors placeholder:text-muted-foreground hover:border-muted-foreground ' +
-  'focus:border-accent focus:ring-1 focus:ring-accent/40';
+export const dangerButtonClass = 'ui-pill ui-pill--danger';
 
 /**
  * Maps the server's fail-closed error codes onto a user-safe message.

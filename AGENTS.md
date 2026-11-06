@@ -21,7 +21,8 @@ Always respect the following design instructions to maintain a cohesive, profess
   - **No Colorful Gradients or Neon Glows**: Do not use multi-color gradients (such as green-to-blue, purple-to-indigo) or glowing colored drop-shadows.
   - **Dashboards are the exception** (owner's rule, 2026-10-24: "Pode usar todas cores do vídeo no Dashboard,
     pois essas cores indicam uma informação"): the dashboard kit in `src/dashboard/` — the HIMMIH Business
-    organization dashboard and the staff console's admin and employee dashboards — uses its reference video's
+    organization dashboard, the specialist's panel (owner, 2026-10-31: "O painel do especialista deve ter também
+    Dashboard profissional … Com todas cores") and the staff console's admin and employee dashboards — uses its reference video's
     colours as information: orange `#f26b3a` for what needs attention or the main figure, black/white for the
     active control, green for a rise, red for a fall, and coloured initials circles (yellow included). Only
     inside `.dash`; everything else keeps the rules above.

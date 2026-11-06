@@ -1,28 +1,88 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Package, Plus } from 'lucide-react';
+import { Package, Plus, Video } from 'lucide-react';
 import { useAuth } from '../../lib/AuthContext';
 import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
+import { fillCopy } from '../../lib/bookingTime';
 import { invalidateScheduling } from '../../lib/bookings';
+import { localeTag } from '../../lib/i18n/language';
 import { queryKeys } from '../../lib/queryKeys';
 import { sensitiveQueryOptions } from '../../lib/queryOptions';
 import { rpcRefusal } from '../../lib/rpcFallback';
 import {
-  fetchMyServices, removeService, saveService, serviceErrorMessageKey,
+  CONFIRMATION_LABEL_KEYS, fetchMyServices, removeService, saveService, serviceErrorMessageKey, serviceStatusKey,
   type MyServices, type ServiceOwner,
 } from '../../lib/serviceCatalog';
-import { ServiceCard } from '../booking/ServiceCard';
+import { serviceFacts } from '../booking/ServiceCard';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
-import { EmptyState, HubButton, HubCard, RowSkeletons, SectionHeading } from './HubPrimitives';
+import { DashCard, DashCluster, DashFigure, DashGrid, DashPage } from '../../dashboard/DashKit';
+import { OfferFailure } from './OfferKit';
 import { ServiceEditor } from './ServiceEditor';
 
+/** The colour of a service's status chip: green while it takes bookings, orange while it waits for review, red once refused. */
+function statusChip(service: ServiceOwner): string {
+  if (service.status === 'rejected') return 'dash-chip dash-chip--bad';
+  if (service.status === 'pending') return 'dash-chip dash-chip--accent';
+  return service.paused ? 'dash-chip' : 'dash-chip dash-chip--good';
+}
+
 /**
- * The specialist's catalogue in the Hub: each service as the owner's card, which carries the review
- * state, the upcoming bookings and the actions (edit or resubmit, pause or resume, remove). Every write
- * goes through the scheduling RPCs and invalidates the scheduling caches, so the Agenda and the public
- * page agree with what was just saved.
+ * One service of the catalogue: its facts, its review state, what is booked on it and the actions
+ * the owner has (edit, or resubmit once refused; pause or resume; remove). The facts line is the one
+ * every list of services shows (serviceFacts), so a price reads the same here as on the public page.
+ */
+function ServiceRow({ service, videoOpen, busy, onEdit, onResubmit, onTogglePause, onRemove }: {
+  service: ServiceOwner;
+  /** Whether the face-to-face mode is offered right now: only then does its badge show. */
+  videoOpen: boolean;
+  busy: boolean;
+  onEdit?: () => void;
+  onResubmit?: () => void;
+  onTogglePause: () => void;
+  onRemove: () => void;
+}) {
+  const { t, language } = useLanguage();
+  const upcoming = fillCopy(
+    t(service.upcomingCount === 1 ? 'bookingUpcomingCountOne' : 'bookingUpcomingCountMany'),
+    { count: String(service.upcomingCount) },
+  );
+  return (
+    <li className="dash-row dash-row--wrap hubd-offer-service">
+      <span className="dash-row-main">
+        <span className="dash-row-title dash-row-title--wrap">{service.title}</span>
+        <span className="dash-row-desc">{serviceFacts(service, t, localeTag(language))}</span>
+        <span className="hubd-offer-chips">
+          <span className={statusChip(service)}>{t(serviceStatusKey(service))}</span>
+          <span className="dash-chip">{t(CONFIRMATION_LABEL_KEYS[service.confirmation])}</span>
+          {videoOpen && service.videoMode !== 'off' && (
+            <span className="dash-chip dash-chip--accent">
+              <Video size={12} aria-hidden="true" />
+              {t(service.videoMode === 'only' ? 'serviceFaceOnly' : 'serviceFaceOptional')}
+            </span>
+          )}
+        </span>
+        <span className="dash-row-desc">{upcoming}</span>
+        {service.status === 'rejected' && service.adminMessage && (
+          <span className="hubd-offer-reason text-error">{service.adminMessage}</span>
+        )}
+      </span>
+      <span className="dash-row-actions">
+        {onEdit && <button type="button" className="dash-btn" disabled={busy} onClick={onEdit}>{t('serviceEdit')}</button>}
+        {onResubmit && <button type="button" className="dash-btn dash-btn--ink" disabled={busy} onClick={onResubmit}>{t('serviceResubmit')}</button>}
+        <button type="button" className="dash-btn" disabled={busy} onClick={onTogglePause}>{t(service.paused ? 'serviceResume' : 'servicePause')}</button>
+        <button type="button" className="dash-btn" disabled={busy} onClick={onRemove}>{t('serviceRemove')}</button>
+      </span>
+    </li>
+  );
+}
+
+/**
+ * The specialist's catalogue in the Hub: how many services take bookings and how many bookings are
+ * ahead, then each service as a row, which carries the review state, the upcoming bookings and the
+ * actions (edit or resubmit, pause or resume, remove). Every write goes through the scheduling RPCs
+ * and invalidates the scheduling caches, so the Agenda and the public page agree with what was just saved.
  */
 export function ServicesSection() {
   const { t } = useLanguage();
@@ -33,7 +93,7 @@ export function ServicesSection() {
   const [editor, setEditor] = useState<{ service: ServiceOwner | null } | null>(null);
   const [removing, setRemoving] = useState<ServiceOwner | null>(null);
 
-  const { data, isError } = useQuery<MyServices>({
+  const { data, isError, refetch } = useQuery<MyServices>({
     queryKey: queryKeys.bookings.myServices(viewerId),
     queryFn: fetchMyServices,
     enabled: viewerId !== '',
@@ -64,55 +124,57 @@ export function ServicesSection() {
     },
   });
 
-  if (isError) {
-    return <EmptyState icon={<AlertCircle size={16} />} title={t('hubLoadError')} />;
-  }
+  if (isError) return <OfferFailure onRetry={() => { void refetch(); }} />;
 
   const create = () => setEditor({ service: null });
   const edit = (service: ServiceOwner) => setEditor({ service });
+  const services = data?.services ?? [];
+  const skeleton = <div className="dash-skeleton" style={{ height: 28 }} />;
+  let order = 0;
+  const next = () => order++;
 
   return (
-    <div className="space-y-4">
-      <SectionHeading
-        title={t('hubNavServices')}
-        description={t('serviceListDesc')}
-        right={
-          <HubButton variant="primary" onClick={create} disabled={!data}>
-            <Plus size={13} />
-            {t('serviceCreate')}
-          </HubButton>
-        }
-      />
+    <DashPage testId="hub-services" className="hubd-offer-page">
+      <DashGrid>
+        {data && !data.ready && (
+          <DashCard span={12} index={next()} tone="accent" title={t('servicesSetupTitle')}>
+            <p className="dash-card-desc dash-muted-text">{t('servicesSetupDesc')}</p>
+            <div className="dash-actions">
+              <Link to="/dashboard?section=availability" className="dash-btn dash-btn--ink">{t('servicesSetupAction')}</Link>
+            </div>
+          </DashCard>
+        )}
 
-      {data && !data.ready && (
-        <HubCard className="space-y-2 p-3 sm:p-4">
-          <p className="ui-row-title">{t('servicesSetupTitle')}</p>
-          <p className="ui-row-desc">{t('servicesSetupDesc')}</p>
-          <Link to="/dashboard?section=availability" className="ui-pill ui-pill--primary ui-pill--keep-label">
-            {t('servicesSetupAction')}
-          </Link>
-        </HubCard>
-      )}
+        <DashCluster span={12}>
+          <DashCard index={next()} lift title={t('hubServicesActiveTitle')}>
+            {data ? <DashFigure value={services.filter((service) => service.status === 'active' && !service.paused).length} small /> : skeleton}
+          </DashCard>
+          <DashCard index={next()} lift title={t('hubUpcomingAppointments')}>
+            {data ? <DashFigure value={services.reduce((sum, service) => sum + service.upcomingCount, 0)} small /> : skeleton}
+          </DashCard>
+        </DashCluster>
 
-      <HubCard>
-        {!data ? (
-          <RowSkeletons count={3} />
-        ) : data.services.length === 0 ? (
-          <div className="p-3">
-            <EmptyState
-              icon={<Package size={16} />}
-              title={t('servicesEmpty')}
-              action={<HubButton variant="primary" onClick={create}>{t('serviceCreate')}</HubButton>}
-            />
-          </div>
-        ) : (
-          <ul className="divide-y divide-border">
-            {data.services.map((service) => {
-              const rejected = service.status === 'rejected';
-              return (
-                <li key={service.id} className="p-3">
-                  <ServiceCard
-                    variant="owner"
+        <DashCard span={12} index={next()} className="hubd-offer-head" title={t('hubNavServices')} description={t('serviceListDesc')}
+          action={(
+            <button type="button" className="dash-btn dash-btn--ink" onClick={create} disabled={!data}>
+              <Plus size={14} aria-hidden="true" />
+              {t('serviceCreate')}
+            </button>
+          )}>
+          {!data ? (
+            <div className="dash-skeleton" style={{ height: 150 }} />
+          ) : services.length === 0 ? (
+            <div className="hubd-offer-empty">
+              <Package className="h-5 w-5" aria-hidden="true" />
+              <p className="dash-empty">{t('servicesEmpty')}</p>
+            </div>
+          ) : (
+            <ul className="dash-rows">
+              {services.map((service) => {
+                const rejected = service.status === 'rejected';
+                return (
+                  <ServiceRow
+                    key={service.id}
                     service={service}
                     videoOpen={data.videoAvailable}
                     busy={pause.isPending || remove.isPending}
@@ -121,12 +183,12 @@ export function ServicesSection() {
                     onTogglePause={() => pause.mutate(service)}
                     onRemove={() => setRemoving(service)}
                   />
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </HubCard>
+                );
+              })}
+            </ul>
+          )}
+        </DashCard>
+      </DashGrid>
 
       {editor && data && (
         <ServiceEditor service={editor.service} myServices={data} onClose={() => setEditor(null)} />
@@ -144,7 +206,7 @@ export function ServicesSection() {
         }}
         onCancel={() => setRemoving(null)}
       />
-    </div>
+    </DashPage>
   );
 }
 

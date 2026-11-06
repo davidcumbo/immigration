@@ -1,8 +1,8 @@
 /**
  * Dynamic sitemap.xml — ONLY the platform's strategic SEO/legal surface: the home landing
  * view, the legal/institutional pages, and individual public listings (specialists,
- * accommodations, blog articles, jobs, events). This is not the whole site's URL list; it is
- * deliberately narrower than that.
+ * accommodations, blog articles, jobs, events) and the 244 country pages. This is not the whole
+ * site's URL list; it is deliberately narrower than that.
  *
  * NARROWED 2026-08-27 alongside `isPublicRoute` in src/App.tsx. The list/search pages
  * (/specialists, /jobs, /accommodations, /blog, /market, /turismo, /community, /countries,
@@ -34,6 +34,7 @@
  * The Worker returns identifiers and timestamps only — never titles, owners or status values.
  */
 import { PAGE_UPDATED } from "../src/content/legal/dates";
+import { COUNTRY_PAGE_CODES, countryPagePath } from "../src/lib/countryPaths";
 
 interface Env {
   /** Service binding to the backend Worker (see wrangler.jsonc). */
@@ -128,6 +129,11 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
   }
   for (const a of data.accommodations) {
     if (a.id) entries.push(url(`${SITE_URL}/accommodations/${a.id}`, "weekly", "0.6", a.lastmod));
+  }
+  // Every country of the ISO list has its own page (functions/countries/[[path]].ts), built from static
+  // data — so, unlike the listings above, this part never depends on the Worker being up.
+  for (const code of COUNTRY_PAGE_CODES) {
+    entries.push(url(`${SITE_URL}${countryPagePath(code)}`, "monthly", "0.7"));
   }
   for (const p of data.blog_posts) {
     if (p.slug) entries.push(url(`${SITE_URL}/blog/${encodeURIComponent(p.slug)}`, "monthly", "0.6", p.lastmod));

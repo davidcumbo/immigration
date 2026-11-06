@@ -1,0 +1,63 @@
+/* The staff console's content screens (Verificações, Shorts, Paths): the few shapes the kit
+   (dashboard.css) has no class for — a label/value list, a row of figure tiles, a table, a switch.
+   Everything here reads the kit's own variables (--dash-*), so light and dark follow the
+   `data-theme` on <html> like the rest of the console, and nothing is a raw colour. Each rule is
+   scoped by a `dc-` class; unlayered like the kit, so it outweighs the Tailwind utilities layer. */
+
+/* ── A label over its value (a request's facts) ───────────────────────────────────────────── */
+.dash-row .dc-wrap { white-space: normal; overflow-wrap: anywhere; }
+.dc-fact .dash-row-desc { white-space: normal; }
+.dc-fact-value { display: block; font-size: 13px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+/* Words a person wrote: kept as text, line breaks kept, long strings broken. */
+.dc-note { display: block; font-size: 12px; line-height: 1.45; color: var(--dash-muted); overflow-wrap: anywhere; white-space: pre-line; }
+.dc-body { margin: 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }
+.dc-label { font-size: 12px; font-weight: 600; color: var(--dash-muted); }
+.dc-field { display: flex; flex-direction: column; gap: 6px; }
+
+/* ── A record's head (the specialist's page, its picture and its seal) ─────────────────────── */
+.dc-hero { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.dc-hero-main { flex: 1 1 220px; min-width: 0; }
+.dc-hero .dc-hero-name:not(#dash), .dc-headline .dash-card-title:not(#dash) { font-size: 16px; }
+/* The sentence under a headline: the card's own colour, a little softer. */
+.dc-lead { margin: 4px 0 0; font-size: 13px; line-height: 1.5; opacity: 0.85; }
+
+/* ── Figure tiles (a card's small numbers side by side) ───────────────────────────────────── */
+.dc-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 8px; }
+.dc-tiles--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dc-tile-hint { font-size: 11px; font-weight: 600; color: var(--dash-muted); }
+.dc-tile .dash-figure { max-width: 100%; overflow-wrap: anywhere; }
+
+/* ── A block inside a card (the tile's colour, a row of words and a button) ───────────────── */
+.dc-panel { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px; border-radius: var(--dash-radius-sm); background: var(--dash-tile); }
+.dc-panel-main { display: flex; flex: 1 1 260px; flex-direction: column; gap: 4px; min-width: 0; }
+.dc-panel-main > * { margin: 0; }
+.dc-panel-title { font-size: 14px; font-weight: 600; line-height: 1.3; }
+.dc-divided { padding-top: 12px; border-top: 1px solid var(--dash-border); }
+/* ...when what follows is a list, whose rows bring their own space. */
+.dc-divided--rows { padding-top: 4px; }
+
+/* ── Tables: scroll inside their own box, never the page ──────────────────────────────────── */
+.dc-table-wrap { overflow-x: auto; margin: 0 -6px; padding: 0 6px; }
+.dc-table { width: 100%; border-collapse: collapse; }
+.dc-table th {
+  padding: 8px 10px; border-bottom: 1px solid var(--dash-border); text-align: left;
+  font-size: 11px; font-weight: 700; color: var(--dash-muted); white-space: nowrap;
+}
+.dc-table td { padding: 10px; border-bottom: 1px solid var(--dash-border); font-size: 13px; font-variant-numeric: tabular-nums; vertical-align: middle; }
+.dc-table tbody tr:last-child td { border-bottom: 0; }
+.dc-table th:first-child, .dc-table td:first-child { padding-left: 0; }
+.dc-table th:last-child, .dc-table td:last-child { padding-right: 0; }
+.dc-table .dc-strong { font-weight: 600; }
+.dc-table .dc-muted { color: var(--dash-muted); }
+.dc-table .dc-nowrap { white-space: nowrap; }
+
+/* ── The chart's box ───────────────────────────────────────────────────────────────────────── */
+.dc-chart { width: 100%; height: 200px; color: var(--dash-muted); }
+
+/* ── The shared on/off switch in the dashboard's own colours: ink when on, the line's colour when
+   off (the active control is black/white, like the tabs). The component stays the platform's. ─ */
+
+/* ── A dialog's panel over the scrim (the scrim is the dialog's, black either way) ─────────── */
+.dc-dialog .dash-card-title:not(#dash) { font-size: 16px; }
+.dc-preview { width: min(100%, 420px); }
+.dc-preview video { width: 100%; max-height: 70vh; border-radius: var(--dash-radius-sm); background: #000000; }

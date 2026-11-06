@@ -7,6 +7,8 @@ import {
 // The service editor's form state and the one place that turns it into what the server is sent.
 // The form keeps what the specialist typed (a price as text, a turnaround as digits) until it is
 // read here, so a value that cannot be read is named next to its field instead of being guessed.
+// The terms a service shares with a Panfilo.ai quote (how long, how fast, how much) are their own
+// slice, read by the same parser: the quote composer (QuoteComposer.tsx) edits that slice alone.
 
 export interface ServiceDraft {
   title: string;
@@ -24,9 +26,34 @@ export interface ServiceDraft {
   paused: boolean;
 }
 
+/** The terms a quote shares with a service: the session length, the turnaround and the price. */
+export type ServiceTermsDraft = Pick<ServiceDraft, 'sessionMinutes' | 'turnaroundValue' | 'turnaroundUnit' | 'free' | 'price' | 'currency'>;
+
+/** The terms as the server reads them. A price that is not one in the chosen currency is null and reported by `priceUnreadable`. */
+export interface ServiceTerms {
+  sessionMinutes: SessionMinutes;
+  turnaroundValue: number | null;
+  turnaroundUnit: TurnaroundUnit | null;
+  price: number | null;
+  currency: string | null;
+  priceUnreadable: boolean;
+}
+
 /** The currency a service starts in when it stops being free: the euro when the platform takes it. */
 function defaultCurrency(currencies: readonly ServiceCurrency[]): string | null {
   return currencies.find((currency) => currency.code === 'EUR')?.code ?? currencies[0]?.code ?? null;
+}
+
+/** Free, an hour, no turnaround — the server's own defaults for the terms. */
+export function blankTermsDraft(): ServiceTermsDraft {
+  return {
+    sessionMinutes: 60,
+    turnaroundValue: '',
+    turnaroundUnit: 'days',
+    free: true,
+    price: '',
+    currency: null,
+  };
 }
 
 /** A new service: free, manual approval, no video, not paused — the server's own defaults. */
@@ -34,29 +61,31 @@ export function blankDraft(): ServiceDraft {
   return {
     title: '',
     description: '',
-    sessionMinutes: 60,
-    turnaroundValue: '',
-    turnaroundUnit: 'days',
-    free: true,
-    price: '',
-    currency: null,
+    ...blankTermsDraft(),
     confirmation: 'manual',
     videoMode: 'off',
     paused: false,
   };
 }
 
-export function draftFromService(service: ServiceOwner): ServiceDraft {
+/** A saved service's terms as text to edit: the base of its own editor, or of a quote built on it. */
+export function termsDraftFromService(service: Pick<ServiceOwner, 'sessionMinutes' | 'turnaroundValue' | 'turnaroundUnit' | 'price' | 'currency'>): ServiceTermsDraft {
   const free = service.price === 0;
   return {
-    title: service.title,
-    description: service.description,
     sessionMinutes: service.sessionMinutes,
     turnaroundValue: service.turnaroundValue === null ? '' : String(service.turnaroundValue),
     turnaroundUnit: service.turnaroundUnit ?? 'days',
     free,
     price: free ? '' : String(service.price),
     currency: service.currency,
+  };
+}
+
+export function draftFromService(service: ServiceOwner): ServiceDraft {
+  return {
+    title: service.title,
+    description: service.description,
+    ...termsDraftFromService(service),
     confirmation: service.confirmation,
     videoMode: service.videoMode,
     paused: service.paused,
@@ -64,9 +93,25 @@ export function draftFromService(service: ServiceOwner): ServiceDraft {
 }
 
 /** Switching the price on or off: a paid service needs a currency, a free one has none. */
-export function setFree(draft: ServiceDraft, free: boolean, currencies: readonly ServiceCurrency[]): ServiceDraft {
+export function setFree<T extends ServiceTermsDraft>(draft: T, free: boolean, currencies: readonly ServiceCurrency[]): T {
   if (free) return { ...draft, free, currency: null };
   return { ...draft, free, currency: draft.currency ?? defaultCurrency(currencies) };
+}
+
+/** The one price parser: the terms as the server reads them, for a service and for a quote alike. */
+export function readTermsDraft(draft: ServiceTermsDraft, currencies: readonly ServiceCurrency[]): ServiceTerms {
+  const currency = draft.free ? null : draft.currency;
+  const minorUnits = currencies.find((option) => option.code === currency)?.minor_units ?? 2;
+  const price = draft.free ? 0 : parsePriceInput(draft.price, minorUnits);
+  const turnaroundValue = draft.turnaroundValue.trim() === '' ? null : Number(draft.turnaroundValue);
+  return {
+    sessionMinutes: draft.sessionMinutes,
+    turnaroundValue,
+    turnaroundUnit: turnaroundValue === null ? null : draft.turnaroundUnit,
+    price,
+    currency: price === 0 ? null : currency,
+    priceUnreadable: price === null,
+  };
 }
 
 /**
@@ -74,23 +119,20 @@ export function setFree(draft: ServiceDraft, free: boolean, currencies: readonly
  * left out (and reported by `priceUnreadable`) rather than sent as a guess.
  */
 function readDraft(draft: ServiceDraft, currencies: readonly ServiceCurrency[]): { fields: ServiceInput; priceUnreadable: boolean } {
-  const currency = draft.free ? null : draft.currency;
-  const minorUnits = currencies.find((option) => option.code === currency)?.minor_units ?? 2;
-  const price = draft.free ? 0 : parsePriceInput(draft.price, minorUnits);
-  const turnaroundValue = draft.turnaroundValue.trim() === '' ? null : Number(draft.turnaroundValue);
+  const terms = readTermsDraft(draft, currencies);
   return {
     fields: {
       title: draft.title.trim(),
       description: draft.description.trim(),
-      sessionMinutes: draft.sessionMinutes,
-      turnaroundValue,
-      turnaroundUnit: turnaroundValue === null ? null : draft.turnaroundUnit,
-      ...(price === null ? {} : { price, currency: price === 0 ? null : currency }),
+      sessionMinutes: terms.sessionMinutes,
+      turnaroundValue: terms.turnaroundValue,
+      turnaroundUnit: terms.turnaroundUnit,
+      ...(terms.price === null ? {} : { price: terms.price, currency: terms.currency }),
       confirmation: draft.confirmation,
       videoMode: draft.videoMode,
       paused: draft.paused,
     },
-    priceUnreadable: price === null,
+    priceUnreadable: terms.priceUnreadable,
   };
 }
 

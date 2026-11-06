@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readSource } from '../test/readSource';
 
 const started = vi.hoisted(() => ({ value: false }));
+const prefetchJourneyChat = vi.hoisted(() => vi.fn());
+vi.mock('../lib/routePrefetch', () => ({ prefetchJourneyChat }));
 vi.mock('../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
 vi.mock('./ui/PlatformMotion', () => ({ usePlatformReducedMotion: () => true }));
 vi.mock('../hooks/usePanfiloConversationStarted', () => ({ usePanfiloConversationStarted: () => started.value }));
@@ -56,6 +58,7 @@ function mount() {
 beforeEach(() => {
   started.value = false;
   onLaunch.mockClear();
+  prefetchJourneyChat.mockClear();
   host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host);
   mount();
 });
@@ -105,6 +108,26 @@ describe('Panfilo.ai\'s entry in the create menu', () => {
     act(() => send.click());
     expect(onLaunch).toHaveBeenCalledTimes(1);
     expect(host.querySelector('[data-testid="landed"]')?.textContent).toBe('{"panfiloStart":"Quero emigrar com a minha família"}');
+  });
+
+  it('fetches the Painel de Viagem\'s code as soon as the member reaches for the box, so the hand-over finds it on the device', () => {
+    const pill = host.querySelector('button') as HTMLButtonElement;
+    expect(prefetchJourneyChat).not.toHaveBeenCalled();
+    act(() => { pill.dispatchEvent(new Event('pointerdown', { bubbles: true })); });
+    expect(prefetchJourneyChat).toHaveBeenCalledTimes(1);
+  });
+
+  it('Panfilo.ai\'s avatar and name are one button that opens the chat, with nothing typed and nothing sent', () => {
+    act(() => (host.querySelector('button') as HTMLButtonElement).click());
+    const identity = host.querySelector('button.pf-identity') as HTMLButtonElement;
+    expect(identity).not.toBeNull();
+    expect(identity.type).toBe('button');
+    expect(identity.querySelector('[data-testid="avatar"]')).not.toBeNull();
+    expect(identity.textContent).toBe('Panfilo.ai');
+    type('texto que não é enviado');
+    act(() => identity.click());
+    expect(onLaunch).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('[data-testid="landed"]')?.textContent).toBe('{"panfiloOpen":true}');
   });
 
   it('Enter sends, Shift+Enter does not, and an empty box sends nothing', () => {

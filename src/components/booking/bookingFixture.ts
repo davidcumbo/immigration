@@ -35,6 +35,7 @@ export function bookingFixture(overrides: Partial<BookingItem> = {}): BookingIte
     decidedAt: '2026-10-11T10:00:00.000Z',
     viewerRole: 'customer',
     service: { id: 'svc-1', title: 'Consulta' },
+    panfilo: null,
     business: { id: 'biz-1', name: 'Ana Silva', logoUrl: null, ownerId: 'owner-1' },
     customer: null,
     can: NO_ACTIONS,

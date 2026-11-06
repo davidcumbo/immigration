@@ -1,0 +1,124 @@
+/* The staff console's detail screens: one user, one business, one worker, the Liderança tab and a
+   country inside it (AdminUserDetail, AdminBusinessDetail, AdminWorkersPanel, AdminLeadershipTab,
+   AdminLeadershipCountryDetail). Their cards, rows, chips, buttons and fields are the kit's
+   (dashboard.css); this file holds only the few shapes the kit has no class for — the profile
+   header, the fact tiles, the row of stat cards, the side-by-side panels and the permission
+   checkboxes. Everything hangs from `.dash-people` (the grid of the screen) and reads the kit's own
+   variables, so light and dark follow `data-theme` like the rest of the console.
+
+   Headings carry `:not(#dash)` like the kit's: HIMMIH social sizes every `#root h2` and the id
+   outweighs a class. */
+
+/* Half-width cards stack earlier than the kit's 640px: with the console's sidebar open (768–1000px)
+   a half of the page is too narrow for a row with a chip and a date. */
+@media (max-width: 1000px) {
+  .dash-people > .dash-span-6 { grid-column: span 12; }
+}
+
+/* A card's title and its button give way to each other on a narrow screen instead of squeezing. */
+.dash-people .dash-card-head { flex-wrap: wrap; }
+
+/* ── The profile header: back button and quick actions, then who it is ───────────────────── */
+.dash-people .people-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.dash-people .people-identity { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; min-width: 0; }
+.dash-people .people-avatar { flex: none; width: 72px; height: 72px; border-radius: 999px; object-fit: cover; background: var(--dash-tile); }
+.dash-people .people-flag {
+  display: grid; place-items: center; flex: none; width: 56px; height: 56px; border-radius: 999px;
+  background: var(--dash-tile); font-size: 28px; line-height: 1;
+}
+.dash-people .people-who { display: flex; flex: 1 1 220px; flex-direction: column; gap: 6px; min-width: 0; }
+.dash-people .people-name:not(#dash) {
+  margin: 0; font-size: 20px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; color: var(--dash-text);
+  overflow-wrap: anywhere;
+}
+.dash-people .people-who > .dash-card-desc { margin: 0; overflow-wrap: anywhere; }
+.dash-people .people-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.dash-people .people-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
+@media (max-width: 640px) {
+  .dash-people .people-identity { gap: 12px; }
+  .dash-people .people-avatar { width: 60px; height: 60px; }
+}
+
+/* ── Facts: a label over a value, as tiles that wrap with the room there is ──────────────── */
+.dash-people .people-facts {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 8px; margin: 0; padding: 0;
+}
+.dash-people .people-fact {
+  display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px;
+  border-radius: var(--dash-radius-sm); background: var(--dash-tile);
+}
+.dash-people .people-fact dt { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 11px; font-weight: 600; color: var(--dash-muted); }
+.dash-people .people-fact dd { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.dash-people .people-fact--mono dd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 500; }
+.dash-people .people-fact--wide { grid-column: 1 / -1; }
+.dash-people .people-fact--wide dd { font-weight: 500; line-height: 1.5; white-space: pre-line; }
+
+/* ── The row of stat cards: small figures, two to a row on a phone ───────────────────────── */
+.dash-people .people-stats { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; min-width: 0; }
+.dash-people .people-stats > .dash-card { padding: 14px; }
+.dash-people .people-stats .dash-card-head { flex-wrap: nowrap; align-items: flex-start; min-height: 30px; }
+.dash-people .people-stats .dash-card-title:not(#dash) { font-size: 13px; }
+@media (min-width: 641px) {
+  .dash-people .people-stats--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1101px) {
+  .dash-people .people-stats--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) { .dash-people .people-stats { gap: 10px; } }
+/* The round mark in a stat card's corner (not a control — the kit's round button without the button). */
+.dash-people .people-ico {
+  display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 999px;
+  background: var(--dash-tile); color: var(--dash-muted);
+}
+
+/* ── Panels: two small blocks inside one card (location and photo, the two wallets) ─────── */
+.dash-people .people-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 10px; }
+.dash-people .people-panel {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; padding: 12px 14px;
+  border-radius: var(--dash-radius-sm); background: var(--dash-tile);
+}
+.dash-people .people-panel > p { margin: 0; max-width: 100%; }
+.dash-people .people-panel-label { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: var(--dash-muted); }
+.dash-people .people-value { font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+.dash-people .people-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600; }
+.dash-people .people-evidence { width: 112px; height: 112px; border-radius: 12px; object-fit: cover; background: var(--dash-card); }
+
+/* ── Rows ─────────────────────────────────────────────────────────────────────────────────── */
+/* The kit asks the text of a wrapping row for 280px before its actions may sit beside it; with a
+   photo, a flag or a mark in front that is more than a phone's card holds and the text fell under
+   the photo. These rows ask for less. */
+.dash-people .dash-row--wrap > .dash-row-main { flex-basis: 180px; }
+/* A row that is itself the button (an owner, a follower, a customer opens that person). */
+.dash-people .people-link { width: 100%; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+/* Words that must wrap instead of being cut with an ellipsis (a reason, a comment, an address). */
+.dash-people .dash-row-title.people-wrap, .dash-people .dash-row-desc.people-wrap { white-space: normal; overflow-wrap: anywhere; }
+.dash-people .people-text { margin: 0; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-line; }
+.dash-people .people-stars { color: var(--dash-accent); letter-spacing: 1px; }
+.dash-people .people-muted { color: var(--dash-muted); }
+/* A post's picture, or the mark standing in for it. */
+.dash-people .people-thumb-empty { display: grid; place-items: center; color: var(--dash-muted); }
+.dash-people .dash-thumb { width: 44px; height: 44px; border-radius: 12px; }
+.dash-people .people-center { justify-content: center; }
+.dash-people .people-error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0; font-size: 13px; font-weight: 600; }
+/* The flag of a country in a list, the size of a person's photo there. */
+.dash-people .people-flag--sm { width: 36px; height: 36px; font-size: 18px; }
+
+/* ── Permissions: one tile per checkbox ───────────────────────────────────────────────────── */
+.dash-people .people-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 8px; }
+.dash-people .people-check {
+  display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; border: 1px solid transparent;
+  border-radius: var(--dash-radius-sm); background: var(--dash-tile); font-size: 13px; font-weight: 600; cursor: pointer;
+  transition: border-color 160ms ease;
+}
+.dash-people .people-check:hover { border-color: var(--dash-border); }
+.dash-people .people-check:has(input:checked) { border-color: var(--dash-text); }
+.dash-people .people-check:focus-within { outline: 2px solid var(--dash-accent); outline-offset: 2px; }
+.dash-people .people-check input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--dash-ink); }
+
+/* ── The staff roster (Funcionários): a person's three periods, and what waits for them ─────── */
+.dash-people .people-figs { display: flex; flex: 0 1 auto; gap: 16px; margin: 0; padding: 0; }
+.dash-people .people-figs > div { flex: 0 0 auto; min-width: 56px; }
+.dash-people .people-figs dt { margin: 0; font-size: 11px; font-weight: 600; color: var(--dash-muted); text-align: right; white-space: nowrap; }
+.dash-people .people-figs dd { margin: 0; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.dash-people .people-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.dash-people .people-attn { color: var(--dash-accent); }

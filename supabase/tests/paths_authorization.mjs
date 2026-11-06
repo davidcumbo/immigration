@@ -636,6 +636,21 @@ begin
     end;
     insert into results values ('non-admin blocked: ' || fn, v);
   end loop;
+end $$;
+
+-- The overview must keep the shape the staff console reads (signals, intent, surfaces, actions):
+-- a restore of the earlier thin version (paths, events, intent_health) crashed that tab for weeks.
+do $$
+declare o jsonb;
+begin
+  if not public.is_admin() then
+    insert into results values ('admin overview keeps the console shape', 'SKIP (actor is not admin)');
+  else
+    o := public.paths_admin_overview(30);
+    insert into results values ('admin overview keeps the console shape',
+      case when o ? 'signals' and o ? 'intent' and o ? 'surfaces' and o ? 'actions' then 'PASS'
+           else 'FAIL: keys ' || (select string_agg(k, ',') from jsonb_object_keys(o) k) end);
+  end if;
 end $$;`;
 }
 

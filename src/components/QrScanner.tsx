@@ -36,14 +36,11 @@ export function QrScanner({ onDecode, onClose }: QrScannerProps) {
 
   return (
     <div className="fixed inset-0 z-[100] bg-black/90 flex flex-col items-center justify-center p-4">
-      <button
-        onClick={onClose}
-        className="absolute top-6 right-6 p-3 bg-surface-2 border border-border rounded-sm text-foreground hover:bg-surface transition-all"
-      >
+      <button onClick={onClose} aria-label={t('close')} className="ui-control absolute right-6 top-6">
         <X size={20} />
       </button>
-      <div id={CONTAINER_ID} className="w-full max-w-sm rounded-sm overflow-hidden border border-border" />
-      {error && <p className="text-danger text-sm mt-4 text-center max-w-sm">{error}</p>}
+      <div id={CONTAINER_ID} className="ui-card ui-card--flush w-full max-w-sm" />
+      {error && <p role="alert" className="mt-4 max-w-sm text-center text-sm font-semibold text-error">{error}</p>}
     </div>
   );
 }

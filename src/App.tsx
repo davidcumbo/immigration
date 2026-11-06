@@ -21,7 +21,7 @@ const PAGE_FALLBACK = <StaticRouteShell />;
 // Shorts/Specialists/Blog/Events reuse the importer functions from routePrefetch.ts — the
 // same ones Navigation.tsx calls on hover/focus/idle — so there is exactly one import('./pages/X')
 // call site per route (see that file for why).
-import { importFeed, routeImporters } from './lib/routePrefetch';
+import { importFeed, importMyJourneyPage, routeImporters } from './lib/routePrefetch';
 // Feed used to be a static import — every visitor downloaded it as part of the
 // entry chunk even on a route with nothing to do with Home (a shared blog
 // link, a business page). It is Home's own content, not app-shell code, so
@@ -62,7 +62,7 @@ const EventDetailPage = lazy(() => import('./pages/EventDetailPage').then(m => (
 const EventManagePage = lazy(() => import('./pages/EventManagePage').then(m => ({ default: m.EventManagePage })));
 const CommunityHelpDetailPage = lazy(() => import('./pages/CommunityHelpDetailPage').then(m => ({ default: m.CommunityHelpDetailPage })));
 const EmigrationProcessPage = lazy(() => import('./pages/EmigrationProcessPage').then(m => ({ default: m.EmigrationProcessPage })));
-const MyJourneyPage = lazy(() => import('./pages/MyJourneyPage').then(m => ({ default: m.MyJourneyPage })));
+const MyJourneyPage = lazy(importMyJourneyPage);
 const AssessmentPage = lazy(() => import('./pages/AssessmentPage').then(m => ({ default: m.AssessmentPage })));
 const ChatGroupPage = lazy(() => import('./pages/ChatGroupPage').then(m => ({ default: m.ChatGroupPage })));
 const MessagesPage = lazy(() => import('./pages/MessagesPage').then(m => ({ default: m.MessagesPage })));
@@ -250,8 +250,8 @@ function usePageTitle() {
   const { t, language } = useLanguage();
 
   useEffect(() => {
-    // An article's page owns its own head (BlogPage applies it once the article is loaded).
-    if (location.pathname.startsWith('/blog/')) return undefined;
+    // An article's page, and a country's, own their head (BlogPage and CountryDetailPage apply it).
+    if (location.pathname.startsWith('/blog/') || location.pathname.startsWith('/countries/')) return undefined;
 
     const titleKey = getPageTitleKey(location.pathname);
 
@@ -363,7 +363,9 @@ function Layout({ children, chrome = true }: { children: React.ReactNode; chrome
           isContactProfileRoute && !hideNavbar && !isShortsRoute && "pt-0 md:pt-[calc(2rem+env(safe-area-inset-top))]",
           (isChatOpenOnMobile || hideNavbar || isShortsRoute) && "pt-0"
         )}>
-          <div className="max-w-screen-2xl mx-auto w-full">
+          {/* On a computer every page beside the menu sits in the Painel de Viagem's column (`.platform-column`,
+              index.css); the Shorts player, Messages and a call keep the whole screen (the owner, 2026-10-31). */}
+          <div className={cn("max-w-screen-2xl mx-auto w-full", !isAuthPage && !isCallRoute && !isShortsRoute && !isMessagesRoute && "platform-column")}>
             <RouteTransition transitionKey={location.pathname} className={cn(!location.pathname.startsWith('/profile') && !isCallRoute && "platform-mobile-card-gutter")}>
               {children}
             </RouteTransition>
@@ -457,10 +459,15 @@ function AppContent() {
   // their own `session ? … : <Navigate to="/auth">` in the route tree below, so the only route
   // this opens is /profile/:id — and ProfilePage decides it, sending a visitor with no session
   // to the Join screen for any profile that is not a listed specialist's.
+  //
+  // A country's own page, /countries/<code>, is public so the 244 of them can be indexed (the owner,
+  // 2026-10-30: "indexe todos países"): it is FULLY STATIC (the ISO list, the facts and the guides ship
+  // with the app) — the one part that queries the database, the Comunidade tab, is not drawn without a
+  // session (CountryDetailPage). The bare list, `/countries`, stays behind the login.
   const isPublicRoute =
     ['/auth', '/reset-password', '/mfa-reset', '/terms', '/privacy', '/cookies', '/about', '/platform', '/investors', '/accessibility', '/']
       .includes(location.pathname) ||
-    ['/specialists/', '/profile/', '/jobs/', '/accommodations/', '/eventos/', '/blog/']
+    ['/specialists/', '/profile/', '/jobs/', '/accommodations/', '/eventos/', '/blog/', '/countries/']
       .some((prefix) => location.pathname.startsWith(prefix)) ||
     isBlogArticleDeepLink;
 

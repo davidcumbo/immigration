@@ -5,7 +5,7 @@ import { COIN_SYMBOL } from '../lib/panfiloCoins';
 /**
  * An amount in PanfiloCoins, with the symbol deliberately quiet.
  *
- * The number is the information; "PpC" is a unit label and should not compete
+ * The number is the information; "Pc" is a unit label and should not compete
  * with it. The symbol is sized in `em` rather than a fixed step, so it stays
  * proportionally small whether it sits next to a 3xl balance or a 12px row
  * figure, and it is never bold.

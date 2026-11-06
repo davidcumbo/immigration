@@ -205,8 +205,21 @@ async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
   return data as unknown as T;
 }
 
+/**
+ * The overview the console reads has `signals`, `intent`, `surfaces` and `actions`. Any other shape
+ * (the earlier thin one — paths, events, intent_health — came back for weeks after a restore) is an
+ * error the panel shows, never a screen read from `undefined`.
+ */
+export function requireOverviewShape(raw: PathsAdminOverview): PathsAdminOverview {
+  const parts: unknown[] = [raw?.signals, raw?.intent, raw?.surfaces, raw?.actions];
+  if (!parts.every((part) => typeof part === 'object' && part !== null)) {
+    throw new Error('paths_admin_overview returned an unexpected shape.');
+  }
+  return raw;
+}
+
 export function fetchPathsOverview(days: PathsAdminRange) {
-  return rpc<PathsAdminOverview>('paths_admin_overview', { p_days: days });
+  return rpc<PathsAdminOverview>('paths_admin_overview', { p_days: days }).then(requireOverviewShape);
 }
 
 export function fetchPathsDistanceToHigh() {

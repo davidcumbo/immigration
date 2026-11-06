@@ -8,7 +8,8 @@ import {
   calculateHelpSplit, fetchMyCommunityCountries, HELP_CATEGORIES,
   type HelpCategory, type HelpDraftInput, type HelpDraftResult, type HelpSplit, type MyCommunityCountry,
 } from '../../lib/communityClient';
-import { errorMessage, fieldClass, primaryButtonClass, secondaryButtonClass } from './CommunityShared';
+import { UiField } from '../ui/Surface';
+import { FactRows, errorMessage, primaryButtonClass, secondaryButtonClass } from './CommunityShared';
 import { formatMoney } from '../../lib/money';
 
 const TITLE_MAX = 200;
@@ -150,131 +151,22 @@ export function CommunityHelpCreateModal({
 
   if (countriesLoaded && countries.length === 0 && !existing) {
     return (
-      <CommunityModal title={t('cmHelpCreateTitle')} onClose={onClose}>
-        <p className="text-sm font-semibold text-muted-foreground">{t('cmHelpNoInPersonCommunity')}</p>
-        <div className="flex justify-end pt-4">
-          <button type="button" onClick={onClose} className={secondaryButtonClass}>{t('close')}</button>
-        </div>
+      <CommunityModal
+        title={t('cmHelpCreateTitle')}
+        onClose={onClose}
+        footer={<button type="button" onClick={onClose} className={secondaryButtonClass}>{t('close')}</button>}
+      >
+        <p className="ui-row-desc">{t('cmHelpNoInPersonCommunity')}</p>
       </CommunityModal>
     );
   }
 
   return (
-    <CommunityModal title={t('cmHelpCreateTitle')} onClose={onClose}>
-      <div className="space-y-4">
-        <p className="text-xs font-bold text-muted-foreground">{t('cmHelpCreateIntro')}</p>
-
-        <Field label={t('country')}>
-          {/* Only the member's own in-person communities — never a free
-              "any country" list, and never freely typed. */}
-          <select
-            value={countryId}
-            onChange={(e) => { setCountryId(e.target.value); setChapterId(''); }}
-            className={fieldClass}
-          >
-            <option value="">{t('cmHelpSelectCountry')}</option>
-            {countries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-        </Field>
-
-        {countryId && (
-          <Field label={t('city')} hint={t('cmHelpCityHint')}>
-            <select value={chapterId} onChange={(e) => setChapterId(e.target.value)} className={fieldClass}>
-              <option value="">{t('cmHelpNationalScope')}</option>
-              {chapters.map((c) => <option key={c.id} value={c.id}>{c.city}</option>)}
-            </select>
-          </Field>
-        )}
-
-        <Field label={t('cmHelpFieldTitle')}>
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value.slice(0, TITLE_MAX))}
-            maxLength={TITLE_MAX}
-            className={fieldClass}
-          />
-        </Field>
-
-        <Field label={t('cmHelpFieldCategory')}>
-          <select value={category} onChange={(e) => setCategory(e.target.value as HelpCategory)} className={fieldClass}>
-            {HELP_CATEGORIES.map((c) => <option key={c} value={c}>{t(`cmHelpCategory_${c}`)}</option>)}
-          </select>
-        </Field>
-
-        {category === 'other' && (
-          <Field label={t('cmHelpFieldCategoryOther')}>
-            <input
-              value={categoryOther}
-              onChange={(e) => setCategoryOther(e.target.value.slice(0, CATEGORY_OTHER_MAX))}
-              maxLength={CATEGORY_OTHER_MAX}
-              className={fieldClass}
-            />
-          </Field>
-        )}
-
-        <Field label={t('cmHelpFieldDescription')}>
-          <textarea
-            rows={4}
-            value={description}
-            onChange={(e) => setDescription(e.target.value.slice(0, DESCRIPTION_MAX))}
-            maxLength={DESCRIPTION_MAX}
-            className={`${fieldClass} resize-none`}
-          />
-        </Field>
-
-        <Field label={t('cmHelpFieldObjective')}>
-          <textarea
-            rows={2}
-            value={objective}
-            onChange={(e) => setObjective(e.target.value.slice(0, OBJECTIVE_MAX))}
-            maxLength={OBJECTIVE_MAX}
-            className={`${fieldClass} resize-none`}
-          />
-        </Field>
-
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={t('cmHelpFieldCurrency')}>
-            <select value={currency} onChange={(e) => setCurrency(e.target.value)} className={fieldClass}>
-              <option value="">—</option>
-              {currencies.map((c) => <option key={c.code} value={c.code}>{c.code} ({c.symbol})</option>)}
-            </select>
-          </Field>
-          <Field label={t('cmHelpFieldTarget')}>
-            <input
-              type="number"
-              min={0}
-              step="0.01"
-              value={targetAmount}
-              onChange={(e) => setTargetAmount(e.target.value)}
-              className={fieldClass}
-            />
-          </Field>
-        </div>
-
-        {split && currency && parsedTarget > 0 && (
-          <div className="rounded-sm border border-accent/20 bg-accent/5 p-4 space-y-1.5 text-xs font-bold">
-            <p className="flex justify-between">
-              <span className="text-muted-foreground">{t('cmHelpSplitTarget')}</span>
-              <span className="text-foreground">{formatMoney(parsedTarget, currency, language)}</span>
-            </p>
-            <p className="flex justify-between">
-              <span className="text-muted-foreground">
-                {t('cmHelpSplitPlatform')} ({(split.platform_fee_bps / 100).toFixed(0)}%)
-              </span>
-              <span className="text-foreground">{formatMoney(split.platform_amount, currency, language)}</span>
-            </p>
-            <p className="flex justify-between">
-              <span className="text-muted-foreground">{t('cmHelpSplitBeneficiary')}</span>
-              <span className="text-accent">{formatMoney(split.beneficiary_amount, currency, language)}</span>
-            </p>
-            <p className="pt-1 text-[11px] font-semibold normal-case text-muted-foreground/80">
-              {t('cmHelpSplitNote')}
-            </p>
-          </div>
-        )}
-        {splitError && <p className="text-xs font-bold text-red-500">{splitError}</p>}
-
-        <div className="flex flex-wrap justify-end gap-2 pt-2">
+    <CommunityModal
+      title={t('cmHelpCreateTitle')}
+      onClose={onClose}
+      footer={
+        <>
           <button type="button" onClick={onClose} className={secondaryButtonClass}>{t('cancel')}</button>
           <button type="button" disabled={busy || !canSave} onClick={handleSaveDraft} className={secondaryButtonClass}>
             {t('cmHelpSaveDraft')}
@@ -282,18 +174,106 @@ export function CommunityHelpCreateModal({
           <button type="button" disabled={busy || !canSave} onClick={handleSubmit} className={primaryButtonClass}>
             {t('cmHelpSubmitForReview')}
           </button>
-        </div>
+        </>
+      }
+    >
+      <div className="ui-list-page !pt-0">
+        <section className="ui-card">
+          <p className="ui-row-desc px-4 pb-3 pt-3">{t('cmHelpCreateIntro')}</p>
+          <UiField label={t('country')}>
+            {/* Only the member's own in-person communities — never a free
+                "any country" list, and never freely typed. */}
+            <select
+              value={countryId}
+              onChange={(e) => { setCountryId(e.target.value); setChapterId(''); }}
+            >
+              <option value="">{t('cmHelpSelectCountry')}</option>
+              {countries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </UiField>
+          {countryId && (
+            <UiField label={t('city')}>
+              <select value={chapterId} onChange={(e) => setChapterId(e.target.value)}>
+                <option value="">{t('cmHelpNationalScope')}</option>
+                {chapters.map((c) => <option key={c.id} value={c.id}>{c.city}</option>)}
+              </select>
+            </UiField>
+          )}
+          {countryId && <p className="ui-row-desc px-4 pb-3">{t('cmHelpCityHint')}</p>}
+        </section>
+
+        <section className="ui-card">
+          <UiField label={t('cmHelpFieldTitle')}>
+            <input
+              value={title}
+              onChange={(e) => setTitle(e.target.value.slice(0, TITLE_MAX))}
+              maxLength={TITLE_MAX}
+            />
+          </UiField>
+          <UiField label={t('cmHelpFieldCategory')}>
+            <select value={category} onChange={(e) => setCategory(e.target.value as HelpCategory)}>
+              {HELP_CATEGORIES.map((c) => <option key={c} value={c}>{t(`cmHelpCategory_${c}`)}</option>)}
+            </select>
+          </UiField>
+          {category === 'other' && (
+            <UiField label={t('cmHelpFieldCategoryOther')}>
+              <input
+                value={categoryOther}
+                onChange={(e) => setCategoryOther(e.target.value.slice(0, CATEGORY_OTHER_MAX))}
+                maxLength={CATEGORY_OTHER_MAX}
+              />
+            </UiField>
+          )}
+          <UiField label={t('cmHelpFieldDescription')}>
+            <textarea
+              rows={4}
+              value={description}
+              onChange={(e) => setDescription(e.target.value.slice(0, DESCRIPTION_MAX))}
+              maxLength={DESCRIPTION_MAX}
+            />
+          </UiField>
+          <UiField label={t('cmHelpFieldObjective')}>
+            <textarea
+              rows={2}
+              value={objective}
+              onChange={(e) => setObjective(e.target.value.slice(0, OBJECTIVE_MAX))}
+              maxLength={OBJECTIVE_MAX}
+            />
+          </UiField>
+        </section>
+
+        <section className="ui-card">
+          <UiField label={t('cmHelpFieldCurrency')}>
+            <select value={currency} onChange={(e) => setCurrency(e.target.value)}>
+              <option value="">—</option>
+              {currencies.map((c) => <option key={c.code} value={c.code}>{c.code} ({c.symbol})</option>)}
+            </select>
+          </UiField>
+          <UiField label={t('cmHelpFieldTarget')}>
+            <input
+              type="number"
+              min={0}
+              step="0.01"
+              value={targetAmount}
+              onChange={(e) => setTargetAmount(e.target.value)}
+            />
+          </UiField>
+          {splitError && <p role="alert" className="px-4 pb-3 text-xs font-semibold text-error">{splitError}</p>}
+        </section>
+
+        {split && currency && parsedTarget > 0 && (
+          <section className="ui-card">
+            <FactRows
+              rows={[
+                { label: t('cmHelpSplitTarget'), value: formatMoney(parsedTarget, currency, language) },
+                { label: `${t('cmHelpSplitPlatform')} (${(split.platform_fee_bps / 100).toFixed(0)}%)`, value: formatMoney(split.platform_amount, currency, language) },
+                { label: t('cmHelpSplitBeneficiary'), value: formatMoney(split.beneficiary_amount, currency, language), accent: true },
+              ]}
+            />
+            <p className="ui-row-desc px-4 pb-3">{t('cmHelpSplitNote')}</p>
+          </section>
+        )}
       </div>
     </CommunityModal>
-  );
-}
-
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1.5">
-      <label className="block text-xs font-bold text-muted-foreground">{label}</label>
-      {children}
-      {hint && <p className="text-[11px] font-semibold text-muted-foreground/70">{hint}</p>}
-    </div>
   );
 }

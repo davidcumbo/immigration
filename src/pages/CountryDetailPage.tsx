@@ -1,7 +1,11 @@
 import React from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { BadgeCheck, Briefcase, ChevronDown, ChevronRight, ExternalLink, Home, Route, Users } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
+import { useAuth } from '../lib/AuthContext';
+import { applyHeadSeo } from '../lib/pageHead';
+import { removeSeoStatic } from '../lib/bootSplash';
+import { buildCountryHeadSeo } from '../lib/countryPage';
 import { PageHeader } from '../components/ui/PageHeader';
 import { countryByCode, geoLanguage } from '../lib/geo/countries';
 import {
@@ -105,13 +109,33 @@ export function CountryDetailPage() {
   // Two tabs: the overview, and the country's Comunidade groups — in the address (`?tab=comunidade`)
   // so a link can open the groups and Back leaves the tab where it was.
   const [searchParams, setSearchParams] = useSearchParams();
-  const communityTab = searchParams.get('tab') === COMMUNITY_TAB;
+  const location = useLocation();
+  const navigate = useNavigate();
+  // The page is public (it is what search engines index), but the groups are members' business: the
+  // Comunidade tab — the only part that reads the database — is drawn only with a session. Without one,
+  // the tab and every link to it ask for the login instead (the way every other members' page does).
+  const { session } = useAuth();
+  const communityRequested = searchParams.get('tab') === COMMUNITY_TAB;
+  const communityTab = Boolean(session) && communityRequested;
   const code = id.toUpperCase();
   const { t, language: appLanguage } = useLanguage();
   const language = geoLanguage(appLanguage);
   const text = countryGuideText(language);
   const country = countryByCode(code);
   const facts = countryFacts(code);
+
+  // On its own path the page owns the head (App's usePageTitle leaves /countries/<code> alone): the
+  // same title, canonical, share card and Country data the server wrote into the static page, in the
+  // reader's language. The static layer the server drew over the empty #root goes once this page is on
+  // screen — or once it is known there is no such country.
+  React.useEffect(() => {
+    if (country && facts) applyHeadSeo(buildCountryHeadSeo(code, language));
+    else applyHeadSeo(null);
+    const frame = requestAnimationFrame(() => requestAnimationFrame(removeSeoStatic));
+    return () => cancelAnimationFrame(frame);
+  }, [code, language, country, facts]);
+
+  if (!session && communityRequested) return <Navigate to="/auth" replace state={{ from: location }} />;
 
   if (!country || !facts) {
     return (
@@ -159,7 +183,7 @@ export function CountryDetailPage() {
   return (
     <div className="ui-page min-h-screen bg-background text-foreground">
       <div className="country-page relative z-10 mx-auto px-1 pb-32 sm:px-4">
-        <PageHeader backTo="/countries" title={name} />
+        <PageHeader backTo={session ? '/countries' : '/'} title={name} />
 
         <header className="ui-card country-hero">
           <div className="country-hero-head">
@@ -186,7 +210,8 @@ export function CountryDetailPage() {
           </button>
           <button
             type="button" role="tab" id="country-tab-community" aria-controls="country-panel"
-            aria-selected={communityTab} onClick={() => setSearchParams({ tab: COMMUNITY_TAB }, { replace: true })}
+            aria-selected={communityTab}
+            onClick={() => (session ? setSearchParams({ tab: COMMUNITY_TAB }, { replace: true }) : navigate('/auth', { state: { from: location } }))}
           >
             {text.tabCommunity}
           </button>

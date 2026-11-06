@@ -50,7 +50,7 @@
  *   GEMINI_API_KEY is now OPTIONAL: Gemini calls are routed through the AI Gateway's
  *   `google-ai-studio` provider, which holds the Gemini key as a managed Provider Key
  *   (Cloudflare Secrets Store) — the raw key is only needed as a fallback if the gateway
- *   is ever unconfigured (see callGemini()).
+ *   is ever unconfigured (see geminiRequest()).
  *   SUPABASE_SERVICE_ROLE_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET are for the credits
  *   system. In this file's own code SUPABASE_SERVICE_ROLE_KEY is used in exactly ONE code path —
  *   the webhook handler's calls to complete_credit_purchase()/expire_credit_purchase(); every
@@ -107,6 +107,10 @@ import { REVIEW_MAX_FILE_BYTES, runDocumentReview, type VisionCall } from './ai/
 import { findPlatformItemsWithin, platformSources, readPlatformQuery } from './ai/platformContext';
 import { dashboardPlan, type StreamedRound, type ToolRound } from './ai/toolTurn';
 import { panelPlan } from './ai/panelTurn';
+import { panfiloUpdateTurn, readPanfiloEvent } from './ai/panfiloUpdate';
+import { translateRequestText } from './ai/panfiloTranslate';
+import { callGeminiStreamed } from './ai/geminiStream';
+import { isPanfiloUpdateMessage } from '../src/lib/panfiloUpdates';
 import { readToolStream, type ContinueAfter } from './ai/toolStream';
 import { CLAUDE_CHAT_MODEL, streamClaude } from './ai/claude';
 import { readUpstream } from './ai/turn';
@@ -122,7 +126,7 @@ import { formatPromptNow } from '../src/lib/panfiloText';
 import { callUserRpc, callUserSelect } from './supabaseRpc';
 import { botDefenseResponse } from './botDefense';
 import { appCorsPreflight, isPublicLibraryPath, withAppCors } from './appCors';
-import { APP_VERSION_ROUTE, handleAppVersion } from './appVersion';
+import { handleAppVersion, isAppVersionRequest } from './appVersion';
 import { PUSH_FORGET_ROUTE, PUSH_REGISTER_ROUTE, handlePushForget, handlePushRegister } from './push/routes';
 import { ACCOUNT_DELETE_ROUTE, handleAccountDelete, purgePrefixes, userObjectPrefixes } from './account/delete';
 import { NOTIFICATION_PREFERENCES_ROUTE, handleNotificationPreferences } from './account/notifications';
@@ -757,7 +761,13 @@ const SECURITY_HEADERS: Record<string, string> = {
 const FETCH_TIMEOUT = {
   AUTH_MS: 10_000, // getUserId() — on the critical path of every authenticated route
   RPC_MS: 10_000, // callUserRpc/callServiceRoleRpc — PostgREST RPC calls
-  GEMINI_MS: 25_000, // callGemini() — single cascade attempt; the cascade itself retries
+  GEMINI_MS: 25_000, // callGeminiRaw() — the document review's single call
+  // POST /api/generate reads the answer as it is written (worker/ai/geminiStream.ts): silence allowed before the
+  // first words (a thinking model can take a while) and between two pieces, and the whole cascade's deadline —
+  // under the page's own 90 s (GENERATE_TIMEOUT_MS in src/lib/aiClient.ts).
+  GENERATE_FIRST_BYTE_MS: 30_000,
+  GENERATE_IDLE_MS: 20_000,
+  GENERATE_DEADLINE_MS: 80_000,
   CHAT_FIRST_BYTE_MS: 12_000, // primary/fallback must begin streaming promptly; the timer
   //                            is cleared after the first byte and never cuts a healthy stream
   // A tool round reads the whole panel prompt and the tool list before its first byte. GLM-5.3 starts
@@ -3435,14 +3445,24 @@ async function handleAiConversationDelete(request: Request, env: Env): Promise<R
   return relayAssistant(await callAssistant(env, access.userId, "/conversation/delete", { id: body.id }, "POST"));
 }
 
-/** The user's copy of their conversations (GDPR art. 20), as a file download. */
+/** The user's copy of their conversations and of their Modo PANFILO.ai requests (GDPR art. 20), as a file download. */
 async function handleAiExport(request: Request, env: Env): Promise<Response> {
   const access = await aiAssistantAccess(request, env);
   if (access instanceof Response) return access;
   if (!(await allowRateLimit(access.userId, "ai-export", 3600, 10, env))) return aiTooManyRequests(3600);
 
+  // The conversations from the user's object; the requests for quotes from Postgres, as the user
+  // (panfilo_requests_export_mine). One file. A request read that fails never fails the export:
+  // the file says that part was unavailable, so the user can ask again.
+  const [conversations, requests] = await Promise.all([
+    callAssistant(env, access.userId, "/export"),
+    callUserRpc("panfilo_requests_export_mine", {}, access.token, env).catch(() => null),
+  ]);
+  if (!conversations.ok) return relayAssistant(conversations);
+  const exported = await conversations.json().catch(() => null);
+  if (!exported || typeof exported !== "object") return json({ error: "O assistente de IA está temporariamente indisponível." }, 503);
   const date = new Date().toISOString().slice(0, 10);
-  return relayAssistant(await callAssistant(env, access.userId, "/export"), {
+  return json({ ...(exported as Record<string, unknown>), panfilo_requests: requests?.ok ? requests.data : { unavailable: true } }, 200, {
     "Content-Disposition": `attachment; filename="panfilo-conversas-${date}.json"`,
   });
 }
@@ -3472,6 +3492,14 @@ async function handleAiDataDelete(request: Request, env: Env): Promise<Response>
   if (!(await eraseLegacyConversations(access.token, access.userId, env))) {
     console.error("ai_legacy_erase_failed");
     return json({ error: "Não foi possível apagar todo o histórico antigo do assistente. Tenta novamente." }, 503);
+  }
+  // The requests for quotes Panfilo made for the user (panfilo_requests_erase_mine, as the user):
+  // open ones withdrawn, unbooked ones deleted, booked ones redacted. Idempotent, so when it fails
+  // the user is told and simply repeats the request.
+  const erasedRequests = await callUserRpc("panfilo_requests_erase_mine", {}, access.token, env).catch(() => null);
+  if (!erasedRequests?.ok) {
+    console.error("panfilo_requests_erase_failed");
+    return json({ error: "Não foi possível apagar todos os pedidos a especialistas. Tenta novamente." }, 503);
   }
   return relayAssistant(erased);
 }
@@ -3546,6 +3574,14 @@ function toolDepsFor(userId: string, token: string, language: string, env: Env, 
       from,
       to,
     ),
+    // Modo PANFILO.ai: a request's text in its specialists' languages, by the journey model (worker/ai/panfiloTranslate.ts).
+    translate: async (text, from, to) => {
+      const affinity = await chatSessionAffinity(userId, env);
+      return translateRequestText(text, from, to, async (messages) => {
+        const call = await callJourneyModelText(messages, env, affinity, 1500);
+        return call.ok ? call.text : null;
+      });
+    },
   };
 }
 
@@ -3796,9 +3832,11 @@ async function handleAiToolsList(request: Request, env: Env): Promise<Response> 
 }
 
 /**
- * POST /api/ai/tools/run { tool, args, confirmToken?, language? } — one tool call from the
+ * POST /api/ai/tools/run { tool, args, confirmToken?, preview?, language? } — one tool call from the
  * dashboard's own buttons, through the same executor the model uses: validated, entitlement- and
- * rate-checked, and a consequential tool runs only with the confirmation the member gave.
+ * rate-checked, and a consequential tool runs only with the confirmation the member gave. `preview`
+ * is the card the member confirmed, sent back with the token: the executor checks it against the
+ * token's signature before reading back a confirm already carried out, and trusts it for nothing else.
  */
 async function handleAiToolsRun(request: Request, env: Env): Promise<Response> {
   const access = await aiAssistantAccess(request, env);
@@ -3806,7 +3844,7 @@ async function handleAiToolsRun(request: Request, env: Env): Promise<Response> {
   const { userId, token } = access;
   if (!(await allowRateLimit(userId, "ai-tools-burst", 60, 60, env))) return aiTooManyRequests(60);
 
-  let body: { tool?: unknown; args?: unknown; confirmToken?: unknown; language?: unknown; timeZone?: unknown };
+  let body: { tool?: unknown; args?: unknown; confirmToken?: unknown; preview?: unknown; language?: unknown; timeZone?: unknown };
   try {
     body = await readBoundedJson<typeof body>(request, 32 * 1024);
   } catch (error) {
@@ -3816,7 +3854,7 @@ async function handleAiToolsRun(request: Request, env: Env): Promise<Response> {
   const language = isPanfiloLanguage(body?.language) ? body.language : "pt";
   const timeZone = typeof body?.timeZone === "string" ? normalizeUserText(body.timeZone, 64) : null;
   const outcome: ToolRunOutcome = await runTool(
-    { name: body?.tool, args: body?.args ?? {}, confirmToken: body?.confirmToken },
+    { name: body?.tool, args: body?.args ?? {}, confirmToken: body?.confirmToken, preview: body?.preview },
     toolExecutorDeps(userId, token, language, env, timeZone),
   );
   const status = outcome.status === "ok" || outcome.status === "confirmation_required" ? 200
@@ -4076,7 +4114,7 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
 
   let body: {
     assistant?: unknown; message?: unknown; language?: unknown; clientDateTime?: unknown; clientTimeZone?: unknown;
-    role?: unknown; mode?: unknown; documentId?: unknown; clientMessageId?: unknown;
+    role?: unknown; mode?: unknown; documentId?: unknown; clientMessageId?: unknown; event?: unknown;
   };
   try {
     body = await readBoundedJson<typeof body>(request, 256 * 1024);
@@ -4085,8 +4123,14 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
     return json({ error: "Invalid request body." }, 400);
   }
   if (!isTurnAssistant(body?.assistant) && body?.assistant !== "dashboard") return json({ error: "Unknown assistant." }, 400);
-  const message = normalizeUserText(typeof body.message === "string" ? body.message : "", AI_LIMITS.messageMaxChars);
-  if (!message.trim()) return json({ error: "No message provided." }, 400);
+  // Modo PANFILO.ai: a specialist answered and the panel asks Panfilo to say so (worker/ai/panfiloUpdate.ts).
+  // Only the panel's chat takes it, and only a well-formed event: the question is the server's, never the page's.
+  const panfiloEvent = body.event === undefined ? null : readPanfiloEvent(body.event);
+  if (body.event !== undefined && (!panfiloEvent || body.assistant !== "discovery")) return json({ error: "Invalid event." }, 400);
+  const message = panfiloEvent ? "" : normalizeUserText(typeof body.message === "string" ? body.message : "", AI_LIMITS.messageMaxChars);
+  if (!panfiloEvent && !message.trim()) return json({ error: "No message provided." }, 400);
+  // The marker says "the platform wrote this": a member's own message never starts with it.
+  if (isPanfiloUpdateMessage(message.trimStart())) return json({ error: "Invalid message." }, 400);
   const language = isPanfiloLanguage(body.language) ? body.language : "pt";
   // The user's "now", in their time zone and language, for the system prompt's state section.
   // (It used to be appended to the user's message, and models echoed it back as a visible line.)
@@ -4095,7 +4139,9 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
   const now = formatPromptNow(clientDateTime, clientTimeZone, language);
 
   // The browser's id for this question, reused on every retry of it (worker/ai/turn.ts): a uuid or nothing.
-  const clientMessageId = typeof body.clientMessageId === "string" ? body.clientMessageId : null;
+  // An event turn's question and id are the server's (set in the panel's branch below).
+  let turnMessage = message;
+  let turnQuestionId = typeof body.clientMessageId === "string" ? body.clientMessageId : null;
 
   const sessionAffinity = await chatSessionAffinity(userId, env);
   const error = (status: number, text: string, headers: Record<string, string> = {}, code?: string) =>
@@ -4163,6 +4209,23 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
     // general Panfilo.ai of the panel (worker/ai/panelTurn.ts). The member's time zone is what the
     // times it offers (a booking's free slots) are read in.
     const executor = toolExecutorDeps(userId, token, language, env, clientTimeZone);
+    if (panfiloEvent) {
+      const quotesTool = TOOL_DEFINITIONS.find((tool) => tool.name === "get_quote_requests");
+      const update = await panfiloUpdateTurn(userId, panfiloEvent.recipientId, {
+        readRequests: async () => {
+          const result = await callUserRpc("panfilo_requests_mine", { p_request_id: null, p_limit: 20 }, token, env);
+          return result.ok ? result.data : null;
+        },
+        readForModel: async (requestId) => {
+          const outcome = await runTool({ name: "get_quote_requests", args: { request_id: requestId } }, executor);
+          return outcome.status === "ok" && quotesTool?.forModel ? quotesTool.forModel(outcome.result) : null;
+        },
+      });
+      // Nothing (any more) to explain: no turn, nothing reserved, nothing stored.
+      if (!update) return new Response(null, { status: 204, headers: SECURITY_HEADERS });
+      turnMessage = update.message;
+      turnQuestionId = update.questionId;
+    }
     plan = await panelPlan({ language, now }, {
       ...text,
       loadState: () => loadDiscoveryState(token, userId, env),
@@ -4180,7 +4243,7 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
     });
   }
 
-  return runAssistantTurn(message, plan, {
+  return runAssistantTurn(turnMessage, plan, {
     assistant: assistantObjectCall(env, userId),
     usage: {
       begin: (input) => beginAiTurn(token, input, env),
@@ -4192,7 +4255,7 @@ async function handleAiTurn(request: Request, env: Env, ctx: ExecutionContext): 
     sseHeaders: { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive", ...SECURITY_HEADERS },
     complianceMessage: COMPLIANCE_LOCK_MESSAGE,
     waitUntil: (promise) => ctx.waitUntil(promise),
-  }, clientMessageId);
+  }, turnQuestionId);
 }
 
 /**
@@ -4272,41 +4335,45 @@ export function buildRestBody(contents: any, config: any): any {
   return body;
 }
 
-async function callGemini(model: string, body: any, env: Env): Promise<string> {
-  const data = await callGeminiRaw(model, body, env);
-  const parts = data?.candidates?.[0]?.content?.parts ?? [];
-  return parts.map((p: any) => p?.text ?? "").filter(Boolean).join("");
-}
-
 /** A failed Gemini call worth trying again: a timeout or network error (no status), 429 or 5xx. */
 export function isTransientGeminiFailure(status: number): boolean {
   return status === 0 || status === 408 || status === 429 || status >= 500;
 }
 
+/**
+ * Where a Gemini call goes and with which headers. Prefer routing through the AI Gateway, which holds the Gemini
+ * key as a managed Provider Key (Secrets Store) — the raw key never has to live in this Worker's own secrets. Falls
+ * back to calling Google directly with GEMINI_API_KEY only if the gateway isn't configured.
+ */
+function geminiRequest(model: string, method: "generateContent" | "streamGenerateContent", body: unknown, env: Env): { url: string; init: RequestInit } {
+  const useGateway = !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN);
+  const query = method === "streamGenerateContent" ? "?alt=sse" : "";
+  const url = useGateway
+    ? `https://gateway.ai.cloudflare.com/v1/${env.CLOUDFLARE_ACCOUNT_ID}/${env.AI_GATEWAY_ID}/google-ai-studio/v1beta/models/${model}:${method}${query}`
+    : `https://generativelanguage.googleapis.com/v1beta/models/${model}:${method}${query ? `${query}&` : "?"}key=${env.GEMINI_API_KEY}`;
+  return {
+    url,
+    init: {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(useGateway
+          ? {
+              "cf-aig-authorization": `Bearer ${env.CF_AI_GATEWAY_TOKEN}`,
+              "cf-aig-collect-log-payload": "false",
+              "cf-aig-skip-cache": "true",
+            }
+          : {}),
+      },
+      body: JSON.stringify(body),
+    },
+  };
+}
+
 /** The whole generateContent response (text AND usageMetadata, which the v2 review settles from). */
 async function callGeminiRaw(model: string, body: any, env: Env): Promise<any> {
-  // Prefer routing through the AI Gateway, which holds the Gemini key as a managed Provider
-  // Key (Secrets Store) — the raw key never has to live in this Worker's own secrets. Falls
-  // back to calling Google directly with GEMINI_API_KEY only if the gateway isn't configured.
-  const useGateway = !!(env.AI_GATEWAY_ID && env.CF_AI_GATEWAY_TOKEN);
-  const url = useGateway
-    ? `https://gateway.ai.cloudflare.com/v1/${env.CLOUDFLARE_ACCOUNT_ID}/${env.AI_GATEWAY_ID}/google-ai-studio/v1beta/models/${model}:generateContent`
-    : `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${env.GEMINI_API_KEY}`;
-  const r = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...(useGateway
-        ? {
-            "cf-aig-authorization": `Bearer ${env.CF_AI_GATEWAY_TOKEN}`,
-            "cf-aig-collect-log-payload": "false",
-            "cf-aig-skip-cache": "true",
-          }
-        : {}),
-    },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(FETCH_TIMEOUT.GEMINI_MS),
-  });
+  const { url, init } = geminiRequest(model, "generateContent", body, env);
+  const r = await fetch(url, { ...init, signal: AbortSignal.timeout(FETCH_TIMEOUT.GEMINI_MS) });
   if (!r.ok) {
     await discardUpstream(r);
     const err = new Error("GEMINI_UPSTREAM_ERROR");
@@ -4380,12 +4447,16 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
   // generation failed) while 3.1 Flash-Lite answered in 3–6 s. The requested model stays as the
   // fallback. (2.5 and 1.5 are retired — Google answers 404 for them.)
   const cascade = Array.from(new Set(["gemini-3.1-flash-lite", model || "gemini-3.5-flash"])).slice(0, MAX_GEMINI_CASCADE_ATTEMPTS);
+  // The answer is read as it is written: a long one (the interview preparation) is waited for while the model
+  // writes, within one deadline for the whole cascade (worker/ai/geminiStream.ts).
+  const deadline = Date.now() + FETCH_TIMEOUT.GENERATE_DEADLINE_MS;
 
   let lastError: any = null;
-  for (let attempt = 0; attempt < cascade.length; attempt++) {
+  for (let attempt = 0; attempt < cascade.length && Date.now() < deadline; attempt++) {
     const chosen = cascade[attempt];
     try {
-      const text = await callGemini(chosen, body, env);
+      const { url, init } = geminiRequest(chosen, "streamGenerateContent", body, env);
+      const text = await callGeminiStreamed(url, init, { firstByteMs: FETCH_TIMEOUT.GENERATE_FIRST_BYTE_MS, idleMs: FETCH_TIMEOUT.GENERATE_IDLE_MS, deadline });
       // usage rides along in the JSON body here (unlike the streaming /api/chat route, which
       // has to use a header) — the client updates its session/week/credit banner from this.
       return json({ text, usage: usage.status });
@@ -7241,7 +7312,7 @@ const handlers = {
         return await handleConfigBundle(request, env, { getBearerToken, getUserId: (t) => getUserId(t, env), json });
       }
       // The oldest native app still served (worker/appVersion.ts): public, the same for everyone.
-      if (pathname === APP_VERSION_ROUTE && request.method === "GET") {
+      if (isAppVersionRequest(pathname, request.method)) {
         return handleAppVersion(env, json);
       }
       // The native app's push registrations (worker/push/routes.ts): as the member, bounded, capped.

@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { Briefcase, AlertCircle, Plus, Check, MapPin, Shield } from 'lucide-react';
-import { cn } from '../../lib/utils';
+import { Briefcase, MapPin, Shield } from 'lucide-react';
+import { AddRow, ChecklistRow, TopicRow } from './JourneyRows';
 
 interface JourneyLogisticsTabProps {
   packingList: any[];
@@ -12,7 +12,9 @@ interface JourneyLogisticsTabProps {
   handleToggleArrivalStep: (step: any) => Promise<void>;
   emergencyContacts: any[];
   handleAddEmergencyContact: () => void;
-  setActiveGuide: (guide: string | null) => void;
+  /** The open screen (`?screen=`): null is the tool's list; 'packing', 'arrival' and 'contacts' are the three lists. */
+  screen: string | null;
+  onOpenScreen: (screen: string) => void;
   t: (key: string) => string;
 }
 
@@ -25,130 +27,75 @@ export const JourneyLogisticsTab: React.FC<JourneyLogisticsTabProps> = ({
   handleToggleArrivalStep,
   emergencyContacts,
   handleAddEmergencyContact,
-  setActiveGuide,
+  screen,
+  onOpenScreen,
   t
 }) => {
+  const packed = packingList.filter((item) => item.is_packed).length;
+  const arrived = arrivalChecklist.filter((step) => step.is_completed).length;
   return (
-    <motion.div 
+    <motion.div
       key="logistics"
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -20 }}
-      className="grid grid-cols-1 lg:grid-cols-2 gap-8"
     >
-      {/* Packing List */}
-      <section className="bg-surface border border-border rounded-sm p-6">
-        <div className="flex items-center justify-between mb-8">
-          <h3 className="text-xs font-semibold flex items-center gap-3 text-foreground">
-            <Briefcase size={16} className="text-accent" /> {t('packingList')}
-            <button onClick={() => setActiveGuide('logistics')} className="text-muted-foreground hover:text-foreground transition-colors">
-              <AlertCircle size={12} />
-            </button>
-          </h3>
-          <button 
-            onClick={handleAddPackingItem}
-            className="p-2 bg-background border border-border text-foreground rounded-sm hover:opacity-85 transition-all transform active:scale-95"
-          >
-            <Plus size={14} />
-          </button>
+      {screen === null && (
+        <div className="ui-list-page">
+          <section>
+            <h2 className="ui-list-heading">{t('journeyYourLists')}</h2>
+            <nav className="ui-card" aria-label={t('journeyYourLists')}>
+              <TopicRow icon={Briefcase} label={t('packingList')} value={`${packed}/${packingList.length}`} onOpen={() => onOpenScreen('packing')} />
+              <TopicRow icon={MapPin} label={t('arrivalChecklist')} value={`${arrived}/${arrivalChecklist.length}`} onOpen={() => onOpenScreen('arrival')} />
+              <TopicRow icon={Shield} label={t('emergencyContacts')} value={String(emergencyContacts.length)} onOpen={() => onOpenScreen('contacts')} />
+            </nav>
+          </section>
         </div>
-        <div className="space-y-3">
+      )}
+
+      {screen === 'packing' && (
+        <div className="ui-card">
           {packingList.map((item) => (
-            <div 
-              key={item.id} 
-              onClick={() => handleTogglePackingItem(item)}
-              className={cn(
-                "flex items-center justify-between p-4 rounded-sm border cursor-pointer transition-all group",
-                item.is_packed 
-                  ? "bg-background/30 border-border opacity-35" 
-                  : "bg-background/20 border-border hover:bg-background/40 hover:border-accent/40"
-              )}
-            >
-              <div className="flex items-center gap-4">
-                <div className={cn(
-                  "w-5 h-5 rounded-sm flex items-center justify-center transition-all border",
-                  item.is_packed ? "bg-cta border-cta text-cta-foreground" : "bg-background border-border text-transparent group-hover:border-accent/50"
-                )}>
-                  <Check size={12} className={item.is_packed ? "opacity-100" : "opacity-0"} />
-                </div>
-                <div>
-                  <p className={cn("text-xs font-semibold text-foreground transition-all", item.is_packed && "line-through text-muted-foreground")}>{item.item}</p>
-                  <p className="text-xs text-muted-foreground font-semibold mt-0.5">{item.category}</p>
-                </div>
-              </div>
-            </div>
+            <ChecklistRow
+              key={item.id}
+              done={item.is_packed}
+              title={item.item}
+              note={item.category}
+              onToggle={() => void handleTogglePackingItem(item)}
+            />
           ))}
+          <AddRow label={t('add')} onAdd={handleAddPackingItem} />
         </div>
-      </section>
+      )}
 
-      {/* Arrival Checklist */}
-      <section className="bg-surface border border-border rounded-sm p-6">
-        <div className="flex items-center justify-between mb-8">
-          <h3 className="text-xs font-semibold flex items-center gap-3 text-foreground">
-            <MapPin size={16} className="text-accent" /> {t('arrivalChecklist')}
-            <button onClick={() => setActiveGuide('logistics')} className="text-muted-foreground hover:text-foreground transition-colors">
-              <AlertCircle size={12} />
-            </button>
-          </h3>
-          <button 
-            onClick={handleAddArrivalStep}
-            className="p-2 bg-background border border-border text-foreground rounded-sm hover:opacity-85 transition-all transform active:scale-95"
-          >
-            <Plus size={14} />
-          </button>
-        </div>
-        <div className="space-y-3">
+      {screen === 'arrival' && (
+        <div className="ui-card">
           {arrivalChecklist.map((step) => (
-            <div 
-              key={step.id} 
-              onClick={() => handleToggleArrivalStep(step)}
-              className={cn(
-                "flex items-center justify-between p-4 rounded-sm border cursor-pointer transition-all group",
-                step.is_completed 
-                  ? "bg-background/30 border-border opacity-35" 
-                  : "bg-background/20 border-border hover:bg-background/40 hover:border-accent/40"
-              )}
-            >
-              <div className="flex items-center gap-4">
-                <div className={cn(
-                  "w-5 h-5 rounded-sm flex items-center justify-center transition-all border",
-                  step.is_completed ? "bg-cta border-cta text-cta-foreground" : "bg-background border-border text-transparent group-hover:border-accent/50"
-                )}>
-                  <Check size={12} className={step.is_completed ? "opacity-100" : "opacity-0"} />
-                </div>
-                <p className={cn("text-xs font-semibold text-foreground transition-all", step.is_completed && "line-through text-muted-foreground")}>{step.step}</p>
-              </div>
-            </div>
+            <ChecklistRow
+              key={step.id}
+              done={step.is_completed}
+              title={step.step}
+              onToggle={() => void handleToggleArrivalStep(step)}
+            />
           ))}
+          <AddRow label={t('add')} onAdd={handleAddArrivalStep} />
         </div>
-      </section>
+      )}
 
-      {/* Emergency Contacts */}
-      <section className="bg-surface border border-border rounded-sm p-6 lg:col-span-2">
-        <div className="flex items-center justify-between mb-8">
-          <h3 className="text-xs font-semibold flex items-center gap-3 text-foreground">
-            <Shield size={16} className="text-accent" /> {t('emergencyContacts')}
-            <button onClick={() => setActiveGuide('logistics')} className="text-muted-foreground hover:text-foreground transition-colors">
-              <AlertCircle size={12} />
-            </button>
-          </h3>
-          <button 
-            onClick={handleAddEmergencyContact}
-            className="p-2 bg-background border border-border text-foreground rounded-sm hover:opacity-85 transition-all transform active:scale-95"
-          >
-            <Plus size={14} />
-          </button>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+      {screen === 'contacts' && (
+        <div className="ui-card">
           {emergencyContacts.map((contact) => (
-            <div key={contact.id} className="bg-background border border-border rounded-sm p-5 hover:border-accent/40 transition-all group">
-              <p className="text-xs text-muted-foreground font-semibold mb-2 border-b border-border/60 pb-2 group-hover:text-accent transition-colors">{contact.type}</p>
-              <p className="font-semibold text-xs text-foreground">{contact.name}</p>
-              <p className="text-accent font-mono text-sm mt-3 font-semibold">{contact.phone}</p>
+            <div key={contact.id} className="ui-list-row">
+              <span className="ui-list-main">
+                <span className="ui-list-title">{contact.name}</span>
+                <span className="ui-list-desc">{contact.type}</span>
+              </span>
+              <span className="ui-list-value">{contact.phone}</span>
             </div>
           ))}
+          <AddRow label={t('add')} onAdd={handleAddEmergencyContact} />
         </div>
-      </section>
+      )}
     </motion.div>
   );
 };

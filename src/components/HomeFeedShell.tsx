@@ -28,7 +28,8 @@ import './ui/coverflowGallery.css';
 
 /** Feed.tsx's grid, column and list containers. */
 export const HOME_FEED_LAYOUT = Object.freeze({
-  page: 'max-w-6xl mx-auto px-1 sm:px-4 lg:px-8 py-4 relative min-h-screen',
+  // On a computer the page is the platform's column (`.platform-column`, index.css) with its 16px gutters.
+  page: 'max-w-6xl mx-auto px-1 sm:px-4 py-4 relative min-h-screen',
   grid: 'grid grid-cols-1 lg:grid-cols-12 gap-6 relative min-h-screen',
   // -mt-12: the column is pulled 48 px up over the stories band, so the mode bar sits on the
   // line between the band and the posts (the owner, 2026-10-09 — as the strip had it before).
@@ -86,17 +87,17 @@ export function StoriesStripFrame({ children, empty = false }: {
 }) {
   return (
     <div className={cn('relative w-full', empty ? 'h-12 sm:h-[256px]' : 'h-[188px] sm:h-[256px]')}>
-      {/* The band, painted as its own layer so it can reach further left than this component
-          sits: <main> pads its content clear of the fixed left rail (md:pl-[296px]
-          lg:pl-[392px], see Layout in App.tsx). It overflows leftwards only — in a
-          left-to-right document that adds no horizontal scrollbar. */}
+      {/* The band, painted as its own layer so it can reach past this component on both sides: on a
+          computer the page sits in the platform's column (`.platform-column`, index.css), narrower than
+          the screen, and the band still runs from edge to edge. Layout's root clips the overflow
+          (`overflow-x-clip`, App.tsx): no horizontal scrollbar. */}
       <div
         aria-hidden
-        className="absolute inset-y-0 right-0 left-0 md:-left-[296px] lg:-left-[392px] bg-black border-b border-border"
+        className="absolute inset-y-0 right-0 left-0 md:-left-[100vw] md:-right-[100vw] bg-black border-b border-border"
       />
       {/* Contents sit in the very same box as the feed column below (HOME_FEED_LAYOUT), so the
           cards line up with the Texto/Vídeos bar rather than with the viewport's centre. */}
-      <div className="relative max-w-6xl mx-auto px-1 sm:px-4 lg:px-8 h-full">
+      <div className="relative max-w-6xl mx-auto px-1 sm:px-4 h-full">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
           {/* `cf-column` (coverflowGallery.css): the cards are clipped at this column's edges,
               never under the side rail or past the screen. `pb-12` keeps the band's bottom 48 px

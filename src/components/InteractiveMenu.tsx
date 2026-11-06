@@ -1,29 +1,14 @@
-import React, { useState, useMemo, useRef } from 'react';
-import { safeExternalHref } from '../lib/safeUrl';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { 
-  Check, 
-  ChevronDown, 
-  ChevronUp, 
-  MessageSquare, 
-  Star, 
-  Clock, 
-  ClipboardList, 
-  Zap, 
-  ShieldCheck,
-  CheckCircle2,
-  FileText,
-  ArrowRight,
-  ShoppingBag,
-  Users,
-  LayoutGrid,
-  Send,
-  User,
-  X,
-  Landmark,
-  ExternalLink,
-  Loader2
-} from 'lucide-react';
+import { Check, CheckCircle2, ChevronDown, ChevronUp, Circle, ExternalLink, Loader2, ShoppingBag, X } from 'lucide-react';
+import { safeExternalHref } from '../lib/safeUrl';
+import { cn } from '../lib/utils';
+import { useLanguage } from '../lib/LanguageContext';
+import { supabase } from '../lib/supabase';
+import { useToast } from '../lib/ToastContext';
+import { Skeleton } from './ui/Skeleton';
+import { UiEmptyState, UiSegmented } from './ui/Surface';
+import './ui/listRows.css';
 
 interface ServiceRequest {
   id: string;
@@ -35,12 +20,6 @@ interface ServiceRequest {
   date: string;
   status: 'pending' | 'viewed';
 }
-
-// ... (InteractiveMenuData stays the same)
-import { cn } from '../lib/utils';
-import { useLanguage } from '../lib/LanguageContext';
-import { supabase } from '../lib/supabase';
-import { useToast } from '../lib/ToastContext';
 
 // Declared as a type alias rather than an interface so it keeps an implicit index
 // signature and stays assignable to Supabase's `Json` when written back to jsonb.
@@ -118,8 +97,30 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
   'BRL': 'R$'
 };
 
-export function InteractiveMenu({ data, isOwner = false, currentUserName, onBookService, onTalkToExpert, onViewReviews, onContactUser }: InteractiveMenuProps) {
-  const [activeTab, setActiveTab] = useState<'menu' | 'requests'>('menu');
+const MENU_TABS = ['menu', 'requests'] as const;
+type MenuTab = (typeof MENU_TABS)[number];
+
+/** A price: the symbol quiet, the figure after it, and never a line break between the two ("Kz" alone above "1 250 000"). */
+function Price({ symbol, amount, quiet = false }: { symbol: string; amount: string; quiet?: boolean }) {
+  return (
+    <span className={cn('ui-list-value', quiet && 'ui-list-value--quiet')}>
+      <span className="whitespace-nowrap">
+        {quiet ? symbol : <span className="ui-list-value--quiet">{symbol}</span>} {amount}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * The public service menu, drawn in the platform's surface language: a stack of sibling cards, each under
+ * its own label, with the items as rows. The one thing the specialist chooses is the canvas — the colour of
+ * the flyer — and it stays exactly that: cards, text and controls keep the platform's own colours, so every
+ * palette colour is as legible as the next. The cards are the platform's glass (`ui-liquid`) because the profile
+ * page, where this menu lives, redeclares the surface colours as a translucent tint: a plain `ui-card` over a
+ * saturated canvas would leave the ink almost on the canvas itself.
+ */
+export function InteractiveMenu({ data, isOwner = false, currentUserName, onBookService, onViewReviews, onContactUser }: InteractiveMenuProps) {
+  const [activeTab, setActiveTab] = useState<MenuTab>('menu');
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
   const [expandedServiceId, setExpandedServiceId] = useState<string | null>(null);
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
@@ -132,12 +133,12 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
 
   const getSymbol = (curr: string) => CURRENCY_SYMBOLS[curr] || curr;
 
-  const selectedService = useMemo(() => 
+  const selectedService = useMemo(() =>
     data.services.find(s => s.id === selectedServiceId),
     [selectedServiceId, data.services]
   );
 
-  const selectedPackage = useMemo(() => 
+  const selectedPackage = useMemo(() =>
     data.packages.find(p => p.id === selectedPackageId),
     [selectedPackageId, data.packages]
   );
@@ -182,7 +183,7 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
   const [loadingRequests, setLoadingRequests] = useState(false);
 
   // Fetch real requests if owner
-  React.useEffect(() => {
+  useEffect(() => {
     if (isOwner && activeTab === 'requests') {
       fetchRequests();
     }
@@ -201,12 +202,12 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      
+
       // Transform to local interface if needed, or update interface
       const transformed: ServiceRequest[] = (reqs || []).map(r => {
         const service = data.services.find(s => s.id === r.service_id);
         const pkg = data.packages.find(p => p.id === r.package_id);
-        
+
         // Handling custom entries name
         const customNames = (r.custom_service_ids || [])
           .map(id => data.services.find(s => s.id === id)?.name)
@@ -272,12 +273,12 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
         // Success flow
         fetchRequests(); // Refresh list if owner
         setShowSuccess(true);
-        
+
         // Cleanup selections
         setSelectedServiceId(null);
         setSelectedPackageId(null);
         setCustomPackage(new Set());
-        
+
         // Auto-hide success after 8 seconds
         setTimeout(() => setShowSuccess(false), 8000);
       } catch (err) {
@@ -302,40 +303,22 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
     setCustomPackage(next);
   };
 
+  const embassyLinks = data.immigrationFeatures?.embassyLinks ?? [];
+  const totalsEntries = Object.entries(totalsByCurrency);
+
   return (
-    <div 
-      className="w-full h-full p-4 md:p-8 font-sans transition-colors duration-500"
-      style={{ backgroundColor: data.color }}
-    >
-      <div className="max-w-4xl mx-auto space-y-6">
-        {/* Superior Tabs */}
+    <div className="w-full h-full p-4 md:p-8" style={{ backgroundColor: data.color }}>
+      <div className="max-w-4xl mx-auto">
         {isOwner && (
-          <div className="flex bg-surface-2 p-1 rounded-xl w-full max-w-sm mx-auto mb-8 border border-border overflow-hidden">
-            <button
-              onClick={() => setActiveTab('menu')}
-              className={cn(
-                "flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-semibold transition-all rounded-lg",
-                activeTab === 'menu' ? "bg-white text-black" : "text-foreground/60 hover:text-foreground"
-              )}
-            >
-              <LayoutGrid size={14} />
-              {t('menu')}
-            </button>
-            <button
-              onClick={() => setActiveTab('requests')}
-              className={cn(
-                "flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-semibold transition-all rounded-lg relative",
-                activeTab === 'requests' ? "bg-white text-black" : "text-foreground/60 hover:text-foreground"
-              )}
-            >
-              <Users size={14} />
-              {t('requests')}
-              {requests.length > 0 && (
-                <span className="absolute -top-1 -right-1 bg-blue-500 text-black w-4 h-4 rounded-full flex items-center justify-center text-xs">
-                  {requests.length}
-                </span>
-              )}
-            </button>
+          <div className="ui-card ui-liquid ui-card--padded">
+            <UiSegmented<MenuTab>
+              options={MENU_TABS}
+              value={activeTab}
+              onChange={setActiveTab}
+              label={t('menu')}
+              className="ui-segmented--fill"
+              renderLabel={(tab) => (tab === 'menu' ? t('menu') : `${t('requests')}${requests.length > 0 ? ` · ${requests.length}` : ''}`)}
+            />
           </div>
         )}
 
@@ -346,505 +329,341 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
               initial={{ opacity: 0, scale: 0.98 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.98 }}
-              className="space-y-6"
             >
               {/* Success Notification */}
               {showSuccess && (
-                <motion.div 
-                   initial={{ opacity: 0, height: 0, y: -20 }}
-                   animate={{ opacity: 1, height: 'auto', y: 0 }}
-                   className="bg-blue-500 text-black p-6 rounded-xl overflow-hidden border border-blue-400"
+                <motion.section
+                  role="status"
+                  initial={{ opacity: 0, y: -12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="ui-card ui-liquid ui-card--padded flex items-start gap-3"
                 >
-                  <div className="flex items-start gap-4">
-                    <div className="bg-white/20 p-2 rounded-full ring-4 ring-white/10">
-                      <Send size={20} />
-                    </div>
-                    <div className="flex-1">
-                      <h4 className="font-semibold text-xs mb-1">{t('serviceRequestSuccess')}</h4>
-                      <p className="text-sm font-medium opacity-90 leading-relaxed">
-                        {t('serviceRequestSuccessDesc')}
-                      </p>
-                    </div>
-                    <button onClick={() => setShowSuccess(false)} className="text-foreground hover:opacity-50">
-                      <LayoutGrid size={20} className="rotate-45" />
-                    </button>
+                  <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-foreground" aria-hidden="true" />
+                  <div className="min-w-0 flex-1">
+                    <p className="ui-row-title">{t('serviceRequestSuccess')}</p>
+                    <p className="ui-row-desc">{t('serviceRequestSuccessDesc')}</p>
                   </div>
-                </motion.div>
+                  <button type="button" className="ui-control" aria-label={t('close')} onClick={() => setShowSuccess(false)}>
+                    <X size={18} aria-hidden="true" />
+                  </button>
+                </motion.section>
               )}
 
               {/* Header Card */}
-              <div className="bg-surface border border-border rounded-lg p-8 text-center">
-                <h1 className="text-3xl font-extrabold text-foreground tracking-tight mb-4">
-                  {t('ourServiceMenu')}
-                </h1>
-                <p className="text-muted-foreground max-w-2xl mx-auto text-lg leading-relaxed font-medium">
-                  {data.description}
-                </p>
-              </div>
+              <section className="ui-card ui-liquid ui-card--padded text-center">
+                <h2 className="ui-section-label">{t('ourServiceMenu')}</h2>
+                <p className="ui-row-title mx-auto max-w-2xl pt-2">{data.description}</p>
+              </section>
 
               {/* Services Section */}
-              <div className="space-y-4">
-                <div className="flex items-center gap-2 px-1">
-                  <h2 className="text-sm font-bold text-foreground bg-surface-2 px-3 py-1 rounded-full border border-border">
-                    {t('availablePhysicalServices')}
-                  </h2>
-                </div>
-                
-                {data.services.map((service) => (
-                  <div 
-                    key={service.id} 
-                    className={cn(
-                      "bg-surface border-2 rounded-lg overflow-hidden transition-all relative",
-                      selectedServiceId === service.id ? "ring-2 ring-accent border-accent scale-[1.01]" : "border-border hover:border-accent/40"
-                    )}
-                    style={selectedServiceId === service.id ? { borderColor: '#d1d5db' } : {}}
-                  >
-                    <div className="p-6">
-                      {/* Top Row: Name and Price in parallel */}
-                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
-                        <div className="flex items-center gap-3">
-                          <h3 className="text-2xl font-semibold text-foreground tracking-tighter leading-none">{translateValue(service.name) || t('customService')}</h3>
-                          {selectedServiceId === service.id && (
-                            <span className="bg-accent text-accent-foreground text-xs font-bold px-2 py-0.5 rounded flex items-center gap-1">
-                              <Check size={10} /> {t('selected')}
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-2xl font-semibold text-foreground">
-                          <span className="text-sm font-bold text-muted-foreground mr-1">{getSymbol(service.currency)}</span>
-                          {service.price.toLocaleString()}
-                        </div>
-                      </div>
-
-                      <p className="text-muted-foreground text-sm leading-relaxed mb-6">{translateValue(service.description)}</p>
-                      
-                      {/* Bottom Row: Action Buttons in parallel */}
-                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                        <button 
-                          onClick={() => setExpandedServiceId(expandedServiceId === service.id ? null : service.id)}
-                          style={expandedServiceId === service.id ? { backgroundColor: '#1a1a1b', color: '#FFFFFF', borderColor: '#d1d5db' } : { color: data.color, borderColor: data.color }}
-                          className={cn(
-                            "flex-1 sm:flex-none font-semibold text-sm sm:text-xs tracking-[0.15em] flex items-center justify-center gap-2 px-4 sm:px-8 py-3.5 rounded-xl border-2 transition-all duration-300",
-                            expandedServiceId === service.id 
-                              ? "scale-[0.98]"
-                              : "bg-surface hover:scale-[1.02] active:scale-95"
-                          )}
-                        >
-                          {expandedServiceId === service.id ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                          {expandedServiceId === service.id ? t('closeDetails') : t('viewDetailsBtn')}
-                        </button>
-
-                        <button 
-                          onClick={() => handleSelectService(service.id)}
-                          style={selectedServiceId === service.id ? { backgroundColor: '#000000' } : { backgroundColor: data.color }}
-                          className="flex-1 sm:flex-grow px-4 sm:px-8 py-3 text-foreground font-bold text-sm sm:text-xs rounded-md hover:brightness-110 transition-all active:scale-95 flex items-center justify-center gap-2"
-                        >
-                          {selectedServiceId === service.id ? t('serviceSelected') : t('nextChoosePlan')}
-                          <ArrowRight size={16} />
-                        </button>
-                      </div>
-                    </div>
-
-                    <AnimatePresence>
-                      {expandedServiceId === service.id && (
-                        <motion.div
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: "auto", opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          className="border-t border-border bg-surface-2"
-                        >
-                          <div className="p-8">
-                            <div className="space-y-8">
-                              <div>
-                                <h4 className="text-sm font-semibold text-muted-foreground mb-4 flex items-center gap-2">
-                                  <Clock size={14} className="text-accent" /> {t('timeAndSteps')}
-                                </h4>
-                                <div className="bg-surface-2 p-4 rounded-lg border border-border">
-                                  <p className="text-sm font-semibold text-slate-500 mb-2">{t('estimatedDeadline')}</p>
-                                  <p className="text-sm font-semibold text-foreground mb-4">{translateValue(service.time) || t('toDefine')}</p>
-                                  <div className="space-y-2">
-                                    {service.steps.map((step, i) => (
-                                      <div key={i} className="flex items-center gap-3 text-xs font-bold text-foreground/90">
-                                        <span className="shrink-0 w-6 h-6 flex items-center justify-center rounded-full bg-surface font-semibold border border-border text-sm">{i + 1}</span>
-                                        {translateValue(step)}
-                                      </div>
-                                    ))}
-                                  </div>
-                                </div>
-                              </div>
-
-                              <div>
-                                <h4 className="text-sm font-semibold text-muted-foreground mb-4 flex items-center gap-2">
-                                  <FileText size={14} className="text-accent" /> {t('clientRequirements')}
-                                </h4>
-                                <div className="flex flex-wrap gap-2">
-                                  {service.requirements.map((req, i) => (
-                                    <span key={i} className="px-3 py-1.5 bg-surface-2 border border-border rounded-md text-sm font-semibold text-foreground/90">
-                                      {translateValue(req)}
-                                    </span>
-                                  ))}
-                                </div>
-                              </div>
-
-                              {service.includes && service.includes.length > 0 && (
-                                <div>
-                                  <h4 className="text-sm font-semibold text-muted-foreground mb-4 flex items-center gap-2">
-                                    <CheckCircle2 size={14} className="text-accent" /> {t('serviceIncludes')}
-                                  </h4>
-                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                    {service.includes.map((item, i) => (
-                                      <div key={i} className="flex items-center gap-3 p-3 bg-surface-2 border border-border rounded-lg">
-                                        <div className="w-1.5 h-1.5 rounded-full bg-blue-400 shrink-0" />
-                                        <span className="text-xs font-bold text-foreground/90">{translateValue(item)}</span>
-                                      </div>
-                                    ))}
-                                  </div>
-                                </div>
+              {data.services.length > 0 && (
+                <>
+                  <h2 className="ui-section-label">{t('availablePhysicalServices')}</h2>
+                  <div className="ui-card ui-liquid">
+                    {data.services.map((service) => {
+                      const selected = selectedServiceId === service.id;
+                      const expanded = expandedServiceId === service.id;
+                      return (
+                        <article key={service.id} className="ui-row ui-row--actions">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <p className="ui-row-title">{translateValue(service.name) || t('customService')}</p>
+                              {selected && (
+                                <span className="ui-list-badge mt-1 inline-flex items-center gap-1">
+                                  <Check size={14} aria-hidden="true" />{t('selected')}
+                                </span>
                               )}
                             </div>
+                            <Price symbol={getSymbol(service.currency)} amount={service.price.toLocaleString()} />
                           </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
+
+                          <p className="ui-list-desc">{translateValue(service.description)}</p>
+
+                          <div className="flex flex-col gap-2 sm:flex-row">
+                            <button
+                              type="button"
+                              aria-expanded={expanded}
+                              onClick={() => setExpandedServiceId(expanded ? null : service.id)}
+                              className="ui-pill ui-pill--keep-label"
+                            >
+                              {expanded ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
+                              {expanded ? t('closeDetails') : t('viewDetailsBtn')}
+                            </button>
+                            <button
+                              type="button"
+                              aria-pressed={selected}
+                              onClick={() => handleSelectService(service.id)}
+                              className="ui-pill ui-pill--primary ui-pill--keep-label"
+                            >
+                              {selected && <Check size={16} aria-hidden="true" />}
+                              {selected ? t('serviceSelected') : t('nextChoosePlan')}
+                            </button>
+                          </div>
+
+                          <AnimatePresence initial={false}>
+                            {expanded && (
+                              <motion.div
+                                initial={{ height: 0, opacity: 0 }}
+                                animate={{ height: 'auto', opacity: 1 }}
+                                exit={{ height: 0, opacity: 0 }}
+                                className="overflow-hidden"
+                              >
+                                <div className="flex flex-col gap-4 border-t border-border pt-3">
+                                  <div>
+                                    <p className="ui-field-label ui-field-label--inline">{t('estimatedDeadline')}</p>
+                                    <p className="ui-row-title">{translateValue(service.time) || t('toDefine')}</p>
+                                  </div>
+                                  {service.steps.length > 0 && (
+                                    <div>
+                                      <p className="ui-field-label ui-field-label--inline">{t('steps')}</p>
+                                      <ol className="ui-row-title list-decimal pl-5">
+                                        {service.steps.map((step, i) => <li key={i}>{translateValue(step)}</li>)}
+                                      </ol>
+                                    </div>
+                                  )}
+                                  {service.requirements.length > 0 && (
+                                    <div>
+                                      <p className="ui-field-label ui-field-label--inline">{t('clientRequirements')}</p>
+                                      <ul className="ui-row-title list-disc pl-5">
+                                        {service.requirements.map((req, i) => <li key={i}>{translateValue(req)}</li>)}
+                                      </ul>
+                                    </div>
+                                  )}
+                                  {service.includes && service.includes.length > 0 && (
+                                    <div>
+                                      <p className="ui-field-label ui-field-label--inline">{t('serviceIncludes')}</p>
+                                      <ul className="ui-row-title list-disc pl-5">
+                                        {service.includes.map((item, i) => <li key={i}>{translateValue(item)}</li>)}
+                                      </ul>
+                                    </div>
+                                  )}
+                                </div>
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </article>
+                      );
+                    })}
                   </div>
-                ))}
-              </div>
+                </>
+              )}
 
               {/* Packages Section */}
-              <div className="space-y-4 scroll-mt-24" ref={packagesRef}>
-                <div className="flex items-center gap-2 px-1">
-                  <h2 className="text-sm font-bold text-foreground bg-surface-2 px-3 py-1 rounded-full border border-border">
-                    {t('consultingPackages')}
-                  </h2>
-                </div>
-                <div className="grid grid-cols-1 gap-6">
-                  {data.packages.map((pkg) => (
-                    <div 
-                      key={pkg.id}
-                      onClick={() => setSelectedPackageId(pkg.id)}
-                      className={cn(
-                        "bg-surface border-2 rounded-lg p-6 cursor-pointer transition-all relative",
-                        selectedPackageId === pkg.id ? "" : "border-border"
-                      )}
-                      style={selectedPackageId === pkg.id ? { borderColor: data.color } : {}}
-                    >
-                      {pkg.type === 'standard' && (
-                        <div 
-                          style={{ backgroundColor: data.color }}
-                          className="absolute -top-3 left-1/2 -translate-x-1/2 px-4 py-1 text-foreground text-sm font-bold rounded-full"
-                        >
-                          {t('mostPopular')}
-                        </div>
-                      )}
-                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 -mx-6 -mt-6 p-6 bg-background text-foreground rounded-t-lg mb-6">
-                        <div className="flex-1 text-left">
-                          <h3 className="text-xl font-bold text-foreground mb-1">{translateValue(pkg.name)}</h3>
-                          {pkg.description && (
-                            <p className="text-xs text-gray-400 font-bold tracking-tight">"{translateValue(pkg.description)}"</p>
-                          )}
-                          {pkg.focus && (
-                            <div className="flex items-center gap-1 mt-1">
-                              <span className="text-xs font-semibold text-gray-500">{t('focus')}:</span>
-                              <span className="text-xs font-semibold" style={{ color: data.color }}>{translateValue(pkg.focus)}</span>
+              {data.packages.length > 0 && (
+                <div className="scroll-mt-24" ref={packagesRef}>
+                  <h2 className="ui-section-label">{t('consultingPackages')}</h2>
+                  <div className="ui-card ui-liquid">
+                    {data.packages.map((pkg) => {
+                      const selected = selectedPackageId === pkg.id;
+                      return (
+                        <article key={pkg.id} className="ui-row ui-row--actions cursor-pointer" onClick={() => setSelectedPackageId(pkg.id)}>
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <p className="ui-row-title">{translateValue(pkg.name)}</p>
+                              {pkg.type === 'standard' && (
+                                <span className="ui-list-badge mt-1 inline-block">{t('mostPopular')}</span>
+                              )}
+                              {pkg.description && <p className="ui-list-desc">"{translateValue(pkg.description)}"</p>}
+                              {pkg.focus && <p className="ui-list-desc">{t('focus')}: {translateValue(pkg.focus)}</p>}
                             </div>
-                          )}
-                        </div>
-                        <div className="text-3xl font-semibold text-foreground flex items-baseline gap-1">
-                          <span className="text-sm font-bold text-gray-500">{getSymbol(pkg.currency)}</span>
-                          {pkg.price.toLocaleString()}
-                        </div>
-                      </div>
-                      <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3 mb-6">
-                        {pkg.benefits.map((benefit, i) => (
-                          <li key={i} className="flex items-start gap-3 text-xs text-foreground/90 font-medium">
-                            <CheckCircle2 size={14} style={{ color: data.color }} className="shrink-0" />
-                            {translateValue(benefit)}
-                          </li>
-                        ))}
-                      </ul>
-                      <button 
-                        style={selectedPackageId === pkg.id ? { backgroundColor: '#000000' } : { backgroundColor: data.color }}
-                        className={cn(
-                          "w-full py-4 rounded-xl font-semibold text-xs tracking-[0.2em] transition-all duration-300 flex items-center justify-center gap-2",
-                          selectedPackageId === pkg.id 
-                            ? "text-foreground ring-2 ring-offset-2 ring-black scale-[0.98] opacity-90" 
-                            : "text-foreground hover:scale-[1.02] active:scale-95"
-                        )}
-                      >
-                        {selectedPackageId === pkg.id ? (
-                          <>
-                            <CheckCircle2 size={16} />
-                            {t('selected')}
-                          </>
-                        ) : (
-                          <>
-                            <Zap size={16} />
-                            {t('chooseThisPlan')}
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  ))}
+                            <Price symbol={getSymbol(pkg.currency)} amount={pkg.price.toLocaleString()} />
+                          </div>
+                          <ul className="grid grid-cols-1 gap-x-6 gap-y-2 md:grid-cols-2">
+                            {pkg.benefits.map((benefit, i) => (
+                              <li key={i} className="flex items-start gap-2">
+                                <Check size={16} className="mt-0.5 shrink-0 text-foreground" aria-hidden="true" />
+                                <span className="ui-row-title">{translateValue(benefit)}</span>
+                              </li>
+                            ))}
+                          </ul>
+                          <button
+                            type="button"
+                            aria-pressed={selected}
+                            className={cn('ui-pill ui-pill--keep-label', selected && 'ui-pill--primary')}
+                          >
+                            {selected && <Check size={16} aria-hidden="true" />}
+                            {selected ? t('selected') : t('chooseThisPlan')}
+                          </button>
+                        </article>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* Dynamic Selection Preview */}
               <AnimatePresence>
                 {((selectedServiceId && selectedService) || (customPackage.size > 0)) && selectedPackageId && selectedPackage && (
-                  <motion.div 
+                  <motion.section
                     initial={{ opacity: 0, y: 30 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: 30 }}
-                    className="bg-background border border-border rounded-xl p-6 sticky bottom-4 z-50 text-foreground"
+                    className="ui-card ui-liquid ui-card--padded sticky bottom-4 z-50"
                   >
-                    <div className="flex flex-col gap-6">
-                      {/* Header & Details */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-8 border-b border-border pb-6">
-                        {/* Left side: Services */}
-                        <div className="space-y-4 text-center md:text-left">
-                          <div className="flex items-center justify-center md:justify-start gap-2 text-xs font-semibold text-blue-500 tracking-[0.2em] mb-1">
-                            <ShoppingBag size={10} /> 
-                            {t('selectionDossierConfirmed')}
-                          </div>
-                          <div className="flex flex-col gap-1">
-                            <span className="text-sm font-bold text-gray-500">
-                              {customPackage.size > 0 ? `${customPackage.size} ${t('servicesSelected')}` : t('baseService')}
-                            </span>
-                            <h3 className="text-sm md:text-base font-semibold tracking-tight leading-tight">
-                              {customPackage.size > 0 
-                                ? Array.from(customPackage).map(id => translateValue(data.services.find(s => s.id === id)?.name || '')).join(', ')
-                                : translateValue(selectedService?.name || '')}
-                            </h3>
-                          </div>
-                          {selectedPackage.focus && (
-                            <div className="flex flex-col gap-1">
-                              <span className="text-xs font-bold text-gray-500">{t('strategicProposal')}</span>
-                              <span className="text-sm text-gray-400 font-bold">{translateValue(selectedPackage.focus)}</span>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Right side: User & Financial (Parallel) */}
-                        <div className="flex flex-col gap-6">
-                          {/* Solicitante Above */}
-                          <div className="flex flex-col gap-2">
-                            <span className="text-sm font-bold text-gray-500 flex items-center justify-center md:justify-start gap-2">
-                              <User size={12} className="text-blue-500" />
-                              {t('identifiedApplicant')}
-                            </span>
-                            <div className="px-4 py-3 bg-surface border border-border rounded-lg text-center md:text-left">
-                              <span className="text-xs md:text-sm font-semibold text-foreground tracking-wide">{currentUserName || t('unidentifiedAccount')}</span>
-                            </div>
-                          </div>
-
-                          {/* Parallel: Plano and Investimento */}
-                          <div className="grid grid-cols-2 gap-4 pt-4 border-t border-border">
-                            <div className="flex flex-col gap-1 leading-tight">
-                              <span className="text-xs font-bold text-gray-500">{t('plan')}</span>
-                              <span className="text-sm font-semibold text-foreground tracking-tighter">
-                                {translateValue(selectedPackage.name)}
-                              </span>
-                            </div>
-                            <div className="flex flex-col gap-0.5 text-right leading-tight">
-                              <p className="text-xs font-semibold text-gray-500">{t('finalInvestment')}</p>
-                              <div className="text-xl md:text-2xl font-semibold flex items-baseline justify-end gap-1">
-                                <span className="text-sm font-bold opacity-30">
-                                  {getSymbol(customPackage.size > 0 ? Object.keys(totalsByCurrency)[0] : selectedService?.currency || 'USD')}
-                                </span>
-                                {totalPrice.toLocaleString()}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
+                    <h2 className="ui-section-label">{t('selectionDossierConfirmed')}</h2>
+                    <div className="grid grid-cols-1 gap-3 pt-3 sm:grid-cols-2">
+                      <div>
+                        <p className="ui-field-label ui-field-label--inline">
+                          {customPackage.size > 0 ? `${customPackage.size} ${t('servicesSelected')}` : t('baseService')}
+                        </p>
+                        <p className="ui-row-title">
+                          {customPackage.size > 0
+                            ? Array.from(customPackage).map(id => translateValue(data.services.find(s => s.id === id)?.name || '')).join(', ')
+                            : translateValue(selectedService?.name || '')}
+                        </p>
                       </div>
-
-                      {/* Actions */}
-                      <div className="flex flex-col md:flex-row gap-3">
-                        <button 
-                          onClick={handleCancelSelection}
-                          className="flex-1 py-4 bg-surface text-foreground/50 border border-border font-semibold text-xs rounded-lg hover:bg-foreground/10 hover:text-foreground transition-all flex items-center justify-center gap-3"
-                        >
-                          {t('cancelOrder')}
-                          <X size={18} />
-                        </button>
-                        <button 
-                          onClick={handleFinalRequest}
-                          className="flex-[2] py-4 bg-white text-black font-semibold text-xs rounded-lg hover:bg-blue-500 hover:text-foreground transition-all active:scale-[0.98] flex items-center justify-center gap-3 group"
-                        >
-                          {t('confirmAndSendOrder')}
-                          <Send size={18} className="text-blue-500 group-hover:text-foreground transition-colors" />
-                        </button>
+                      {selectedPackage.focus && (
+                        <div>
+                          <p className="ui-field-label ui-field-label--inline">{t('strategicProposal')}</p>
+                          <p className="ui-row-title">{translateValue(selectedPackage.focus)}</p>
+                        </div>
+                      )}
+                      <div>
+                        <p className="ui-field-label ui-field-label--inline">{t('identifiedApplicant')}</p>
+                        <p className="ui-row-title">{currentUserName || t('unidentifiedAccount')}</p>
+                      </div>
+                      <div>
+                        <p className="ui-field-label ui-field-label--inline">{t('plan')}</p>
+                        <p className="ui-row-title">{translateValue(selectedPackage.name)}</p>
+                      </div>
+                      <div>
+                        <p className="ui-field-label ui-field-label--inline">{t('finalInvestment')}</p>
+                        <p className="ui-row-title">
+                          <span className="text-muted-foreground">
+                            {getSymbol(customPackage.size > 0 ? Object.keys(totalsByCurrency)[0] : selectedService?.currency || 'USD')}
+                          </span> {totalPrice.toLocaleString()}
+                        </p>
                       </div>
                     </div>
-                  </motion.div>
+                    <div className="flex flex-col-reverse gap-2 pt-4 sm:flex-row sm:justify-end">
+                      <button type="button" onClick={handleCancelSelection} className="ui-pill ui-pill--keep-label">
+                        {t('cancelOrder')}
+                      </button>
+                      <button type="button" onClick={handleFinalRequest} className="ui-pill ui-pill--primary ui-pill--keep-label">
+                        {t('confirmAndSendOrder')}
+                      </button>
+                    </div>
+                  </motion.section>
                 )}
               </AnimatePresence>
 
               {/* Checklist Section */}
-              <div className="bg-surface border border-border rounded-lg p-8">
-                <h2 className="text-sm font-semibold text-slate-500 mb-6 flex items-center gap-2">
-                  <CheckCircle2 size={16} style={{ color: data.color }} /> {t('includedInAllServices')}
-                </h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {data.checklist.map((item, i) => (
-                    <div 
-                      key={i} 
-                      style={{ borderColor: `${data.color}20` }}
-                      className="flex items-center gap-4 p-4 bg-surface-2 border rounded-lg"
-                    >
-                      <div 
-                        style={{ backgroundColor: data.color }}
-                        className="p-1.5 rounded-full opacity-80"
-                      >
-                        <Check size={16} className="text-foreground" />
-                      </div>
-                      <span className="text-sm font-bold text-foreground/80">{translateValue(item)}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              {data.checklist.length > 0 && (
+                <>
+                  <h2 className="ui-section-label">{t('includedInAllServices')}</h2>
+                  <ul className="ui-card ui-liquid">
+                    {data.checklist.map((item, i) => (
+                      <li key={i} className="ui-row">
+                        <span className="flex min-w-0 items-center gap-3">
+                          <Check size={16} className="shrink-0 text-foreground" aria-hidden="true" />
+                          <span className="ui-row-title">{translateValue(item)}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
 
               {/* Custom Configuration Section */}
-              <div className="bg-surface border border-border rounded-lg p-8">
-                <div className="flex items-center justify-between mb-8">
-                  <div>
-                    <h2 className="text-2xl font-semibold text-foreground">{t('buildYourPackage')}</h2>
-                    <p className="text-muted-foreground text-sm">{t('selectServicesDesc')}</p>
-                  </div>
-                  <Zap size={32} className="text-foreground/10" />
-                </div>
-
-                <div className="space-y-2">
-                  {data.services.map((service) => (
-                    <div 
-                      key={service.id}
-                      onClick={() => toggleCustomService(service.id)}
-                      className={cn(
-                        "p-4 rounded-lg border transition-all cursor-pointer flex items-center justify-between group",
-                        "border-transparent"
-                      )}
-                      style={customPackage.has(service.id) ? { backgroundColor: '#1a1a1b', borderColor: '#d1d5db' } : { backgroundColor: data.color }}
-                    >
-                      <div className="flex items-center gap-4">
-                        <div className={cn(
-                          "w-6 h-6 rounded-md flex items-center justify-center border transition-all",
-                          "bg-white border-white"
-                        )}
-                        style={{ color: customPackage.has(service.id) ? '#1a1a1b' : data.color }}
+              {data.services.length > 0 && (
+                <>
+                  <h2 className="ui-section-label">{t('buildYourPackage')}</h2>
+                  <div className="ui-card ui-liquid" role="group" aria-label={t('buildYourPackage')}>
+                    <p className="ui-list-row ui-list-desc">{t('selectServicesDesc')}</p>
+                    {data.services.map((service) => {
+                      const picked = customPackage.has(service.id);
+                      return (
+                        <button
+                          key={service.id}
+                          type="button"
+                          role="checkbox"
+                          aria-checked={picked}
+                          onClick={() => toggleCustomService(service.id)}
+                          className="ui-list-row"
                         >
-                          <Check size={14} className={cn(!customPackage.has(service.id) && "opacity-0")} />
-                        </div>
-                        <span className={cn(
-                          "font-bold text-sm text-foreground"
-                        )}>
-                          {translateValue(service.name)}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-4">
-                        <span className={cn(
-                          "font-semibold text-sm text-foreground"
-                        )}>
-                          <span className="text-sm opacity-70 mr-1">{getSymbol(service.currency)}</span>
-                          {service.price.toLocaleString()}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="mt-8 pt-8 border-t border-border flex flex-col md:flex-row items-center justify-between gap-6">
-                  <div className="flex-1 w-full">
-                    <p className="text-xs font-semibold text-slate-500 mb-4">{t('estimatedTotalByCurrency')}</p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      {Object.keys(totalsByCurrency).length > 0 ? (
-                        Object.entries(totalsByCurrency).map(([currency, total]) => (
-                          <div 
-                            key={currency} 
-                            style={{ borderColor: data.color, backgroundColor: 'rgba(255,255,255,0.02)' }}
-                            className="p-4 rounded-lg border"
-                          >
-                            <div className="text-sm font-bold text-slate-500 mb-1">{getSymbol(currency)} {currency}</div>
-                            <div className="text-2xl font-semibold text-foreground">{total.toLocaleString()}</div>
-                          </div>
-                        ))
-                      ) : (
-                        <div className="col-span-full py-4 text-slate-500 text-xs">
-                          {t('selectServicesEstimate')}
-                        </div>
-                      )}
-                    </div>
+                          {picked ? <CheckCircle2 className="ui-list-icon ui-list-icon--accent" aria-hidden /> : <Circle className="ui-list-icon" aria-hidden />}
+                          <span className="ui-list-main ui-list-title">{translateValue(service.name)}</span>
+                          <Price quiet symbol={getSymbol(service.currency)} amount={service.price.toLocaleString()} />
+                        </button>
+                      );
+                    })}
                   </div>
 
-                  {customPackage.size > 0 && (
-                    <button 
-                      onClick={() => packagesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-                      className="w-full md:w-auto px-8 py-4 bg-cta text-cta-foreground font-bold text-xs rounded-lg hover:bg-cta-hover transition-all flex items-center justify-center gap-3"
-                    >
-                      {t('chooseFinalPackage')}
-                      <ChevronDown size={18} />
-                    </button>
-                  )}
-                </div>
-              </div>
+                  <h2 className="ui-section-label">{t('estimatedTotalByCurrency')}</h2>
+                  <div className="ui-card ui-liquid">
+                    {totalsEntries.length > 0 ? (
+                      totalsEntries.map(([currency, total]) => (
+                        <div key={currency} className="ui-row">
+                          <p className="ui-row-title">{getSymbol(currency)} {currency}</p>
+                          <span className="ui-list-value">{total.toLocaleString()}</span>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="ui-row">
+                        <p className="ui-row-desc">{t('selectServicesEstimate')}</p>
+                      </div>
+                    )}
+                    {customPackage.size > 0 && (
+                      <div className="ui-row ui-row--actions">
+                        <button
+                          type="button"
+                          onClick={() => packagesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                          className="ui-pill ui-pill--primary ui-pill--keep-label"
+                        >
+                          {t('chooseFinalPackage')}
+                          <ChevronDown size={16} aria-hidden="true" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
 
               {/* Footer Actions */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <button 
+              <section className="ui-card ui-liquid ui-card--padded flex flex-col gap-2 sm:flex-row">
+                <button
+                  type="button"
                   onClick={handleFinalRequest}
                   disabled={isSubmitting}
-                  className="flex-1 py-4 bg-cta text-cta-foreground font-bold text-sm rounded-lg hover:bg-cta-hover transition-all active:scale-95 flex items-center justify-center gap-2 disabled:opacity-50"
+                  className="ui-pill ui-pill--primary ui-pill--keep-label disabled:opacity-50 sm:flex-1"
                 >
                   {isSubmitting ? (
                     <>
-                      <Loader2 size={18} className="animate-spin" />
+                      <Loader2 size={16} className="animate-spin" aria-hidden="true" />
                       {t('processing')}
                     </>
                   ) : (
                     selectedService && selectedPackage ? t('finishChoice') : t('requestService')
                   )}
                 </button>
-                <button 
-                  onClick={onViewReviews}
-                  style={{ color: data.color, borderColor: data.color }}
-                  className="flex-1 py-4 bg-white/5 border text-foreground font-semibold text-sm rounded-lg hover:bg-foreground/10 transition-all flex items-center justify-center gap-2"
-                >
+                <button type="button" onClick={onViewReviews} className="ui-pill ui-pill--keep-label sm:flex-1">
                   {t('viewReviews')}
                 </button>
-              </div>
+              </section>
 
               {/* Embassy Links Section */}
-              {data.immigrationFeatures?.embassyLinks && data.immigrationFeatures.embassyLinks.length > 0 && (
-                <div className="bg-surface border border-border rounded-lg p-8 mt-8">
-                  <div className="flex items-center gap-3 mb-6">
-                    <div className="p-2 bg-surface-2 rounded-lg">
-                      <Landmark size={20} className="text-foreground" />
-                    </div>
-                    <div>
-                      <h2 className="text-lg font-semibold text-gray-900 leading-tight">{t('officialPortalsEmbassies')}</h2>
-                      <p className="text-sm font-bold text-gray-400">{t('usefulResourcesDesc')}</p>
-                    </div>
-                  </div>
-                  
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {data.immigrationFeatures.embassyLinks.map((link, i) => (
-                      <a 
+              {embassyLinks.length > 0 && (
+                <>
+                  <h2 className="ui-section-label">{t('officialPortalsEmbassies')}</h2>
+                  <nav className="ui-card ui-liquid" aria-label={t('officialPortalsEmbassies')}>
+                    <p className="ui-list-row ui-list-desc">{t('usefulResourcesDesc')}</p>
+                    {embassyLinks.map((link, i) => (
+                      <a
                         key={i}
                         href={safeExternalHref(link.url)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center justify-between p-4 bg-white border border-gray-200 rounded-xl hover:border-black transition-all group"
+                        className="ui-list-row"
                       >
-                        <div className="flex flex-col gap-0.5 max-w-[80%]">
-                          <span className="text-xs font-semibold text-gray-900 group-hover:text-foreground truncate">{translateValue(link.label)}</span>
-                          <span className="text-xs font-bold text-gray-400 truncate">
-                            {link.url.replace(/^https?:\/\//, '').split('/')[0]}
-                          </span>
-                        </div>
-                        <ExternalLink size={14} className="text-gray-300 group-hover:text-foreground transition-colors shrink-0" />
+                        <span className="ui-list-main">
+                          <span className="ui-list-title">{translateValue(link.label)}</span>
+                          <span className="ui-list-desc truncate">{link.url.replace(/^https?:\/\//, '').split('/')[0]}</span>
+                        </span>
+                        <ExternalLink className="ui-list-chevron" aria-hidden="true" />
                       </a>
                     ))}
-                  </div>
-                </div>
+                  </nav>
+                </>
               )}
             </motion.div>
           ) : (
@@ -853,94 +672,71 @@ export function InteractiveMenu({ data, isOwner = false, currentUserName, onBook
               initial={{ opacity: 0, scale: 0.98 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.98 }}
-              className="space-y-6"
             >
-              <div className="bg-background border border-border rounded-2xl p-8">
-                <div className="flex items-center justify-between mb-8 pb-6 border-b border-border">
-                  <div>
-                    <h2 className="text-2xl font-semibold text-foreground">{t('manageRequests')}</h2>
-                    <p className="text-gray-500 text-sm">{t('accompanyRequestsDesc')}</p>
-                  </div>
-                  <div className="bg-blue-500/10 p-3 rounded-xl border border-blue-500/20">
-                    <ClipboardList className="text-blue-500" size={24} />
-                  </div>
-                </div>
+              <h2 className="ui-section-label">{t('manageRequests')}</h2>
 
-                <div className="space-y-4">
-                  {loadingRequests ? (
-                    <div className="py-20 flex flex-col items-center justify-center gap-4 text-gray-500">
-                      <Loader2 size={40} className="animate-spin text-blue-500" />
-                      <p className="text-sm font-bold animate-pulse">{t('loadingRequests')}</p>
-                    </div>
-                  ) : requests.length > 0 ? (
-                    requests.map((req) => (
-                      <div 
-                        key={req.id}
-                        className="bg-surface border border-border rounded-xl p-6 hover:border-accent/40 transition-all group"
-                      >
-                        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-                          <div className="space-y-3">
-                            <div className="flex items-center gap-3">
-                              <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center text-blue-500 font-semibold border border-blue-500/20">
-                                {req.userName.charAt(0).toUpperCase()}
-                              </div>
-                              <div>
-                                <h4 className="font-semibold text-foreground text-base leading-tight">{req.userName}</h4>
-                                <span className="text-sm text-gray-400 font-bold flex items-center gap-1.5 mt-0.5">
-                                  <Clock size={10} /> {req.date}
-                                </span>
-                              </div>
-                            </div>
-                            
-                            <div className="flex flex-wrap gap-2 pt-2">
-                              <span className="px-3 py-1 bg-surface-2 border border-border rounded-lg text-sm font-semibold text-gray-400">
-                                {req.serviceName}
-                              </span>
-                              <span className="px-3 py-1 bg-blue-500/10 border border-blue-500/20 rounded-lg text-sm font-semibold text-blue-500">
-                                {req.packageName}
-                              </span>
-                            </div>
-                          </div>
-
-                          <div className="flex flex-row md:flex-col items-center md:items-end justify-between md:justify-center gap-2 border-t md:border-t-0 md:border-l border-border pt-4 md:pt-0 md:pl-8">
-                            <div className="flex flex-col items-end">
-                              <p className="text-sm font-semibold text-gray-500">{t('finalInvestment')}</p>
-                              <div className="text-2xl font-semibold text-foreground">{req.totalPrice}</div>
-                            </div>
-                            
-                            <button 
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                if (onContactUser) {
-                                  onContactUser(req.userId, req.userName);
-                                } else {
-                                  console.log(`Contatando usuário ${req.userId}`);
-                                  addToast(`${t('startingContactWith')} ${req.userName}...`, 'info');
-                                }
-                              }}
-                              className="mt-2 flex items-center gap-2 px-4 py-2 bg-blue-500/10 border border-blue-500/20 rounded-lg text-blue-500 text-sm font-semibold hover:bg-blue-500 hover:text-foreground transition-all w-full md:w-auto justify-center active:scale-95"
-                            >
-                              <MessageSquare size={14} />
-                              {t('contactClient')}
-                            </button>
-                          </div>
+              {loadingRequests ? (
+                <div className="ui-card ui-liquid" role="status" aria-busy="true">
+                  <span className="sr-only">{t('loadingRequests')}</span>
+                  <div className="ui-row"><p className="ui-row-desc">{t('accompanyRequestsDesc')}</p></div>
+                  {[0, 1, 2].map((i) => (
+                    <div key={i} className="ui-row ui-row--actions" aria-hidden="true">
+                      <div className="flex items-start gap-3">
+                        <Skeleton className="size-11 shrink-0 rounded-full" />
+                        <div className="flex min-w-0 flex-1 flex-col gap-2">
+                          <Skeleton className="h-4 w-1/2" />
+                          <Skeleton className="h-3 w-2/3" />
                         </div>
+                        <Skeleton className="h-4 w-16" />
                       </div>
-                    ))
-                  ) : (
-                    <div className="py-20 text-center space-y-4">
-                      <ShoppingBag className="text-slate-500 mx-auto mb-4" size={40} />
-                      <p className="text-gray-500 font-bold">{t('noRequestsReceived')}</p>
-                      <button 
-                        onClick={() => setActiveTab('menu')}
-                        className="text-xs font-semibold text-blue-500 hover:opacity-70 transition-all underline underline-offset-4"
-                      >
-                        {t('backToMainMenu')}
-                      </button>
                     </div>
-                  )}
+                  ))}
                 </div>
-              </div>
+              ) : requests.length > 0 ? (
+                <ul className="ui-card ui-liquid">
+                  <li className="ui-row"><p className="ui-row-desc">{t('accompanyRequestsDesc')}</p></li>
+                  {requests.map((req) => (
+                    <li key={req.id} className="ui-row ui-row--actions">
+                      <div className="flex items-start gap-3">
+                        <span className="ui-row-thumb ui-row-thumb--round shrink-0" aria-hidden="true">
+                          {req.userName.charAt(0).toUpperCase()}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="ui-row-title">{req.userName}</p>
+                          <p className="ui-row-desc">{req.date}</p>
+                          <p className="ui-row-desc">{req.serviceName} · {req.packageName}</p>
+                        </div>
+                        <span className="ui-list-value">{req.totalPrice}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (onContactUser) {
+                            onContactUser(req.userId, req.userName);
+                          } else {
+                            addToast(`${t('startingContactWith')} ${req.userName}...`, 'info');
+                          }
+                        }}
+                        className="ui-pill ui-pill--keep-label self-start"
+                      >
+                        {t('contactClient')}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <UiEmptyState
+                  className="ui-liquid"
+                  icon={<ShoppingBag size={26} />}
+                  title={t('noRequestsReceived')}
+                  action={(
+                    <button type="button" onClick={() => setActiveTab('menu')} className="ui-pill ui-pill--keep-label">
+                      {t('backToMainMenu')}
+                    </button>
+                  )}
+                />
+              )}
             </motion.div>
           )}
         </AnimatePresence>

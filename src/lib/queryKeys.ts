@@ -234,6 +234,13 @@ export const queryKeys = {
     availability: (viewerId: ViewerId) => viewerScoped(['bookings', 'availability'], viewerId),
     /** Modo PANFILO.ai: its readiness follows the schedule, so a scheduling write refreshes it too. */
     panfiloMode: (viewerId: ViewerId) => viewerScoped(['bookings', 'panfilo-mode'], viewerId),
+    /** Modo PANFILO.ai, the specialist's inbox of requests: one list per view (new, answered, archive). */
+    panfiloInbox: (viewerId: ViewerId, view: string) => viewerScoped(['bookings', 'panfilo-inbox', view], viewerId),
+    /** Modo PANFILO.ai, the specialist's free times for a quote: by session length and week. */
+    panfiloSlots: (viewerId: ViewerId, minutes: number, from: string) =>
+      viewerScoped(['bookings', 'panfilo-slots', String(minutes), from], viewerId),
+    /** Modo PANFILO.ai, the member's own requests and the quotes they received. */
+    panfiloRequests: (viewerId: ViewerId) => viewerScoped(['bookings', 'panfilo-requests'], viewerId),
     eventReservations: (viewerId: ViewerId) =>
       viewerScoped(['bookings', 'event-reservations'], viewerId),
   },
@@ -333,6 +340,8 @@ export const queryKeys = {
     /** Never persisted, never an authorization source. */
     balance: (viewerId: ViewerId) => viewerScoped(['credits', 'balance'], viewerId),
     dashboard: (viewerId: ViewerId) => viewerScoped(['credits', 'dashboard'], viewerId),
+    /** The plans, the packs, the allowance and any request waiting — what the chat's buy modal offers. */
+    buyOptions: (viewerId: ViewerId) => viewerScoped(['credits', 'buy-options'], viewerId),
   },
 
   /**

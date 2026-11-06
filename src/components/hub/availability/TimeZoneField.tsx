@@ -1,6 +1,5 @@
-import React, { useId } from 'react';
+import { useId } from 'react';
 import { useLanguage } from '../../../lib/LanguageContext';
-import { UiField } from '../../ui/Surface';
 import { FormError } from '../FormError';
 
 /**
@@ -19,8 +18,10 @@ export function TimeZoneField({ value, zones, error, onChange }: {
   const listId = useId();
   return (
     <>
-      <UiField label={t('availabilityTimeZone')}>
+      <label className="dash-field">
+        <span className="dash-field-label">{t('availabilityTimeZone')}</span>
         <input
+          className="dash-input"
           list={listId}
           autoComplete="off"
           spellCheck={false}
@@ -28,7 +29,7 @@ export function TimeZoneField({ value, zones, error, onChange }: {
           value={value}
           onChange={(event) => onChange(event.target.value)}
         />
-      </UiField>
+      </label>
       <datalist id={listId}>
         {zones.map((zone) => <option key={zone} value={zone} />)}
       </datalist>

@@ -189,11 +189,243 @@ describe('AvailabilitySection', () => {
     expect(host!.textContent).not.toContain('availabilityUnsaved');
   });
 
-  it('names a zone the server would refuse, and does not offer to save it', async () => {
+  it('names a zone the server would refuse, and does not save it', async () => {
     harness.fetchAvailability.mockResolvedValue(schedule());
     await renderSection();
     act(() => setValue(fieldOf('availabilityTimeZone'), 'Asia/Nowhere'));
     expect(host!.textContent).toContain('availabilityErrorTimeZone');
+    await clickAsync(buttonWith('save'));
+    expect(harness.saveAvailability).not.toHaveBeenCalled();
+  });
+});
+
+describe('AvailabilitySection in the dashboard kit', () => {
+  it('draws the week with a "closed" chip on each closed day, and no set-up note once the schedule is ready', async () => {
+    harness.fetchAvailability.mockResolvedValue(schedule());
+    await renderSection();
+    expect(host!.querySelectorAll('.hubd-day-row')).toHaveLength(7);
+    expect(host!.querySelectorAll('.hubd-day-closed')).toHaveLength(5);
+    expect(host!.textContent).not.toContain('availabilitySetupDesc');
+  });
+
+  it('says what is missing when the schedule is not ready yet', async () => {
+    harness.fetchAvailability.mockResolvedValue(schedule({ timeZone: null, ready: false, rules: [] }));
+    await renderSection();
+    expect(host!.textContent).toContain('availabilitySetupDesc');
+    expect(host!.querySelectorAll('.hubd-day-closed')).toHaveLength(7);
+  });
+
+  it('marks the zone the server would refuse in red, on the field itself', async () => {
+    harness.fetchAvailability.mockResolvedValue(schedule());
+    await renderSection();
+    act(() => setValue(fieldOf('availabilityTimeZone'), 'Asia/Nowhere'));
+    expect(fieldOf('availabilityTimeZone').getAttribute('aria-invalid')).toBe('true');
+    const alert = host!.querySelector('[role="alert"]');
+    expect(alert?.textContent).toBe('availabilityErrorTimeZone');
+    expect(alert?.className).toContain('text-error');
+  });
+
+  it('keeps the title and says in red that the schedule could not be read, with a way to ask again and no form to edit', async () => {
+    harness.fetchAvailability.mockRejectedValue(new Error('down'));
+    await renderSection();
+    expect(host!.querySelector('[role="alert"]')?.textContent).toBe('hubLoadError');
+    expect(host!.querySelector('.dash-card-title')?.textContent).toBe('hubNavAvailability');
+    expect(host!.querySelector('button[role="switch"]')).toBeNull();
+
+    harness.fetchAvailability.mockResolvedValue(schedule());
+    await clickAsync(buttonWith('retry'));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(host!.querySelector('[role="alert"]')).toBeNull();
+    expect(host!.querySelectorAll('button[role="switch"]')).toHaveLength(7);
+  });
+
+  it('shows a placeholder, not a form, while the schedule loads', async () => {
+    harness.fetchAvailability.mockReturnValue(new Promise(() => undefined));
+    await renderSection();
+    expect(host!.querySelector('.dash-skeleton')).not.toBeNull();
+    expect(host!.querySelector('button[role="switch"]')).toBeNull();
+  });
+
+  it('lists a day off with its note, and adds and removes ranges', async () => {
+    harness.fetchAvailability.mockResolvedValue(schedule({ timeOff: [{ id: 't1', startsOn: '2099-12-24', endsOn: '2099-12-26', note: 'Natal' }] }));
+    await renderSection();
+    const rows = host!.querySelectorAll('.dash-rows li.dash-row');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.textContent).toContain('Natal');
+    await act(async () => buttonWith('availabilityRemoveDaysOff').click());
+    expect(host!.querySelectorAll('.dash-rows li.dash-row')).toHaveLength(0);
+    expect(host!.querySelector('.dash-empty')?.textContent).toBe('availabilityNoDaysOff');
+    expect(buttonWith('save').disabled).toBe(false);
+  });
+});
+
+describe('AvailabilitySection tabs', () => {
+  const tabs = () => Array.from(host!.querySelectorAll<HTMLElement>('[role="tab"]'));
+  const tabNamed = (key: string) => {
+    const found = tabs().find((node) => node.textContent?.startsWith(key));
+    if (!found) throw new Error(`no tab ${key}`);
+    return found;
+  };
+  const panelOf = (tab: HTMLElement) => document.getElementById(tab.getAttribute('aria-controls') ?? '') as HTMLElement;
+  const openTab = (key: string) => act(async () => tabNamed(key).click());
+  const mark = (key: string) => tabNamed(key).querySelector('.hubd-tab-alert');
+
+  it('has a tab for each topic of the page, the weekly hours first and showing, each wired to its panel', async () => {
+    harness.fetchAvailability.mockResolvedValue(schedule());
+    await renderSection();
+    expect(host!.querySelector('[role="tablist"]')).not.toBeNull();
+    expect(tabs().map((node) => node.textContent)).toEqual(['availabilityWeeklyTitle', 'availabilityDaysOffTitle', 'availabilityRulesTitle']);
+    expect(tabs().map((node) => node.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false']);
+    expect(tabs().map((node) => panelOf(node).hidden)).toEqual([false, true, true]);
+    expect(tabs().every((node) => panelOf(node).getAttribute('aria-labelledby') === node.id)).toBe(true);
+    expect(panelOf(tabNamed('availabilityWeeklyTitle')).contains(fieldOf('availabilityTimeZone'))).toBe(true);
+    expect(panelOf(tabNamed('availabilityWeeklyTitle')).querySelector('button[role="switch"]')).not.toBeNull();
+    expect(panelOf(tabNamed('availabilityDaysOffTitle')).contains(fieldOf('availabilityFrom'))).toBe(true);
+    expect(panelOf(tabNamed('availabilityRulesTitle')).contains(fieldOf('availabilityMinNotice'))).toBe(true);
+  });
+
+  it('shows the topic of the tab pressed and hides the others', async () => {
+    harness.fetchAvailability.mockResolvedValue(schedule());
+    await renderSection();
+    await openTab('availabilityDaysOffTitle');
+    expect(tabs().map((node) => panelOf(node).hidden)).toEqual([true, false, true]);
+    expect(tabNamed('availabilityDaysOffTitle').getAttribute('aria-selected')).toBe('true');
+    await openTab('availabilityRulesTitle');
+    expect(tabs().map((node) => panelOf(node).hidden)).toEqual([true, true, false]);
+    await openTab('availabilityWeeklyTitle');
+    expect(tabs().map((node) => panelOf(node).hidden)).toEqual([false, true, true]);
+  });
+
+  it('keeps every edit, and a half-written day off, when another tab is shown and the first comes back', async () => {
+    harness.fetchAvailability.mockResolvedValue(schedule());
+    harness.saveAvailability.mockResolvedValue({ availability: schedule(), conflicts: [] });
+    await renderSection();
+    act(() => setValue(fieldOf('availabilityTimeZone'), 'UTC'));
+    await openTab('availabilityRulesTitle');
+    act(() => setValue(fieldOf('availabilityMaxAdvance'), '120'));
+    await openTab('availabilityDaysOffTitle');
+    act(() => setValue(fieldOf('availabilityNote'), 'Férias'));
+    await openTab('availabilityWeeklyTitle');
+    await openTab('availabilityRulesTitle');
+    await openTab('availabilityDaysOffTitle');
+    await openTab('availabilityWeeklyTitle');
+
+    expect(fieldOf('availabilityTimeZone').value).toBe('UTC');
+    expect(fieldOf('availabilityMaxAdvance').value).toBe('120');
+    expect(fieldOf('availabilityNote').value).toBe('Férias');
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+
+    await clickAsync(buttonWith('save'));
+    expect(harness.saveAvailability).toHaveBeenCalledWith(expect.objectContaining({
+      timeZone: 'UTC',
+      settings: { ...SETTINGS, maxAdvanceDays: 120 },
+    }));
+  });
+
+  it('marks a tab that has a mistake while it is not showing, in red text, and drops the mark once it is showing', async () => {
+    harness.fetchAvailability.mockResolvedValue(schedule());
+    await renderSection();
+    act(() => setValue(fieldOf('availabilityTimeZone'), 'Asia/Nowhere'));
+    expect(mark('availabilityWeeklyTitle')).toBeNull();
+    act(() => setValue(fieldOf('availabilityMaxAdvance'), '0'));
+    expect(mark('availabilityRulesTitle')?.textContent).toBe('1');
+
+    await openTab('availabilityDaysOffTitle');
+    const weekly = mark('availabilityWeeklyTitle');
+    expect(weekly?.textContent).toBe('1');
+    expect(weekly?.getAttribute('aria-label')).toBe('1 availabilityTabNeedsFix');
+    expect(mark('availabilityRulesTitle')?.textContent).toBe('1');
+    expect(mark('availabilityDaysOffTitle')).toBeNull();
+
+    await openTab('availabilityRulesTitle');
+    expect(mark('availabilityRulesTitle')).toBeNull();
+    expect(mark('availabilityWeeklyTitle')?.textContent).toBe('1');
+    expect(panelOf(tabNamed('availabilityRulesTitle')).querySelector('[role="alert"]')?.textContent).toBe('availabilityErrorMaxAdvance');
+  });
+
+  it('counts each day with an overlap in the weekly hours', async () => {
+    harness.fetchAvailability.mockResolvedValue(schedule());
+    await renderSection();
+    const monday = Array.from(host!.querySelectorAll<HTMLSelectElement>('select[aria-label^="segunda-feira"]'));
+    // Monday's first interval ends at 15:00, over the second one that starts at 14:00.
+    act(() => setValue(monday[1], '900'));
+    await openTab('availabilityRulesTitle');
+    expect(mark('availabilityWeeklyTitle')?.textContent).toBe('1');
+    await openTab('availabilityWeeklyTitle');
+    expect(panelOf(tabNamed('availabilityWeeklyTitle')).querySelector('[role="alert"]')?.textContent).toBe('availabilityErrorOverlap');
+  });
+
+  it('saves from any tab, with the edits of all of them', async () => {
+    harness.fetchAvailability.mockResolvedValue(schedule());
+    harness.saveAvailability.mockResolvedValue({ availability: schedule(), conflicts: [] });
+    await renderSection();
+    act(() => host!.querySelector<HTMLButtonElement>('button[role="switch"][aria-label="terça-feira"]')!.click());
+    await openTab('availabilityRulesTitle');
+    expect(host!.querySelectorAll('.hubd-savebar button')).toHaveLength(1);
+    await clickAsync(buttonWith('save'));
+    expect(harness.saveAvailability).toHaveBeenCalledWith(expect.objectContaining({
+      rules: expect.arrayContaining([{ weekday: 2, startMinute: 540, endMinute: 1080 }]),
+    }));
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('is disabled until something changed, and busy while it saves', async () => {
+    harness.fetchAvailability.mockResolvedValue(schedule());
+    harness.saveAvailability.mockReturnValue(new Promise(() => undefined));
+    await renderSection();
+    await openTab('availabilityDaysOffTitle');
     expect(buttonWith('save').disabled).toBe(true);
+    act(() => setValue(fieldOf('availabilityNote'), 'x'));
+    expect(buttonWith('save').disabled).toBe(true);
+    await openTab('availabilityRulesTitle');
+    act(() => setValue(fieldOf('availabilityMaxAdvance'), '100'));
+    expect(buttonWith('save').disabled).toBe(false);
+    await clickAsync(buttonWith('save'));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(buttonWith('saving').disabled).toBe(true);
+    expect(harness.saveAvailability).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes Save with a mistake in another tab to the first tab that has one, instead of saving', async () => {
+    harness.fetchAvailability.mockResolvedValue(schedule());
+    harness.saveAvailability.mockResolvedValue({ availability: schedule(), conflicts: [] });
+    await renderSection();
+    act(() => setValue(fieldOf('availabilityTimeZone'), 'Asia/Nowhere'));
+    await openTab('availabilityRulesTitle');
+    act(() => setValue(fieldOf('availabilityMaxAdvance'), '0'));
+    await openTab('availabilityDaysOffTitle');
+
+    await clickAsync(buttonWith('save'));
+    expect(harness.saveAvailability).not.toHaveBeenCalled();
+    expect(tabNamed('availabilityWeeklyTitle').getAttribute('aria-selected')).toBe('true');
+    expect(panelOf(tabNamed('availabilityWeeklyTitle')).hidden).toBe(false);
+
+    // The zone is fixed; the rules still are not, so Save now takes the specialist there.
+    act(() => setValue(fieldOf('availabilityTimeZone'), 'Europe/Lisbon'));
+    await clickAsync(buttonWith('save'));
+    expect(harness.saveAvailability).not.toHaveBeenCalled();
+    expect(tabNamed('availabilityRulesTitle').getAttribute('aria-selected')).toBe('true');
+
+    act(() => setValue(fieldOf('availabilityMaxAdvance'), '60'));
+    await clickAsync(buttonWith('save'));
+    expect(harness.saveAvailability).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the saved-with-conflicts message under the tabs whichever tab Save was pressed on', async () => {
+    harness.fetchAvailability.mockResolvedValue(schedule());
+    harness.saveAvailability.mockResolvedValue({
+      availability: schedule(),
+      conflicts: [{ bookingId: 'b1', startsAt: '2026-12-24T10:00:00+00:00', status: 'approved' }],
+    });
+    await renderSection();
+    await openTab('availabilityRulesTitle');
+    act(() => setValue(fieldOf('availabilityMaxAdvance'), '45'));
+    await clickAsync(buttonWith('save'));
+    expect(host!.querySelector('.dash-card [role="alert"]')?.textContent).toContain('Tem 1 marcações fora do novo horário.');
+    expect(tabNamed('availabilityRulesTitle').getAttribute('aria-selected')).toBe('true');
   });
 });

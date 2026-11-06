@@ -922,7 +922,7 @@ const pt: Record<string, string> = {
   'market.condition.refurbished': 'Recondicionado',
   'market.condition.used': 'Usado',
   'market.createdOn': 'Criado em',
-  'market.currency.E': 'PanfiloCoins (PpC)',
+  'market.currency.E': 'PanfiloCoins (Pc)',
   'market.currency.EUR': 'Euro (€)',
   'market.currency.USD': 'Dólar Americano ($)',
   'market.currency.GBP': 'Libra Esterlina (£)',

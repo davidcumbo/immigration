@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
   bookingErrorMessageKey: vi.fn(() => 'bookingErrorGeneric'),
   openBooking: vi.fn(),
   openMessages: vi.fn(),
+  // Modo PANFILO.ai: what the member's own requests read answers (lib/panfiloRequests.ts).
+  panfiloRequests: { data: { requests: [] as unknown[], openCount: 0 }, isPending: false, isError: false, error: null as unknown, hasOpen: false },
 }));
 
 vi.mock('../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
@@ -39,9 +41,12 @@ vi.mock('../lib/bookings', () => ({
   cancelBooking: mocks.cancelBooking,
   invalidateScheduling: mocks.invalidateScheduling,
   bookingErrorMessageKey: mocks.bookingErrorMessageKey,
+  bookingTitle: (item: BookingItem) => item.service?.title ?? item.panfilo?.title ?? null,
 }));
 vi.mock('../lib/BookingContext', () => ({ useBooking: () => ({ openBooking: mocks.openBooking }) }));
 vi.mock('../lib/desktopMessages', () => ({ openMessages: mocks.openMessages }));
+vi.mock('../lib/panfiloRequests', () => ({ usePanfiloRequests: () => mocks.panfiloRequests, panfiloRequestsErrorKey: () => 'hubLoadError' }));
+vi.mock('../lib/freshAccessToken', () => ({ freshAccessToken: async () => 'test-token' }));
 vi.mock('../lib/calendar', () => ({ toBookingCalendarEvent: () => ({ title: 'Consulta' }) }));
 vi.mock('../components/AddToCalendarButton', () => ({ AddToCalendarButton: () => React.createElement('span') }));
 vi.mock('../components/mentoring/JoinSessionButton', () => ({ JoinSessionButton: () => null }));
@@ -93,7 +98,19 @@ beforeEach(() => {
   mocks.listBookings.mockResolvedValue({ items: [], nextCursor: null });
   mocks.eventRows = [];
   mocks.businessProfile = null;
+  mocks.panfiloRequests = { data: { requests: [], openCount: 0 }, isPending: false, isError: false, error: null, hasOpen: false };
 });
+
+/** One request Panfilo.ai sent for the member, as lib/panfiloQuotes.ts parses it. */
+const PANFILO_REQUEST = {
+  id: 'req-1', ref: 'P-7KQ2AB', status: 'open', title: 'Visto D7', brief: 'Quero pedir o visto D7.', caseType: 'legal_review', helpKind: 'lawyer',
+  countryCode: 'PT', language: 'pt', modeWanted: 'any', timeWindow: 'two_weeks', strategy: 'single', sensitive: false,
+  createdAt: '2027-01-27T08:00:00.000Z', expiresAt: '2027-02-10T08:00:00.000Z', closedAt: null,
+  recipients: [{
+    id: 'rec-1', businessId: 'biz-1', businessName: 'Ana Advogada', ownerId: 'owner-1', verified: true, rank: 1, reasons: ['exact_kind'], status: 'sent',
+    seenAt: null, answerDueAt: '2027-01-29T08:00:00.000Z', adjTargetPrice: null, adjTargetMinutes: null, adjOtherTimes: null, adjRequestedAt: null, adjAnswer: null, quotes: [],
+  }],
+};
 
 afterEach(() => {
   act(() => root?.unmount());
@@ -140,6 +157,23 @@ describe('the bookings and the events', () => {
   it('says so when there are no upcoming bookings', async () => {
     await renderAt('/reservations');
     expect(host.textContent).toContain('reservationsEmptyUpcoming');
+  });
+
+  it('lists the requests Panfilo.ai sent for the member under Propostas, with no booking request behind them', async () => {
+    mocks.panfiloRequests = { data: { requests: [PANFILO_REQUEST], openCount: 1 }, isPending: false, isError: false, error: null, hasOpen: true };
+    await renderAt('/reservations?tab=proposals');
+    expect(tab('reservationsTabProposals')?.getAttribute('aria-selected')).toBe('true');
+    expect(host.textContent).toContain('panfiloTrackerTitle');
+    expect(host.textContent).toContain('Visto D7');
+    expect(host.textContent).toContain('Ana Advogada');
+    expect(host.textContent).toContain('panfiloRecipientSent');
+    expect(scopesRequested()).toEqual([]);
+  });
+
+  it('says so when Panfilo.ai sent no request for the member yet', async () => {
+    await renderAt('/reservations?tab=proposals');
+    expect(host.textContent).toContain('reservationsEmptyProposals');
+    expect(scopesRequested()).toEqual([]);
   });
 
   it('lists the events the viewer registered for, with no booking request behind them', async () => {

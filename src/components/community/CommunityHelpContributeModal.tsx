@@ -3,7 +3,8 @@ import { useLanguage } from '../../lib/LanguageContext';
 import { useToast } from '../../lib/ToastContext';
 import { CommunityModal } from './CommunityModal';
 import { useContributeToHelpRequest } from '../../hooks/queries/useCommunityManagement';
-import { errorMessage, fieldClass, primaryButtonClass, secondaryButtonClass } from './CommunityShared';
+import { UiField } from '../ui/Surface';
+import { errorMessage, primaryButtonClass, secondaryButtonClass } from './CommunityShared';
 import { formatMoney } from '../../lib/money';
 
 /**
@@ -44,32 +45,11 @@ export function CommunityHelpContributeModal({
   };
 
   return (
-    <CommunityModal title={t('cmHelpContributeTitle')} onClose={onClose}>
-      <div className="space-y-4">
-        <p className="text-sm font-semibold text-foreground">{title}</p>
-        {remaining !== null && remaining > 0 && (
-          <p className="text-xs font-bold text-muted-foreground">
-            {t('cmHelpRemaining')}: {formatMoney(remaining, currency, language)}
-          </p>
-        )}
-        <div className="space-y-1.5">
-          <label className="block text-xs font-bold text-muted-foreground">
-            {t('cmHelpContributeAmount')} ({currency})
-          </label>
-          <input
-            type="number"
-            min={0}
-            step="0.01"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            className={fieldClass}
-            autoFocus
-          />
-        </div>
-        <p className="text-[11px] font-semibold normal-case text-muted-foreground/70">
-          {t('cmHelpContributeHint')}
-        </p>
-        <div className="flex flex-wrap justify-end gap-2 pt-2">
+    <CommunityModal
+      title={t('cmHelpContributeTitle')}
+      onClose={onClose}
+      footer={
+        <>
           <button type="button" onClick={onClose} className={secondaryButtonClass}>{t('cancel')}</button>
           <button
             type="button"
@@ -79,8 +59,29 @@ export function CommunityHelpContributeModal({
           >
             {t('cmHelpContributeSubmit')}
           </button>
-        </div>
-      </div>
+        </>
+      }
+    >
+      <p className="ui-row-title mb-3">{title}</p>
+      <section className="ui-card">
+        {remaining !== null && remaining > 0 && (
+          <div className="ui-row">
+            <p className="ui-row-title">{t('cmHelpRemaining')}</p>
+            <span className="ui-list-value">{formatMoney(remaining, currency, language)}</span>
+          </div>
+        )}
+        <UiField label={`${t('cmHelpContributeAmount')} (${currency})`}>
+          <input
+            type="number"
+            min={0}
+            step="0.01"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            autoFocus
+          />
+        </UiField>
+        <p className="ui-row-desc px-4 pb-3">{t('cmHelpContributeHint')}</p>
+      </section>
     </CommunityModal>
   );
 }
