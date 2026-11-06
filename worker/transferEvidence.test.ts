@@ -172,6 +172,25 @@ describe('POST /api/transfer-evidence — the member records the location and th
     expect(deleted).toEqual([stored[0].key]);
   });
 
+  it('keeps the stored selfie when the record call gets no answer (it may have been written), and says so', async () => {
+    for (const outcome of ['timeout', 'gateway'] as const) {
+      vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/auth/v1/user')) return Response.json({ id: USER_ID });
+        if (url.includes('/rpc/transfer_evidence_record')) {
+          if (outcome === 'timeout') throw new DOMException('The operation timed out.', 'TimeoutError');
+          return new Response('<html>bad gateway</html>', { status: 502 });
+        }
+        throw new Error(`unexpected ${url}`);
+      }));
+      const { env, stored, deleted } = makeEnv();
+      const response = await send(post(evidenceForm({ purpose: 'HK' }, { bytes: jpeg(720, 720), type: 'image/jpeg', name: 's.jpg' })), env);
+      expect(response.status, outcome).toBeGreaterThanOrEqual(500);
+      expect(stored, outcome).toHaveLength(1);
+      expect(deleted, outcome).toEqual([]);
+    }
+  });
+
   it('needs a session', async () => {
     stubSupabase();
     const { env, stored } = makeEnv();
@@ -228,9 +247,9 @@ describe('the staff side — the database decides, with the staff member\'s own 
   });
 
   it('lists the evidence of the references a queue shows, through the database\'s staff check', async () => {
-    const calls = stubSupabase({ transfer_evidence_staff_list: { body: [{ id: EVIDENCE_ID, reference: 'HK-ANA-20261106153045-7F3K2Q' }] } });
+    const calls = stubSupabase({ transfer_evidence_staff_list: { body: [{ id: EVIDENCE_ID, reference: 'HK-7F3K2Q-ANA-20261106153045' }] } });
     const { env } = makeEnv();
-    const response = await send(staff('/api/transfer-evidence/staff', { method: 'POST', body: JSON.stringify({ references: ['HK-ANA-20261106153045-7F3K2Q'] }) }), env);
+    const response = await send(staff('/api/transfer-evidence/staff', { method: 'POST', body: JSON.stringify({ references: ['HK-7F3K2Q-ANA-20261106153045'] }) }), env);
     expect(response.status).toBe(200);
     expect(calls[0]).toMatchObject({ fn: 'transfer_evidence_staff_list', auth: `Bearer ${TOKEN}` });
     const member = stubSupabase({ transfer_evidence_for_member: { body: [] } });
@@ -238,6 +257,11 @@ describe('the staff side — the database decides, with the staff member\'s own 
     expect(page.status).toBe(200);
     expect(member[0]).toMatchObject({ fn: 'transfer_evidence_for_member', body: { p_user_id: OTHER_ID }, auth: `Bearer ${TOKEN}` });
     expect((await send(staff('/api/transfer-evidence/staff', { method: 'POST', body: JSON.stringify({ user_id: 'x' }) }), env)).status).toBe(400);
+    // A reference may be as long as a bank's remittance field (140: a complete name and the stamp); one longer is refused.
+    const long = 'HK-7F3K2Q-' + 'ABCDEFGHIJ-'.repeat(8) + 'ANA-20261106153045S088383E0132344';
+    expect(long.length).toBeLessThanOrEqual(140);
+    expect((await send(staff('/api/transfer-evidence/staff', { method: 'POST', body: JSON.stringify({ references: [long] }) }), env)).status).toBe(200);
+    expect((await send(staff('/api/transfer-evidence/staff', { method: 'POST', body: JSON.stringify({ references: ['H'.repeat(141)] }) }), env)).status).toBe(400);
     const tooMany = await send(staff('/api/transfer-evidence/staff', { method: 'POST', body: JSON.stringify({ references: Array(201).fill('HK-X-000000') }) }), env);
     expect(tooMany.status).toBe(400);
   });

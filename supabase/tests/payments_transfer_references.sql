@@ -83,7 +83,7 @@ select pg_temp.check(public.transfer_reference_name('   ') is null and public.tr
 select pg_temp.act('M'); set local role authenticated;
 select public.ai_request_subscription(pg_temp.id('PASS'), 2);
 reset role;
-select pg_temp.check(pg_temp.hp('M') ~ '^HP-MARIA-JOSE-SANTOS-[0-9]{14}-[0-9A-F]{6}$', 'the waiting plan carries HP-, the name, the moment and a code');
+select pg_temp.check(pg_temp.hp('M') ~ '^HP-[0-9A-F]{6}-MARIA-JOSE-SANTOS-[0-9]{14}$', 'the waiting plan carries HP-, a code, the name and the moment');
 select pg_temp.check((select source = 'ai_subscription_requests' and user_id = pg_temp.id('M') and full_name = 'Maria José   Santos'
   from public.payment_references where reference = pg_temp.hp('M')), 'the registry holds who it was made for and the name as written');
 select set_config('test.HP1', pg_temp.hp('M'), false);
@@ -99,7 +99,7 @@ select pg_temp.act('M'); set local role authenticated;
 select public.ai_cancel_my_request();
 select public.ai_request_subscription(pg_temp.id('PASS'), 1);
 reset role;
-select pg_temp.check(pg_temp.hp('M') ~ '^HP-MARIA-JOSE-SANTOS-[0-9]{14}-[0-9A-F]{6}$' and pg_temp.hp('M') <> current_setting('test.HP1'),
+select pg_temp.check(pg_temp.hp('M') ~ '^HP-[0-9A-F]{6}-MARIA-JOSE-SANTOS-[0-9]{14}$' and pg_temp.hp('M') <> current_setting('test.HP1'),
   'a new request after a cancelled one has a new reference');
 select pg_temp.check((select reference = current_setting('test.HP1') from public.ai_subscription_requests
   where user_id = pg_temp.id('M') and status = 'cancelled'), 'the cancelled request keeps the reference it had');
@@ -107,20 +107,20 @@ select pg_temp.check((select reference = current_setting('test.HP1') from public
 select pg_temp.act('L'); set local role authenticated;
 select public.ai_request_subscription(pg_temp.id('PASS'), 1);
 reset role;
-select pg_temp.check(pg_temp.hp('L') ~ '^HP-JOAO-DA-SILVA-CONCEICAO-PEREIRA-[0-9]{14}-[0-9A-F]{6}$', 'the complete name in the reference');
+select pg_temp.check(pg_temp.hp('L') ~ '^HP-[0-9A-F]{6}-JOAO-DA-SILVA-CONCEICAO-PEREIRA-[0-9]{14}$', 'the complete name in the reference');
 select pg_temp.check((select char_length(reference) <= 140 from public.payment_references where reference = pg_temp.hp('L')), 'within a bank''s 140 characters');
 select pg_temp.act('Z'); set local role authenticated;
 select public.ai_request_subscription(pg_temp.id('PASS'), 1);
 reset role;
-select pg_temp.check(pg_temp.hp('Z') ~ '^HP-[0-9]{14}-[0-9A-F]{8}$', 'without a name the code is longer');
+select pg_temp.check(pg_temp.hp('Z') ~ '^HP-[0-9A-F]{8}-[0-9]{14}$', 'without a name the code is longer');
 -- The moment is the request's, in UTC, to the second (this whole file runs in one transaction: one now()).
-select pg_temp.check(split_part(pg_temp.hp('Z'), '-', 2) = to_char(now() at time zone 'UTC', 'YYYYMMDDHH24MISS'), 'the moment, YYYYMMDDHHMMSS in UTC');
+select pg_temp.check(split_part(pg_temp.hp('Z'), '-', 3) = to_char(now() at time zone 'UTC', 'YYYYMMDDHH24MISS'), 'the moment, YYYYMMDDHHMMSS in UTC');
 
 -- ───────────────────────────── 3. Credit packs (HK) ──────────────────────────────────────────────
 select pg_temp.act('M'); set local role authenticated;
 select public.ai_request_credit_purchase(pg_temp.id('PK'));
 reset role;
-select pg_temp.check(pg_temp.hk('M') ~ '^HK-MARIA-JOSE-SANTOS-[0-9]{14}-[0-9A-F]{6}$', 'the waiting pack carries HK-, the name and the moment');
+select pg_temp.check(pg_temp.hk('M') ~ '^HK-[0-9A-F]{6}-MARIA-JOSE-SANTOS-[0-9]{14}$', 'the waiting pack carries HK-, the name and the moment');
 select set_config('test.HK1', pg_temp.hk('M'), false);
 select pg_temp.act('M'); set local role authenticated;
 select public.ai_request_credit_purchase(pg_temp.id('PK'), 'outra vez');
@@ -129,7 +129,7 @@ select pg_temp.check(pg_temp.hk('M') = current_setting('test.HK1'), 'asking for 
 select pg_temp.act('O'); set local role authenticated;
 select public.ai_request_credit_purchase(pg_temp.id('PK'));
 reset role;
-select pg_temp.check(pg_temp.hk('O') ~ '^HK-OLAFUR-OSTER-[0-9]{14}-[0-9A-F]{6}$', 'Nordic letters lose their marks too');
+select pg_temp.check(pg_temp.hk('O') ~ '^HK-[0-9A-F]{6}-OLAFUR-OSTER-[0-9]{14}$', 'Nordic letters lose their marks too');
 
 -- ───────────────────────────── 4. "Pagar" (HT) ───────────────────────────────────────────────────
 -- Staff switch "Pagar" on while the member is not there: nothing is claimed yet (20261106170400). The member's screen claims
@@ -146,7 +146,7 @@ select pg_temp.check((select count(*) = 0 from jsonb_array_elements(public.trans
 select pg_temp.check((select count(*) = 1 from jsonb_array_elements(public.transfer_open_payment_references(true)) x where x ->> 'kind' = 'payment'),
   'opening "Pagar" claims the payment''s reference and lists it');
 reset role;
-select pg_temp.check(pg_temp.ht('M') = 'HT-MARIA-JOSE-SANTOS-' || to_char(now() at time zone 'UTC', 'YYYYMMDDHH24MISS') || 'N387223W0091393-' || right(pg_temp.ht('M'), 6),
+select pg_temp.check(pg_temp.ht('M') = 'HT-' || substr(pg_temp.ht('M'), 4, 6) || '-MARIA-JOSE-SANTOS-' || to_char(now() at time zone 'UTC', 'YYYYMMDDHH24MISS') || 'N387223W0091393',
   'the HT- reference carries the moment and the place (N 38.7223, W 9.1393), joined with no hyphen');
 select set_config('test.HT1', pg_temp.ht('M'), false);
 select pg_temp.act('M'); set local role authenticated;
@@ -164,7 +164,7 @@ select pg_temp.check(pg_temp.ht('M') is null, 'switching on again asks for a new
 select pg_temp.act('M'); set local role authenticated;
 select public.transfer_open_payment_references(true);
 reset role;
-select pg_temp.check(pg_temp.ht('M') ~ '^HT-MARIA-JOSE-SANTOS-[0-9]{14}-[0-9A-F]{6}$' and pg_temp.ht('M') <> current_setting('test.HT1'),
+select pg_temp.check(pg_temp.ht('M') ~ '^HT-[0-9A-F]{6}-MARIA-JOSE-SANTOS-[0-9]{14}$' and pg_temp.ht('M') <> current_setting('test.HT1'),
   'a new reference, with the moment only: the evidence was used by the first one');
 insert into public.payment_assistance_sessions (user_id, active) values (pg_temp.id('O'), false);
 select pg_temp.act('O'); set local role authenticated;
@@ -275,9 +275,9 @@ select pg_temp.act('E'); set local role authenticated;
 select public.ai_request_credit_purchase(pg_temp.id('PK'));
 select public.ai_request_subscription(pg_temp.id('PASS'), 1);
 reset role;
-select pg_temp.check(pg_temp.hk('E') ~ '^HK-EVA-LOPES-[0-9]{14}-[0-9A-F]{6}$'
+select pg_temp.check(pg_temp.hk('E') ~ '^HK-[0-9A-F]{6}-EVA-LOPES-[0-9]{14}$'
   and (select used_at is null from public.transfer_evidence where id = pg_temp.id('EVOLD')), 'evidence older than 15 minutes is not stamped');
-select pg_temp.check(pg_temp.hp('E') = 'HP-EVA-LOPES-' || to_char(now() at time zone 'UTC', 'YYYYMMDDHH24MISS') || 'S235505W0466333-' || right(pg_temp.hp('E'), 6),
+select pg_temp.check(pg_temp.hp('E') = 'HP-' || substr(pg_temp.hp('E'), 4, 6) || '-EVA-LOPES-' || to_char(now() at time zone 'UTC', 'YYYYMMDDHH24MISS') || 'S235505W0466333',
   'the freshest evidence for the product is stamped: south and west (S 23.5505, W 46.6333)');
 select pg_temp.check((select used_at is null from public.transfer_evidence where id = pg_temp.id('EVP1'))
   and (select reference = pg_temp.hp('E') and source = 'ai_subscription_requests' from public.transfer_evidence where id = pg_temp.id('EVP2')),
@@ -317,13 +317,18 @@ select pg_temp.expect_error(format($$ select public.transfer_evidence_delete_pho
 reset role;
 select pg_temp.check((select photo_deleted_by = pg_temp.id('S') and photo_delete_reason = 'staff' and latitude = 38.7223
   from public.transfer_evidence where id = pg_temp.id('EVM')), 'the deletion records who; the location stays');
-select pg_temp.check((select count(*) filter (where action = 'transfer_evidence.listed') = 3
+-- Staff-side audit only, one line per listing (not per reference), one per view and per deletion.
+select pg_temp.check((select count(*) filter (where action = 'transfer_evidence.listed') = 2
     and count(*) filter (where action = 'transfer_evidence.photo_viewed') = 1
     and count(*) filter (where action = 'transfer_evidence.photo_deleted') = 1
     and bool_and(actor_id = pg_temp.id('S'))
-  from public.financial_audit_logs where entity_type = 'transfer_evidence'), 'every list, view and deletion is in the financial audit log');
+  from public.financial_audit_logs where entity_type = 'transfer_evidence'), 'every listing (once), view and deletion is in the staff audit log');
+select pg_temp.check((select (metadata ->> 'count')::int = 2 and jsonb_array_length(metadata -> 'evidence') = 2
+  from public.financial_audit_logs where entity_type = 'transfer_evidence' and action = 'transfer_evidence.listed' order by id limit 1),
+  'the listing names what it showed');
 
--- Retention: the selfies of requests resolved 90 days ago, and of evidence no request used within 24 hours.
+-- Retention: evidence no request used within 24 hours goes entirely; a selfie 90 days after its request was resolved,
+-- and at most 180 days after it was taken.
 set local role service_role;
 select set_config('test.PURGE1', public.transfer_evidence_purge_due(100)::text, false);
 reset role;
@@ -331,33 +336,70 @@ select pg_temp.check((select array_agg((x ->> 'id')::uuid) = array[pg_temp.id('E
   'today only the selfie staff deleted waits for R2 (the unused one is 16 minutes old, the others are open)');
 update public.transfer_evidence set created_at = now() - interval '25 hours' where id = pg_temp.id('EVOLD');
 update public.transfer_evidence set used_at = now() - interval '100 days' where id = pg_temp.id('EVP2');
+-- One of F's location-only records, never used, a day old: there is nothing in R2, it goes at once.
+select set_config('test.EVF', (select id::text from public.transfer_evidence where user_id = pg_temp.id('F') limit 1), false);
+update public.transfer_evidence set created_at = now() - interval '25 hours' where id = pg_temp.id('EVF');
 set local role service_role;
 select pg_temp.check(public.transfer_evidence_forget_keys(array[pg_temp.id('EVM')]) = 1, 'the deleted object''s key is forgotten');
 select set_config('test.PURGE2', public.transfer_evidence_purge_due(100)::text, false);
 reset role;
 select pg_temp.check((select array_agg((x ->> 'id')::uuid) = array[pg_temp.id('EVOLD')] from jsonb_array_elements(current_setting('test.PURGE2')::jsonb) x),
-  'an unused selfie goes after 24 hours; the selfie of a waiting plan stays, however old');
+  'an unused selfie goes after 24 hours; the selfie of a waiting plan stays while it is younger than 180 days');
+select pg_temp.check(not exists (select 1 from public.transfer_evidence where id = pg_temp.id('EVF')), 'an unused record without a selfie is deleted at once');
 select pg_temp.check((select photo_delete_reason = 'retention' from public.transfer_evidence where id = pg_temp.id('EVOLD')), 'marked as retention');
+set local role service_role;
+select pg_temp.check(public.transfer_evidence_forget_keys(array[pg_temp.id('EVOLD')]) = 1, 'its key is forgotten');
+reset role;
+select pg_temp.check(not exists (select 1 from public.transfer_evidence where id = pg_temp.id('EVOLD')),
+  'and evidence no request ever used is gone entirely, the row with the selfie');
 select pg_temp.act('E'); set local role authenticated;
 select public.ai_cancel_my_request();
 reset role;
 update public.ai_subscription_requests set handled_at = now() - interval '89 days' where reference = current_setting('test.HPE');
 set local role service_role;
-select pg_temp.check((select count(*) = 1 from jsonb_array_elements(public.transfer_evidence_purge_due(100)) x where (x ->> 'id')::uuid = pg_temp.id('EVOLD')),
-  'cancelled 89 days ago: the plan''s selfie stays (only the one marked before waits for R2)');
+select pg_temp.check(jsonb_array_length(public.transfer_evidence_purge_due(100)) = 0, 'cancelled 89 days ago: the plan''s selfie stays');
 reset role;
 update public.ai_subscription_requests set handled_at = now() - interval '91 days' where reference = current_setting('test.HPE');
 set local role service_role;
 select pg_temp.check((select count(*) = 1 from jsonb_array_elements(public.transfer_evidence_purge_due(100)) x where (x ->> 'id')::uuid = pg_temp.id('EVP2')),
   'cancelled 91 days ago: the plan''s selfie goes');
+select public.transfer_evidence_forget_keys(array[pg_temp.id('EVP2')]);
 reset role;
--- "Pagar": a payment asked again later ended no later than the new one began.
-select pg_temp.check((select public.transfer_evidence_resolved_at('payment_assistance_sessions', current_setting('test.HTM'), now() - interval '100 days')
-  = (select activated_at from public.payment_assistance_sessions where user_id = pg_temp.id('M'))), 'a replaced "Pagar" payment ended when the next one began');
-select pg_temp.check(public.transfer_evidence_resolved_at('payment_assistance_sessions', pg_temp.ht('M'), now()) is null, 'the open "Pagar" payment is open');
-select pg_temp.check(not has_function_privilege('authenticated', 'public.transfer_evidence_resolved_at(text, text, timestamptz)', 'execute')
-  and not has_function_privilege('authenticated', 'public.transfer_evidence_staff_may(text)', 'execute')
-  and not has_function_privilege('authenticated', 'public.transfer_evidence_audit(text, text, text, uuid, jsonb)', 'execute')
+-- A request that never resolves does not keep its selfie for ever: 180 days after it was taken, it goes.
+insert into public.transfer_evidence (user_id, purpose, photo_key, photo_taken_at, created_at, used_at, reference, source)
+values (pg_temp.id('O'), 'HK', 'private/transfer-evidence/' || pg_temp.id('O') || '/' || gen_random_uuid() || '.jpg',
+        now() - interval '181 days', now() - interval '181 days', now() - interval '181 days', pg_temp.hk('O'), 'ai_credit_purchase_requests'),
+       (pg_temp.id('M'), 'HK', 'private/transfer-evidence/' || pg_temp.id('M') || '/' || gen_random_uuid() || '.jpg',
+        now() - interval '179 days', now() - interval '179 days', now() - interval '179 days', pg_temp.hk('M'), 'ai_credit_purchase_requests');
+-- Old rows that are not due (taken 100 days ago, used 10 days ago, their request gone) must never fill the batch.
+insert into public.transfer_evidence (user_id, purpose, photo_key, photo_taken_at, created_at, used_at, reference, source)
+select pg_temp.id('Z'), 'HP', 'private/transfer-evidence/' || pg_temp.id('Z') || '/' || gen_random_uuid() || '.jpg',
+       now() - interval '100 days', now() - interval '400 days', now() - interval '10 days', 'HP-OLD' || n || 'X-20260101000000', 'ai_subscription_requests'
+  from generate_series(1, 5) n;
+set local role service_role;
+select set_config('test.PURGE3', public.transfer_evidence_purge_due(1)::text, false);
+reset role;
+select pg_temp.check((select x ->> 'id' = (select id::text from public.transfer_evidence where reference = pg_temp.hk('O'))
+  from jsonb_array_elements(current_setting('test.PURGE3')::jsonb) x),
+  'a batch of one takes the selfie that is due (180 days, its pack still waiting), past five older rows that are not');
+set local role service_role;
+select pg_temp.check(jsonb_array_length(public.transfer_evidence_purge_due(100)) = 1, 'the 179-day selfie and the rows not yet due stay (only the one handed out waits for R2)');
+reset role;
+-- "Pagar": a payment asked again later ended when the new one began; the open one stays.
+update public.transfer_evidence set photo_key = 'private/transfer-evidence/' || pg_temp.id('M') || '/' || gen_random_uuid() || '.jpg',
+       photo_deleted_at = null, photo_deleted_by = null, photo_delete_reason = null, used_at = now() - interval '100 days'
+ where id = pg_temp.id('EVM');
+update public.payment_assistance_sessions set activated_at = now() - interval '91 days' where user_id = pg_temp.id('M');
+set local role service_role;
+select pg_temp.check((select count(*) = 1 from jsonb_array_elements(public.transfer_evidence_purge_due(100)) x where (x ->> 'id')::uuid = pg_temp.id('EVM')),
+  'a replaced "Pagar" payment ended when the next one began: 91 days on, its selfie goes');
+reset role;
+-- The member's evidence goes with their account (the profile, which both deletions remove).
+delete from public.profiles where id = pg_temp.id('F');
+select pg_temp.check(not exists (select 1 from public.transfer_evidence where user_id = pg_temp.id('F')), 'deleting the account deletes the member''s evidence');
+select pg_temp.check(not has_function_privilege('authenticated', 'public.transfer_evidence_staff_may(text)', 'execute')
+  and not has_function_privilege('authenticated', 'public.transfer_evidence_staff_may_manage(text)', 'execute')
+  and not has_function_privilege('authenticated', 'public.transfer_evidence_audit(text, uuid, jsonb)', 'execute')
   and not has_function_privilege('anon', 'public.transfer_evidence_photo_key(uuid)', 'execute')
   and not has_function_privilege('anon', 'public.transfer_evidence_delete_photo(uuid)', 'execute')
   and not has_table_privilege('service_role', 'public.transfer_evidence', 'select'), 'the helpers are internal; the table is reached only through the functions');

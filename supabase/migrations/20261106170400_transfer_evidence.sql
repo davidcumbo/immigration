@@ -4,11 +4,12 @@
 -- staff see it all, open the selfie and may delete it; the selfie goes 90 days after the request is resolved).
 --
 -- DESIGN
---   * A reference becomes PREFIX-NAME-STAMP-CODE. STAMP is the UTC moment the request was made, YYYYMMDDHHMMSS,
---     immediately followed (no separator) by the location when HIMMIH TRIP has one: [NS] + 6 digits (|lat| x 10000)
---     + [EW] + 7 digits (|lng| x 10000) — about 10 m. HK-MARIA-SANTOS-20261106153045S088383E0132344-7F3K2Q;
---     without a location HK-MARIA-SANTOS-20261106153045-7F3K2Q; without a name the name part is absent as before.
---     References already issued (PREFIX-NAME-CODE) stay valid: every format check accepts both.
+--   * A reference becomes PREFIX-CODE-NAME-STAMP: the unique code right after the prefix (the owner, 2026-11-06: a bank
+--     that truncates the description at 18–35 characters still keeps PREFIX-CODE). STAMP is the UTC moment the request
+--     was made, YYYYMMDDHHMMSS, immediately followed (no separator) by the location when HIMMIH TRIP has one: [NS] + 6
+--     digits (|lat| x 10000) + [EW] + 7 digits (|lng| x 10000) — about 10 m. HK-7F3K2Q-MARIA-SANTOS-20261106153045S088383E0132344;
+--     without a location HK-7F3K2Q-MARIA-SANTOS-20261106153045; without a name HK-7F3K2Q9A-20261106153045.
+--     References already issued (PREFIX-NAME-CODE, and 160300's PREFIX-CODE) stay valid: every format check accepts them.
 --   * The name part is the member's COMPLETE name (the owner, 2026-11-06: "deve conter também nome completo do usuário na
 --     referência"): every word, in order, capitals without accents, letters only, joined by "-" — no 20-letter cut any
 --     more (JOAO-DA-SILVA-CONCEICAO-PEREIRA). Length <= 140, what a bank's remittance field holds: only a name beyond
@@ -32,11 +33,15 @@
 --   * Staff: the evidence of the references a queue shows — transfer_evidence_staff_list (HP/HK/HT: ai_can_manage() or
 --     fin_can_view()), ads_admin_transfer_evidence (HA: Ads staff), business_admin_transfer_evidence (HB/HC: Business
 --     staff), each gateway reaching only its own namespace — transfer_evidence_photo_key(id) for the Worker that streams
---     the selfie, transfer_evidence_delete_photo(id) — each one recorded in the product's own audit log
---     (fin_audit / ads_audit / business_audit).
---   * Retention: transfer_evidence_purge_due(limit) (service_role, called by the Worker's cron) marks the selfies of
---     requests resolved 90 days ago and of evidence never used after 24 hours and hands back their keys, with those
---     a staff deletion left in R2; transfer_evidence_forget_keys(ids) clears the keys once the objects are gone.
+--     the selfie, transfer_evidence_delete_photo(id) for staff who MANAGE the product (HIMMIH TRIP: is_admin(),
+--     fin_can_manage() or ai_can_manage(); Ads / Business: their admins). Every listing (one line, not one per
+--     reference), view and deletion goes to the STAFF audit log only (fin_audit), never to a log the customer's own
+--     people read (ad_audit_logs, organization_audit_logs).
+--   * Retention: transfer_evidence_purge_due(limit) (service_role, called by the Worker's cron) selects in SQL only what
+--     is due, oldest first: evidence no request used within 24 hours (deleted entirely), the selfie of a request
+--     resolved 90 days ago, and every selfie 180 days after it was taken even if its request is still open; with those a
+--     staff deletion left in R2. transfer_evidence_forget_keys(ids) clears the keys once the objects are gone. The rows
+--     go with the member's account (user_id → profiles ON DELETE CASCADE).
 --
 -- REPLACES (each guarded: the definition must still be 20261106170000's, or this file's own when applied again).
 -- The production md5 of these two definitions cannot be known from here (pg_get_functiondef depends on the server),
@@ -62,8 +67,8 @@
 --   drop function if exists public.transfer_evidence_delete_photo(uuid);
 --   drop function if exists public.transfer_evidence_purge_due(integer);
 --   drop function if exists public.transfer_evidence_forget_keys(uuid[]);
---   drop function if exists public.transfer_evidence_resolved_at(text, text, timestamptz);
---   drop function if exists public.transfer_evidence_audit(text, text, text, uuid, jsonb);
+--   drop function if exists public.transfer_evidence_audit(text, uuid, jsonb);
+--   drop function if exists public.transfer_evidence_staff_may_manage(text);
 --   drop function if exists public.transfer_evidence_staff_may(text);
 --   -- Before dropping the table: delete the R2 objects its photo_key column names (private/transfer-evidence/...).
 --   drop table if exists public.transfer_evidence;
@@ -134,8 +139,9 @@ on conflict (name) do nothing;
 -- ---------------------------------------------------------------------------
 create table if not exists public.transfer_evidence (
   id uuid primary key default gen_random_uuid(),
-  -- No foreign key, as payment_references: the record outlives what it proves.
-  user_id uuid not null,
+  -- The member's evidence goes with their account (account_delete_self and the admin's deletion both remove the
+  -- profile, and this cascades); the member's R2 folder is purged by the Worker's account deletion.
+  user_id uuid not null references public.profiles(id) on delete cascade,
   -- The product it was recorded for: the reference prefix it may stamp.
   purpose text not null check (purpose in ('HP', 'HK', 'HT', 'HA', 'HB', 'HC')),
   created_at timestamptz not null default now(),
@@ -166,18 +172,19 @@ create index if not exists transfer_evidence_photo_idx on public.transfer_eviden
 alter table public.transfer_evidence enable row level security;
 revoke all on public.transfer_evidence from public, anon, authenticated, service_role;
 comment on table public.transfer_evidence is
-  'Bank-transfer evidence (20261106170400): the location, time and selfie HIMMIH TRIP recorded on the member''s device just before a transfer request. Reached only through the transfer_evidence_* definer functions; the selfie is deleted 90 days after the request is resolved.';
+  'Bank-transfer evidence (20261106170400): the location, time and selfie HIMMIH TRIP recorded on the member''s device just before a transfer request. Reached only through the transfer_evidence_* definer functions; the selfie is deleted 90 days after the request is resolved and at most 180 days after it was taken; evidence no request used goes after 24 hours.';
 
 -- ---------------------------------------------------------------------------
 -- 2. The format of every reference: the old one, or with the stamp (and the location)
 -- ---------------------------------------------------------------------------
 alter table public.payment_references drop constraint if exists payment_references_format;
 alter table public.payment_references add constraint payment_references_format
-  check (reference ~ '^H[ABCKPT](-[A-Z]+)*(-[0-9]{14}([NS][0-9]{6}[EW][0-9]{7})?)?-[0-9A-Z]{6,8}$' and char_length(reference) <= 140);
+  check (reference ~ '^H[ABCKPT]((-[A-Z]+)*-[0-9A-Z]{6,8}|-[0-9A-Z]{6,8}(-[A-Z]+)*-[0-9]{14}([NS][0-9]{6}[EW][0-9]{7})?)$' and char_length(reference) <= 140);
 
 do $checks$
 declare
-  v_tail constant text := '(-[A-Z]+)*(-[0-9]{14}([NS][0-9]{6}[EW][0-9]{7})?)?-[0-9A-Z]{6,8}$';
+  -- Already issued: PREFIX(-NAME)-CODE (160300, 170000). From here: PREFIX-CODE(-NAME)-STAMP.
+  v_tail constant text := '((-[A-Z]+)*-[0-9A-Z]{6,8}|-[0-9A-Z]{6,8}(-[A-Z]+)*-[0-9]{14}([NS][0-9]{6}[EW][0-9]{7})?)$';
   v_table text;
   v_name text;
   v_prefix text;
@@ -248,10 +255,10 @@ $$;
 revoke all on function public.transfer_reference_name(text) from public, anon, authenticated, service_role;
 
 /**
- * Claims a new reference for one kind of request, made for the member who asked, and returns it: prefix, their
- * name, the moment (UTC, to the second) with the location HIMMIH TRIP recorded on their device when there is one,
- * and a random code (HK-MARIA-SANTOS-20261106153045S088383E0132344-7F3K2Q). The prefix must match the table. Without
- * a name the code is longer (HK-20261106153045-7F3K2Q9A). Collisions are retried; the caller's transaction owns the
+ * Claims a new reference for one kind of request, made for the member who asked, and returns it: prefix, a random
+ * code, their complete name, the moment (UTC, to the second) with the location HIMMIH TRIP recorded on their device
+ * when there is one (HK-7F3K2Q-MARIA-SANTOS-20261106153045S088383E0132344). The prefix must match the table. Without a
+ * name the code is longer (HK-7F3K2Q9A-20261106153045). Collisions are retried; the caller's transaction owns the
  * claim, and the evidence it stamps.
  */
 create or replace function public.transfer_reference_new(p_prefix text, p_source text, p_user_id uuid)
@@ -298,10 +305,12 @@ begin
        end;
   loop
     v_attempt := v_attempt + 1;
+    -- The code right after the prefix (the owner, 2026-11-06): a bank that cuts the description at 18–35 characters still
+    -- keeps PREFIX-CODE, which alone finds the request.
     v_reference := p_prefix
+      || '-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, case when v_name is null then 8 else 6 end))
       || coalesce('-' || v_name, '')
-      || '-' || v_stamp
-      || '-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, case when v_name is null then 8 else 6 end));
+      || '-' || v_stamp;
     begin
       insert into public.payment_references (reference, source, user_id, full_name)
       values (v_reference, p_source, p_user_id, v_full_name);
@@ -474,10 +483,10 @@ grant execute on function public.transfer_evidence_record(uuid, text, text, time
   to service_role;
 
 -- ---------------------------------------------------------------------------
--- 5. Staff: who may see a reference's evidence, and the record of it
+-- 5. Staff: who may see a reference's evidence, who may delete a selfie, and the record of it
 -- ---------------------------------------------------------------------------
 
-/** Whether the caller is staff of the product a reference belongs to (by its registry source). */
+/** Whether the caller is staff of the product a reference belongs to (by its registry source): who may SEE it. */
 create or replace function public.transfer_evidence_staff_may(p_source text)
 returns boolean language plpgsql stable security definer
 set search_path = pg_catalog, public
@@ -510,40 +519,61 @@ end;
 $$;
 revoke all on function public.transfer_evidence_staff_may(text) from public, anon, authenticated, service_role;
 
-/** One line in the audit log of the product a reference belongs to: the Ads account or the organization it is for. */
-create or replace function public.transfer_evidence_audit(p_action text, p_source text, p_reference text, p_evidence_id uuid, p_metadata jsonb)
-returns void language plpgsql volatile security definer
+/**
+ * Whether the caller may DELETE a selfie of that product: managing rights, not viewing ones — HIMMIH TRIP's queues:
+ * is_admin(), fin_can_manage() or ai_can_manage(); HIMMIH Ads: an Ads admin; HIMMIH Business: a Business admin.
+ */
+create or replace function public.transfer_evidence_staff_may_manage(p_source text)
+returns boolean language plpgsql stable security definer
 set search_path = pg_catalog, public
 as $$
 declare
-  v_scope uuid;
+  v_ok boolean := false;
+  v_fn text;
+  v_candidates text[];
 begin
-  if p_source in ('ai_subscription_requests', 'ai_credit_purchase_requests', 'payment_assistance_sessions') then
-    if to_regprocedure('public.fin_audit(text, text, uuid, jsonb)') is not null then
-      execute 'select public.fin_audit($1, $2, $3, $4)' using p_action, 'transfer_evidence', p_evidence_id, p_metadata;
+  if auth.uid() is null then
+    return false;
+  end if;
+  v_candidates := case
+    when p_source in ('ai_subscription_requests', 'ai_credit_purchase_requests', 'payment_assistance_sessions')
+      then array['is_admin', 'fin_can_manage', 'ai_can_manage']
+    when p_source = 'ad_manual_deposits' then array['ads_is_admin']
+    when p_source in ('business_plan_requests', 'business_credit_requests') then array['business_is_admin']
+    else array[]::text[] end;
+  foreach v_fn in array v_candidates loop
+    if to_regprocedure(format('public.%I()', v_fn)) is not null then
+      execute format('select public.%I()', v_fn) into v_ok;
+      exit when coalesce(v_ok, false);
     end if;
-  elsif p_source = 'ad_manual_deposits' then
-    if to_regprocedure('public.ads_audit(text, uuid, text, uuid, jsonb, text)') is not null then
-      execute 'select d.ad_account_id from public.ad_manual_deposits d where d.reference = $1' into v_scope using p_reference;
-      execute 'select public.ads_audit($1, $2, $3, $4, $5, $6)'
-        using p_action, v_scope, 'transfer_evidence', p_evidence_id, p_metadata, 'staff';
-    end if;
-  elsif p_source in ('business_plan_requests', 'business_credit_requests') then
-    if to_regprocedure('public.business_audit(text, uuid, text, uuid, jsonb, text)') is not null then
-      execute format('select r.organization_id from public.%I r where r.reference = $1', p_source) into v_scope using p_reference;
-      execute 'select public.business_audit($1, $2, $3, $4, $5, $6)'
-        using p_action, v_scope, 'transfer_evidence', p_evidence_id, p_metadata, 'staff';
-    end if;
+  end loop;
+  return coalesce(v_ok, false);
+end;
+$$;
+revoke all on function public.transfer_evidence_staff_may_manage(text) from public, anon, authenticated, service_role;
+
+/**
+ * One line in the platform's STAFF audit log (fin_audit → financial_audit_logs, read by finance staff only), never in a
+ * log the customer's own people read (the Ads account's or the organization's): who saw or deleted which evidence.
+ * Where this database has no fin_audit (the Ads and Business test databases) nothing is written.
+ */
+create or replace function public.transfer_evidence_audit(p_action text, p_evidence_id uuid, p_metadata jsonb)
+returns void language plpgsql volatile security definer
+set search_path = pg_catalog, public
+as $$
+begin
+  if to_regprocedure('public.fin_audit(text, text, uuid, jsonb)') is not null then
+    execute 'select public.fin_audit($1, $2, $3, $4)' using p_action, 'transfer_evidence', p_evidence_id, coalesce(p_metadata, '{}'::jsonb);
   end if;
 end;
 $$;
-revoke all on function public.transfer_evidence_audit(text, text, text, uuid, jsonb) from public, anon, authenticated, service_role;
+revoke all on function public.transfer_evidence_audit(text, uuid, jsonb) from public, anon, authenticated, service_role;
 
 /**
  * The evidence of the references a staff queue shows (at most 200), among the given products' sources: when and where,
- * how precise, whether there is a selfie and whether it was deleted — never the key. Only references of products the
- * caller is staff of; each one shown is recorded in that product's audit log. A reference without evidence is absent.
- * Internal: each product's queue has its own entry point below.
+ * how precise, whether there is a selfie, whether it was deleted and whether the caller may delete it — never the key.
+ * Only references of products the caller is staff of. ONE staff audit line per listing, naming what was shown. A
+ * reference without evidence is absent. Internal: each product's queue has its own entry point below.
  */
 create or replace function public.transfer_evidence_list(p_references text[], p_sources text[])
 returns jsonb language plpgsql volatile security definer
@@ -551,6 +581,7 @@ set search_path = pg_catalog, public
 as $$
 declare
   v_items jsonb := '[]'::jsonb;
+  v_shown uuid[] := '{}';
   r record;
 begin
   if p_references is null or cardinality(p_references) > 200 then
@@ -568,9 +599,14 @@ begin
       'latitude', r.latitude, 'longitude', r.longitude, 'accuracy_m', r.accuracy_m, 'located_at', r.located_at,
       'has_photo', r.photo_key is not null and r.photo_deleted_at is null, 'photo_taken_at', r.photo_taken_at,
       'photo_deleted_at', r.photo_deleted_at, 'photo_delete_reason', r.photo_delete_reason,
-      'used_at', r.used_at, 'network_country', r.network_country);
-    perform public.transfer_evidence_audit('transfer_evidence.listed', r.source, r.reference, r.id, '{}'::jsonb);
+      'used_at', r.used_at, 'network_country', r.network_country,
+      'can_delete', public.transfer_evidence_staff_may_manage(r.source));
+    v_shown := v_shown || r.id;
   end loop;
+  if cardinality(v_shown) > 0 then
+    perform public.transfer_evidence_audit('transfer_evidence.listed', null,
+      jsonb_build_object('count', cardinality(v_shown), 'evidence', to_jsonb(v_shown)));
+  end if;
   return v_items;
 end;
 $$;
@@ -594,7 +630,7 @@ grant execute on function public.transfer_evidence_staff_list(text[]) to authent
 
 /**
  * The admin's user page: the member's bank-transfer evidence beside their compliance photos (the 50 most recent that
- * stamped a reference), only of the products the caller is staff of, each one recorded in that product's audit log.
+ * stamped a reference), only of the products the caller is staff of.
  */
 create or replace function public.transfer_evidence_for_member(p_user_id uuid)
 returns jsonb language plpgsql volatile security definer
@@ -659,7 +695,7 @@ begin
 end
 $products$;
 
-/** The selfie's key, for the Worker that streams it to the staff member asking — recorded in the product's audit log. */
+/** The selfie's key, for the Worker that streams it to the staff member asking — recorded in the staff audit log. */
 create or replace function public.transfer_evidence_photo_key(p_evidence_id uuid)
 returns text language plpgsql volatile security definer
 set search_path = pg_catalog, public
@@ -674,7 +710,7 @@ begin
   if r.photo_key is null or r.photo_deleted_at is not null then
     raise exception 'transfer evidence: no selfie' using errcode = 'P0002';
   end if;
-  perform public.transfer_evidence_audit('transfer_evidence.photo_viewed', r.source, r.reference, r.id, '{}'::jsonb);
+  perform public.transfer_evidence_audit('transfer_evidence.photo_viewed', r.id, jsonb_build_object('source', r.source));
   return r.photo_key;
 end;
 $$;
@@ -682,8 +718,9 @@ revoke all on function public.transfer_evidence_photo_key(uuid) from public, ano
 grant execute on function public.transfer_evidence_photo_key(uuid) to authenticated;
 
 /**
- * A staff member deletes a selfie: marked deleted now (it is never shown again) and its key handed back to the Worker,
- * which deletes the object; the location and the times stay with the payment. Recorded in the product's audit log.
+ * A staff member who may manage that product deletes a selfie: marked deleted now (it is never shown again) and its key
+ * handed back to the Worker, which deletes the object; the location and the times stay with the payment. Recorded in
+ * the staff audit log.
  */
 create or replace function public.transfer_evidence_delete_photo(p_evidence_id uuid)
 returns text language plpgsql volatile security definer
@@ -693,7 +730,7 @@ declare
   r public.transfer_evidence%rowtype;
 begin
   select * into r from public.transfer_evidence e where e.id = p_evidence_id and e.reference is not null for update;
-  if not found or not public.transfer_evidence_staff_may(r.source) then
+  if not found or not public.transfer_evidence_staff_may_manage(r.source) then
     raise exception 'Não autorizado.' using errcode = '42501';
   end if;
   if r.photo_key is null or r.photo_deleted_at is not null then
@@ -702,7 +739,7 @@ begin
   update public.transfer_evidence
      set photo_deleted_at = now(), photo_deleted_by = auth.uid(), photo_delete_reason = 'staff'
    where id = r.id;
-  perform public.transfer_evidence_audit('transfer_evidence.photo_deleted', r.source, r.reference, r.id, '{}'::jsonb);
+  perform public.transfer_evidence_audit('transfer_evidence.photo_deleted', r.id, jsonb_build_object('source', r.source));
   return r.photo_key;
 end;
 $$;
@@ -714,47 +751,13 @@ grant execute on function public.transfer_evidence_delete_photo(uuid) to authent
 -- ---------------------------------------------------------------------------
 
 /**
- * When the request a reference belongs to was resolved (confirmed, rejected, cancelled or expired); NULL while it is
- * still open. A request that no longer exists counts as resolved when its evidence was used.
- */
-create or replace function public.transfer_evidence_resolved_at(p_source text, p_reference text, p_used_at timestamptz)
-returns timestamptz language plpgsql stable security definer
-set search_path = pg_catalog, public
-as $$
-declare
-  v_found boolean := false;
-  v_at timestamptz;
-begin
-  if p_source is null or to_regclass(format('public.%I', p_source)) is null then
-    return p_used_at;
-  end if;
-  if p_source in ('ai_subscription_requests', 'ai_credit_purchase_requests') then
-    execute format('select true, case when r.status <> ''pending'' then coalesce(r.handled_at, r.updated_at) end
-                      from public.%I r where r.reference = $1', p_source) into v_found, v_at using p_reference;
-  elsif p_source = 'ad_manual_deposits' then
-    execute 'select true, case when r.status <> ''PENDING'' then coalesce(r.handled_at, r.updated_at) end
-               from public.ad_manual_deposits r where r.reference = $1' into v_found, v_at using p_reference;
-  elsif p_source in ('business_plan_requests', 'business_credit_requests') then
-    execute format('select true, case when r.status <> ''pending'' then coalesce(r.reviewed_at, r.created_at) end
-                      from public.%I r where r.reference = $1', p_source) into v_found, v_at using p_reference;
-  elsif p_source = 'payment_assistance_sessions' then
-    -- One switch per member: the payment is open while "Pagar" is on with this reference; switched off, it ended
-    -- then; switched on again for another payment, it ended no later than that.
-    execute 'select true, case when s.reference = $1 then case when s.active then null else coalesce(s.deactivated_at, s.updated_at) end
-                               else coalesce(s.activated_at, $2) end
-               from public.payment_assistance_sessions s
-               join public.payment_references pr on pr.user_id = s.user_id
-              where pr.reference = $1' into v_found, v_at using p_reference, p_used_at;
-  end if;
-  return case when coalesce(v_found, false) then v_at else p_used_at end;
-end;
-$$;
-revoke all on function public.transfer_evidence_resolved_at(text, text, timestamptz) from public, anon, authenticated, service_role;
-
-/**
- * The selfies whose time is up, at most p_limit: of requests resolved 90 days ago, and of evidence no request used
- * within 24 hours — marked deleted now ('retention') — and those already marked deleted whose object is still in R2.
- * The Worker deletes each object and then calls transfer_evidence_forget_keys.
+ * What is due, in SQL and in the order it fell due, at most p_limit: the evidence no request used within 24 hours
+ * (deleted entirely: the row, and its selfie), the selfie of a request resolved 90 days ago (confirmed, rejected,
+ * cancelled or expired; a request that no longer exists counts from when the evidence was used), and every selfie 180
+ * days after it was taken, even when its request is still open. Due selfies are marked deleted ('retention') and handed
+ * back with those a staff deletion left in R2; due rows without a selfie are deleted here. The Worker deletes each object
+ * and then calls transfer_evidence_forget_keys. Only rows that are due are ever selected, so nothing old and not yet due
+ * can fill a batch.
  */
 create or replace function public.transfer_evidence_purge_due(p_limit integer default 100)
 returns jsonb language plpgsql volatile security definer
@@ -764,34 +767,70 @@ declare
   v_limit integer := least(greatest(coalesce(p_limit, 100), 1), 500);
   v_items jsonb := '[]'::jsonb;
   v_count integer := 0;
-  v_resolved timestamptz;
+  v_parts text[] := '{}';
+  v_resolved text;
+  v_done integer;
   r record;
 begin
+  -- Selfies already marked deleted whose object is still in R2 (a staff deletion, or a run cut short).
   for r in
     select e.id, e.photo_key from public.transfer_evidence e
      where e.photo_key is not null and e.photo_deleted_at is not null
      order by e.photo_deleted_at
      limit v_limit
-     for update skip locked
   loop
     v_items := v_items || jsonb_build_object('id', r.id, 'key', r.photo_key);
     v_count := v_count + 1;
   end loop;
-  for r in
-    select e.id, e.photo_key, e.used_at, e.reference, e.source from public.transfer_evidence e
-     where e.photo_key is not null and e.photo_deleted_at is null
-       and ((e.used_at is null and e.created_at < now() - interval '24 hours')
-            or (e.used_at is not null and e.used_at < now() - interval '90 days'))
-     order by e.created_at
-     limit 2000
-     for update skip locked
+
+  -- When each request was resolved (NULL while open), from the products in this database.
+  if to_regclass('public.ai_subscription_requests') is not null then
+    v_parts := v_parts || 'select reference, case when status <> ''pending'' then coalesce(handled_at, updated_at) end from public.ai_subscription_requests'::text;
+  end if;
+  if to_regclass('public.ai_credit_purchase_requests') is not null then
+    v_parts := v_parts || 'select reference, case when status <> ''pending'' then coalesce(handled_at, updated_at) end from public.ai_credit_purchase_requests'::text;
+  end if;
+  if to_regclass('public.ad_manual_deposits') is not null then
+    v_parts := v_parts || 'select reference, case when status <> ''PENDING'' then coalesce(handled_at, updated_at) end from public.ad_manual_deposits'::text;
+  end if;
+  if to_regclass('public.business_plan_requests') is not null then
+    v_parts := v_parts || 'select reference, case when status <> ''pending'' then coalesce(reviewed_at, created_at) end from public.business_plan_requests'::text;
+  end if;
+  if to_regclass('public.business_credit_requests') is not null then
+    v_parts := v_parts || 'select reference, case when status <> ''pending'' then coalesce(reviewed_at, created_at) end from public.business_credit_requests'::text;
+  end if;
+  if to_regclass('public.payment_assistance_sessions') is not null then
+    -- One "Pagar" switch per member: open while on with this reference; switched off, ended then; switched on again for
+    -- another payment, ended no later than that.
+    v_parts := v_parts || ('select pr.reference, case when s.reference = pr.reference then case when s.active then null else coalesce(s.deactivated_at, s.updated_at) end else s.activated_at end '
+      || 'from public.payment_references pr join public.payment_assistance_sessions s on s.user_id = pr.user_id where pr.source = ''payment_assistance_sessions''');
+  end if;
+  v_resolved := coalesce(nullif(array_to_string(v_parts, ' union all '), ''), 'select null::text, null::timestamptz where false');
+
+  for r in execute format($q$
+    with resolved(reference, resolved_at) as (%s),
+    due as (
+      select e.id, e.photo_key, e.reference is null as unused,
+             case when e.reference is null then e.created_at + interval '24 hours'
+                  else least(coalesce(e.photo_taken_at, e.created_at) + interval '180 days',
+                             (case when x.reference is null then e.used_at else x.resolved_at end) + interval '90 days')
+             end as due_at
+        from public.transfer_evidence e
+        left join resolved x on x.reference = e.reference
+       where e.photo_deleted_at is null and (e.reference is null or e.photo_key is not null)
+    )
+    select id, photo_key, unused from due where due_at <= now() order by due_at limit $1 $q$, v_resolved)
+    using greatest(v_limit - v_count, 0)
   loop
-    exit when v_count >= v_limit;
-    if r.used_at is not null then
-      v_resolved := public.transfer_evidence_resolved_at(r.source, r.reference, r.used_at);
-      continue when v_resolved is null or v_resolved > now() - interval '90 days';
+    if r.photo_key is null then
+      -- Unused evidence without a selfie: nothing in R2, the row goes now.
+      delete from public.transfer_evidence where id = r.id and reference is null and photo_key is null;
+      continue;
     end if;
-    update public.transfer_evidence set photo_deleted_at = now(), photo_delete_reason = 'retention' where id = r.id;
+    update public.transfer_evidence set photo_deleted_at = now(), photo_delete_reason = 'retention'
+     where id = r.id and photo_deleted_at is null;
+    get diagnostics v_done = row_count;
+    continue when v_done = 0;
     v_items := v_items || jsonb_build_object('id', r.id, 'key', r.photo_key);
     v_count := v_count + 1;
   end loop;
@@ -801,7 +840,10 @@ $$;
 revoke all on function public.transfer_evidence_purge_due(integer) from public, anon, authenticated;
 grant execute on function public.transfer_evidence_purge_due(integer) to service_role;
 
-/** After the Worker deleted the objects: their keys are forgotten (only of selfies marked deleted). */
+/**
+ * After the Worker deleted the objects: their keys are forgotten (only of selfies marked deleted), and evidence no
+ * request ever used is deleted entirely. Answers how many keys were forgotten.
+ */
 create or replace function public.transfer_evidence_forget_keys(p_ids uuid[])
 returns integer language plpgsql volatile security definer
 set search_path = pg_catalog, public
@@ -815,6 +857,7 @@ begin
   update public.transfer_evidence set photo_key = null
    where id = any (p_ids) and photo_deleted_at is not null and photo_key is not null;
   get diagnostics v_count = row_count;
+  delete from public.transfer_evidence where id = any (p_ids) and reference is null and photo_key is null;
   return v_count;
 end;
 $$;

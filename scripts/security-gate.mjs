@@ -300,7 +300,7 @@ requireCount('src/business/api.ts', "prepareImageForUpload(file, file.name || '"
 // bytes, re-encoded or refused, stored privately; recorded by the Worker alone; compressed on the device first.
 requireText('worker/transferEvidence.ts', [
   'judgeImage(measured, bytes.byteLength, profile)', 'normalizeImage(env.IMAGES, bytes, profile)', 'IMAGE_HARD_LIMITS.MAX_INPUT_BYTES',
-  'private/${TRANSFER_EVIDENCE_FOLDER}/${userId.toLowerCase()}/', 'if (key) await env.MEDIA!.delete(key)',
+  'private/${TRANSFER_EVIDENCE_FOLDER}/${userId.toLowerCase()}/', 'if (key && definite) await env.MEDIA!.delete(key)', 'TRANSFER_REFERENCE_MAX_LENGTH',
 ]);
 for (const gateway of ['worker/index.ts', 'worker/ads/api.ts', 'worker/business/api.ts']) {
   requireText(gateway, ['await recordTransferEvidence({', 'TRANSFER_EVIDENCE_BODY_MAX_BYTES']);

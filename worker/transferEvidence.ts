@@ -21,6 +21,7 @@
 import {
   IMAGE_HARD_LIMITS, IMAGE_PROFILES, judgeImage, measureImage, normalizeImage, storedImageType, type ImagesBinding,
 } from "./imageProfile";
+import { TRANSFER_REFERENCE_MAX_LENGTH } from "../src/lib/paymentReferences";
 
 /** The private R2 folder (key: private/<folder>/<member>/<uuid>.<ext>); also purged with the member's account. */
 export const TRANSFER_EVIDENCE_FOLDER = "transfer-evidence";
@@ -167,6 +168,7 @@ export async function recordTransferEvidence(input: {
   if (!key && latitude === null) return fail(400, "Some of the information is not valid.", "evidence_invalid");
 
   const country = input.networkCountry && /^[A-Z]{2}$/.test(input.networkCountry) ? input.networkCountry : null;
+  let answered = true;
   const result = await serviceRpc(env, "transfer_evidence_record", {
     p_user_id: userId,
     p_purpose: purpose,
@@ -178,10 +180,17 @@ export async function recordTransferEvidence(input: {
     p_located_at: latitude === null ? null : locatedAt,
     p_network_country: country,
     p_user_agent: input.userAgent ? input.userAgent.slice(0, 400) : null,
-  }).catch(() => ({ ok: false, status: 502, data: null }));
+  }).catch(() => {
+    answered = false;
+    return { ok: false, status: 504, data: null };
+  });
   if (!result.ok) {
-    // Nothing unrecorded stays in the bucket.
-    if (key) await env.MEDIA!.delete(key).catch(() => {});
+    // A definite refusal — the database answered with an error (it rolled back), or no call could be made — leaves
+    // nothing unrecorded in the bucket. No answer at all (a timeout, a dropped connection, a gateway 5xx with no
+    // database error) may hide a record that was written: the object stays, and the line below names it.
+    const definite = answered && (result.status < 500 || typeof result.data?.code === "string" || !env.SUPABASE_SERVICE_ROLE_KEY);
+    if (key && definite) await env.MEDIA!.delete(key).catch(() => {});
+    else if (key) console.log(JSON.stringify({ msg: "transfer_evidence_record_unknown", key, status: result.status }));
     return result.status === 503 && !env.SUPABASE_SERVICE_ROLE_KEY
       ? fail(503, "The request could not be completed. Try again.", "evidence_unavailable")
       : refusal(result.status, result.data);
@@ -193,7 +202,7 @@ export async function recordTransferEvidence(input: {
 /** The evidence of the references a staff queue shows (the database filters by the caller's product and records it). */
 export async function listTransferEvidence(rpc: UserRpc, references: unknown): Promise<EvidenceOutcome> {
   if (!Array.isArray(references) || references.length > 200
-      || !references.every((ref) => typeof ref === "string" && ref.length > 0 && ref.length <= 64)) {
+      || !references.every((ref) => typeof ref === "string" && ref.length > 0 && ref.length <= TRANSFER_REFERENCE_MAX_LENGTH)) {
     return fail(400, "Some of the information is not valid.", "evidence_invalid");
   }
   if (!references.length) return { status: 200, body: { data: [] } };

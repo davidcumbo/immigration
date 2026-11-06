@@ -26,6 +26,8 @@ export interface TransferEvidenceItem {
   photo_deleted_at: string | null;
   photo_delete_reason: 'staff' | 'retention' | null;
   network_country: string | null;
+  /** Whether the caller may delete the selfie (managing rights for that product, decided by the database). */
+  can_delete: boolean;
 }
 
 export interface EvidenceWords {
@@ -194,7 +196,7 @@ function SelfiePanel({ item, words, locale, photoSrc, onDeletePhoto, onChanged, 
     <EvidencePhotoPanel
       label={words.selfie} src={src} alt={words.selfie} emptyText="…" enlargeLabel={words.openSelfie} closeLabel={words.close}
       details={[item.photo_taken_at ? formatMoment(item.photo_taken_at, locale) : null]}
-      actions={(
+      actions={item.can_delete && (
         <>
           {confirming ? (
             <span className="te-confirm" role="group" aria-label={words.confirmDelete}>

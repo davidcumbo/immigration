@@ -656,7 +656,7 @@ select pg_temp.expect_error(format($q$select public.ads_request_manual_deposit(%
 select pg_temp.expect_error(format($q$select public.ads_request_manual_deposit(%L, null)$q$, pg_temp.id('AA')), 'between');
 select pg_temp.expect_error(format($q$select public.ads_request_manual_deposit(%L, 5000, repeat('n', 501))$q$, pg_temp.id('AA')), 'note is too long');
 select set_config('test.D1', (public.ads_request_manual_deposit(pg_temp.id('AA'), 5000, '  paid from my savings  ') ->> 'id'), false);
-select pg_temp.check((select (r ->> 'reference') ~ '^HA-USER-A-[0-9]{14}-[0-9A-F]{6}$' and (r ->> 'currency') = 'EUR' and (r ->> 'status') = 'PENDING' and (r ->> 'amount_cents')::bigint = 6000
+select pg_temp.check((select (r ->> 'reference') ~ '^HA-[0-9A-F]{6}-USER-A-[0-9]{14}$' and (r ->> 'currency') = 'EUR' and (r ->> 'status') = 'PENDING' and (r ->> 'amount_cents')::bigint = 6000
   from (select public.ads_request_manual_deposit(pg_temp.id('AA'), 6000) as r) q), 'request answers reference (from the registry, with the requester''s name: 20261106170000, and the moment: 20261106170400), currency and status');
 select public.ads_request_manual_deposit(pg_temp.id('AA'), 7000);
 -- At most three pending requests per account.
@@ -795,7 +795,15 @@ select pg_temp.check((select count(distinct action) from public.ad_audit_logs wh
 
 -- Bank-transfer evidence (20261106170400): what HIMMIH TRIP recorded on the advertiser's device just before the request
 -- (the Worker records it, as service_role) is stamped into the HA- reference — the moment and the location, joined with
--- no separator. Ads staff see it, open the selfie and delete it, each time in the Ads audit log; nobody else does.
+-- no separator. Ads staff see it and open the selfie, an Ads ADMIN may delete it; each time in the platform's STAFF audit
+-- log (fin_audit), never in the account's own audit log, which the advertiser's people read. Nobody else sees it.
+-- The staff audit (fin_audit, financial_audit_logs) is not in this Ads-only database: a stand-in for this transaction.
+create table public.financial_audit_logs (id bigint generated always as identity primary key, actor_id uuid, action text not null,
+  entity_type text not null, entity_id uuid, metadata jsonb not null default '{}'::jsonb);
+create function public.fin_audit(p_action text, p_entity_type text, p_entity_id uuid, p_metadata jsonb default '{}'::jsonb)
+returns void language sql security definer set search_path = pg_catalog, public as $f$
+  insert into public.financial_audit_logs (actor_id, action, entity_type, entity_id, metadata) values (auth.uid(), p_action, p_entity_type, p_entity_id, p_metadata)
+$f$;
 set local role service_role;
 select set_config('test.EVA', (public.transfer_evidence_record(pg_temp.id('A'), 'HA',
   'private/transfer-evidence/' || pg_temp.id('A') || '/' || gen_random_uuid() || '.jpg', now(), -8.83833, 13.23444, 12.44, now(), 'ao', 'Mozilla/5.0') ->> 'id'), false);
@@ -812,9 +820,9 @@ select pg_temp.expect_error(format($q$select public.transfer_evidence_staff_list
 select pg_temp.expect_error(format($q$select public.transfer_evidence_photo_key(%L)$q$, pg_temp.id('EVA')), 'Não autorizado');
 select pg_temp.expect_error(format($q$select public.transfer_evidence_delete_photo(%L)$q$, pg_temp.id('EVA')), 'Não autorizado');
 reset role;
-select pg_temp.check(current_setting('test.HA7') = 'HA-USER-A-' || to_char(now() at time zone 'UTC', 'YYYYMMDDHH24MISS') || 'S088383E0132344-'
-  || right(current_setting('test.HA7'), 6), 'the HA- reference carries the moment (UTC, to the second) and the location (S 8.8383, E 13.2344), no hyphen between');
-select pg_temp.check(current_setting('test.HA8') ~ '^HA-USER-A-[0-9]{14}-[0-9A-F]{6}$', 'one evidence stamps one reference: the next request has the moment only');
+select pg_temp.check(current_setting('test.HA7') = 'HA-' || substr(current_setting('test.HA7'), 4, 6) || '-USER-A-'
+  || to_char(now() at time zone 'UTC', 'YYYYMMDDHH24MISS') || 'S088383E0132344', 'the HA- reference carries the moment (UTC, to the second) and the location (S 8.8383, E 13.2344), no hyphen between');
+select pg_temp.check(current_setting('test.HA8') ~ '^HA-[0-9A-F]{6}-USER-A-[0-9]{14}$', 'one evidence stamps one reference: the next request has the moment only');
 select pg_temp.check((select used_at is not null and reference = current_setting('test.HA7') and source = 'ad_manual_deposits'
   from public.transfer_evidence where id = pg_temp.id('EVA')), 'the evidence is marked used with the reference it stamped');
 select pg_temp.check((select count(*) = 1 from public.transfer_evidence where purpose = 'HB' and used_at is null), 'evidence for HIMMIH Business stays unused');
@@ -826,17 +834,32 @@ reset role;
 select pg_temp.check((select jsonb_array_length(current_setting('test.EVL')::jsonb) = 1), 'the reviewer sees the evidence of the reference that has one');
 select pg_temp.check((select (x ->> 'latitude')::numeric = -8.8383 and (x ->> 'longitude')::numeric = 13.2344 and (x ->> 'accuracy_m')::numeric = 12.4
   and (x ->> 'has_photo')::boolean and x ->> 'network_country' = 'AO' and not (x ? 'photo_key') and not (x ? 'user_id')
-  from jsonb_array_elements(current_setting('test.EVL')::jsonb) x), 'location to 4 decimals, the selfie''s presence, never its key');
+  and not (x ->> 'can_delete')::boolean
+  from jsonb_array_elements(current_setting('test.EVL')::jsonb) x), 'location to 4 decimals, the selfie''s presence, never its key; a reviewer may not delete');
 select pg_temp.act('S'); set local role authenticated;
 select pg_temp.check(public.transfer_evidence_photo_key(pg_temp.id('EVA')) ~ ('^private/transfer-evidence/' || pg_temp.id('A') || '/'), 'staff get the key for the Worker that streams it');
-select pg_temp.check(public.transfer_evidence_delete_photo(pg_temp.id('EVA')) ~ '^private/transfer-evidence/', 'staff delete the selfie: the key goes back to the Worker');
+select pg_temp.expect_error(format($q$select public.transfer_evidence_delete_photo(%L)$q$, pg_temp.id('EVA')), 'Não autorizado');
+reset role;
+-- Deleting takes managing rights: an Ads admin.
+select pg_temp.act('X'); set local role authenticated;
+select pg_temp.check((select (x ->> 'can_delete')::boolean from jsonb_array_elements(public.ads_admin_transfer_evidence(array[current_setting('test.HA7')])) x),
+  'an Ads admin is offered the deletion');
+select pg_temp.check(public.transfer_evidence_delete_photo(pg_temp.id('EVA')) ~ '^private/transfer-evidence/', 'an Ads admin deletes the selfie: the key goes back to the Worker');
 select pg_temp.expect_error(format($q$select public.transfer_evidence_delete_photo(%L)$q$, pg_temp.id('EVA')), 'no selfie');
 select pg_temp.expect_error(format($q$select public.transfer_evidence_photo_key(%L)$q$, pg_temp.id('EVA')), 'no selfie');
 select pg_temp.check((select not (x ->> 'has_photo')::boolean and x ->> 'photo_delete_reason' = 'staff' and x ->> 'photo_deleted_at' is not null
   from jsonb_array_elements(public.ads_admin_transfer_evidence(array[current_setting('test.HA7')])) x), 'a deleted selfie is shown as deleted; the location stays');
 reset role;
-select pg_temp.check((select count(distinct action) = 3 and bool_and(ad_account_id = pg_temp.id('AA') and actor_kind = 'staff' and actor_id = pg_temp.id('S'))
-  from public.ad_audit_logs where target_type = 'transfer_evidence'), 'listing, viewing and deleting are in the Ads audit log, on the account');
+select pg_temp.check(not exists (select 1 from public.ad_audit_logs where target_type = 'transfer_evidence'),
+  'nothing of it in the account''s own audit log, which the advertiser''s owners and admins read');
+select pg_temp.check((select count(*) filter (where action = 'transfer_evidence.listed') = 3
+    and bool_and((metadata ->> 'count')::int = 1) filter (where action = 'transfer_evidence.listed')
+    and bool_and(actor_id = pg_temp.id('S')) filter (where action = 'transfer_evidence.photo_viewed')
+    and bool_and(actor_id = pg_temp.id('X') and entity_id = pg_temp.id('EVA')) filter (where action = 'transfer_evidence.photo_deleted')
+    and count(*) filter (where action = 'transfer_evidence.photo_deleted') = 1
+  from public.financial_audit_logs where entity_type = 'transfer_evidence'), 'listings (one line each), the view and the deletion are in the staff audit log');
+drop function public.fin_audit(text, text, uuid, jsonb);
+drop table public.financial_audit_logs;
 set local role service_role;
 select pg_temp.check((select count(*) = 1 from jsonb_array_elements(public.transfer_evidence_purge_due(10)) x where (x ->> 'id')::uuid = pg_temp.id('EVA')),
   'the deleted selfie still in R2 is handed to the retention job');

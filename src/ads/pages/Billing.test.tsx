@@ -461,7 +461,7 @@ describe('Admin, the bank-transfer queue', () => {
   });
 
   it('shows the transfer evidence of each request: the moment and place from the reference, and what is missing', async () => {
-    const stamped = { ...TRANSFER, reference: 'HA-ANA-LOPES-20261106153045S088383E0132344-AB12CD' };
+    const stamped = { ...TRANSFER, reference: 'HA-AB12CD-ANA-LOPES-20261106153045S088383E0132344' };
     await renderAdmin('/admin?section=transfers', true, { items: [stamped], pending_total: 1 });
     await tick();
     expect(mocks.adminTransferEvidence).toHaveBeenCalledWith([stamped.reference]);
@@ -469,9 +469,17 @@ describe('Admin, the bank-transfer queue', () => {
     expect(panel?.textContent).toContain('Transfer evidence');
     expect(panel?.textContent).toContain('-8.8383, 13.2344');
     expect(panel?.textContent).toContain('No selfie');
-    const map = panel?.querySelector('a[target="_blank"]');
-    expect(map?.getAttribute('href')).toBe('https://www.openstreetmap.org/?mlat=-8.8383&mlon=13.2344#map=17/-8.8383/13.2344');
-    expect(map?.getAttribute('rel')).toBe('noopener noreferrer');
+    const map = panel?.querySelector('[data-testid="evidence-map"]') as HTMLAnchorElement;
+    const url = 'https://www.openstreetmap.org/?mlat=-8.8383&mlon=13.2344#map=17/-8.8383/13.2344';
+    expect(map.getAttribute('href')).toBe(url);
+    expect(map.getAttribute('target')).toBe('_blank');
+    expect(map.getAttribute('rel')).toBe('noopener noreferrer');
+    // "View on map" opens the map at the recorded point (lib/openSafeExternalUrl.ts: a new tab with no opener).
+    const opened: unknown[][] = [];
+    vi.stubGlobal('open', (...args: unknown[]) => { opened.push(args); return {}; });
+    act(() => map.click());
+    expect(opened).toEqual([[url, '_blank', 'noopener,noreferrer']]);
+    vi.unstubAllGlobals();
   });
 
   it('keeps the form to staff who may move money', async () => {

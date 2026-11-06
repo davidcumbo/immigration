@@ -117,7 +117,7 @@ ${prelude}
   perform pg_temp.refused('the advertiser cannot confirm', format($q$select public.ads_admin_confirm_manual_deposit(%L, 'live-rehearsal-key-0001', 5000, '${currency}', 'x')$q$, v_dep), 'staff permission');
   reset role;
   -- The table has no client privilege, so it is read as the owner of the database.
-  perform pg_temp.ok('request is PENDING in the account currency', (select status = 'PENDING' and currency = '${currency}' and reference ~ '^HA(-[A-Z]+)*-[0-9]{14}([NS][0-9]{6}[EW][0-9]{7})?-[0-9A-F]{6,8}$' from public.ad_manual_deposits where id = v_dep));
+  perform pg_temp.ok('request is PENDING in the account currency', (select status = 'PENDING' and currency = '${currency}' and reference ~ '^HA-[0-9A-F]{6,8}(-[A-Z]+)*-[0-9]{14}([NS][0-9]{6}[EW][0-9]{7})?$' from public.ad_manual_deposits where id = v_dep));
 
   ${asUser(staffId)}
   perform pg_temp.ok('staff see it pending', (public.ads_admin_list_manual_deposits() ->> 'pending_total')::integer >= 1);

@@ -214,7 +214,7 @@ select set_config('test.R1', public.business_plan_request_transfer(pg_temp.id('O
 select pg_temp.expect_error(format($q$select public.business_plan_request_transfer(%L, 'trip')$q$, pg_temp.id('OA')), 'already waiting');
 select pg_temp.check(public.business_plan_overview(pg_temp.id('OA')) -> 'pending_request' ->> 'reference' like 'HB-%', 'the billing manager sees the reference');
 reset role;
-select pg_temp.check((select reference = 'HB-USER-B-' || to_char(now() at time zone 'UTC', 'YYYYMMDDHH24MISS') || 'N387223W0091393-' || right(reference, 6)
+select pg_temp.check((select reference = 'HB-' || substr(reference, 4, 6) || '-USER-B-' || to_char(now() at time zone 'UTC', 'YYYYMMDDHH24MISS') || 'N387223W0091393'
                         and amount_cents = 24900 and currency = 'USD' and status = 'pending'
                         from public.business_plan_requests where id = pg_temp.id('R1')),
   'reference (with the requester''s name, 20261106170000, and the moment and the place, 20261106170400), price and currency fixed at the request');
@@ -235,9 +235,16 @@ select pg_temp.act('S'); set local role authenticated;
 select pg_temp.check((select (x ->> 'latitude')::numeric = 38.7223 and (x ->> 'longitude')::numeric = -9.1393 and (x ->> 'has_photo')::boolean
   from jsonb_array_elements(public.business_admin_transfer_evidence(array[current_setting('test.HB1')])) x), 'the reviewer sees where, and that there is a selfie');
 select pg_temp.check(public.transfer_evidence_photo_key(pg_temp.id('EVB')) like 'private/transfer-evidence/%', 'and may open it');
+select pg_temp.check((select not (x ->> 'can_delete')::boolean
+  from jsonb_array_elements(public.business_admin_transfer_evidence(array[current_setting('test.HB1')])) x), 'a reviewer is not offered the deletion');
+select pg_temp.expect_error(format($q$select public.transfer_evidence_delete_photo(%L)$q$, pg_temp.id('EVB')), 'Não autorizado');
 reset role;
-select pg_temp.check((select count(*) = 2 and bool_and(organization_id = pg_temp.id('OA') and actor_kind = 'staff' and actor_id = pg_temp.id('S'))
-  from public.organization_audit_logs where target_type = 'transfer_evidence'), 'both in the organization''s audit log, as staff');
+select pg_temp.act('X'); set local role authenticated;
+select pg_temp.check((select (x ->> 'can_delete')::boolean
+  from jsonb_array_elements(public.business_admin_transfer_evidence(array[current_setting('test.HB1')])) x), 'a Business admin is');
+reset role;
+select pg_temp.check(not exists (select 1 from public.organization_audit_logs where target_type = 'transfer_evidence'),
+  'nothing of it in the organization''s own audit log, which its owners and admins read (the staff audit log is fin_audit''s)');
 -- A price change afterwards does not change what this request costs.
 update public.business_plans set price_cents = 29900 where code = 'visa';
 select pg_temp.act('S'); set local role authenticated;

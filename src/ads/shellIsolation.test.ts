@@ -153,6 +153,8 @@ describe('module graph isolation', () => {
       'src/lib/nativeBridge.ts',
       'src/lib/deviceCapture.ts',
       'src/lib/transferEvidenceCapture.ts',
+      // "Ver no mapa" opens the map the one way the platform opens anything outside it (the security gate's rule).
+      'src/lib/openSafeExternalUrl.ts',
       // Where this bundle runs (a constant on the web): the evidence photo goes through mediaSrc() like every picture.
       'src/lib/platform.ts',
     ]);

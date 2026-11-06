@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Camera, ExternalLink, MapPin, X } from 'lucide-react';
 import { openStreetMapHref } from '../lib/paymentReferences';
 import { mediaSrc } from '../lib/platform';
+import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import { safeExternalHref } from '../lib/safeUrl';
 import '../dashboard/dashboard.css';
 import '../dashboard/people.css';
@@ -15,7 +16,11 @@ import './transferEvidence.css';
  * same two pieces. They need a `.dash-people` ancestor. React and CSS only; each app brings its words.
  */
 
-/** Where the member was: the point, the lines under it (precision, time, network) and a "Ver no mapa" link. */
+/**
+ * Where the member was: the point, the lines under it (precision, time, network) and "Ver no mapa", which opens
+ * OpenStreetMap at that point — through openSafeExternalUrl (a new tab with no opener on the web, the in-app browser
+ * sheet in the native app), the link itself being the fallback. No point: the empty text and no button.
+ */
 export function EvidenceLocationPanel({ label, point, decimals = 4, details = [], mapLabel, emptyText }: {
   label: string;
   point: { latitude: number; longitude: number } | null;
@@ -31,7 +36,14 @@ export function EvidenceLocationPanel({ label, point, decimals = 4, details = []
         <>
           <p className="people-value people-mono">{point.latitude.toFixed(decimals)}, {point.longitude.toFixed(decimals)}</p>
           {details.filter(Boolean).map((line, index) => <p key={index} className="dash-card-desc">{line}</p>)}
-          <a href={safeExternalHref(openStreetMapHref(point.latitude, point.longitude))} target="_blank" rel="noopener noreferrer" className="dash-btn">
+          <a
+            href={safeExternalHref(openStreetMapHref(point.latitude, point.longitude))}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="dash-btn"
+            data-testid="evidence-map"
+            onClick={(event) => { if (openSafeExternalUrl(openStreetMapHref(point.latitude, point.longitude))) event.preventDefault(); }}
+          >
             <ExternalLink size={13} aria-hidden="true" /> {mapLabel}
           </a>
         </>

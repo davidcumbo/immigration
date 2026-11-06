@@ -50,17 +50,27 @@ export interface ParsedTransferReference {
 }
 
 /**
- * PREFIX-NAME-STAMP-CODE: STAMP is YYYYMMDDHHMMSS (UTC) immediately followed, when there is one, by the location —
- * N|S + 6 digits (|lat| x 10000), E|W + 7 digits (|lng| x 10000) — with no separator in between. The older PREFIX-NAME-CODE
- * form still reads (no moment, no place). Spaces and lower case, as a reference is copied from a statement, are fine.
+ * PREFIX-CODE-NAME-STAMP (20261106170400): the unique code right after the prefix, so a bank that cuts the description at
+ * 18–35 characters still keeps PREFIX-CODE; the member's complete name, of any length; STAMP is YYYYMMDDHHMMSS (UTC)
+ * immediately followed, when there is one, by the location — N|S + 6 digits (|lat| x 10000), E|W + 7 digits
+ * (|lng| x 10000) — with no separator in between. The forms issued before still read (no moment, no place):
+ * PREFIX-NAME-CODE (20261106170000) and PREFIX-CODE (20261106160300). Spaces and lower case, as a reference is copied
+ * from a statement, are fine.
  */
-const REFERENCE_PARTS = /^(H[ABCKPT])((?:-[A-Z]+)*)(?:-([0-9]{4})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})(?:([NS])([0-9]{6})([EW])([0-9]{7}))?)?-([0-9A-Z]{6,8})$/;
+const STAMPED = /^(H[ABCKPT])-([0-9A-Z]{6,8})((?:-[A-Z]+)*)-([0-9]{4})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})(?:([NS])([0-9]{6})([EW])([0-9]{7}))?$/;
+const ISSUED_BEFORE = /^(H[ABCKPT])((?:-[A-Z]+)*)-([0-9A-Z]{6,8})$/;
+
+/** The longest reference there is (a bank's remittance field; the database's own check is the same). */
+export const TRANSFER_REFERENCE_MAX_LENGTH = 140;
 
 /** Splits a reference into its parts; null when it is not a HIMMIH TRIP reference. */
 export function parseTransferReference(reference: string | null | undefined): ParsedTransferReference | null {
-  const match = REFERENCE_PARTS.exec((reference ?? '').trim().toUpperCase());
+  const text = (reference ?? '').trim().toUpperCase();
+  const before = ISSUED_BEFORE.exec(text);
+  if (before) return { prefix: before[1], name: before[2] ? before[2].slice(1) : null, at: null, latitude: null, longitude: null, code: before[3] };
+  const match = STAMPED.exec(text);
   if (!match) return null;
-  const [, prefix, name, year, month, day, hour, minute, second, ns, lat, ew, lng, code] = match;
+  const [, prefix, code, name, year, month, day, hour, minute, second, ns, lat, ew, lng] = match;
   let at: Date | null = null;
   if (year) {
     const parts = [year, month, day, hour, minute, second].map(Number);

@@ -14,9 +14,9 @@ const WORDS: EvidenceWords = {
   failed: 'Não foi possível. Tente de novo.', loadFailed: 'Não foi possível ler a prova desta transferência.', network: 'Rede: {country}',
 };
 const ITEM: TransferEvidenceItem = {
-  id: 'c4f6b4d0-3333-4a33-7777-abcdefabcdef', reference: 'HK-ANA-20261106153045S088383E0132344-7F3K2Q', created_at: '2026-11-06T15:30:40Z',
+  id: 'c4f6b4d0-3333-4a33-7777-abcdefabcdef', reference: 'HK-7F3K2Q-ANA-20261106153045S088383E0132344', created_at: '2026-11-06T15:30:40Z',
   latitude: -8.8383, longitude: 13.2344, accuracy_m: 12.4, located_at: '2026-11-06T15:30:30Z', has_photo: true,
-  photo_taken_at: '2026-11-06T15:30:38Z', photo_deleted_at: null, photo_delete_reason: null, network_country: 'AO',
+  photo_taken_at: '2026-11-06T15:30:38Z', photo_deleted_at: null, photo_delete_reason: null, network_country: 'AO', can_delete: true,
 };
 
 let host: HTMLDivElement;
@@ -49,7 +49,7 @@ describe('the staff panel', () => {
   });
 
   it('says clearly what is missing, and reads the moment from an old-style or stamped reference', async () => {
-    await show('HP-ANA-20261106153045-7F3K2Q', 'none');
+    await show('HP-7F3K2Q-ANA-20261106153045', 'none');
     expect(text()).toContain('Sem localização');
     expect(text()).toContain('Sem selfie');
     expect(text()).toContain('06/11/2026');
@@ -59,6 +59,28 @@ describe('the staff panel', () => {
     expect(text()).toContain('Selfie eliminada (90 dias)');
     await show(ITEM.reference, 'failed');
     expect(host.querySelector('.text-ads-danger')?.textContent).toBe(WORDS.loadFailed);
+  });
+
+  it('"Ver no mapa" opens OpenStreetMap at the recorded point — from the record, or from the reference (south and west)', async () => {
+    const opened: unknown[][] = [];
+    vi.stubGlobal('open', (...args: unknown[]) => { opened.push(args); return {}; });
+    await show(ITEM.reference, ITEM);
+    act(() => (host.querySelector('[data-testid="evidence-map"]') as HTMLAnchorElement).click());
+    await show('HP-ABCDEF-ANA-20261106153045S235505W0466333', 'none');
+    act(() => (host.querySelector('[data-testid="evidence-map"]') as HTMLAnchorElement).click());
+    vi.unstubAllGlobals();
+    expect(opened).toEqual([
+      ['https://www.openstreetmap.org/?mlat=-8.8383&mlon=13.2344#map=17/-8.8383/13.2344', '_blank', 'noopener,noreferrer'],
+      ['https://www.openstreetmap.org/?mlat=-23.5505&mlon=-46.6333#map=17/-23.5505/-46.6333', '_blank', 'noopener,noreferrer'],
+    ]);
+    await show('HP-ABCDEF-ANA-20261106153045', 'none');
+    expect(host.querySelector('[data-testid="evidence-map"]')).toBeNull();
+  });
+
+  it('offers no deletion to staff who may only look', async () => {
+    await show(ITEM.reference, { ...ITEM, can_delete: false });
+    expect(host.querySelector('.te-photo img')).not.toBeNull();
+    expect(button('Eliminar selfie')).toBeUndefined();
   });
 
   it('deletes the selfie only after the confirmation, then asks the queue to read again', async () => {

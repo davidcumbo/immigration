@@ -213,7 +213,7 @@ select pg_temp.check(jsonb_array_length(public.business_panfilo_status(pg_temp.i
 select pg_temp.expect_error(format($q$select public.business_credit_request_transfer(%L, 'gold')$q$, pg_temp.id('OA')), 'credit pack is not available');
 select set_config('test.CR1', public.business_credit_request_transfer(pg_temp.id('OA'), 'growth') ->> 'id', false);
 select pg_temp.expect_error(format($q$select public.business_credit_request_transfer(%L, 'scale')$q$, pg_temp.id('OA')), 'credit request is already waiting');
-select pg_temp.check(public.business_panfilo_status(pg_temp.id('OA')) -> 'pending_request' ->> 'reference' ~ '^HC(-[A-Z]+)+-[0-9]{14}-[0-9A-Z]{6}$', 'the reference to transfer with, with the requester''s name (20261106170000) and the moment (20261106170400)');
+select pg_temp.check(public.business_panfilo_status(pg_temp.id('OA')) -> 'pending_request' ->> 'reference' ~ '^HC-[0-9A-Z]{6}(-[A-Z]+)+-[0-9]{14}$', 'the reference to transfer with, with the requester''s name (20261106170000) and the moment (20261106170400)');
 reset role;
 select pg_temp.check((select credits = 10000 and amount_cents = 1800 and currency = 'USD' from public.business_credit_requests where id = pg_temp.id('CR1')), 'Growth: 10 000 credits for $18');
 select pg_temp.check((select r.source = 'business_credit_requests' from public.payment_references r
