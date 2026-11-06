@@ -17,7 +17,8 @@ import { DashTabs } from '../dashboard/DashKit';
 /** The pages this member may open, by section (the database re-checks every action regardless). */
 function useNavGroups() {
   const { bootstrap, organization, can } = useBusiness();
-  const group = (section: NavItem['section']) => BUSINESS_NAV.filter((item) => item.section === section && (!item.permission || can(item.permission)));
+  const switchedOn = (item: NavItem) => !item.flag || bootstrap?.flags[item.flag] === true || Boolean(bootstrap?.access.is_staff);
+  const group = (section: NavItem['section']) => BUSINESS_NAV.filter((item) => item.section === section && (!item.permission || can(item.permission)) && switchedOn(item));
   return {
     primary: organization ? group('primary') : [],
     products: organization ? group('products') : [],

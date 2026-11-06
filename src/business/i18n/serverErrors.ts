@@ -192,6 +192,30 @@ export const SERVER_MESSAGES: readonly string[] = [
   'this case is already linked to a HIMMIH account',
   'no HIMMIH account with that username',
   'this invitation is no longer open',
+  // ── Plans (20261106120000_himmih_business_plans.sql) ──
+  'this needs an active HIMMIH Business plan',
+  'your plan does not include this',
+  'your plan has no free member places; remove a member or a pending invitation',
+  'your plan has no free places for open jobs; pause or close one first',
+  'plans are not open yet',
+  'verify your organization before choosing a plan',
+  'this plan is not available',
+  'a payment request is already waiting; cancel it to choose another plan',
+  'card payments are not open yet; pay by bank transfer',
+  'too many payment attempts, try again later',
+  'the plan code must be 2 to 31 lower-case letters, digits or _',
+  'the plan name must be 2 to 40 characters',
+  'the length must be 1 to 36 months',
+  'the price must be 1 to 100000 US dollars',
+  'the places must be 1 to 1000 members and 0 to 1000 open jobs',
+  'choose another plan for the free month before hiding this one',
+  'the free period must be 0 to 90 days',
+  'the note must be 500 characters or fewer',
+  'say why the request is refused',
+  'this organization has no plan running',
+  // Plans paid by card (worker/business/api.ts).
+  'Card payments are not configured yet.',
+  'The payment could not be started. Try again.',
 ];
 
 export function serverKey(source: string): string {

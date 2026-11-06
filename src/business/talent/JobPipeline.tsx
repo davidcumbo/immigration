@@ -9,6 +9,7 @@ import { useBusinessT } from '../i18n';
 import { ALL_STAGES, type ApplicationRow, type JobStatus, type Stage, type TalentJob } from './types';
 import { JobStatusBadge, StageBadge } from './shared';
 import { PromoteWithAds } from './PromoteWithAds';
+import { PlanGate, usePlanGate } from '../plans/PlanGate';
 
 const NEXT_STATUS: Record<JobStatus, JobStatus[]> = { DRAFT: ['OPEN', 'CLOSED'], OPEN: ['PAUSED', 'CLOSED'], PAUSED: ['OPEN', 'CLOSED'], CLOSED: [] };
 
@@ -23,6 +24,8 @@ export function JobPipeline() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const manage = can('talent.manage');
+  // Publishing or reopening needs a plan once plans are on; pausing and closing never do.
+  const planStops = usePlanGate('jobs');
 
   if (job.error) return <ErrorNote message={job.error} onRetry={job.reload} />;
   if (!job.data) return <Spinner />;
@@ -57,13 +60,14 @@ export function JobPipeline() {
             {job.data.status === 'OPEN' && <PromoteWithAds jobId={job.data.id} />}
             {job.data.status !== 'CLOSED' && <Link to={`/jobs/${job.data.id}/edit`} className="biz-btn"><Pencil className="h-4 w-4" aria-hidden="true" />{t('talent.edit')}</Link>}
             {NEXT_STATUS[job.data.status].map((next) => (
-              <button key={next} type="button" className={next === 'OPEN' ? 'biz-btn-primary' : 'biz-btn'} disabled={busy}
+              <button key={next} type="button" className={next === 'OPEN' ? 'biz-btn-primary' : 'biz-btn'} disabled={busy || (next === 'OPEN' && planStops !== null)}
                 onClick={() => { if (next !== 'CLOSED' || window.confirm(t('talent.closeConfirm'))) void setStatus(next); }}>
                 {statusLabel(next)}
               </button>
             ))}
           </>
         )} />
+      {manage && job.data.status !== 'OPEN' && job.data.status !== 'CLOSED' && <PlanGate feature="jobs" />}
       <ErrorNote message={error} />
       <Card flush>
         <div className="px-4 pt-3">

@@ -1,4 +1,4 @@
-import { Activity, BadgeCheck, Briefcase, Building2, Compass, Handshake, LayoutDashboard, Megaphone, ShieldCheck, Store, UserSearch, Users } from 'lucide-react';
+import { Activity, BadgeCheck, Briefcase, Building2, Compass, Gem, Handshake, LayoutDashboard, Megaphone, ShieldCheck, Store, UserSearch, Users } from 'lucide-react';
 import type { BusinessPermission } from './permissions';
 
 export interface NavItem {
@@ -9,6 +9,8 @@ export interface NavItem {
   section: 'primary' | 'products' | 'staff';
   /** Shown only to roles that hold this permission (the database re-checks regardless). */
   permission?: BusinessPermission;
+  /** Shown only once this switch is on (HIMMIH staff see it before, to prepare the launch). */
+  flag?: string;
 }
 
 export const BUSINESS_NAV: readonly NavItem[] = [
@@ -17,6 +19,8 @@ export const BUSINESS_NAV: readonly NavItem[] = [
   { to: '/organization', label: 'nav.organization', icon: Building2, section: 'primary' },
   { to: '/verification', label: 'nav.verification', icon: BadgeCheck, section: 'primary', permission: 'verification.manage' },
   { to: '/activity', label: 'nav.activity', icon: Activity, section: 'primary', permission: 'audit.read' },
+  // The organization's plan: every member sees where it stands; paying is for the billing roles.
+  { to: '/plan', label: 'nav.plan', icon: Gem, section: 'primary', flag: 'business.plans.enabled' },
   // HIMMIH Talent, in two places: Jobs (your openings and their applicants) and Talents (find people).
   { to: '/jobs', label: 'nav.jobs', icon: Briefcase, section: 'products', permission: 'talent.read' },
   { to: '/talents', label: 'nav.talents', icon: UserSearch, section: 'products', permission: 'talent.read' },

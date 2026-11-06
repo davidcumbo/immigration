@@ -93,6 +93,11 @@ describe('Business dictionaries', () => {
       ...['ONSITE', 'HYBRID', 'REMOTE'].map((v) => `talent.workplace.${v}`),
       ...['HOUR', 'MONTH', 'YEAR'].map((v) => `talent.period.${v}`),
       ...['VIDEO', 'PHONE', 'ONSITE'].map((v) => `talent.mode.${v}`),
+      // Plans (src/business/plans/*): the switches, the gated features and how a payment was made.
+      'settings.business.plans.enabled', 'settings.business.plans.cardPayments.enabled',
+      ...['members', 'jobs', 'talents', 'panfilo'].map((f) => `plan.feature.${f}`),
+      ...['card', 'transfer', 'staff'].map((s) => `plan.source.${s}`),
+      'admin.plans.approveBody', 'admin.plans.rejectBody', 'admin.tab.plans',
     ];
     expect(built.filter((key) => !(key in en))).toEqual([]);
   });

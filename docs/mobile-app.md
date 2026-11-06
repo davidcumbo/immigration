@@ -72,7 +72,7 @@ lojas) e o que verificar antes de publicar. Lê-se antes de tocar em `ios/`, `an
 ## 3. Construir e correr
 
 ```bash
-npm run build:app          # dist-app/ (a build da app; corre o console-isolation sobre ela)
+npm run build:app          # dist-app/ (a build da app; corre o console-isolation e o app-bundle-check sobre ela)
 npx cap sync               # copia dist-app/ para ios/ e android/ e atualiza os plugins
 npx cap open ios           # Xcode (num Mac)
 npx cap open android       # Android Studio

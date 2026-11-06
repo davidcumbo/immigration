@@ -49,6 +49,8 @@ BILLING_MANAGER, ANALYST, MEMBER), `organization_invitations`, `organization_tax
 | `business.talent.enabled` | HIMMIH Talent |
 | `business.partners.enabled` | Partners V1 |
 | `business.adsIntegration.enabled` | Ads linking and "Promote with Ads" |
+| `business.plans.enabled` | Plans: inviting, publishing jobs, Talents and Panfilo.ai need a plan or the free month (§4g) |
+| `business.plans.cardPayments.enabled` | Plans paid by card through Stripe Checkout; bank transfer is always offered |
 
 While `business.enabled` is off, the SSO issue itself is refused for non-staff.
 
@@ -202,6 +204,50 @@ Migration `20261005260000_himmih_business_review_policies.sql`.
   then `business_bootstrap.preferences` (profiles.theme / preferred_language); a change made in
   Business is saved to the account (`business_set_preferences`).
 - Tests: `supabase/tests/business_review_policies_authorization.sql`, `worker/business/business.test.ts`.
+
+## 4g. Plans: Passaport, Trip and VISA (USD), the free month and payments
+
+`20261106120000_himmih_business_plans.sql` (not applied). Everything below is inert while the switch
+`business.plans.enabled` is off: every check returns at once and nothing is gated.
+
+- **Plans** (`business_plans`, edited in Administração › Planos and audited): Passaport 1 month
+  $29, Trip 6 months $149, VISA 12 months $249, all in US dollars, with the same features — up to 10
+  members (owner and pending invitations included), up to 10 open jobs, Talents and Panfilo.ai for
+  business. A payment keeps its own copy of name, price and length; a later price change never
+  changes what was paid. The plans are sold only on business.immitrip.com — never in the native app.
+- **The free month** (`business_plan_settings`, 30 days with the Passaport places by default):
+  once per organization — when HIMMIH verifies it while plans are on, or, for organizations
+  verified earlier, the moment the switch is first turned on (trigger on `business_settings`).
+- **Where an organization stands** (`organization_plans`): its free month, `paid_until` and
+  `active_until` (the later of the two). One indexed row, read only by the paid actions.
+- **What a plan opens** (checked in the database, `business_plan_require`): inviting
+  (`business_invite_member`, patched in place: the places are checked before the account is looked
+  up, so the answer still reveals nothing), opening a job (trigger on `talent_jobs`: DRAFT/PAUSED →
+  OPEN), Talents (`business_talents_require`, patched in place) and Panfilo.ai for business (next
+  migration). Pausing, closing, reading applications and the pipeline never need a plan.
+- **Paying by bank transfer** (as the platform already sells plans and credits): a request with a
+  reference `HB-XXXXXXXX` and the price fixed at that moment → the organization pays and sends the
+  proof in the support conversation on immitrip.com → a Business administrator approves it
+  (`business_admin_review_plan_request`) and the time is added after whatever the organization
+  already has. One request waits at a time; unanswered requests expire after 30 days.
+- **Paying by card** (switch `business.plans.cardPayments.enabled`, OFF): the HIMMIH Ads deposit
+  pattern. `POST /api/biz/billing/checkout {org_id, plan_code}` → `business_plan_begin_checkout`
+  (member's token: billing role, verified organization, plan on sale, at most 10 attempts an hour)
+  → Stripe Checkout for exactly that amount (`worker/business/billing.ts`, idempotency key per
+  attempt) → only the signed webhook records it (`business_plan_complete_checkout`: same amount and
+  currency, idempotent). A full refund or a dispute takes the time back
+  (`business_plan_record_reversal`, matched by PaymentIntent); a partial refund is only recorded.
+- **HIMMIH staff**: reviewers read Administração › Planos; Business administrators change plans and
+  the free month, approve or refuse transfers, offer a plan (recorded at no cost, with the reason)
+  and end one. Everything is in the organization's activity.
+- **When a plan ends nothing is deleted**: the daily task `business-plans-daily` (08:13 UTC, a
+  minute no other job uses) pauses the organization's open jobs and warns owners, administrators
+  and billing managers 7 days and 1 day before the end (HIMMIH notifications, push when the member
+  allows it). Members, applications and the pipeline stay.
+- **Permission**: `billing.manage` (owner, administrator, billing manager) chooses and pays.
+- **Tests**: `supabase/tests/business_plans_authorization.sql` (in `run_business_db_tests.sh`),
+  `worker/business/billing.test.ts`, `worker/business/business.test.ts` (checkout route),
+  `src/business/plans/money.test.ts`, the dictionaries and server-message catalogues.
 
 ## 5. Production steps — each needs explicit approval
 

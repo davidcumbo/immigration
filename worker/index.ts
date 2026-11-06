@@ -136,6 +136,7 @@ import { applyAuthGuard, parseAuthGuardOp, type AuthGuardOp, type AuthGuardResul
 import { adsServiceRpc, handleAdsRequest, handleAdsStripeEvent, type AdsDeps } from './ads/api';
 import { AI_SUBSCRIPTION_PURPOSE, handleSubscriptionStripeEvent } from './billing/subscriptions';
 import { handleBusinessRequest } from './business/api';
+import { handleBusinessPlanStripeEvent } from './business/billing';
 import { loadReferenceGeo } from './cache/referenceGeo';
 import { loadHomeSidebar } from './cache/homeSidebar';
 import { loadFeedPage, type FeedPagePayload } from './cache/feed';
@@ -5680,6 +5681,16 @@ async function handleCreditsWebhook(request: Request, env: Env): Promise<Respons
   });
   if (subscriptionOutcome === "retry") return json({ error: "Temporary failure." }, 500);
   if (subscriptionOutcome === "handled") return json({ received: true });
+
+  // HIMMIH Business plans paid by card (worker/business/billing.ts): recognised by the session's
+  // purpose, or — for refunds and disputes — by a PaymentIntent that paid for a plan. Every
+  // database step is idempotent on its own; anything else falls through to the credit packs.
+  const businessPlanOutcome = await handleBusinessPlanStripeEvent(event, {
+    serviceRpc: (fn, args) => callServiceRoleRpc(fn, args, env),
+    log: (name, details) => console.error(JSON.stringify({ event: name, ...details })),
+  });
+  if (businessPlanOutcome === "retry") return json({ error: "Temporary failure." }, 500);
+  if (businessPlanOutcome === "handled") return json({ received: true });
 
   const obj = event?.data?.object ?? {};
 

@@ -13,6 +13,11 @@ export function himmihProfileHref(userId: string | null | undefined): string | u
   return userId && UUID.test(userId) ? safeExternalHref(`${himmihOrigin()}/profile/${userId}`) : undefined;
 }
 
+/** The conversation with HIMMIH support on immitrip.com, where a bank transfer's proof is sent. */
+export function himmihSupportHref(): string | undefined {
+  return safeExternalHref(`${himmihOrigin()}/messages?type=admin`);
+}
+
 /** A HIMMIH conversation with that member (immitrip.com/messages). */
 export function himmihMessageHref(userId: string | null | undefined): string | undefined {
   return userId && UUID.test(userId) ? safeExternalHref(`${himmihOrigin()}/messages?type=user&id=${userId}`) : undefined;
