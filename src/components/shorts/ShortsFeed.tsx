@@ -15,6 +15,7 @@ import { ShortAdSlide } from '../ads/ShortAdSlide';
 import { ShortPeopleSuggestions, ShortCommunitySuggestions } from './ShortSuggestions';
 import { useCommunitySuggestionFrequency } from '../../hooks/useCommunitySuggestionFrequency';
 import { useCommunitySuggestions } from '../../hooks/useCommunitySuggestions';
+import { prefersReducedMotion as platformPrefersReducedMotion } from '../../lib/reduceMotion';
 
 interface ShortsFeedProps {
   surface: ShortsSurface;
@@ -693,7 +694,7 @@ function ShortsFeedStream({ surface, loadPage, emptyMessage, initialShort, initi
     if (!node) return;
     const prefersReducedMotion =
       typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      platformPrefersReducedMotion();
     node.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' });
   }, []);
 

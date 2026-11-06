@@ -125,6 +125,7 @@ import { appCorsPreflight, isPublicLibraryPath, withAppCors } from './appCors';
 import { APP_VERSION_ROUTE, handleAppVersion } from './appVersion';
 import { PUSH_FORGET_ROUTE, PUSH_REGISTER_ROUTE, handlePushForget, handlePushRegister } from './push/routes';
 import { ACCOUNT_DELETE_ROUTE, handleAccountDelete, purgePrefixes, userObjectPrefixes } from './account/delete';
+import { NOTIFICATION_PREFERENCES_ROUTE, handleNotificationPreferences } from './account/notifications';
 import { handleAuthRequest, type AuthGatewayDeps } from './auth/gateway';
 import { applyAuthGuard, parseAuthGuardOp, type AuthGuardOp, type AuthGuardResult, type AuthGuardState } from './auth/guard';
 import { adsServiceRpc, handleAdsRequest, handleAdsStripeEvent, type AdsDeps } from './ads/api';
@@ -7264,6 +7265,18 @@ const handlers = {
           allowRateLimit: (key: string, kind: string, windowSeconds: number, max: number) => allowRateLimit(key, kind, windowSeconds, max, env),
           callUserRpc: (fn: string, args: Record<string, unknown>, token: string) => callUserRpc(fn, args, token, env),
           purgeObjects: (userId: string) => purgePrefixes(env.MEDIA, userObjectPrefixes(userId, [...ALLOWED_UPLOAD_BUCKETS])),
+          json,
+        });
+      }
+      // The member's notification preferences (worker/account/notifications.ts): what is pushed to
+      // the phone and sent by e-mail, read and written as the member; never cached.
+      if (pathname === NOTIFICATION_PREFERENCES_ROUTE && (request.method === "GET" || request.method === "PUT")) {
+        return await handleNotificationPreferences(request, {
+          getBearerToken,
+          getUserId: (t: string) => getUserId(t, env),
+          readBoundedJson: (req: Request, maxBytes: number) => readBoundedJson<unknown>(req, maxBytes),
+          allowRateLimit: (key: string, kind: string, windowSeconds: number, max: number) => allowRateLimit(key, kind, windowSeconds, max, env),
+          callUserRpc: (fn: string, args: Record<string, unknown>, token: string) => callUserRpc(fn, args, token, env),
           json,
         });
       }

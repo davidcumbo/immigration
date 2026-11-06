@@ -217,3 +217,14 @@ if "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -1 -c "alter policy platform_setti
   exit 1
 fi
 grep -q "refusing to replace it" "$WORK/drift.log"
+# The native app's push registrations and the member's notification preferences (push and e-mail),
+# on top of the notifications the releases above write. pgcrypto lives in `extensions` as production
+# has it (the announcement signs its post with extensions.hmac). Both must be safe to apply twice.
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -c "create extension if not exists pgcrypto with schema extensions" >/dev/null
+echo "applying 20261105130000_device_push_tokens.sql"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261105130000_device_push_tokens.sql" >/dev/null
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261105130000_device_push_tokens.sql" >/dev/null
+echo "applying 20261106100000_notification_preferences.sql"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261106100000_notification_preferences.sql" >/dev/null
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261106100000_notification_preferences.sql" >/dev/null
+run_suite notification_preferences.sql "ALL NOTIFICATION PREFERENCES TESTS PASSED"

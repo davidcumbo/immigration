@@ -89,5 +89,13 @@ export function startPush(platform: NativePlatform, appVersion: string): NativeP
       if (!accessToken) return;
       await post(PUSH_FORGET_ROUTE, accessToken, { token: state.token });
     },
+    async permission() {
+      try {
+        const { receive } = await PushNotifications.checkPermissions();
+        return receive === 'granted' ? 'granted' : receive === 'denied' ? 'denied' : 'prompt';
+      } catch {
+        return 'unknown';
+      }
+    },
   };
 }

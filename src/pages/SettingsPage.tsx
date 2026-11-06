@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
-  Bell, ChevronRight, Download, FileText, Globe, Heart, KeyRound, Moon, Shield, SlidersHorizontal, Trash2, UserX, Wallet,
+  Accessibility, Bell, Bookmark, Briefcase, Building2, ChevronRight, CreditCard, Download, FileText, Globe, Heart, KeyRound,
+  LayoutDashboard, LifeBuoy, LogOut, Megaphone, Moon, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, UserPlus, UserRound, UserX, Wallet,
 } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import '../components/ui/listRows.css';
@@ -14,15 +15,22 @@ import { setDatingParticipating, useDatingParticipating } from '../hooks/useDati
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { COIN_NAME } from '../lib/panfiloCoins';
+import { siteUrl } from '../lib/platform';
+import { shareSheet } from '../lib/shareSheet';
 import { CoinAmount } from '../components/CoinAmount';
 import { SettingsSkeleton } from '../components/ui/Skeleton';
-import { UiPage, UiShell, UiCard, UiRow, UiChips } from '../components/ui/Surface';
+import { UiPage, UiShell, UiCard, UiRow, UiChips, UiSectionLabel } from '../components/ui/Surface';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Switch } from '../components/ui/Switch';
 import { TwoFactorSettings } from '../components/settings/TwoFactorSettings';
-import { DeleteAccountRow } from '../components/settings/DeleteAccount';
+import { PasswordSettings } from '../components/settings/PasswordSettings';
+import { DeleteAccountRow, DeleteAccountSheet } from '../components/settings/DeleteAccount';
 import { BlockedAccounts } from '../components/settings/BlockedAccounts';
 import { ContentPreferences } from '../components/settings/ContentPreferences';
+import { NotificationSettings } from '../components/settings/NotificationSettings';
+import { AccessibilitySettings } from '../components/settings/AccessibilitySettings';
+import { HelpSupport } from '../components/settings/HelpSupport';
+import { AccountStatus } from '../components/settings/AccountStatus';
 
 /** The institutional pages, reachable from Settings so a member never has to hunt for them. */
 const LEGAL_LINKS: ReadonlyArray<{ path: string; labelKey: string }> = [
@@ -36,20 +44,24 @@ const LEGAL_LINKS: ReadonlyArray<{ path: string; labelKey: string }> = [
 ];
 
 /**
- * Settings as one list (the owner, 2026-10-24: "assim como do Instagram"): your profile, then groups
- * of rows — each with its current value — and every row opens its own screen, addressed by
- * ?section= so Back returns to the list and other pages can link straight to a setting.
+ * Settings as one list (the owner, 2026-10-24: "assim como do Instagram"; the groups re-drawn after
+ * Instagram's own, 2026-11-06): your profile, then groups of rows — each with its current value — and
+ * every row either opens its own screen, addressed by ?section= so Back returns to the list and other
+ * pages can link straight to a setting, or goes to the page that already does the job (Saved, the
+ * wallet, the dashboard, Talent, Panfilo.ai…). Nothing here is a second copy of a feature.
  */
 const SETTINGS_SCREENS = {
   account: { labelKey: 'account' },
-  security: { labelKey: 'mfaSectionTitle' },
+  security: { labelKey: 'security' },
   blocked: { labelKey: 'recBlockedLabel' },
   language: { labelKey: 'language' },
   appearance: { labelKey: 'appearance' },
+  accessibility: { labelKey: 'accessibilityTitle' },
   relationship: { labelKey: 'relationshipMode' },
   content: { labelKey: 'preferences' },
   notifications: { labelKey: 'notifications' },
-  deactivate: { labelKey: 'deactivateAccount' },
+  help: { labelKey: 'settingsHelpTitle' },
+  status: { labelKey: 'settingsAccountStatus' },
 } as const;
 type SettingsScreen = keyof typeof SETTINGS_SCREENS;
 
@@ -63,7 +75,7 @@ export function SettingsPage() {
   const { t, setLanguage, language: currentLanguage } = useLanguage();
   const { theme, setTheme } = useTheme();
   const { addToast } = useToast();
-  const { user, profile, refreshProfile } = useAuth();
+  const { user, profile, refreshProfile, signOut } = useAuth();
   // "Contas Conectadas" should only surface a provider the user actually
   // signed in with — Supabase records that on user.identities.
   const hasGoogleIdentity =
@@ -92,6 +104,8 @@ export function SettingsPage() {
   const openView = (next: SettingsScreen | null) => setSearchParams(next ? { section: next } : {});
   const { installed: pwaInstalled, openManually: openInstallPrompt } = useInstallPrompt();
   const [savingDating, setSavingDating] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
 
   // Relationship mode = dating_profiles.participating, the switch that decides
   // whether this account appears in other people's Discover tab. It lives here
@@ -118,6 +132,30 @@ export function SettingsPage() {
       return;
     }
     addToast(next ? t('relationshipModeOnToast') : t('relationshipModeOffToast'), 'info');
+  };
+
+  /** The phone's share sheet (or the browser's); without one, the link is copied. */
+  const inviteFriends = async () => {
+    const url = siteUrl('/');
+    const outcome = await shareSheet({ title: 'HIMMIH', text: t('inviteFriendsText'), url });
+    if (outcome !== 'unavailable') return;
+    try {
+      await navigator.clipboard.writeText(url);
+      addToast(t('inviteLinkCopied'), 'success');
+    } catch {
+      addToast(url, 'info');
+    }
+  };
+
+  const handleSignOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await signOut();
+    } finally {
+      setSigningOut(false);
+      navigate('/', { replace: true });
+    }
   };
 
   if (!profile) {
@@ -149,37 +187,50 @@ export function SettingsPage() {
               </button>
             </section>
 
-            <section>
-              <h2 className="ui-list-heading">{t('settingsGroupAccount') || 'A tua conta'}</h2>
-              <nav className="ui-card" aria-label={t('settingsGroupAccount')}>
-                <SettingsLink icon={Shield} label={t('account')} onClick={() => openView('account')} />
-                <SettingsLink icon={KeyRound} label={t('mfaSectionTitle')} onClick={() => openView('security')} />
-                <SettingsLink icon={UserX} label={t('recBlockedLabel')} onClick={() => openView('blocked')} />
-                <SettingsLink
-                  icon={Wallet}
-                  label={t('yourDigitalWallet')}
-                  value={<><CoinAmount value={coinWallet?.balance} /> {COIN_NAME}</>}
-                  onClick={() => navigate('/carteira')}
-                />
-              </nav>
-            </section>
+            <SettingsGroup title={t('settingsGroupAccount')}>
+              <SettingsLink icon={UserRound} label={t('account')} onClick={() => openView('account')} />
+              <SettingsLink icon={KeyRound} label={t('security')} onClick={() => openView('security')} />
+              <SettingsLink
+                icon={Wallet}
+                label={t('yourDigitalWallet')}
+                value={<><CoinAmount value={coinWallet?.balance} /> {COIN_NAME}</>}
+                onClick={() => navigate('/carteira')}
+              />
+              <SettingsLink icon={CreditCard} label={t('settingsCreditsPlan')} onClick={() => navigate('/credits')} />
+            </SettingsGroup>
 
-            <section>
-              <h2 className="ui-list-heading">{t('settingsGroupUse') || 'Como usas a HIMMIH'}</h2>
-              <nav className="ui-card" aria-label={t('settingsGroupUse')}>
-                <SettingsLink icon={Globe} label={t('language')} value={languageNames[currentLanguage] ?? currentLanguage} onClick={() => openView('language')} />
-                <SettingsLink icon={Moon} label={t('appearance')} value={theme === 'dark' ? t('darkMode') : t('lightMode')} onClick={() => openView('appearance')} />
-                <SettingsLink
-                  icon={Heart}
-                  label={t('relationshipMode')}
-                  value={datingParticipating === undefined ? '' : datingParticipating ? t('relationshipModeVisible') : t('relationshipModeHidden')}
-                  onClick={() => openView('relationship')}
-                />
-                <SettingsLink icon={SlidersHorizontal} label={t('preferences')} onClick={() => openView('content')} />
-                <SettingsLink icon={Bell} label={t('notifications')} onClick={() => openView('notifications')} />
-                {!pwaInstalled && <SettingsLink icon={Download} label={t('settingsInstallApp')} onClick={openInstallPrompt} />}
-              </nav>
-            </section>
+            <SettingsGroup title={t('settingsGroupUse')}>
+              <SettingsLink icon={Bookmark} label={t('saved')} onClick={() => navigate('/saved')} />
+              <SettingsLink icon={Bell} label={t('notifications')} onClick={() => openView('notifications')} />
+              <SettingsLink icon={Globe} label={t('language')} value={languageNames[currentLanguage] ?? currentLanguage} onClick={() => openView('language')} />
+              <SettingsLink icon={Moon} label={t('appearance')} value={theme === 'dark' ? t('darkMode') : t('lightMode')} onClick={() => openView('appearance')} />
+              <SettingsLink icon={Accessibility} label={t('accessibilityTitle')} onClick={() => openView('accessibility')} />
+              {!pwaInstalled && <SettingsLink icon={Download} label={t('settingsInstallApp')} onClick={openInstallPrompt} />}
+            </SettingsGroup>
+
+            <SettingsGroup title={t('settingsGroupVisibility')}>
+              <SettingsLink
+                icon={Heart}
+                label={t('relationshipMode')}
+                value={datingParticipating === undefined ? '' : datingParticipating ? t('relationshipModeVisible') : t('relationshipModeHidden')}
+                onClick={() => openView('relationship')}
+              />
+              <SettingsLink icon={UserX} label={t('recBlockedLabel')} onClick={() => openView('blocked')} />
+            </SettingsGroup>
+
+            <SettingsGroup title={t('settingsGroupSee')}>
+              <SettingsLink icon={SlidersHorizontal} label={t('preferences')} onClick={() => openView('content')} />
+            </SettingsGroup>
+
+            <SettingsGroup title={t('settingsGroupTools')}>
+              <SettingsLink icon={LayoutDashboard} label={t('dashboard')} onClick={() => navigate('/dashboard')} />
+            </SettingsGroup>
+
+            <SettingsGroup title={t('settingsGroupSupport')}>
+              <SettingsLink icon={LifeBuoy} label={t('settingsHelpTitle')} onClick={() => openView('help')} />
+              <SettingsLink icon={UserPlus} label={t('settingsInviteFriends')} onClick={() => void inviteFriends()} />
+              <SettingsLink icon={ShieldCheck} label={t('settingsAccountStatus')} onClick={() => openView('status')} />
+            </SettingsGroup>
 
             <section>
               <h2 className="ui-list-heading">{t('settingsLegalTitle')}</h2>
@@ -190,12 +241,24 @@ export function SettingsPage() {
               </nav>
             </section>
 
+            <SettingsGroup title={t('settingsGroupAlso')}>
+              <SettingsLink icon={Building2} label="HIMMIH Business" desc={t('settingsHimmihBusinessDesc')} onClick={() => navigate('/business-sso')} />
+              <SettingsLink icon={Megaphone} label="HIMMIH Ads" desc={t('settingsHimmihAdsDesc')} onClick={() => navigate('/ads-sso')} />
+              <SettingsLink icon={Briefcase} label="HIMMIH Talent" desc={t('settingsHimmihTalentDesc')} onClick={() => navigate('/jobs')} />
+              <SettingsLink icon={Sparkles} label="Panfilo.ai" desc={t('settingsPanfiloDesc')} onClick={() => navigate('/my-journey')} />
+            </SettingsGroup>
+
+            <SettingsGroup title={t('settingsGroupSession')}>
+              <SettingsLink icon={LogOut} label={t('signOut')} onClick={() => void handleSignOut()} />
+            </SettingsGroup>
+
             <section>
               <h2 className="ui-list-heading">{t('dangerZone')}</h2>
               <div className="ui-card">
-                <SettingsLink icon={Trash2} label={t('deactivateAccount')} onClick={() => openView('deactivate')} />
+                <SettingsLink icon={Trash2} label={t('settingsDeleteAccount')} desc={t('deleteAccountDesc')} onClick={() => setDeleting(true)} />
               </div>
             </section>
+            {deleting && <DeleteAccountSheet onClose={() => setDeleting(false)} />}
           </div>
         )}
 
@@ -214,9 +277,16 @@ export function SettingsPage() {
           </UiCard>
         )}
 
-        {/* Two-factor authentication (TOTP) — enroll/manage. The login-time challenge
-            that enforces it lives in App.tsx / MfaChallengeGate. */}
-        {view === 'security' && <TwoFactorSettings />}
+        {/* Security: the second factor (TOTP; the login-time challenge that enforces it lives in
+            App.tsx / MfaChallengeGate), then the password and the other devices. */}
+        {view === 'security' && (
+          <>
+            <UiSectionLabel>{t('mfaSectionTitle')}</UiSectionLabel>
+            <TwoFactorSettings />
+            <UiSectionLabel>{t('settingsPasswordAndDevices')}</UiSectionLabel>
+            <PasswordSettings />
+          </>
+        )}
 
         {/* Blocked/muted profiles: a privacy and safety control, not a content-personalization one. */}
         {view === 'blocked' && <BlockedAccounts />}
@@ -249,6 +319,8 @@ export function SettingsPage() {
           </UiCard>
         )}
 
+        {view === 'accessibility' && <AccessibilitySettings />}
+
         {view === 'relationship' && (
           <UiCard>
             <UiRow
@@ -267,53 +339,41 @@ export function SettingsPage() {
 
         {view === 'content' && <ContentPreferences />}
 
-        {view === 'notifications' && (
-          <UiCard>
-            <UiRow title={t('emailNotifications')}>
-              <div className="w-12 h-6 bg-accent rounded-full relative cursor-pointer shrink-0">
-                <div className="absolute right-1 top-1 w-4 h-4 bg-white rounded-full" />
-              </div>
-            </UiRow>
-            <UiRow title={t('pushNotifications')}>
-              <div className="w-12 h-6 bg-accent rounded-full relative cursor-pointer shrink-0">
-                <div className="absolute right-1 top-1 w-4 h-4 bg-white rounded-full" />
-              </div>
-            </UiRow>
-          </UiCard>
-        )}
+        {view === 'notifications' && <NotificationSettings />}
 
-        {view === 'deactivate' && (
-          <UiCard padded>
-            <p className="ui-row-desc mb-3">{t('permanentAccountAction')}</p>
-            <button
-              type="button"
-              className="ui-pill ui-pill--danger"
-              onClick={() => {
-                if (confirm(t('confirmAccountDeactivation'))) {
-                  addToast(t('contactSupportToDeactivate'), 'info');
-                }
-              }}
-            >
-              <Trash2 size={16} />
-              {t('deactivateAccount')}
-            </button>
-          </UiCard>
-        )}
+        {view === 'help' && <HelpSupport />}
+
+        {view === 'status' && <AccountStatus />}
       </UiShell>
     </UiPage>
   );
 }
 
-function SettingsLink({ icon: Icon, label, value, onClick }: {
+function SettingsGroup({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section>
+      <h2 className="ui-list-heading">{title}</h2>
+      <nav className="ui-card" aria-label={title}>
+        {children}
+      </nav>
+    </section>
+  );
+}
+
+function SettingsLink({ icon: Icon, label, desc, value, onClick }: {
   icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
   label: string;
+  desc?: string;
   value?: React.ReactNode;
   onClick: () => void;
 }) {
   return (
     <button type="button" className="ui-list-row" onClick={onClick}>
       <Icon className="ui-list-icon" aria-hidden />
-      <span className="ui-list-main ui-list-title">{label}</span>
+      <span className="ui-list-main">
+        <span className="ui-list-title">{label}</span>
+        {desc && <span className="ui-list-desc">{desc}</span>}
+      </span>
       {value !== undefined && value !== '' && <span className="ui-list-value ui-list-value--quiet">{value}</span>}
       <ChevronRight className="ui-list-chevron" aria-hidden="true" />
     </button>

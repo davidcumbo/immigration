@@ -13,6 +13,7 @@ import type { NearbyGeoPin } from '../../types/geoPin';
 import { MapEngine, type MapEngineHandle } from './MapEngine';
 import { attachPinLayer, type PinGlLayerHandle } from './pinGlLayer';
 import { attachStoryLayer, type StoryMarkerLayerHandle } from './storyMarkerLayer';
+import { prefersReducedMotion } from '../../lib/reduceMotion';
 import './spatial.css';
 
 const LISBON_FALLBACK: [number, number] = [-9.1393, 38.7223];
@@ -119,7 +120,7 @@ export function PinMapView() {
   // back to 0 as part of that same animation.
   useEffect(() => {
     if (!mapReady || introDone) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (prefersReducedMotion()) return;
     const map = engineRef.current?.getMap();
     if (!map) return;
     let raf = 0;

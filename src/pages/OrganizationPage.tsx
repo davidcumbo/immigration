@@ -26,6 +26,7 @@ import { OrganizationPageError, fetchOrganizationPage, type OrganizationPage as 
 import '../components/market/market.css';
 import '../components/organization/organization.css';
 import { mediaSrc } from '../lib/platform';
+import { prefersReducedMotion } from '../lib/reduceMotion';
 
 /** An icon on its tinted disc, with the inside of the icon in the page's own colour (organization.css). */
 function FactIcon({ icon: Icon }: { icon: LucideIcon }) {
@@ -160,7 +161,7 @@ export function OrganizationPage() {
   const updating = page.isPlaceholderData && !page.isError;
 
   const showAbout = () => {
-    const calm = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const calm = prefersReducedMotion();
     aboutBlock.current?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
   };
 

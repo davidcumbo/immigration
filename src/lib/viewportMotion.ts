@@ -8,6 +8,8 @@ const OVERLAYS = '.fixed, .sticky, [role="dialog"], [aria-modal="true"]';
 
 /** Animate a committed route, including lazy arrivals, without remounting its content. */
 export function installPageSpring(element: HTMLElement): () => void {
+  // The member's own "reduce motion" switch is the caller's to honour (PlatformMotion.tsx does):
+  // this file is shared with the Business and Ads bundles, which follow the device only.
   const preference = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   if (preference?.matches || typeof element.animate !== 'function') return () => {};
   const animations: Animation[] = [];

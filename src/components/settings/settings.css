@@ -1,0 +1,17 @@
+/* Shared pieces of the settings screens (Settings › …): the small forms (a new password, a code),
+   the read-only status rows and the notes under a card. The platform's dark surfaces; blue #1d9bf0
+   only as the accent, error text through the token (AGENTS.md). */
+.settings-form { display: flex; flex-direction: column; gap: 10px; padding: 4px 16px 16px; }
+.settings-form-label { font-size: 13px; font-weight: 600; color: var(--color-muted-foreground); }
+.settings-form-input {
+  display: block; width: 100%; height: 44px; padding: 0 14px; border: 1px solid var(--color-border); border-radius: 12px;
+  background: var(--color-background); color: var(--color-foreground); font-size: 16px;
+}
+.settings-form-input:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 2px; }
+.settings-form-error { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.4; }
+.settings-form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+.settings-note { margin: 10px 4px 0; font-size: 13px; line-height: 1.45; color: var(--color-muted-foreground); }
+.settings-status-value { flex: none; font-size: 14px; font-weight: 600; color: var(--color-muted-foreground); text-align: right; }
+.settings-status-value--on { color: var(--color-foreground); }
+/* A row that leaves a screen (a link, a mail address): the list row, as a link. */
+a.ui-list-row { text-decoration: none; }

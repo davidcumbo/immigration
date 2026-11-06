@@ -66,9 +66,14 @@ Always respect the following design instructions to maintain a cohesive, profess
 - **The app sells nothing** (owner's rule, 2026-10-31: "O pagamento deve continuar no site"): no
   plan, credit pack or purchase link in the native app, and no text pointing at the site to buy.
   Consultations and the Market may open the system browser.
-- The two migrations the app needs (`20261105130000_device_push_tokens.sql`,
-  `20261105140000_account_delete_self.sql`) follow the same rehearsal rule as every other; until
-  applied the Worker answers `404 PUSH_OFF` / `404 ACCOUNT_DELETE_OFF`.
+- The three migrations the app needs (`20261105130000_device_push_tokens.sql`,
+  `20261105140000_account_delete_self.sql`, `20261106100000_notification_preferences.sql`) follow
+  the same rehearsal rule as every other; until applied the Worker answers `404 PUSH_OFF` /
+  `404 ACCOUNT_DELETE_OFF` / `404 NOTIFICATION_PREFERENCES_OFF` and the screens say so.
+- **Settings is one list, in Instagram's groups** (`src/pages/SettingsPage.tsx`): every row opens
+  its own `?section=` screen or goes to the page that already does the job. A preference that
+  decides what LEAVES the platform (push, e-mail) lives in `notification_preferences` and is
+  honoured by the senders in the database; the list in /notifications is never filtered by it.
 
 # Jobs
 

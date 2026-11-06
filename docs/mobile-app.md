@@ -58,8 +58,10 @@ lojas) e o que verificar antes de publicar. Lê-se antes de tocar em `ios/`, `an
 | `worker/appVersion.ts` | `GET /api/public/app-version`: a versão mínima servida e as páginas das lojas. |
 | `worker/push/` + `worker/events/pushEvents.ts` | Registo de dispositivos e envio por Firebase Cloud Messaging. |
 | `worker/account/delete.ts` | `POST /api/account/delete`. |
+| `worker/account/notifications.ts` | `GET`/`PUT /api/account/notifications`: as preferências de notificação (push, e-mail, categorias). |
 | `supabase/migrations/20261105130000_device_push_tokens.sql` | Tabela e funções do push, e o trigger que anuncia uma notificação. **Por aplicar.** |
 | `supabase/migrations/20261105140000_account_delete_self.sql` | `account_delete_self()`. **Por aplicar.** |
+| `supabase/migrations/20261106100000_notification_preferences.sql` | `notification_preferences` e as funções que o push e o e-mail consultam antes de enviar. **Por aplicar.** Suite em CI: `supabase/tests/notification_preferences.sql`. |
 | `scripts/mobile-assets.mjs` + `resources/mobile/` | Ícones e splash, gerados a partir de `public/icons/`. |
 | `scripts/mobile-well-known.mjs` | `.well-known/apple-app-site-association` e `assetlinks.json`, a partir de variáveis de ambiente. |
 | `ios/`, `android/` | Os projetos nativos (gerados pelo Capacitor, com as alterações descritas em §5). |
@@ -124,11 +126,13 @@ Contas e identificadores — tudo fora do git:
 9. **Worker (`wrangler.worker.jsonc` › vars)**: `APP_MIN_VERSION` (a versão mais antiga
    servida; `1.0.0` até ser preciso cortar), `APP_STORE_URL_IOS` e `APP_STORE_URL_ANDROID` (as
    páginas das lojas, quando existirem).
-10. **Migrações** `20261105130000_device_push_tokens.sql` e `20261105140000_account_delete_self.sql`:
-    ensaiar dentro de `BEGIN … ROLLBACK`, correr as suites de base de dados locais, aplicar. Até
-    lá, o Worker responde `404 PUSH_OFF` / `404 ACCOUNT_DELETE_OFF` e a app diz que a função
-    ainda não está disponível — a Apple **recusa** uma app em que apagar a conta não funcione,
-    por isso a segunda migração é condição de submissão.
+10. **Migrações** `20261105130000_device_push_tokens.sql`, `20261105140000_account_delete_self.sql`
+    e `20261106100000_notification_preferences.sql`, por esta ordem: ensaiar dentro de
+    `BEGIN … ROLLBACK`, correr as suites de base de dados locais, aplicar. Até lá, o Worker
+    responde `404 PUSH_OFF` / `404 ACCOUNT_DELETE_OFF` / `404 NOTIFICATION_PREFERENCES_OFF` e a
+    app diz que a função ainda não está disponível — a Apple **recusa** uma app em que apagar a
+    conta não funcione, por isso a segunda migração é condição de submissão. A terceira faz o
+    push e o e-mail respeitarem Definições › Notificações (sem ela, recebe-se tudo).
 11. **Sign in with Apple no iOS exige conta de teste**: a revisão da Apple entra com uma conta
     de teste; criar uma no Supabase (e-mail e palavra-passe) e indicá-la em *App Review
     Information*.
