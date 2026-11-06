@@ -241,7 +241,7 @@ $$;
 -- ---------------------------------------------------------------------------
 -- 4. Staff's view in Administração › Panfilo.ai (business_admin_panfilo), plus the snapshot's state
 -- ---------------------------------------------------------------------------
--- business_admin_panfilo (20261106130000) is left as it is; the page reads the state with its own call.
+-- business_admin_panfilo (20261106160100) is left as it is; the page reads the state with its own call.
 create or replace function public.business_admin_audience()
 returns jsonb language plpgsql stable security definer
 set search_path = pg_catalog, public

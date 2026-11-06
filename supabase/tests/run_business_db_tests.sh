@@ -5,9 +5,11 @@
 #
 # Rebuilds a DISPOSABLE database (its name must end in _test) from the Ads shim plus
 # business_local_shim.sql, the platform text-safety and security-inheritance triggers (extracted
-# verbatim from their real migrations), every *_himmih_ads_*.sql and *_himmih_business_*.sql
-# migration in order, then runs the business, talent, talent-profile, ads/partners, review, market, org page,
-# relocation, plans, Panfilo.ai for business and audience suites. Any failure exits non-zero.
+# verbatim from their real migrations), the platform-wide payment reference registry, every
+# *_himmih_ads_*.sql and *_himmih_business_*.sql migration in order, then runs the business, talent,
+# talent-profile, ads/partners, review, market, org page, relocation, plans, Panfilo.ai for business and
+# audience suites (the plans and Panfilo.ai suites also check the HB-/HC- references reach the registry).
+# Any failure exits non-zero.
 set -euo pipefail
 
 : "${BUSINESS_TEST_DATABASE_URL:?Set BUSINESS_TEST_DATABASE_URL to a disposable database whose name ends in _test}"
@@ -34,6 +36,9 @@ awk '/^CREATE OR REPLACE FUNCTION public.platform_text_limit_for_column/,/^COMME
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/ads_local_shim.sql" >/dev/null
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/business_local_shim.sql" >/dev/null
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$WORK/platform.sql" >/dev/null 2>&1
+# The platform-wide payment reference registry, which Ads (HA-) and Business (HB-, HC-) draw from.
+echo "applying 20261106160300_payment_references.sql"
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261106160300_payment_references.sql" >/dev/null
 for migration in $(ls "$MIG"/*_himmih_ads_*.sql "$MIG"/*_himmih_business_*.sql | sort); do
   echo "applying $(basename "$migration")"
   case "$migration" in
@@ -43,6 +48,8 @@ for migration in $(ls "$MIG"/*_himmih_ads_*.sql "$MIG"/*_himmih_business_*.sql |
     *) "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$migration" >/dev/null ;;
   esac
 done
+# The transfer-reference migrations must be safe to apply twice.
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261106160400_himmih_business_payment_references.sql" >/dev/null
 
 echo "running business authorization suite"
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/business_authorization.sql" 2>&1 | tee "$WORK/auth.log"

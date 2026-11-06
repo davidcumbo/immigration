@@ -1,5 +1,5 @@
 /**
- * HIMMIH Business plans paid by card (20261106120000_himmih_business_plans.sql), the way HIMMIH Ads
+ * HIMMIH Business plans paid by card (20261106160000_himmih_business_plans.sql), the way HIMMIH Ads
  * deposits are paid (worker/ads/api.ts):
  *
  *   1. the database fixes the attempt — plan, price, length — for a member allowed to pay
@@ -15,7 +15,7 @@
  */
 
 export const BUSINESS_PLAN_PURPOSE = "business_plan";
-/** Panfilo.ai for business credits (20261106130000_himmih_business_panfilo.sql): the same flow, its own functions. */
+/** Panfilo.ai for business credits (20261106160100_himmih_business_panfilo.sql): the same flow, its own functions. */
 export const BUSINESS_CREDITS_PURPOSE = "business_credits";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

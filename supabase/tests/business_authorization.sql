@@ -70,8 +70,8 @@ end $$;
 -- ── 1. Everything starts closed ────────────────────────────────────────────────────────
 select pg_temp.check((select bool_and(value = 'false'::jsonb) from public.business_settings where key like '%.enabled'), 'every Business flag starts OFF');
 -- Business, Talent, Partners, the Ads integration, HIMMIH BUY (20261008120000), the
--- Relocation product (20261022110000), plans with their card payments (20261106120000) and
--- Panfilo.ai for business (20261106130000).
+-- Relocation product (20261022110000), plans with their card payments (20261106160000) and
+-- Panfilo.ai for business (20261106160100).
 select pg_temp.check((select count(*) from public.business_settings where key like '%.enabled') = 9, 'exactly the nine rollout flags exist');
 -- Policies (20261005260000) start permissive: switching one on is a staff decision.
 select pg_temp.check((select bool_and(value in ('false'::jsonb, '5'::jsonb)) from public.business_settings where key not like '%.enabled'), 'policies start permissive');

@@ -1,4 +1,4 @@
--- Audience insights for Panfilo.ai for business (20261106140000_himmih_business_audience.sql): only
+-- Audience insights for Panfilo.ai for business (20261106160200_himmih_business_audience.sql): only
 -- groups of 20 or more, rounded down to tens, from what members show on their profiles; read with what
 -- a Panfilo.ai turn needs; made once a day (or by a Business administrator, at most once an hour).
 -- Runs in BEGIN ... ROLLBACK on a DISPOSABLE database (supabase/tests/run_business_db_tests.sh).

@@ -1,4 +1,4 @@
--- Panfilo.ai for business (20261106130000_himmih_business_panfilo.sql): the switch, who may use it,
+-- Panfilo.ai for business (20261106160100_himmih_business_panfilo.sql): the switch, who may use it,
 -- the platform's caps, reserve → settle → release, the organization's credits, buying them, what the
 -- assistant reads about the organization, and HIMMIH staff's controls.
 -- Runs in BEGIN ... ROLLBACK on a DISPOSABLE database (supabase/tests/run_business_db_tests.sh).
@@ -216,6 +216,9 @@ select pg_temp.expect_error(format($q$select public.business_credit_request_tran
 select pg_temp.check(public.business_panfilo_status(pg_temp.id('OA')) -> 'pending_request' ->> 'reference' ~ '^HC-[A-Z0-9]{8}$', 'the reference to transfer with');
 reset role;
 select pg_temp.check((select credits = 10000 and amount_cents = 1800 and currency = 'USD' from public.business_credit_requests where id = pg_temp.id('CR1')), 'Growth: 10 000 credits for $18');
+select pg_temp.check((select r.source = 'business_credit_requests' from public.payment_references r
+                        join public.business_credit_requests q on q.reference = r.reference where q.id = pg_temp.id('CR1')),
+  'the credits reference is in the platform-wide registry');
 select pg_temp.act('S'); set local role authenticated;
 select pg_temp.check(jsonb_array_length(public.business_admin_panfilo() -> 'requests') = 1, 'the reviewer sees the queue');
 select pg_temp.expect_error(format($q$select public.business_admin_review_credit_request(%L, true)$q$, pg_temp.id('CR1')), 'not found');

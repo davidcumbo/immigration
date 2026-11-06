@@ -208,7 +208,7 @@ Migration `20261005260000_himmih_business_review_policies.sql`.
 
 ## 4g. Plans: Passaport, Trip and VISA (USD), the free month and payments
 
-`20261106120000_himmih_business_plans.sql` (not applied). Everything below is inert while the switch
+`20261106160000_himmih_business_plans.sql` (not applied). Everything below is inert while the switch
 `business.plans.enabled` is off: every check returns at once and nothing is gated.
 
 - **Plans** (`business_plans`, edited in Administração › Planos and audited): Passaport 1 month
@@ -252,7 +252,7 @@ Migration `20261005260000_himmih_business_review_policies.sql`.
 
 ## 4h. Panfilo.ai for business
 
-`20261106130000_himmih_business_panfilo.sql` (not applied; switch `business.panfilo.enabled`, OFF —
+`20261106160100_himmih_business_panfilo.sql` (not applied; switch `business.panfilo.enabled`, OFF —
 HIMMIH staff can use it while off, to prepare the launch). The same Panfilo.ai, for an organization.
 
 - **The same chat** (AGENTS.md, "Panfilo.ai chats"): `business.immitrip.com/panfilo`
@@ -291,7 +291,7 @@ HIMMIH staff can use it while off, to prepare the launch). The same Panfilo.ai, 
   one change: a job ad saved as a DRAFT, proposed on a card and run only when the member confirms it
   (`POST /api/biz/panfilo/tool`, a token bound to the member, the organization and the exact
   arguments). It never ranks, scores or decides about a person; documents are drafts for a lawyer.
-- **Target groups and country strategies** (`20261106140000_himmih_business_audience.sql`, not
+- **Target groups and country strategies** (`20261106160200_himmih_business_audience.sql`, not
   applied): the tool `get_audience_insights` (offered whatever products are on) reads a daily
   snapshot — how many members show on their own profile a destination country, the country they are
   in and travel interests, and how many discoverable Professional Profiles target a country, with

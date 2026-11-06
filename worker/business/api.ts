@@ -197,7 +197,7 @@ export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
   // Inviting a person by username is bounded like a team invitation.
   business_relocation_invite_employee: "invite",
   business_relocation_unlink_employee: "write",
-  // Plans (20261106120000_himmih_business_plans.sql): what every member reads, and paying by transfer.
+  // Plans (20261106160000_himmih_business_plans.sql): what every member reads, and paying by transfer.
   // Card payments start at /api/biz/billing/checkout, never through this gateway.
   business_plan_status: "read",
   business_plan_overview: "read",
@@ -210,7 +210,7 @@ export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
   business_admin_grant_plan: "admin",
   business_admin_end_plan: "admin",
   business_admin_find_organizations: "admin",
-  // Panfilo.ai for business (20261106130000_himmih_business_panfilo.sql): the page's state, and buying
+  // Panfilo.ai for business (20261106160100_himmih_business_panfilo.sql): the page's state, and buying
   // credits by transfer. Turns, what the assistant reads and card payments have routes of their own
   // (/api/biz/panfilo/*, /api/biz/billing/credits) and are never reachable through this gateway.
   business_panfilo_status: "read",
@@ -221,7 +221,7 @@ export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
   business_admin_set_plan_ai: "admin",
   business_admin_review_credit_request: "admin",
   business_admin_grant_credits: "admin",
-  // Audience insights (20261106140000_himmih_business_audience.sql): staff read the snapshot's state and
+  // Audience insights (20261106160200_himmih_business_audience.sql): staff read the snapshot's state and
   // may refresh it; organizations read the groups only through Panfilo.ai's tool, never this gateway.
   business_admin_audience: "admin",
   business_admin_audience_refresh: "admin",

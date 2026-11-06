@@ -16,7 +16,7 @@ para colar tokens no chat.
    `BUSINESS_TEST_DATABASE_URL=postgresql://…/business_test bash supabase/tests/run_business_db_tests.sh`
    (base descartável terminada em `_test`; inclui a suite nova `business_plans_authorization.sql`).
 
-2. **Migração `supabase/migrations/20261106120000_himmih_business_plans.sql`** — primeiro o ensaio
+2. **Migração `supabase/migrations/20261106160000_himmih_business_plans.sql`** — primeiro o ensaio
    em produção dentro de `BEGIN; … ROLLBACK;` (API de gestão do Supabase com o token do `.mcp.json`,
    como SQL do postgres; mostra-me só ok ou o erro). No ensaio confirma:
    - `select string_agg(code || ':' || price_cents || ':' || duration_months, ',' order by sort_order) from public.business_plans`

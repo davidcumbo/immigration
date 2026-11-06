@@ -1,7 +1,7 @@
 import { parseLimit, tokenCount, type BeginTurnInput, type BeginTurnResult, type ReleaseTurnResult, type SettleTurnInput, type SettleTurnResult } from "../../ai/usage";
 
 /**
- * The money of a Panfilo.ai for business turn (20261106130000_himmih_business_panfilo.sql), in the
+ * The money of a Panfilo.ai for business turn (20261106160100_himmih_business_panfilo.sql), in the
  * shapes worker/ai/turn.ts expects — so a business turn is reserved, settled and given back exactly
  * like a member's, on the ORGANIZATION's allowance:
  *

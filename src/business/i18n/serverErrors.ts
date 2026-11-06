@@ -192,7 +192,7 @@ export const SERVER_MESSAGES: readonly string[] = [
   'this case is already linked to a HIMMIH account',
   'no HIMMIH account with that username',
   'this invitation is no longer open',
-  // ── Plans (20261106120000_himmih_business_plans.sql) ──
+  // ── Plans (20261106160000_himmih_business_plans.sql) ──
   'this needs an active HIMMIH Business plan',
   'your plan does not include this',
   'your plan has no free member places; remove a member or a pending invitation',
@@ -216,7 +216,7 @@ export const SERVER_MESSAGES: readonly string[] = [
   // Plans paid by card (worker/business/api.ts).
   'Card payments are not configured yet.',
   'The payment could not be started. Try again.',
-  // Panfilo.ai for business (20261106130000_himmih_business_panfilo.sql and worker/business/api.ts).
+  // Panfilo.ai for business (20261106160100_himmih_business_panfilo.sql and worker/business/api.ts).
   'Panfilo.ai for business is not open yet',
   'complete the pending account verification on HIMMIH first',
   'Panfilo.ai is not available right now',
@@ -230,7 +230,7 @@ export const SERVER_MESSAGES: readonly string[] = [
   'a pack holds 100 to 10000000 credits',
   'choose one of the Panfilo.ai plans',
   'give 1 to 10000000 credits',
-  // Audience statistics (20261106140000_himmih_business_audience.sql).
+  // Audience statistics (20261106160200_himmih_business_audience.sql).
   'the statistics were refreshed less than an hour ago',
 ];
 

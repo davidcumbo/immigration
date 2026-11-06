@@ -83,7 +83,7 @@ Always respect the following design instructions to maintain a cohesive, profess
 # HIMMIH Business plans
 
 - **Passaport, Trip and VISA, in US dollars, with one free month per verified organization**
-  (`20261106120000_himmih_business_plans.sql`, `docs/himmih-business.md` §4g). What a plan opens —
+  (`20261106160000_himmih_business_plans.sql`, `docs/himmih-business.md` §4g). What a plan opens —
   inviting, opening a job, Talents, Panfilo.ai for business — is checked in the database
   (`business_plan_require`); the screens' notices (`src/business/plans/PlanGate.tsx`) are a courtesy.
   With `business.plans.enabled` off every check returns at once: keep it that way for anything new.
@@ -91,13 +91,13 @@ Always respect the following design instructions to maintain a cohesive, profess
   administrator) or card behind its own switch, the HIMMIH Ads deposit pattern: the database fixes
   the amount, only Stripe's signed webhook records it. A payment keeps its own price; nothing is
   deleted when a plan ends (the daily task pauses open jobs).
-- **Panfilo.ai for business** (`20261106130000_himmih_business_panfilo.sql`, §4h) spends the
+- **Panfilo.ai for business** (`20261106160100_himmih_business_panfilo.sql`, §4h) spends the
   ORGANIZATION's allowance — the platform's own session and weekly caps (`ai_plans`, one per Business
   plan) shared by its team, then credits bought in US dollars like the plans. Its turns run on the
   shared engine (`worker/ai/turn.ts`) with Business's own tools (`worker/business/panfilo/tools.ts`):
   reads as the member, changes only through a card the member confirms, and never a ranking or a
   decision about a person. A new tool keeps personal data out of what the model reads (`forModel`).
-  Audience figures (`20261106140000_himmih_business_audience.sql`) come only from what members show
+  Audience figures (`20261106160200_himmih_business_audience.sql`) come only from what members show
   on their profile, as totals of groups of 20 or more rounded down to tens — never `journey_profiles`,
   never a list of people; keep the Privacy page's sentence true when this changes.
 
