@@ -6122,6 +6122,8 @@ const en: Record<string, string> = {
   "adminCardPurposePacks": "Credit packs",
   "adminCardPurposePlans": "AI plans",
   "adminCardPurposeAds": "Ads deposits",
+  "adminCardPurposeBusinessPlans": "HIMMIH Business plans",
+  "adminCardPurposeBusinessCredits": "HIMMIH Business Panfilo.ai credits",
   "adminCardMinAge": "Minimum account age (hours)",
   "adminCardHealth": "Provider",
   "adminCardHealthOk": "Healthy",

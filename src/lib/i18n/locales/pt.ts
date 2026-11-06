@@ -6122,6 +6122,8 @@ const pt: Record<string, string> = {
   "adminCardPurposePacks": "Pacotes de créditos",
   "adminCardPurposePlans": "Planos de IA",
   "adminCardPurposeAds": "Depósitos de Ads",
+  "adminCardPurposeBusinessPlans": "Planos do HIMMIH Business",
+  "adminCardPurposeBusinessCredits": "Créditos Panfilo.ai do HIMMIH Business",
   "adminCardMinAge": "Idade mínima da conta (horas)",
   "adminCardHealth": "Fornecedor",
   "adminCardHealthOk": "Em bom estado",

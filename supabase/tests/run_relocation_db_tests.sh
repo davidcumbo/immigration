@@ -30,6 +30,10 @@ PSQL=(psql -X -q -v ON_ERROR_STOP=1)
 # runs the FINAL function; account_exit_guard.sql proves the rule itself (it needs the bookings stub of relocation_local_shim.sql).
 # 20261106160300 + 170000 give every HIMMIH TRIP bank-transfer request its HP-/HK-/HT- reference with the member's name
 # (payments_transfer_references.sql); the card suites run on top of them, so HandyPay is proven unaffected.
+# 20261106170300 (the HIMMIH Business card purposes) restates five payment functions with a branch per purpose: every
+# payments suite below runs on those definitions, so the HIMMIH and Ads purposes are proven unchanged. This database has
+# no Business product (its guard skips the Business functions); the Business purposes themselves are proven by
+# business_card_payments.sql in run_business_db_tests.sh.
 MIGRATIONS=(
   20261022100000_immitrip_relocation_foundation.sql
   20261022120000_ai_subscription_stripe.sql
@@ -40,6 +44,7 @@ MIGRATIONS=(
   20261106120000_payments_core.sql
   20261106160300_payment_references.sql
   20261106170000_transfer_references_named.sql
+  20261106170300_business_card_payments.sql
 )
 
 "${PSQL[@]}" "$ADMIN_URL" -c "drop database if exists ${DB_NAME}" -c "create database ${DB_NAME}"

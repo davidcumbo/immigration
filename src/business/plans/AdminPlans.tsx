@@ -302,7 +302,7 @@ export function AdminPlans() {
     <div className="flex flex-col gap-5" data-testid="business-admin-plans">
       <Notice tone={settings.enabled ? 'info' : 'neutral'} icon={<Gem className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />}>
         {settings.enabled ? t('admin.plans.on', { date: formatDate(settings.launched_at) }) : t('admin.plans.off')}{' '}
-        {settings.card ? t('admin.plans.cardOn') : t('admin.plans.cardOff')}
+        {t('admin.plans.cardWhere')}
       </Notice>
 
       <Card title={t('admin.plans.requests', { count: requests.length })} description={t('admin.plans.requestsBody')} flush>

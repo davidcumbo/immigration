@@ -1986,7 +1986,8 @@ select pg_temp.check((select count(*) = 9 and bool_and(has_function_privilege('a
     'payment_admin_list_events', 'payment_admin_begin_refund', 'payment_admin_resolve_refund', 'payment_admin_resolve', 'payment_admin_get')), 'group A: authenticated only (each checks the staff role inside)');
 select pg_temp.check((select not has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute') and not has_function_privilege('service_role', p.oid, 'execute')
   from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'platform_check_security_code'), 'the security-code check is internal: nobody may execute it');
-select pg_temp.check((select count(*) = 42 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'payment\_%'), 'the contract has 42 payment functions: 4 member, 21 service, 9 staff, 8 internal');
+-- 20261106170300 (HIMMIH Business plans and credits by card) adds the Business catalogue and begin (member) and gate (internal).
+select pg_temp.check((select count(*) = 45 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'payment\_%'), 'the contract has 45 payment functions: 6 member, 21 service, 9 staff, 9 internal');
 select pg_temp.check((select bool_and(p.prosecdef and p.proconfig @> array['search_path=pg_catalog, public'])
   from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'payment\_%' and p.proname <> 'payment_is_currency_list'),
   'all of them are security definers with the fixed search path');

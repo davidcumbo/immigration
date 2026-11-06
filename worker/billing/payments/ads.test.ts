@@ -280,8 +280,8 @@ describe('confirmAdsCheckout', () => {
     expect(h.rpc.callsOf('payment_my_checkout')[0].userId).toBe(MEMBER_ID);
   });
 
-  it('a credit pack or a plan of the same person is not found here: the Ads session reads Ads deposits only', async () => {
-    for (const purpose of ['credit_pack', 'ai_plan']) {
+  it('a credit pack, a plan or a Business payment of the same person is not found here: the Ads session reads Ads deposits only', async () => {
+    for (const purpose of ['credit_pack', 'ai_plan', 'business_plan', 'business_credits']) {
       start();
       h.rpc.script('payment_my_checkout', rpcOk(mine(purpose)));
       expect(await confirmAdsCheckout(h.env, h.deps, principal(), CHECKOUT)).toEqual({ ok: false, code: 'not_found', status: 404 });

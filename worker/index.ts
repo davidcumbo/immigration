@@ -6987,7 +6987,7 @@ function adsDeps(env: Env, ctx: ExecutionContext): AdsDeps {
     allowRateLimit: (key, kind, windowSeconds, max, cost) => allowRateLimit(key, kind, windowSeconds, max, env, cost),
     readBoundedJson: (request, maxBytes) => readBoundedJson(request, maxBytes),
     readBoundedBody,
-    // The Ads card deposit runs on the same payments modules as the main app (the Business Worker receives this object and ignores the member).
+    // The Ads card deposit and the Business plans and credits run on the same payments modules as the main app.
     payments: paymentsDeps(env, ctx),
   };
 }

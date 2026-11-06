@@ -1,6 +1,6 @@
 /**
  * Creating a card checkout (worker/billing/payments/): steps 2 and 6 to 9 of the sequence in the design,
- * the same for a credit pack, an AI plan and an Ads deposit.
+ * the same for a credit pack, an AI plan, an Ads deposit and a HIMMIH Business plan or credits pack.
  *
  * The CALLER (api.ts, or the Ads router) has already authenticated the member, applied the per-user and
  * per-IP limits, parsed and validated the body and chosen the return target from the page's origin. What
@@ -23,7 +23,14 @@
  * collects it.
  */
 
-import { isPaymentPurpose, type PaymentErrorCode, type PaymentPurpose, type StartCheckoutResponse } from '../../../src/lib/paymentContract';
+import {
+  isBusinessItemCode,
+  isPaymentPurpose,
+  type BusinessPaymentPurpose,
+  type PaymentErrorCode,
+  type PaymentPurpose,
+  type StartCheckoutResponse,
+} from '../../../src/lib/paymentContract';
 import { trustedCheckoutHref } from '../../../src/lib/trustedCheckout';
 import { resolveHandyPayConfig, type HandyPayConfig } from '../handypay/config';
 import { HandyPayError } from '../handypay/errors';
@@ -45,7 +52,8 @@ export interface CheckoutPrincipal {
 
 export type CheckoutRequest =
   | { readonly purpose: 'credit_pack' | 'ai_plan'; readonly itemId: string }
-  | { readonly purpose: 'ad_deposit'; readonly accountId: string; readonly amountMinor: number };
+  | { readonly purpose: 'ad_deposit'; readonly accountId: string; readonly amountMinor: number }
+  | { readonly purpose: BusinessPaymentPurpose; readonly organizationId: string; readonly code: string };
 
 export type CheckoutOutcome =
   | { readonly ok: true; readonly value: StartCheckoutResponse }
@@ -110,7 +118,7 @@ interface NeedsVerify {
   readonly checkoutUrl: string | null;
 }
 
-const NAME_KEYS = ['ai_credits', 'ai_plus', 'ai_premium', 'ads_balance'] as const;
+const NAME_KEYS = ['ai_credits', 'ai_plus', 'ai_premium', 'ads_balance', 'business_plan', 'business_credits'] as const;
 
 function parseBegin(answer: unknown): Begun | NeedsVerify | null {
   if (!isRecord(answer)) return null;
@@ -140,15 +148,26 @@ function parseBegin(answer: unknown): Begun | NeedsVerify | null {
   return { kind: 'begun', checkoutId, purpose, amountMinor: amount, currency, nameKey, snapshot, reused: answer.reused, checkoutUrl };
 }
 
-/** `payment_begin_checkout` as the member. The Ads purpose names an account and an amount, the others an item. */
+/** The begin function and its arguments: Ads names an account and an amount, Business an organization and a code, the others an item. */
+function beginCall(request: CheckoutRequest, livemode: boolean): { fn: string; args: Record<string, unknown> } {
+  switch (request.purpose) {
+    case 'ad_deposit':
+      return { fn: 'payment_begin_checkout', args: { p_purpose: request.purpose, p_ad_account_id: request.accountId, p_amount_minor: request.amountMinor, p_livemode: livemode } };
+    case 'business_plan':
+    case 'business_credits':
+      return { fn: 'payment_begin_business_checkout', args: { p_purpose: request.purpose, p_org_id: request.organizationId, p_code: request.code, p_livemode: livemode } };
+    case 'credit_pack':
+    case 'ai_plan':
+      return { fn: 'payment_begin_checkout', args: { p_purpose: request.purpose, p_item_id: request.itemId, p_livemode: livemode } };
+  }
+}
+
+/** The database's begin (`payment_begin_checkout` or `payment_begin_business_checkout`), as the member. */
 async function begin(env: PaymentsEnv, principal: CheckoutPrincipal, request: CheckoutRequest, livemode: boolean): Promise<Begun | NeedsVerify | Refusal> {
-  const args =
-    request.purpose === 'ad_deposit'
-      ? { p_purpose: request.purpose, p_ad_account_id: request.accountId, p_amount_minor: request.amountMinor, p_livemode: livemode }
-      : { p_purpose: request.purpose, p_item_id: request.itemId, p_livemode: livemode };
+  const { fn, args } = beginCall(request, livemode);
   let answer: unknown;
   try {
-    answer = await memberRpc(env, principal.accessToken, 'payment_begin_checkout', args);
+    answer = await memberRpc(env, principal.accessToken, fn, args);
   } catch (error) {
     if (error instanceof PaymentRpcError) return refusalOfRpc(error);
     throw error;
@@ -291,6 +310,22 @@ async function resolveStale(env: PaymentsEnv, deps: PaymentsDeps, principal: Che
   }
 }
 
+/** A request that is what its type says, checked at run time too: the routes validated it, this refuses it again before any call. */
+function wellFormed(request: CheckoutRequest): boolean {
+  switch (request.purpose) {
+    case 'ad_deposit':
+      return isUuid(request.accountId) && Number.isSafeInteger(request.amountMinor) && request.amountMinor >= 1;
+    case 'business_plan':
+    case 'business_credits':
+      return isUuid(request.organizationId) && isBusinessItemCode(request.code);
+    case 'credit_pack':
+    case 'ai_plan':
+      return isUuid(request.itemId);
+    default:
+      return false;
+  }
+}
+
 export async function createCardCheckout(
   env: PaymentsEnv,
   deps: PaymentsDeps,
@@ -299,11 +334,7 @@ export async function createCardCheckout(
   target: ReturnTarget,
 ): Promise<CheckoutOutcome> {
   // The caller validated the body; a request that is not what the types say is refused here too, before any call.
-  const wellFormed =
-    request.purpose === 'ad_deposit'
-      ? isUuid(request.accountId) && Number.isSafeInteger(request.amountMinor) && request.amountMinor >= 1
-      : isUuid(request.itemId) && (request.purpose === 'credit_pack' || request.purpose === 'ai_plan');
-  if (!wellFormed) return refusal('invalid_request', 400);
+  if (!wellFormed(request)) return refusal('invalid_request', 400);
   const config = resolveHandyPayConfig(env);
   if (config === null) return refusal('card_unavailable', 503);
   // A test key is for platform admins: the database refuses anyone else when it sees livemode false (D23).

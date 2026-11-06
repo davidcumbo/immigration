@@ -13,6 +13,10 @@
  * token so Postgres enforces them exactly as for a direct call. The Worker adds host isolation,
  * the session cookie, CSRF, per-category rate limits and controlled error messages.
  *
+ * Card payments for plans and Panfilo.ai credits (/api/biz/billing/card, /methods, /confirm) go through the platform's
+ * payments module (worker/billing/payments/business.ts), the HIMMIH Ads deposit pattern: this file authenticates the
+ * member (same-origin write, CSRF, a fresh identity check), spends the rate budgets and turns the outcome into a response.
+ *
  * Separation from Ads is structural: a different cookie (sealed with a different key), a
  * different grants table with an audience check, a different RPC allowlist. Nothing here can
  * read or act on an Ads session, and the Ads gateway answers 404 to everything on this host.
@@ -43,11 +47,13 @@ import { runAssistantTurn, type AssistantObjectCall, type TextModelDeps } from "
 import { businessToolsFor, runBusinessTool, type BusinessExecutorDeps } from "./panfilo/tools";
 import { businessConversationKind, businessPanfiloPlan, type BusinessContext } from "./panfilo/turn";
 import { businessTurnUsage } from "./panfilo/usage";
+import { businessCardMethods, confirmBusinessCheckout, startBusinessCardCheckout } from "../billing/payments/business";
+import type { CheckoutPrincipal } from "../billing/payments/checkout";
+import type { PaymentsDeps, PaymentsEnv } from "../billing/payments/env";
+import { isBusinessItemCode, isBusinessPaymentPurpose, type PaymentErrorBody, type PaymentErrorCode } from "../../src/lib/paymentContract";
 
-export interface BusinessEnv {
-  SUPABASE_URL: string;
-  SUPABASE_ANON_KEY: string;
-  SUPABASE_SERVICE_ROLE_KEY?: string;
+/** The database variables come from PaymentsEnv (with the payment secrets, read only by worker/billing/payments/). */
+export interface BusinessEnv extends PaymentsEnv {
   SIGNING_SECRET: string;
   /** The platform bucket: Business reads private/talent-cv/* and writes partner-offers/*, market-listings/* and org-branding/* only. */
   MEDIA?: R2Bucket;
@@ -66,6 +72,8 @@ export interface BusinessDeps {
   readBoundedBody(request: Request, maxBytes: number): Promise<Uint8Array>;
   /** Panfilo.ai for business: absent (Ads, tests), its routes answer 503. */
   panfilo?: BusinessPanfiloDeps;
+  /** The card-payment seam (the same object the Ads routes get): the fresh identity check, the clock, the client address. */
+  payments: PaymentsDeps;
 }
 
 /**
@@ -94,7 +102,7 @@ const MAX_RPC_BODY_BYTES = 16 * 1024;
 type RateClass = "read" | "write" | "create" | "sensitive" | "invite" | "admin" | "talent_write" | "cv" | "partner_write" | "market_write" | "upload" | "talent_search" | "relocation_write" | "billing" | "panfilo" | "panfilo_burst";
 
 /** [max, windowSeconds] per user per class. */
-export const BUSINESS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchange_ip", readonly [number, number]> = {
+export const BUSINESS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchange_ip" | "card" | "card_confirm", readonly [number, number]> = {
   read: [300, 60],
   write: [60, 60],
   create: [5, 3600],
@@ -118,6 +126,9 @@ export const BUSINESS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchang
   panfilo_burst: [12, 60],
   sso_start: [20, 600],
   sso_exchange_ip: [30, 600],
+  // Card payments: a checkout costs a provider call (the Ads deposit's budgets), a return asks a few times.
+  card: [10, 3600],
+  card_confirm: [30, 600],
 };
 
 /** The complete list of database functions reachable through the Business gateway. */
@@ -855,6 +866,127 @@ async function storeMeasuredImage(request: Request, url: URL, env: BusinessEnv, 
   return jsonResponse(deps, { data: { url: `/media/${key}` } }, 200, setCookie ? { "Set-Cookie": setCookie } : {});
 }
 
+// ── Card payments (plans, Panfilo.ai credits) ─────────────────────────────────────────────
+// The database decides who may pay, for which organization and how much (payment_begin_business_checkout); this file
+// only authenticates the member, spends the budgets and turns the outcome into a response.
+
+/** Per client address, beside the per-member `card` budget: a card checkout costs a provider call. */
+const CARD_IP_LIMIT: readonly [number, number] = [20, 3600];
+const PAYMENT_BODY_MAX_BYTES = 1024;
+
+/** The Business sentences for a refusal of the payments module. Every one is in the translated catalogue (src/business/i18n/serverErrors.ts). */
+function paymentFailureMessage(code: PaymentErrorCode, status: number, providerFallback: string): string {
+  switch (code) {
+    case "unauthorized":
+      return "Your session has expired. Sign in again.";
+    case "invalid_request":
+    case "too_large":
+      return "Invalid request.";
+    case "forbidden":
+      return "You do not have access to this.";
+    case "not_found":
+    case "no_card_subscription":
+      return "Not found.";
+    case "card_unavailable":
+      return status === 503 ? "Card payments are not configured yet." : "Card payment is not available for this organization.";
+    case "already_subscribed":
+    case "checkout_in_progress":
+      return "This was already done.";
+    case "rate_limited":
+      return "Too many requests. Please wait a moment and try again.";
+    case "provider_unavailable":
+      return providerFallback;
+  }
+}
+
+function paymentFailure(
+  deps: BusinessDeps,
+  failure: { readonly code: PaymentErrorCode; readonly status: number; readonly retryAfter?: number },
+  providerFallback: string,
+  extra: Record<string, string>,
+): Response {
+  const body: PaymentErrorBody = {
+    error: paymentFailureMessage(failure.code, failure.status, providerFallback),
+    code: failure.code,
+    ...(failure.retryAfter === undefined ? {} : { retry_after: failure.retryAfter }),
+  };
+  const headers = failure.retryAfter === undefined ? extra : { ...extra, "Retry-After": String(failure.retryAfter) };
+  return jsonResponse(deps, body, failure.status, headers);
+}
+
+/** The member the payments module acts for: the id the session was opened for and the token they hold. */
+function paymentPrincipal(session: BusinessSession): CheckoutPrincipal {
+  return { userId: session.uid, accessToken: session.at };
+}
+
+/** A money route re-checks the account with the identity provider; the cached lookup of a read is not enough to spend on. */
+async function requireFreshSession(deps: BusinessDeps, session: BusinessSession): Promise<void> {
+  if ((await deps.payments.getUserIdFresh(session.at)) !== session.uid) throw new BusinessHttpError(401, "Your session has expired. Sign in again.", true);
+}
+
+async function readPaymentBody(request: Request, deps: BusinessDeps): Promise<Record<string, unknown>> {
+  const body = await readSmallJson<unknown>(request, deps, PAYMENT_BODY_MAX_BYTES);
+  if (typeof body !== "object" || body === null || Array.isArray(body)) throw new BusinessHttpError(400, "Invalid request.");
+  return Object.fromEntries(Object.entries(body));
+}
+
+/** POST /api/biz/billing/card {org_id, purpose, code}: the hosted page's address for a plan or a credits pack. */
+async function handleCardStart(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
+  requireJson(request);
+  const { session, setCookie } = await requireSessionWrite(request, url, env, deps);
+  await requireFreshSession(deps, session);
+  await rateLimit(deps, session.uid, "card");
+  const [ipMax, ipWindow] = CARD_IP_LIMIT;
+  if (!(await deps.allowRateLimit(deps.payments.clientIp(request), "business-card-ip", ipWindow, ipMax))) {
+    throw new BusinessHttpError(429, "Too many requests. Please wait a moment and try again.");
+  }
+
+  const body = await readPaymentBody(request, deps);
+  const organizationId = body.org_id;
+  const purpose = body.purpose;
+  const code = body.code;
+  if (typeof organizationId !== "string" || !UUID_RE.test(organizationId) || !isBusinessPaymentPurpose(purpose) || !isBusinessItemCode(code)) {
+    throw new BusinessHttpError(400, "Invalid request.");
+  }
+
+  const extra: Record<string, string> = setCookie ? { "Set-Cookie": setCookie } : {};
+  const outcome = await startBusinessCardCheckout(env, deps.payments, paymentPrincipal(session), { purpose, organizationId, code });
+  if (!outcome.ok) return paymentFailure(deps, outcome, "The payment could not be started. Try again.", extra);
+  return jsonResponse(deps, { data: outcome.value }, 200, extra);
+}
+
+/** GET /api/biz/billing/methods?org_id=&purpose=: whether the card is open for each plan or pack of the organization. */
+async function handleCardMethods(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
+  const resolved = await resolveBusinessSession(request, env, deps);
+  if (!resolved) throw new BusinessHttpError(401, "Your session has expired. Sign in again.", true);
+  await rateLimit(deps, resolved.session.uid, "read");
+  const organizationId = url.searchParams.get("org_id");
+  const purpose = url.searchParams.get("purpose");
+  if (organizationId === null || !UUID_RE.test(organizationId) || !isBusinessPaymentPurpose(purpose)) throw new BusinessHttpError(400, "Invalid request.");
+
+  const extra: Record<string, string> = resolved.setCookie ? { "Set-Cookie": resolved.setCookie } : {};
+  const outcome = await businessCardMethods(env, paymentPrincipal(resolved.session), { purpose, organizationId });
+  if (!outcome.ok) return paymentFailure(deps, outcome, "The request could not be completed. Try again.", extra);
+  return jsonResponse(deps, { data: outcome.value }, 200, extra);
+}
+
+/** POST /api/biz/billing/confirm {checkout_id}: the member's return from the hosted page, answered from our own state. */
+async function handleCardConfirm(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
+  requireJson(request);
+  const { session, setCookie } = await requireSessionWrite(request, url, env, deps);
+  await requireFreshSession(deps, session);
+  await rateLimit(deps, session.uid, "card_confirm");
+
+  const body = await readPaymentBody(request, deps);
+  const checkoutId = body.checkout_id;
+  if (typeof checkoutId !== "string" || !UUID_RE.test(checkoutId)) throw new BusinessHttpError(400, "Invalid request.");
+
+  const extra: Record<string, string> = setCookie ? { "Set-Cookie": setCookie } : {};
+  const outcome = await confirmBusinessCheckout(env, deps.payments, paymentPrincipal(session), checkoutId);
+  if (!outcome.ok) return paymentFailure(deps, outcome, "The request could not be completed. Try again.", extra);
+  return jsonResponse(deps, { data: outcome.value }, 200, extra);
+}
+
 // ── Router ───────────────────────────────────────────────────────────────────────────────
 
 /** On the Business host, which backend paths may be served at all. */
@@ -898,6 +1030,9 @@ export async function handleBusinessRequest(request: Request, url: URL, env: Bus
     if (pathname === "/api/biz/panfilo/conversation" && request.method === "POST") return await handlePanfiloConversation(request, url, env, deps);
     if (pathname === "/api/biz/panfilo/reset" && request.method === "POST") return await handlePanfiloReset(request, url, env, deps);
     if (pathname === "/api/biz/panfilo/tool" && request.method === "POST") return await handlePanfiloTool(request, url, env, deps);
+    if (pathname === "/api/biz/billing/card" && request.method === "POST") return await handleCardStart(request, url, env, deps);
+    if (pathname === "/api/biz/billing/methods" && request.method === "GET") return await handleCardMethods(request, url, env, deps);
+    if (pathname === "/api/biz/billing/confirm" && request.method === "POST") return await handleCardConfirm(request, url, env, deps);
     if (pathname.startsWith("/api/biz/rpc/") && request.method === "POST") {
       return await handleRpc(pathname.slice("/api/biz/rpc/".length), request, url, env, deps);
     }

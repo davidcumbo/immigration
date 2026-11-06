@@ -100,3 +100,17 @@ grep -q "ALL BUSINESS PANFILO TESTS PASSED" "$WORK/panfilo.log"
 echo "running audience insights suite"
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/business_audience_authorization.sql" 2>&1 | tee "$WORK/audience.log"
 grep -q "ALL BUSINESS AUDIENCE TESTS PASSED" "$WORK/audience.log"
+
+# Card payments for plans and Panfilo.ai credits (20261106170300_business_card_payments.sql): the card-payments core
+# joins this database (payments_business_local_shim.sql is the slice of the platform it alters), then the Business
+# purposes, twice (the file is guarded and accepts its own definitions). After every suite above, which pin the
+# Business functions as their own migrations leave them.
+echo "applying the card-payments core and the Business card purposes"
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/payments_business_local_shim.sql" >/dev/null
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261106120000_payments_core.sql" >/dev/null
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261106170300_business_card_payments.sql" >/dev/null
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261106170300_business_card_payments.sql" >/dev/null
+
+echo "running Business card payments suite"
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/business_card_payments.sql" 2>&1 | tee "$WORK/card.log"
+grep -q "ALL BUSINESS CARD PAYMENTS TESTS PASSED" "$WORK/card.log"

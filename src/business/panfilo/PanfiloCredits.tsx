@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Copy, Landmark, MessageCircle } from 'lucide-react';
+import { Check, Copy, CreditCard, Landmark, Lock, MessageCircle } from 'lucide-react';
 import { rpc } from '../api';
 import { Dialog, ErrorNote, Notice } from '../ui';
 import { formatCount, formatDate, formatDateTime } from '../format';
@@ -7,6 +7,7 @@ import { useBusinessT } from '../i18n';
 import { himmihSupportHref } from '../himmih';
 import { safeExternalHref } from '../../lib/safeUrl';
 import { formatUsd } from '../plans/money';
+import { payByCard, useBackForwardReset, useCardMethods } from '../payments/card';
 import type { CreditPack, CreditRequest, PanfiloStatus, PanfiloUsageWindow } from './types';
 
 function Meter({ label, window }: { label: string; window: PanfiloUsageWindow }) {
@@ -68,9 +69,10 @@ function TransferSteps({ request }: { request: CreditRequest }) {
 
 /**
  * The organization's Panfilo.ai allowance and its credits: the platform's session and weekly caps of
- * its plan, then the credits it bought — in US dollars, by bank transfer (a reference HIMMIH TRIP confirms).
- * Who may buy is the database's decision (billing roles,
- * verified organization); this only offers it.
+ * its plan, then the credits it bought — in US dollars, by bank transfer (a reference HIMMIH TRIP confirms) or by card
+ * where the server says the card is open for the pack. Who may buy is the database's decision (billing roles,
+ * verified organization); this only offers it. The return from the hosted page lands on the Panfilo.ai page
+ * (PanfiloPage), which says what happened.
  */
 export function PanfiloCredits({ open, onClose, status, orgId, verified, onChanged }: {
   open: boolean;
@@ -86,6 +88,24 @@ export function PanfiloCredits({ open, onClose, status, orgId, verified, onChang
   const [created, setCreated] = useState<CreditRequest | null>(null);
   const usage = status.usage;
   const pending = created ?? status.pending_request;
+  const cardItems = useCardMethods(orgId, 'business_credits', open && status.can_buy && verified && !pending);
+  useBackForwardReset(() => setBusy(null));
+
+  async function card(pack: CreditPack) {
+    setBusy(`card:${pack.code}`);
+    setError(null);
+    try {
+      const refused = await payByCard(orgId, 'business_credits', pack.code, t('card.blocked'));
+      // On success the page is leaving, so the button stays busy.
+      if (refused !== null) {
+        setError(refused);
+        setBusy(null);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('error.generic'));
+      setBusy(null);
+    }
+  }
 
   async function transfer(pack: CreditPack) {
     setBusy(`transfer:${pack.code}`);
@@ -162,7 +182,13 @@ export function PanfiloCredits({ open, onClose, status, orgId, verified, onChang
                     </span>
                     {status.can_buy && verified && (
                       <span className="flex flex-wrap gap-2">
-                        <button type="button" className="biz-btn-primary" disabled={busy !== null} onClick={() => void transfer(pack)} aria-label={`${t('plan.payTransfer')} — ${pack.name}`}>
+                        {cardItems?.[pack.code] && (
+                          <button type="button" className="biz-btn-primary" disabled={busy !== null} onClick={() => void card(pack)} aria-label={`${t('plan.payCard')} — ${pack.name}`}
+                            aria-busy={busy === `card:${pack.code}`}>
+                            <CreditCard className="h-4 w-4" aria-hidden="true" />{busy === `card:${pack.code}` ? t('plan.opening') : t('panfilo.credits.card')}
+                          </button>
+                        )}
+                        <button type="button" className={cardItems?.[pack.code] ? 'biz-btn' : 'biz-btn-primary'} disabled={busy !== null} onClick={() => void transfer(pack)} aria-label={`${t('plan.payTransfer')} — ${pack.name}`}>
                           <Landmark className="h-4 w-4" aria-hidden="true" />{busy === `transfer:${pack.code}` ? t('common.sending') : t('panfilo.credits.transfer')}
                         </button>
                       </span>
@@ -170,6 +196,11 @@ export function PanfiloCredits({ open, onClose, status, orgId, verified, onChang
                   </li>
                 ))}
               </ul>
+            )}
+            {cardItems && (
+              <p className="flex items-start gap-2 text-xs text-biz-muted">
+                <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />{t('card.note')}
+              </p>
             )}
             <p className="text-xs text-biz-muted">{t('panfilo.credits.footnote')}</p>
           </section>

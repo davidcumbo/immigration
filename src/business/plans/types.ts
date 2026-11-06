@@ -15,7 +15,6 @@ export interface PlanLimits {
 /** business_plan_status: what every member of the organization sees. */
 export interface PlanState {
   enabled: boolean;
-  card: boolean;
   status: PlanStatus;
   plan_code: string | null;
   plan_name: string | null;
@@ -82,7 +81,7 @@ export interface AdminPlan extends PlanOffer {
 
 export interface AdminPlans {
   can_change: boolean;
-  settings: { trial_days: number; trial_plan_code: string; launched_at: string | null; enabled: boolean; card: boolean };
+  settings: { trial_days: number; trial_plan_code: string; launched_at: string | null; enabled: boolean };
   plans: AdminPlan[];
   requests: Array<TransferRequest & { organization_id: string; organization_name: string; country_code: string; requested_by: string | null; created_at: string }>;
   payments: Array<PlanPayment & { organization_id: string | null; organization_name: string }>;

@@ -24,6 +24,7 @@
 import {
   CHECKOUT_STATUSES,
   isPaymentPurpose,
+  PAYMENT_PURPOSES,
   toCheckoutState,
   type AdminItemsRequest,
   type AdminRecheckRequest,
@@ -120,7 +121,7 @@ export function parseSwitchRequest(body: unknown): AdminSwitchRequest | null {
   if (mode === null || !code.valid) return null;
   const request: AdminSwitchRequest = { mode };
   if (sent(rawPurposes)) {
-    if (!Array.isArray(rawPurposes) || rawPurposes.length > 3) return null;
+    if (!Array.isArray(rawPurposes) || rawPurposes.length > PAYMENT_PURPOSES.length) return null;
     const purposes: PaymentPurpose[] = [];
     for (const purpose of rawPurposes) {
       if (!isPaymentPurpose(purpose) || purposes.includes(purpose)) return null;

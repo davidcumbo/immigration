@@ -10,10 +10,12 @@
 --     a grantee that the group does not allow        -> fails (a forgotten REVOKE, or a grant to the wrong role)
 --
 --   group  functions                         anon  authenticated  service_role  PUBLIC
---   M      member (rows 1-4)                 no    EXECUTE        no            no
+--   M      member (rows 1-4, and the Business
+--          catalogue and begin of 20261106170300) no  EXECUTE        no            no
 --   S      service role (rows 5-23, 39, 40)  no    no             EXECUTE       no
 --   A      staff (rows 24-30, 37, 38)        no    EXECUTE        no            no     (is_admin() or a capability is checked INSIDE)
---   I      internal (rows 31-36, 41, 42)     no    no             no            no
+--   I      internal (rows 31-36, 41, 42, and
+--          the Business gate of 20261106170300) no   no             no            no
 --   the 8 new tables: RLS on, no policy, no column privilege, service_role select/insert/update and nobody else.
 --
 -- The suite only READS the catalog (no begin, no temp object, no write), so it runs unchanged on the relocation test
@@ -30,6 +32,8 @@ declare
   v_functions constant jsonb := jsonb_build_object(
     -- M: member
     'payment_card_catalog', 'M', 'payment_begin_checkout', 'M', 'payment_my_checkout', 'M', 'payment_my_card_subscription', 'M',
+    -- M: the HIMMIH Business plans and credits (20261106170300_business_card_payments.sql)
+    'payment_card_catalog_business', 'M', 'payment_begin_business_checkout', 'M',
     -- S: service role (the Worker and the sweeper)
     'payment_attach_session', 'S', 'payment_fail_checkout', 'S', 'payment_resolve_subject', 'S', 'payment_touch_check', 'S',
     'payment_apply_session', 'S', 'payment_apply_subscription', 'S', 'payment_flag_reversal', 'S', 'payment_finish_refund', 'S',
@@ -44,7 +48,8 @@ declare
     -- I: internal, no role may execute
     'payment_minor_units', 'I', 'payment_card_gate', 'I', 'payment_assert_no_card_subscription', 'I',
     'payment_enqueue_provider_cancel', 'I', 'payment_grant_included_credits', 'I', 'payment_notify_admins', 'I',
-    'payment_is_currency_list', 'I', 'payment_enqueue_cancel_on_subscription_delete', 'I');
+    'payment_is_currency_list', 'I', 'payment_enqueue_cancel_on_subscription_delete', 'I',
+    'payment_card_gate_business', 'I');
   -- The tables of this work, and the finance tables that carry the payment_ prefix (their own ACLs are the finance
   -- system's business: here they only have to stay closed to anon and PUBLIC with RLS on). payment_references is the
   -- bank-transfer reference registry (20261106160300, 170000), read only through definer functions.
@@ -127,8 +132,8 @@ begin
     end if;
   end loop;
   select count(*) into v_count from jsonb_object_keys(v_functions);
-  if v_count <> 42 then
-    v_problems := v_problems || format('the matrix lists %s functions, the contract has 42 (4 + 21 + 9 + 8)', v_count);
+  if v_count <> 45 then
+    v_problems := v_problems || format('the matrix lists %s functions, the contract has 45 (6 + 21 + 9 + 9)', v_count);
   end if;
 
   -- 2. Relations: enumerated from the catalog (indexes and TOAST tables are not relations of ours).
@@ -256,10 +261,26 @@ begin
     end if;
   end if;
 
+  -- 5. The two Business reversal helpers of 20261106170300: called only from inside payment_finish_refund and
+  --    payment_flag_reversal, so no role at all may execute them, and they run with their owner's rights.
+  foreach v_name in array array['public.business_plan_card_reversal(uuid, bigint, text)', 'public.business_credit_card_reversal(uuid, bigint, text, boolean)'] loop
+    if to_regprocedure(v_name) is null then
+      v_problems := v_problems || format('%s does not exist', v_name);
+      continue;
+    end if;
+    if has_function_privilege('anon', to_regprocedure(v_name), 'EXECUTE') or has_function_privilege('authenticated', to_regprocedure(v_name), 'EXECUTE')
+       or has_function_privilege('service_role', to_regprocedure(v_name), 'EXECUTE') then
+      v_problems := v_problems || format('%s is executable by a role: it is internal', v_name);
+    end if;
+    if not (select p.prosecdef and p.proconfig = array['search_path=pg_catalog, public'] from pg_proc p where p.oid = to_regprocedure(v_name)) then
+      v_problems := v_problems || format('%s must be SECURITY DEFINER with search_path=pg_catalog, public', v_name);
+    end if;
+  end loop;
+
   if cardinality(v_problems) > 0 then
     raise exception E'payment ACL audit found % problem(s):\n  %', cardinality(v_problems), array_to_string(v_problems, E'\n  ');
   end if;
-  raise notice 'payment ACL audit: 42 functions and 8 tables match the matrix of 12.4';
+  raise notice 'payment ACL audit: 45 functions and 8 tables match the matrix of 12.4';
 end
 $acl$;
 
