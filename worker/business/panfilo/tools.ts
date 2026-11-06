@@ -235,7 +235,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
   },
   {
     name: "save_job_draft",
-    description: "Proposes saving a job ad as a DRAFT in the organization's Jobs (never published: the team reviews and publishes it). The member confirms on a card first. No links, e-mails or contacts in the text: candidates apply through HIMMIH.",
+    description: "Proposes saving a job ad as a DRAFT in the organization's Jobs (never published: the team reviews and publishes it). The member confirms on a card first. No links, e-mails or contacts in the text: candidates apply through HIMMIH TRIP.",
     input: {
       type: "object",
       properties: {
@@ -261,7 +261,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
     prepare: async (args, deps) => {
       const title = String(args.title ?? "");
       if (LINK_OR_EMAIL.test(`${title} ${String(args.description ?? "")}`)) {
-        throw new BusinessToolError("invalid", "Jobs cannot contain links or e-mail addresses; candidates apply through HIMMIH");
+        throw new BusinessToolError("invalid", "Jobs cannot contain links or e-mail addresses; candidates apply through HIMMIH TRIP");
       }
       const salary = args.salary_min !== undefined || args.salary_max !== undefined;
       if (salary && (args.salary_currency === undefined || args.salary_period === undefined
@@ -347,7 +347,7 @@ const DEFINITIONS: BusinessToolDefinition[] = [
   },
   {
     name: "get_audience_insights",
-    description: "Target groups on HIMMIH: how many members show, on their own profile, a destination country, the country they are in and travel interests (study, employment, tourism…), and how many discoverable Professional Profiles target a country, with their main skills and languages. Only totals of groups of 20 or more, rounded down to tens — never a person. Without a destination: the largest destinations; with one: who is going there. Use it for target groups, market sizing and country strategies.",
+    description: "Target groups on HIMMIH TRIP: how many members show, on their own profile, a destination country, the country they are in and travel interests (study, employment, tourism…), and how many discoverable Professional Profiles target a country, with their main skills and languages. Only totals of groups of 20 or more, rounded down to tens — never a person. Without a destination: the largest destinations; with one: who is going there. Use it for target groups, market sizing and country strategies.",
     input: {
       type: "object",
       properties: { destination_country: { type: "string", pattern: ISO2, description: "A destination country, ISO 3166-1 alpha-2 (e.g. PT, CA, DE)." } },
