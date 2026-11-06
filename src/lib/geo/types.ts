@@ -5,7 +5,7 @@
  * country entered as a city impossible.
  */
 
-export type GeoLanguage = 'pt' | 'en' | 'es' | 'fr';
+export type GeoLanguage = 'pt' | 'en' | 'es' | 'fr' | 'sw';
 
 /** The platform's five continents, derived from the country — never asked separately. */
 export type GeoContinent = 'africa' | 'america' | 'asia' | 'europe' | 'oceania';

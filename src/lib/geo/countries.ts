@@ -23,10 +23,7 @@ const BY_CODE: ReadonlyMap<string, GeoCountry> = new Map(GEO_COUNTRIES.map((coun
 
 export function geoLanguage(language: string | null | undefined): GeoLanguage {
   const base = String(language ?? '').slice(0, 2).toLowerCase();
-  // Kiswahili has no country-name column yet: English names read closer to the Swahili ones
-  // (Kenya, Tanzania, Uganda…) than the Portuguese default would.
-  if (base === 'sw') return 'en';
-  return base === 'en' || base === 'es' || base === 'fr' ? base : 'pt';
+  return base === 'en' || base === 'es' || base === 'fr' || base === 'sw' ? base : 'pt';
 }
 
 export function countryByCode(code: string | null | undefined): GeoCountry | null {
@@ -48,7 +45,7 @@ export function countryCodeByName(name: string | null | undefined): string | nul
   if (!codeByName) {
     const index = new Map<string, string>();
     for (const country of GEO_COUNTRIES) {
-      for (const language of ['pt', 'en', 'es', 'fr'] as const) index.set(normalizeGeoText(country.names[language]), country.code);
+      for (const language of ['pt', 'en', 'es', 'fr', 'sw'] as const) index.set(normalizeGeoText(country.names[language]), country.code);
     }
     codeByName = index;
   }

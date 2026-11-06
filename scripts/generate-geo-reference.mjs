@@ -11,7 +11,7 @@
 // None of it is shipped: these files stay on the machine that runs the script.
 //
 // Outputs:
-//   src/lib/geo/countries.generated.ts    ISO code → names in pt/en/es/fr + continent (the UI's list)
+//   src/lib/geo/countries.generated.ts    ISO code → names in pt/en/es/fr/sw + continent (the UI's list)
 //   supabase/seed/geo_countries.json      the same, for the countries migration
 //   supabase/seed/geo_city_index.json.gz  per country: every city id + its Portuguese name (database)
 //   public/geo/v1/cities/<CC>.json        one small file per country, for the city picker
@@ -43,8 +43,8 @@ if (!SRC) {
   process.exit(2);
 }
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
-const LANGS = ['pt', 'en', 'es', 'fr'];
-const INTL_LOCALE = { pt: 'pt-PT', en: 'en', es: 'es', fr: 'fr' };
+const LANGS = ['pt', 'en', 'es', 'fr', 'sw'];
+const INTL_LOCALE = { pt: 'pt-PT', en: 'en', es: 'es', fr: 'fr', sw: 'sw' };
 
 /** A picker file, gzipped, may not exceed this. The biggest cities are kept when it would. */
 const PICKER_GZIP_BUDGET = 32 * 1024;
@@ -88,8 +88,8 @@ const PT_OVERRIDES = {
 };
 /** CLDR's long "special administrative region" forms, in every language. */
 const ALL_LANG_OVERRIDES = {
-  HK: { en: 'Hong Kong', es: 'Hong Kong', fr: 'Hong Kong' },
-  MO: { en: 'Macao', es: 'Macao', fr: 'Macao' },
+  HK: { en: 'Hong Kong', es: 'Hong Kong', fr: 'Hong Kong', sw: 'Hong Kong' },
+  MO: { en: 'Macao', es: 'Macao', fr: 'Macao', sw: 'Makau' },
 };
 
 const displayNames = Object.fromEntries(LANGS.map((lang) => [lang, new Intl.DisplayNames([INTL_LOCALE[lang]], { type: 'region' })]));

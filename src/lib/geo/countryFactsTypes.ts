@@ -1,8 +1,8 @@
 /** What countryFacts.generated.ts holds for each ISO country (see scripts/generate-country-facts.mjs). */
 export interface CountryFacts {
-  /** In English; capitalNames carries the pt/es/fr names that differ. Null where there is none (Macau). */
+  /** In English; capitalNames carries the pt/es/fr/sw names that differ. Null where there is none (Macau). */
   capital: string | null;
-  capitalNames?: Partial<Record<'pt' | 'es' | 'fr', string>>;
+  capitalNames?: Partial<Record<'pt' | 'es' | 'fr' | 'sw', string>>;
   /** Official languages: [ISO 639-3 code, English name]. */
   languages: Array<[string, string]>;
   /** Currencies: [ISO 4217 code, symbol]. */

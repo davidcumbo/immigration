@@ -124,7 +124,7 @@ export function officialPortals(code: string): OfficialPortal[] {
 
 // ── Names in the reader's language ─────────────────────────────────────────────────────────────
 
-const INTL_LOCALE: Record<GeoLanguage, string> = { pt: 'pt-PT', en: 'en', es: 'es', fr: 'fr' };
+const INTL_LOCALE: Record<GeoLanguage, string> = { pt: 'pt-PT', en: 'en', es: 'es', fr: 'fr', sw: 'sw' };
 
 function displayName(type: 'language' | 'currency', code: string, language: GeoLanguage): string | null {
   try {
@@ -170,30 +170,30 @@ export function joinList(items: string[], language: GeoLanguage): string {
 }
 
 const SUBREGIONS: Readonly<Record<string, Record<GeoLanguage, string>>> = {
-  'Caribbean': { pt: 'Caraíbas', en: 'Caribbean', es: 'Caribe', fr: 'Caraïbes' },
-  'Southern Asia': { pt: 'Ásia do Sul', en: 'Southern Asia', es: 'Asia meridional', fr: 'Asie du Sud' },
-  'Middle Africa': { pt: 'África Central', en: 'Middle Africa', es: 'África central', fr: 'Afrique centrale' },
-  'Northern Europe': { pt: 'Europa do Norte', en: 'Northern Europe', es: 'Europa septentrional', fr: 'Europe du Nord' },
-  'Southeast Europe': { pt: 'Europa do Sudeste', en: 'Southeast Europe', es: 'Europa sudoriental', fr: 'Europe du Sud-Est' },
-  'Southern Europe': { pt: 'Europa do Sul', en: 'Southern Europe', es: 'Europa meridional', fr: 'Europe du Sud' },
-  'Western Asia': { pt: 'Ásia Ocidental', en: 'Western Asia', es: 'Asia occidental', fr: 'Asie de l\'Ouest' },
-  'South America': { pt: 'América do Sul', en: 'South America', es: 'América del Sur', fr: 'Amérique du Sud' },
-  'Polynesia': { pt: 'Polinésia', en: 'Polynesia', es: 'Polinesia', fr: 'Polynésie' },
-  'Australia and New Zealand': { pt: 'Austrália e Nova Zelândia', en: 'Australia and New Zealand', es: 'Australia y Nueva Zelanda', fr: 'Australie et Nouvelle-Zélande' },
-  'Central Europe': { pt: 'Europa Central', en: 'Central Europe', es: 'Europa central', fr: 'Europe centrale' },
-  'Eastern Africa': { pt: 'África Oriental', en: 'Eastern Africa', es: 'África oriental', fr: 'Afrique de l\'Est' },
-  'Western Europe': { pt: 'Europa Ocidental', en: 'Western Europe', es: 'Europa occidental', fr: 'Europe de l\'Ouest' },
-  'Western Africa': { pt: 'África Ocidental', en: 'Western Africa', es: 'África occidental', fr: 'Afrique de l\'Ouest' },
-  'Eastern Europe': { pt: 'Europa de Leste', en: 'Eastern Europe', es: 'Europa oriental', fr: 'Europe de l\'Est' },
-  'Central America': { pt: 'América Central', en: 'Central America', es: 'América Central', fr: 'Amérique centrale' },
-  'North America': { pt: 'América do Norte', en: 'North America', es: 'América del Norte', fr: 'Amérique du Nord' },
-  'South-Eastern Asia': { pt: 'Sudeste Asiático', en: 'South-Eastern Asia', es: 'Sudeste asiático', fr: 'Asie du Sud-Est' },
-  'Southern Africa': { pt: 'África Austral', en: 'Southern Africa', es: 'África austral', fr: 'Afrique australe' },
-  'Eastern Asia': { pt: 'Ásia Oriental', en: 'Eastern Asia', es: 'Asia oriental', fr: 'Asie de l\'Est' },
-  'Northern Africa': { pt: 'Norte de África', en: 'Northern Africa', es: 'África septentrional', fr: 'Afrique du Nord' },
-  'Melanesia': { pt: 'Melanésia', en: 'Melanesia', es: 'Melanesia', fr: 'Mélanésie' },
-  'Micronesia': { pt: 'Micronésia', en: 'Micronesia', es: 'Micronesia', fr: 'Micronésie' },
-  'Central Asia': { pt: 'Ásia Central', en: 'Central Asia', es: 'Asia central', fr: 'Asie centrale' },
+  'Caribbean': { pt: 'Caraíbas', en: 'Caribbean', es: 'Caribe', fr: 'Caraïbes', sw: 'Karibiani' },
+  'Southern Asia': { pt: 'Ásia do Sul', en: 'Southern Asia', es: 'Asia meridional', fr: 'Asie du Sud', sw: 'Asia Kusini' },
+  'Middle Africa': { pt: 'África Central', en: 'Middle Africa', es: 'África central', fr: 'Afrique centrale', sw: 'Afrika ya Kati' },
+  'Northern Europe': { pt: 'Europa do Norte', en: 'Northern Europe', es: 'Europa septentrional', fr: 'Europe du Nord', sw: 'Ulaya Kaskazini' },
+  'Southeast Europe': { pt: 'Europa do Sudeste', en: 'Southeast Europe', es: 'Europa sudoriental', fr: 'Europe du Sud-Est', sw: 'Ulaya Kusini-Mashariki' },
+  'Southern Europe': { pt: 'Europa do Sul', en: 'Southern Europe', es: 'Europa meridional', fr: 'Europe du Sud', sw: 'Ulaya Kusini' },
+  'Western Asia': { pt: 'Ásia Ocidental', en: 'Western Asia', es: 'Asia occidental', fr: 'Asie de l\'Ouest', sw: 'Asia Magharibi' },
+  'South America': { pt: 'América do Sul', en: 'South America', es: 'América del Sur', fr: 'Amérique du Sud', sw: 'Amerika Kusini' },
+  'Polynesia': { pt: 'Polinésia', en: 'Polynesia', es: 'Polinesia', fr: 'Polynésie', sw: 'Polinesia' },
+  'Australia and New Zealand': { pt: 'Austrália e Nova Zelândia', en: 'Australia and New Zealand', es: 'Australia y Nueva Zelanda', fr: 'Australie et Nouvelle-Zélande', sw: 'Australia na Nyuzilandi' },
+  'Central Europe': { pt: 'Europa Central', en: 'Central Europe', es: 'Europa central', fr: 'Europe centrale', sw: 'Ulaya ya Kati' },
+  'Eastern Africa': { pt: 'África Oriental', en: 'Eastern Africa', es: 'África oriental', fr: 'Afrique de l\'Est', sw: 'Afrika Mashariki' },
+  'Western Europe': { pt: 'Europa Ocidental', en: 'Western Europe', es: 'Europa occidental', fr: 'Europe de l\'Ouest', sw: 'Ulaya Magharibi' },
+  'Western Africa': { pt: 'África Ocidental', en: 'Western Africa', es: 'África occidental', fr: 'Afrique de l\'Ouest', sw: 'Afrika Magharibi' },
+  'Eastern Europe': { pt: 'Europa de Leste', en: 'Eastern Europe', es: 'Europa oriental', fr: 'Europe de l\'Est', sw: 'Ulaya Mashariki' },
+  'Central America': { pt: 'América Central', en: 'Central America', es: 'América Central', fr: 'Amérique centrale', sw: 'Amerika ya Kati' },
+  'North America': { pt: 'América do Norte', en: 'North America', es: 'América del Norte', fr: 'Amérique du Nord', sw: 'Amerika Kaskazini' },
+  'South-Eastern Asia': { pt: 'Sudeste Asiático', en: 'South-Eastern Asia', es: 'Sudeste asiático', fr: 'Asie du Sud-Est', sw: 'Asia Kusini-Mashariki' },
+  'Southern Africa': { pt: 'África Austral', en: 'Southern Africa', es: 'África austral', fr: 'Afrique australe', sw: 'Kusini mwa Afrika' },
+  'Eastern Asia': { pt: 'Ásia Oriental', en: 'Eastern Asia', es: 'Asia oriental', fr: 'Asie de l\'Est', sw: 'Asia Mashariki' },
+  'Northern Africa': { pt: 'Norte de África', en: 'Northern Africa', es: 'África septentrional', fr: 'Afrique du Nord', sw: 'Afrika Kaskazini' },
+  'Melanesia': { pt: 'Melanésia', en: 'Melanesia', es: 'Melanesia', fr: 'Mélanésie', sw: 'Melanesia' },
+  'Micronesia': { pt: 'Micronésia', en: 'Micronesia', es: 'Micronesia', fr: 'Micronésie', sw: 'Mikronesia' },
+  'Central Asia': { pt: 'Ásia Central', en: 'Central Asia', es: 'Asia central', fr: 'Asie centrale', sw: 'Asia ya Kati' },
 };
 
 export function subregionName(facts: CountryFacts, language: GeoLanguage): string | null {
@@ -275,6 +275,18 @@ const BLOC_TEXT: Record<GeoLanguage, CountryGuideText['blocs']> = {
     gcc: { name: 'Conseil de coopération du Golfe', body: 'La résidence pour travail est en général liée à un employeur parrain. Lisez et gardez votre contrat avant de partir, et conservez votre passeport sur vous.' },
     ecowas: { name: 'CEDEAO', body: 'Les citoyens de la CEDEAO entrent sans visa et peuvent rester jusqu\'à 90 jours ; pour résider et travailler, ils demandent le titre de séjour local.' },
     sadc: { name: 'SADC', body: 'Membre de la Communauté de développement d\'Afrique australe. Certains membres dispensent de visa les courts séjours entre eux ; travailler exige toujours un permis.' },
+  },
+  sw: {
+    eu: { name: 'Umoja wa Ulaya', body: 'Raia wa EU, EEA na Uswisi wanaishi na kufanya kazi hapa bila viza na husajili ukaazi wao baada ya miezi 3. Wengine wote wanahitaji viza ya kitaifa ya kukaa muda mrefu (aina D) au kibali cha ukaazi.' },
+    eea: { name: 'Eneo la Kiuchumi la Ulaya', body: 'Uhuru wa watu kutembea wa EU unatumika hapa pia.' },
+    efta: { name: 'Uhuru wa kutembea na EU/EEA', body: 'Kwa mkataba wa pande mbili, raia wa EU/EEA wanaweza kuishi na kufanya kazi hapa; wengine wote wanahitaji kibali cha kazi na ukaazi.' },
+    schengen: { name: 'Eneo la Schengen', body: 'Kibali cha ukaazi cha nchi hii kinakuruhusu kusafiri katika Eneo la Schengen hadi siku 90 katika kila siku 180. Kufanya kazi katika nchi nyingine ya Schengen kunahitaji kibali cha nchi hiyo.' },
+    cplp: { name: 'CPLP', body: 'Mwanachama wa Jumuiya ya Nchi Zinazozungumza Kireno. Mkataba wa Uhamaji wa CPLP unatoa njia rahisi zaidi kwa raia wanaozungumza Kireno; utekelezaji unatofautiana kati ya nchi — thibitisha masharti yanayotumika sasa.' },
+    mercosur: { name: 'Mercosur (Nchi Mwanachama)', body: 'Kwa Mkataba wa Ukaazi wa Mercosur, raia wa Nchi Wanachama na Nchi Shirikishi wanaweza kuomba ukaazi wa muda wa miaka 2, unaoweza kubadilishwa kuwa wa kudumu, kwa pasipoti na rekodi ya uhalifu.' },
+    mercosurAssociate: { name: 'Mercosur (Nchi Shirikishi)', body: 'Inatumia Mkataba wa Ukaazi wa Mercosur: raia wa nchi za kundi hili wanaweza kuomba ukaazi wa muda wa miaka 2, unaoweza kubadilishwa kuwa wa kudumu.' },
+    gcc: { name: 'Baraza la Ushirikiano la Ghuba', body: 'Ukaazi wa kazi kwa kawaida unafungamana na mwajiri anayekudhamini. Soma na uhifadhi mkataba wako kabla ya kusafiri, na uweke pasipoti yako mwenyewe.' },
+    ecowas: { name: 'ECOWAS', body: 'Raia wa ECOWAS wanaingia bila viza na wanaweza kukaa hadi siku 90; ili kuishi na kufanya kazi wanaomba kibali cha ukaazi cha nchi hiyo.' },
+    sadc: { name: 'SADC', body: 'Mwanachama wa Jumuiya ya Maendeleo ya Kusini mwa Afrika. Baadhi ya wanachama wameondoa viza kwa ziara fupi kati yao; kufanya kazi daima kunahitaji kibali.' },
   },
 };
 
@@ -367,6 +379,28 @@ const TEXT: Record<GeoLanguage, Omit<CountryGuideText, 'blocs'>> = {
     communitiesDesc: 'Parlez avec ceux qui vivent déjà dans ce pays', specialistsDesc: 'Avocats et conseillers vérifiés', jobsDesc: 'Offres publiées par des organisations sur HIMMIH', accommodationDesc: 'Où loger à l\'arrivée', myJourneyDesc: 'Planifiez le départ étape par étape',
     sources: 'Données du pays : mledoze/countries (ODbL), Unicode CLDR et GeoNames ; carte : Natural Earth. Accords revus en octobre 2026.',
   },
+  sw: {
+    mapLabel: 'Ramani ya {country}',
+    tabsLabel: 'Vichupo vya nchi', tabOverview: 'Muhtasari', tabCommunity: 'Jumuiya', communityEmpty: 'Bado hakuna vikundi vya Jumuiya kwa nchi hii.', communityEmptyHint: 'Vikundi vinaonekana hapa mara tu vinapoundwa katika Jumuiya.', communityError: 'Vikundi havikuweza kupakiwa. Tafadhali jaribu tena baada ya muda mfupi.', communitySeeAll: 'Tazama Jumuiya nzima', communityGroupsOf: 'Vikundi — {country}',
+    sectionsNav: 'Sehemu za ukurasa', navEssentials: 'Mambo muhimu', navAgreements: 'Mikataba', navGuide: 'Mwongozo wa vitendo', navRecommendations: 'Mapendekezo', navSources: 'Vyanzo rasmi', navHimmih: 'Kwenye HIMMIH',
+    countriesCount: 'Nchi {n}', continentsCount: 'Mabara {n}', guideBadge: 'Mwongozo', notFound: 'Nchi hii haimo kwenye orodha ya ISO ya jukwaa.', backToList: 'Tazama nchi zote',
+    essentials: 'Mambo muhimu', capital: 'Mji mkuu', noCapital: 'Hakuna mji mkuu (dola-jiji au eneo)', officialLanguages: 'Lugha rasmi', currency: 'Sarafu', callingCode: 'Msimbo wa simu',
+    internetDomain: 'Kikoa cha intaneti', area: 'Eneo', region: 'Kanda', landBorders: 'Mipaka ya nchi kavu', noLandBorders: 'Hakuna mipaka ya nchi kavu', landlocked: 'Haina bahari',
+    unMember: 'Mwanachama wa UN', yes: 'Ndiyo', no: 'Hapana',
+    agreements: 'Mikataba ya uhamaji', noAgreements: 'Nchi hii si sehemu ya mikataba yoyote ya kikanda ya uhuru wa kutembea tunayoifuatilia. Kuingia na ukaazi vinafuata kanuni za kitaifa pekee.',
+    practicalGuide: 'Mwongozo wa vitendo', practicalGuideNote: 'Takwimu elekezi na uchunguzi uliokusanywa na timu ya HIMMIH. Zinabadilika kwa wakati na kwa kila jiji — daima thibitisha kabla ya kuamua.',
+    costOfLiving: 'Gharama ya maisha', monthlySingle: 'Kwa mwezi, mtu mmoja', monthlyFamily: 'Kwa mwezi, familia', rentCenter: 'Kodi katikati ya mji', rentOutside: 'Kodi nje ya katikati ya mji',
+    visas: 'Viza na ukaazi', visaTypes: 'Njia zinazotumika zaidi', visaDifficulty: 'Ugumu', processingTime: 'Muda wa kawaida', firstSteps: 'Hatua za kwanza',
+    work: 'Kazi', jobMarket: 'Soko la ajira', inDemand: 'Fani zinazohitajika', salaryRange: 'Mshahara wa kawaida', workLanguage: 'Lugha ya kazi',
+    housing: 'Makazi', housingAccess: 'Upatikanaji', typicalRent: 'Kodi ya kawaida', housingHurdles: 'Vikwazo vya kawaida',
+    health: 'Afya', healthQuality: 'Ubora', foreignerAccess: 'Upatikanaji kwa wageni', insurance: 'Bima binafsi', insuranceNeeded: 'Inapendekezwa au inahitajika', insuranceAdvised: 'Inafaa hadi uweze kutumia mfumo wa umma',
+    life: 'Ubora wa maisha', lifestyle: 'Mtindo wa maisha', climate: 'Hali ya hewa', integration: 'Kujumuika', challenges: 'Changamoto halisi',
+    recommendations: 'Mapendekezo kwa wahamiaji', recommendationsNote: 'Hatua zinazoepusha makosa ya kawaida zaidi, zilizorekebishwa kwa nchi hii.',
+    officialSources: 'Vyanzo rasmi', officialSourcesNote: 'Mahitaji na ada hubadilika. Kabla ya kulipa au kutuma nyaraka, thibitisha kwenye tovuti rasmi au kwa ubalozi au ubalozi mdogo wa {country} katika nchi yako.',
+    onHimmih: 'Kwenye HIMMIH', communities: 'Jumuiya', specialists: 'Wataalamu', jobs: 'Nafasi za kazi', accommodation: 'Malazi', myJourney: 'Safari yangu',
+    communitiesDesc: 'Zungumza na watu ambao tayari wanaishi nchini {country}', specialistsDesc: 'Mawakili na washauri waliothibitishwa', jobsDesc: 'Nafasi zilizochapishwa na mashirika kwenye HIMMIH', accommodationDesc: 'Mahali pa kukaa unapowasili', myJourneyDesc: 'Panga uhamisho hatua kwa hatua',
+    sources: 'Data za nchi: mledoze/countries (ODbL), Unicode CLDR na GeoNames; ramani: Natural Earth. Mikataba ilikaguliwa Oktoba 2026.',
+  },
 };
 
 export function countryGuideText(language: GeoLanguage): CountryGuideText {
@@ -454,10 +488,25 @@ const RECOMMENDATIONS: Record<GeoLanguage, Lines> = {
     housing: { title: 'Louez en sécurité', body: 'Ne payez ni caution ni loyer avant d\'avoir vu le logement (ou qu\'une personne de confiance l\'ait vu) et signé un bail. Logez temporairement les premières semaines pour chercher sereinement.' },
     scams: { title: 'Méfiez-vous des promesses faciles', body: 'Personne ne peut garantir un visa. Méfiez-vous de qui demande un paiement par les réseaux sociaux, promet un emploi sans entretien ou réclame votre passeport. En cas de doute, vérifiez auprès du consulat ou d\'un spécialiste vérifié.' },
   },
+  sw: {
+    visa: { title: 'Chagua viza kulingana na sababu ya kuhama', body: 'Kazi, masomo, familia, uwekezaji au mapato yako mwenyewe yanaongoza kwenye viza tofauti zenye mahitaji tofauti. Amua sababu kwanza na ufuate tu kile ambacho tovuti rasmi ya {country} au ubalozi mdogo unaeleza.' },
+    visaFree: { title: 'Jua kama unahitaji viza', body: 'Raia wa EU, EEA na Uswisi hawahitaji viza ili kuishi na kufanya kazi nchini {country}. Wengine wote wanapaswa kupata viza ya kukaa muda mrefu kabla ya kusafiri: viza ya utalii kwa kawaida haiwezi kubadilishwa kuwa ukaazi.' },
+    language: { title: 'Anza kujifunza {languages}', body: 'Lugha inaamua upatikanaji wa kazi, makazi na huduma. Lenga kiwango B1 kabla au muda mfupi baada ya kuwasili; nchi nyingi zinahitaji uthibitisho wa lugha kwa ukaazi wa kudumu au uraia.' },
+    languageShared: { title: 'Tumia lugha mnayoshiriki', body: 'Nchini {country} watu wanazungumza {languages}. Hata hivyo, jifunze misemo ya mahali hapo na msamiati wa kiutawala: mikataba, ilani na fomu hutumia istilahi zake.' },
+    documents: { title: 'Andaa nyaraka zako mapema', body: 'Cheti cha kuzaliwa, rekodi ya uhalifu, vyeti vya elimu na, ikihitajika, cheti cha ndoa: pata apostille (Mkataba wa The Hague) au uhalalishaji wa kibalozi, na tafsiri iliyothibitishwa kwa {languages}. Hatua hizi huchukua wiki kadhaa.' },
+    passport: { title: 'Kagua pasipoti yako', body: 'Balozi nyingi zinahitaji pasipoti iliyo halali kwa angalau miezi 6 zaidi ya muda unaopanga kukaa, ikiwa na kurasa tupu. Ifanye upya kabla ya kuomba viza.' },
+    qualifications: { title: 'Tambulisha sifa zako za kitaaluma', body: 'Taaluma zinazodhibitiwa — afya, ualimu, uhandisi, sheria, uhasibu — zinahitaji kutambuliwa kwa cheti au usajili na chombo cha kitaaluma nchini {country}. Anza kabla ya kukubali ofa.' },
+    health: { title: 'Kuwa na bima tangu siku ya kwanza', body: 'Hadi uweze kutumia mfumo wa afya wa {country}, bima inayokulinda huko inakulinda — na viza kadhaa zinaihitaji.' },
+    money: { title: 'Panga fedha zako', body: 'Sarafu ni {currency}. Leta fedha za miezi 3 hadi 6 na uhifadhi uthibitisho (taarifa za benki): viza nyingi zinahitaji uthibitisho wa uwezo wa kifedha. Linganisha ada za kutuma pesa kimataifa kabla ya kutuma.' },
+    arrival: { title: 'Ukiwasili, shughulikia mambo muhimu', body: 'Sajili anwani yako, pata namba zako za mlipakodi na za hifadhi ya jamii, fungua akaunti ya benki na ujisajili katika ubalozi mdogo wa nchi yako nchini {country}. Hifadhi nakala za kidijitali za kila hati.' },
+    phone: { title: 'Mawasiliano ya ndani', body: 'Msimbo wa simu wa {country} ni {callingCode}. Laini ya simu ya ndani, ambayo kwa kawaida hununuliwa kwa pasipoti, hurahisisha benki, kupanga nyumba na usaili.' },
+    housing: { title: 'Panga nyumba kwa usalama', body: 'Usilipe kamwe amana wala kodi kabla ya kuiona nyumba (au mtu unayemwamini aione) na kusaini mkataba. Kaa mahali pa muda kwa wiki za kwanza ili utafute kwa utulivu.' },
+    scams: { title: 'Jihadhari na ahadi rahisi', body: 'Hakuna anayeweza kuhakikisha viza. Kuwa mwangalifu na yeyote anayeomba malipo kupitia mitandao ya kijamii, anayeahidi kazi bila usaili au anayeomba pasipoti yako. Ukiwa na shaka, thibitisha kwa ubalozi mdogo au kwa mtaalamu aliyethibitishwa.' },
+  },
 };
 
 /** The ISO 639-3 codes of the platform's own languages: no "learn the language" for them. */
-const READER_LANGUAGE_CODES: Record<GeoLanguage, string> = { pt: 'por', en: 'eng', es: 'spa', fr: 'fra' };
+const READER_LANGUAGE_CODES: Record<GeoLanguage, string> = { pt: 'por', en: 'eng', es: 'spa', fr: 'fra', sw: 'swa' };
 
 /**
  * The recommendations for one country, in order of when they matter: before applying, while

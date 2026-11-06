@@ -25,7 +25,7 @@ const LANGUAGE_CODES = (
   'pt en es fr ar zh hi bn ru de it nl pl uk ro tr fa ur sw am yo ig ha zu tl vi th ko ja id ms ln kg wo ff ne si ta te el sv'
 ).split(' ');
 
-const LOCALES = ['pt-PT', 'pt-BR', 'en', 'es', 'fr'];
+const LOCALES = ['pt-PT', 'pt-BR', 'en', 'es', 'fr', 'sw'];
 
 // Must stay identical to normalizePlaceName in src/lib/ads/placeName.ts.
 const LEADING_ARTICLE = /^(?:o|a|os|as|the|el|la|los|las|le|les|l)\s+/;
