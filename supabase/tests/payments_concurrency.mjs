@@ -258,6 +258,9 @@ async function main() {
   }
 
   // ── 4c. a card payment against the manual fulfilment of the same request: no deadlock (the lock order is request, wallet) ──
+  // A new wallet starts with the signup credits (ai_credit_wallets.balance default: 20 in production and in the shim); the payment and the
+  // manual grant come on top of them, so the balance is read against that start, never against zero.
+  const welcome = Number(await one(`select column_default from information_schema.columns where table_schema = 'public' and table_name = 'ai_credit_wallets' and column_name = 'balance'`));
   for (let pair = 1; pair <= FULFIL_PAIRS; pair += 1) {
     const user = randomUUID();
     await one(`insert into auth.users (id, email) values ('${user}', 'f${pair}-${user.slice(0, 8)}@payments.invalid');
@@ -270,7 +273,8 @@ async function main() {
     const deadlocked = results.filter((r) => /deadlock/i.test(r.err ?? '')).length;
     const wallet = Number(await one(`select coalesce((select balance from public.ai_credit_wallets where id = '${user}'), 0)`));
     check(deadlocked === 0 && results.every((r) => r.code === 0), `card against manual, pair ${pair}: no deadlock and both answered (${results.map((r) => r.code).join(',')})`);
-    check(wallet === 20 || wallet === 40, `and the member holds the credits of the payment (and of the manual grant only if staff won the race): ${wallet}`);
+    check(wallet === welcome + 20 || wallet === welcome + 40,
+      `and the member holds the signup credits (${welcome}), the credits of the payment and, on top, those of the manual grant: ${wallet}`);
   }
 
   // ── 5. the contract migration, and the engine on the contracted schema ──────────────────────────────────────────────────
