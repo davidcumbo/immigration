@@ -10,13 +10,14 @@ que já existem: um dicionário por produto (`src/lib/i18n/locales/sw.ts`, `src/
 línguas na base de dados. Nada se liga por interruptor: depois de publicado, o Kiswahili aparece
 nos seletores de idioma dos três produtos.
 
-Este prompt publica **também** o que os prompts 05, 06 e 07 descrevem, com o Worker e o site
-publicados uma só vez. Se já publicaste esses, salta o passo 2.
+Os prompts 05, 06 e 07 **já foram publicados** (a partir do commit `286b53a`). Este prompt publica
+só o que veio depois: os commits do Kiswahili `41f0db6`, `1229391`, `2f88332`, `21ad96e`,
+`b9efe85`, `90fed53` e o commit que alterou este ficheiro pela última vez — nada mais.
 
 ---
 
-Publica, **a partir do commit que adicionou este ficheiro**
-(`git fetch origin claude/optimistic-faraday-us4nfd && git checkout "$(git log --diff-filter=A --format=%h -1 origin/claude/optimistic-faraday-us4nfd -- docs/immitrip-platform/08-deploy-prompt-2026-11-06-kiswahili.md)"`
+Publica, **a partir do último commit que alterou este ficheiro**
+(`git fetch origin claude/optimistic-faraday-us4nfd && git checkout "$(git log --format=%h -1 origin/claude/optimistic-faraday-us4nfd -- docs/immitrip-platform/08-deploy-prompt-2026-11-06-kiswahili.md)"`
 antes de tudo: o ramo pode ter trabalho mais recente, que NÃO entra nesta publicação) **por esta
 ordem**, parando em qualquer passo que falhe. Nunca apliques uma migração sem a ensaiar primeiro
 dentro de `BEGIN … ROLLBACK`, e corre as suites de base de dados locais antes (AGENTS.md). Nunca me
@@ -29,9 +30,18 @@ peças para colar tokens no chat.
    `BUSINESS_TEST_DATABASE_URL=postgresql://…/business_test bash supabase/tests/run_business_db_tests.sh` e
    `PLATFORM_TEST_DATABASE_URL=postgresql://…/platform_test bash supabase/tests/run_platform_db_tests.sh`.
 
-2. **Se o 05, o 06 e o 07 ainda não foram publicados**: os passos 2 a 6 do prompt 07 (que incluem
-   os do 05 e do 06), com os mesmos ensaios e verificações; ignora neles o commit indicado e a
-   publicação do Worker e do site — este prompt faz isso no passo 5.
+2. **Nada fora do Kiswahili, e o 07 já está em produção** (para não haver conflito com outros commits):
+   - `git log --oneline 286b53a..HEAD` lista só os commits do Kiswahili nomeados acima; se aparecer
+     outro, **pára e mostra-me**;
+   - `git diff --stat 286b53a..HEAD -- supabase/migrations` mostra só três ficheiros novos:
+     `20261106160000_himmih_business_swahili_language.sql`, `20261106170000_swahili_platform_languages.sql`
+     e `20261106180000_notifications_five_languages.sql` (nenhuma migração antiga alterada);
+   - em produção, as migrações dos prompts 05 a 07 estão aplicadas:
+     `select to_regclass('public.payment_references') is not null, to_regclass('public.business_plans') is not null, to_regprocedure('public.payment_reference_new(text, text)') is not null`
+     → `t`, `t`, `t`; se alguma der `f`, **pára e mostra-me** (o Worker deste commit conta com elas);
+   - as três migrações deste prompt ainda não estão aplicadas:
+     `select to_regclass('public.notification_translations'), to_regclass('public.platform_rollback_20261106170000'), to_regclass('public.business_rollback_20261106160000')`
+     → três `null` (se já existirem, foram aplicadas antes: mostra-me em vez de seguir).
 
 3. **Migração `supabase/migrations/20261106160000_himmih_business_swahili_language.sql`**
    (HIMMIH Business: `business_set_preferences` e `business_bootstrap` aceitam `sw`). Ensaio em
@@ -67,7 +77,7 @@ peças para colar tokens no chat.
    `BEGIN; … ROLLBACK;`: têm de passar sem mudar nada (são idempotentes).
 
 5. **Worker e site**: `npm run cf:deploy` e `npm run pages:deploy` (o mesmo build leva o HIMMIH, o Ads e o
-   Business, como nos prompts 05 a 07). **Não há segredos nem bindings
+   Business, como nos prompts 05 a 07; o que eles publicaram continua igual). **Não há segredos nem bindings
    novos.** O Worker passa a reconhecer `sw` no Panfilo.ai (abertura, tradução dos pedidos,
    ferramentas) e no Panfilo.ai para negócio.
 
