@@ -1613,6 +1613,15 @@ const en: Record<string, string> = {
   'server.a_pack_holds_100_to_10000000_credits': 'A pack holds 100 to 10,000,000 credits.',
   'server.choose_one_of_the_panfilo_ai_plans': 'Choose one of the Panfilo.ai plans.',
   'server.give_1_to_10000000_credits': 'Give 1 to 10,000,000 credits.',
+  'panfilo.suggest.audience': 'Which audiences on HIMMIH want to move to Portugal, and how do we reach them?',
+  'admin.panfilo.audienceTitle': 'Audience statistics',
+  'admin.panfilo.audienceBody': 'What Panfilo.ai for business tells organizations about the platform’s members: only totals of groups of {count} people or more, rounded, made once a day while it is on.',
+  'admin.panfilo.audienceLine': '{groups} groups, made on {date}.',
+  'admin.panfilo.audienceNever': 'Not made yet: the daily job makes them once Panfilo.ai for business is on.',
+  'admin.panfilo.audienceRefresh': 'Make them now',
+  'admin.panfilo.audienceRefreshed': 'Statistics made.',
+  'audit.action.panfilo.audience_refreshed': 'Audience statistics made by HIMMIH',
+  'server.the_statistics_were_refreshed_less_than_an_hour_ago': 'The statistics were made less than an hour ago.',
 };
 
 export default en;

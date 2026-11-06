@@ -97,6 +97,9 @@ Always respect the following design instructions to maintain a cohesive, profess
   shared engine (`worker/ai/turn.ts`) with Business's own tools (`worker/business/panfilo/tools.ts`):
   reads as the member, changes only through a card the member confirms, and never a ranking or a
   decision about a person. A new tool keeps personal data out of what the model reads (`forModel`).
+  Audience figures (`20261106140000_himmih_business_audience.sql`) come only from what members show
+  on their profile, as totals of groups of 20 or more rounded down to tens — never `journey_profiles`,
+  never a list of people; keep the Privacy page's sentence true when this changes.
 
 # Jobs
 

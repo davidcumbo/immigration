@@ -33,7 +33,7 @@ import './panfilo.css';
 type Line = ChatMessage & { pending?: boolean; failed?: boolean; clientId?: string };
 
 const STAR_KEY = 'himmih-business-panfilo-stars';
-const SUGGESTIONS = ['panfilo.suggest.sales', 'panfilo.suggest.marketing', 'panfilo.suggest.job', 'panfilo.suggest.offer', 'panfilo.suggest.report'] as const;
+const SUGGESTIONS = ['panfilo.suggest.sales', 'panfilo.suggest.audience', 'panfilo.suggest.marketing', 'panfilo.suggest.job', 'panfilo.suggest.offer', 'panfilo.suggest.report'] as const;
 
 function readStars(): Set<string> {
   try {

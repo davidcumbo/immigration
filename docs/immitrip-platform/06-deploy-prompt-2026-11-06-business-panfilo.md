@@ -34,6 +34,14 @@ para colar tokens no chat.
    - `select public.business_role_allows('MEMBER','panfilo.use'), public.business_role_allows('ANALYST','panfilo.use')` → `f`, `t`.
    Depois de aplicar, nada muda para ninguém: o interruptor está desligado.
 
+2b. **Migração `supabase/migrations/20261106140000_himmih_business_audience.sql`** (públicos-alvo) — depois
+   da anterior, com o mesmo ensaio em `BEGIN; … ROLLBACK;`. No ensaio confirma:
+   - as tabelas fechadas: `select count(*) from information_schema.role_table_grants where grantee in ('anon','authenticated') and table_name like 'business_audience_%'` → 0;
+   - `select public.business_audience_daily()` → `{"ok": true, "skipped": "panfilo_off"}` (com o interruptor desligado não lê nada);
+   - a tarefa diária: `select schedule from cron.job where jobname = 'business-audience-daily'` → `36 3 * * *`
+     (a própria migração falha se outro job disparar às 03:36).
+   Depois de aplicar: `node supabase/tests/cron_spacing.mjs` (só lê os horários) → tudo PASS.
+
 3. **Worker e site**: `npm run cf:deploy` e `npm run pages:deploy`. O Worker passa a ter
    `POST /api/biz/panfilo/turn`, `/conversation`, `/reset`, `/tool` e `POST /api/biz/billing/credits`,
    as funções novas no gateway do Business e o ramo dos créditos no webhook do Stripe
@@ -51,6 +59,12 @@ para colar tokens no chat.
      sobe na linha do compositor e `select status, held_units, settled_units from public.business_ai_turns order by created_at desc limit 2`
      mostra `settled` (nada fica `held`).
    - Com uma conta normal: o menu não mostra Panfilo.ai e `/panfilo` volta ao início.
+   - Administração › Panfilo.ai › "Estatísticas de públicos" → "Calcular agora" (só administradores, no
+     máximo 1×/hora): `select min(members) from public.business_audience_groups` → 20 ou mais (nenhum grupo
+     menor é guardado). Pergunta ao Panfilo.ai "Que públicos na HIMMIH querem ir para Portugal?" e
+     confirma que os números vêm arredondados às dezenas.
+   - A página `/privacy` mostra a data de 6 de novembro de 2026 e as duas frases novas (Panfilo.ai para
+     negócio; organizações só em números).
 
 5. **Lançamento — só quando eu decidir** (não o faças nesta sessão sem a minha ordem):
    - Administração › Definições › "Panfilo.ai para negócio" → ligado.
@@ -62,4 +76,6 @@ para colar tokens no chat.
 6. **Se algo correr mal**: desligar `business.panfilo.enabled` fecha o chat e a compra de créditos
    (verificado na base de dados a cada turno). Worker: `wrangler rollback`. A migração é aditiva
    (tabelas e funções novas, uma coluna nova com valor por omissão em `business_plans`, a função de
-   permissões recriada com a permissão nova) e pode ficar.
+   permissões recriada com a permissão nova) e pode ficar; a dos públicos também (desligar o
+   interruptor faz a tarefa diária não ler nada; `select cron.unschedule('business-audience-daily')`
+   remove-a se for preciso).

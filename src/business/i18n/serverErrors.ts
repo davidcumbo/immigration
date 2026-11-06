@@ -230,6 +230,8 @@ export const SERVER_MESSAGES: readonly string[] = [
   'a pack holds 100 to 10000000 credits',
   'choose one of the Panfilo.ai plans',
   'give 1 to 10000000 credits',
+  // Audience statistics (20261106140000_himmih_business_audience.sql).
+  'the statistics were refreshed less than an hour ago',
 ];
 
 export function serverKey(source: string): string {

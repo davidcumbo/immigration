@@ -1608,6 +1608,15 @@ const fr: Record<string, string> = {
   'server.a_pack_holds_100_to_10000000_credits': 'Un pack contient 100 à 10 000 000 crédits.',
   'server.choose_one_of_the_panfilo_ai_plans': 'Choisissez l’un des abonnements Panfilo.ai.',
   'server.give_1_to_10000000_credits': 'Offrez de 1 à 10 000 000 crédits.',
+  'panfilo.suggest.audience': 'Quels publics sur HIMMIH veulent partir au Portugal, et comment les toucher ?',
+  'admin.panfilo.audienceTitle': 'Statistiques de publics',
+  'admin.panfilo.audienceBody': 'Ce que Panfilo.ai pour les entreprises dit aux organisations sur les membres de la plateforme : seulement des totaux de groupes de {count} personnes ou plus, arrondis, calculés une fois par jour tant qu’il est activé.',
+  'admin.panfilo.audienceLine': '{groups} groupes, calculés le {date}.',
+  'admin.panfilo.audienceNever': 'Pas encore calculées : la tâche quotidienne les calcule une fois Panfilo.ai pour les entreprises activé.',
+  'admin.panfilo.audienceRefresh': 'Calculer maintenant',
+  'admin.panfilo.audienceRefreshed': 'Statistiques calculées.',
+  'audit.action.panfilo.audience_refreshed': 'Statistiques de publics calculées par HIMMIH',
+  'server.the_statistics_were_refreshed_less_than_an_hour_ago': 'Les statistiques ont été calculées il y a moins d’une heure.',
 };
 
 export default fr;

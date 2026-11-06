@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Plus, Search, Sparkles } from 'lucide-react';
+import { Plus, RefreshCw, Search, Sparkles, Users } from 'lucide-react';
 import { useRpc } from '../BusinessContext';
 import { rpc } from '../api';
 import { Card, Dialog, EmptyState, ErrorNote, Field, Notice, Spinner } from '../ui';
@@ -204,6 +204,53 @@ function GrantCredits({ onDone }: { onDone(): void }) {
   );
 }
 
+interface AudienceState { min_group: number; computed_at: string | null; groups: number; can_change: boolean }
+
+/**
+ * The audience snapshot Panfilo.ai for business reads (groups of 20 or more, made once a day while it
+ * is on): when it was made, and — for a Business administrator — making it now, at most once an hour.
+ */
+function AudienceCard() {
+  const { t } = useBusinessT();
+  const state = useRpc<AudienceState>('business_admin_audience', {});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  async function refresh() {
+    setBusy(true);
+    setError(null);
+    setDone(false);
+    try {
+      await rpc('business_admin_audience_refresh', {});
+      setDone(true);
+      state.reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('error.generic'));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const data = state.data;
+  return (
+    <Card title={t('admin.panfilo.audienceTitle')} description={t('admin.panfilo.audienceBody', { count: data?.min_group ?? 20 })}
+      actions={data?.can_change ? (
+        <button type="button" className="biz-btn" disabled={busy} onClick={() => void refresh()}>
+          <RefreshCw className="h-4 w-4" aria-hidden="true" />{busy ? t('common.saving') : t('admin.panfilo.audienceRefresh')}
+        </button>
+      ) : undefined}>
+      <ErrorNote message={state.error} onRetry={state.reload} />
+      {data && (
+        <p className="flex items-center gap-2 text-sm text-biz-text-2" data-testid="admin-audience-state">
+          <Users className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {data.computed_at ? t('admin.panfilo.audienceLine', { groups: formatCount(data.groups), date: formatDateTime(data.computed_at) }) : t('admin.panfilo.audienceNever')}
+        </p>
+      )}
+      {done && <div className="mt-3"><Notice tone="info">{t('admin.panfilo.audienceRefreshed')}</Notice></div>}
+      <div className="mt-3"><ErrorNote message={error} /></div>
+    </Card>
+  );
+}
+
 /** Business › Administração › Panfilo.ai: HIMMIH staff read it; only Business administrators change it. */
 export function AdminPanfilo() {
   const { t } = useBusinessT();
@@ -299,6 +346,8 @@ export function AdminPanfilo() {
       </Card>
 
       {canChange && <GrantCredits onDone={data.reload} />}
+
+      <AudienceCard />
 
       <Card title={t('admin.panfilo.purchasesTitle')} flush>
         {purchases.length === 0 ? <EmptyState title={t('admin.panfilo.noPurchases')} /> : (

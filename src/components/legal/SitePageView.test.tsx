@@ -47,11 +47,11 @@ describe('SitePageView: the document outline', () => {
   }
 
   it('marks the language of the article and the date it was last changed', () => {
-    // The Privacy page moved on 2026-11-05 (the account-deletion sentence; src/content/legal/dates.ts).
+    // The Privacy page moved on 2026-11-06 (Panfilo.ai for business and its audience figures; src/content/legal/dates.ts).
     const doc = renderPage('privacy', 'fr');
     expect(doc.querySelector('article')?.getAttribute('lang')).toBe('fr');
-    expect(doc.querySelector('time')?.getAttribute('datetime')).toBe('2026-11-05');
-    expect(doc.querySelector('time')?.textContent).toBe('5 novembre 2026');
+    expect(doc.querySelector('time')?.getAttribute('datetime')).toBe('2026-11-06');
+    expect(doc.querySelector('time')?.textContent).toBe('6 novembre 2026');
     expect(doc.querySelector('.lp-meta')?.textContent).toMatch(/min de lecture/);
   });
 });

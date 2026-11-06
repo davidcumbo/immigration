@@ -113,9 +113,10 @@ describe('the organization’s money: begin, settle, release', () => {
 
 describe('the tools: as the member, by product, no personal data for the model', () => {
   it('offers only the tools of the products that are on', () => {
-    expect(businessToolsFor({ market: true }).map((tool) => tool.name)).toEqual(['get_sales_overview', 'list_products']);
-    expect(businessToolsFor({ talent: true, relocation: false }).map((tool) => tool.name)).toEqual(['get_hiring_overview', 'search_talents', 'save_job_draft']);
-    expect(businessToolsFor(null)).toEqual([]);
+    expect(businessToolsFor({ market: true }).map((tool) => tool.name)).toEqual(['get_sales_overview', 'list_products', 'get_audience_insights']);
+    expect(businessToolsFor({ talent: true, relocation: false }).map((tool) => tool.name)).toEqual(['get_hiring_overview', 'search_talents', 'save_job_draft', 'get_audience_insights']);
+    // The audience figures serve sales and hiring alike: offered whatever is on.
+    expect(businessToolsFor(null).map((tool) => tool.name)).toEqual(['get_audience_insights']);
     // Business has its own tools: none of the member's journey tools.
     expect(BUSINESS_TOOL_DEFINITIONS.map((tool) => tool.name)).not.toContain('get_relocation_plan');
   });
@@ -152,6 +153,23 @@ describe('the tools: as the member, by product, no personal data for the model',
     expect(forModel).toContain(`/talents/${PROFILE}`);
     expect(forModel).toContain('Guia turística bilingue');
     for (const secret of ['Maria', 'Exemplo', 'cdn/x.jpg', 'Empresa X', 'Porto']) expect(forModel).not.toContain(secret);
+  });
+
+  it('reads the audience as the member, for one destination, in groups of 20 or more only', async () => {
+    const { rpc, calls } = rpcMock({ business_audience_insights: { ok: true, status: 200, data: {
+      min_group: 20, rounded_down_to: 10, computed_at: '2026-11-06T03:36:00Z', destination: 'PT', members_going: 340,
+      members_by_country: [{ country: 'BR', members: 210 }], members_by_interest: [{ interest: 'study', members: 120 }],
+      talents_targeting: 60, talent_skills: [{ skill: 'tourism', profiles: 30 }], members_by_destination: null, talents_by_target: null, talent_languages: null,
+    } } });
+    const outcome = await runBusinessTool({ name: 'get_audience_insights', args: { destination_country: 'PT' } }, executor(rpc));
+    expect(calls).toEqual([{ fn: 'business_audience_insights', args: { p_org_id: ORG, p_destination: 'PT' } }]);
+    const tool = BUSINESS_TOOL_DEFINITIONS.find((entry) => entry.name === 'get_audience_insights')!;
+    expect(tool.forModel!(outcome.status === 'ok' ? outcome.result : null)).toEqual({
+      smallest_group: 20, rounded_down_to: 10, as_of: '2026-11-06', destination: 'PT', members_going: 340,
+      members_by_country: [{ country: 'BR', members: 210 }], members_by_interest: [{ interest: 'study', members: 120 }],
+      talents_targeting: 60, talent_skills: [{ skill: 'tourism', profiles: 30 }],
+    });
+    expect(await runBusinessTool({ name: 'get_audience_insights', args: { destination_country: 'Portugal' } }, executor(rpc))).toMatchObject({ status: 'refused', code: 'invalid_args' });
   });
 
   it('keeps the employees’ names out of the relocation figures', () => {
@@ -302,7 +320,7 @@ describe('the turn plan', () => {
     };
   }
 
-  it('with no product on, is one streamed answer with no tools, reserved as a plain chat turn', async () => {
+  it('with no product on, still offers the audience figures; a question that needs no tool is simply answered', async () => {
     const { deps, calls, toolCalls } = planDeps({ organization: { name: 'A Travel' }, products_on: {} });
     const plan = businessPanfiloPlan({ language: 'pt', now: 'agora', orgId: ORG }, deps);
     expect(plan.kind).toBe(businessConversationKind(ORG));
@@ -311,9 +329,8 @@ describe('the turn plan', () => {
     const prepared = await plan.prepare([], 'Como vão as vendas?', []);
     if (prepared instanceof Response) throw new Error('expected a turn');
     expect(prepared.reservation.feature).toBe('glm_chat');
-    expect(prepared.reservation.maxOutputTokens).toBe(4096);
     await prepared.call();
-    expect(toolCalls).toHaveLength(0);
+    expect((toolCalls[0].tools as Array<{ function: { name: string } }>).map((tool) => tool.function.name)).toEqual(['get_audience_insights']);
     expect(calls).toHaveLength(1);
     expect(calls[0][0].content.startsWith(AI_SERVER_SAFETY_RULES)).toBe(true);
     expect(calls[0][0].content).toContain('Write in European Portuguese');
@@ -329,7 +346,7 @@ describe('the turn plan', () => {
     const prepared = await plan.prepare([], 'How are sales?', []);
     if (prepared instanceof Response) throw new Error('expected a turn');
     const call = await prepared.call();
-    expect((toolCalls[0].tools as Array<{ function: { name: string } }>).map((tool) => tool.function.name)).toEqual(['get_sales_overview', 'list_products']);
+    expect((toolCalls[0].tools as Array<{ function: { name: string } }>).map((tool) => tool.function.name)).toEqual(['get_sales_overview', 'list_products', 'get_audience_insights']);
     expect(runTool).toHaveBeenCalledWith('get_sales_overview', {});
     expect(call.extraUsage).toEqual({ inputTokens: 220, outputTokens: 15 });
     // The answer call offers no tools and carries the tool's result.

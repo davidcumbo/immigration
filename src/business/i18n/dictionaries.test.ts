@@ -101,7 +101,7 @@ describe('Business dictionaries', () => {
       // Panfilo.ai for business (src/business/panfilo/*): its switch, the suggestions, the errors a turn
       // can end in, the salary period on a job card and the Administration tab.
       'settings.business.panfilo.enabled', 'admin.tab.panfilo',
-      ...['sales', 'marketing', 'job', 'offer', 'report'].map((k) => `panfilo.suggest.${k}`),
+      ...['sales', 'audience', 'marketing', 'job', 'offer', 'report'].map((k) => `panfilo.suggest.${k}`),
       ...['busy', 'limit', 'compliance', 'session', 'refused', 'invalid', 'unavailable', 'upstream', 'timeout', 'interrupted', 'empty', 'network', 'suspended']
         .map((k) => `panfilo.error.${k}`),
       ...['HOUR', 'MONTH', 'YEAR'].map((v) => `panfilo.card.period.${v}`),

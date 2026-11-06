@@ -9,8 +9,12 @@ import { FEATURES_UPDATED } from './featureDates';
 import type { SiteSlug } from './types';
 
 export const LEGAL_UPDATED = '2026-10-23';
-/** The Privacy page moved alone on 2026-11-05 (the account-deletion sentence under "Erasure"). */
-export const PRIVACY_UPDATED = '2026-11-05';
+/**
+ * The Privacy page moved alone on 2026-11-05 (the account-deletion sentence under "Erasure") and again
+ * on 2026-11-06 (Panfilo.ai for business: its conversations, the talent facts it reads, and the
+ * audience figures organizations get only as rounded totals of groups of 20 or more).
+ */
+export const PRIVACY_UPDATED = '2026-11-06';
 export const ABOUT_UPDATED = '2026-10-23';
 /** The Terms moved alone on 2026-10-29 (the Modo Panfilo.ai paragraph); the other three legal pages did not. */
 export const TERMS_UPDATED = '2026-10-29';

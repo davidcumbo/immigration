@@ -24,7 +24,8 @@ import type { BusinessRpc } from "./usage";
  * arguments; it runs only when the member presses Confirm on the card (POST /api/biz/panfilo/tool).
  */
 
-export type BusinessProduct = "market" | "talent" | "relocation" | "ads";
+/** "core": offered whatever products are on (the audience figures serve sales and hiring alike). */
+export type BusinessProduct = "core" | "market" | "talent" | "relocation" | "ads";
 
 export interface BusinessToolDeps {
   orgId: string;
@@ -344,6 +345,37 @@ const DEFINITIONS: BusinessToolDefinition[] = [
       };
     },
   },
+  {
+    name: "get_audience_insights",
+    description: "Target groups on HIMMIH: how many members show, on their own profile, a destination country, the country they are in and travel interests (study, employment, tourism…), and how many discoverable Professional Profiles target a country, with their main skills and languages. Only totals of groups of 20 or more, rounded down to tens — never a person. Without a destination: the largest destinations; with one: who is going there. Use it for target groups, market sizing and country strategies.",
+    input: {
+      type: "object",
+      properties: { destination_country: { type: "string", pattern: ISO2, description: "A destination country, ISO 3166-1 alpha-2 (e.g. PT, CA, DE)." } },
+    },
+    kind: "read",
+    consequential: false,
+    product: "core",
+    run: (args, deps) => call(deps, "business_audience_insights", { p_destination: args.destination_country ?? null }),
+    // Already aggregates of 20 or more; only its shape is bounded here.
+    forModel: (result) => {
+      const value = (result ?? {}) as Record<string, any>;
+      const groups = (list: unknown, key: string, count: string) => rows(list).slice(0, 12).map((row) => ({ [key]: str(row[key], 60), [count]: num(row[count]) }));
+      return {
+        smallest_group: num(value.min_group),
+        rounded_down_to: num(value.rounded_down_to),
+        as_of: day(value.computed_at),
+        destination: str(value.destination, 2),
+        members_by_destination: value.members_by_destination ? groups(value.members_by_destination, "country", "members") : undefined,
+        members_going: value.destination ? num(value.members_going) : undefined,
+        members_by_country: groups(value.members_by_country, "country", "members"),
+        members_by_interest: groups(value.members_by_interest, "interest", "members"),
+        talents_by_target: value.talents_by_target ? groups(value.talents_by_target, "country", "profiles") : undefined,
+        talents_targeting: value.destination ? num(value.talents_targeting) : undefined,
+        talent_skills: groups(value.talent_skills, "skill", "profiles"),
+        talent_languages: value.talent_languages ? groups(value.talent_languages, "language", "profiles") : undefined,
+      };
+    },
+  },
 ];
 
 export const BUSINESS_TOOL_DEFINITIONS: readonly BusinessToolDefinition[] = Object.freeze(DEFINITIONS);
@@ -357,9 +389,9 @@ export function findBusinessTool(name: unknown): BusinessToolDefinition | null {
 /** For the shared tool loop (worker/ai/toolTurn.ts): these tools and no other. */
 export const BUSINESS_TOOL_CATALOG: ToolCatalog = Object.freeze({ find: findBusinessTool });
 
-/** The tools offered to a member: those of the products on for them (business_panfilo_context().products_on). */
+/** The tools offered to a member: the core ones, and those of the products on for them (business_panfilo_context().products_on). */
 export function businessToolsFor(productsOn: Partial<Record<BusinessProduct, unknown>> | null | undefined): BusinessToolDefinition[] {
-  return BUSINESS_TOOL_DEFINITIONS.filter((tool) => productsOn?.[tool.product] === true);
+  return BUSINESS_TOOL_DEFINITIONS.filter((tool) => tool.product === "core" || productsOn?.[tool.product] === true);
 }
 
 /** The tools as the model receives them (OpenAI-compatible `tools`). */
