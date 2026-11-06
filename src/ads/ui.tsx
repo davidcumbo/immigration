@@ -173,11 +173,13 @@ export function Tabs<T extends string>({ tabs, value, onChange, label }: {
   );
 }
 
-export function Segmented<T extends string>({ options, value, onChange, label }: {
+export function Segmented<T extends string>({ options, value, onChange, label, wrap = false }: {
   options: ReadonlyArray<{ value: T; label: string }>; value: T; onChange(value: T): void; label: string;
+  /** Lets the options flow onto a second line in a narrow card (the five languages) instead of overflowing. */
+  wrap?: boolean;
 }) {
   return (
-    <div className="ads-segmented" role="group" aria-label={label}>
+    <div className={wrap ? 'ads-segmented ads-segmented-wrap' : 'ads-segmented'} role="group" aria-label={label}>
       {options.map((o) => (
         <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)}>{o.label}</button>
       ))}

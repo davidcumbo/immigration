@@ -13,6 +13,14 @@
  * Pure: the caller (components/AccountPreferencesSync.tsx) applies the result.
  */
 
+/**
+ * Every language a HIMMIH product can save on the account (profiles.preferred_language): HIMMIH's
+ * own and Kiswahili, which HIMMIH Business offers (20261106160000_himmih_business_swahili_language.sql).
+ * One this app does not offer is the member's choice made elsewhere: it is kept, never overwritten
+ * with the device's language — or the next visit to Business would open in the wrong language.
+ */
+export const ACCOUNT_LANGUAGES: readonly string[] = ['pt', 'en', 'fr', 'es', 'sw'];
+
 export interface AccountPreferenceDecision<Language extends string> {
   /** Adopt this theme on this device, or null to leave the device's own choice alone. */
   theme: 'light' | 'dark' | null;
@@ -36,11 +44,13 @@ export function resolveAccountPreferences<Language extends string>(
 
   const stored = profile.preferred_language;
   const hasStoredLanguage = typeof stored === 'string' && (supportedLanguages as readonly string[]).includes(stored);
+  // Chosen in another HIMMIH product, in a language this app does not offer (yet): leave it alone.
+  const storedElsewhere = !hasStoredLanguage && typeof stored === 'string' && ACCOUNT_LANGUAGES.includes(stored);
 
   return {
     theme,
     // An explicit preference on the account wins over whatever this browser detected.
     language: hasStoredLanguage ? (stored as Language) : null,
-    saveLanguage: hasStoredLanguage ? null : deviceLanguage,
+    saveLanguage: hasStoredLanguage || storedElsewhere ? null : deviceLanguage,
   };
 }

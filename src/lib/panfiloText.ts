@@ -84,7 +84,7 @@ export function finalizeAssistantText(text: string, finishReason: string | null)
 
 /** Today's date for a prompt, in the conversation's language: "5 de outubro de 2026". */
 export function formatPromptToday(language: string, date: Date = new Date()): string {
-  const locale = language === 'en' ? 'en-GB' : language === 'fr' ? 'fr-FR' : language === 'es' ? 'es-ES' : 'pt-PT';
+  const locale = language === 'en' ? 'en-GB' : language === 'fr' ? 'fr-FR' : language === 'es' ? 'es-ES' : language === 'sw' ? 'sw' : 'pt-PT';
   return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date);
 }
 
@@ -96,7 +96,7 @@ export function formatPromptToday(language: string, date: Date = new Date()): st
 export function formatPromptNow(dateTime: string | null | undefined, timeZone: string | null | undefined, language: string): string {
   const parsed = dateTime ? new Date(dateTime) : new Date();
   const date = Number.isFinite(parsed.getTime()) ? parsed : new Date();
-  const locale = language === 'en' ? 'en-GB' : language === 'fr' ? 'fr-FR' : language === 'es' ? 'es-ES' : 'pt-PT';
+  const locale = language === 'en' ? 'en-GB' : language === 'fr' ? 'fr-FR' : language === 'es' ? 'es-ES' : language === 'sw' ? 'sw' : 'pt-PT';
   const options: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' };
   try {
     const zone = timeZone || 'UTC';

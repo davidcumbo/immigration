@@ -10,9 +10,9 @@
  * `**bold**` and `[label](target)`, where target is a page of this site or a contact address.
  */
 
-/** The four languages of the app (src/lib/i18n/language.ts; a test keeps the two lists equal). */
-export type Lang = 'pt' | 'en' | 'fr' | 'es';
-export const LANGS: readonly Lang[] = ['pt', 'en', 'fr', 'es'];
+/** The languages of the app (src/lib/i18n/language.ts; a test keeps the two lists equal). */
+export type Lang = 'pt' | 'en' | 'fr' | 'es' | 'sw';
+export const LANGS: readonly Lang[] = ['pt', 'en', 'fr', 'es', 'sw'];
 
 export type SiteSlug = 'about' | 'platform' | 'investors' | 'terms' | 'privacy' | 'cookies' | 'accessibility';
 export const SITE_SLUGS: readonly SiteSlug[] = ['about', 'platform', 'investors', 'terms', 'privacy', 'cookies', 'accessibility'];

@@ -3,7 +3,7 @@ import { ADS_LANGUAGES, ADS_LANGUAGE_NAMES, useAdsT, type AdsLanguage } from './
 import { usePopover } from './ui';
 
 /**
- * The four languages as menu rows. Each is named in itself ("Português", "Français"), so a reader
+ * The languages as menu rows. Each is named in itself ("Português", "Kiswahili"), so a reader
  * who cannot read the current interface can still find their own.
  *
  * Used inside the account menu (already a popover) and inside LanguageSwitcher below, so the list

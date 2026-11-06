@@ -74,11 +74,13 @@ describe('rankJobs', () => {
 });
 
 describe('languageKey', () => {
-  it('reads the four app languages and ISO codes as one key', () => {
+  it('reads the app languages and ISO codes as one key', () => {
     expect(languageKey('Português')).toBe('pt');
     expect(languageKey('english')).toBe('en');
     expect(languageKey('FR')).toBe('fr');
-    expect(languageKey('Swahili')).toBe('swahili');
+    expect(languageKey('Swahili')).toBe('sw');
+    expect(languageKey('Kiswahili')).toBe('sw');
+    expect(languageKey('Lingala')).toBe('lingala');
     expect(languageKey('')).toBeNull();
   });
 });

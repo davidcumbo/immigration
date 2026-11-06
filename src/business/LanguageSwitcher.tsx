@@ -2,7 +2,7 @@ import { Check, Globe } from 'lucide-react';
 import { BUSINESS_LANGUAGES, BUSINESS_LANGUAGE_NAMES, useBusinessT, type BusinessLanguage } from './i18n';
 import { usePopover } from './ui';
 
-/** The four languages as menu rows, each named in itself. Choosing one stores an explicit choice. */
+/** The languages as menu rows, each named in itself. Choosing one stores an explicit choice. */
 export function LanguageMenuItems({ onChoose }: { onChoose?: () => void }) {
   const { language, setLanguage, t } = useBusinessT();
   const choose = (next: BusinessLanguage) => {

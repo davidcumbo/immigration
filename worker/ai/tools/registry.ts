@@ -518,7 +518,7 @@ function bookingFailure(result: RpcResult, language: string): ToolError {
   }
 }
 
-const LOCALES: Record<string, string> = { pt: "pt-PT", en: "en-GB", fr: "fr-FR", es: "es-ES" };
+const LOCALES: Record<string, string> = { pt: "pt-PT", en: "en-GB", fr: "fr-FR", es: "es-ES", sw: "sw" };
 
 /** The zone, when the runtime knows it. */
 function knownZone(zone: unknown): string | null {
@@ -2271,8 +2271,8 @@ const DEFINITIONS: ToolDefinition[] = [
       };
       const where = bookingWhen(startsMs, startsMs + minutes * 60_000, knownZone(deps.timeZone) ?? businessZone, language);
       const quote = language === "fr" ? ["« ", " »"] : language === "es" ? ["«", "»"] : ["\"", "\""];
-      const verb = language === "pt" ? "Marcar" : language === "fr" ? "Réserver" : language === "es" ? "Reservar" : "Book";
-      const withWord = language === "pt" || language === "es" ? "con" : language === "fr" ? "avec" : "with";
+      const verb = language === "pt" ? "Marcar" : language === "fr" ? "Réserver" : language === "es" ? "Reservar" : language === "sw" ? "Weka nafasi:" : "Book";
+      const withWord = language === "pt" || language === "es" ? "con" : language === "fr" ? "avec" : language === "sw" ? "na" : "with";
       const who = preview.businessName ? ` ${language === "pt" ? "com" : withWord} ${preview.businessName}` : "";
       return {
         summary: `${verb} ${quote[0]}${preview.serviceTitle}${quote[1]}${who}: ${where}`,

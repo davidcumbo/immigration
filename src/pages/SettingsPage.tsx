@@ -186,7 +186,7 @@ export function SettingsPage() {
     return <SettingsSkeleton />;
   }
 
-  const languageNames: Record<string, string> = { en: '🇬🇧 English', pt: '🇵🇹 Português', fr: '🇫🇷 Français', es: '🇪🇸 Español' };
+  const languageNames: Record<string, string> = { en: '🇬🇧 English', pt: '🇵🇹 Português', fr: '🇫🇷 Français', es: '🇪🇸 Español', sw: '🇹🇿 Kiswahili' };
   const meta: ScreenMeta | null = view ? SETTINGS_SCREENS[view] : null;
 
   return (
@@ -324,7 +324,7 @@ export function SettingsPage() {
         {view === 'language' && (
           <UiCard padded>
             <UiChips
-              options={['en', 'pt', 'fr', 'es']}
+              options={['en', 'pt', 'fr', 'es', 'sw']}
               selected={[currentLanguage]}
               onToggle={async (id) => {
                 setLanguage(id as any);

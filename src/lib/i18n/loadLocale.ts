@@ -34,6 +34,7 @@ const importers: Record<Language, () => Promise<{ default: LocaleDictionary }>> 
   pt: () => import('./locales/pt'),
   fr: () => import('./locales/fr'),
   es: () => import('./locales/es'),
+  sw: () => import('./locales/sw'),
 };
 
 const FALLBACK_LANGUAGE: Language = 'en';

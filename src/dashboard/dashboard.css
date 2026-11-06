@@ -337,7 +337,9 @@ a.dash-btn { text-decoration: none; }
 button.dash-row { width: 100%; }
 a.dash-row:hover, button.dash-row:hover { background: var(--dash-tile); }
 .dash-row-main { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; gap: 2px; }
-.dash-row-title { overflow: hidden; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+/* relative: a screen-reader-only suffix (position: absolute) stays clipped inside the title
+   instead of sticking out past a phone's edge in a longer language. */
+.dash-row-title { position: relative; overflow: hidden; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .dash-row-title--wrap { white-space: normal; }
 .dash-row-desc { overflow: hidden; font-size: 12px; color: var(--dash-muted); text-overflow: ellipsis; white-space: nowrap; }
 .dash-row-value { flex: none; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }

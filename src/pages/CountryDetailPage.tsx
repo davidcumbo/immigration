@@ -13,6 +13,7 @@ import {
   fill, joinList, languageNames, officialPortals, subregionName,
 } from '../lib/countryGuide';
 import { COUNTRY_GUIDES, type CountryGuide } from '../data/countryGuides';
+import { guideWord, loadGuideWords, type GuideWords } from '../lib/countryGuideWords';
 import { safeExternalHref } from '../lib/safeUrl';
 import { CountryCommunity } from '../components/countries/CountryCommunity';
 import { CountryMap } from '../components/countries/CountryMap';
@@ -123,6 +124,15 @@ export function CountryDetailPage() {
   const text = countryGuideText(language);
   const country = countryByCode(code);
   const facts = countryFacts(code);
+  // The guides are written in Portuguese; another reader's dictionary is loaded only when a guide is shown.
+  const hasGuide = Boolean(COUNTRY_GUIDES[code]);
+  const [guideWords, setGuideWords] = React.useState<{ language: string; words: GuideWords } | null>(null);
+  React.useEffect(() => {
+    if (!hasGuide || language === 'pt') return;
+    let live = true;
+    loadGuideWords(language).then((words) => { if (live) setGuideWords({ language, words }); }).catch(() => {});
+    return () => { live = false; };
+  }, [hasGuide, language]);
 
   // On its own path the page owns the head (App's usePageTitle leaves /countries/<code> alone): the
   // same title, canonical, share card and Country data the server wrote into the static page, in the
@@ -162,7 +172,10 @@ export function CountryDetailPage() {
   const languages = joinList(languageNames(facts, language), language);
   const currencies = joinList(currencyNames(facts, language), language);
   const numberFormat = new Intl.NumberFormat(language === 'pt' ? 'pt-PT' : language);
-  const value = (raw: string) => (GUIDE_VALUE_KEYS[raw] ? t(GUIDE_VALUE_KEYS[raw]) || raw : raw);
+  const words = guideWords && guideWords.language === language ? guideWords.words : null;
+  const value = (raw: string) => (language === 'pt'
+    ? (GUIDE_VALUE_KEYS[raw] ? t(GUIDE_VALUE_KEYS[raw]) || raw : raw)
+    : words ? guideWord(words, raw) : (GUIDE_VALUE_KEYS[raw] ? t(GUIDE_VALUE_KEYS[raw]) || raw : raw));
   const list = (raw: string[]) => joinList(raw.map(value), language);
   // The databases keep country names in Portuguese (jobs, accommodation), so the searches use it.
   const storedName = country.names.pt;
@@ -239,37 +252,37 @@ export function CountryDetailPage() {
                   <Section id="guide" title={text.practicalGuide} note={text.practicalGuideNote}>
                     <div className="country-guide-grid">
                       <GuideCard title={text.costOfLiving}>
-                        <FactRow label={text.monthlySingle}>{guide.costOfLiving.monthlySingle}</FactRow>
-                        <FactRow label={text.monthlyFamily}>{guide.costOfLiving.monthlyFamily}</FactRow>
-                        <FactRow label={text.rentCenter}>{guide.costOfLiving.rentCenter}</FactRow>
-                        <FactRow label={text.rentOutside}>{guide.costOfLiving.rentOutside}</FactRow>
+                        <FactRow label={text.monthlySingle}>{value(guide.costOfLiving.monthlySingle)}</FactRow>
+                        <FactRow label={text.monthlyFamily}>{value(guide.costOfLiving.monthlyFamily)}</FactRow>
+                        <FactRow label={text.rentCenter}>{value(guide.costOfLiving.rentCenter)}</FactRow>
+                        <FactRow label={text.rentOutside}>{value(guide.costOfLiving.rentOutside)}</FactRow>
                       </GuideCard>
                       <GuideCard title={text.visas}>
                         <FactRow label={text.visaTypes}>{list(guide.immigrationEase.visaTypes)}</FactRow>
                         <FactRow label={text.visaDifficulty}>{value(guide.immigrationEase.level)}</FactRow>
-                        <FactRow label={text.processingTime}>{guide.immigrationEase.averageTime}</FactRow>
+                        <FactRow label={text.processingTime}>{value(guide.immigrationEase.averageTime)}</FactRow>
                         <FactRow label={text.firstSteps}>{list(guide.immigrationEase.basicRequirements)}</FactRow>
                       </GuideCard>
                       <GuideCard title={text.work}>
                         <FactRow label={text.jobMarket}>{value(guide.jobMarket.ease)}</FactRow>
                         <FactRow label={text.inDemand}>{list(guide.jobMarket.topAreas)}</FactRow>
-                        <FactRow label={text.salaryRange}>{guide.jobMarket.averageSalary}</FactRow>
-                        <FactRow label={text.workLanguage}>{guide.jobMarket.requiredLanguage}</FactRow>
+                        <FactRow label={text.salaryRange}>{value(guide.jobMarket.averageSalary)}</FactRow>
+                        <FactRow label={text.workLanguage}>{value(guide.jobMarket.requiredLanguage)}</FactRow>
                       </GuideCard>
                       <GuideCard title={text.housing}>
                         <FactRow label={text.housingAccess}>{value(guide.housing.ease)}</FactRow>
-                        <FactRow label={text.typicalRent}>{guide.housing.averagePrice}</FactRow>
+                        <FactRow label={text.typicalRent}>{value(guide.housing.averagePrice)}</FactRow>
                         <FactRow label={text.housingHurdles}>{list(guide.housing.mainDifficulties)}</FactRow>
                       </GuideCard>
                       <GuideCard title={text.health}>
                         <FactRow label={text.healthQuality}>{value(guide.healthSystem.quality)}</FactRow>
-                        <FactRow label={text.foreignerAccess}>{guide.healthSystem.foreignerAccess}</FactRow>
+                        <FactRow label={text.foreignerAccess}>{value(guide.healthSystem.foreignerAccess)}</FactRow>
                         <FactRow label={text.insurance}>{guide.healthSystem.needsInsurance ? text.insuranceNeeded : text.insuranceAdvised}</FactRow>
                       </GuideCard>
                       <GuideCard title={text.life}>
                         <FactRow label={text.lifestyle}>{value(guide.qualityOfLife.lifestyle)}</FactRow>
                         <FactRow label={text.climate}>{value(guide.qualityOfLife.climate)} · {value(guide.weather)}</FactRow>
-                        <FactRow label={text.integration}>{guide.qualityOfLife.integration}</FactRow>
+                        <FactRow label={text.integration}>{value(guide.qualityOfLife.integration)}</FactRow>
                         <FactRow label={text.challenges}>{list(guide.realChallenges)}</FactRow>
                       </GuideCard>
                     </div>

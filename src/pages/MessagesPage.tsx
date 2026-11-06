@@ -127,7 +127,7 @@ const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDat
 const clock = (d: Date, locale: string) => d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
 
 /** The app's language as a BCP-47 tag, for the date/time formatting Messages does by hand. */
-const LOCALE_BY_LANGUAGE: Record<string, string> = { pt: 'pt-PT', en: 'en-GB', es: 'es-ES', fr: 'fr-FR' };
+const LOCALE_BY_LANGUAGE: Record<string, string> = { pt: 'pt-PT', en: 'en-GB', es: 'es-ES', fr: 'fr-FR', sw: 'sw' };
 
 /**
  * The date a row in Messages carries: the time today, "Ontem" yesterday, the weekday's name

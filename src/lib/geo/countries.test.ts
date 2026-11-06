@@ -58,7 +58,7 @@ describe('the country list', () => {
   });
 
   it('has no two countries under one name in any language', () => {
-    for (const language of ['pt', 'en', 'es', 'fr'] as const) {
+    for (const language of ['pt', 'en', 'es', 'fr', 'sw'] as const) {
       const names = GEO_COUNTRIES.map((c) => c.names[language].toLowerCase());
       expect(new Set(names).size).toBe(names.length);
     }
@@ -81,6 +81,9 @@ describe('the country list', () => {
     expect(geoLanguage('pt-BR')).toBe('pt');
     expect(geoLanguage('en')).toBe('en');
     expect(geoLanguage('it')).toBe('pt');
+    expect(geoLanguage('sw')).toBe('sw');
+    expect(countryName('PT', 'sw')).toBe('Ureno');
+    expect(countryName('CD', 'sw')).toBe('Jamhuri ya Kidemokrasia ya Kongo');
     expect(countryByCode('AO')?.continent).toBe('africa');
   });
 });

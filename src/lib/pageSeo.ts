@@ -26,7 +26,7 @@ import type { HeadSeo } from './pageHead';
 export { HOME_HEAD, SOCIAL_IMAGE, applyHeadSeo } from './pageHead';
 export type { HeadSeo } from './pageHead';
 
-const OG_LOCALES: Record<Lang, string> = { pt: 'pt_PT', en: 'en_US', fr: 'fr_FR', es: 'es_ES' };
+const OG_LOCALES: Record<Lang, string> = { pt: 'pt_PT', en: 'en_US', fr: 'fr_FR', es: 'es_ES', sw: 'sw_TZ' };
 const LANGUAGE_NAMES = ['Portuguese', 'English', 'French', 'Spanish'];
 
 function absolute(path: string): string {

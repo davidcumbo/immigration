@@ -1,6 +1,6 @@
 /**
  * Language for HIMMIH Ads. The same mechanism HIMMIH uses (a `language` value in localStorage,
- * the same four languages, the same browser-locale fallback) — reimplemented here rather than
+ * the same languages, the same browser-locale fallback) — reimplemented here rather than
  * imported, exactly as `../theme.ts` does for appearance: HIMMIH's i18n lives in src/lib/i18n,
  * which the Ads entry must never reach (src/ads/shellIsolation.test.ts allowlists only src/ads/
  * plus eight framework-free helpers), and its dictionaries are 155–175 KB each against the few
@@ -12,10 +12,11 @@
  * advertiser makes in Ads itself — see `resolveInitialAdsLanguage`.
  */
 
-export type AdsLanguage = 'en' | 'pt' | 'es' | 'fr';
+/** Kiswahili ('sw') is standard Swahili (Kiswahili sanifu), the form used across East Africa. */
+export type AdsLanguage = 'en' | 'pt' | 'es' | 'fr' | 'sw';
 
 /** Order shown in the switcher: HIMMIH's primary language first. */
-export const ADS_LANGUAGES: readonly AdsLanguage[] = ['pt', 'en', 'es', 'fr'];
+export const ADS_LANGUAGES: readonly AdsLanguage[] = ['pt', 'en', 'es', 'fr', 'sw'];
 
 /** Each language named in itself, so a reader who cannot read the current UI can still find theirs. */
 export const ADS_LANGUAGE_NAMES: Readonly<Record<AdsLanguage, string>> = {
@@ -23,6 +24,7 @@ export const ADS_LANGUAGE_NAMES: Readonly<Record<AdsLanguage, string>> = {
   en: 'English',
   es: 'Español',
   fr: 'Français',
+  sw: 'Kiswahili',
 };
 
 const LANGUAGE_KEY = 'language';
@@ -75,7 +77,7 @@ export function storeExplicitLanguage(language: AdsLanguage): void {
  *   1. a language the advertiser chose in Ads            — always wins
  *   2. `?lang=` carried over from HIMMIH                  — remembered as 'inherited'
  *   3. a previously inherited language                    — survives a direct visit later
- *   4. the browser's locale, restricted to the four offered
+ *   4. the browser's locale, restricted to the languages offered
  *
  * `search` is a parameter so tests do not have to drive `window.location`.
  */
@@ -94,7 +96,7 @@ export function resolveInitialAdsLanguage(search: string = typeof window === 'un
 }
 
 /**
- * The language to use WITHOUT writing anything: the stored `language` if it is one of the four,
+ * The language to use WITHOUT writing anything: the stored `language` if it is one Ads offers,
  * else the browser's. For ads.html opened on a HIMMIH address (src/ads/entry.tsx), where the
  * storage is HIMMIH's own — so this reads the reader's HIMMIH language, and must never overwrite it.
  */

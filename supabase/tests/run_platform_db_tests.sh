@@ -110,6 +110,8 @@ done
 extract 20260905220000_recommendations_core.sql '^CREATE OR REPLACE FUNCTION public.rec_rate_limit(' '^\$function\$;'
 # The platform's text guard, which production attaches to reviews.comment (reviews_local_shim.sql).
 extract 20260825103000_platform_text_input_security.sql '^CREATE OR REPLACE FUNCTION public.enforce_platform_text_safety' '^\$function\$;'
+# The two-factor recovery e-mail, verbatim, which the notification-languages migration gives Kiswahili.
+extract 20260903160000_mfa_self_service_reset.sql '^create or replace function public.request_mfa_reset()' '^\$\$;'
 
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/ads_local_shim.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/platform_local_shim.sql" >/dev/null
@@ -236,6 +238,10 @@ echo "applying 20261030105000_panfilo_agenda_fit.sql"
 echo "applying 20261031100000_panfilo_request_texts.sql"
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261031100000_panfilo_request_texts.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261031100000_panfilo_request_texts.sql" >/dev/null
+# Kiswahili accepted wherever the four languages are (owner, 2026-11-06); safe to apply twice.
+echo "applying 20261106190100_swahili_platform_languages.sql"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261106190100_swahili_platform_languages.sql" >/dev/null
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261106190100_swahili_platform_languages.sql" >/dev/null
 run_suite panfilo_negotiation.sql "ALL PANFILO NEGOTIATION TESTS PASSED"
 run_suite panfilo_accept.sql "ALL PANFILO ACCEPT TESTS PASSED"
 run_suite panfilo_texts.sql "ALL PANFILO TEXTS TESTS PASSED"
@@ -280,3 +286,18 @@ echo "applying 20261106100000_notification_preferences.sql"
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261106100000_notification_preferences.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261106100000_notification_preferences.sql" >/dev/null
 run_suite notification_preferences.sql "ALL NOTIFICATION PREFERENCES TESTS PASSED"
+# Every notification and e-mail the database writes, in the reader's language (owner, 2026-11-06).
+# Safe to apply twice; refuses to edit a function whose text changed since.
+echo "applying 20261106190200_notifications_five_languages.sql"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261106190200_notifications_five_languages.sql" >/dev/null
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261106190200_notifications_five_languages.sql" >/dev/null
+run_suite notifications_languages.sql "ALL NOTIFICATION LANGUAGE TESTS PASSED"
+echo "applying 20261106190200_notifications_five_languages.sql over a drifted booking_notifications_write"
+if "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -1 \
+     -c "select set_config('test.def', replace(pg_get_functiondef('public.booking_notifications_write(uuid[], text[])'::regprocedure), '''es'', ''sw'')', '''es'', ''xx'')'), false)" \
+     -c "do \$\$ begin execute current_setting('test.def'); end \$\$" \
+     -f "$MIG/20261106190200_notifications_five_languages.sql" >"$WORK/drift.log" 2>&1; then
+  echo "20261106190200 replaced a drifted booking_notifications_write" >&2
+  exit 1
+fi
+grep -q "refusing to replace it" "$WORK/drift.log"

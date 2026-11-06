@@ -1,4 +1,4 @@
-import { LEGAL_UPDATED } from './dates';
+import { ACCESSIBILITY_UPDATED } from './dates';
 import type { Lang, SitePage } from './types';
 
 const pt: SitePage = {
@@ -14,13 +14,13 @@ const pt: SitePage = {
     title: 'Declaração de Acessibilidade | HIMMIH TRIP',
     description: 'O compromisso da HIMMIH TRIP com a acessibilidade: o que já fazemos, as limitações conhecidas e como pedir ajuda ou comunicar uma barreira.',
   },
-  updated: LEGAL_UPDATED,
+  updated: ACCESSIBILITY_UPDATED,
   summary: {
     title: 'Em resumo',
     points: [
       'O nosso objetivo é cumprir as Diretrizes de Acessibilidade para o Conteúdo da Web (WCAG) 2.1, nível AA.',
       'Ainda não fizemos uma auditoria externa independente, por isso não declaramos conformidade total.',
-      'Temos contraste elevado, foco visível no teclado, respeito pela preferência de menos animação e quatro idiomas.',
+      'Temos contraste elevado, foco visível no teclado, respeito pela preferência de menos animação e cinco idiomas.',
       'Há limitações conhecidas, listadas abaixo. Se encontrar uma barreira, diga-nos: responde-lhe uma pessoa.',
     ],
   },
@@ -44,7 +44,7 @@ const pt: SitePage = {
             { title: 'Teclado', text: 'A maior parte das ações pode ser feita com Tab, Shift+Tab, Enter, Espaço e Esc, com um contorno de foco visível nos elementos interativos.' },
             { title: 'Leitores de ecrã', text: 'Usamos HTML semântico, etiquetas nos campos de formulário e regiões ARIA que anunciam estados e erros, como mensagens de sucesso ou de falha.' },
             { title: 'Menos movimento', text: 'Respeitamos a definição do sistema que pede menos animação.' },
-            { title: 'Idioma', text: 'O site está em português, inglês, francês e espanhol, e o idioma da página é declarado para os leitores de ecrã.' },
+            { title: 'Idioma', text: 'O site está em português, inglês, francês, espanhol e suaíli, e o idioma da página é declarado para os leitores de ecrã.' },
           ],
         },
       ],
@@ -106,13 +106,13 @@ const en: SitePage = {
     title: 'Accessibility Statement | HIMMIH TRIP',
     description: 'HIMMIH TRIP’s commitment to accessibility: what we already do, the known limitations and how to ask for help or report a barrier.',
   },
-  updated: LEGAL_UPDATED,
+  updated: ACCESSIBILITY_UPDATED,
   summary: {
     title: 'In short',
     points: [
       'Our goal is to meet the Web Content Accessibility Guidelines (WCAG) 2.1, level AA.',
       'We have not yet had an independent external audit, so we do not claim full conformance.',
-      'We have high contrast, visible keyboard focus, respect for the reduced-motion preference and four languages.',
+      'We have high contrast, visible keyboard focus, respect for the reduced-motion preference and five languages.',
       'There are known limitations, listed below. If you find a barrier, tell us: a person will answer.',
     ],
   },
@@ -136,7 +136,7 @@ const en: SitePage = {
             { title: 'Keyboard', text: 'Most actions can be done with Tab, Shift+Tab, Enter, Space and Esc, with a visible focus outline on interactive elements.' },
             { title: 'Screen readers', text: 'We use semantic HTML, labels on form fields and ARIA regions that announce states and errors, such as success or failure messages.' },
             { title: 'Less motion', text: 'We respect the system setting that asks for less animation.' },
-            { title: 'Language', text: 'The site is in Portuguese, English, French and Spanish, and the page language is declared for screen readers.' },
+            { title: 'Language', text: 'The site is in Portuguese, English, French, Spanish and Swahili, and the page language is declared for screen readers.' },
           ],
         },
       ],
@@ -198,13 +198,13 @@ const fr: SitePage = {
     title: "Déclaration d'accessibilité | HIMMIH TRIP",
     description: "L'engagement de HIMMIH TRIP en matière d'accessibilité : ce que nous faisons déjà, les limites connues et comment demander de l'aide ou signaler un obstacle.",
   },
-  updated: LEGAL_UPDATED,
+  updated: ACCESSIBILITY_UPDATED,
   summary: {
     title: 'En bref',
     points: [
       "Notre objectif est de respecter les Règles pour l'accessibilité des contenus Web (WCAG) 2.1, niveau AA.",
       "Nous n'avons pas encore fait réaliser d'audit externe indépendant : nous ne déclarons donc pas de conformité totale.",
-      "Nous avons un contraste élevé, un focus visible au clavier, le respect de la préférence de mouvement réduit et quatre langues.",
+      "Nous avons un contraste élevé, un focus visible au clavier, le respect de la préférence de mouvement réduit et cinq langues.",
       "Il existe des limites connues, listées ci-dessous. Si vous rencontrez un obstacle, dites-le-nous : une personne vous répondra.",
     ],
   },
@@ -228,7 +228,7 @@ const fr: SitePage = {
             { title: 'Clavier', text: "La plupart des actions peuvent se faire avec Tab, Maj+Tab, Entrée, Espace et Échap, avec un contour de focus visible sur les éléments interactifs." },
             { title: "Lecteurs d'écran", text: "Nous utilisons du HTML sémantique, des étiquettes sur les champs de formulaire et des régions ARIA qui annoncent les états et les erreurs, comme les messages de réussite ou d'échec." },
             { title: 'Moins de mouvement', text: "Nous respectons le réglage du système qui demande moins d'animation." },
-            { title: 'Langue', text: "Le site est en portugais, anglais, français et espagnol, et la langue de la page est déclarée aux lecteurs d'écran." },
+            { title: 'Langue', text: "Le site est en portugais, anglais, français, espagnol et swahili, et la langue de la page est déclarée aux lecteurs d'écran." },
           ],
         },
       ],
@@ -290,13 +290,13 @@ const es: SitePage = {
     title: 'Declaración de accesibilidad | HIMMIH TRIP',
     description: 'El compromiso de HIMMIH TRIP con la accesibilidad: lo que ya hacemos, las limitaciones conocidas y cómo pedir ayuda o comunicar una barrera.',
   },
-  updated: LEGAL_UPDATED,
+  updated: ACCESSIBILITY_UPDATED,
   summary: {
     title: 'En resumen',
     points: [
       'Nuestro objetivo es cumplir las Pautas de Accesibilidad para el Contenido Web (WCAG) 2.1, nivel AA.',
       'Aún no hemos encargado una auditoría externa independiente, por lo que no declaramos conformidad total.',
-      'Tenemos contraste alto, foco visible con el teclado, respeto por la preferencia de menos movimiento y cuatro idiomas.',
+      'Tenemos contraste alto, foco visible con el teclado, respeto por la preferencia de menos movimiento y cinco idiomas.',
       'Hay limitaciones conocidas, indicadas abajo. Si encuentra una barrera, díganoslo: le responderá una persona.',
     ],
   },
@@ -320,7 +320,7 @@ const es: SitePage = {
             { title: 'Teclado', text: 'La mayoría de las acciones se pueden hacer con Tab, Mayús+Tab, Intro, Espacio y Esc, con un contorno de foco visible en los elementos interactivos.' },
             { title: 'Lectores de pantalla', text: 'Usamos HTML semántico, etiquetas en los campos de formulario y regiones ARIA que anuncian estados y errores, como los mensajes de éxito o de fallo.' },
             { title: 'Menos movimiento', text: 'Respetamos el ajuste del sistema que pide menos animación.' },
-            { title: 'Idioma', text: 'El sitio está en portugués, inglés, francés y español, y el idioma de la página se declara para los lectores de pantalla.' },
+            { title: 'Idioma', text: 'El sitio está en portugués, inglés, francés, español y suajili, y el idioma de la página se declara para los lectores de pantalla.' },
           ],
         },
       ],
@@ -369,4 +369,96 @@ const es: SitePage = {
   ],
 };
 
-export const ACCESSIBILITY: Record<Lang, SitePage> = { pt, en, fr, es };
+const sw: SitePage = {
+  slug: 'accessibility',
+  layout: 'legal',
+  lang: 'sw',
+  nav: 'Ufikivu',
+  navDescription: 'Tunachofanya ili kila mtu aweze kutumia HIMMIH TRIP.',
+  kicker: 'Kisheria',
+  title: 'Taarifa ya Ufikivu',
+  intro: 'HIMMIH TRIP ipo kusaidia watu kuhamia nchi nyingine, na hilo haliwezi kutegemea uwezo wa mtu yeyote. Hapa tunaeleza tunachokifanya tayari, kisichokaa sawa bado na jinsi unavyoweza kutusaidia kuboresha.',
+  seo: {
+    title: 'Taarifa ya Ufikivu | HIMMIH TRIP',
+    description: 'Ahadi ya HIMMIH TRIP kuhusu ufikivu: tunachokifanya tayari, mapungufu yanayojulikana na jinsi ya kuomba msaada au kuripoti kizuizi.',
+  },
+  updated: ACCESSIBILITY_UPDATED,
+  summary: {
+    title: 'Kwa ufupi',
+    points: [
+      'Lengo letu ni kukidhi Miongozo ya Ufikivu wa Maudhui ya Wavuti (WCAG) 2.1, kiwango AA.',
+      'Bado hatujafanyiwa ukaguzi huru wa nje, kwa hiyo hatudai kukidhi kikamilifu.',
+      'Tuna utofautishaji wa juu, mwangaza wa kibodi unaoonekana, heshima kwa mapendeleo ya mwendo mdogo na lugha tano.',
+      'Kuna mapungufu yanayojulikana, yaliyoorodheshwa hapa chini. Ukikutana na kizuizi, tuambie: mtu atakujibu.',
+    ],
+  },
+  sections: [
+    {
+      id: 'commitment',
+      heading: 'Ahadi yetu',
+      blocks: [
+        { type: 'p', text: 'Tunataka HIMMIH TRIP iweze kutumiwa na kila mtu, bila kujali uwezo wake wa kuona, kusikia, kutembea au kufikiri, kifaa anachotumia au ubora wa muunganisho wake. Tunafanya kazi ili tovuti na programu ziendane na WCAG 2.1, kiwango AA.' },
+        { type: 'note', tone: 'info', title: 'Hali ya ukidhi', text: 'HIMMIH TRIP **inakidhi kwa sehemu** WCAG 2.1 AA. Tunafanya ukaguzi wa ndani na kurekebisha tunachokipata, lakini bado hatujaagiza ukaguzi huru wa nje. Tofauti tunazozijua ziko katika sehemu ya “Mapungufu yanayojulikana”.' },
+      ],
+    },
+    {
+      id: 'features',
+      heading: 'Tunachokifanya tayari',
+      blocks: [
+        {
+          type: 'cards',
+          items: [
+            { title: 'Utofautishaji', text: 'Maandishi angavu juu ya mandharinyuma meusi na maandishi meusi juu ya vitufe vya bluu, yaliyochaguliwa ili yasomeke vizuri. Pia kuna mandhari angavu.' },
+            { title: 'Kibodi', text: 'Vitendo vingi vinaweza kufanywa kwa Tab, Shift+Tab, Enter, Space na Esc, pamoja na mstari wa mwangaza unaoonekana kwenye vipengele shirikishi.' },
+            { title: 'Visoma skrini', text: 'Tunatumia HTML yenye maana, lebo kwenye sehemu za fomu na maeneo ya ARIA yanayotangaza hali na makosa, kama vile ujumbe wa mafanikio au wa kushindwa.' },
+            { title: 'Mwendo mdogo', text: 'Tunaheshimu mpangilio wa mfumo unaoomba uhuishaji mdogo.' },
+            { title: 'Lugha', text: 'Tovuti iko kwa Kireno, Kiingereza, Kifaransa, Kihispania na Kiswahili, na lugha ya ukurasa inatangazwa kwa visoma skrini.' },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'limitations',
+      heading: 'Mapungufu yanayojulikana',
+      blocks: [
+        { type: 'p', text: 'Hivi ndivyo vizuizi tunavyovijua leo. Tunafanya kazi kuvipunguza.' },
+        {
+          type: 'ul',
+          items: [
+            'Kwenye baadhi ya vifaa vya mkononi, kukuza kwa vidole viwili kumewekewa kikomo.',
+            'Picha na video zinazochapishwa na wanachama huenda zisiwe na maelezo mbadala ya maandishi wala manukuu. Video fupi na vipindi vya video vya moja kwa moja havina manukuu ya kiotomatiki.',
+            'Ramani na baadhi ya vipengele vya kuona, kama kuchagua mahali, vinategemea kipanya au mguso na huenda visitumike kikamilifu kwa kibodi pekee.',
+            'Nyaraka zinazopakiwa na wanachama na mashirika, kama faili za PDF, huenda zisifikike.',
+            'Maudhui ya wahusika wengine yaliyopachikwa, kama video za YouTube, yanafuata ufikivu wa watoa huduma hao.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'technical',
+      heading: 'Vipimo vya kiufundi',
+      blocks: [
+        { type: 'p', text: 'Ufikivu wa HIMMIH TRIP unategemea HTML, CSS, JavaScript na WAI-ARIA. Teknolojia hizi zinahitajika kwa ukidhi wa WCAG na zinafanya kazi na vivinjari vya sasa na teknolojia saidizi zinazotumika zaidi.' },
+      ],
+    },
+    {
+      id: 'feedback',
+      heading: 'Umekutana na kizuizi? Zungumza nasi',
+      blocks: [
+        { type: 'p', text: 'Ikiwa huwezi kutumia ukurasa au kipengele, au unahitaji taarifa katika muundo mwingine, tuandikie. Ili kutusaidia kuchukua hatua haraka, tuambie:' },
+        {
+          type: 'ul',
+          items: [
+            'ukurasa au kipengele ulipopata shida;',
+            'kilichotokea na ulichotarajia kitokee;',
+            'kifaa, kivinjari na teknolojia saidizi unayotumia, ukipenda kusema.',
+          ],
+        },
+        { type: 'contact', topic: 'accessibility' },
+        { type: 'p', text: 'Tunajibu haraka kadiri tuwezavyo. Ikiwa hatuwezi kurekebisha kitu mara moja, tunapendekeza njia mbadala ya kupata taarifa au huduma. Ikiwa hujaridhika na jibu, unaweza kuwasiliana na chombo kinachohusika na ufikivu wa kidijitali katika nchi yako.' },
+      ],
+    },
+  ],
+};
+
+export const ACCESSIBILITY: Record<Lang, SitePage> = { pt, en, fr, es, sw };

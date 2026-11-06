@@ -46,7 +46,7 @@ function capitalNames(code, capital) {
   if (!row) return undefined;
   const [, name, , alt = {}] = row;
   const names = {};
-  for (const language of ['pt', 'es', 'fr']) {
+  for (const language of ['pt', 'es', 'fr', 'sw']) {
     const local = alt[language] ?? name;
     if (local !== capital) names[language] = local;
   }

@@ -10,7 +10,7 @@ import {
 import type { GeoLanguage } from './geo/types';
 
 const CODES = GEO_COUNTRIES.map((country) => country.code);
-const LANGUAGES: GeoLanguage[] = ['pt', 'en', 'es', 'fr'];
+const LANGUAGES: GeoLanguage[] = ['pt', 'en', 'es', 'fr', 'sw'];
 
 describe('Destinos holds the platform\'s ISO countries, and only them', () => {
   it('has facts for every one of the 244 codes and for no other', () => {

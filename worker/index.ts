@@ -3561,7 +3561,7 @@ async function handleAiDataDelete(request: Request, env: Env): Promise<Response>
 // the right verdict every time. Swapping it is these two lines plus a price row.
 const REVIEW_GEMINI_MODEL = "gemini-3.1-flash-lite";
 const REVIEW_MODEL_ID = "google-ai-studio/gemini-3.1-flash-lite";
-const USER_SINGULAR: Record<string, string> = { pt: "Utilizador", en: "User", es: "Usuario", fr: "Utilisateur" };
+const USER_SINGULAR: Record<string, string> = { pt: "Utilizador", en: "User", es: "Usuario", fr: "Utilisateur", sw: "Mtumiaji" };
 
 function legacyLoaderFor(kind: "discovery" | "interview" | "dashboard", token: string, userId: string, env: Env) {
   // The dashboard chat was born on v2: it has no pre-v2 history to copy in.

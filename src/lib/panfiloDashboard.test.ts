@@ -235,7 +235,8 @@ describe('the panel\'s opening', () => {
     expect(getPanelOpening('en')).toContain('Travel Dashboard');
     expect(getPanelOpening('fr')).toContain('tableau de bord du voyage');
     expect(getPanelOpening('es')).toContain('panel de viaje');
-    for (const language of ['pt', 'en', 'fr', 'es']) {
+    expect(getPanelOpening('sw')).toContain('Dashibodi yako ya Safari');
+    for (const language of ['pt', 'en', 'fr', 'es', 'sw']) {
       expect(getPanelOpening(language), language).not.toContain('Relocação');
       expect(getPanelOpening(language), language).not.toBe(getDiscoveryOpening(language));
     }
@@ -247,7 +248,7 @@ describe('the panel\'s opening', () => {
     expect(getPanelOpening('en')).toContain('I ask specialists for quotes on your behalf, always with your confirmation');
     expect(getPanelOpening('fr')).toContain('je lui demande des propositions pour vous, toujours avec votre confirmation');
     expect(getPanelOpening('es')).toContain('le pido propuestas por ti, siempre con tu confirmación');
-    for (const language of ['pt', 'en', 'fr', 'es']) expect(getPanelOpening(language), language).not.toMatch(/em breve|soon|bientôt|pronto/i);
+    for (const language of ['pt', 'en', 'fr', 'es', 'sw']) expect(getPanelOpening(language), language).not.toMatch(/em breve|soon|bientôt|pronto|hivi karibuni/i);
   });
 
   it('falls back to Portuguese like the discovery opening does', () => {
@@ -269,6 +270,7 @@ describe('where a booking will be seen', () => {
     expect(reservationsNote('en')).toBe('After you confirm, you will see the booking in [My bookings](/reservations).');
     expect(reservationsNote('fr')).toBe('Une fois confirmée, vous verrez la réservation dans [Mes réservations](/reservations).');
     expect(reservationsNote('es')).toBe('Cuando confirmes, verás la reserva en [Mis reservas](/reservations).');
+    expect(reservationsNote('sw')).toBe('Ukishathibitisha, utaona uwekaji huo katika [Nafasi nilizoweka](/reservations).');
     expect(reservationsNote('de')).toBe(reservationsNote('pt'));
   });
 

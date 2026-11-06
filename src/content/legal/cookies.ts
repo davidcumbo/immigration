@@ -457,4 +457,118 @@ const es: SitePage = {
   ],
 };
 
-export const COOKIES: Record<Lang, SitePage> = { pt, en, fr, es };
+const sw: SitePage = {
+  slug: 'cookies',
+  layout: 'legal',
+  lang: 'sw',
+  nav: 'Sera ya Vidakuzi',
+  navDescription: 'Tunachohifadhi kwenye kifaa chako na jinsi ya kukisimamia.',
+  kicker: 'Kisheria',
+  title: 'Sera ya Vidakuzi',
+  intro: 'Ukurasa huu unaeleza kile ambacho HIMMIH TRIP inahifadhi kwenye kivinjari na kifaa chako, kwa nini, na jinsi unavyoweza kukifuta au kukizuia. Kwenye immitrip.com hatutumii vidakuzi vya matangazo wala vya takwimu.',
+  seo: {
+    title: 'Sera ya Vidakuzi | HIMMIH TRIP',
+    description: 'Kile ambacho HIMMIH TRIP inahifadhi kwenye kivinjari chako: kipindi, lugha na mandhari. Hakuna vidakuzi vya matangazo wala vya takwimu za nje. Jinsi ya kuvisimamia.',
+  },
+  updated: LEGAL_UPDATED,
+  summary: {
+    title: 'Kwa ufupi',
+    points: [
+      'Tunahifadhi tu kinachohitajika: kipindi chako, lugha, mandhari na akiba ya muda ili programu ifunguke haraka zaidi.',
+      'Hatutumii vidakuzi vya matangazo, vidakuzi vya mitandao ya kijamii wala zana za takwimu za wahusika wengine.',
+      'Vidakuzi tunavyoweka vipo tu kwenye tovuti za HIMMIH Ads na HIMMIH Business, vinadumu saa 12 na haviwezi kusomwa na skripti za ukurasa.',
+      'Kutoka kwenye akaunti kunafuta akiba ya data, mazungumzo ya Panfilo.ai na foleni ya uchapishaji kwenye kifaa hiki.',
+      'Unaweza kufuta au kuzuia kila kitu katika mipangilio ya kivinjari chako. Bila kipindi kilichohifadhiwa utalazimika kuingia kila mara.',
+    ],
+  },
+  sections: [
+    {
+      id: 'what',
+      heading: 'Vidakuzi na hifadhi ya ndani ni nini',
+      blocks: [
+        { type: 'p', text: 'Vidakuzi ni faili ndogo za maandishi ambazo tovuti inazihifadhi kwenye kivinjari chako. Hifadhi ya ndani (localStorage), hifadhidata ya kivinjari (IndexedDB) na akiba ya programu hufanya kazi inayofanana: zinahifadhi data kwenye kifaa chako. Katika sera hii, “vidakuzi” inamaanisha vyote hivi.' },
+        { type: 'p', text: 'Tunavitumia ili tovuti ifanye kazi, ili ubaki umeingia na ili tukumbuke machaguo yako. Hatuvitumii kukufuatilia kwenye tovuti nyingine.' },
+      ],
+    },
+    {
+      id: 'used',
+      heading: 'Tunachohifadhi kwenye kifaa chako',
+      blocks: [
+        { type: 'p', text: 'Huu ni muhtasari wa kile ambacho HIMMIH TRIP inahifadhi.' },
+        {
+          type: 'table',
+          caption: 'Vidakuzi na hifadhi vinavyotumiwa na HIMMIH TRIP',
+          head: ['Jina', 'Aina', 'Kwa ajili ya nini', 'Muda'],
+          rows: [
+            ['edx-immigration-auth-token', 'Hifadhi ya ndani', 'Kukuweka ukiwa umeingia.', 'Hadi utoke kwenye akaunti'],
+            ['lugha, mandhari na mapendeleo mengine ya kiolesura', 'Hifadhi ya ndani', 'Kukumbuka lugha yako, mandhari na machaguo mengine.', 'Hadi uyafute'],
+            ['panfilo_chat_messages, panfilo_chat_mode, panfilo_chat_role', 'Hifadhi ya ndani', 'Kuhifadhi mazungumzo ya Panfilo.ai na machaguo yako, kwenye kifaa hiki pekee.', 'Hadi utoke kwenye akaunti'],
+            ['Akiba ya data na foleni ya uchapishaji', 'IndexedDB', 'Kuonyesha skrini haraka zaidi na kuendeleza upakiaji wa video uliokatizwa.', 'Hadi utoke kwenye akaunti'],
+            ['Service worker na akiba ya programu', 'Akiba ya kivinjari', 'Kufungua programu haraka zaidi na kuonyesha ukurasa ukiwa nje ya mtandao.', 'Hadi uzifute au programu isasishwe'],
+            ['__Host-himmih_ads', 'Kidakuzi, kwenye ads.immitrip.com pekee', 'Kudumisha kipindi kwenye tovuti ya watangazaji. HttpOnly, Secure na SameSite=Strict.', 'Saa 12'],
+            ['__Host-himmih_business', 'Kidakuzi, kwenye business.immitrip.com pekee', 'Kudumisha kipindi kwenye tovuti ya mashirika. HttpOnly, Secure na SameSite=Strict.', 'Saa 12'],
+            ['Kidakuzi cha kiufundi cha Cloudflare', 'Kidakuzi, kikiwepo', 'Cloudflare, inayolinda tovuti, inaweza kuweka kidakuzi cha kiufundi cha usalama ili kutofautisha watu na roboti, kwa mfano katika ukaguzi wa Turnstile. Hakikutambui wala kukufuatilia.', 'Kinawekwa na Cloudflare'],
+          ],
+        },
+      ],
+    },
+    {
+      id: 'not-used',
+      heading: 'Tusichokitumia',
+      blocks: [
+        {
+          type: 'ul',
+          items: [
+            'Vidakuzi vya matangazo au vya kufuatilia kati ya tovuti.',
+            'Zana za takwimu za wahusika wengine, kama Google Analytics au pikseli za mitandao ya kijamii.',
+            'Kutuma vipimo vya utendaji kutoka kwenye kivinjari chako kwa wahusika wengine.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'third-party',
+      heading: 'Maudhui ya wahusika wengine',
+      blocks: [
+        { type: 'p', text: 'Baadhi ya kurasa hupakia maudhui ya wahusika wengine: video za YouTube, ramani (OpenStreetMap na MapTiler), bendera (FlagCDN), fonti (Google Fonts) na ukaguzi dhidi ya roboti (Cloudflare Turnstile). Maudhui yanapopakiwa, mtoa huduma anapokea anwani yako ya IP na anaweza kuhifadhi vidakuzi vyake mwenyewe, chini ya sera zake. Hatudhibiti vidakuzi hivyo.' },
+        { type: 'p', text: 'Tazama orodha ya watoa huduma katika [Sera ya Faragha](/privacy#sharing).' },
+      ],
+    },
+    {
+      id: 'consent',
+      heading: 'Ridhaa',
+      blocks: [
+        { type: 'p', text: 'Hifadhi tunayoitumia inahitajika ili kutoa huduma uliyoiomba au kuhifadhi machaguo unayoyafanya. Kwa sababu hiyo, chini ya kanuni za Ulaya kuhusu faragha katika mawasiliano ya kielektroniki, haihitaji ridhaa yako ya awali. Tukianza kutumia vidakuzi visivyo vya lazima, tutaomba ridhaa yako kabla ya kuviwasha na kusasisha ukurasa huu.' },
+      ],
+    },
+    {
+      id: 'manage',
+      heading: 'Jinsi ya kufuta au kuzuia',
+      blocks: [
+        {
+          type: 'ul',
+          items: [
+            'Kutoka kwenye akaunti kunafuta akiba ya data, mazungumzo ya Panfilo.ai na foleni ya uchapishaji kwenye kifaa hiki.',
+            'Katika mipangilio ya kivinjari chako unaweza kuona, kufuta au kuzuia vidakuzi na data ya tovuti ya immitrip.com. Ukizuia hifadhi ya ndani, hutaweza kubaki umeingia.',
+            'Unaweza kubadilisha lugha na mandhari katika [Mipangilio](/settings).',
+            'Ili kuondoa service worker na akiba ya programu, futa “data ya tovuti” katika kivinjari chako au ondoa programu.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'changes',
+      heading: 'Mabadiliko ya sera hii',
+      blocks: [
+        { type: 'p', text: 'Tunasasisha ukurasa huu tunapobadilisha kile tunachohifadhi kwenye kifaa chako. Tarehe ya sasisho la mwisho iko juu. Ili kujua jinsi tunavyoshughulikia data binafsi kwa ujumla, soma [Sera ya Faragha](/privacy).' },
+      ],
+    },
+    {
+      id: 'contact',
+      heading: 'Mawasiliano',
+      blocks: [{ type: 'contact', topic: 'privacy' }],
+    },
+  ],
+};
+
+export const COOKIES: Record<Lang, SitePage> = { pt, en, fr, es, sw };

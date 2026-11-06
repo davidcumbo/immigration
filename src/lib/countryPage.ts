@@ -54,16 +54,17 @@ export function isCountryPageCode(value: unknown): value is string {
 // Head
 // ---------------------------------------------------------------------------------------------
 
-const OG_LOCALES: Record<Lang, string> = { pt: 'pt_PT', en: 'en_US', fr: 'fr_FR', es: 'es_ES' };
+const OG_LOCALES: Record<Lang, string> = { pt: 'pt_PT', en: 'en_US', fr: 'fr_FR', es: 'es_ES', sw: 'sw_TZ' };
 
 const CONTINENT_NAME: Record<GeoLanguage, Record<GeoContinent, string>> = {
   pt: { africa: 'África', america: 'América', asia: 'Ásia', europe: 'Europa', oceania: 'Oceânia' },
   en: { africa: 'Africa', america: 'the Americas', asia: 'Asia', europe: 'Europe', oceania: 'Oceania' },
   es: { africa: 'África', america: 'América', asia: 'Asia', europe: 'Europa', oceania: 'Oceanía' },
   fr: { africa: 'Afrique', america: 'Amériques', asia: 'Asie', europe: 'Europe', oceania: 'Océanie' },
+  sw: { africa: 'Afrika', america: 'Amerika', asia: 'Asia', europe: 'Ulaya', oceania: 'Oseania' },
 };
 
-/** What the title and description say, in the four languages the app speaks. */
+/** What the title and description say, in the languages the app speaks. */
 const HEAD_TEXT: Record<GeoLanguage, { title: string; capital: string; languages: string; currency: string; tail: string }> = {
   pt: {
     title: '{country}: guia para imigrar',
@@ -84,6 +85,11 @@ const HEAD_TEXT: Record<GeoLanguage, { title: string; capital: string; languages
     title: '{country} : guide pour immigrer',
     capital: 'Capitale', languages: 'Langues', currency: 'Monnaie',
     tail: 'Visas, coût de la vie, travail, santé et sources officielles pour qui veut s\'installer.',
+  },
+  sw: {
+    title: '{country}: mwongozo wa kuhamia',
+    capital: 'Mji mkuu', languages: 'Lugha', currency: 'Sarafu',
+    tail: 'Viza, gharama ya maisha, kazi, afya na vyanzo rasmi kwa yeyote anayepanga kuhamia.',
   },
 };
 

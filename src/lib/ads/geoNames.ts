@@ -7,7 +7,7 @@
  * "unknown" to targeting, so a destination-targeted ad is NOT shown — rather than a guess that would
  * show an ad to the wrong person and bill the advertiser for it.
  *
- * The name table (countryNames.generated.ts, pt-PT/pt-BR/en/es/fr) is generated ahead of time by
+ * The name table (countryNames.generated.ts, pt-PT/pt-BR/en/es/fr/sw) is generated ahead of time by
  * scripts/generate-ad-geo-names.mjs: building it from Intl.DisplayNames in the browser cost ~0.5 s
  * of main-thread time on first use. Import this module dynamically (viewer.ts does), so the table
  * downloads only when a reader's destination is actually read.

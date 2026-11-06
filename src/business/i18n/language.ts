@@ -1,6 +1,6 @@
 /**
  * Language for HIMMIH Business — the same mechanism as HIMMIH and HIMMIH Ads (a `language` value
- * in localStorage, the same four languages, the same browser-locale fallback), reimplemented here
+ * in localStorage, the same languages, the same browser-locale fallback), reimplemented here
  * because the Business entry must never reach HIMMIH's src/lib/i18n or Ads' src/ads/i18n
  * (src/business/shellIsolation.test.ts).
  *
@@ -10,10 +10,11 @@
  * `resolveInitialBusinessLanguage`.
  */
 
-export type BusinessLanguage = 'en' | 'pt' | 'es' | 'fr';
+/** Kiswahili ('sw') is standard Swahili (Kiswahili sanifu), the form used across East Africa. */
+export type BusinessLanguage = 'en' | 'pt' | 'es' | 'fr' | 'sw';
 
 /** Order shown in the switcher: HIMMIH's primary language first. */
-export const BUSINESS_LANGUAGES: readonly BusinessLanguage[] = ['pt', 'en', 'es', 'fr'];
+export const BUSINESS_LANGUAGES: readonly BusinessLanguage[] = ['pt', 'en', 'es', 'fr', 'sw'];
 
 /** Each language named in itself, so a reader who cannot read the current UI can still find theirs. */
 export const BUSINESS_LANGUAGE_NAMES: Readonly<Record<BusinessLanguage, string>> = {
@@ -21,6 +22,7 @@ export const BUSINESS_LANGUAGE_NAMES: Readonly<Record<BusinessLanguage, string>>
   en: 'English',
   es: 'Español',
   fr: 'Français',
+  sw: 'Kiswahili',
 };
 
 const LANGUAGE_KEY = 'language';
@@ -78,7 +80,7 @@ export function storeExplicitLanguage(language: BusinessLanguage): void {
  *   1. a language the reader chose in Business           — always wins
  *   2. `?lang=` carried over from HIMMIH                  — remembered as 'inherited'
  *   3. a previously inherited language                    — survives a direct visit later
- *   4. the browser's locale, restricted to the four offered
+ *   4. the browser's locale, restricted to the languages offered
  *
  * `search` is a parameter so tests do not have to drive `window.location`.
  */
@@ -97,7 +99,7 @@ export function resolveInitialBusinessLanguage(search: string = typeof window ==
 }
 
 /**
- * The language to use WITHOUT writing anything: the stored `language` if it is one of the four,
+ * The language to use WITHOUT writing anything: the stored `language` if it is one Business offers,
  * else the browser's. For business.html opened on a HIMMIH address (src/business/entry.tsx), where
  * the storage is HIMMIH's own — so this reads the reader's HIMMIH language, and must never overwrite it.
  */

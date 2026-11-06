@@ -93,6 +93,8 @@ export function Navbar({ onMenuClick, profile }: { onMenuClick?: () => void; pro
     { code: 'en', label: 'English', flag: '🇺🇸' },
     { code: 'pt', label: 'Português', flag: '🇵🇹' },
     { code: 'fr', label: 'Français', flag: '🇫🇷' },
+    { code: 'es', label: 'Español', flag: '🇪🇸' },
+    { code: 'sw', label: 'Kiswahili', flag: '🇹🇿' },
   ];
 
   // `dark:bg-background` (pure black) instead of the surface grey: in dark mode the

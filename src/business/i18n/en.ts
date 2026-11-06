@@ -1,10 +1,11 @@
 /**
- * HIMMIH Business — English. The source language: the other three dictionaries must hold exactly
+ * HIMMIH Business — English. The source language: every other dictionary must hold exactly
  * these keys (src/business/i18n/dictionaries.test.ts fails the build otherwise). `{name}`
  * placeholders are filled by `t(key, { name })`. "HIMMIH", "HIMMIH Business", "HIMMIH Talent" and
  * "HIMMIH Ads" are brand names and are never translated.
  *
- * Generated together with pt/es/fr from one table, so the four stay in step.
+ * Generated together with pt/es/fr from one table, so the four stay in step; sw.ts (Kiswahili)
+ * was translated from this file later and is held to it by the same test.
  */
 const en: Record<string, string> = {
   'account.backToHimmih': 'Back to HIMMIH TRIP',

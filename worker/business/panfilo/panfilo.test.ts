@@ -3,7 +3,7 @@ import { isConversationKind } from '../../ai/validation';
 import { AI_SERVER_SAFETY_RULES } from '../../ai/safety';
 import type { ModelMessage, TurnModelCall } from '../../ai/turn';
 import type { ToolRound } from '../../ai/toolTurn';
-import { buildBusinessSystemPrompt, contextForPrompt, getBusinessOpening } from './prompt';
+import { buildBusinessSystemPrompt, contextForPrompt, getBusinessOpening, isBusinessPanfiloLanguage } from './prompt';
 import {
   BUSINESS_TOOL_DEFINITIONS,
   businessToolsFor,
@@ -285,6 +285,16 @@ describe('the prompt', () => {
     expect(contextForPrompt(huge).length).toBeLessThanOrEqual(6_000);
     expect(getBusinessOpening('pt')).toContain('Panfilo.ai para negócio');
     expect(getBusinessOpening('xx')).toBe(getBusinessOpening('en'));
+  });
+
+  it('speaks Kiswahili, a HIMMIH Business language, and nothing it does not offer', () => {
+    expect(getBusinessOpening('sw')).toContain('Panfilo.ai kwa biashara');
+    expect(isBusinessPanfiloLanguage('sw')).toBe(true);
+    expect(isBusinessPanfiloLanguage('de')).toBe(false);
+    expect(isBusinessPanfiloLanguage('toString')).toBe(false);
+    const prompt = buildBusinessSystemPrompt({ language: 'sw', now: 'Ijumaa', context: {}, withTools: false, toolNames: [], toolResults: [], proposals: [], earlierToolNotes: [], toolsUnavailable: false });
+    expect(prompt).toContain('Write in standard Swahili (Kiswahili sanifu)');
+    expect(buildBusinessSystemPrompt({ language: 'de', now: 'x', context: {}, withTools: false, toolNames: [], toolResults: [], proposals: [], earlierToolNotes: [], toolsUnavailable: false })).toContain('Write in English');
   });
 });
 

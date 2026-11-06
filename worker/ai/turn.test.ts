@@ -845,7 +845,7 @@ describe('interviewPlan — the interview simulation', () => {
     expect(deps.logBrainUsage).toHaveBeenCalledWith(BRAIN);
     expect(modelCalls[0].temperature).toBe(0.5);
     expect(modelCalls[0].conversation[1]).toEqual({ role: 'assistant', content: getInterviewOpening('embassy_agent', 'interview', 'pt') });
-    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ promptVersion: 'interview@6' }));
+    expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ promptVersion: 'interview@7' }));
     const stored = await conversation('interview');
     expect(stored.messages.map((m: any) => m.role)).toEqual(['assistant', 'user', 'assistant']);
     // The officer of the simulation never looks the platform up, and never sees it.

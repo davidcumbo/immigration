@@ -1,5 +1,5 @@
 /**
- * The four Ads dictionaries must stay interchangeable: `t()` returns the raw key for anything a
+ * The Ads dictionaries must stay interchangeable: `t()` returns the raw key for anything a
  * dictionary lacks, so a key added to en.ts and forgotten in fr.ts would ship "campaigns.title"
  * on a French screen. These tests make that — and a key used in code but never written — a
  * failing build instead of a visible bug.
@@ -11,12 +11,18 @@ import en from './en';
 import es from './es';
 import fr from './fr';
 import pt from './pt';
+import sw from './sw';
+import { ADS_LANGUAGES } from './language';
 
-const DICTIONARIES = { en, pt, es, fr } as const;
+const DICTIONARIES = { en, pt, es, fr, sw } as const;
 const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
 describe('Ads dictionaries', () => {
   const reference = Object.keys(en).sort();
+
+  it('has one dictionary for every language the switcher offers', () => {
+    expect(Object.keys(DICTIONARIES).sort()).toEqual([...ADS_LANGUAGES].sort());
+  });
 
   it.each(Object.entries(DICTIONARIES))('%s holds exactly the English keys', (_, dictionary) => {
     expect(Object.keys(dictionary).sort()).toEqual(reference);

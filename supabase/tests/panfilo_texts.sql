@@ -156,6 +156,7 @@ begin
   perform pg_temp.usr('O2', 'Dono Dois', 'en');
   perform pg_temp.usr('O3', 'Dono Tres', 'fr-FR');
   perform pg_temp.usr('O4', 'Dono Quatro', 'de');
+  perform pg_temp.usr('O7', 'Mmiliki Saba', 'sw');
   perform pg_temp.usr('O5', 'Dono Cinco', 'en');
   perform pg_temp.usr('O6', 'Dono Seis', '', 'es');
   perform pg_temp.page('S1', 'O1');
@@ -199,6 +200,17 @@ select pg_temp.check(public.panfilo_account_language(pg_temp.id('O3')) = 'fr', '
 select pg_temp.check(public.panfilo_account_language(pg_temp.id('O4')) = 'pt', 'a language no screen speaks reads pt');
 select pg_temp.check(public.panfilo_account_language(pg_temp.id('O6')) = 'es', 'no preferred language: the account language');
 select pg_temp.check(public.panfilo_account_language(gen_random_uuid()) = 'pt', 'no profile: pt');
+-- Kiswahili (20261106170000): read, translated into and stored like the four others.
+select pg_temp.check(public.panfilo_account_language(pg_temp.id('O7')) = 'sw', 'sw stays sw');
+select pg_temp.check((select bool_and(pg_get_constraintdef(c.oid) like '%''sw''%') from pg_constraint c
+                       where c.conname in ('panfilo_requests_language_check', 'panfilo_request_texts_language_check')) and
+                     (select count(*) from pg_constraint c where c.conname in ('panfilo_requests_language_check', 'panfilo_request_texts_language_check')) = 2,
+  'both language checks accept sw');
+select pg_temp.check((select count(*) from public.platform_rollback_20261106170000) = 2
+                     and not has_table_privilege('authenticated', 'public.platform_rollback_20261106170000', 'select'),
+  'the two replaced definitions kept for rollback, closed to clients');
+select pg_temp.check(position($l$('pt', 'en', 'fr', 'es', 'sw')$l$ in pg_get_functiondef('public.panfilo_request_create(jsonb)'::regprocedure)) > 0,
+  'a request may be written in sw');
 
 -- ── LANGUAGES ──────────────────────────────────────────────────────────────────────────────
 select pg_temp.expect_hint(format('select public.panfilo_recipient_languages(array[%L::uuid], %L)', pg_temp.id('S2'), 'no_listed_service'), 'auth_required', '401');
