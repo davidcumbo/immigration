@@ -26,6 +26,7 @@ import { useSectionScreen } from '../hooks/useSectionScreen';
 import '../components/ui/listRows.css';
 import './contentPages.css';
 import { mediaSrc } from '../lib/platform';
+import { useScreenBack } from '../hooks/useGoBack';
 
 // Shape returned by the `get_user_stats` RPC.
 interface UserStats {
@@ -47,6 +48,7 @@ export function Dashboard() {
   const queryClient = useQueryClient();
   const { user, profile, signOut } = useAuth();
   const [view, openView] = useSectionScreen(SCREENS);
+  const screenBack = useScreenBack();
   const showChat = view === 'support';
   const [searchParams, setSearchParams] = useSearchParams();
   const [messages, setMessages] = useState<any[]>([]);
@@ -223,7 +225,7 @@ export function Dashboard() {
     <div className="ui-page min-h-screen bg-background text-foreground">
       <div className="ui-shell settings-shell pb-16">
         {showChat ? (
-          <PageHeader showOnMobile onBack={() => openView(null)} title={t('supportLabel')} />
+          <PageHeader showOnMobile onBack={() => screenBack(() => openView(null))} title={t('supportLabel')} />
         ) : (
           <PageHeader showOnMobile backTo="/" title="Dashboard" />
         )}

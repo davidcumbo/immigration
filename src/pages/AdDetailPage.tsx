@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { BadgeCheck, ExternalLink, Megaphone, MoreHorizontal, Volume2, VolumeX } from 'lucide-react';
 import { safeExternalHref } from '../lib/safeUrl';
 import { useLanguage } from '../lib/LanguageContext';
@@ -227,7 +227,6 @@ function AdNotAvailable() {
 
 export function AdDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
   const { t } = useLanguage();
   const { session } = useAuth();
   const { inventory, loading } = useAdInventory(!!session);
@@ -239,7 +238,7 @@ export function AdDetailPage() {
         <PageHeader
           icon={<Megaphone className="shrink-0 text-accent" size={28} />}
           title={t('sponsored')}
-          onBack={() => navigate(-1)}
+          backTo="/"
           showOnMobile
         />
         <p className="text-sm font-semibold text-muted-foreground mb-6">{t('adDetailSubtitle')}</p>

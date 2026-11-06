@@ -54,6 +54,7 @@ import {
   type AiUsageStatus,
   type AiPlan,
 } from '../lib/aiUsageClient';
+import { useScreenBack } from '../hooks/useGoBack';
 
 const PLAN_ENDING_NOTICE_DAYS = 7;
 
@@ -180,6 +181,7 @@ export function CreditsPage() {
   const [searchParams] = useSearchParams();
   const native = nativeBridge() !== null;
   const [section, openSection] = useSectionScreen(native ? SCREENS_WITHOUT_SALES : SCREENS);
+  const screenBack = useScreenBack();
   // Memoised: the key is a dependency of `loadAll` below, which the mount
   // effect depends on. A fresh array per render would re-create `loadAll` per
   // render and re-run that effect on every render (a fetch per render).
@@ -481,7 +483,7 @@ export function CreditsPage() {
       <div className="ui-shell settings-shell screen-list pb-16">
         {view === null
           ? <PageHeader showOnMobile backTo="/" title={t('aiCredits')} />
-          : <PageHeader showOnMobile onBack={backFromScreen} title={screenTitles[view]} />}
+          : <PageHeader showOnMobile onBack={() => screenBack(backFromScreen)} title={screenTitles[view]} />}
 
         {paymentReturn !== null && (
           <PaymentReturnCard

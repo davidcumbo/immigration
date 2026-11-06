@@ -213,7 +213,7 @@ export function NotificationsPage() {
           rule (index.css) reads any "px-" in a centred container's classes, and the phone must stay as it was. */}
       <div className="mx-auto w-full max-w-2xl md:pl-4 md:pr-4">
         <PageHeader
-          onBack={() => navigate(-1)}
+          backTo="/"
           title={t('notifications')}
           className="mx-4 sm:mx-6"
           suppressMobileRightContainer

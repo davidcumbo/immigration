@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
 import { Check, ChevronRight, MessageCircle, Users } from 'lucide-react';
 import { Session } from '@supabase/supabase-js';
@@ -32,7 +31,6 @@ interface PollDetailViewProps {
  * then the rows that open the comments and — for the poll's own creator — who voted.
  */
 export function PollDetailView({ post, session }: PollDetailViewProps) {
-  const navigate = useNavigate();
   const { t, language } = useLanguage();
   const { addToast } = useToast();
   const poll = post.poll!;
@@ -81,7 +79,7 @@ export function PollDetailView({ post, session }: PollDetailViewProps) {
     <div className="ui-shell settings-shell pb-28">
       {/* The same bar /profile/edit draws, and the same one PostPage gives a non-poll
           permalink. No top padding on the wrapper: the bar owns the space above it. */}
-      <PageHeader showOnMobile onBack={() => navigate(-1)} title={t('poll') || 'Sondagem'} />
+      <PageHeader showOnMobile backTo="/" title={t('poll') || 'Sondagem'} />
 
       <div className="ui-list-page content-page">
         <section className="ui-card">

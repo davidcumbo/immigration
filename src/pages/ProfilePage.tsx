@@ -64,6 +64,7 @@ import {
 import { parseViewedSpecialist } from '../lib/specialistWire';
 import { hasSpecialistIdentity } from '../lib/specialistRegistration';
 import { mediaSrc } from '../lib/platform';
+import { useGoBack } from '../hooks/useGoBack';
 
 /** A reposted Short opens on its own in the viewer: there is no page of further Shorts to swipe on to. */
 const noFurtherShorts = () => Promise.resolve([]);
@@ -151,6 +152,7 @@ export function ProfilePage() {
   const { t } = useLanguage();
   const { addToast } = useToast();
   const navigate = useNavigate();
+  const goBack = useGoBack('/');
   const location = useLocation();
   const queryClient = useQueryClient();
   const { openBooking } = useBooking();
@@ -1470,7 +1472,7 @@ export function ProfilePage() {
                 </button>
               )}
               optionsLabel={t('userOptions') || 'Opções'}
-              onBack={() => navigate(-1)}
+              onBack={goBack}
               // Under the name: the leadership badge, else a listed specialist's first category,
               // else the profession.
               subtitle={leadershipLabel ? (

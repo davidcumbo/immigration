@@ -12,6 +12,7 @@ import { useToast } from '../lib/ToastContext';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
 import { setDatingParticipating, useDatingParticipating } from '../hooks/useDatingParticipating';
+import { useScreenBack } from '../hooks/useGoBack';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { siteUrl } from '../lib/platform';
@@ -121,6 +122,7 @@ export function SettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const view = settingsScreen(searchParams.get('section'));
   const openView = (next: SettingsScreen | null) => setSearchParams(next ? { section: next } : {});
+  const screenBack = useScreenBack();
   /** A screen of the relationship profile (RelationshipsPage), whose Back comes back here. */
   const openRelationshipScreen = (section: 'details' | 'preferences' | 'interests' | 'preview') =>
     navigate(`/relationships?section=${section}`, { state: { from: 'settings' } });
@@ -191,7 +193,7 @@ export function SettingsPage() {
     <UiPage>
       <UiShell className="settings-shell pb-16">
         {meta ? (
-          <PageHeader showOnMobile onBack={() => openView(null)} title={t(meta.labelKey)} />
+          <PageHeader showOnMobile onBack={() => screenBack(() => openView(null))} title={t(meta.labelKey)} />
         ) : (
           <PageHeader showOnMobile backTo="/" title={t('accountSettings')} />
         )}

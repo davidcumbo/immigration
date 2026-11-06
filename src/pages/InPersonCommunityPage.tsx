@@ -144,7 +144,7 @@ export function InPersonCommunityPage() {
   if (isLoading) {
     return (
       <div className="mx-auto min-h-screen max-w-5xl px-4 pb-24 sm:px-6 lg:px-8">
-        <PageHeader onBack={() => navigate(-1)} icon={<Users size={28} className="text-accent" />} title={t('inPersonCommunity')} />
+        <PageHeader backTo="/community" icon={<Users size={28} className="text-accent" />} title={t('inPersonCommunity')} />
         <div className="space-y-4">
           <Skeleton className="h-36 rounded-sm" />
           <Skeleton className="h-80 rounded-sm" />
@@ -218,7 +218,7 @@ export function InPersonCommunityPage() {
     // One column of lists like a phone's settings (the owner, 2026-10-24): who you are, your
     // communities, the numbers, the chart, your member facts, then the history.
     <div className="mx-auto min-h-screen max-w-2xl bg-background px-1 pb-24 text-foreground sm:px-4">
-      <PageHeader onBack={() => navigate(-1)} title={t('inPersonCommunity')} />
+      <PageHeader backTo="/community" title={t('inPersonCommunity')} />
 
       <div className="ui-list-page">
         <section className="ui-card">

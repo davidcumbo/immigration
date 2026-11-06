@@ -15,7 +15,7 @@ describe('the group page opens its screens by ?section=', () => {
   });
 
   it('draws a screen under the platform\'s bar, with Back going to the group', () => {
-    expect(PAGE).toContain('<PageHeader showOnMobile onBack={() => openScreen(null)} title={t(GROUP_SCREENS[screen].labelKey)} />');
+    expect(PAGE).toContain('<PageHeader showOnMobile onBack={() => screenBack(() => openScreen(null))} title={t(GROUP_SCREENS[screen].labelKey)} />');
     expect(PAGE).toContain("<GroupInfoScreen");
     expect(PAGE).toContain("<GroupMembersScreen");
     expect(PAGE).toContain("{screen === 'rules' && <GroupRulesScreen />}");

@@ -68,6 +68,7 @@ import { openConversationChannel } from '../lib/chatHub/transport';
 import { groupRowFromEvent } from '../lib/chatHub/rows';
 import type { ChatMessageEvent } from '../lib/chatHub/protocol';
 import { mediaSrc, siteUrl } from '../lib/platform';
+import { useScreenBack } from '../hooks/useGoBack';
 
 /** Unique channel names: a re-subscribe must never be handed the channel still closing. */
 let groupChannelSerial = 0;
@@ -226,6 +227,7 @@ export function ChatGroupPage() {
   // The group's information, members and rules are screens of this page (?section=): the topic's conversation stays
   // mounted under them, so what was typed, loaded and scrolled is still there on Back.
   const [section, openSection] = useSectionScreen(GROUP_SECTIONS);
+  const screenBack = useScreenBack();
 
   // Full-chat mode holds the platform's counted scroll lock (lib/scrollLock.ts) — released while a screen is open,
   // because a screen is a page to scroll.
@@ -1470,7 +1472,7 @@ export function ChatGroupPage() {
       {screen !== null && (
         <UiPage>
           <UiShell className="settings-shell pb-16">
-            <PageHeader showOnMobile onBack={() => openScreen(null)} title={t(GROUP_SCREENS[screen].labelKey)} />
+            <PageHeader showOnMobile onBack={() => screenBack(() => openScreen(null))} title={t(GROUP_SCREENS[screen].labelKey)} />
             {screen === 'info' && (
               <GroupInfoScreen
                 avatar={groupAvatarFace('text-[28px]')}

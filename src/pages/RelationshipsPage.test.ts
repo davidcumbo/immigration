@@ -330,27 +330,36 @@ describe('the list and its screens', () => {
     expect(button('relDiscover')).toBeUndefined();
   });
 
-  it('a profile screen opened from Settings goes back to Settings, not to this list', async () => {
+  // Back goes to the page the member came from (useScreenBack); BrowserRouter writes the step into
+  // history.state.idx, which MemoryRouter does not, so each test states it as the browser would.
+  const openInterests = async (entries: string[], index: number) => {
     let where = '';
     const Probe = () => {
       const location = useLocation();
       where = `${location.pathname}${location.search}`;
       return null;
     };
+    window.history.replaceState({ idx: index }, '');
     await act(async () => {
       root.render(React.createElement(
         QueryClientProvider,
         { client: new QueryClient() },
-        React.createElement(MemoryRouter, {
-          initialEntries: ['/settings?section=relationship', { pathname: '/relationships', search: '?section=interests', state: { from: 'settings' } }],
-          initialIndex: 1,
-        }, React.createElement(RelationshipsPage), React.createElement(Probe)),
+        React.createElement(MemoryRouter, { initialEntries: entries, initialIndex: index }, React.createElement(RelationshipsPage), React.createElement(Probe)),
       ));
     });
     await settle();
     expect(host.querySelector('input[placeholder]')).not.toBeNull();
     await back();
-    expect(where).toBe('/settings?section=relationship');
+    window.history.replaceState(null, '');
+    return where;
+  };
+
+  it('a profile screen opened from Settings goes back to Settings, not to this list', async () => {
+    expect(await openInterests(['/settings?section=relationship', '/relationships?section=interests'], 1)).toBe('/settings?section=relationship');
+  });
+
+  it('a profile screen the tab opened on (a shared link) goes back to this list', async () => {
+    expect(await openInterests(['/relationships?section=interests'], 0)).toBe('/relationships');
   });
 
   it('ignores a section it does not know and shows the list', async () => {

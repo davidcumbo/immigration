@@ -9,6 +9,7 @@ import { supabase } from '../lib/supabase';
 import { VISA_PROCESS_STAGES, visaProcessStageIndex } from '../lib/visaProcessStages';
 import { useSectionScreen } from '../hooks/useSectionScreen';
 import { PageHeader } from '../components/ui/PageHeader';
+import { useScreenBack } from '../hooks/useGoBack';
 import '../components/ui/listRows.css';
 import './contentPages.css';
 
@@ -44,6 +45,7 @@ export function EmigrationProcessPage() {
   const { t } = useLanguage();
   const navigate = useNavigate();
   const [view, openView] = useSectionScreen(STAGE_IDS);
+  const screenBack = useScreenBack();
   const [userId, setUserId] = useState<string | null>(null);
   const [currentStage, setCurrentStage] = useState<string | null>(null);
   const [savingStage, setSavingStage] = useState<string | null>(null);
@@ -100,7 +102,7 @@ export function EmigrationProcessPage() {
   return (
     <div className="ui-shell settings-shell pb-16">
       {open ? (
-        <PageHeader showOnMobile onBack={() => openView(null)} title={`${t('step')} ${open.number}`} />
+        <PageHeader showOnMobile onBack={() => screenBack(() => openView(null))} title={`${t('step')} ${open.number}`} />
       ) : (
         <PageHeader
           showOnMobile

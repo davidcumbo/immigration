@@ -7,7 +7,7 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { useToast } from '../lib/ToastContext';
@@ -22,6 +22,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/queryKeys';
 import { setDatingParticipating, useDatingParticipating } from '../hooks/useDatingParticipating';
 import { useSectionScreen } from '../hooks/useSectionScreen';
+import { useScreenBack } from '../hooks/useGoBack';
 import '../components/ui/listRows.css';
 import './screenLists.css';
 
@@ -240,8 +241,7 @@ export function RelationshipsPage() {
   const { addToast } = useToast();
 
   const [screen, openScreen] = useSectionScreen(SCREENS);
-  const location = useLocation();
-  const navigate = useNavigate();
+  const screenBack = useScreenBack();
 
   // Discover Filters
   const [filterType, setFilterType] = useState<'all' | 'dating' | 'friendship'>('all');
@@ -510,9 +510,8 @@ export function RelationshipsPage() {
   const leaveScreen = () => {
     if (newInterest.trim() && !window.confirm(t('discardChanges'))) return;
     setNewInterest('');
-    // A profile screen opened from Settings › Modo Relacionamento goes back there, not to this list.
-    if ((location.state as { from?: string } | null)?.from === 'settings') navigate(-1);
-    else openScreen(null);
+    // Back to where the screen was opened from: this list, or Settings › Modo Relacionamento.
+    screenBack(() => openScreen(null));
   };
 
   const visibilityLabel = participating ? t('relationshipModeVisible') : t('relationshipModeHidden');

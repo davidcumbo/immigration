@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { MemoryRouter, useLocation, useNavigationType } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
-import { useGoBack } from './useGoBack';
+import { PageHeader } from '../components/ui/PageHeader';
+import { useGoBack, useScreenBack } from './useGoBack';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -58,5 +59,72 @@ describe('useGoBack', () => {
     mount(['/saved/cart'], 0, '/saved');
     pressBack();
     expect(seen).toEqual({ path: '/saved', type: 'PUSH' });
+  });
+});
+
+// Every page's bar (the owner, 2026-11-06: Back returns to the page the member came from).
+function HeaderPage({ backTo }: { backTo: string }) {
+  const location = useLocation();
+  const type = useNavigationType();
+  seen = { path: location.pathname + location.search, type };
+  return <PageHeader backTo={backTo} title="Página" />;
+}
+function mountHeader(entries: string[], index: number, backTo: string) {
+  host = document.createElement('div');
+  document.body.appendChild(host);
+  root = createRoot(host);
+  act(() => root!.render(<MemoryRouter initialEntries={entries} initialIndex={index}><HeaderPage backTo={backTo} /></MemoryRouter>));
+}
+const pressHeaderBack = () => act(() => (host!.querySelector('a[aria-label="Back"]') as HTMLAnchorElement).click());
+
+describe('PageHeader backTo', () => {
+  it('returns to the page the member came from, not to the fixed parent', () => {
+    window.history.replaceState({ idx: 1 }, '');
+    mountHeader(['/search?q=vistos', '/jobs/j1'], 1, '/jobs');
+    pressHeaderBack();
+    expect(seen).toEqual({ path: '/search?q=vistos', type: 'POP' });
+  });
+
+  it('goes to the parent only when the page is where the tab began, in its place', () => {
+    window.history.replaceState({ idx: 0 }, '');
+    mountHeader(['/jobs/j1'], 0, '/jobs');
+    pressHeaderBack();
+    expect(seen).toEqual({ path: '/jobs', type: 'REPLACE' });
+  });
+
+  it('keeps the parent as the link address, for a new tab or a long press', () => {
+    window.history.replaceState({ idx: 1 }, '');
+    mountHeader(['/', '/jobs/j1'], 1, '/jobs');
+    expect(host!.querySelector('a[aria-label="Back"]')!.getAttribute('href')).toBe('/jobs');
+  });
+});
+
+function ScreenPage() {
+  const screenBack = useScreenBack();
+  const location = useLocation();
+  const navigate = useNavigate();
+  seen = { path: location.pathname + location.search, type: useNavigationType() };
+  return <button type="button" onClick={() => screenBack(() => navigate('/settings'))}>Back</button>;
+}
+
+describe('useScreenBack', () => {
+  it('a screen opened from another page goes back to that page', () => {
+    window.history.replaceState({ idx: 1 }, '');
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    root = createRoot(host);
+    act(() => root!.render(<MemoryRouter initialEntries={['/settings?section=help', '/settings?section=report']} initialIndex={1}><ScreenPage /></MemoryRouter>));
+    pressBack();
+    expect(seen.path).toBe('/settings?section=help');
+  });
+
+  it('a screen the tab opened on closes to its page\'s list', () => {
+    window.history.replaceState({ idx: 0 }, '');
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    root = createRoot(host);
+    act(() => root!.render(<MemoryRouter initialEntries={['/settings?section=report']} initialIndex={0}><ScreenPage /></MemoryRouter>));
+    pressBack();
+    expect(seen.path).toBe('/settings');
   });
 });

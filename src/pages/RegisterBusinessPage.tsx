@@ -24,6 +24,7 @@ import { UiChips } from '../components/ui/Surface';
 import '../components/ui/listRows.css';
 import './screenLists.css';
 import { mediaSrc } from '../lib/platform';
+import { useGoBack, useScreenBack } from '../hooks/useGoBack';
 
 /**
  * "Tornar-me especialista": the person's own profile becomes their specialist page (one person,
@@ -51,6 +52,8 @@ export function RegisterBusinessPage() {
   const page = useHubBusinessProfile();
   const { data: posterCanvasEntry } = useCanvasEntry(profile?.poster_background_id || null);
   const [screen, openScreen] = useSectionScreen(REGISTRATION_STEPS);
+  const screenBack = useScreenBack();
+  const goBack = useGoBack('/profile');
 
   const [form, setForm] = useState<SpecialistEditForm>(EMPTY_SPECIALIST_EDIT_FORM);
   const [continents, setContinents] = useState<GeoRow[]>([]);
@@ -132,7 +135,7 @@ export function RegisterBusinessPage() {
   /** Back from the list leaves the page: what was typed is a draft, so asks first. */
   const leavePage = () => {
     if (dirty && !window.confirm(t('discardChanges'))) return;
-    navigate('/profile');
+    goBack();
   };
 
   const submit = async () => {
@@ -230,7 +233,7 @@ export function RegisterBusinessPage() {
       <div className="ui-shell settings-shell screen-list">
         {screen === null || page.isError || !identityComplete
           ? <PageHeader showOnMobile onBack={leavePage} title={title} />
-          : <PageHeader showOnMobile onBack={() => open(null)} title={stepLabels[screen]} />}
+          : <PageHeader showOnMobile onBack={() => screenBack(() => open(null))} title={stepLabels[screen]} />}
 
         {page.isError ? (
           <section className="ui-card ui-card--padded" role="alert">

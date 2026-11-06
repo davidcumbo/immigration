@@ -73,7 +73,7 @@ export function ScholarshipsPage() {
     return (
       <div className="ui-page min-h-screen bg-background">
         <div className="ui-shell settings-shell pb-16">
-          <PageHeader showOnMobile onBack={() => navigate('/statistics')} title={t('scholarshipLabel')} />
+          <PageHeader showOnMobile backTo="/statistics" title={t('scholarshipLabel')} />
           <div className="ui-list-page content-page">
             <section className="ui-card">
               <div className="ui-list-row">

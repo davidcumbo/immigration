@@ -1,6 +1,7 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
+import { hasAppHistory } from '../../hooks/useGoBack';
 import { cn } from '../../lib/utils';
 import './surface.css';
 
@@ -40,13 +41,22 @@ interface PageHeaderProps {
  */
 export function PageHeader({ title, titleAs = 'h1', subtitle, backTo, onBack, left, right, className, showOnMobile = true, suppressMobileRightContainer = false }: PageHeaderProps) {
   const control = 'ui-control';
+  const navigate = useNavigate();
+
+  // `backTo` is where Back goes only when the page is where the tab began; otherwise Back returns to
+  // the page the member came from (useGoBack). The link keeps its address for a new tab or a long press.
+  const stepBack = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!hasAppHistory()) return;
+    event.preventDefault();
+    navigate(-1);
+  };
 
   return (
     <>
       <header className={cn('ui-bar', !showOnMobile && 'ui-bar--desktop', className)}>
         <div className="ui-bar-side">
           {backTo ? (
-            <Link to={backTo} className={control} aria-label="Back">
+            <Link to={backTo} replace onClick={stepBack} className={control} aria-label="Back">
               <ArrowLeft size={20} />
             </Link>
           ) : (
