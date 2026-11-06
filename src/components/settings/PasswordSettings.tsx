@@ -208,7 +208,7 @@ export function PasswordSettings() {
           )}
           {error && <p className="settings-form-error text-error" role="alert">{error}</p>}
           <div className="settings-form-actions">
-            <button type="submit" className="ui-chip ui-chip--on" disabled={busy || (hasPassword && !current) || !password || !confirm || (codeAsked && !code)}>
+            <button type="submit" className="ui-chip ui-chip--on" disabled={busy || !password || !confirm || (codeAsked && !code)}>
               {busy ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : null}
               {t('updatePassword')}
             </button>
