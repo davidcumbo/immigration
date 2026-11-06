@@ -971,3 +971,33 @@ alter table auth.users
   add column if not exists raw_app_meta_data jsonb not null default '{}'::jsonb,
   add column if not exists banned_until timestamptz,
   add column if not exists updated_at timestamptz not null default now();
+
+-- ============================================================================================
+-- The scheduling feature that the specialist exit guard (20261106090000_account_exit_guard.sql) reads. Only what the guard and the cascade
+-- touch: the columns of bookings it filters on and the two foreign keys that make a booking vanish with its customer or its business
+-- (20240328 + 20261017130000), and booking_refuse() byte for byte (the refusal of the bookings feature: SQLSTATE PGRST becomes HTTP
+-- p_status). The triggers, grants and every other column of bookings belong to the platform chain (run_platform_db_tests.sh).
+-- ============================================================================================
+create table public.bookings (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references public.profiles(id) on delete cascade,
+  business_id uuid references public.business_profiles(id) on delete cascade,
+  status text default 'pending',
+  starts_at timestamptz,
+  ends_at timestamptz
+);
+
+create function public.booking_refuse(p_status integer, p_hint text, p_message text, p_details text default null)
+returns void
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  raise sqlstate 'PGRST' using
+    message = (jsonb_build_object('code', p_status::text, 'message', p_message, 'hint', p_hint)
+               || case when p_details is null then '{}'::jsonb else jsonb_build_object('details', p_details) end)::text,
+    detail  = json_build_object('status', p_status, 'headers', json_build_object())::text;
+end;
+$$;
+revoke all on function public.booking_refuse(integer, text, text, text) from public, anon, authenticated;
+grant execute on function public.booking_refuse(integer, text, text, text) to service_role;

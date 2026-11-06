@@ -19,6 +19,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { MIGRATION as GUARD_MIGRATION } from './account_exit_guard_live.mjs';
 import { CORE_MIGRATION, parseResults } from './payments_live_rollback.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -32,7 +33,11 @@ function embed(tag, text) {
   return `$${tag}$${text}$${tag}$`;
 }
 
-export function deletionRehearsal(migration) {
+/**
+ * `guard` is the specialist exit guard (20261106090000), which redefines account_delete_self: it is applied inside the transaction
+ * first (unless it is live), so the function under test is the FINAL one — the guard in front of the native app's deletion.
+ */
+export function deletionRehearsal(migration, guard) {
   return String.raw`do $live$
 declare
   msg text := '';
@@ -51,15 +56,27 @@ begin
     raise exception 'RESULTS%', E'\nFAIL not_rehearsable (account_delete_self does not exist: the native app migrations are not live)';
   end if;
 
-  -- Two real members who hold nothing yet: M is deleted, B is the bystander. One paid plan, one pack.
+  -- The specialist exit guard first (it redefines account_delete_self): the deletion below is the final function.
+  if to_regprocedure('public.account_exit_hold(uuid)') is null then
+    begin
+      execute ${embed('live_guard', guard)};
+    exception when others then
+      raise exception 'RESULTS%', E'FAIL the exit guard migration did not apply: ' || replace(sqlerrm, E'\n', ' | ') || E'\n';
+    end;
+  end if;
+
+  -- Two real members who hold nothing yet: M is deleted, B is the bystander. One paid plan, one pack. Neither is a specialist held by
+  -- confirmed services (that member would be refused, correctly: account_exit_guard_live.mjs proves it).
   select p.id into v_m from public.profiles p
    where coalesce(p.role, 'user') <> 'admin'
      and not exists (select 1 from public.ai_subscriptions s where s.user_id = p.id and s.status = 'active')
      and not exists (select 1 from public.account_deletions d where d.user_id = p.id)
+     and (public.account_exit_hold(p.id) ->> 'count')::integer = 0
    order by p.created_at desc, p.id limit 1;
   select p.id into v_b from public.profiles p
    where coalesce(p.role, 'user') <> 'admin' and p.id <> v_m
      and not exists (select 1 from public.account_deletions d where d.user_id = p.id)
+     and (public.account_exit_hold(p.id) ->> 'count')::integer = 0
    order by p.created_at desc, p.id limit 1;
   select pl.id into v_plan from public.ai_plans pl where pl.is_active and not pl.is_default and pl.price_amount > 0 order by pl.price_amount, pl.id limit 1;
   select pk.id, pk.credits_amount into v_pack, v_credits from public.ai_credit_packages pk where pk.is_active order by pk.credits_amount, pk.id limit 1;
@@ -196,7 +213,7 @@ async function main() {
   const res = await fetch(`https://api.supabase.com/v1/projects/${PROJECT_REF}/database/query`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query: deletionRehearsal(readFileSync(CORE_MIGRATION, 'utf8')) }),
+    body: JSON.stringify({ query: deletionRehearsal(readFileSync(CORE_MIGRATION, 'utf8'), readFileSync(GUARD_MIGRATION, 'utf8')) }),
   });
   const text = await res.text();
   const lines = parseResults(res.status, text);

@@ -187,7 +187,8 @@ jobs:
   # Card payments (HandyPay) next to the manual bank-transfer flows: the money-safety proof. The relocation runner
   # builds a disposable Postgres from the real migrations and runs the characterization of the manual flows, the
   # payments core, the manual/card coexistence, the grants suite and the account-deletion suite (the native app's real
-  # account_delete_self run against the card tables, then the money events that arrive after it); then the concurrency script commits real
+  # account_delete_self run against the card tables, then the money events that arrive after it) and the specialist exit guard
+  # (a specialist with a confirmed service still to perform cannot delete or deactivate the account); then the concurrency script commits real
   # contention (100 simultaneous applies of one paid session, 50 claims of one event id, concurrent checkouts and
   # refund reservations) and finally the Stripe-contract migration. It needs no production credential and must NOT
   # wait for the Platform integrity job below: that job is red at its baseline, and its failure would skip this proof.

@@ -26,13 +26,15 @@ PSQL=(psql -X -q -v ON_ERROR_STOP=1)
 # (CI job payments-db) proves its precondition against Stripe rows and then applies it, after these suites have run.
 # The native app's three (20261105130000 push tokens, 140000 account_delete_self, 150000 the trigger's privileges) are
 # production's already and come BEFORE the card migration, as they do there: payments_account_deletion.sql runs the real
-# account_delete_self against the card tables.
+# account_delete_self against the card tables. 20261106090000 (the specialist exit guard) redefines account_delete_self, so that suite
+# runs the FINAL function; account_exit_guard.sql proves the rule itself (it needs the bookings stub of relocation_local_shim.sql).
 MIGRATIONS=(
   20261022100000_immitrip_relocation_foundation.sql
   20261022120000_ai_subscription_stripe.sql
   20261105130000_device_push_tokens.sql
   20261105140000_account_delete_self.sql
   20261105150000_push_announce_notification_privileges.sql
+  20261106090000_account_exit_guard.sql
   20261106100000_payments_core.sql
 )
 
@@ -79,5 +81,9 @@ grep -q "ALL PAYMENTS ACL TESTS PASSED" "$WORK/payments_acl.log"
 echo "running payments account deletion suite"
 "${PSQL[@]}" "$RELOCATION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/payments_account_deletion.sql" 2>&1 | tee "$WORK/payments_account_deletion.log"
 grep -q "ALL PAYMENTS ACCOUNT DELETION TESTS PASSED" "$WORK/payments_account_deletion.log"
+
+echo "running specialist exit guard suite"
+"${PSQL[@]}" "$RELOCATION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/account_exit_guard.sql" 2>&1 | tee "$WORK/account_exit_guard.log"
+grep -q "ALL ACCOUNT EXIT GUARD TESTS PASSED" "$WORK/account_exit_guard.log"
 
 echo "ALL RELOCATION DATABASE TESTS PASSED"
