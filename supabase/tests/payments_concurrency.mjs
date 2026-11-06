@@ -30,7 +30,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const CONTRACT_MIGRATION = fileURLToPath(new URL('../migrations/20261106100200_payments_contract_drop_stripe.sql', import.meta.url));
+const CONTRACT_MIGRATION = fileURLToPath(new URL('../migrations/20261106120200_payments_contract_drop_stripe.sql', import.meta.url));
 const SECURITY_CODE = 'concurrency-4321';
 const APPLIES = 100;
 const CLAIMS = 50;

@@ -1,6 +1,6 @@
 -- Card payments (HandyPay), slice S3, the CONTRACT migration: the Stripe objects leave the database.
 --
--- M1 (20261106100000_payments_core.sql) EXPANDED: it added the provider-neutral objects next to the Stripe ones.
+-- M1 (20261106120000_payments_core.sql) EXPANDED: it added the provider-neutral objects next to the Stripe ones.
 -- This file is the other half. It is destructive and NOT reversible (docs/runbooks/payments-rollback.sql cannot bring
 -- a dropped column back), so it is applied LAST: after one release in which the Worker, Pages AND the console all run
 -- the code that no longer touches these objects (the console still wrote ai_credit_packages.stripe_price_id until its

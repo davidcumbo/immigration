@@ -31,6 +31,9 @@ export interface NativeShareData {
   url: string;
 }
 
+/** What the phone says about showing this app's notifications; 'unknown' when it cannot say. */
+export type NativePushPermission = 'granted' | 'denied' | 'prompt' | 'unknown';
+
 export interface NativePush {
   /**
    * Asks for permission if never asked, registers the device and tells the Worker it is this
@@ -40,6 +43,8 @@ export interface NativePush {
   register(userId: string): Promise<void>;
   /** Tells the Worker this device no longer belongs to the member (sign-out, while the session still exists). */
   forget(): Promise<void>;
+  /** The phone's permission as it stands, without asking (Settings › Notificações shows it). */
+  permission(): Promise<NativePushPermission>;
 }
 
 /** Why a native sign-in did not end in a session. The screen shows nothing for a cancellation. */

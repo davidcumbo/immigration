@@ -1,5 +1,5 @@
 -- A specialist with a confirmed service still to be performed cannot delete or deactivate the account (the owner's rule, 2026-11-06;
--- supabase/migrations/20261106090000_account_exit_guard.sql). A confirmed service is a booking in status 'approved' whose end is still
+-- supabase/migrations/20261106110000_account_exit_guard.sql). A confirmed service is a booking in status 'approved' whose end is still
 -- ahead, on the business the person owns; the hold lasts until the LAST of them ends. Seven questions:
 --   1. HOLD     what holds an account and what does not (pending, cancelled, rejected, completed, already over, a customer's own bookings).
 --   2. GRANTS   the internal answer is executable by no client role; the member's own is executable by the signed in only.

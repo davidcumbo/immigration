@@ -1,7 +1,7 @@
--- Rollback of 20261106090000_account_exit_guard.sql: a specialist with a confirmed service may delete / be deactivated again.
+-- Rollback of 20261106110000_account_exit_guard.sql: a specialist with a confirmed service may delete / be deactivated again.
 -- The two redefined functions go back to exactly what they were (account_delete_self: 20261105140000; worker_manage_user: 20260813160000),
 -- the two new functions are dropped. Nothing else changed in that migration, so nothing else needs undoing. Rehearsed inside BEGIN ... ROLLBACK
--- by supabase/tests/account_exit_guard_live.mjs. Apply it as one statement, then delete the row 20261106090000 from
+-- by supabase/tests/account_exit_guard_live.mjs. Apply it as one statement, then delete the row 20261106110000 from
 -- supabase_migrations.schema_migrations in the same transaction.
 
 create or replace function public.account_delete_self()

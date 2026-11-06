@@ -4,6 +4,8 @@
  * layout work on the page itself (only the ghost's transform/opacity animate), ~650 ms, and
  * nothing at all when the person asked for reduced motion (the cart still pulses softly).
  */
+import { prefersReducedMotion } from '../../lib/reduceMotion';
+
 export const MARKET_CART_CONTROL_ID = 'market-cart-control';
 
 const FLIGHT_MS = 650;
@@ -25,7 +27,7 @@ function pictureOf(source: Element): string | null {
 export function flyToCart(source: Element | null | undefined, target: Element | null = document.getElementById(MARKET_CART_CONTROL_ID)) {
   if (!source || !target || typeof document === 'undefined') return;
   if (typeof (source as HTMLElement).animate !== 'function') return;
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+  if (prefersReducedMotion()) {
     pulse(target);
     return;
   }

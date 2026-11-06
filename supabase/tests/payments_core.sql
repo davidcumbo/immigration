@@ -1,4 +1,4 @@
--- The card-payment database core (20261106100000_payments_core.sql): the gate and the catalog, the member's
+-- The card-payment database core (20261106120000_payments_core.sql): the gate and the catalog, the member's
 -- side of a checkout, the Worker's side (attach, fail, resolve, throttle), the money functions (apply a session,
 -- apply a subscription period), the reversal flag with its deterministic hold, and the refund settlement.
 -- Runs in BEGIN ... ROLLBACK on a DISPOSABLE database (supabase/tests/run_relocation_db_tests.sh) after the

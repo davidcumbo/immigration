@@ -18,7 +18,7 @@
  *
  * 404 ACCOUNT_DELETE_OFF while the function is not there (the migration unapplied); the screen
  * then says deletion is not available yet. 409 CONFIRMED_SERVICES while the member is a specialist
- * with a confirmed service still to be performed (migration 20261106090000; see exitHold.ts): the
+ * with a confirmed service still to be performed (migration 20261106110000; see exitHold.ts): the
  * pre-check in step 2 says so without touching anything, and the database function refuses all the
  * same (step 4) — a service confirmed between the two is still caught — and in both cases the
  * member's files are NOT touched. A pre-check that cannot be answered (function missing, failure, an

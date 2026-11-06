@@ -34,7 +34,7 @@ function embed(tag, text) {
 }
 
 /**
- * `guard` is the specialist exit guard (20261106090000), which redefines account_delete_self: it is applied inside the transaction
+ * `guard` is the specialist exit guard (20261106110000), which redefines account_delete_self: it is applied inside the transaction
  * first (unless it is live), so the function under test is the FINAL one — the guard in front of the native app's deletion.
  */
 export function deletionRehearsal(migration, guard) {

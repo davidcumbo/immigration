@@ -25,6 +25,16 @@ parando em qualquer passo que falhe. Nunca apliques uma migração sem a ensaiar
      `auth.identities` / `auth.sessions` / `auth.mfa_factors` sem linhas, `auth.users` com e-mail
      tombstone e `banned_until` no ano 9999. **Esta migração é condição para submeter a app às
      lojas** (a Apple recusa uma app em que apagar a conta não funcione).
+   - `supabase/migrations/20261106100000_notification_preferences.sql` (trabalho de 2026-11-06) —
+     tabela `notification_preferences` (RLS ligado, sem políticas), funções
+     `notification_preferences_get` / `notification_preferences_set` (como o membro),
+     `notification_category` / `notification_categories` / `notification_wanted`, e as novas
+     versões de `push_announce_notification()` e `dispatch_pending_notification_emails()`, que
+     perguntam às preferências antes de enviar. Depende da primeira (substitui o trigger dela).
+     Verificar no ensaio: `select public.notification_category('journey_documents_reminder')` →
+     `journey`; uma notificação com `email_status = 'pending'` de uma conta com e-mail desligado
+     fica `skip` depois de `dispatch_pending_notification_emails()`. A suite
+     `supabase/tests/notification_preferences.sql` corre em CI numa base descartável.
    - Continua por aplicar a migração do prompt anterior, `20261030090000_feed_help_description.sql`,
      se ainda não o foi.
 
@@ -36,9 +46,11 @@ parando em qualquer passo que falhe. Nunca apliques uma migração sem a ensaiar
      `APP_STORE_URL_ANDROID` (vazias até as páginas das lojas existirem).
    - `npm run cf:deploy`. O Worker passa a: responder ao preflight e marcar as respostas para as
      duas origens da app (`worker/appCors.ts`), servir `GET /api/public/app-version`,
-     `POST /api/push/register|forget` e `POST /api/account/delete`, aceitar `kind: "push"` no
-     canal de eventos da base de dados, e dar `Cross-Origin-Resource-Policy: cross-origin` às
-     bibliotecas públicas fixas (capas, canvas, geo, ícones…).
+     `POST /api/push/register|forget`, `POST /api/account/delete`,
+     `GET`/`PUT /api/account/notifications` e `GET /api/account/standing`, aceitar `kind: "push"`
+     no canal de eventos da base de dados, e dar `Cross-Origin-Resource-Policy: cross-origin` às
+     bibliotecas públicas fixas (capas, canvas, geo, ícones…). O build do site passa a escrever
+     `dist/third-party.json` (Definições › Sobre › Bibliotecas de código aberto).
    - O `public/_headers` (deploy Pages, se ainda em uso) ganhou as mesmas regras para as
      bibliotecas públicas e os tipos dos ficheiros `.well-known`.
 
@@ -50,6 +62,16 @@ parando em qualquer passo que falhe. Nunca apliques uma migração sem a ensaiar
      Definições › Conta › Eliminar conta; o botão existe em Definições › Conta no site.
    - Uma conta de teste: Definições › Conta › Eliminar conta → escrever a palavra → sessão termina;
      voltar a entrar com o mesmo e-mail falha; criar conta com esse e-mail volta a ser possível.
+   - Definições (2026-11-06): a lista nos grupos do Instagram; Definições › Notificações grava
+     (com a terceira migração) e diz "ainda não disponível" sem ela; Segurança › Alterar
+     palavra-passe funciona numa conta de e-mail; "Terminar sessão nos outros dispositivos"
+     mantém a sessão atual; Acessibilidade › Reduzir movimento pára as animações nesta
+     janela; Terminar sessão no fim da lista.
+   - Definições por dentro (2026-11-06): Estado da conta mostra o cabeçalho e as verificações
+     (`curl -sI https://immitrip.com/api/account/standing` sem sessão → 401); Ajuda e apoio ›
+     Comunicar um problema chega à conversa com o suporte em Mensagens; Sobre › Bibliotecas de
+     código aberto lista `https://immitrip.com/third-party.json` (200, JSON com `packages`);
+     Permissões do dispositivo lê sem pedir nada.
 
 5. **Só depois, do lado do dono (fora do git — `docs/mobile-app.md` §4)**: contas Apple Developer e
    Google Play, projeto Firebase (ficheiros `google-services.json` / `GoogleService-Info.plist`

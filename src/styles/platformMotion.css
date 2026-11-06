@@ -54,3 +54,10 @@
     scroll-behavior: auto !important;
   }
 }
+/* The member's own switch (Settings › Acessibilidade › Reduzir movimento; src/lib/reduceMotion.ts):
+   the same calm as the system's preference, from a data attribute on <html>. */
+:root[data-reduce-motion="true"] *, :root[data-reduce-motion="true"] *::before, :root[data-reduce-motion="true"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}

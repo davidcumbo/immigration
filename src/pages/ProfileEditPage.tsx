@@ -40,6 +40,7 @@ import { describeSpecialistError, updateSpecialist } from '../lib/specialistProf
 import { hasSpecialistIdentity, specialistFormProblem, withCategoryToggled } from '../lib/specialistRegistration';
 import './profileEdit.css';
 import { mediaSrc } from '../lib/platform';
+import { prefersReducedMotion } from '../lib/reduceMotion';
 
 const LANGUAGE_OPTIONS = ['Português', 'Inglês', 'Francês', 'Espanhol', 'Árabe', 'Mandarim', 'Suaíli', 'Lingala', 'Africâner'];
 
@@ -219,7 +220,7 @@ export function ProfileEditPage() {
   useEffect(() => {
     if (!ownsPage || !loaded || !wantsSpecialist || scrolledToSpecialist.current) return;
     scrolledToSpecialist.current = true;
-    const calm = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const calm = prefersReducedMotion();
     specialistAnchor.current?.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
   }, [ownsPage, loaded, wantsSpecialist]);
 

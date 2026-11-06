@@ -6,7 +6,7 @@
  *
  * account_exit_guard.sql proves the rule on the disposable database, on the production functions and stubs of the bookings tables.
  * This proves it on production's own schema, triggers, grants and data (AGENTS.md: rehearse inside a transaction that is rolled back):
- * the migration 20261106090000_account_exit_guard.sql is applied INSIDE the transaction (or, once it is live, the live objects are
+ * the migration 20261106110000_account_exit_guard.sql is applied INSIDE the transaction (or, once it is live, the live objects are
  * under test), a synthetic specialist is given confirmed services through the real booking guards, and the REAL account_delete_self and
  * worker_manage_user are called — as the member, and as a real staff member — with the claims PostgREST would set. The hold is also
  * asked of every real profile, to prove the new function can never error on production data and to count who is held today.
@@ -23,7 +23,7 @@ import { parseResults } from './payments_live_rollback.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PROJECT_REF = process.env.SUPABASE_PROJECT_REF || 'aqntoiismiwfjnknjhyk';
-export const MIGRATION = resolve(REPO, 'supabase', 'migrations', '20261106090000_account_exit_guard.sql');
+export const MIGRATION = resolve(REPO, 'supabase', 'migrations', '20261106110000_account_exit_guard.sql');
 export const ROLLBACK = resolve(REPO, 'docs', 'runbooks', 'account-exit-guard-rollback.sql');
 /** How many PASS lines a complete run prints: a rehearsal that skipped a section must not look like a green one. */
 export const EXPECTED_PASSES = 19;

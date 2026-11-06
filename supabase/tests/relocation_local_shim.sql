@@ -193,7 +193,7 @@ revoke all on public.ai_credit_wallets, public.ai_credit_transactions, public.ai
 -- The MANUAL payment flows, as production has them (read from the migrations named at each
 -- block on 2026-11-01). This block exists so supabase/tests/payments_manual_characterization.sql
 -- can pin what the manual plans and credit packs do TODAY, before the card migration
--- (20261106100000_payments_core.sql) restates three of them. Shapes are production's, not what
+-- (20261106120000_payments_core.sql) restates three of them. Shapes are production's, not what
 -- they should be: the ledger columns are signed, the currency columns are free text, the request
 -- tables know four statuses (the card migration adds the fifth).
 -- ============================================================================================
@@ -973,7 +973,7 @@ alter table auth.users
   add column if not exists updated_at timestamptz not null default now();
 
 -- ============================================================================================
--- The scheduling feature that the specialist exit guard (20261106090000_account_exit_guard.sql) reads. Only what the guard and the cascade
+-- The scheduling feature that the specialist exit guard (20261106110000_account_exit_guard.sql) reads. Only what the guard and the cascade
 -- touch: the columns of bookings it filters on and the two foreign keys that make a booking vanish with its customer or its business
 -- (20240328 + 20261017130000), and booking_refuse() byte for byte (the refusal of the bookings feature: SQLSTATE PGRST becomes HTTP
 -- p_status). The triggers, grants and every other column of bookings belong to the platform chain (run_platform_db_tests.sh).

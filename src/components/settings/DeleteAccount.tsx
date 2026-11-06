@@ -29,7 +29,7 @@ export function DeleteAccountRow() {
   );
 }
 
-function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
+export function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
   const { t } = useLanguage();
   const { signOut } = useAuth();
   const { addToast } = useToast();

@@ -445,7 +445,7 @@ select pg_temp.check((select status from public.ad_campaigns where id = pg_temp.
 select pg_temp.check((select reserved_cents from public.ad_campaign_budgets where campaign_id = pg_temp.id('CG')) = 0, 'lifecycle released reserve');
 
 -- ── 11. Card deposits: the functions the payments module calls ────────────────────────
--- Hardened in 20261106100100 for HandyPay. A client reaches none of them; the payments module reaches
+-- Hardened in 20261106120100 for HandyPay. A client reaches none of them; the payments module reaches
 -- them only through the payment_* definer functions, so here the service role stands in for those.
 select pg_temp.act('A'); set local role authenticated;
 select pg_temp.expect_error(format($q$select public.ads_begin_deposit(%L, 5)$q$, pg_temp.id('AA')), 'between');

@@ -1,7 +1,8 @@
 /**
  * Why the account cannot be deleted or deactivated yet: a specialist with confirmed services still to perform waits for the last one
  * (the owner's rule of 2026-11-06; the database refuses all the same). Red text, not a red fill — AGENTS.md: a warning is red.
- * Shown by the two Settings screens that end an account (DeleteAccount.tsx, SettingsPage's Deactivate).
+ * Shown by the Delete account sheet (DeleteAccount.tsx). Deactivating is not self-service (the support and the staff console do it), and
+ * the console says the same thing with the database's own message (financeClient's HeldAccountError).
  */
 import type { AccountExitHold } from '../../lib/accountClient';
 import { fillCopy, formatLocalDay, formatSlotTime, localDayOf, viewerTimeZone } from '../../lib/bookingTime';

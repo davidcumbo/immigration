@@ -2,7 +2,7 @@
  * What holds a member's account: the confirmed services a specialist still has to perform.
  *
  * The owner's rule (2026-11-06): a specialist with a confirmed service still to be performed cannot delete or deactivate the account;
- * they wait until the last one ends. The DATABASE enforces it (migration 20261106090000_account_exit_guard.sql: account_delete_self and
+ * they wait until the last one ends. The DATABASE enforces it (migration 20261106110000_account_exit_guard.sql: account_delete_self and
  * the staff's worker_manage_user refuse with HTTP 409, hint 'confirmed_services'); this module is the Worker's two ways of speaking
  * about it:
  *   - holdOfRefusal: the hold inside the 409 that account_delete_self raised. worker/account/delete.ts turns it into CONFIRMED_SERVICES
