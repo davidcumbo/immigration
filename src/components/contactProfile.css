@@ -20,8 +20,8 @@
   --color-foreground: #ffffff;
   --color-muted-foreground: #d7dadc;
   --color-border: rgba(255, 255, 255, 0.16);
-  --color-cta: #1d9bf0;
-  --color-cta-hover: #1a8cd8;
+  --color-cta: var(--color-accent);
+  --color-cta-hover: var(--color-accent-hover);
   --color-cta-foreground: #000000;
   --glass-bg-subtle: rgba(255, 255, 255, 0.12);
   --glass-bg-regular: rgba(110, 110, 112, 0.28);
@@ -251,7 +251,7 @@
   padding: 14px 12px;
   border-radius: 16px;
   color: #ffffff;
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-text, 1));
   /* Sharp on the glass (the owner, 2026-10-24): bold, and the name's shadow. */
   font-weight: 700;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.42);
@@ -335,7 +335,7 @@
   inset: 1px;
   z-index: -1;
   border-radius: 50%;
-  background: rgba(29, 155, 240, 0.85);
+  background: color-mix(in srgb, var(--color-accent) 85%, transparent);
   opacity: 0;
   transition: opacity 0.6s ease;
   pointer-events: none;
@@ -354,7 +354,7 @@
   animation: contact-profile-gear-turn 1.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .contact-profile-gear path {
-  fill: rgba(29, 155, 240, 0.92);
+  fill: color-mix(in srgb, var(--color-accent) 92%, transparent);
   fill-rule: evenodd;
   stroke: rgba(255, 255, 255, 0.55);
   stroke-width: 0.3;
@@ -391,7 +391,7 @@
   width: 30%;
   height: 30%;
   border-radius: 50%;
-  background: #1d9bf0;
+  background: var(--color-accent);
   animation: contact-profile-thanks-disc 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.12s both;
 }
 .contact-profile-thanks > svg path {
@@ -407,7 +407,7 @@
 .contact-profile-thanks > span {
   max-width: 78%;
   margin-top: 7%;
-  font-size: clamp(14px, 3.7vw, 16px);
+  font-size: calc(clamp(14px, 3.7vw, 16px) * var(--a11y-text, 1));
   font-weight: 800;
   line-height: 1.25;
   text-align: center;
@@ -437,7 +437,7 @@
   /* Lower under the avatar (the owner, 2026-10-24, twice: the name, the title and the circles
      "devem descer mais, sem mexer no avatar"): 64px here plus the identity's 12px gap. */
   margin: 64px 0 0;
-  font-size: clamp(28px, 6.4vw, 38px);
+  font-size: calc(clamp(28px, 6.4vw, 38px) * var(--a11y-text, 1));
   line-height: 1.1;
   font-weight: 800;
   letter-spacing: -0.8px;
@@ -446,7 +446,7 @@
 .contact-profile-subtitle {
   max-width: min(100%, 560px);
   color: #ffffff;
-  font-size: 15px;
+  font-size: calc(15px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.4;
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
@@ -516,7 +516,7 @@
 .contact-profile-action:disabled { cursor: not-allowed; }
 .contact-profile-action:disabled .contact-profile-action-icon { opacity: 0.38; }
 #root .contact-profile-page :is(button, a):focus-visible {
-  outline: 2px solid #1d9bf0;
+  outline: 2px solid var(--color-accent);
   outline-offset: 4px;
 }
 .contact-profile-details {
@@ -536,7 +536,7 @@
 #root .contact-profile-card.contact-profile-card--compact {
   min-height: 0;
   padding: 7px 14px;
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-text, 1));
   line-height: 18px;
 }
 /* A tab's cards in the reference format (/profile/edit): section label, card, label, card. The
@@ -566,7 +566,7 @@
   display: block;
   margin-bottom: 6px;
   color: #d7dadc;
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-text, 1));
   font-weight: 700;
 }
 .contact-profile-card > * + .contact-profile-row {
@@ -620,7 +620,7 @@
 }
 .contact-profile-toolbar-metrics span:first-child {
   color: #ffffff;
-  font-size: 15px;
+  font-size: calc(15px * var(--a11y-text, 1));
   font-weight: 800;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
 }
@@ -629,7 +629,7 @@
   width: 100%;
   overflow: hidden;
   color: #ffffff;
-  font-size: clamp(10px, 2.25vw, 11px);
+  font-size: calc(clamp(10px, 2.25vw, 11px) * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1.05;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
@@ -711,7 +711,7 @@
 /* The open tab: a flat blue disc, no glass over it (the veil would wash the blue out). */
 #root .contact-profile-tab[aria-current="page"] {
   color: #000000;
-  background: #1d9bf0;
+  background: var(--color-accent);
   box-shadow: none;
 }
 #root .contact-profile-tab[aria-current="page"]::before,

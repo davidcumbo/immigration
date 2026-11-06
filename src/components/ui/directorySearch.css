@@ -22,7 +22,7 @@ body .directory-search > .directory-search-avatar {
 :is(#root, body) .directory-search > .ui-control--primary { color: #000000; font-weight: 700; }
 :root:not([data-theme="light"]) .directory-search { --color-muted-foreground: #d7dadc; }
 body .directory-search > .ui-input::placeholder { color: var(--color-muted-foreground); opacity: 0.75; }
-body .directory-search > .ui-input:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 1px; }
+body .directory-search > .ui-input:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 /* index.css paints every field `--color-input !important` in its base layer, and a layered !important
    outranks an unlayered one: the disc is stated in that same layer. */
 @layer base {

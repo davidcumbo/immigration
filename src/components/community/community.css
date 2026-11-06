@@ -26,7 +26,7 @@ body .ui-chip.cm-chip--strong { color: var(--color-foreground); }
   color: var(--color-muted-foreground);
   text-align: center;
 }
-.cm-empty > p { margin: 0; max-width: 320px; font-size: 14px; font-weight: 500; line-height: 1.43; }
+.cm-empty > p { margin: 0; max-width: 320px; font-size: calc(14px * var(--a11y-text, 1)); font-weight: 500; line-height: 1.43; }
 
 /* The card's closing row: how far down the list we are and the two pager pills. */
 .cm-pager {

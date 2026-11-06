@@ -61,7 +61,7 @@ export function PollComposer({ draft, onDraftChange, disabled }: PollComposerPro
           placeholder={t('pollQuestionPlaceholder') || 'Faça uma pergunta…'}
           disabled={disabled}
           rows={2}
-          className="w-full bg-surface rounded-[14px] px-3 sm:px-4 py-2.5 text-[15px] text-foreground focus:border-accent outline-none transition-all resize-none disabled:opacity-50"
+          className="w-full bg-surface rounded-[14px] px-3 sm:px-4 py-2.5 fs-15 text-foreground focus:border-accent outline-none transition-all resize-none disabled:opacity-50"
         />
       </div>
 
@@ -76,7 +76,7 @@ export function PollComposer({ draft, onDraftChange, disabled }: PollComposerPro
                 onChange={(e) => updateOption(index, e.target.value.slice(0, POLL_OPTION_MAX_LENGTH))}
                 placeholder={`${t('pollOptionPlaceholder') || 'Opção'} ${index + 1}`}
                 disabled={disabled}
-                className="flex-1 min-w-0 bg-surface rounded-[14px] px-3 sm:px-4 py-2.5 text-[15px] text-foreground focus:border-accent outline-none transition-all disabled:opacity-50"
+                className="flex-1 min-w-0 bg-surface rounded-[14px] px-3 sm:px-4 py-2.5 fs-15 text-foreground focus:border-accent outline-none transition-all disabled:opacity-50"
               />
               <button
                 type="button"

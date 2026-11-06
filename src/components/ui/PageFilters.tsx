@@ -45,7 +45,7 @@ export function SearchField({
         value={value}
         onChange={(event) => onValueChange(event.target.value)}
         className={cn(
-          'h-11 w-full rounded-[var(--ui-radius)] border border-border bg-background pl-10 pr-9 text-[15px] font-medium text-foreground outline-none transition-colors',
+          'h-11 w-full rounded-[var(--ui-radius)] border border-border bg-background pl-10 pr-9 fs-15 font-medium text-foreground outline-none transition-colors',
           'placeholder:text-muted-foreground hover:border-muted-foreground focus:border-accent focus:ring-1 focus:ring-accent/40',
           '[&::-webkit-search-cancel-button]:appearance-none',
           filled && 'ui-search-filled h-[38px] rounded-full border-0 hover:border-0 focus:border-0 focus:ring-0',
@@ -257,12 +257,12 @@ export function PageFilterBar({
 // A filter field is the editor's field box, and a filter toggle IS its chip — same
 // radius, same 15px/500 value, same 34px pill with a check when it is on.
 export const filterSelectClassName = cn(
-  'h-11 min-w-0 max-w-full rounded-[var(--ui-radius)] border border-border bg-background px-3.5 text-[15px] font-medium text-foreground outline-none transition-colors',
+  'h-11 min-w-0 max-w-full rounded-[var(--ui-radius)] border border-border bg-background px-3.5 fs-15 font-medium text-foreground outline-none transition-colors',
   'hover:border-muted-foreground focus:border-accent focus:ring-1 focus:ring-accent/40 cursor-pointer',
 );
 
 export const filterInputClassName = cn(
-  'h-11 min-w-0 max-w-full rounded-[var(--ui-radius)] border border-border bg-background px-3.5 text-[15px] font-medium text-foreground outline-none transition-colors',
+  'h-11 min-w-0 max-w-full rounded-[var(--ui-radius)] border border-border bg-background px-3.5 fs-15 font-medium text-foreground outline-none transition-colors',
   'placeholder:text-muted-foreground hover:border-muted-foreground focus:border-accent focus:ring-1 focus:ring-accent/40',
 );
 

@@ -85,7 +85,7 @@ describe('contact profile header', () => {
     expect(css).toMatch(/\.contact-profile-tabs > div \{[^}]*flex-wrap: nowrap;/);
     expect(css).toContain('--contact-row-size: clamp(48px, 13.6vw, 56px);');
     expect(css).toMatch(/#root \.contact-profile-tab \{[^}]*flex: 0 1 var\(--contact-row-size\);[^}]*min-width: 44px;[^}]*aspect-ratio: 1;[^}]*border-radius: 50%;/);
-    expect(css).toMatch(/#root \.contact-profile-tab\[aria-current="page"\] \{[^}]*color: #000000;[^}]*background: #1d9bf0;/);
+    expect(css).toMatch(/#root \.contact-profile-tab\[aria-current="page"\] \{[^}]*color: #000000;[^}]*background: var\(--color-accent\);/);
     expect(css).toMatch(/\.contact-profile-tab-label \{[^}]*clip: rect\(0 0 0 0\);/);
     const source = readSource('src/pages/ProfilePage.tsx');
     expect(source).toContain('className="contact-profile-tab ui-liquid"');
@@ -587,7 +587,7 @@ describe('contact profile header', () => {
     it('the motion is the light kind: transforms and opacity, no glow, timed by the one constant', () => {
       const css = readSource('src/components/contactProfile.css');
       // The ring's HIMMIH blue fades in by opacity (the compositor's work), between the glass and its rim.
-      expect(css).toMatch(/\.contact-profile-avatar-tint \{[^}]*z-index: -1;[^}]*background: rgba\(29, 155, 240, 0\.85\);[^}]*opacity: 0;[^}]*transition: opacity 0\.6s ease;/);
+      expect(css).toMatch(/\.contact-profile-avatar-tint \{[^}]*z-index: -1;[^}]*background: color-mix\(in srgb, var\(--color-accent\) 85%, transparent\);[^}]*opacity: 0;[^}]*transition: opacity 0\.6s ease;/);
       expect(css).toContain('.contact-profile-avatar--on .contact-profile-avatar-tint { opacity: 1; }');
       // The gear turns once and fades — a transform and opacity animation, hidden by default.
       expect(css).toMatch(/\.contact-profile-gear \{[^}]*opacity: 0;[^}]*animation: contact-profile-gear-turn 1\.5s cubic-bezier\(0\.22, 1, 0\.36, 1\) both;/);
@@ -596,7 +596,7 @@ describe('contact profile header', () => {
       expect(turn).toContain('0% { opacity: 0; transform: rotate(-150deg) scale(0.94); }');
       expect(turn).toContain('100% { opacity: 0; transform: rotate(0deg) scale(1); }');
       // The check is the seal's: black on the seal's blue.
-      expect(css).toMatch(/\.contact-profile-thanks > svg \{[^}]*background: #1d9bf0;/);
+      expect(css).toMatch(/\.contact-profile-thanks > svg \{[^}]*background: var\(--color-accent\);/);
       const thanks = css.slice(css.indexOf('.contact-profile-thanks {'), css.indexOf('@keyframes contact-profile-thanks-words'));
       expect(thanks).not.toMatch(/drop-shadow|box-shadow/);
       // The duration comes from ACCOMPANY_THANKS_MS (inline), never from a second number here.

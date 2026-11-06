@@ -74,7 +74,7 @@ function RowControls({ index, count, onMove, onRemove, label }: {
 function AddButton({ onClick, children, disabled }: { onClick(): void; children: ReactNode; disabled?: boolean }) {
   return (
     <button type="button" onClick={onClick} disabled={disabled}
-      className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-full bg-[#1d9bf0] px-5 text-sm font-black text-black hover:bg-[#1a8cd8] disabled:opacity-50">
+      className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-full bg-accent px-5 text-sm font-black text-black hover:bg-accent-hover disabled:opacity-50">
       <Plus size={16} aria-hidden="true" />{children}
     </button>
   );
@@ -107,7 +107,7 @@ function EntryList<T extends object>({ section, items, onChange, summary, form, 
               <li key={index} className="rounded-2xl border border-border bg-surface-2/60">
                 <div className="flex items-center gap-2 p-3">
                   <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setOpen(open === index ? null : index)} aria-expanded={open === index}>
-                    <span className="block truncate text-[15px] font-semibold">{label}</span>
+                    <span className="block truncate fs-15 font-semibold">{label}</span>
                     {detail && <span className="block truncate text-xs text-muted-foreground">{detail}</span>}
                   </button>
                   <button type="button" className="ui-control !h-8 !w-8" onClick={() => setOpen(open === index ? null : index)}
@@ -178,7 +178,7 @@ function PhotoPicker({ profile, patch, himmihAvatar }: SectionProps & { himmihAv
   const shown = choice === 'himmih' ? safeImageSrc(himmihAvatar) : choice === 'upload' ? safeImageSrc(profile.photo_url) : undefined;
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="mb-1.5 text-[13px] font-semibold text-muted-foreground">{t('tpPhoto')}</legend>
+      <legend className="mb-1.5 fs-13 font-semibold text-muted-foreground">{t('tpPhoto')}</legend>
       <div className="flex items-center gap-3">
         <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-[rgba(127,127,127,0.12)] text-muted-foreground">
           {shown ? <img src={mediaSrc(shown)} alt={t('tpCvPhotoAlt')} className="h-full w-full object-cover" decoding="async" referrerPolicy="no-referrer" />
@@ -196,7 +196,7 @@ function PhotoPicker({ profile, patch, himmihAvatar }: SectionProps & { himmihAv
         {option('none', <ImageOff size={15} aria-hidden="true" />, t('tpPhotoNone'), () => patch({ photo_source: 'none' }))}
       </div>
       {choice === 'upload' && profile.photo_url && (
-        <button type="button" className="self-start text-xs font-semibold text-[#1d9bf0] hover:underline" onClick={() => input.current?.click()}>{t('tpPhotoReplace')}</button>
+        <button type="button" className="self-start text-xs font-semibold text-accent hover:underline" onClick={() => input.current?.click()}>{t('tpPhotoReplace')}</button>
       )}
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" tabIndex={-1} aria-hidden="true"
         onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} />
@@ -243,7 +243,7 @@ export function PersonalSection(props: SectionProps & { himmihAvatar: string | n
           {contact('phone', 'phone_visibility', t('tpPhone'), LIMITS.phone, 'tel')}
           {contact('professional_email', 'email_visibility', t('tpEmail'), LIMITS.email, 'email',
             accountEmail && !profile.professional_email ? (
-              <button type="button" className="font-semibold text-[#1d9bf0] hover:underline" onClick={() => patch({ professional_email: accountEmail })}>
+              <button type="button" className="font-semibold text-accent hover:underline" onClick={() => patch({ professional_email: accountEmail })}>
                 {t('tpUseAccountEmail')}
               </button>
             ) : null)}
@@ -284,7 +284,7 @@ function DatesFields({ entry, update, issues, prefix, currentLabel }: {
           disabled={entry.is_current} onChange={({ month, year }) => update({ end_month: month, end_year: year })} />
       </div>
       <label className="flex items-center gap-2 text-sm font-semibold">
-        <input type="checkbox" className="h-4 w-4 accent-[#1d9bf0]" checked={Boolean(entry.is_current)}
+        <input type="checkbox" className="h-4 w-4 accent-accent" checked={Boolean(entry.is_current)}
           onChange={(e) => update({ is_current: e.target.checked, ...(e.target.checked ? { end_month: null, end_year: null } : {}) })} />
         {currentLabel}
       </label>
@@ -368,7 +368,7 @@ export function ReferencesSection({ profile, patch, issues }: SectionProps) {
     <div className="flex flex-col gap-5">
       <p className="text-sm text-muted-foreground">{t('tpReferencesHint')}</p>
       <label className="flex items-center gap-2 text-sm font-semibold">
-        <input type="checkbox" className="h-4 w-4 accent-[#1d9bf0]" checked={Boolean(profile.references_on_request)}
+        <input type="checkbox" className="h-4 w-4 accent-accent" checked={Boolean(profile.references_on_request)}
           onChange={(e) => patch({ references_on_request: e.target.checked })} />
         {t('tpReferencesOnRequest')}
       </label>
@@ -551,7 +551,7 @@ export function DesignSection({ profile, patch, preview }: SectionProps & { prev
   return (
     <div className="flex flex-col gap-6">
       <fieldset>
-        <legend className="mb-1 text-[13px] font-semibold text-muted-foreground">{t('tpTemplate')}</legend>
+        <legend className="mb-1 fs-13 font-semibold text-muted-foreground">{t('tpTemplate')}</legend>
         <p className="mb-3 text-xs text-muted-foreground">{t('tpTemplateHint').replace('{n}', String(OFFERED_STYLES.length))}</p>
         <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label={t('tpRegion')}>
           {REGIONS.map((id) => (
@@ -566,7 +566,7 @@ export function DesignSection({ profile, patch, preview }: SectionProps & { prev
             // The thumbnail is a real (inert) CV, so it sits beside the button rather than inside
             // it; the button's hit area covers the whole card.
             return (
-              <div key={style.id} className={`tp-style-card ${selected ? 'border-[#1d9bf0] ring-2 ring-[#1d9bf0]' : 'border-border hover:border-muted-foreground'}`}>
+              <div key={style.id} className={`tp-style-card ${selected ? 'border-accent ring-2 ring-accent' : 'border-border hover:border-muted-foreground'}`}>
                 <div className="tp-style-thumb" aria-hidden="true" inert>
                   <CvFrame><CvDocument profile={{ ...sample, template_id: style.id, accent: selected ? profile.accent : style.accent }} labels={labels} locale={locale} /></CvFrame>
                 </div>
@@ -580,7 +580,7 @@ export function DesignSection({ profile, patch, preview }: SectionProps & { prev
         </div>
       </fieldset>
       <fieldset>
-        <legend className="mb-2 text-[13px] font-semibold text-muted-foreground">{t('tpAccent')}</legend>
+        <legend className="mb-2 fs-13 font-semibold text-muted-foreground">{t('tpAccent')}</legend>
         <div className="flex flex-wrap gap-2">
           {ACCENTS.map((accent) => (
             <button key={accent} type="button" aria-pressed={profile.accent === accent} onClick={() => patch({ accent })} className="tp-choice">
@@ -591,7 +591,7 @@ export function DesignSection({ profile, patch, preview }: SectionProps & { prev
         </div>
       </fieldset>
       <fieldset>
-        <legend className="mb-2 text-[13px] font-semibold text-muted-foreground">{t('tpPhotoShape')}</legend>
+        <legend className="mb-2 fs-13 font-semibold text-muted-foreground">{t('tpPhotoShape')}</legend>
         <div className="flex flex-wrap gap-2">
           {PHOTO_SHAPES.map((shape) => (
             <button key={shape} type="button" aria-pressed={profile.photo_shape === shape} onClick={() => patch({ photo_shape: shape })} className="tp-choice">
@@ -601,7 +601,7 @@ export function DesignSection({ profile, patch, preview }: SectionProps & { prev
         </div>
       </fieldset>
       <fieldset>
-        <legend className="mb-1 text-[13px] font-semibold text-muted-foreground">{t('tpShownSections')}</legend>
+        <legend className="mb-1 fs-13 font-semibold text-muted-foreground">{t('tpShownSections')}</legend>
         <p className="mb-3 text-xs text-muted-foreground">{t('tpShownSectionsHint')}</p>
         <ul className="flex flex-col divide-y divide-border rounded-2xl border border-border">
           {(Object.entries(HIDEABLE) as Array<[EditorSection, SectionKey]>).map(([editor, key]) => {

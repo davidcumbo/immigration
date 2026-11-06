@@ -12,6 +12,7 @@
  *
  * Pure: the caller (components/AccountPreferencesSync.tsx) applies the result.
  */
+import { isTheme, type Theme } from './themeModes';
 
 /**
  * Every language a HIMMIH product can save on the account (profiles.preferred_language): HIMMIH's
@@ -23,7 +24,7 @@ export const ACCOUNT_LANGUAGES: readonly string[] = ['pt', 'en', 'fr', 'es', 'sw
 
 export interface AccountPreferenceDecision<Language extends string> {
   /** Adopt this theme on this device, or null to leave the device's own choice alone. */
-  theme: 'light' | 'dark' | null;
+  theme: Theme | null;
   /** Adopt this language on this device, or null to leave it alone. */
   language: Language | null;
   /**
@@ -40,7 +41,7 @@ export function resolveAccountPreferences<Language extends string>(
 ): AccountPreferenceDecision<Language> {
   if (!profile) return { theme: null, language: null, saveLanguage: null };
 
-  const theme = profile.theme === 'light' || profile.theme === 'dark' ? profile.theme : null;
+  const theme = isTheme(profile.theme) ? profile.theme : null;
 
   const stored = profile.preferred_language;
   const hasStoredLanguage = typeof stored === 'string' && (supportedLanguages as readonly string[]).includes(stored);

@@ -27,9 +27,30 @@ Always respect the following design instructions to maintain a cohesive, profess
     active control, green for a rise, red for a fall, and coloured initials circles (yellow included). Only
     inside `.dash`; everything else keeps the rules above.
 
+- **Looks: Pink and Preto e branco are the owner's exceptions** (owner, 2026-11-06: "um novo modo que se
+  decida mesmo a rosa", "nada tem cor, incluindo as imagens e vídeos"). immitrip.com has four looks in
+  Settings › Aparência — Escuro, Claro, Pink, Preto e branco (`src/lib/themeModes.ts`). Pink is the light theme
+  with `data-mode="pink"` (rose canvas, raspberry accent `#D6337F` carrying black words, plum text); Preto e
+  branco is the dark theme with `data-mode="mono"` (a grayscale filter on <html>, photos and videos included).
+  Their colours live only in `src/index.css`'s token blocks; never name `#1d9bf0` in a new HIMMIH TRIP
+  component — use the tokens (`bg-accent`, `text-accent`, `var(--color-accent)`) so every look follows. Content
+  colours (story palettes, group colours, maps, charts, canvas exports) stay literal. HIMMIH Ads and Business
+  keep dark/light only (`baseTheme`).
+
 - **Contrast Rules**:
   - Always ensure a professional, highly readable contrast between black text and blue backgrounds (`#1d9bf0`). All lettering/icons on blue backgrounds must be black (`text-black`).
   - Use thick, bold weights (`font-bold`, `font-black`) for letters above the blue accent color to guarantee readability.
+
+# Accessibility (Settings › Acessibilidade)
+
+- **Visão** (`src/lib/visionPreferences.ts`, kept on the device like reduce motion): text size 100–200%,
+  reading spacing and high contrast (also on while the system asks for `prefers-contrast: more`).
+- **Every text size on immitrip.com scales.** Write sizes through the scale: the `.text-*` utilities,
+  `fs-N` for a one-off `N`px size (never a bare `text-[Npx]`), and `calc(Npx * var(--a11y-text, 1))` in a
+  stylesheet. Line heights in rem/px take `var(--a11y-leading, 1)` too. Only what is part of a picture
+  (story text, canvas exports, chart ticks, the printed CV) keeps a fixed size.
+- High contrast and the looks are checked by `src/lib/themeModes.test.ts` (WCAG ratios on the tokens):
+  change a token and the test tells you if it still reads.
 
 # Panfilo.ai chats
 

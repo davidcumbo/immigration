@@ -40,8 +40,8 @@ export function ExploreAdTile({ choice, viewerId }: { choice: AdSlotChoice; view
     };
     return (
       <div className="relative flex aspect-[3/4] flex-col items-center justify-center gap-2 bg-surface-2 px-2 text-center">
-        <span className="text-[11px] font-semibold text-muted-foreground">{t('adsHiddenNotice')}</span>
-        <button type="button" onClick={undo} className="text-[11px] font-bold text-accent hover:underline">
+        <span className="fs-11 font-semibold text-muted-foreground">{t('adsHiddenNotice')}</span>
+        <button type="button" onClick={undo} className="fs-11 font-bold text-accent hover:underline">
           {t('adsUndo')}
         </button>
       </div>
@@ -69,18 +69,18 @@ export function ExploreAdTile({ choice, viewerId }: { choice: AdSlotChoice; view
         )}
         {/* Same flat chips as the posters' view count — no gradients on this platform — sized to
             their text like those, never wider than the tile, and the label never under the "…". */}
-        <span className="pointer-events-none absolute left-1.5 top-1.5 flex max-w-[calc(100%-2.75rem)] items-center gap-1 rounded-sm bg-black/55 px-1.5 py-0.5 text-[11px] font-bold text-white">
+        <span className="pointer-events-none absolute left-1.5 top-1.5 flex max-w-[calc(100%-2.75rem)] items-center gap-1 rounded-sm bg-black/55 px-1.5 py-0.5 fs-11 font-bold text-white">
           {/* A video ad shows its poster here, like the Shorts around it; it plays on its page. */}
           {unit.video && <Play size={10} className="shrink-0 fill-current" aria-hidden="true" />}
           <span className="truncate">{t('sponsored')}</span>
         </span>
         {choice.preview && (
           // Staff preview (?adsPreview=1): this tile is not live and nothing it sends is billed.
-          <span className="pointer-events-none absolute left-1.5 top-8 max-w-[calc(100%-0.75rem)] truncate rounded-sm bg-black/55 px-1.5 py-0.5 text-[11px] font-bold text-white">
+          <span className="pointer-events-none absolute left-1.5 top-8 max-w-[calc(100%-0.75rem)] truncate rounded-sm bg-black/55 px-1.5 py-0.5 fs-11 font-bold text-white">
             {t('adsPreviewBadge')}
           </span>
         )}
-        <span className="pointer-events-none absolute bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] truncate rounded-sm bg-black/55 px-1.5 py-0.5 text-[11px] font-bold text-white">
+        <span className="pointer-events-none absolute bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] truncate rounded-sm bg-black/55 px-1.5 py-0.5 fs-11 font-bold text-white">
           {unit.advertiser.name}
         </span>
       </Link>

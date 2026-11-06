@@ -80,7 +80,7 @@
   transition: transform 0.15s ease, opacity 0.15s ease;
 }
 .imsg-circle { width: 43px; height: 43px; border-radius: 999px; }
-.imsg-capsule { height: 43px; padding: 0 16px; border-radius: 999px; font-size: 15px; font-weight: 600; }
+.imsg-capsule { height: 43px; padding: 0 16px; border-radius: 999px; font-size: calc(15px * var(--a11y-text, 1)); font-weight: 600; }
 .imsg-circle:active,
 .imsg-capsule:active { transform: scale(0.94); }
 
@@ -104,17 +104,17 @@
   width: 45px; height: 45px; flex: none; border-radius: 999px; overflow: hidden; margin-top: 2px;
   display: flex; align-items: center; justify-content: center;
   background: linear-gradient(to bottom, var(--imsg-avatar-top), var(--imsg-avatar-bottom));
-  color: #fff; font-size: 21px; font-weight: 600;
+  color: #fff; font-size: calc(21px * var(--a11y-text, 1)); font-weight: 600;
 }
 .imsg-avatar > * { width: 100%; height: 100%; }
 .imsg-avatar svg { width: 24px; height: 24px; opacity: 0.92; }
 .imsg-rowbody { flex: 1; min-width: 0; padding-top: 1px; }
 .imsg-rowhead { display: flex; align-items: center; gap: 6px; }
-.imsg-name { flex: 1; min-width: 0; font-size: 17px; line-height: 22px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.imsg-time { flex: none; font-size: 14px; color: var(--imsg-sub); }
+.imsg-name { flex: 1; min-width: 0; font-size: calc(17px * var(--a11y-text, 1)); line-height: 22px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.imsg-time { flex: none; font-size: calc(14px * var(--a11y-text, 1)); color: var(--imsg-sub); }
 .imsg-chevron { flex: none; width: 8px; height: 13px; color: var(--imsg-chevron); }
 .imsg-preview {
-  margin: 1px 22px 0 0; font-size: 15px; line-height: 20px; color: var(--imsg-sub);
+  margin: 1px 22px 0 0; font-size: calc(15px * var(--a11y-text, 1)); line-height: 20px; color: var(--imsg-sub);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word;
 }
 /* Edit mode's delete control: the platform keeps red for error and warning text, never a filled button (AGENTS.md), so it
@@ -136,11 +136,11 @@
 .imsg-search svg { flex: none; width: 18px; height: 18px; }
 .imsg-search input {
   flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--imsg-fg);
-  font-size: 16px; font-weight: 600; font-family: inherit;
+  font-size: calc(16px * var(--a11y-text, 1)); font-weight: 600; font-family: inherit;
 }
 .imsg-search input::placeholder { color: var(--imsg-sub); opacity: 1; }
 
-.imsg-empty { padding: 64px 32px; text-align: center; color: var(--imsg-sub); font-size: 15px; font-weight: 600; }
+.imsg-empty { padding: 64px 32px; text-align: center; color: var(--imsg-sub); font-size: calc(15px * var(--a11y-text, 1)); font-weight: 600; }
 
 /* ── Chat ────────────────────────────────────────────────────────────────────────────── */
 .imsg-chat { position: relative; display: flex; flex-direction: column; min-height: 0; height: 100%; background: var(--imsg-bg); }
@@ -161,13 +161,13 @@
 .imsg-headside--right { right: 16px; }
 .imsg-headavatar {
   width: 60px; height: 60px; border-radius: 999px; overflow: hidden; display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(to bottom, var(--imsg-avatar-top), var(--imsg-avatar-bottom)); color: #fff; font-size: 28px; font-weight: 600;
+  background: linear-gradient(to bottom, var(--imsg-avatar-top), var(--imsg-avatar-bottom)); color: #fff; font-size: calc(28px * var(--a11y-text, 1)); font-weight: 600;
 }
 .imsg-headavatar > * { width: 100%; height: 100%; }
 .imsg-headavatar svg { width: 32px; height: 32px; opacity: 0.92; }
 .imsg-headname {
   margin-top: -6px; max-width: min(78vw, 260px); height: 30px; padding: 0 12px; border-radius: 999px;
-  display: inline-flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 700; cursor: default;
+  display: inline-flex; align-items: center; gap: 4px; font-size: calc(15px * var(--a11y-text, 1)); font-weight: 700; cursor: default;
 }
 .imsg-headname span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .imsg-headname svg { flex: none; width: 8px; height: 13px; color: var(--imsg-sub); }
@@ -177,7 +177,7 @@
 /* A session's chat carries its clock under the name (SessionChatStrip: 8px + 28px). */
 .imsg-chat[data-session='true'] .imsg-messages { padding-top: calc(env(safe-area-inset-top) + 154px); }
 .imsg-messages::-webkit-scrollbar { display: none; }
-.imsg-sep { text-align: center; font-size: 11px; line-height: 14px; font-weight: 600; color: var(--imsg-sub); margin: 22px 0 12px; }
+.imsg-sep { text-align: center; font-size: calc(11px * var(--a11y-text, 1)); line-height: 14px; font-weight: 600; color: var(--imsg-sub); margin: 22px 0 12px; }
 
 .imsg-line { display: flex; margin-bottom: 3px; }
 .imsg-line--out { justify-content: flex-end; }
@@ -187,7 +187,7 @@
 .imsg-line--in .imsg-stack { align-items: flex-start; }
 
 .imsg-bubble {
-  position: relative; padding: 9px 14px; border-radius: 20px; font-size: 16.5px; line-height: 20px;
+  position: relative; padding: 9px 14px; border-radius: 20px; font-size: calc(16.5px * var(--a11y-text, 1)); line-height: 20px;
   background: var(--imsg-in); color: var(--imsg-in-fg); word-break: break-word; cursor: default;
 }
 .imsg-bubble--out { background: var(--imsg-out); color: var(--imsg-out-fg); }
@@ -211,8 +211,8 @@
 .imsg-bubble--media[data-tail='true']::before,
 .imsg-bubble--media[data-tail='true']::after { display: none; }
 
-.imsg-quote { margin: 0 4px 4px; max-width: 100%; padding: 6px 12px; border-radius: 16px; background: var(--imsg-field); color: var(--imsg-sub); font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.imsg-status { margin: 3px 4px 0; font-size: 11px; font-weight: 600; color: var(--imsg-sub); display: flex; align-items: center; gap: 4px; }
+.imsg-quote { margin: 0 4px 4px; max-width: 100%; padding: 6px 12px; border-radius: 16px; background: var(--imsg-field); color: var(--imsg-sub); font-size: calc(12.5px * var(--a11y-text, 1)); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imsg-status { margin: 3px 4px 0; font-size: calc(11px * var(--a11y-text, 1)); font-weight: 600; color: var(--imsg-sub); display: flex; align-items: center; gap: 4px; }
 .imsg-status--failed { color: var(--imsg-danger); }
 .imsg-more { position: absolute; top: 50%; translate: 0 -50%; width: 28px; height: 28px; border-radius: 999px; display: none; align-items: center; justify-content: center; color: var(--imsg-sub); }
 .imsg-line--out .imsg-more { left: -34px; }
@@ -235,7 +235,7 @@
 }
 .imsg-field textarea {
   flex: 1; min-width: 0; max-height: 120px; resize: none; border: 0; outline: 0;
-  color: var(--imsg-fg); font-family: inherit; font-size: 16.5px; line-height: 20px; padding: 9px 0;
+  color: var(--imsg-fg); font-family: inherit; font-size: calc(16.5px * var(--a11y-text, 1)); line-height: 20px; padding: 9px 0;
 }
 /* The pill around it IS the input surface. index.css paints every textarea on the
    platform with `background-color: var(--color-input) !important`, which draws a second
@@ -273,9 +273,9 @@
 }
 .imsg-send:active { transform: scale(0.92); }
 .imsg-send[disabled] { opacity: 0; pointer-events: none; }
-.imsg-reply { margin: 0 0 8px; padding: 8px 12px; border-radius: 16px; background: var(--imsg-field); border: 1px solid var(--imsg-field-border); display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 600; }
+.imsg-reply { margin: 0 0 8px; padding: 8px 12px; border-radius: 16px; background: var(--imsg-field); border: 1px solid var(--imsg-field-border); display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: calc(13px * var(--a11y-text, 1)); font-weight: 600; }
 .imsg-reply p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--imsg-sub); }
-.imsg-blocked { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 16px; border-radius: 22px; background: var(--imsg-field); border: 1px solid var(--imsg-field-border); color: var(--imsg-sub); font-size: 13px; font-weight: 600; }
+.imsg-blocked { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 16px; border-radius: 22px; background: var(--imsg-field); border: 1px solid var(--imsg-field-border); color: var(--imsg-sub); font-size: calc(13px * var(--a11y-text, 1)); font-weight: 600; }
 
 .imsg-circle--sm { width: 36px; height: 36px; }
 /* Its own modifier rather than Tailwind's `md:hidden`: these component rules are
@@ -287,7 +287,7 @@
 .imsg-headside--right { gap: 6px; }
 .imsg-badge {
   position: absolute; top: -3px; right: -3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px;
-  background: var(--imsg-blue); color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center;
+  background: var(--imsg-blue); color: #fff; font-size: calc(10px * var(--a11y-text, 1)); font-weight: 700; line-height: 16px; text-align: center;
 }
 
 /* The inbox header is the Edit Profile page's .ui-bar; here it sits at the top of the inbox

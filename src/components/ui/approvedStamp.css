@@ -22,8 +22,8 @@
 .approved-stamp {
   position: relative;
   max-width: 58%;
-  color: #1d9bf0;
-  font-size: clamp(11px, 4.2cqi, 17px);
+  color: var(--color-accent);
+  font-size: calc(clamp(11px, 4.2cqi, 17px) * var(--a11y-text, 1));
   line-height: 1;
   transform: rotate(-10deg);
   animation-name: approved-stamp;

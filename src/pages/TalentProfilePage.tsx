@@ -163,7 +163,7 @@ export function TalentProfilePage() {
           action={(
             <div className="flex flex-col items-center gap-3">
               <button type="button" onClick={() => void create()} disabled={creating}
-                className="inline-flex items-center gap-2 rounded-full bg-[#1d9bf0] px-6 py-3 font-black text-black hover:bg-[#1a8cd8] disabled:opacity-60">
+                className="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 font-black text-black hover:bg-accent-hover disabled:opacity-60">
                 {creating ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Sparkles size={16} aria-hidden="true" />}
                 {t('tpCreate')}
               </button>
@@ -305,7 +305,7 @@ function Editor({ initial, himmihAvatar, accountEmail, prefilled, onDismissPrefi
         <SaveIndicator status={status} error={saveError} onRetry={() => void autosave.current?.flush()} onReload={onReload} />
         <div className="flex flex-wrap items-center gap-2">
           {returnJob && (
-            <Link to={`/jobs/${returnJob}`} className="inline-flex h-10 items-center gap-2 rounded-full bg-[#1d9bf0] px-4 text-sm font-black text-black hover:bg-[#1a8cd8]">
+            <Link to={`/jobs/${returnJob}`} className="inline-flex h-10 items-center gap-2 rounded-full bg-accent px-4 text-sm font-black text-black hover:bg-accent-hover">
               <Briefcase size={15} aria-hidden="true" />{t('tpBackToJob')}
             </Link>
           )}
@@ -313,10 +313,10 @@ function Editor({ initial, himmihAvatar, accountEmail, prefilled, onDismissPrefi
       </div>
 
       {prefilled.length > 0 && (
-        <div role="status" className="mb-4 flex items-start gap-3 rounded-2xl border border-[#1d9bf0]/40 bg-[#1d9bf0]/10 p-3 text-sm">
-          <Sparkles size={18} className="mt-0.5 shrink-0 text-[#1d9bf0]" aria-hidden="true" />
+        <div role="status" className="mb-4 flex items-start gap-3 rounded-2xl border border-accent/40 bg-accent/10 p-3 text-sm">
+          <Sparkles size={18} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
           <p className="flex-1">{t('tpPrefilledNotice')}</p>
-          <button type="button" className="text-xs font-bold text-[#1d9bf0] hover:underline" onClick={onDismissPrefill}>{t('tpDismiss')}</button>
+          <button type="button" className="text-xs font-bold text-accent hover:underline" onClick={onDismissPrefill}>{t('tpDismiss')}</button>
         </div>
       )}
 
@@ -347,12 +347,12 @@ function Editor({ initial, himmihAvatar, accountEmail, prefilled, onDismissPrefi
                 </button>
                 {sectionIndex < EDITOR_SECTIONS.length - 1 ? (
                   <button type="button" onClick={() => open(EDITOR_SECTIONS[sectionIndex + 1])}
-                    className="inline-flex h-10 items-center gap-2 rounded-full bg-[#1d9bf0] px-5 text-sm font-black text-black hover:bg-[#1a8cd8]">
+                    className="inline-flex h-10 items-center gap-2 rounded-full bg-accent px-5 text-sm font-black text-black hover:bg-accent-hover">
                     {t('tpNext')}<ChevronRight size={15} aria-hidden="true" />
                   </button>
                 ) : (
                   <button type="button" onClick={() => open(null)}
-                    className="inline-flex h-10 items-center gap-2 rounded-full bg-[#1d9bf0] px-5 text-sm font-black text-black hover:bg-[#1a8cd8]">
+                    className="inline-flex h-10 items-center gap-2 rounded-full bg-accent px-5 text-sm font-black text-black hover:bg-accent-hover">
                     <Check size={15} aria-hidden="true" />{t('tpDone')}
                   </button>
                 )}
@@ -388,7 +388,7 @@ function SaveIndicator({ status, error, onRetry, onReload }: { status: SaveStatu
       <div role="alert" className="flex flex-wrap items-center gap-2 text-sm font-semibold text-error">
         <CloudOff size={16} aria-hidden="true" />
         {error === 'invalid' ? t('tpStatusInvalid') : t('tpStatusError')}
-        {error !== 'invalid' && <button type="button" className="text-xs font-bold text-[#1d9bf0] hover:underline" onClick={onRetry}>{t('tpRetry')}</button>}
+        {error !== 'invalid' && <button type="button" className="text-xs font-bold text-accent hover:underline" onClick={onRetry}>{t('tpRetry')}</button>}
       </div>
     );
   }
@@ -450,11 +450,11 @@ function Overview({ profile, strength, onOpen }: { profile: TalentProfile; stren
     <div className="flex flex-col gap-4">
       <section className="ui-card ui-card--padded flex flex-col gap-3" aria-labelledby="tp-strength">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 id="tp-strength" className="text-[15px] font-bold">{t('tpStrength')}</h2>
+          <h2 id="tp-strength" className="fs-15 font-bold">{t('tpStrength')}</h2>
           <span className="text-2xl font-black tabular-nums">{strength}%</span>
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={strength} aria-labelledby="tp-strength">
-          <div className="h-full rounded-full bg-[#1d9bf0] transition-[width]" style={{ width: `${strength}%` }} />
+          <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${strength}%` }} />
         </div>
         {missing.length > 0 ? (
           <div className="flex flex-col gap-2">
@@ -478,9 +478,9 @@ function Overview({ profile, strength, onOpen }: { profile: TalentProfile; stren
             return (
               <li key={section}>
                 <button type="button" onClick={() => onOpen(section)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-2">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-2 text-[#1d9bf0]"><Icon size={17} aria-hidden="true" /></span>
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-2 text-accent"><Icon size={17} aria-hidden="true" /></span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[15px] font-semibold">{t(`tpSection_${section}`)}</span>
+                    <span className="block fs-15 font-semibold">{t(`tpSection_${section}`)}</span>
                     <span className="block truncate text-xs text-muted-foreground">{sectionSummary(section, profile, t)}</span>
                   </span>
                   {key && hidden.has(key) && <span className="ui-chip ui-chip--sm"><EyeOff size={12} aria-hidden="true" />{t('tpHidden')}</span>}
@@ -509,18 +509,18 @@ function PrivacySection({ profile, patch, onDelete }: { profile: TalentProfile; 
   return (
     <div className="flex flex-col gap-6">
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-[13px] font-semibold text-muted-foreground">{t('tpVisibilityLabel')}</legend>
+        <legend className="mb-2 fs-13 font-semibold text-muted-foreground">{t('tpVisibilityLabel')}</legend>
         {choices.map(({ value, icon: Icon }) => {
           const on = (profile.visibility ?? 'recruiters') === value;
           return (
             <button key={value} type="button" aria-pressed={on} onClick={() => patch({ visibility: value })}
-              className={`flex items-start gap-3 rounded-2xl border p-3 text-left ${on ? 'border-[#1d9bf0] ring-2 ring-[#1d9bf0]' : 'border-border hover:border-muted-foreground'}`}>
-              <Icon size={18} className="mt-0.5 shrink-0 text-[#1d9bf0]" aria-hidden="true" />
+              className={`flex items-start gap-3 rounded-2xl border p-3 text-left ${on ? 'border-accent ring-2 ring-accent' : 'border-border hover:border-muted-foreground'}`}>
+              <Icon size={18} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-bold">{t(`tpVisibility_${value}`)}</span>
                 <span className="block text-xs text-muted-foreground">{t(`tpVisibilityDesc_${value}`)}</span>
               </span>
-              {on && <Check size={16} className="shrink-0 text-[#1d9bf0]" aria-hidden="true" />}
+              {on && <Check size={16} className="shrink-0 text-accent" aria-hidden="true" />}
             </button>
           );
         })}

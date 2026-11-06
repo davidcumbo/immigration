@@ -29,7 +29,10 @@ describe('resolveAccountPreferences', () => {
       .toEqual({ theme: null, language: 'sw', saveLanguage: null });
   });
 
-  it('only light and dark are themes', () => {
+  it('the four looks are themes, nothing else', () => {
+    for (const theme of ['dark', 'light', 'pink', 'mono']) {
+      expect(resolveAccountPreferences({ theme, preferred_language: 'en' }, 'en', LANGUAGES).theme).toBe(theme);
+    }
     expect(resolveAccountPreferences({ theme: 'sepia', preferred_language: 'en' }, 'en', LANGUAGES).theme).toBeNull();
   });
 

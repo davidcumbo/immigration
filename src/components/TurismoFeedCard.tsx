@@ -166,7 +166,7 @@ export function TurismoFeedCard({ posts, session, className, priority = false }:
           onClick={() => navigate('/profile/' + author.user_id)}
           className="flex min-w-0 items-center gap-1.5 text-left"
         >
-          <span className="truncate text-[15px] font-semibold text-foreground hover:underline">
+          <span className="truncate fs-15 font-semibold text-foreground hover:underline">
             {author.full_name || t('anonymous')}
           </span>
           <span className="shrink-0 text-xs text-muted-foreground">•</span>
@@ -208,13 +208,13 @@ export function TurismoFeedCard({ posts, session, className, priority = false }:
       <div className="mt-0.5 flex min-h-6 flex-wrap items-center justify-center gap-0.5 px-1 text-foreground sm:px-2">
         <button type="button" onClick={(event) => void handleReaction(authorStories, event)} className={cn("inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 sm:px-2 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground", allStoriesReacted && "text-accent")} aria-label={t('like')}>
           <Heart size={18} className={cn(allStoriesReacted && "fill-accent")} />
-          <span className="text-[13px] font-semibold tabular-nums">{totalReactions + reactionDelta}</span>
+          <span className="fs-13 font-semibold tabular-nums">{totalReactions + reactionDelta}</span>
         </button>
         <button type="button" onClick={(event) => { event.stopPropagation(); setCommentStoryId(author.id); }} className="inline-flex h-6 w-[38px] items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground" aria-label={t('comment')}>
           <MessageCircle size={18} />
         </button>
         <button type="button" onClick={(event) => handleView(author, event.currentTarget)} className="inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 sm:px-2 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground" aria-label={t('views')}>
-          <Eye size={18} /><span className="text-[13px] font-semibold tabular-nums">{totalViews}</span>
+          <Eye size={18} /><span className="fs-13 font-semibold tabular-nums">{totalViews}</span>
         </button>
         <button type="button" onClick={() => void shareStory()} className="inline-flex h-6 w-[38px] items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground" aria-label={t('share')}>
           <Send size={18} />

@@ -25,7 +25,7 @@
 
 :root {
   --cc-gap: 16px;
-  --cc-accent: #1d9bf0;
+  --cc-accent: var(--color-accent);
   --cc-scrim: rgba(0, 0, 0, 0.46);
   --cc-glass: rgba(255, 255, 255, 0.2);
   --cc-solid: rgba(62, 62, 65, 0.93);

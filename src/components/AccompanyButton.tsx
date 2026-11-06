@@ -76,8 +76,8 @@ export function AccompanyButton({
         className={cn(
           'inline-flex items-center justify-center gap-1.5 rounded-sm border font-black tracking-[0.04em] transition-all active:scale-95 disabled:opacity-60',
           iconOnly
-            ? cn(size === 'sm' ? 'p-1.5' : 'p-2', 'sm:gap-1.5', size === 'sm' ? 'sm:px-3 sm:py-1.5 sm:text-[11px]' : 'sm:px-4 sm:py-2 sm:text-xs')
-            : size === 'sm' ? 'px-3 py-1.5 text-[11px]' : 'px-4 py-2 text-xs',
+            ? cn(size === 'sm' ? 'p-1.5' : 'p-2', 'sm:gap-1.5', size === 'sm' ? 'sm:px-3 sm:py-1.5 sm:fs-11' : 'sm:px-4 sm:py-2 sm:text-xs')
+            : size === 'sm' ? 'px-3 py-1.5 fs-11' : 'px-4 py-2 text-xs',
           rel.isAccompanying
             ? 'border-border bg-surface-2 text-foreground hover:bg-border'
             : 'border-cta bg-cta text-cta-foreground hover:opacity-90'

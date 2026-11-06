@@ -116,7 +116,7 @@ const FeedbackBar: React.FC<{ correctAnswer: string }> = ({ correctAnswer }) => 
     <div className="mt-4 border-l-2 border-accent pl-3 transition-all duration-300">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex w-full cursor-pointer select-none items-center justify-between border-none py-1 text-left text-xs font-semibold text-accent transition-colors hover:text-[#1a8cd8]"
+        className="flex w-full cursor-pointer select-none items-center justify-between border-none py-1 text-left text-xs font-semibold text-accent transition-colors hover:text-accent-hover"
       >
         <span className="flex items-center gap-1.5">
           <span className="w-1 h-1 rounded-full bg-accent animate-pulse" />

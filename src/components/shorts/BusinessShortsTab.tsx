@@ -229,7 +229,7 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
                 {!isLive && (
                   <span
                     className={cn(
-                      'absolute left-2 top-2 rounded-sm border px-1.5 py-0.5 text-[10px] font-bold',
+                      'absolute left-2 top-2 rounded-sm border px-1.5 py-0.5 fs-10 font-bold',
                       item.status === 'rejected' || item.status === 'failed'
                         ? 'border-white/30 bg-black/70 text-white/85'
                         : 'border-accent/40 bg-black/70 text-accent'
@@ -254,7 +254,7 @@ export function BusinessShortsTab({ businessPageId, isOwner }: BusinessShortsTab
                 )}
 
                 {item.moderation_reason && (
-                  <p className="absolute inset-x-0 bottom-6 line-clamp-2 bg-black/70 px-2 py-1 text-[10px] font-bold text-white/85">
+                  <p className="absolute inset-x-0 bottom-6 line-clamp-2 bg-black/70 px-2 py-1 fs-10 font-bold text-white/85">
                     {item.moderation_reason}
                   </p>
                 )}

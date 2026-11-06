@@ -6,11 +6,11 @@
   background: #000000; color: #ffffff; text-align: center;
 }
 .update-required-mark { width: 168px; height: auto; margin-bottom: 12px; }
-.update-required-title { margin: 0; font-size: 24px; font-weight: 800; line-height: 1.2; }
-.update-required-body { max-width: 24rem; margin: 0; font-size: 16px; font-weight: 500; line-height: 1.5; color: #d7dadc; }
+.update-required-title { margin: 0; font-size: calc(24px * var(--a11y-text, 1)); font-weight: 800; line-height: 1.2; }
+.update-required-body { max-width: 24rem; margin: 0; font-size: calc(16px * var(--a11y-text, 1)); font-weight: 500; line-height: 1.5; color: #d7dadc; }
 .update-required-action {
   display: inline-flex; align-items: center; justify-content: center; min-width: 200px; height: 48px; margin-top: 12px; padding: 0 24px;
-  border-radius: 999px; background: #1d9bf0; color: #000000; font-size: 16px; font-weight: 800;
+  border-radius: 999px; background: var(--color-accent); color: #000000; font-size: calc(16px * var(--a11y-text, 1)); font-weight: 800;
 }
-.update-required-action:hover { background: #1a8cd8; }
-.update-required-action:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 3px; }
+.update-required-action:hover { background: var(--color-accent-hover); }
+.update-required-action:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }

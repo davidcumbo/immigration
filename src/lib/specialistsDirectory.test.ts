@@ -104,7 +104,7 @@ describe('what /specialists reads', () => {
   it('the rating is drawn only when there are reviews, as bare stars in the blue', () => {
     expect(PAGE).toContain('{specialist.rating !== null && (');
     expect(PAGE).toContain('<span className="specialist-card-rating" role="img"');
-    expect(readSource('src/components/specialists/specialists.css')).toContain('.specialist-card-rating > svg.specialist-star-on { fill: #1d9bf0; }');
+    expect(readSource('src/components/specialists/specialists.css')).toContain('.specialist-card-rating > svg.specialist-star-on { fill: var(--color-accent); }');
   });
 
   // The owner, 2026-10-17: "os cards e o input de pesquisa, como a página de produtos dentro duma
@@ -140,7 +140,7 @@ describe('what /specialists reads', () => {
     expect(CSS).not.toMatch(/\.market-/);
     expect(CSS).toMatch(/\.specialist-card \{\s*container-type: inline-size;/);
     // The name is sized from the card and held inside it: two lines at most, inset from every edge.
-    expect(CSS).toMatch(/font-size: clamp\(13px, 8\.6cqi, 19px\);/);
+    expect(CSS).toMatch(/font-size: calc\(clamp\(13px, 8\.6cqi, 19px\) \* var\(--a11y-text, 1\)\);/);
     expect(CSS).toMatch(/body \.specialist-card-name \{[^}]*-webkit-line-clamp: 2;[^}]*overflow: hidden;/);
     expect(CSS).toMatch(/width: clamp\(20px, 14cqi, 26px\); height: clamp\(20px, 14cqi, 26px\);/);
   });

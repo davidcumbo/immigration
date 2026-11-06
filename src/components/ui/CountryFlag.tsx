@@ -11,8 +11,8 @@ const SIZES = {
   // A country's avatar (the owner, 2026-10-29: "a sua bandeira invés de letras", "circular e sem
   // contornos"): the flag fills a circle, cropped at its centre, with no frame or background. The
   // file is tall enough to fill the circle's height on a dense screen.
-  avatar: { file: 'w80', file2x: 'w160', width: 40, height: 40, className: 'h-10 w-10 rounded-full', emojiClassName: 'h-10 w-10 text-[26px]' },
-  avatarLg: { file: 'w160', file2x: 'w320', width: 64, height: 64, className: 'h-16 w-16 rounded-full', emojiClassName: 'h-16 w-16 text-[42px]' },
+  avatar: { file: 'w80', file2x: 'w160', width: 40, height: 40, className: 'h-10 w-10 rounded-full', emojiClassName: 'h-10 w-10 fs-26' },
+  avatarLg: { file: 'w160', file2x: 'w320', width: 64, height: 64, className: 'h-16 w-16 rounded-full', emojiClassName: 'h-16 w-16 fs-42' },
 } as const;
 
 export function CountryFlag({ code, emoji, size = 'sm' }: { code: string; emoji: string; size?: keyof typeof SIZES }) {

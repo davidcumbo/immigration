@@ -301,3 +301,18 @@ if "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -1 \
   exit 1
 fi
 grep -q "refusing to replace it" "$WORK/drift.log"
+# The account's look: Pink and Preto e branco next to dark and light (owner, 2026-11-06). The column as
+# production has it first, one row written before, then the migration twice.
+echo "applying 20261106200000_profile_theme_pink_mono.sql"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20260727000000_profile_theme_preference.sql" >/dev/null
+# An earlier shim may have added a bare `theme text` already (the migration's ADD COLUMN IF NOT EXISTS then
+# skips it): give it what production has — default dark, not null, the original two-value check.
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" \
+  -c "update public.profiles set theme = 'dark' where theme is null" \
+  -c "alter table public.profiles alter column theme set default 'dark', alter column theme set not null" \
+  -c "alter table public.profiles drop constraint if exists profiles_theme_check" \
+  -c "alter table public.profiles add constraint profiles_theme_check check (theme in ('dark', 'light'))" >/dev/null
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -c "insert into auth.users (id) values ('00000000-0000-4000-8000-0000000000ee')" -c "insert into public.profiles (id, theme) values ('00000000-0000-4000-8000-0000000000ee', 'light')" >/dev/null
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261106200000_profile_theme_pink_mono.sql" >/dev/null
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261106200000_profile_theme_pink_mono.sql" >/dev/null
+run_suite profile_theme_looks.sql "ALL PROFILE THEME TESTS PASSED"

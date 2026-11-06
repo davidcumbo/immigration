@@ -29,7 +29,7 @@ export function Field({ label, hint, issue, children, id, className = '' }: {
   const describedBy = issue ? `${fieldId}-issue` : hint ? `${fieldId}-hint` : undefined;
   return (
     <div className={`flex min-w-0 flex-col gap-1.5 ${className}`}>
-      <label htmlFor={fieldId} className="text-[13px] font-semibold text-muted-foreground">{label}</label>
+      <label htmlFor={fieldId} className="fs-13 font-semibold text-muted-foreground">{label}</label>
       {children(fieldId, describedBy)}
       {issue ? (
         <p id={`${fieldId}-issue`} className="flex items-start gap-1.5 text-xs font-semibold text-error">
@@ -196,7 +196,7 @@ export function TriState({ label, value, onChange, yes, no }: {
   const options: Array<[boolean | null, string]> = [[true, yes], [false, no], [null, t('tpNotSaid')]];
   return (
     <fieldset className="flex min-w-0 flex-col gap-1.5">
-      <legend className="mb-1.5 text-[13px] font-semibold text-muted-foreground">{label}</legend>
+      <legend className="mb-1.5 fs-13 font-semibold text-muted-foreground">{label}</legend>
       <div className="flex flex-wrap gap-2">
         {options.map(([option, text]) => (
           <button key={String(option)} type="button" aria-pressed={(value ?? null) === option} onClick={() => onChange(option)} className="tp-choice">
@@ -215,7 +215,7 @@ export function VisibilityChoice({ value, onChange, allowPublic = true, label }:
   const { t } = useLanguage();
   const options = (allowPublic ? ['hidden', 'recruiters', 'public'] : ['hidden', 'recruiters']) as Array<'hidden' | 'recruiters' | 'public'>;
   return (
-    <select className="ui-input !w-auto !py-1.5 !text-[13px]" aria-label={label} value={value ?? 'hidden'}
+    <select className="ui-input !w-auto !py-1.5 !fs-13" aria-label={label} value={value ?? 'hidden'}
       onChange={(e) => onChange(e.target.value as 'hidden' | 'recruiters' | 'public')}>
       {options.map((option) => <option key={option} value={option}>{t(`tpVis_${option}`)}</option>)}
     </select>

@@ -26,7 +26,7 @@ const PHASE_KEY: Partial<Record<PublishStatus, string>> = {
 };
 
 /** On the glass: the blue pill (black, heavy lettering — AGENTS.md) and the flat liquid discs. */
-const SMALL_PRIMARY = 'inline-flex h-7 shrink-0 items-center justify-center rounded-full bg-[#1d9bf0] !px-3 !py-0 text-xs !font-black !text-black transition-colors hover:bg-[#1a8cd8]';
+const SMALL_PRIMARY = 'inline-flex h-7 shrink-0 items-center justify-center rounded-full bg-accent !px-3 !py-0 text-xs !font-black !text-black transition-colors hover:bg-accent-hover';
 const DISC = 'flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/15 !p-0 text-white transition-colors hover:bg-white/25';
 
 /** The words for a job, by what is being published. */
@@ -210,14 +210,14 @@ export default function PublishTray({ userId, restore }: { userId: string; resto
               : <span className="flex h-full w-full items-center justify-center text-white/70"><Film size={14} aria-hidden="true" /></span>}
             {succeeded && (
               <span className="absolute inset-0 flex items-center justify-center bg-black/45" aria-hidden="true">
-                <CheckCircle2 size={16} className="text-[#1d9bf0]" />
+                <CheckCircle2 size={16} className="text-accent" />
               </span>
             )}
           </div>
 
           {/* Two lines, no paragraph: the app's <p> carries a bottom margin this strip has no room for. */}
           <div className="min-w-0 flex-1">
-            <span className="block truncate text-[13px] font-bold leading-[18px]">{title}</span>
+            <span className="block truncate fs-13 font-bold leading-[18px]">{title}</span>
             <span
               title={detail}
               className={cn(
@@ -252,7 +252,7 @@ export default function PublishTray({ userId, restore }: { userId: string; resto
           )}
           {failed && job.canRetry && (
             <button type="button" onClick={() => retryPublish(job.id)} aria-label={t('shortsPublishRetry')} title={t('shortsPublishRetry')}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1d9bf0] !p-0 text-black transition-colors hover:bg-[#1a8cd8]">
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent !p-0 text-black transition-colors hover:bg-accent-hover">
               <RotateCw size={14} strokeWidth={2.75} />
             </button>
           )}
@@ -283,7 +283,7 @@ export default function PublishTray({ userId, restore }: { userId: string; resto
           // A hairline along the foot of the glass, inside its rounded corners.
           <div className="absolute inset-x-3 bottom-0 h-[2px] overflow-hidden rounded-full bg-white/15" aria-hidden="true">
             <div
-              className={cn('h-full rounded-full bg-[#1d9bf0] transition-[width] duration-300', offline && 'opacity-40')}
+              className={cn('h-full rounded-full bg-accent transition-[width] duration-300', offline && 'opacity-40')}
               style={{ width: `${Math.max(job.status === 'queued' ? 0 : 3, percent)}%` }}
             />
           </div>

@@ -29,7 +29,7 @@ import { BlockedAccounts } from '../components/settings/BlockedAccounts';
 import { ContentPreferences } from '../components/settings/ContentPreferences';
 import { NotificationSettings } from '../components/settings/NotificationSettings';
 import { AccessibilitySettings } from '../components/settings/AccessibilitySettings';
-import { AppearanceSettings } from '../components/settings/AppearanceSettings';
+import { AppearanceSettings, THEME_LABEL_KEY } from '../components/settings/AppearanceSettings';
 import { HimmihProduct } from '../components/settings/HimmihProducts';
 import { SettingsHero } from '../components/settings/SettingsHero';
 import { HelpSupport } from '../components/settings/HelpSupport';
@@ -233,7 +233,7 @@ export function SettingsPage() {
               <SettingsLink icon={Smartphone} label={t('permissionsTitle')} onClick={() => openView('permissions')} />
               <SettingsLink icon={Accessibility} label={t('accessibilityTitle')} onClick={() => openView('accessibility')} />
               <SettingsLink icon={Globe} label={t('language')} value={languageNames[currentLanguage] ?? currentLanguage} onClick={() => openView('language')} />
-              <SettingsLink icon={Moon} label={t('appearance')} value={theme === 'dark' ? t('darkMode') : t('lightMode')} onClick={() => openView('appearance')} />
+              <SettingsLink icon={Moon} label={t('appearance')} value={t(THEME_LABEL_KEY[theme])} onClick={() => openView('appearance')} />
               {!pwaInstalled && <SettingsLink icon={Download} label={t('settingsInstallApp')} onClick={openInstallPrompt} />}
             </SettingsGroup>
 

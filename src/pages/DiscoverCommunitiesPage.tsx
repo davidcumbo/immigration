@@ -25,7 +25,7 @@ export function DiscoverCommunitiesPage() {
       ) : suggestions.isError ? (
         <div role="status" className="py-10 text-center text-[#d7dadc]">
           <p>{t('communitySuggestionsLoadFailed')}</p>
-          <button type="button" onClick={() => void suggestions.retry()} className="mt-4 rounded-lg bg-[#1d9bf0] px-4 py-2 font-bold text-black hover:bg-[#1a8cd8]">{t('retry')}</button>
+          <button type="button" onClick={() => void suggestions.retry()} className="mt-4 rounded-lg bg-accent px-4 py-2 font-bold text-black hover:bg-accent-hover">{t('retry')}</button>
         </div>
       ) : suggestions.communities.length ? (
         <ul>{suggestions.communities.map((community) => <SuggestedCommunityCard key={community.id} community={community} compact
@@ -34,7 +34,7 @@ export function DiscoverCommunitiesPage() {
       ) : (
         <p role="status" className="py-12 text-center text-[#d7dadc]">{t('communitySuggestionsEmpty')}</p>
       )}
-      <Link to="/community" className="mt-6 block text-center text-sm font-bold text-[#1d9bf0] hover:text-[#1a8cd8]">{t('communityBrowseAll')}</Link>
+      <Link to="/community" className="mt-6 block text-center text-sm font-bold text-accent hover:text-accent-hover">{t('communityBrowseAll')}</Link>
     </div>
   );
 }

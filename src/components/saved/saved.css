@@ -137,7 +137,7 @@ body .saved-tile {
 }
 body .saved-tile:focus-visible,
 body .ui-page .saved-tile:focus-visible {
-  outline: 2px solid #1d9bf0;
+  outline: 2px solid var(--color-accent);
   outline-offset: -3px;
 }
 /* A post without a picture shows its words, as the profile grid does — anchored to the foot of
@@ -162,21 +162,21 @@ body .ui-page .saved-tile:focus-visible {
 .saved-tile-title {
   -webkit-line-clamp: 3;
   color: var(--color-foreground);
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1.3;
 }
 .saved-tile-sub {
   -webkit-line-clamp: 1;
   color: var(--color-muted-foreground);
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.35;
 }
 @media (min-width: 640px) {
   .saved-tile-text { padding: 14px; }
-  .saved-tile-title { -webkit-line-clamp: 4; font-size: 15px; }
-  .saved-tile-sub { -webkit-line-clamp: 2; font-size: 13px; }
+  .saved-tile-title { -webkit-line-clamp: 4; font-size: calc(15px * var(--a11y-text, 1)); }
+  .saved-tile-sub { -webkit-line-clamp: 2; font-size: calc(13px * var(--a11y-text, 1)); }
 }
 /* Words over a Canvas photo: white on a flat scrim (no gradients on this platform). */
 .saved-tile--over-photo .saved-tile-text { background: rgba(0, 0, 0, 0.38); }
@@ -215,7 +215,7 @@ body .ui-page .saved-tile:focus-visible {
   pointer-events: none;
 }
 .saved-tile[aria-pressed="true"] .saved-tile-check,
-.saved-tile[aria-disabled="true"] .saved-tile-check { border-color: #1d9bf0; background: #1d9bf0; }
+.saved-tile[aria-disabled="true"] .saved-tile-check { border-color: var(--color-accent); background: var(--color-accent); }
 .saved-tile[aria-pressed="true"]::after {
   content: "";
   position: absolute;
@@ -244,7 +244,7 @@ body .ui-page .saved-tile:focus-visible {
 .saved-hint {
   margin: 14px 4px 0;
   color: var(--color-muted-foreground);
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-text, 1));
   font-weight: 500;
   text-align: center;
 }
@@ -276,9 +276,9 @@ body .ui-page .saved-tile:focus-visible {
   padding: 4px 8px;
   border: 0;
   border-radius: 999px;
-  color: #1d9bf0;
+  color: var(--color-accent);
   background: transparent;
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-text, 1));
   font-weight: 700;
   line-height: 1.2;
   text-align: center;
@@ -305,7 +305,7 @@ body .saved-sheet-row:disabled { cursor: default; opacity: 0.45; }
   place-items: center;
   width: 24px;
   height: 24px;
-  color: #1d9bf0;
+  color: var(--color-accent);
 }
 .saved-sheet-form {
   display: flex;
@@ -342,7 +342,7 @@ body .saved-cover-option {
   background: var(--color-surface-2);
   cursor: pointer;
 }
-body .saved-cover-option[aria-pressed="true"] { border-color: #1d9bf0; }
+body .saved-cover-option[aria-pressed="true"] { border-color: var(--color-accent); }
 .saved-cover-option > .saved-cover,
 .saved-cover-option > .saved-thumb { position: absolute; inset: 0; }
 
@@ -387,7 +387,7 @@ body .saved-cover-option[aria-pressed="true"] { border-color: #1d9bf0; }
 .saved-snackbar-label {
   flex: 1 1 auto;
   min-width: 0;
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-text, 1));
   font-weight: 600;
 }
 body .saved-snackbar-action {
@@ -396,9 +396,9 @@ body .saved-snackbar-action {
   padding: 0 12px;
   border: 0;
   border-radius: 999px;
-  color: #1d9bf0;
+  color: var(--color-accent);
   background: transparent;
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-text, 1));
   font-weight: 700;
   cursor: pointer;
 }

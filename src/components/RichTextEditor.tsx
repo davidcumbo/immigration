@@ -107,7 +107,7 @@ export function RichTextToolbar({ editor }: { editor: Editor | null }) {
       : 'bg-surface border-transparent text-muted-foreground hover:text-foreground hover:border-border hover:bg-border',
   );
 
-  const groupLabelClass = 'hidden sm:block px-1 text-[9px] leading-none font-bold uppercase tracking-[0.12em] text-muted-foreground';
+  const groupLabelClass = 'hidden sm:block px-1 fs-9 leading-none font-bold uppercase tracking-[0.12em] text-muted-foreground';
 
   return (
     <div className="relative flex flex-nowrap items-end gap-1 sm:gap-1.5 p-1.5 sm:p-2 bg-surface-2 rounded-[14px] overflow-x-auto scrollbar-hide">
@@ -313,7 +313,7 @@ export function RichTextEditor({
       <BubbleMenu editor={editor} shouldShow={({ editor }) => editor.isActive('table')}>
         <button
           onClick={() => editor.chain().focus().deleteTable().run()}
-          className="bg-cta text-cta-foreground p-1.5 rounded-sm hover:bg-[#1a8cd8] transition-colors"
+          className="bg-cta text-cta-foreground p-1.5 rounded-sm hover:bg-accent-hover transition-colors"
           title={t('deleteTable')}
         >
           <Trash2 size={16} />

@@ -290,7 +290,7 @@ export function StoryTextEditor({ open, draft, box, frameW, inputRef, onChange, 
               style={{
                 ...fieldStyle,
                 color: paint.text,
-                caretColor: paint.box ? paint.text : '#1d9bf0',
+                caretColor: paint.box ? paint.text : 'var(--color-accent)',
                 textShadow: paint.shadow ? STORY_TEXT_CSS_SHADOW : 'none',
               }}
             />

@@ -64,7 +64,7 @@ describe('the arrow back to the top of the feed', () => {
     expect(block).toContain('position: fixed;');
     expect(block).toContain('right: 16px;');
     expect(block).toContain('bottom: calc(88px + env(safe-area-inset-bottom));');
-    expect(block).toContain('background: #1d9bf0;');
+    expect(block).toContain('background: var(--color-accent);');
     expect(block).toContain('color: #000000;');
   });
 });

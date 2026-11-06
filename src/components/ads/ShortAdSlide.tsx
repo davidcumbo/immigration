@@ -174,7 +174,7 @@ export function ShortAdSlide({
               >
                 {advertiserInitial(unit.advertiser.name)}
               </span>
-              <span className="truncate text-[15px] font-bold text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
+              <span className="truncate fs-15 font-bold text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
                 {unit.advertiser.name}
               </span>
               {unit.advertiser.verified && (
@@ -189,7 +189,7 @@ export function ShortAdSlide({
               {unit.headline}
             </p>
             {unit.body && (
-              <p className="mt-1 line-clamp-2 max-w-xl text-[13px] font-semibold leading-[1.35] text-white/85 [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
+              <p className="mt-1 line-clamp-2 max-w-xl fs-13 font-semibold leading-[1.35] text-white/85 [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
                 {unit.body}
               </p>
             )}

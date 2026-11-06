@@ -113,7 +113,7 @@ export function PostPage() {
         <div className="mx-auto max-w-3xl px-3 sm:px-4">
           <PageHeader backTo="/" title={t('video') || 'Vídeo'} />
           <YouTubePlayer key={videoId} videoId={videoId} title={videoTitle} autoplay={Boolean(opened?.autoplay)} />
-          <h1 className="mt-4 px-0.5 text-[19px] font-black leading-snug text-foreground sm:text-[22px]">{videoTitle}</h1>
+          <h1 className="mt-4 px-0.5 fs-19 font-black leading-snug text-foreground sm:fs-22">{videoTitle}</h1>
           <div className="mt-3">
             {post
               ? <PostCard post={post} session={session} variant="watch" className="lg:mx-0 lg:max-w-none" />

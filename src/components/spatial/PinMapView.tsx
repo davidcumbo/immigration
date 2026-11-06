@@ -234,7 +234,7 @@ export function PinMapView() {
             <div className="himmih-search-results border-t border-white/10 p-1.5">
               {searchResults.length ? searchResults.map((pin) => (
                 <button key={pin.id} onClick={() => selectSearchResult(pin)} className="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-white/10">
-                  <span className="w-8 h-8 rounded-full bg-[#1d9bf0] text-black flex items-center justify-center shrink-0"><LocateFixed size={15} /></span>
+                  <span className="w-8 h-8 rounded-full bg-accent text-black flex items-center justify-center shrink-0"><LocateFixed size={15} /></span>
                   <span className="min-w-0"><span className="block truncate text-sm font-bold text-white">{pin.title}</span><span className="block text-xs text-white/55">{Math.round(pin.distance_meters)} m</span></span>
                 </button>
               )) : <p className="px-3 py-3 text-xs font-semibold text-white/55">No nearby pins found</p>}

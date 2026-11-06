@@ -62,7 +62,7 @@ describe('ApprovedStamp — a like stamps the post, Short or story', () => {
 
   it('is a blue stamp, no red, on the post, the Short and the story', () => {
     const css = readSource('src/components/ui/approvedStamp.css');
-    expect(css).toContain('color: #1d9bf0;');
+    expect(css).toContain('color: var(--color-accent);');
     expect(css).toContain('border: 3px solid currentColor;');
     // Real ink: the wear is an SVG filter on the still inner layer, not on the moving one.
     expect(readSource('src/components/ui/ApprovedStamp.tsx')).toContain('<feDisplacementMap');

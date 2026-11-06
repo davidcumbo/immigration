@@ -559,7 +559,7 @@ function AccommodationDetailPage({ accommodation, isOwner }: { accommodation: Ac
                       value={message}
                       onChange={(e) => setMessage(e.target.value)}
                       placeholder={t('typeMessage')}
-                      className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 text-[15px] font-medium text-foreground outline-none"
+                      className="w-full rounded-[var(--ui-radius)] border border-border bg-surface-2 px-3.5 py-2.5 fs-15 font-medium text-foreground outline-none"
                     />
                     <button 
                       type="submit"

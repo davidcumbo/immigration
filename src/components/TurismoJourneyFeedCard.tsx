@@ -196,7 +196,7 @@ export function TurismoJourneyFeedCard({ journey, session, className, priority =
             </div>
             <div className="flex h-6 min-w-0 items-center gap-1.5 leading-none">
               <span
-                className="inline-flex h-6 items-center truncate text-[15px] font-semibold leading-none text-foreground cursor-pointer hover:underline"
+                className="inline-flex h-6 items-center truncate fs-15 font-semibold leading-none text-foreground cursor-pointer hover:underline"
                 onClick={handleAuthorClick}
               >
                 {journey.author.name}
@@ -269,7 +269,7 @@ export function TurismoJourneyFeedCard({ journey, session, className, priority =
             )}
           >
             <ReactionIcon kind="like" active={isStamped}><CheckCircle2 size={18} className={cn(isStamped && "fill-accent text-black")} /></ReactionIcon>
-            <span className="text-[13px] font-semibold tabular-nums">{stampsCount}</span>
+            <span className="fs-13 font-semibold tabular-nums">{stampsCount}</span>
           </button>
 
           <button
@@ -279,7 +279,7 @@ export function TurismoJourneyFeedCard({ journey, session, className, priority =
             className="inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground sm:px-2"
           >
             <MessageCircle size={18} />
-            <span className="text-[13px] font-semibold tabular-nums">{commentsCount}</span>
+            <span className="fs-13 font-semibold tabular-nums">{commentsCount}</span>
           </button>
 
           <button
@@ -292,7 +292,7 @@ export function TurismoJourneyFeedCard({ journey, session, className, priority =
             )}
           >
             <ReactionIcon kind="repost" active={isReposted}><Repeat2 size={18} /></ReactionIcon>
-            <span className="text-[13px] font-semibold tabular-nums">{repostsCount}</span>
+            <span className="fs-13 font-semibold tabular-nums">{repostsCount}</span>
           </button>
 
           <div className="flex min-w-0 items-center gap-0.5">

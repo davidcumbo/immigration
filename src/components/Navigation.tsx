@@ -9,6 +9,7 @@ import { supabase } from '../lib/supabase';
 import { Session } from '@supabase/supabase-js';
 import { useLanguage, Language, SUPPORTED_LANGUAGES } from '../lib/LanguageContext';
 import { useTheme } from '../lib/ThemeContext';
+import { nextTheme } from '../lib/themeModes';
 import { ControlCenter } from './menu/ControlCenter';
 import { buildMenuPages } from './menu/menuModel';
 import { useIsPhone } from './menu/useIsPhone';
@@ -736,7 +737,7 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
     eduExpanded: eduSectionExpanded,
     onSupport: () => setShowSupportModal(true),
     onSignOut: () => { signOut(); },
-    onToggleTheme: () => setTheme(theme === 'dark' ? 'light' : 'dark'),
+    onToggleTheme: () => setTheme(nextTheme(theme)),
     onCycleLanguage: () => setLanguage(langs[(langs.indexOf(language) + 1) % langs.length] as Language),
     onToggleEducation: () => setEduSectionExpanded((open) => !open),
   });

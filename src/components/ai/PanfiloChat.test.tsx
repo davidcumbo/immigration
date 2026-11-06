@@ -137,7 +137,7 @@ describe('the composer: the text on top, dictation and send under it — no "+",
   });
 
   it('send is the platform\'s blue with a black arrow', () => {
-    expect(readSource('src/panfiloChat/panfiloChat.css')).toMatch(/\.pf-send \{[^}]*background: #1d9bf0; color: #000000;/);
+    expect(readSource('src/panfiloChat/panfiloChat.css')).toMatch(/\.pf-send \{[^}]*background: var\(--color-accent, #1d9bf0\); color: #000000;/);
   });
 });
 

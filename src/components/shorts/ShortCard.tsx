@@ -128,7 +128,7 @@ function RailButton({
         {children}
       </button>
       {hasCount && (
-        <span className="-mt-0.5 text-[13px] font-bold tabular-nums text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
+        <span className="-mt-0.5 fs-13 font-bold tabular-nums text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
           {formatShortCount(count)}
         </span>
       )}
@@ -856,7 +856,7 @@ export function ShortCard({
                 no predictable background, and this is what keeps it crisp over a bright
                 frame instead of dissolving into it. Two layers — a hard 2px edge for the
                 letterforms and a wider, softer one to lift them off busy footage. */}
-            <span className="text-[15px] font-bold text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
+            <span className="fs-15 font-bold text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95),0_0_10px_rgba(0,0,0,0.55)]">
               {short.page_name ?? 'Página'}
             </span>
           </Link>
@@ -914,8 +914,8 @@ export function ShortCard({
             : 'bottom-[calc(3.875rem+env(safe-area-inset-bottom))]',
         )}
       >
-        <span className="text-[13px] font-medium text-white/70">Adicionar comentário...</span>
-        <span className="ml-auto flex items-center gap-1 text-[13px] font-bold tabular-nums text-white">
+        <span className="fs-13 font-medium text-white/70">Adicionar comentário...</span>
+        <span className="ml-auto flex items-center gap-1 fs-13 font-bold tabular-nums text-white">
           <MessageCircle size={15} strokeWidth={2.6} />
           {formatShortCount(short.comments_count)}
         </span>

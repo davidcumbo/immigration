@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase';
 import { useLanguage } from '../lib/LanguageContext';
 import { useAuth } from '../lib/AuthContext';
 import { useTheme } from '../lib/ThemeContext';
+import { baseTheme } from '../lib/themeModes';
 import { isNativeApp } from '../lib/platform';
 import { openSafeExternalUrl } from '../lib/openSafeExternalUrl';
 import {
@@ -63,7 +64,7 @@ export function BusinessHandoffPage() {
         setError(body.error || t('businessHandoffError'));
         return;
       }
-      const destination = buildHandoffDestination(body.callback_url, body.code, state, language, theme);
+      const destination = buildHandoffDestination(body.callback_url, body.code, state, language, baseTheme(theme));
       if (!body.callback_url.startsWith(businessOrigin()) || !isTrustedBusinessHandoffUrl(destination) || !navigateToTrustedBusinessOrigin(destination)) {
         setError(t('businessHandoffError'));
       }
@@ -78,7 +79,7 @@ export function BusinessHandoffPage() {
     <div className="min-h-[70vh] flex items-center justify-center px-4 py-10">
       <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-6 sm:p-8 text-foreground">
         <div className="flex items-center gap-3 mb-5">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1d9bf0] text-black">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-black">
             <Building2 className="h-5 w-5" aria-hidden="true" />
           </span>
           <h1 className="text-xl font-bold">{t('businessHandoffTitle')}</h1>
@@ -90,7 +91,7 @@ export function BusinessHandoffPage() {
             <button
               type="button"
               onClick={() => navigateToTrustedBusinessOrigin(`${businessOrigin()}/`)}
-              className="w-full rounded-full bg-[#1d9bf0] hover:bg-[#1a8cd8] px-5 py-3 font-bold text-black"
+              className="w-full rounded-full bg-accent hover:bg-accent-hover px-5 py-3 font-bold text-black"
             >
               {t('businessHandoffOpen')}
             </button>
@@ -98,7 +99,7 @@ export function BusinessHandoffPage() {
         ) : !session ? (
           <>
             <p className="text-muted-foreground mb-6">{t('businessHandoffSignIn')}</p>
-            <Link to="/auth" className="inline-flex w-full justify-center rounded-full bg-[#1d9bf0] hover:bg-[#1a8cd8] px-5 py-3 font-bold text-black">
+            <Link to="/auth" className="inline-flex w-full justify-center rounded-full bg-accent hover:bg-accent-hover px-5 py-3 font-bold text-black">
               {t('adsHandoffSignInButton')}
             </Link>
           </>
@@ -116,7 +117,7 @@ export function BusinessHandoffPage() {
                 type="button"
                 onClick={handleContinue}
                 disabled={busy}
-                className="w-full rounded-full bg-[#1d9bf0] hover:bg-[#1a8cd8] disabled:opacity-60 px-5 py-3 font-bold text-black"
+                className="w-full rounded-full bg-accent hover:bg-accent-hover disabled:opacity-60 px-5 py-3 font-bold text-black"
               >
                 {busy ? '…' : t('businessHandoffContinue')}
               </button>

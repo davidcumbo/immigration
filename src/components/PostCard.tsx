@@ -812,7 +812,7 @@ const PostCardImpl: React.FC<{
             </div>
             <div className="flex h-6 min-w-0 items-center gap-1.5 leading-none">
               <span
-                className="inline-flex h-6 items-center truncate text-[15px] font-semibold leading-none text-foreground cursor-pointer hover:underline"
+                className="inline-flex h-6 items-center truncate fs-15 font-semibold leading-none text-foreground cursor-pointer hover:underline"
                 onClick={handleAuthorClick}
               >
                 {post.author.name}
@@ -846,7 +846,7 @@ const PostCardImpl: React.FC<{
             "Sug...". The card's menu already carries the "não me interessa" that teaches the
             budget to show fewer of these. */}
         {suggested && (
-          <p className="mx-auto mb-1 max-w-full truncate px-2 text-center text-[11px] font-medium leading-none text-muted-foreground">
+          <p className="mx-auto mb-1 max-w-full truncate px-2 text-center fs-11 font-medium leading-none text-muted-foreground">
             {t('recSuggestedForYou')}
           </p>
         )}
@@ -973,7 +973,7 @@ const PostCardImpl: React.FC<{
                     navigate(`/blog/${encodeURIComponent(post.referencedArticle!.slug)}`);
                   }}
                   title={post.referencedArticle.title}
-                  className="ml-1 flex shrink-0 items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm transition-colors hover:bg-black/70"
+                  className="ml-1 flex shrink-0 items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 fs-10 font-bold text-white backdrop-blur-sm transition-colors hover:bg-black/70"
                 >
                   <BookOpen size={10} className="shrink-0" />
                   {t('postArticleReferenceCta') || 'Referência'}
@@ -994,7 +994,7 @@ const PostCardImpl: React.FC<{
                   navigate(`/blog/${encodeURIComponent(post.referencedArticle!.slug)}`);
                 }}
                 title={post.referencedArticle.title}
-                className="flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm transition-colors hover:bg-black/70"
+                className="flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 fs-10 font-bold text-white backdrop-blur-sm transition-colors hover:bg-black/70"
               >
                 <BookOpen size={10} className="shrink-0" />
                 {t('postArticleReferenceCta') || 'Referência'}
@@ -1021,7 +1021,7 @@ const PostCardImpl: React.FC<{
             )}
           >
             <ReactionIcon kind="like" active={isStamped}><CheckCircle2 size={18} className={cn(isStamped && "fill-accent text-black")} /></ReactionIcon>
-            <span className="text-[13px] font-semibold tabular-nums">{stampsCount}</span>
+            <span className="fs-13 font-semibold tabular-nums">{stampsCount}</span>
           </button>
 
           <button
@@ -1031,7 +1031,7 @@ const PostCardImpl: React.FC<{
             className="inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground sm:px-2"
           >
             <MessageCircle size={18} />
-            <span className="text-[13px] font-semibold tabular-nums">{commentsCount}</span>
+            <span className="fs-13 font-semibold tabular-nums">{commentsCount}</span>
           </button>
 
           <button
@@ -1044,7 +1044,7 @@ const PostCardImpl: React.FC<{
             )}
           >
             <ReactionIcon kind="repost" active={isReposted}><Repeat2 size={18} /></ReactionIcon>
-            <span className="text-[13px] font-semibold tabular-nums">{repostsCount}</span>
+            <span className="fs-13 font-semibold tabular-nums">{repostsCount}</span>
           </button>
 
           <div className="flex min-w-0 items-center gap-0.5">
@@ -1087,7 +1087,7 @@ const PostCardImpl: React.FC<{
       {/* On a video's page: the description in full, under the actions — YouTube's order. */}
       {watch && processedContent && (
         <div className="mt-3 rounded-2xl bg-surface-2 px-4 py-3" data-testid="video-description">
-          {renderDescriptionHtml("prose dark:prose-invert max-w-none text-[15px] leading-relaxed text-foreground")}
+          {renderDescriptionHtml("prose dark:prose-invert max-w-none fs-15 leading-relaxed text-foreground")}
         </div>
       )}
 

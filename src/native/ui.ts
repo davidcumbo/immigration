@@ -12,7 +12,8 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import type { NativePlatform } from '../lib/nativeBridge';
 
-const THEME_GROUND = { dark: '#000000', light: '#F5F5F2' } as const;
+/** The page's ground behind the Android status bar, per look (src/lib/themeModes.ts THEME_CHROME). */
+const THEME_GROUND = { dark: '#000000', light: '#F5F5F2', pink: '#FDE7F0', mono: '#000000' } as const;
 
 export async function hideLaunchScreen(): Promise<void> {
   try {
@@ -26,14 +27,20 @@ function currentTheme(): 'dark' | 'light' {
   return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
 }
 
+/** The look on <html>: Pink and Preto e branco sit on light/dark with a `data-mode`. */
+function currentLook(): keyof typeof THEME_GROUND {
+  const mode = document.documentElement.dataset.mode;
+  return mode === 'pink' || mode === 'mono' ? mode : currentTheme();
+}
+
 export function syncStatusBarWithTheme(platform: NativePlatform): void {
   const apply = () => {
     const theme = currentTheme();
     void StatusBar.setStyle({ style: theme === 'light' ? Style.Light : Style.Dark }).catch(() => undefined);
-    if (platform === 'android') void StatusBar.setBackgroundColor({ color: THEME_GROUND[theme] }).catch(() => undefined);
+    if (platform === 'android') void StatusBar.setBackgroundColor({ color: THEME_GROUND[currentLook()] }).catch(() => undefined);
   };
   apply();
-  new MutationObserver(apply).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  new MutationObserver(apply).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-mode'] });
 }
 
 /** iOS shows a "Done" bar over the keyboard by default; the composer has its own controls. */

@@ -23,12 +23,12 @@
 
 /* A heading above a panel that brings its own cards (the workers' roster). */
 .fin-section-head { display: flex; flex-direction: column; gap: 2px; padding: 8px 4px 0; }
-.fin-section-title:not(#dash) { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--dash-text); }
+.fin-section-title:not(#dash) { margin: 0; font-size: calc(14px * var(--a11y-text, 1)); font-weight: 600; line-height: 1.3; color: var(--dash-text); }
 
 /* ── Figures ────────────────────────────────────────────────────────────────────────────── */
 /* Money is long: it breaks rather than leaving its card. */
 .fin-stat .dash-figure { max-width: 100%; overflow-wrap: anywhere; }
-@media (max-width: 640px) { .fin-stat .dash-figure { font-size: 18px; } }
+@media (max-width: 640px) { .fin-stat .dash-figure { font-size: calc(18px * var(--a11y-text, 1)); } }
 
 /* The chart fills its card at a fixed height; the axes and tooltip are drawn in the kit's variables. */
 .fin-chart { width: 100%; height: 260px; }
@@ -43,8 +43,8 @@
 .dash-row.fin-row > .dash-row-actions { flex: 0 1 auto; flex-wrap: wrap; max-width: 100%; }
 .fin-figs { display: flex; flex: 0 1 auto; gap: 16px; max-width: 100%; margin: 0; padding: 0; }
 .fin-figs > div { flex: 0 0 auto; min-width: 56px; }
-.fin-figs dt { margin: 0; font-size: 11px; font-weight: 600; color: var(--dash-muted); text-align: right; }
-.fin-figs dd { margin: 0; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.fin-figs dt { margin: 0; font-size: calc(11px * var(--a11y-text, 1)); font-weight: 600; color: var(--dash-muted); text-align: right; }
+.fin-figs dd { margin: 0; font-size: calc(13px * var(--a11y-text, 1)); font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .fin-figs dt { white-space: nowrap; }
 @media (max-width: 640px) {
   .fin-figs { width: 100%; gap: 10px; }
@@ -54,7 +54,7 @@
 
 /* Words that may be long or foreign (an account, a note, an instruction): they wrap inside the row. */
 .dash-row-main .fin-wrap-text { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
-.fin-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: var(--dash-muted); overflow-wrap: anywhere; }
+.fin-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: calc(12px * var(--a11y-text, 1)); color: var(--dash-muted); overflow-wrap: anywhere; }
 .fin-off { opacity: 0.6; }
 /* The orange of the video: what waits for someone. */
 .fin-attn { color: var(--dash-accent); }
@@ -72,9 +72,9 @@
 .fin-gate-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .fin-gate-row > .dash-input { flex: 1 1 200px; width: auto; min-width: 0; }
 .fin-gate-row > .dash-btn { flex: none; }
-.fin-gate-note { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 12px; line-height: 1.45; color: var(--dash-muted); }
+.fin-gate-note { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: calc(12px * var(--a11y-text, 1)); line-height: 1.45; color: var(--dash-muted); }
 .fin-gate-note > svg { flex: none; margin-top: 2px; color: var(--dash-accent); }
-.fin-gate summary { width: fit-content; font-size: 12px; font-weight: 600; color: var(--dash-muted); cursor: pointer; list-style: none; }
+.fin-gate summary { width: fit-content; font-size: calc(12px * var(--a11y-text, 1)); font-weight: 600; color: var(--dash-muted); cursor: pointer; list-style: none; }
 .fin-gate summary::-webkit-details-marker { display: none; }
 .fin-gate summary:hover { color: var(--dash-text); }
 .fin-gate summary:focus-visible { outline: 2px solid var(--dash-accent); outline-offset: 2px; border-radius: 4px; }
@@ -93,7 +93,7 @@
   color: var(--dash-text); text-align: left; cursor: pointer;
 }
 .fin-picker-item:hover, .fin-picker-item:focus-visible { background: var(--dash-tile); outline: none; }
-.fin-picker-note { display: flex; justify-content: center; padding: 12px; font-size: 12px; color: var(--dash-muted); }
+.fin-picker-note { display: flex; justify-content: center; padding: 12px; font-size: calc(12px * var(--a11y-text, 1)); color: var(--dash-muted); }
 .fin-picked {
   display: flex; flex: 1 1 240px; align-items: center; gap: 8px; min-width: 0; min-height: 38px; padding: 0 4px 0 14px;
   border: 1px solid var(--dash-border); border-radius: 999px; background: var(--dash-tile);
@@ -107,10 +107,10 @@
 .fin-byline > .dash-row-meta { margin-left: auto; }
 .fin-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .fin-poll { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--dash-radius-sm); background: var(--dash-tile); }
-.fin-poll-q { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.fin-poll-q { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: calc(13px * var(--a11y-text, 1)); font-weight: 600; overflow-wrap: anywhere; }
 .fin-poll-q > svg { flex: none; margin-top: 2px; color: var(--dash-accent); }
 .fin-poll-opts { margin: 0; padding: 0 0 0 19px; list-style: none; }
-.fin-poll-opts li { font-size: 12px; font-weight: 600; color: var(--dash-muted); overflow-wrap: anywhere; }
+.fin-poll-opts li { font-size: calc(12px * var(--a11y-text, 1)); font-weight: 600; color: var(--dash-muted); overflow-wrap: anywhere; }
 a.dash-chip.fin-chip-link { max-width: 220px; padding: 5px 12px; color: var(--dash-text); text-decoration: none; }
 a.dash-chip.fin-chip-link:hover { background: var(--dash-border); }
 a.dash-chip.fin-chip-link:focus-visible { outline: 2px solid var(--dash-accent); outline-offset: 2px; }
@@ -119,7 +119,7 @@ a.dash-chip.fin-chip-link:focus-visible { outline: 2px solid var(--dash-accent);
 /* ── The face-to-face switch: a row inside the services queue's card ────────────────────────── */
 .fin-switch { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 12px 14px; border-radius: var(--dash-radius-sm); background: var(--dash-tile); }
 .fin-switch-main { display: flex; flex: 1 1 auto; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
-.fin-switch-title:not(#dash) { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--dash-text); }
+.fin-switch-title:not(#dash) { display: flex; align-items: center; gap: 8px; margin: 0; font-size: calc(14px * var(--a11y-text, 1)); font-weight: 600; line-height: 1.3; color: var(--dash-text); }
 .fin-switch-main > p { margin: 0; }
 /* The shared on/off switch in the dashboard's own colours: ink when on, the line's colour when off. */
 
@@ -127,4 +127,4 @@ a.dash-chip.fin-chip-link:focus-visible { outline: 2px solid var(--dash-accent);
    that adds no box of its own. */
 .fin-scope { display: contents; }
 .fin-dialog { display: flex; flex-direction: column; gap: 12px; }
-.fin-dialog-text { margin: 0; font-size: 14px; line-height: 1.5; color: var(--dash-text); }
+.fin-dialog-text { margin: 0; font-size: calc(14px * var(--a11y-text, 1)); line-height: 1.5; color: var(--dash-text); }

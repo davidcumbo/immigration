@@ -2,8 +2,12 @@ import type { LucideIcon } from 'lucide-react';
 import {
   Award, Baby, Bell, Book, BookOpen, Bookmark, Briefcase, Building2, Calendar, Clapperboard, Globe, GraduationCap,
   Heart, HelpCircle, Home, Languages, LayoutGrid, LogOut, MapPin, MessageSquare, Moon, Pin, Search, Settings,
-  ShoppingBag, Sparkles, Star, Sun, User, Users, Wrench,
+  ShoppingBag, Sparkles, Star, Sun, User, Users, Wrench, Contrast,
 } from 'lucide-react';
+import { THEMES, type Theme } from '../../lib/themeModes';
+
+/** The appearance tile's glyph for each look (Settings › Aparência has the full choice). */
+const THEME_ICON: Record<Theme, LucideIcon> = { dark: Moon, light: Sun, pink: Heart, mono: Contrast };
 
 /**
  * What the platform menu contains, as data. The menu is drawn like the iOS Control Center
@@ -64,7 +68,7 @@ export interface MenuContext {
   hasNewMessages: boolean;
   hasNewNotifications: boolean;
   handle?: string;
-  theme: 'dark' | 'light';
+  theme: Theme;
   languageCode: string;
   languageIndex: number;
   languageCount: number;
@@ -149,7 +153,7 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
       { kind: 'round', ...settings },
       // The reference's brightness and volume sliders. Here they are the two preferences a
       // reader actually changes on this platform: the theme, and the language.
-      { kind: 'tall', id: 'theme', icon: theme === 'dark' ? Moon : Sun, label: L('appearance', 'Aparência'), fill: theme === 'dark' ? 0.43 : 1, onClick: ctx.onToggleTheme },
+      { kind: 'tall', id: 'theme', icon: THEME_ICON[theme], label: L('appearance', 'Aparência'), fill: (THEMES.indexOf(theme) + 1) / THEMES.length, onClick: ctx.onToggleTheme },
       { kind: 'tall', id: 'language', icon: Languages, label: L('language', 'Idioma'), fill: (ctx.languageIndex + 1) / Math.max(1, ctx.languageCount), badge: ctx.languageCode, onClick: ctx.onCycleLanguage },
       { kind: 'pill2', ...credits },
       // A full row, not a half one: "Comunidades" is a single long word that does not fit a half

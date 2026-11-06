@@ -42,7 +42,7 @@ const firstStage = (): Stage =>
   canRecord() && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches ? 'camera' : 'pick';
 
 /** The blue pill of the platform: black, heavy lettering on #1d9bf0 (AGENTS.md). */
-const PRIMARY = 'inline-flex items-center justify-center gap-2 rounded-full bg-[#1d9bf0] px-5 text-sm !font-black !text-black transition-colors hover:bg-[#1a8cd8] disabled:opacity-50';
+const PRIMARY = 'inline-flex items-center justify-center gap-2 rounded-full bg-accent px-5 text-sm !font-black !text-black transition-colors hover:bg-accent-hover disabled:opacity-50';
 const SECONDARY = 'inline-flex items-center justify-center gap-2 rounded-full border border-border bg-surface-2 px-5 text-sm font-bold text-foreground transition-colors hover:border-muted-foreground disabled:opacity-50';
 /** The editor sits on black in every theme, like the Shorts player and the camera. */
 const RAIL = 'flex h-12 w-12 items-center justify-center rounded-full bg-black/45 !p-0 text-white backdrop-blur-sm transition-colors hover:bg-black/65';
@@ -370,7 +370,7 @@ export function ShortComposer({ config, onClose }: ShortComposerProps) {
               <li key={key} className="flex min-w-0 flex-1 items-center gap-2" aria-current={index === 0 ? 'step' : undefined}>
                 <span className={cn(
                   'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-black',
-                  index === 0 ? 'border-2 border-[#1d9bf0] text-foreground' : 'border border-border text-muted-foreground',
+                  index === 0 ? 'border-2 border-accent text-foreground' : 'border border-border text-muted-foreground',
                 )}>
                   {index + 1}
                 </span>
@@ -387,7 +387,7 @@ export function ShortComposer({ config, onClose }: ShortComposerProps) {
             <label
               className={cn(
                 'flex cursor-pointer flex-col items-center justify-center gap-3 rounded-[var(--ui-radius)] border-2 border-dashed px-6 py-10 text-center transition-colors',
-                dragging ? 'border-[#1d9bf0] bg-[#1d9bf0]/10' : 'border-border hover:border-[#1d9bf0]/60',
+                dragging ? 'border-accent bg-accent/10' : 'border-border hover:border-accent/60',
               )}
               onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
               onDragLeave={() => setDragging(false)}
@@ -397,7 +397,7 @@ export function ShortComposer({ config, onClose }: ShortComposerProps) {
                 void handleFile(event.dataTransfer.files?.[0] ?? null);
               }}
             >
-              <span className="flex h-16 w-11 items-center justify-center rounded-lg border-2 border-[#1d9bf0] text-[#1d9bf0]" aria-hidden="true">
+              <span className="flex h-16 w-11 items-center justify-center rounded-lg border-2 border-accent text-accent" aria-hidden="true">
                 <Film size={20} />
               </span>
               <span className="text-base font-bold text-foreground">{t('shortComposerPickTitle')}</span>
@@ -425,12 +425,12 @@ export function ShortComposer({ config, onClose }: ShortComposerProps) {
               </div>
             )}
             <ul className="grid gap-2 text-sm font-semibold text-muted-foreground sm:grid-cols-2">
-              <li className="flex items-center gap-2"><Film size={16} className="shrink-0 text-[#1d9bf0]" aria-hidden="true" />{t('shortComposerReqFormat')}</li>
-              <li className="flex items-center gap-2"><Clock size={16} className="shrink-0 text-[#1d9bf0]" aria-hidden="true" />
+              <li className="flex items-center gap-2"><Film size={16} className="shrink-0 text-accent" aria-hidden="true" />{t('shortComposerReqFormat')}</li>
+              <li className="flex items-center gap-2"><Clock size={16} className="shrink-0 text-accent" aria-hidden="true" />
                 {t('shortComposerReqDuration').replace('{duration}', formatShortDuration(limits.max_duration_seconds))}</li>
-              <li className="flex items-center gap-2"><Smartphone size={16} className="shrink-0 text-[#1d9bf0]" aria-hidden="true" />
+              <li className="flex items-center gap-2"><Smartphone size={16} className="shrink-0 text-accent" aria-hidden="true" />
                 {fill('shortComposerReqVertical', { min: SHORTS_FORMAT.recommendedMinSeconds, max: SHORTS_FORMAT.recommendedMaxSeconds })}</li>
-              <li className="flex items-center gap-2"><Zap size={16} className="shrink-0 text-[#1d9bf0]" aria-hidden="true" />{t('shortComposerReqCompress')}</li>
+              <li className="flex items-center gap-2"><Zap size={16} className="shrink-0 text-accent" aria-hidden="true" />{t('shortComposerReqCompress')}</li>
             </ul>
           </>
         )}
@@ -498,7 +498,7 @@ export function ShortComposer({ config, onClose }: ShortComposerProps) {
                 <span className="max-w-full truncate rounded-full bg-black/55 px-3 py-1 text-xs font-bold tabular-nums">
                   {formatShortDuration(meta.durationSeconds)} · {meta.width}×{meta.height}{file ? ` · ${(file.size / MB).toFixed(1)} MB` : ''}
                 </span>
-                {recorded && <span className="rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-bold">{t('shortComposerRecorded')}</span>}
+                {recorded && <span className="rounded-full bg-black/55 px-2 py-0.5 fs-11 font-bold">{t('shortComposerRecorded')}</span>}
               </div>
             )}
             {stage === 'details' ? (
@@ -570,7 +570,7 @@ export function ShortComposer({ config, onClose }: ShortComposerProps) {
             {/* Who publishes it: the creator's page, shown, not chosen. */}
             <div className={PAGE_CHIP} aria-label={`${t('shortComposerSectionPage')}: ${pageName}`} role="group">{pageContent}</div>
             <button type="button" onClick={() => setSheet('audience')} aria-label={`${t('shortComposerSectionAudience')}: ${audienceLabel}`} className={PILL}>
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#1d9bf0] text-black" aria-hidden="true">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-black" aria-hidden="true">
                 <AudienceIcon size={17} strokeWidth={2.5} />
               </span>
               <span className="truncate">{audienceLabel}</span>
@@ -581,7 +581,7 @@ export function ShortComposer({ config, onClose }: ShortComposerProps) {
               disabled={!pageId}
               aria-label={t('shortComposerPublish')}
               title={t('shortComposerPublish')}
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#1d9bf0] !p-0 text-black transition-colors hover:bg-[#1a8cd8] disabled:opacity-50"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-accent !p-0 text-black transition-colors hover:bg-accent-hover disabled:opacity-50"
             >
               <ArrowRight size={26} strokeWidth={3} />
             </button>
@@ -641,7 +641,7 @@ export function ShortComposer({ config, onClose }: ShortComposerProps) {
                   onClick={() => { setVisibility(value); setSheet(null); }}
                   className={SHEET_ROW}
                 >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1d9bf0] text-black" aria-hidden="true">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-black" aria-hidden="true">
                     <Icon size={20} strokeWidth={2.5} />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -650,7 +650,7 @@ export function ShortComposer({ config, onClose }: ShortComposerProps) {
                       {t(value === 'public' ? 'shortComposerPublicHint' : 'shortComposerFollowersHint')}
                     </span>
                   </span>
-                  {visibility === value && <Check size={18} strokeWidth={3} className="shrink-0 text-[#1d9bf0]" aria-hidden="true" />}
+                  {visibility === value && <Check size={18} strokeWidth={3} className="shrink-0 text-accent" aria-hidden="true" />}
                 </button>
               );
             })}

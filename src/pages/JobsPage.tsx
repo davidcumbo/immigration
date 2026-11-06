@@ -390,11 +390,11 @@ function ApplyForm({ job, onApplied }: { job: PublicJob; onApplied(): void }) {
   if (profile === null) {
     return (
       <section className="ui-card ui-card--padded flex flex-col items-start gap-3" aria-labelledby="talent-apply-title">
-        <IdCard size={26} className="text-[#1d9bf0]" aria-hidden="true" />
-        <h2 id="talent-apply-title" className="text-[17px] font-bold">{t('tpApplyNeedsProfileTitle')}</h2>
+        <IdCard size={26} className="text-accent" aria-hidden="true" />
+        <h2 id="talent-apply-title" className="fs-17 font-bold">{t('tpApplyNeedsProfileTitle')}</h2>
         <p className="text-sm text-muted-foreground">{t('tpApplyNeedsProfileDesc')}</p>
         <Link to="/jobs/profile" state={{ returnJob: job.id }}
-          className="inline-flex items-center gap-2 rounded-full bg-[#1d9bf0] px-5 py-3 font-black text-black hover:bg-[#1a8cd8]">
+          className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-3 font-black text-black hover:bg-accent-hover">
           <Sparkles size={16} aria-hidden="true" />{t('tpCreate')}
         </Link>
       </section>
@@ -406,17 +406,17 @@ function ApplyForm({ job, onApplied }: { job: PublicJob; onApplied(): void }) {
       <h2 id="talent-apply-title" className="ui-section-label">{t('talentApplyTitle')}</h2>
       <div className="flex flex-col gap-3 rounded-2xl border border-border p-3">
         <div className="flex min-w-0 items-center gap-3">
-          <IdCard size={22} className="shrink-0 text-[#1d9bf0]" aria-hidden="true" />
+          <IdCard size={22} className="shrink-0 text-accent" aria-hidden="true" />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[15px] font-semibold">{profile.full_name || t('tpTitle')}</p>
+            <p className="truncate fs-15 font-semibold">{profile.full_name || t('tpTitle')}</p>
             <p className="truncate text-xs text-muted-foreground">{profile.headline || t('tpApplyWithProfile')}</p>
           </div>
         </div>
         <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-bold">
-          <button type="button" className="inline-flex items-center gap-1.5 text-[#1d9bf0] hover:underline" onClick={() => setPreviewing(true)}>
+          <button type="button" className="inline-flex items-center gap-1.5 text-accent hover:underline" onClick={() => setPreviewing(true)}>
             <Eye size={15} aria-hidden="true" />{t('tpApplyPreview')}
           </button>
-          <Link to="/jobs/profile" state={{ returnJob: job.id }} className="inline-flex items-center gap-1.5 text-[#1d9bf0] hover:underline">
+          <Link to="/jobs/profile" state={{ returnJob: job.id }} className="inline-flex items-center gap-1.5 text-accent hover:underline">
             <Pencil size={15} aria-hidden="true" />{t('tpEditProfile')}
           </Link>
         </div>
@@ -433,7 +433,7 @@ function ApplyForm({ job, onApplied }: { job: PublicJob; onApplied(): void }) {
       <p className="text-xs text-muted-foreground">{t('tpApplyPrivacy')}</p>
       {error && <p role="alert" className="rounded-lg border border-error px-3 py-2 text-sm font-semibold text-error">{error}</p>}
       <button type="submit" disabled={busy}
-        className="inline-flex items-center justify-center gap-2 rounded-full bg-[#1d9bf0] px-5 py-3 font-black text-black hover:bg-[#1a8cd8] disabled:opacity-60">
+        className="inline-flex items-center justify-center gap-2 rounded-full bg-accent px-5 py-3 font-black text-black hover:bg-accent-hover disabled:opacity-60">
         {busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Send size={16} aria-hidden="true" />}
         {busy ? t('talentSending') : t('tpApplyWithProfile')}
       </button>
@@ -498,13 +498,13 @@ function JobDetail({ id }: { id: string }) {
         <JobRequirements job={job} />
         <section className="ui-card ui-card--padded" aria-labelledby="talent-about">
           <h2 id="talent-about" className="ui-section-label">{t('talentAboutJob')}</h2>
-          <p className="mt-3 whitespace-pre-line text-[15px] leading-relaxed">{job.description}</p>
+          <p className="mt-3 whitespace-pre-line fs-15 leading-relaxed">{job.description}</p>
         </section>
         {!session ? (
           <section className="ui-card ui-card--padded flex flex-col items-start gap-3">
             <p className="text-sm text-muted-foreground">{t('talentOnlyHere')}</p>
             <Link to="/auth" state={{ from: { pathname: `/jobs/${job.id}` } }}
-              className="rounded-full bg-[#1d9bf0] px-5 py-3 font-bold text-black hover:bg-[#1a8cd8]">{t('talentSignInToApply')}</Link>
+              className="rounded-full bg-accent px-5 py-3 font-bold text-black hover:bg-accent-hover">{t('talentSignInToApply')}</Link>
           </section>
         ) : applied || justApplied ? (
           <section className="ui-card ui-card--padded flex flex-wrap items-center justify-between gap-3" role="status">

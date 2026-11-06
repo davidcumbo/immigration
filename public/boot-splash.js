@@ -2,8 +2,8 @@
  * Launch screen switch for the installed app (index.html's #boot-splash).
  *
  * Runs synchronously in <head>, before the body's first paint, and does two things:
- *  1. Applies the member's theme to <html> (same 'theme' key and dark default as
- *     src/lib/ThemeContext.tsx), so the launch screen — and the app behind it —
+ *  1. Applies the member's theme to <html> (same 'theme' key, looks and dark default as
+ *     src/lib/themeModes.ts), so the launch screen — and the app behind it —
  *     never flashes the other mode.
  *  2. Marks a home-screen launch (display-mode: standalone, or iOS's legacy
  *     navigator.standalone), which is what makes #boot-splash visible at all.
@@ -19,10 +19,15 @@
 (function () {
   var root = document.documentElement;
   try {
-    var theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark';
-    root.dataset.theme = theme;
+    // The same mapping as src/lib/themeModes.ts (themeModes.test.ts keeps them equal): Pink is
+    // the light theme with the pink palette, Preto e branco the dark theme with no colour.
+    var stored = localStorage.getItem('theme');
+    var look = stored === 'light' || stored === 'pink' || stored === 'mono' ? stored : 'dark';
+    root.dataset.theme = look === 'light' || look === 'pink' ? 'light' : 'dark';
+    if (look === 'pink' || look === 'mono') root.dataset.mode = look;
     var chrome = document.querySelector('meta[name="theme-color"]');
-    if (chrome) chrome.setAttribute('content', theme === 'light' ? '#F5F5F2' : '#000000');
+    var chromeColour = { dark: '#000000', light: '#F5F5F2', pink: '#FDE7F0', mono: '#000000' }[look];
+    if (chrome) chrome.setAttribute('content', chromeColour);
   } catch (e) { /* storage blocked: the dark default in src/index.css stands */ }
 
   var standalone = false;

@@ -171,7 +171,7 @@
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
-  font-size: 17px;
+  font-size: calc(17px * var(--a11y-text, 1));
   font-weight: 700;
   line-height: 1.3;
   letter-spacing: -0.2px;
@@ -212,7 +212,7 @@
   margin: -8px 0 18px;
   padding: 0 var(--ui-gutter, 4px);
   color: var(--color-muted-foreground);
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.45;
   text-align: center;
@@ -238,7 +238,7 @@ body .ui-control--primary {
   border-color: transparent;
   color: #000000;
   font-weight: 700;
-  background: #1d9bf0;
+  background: var(--color-accent);
   box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.3);
 }
 body .ui-control--danger { color: #f4212e; }
@@ -259,7 +259,7 @@ body .ui-control:not(:disabled):active { transform: scale(0.94); }
 :is(#root, body) .ui-page .ui-card > :where(h2, h3),
 :is(#root, body) .ui-page :where(.bg-surface, .bg-surface-2)[class*="border"] > :where(h2, h3) {
   color: var(--color-foreground);
-  font-size: 15px;
+  font-size: calc(15px * var(--a11y-text, 1));
   font-weight: 700;
   line-height: 1.3;
   letter-spacing: 0.01em;
@@ -271,7 +271,7 @@ body .ui-section-label { margin: 24px 4px 8px; }
 :is(#root, body) .ui-rail .ui-section-label {
   margin: 0 4px;
   overflow: hidden;
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-text, 1));
   letter-spacing: 0.02em;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -367,7 +367,7 @@ body .ui-page :where(button, a[class*="bg-"], label[class*="bg-"])[class*="px-"]
   padding-block: 6px;
   padding-inline: 18px;
   border-radius: 999px;
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1.2;
   display: inline-flex;
@@ -380,7 +380,7 @@ body .ui-page :where(button, a[class*="bg-"], label[class*="bg-"])[class*="px-"]
 body .ui-page :where(button, a[class*="bg-"])[class*="px-"][class*="w-full"]:not([class*="ui-"]):not([class*="h-"]):not(:has(:where(h1, h2, h3, h4, p, img))) {
   min-height: 38px;
   border-radius: 999px;
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-text, 1));
   font-weight: 600;
 }
 
@@ -431,7 +431,7 @@ body .ui-page :where(.grid, .flex) > * { min-width: 0; }
   margin: 0;
   padding: 0 16px 13px;
   color: var(--color-muted-foreground);
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-text, 1));
   font-weight: 500;
 }
 
@@ -450,7 +450,7 @@ body .ui-page :where(.grid, .flex) > * { min-width: 0; }
 .ui-field-label {
   padding-top: 11px;
   color: var(--color-muted-foreground);
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1.2;
 }
@@ -466,14 +466,14 @@ body .ui-page :where(.grid, .flex) > * { min-width: 0; }
 }
 .ui-row-title {
   color: var(--color-foreground);
-  font-size: 15px;
+  font-size: calc(15px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.35;
 }
 .ui-row-desc {
   margin-top: 2px;
   color: var(--color-muted-foreground);
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.4;
 }
@@ -493,7 +493,7 @@ body .ui-card > :where(.ui-field, .ui-row) + :where(.ui-field, .ui-row) {
   border-radius: 10px;
   color: var(--color-muted-foreground);
   background: var(--color-surface-2);
-  font-size: 15px;
+  font-size: calc(15px * var(--a11y-text, 1));
   font-weight: 700;
 }
 .ui-row-thumb > img { width: 100%; height: 100%; object-fit: cover; }
@@ -516,7 +516,7 @@ body .ui-input {
   border: 0;
   border-radius: var(--ui-radius);
   color: var(--color-foreground);
-  font-size: 15px;
+  font-size: calc(15px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.35;
 }
@@ -549,7 +549,7 @@ body .ui-pill {
   border-radius: 999px;
   color: var(--color-foreground);
   background: var(--color-surface-2);
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-text, 1));
   font-weight: 600;
 }
 /* On a phone a pill that has an icon shows only the icon: the words would push a row
@@ -571,7 +571,7 @@ body .ui-pill {
     gap: 0;
     font-size: 0;
   }
-  :is(#root, body) .ui-pill:has(> svg):not(.ui-pill--keep-label) > svg { font-size: 13px; }
+  :is(#root, body) .ui-pill:has(> svg):not(.ui-pill--keep-label) > svg { font-size: calc(13px * var(--a11y-text, 1)); }
   :is(#root, body) .ui-pill:has(> svg):not(.ui-pill--keep-label) .ui-pill-label { display: none; }
 }
 /* The page filter trigger in the bar: the bar's own round glass control on a phone, the
@@ -593,8 +593,8 @@ body .ui-pill {
 @media (max-width: 767px) {
   body .ui-pill.ui-filter-trigger--desktop { display: none; }
 }
-body .ui-pill--primary { border-color: transparent; color: #000000; font-weight: 700; background: #1d9bf0; }
-body .ui-pill--primary:hover { background: #1a8cd8; }
+body .ui-pill--primary { border-color: transparent; color: #000000; font-weight: 700; background: var(--color-accent); }
+body .ui-pill--primary:hover { background: var(--color-accent-hover); }
 body .ui-pill--danger { color: #f4212e; }
 body .ui-pill:active { transform: scale(0.97); }
 
@@ -616,7 +616,7 @@ body .ui-segmented > button {
   border-radius: 999px;
   color: var(--color-muted-foreground);
   background: transparent;
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-text, 1));
   font-weight: 600;
 }
 /* Options that share the whole width in equal parts (a full-width choice whose labels differ in
@@ -650,15 +650,15 @@ body .ui-chip {
   border-radius: 999px;
   color: var(--color-muted-foreground);
   background: var(--color-surface-2);
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-text, 1));
   font-weight: 600;
 }
-body .ui-chip--on { border-color: #1d9bf0; color: #000000; font-weight: 700; background: #1d9bf0; }
-body .ui-chip--on:hover { border-color: #1a8cd8; background: #1a8cd8; }
+body .ui-chip--on { border-color: var(--color-accent); color: #000000; font-weight: 700; background: var(--color-accent); }
+body .ui-chip--on:hover { border-color: var(--color-accent-hover); background: var(--color-accent-hover); }
 /* For a chip that labels something rather than selecting it — a status next to a
    row's title, where a 34px control would out-weigh the text it describes. */
-body .ui-chip--sm { height: 26px; padding: 0 10px; font-size: 12px; }
-body .ui-chip--accent { border-color: rgba(29, 155, 240, 0.25); color: #1d9bf0; background: rgba(29, 155, 240, 0.12); }
+body .ui-chip--sm { height: 26px; padding: 0 10px; font-size: calc(12px * var(--a11y-text, 1)); }
+body .ui-chip--accent { border-color: color-mix(in srgb, var(--color-accent) 25%, transparent); color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
 /* A validated journey document's status: green, that state only (src/index.css --color-validated). */
 body .ui-chip--validated { border-color: var(--color-validated-soft); color: var(--color-validated); background: var(--color-validated-soft); font-weight: 700; }
 /* A chip that is the only way to act — the time a quote is accepted at, the length an adjustment
@@ -701,13 +701,13 @@ body .ui-chip--validated { border-color: var(--color-validated-soft); color: var
 }
 body .ui-tabstrip > .ui-chip { flex: none; white-space: nowrap; font-weight: 700; }
 body .ui-tabstrip > .ui-chip:hover { color: var(--color-foreground); }
-body .ui-tabstrip > .ui-chip[aria-selected="true"] { border-color: transparent; color: #000000; background: #1d9bf0; }
+body .ui-tabstrip > .ui-chip[aria-selected="true"] { border-color: transparent; color: #000000; background: var(--color-accent); }
 /* The row clips what leaves it, so the focus ring is drawn inside the tab. */
 body .ui-tabstrip > .ui-chip:focus-visible { outline-offset: -2px; }
 body .ui-tabstrip > .ui-chip[aria-selected="true"]:focus-visible { outline-color: #000000; }
 
 body .ui-page :is(button, input, textarea, select, a):focus-visible {
-  outline: 2px solid #1d9bf0;
+  outline: 2px solid var(--color-accent);
   outline-offset: 3px;
 }
 @media (max-width: 380px) {
@@ -722,7 +722,7 @@ body .ui-page :is(button, input, textarea, select, a):focus-visible {
 :is(#root, body) .ui-page .text-center > .ui-section-label,
 :is(#root, body) .ui-page .text-center > :where(h2, h3) {
   margin: 0 auto 6px;
-  font-size: 16px;
+  font-size: calc(16px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1.3;
   letter-spacing: -0.01em;
@@ -751,7 +751,7 @@ body .ui-card.ui-empty .ui-empty-icon {
 :is(#root, body) .ui-card.ui-empty > .ui-empty-title {
   margin: 0;
   color: var(--color-foreground);
-  font-size: 16px;
+  font-size: calc(16px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1.3;
   letter-spacing: -0.01em;
@@ -761,7 +761,7 @@ body .ui-card.ui-empty > .ui-empty-desc {
   max-width: 320px;
   margin: 6px 0 0;
   color: var(--color-muted-foreground);
-  font-size: 14px;
+  font-size: calc(14px * var(--a11y-text, 1));
   font-weight: 400;
   line-height: 1.43;
 }
@@ -877,7 +877,7 @@ body .ui-card.ui-liquid { border-width: 0; padding: 1px; }
 body .ui-card.ui-card--padded.ui-liquid { padding: 15px; }
 body .ui-card.ui-empty.ui-liquid { padding: 41px 21px; }
 body .ui-glass-float.ui-glass-float--liquid.border-accent::after {
-  background: #1d9bf0;
+  background: var(--color-accent);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   box-shadow: none;
@@ -940,7 +940,7 @@ body .ui-liquid-dialog .ui-pill:not(.ui-pill--primary) {
   min-height: 34px;
   padding-inline: 14px;
   border-radius: 999px;
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-text, 1));
   font-weight: 600;
 }
 /* …except the primary one: black lettering on the blue is always bold (AGENTS.md). */
@@ -1069,7 +1069,7 @@ body .ui-liquid-dialog > :first-child:is(div, header)[class~="border-b"][class*=
    wrote (a job, a country, an institution), and those must never be uppercased. A title already
    written as `ui-section-label` keeps the section voice. */
 :is(#root, body) .ui-liquid-dialog :is(h1, h2, h3, h4):not(.ui-section-label):not(.ui-embed, .ui-embed *) {
-  font-size: 16px;
+  font-size: calc(16px * var(--a11y-text, 1));
   font-weight: 700;
   line-height: 1.3;
   letter-spacing: -0.01em;
@@ -1086,7 +1086,7 @@ body .ui-liquid-dialog .ui-section-label:first-child { margin-top: 0; }
 :is(#root, body) .ui-liquid-dialog .text-center > .ui-section-label,
 :is(#root, body) .ui-liquid-dialog.text-center > .ui-section-label {
   margin: 0 0 6px;
-  font-size: 16px;
+  font-size: calc(16px * var(--a11y-text, 1));
   font-weight: 700;
   line-height: 1.3;
   letter-spacing: -0.01em;
@@ -1099,7 +1099,7 @@ body .ui-liquid-dialog .ui-section-label:first-child { margin-top: 0; }
 :is(#root, body) .ui-liquid-dialog .ui-control { width: 34px; height: 34px; }
 :is(#root, body) .ui-liquid-dialog .ui-control > svg { width: 18px; height: 18px; }
 body .ui-liquid-dialog .ui-control-spacer { width: 34px; height: 34px; }
-:is(#root, body) .ui-liquid-dialog .ui-pill { height: 34px; padding: 0 14px; gap: 6px; font-size: 13px; }
+:is(#root, body) .ui-liquid-dialog .ui-pill { height: 34px; padding: 0 14px; gap: 6px; font-size: calc(13px * var(--a11y-text, 1)); }
 @media (max-width: 639px) {
   :is(#root, body) .ui-liquid-dialog .ui-pill:has(> svg):not(.ui-pill--keep-label) { width: 34px; padding-inline: 0; }
 }
@@ -1107,7 +1107,7 @@ body .ui-liquid-dialog .ui-control-spacer { width: 34px; height: 34px; }
   min-height: 34px;
   padding: 7px 14px;
   border-radius: 999px;
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1.2;
   display: inline-flex;
@@ -1179,7 +1179,7 @@ body .ui-liquid-dialog :is(input:not([type="checkbox"]):not([type="radio"]):not(
   padding: 10px 14px;
 }
 body .ui-liquid-dialog :is(input, textarea, select):focus-visible {
-  outline: 2px solid #1d9bf0;
+  outline: 2px solid var(--color-accent);
   outline-offset: 1px;
 }
 /* 9. Nothing opaque on the glass. A box, a row or a button a dialog filled with the page's surface
@@ -1289,11 +1289,11 @@ body .ui-pill--liquid:not(.ui-pill--primary) {
   align-items: center;
   justify-content: center;
   border-radius: 999px;
-  background: #1d9bf0;
+  background: var(--color-accent);
   color: #000000;
   animation: feed-to-top-in 180ms ease-out both;
 }
-.feed-to-top:hover { background: #1a8cd8; }
+.feed-to-top:hover { background: var(--color-accent-hover); }
 .feed-to-top:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
 @media (min-width: 768px) { .feed-to-top { bottom: 24px; right: 24px; } }
 @keyframes feed-to-top-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }

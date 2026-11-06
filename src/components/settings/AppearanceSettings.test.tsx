@@ -25,13 +25,12 @@ afterEach(() => {
 });
 
 describe('Settings › Aparência', () => {
-  it('shows a preview of each mode, each in its own colours, the current one checked', () => {
+  it('shows a preview of each of the four looks, each in its own colours, the current one checked', () => {
     act(() => root.render(<AppearanceSettings />));
     const options = Array.from(host.querySelectorAll('[role="radio"]'));
-    expect(options.map((o) => o.textContent)).toEqual(['darkMode', 'lightMode']);
-    expect(options.map((o) => o.getAttribute('aria-checked'))).toEqual(['true', 'false']);
-    expect(host.querySelector('.appearance-preview--dark')).not.toBeNull();
-    expect(host.querySelector('.appearance-preview--light')).not.toBeNull();
+    expect(options.map((o) => o.textContent)).toEqual(['darkMode', 'lightMode', 'pinkMode', 'monoMode']);
+    expect(options.map((o) => o.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false', 'false']);
+    for (const look of ['dark', 'light', 'pink', 'mono']) expect(host.querySelector(`.appearance-preview--${look}`), look).not.toBeNull();
     expect(host.querySelector('[role="radiogroup"]')?.getAttribute('aria-label')).toBe('appearance');
   });
 
@@ -39,5 +38,15 @@ describe('Settings › Aparência', () => {
     act(() => root.render(<AppearanceSettings />));
     act(() => (host.querySelectorAll('[role="radio"]')[1] as HTMLButtonElement).click());
     expect(state.chosen).toEqual(['light']);
+    act(() => (host.querySelectorAll('[role="radio"]')[2] as HTMLButtonElement).click());
+    act(() => (host.querySelectorAll('[role="radio"]')[3] as HTMLButtonElement).click());
+    expect(state.chosen).toEqual(['light', 'pink', 'mono']);
+  });
+
+  it('Pink shows as chosen when it is the look', () => {
+    state.theme = 'pink';
+    act(() => root.render(<AppearanceSettings />));
+    const options = Array.from(host.querySelectorAll('[role="radio"]'));
+    expect(options.map((o) => o.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true', 'false']);
   });
 });

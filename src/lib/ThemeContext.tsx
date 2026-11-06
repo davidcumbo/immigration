@@ -1,9 +1,11 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { supabase } from './supabase';
+import { applyThemeToDocument, storedTheme, type Theme } from './themeModes';
 
-export type Theme = 'dark' | 'light';
+export type { Theme } from './themeModes';
 
 interface ThemeContextType {
+  /** The member's look: dark, light, pink or mono (see themeModes.ts). */
   theme: Theme;
   /** The user's own choice: applies it here AND saves it to the account. */
   setTheme: (theme: Theme) => void;
@@ -17,19 +19,17 @@ export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
   // localStorage keeps the choice instant on this browser (no flash before the
   // DB round-trip resolves); profiles.theme is the source of truth that follows
   // the account to a new browser or device — same pattern as preferred_language.
-  const [theme, setTheme] = useState<Theme>(() => {
-    const stored = localStorage.getItem('theme') as Theme | null;
-    return stored === 'light' || stored === 'dark' ? stored : 'dark';
-  });
+  const [theme, setTheme] = useState<Theme>(storedTheme);
 
   useEffect(() => {
-    localStorage.setItem('theme', theme);
+    try {
+      localStorage.setItem('theme', theme);
+    } catch {
+      /* no storage: the choice still applies to this page */
+    }
     // Add transition class before changing theme for smooth animation
     document.documentElement.classList.add('theme-transitioning');
-    document.documentElement.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]')
-      // Dark mode's browser chrome matches the black header bar, not the card grey.
-      ?.setAttribute('content', theme === 'light' ? '#F5F5F2' : '#000000');
+    applyThemeToDocument(theme);
     // Remove transition class after animation completes to avoid transition on initial load
     const timer = setTimeout(() => {
       document.documentElement.classList.remove('theme-transitioning');

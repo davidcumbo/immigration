@@ -18,7 +18,7 @@
 .hubd-offer-empty > .dash-empty { padding: 0; }
 .hubd-offer-empty > svg { color: var(--dash-muted); }
 /* What a screen cannot say yet, under its cards. */
-.hubd-offer-note { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 0 4px; font-size: 12px; line-height: 1.45; color: var(--dash-muted); }
+.hubd-offer-note { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 0 4px; font-size: calc(12px * var(--a11y-text, 1)); line-height: 1.45; color: var(--dash-muted); }
 .hubd-offer-note > svg { flex: none; margin-top: 2px; }
 
 /* ── The services list ───────────────────────────────────────────────────────────────────────── */
@@ -27,7 +27,7 @@
 .hubd-offer-service .dash-row-title { overflow-wrap: anywhere; }
 .hubd-offer-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 2px; }
 .hubd-offer-chips > .dash-chip { white-space: normal; text-align: left; }
-.hubd-offer-reason { margin: 4px 0 0; font-size: 12px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.hubd-offer-reason { margin: 4px 0 0; font-size: calc(12px * var(--a11y-text, 1)); font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 
 /* ── Money ───────────────────────────────────────────────────────────────────────────────────── */
 /* Money is long: it breaks rather than leaving its card. The tiles keep their own ink inside the orange card. */
@@ -35,7 +35,7 @@
 .hubd-offer-money .dash-tile { color: var(--dash-text); }
 /* Two side by side where each can hold a long amount (1 420 000,00 AOA), one above the other where it cannot. */
 .hubd-offer-money .dash-tiles { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
-.hubd-offer-money .dash-tile .dash-figure { font-size: 18px; }
+.hubd-offer-money .dash-tile .dash-figure { font-size: calc(18px * var(--a11y-text, 1)); }
 /* The month's share is a white bar on the orange card (an orange fill would vanish into it). */
 .hubd-offer-money.dash-card--accent .dash-meter { background: rgba(255, 255, 255, 0.28); }
 .hubd-offer-money.dash-card--accent .dash-meter > span { background: var(--dash-accent-ink); }
@@ -49,7 +49,7 @@
 .hubd-offer-section { min-width: 0; margin: 0; padding: 12px 14px 14px; border: 0; border-radius: var(--dash-radius-sm); background: var(--dash-tile); }
 .hubd-offer-stack { display: flex; flex-direction: column; gap: 10px; clear: both; min-width: 0; }
 /* Floated, so the legend is a heading inside the tile instead of straddling the fieldset's top edge. */
-.hubd-offer-legend:not(#dash) { float: left; width: 100%; padding: 0; margin: 0 0 10px; font-size: 13px; font-weight: 700; line-height: 1.3; color: var(--dash-text); }
+.hubd-offer-legend:not(#dash) { float: left; width: 100%; padding: 0; margin: 0 0 10px; font-size: calc(13px * var(--a11y-text, 1)); font-weight: 700; line-height: 1.3; color: var(--dash-text); }
 .hubd-offer .dash-field { margin: 0; }
 /* The glass dialog paints its own fields (no border, the platform's blue focus ring): an inset red ring says what is
    wrong with one, and the focus ring is the kit's orange. */
@@ -57,23 +57,23 @@
 .hubd-offer :is(.dash-input, .dash-textarea):focus-visible:not(#dash) { outline: 2px solid var(--dash-accent); outline-offset: 1px; }
 .hubd-offer :is(.dash-input, .dash-textarea):disabled { opacity: 0.5; }
 .hubd-offer-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.hubd-offer-hint:not(#dash) { margin: 0; font-size: 12px; line-height: 1.45; color: var(--dash-muted); }
+.hubd-offer-hint:not(#dash) { margin: 0; font-size: calc(12px * var(--a11y-text, 1)); line-height: 1.45; color: var(--dash-muted); }
 .hubd-offer-switch { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-.hubd-offer-switch-title:not(#dash) { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--dash-text); }
+.hubd-offer-switch-title:not(#dash) { margin: 0; font-size: calc(14px * var(--a11y-text, 1)); font-weight: 600; line-height: 1.3; color: var(--dash-text); }
 /* The refusal a moderator wrote, above the form. */
 .hubd-offer-reason--dialog { padding: 10px 12px; border: 1px solid var(--dash-bad); border-radius: var(--dash-radius-sm); }
 /* The dialog's own buttons: a wrapper that adds no box, so Modal's footer lays them out (stacked on a phone). */
 .hubd-offer-foot { display: contents; }
 @media (pointer: coarse) {
   .hubd-offer-foot > .dash-btn { min-height: 44px; }
-  .hubd-offer :is(.dash-input, .dash-textarea):not(#dash) { font-size: 16px; }
+  .hubd-offer :is(.dash-input, .dash-textarea):not(#dash) { font-size: calc(16px * var(--a11y-text, 1)); }
 }
 
 /* The platform's own choice controls, in the kit's ink: the segmented choice and the chips. */
 .hubd-offer .ui-segmented { display: flex; width: 100%; background: var(--dash-card); border-color: var(--dash-border); }
 .hubd-offer .ui-segmented > button {
   flex: 1 1 0; min-width: 0; height: auto; min-height: 34px; padding: 6px 10px; color: var(--dash-muted);
-  font-size: 13px; line-height: 1.2; white-space: normal;
+  font-size: calc(13px * var(--a11y-text, 1)); line-height: 1.2; white-space: normal;
 }
 .hubd-offer .ui-segmented > button[aria-checked="true"] { background: var(--dash-ink); color: var(--dash-ink-text); font-weight: 700; }
 .hubd-offer .ui-chip { background: var(--dash-card); border-color: var(--dash-border); color: var(--dash-text); }
@@ -81,10 +81,10 @@
 .hubd-offer .ui-segmented > button:focus-visible, .hubd-offer .ui-chip:focus-visible { outline: 2px solid var(--dash-accent); outline-offset: 2px; }
 
 /* The booking time picker (shared with the member's booking flow), wearing the kit's colours here. */
-.hubd-offer-slots .ui-section-label:not(#dash) { margin: 0 0 10px; font-size: 13px; font-weight: 700; text-transform: none; letter-spacing: normal; color: var(--dash-text); }
+.hubd-offer-slots .ui-section-label:not(#dash) { margin: 0 0 10px; font-size: calc(13px * var(--a11y-text, 1)); font-weight: 700; text-transform: none; letter-spacing: normal; color: var(--dash-text); }
 .hubd-offer-slots [role="group"].grid > button {
   min-width: 0; padding-inline: 0; border: 1px solid var(--dash-border); border-radius: 12px; background: var(--dash-card);
-  color: var(--dash-text); font-size: 11px;
+  color: var(--dash-text); font-size: calc(11px * var(--a11y-text, 1));
 }
 .hubd-offer-slots [role="group"].grid > button[aria-pressed="true"] { border-color: var(--dash-ink); background: var(--dash-ink); color: var(--dash-ink-text); }
 .hubd-offer-slots [role="group"].grid > button[aria-pressed="true"]:hover { border-color: var(--dash-ink); }

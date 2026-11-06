@@ -1,21 +1,28 @@
 import React from 'react';
 import { Check } from 'lucide-react';
 import { useLanguage } from '../../lib/LanguageContext';
-import { useTheme, type Theme } from '../../lib/ThemeContext';
+import { useTheme } from '../../lib/ThemeContext';
+import { THEMES, type Theme } from '../../lib/themeModes';
 import { UiCard } from '../ui/Surface';
 import './settings.css';
 
 /**
- * Settings › Aparência: each mode shown as a small page in its own colours, whatever the current
- * theme (the owner, 2026-11-06: "deve ter um preview de cada modo"); tapping one chooses it. The
- * colours come from settings.css (.appearance-preview--dark / --light), which a test keeps equal to
+ * Settings › Aparência: each look shown as a small page in its own colours, whatever the current
+ * one (the owner, 2026-11-06: "deve ter um preview de cada modo"); tapping one chooses it. Four
+ * looks: Escuro, Claro, Pink and Preto e branco (src/lib/themeModes.ts). The colours come from
+ * settings.css (.appearance-preview--dark / --light / --pink / --mono), which a test keeps equal to
  * the theme blocks of src/index.css.
  */
 
-const MODES: ReadonlyArray<{ id: Theme; labelKey: string }> = [
-  { id: 'dark', labelKey: 'darkMode' },
-  { id: 'light', labelKey: 'lightMode' },
-];
+/** The dictionary key naming each look (also the value Settings shows beside "Aparência"). */
+export const THEME_LABEL_KEY: Readonly<Record<Theme, string>> = {
+  dark: 'darkMode',
+  light: 'lightMode',
+  pink: 'pinkMode',
+  mono: 'monoMode',
+};
+
+const MODES: ReadonlyArray<{ id: Theme; labelKey: string }> = THEMES.map((id) => ({ id, labelKey: THEME_LABEL_KEY[id] }));
 
 /** A page in miniature: the bar, a post with its picture and text, a card, a blue button. */
 function ModePreview({ mode }: { mode: Theme }) {
@@ -61,6 +68,7 @@ export function AppearanceSettings() {
           );
         })}
       </div>
+      <p className="vision-note">{t('appearanceNote')}</p>
     </UiCard>
   );
 }

@@ -322,7 +322,7 @@ export function CountryDetailPage() {
                       {facts.borders.length === 0 ? text.noLandBorders : facts.borders.map((neighbour, position) => (
                         <React.Fragment key={neighbour}>
                           {position > 0 && ', '}
-                          <Link to={`/countries/${neighbour.toLowerCase()}`} className="font-semibold text-[#1d9bf0] hover:text-[#1a8cd8]">
+                          <Link to={`/countries/${neighbour.toLowerCase()}`} className="font-semibold text-accent hover:text-accent-hover">
                             {countryByCode(neighbour)?.names[language] ?? neighbour}
                           </Link>
                         </React.Fragment>

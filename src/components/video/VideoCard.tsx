@@ -63,7 +63,7 @@ export function VideoCard({
             referrerPolicy="no-referrer"
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
           />
-          <span className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition-colors group-hover:bg-[#1d9bf0] group-hover:text-black min-[360px]:h-9 min-[360px]:w-9" aria-hidden="true">
+          <span className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition-colors group-hover:bg-accent group-hover:text-black min-[360px]:h-9 min-[360px]:w-9" aria-hidden="true">
             <Play size={15} fill="currentColor" strokeWidth={0} className="ml-0.5" />
           </span>
         </>
@@ -74,7 +74,7 @@ export function VideoCard({
         </Link>
         <div className="min-w-0 flex-1">
           {opener('block text-foreground hover:text-accent', (
-            <span className="line-clamp-2 text-[14px] font-bold leading-snug min-[360px]:text-[15px]">{title}</span>
+            <span className="line-clamp-2 fs-14 font-bold leading-snug min-[360px]:fs-15">{title}</span>
           ))}
           {/* A div, not a <p>: the page's `text-wrap: pretty` on paragraphs (index.css)
               outranks `truncate`, and a narrow column then broke this line in two. */}

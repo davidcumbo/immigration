@@ -7,23 +7,23 @@
 .country-hero { margin-top: 12px; padding: 20px; }
 .country-hero-head { display: flex; align-items: center; gap: 16px; }
 .country-hero-flag { display: flex; flex: none; }
-.country-hero-name { font-size: 1.75rem; font-weight: 800; line-height: 1.15; color: var(--color-foreground); overflow-wrap: anywhere; }
-.country-hero-region { margin-top: 4px; font-size: 14px; font-weight: 500; color: var(--color-muted-foreground); }
+.country-hero-name { font-size: calc(1.75rem * var(--a11y-text, 1)); font-weight: 800; line-height: 1.15; color: var(--color-foreground); overflow-wrap: anywhere; }
+.country-hero-region { margin-top: 4px; font-size: calc(14px * var(--a11y-text, 1)); font-weight: 500; color: var(--color-muted-foreground); }
 .country-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin-top: 18px; overflow: hidden; border-radius: 14px; background: var(--color-border); }
 @media (min-width: 640px) { .country-quick { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .country-quick > div { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; background: var(--color-surface-2); }
-.country-quick dt { font-size: 12px; font-weight: 600; color: var(--color-muted-foreground); }
-.country-quick dd { font-size: 15px; font-weight: 700; line-height: 1.3; color: var(--color-foreground); overflow-wrap: anywhere; }
+.country-quick dt { font-size: calc(12px * var(--a11y-text, 1)); font-weight: 600; color: var(--color-muted-foreground); }
+.country-quick dd { font-size: calc(15px * var(--a11y-text, 1)); font-weight: 700; line-height: 1.3; color: var(--color-foreground); overflow-wrap: anywhere; }
 
 /* The index of the sections: one row of chips that scrolls sideways on a phone. */
 .country-index { display: flex; gap: 8px; margin: 16px 0 6px; padding: 2px 2px 6px; overflow-x: auto; scrollbar-width: none; }
 .country-index::-webkit-scrollbar { display: none; }
 .country-index-link {
   flex: none; padding: 8px 14px; border: 1px solid var(--color-border); border-radius: 999px;
-  background: var(--color-surface); color: var(--color-foreground); font-size: 14px; font-weight: 600; white-space: nowrap;
+  background: var(--color-surface); color: var(--color-foreground); font-size: calc(14px * var(--a11y-text, 1)); font-weight: 600; white-space: nowrap;
 }
-.country-index-link:hover { border-color: #1d9bf0; }
-.country-index-link:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 2px; }
+.country-index-link:hover { border-color: var(--color-accent); }
+.country-index-link:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 
 /* Phone: one column in reading order (the two columns' wrappers step aside). Computer: two columns. */
 .country-layout { display: flex; flex-direction: column; gap: 28px; padding-top: 12px; }
@@ -43,32 +43,32 @@
   .country-section { order: 0; }
 }
 
-.country-note { margin: 0 4px 12px; font-size: 14px; font-weight: 500; line-height: 1.5; color: var(--color-muted-foreground); }
+.country-note { margin: 0 4px 12px; font-size: calc(14px * var(--a11y-text, 1)); font-weight: 500; line-height: 1.5; color: var(--color-muted-foreground); }
 
 .country-guide-grid { display: grid; gap: 14px; }
 @media (min-width: 640px) { .country-guide-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-:is(#root, body) .country-guide-title { padding: 14px 16px 4px; font-size: 16px; font-weight: 700; letter-spacing: normal; text-transform: none; color: var(--color-foreground); }
+:is(#root, body) .country-guide-title { padding: 14px 16px 4px; font-size: calc(16px * var(--a11y-text, 1)); font-weight: 700; letter-spacing: normal; text-transform: none; color: var(--color-foreground); }
 
 .country-step + .country-step { border-top: 1px solid var(--color-border); }
 .country-step-summary { cursor: pointer; list-style: none; }
 .country-step-summary::-webkit-details-marker { display: none; }
-.country-step-summary:focus-visible { outline: 2px solid #1d9bf0; outline-offset: -2px; }
+.country-step-summary:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
 .country-step-chevron { flex: none; width: 20px; height: 20px; color: var(--color-muted-foreground); transition: transform 180ms ease; }
 .country-step details[open] .country-step-chevron { transform: rotate(180deg); }
-.country-step-body { margin: -4px 16px 0 58px; padding-bottom: 14px; font-size: 14px; font-weight: 500; line-height: 1.55; color: var(--color-muted-foreground); }
+.country-step-body { margin: -4px 16px 0 58px; padding-bottom: 14px; font-size: calc(14px * var(--a11y-text, 1)); font-weight: 500; line-height: 1.55; color: var(--color-muted-foreground); }
 @media (prefers-reduced-motion: reduce) { .country-step-chevron { transition: none; } }
 .country-step-number {
   display: flex; flex: none; width: 28px; height: 28px; margin-top: 1px; align-items: center; justify-content: center;
-  border-radius: 999px; background: #1d9bf0; color: #000000; font-size: 14px; font-weight: 900;
+  border-radius: 999px; background: var(--color-accent); color: #000000; font-size: calc(14px * var(--a11y-text, 1)); font-weight: 900;
 }
 
-.country-sources { margin: 28px 4px 0; font-size: 12px; font-weight: 500; line-height: 1.5; color: var(--color-muted-foreground); }
+.country-sources { margin: 28px 4px 0; font-size: calc(12px * var(--a11y-text, 1)); font-weight: 500; line-height: 1.5; color: var(--color-muted-foreground); }
 
 /* The two tabs: Visão geral | Comunidade. The chosen one is the accent, black bold on blue (AGENTS.md). */
 .country-tabs { margin-top: 16px; }
-body .country-tabs > button[aria-selected="true"] { background: #1d9bf0; color: #000000; font-weight: 800; }
+body .country-tabs > button[aria-selected="true"] { background: var(--color-accent); color: #000000; font-weight: 800; }
 .country-community { max-width: 42rem; padding-top: 18px; }
-.country-community-all { color: #1d9bf0; font-weight: 700; }
+.country-community-all { color: var(--color-accent); font-weight: 700; }
 
 /* The country on its map: the sea is the recessed field, the land around it the hairline grey, the
    country a solid dark blue with the accent as its outline — no gradient, no glow (AGENTS.md). */
@@ -76,5 +76,5 @@ body .country-tabs > button[aria-selected="true"] { background: #1d9bf0; color: 
 .country-map--loading { aspect-ratio: 400 / 260; background: var(--color-surface); }
 .country-map svg { display: block; width: 100%; height: 100%; }
 .country-map-land { fill: #34353A; }
-.country-map-country { fill: color-mix(in srgb, #1d9bf0 34%, #0A0A0B); stroke: #1d9bf0; stroke-width: 1.2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.country-map-ring { fill: none; stroke: #1d9bf0; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.country-map-country { fill: color-mix(in srgb, var(--color-accent) 34%, #0A0A0B); stroke: var(--color-accent); stroke-width: 1.2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.country-map-ring { fill: none; stroke: var(--color-accent); stroke-width: 2; vector-effect: non-scaling-stroke; }

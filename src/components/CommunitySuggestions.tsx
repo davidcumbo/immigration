@@ -51,13 +51,13 @@ export function SuggestedCommunityCard({ community, compact = false, surface = c
       </Link>
       <Link to={target} onClick={open} className={compact ? 'min-w-0 flex-1' : 'mb-1 min-h-0 min-w-0 flex-1 overflow-hidden'}>
         <p className={compact ? "truncate text-[length:clamp(0.75rem,3.3vw,0.875rem)] font-bold leading-tight text-white sm:text-base" : "truncate text-[length:clamp(0.625rem,2.8vw,0.75rem)] font-bold leading-4 text-cta-foreground sm:text-sm sm:leading-5"} title={community.name}>{community.name}</p>
-        {community.members !== null && <p className={compact ? "mt-1 truncate text-[length:clamp(0.625rem,2.8vw,0.75rem)] leading-tight text-[#d7dadc] sm:text-xs" : "mt-0.5 truncate text-[length:clamp(0.5625rem,2.3vw,0.625rem)] leading-3 text-cta-foreground/75 sm:mt-1 sm:text-[11px] sm:leading-4"}>{community.members.toLocaleString(language)} {t('members')}</p>}
-        <p className={compact ? "mt-1 truncate text-[length:clamp(0.625rem,2.8vw,0.75rem)] leading-tight text-[#d7dadc] sm:text-xs" : "mt-0.5 truncate text-[length:clamp(0.5625rem,2.3vw,0.625rem)] leading-3 text-cta-foreground/75 sm:mt-1 sm:text-[11px] sm:leading-4"} title={reason}>{reason}</p>
+        {community.members !== null && <p className={compact ? "mt-1 truncate text-[length:clamp(0.625rem,2.8vw,0.75rem)] leading-tight text-[#d7dadc] sm:text-xs" : "mt-0.5 truncate text-[length:clamp(0.5625rem,2.3vw,0.625rem)] leading-3 text-cta-foreground/75 sm:mt-1 sm:fs-11 sm:leading-4"}>{community.members.toLocaleString(language)} {t('members')}</p>}
+        <p className={compact ? "mt-1 truncate text-[length:clamp(0.625rem,2.8vw,0.75rem)] leading-tight text-[#d7dadc] sm:text-xs" : "mt-0.5 truncate text-[length:clamp(0.5625rem,2.3vw,0.625rem)] leading-3 text-cta-foreground/75 sm:mt-1 sm:fs-11 sm:leading-4"} title={reason}>{reason}</p>
         {!compact && community.description && <p className="mt-1 hidden truncate text-[length:clamp(0.5625rem,2.3vw,0.625rem)] leading-3 text-cta-foreground/75 sm:block">{community.description}</p>}
       </Link>
       <button type="button" onClick={() => actions.onJoin(community.id)} disabled={actions.busy}
         aria-label={`${t('communitySuggestionJoin')}: ${community.name}`}
-        className={`suggestion-card-action ${compact ? 'min-h-10 w-[clamp(5.5rem,25vw,7rem)] shrink-0 rounded-lg px-1 text-[length:clamp(0.625rem,2.6vw,0.6875rem)] sm:w-auto sm:px-3 sm:text-sm' : 'mt-auto min-h-8 w-full shrink-0 rounded-md px-1 text-[length:clamp(0.5625rem,2.35vw,0.625rem)] sm:text-xs'} flex min-w-0 max-w-full items-center justify-center gap-1 whitespace-nowrap bg-[#1d9bf0] font-bold leading-tight tracking-normal text-black hover:bg-[#1a8cd8] disabled:opacity-50`}>
+        className={`suggestion-card-action ${compact ? 'min-h-10 w-[clamp(5.5rem,25vw,7rem)] shrink-0 rounded-lg px-1 text-[length:clamp(0.625rem,2.6vw,0.6875rem)] sm:w-auto sm:px-3 sm:text-sm' : 'mt-auto min-h-8 w-full shrink-0 rounded-md px-1 text-[length:clamp(0.5625rem,2.35vw,0.625rem)] sm:text-xs'} flex min-w-0 max-w-full items-center justify-center gap-1 whitespace-nowrap bg-accent font-bold leading-tight tracking-normal text-black hover:bg-accent-hover disabled:opacity-50`}>
         {actions.joiningId === community.id && <Loader2 size={16} className="shrink-0 animate-spin" />}
         <span className="min-w-0 truncate">{t('communitySuggestionJoin')}</span>
       </button>
@@ -92,7 +92,7 @@ export function CommunitySuggestions({ communities, viewerId, priority = false, 
     <section ref={railRef} aria-labelledby={titleId} className="min-w-0 overflow-hidden rounded-xl bg-background py-3 text-foreground">
       <div className="mb-3 flex items-center justify-between gap-3 px-3 sm:px-4">
         <h2 id={titleId} className="text-base font-bold">{t('communitySuggestionsTitle')}</h2>
-        <Link to="/discover-communities" className="shrink-0 text-sm font-bold text-[#1d9bf0] hover:text-[#1a8cd8]">{t('seeAll')}</Link>
+        <Link to="/discover-communities" className="shrink-0 text-sm font-bold text-accent hover:text-accent-hover">{t('seeAll')}</Link>
       </div>
       <ul className="suggestion-rail flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-3 pb-1 sm:px-4">
         {communities.map((community, index) => <SuggestedCommunityCard key={community.id} community={community} priority={priority && index < 3} {...actions} />)}

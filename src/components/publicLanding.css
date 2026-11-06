@@ -142,7 +142,7 @@
   animation-delay: 420ms;
 }
 :is(#root, body) .landing .landing-bubble svg { width: calc(14 * var(--u)); height: calc(14 * var(--u)); }
-:is(#root, body) .landing .landing-blue { color: #1d9bf0; }
+:is(#root, body) .landing .landing-blue { color: var(--color-accent); }
 :is(#root, body) .landing .landing-bubble-tail {
   left: calc(121 * var(--u));
   top: calc(59.5 * var(--u));
@@ -157,7 +157,7 @@
   top: calc(132 * var(--u));
   width: calc(36 * var(--u));
   height: calc(33 * var(--u));
-  color: #1d9bf0;
+  color: var(--color-accent);
   rotate: -16deg;
   animation-delay: 540ms;
 }
@@ -171,7 +171,7 @@
   border-radius: 999px;
   /* Lettering on the blue is black (AGENTS.md). */
   color: #000000;
-  background: #1d9bf0;
+  background: var(--color-accent);
   animation-delay: 600ms;
 }
 :is(#root, body) .landing .landing-badge svg { width: calc(12 * var(--u)); height: calc(12 * var(--u)); }
@@ -181,7 +181,7 @@
   width: calc(45 * var(--u));
   height: calc(45 * var(--u));
   padding: calc(2.2 * var(--u));
-  border: calc(2.2 * var(--u)) solid #1d9bf0;
+  border: calc(2.2 * var(--u)) solid var(--color-accent);
   border-radius: 999px;
   background: var(--color-background);
   animation-delay: 660ms;
@@ -200,9 +200,9 @@
   left: calc(22 * var(--u));
   top: calc(201 * var(--u));
   padding: calc(2.5 * var(--u));
-  border: calc(2.2 * var(--u)) solid #1d9bf0;
+  border: calc(2.2 * var(--u)) solid var(--color-accent);
   border-radius: calc(6 * var(--u));
-  color: #1d9bf0;
+  color: var(--color-accent);
   background: #ffffff;
   rotate: -9deg;
   animation-delay: 720ms;
@@ -212,7 +212,7 @@
   flex-direction: column;
   align-items: center;
   padding: calc(2.5 * var(--u)) calc(7 * var(--u)) calc(3 * var(--u));
-  border: calc(1 * var(--u)) solid #1d9bf0;
+  border: calc(1 * var(--u)) solid var(--color-accent);
   border-radius: calc(3.5 * var(--u));
 }
 :is(#root, body) .landing .landing-stamp-small {
@@ -235,18 +235,18 @@
   top: calc(-12 * var(--u));
   width: calc(58 * var(--u));
   height: calc(58 * var(--u));
-  color: #1d9bf0;
+  color: var(--color-accent);
   rotate: 12deg;
   animation-delay: 780ms;
 }
 :is(#root, body) .landing .landing-stamp--round svg { display: block; width: 100%; height: 100%; overflow: visible; }
 :is(#root, body) .landing .landing-stamp-arc {
   fill: currentColor;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--a11y-text, 1));
   font-weight: 900;
   letter-spacing: 1.2px;
 }
-:is(#root, body) .landing .landing-stamp-arc--small { font-size: 8.5px; letter-spacing: 1.5px; }
+:is(#root, body) .landing .landing-stamp-arc--small { font-size: calc(8.5px * var(--a11y-text, 1)); letter-spacing: 1.5px; }
 /* A boarding pass with the two punched notches of a ticket. */
 :is(#root, body) .landing .landing-ticket {
   left: calc(264 * var(--u));
@@ -313,7 +313,7 @@
 :is(#root, body) .landing .landing-copy h1 {
   margin: 0;
   color: var(--color-foreground);
-  font-size: 28px;
+  font-size: calc(28px * var(--a11y-text, 1));
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.01em;
@@ -322,7 +322,7 @@
   max-width: 343px;
   margin: 8px auto 0;
   color: var(--color-foreground);
-  font-size: 17px;
+  font-size: calc(17px * var(--a11y-text, 1));
   font-weight: 400;
   line-height: 1.3;
 }
@@ -345,15 +345,15 @@
   height: 44px;
   padding: 0 16px;
   border-radius: 999px;
-  font-size: 17px;
+  font-size: calc(17px * var(--a11y-text, 1));
   line-height: 1;
   text-decoration: none;
   transition: background-color 150ms, transform 120ms;
 }
 :is(#root, body) .landing .landing-btn:active { transform: scale(0.985); }
 /* Blue with black, bold lettering (AGENTS.md contrast rule). */
-:is(#root, body) .landing .landing-btn--primary { color: #000000; background: #1d9bf0; font-weight: 700; }
-:is(#root, body) .landing .landing-btn--primary:hover { background: #1a8cd8; }
+:is(#root, body) .landing .landing-btn--primary { color: #000000; background: var(--color-accent); font-weight: 700; }
+:is(#root, body) .landing .landing-btn--primary:hover { background: var(--color-accent-hover); }
 :is(#root, body) .landing .landing-btn--secondary { color: var(--color-foreground); background: var(--color-surface-2); font-weight: 600; }
 :is(#root, body) .landing .landing-btn--secondary:hover { background: var(--color-border); }
 
@@ -366,7 +366,7 @@
   color: var(--color-foreground);
 }
 :is(#root, body) .landing .landing-brand img { width: auto; height: 15px; }
-:is(#root, body) .landing .landing-brand span { font-size: 16px; font-weight: 700; letter-spacing: 0.06em; }
+:is(#root, body) .landing .landing-brand span { font-size: calc(16px * var(--a11y-text, 1)); font-weight: 700; letter-spacing: 0.06em; }
 
 :is(#root, body) .landing .landing-legal {
   display: flex;
@@ -376,7 +376,7 @@
 }
 :is(#root, body) .landing .landing-legal a {
   color: var(--color-muted-foreground);
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.4;
   text-decoration: none;

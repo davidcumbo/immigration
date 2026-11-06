@@ -17,8 +17,8 @@
   padding: 0 5px;
   border-radius: 999px;
   color: #000000;
-  background: #1d9bf0;
-  font-size: 11px;
+  background: var(--color-accent);
+  font-size: calc(11px * var(--a11y-text, 1));
   font-weight: 800;
   line-height: 1;
 }
@@ -74,7 +74,7 @@ body .market-category {
   max-width: 100%;
   overflow: hidden;
   color: var(--color-foreground);
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-text, 1));
   font-weight: 600;
   line-height: 1.25;
   text-align: center;
@@ -82,7 +82,7 @@ body .market-category {
 }
 @media (min-width: 640px) {
   .market-category-media { max-width: 100px; }
-  .market-category-label { font-size: 14px; }
+  .market-category-label { font-size: calc(14px * var(--a11y-text, 1)); }
 }
 /* "Vendido por": the whole row opens the organization's page. */
 body .market-org-row { color: inherit; text-decoration: none; transition: background-color 150ms; }
@@ -135,7 +135,7 @@ body .market-search > .market-search-avatar {
 :is(#root, body) .market-search > .ui-control > svg { width: 18px; height: 18px; }
 :root:not([data-theme="light"]) .market-search { --color-muted-foreground: #d7dadc; }
 body .market-search > .ui-input::placeholder { color: var(--color-muted-foreground); opacity: 0.75; }
-body .market-search > .ui-input:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 1px; }
+body .market-search > .ui-input:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 /* The results heading takes the focus a search hands it (MarketPage): announced, never drawn. */
 .market-results-label:focus { outline: none; }
 /* index.css paints every field `--color-input !important` in its base layer, and a layered
@@ -208,13 +208,13 @@ body .market-cell-media {
   border-radius: 999px;
   color: #ffffff;
   background: rgba(0, 0, 0, 0.62);
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-text, 1));
   font-weight: 600;
   white-space: nowrap;
 }
 /* The cart control sits on the picture's corner, as eBay's heart does. */
 .market-cell-save { position: absolute; top: 10px; right: 10px; z-index: 1; }
-body .market-cell-save[aria-pressed="true"] { color: #1d9bf0; }
+body .market-cell-save[aria-pressed="true"] { color: var(--color-accent); }
 
 /* The words under the picture, as one link: the title, then the price. */
 body .market-cell-body {
@@ -233,7 +233,7 @@ body .market-cell-body {
   -webkit-line-clamp: 2;
   overflow: hidden;
   color: var(--color-foreground);
-  font-size: 15px;
+  font-size: calc(15px * var(--a11y-text, 1));
   font-weight: 400;
   line-height: 1.35;
   overflow-wrap: anywhere;
@@ -244,11 +244,11 @@ body .market-cell-body {
   gap: 4px;
   min-width: 0;
   color: var(--color-muted-foreground);
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-text, 1));
   font-weight: 600;
   white-space: nowrap;
 }
-.market-rating > svg { flex-shrink: 0; color: #1d9bf0; }
+.market-rating > svg { flex-shrink: 0; color: var(--color-accent); }
 .market-rating-value { color: var(--color-foreground); }
 
 /* The price is the information; the symbol is a unit label and stays quiet. */
@@ -261,18 +261,18 @@ body .market-cell-body {
   color: var(--color-foreground);
   line-height: 1;
 }
-.market-price-symbol { font-size: 14px; font-weight: 700; }
+.market-price-symbol { font-size: calc(14px * var(--a11y-text, 1)); font-weight: 700; }
 .market-price-amount {
-  font-size: 18px;
+  font-size: calc(18px * var(--a11y-text, 1));
   font-weight: 700;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
-.market-price--large .market-price-amount { font-size: 30px; }
-.market-price--large .market-price-symbol { font-size: 15px; }
+.market-price--large .market-price-amount { font-size: calc(30px * var(--a11y-text, 1)); }
+.market-price--large .market-price-symbol { font-size: calc(15px * var(--a11y-text, 1)); }
 .market-price-coins {
   color: var(--color-muted-foreground);
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-text, 1));
   font-weight: 500;
 }
 .market-cell-meta {
@@ -281,7 +281,7 @@ body .market-cell-body {
   -webkit-line-clamp: 1;
   overflow: hidden;
   color: var(--color-muted-foreground);
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.35;
   overflow-wrap: anywhere;
@@ -305,16 +305,16 @@ body .market-cell--tile .market-cell-body { align-items: center; gap: 4px; paddi
 .market-cell--tile .market-cell-title {
   -webkit-line-clamp: 3;
   color: var(--color-foreground);
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.275;
   text-align: center;
 }
 .market-cell--tile .market-price { justify-content: center; margin-top: 0; gap: 2px 4px; }
-.market-cell--tile .market-price-symbol { font-size: 11px; }
-.market-cell--tile .market-price-amount { font-size: 13px; }
+.market-cell--tile .market-price-symbol { font-size: calc(11px * var(--a11y-text, 1)); }
+.market-cell--tile .market-price-amount { font-size: calc(13px * var(--a11y-text, 1)); }
 @media (min-width: 640px) {
-  .market-cell--tile .market-cell-title { font-size: 13px; }
+  .market-cell--tile .market-cell-title { font-size: calc(13px * var(--a11y-text, 1)); }
 }
 
 /* ── the listing page: the picture beside the buy box from a tablet up ─────────────────── */
@@ -368,7 +368,7 @@ body .ui-card > .market-buy-actions + :where(.ui-field, .ui-row) {
 .market-description {
   margin: 0;
   color: var(--color-muted-foreground);
-  font-size: 15px;
+  font-size: calc(15px * var(--a11y-text, 1));
   font-weight: 500;
   line-height: 1.55;
   white-space: pre-line;
@@ -381,7 +381,7 @@ body .ui-card > .market-buy-actions + :where(.ui-field, .ui-row) {
   margin: 0;
   padding: 0 16px 13px;
   color: var(--color-muted-foreground);
-  font-size: 12px;
+  font-size: calc(12px * var(--a11y-text, 1));
   font-weight: 500;
 }
 /* "Esgotado" / "Indisponível" under the price: a row's note, in red (owner's rule). */
@@ -394,6 +394,6 @@ body .ui-row-desc.market-unavailable { color: var(--color-error); }
   margin: 0;
   padding: 0 16px 13px;
   color: var(--color-error);
-  font-size: 13px;
+  font-size: calc(13px * var(--a11y-text, 1));
   font-weight: 600;
 }
