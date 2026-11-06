@@ -90,12 +90,17 @@ body .cc-panel-host {
   /* Clear of the rail, not over it: the rail is left-[72px] + w-56 on md, left-[136px] + w-64 from
      lg, so it ends at 296px / 392px. The old flyout sat at 244px / 276px and covered its labels. */
   left: 304px;
-  width: 388px;
-  /* Tall enough that both pages fit exactly, so the panel pages like the phone does instead of
-     leaving the second one to scroll inside itself. Measured at 388px wide: the taller page needs
-     740px of tiles and the bar/status/padding above them take 98px. A short window still falls
-     back to `100vh - 80px` and scrolls a little — there is no height to give it there. */
-  height: min(840px, calc(100vh - 80px));
+  /* As tall as the window allows, and as wide as lets the first page's seven rows fit that
+     height, so the panel pages like the phone does instead of clipping its last row. The rows
+     cost 7 cells + 6 gaps (96px); the bar and status line above them 98px, the page's padding
+     68px: 264px with a pixel of slack. Each cell is a quarter of (width − 2 × 30px margin − 3 ×
+     16px gap), so the width that fits is 108px + 4/7 of what is left — capped at the 388px it
+     always was (a 70px cell, at windows from ~900px tall), and never under 300px, where a very
+     short window scrolls a little instead: there is no height to give it there. A 1280×800 or
+     1366×768 laptop gets 370 / 352px and the whole page. */
+  --cc-panel-h: min(840px, calc(100vh - 80px));
+  height: var(--cc-panel-h);
+  width: clamp(300px, calc(108px + (var(--cc-panel-h) - 264px) * 4 / 7), 388px);
   --cc-margin: 30px;
   color: var(--cc-text);
 }
@@ -130,25 +135,36 @@ body .cc-panel {
 body .cc-dismiss { position: fixed; inset: 0; z-index: 9499; }
 
 /* ── top bar and status row ───────────────────────────────────────────────────────────── */
+/* The two corners — the "+" (or a visitor's "Entrar") and the close X — are glass discs of their
+   own, 44px, lined up with the tile column's edges, so the way out is as plain to see and to hit as
+   any tile. They were bare 17px glyphs in an invisible 44px box. */
 body .cc-top {
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   min-height: 59px;
-  padding: max(env(safe-area-inset-top, 0px), 15px) calc(var(--cc-margin) - 14px) 0;
+  padding: max(env(safe-area-inset-top, 0px), 15px) var(--cc-margin) 0;
 }
-body .cc-glyph {
+body .cc-corner {
+  flex-shrink: 0;
   width: 44px;
   height: 44px;
   display: grid;
   place-items: center;
   border-radius: 999px;
-  color: var(--cc-text);
-  transition: transform 0.15s, opacity 0.15s;
 }
-body .cc-glyph:active { transform: scale(0.9); }
-body .cc-glyph svg { width: 17px; height: 17px; stroke-width: 3; }
+body .cc-corner svg { width: 20px; height: 20px; stroke-width: 2.5; }
+body .cc-corner--word {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 18px 0 14px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+}
 body .cc-status {
   flex-shrink: 0;
   display: flex;
@@ -268,8 +284,8 @@ body .cc-glass {
   -webkit-tap-highlight-color: transparent;
   transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
   /* The arrival cascade; `cc-tile-in` and the reasoning are at the foot of this file. */
-  animation: cc-tile-in 0.42s cubic-bezier(0.2, 0.9, 0.24, 1) backwards;
-  animation-delay: calc(min(var(--cc-i, 0) * 26ms, 260ms) + var(--cc-page-i, 0) * 60ms);
+  animation: cc-tile-in 0.26s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation-delay: calc(min(var(--cc-i, 0) * 14ms, 84ms) + var(--cc-page-i, 0) * 60ms);
 }
 /* The fade half of the arrival runs on the glass layers and the contents, never on the tile:
    a tile at opacity < 1 would be the backdrop root of its own ::before/::after, and the glass
@@ -277,17 +293,18 @@ body .cc-glass {
 body .cc-glass::before,
 body .cc-glass::after,
 body .cc-glass > * {
-  animation: cc-tile-fade-in 0.42s cubic-bezier(0.2, 0.9, 0.24, 1) backwards;
-  animation-delay: calc(min(var(--cc-i, 0) * 26ms, 260ms) + var(--cc-page-i, 0) * 60ms);
+  animation: cc-tile-fade-in 0.26s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation-delay: calc(min(var(--cc-i, 0) * 14ms, 84ms) + var(--cc-page-i, 0) * 60ms);
 }
 /* In daylight the veil is already near-white; lifting the page under it only washes it out. */
 :root[data-theme="light"] body .cc-glass { --lg-bright: 1.05; }
 body .cc-glass:active { transform: scale(0.965); }
 body .cc-glass:focus-visible { outline: 2px solid var(--cc-accent); outline-offset: 3px; }
 /* The current page: the reference's "on" tiles are a flat, darker fill. Stated as the veil
-   token, not as a ::before background, so it holds whichever stylesheet the bundle puts last. */
+   token, not as a ::before background, so it holds whichever stylesheet the bundle puts last.
+   On the blue, the glyph is black (AGENTS.md: lettering and icons on the accent are black). */
 body .cc-glass.cc-on { --lg-veil: var(--cc-solid); --lg-veil-press: var(--cc-solid); }
-body .cc-glass.cc-round.cc-on { --lg-veil: var(--cc-accent); --lg-veil-press: var(--cc-accent); color: #fff; }
+body .cc-glass.cc-round.cc-on { --lg-veil: var(--cc-accent); --lg-veil-press: var(--cc-accent); color: #000; }
 body .cc-glass.cc-quiet { color: var(--cc-text-dim); }
 
 /* ── tile shapes ──────────────────────────────────────────────────────────────────────── */
@@ -319,20 +336,27 @@ body .cc-pill--half {
   gap: calc(var(--cc-cell) * 0.1);
 }
 body .cc-pill--half .cc-title { font-size: clamp(13px, 4.7cqw, 15px); overflow-wrap: break-word; hyphens: manual; }
+/* Three cells: a long single word ("Comunidades") that a half pill would break, beside a round tile. */
+body .cc-pill--wide { grid-column: span 3; }
 body .cc-round {
   border-radius: 999px;
   display: grid;
   place-items: center;
 }
 body .cc-round svg { width: calc(var(--cc-cell) * 0.4); height: calc(var(--cc-cell) * 0.4); }
+/* Four big buttons, one per quadrant, and nothing smaller (the owner: "Remova os botões pequenos").
+   0.16 of a cell around and between them keeps each at least 44px: 47px on a 320px phone, 58px at
+   390px. The corner is concentric with them — a button's radius (0.38 of a cell + a quarter gap)
+   plus the inset — as iOS draws a tile around its discs. */
 body .cc-cluster {
+  --cc-cluster-pad: calc(var(--cc-cell) * 0.16);
   grid-column: span 2;
   grid-row: span 2;
-  border-radius: var(--cc-radius);
-  padding: var(--cc-pad);
+  border-radius: calc(var(--cc-cell) * 0.54 + var(--cc-gap) / 4);
+  padding: var(--cc-cluster-pad);
   display: grid;
   grid-template: 1fr 1fr / 1fr 1fr;
-  gap: calc(var(--cc-cell) * 0.22);
+  gap: var(--cc-cluster-pad);
 }
 
 /* the icon disc, in tiles and pills */
@@ -348,7 +372,7 @@ body .cc-disc {
   color: var(--cc-text);
 }
 body .cc-disc svg { width: 47%; height: 47%; }
-body .cc-on .cc-disc { background: var(--cc-accent); color: #fff; }
+body .cc-on .cc-disc { background: var(--cc-accent); color: #000; }
 body .cc-dot {
   position: absolute;
   top: -1px;
@@ -389,10 +413,10 @@ body .cc-chev { width: 14px; height: 14px; flex-shrink: 0; color: var(--cc-text-
 body .cc-pill > .cc-chev { margin-left: auto; margin-right: 2px; }
 
 /* the cluster's buttons */
-body .cc-big,
-body .cc-mini {
+body .cc-big {
   display: grid;
   place-items: center;
+  aspect-ratio: 1;
   border-radius: 999px;
   background: var(--cc-disc);
   color: var(--cc-text);
@@ -401,24 +425,11 @@ body .cc-mini {
   -webkit-tap-highlight-color: transparent;
   transition: transform 0.15s, background-color 0.15s;
 }
-body .cc-big { aspect-ratio: 1; }
 body .cc-big svg { width: 42%; height: 42%; }
-body .cc-mini svg { width: 52%; height: 52%; }
-body .cc-big:hover,
-body .cc-mini:hover { background: color-mix(in srgb, var(--cc-disc), var(--cc-text) 14%); }
-body .cc-big:active,
-body .cc-mini:active { transform: scale(0.9); }
-body .cc-big:focus-visible,
-body .cc-mini:focus-visible { outline: 2px solid var(--cc-accent); outline-offset: 2px; }
-body .cc-big.cc-on,
-body .cc-mini.cc-on { background: var(--cc-accent); color: #fff; }
-body .cc-mini-grid {
-  display: grid;
-  grid-template: 1fr 1fr / 1fr 1fr;
-  gap: calc(var(--cc-cell) * 0.08);
-  align-self: stretch;
-  justify-self: stretch;
-}
+body .cc-big:hover { background: color-mix(in srgb, var(--cc-disc), var(--cc-text) 14%); }
+body .cc-big:active { transform: scale(0.9); }
+body .cc-big:focus-visible { outline: 2px solid var(--cc-accent); outline-offset: 2px; }
+body .cc-big.cc-on { background: var(--cc-accent); color: #000; }
 body .cc-big .cc-dot { top: 4%; right: 4%; }
 
 /* the tall pills: the reference's sliders */
@@ -472,9 +483,10 @@ body .cc-tall-badge {
 
    Per tile, not per row: `--cc-i` is the tile's index within its page and `--cc-page-i` the
    page's own, so the second page starts a beat after the first and a reader who opens straight
-   onto it still sees it settle. 26ms apart, capped by `min()` so a long page (the education
-   accordion open: twenty-odd pills) never trails into a visible queue — the last tile is in
-   within ~300ms of the first whatever the count.
+   onto it still sees it settle. 14ms apart, capped by `min()` at six steps so a long page (the
+   education accordion open: twenty-odd pills) never trails into a visible queue: every tile is in
+   0.26s + 84ms after the menu opens, whatever the count — quick, as the owner asked ("abertura
+   profissional"), where it used to take up to 0.7s.
 
    `backwards` fill matters: without it each tile paints at full size for the frame before its
    delay elapses, which is the flash this is meant to avoid.
@@ -485,13 +497,16 @@ body .cc-tall-badge {
    flat veil and then snap to glass as the fade ended. Opacity on the layers themselves is safe:
    an element's own opacity never cuts it off from what is behind it. */
 @keyframes cc-tile-in {
-  from { transform: scale(0.88) translateY(10px); }
+  from { transform: scale(0.94) translateY(6px); }
   to { transform: none; }
 }
 @keyframes cc-tile-fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
 }
+/* The status line and the pager hold no glass, so they can simply fade with the tiles. */
+body .cc-status,
+body .cc-pager { animation: cc-tile-fade-in 0.26s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
 
 /* ── leaving ──────────────────────────────────────────────────────────────────────────────
    Closing used to be the one thing the menu did not animate: the shell nudged a few pixels and
@@ -503,24 +518,30 @@ body .cc-tall-badge {
    up towards the top of the page — the entrance played backwards, which is what makes the two
    directions feel like one gesture.
 
-   Everything here is faster and shorter than the entrance: 0.16s against 0.42s, 14ms apart against
-   26ms, and it barely moves. Dismissal should get out of the way, and the whole cascade has to be
-   finished inside the shell's own 0.28s exit or AnimatePresence unmounts the tree mid-animation.
-   `forwards` holds the last frame so nothing snaps back to full size for the final frame. */
+   Everything here is faster and shorter than the entrance: 0.14s against 0.26s, 10ms apart against
+   14ms, and it barely moves. Dismissal should get out of the way, and the whole cascade — at most
+   60ms of delay plus 0.14s, so 0.2s — has to be finished inside the shell's own 0.22s exit or
+   AnimatePresence unmounts the tree mid-animation. `forwards` holds the last frame so nothing
+   snaps back to full size for the final frame.
+
+   A menu on its way out takes no more taps: a second tap on a leaving tile would open a second
+   page, or run an action twice. */
 @keyframes cc-tile-out {
   from { transform: none; }
-  to { transform: scale(0.94) translateY(4px); }
+  to { transform: scale(0.95) translateY(4px); }
 }
 @keyframes cc-tile-fade-out {
   from { opacity: 1; }
   to { opacity: 0; }
 }
+body .cc-shell[data-leaving='true'],
+body .cc-panel[data-leaving='true'] { pointer-events: none; }
 /* Same split as the arrival: the tile moves, its layers and contents fade. */
 body .cc-shell[data-leaving='true'] .cc-glass,
 body .cc-panel[data-leaving='true'] .cc-glass {
-  --cc-exit-span: min(var(--cc-count, 10) * 14ms, 98ms);
-  animation: cc-tile-out 0.16s cubic-bezier(0.4, 0, 0.9, 1) forwards;
-  animation-delay: calc(var(--cc-exit-span) - min(var(--cc-i, 0) * 14ms, 98ms));
+  --cc-exit-span: min(var(--cc-count, 10) * 10ms, 60ms);
+  animation: cc-tile-out 0.14s cubic-bezier(0.4, 0, 1, 1) forwards;
+  animation-delay: calc(var(--cc-exit-span) - min(var(--cc-i, 0) * 10ms, 60ms));
 }
 body .cc-shell[data-leaving='true'] .cc-glass::before,
 body .cc-shell[data-leaving='true'] .cc-glass::after,
@@ -528,8 +549,12 @@ body .cc-shell[data-leaving='true'] .cc-glass > *,
 body .cc-panel[data-leaving='true'] .cc-glass::before,
 body .cc-panel[data-leaving='true'] .cc-glass::after,
 body .cc-panel[data-leaving='true'] .cc-glass > * {
-  animation: cc-tile-fade-out 0.16s cubic-bezier(0.4, 0, 0.9, 1) forwards;
-  animation-delay: calc(var(--cc-exit-span) - min(var(--cc-i, 0) * 14ms, 98ms));
+  animation: cc-tile-fade-out 0.14s cubic-bezier(0.4, 0, 1, 1) forwards;
+  animation-delay: calc(var(--cc-exit-span) - min(var(--cc-i, 0) * 10ms, 60ms));
+}
+body .cc-shell[data-leaving='true'] :is(.cc-status, .cc-pager),
+body .cc-panel[data-leaving='true'] :is(.cc-status, .cc-pager) {
+  animation: cc-tile-fade-out 0.14s cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
 /* Everything the reader asked not to see move. The tiles appear; the shell still crosses the
@@ -539,6 +564,10 @@ body .cc-panel[data-leaving='true'] .cc-glass > * {
   body .cc-glass::before,
   body .cc-glass::after,
   body .cc-glass > *,
+  body .cc-status,
+  body .cc-pager,
+  body .cc-shell[data-leaving='true'] :is(.cc-status, .cc-pager),
+  body .cc-panel[data-leaving='true'] :is(.cc-status, .cc-pager),
   body .cc-shell[data-leaving='true'] .cc-glass,
   body .cc-shell[data-leaving='true'] .cc-glass::before,
   body .cc-shell[data-leaving='true'] .cc-glass::after,
@@ -551,6 +580,5 @@ body .cc-panel[data-leaving='true'] .cc-glass > * {
   }
   body .cc-glass,
   body .cc-big,
-  body .cc-mini,
   body .cc-tall-fill { transition: none; }
 }

@@ -945,6 +945,7 @@ const pt: Record<string, string> = {
   "activationRejectedDesc": "Seu pedido de ativação foi rejeitado. Por favor, entre em contato com nossa equipe de suporte.",
   "contactSupport": "Contactar Suporte",
   "close": "Fechar",
+  "closeMenu": "Fechar menu",
   "minutes": "Minutos",
   "hours": "Horas",
   "days": "Dias",

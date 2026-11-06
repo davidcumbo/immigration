@@ -939,6 +939,7 @@ const sw: Record<string, string> = {
   "activationRejectedDesc": "Ombi lako la kuanzisha limekataliwa. Tafadhali wasiliana na timu yetu ya msaada.",
   "contactSupport": "Wasiliana na Msaada",
   "close": "Funga",
+  "closeMenu": "Funga menyu",
   "minutes": "Dakika",
   "hours": "Saa",
   "days": "Siku",

@@ -35,7 +35,11 @@ const LEGACY_ROUTES = [
 ];
 
 const flat = (tiles: CcTile[]) =>
-  tiles.flatMap((t) => (t.kind === 'cluster' ? [...t.big, ...t.mini] : [t]));
+  tiles.flatMap((t) => (t.kind === 'cluster' ? t.items : [t]));
+
+/** How many grid cells a tile covers (control-center.css: 4 columns, square cells). */
+const CELLS: Record<CcTile['kind'], number> = { cluster: 4, square: 4, pill: 4, pill3: 3, pill2: 2, tall: 2, round: 1 };
+const cells = (tiles: CcTile[]) => tiles.reduce((sum, t) => sum + CELLS[t.kind], 0);
 
 describe('the platform menu keeps every destination', () => {
   it('reaches every route the old menus had', () => {
@@ -84,6 +88,12 @@ describe('the platform menu is well formed', () => {
     for (const p of pages) expect(p.tiles.length).toBeGreaterThan(0);
   });
 
+  it('gives a visitor the same destinations, with Reservas across the row sign out would have shared', () => {
+    const visitor = buildMenuPages(ctx({ signedIn: false }));
+    expect(menuRoutes(visitor)).toEqual(menuRoutes(buildMenuPages(ctx())));
+    expect(visitor[1].tiles.find((t) => t.id === 'reservations')?.kind).toBe('pill');
+  });
+
   it('puts every destination on exactly one page', () => {
     const tiles = buildMenuPages(ctx()).flatMap((p) => flat(p.tiles));
     const routes = tiles.map((t) => ('to' in t ? t.to : undefined)).filter(Boolean) as string[];
@@ -120,8 +130,55 @@ describe('the platform menu is well formed', () => {
     }
   });
 
-  it('keeps the compact page in the reference\'s slot order', () => {
-    const kinds = buildMenuPages(ctx())[0].tiles.map((t) => t.kind);
-    expect(kinds).toEqual(['cluster', 'cluster', 'round', 'round', 'tall', 'tall', 'pill2', 'pill', 'round', 'round']);
+  it('lays the first page out in its groups: the two boxes, discover, the people, services and the account', () => {
+    const tiles = buildMenuPages(ctx())[0].tiles;
+    expect(tiles.map((t) => `${t.kind}:${t.id}`)).toEqual([
+      'cluster:cluster-social', 'cluster:cluster-services',
+      'round:shorts', 'round:turismo', 'round:events', 'round:pins',
+      'round:my-groups', 'pill3:community',
+      'round:education', 'round:market', 'round:profile', 'round:settings',
+      'tall:theme', 'tall:language', 'round:saved', 'round:support', 'pill2:credits',
+    ]);
+  });
+});
+
+// The owner, 2026-11-06: "Remova os botões pequenos e ponha fora de caixa para serem mais acessíveis."
+describe('the platform menu has no small buttons', () => {
+  it('fills each box with four big buttons and nothing else', () => {
+    const clusters = buildMenuPages(ctx()).flatMap((p) => p.tiles).filter((t) => t.kind === 'cluster');
+    expect(clusters.map((c) => c.kind === 'cluster' && c.items.map((i) => i.to))).toEqual([
+      ['/', '/messages', '/notifications', '/search'],
+      ['/specialists', '/services', '/accommodations', '/jobs'],
+    ]);
+    for (const c of clusters) expect(Object.keys(c).sort()).toEqual(['id', 'items', 'kind', 'label']);
+  });
+
+  it('gives every destination the small buttons led to a whole tile of its own, on the first page', () => {
+    const first = buildMenuPages(ctx())[0].tiles;
+    const ownTile = new Set(first.filter((t) => t.kind !== 'cluster').map((t) => ('to' in t ? t.to : undefined)));
+    // The eight old mini buttons: Explorar, Meus Grupos, Eventos, Shorts | Serviços, Mercado, Educação, Turismo.
+    // Two of them (Pesquisar, Serviços) are big buttons in a box now; the other six are tiles.
+    for (const route of ['/my-groups', '/eventos', '/shorts', '/market', '/education', '/turismo']) {
+      expect(ownTile.has(route)).toBe(true);
+    }
+  });
+
+  // Seven rows of four on a 320×640 phone is 456px of a 474px page: one more cell would start an eighth
+  // row and push the page past one screen, which the owner asked never to see ("apenas 2" telas).
+  it('fits the first page in exactly seven rows of four, with no hole', () => {
+    for (const signedIn of [true, false]) {
+      expect(cells(buildMenuPages(ctx({ signedIn }))[0].tiles)).toBe(28);
+    }
+  });
+
+  it('keeps the second page to six rows, and signing out the last thing on it', () => {
+    for (const signedIn of [true, false]) {
+      const more = buildMenuPages(ctx({ signedIn, eduExpanded: false }))[1].tiles;
+      expect(cells(more)).toBeLessThanOrEqual(24);
+      if (signedIn) expect(more[more.length - 1].id).toBe('signout');
+      else expect(more.map((t) => t.id)).not.toContain('signout');
+    }
+    const open = buildMenuPages(ctx({ eduExpanded: true }))[1].tiles;
+    expect(open[open.length - 1].id).toBe('signout');
   });
 });

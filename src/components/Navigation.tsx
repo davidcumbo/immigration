@@ -755,13 +755,12 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
       ? { name: profile?.display_name || authProfile?.username || profile?.username || 'User', avatarUrl: profile?.avatar_url }
       : null,
     onCreate: session ? openCreate : undefined,
-    onPower: () => { if (session) signOut(); else navigate('/auth'); },
-    signedIn: Boolean(session),
+    onSignIn: session ? undefined : () => navigate('/auth'),
     languageCode: language.toUpperCase(),
     labels: {
       menu: t('menu') || 'Menu',
+      close: t('closeMenu') || 'Fechar menu',
       create: t('createMenuBtn') || 'Criar',
-      signOut: t('logOut') || 'Sair',
       signIn: t('signIn') || 'Entrar',
       brand: 'HIMMIH TRIP',
       pages: t('menu') || 'Menu',
