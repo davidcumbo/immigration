@@ -53,26 +53,6 @@ export function rpc<T = unknown>(name: string, args: Record<string, unknown> = {
   return send<T>(`/api/biz/rpc/${encodeURIComponent(name)}`, JSON.stringify(args));
 }
 
-/**
- * Starts paying for a plan by card: the Worker asks the database for the attempt and its amount,
- * opens Stripe Checkout and hands back Stripe's address. Only a plan code travels from here.
- */
-export async function startPlanCheckout(orgId: string, planCode: string): Promise<string> {
-  const data = await send<{ url?: string }>('/api/biz/billing/checkout', JSON.stringify({ org_id: orgId, plan_code: planCode }));
-  if (!data?.url || !data.url.startsWith('https://checkout.stripe.com/')) throw new BusinessApiError(502, t('error.generic'));
-  return data.url;
-}
-
-/**
- * Buys a pack of Panfilo.ai credits by card: the Worker asks the database for the attempt and its
- * amount, opens Stripe Checkout and hands back Stripe's address. Only a pack code travels from here.
- */
-export async function startCreditsCheckout(orgId: string, packCode: string): Promise<string> {
-  const data = await send<{ url?: string }>('/api/biz/billing/credits', JSON.stringify({ org_id: orgId, pack_code: packCode }));
-  if (!data?.url || !data.url.startsWith('https://checkout.stripe.com/')) throw new BusinessApiError(502, t('error.generic'));
-  return data.url;
-}
-
 /** A Panfilo.ai for business route that answers JSON (the conversation, a new one, a confirmed card). */
 export function panfiloPost<T>(route: 'conversation' | 'reset' | 'tool', body: Record<string, unknown>): Promise<T> {
   return send<T>(`/api/biz/panfilo/${route}`, JSON.stringify(body), 30000);

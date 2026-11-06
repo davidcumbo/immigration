@@ -471,7 +471,7 @@ requireText('worker/ads/hosts.ts', ['BUSINESS_HOST = "business.immitrip.com"']);
 // The Business gateway gets exactly the reviewed Ads helper set, plus — for Panfilo.ai for business —
 // the journey model chain and the member's own business object (businessDeps). Never a service-role
 // client, a service key or anything else: the gateway's database calls stay the member's own.
-requireText('worker/index.ts', ['handleBusinessRequest(request, url, env, businessDeps(env, ctx))', '    ...adsDeps(env),\n    panfilo: {']);
+requireText('worker/index.ts', ['handleBusinessRequest(request, url, env, businessDeps(env, ctx))', '    ...adsDeps(env, ctx),\n    panfilo: {']);
 {
   const index = fs.readFileSync(path.join(ROOT, 'worker/index.ts'), 'utf8');
   const start = index.indexOf('function businessDeps(env: Env, ctx: ExecutionContext): BusinessDeps {');

@@ -1294,7 +1294,7 @@ const en: Record<string, string> = {
   'nav.plan': 'Plan',
   'admin.tab.plans': 'Plans',
   'settings.business.plans.enabled': 'Plans (inviting, jobs, Talents and Panfilo.ai need a plan or the free month)',
-  'settings.business.plans.cardPayments.enabled': 'Plans paid by card (Stripe)',
+  'settings.business.plans.cardPayments.enabled': 'Plans paid by card',
   'plan.title': 'Plan',
   'plan.description': 'A plan opens the team, jobs, Talents and Panfilo.ai for business. Prices in US dollars (USD).',
   'plan.off': 'Plans are not available yet. For now everything stays open as it is today.',

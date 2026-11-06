@@ -1289,7 +1289,7 @@ const fr: Record<string, string> = {
   'nav.plan': 'Abonnement',
   'admin.tab.plans': 'Abonnements',
   'settings.business.plans.enabled': 'Abonnements (inviter, offres, Talents et Panfilo.ai demandent un abonnement ou le mois gratuit)',
-  'settings.business.plans.cardPayments.enabled': 'Abonnements payés par carte (Stripe)',
+  'settings.business.plans.cardPayments.enabled': 'Abonnements payés par carte',
   'plan.title': 'Abonnement',
   'plan.description': 'Un abonnement ouvre l’équipe, les offres d’emploi, Talents et Panfilo.ai pour les entreprises. Prix en dollars américains (USD).',
   'plan.off': 'Les abonnements ne sont pas encore disponibles. Pour l’instant, tout reste ouvert comme aujourd’hui.',

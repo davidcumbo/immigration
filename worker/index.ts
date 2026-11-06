@@ -7023,7 +7023,7 @@ function paymentsSweepDeps(env: Env, scheduledTime: number): SweepDeps {
  */
 function businessDeps(env: Env, ctx: ExecutionContext): BusinessDeps {
   return {
-    ...adsDeps(env),
+    ...adsDeps(env, ctx),
     panfilo: {
       configured: () => chatProviderConfigured(env) && !!env.AI_ASSISTANT,
       assistant: (userId) => businessAssistantCall(env, userId),

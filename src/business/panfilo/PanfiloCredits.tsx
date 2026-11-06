@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Check, Copy, CreditCard, Landmark, MessageCircle } from 'lucide-react';
-import { rpc, startCreditsCheckout } from '../api';
+import { Check, Copy, Landmark, MessageCircle } from 'lucide-react';
+import { rpc } from '../api';
 import { Dialog, ErrorNote, Notice } from '../ui';
 import { formatCount, formatDate, formatDateTime } from '../format';
 import { useBusinessT } from '../i18n';
@@ -68,8 +68,8 @@ function TransferSteps({ request }: { request: CreditRequest }) {
 
 /**
  * The organization's Panfilo.ai allowance and its credits: the platform's session and weekly caps of
- * its plan, then the credits it bought — in US dollars, by bank transfer (a reference HIMMIH confirms)
- * or by card when card payments are open. Who may buy is the database's decision (billing roles,
+ * its plan, then the credits it bought — in US dollars, by bank transfer (a reference HIMMIH TRIP confirms).
+ * Who may buy is the database's decision (billing roles,
  * verified organization); this only offers it.
  */
 export function PanfiloCredits({ open, onClose, status, orgId, verified, onChanged }: {
@@ -96,17 +96,6 @@ export function PanfiloCredits({ open, onClose, status, orgId, verified, onChang
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.generic'));
     } finally {
-      setBusy(null);
-    }
-  }
-
-  async function card(pack: CreditPack) {
-    setBusy(`card:${pack.code}`);
-    setError(null);
-    try {
-      window.location.assign(await startCreditsCheckout(orgId, pack.code));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('error.generic'));
       setBusy(null);
     }
   }
@@ -173,12 +162,7 @@ export function PanfiloCredits({ open, onClose, status, orgId, verified, onChang
                     </span>
                     {status.can_buy && verified && (
                       <span className="flex flex-wrap gap-2">
-                        {status.card && (
-                          <button type="button" className="biz-btn-primary" disabled={busy !== null} onClick={() => void card(pack)} aria-label={`${t('plan.payCard')} — ${pack.name}`}>
-                            <CreditCard className="h-4 w-4" aria-hidden="true" />{busy === `card:${pack.code}` ? t('plan.opening') : t('panfilo.credits.card')}
-                          </button>
-                        )}
-                        <button type="button" className={status.card ? 'biz-btn' : 'biz-btn-primary'} disabled={busy !== null} onClick={() => void transfer(pack)} aria-label={`${t('plan.payTransfer')} — ${pack.name}`}>
+                        <button type="button" className="biz-btn-primary" disabled={busy !== null} onClick={() => void transfer(pack)} aria-label={`${t('plan.payTransfer')} — ${pack.name}`}>
                           <Landmark className="h-4 w-4" aria-hidden="true" />{busy === `transfer:${pack.code}` ? t('common.sending') : t('panfilo.credits.transfer')}
                         </button>
                       </span>

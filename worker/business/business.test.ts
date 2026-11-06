@@ -635,89 +635,18 @@ describe('creating an organization: the network location comes from the gateway'
   });
 });
 
-describe('plans: card payment and the gateway', () => {
-  function checkoutRequest(body: unknown, headers: Record<string, string>, origin = BUSINESS) {
-    return new Request(`${BUSINESS}/api/biz/billing/checkout`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Origin: origin, 'Sec-Fetch-Site': 'same-origin', ...headers },
-      body: JSON.stringify(body),
-    });
-  }
-  const begun = { checkout_id: '44444444-4444-4444-8444-444444444444', plan_name: 'VISA', duration_months: 12, amount_cents: 24900, currency: 'USD' };
-
-  it('asks the database for the attempt with the member token, opens Checkout for that amount, attaches the session', async () => {
-    const { cookie, csrf } = await sessionCookieHeader();
-    const seen: string[] = [];
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      const headers = init?.headers as Record<string, string>;
-      seen.push(url);
-      if (url === 'https://db.test/rest/v1/rpc/business_plan_begin_checkout') {
-        expect(headers.Authorization).toBe('Bearer biz-access');
-        expect(JSON.parse(String(init?.body))).toEqual({ p_org_id: ORG, p_plan_code: 'visa' });
-        return new Response(JSON.stringify(begun), { status: 200 });
-      }
-      if (url === 'https://api.stripe.com/v1/checkout/sessions') {
-        expect(headers.Authorization).toBe('Bearer sk_test_x');
-        expect(headers['Idempotency-Key']).toBe(`business-plan-${begun.checkout_id}`);
-        const form = new URLSearchParams(String(init?.body));
-        expect(form.get('line_items[0][price_data][unit_amount]')).toBe('24900');
-        expect(form.get('line_items[0][price_data][currency]')).toBe('usd');
-        expect(form.get('metadata[purpose]')).toBe('business_plan');
-        expect(form.get('success_url')).toBe(`${BUSINESS}/plan?checkout=success`);
-        return new Response(JSON.stringify({ id: 'cs_test_abcdefgh123', url: 'https://checkout.stripe.com/c/pay/cs_test_abcdefgh123' }), { status: 200 });
-      }
-      if (url === 'https://db.test/rest/v1/rpc/business_plan_attach_checkout') {
-        expect(headers.Authorization).toBe('Bearer service-key');
-        expect(JSON.parse(String(init?.body))).toEqual({ p_checkout_id: begun.checkout_id, p_session_id: 'cs_test_abcdefgh123' });
-        return new Response(JSON.stringify({ ok: true }), { status: 200 });
-      }
-      throw new Error(`unexpected ${url}`);
-    }));
-    const deps = makeDeps();
-    // The browser sends a plan code only; an amount it adds is never read.
-    const response = await call(checkoutRequest({ org_id: ORG, plan_code: 'visa', amount_cents: 1 }, { Cookie: cookie, 'X-CSRF-Token': csrf }), makeEnv({ STRIPE_SECRET_KEY: 'sk_test_x' }), deps);
-    expect(response?.status).toBe(200);
-    expect(await response?.json()).toEqual({ data: { url: 'https://checkout.stripe.com/c/pay/cs_test_abcdefgh123' } });
-    expect(seen).toEqual(['https://db.test/rest/v1/rpc/business_plan_begin_checkout', 'https://api.stripe.com/v1/checkout/sessions', 'https://db.test/rest/v1/rpc/business_plan_attach_checkout']);
-    expect(deps.limits).toContain(`business-billing:${USER}`);
-  });
-
-  it('refuses without the Business origin or the CSRF token, a bad body, or without Stripe configured', async () => {
-    const { cookie, csrf } = await sessionCookieHeader();
-    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('must not reach Supabase or Stripe'); }));
-    const env = makeEnv({ STRIPE_SECRET_KEY: 'sk_test_x' });
-    expect((await call(checkoutRequest({ org_id: ORG, plan_code: 'visa' }, { Cookie: cookie }), env))?.status).toBe(403);
-    expect((await call(checkoutRequest({ org_id: ORG, plan_code: 'visa' }, { Cookie: cookie, 'X-CSRF-Token': csrf }, 'https://evil.example'), env))?.status).toBe(403);
-    expect((await call(checkoutRequest({ org_id: 'x', plan_code: 'visa' }, { Cookie: cookie, 'X-CSRF-Token': csrf }), env))?.status).toBe(400);
-    expect((await call(checkoutRequest({ org_id: ORG, plan_code: 'VISA; drop' }, { Cookie: cookie, 'X-CSRF-Token': csrf }), env))?.status).toBe(400);
-    const unconfigured = await call(checkoutRequest({ org_id: ORG, plan_code: 'visa' }, { Cookie: cookie, 'X-CSRF-Token': csrf }), makeEnv());
-    expect(unconfigured?.status).toBe(503);
-    expect(await unconfigured?.json()).toEqual({ error: 'Card payments are not configured yet.' });
-  });
-
-  it("shows the database's own refusal and never calls Stripe after it", async () => {
-    const { cookie, csrf } = await sessionCookieHeader();
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ code: '42501', message: 'business: card payments are not open yet; pay by bank transfer' }), { status: 403 }));
-    vi.stubGlobal('fetch', fetchMock);
-    const response = await call(checkoutRequest({ org_id: ORG, plan_code: 'visa' }, { Cookie: cookie, 'X-CSRF-Token': csrf }), makeEnv({ STRIPE_SECRET_KEY: 'sk_test_x' }));
-    expect(response?.status).toBe(403);
-    expect(await response?.json()).toEqual({ error: 'Card payments are not open yet; pay by bank transfer' });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not hand the browser an address that is not Stripe Checkout', async () => {
-    const { cookie, csrf } = await sessionCookieHeader();
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => String(input).includes('begin_checkout')
-      ? new Response(JSON.stringify(begun), { status: 200 })
-      : new Response(JSON.stringify({ id: 'cs_test_abcdefgh123', url: 'https://evil.example/pay' }), { status: 200 })));
-    const response = await call(checkoutRequest({ org_id: ORG, plan_code: 'visa' }, { Cookie: cookie, 'X-CSRF-Token': csrf }), makeEnv({ STRIPE_SECRET_KEY: 'sk_test_x' }));
-    expect(response?.status).toBe(502);
-  });
-
-  it('keeps the attempt, the Stripe functions and the internals out of the gateway', async () => {
+describe('plans: the gateway (no card path: card payments wait for the platform processor)', () => {
+  it('keeps the attempt, the card functions and the internals out of the gateway, and has no card route', async () => {
     const { cookie, csrf } = await sessionCookieHeader();
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('must not reach Supabase'); }));
+    for (const path of ['/api/biz/billing/checkout', '/api/biz/billing/credits']) {
+      const response = await call(new Request(`${BUSINESS}${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: BUSINESS, 'Sec-Fetch-Site': 'same-origin', Cookie: cookie, 'X-CSRF-Token': csrf },
+        body: JSON.stringify({ org_id: ORG, plan_code: 'visa', pack_code: 'starter' }),
+      }));
+      expect(response === null || response.status === 404, path).toBe(true);
+    }
     for (const name of ['business_plan_begin_checkout', 'business_plan_attach_checkout', 'business_plan_complete_checkout', 'business_plan_expire_checkout',
       'business_plan_record_reversal', 'business_plan_extend', 'business_plan_grant_trial', 'business_plans_daily', 'business_plan_require']) {
       expect((await call(rpcRequest(name, {}, { Cookie: cookie, 'X-CSRF-Token': csrf })))?.status, name).toBe(404);
@@ -923,38 +852,4 @@ describe('Panfilo.ai for business: the routes', () => {
     }
   });
 
-  it('opens Checkout for a credit pack the database priced, and attaches the session', async () => {
-    const { cookie, csrf } = await sessionCookieHeader();
-    const begun = { checkout_id: '88888888-8888-4888-8888-888888888888', pack_name: 'Starter', credits: 2500, amount_cents: 500, currency: 'USD' };
-    const seen: string[] = [];
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      seen.push(url);
-      if (url.endsWith('/rpc/business_credit_begin_checkout')) {
-        expect(JSON.parse(String(init?.body))).toEqual({ p_org_id: ORG, p_pack_code: 'starter' });
-        return new Response(JSON.stringify(begun), { status: 200 });
-      }
-      if (url === 'https://api.stripe.com/v1/checkout/sessions') {
-        const form = new URLSearchParams(String(init?.body));
-        expect((init?.headers as Record<string, string>)['Idempotency-Key']).toBe(`business-credits-${begun.checkout_id}`);
-        expect(form.get('line_items[0][price_data][unit_amount]')).toBe('500');
-        expect(form.get('metadata[purpose]')).toBe('business_credits');
-        return new Response(JSON.stringify({ id: 'cs_test_credits123', url: 'https://checkout.stripe.com/c/pay/cs_test_credits123' }), { status: 200 });
-      }
-      if (url.endsWith('/rpc/business_credit_attach_checkout')) {
-        expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer service-key');
-        return new Response(JSON.stringify({ ok: true }), { status: 200 });
-      }
-      throw new Error(`unexpected ${url}`);
-    }));
-    const request = new Request(`${BUSINESS}/api/biz/billing/credits`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Origin: BUSINESS, 'Sec-Fetch-Site': 'same-origin', Cookie: cookie, 'X-CSRF-Token': csrf },
-      body: JSON.stringify({ org_id: ORG, pack_code: 'starter', credits: 999999 }),
-    });
-    const response = await call(request, makeEnv({ STRIPE_SECRET_KEY: 'sk_test_x' }));
-    expect(response?.status).toBe(200);
-    expect(await response?.json()).toEqual({ data: { url: 'https://checkout.stripe.com/c/pay/cs_test_credits123' } });
-    expect(seen.map((url) => url.replace('https://db.test/rest/v1/rpc/', ''))).toEqual(['business_credit_begin_checkout', 'https://api.stripe.com/v1/checkout/sessions', 'business_credit_attach_checkout']);
-  });
 });
