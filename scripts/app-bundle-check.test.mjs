@@ -37,7 +37,7 @@ describe('the native app carries HIMMIH only', () => {
     expect(foreignProductCode(dir)).toEqual([
       ['assets/main-a.js', '/api/biz/rpc/'],
       ['assets/main-a.js', '/api/biz/billing/'],
-      [path.join('assets', 'nested', 'main-b.js'), '/api/ads/rpc/'],
+      ['assets/nested/main-b.js', '/api/ads/rpc/'],
     ]);
   });
 
