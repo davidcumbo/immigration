@@ -123,6 +123,29 @@ describe('RouteScrollRestoration', () => {
     expect(scrolls.length).toBe(before);
   });
 
+  it('opens a screen of a page at its top: a Settings row near the bottom of the list', () => {
+    go('/settings');
+    setScrollY(1400);
+    go('/settings?section=panfilo');
+    expect(window.scrollY).toBe(0);
+    setScrollY(500);
+    go('/settings?section=account');
+    expect(window.scrollY).toBe(0);
+  });
+
+  it('opens a journey screen and a document at their top, and Back from a screen too', () => {
+    go('/my-journey?tab=documents');
+    setScrollY(900);
+    go('/my-journey?tab=documents&screen=origin');
+    expect(window.scrollY).toBe(0);
+    setScrollY(700);
+    go('/my-journey?tab=documents&screen=document&doc=d1');
+    expect(window.scrollY).toBe(0);
+    setScrollY(600);
+    go(-1);
+    expect(window.scrollY).toBe(0);
+  });
+
   it('takes the feed back to its top when Home is opened from Home', () => {
     setScrollY(1200);
     go('/');

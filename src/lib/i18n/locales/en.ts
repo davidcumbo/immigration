@@ -6340,7 +6340,6 @@ const en: Record<string, string> = {
   "accountStatusPageRejected": "Refused",
   "accountStatusPageDeactivated": "Deactivated",
   "accountStatusGetSupport": "Get support",
-  "helpSearchPlaceholder": "Search HIMMIH",
   "helpReportProblem": "Report a problem",
   "helpReportProblemDesc": "Something not working? Tell us and the team answers in Messages.",
   "helpAccountStatusDesc": "Review the state of your account.",

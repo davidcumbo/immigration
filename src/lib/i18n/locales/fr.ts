@@ -6340,7 +6340,6 @@ const fr: Record<string, string> = {
   "accountStatusPageRejected": "Refusée",
   "accountStatusPageDeactivated": "Désactivée",
   "accountStatusGetSupport": "Obtenir de l'aide",
-  "helpSearchPlaceholder": "Rechercher sur HIMMIH",
   "helpReportProblem": "Signaler un problème",
   "helpReportProblemDesc": "Quelque chose ne fonctionne pas ? Dites-le-nous, l'équipe répond dans Messages.",
   "helpAccountStatusDesc": "Consultez l'état de votre compte.",

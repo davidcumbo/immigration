@@ -6340,7 +6340,6 @@ const es: Record<string, string> = {
   "accountStatusPageRejected": "Rechazada",
   "accountStatusPageDeactivated": "Desactivada",
   "accountStatusGetSupport": "Obtener ayuda",
-  "helpSearchPlaceholder": "Buscar en HIMMIH",
   "helpReportProblem": "Informar de un problema",
   "helpReportProblemDesc": "¿Algo no funciona? Cuéntanos y el equipo responde en Mensajes.",
   "helpAccountStatusDesc": "Revisa el estado de tu cuenta.",
