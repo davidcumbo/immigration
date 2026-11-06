@@ -29,7 +29,8 @@ vi.mock('../lib/AuthContext', () => ({ useAuth: () => ({ session: auth.session }
 vi.mock('../hooks/queries/useCommunity', () => ({ useCommunityData: () => ({ data: community.data, isLoading: false, isError: false }) }));
 vi.mock('../hooks/useMyGroupIds', () => ({ useMyGroupIds: () => new Set(['g1']) }));
 vi.mock('../components/Avatar', () => ({ Avatar: () => <span data-testid="avatar" /> }));
-vi.mock('../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: 'pt' }) }));
+const reader = vi.hoisted(() => ({ language: 'pt' }));
+vi.mock('../lib/LanguageContext', () => ({ useLanguage: () => ({ t: (key: string) => key, language: reader.language }) }));
 // The shared search bar reads the session for its avatar; here only its field matters.
 vi.mock('../components/ui/PageFilters', () => ({
   filterSelectClassName: '',
@@ -48,6 +49,7 @@ let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   auth.session = { user: { id: 'u1' } };
+  reader.language = 'pt';
   host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host);
 });
 afterEach(() => { act(() => root.unmount()); host.remove(); });
@@ -114,6 +116,25 @@ describe('Destinos: the list', () => {
 });
 
 describe('Destinos: a country\'s page', () => {
+  it('shows the practical guide in the reader\'s language: Kiswahili, English, French and Spanish', async () => {
+    const expected: Record<string, string[]> = {
+      sw: ['Mwongozo wa vitendo', 'Viza ya D7', '€800 - €1,200', 'Ureno', 'Mji mkuu'],
+      en: ['Practical guide', 'D7 visa', '€800 - €1,200', 'Job seeker'],
+      fr: ['Guide pratique', 'Visa D7', 'Recherche d\'emploi'],
+      es: ['Guía práctica', 'Visado D7', 'Búsqueda de empleo'],
+    };
+    for (const [language, words] of Object.entries(expected)) {
+      reader.language = language;
+      render('/countries/pt');
+      for (let attempt = 0; attempt < 50 && !(host.textContent ?? '').includes(words[1]); attempt++) {
+        await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
+      }
+      const text = host.textContent ?? '';
+      for (const word of words) expect(text, `${language}: ${word}`).toContain(word);
+      expect(text, `${language}: no Portuguese guide text`).not.toContain('Procura de Trabalho');
+    }
+  });
+
   it('shows the facts, the agreements, the guide, the recommendations and the official sources', () => {
     render('/countries/pt');
     const text = host.textContent ?? '';

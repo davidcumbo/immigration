@@ -50,7 +50,20 @@ peças para colar tokens no chat.
    - as duas tabelas aceitam `sw`:
      `select count(*) from pg_constraint where conname in ('panfilo_requests_language_check', 'panfilo_request_texts_language_check') and pg_get_constraintdef(oid) like '%''sw''%'` → 2;
    - `select has_table_privilege('authenticated', 'public.platform_rollback_20261106170000', 'select')` → `f`.
-   Depois de aplicar as duas (passos 3 e 4), ensaia cada uma **segunda vez** dentro de
+4b. **Migração `supabase/migrations/20261106180000_notifications_five_languages.sql`** (todas as
+   notificações e e-mails escritos pela base de dados na língua de quem os lê: pt/en/fr/es/sw).
+   Mesmo ensaio; se disser "refusing to replace it", **pára e mostra-me**: alguém alterou
+   `render_notification_email`, `booking_notifications_write` ou `request_mfa_reset` em produção.
+   No ensaio confirma:
+   - `select count(*) from public.notification_translations` → 465;
+   - `select count(*) from public.platform_rollback_20261106180000` → 3;
+   - `select count(*) from pg_trigger where tgname = 'aa_notifications_localize'` → 1;
+   - o catálogo fechado: `select has_table_privilege('authenticated', 'public.notification_translations', 'select')` → `f`;
+   - um e-mail em Kiswahili: `select subject from public.render_notification_email('booking_request', 'sw', '{}'::jsonb)` → `Ombi jipya la kuweka nafasi`;
+   - ainda dentro do ensaio, uma notificação de teste para uma conta de teste com `preferred_language = 'en'`:
+     `insert into public.notifications (user_id, type, title, content, status, dedupe_key) values ('<conta en>', 'post_moderation', 'Publicação aprovada', 'A sua publicação foi aprovada e já está visível no feed.', 'sent', 'rehearsal') returning title, content`
+     → `Post approved`, `Your post was approved and is now visible in the feed.` (o `ROLLBACK` apaga-a).
+   Depois de aplicar as três (passos 3, 4 e 4b), ensaia cada uma **segunda vez** dentro de
    `BEGIN; … ROLLBACK;`: têm de passar sem mudar nada (são idempotentes).
 
 5. **Worker e site**: `npm run cf:deploy` e `npm run pages:deploy` (o mesmo build leva o HIMMIH, o Ads e o
@@ -68,18 +81,27 @@ peças para colar tokens no chat.
    - business.immitrip.com: o idioma da organização/conta → Kiswahili; o Panfilo.ai para negócio
      abre em Kiswahili.
    - App nativa (se publicada): o mesmo que o site, pelas Definições.
+   - Notificações: com uma conta de teste em inglês e outra em Kiswahili, segue uma pessoa de
+     teste (notificação "Novo companheiro") → chega como "New companion" / "Mwandani mpya". Uma
+     conta em português continua a recebê-las exatamente como hoje. Uma marcação de teste por
+     e-mail chega na língua do destinatário.
+   - Destinos: `/countries/pt` em Kiswahili mostra "Ureno", "Mwongozo wa vitendo" e o guia em
+     Kiswahili ("Viza ya D7"); em inglês, francês e espanhol o guia também está na língua do leitor
+     (antes estava sempre em português).
    - As páginas institucionais (`/about`, `/platform`, `/investors`, `/terms`, `/privacy`, `/cookies`,
      `/accessibility`) abrem em Kiswahili com o idioma escolhido ("Kuhusu sisi", "Masharti ya Huduma",
      "Sera ya Faragha"); nas quatro outras línguas, Sobre, Plataforma, Investidores e Acessibilidade
      passam a dizer cinco línguas e mostram "Última atualização" de 6 de novembro de 2026. O HTML
      estático que o Google lê continua em português.
 
-7. **O que fica para depois (já sabido, não é falha)**: as notificações e os e-mails escritos pela
-   base de dados, os guias de países e os nomes dos países ainda não têm texto em Kiswahili:
-   uma conta em Kiswahili recebe-os na língua de recurso que já recebia (português nas
-   notificações, inglês nos nomes dos países). Nada fica em branco nem falha.
+7. **Limites conhecidos (não são falhas)**: o texto que uma pessoa escreveu (a mensagem de um líder
+   de comunidade, a nota de um revisor, o título de um pedido de ajuda) chega como foi escrito; as
+   notificações já escritas antes do passo 4b ficam na língua em que foram escritas; as capitais
+   ficam com o nome internacional em Kiswahili ("Nairobi", "Lisbon").
 
 8. **Se algo correr mal**: o Kiswahili sai dos seletores com `wrangler rollback` e a publicação
    anterior do site. Cada migração tem no cabeçalho o caminho de reversão (as funções substituídas
-   estão em `business_rollback_20261106160000` e `platform_rollback_20261106170000`); só reverter a
-   20261106170000 enquanto nenhuma linha tiver `sw`.
+   estão em `business_rollback_20261106160000`, `platform_rollback_20261106170000` e
+   `platform_rollback_20261106180000`); só reverter a 20261106170000 enquanto nenhuma linha tiver
+   `sw`. Para desligar só as traduções das notificações sem reverter nada:
+   `alter table public.notifications disable trigger aa_notifications_localize`.
