@@ -7,28 +7,38 @@
  * prompt says they are never instructions, and nothing in it names a candidate, buyer or employee.
  */
 
-export const BUSINESS_PROMPT_VERSION = "business-panfilo-2026-11-06b";
+export const BUSINESS_PROMPT_VERSION = "business-panfilo-2026-11-06c";
 
 /** The context's own size in the prompt: what an organization has fits well inside it. */
 const CONTEXT_MAX_CHARS = 6_000;
 const EARLIER_NOTES_MAX_CHARS = 3_000;
 
-const LANGUAGE_NAMES: Record<string, string> = {
+/** HIMMIH Business's languages (src/business/i18n/language.ts): the page sends one of them. */
+export type BusinessPanfiloLanguage = "pt" | "en" | "fr" | "es" | "sw";
+
+const LANGUAGE_NAMES: Record<BusinessPanfiloLanguage, string> = {
   pt: "European Portuguese (pt-PT)",
   en: "English",
   fr: "French",
   es: "Spanish",
+  sw: "standard Swahili (Kiswahili sanifu)",
 };
 
-const OPENINGS: Record<string, string> = {
+/** Business's own check, wider than HIMMIH's Panfilo languages: Kiswahili is a Business language. */
+export function isBusinessPanfiloLanguage(value: unknown): value is BusinessPanfiloLanguage {
+  return typeof value === "string" && Object.prototype.hasOwnProperty.call(LANGUAGE_NAMES, value);
+}
+
+const OPENINGS: Record<BusinessPanfiloLanguage, string> = {
   pt: "Olá! Sou o Panfilo.ai para negócio. Posso analisar as vendas da vossa loja, preparar estratégias de marketing por país e por público, procurar talentos na HIMMIH Talent, escrever vagas e rascunhos de documentos de contratação internacional, e fazer relatórios para a equipa. Por onde começamos?",
   en: "Hello! I'm Panfilo.ai for business. I can analyse your shop's sales, plan marketing by country and audience, search HIMMIH Talent, write job ads and drafts of international hiring documents, and prepare reports for your team. Where shall we start?",
   fr: "Bonjour ! Je suis Panfilo.ai pour les entreprises. Je peux analyser les ventes de votre boutique, préparer des stratégies marketing par pays et par public, chercher des talents sur HIMMIH Talent, rédiger des offres d’emploi et des brouillons de documents d’embauche internationale, et préparer des rapports pour l’équipe. Par quoi commençons-nous ?",
   es: "¡Hola! Soy Panfilo.ai para empresas. Puedo analizar las ventas de vuestra tienda, preparar estrategias de marketing por país y por público, buscar talentos en HIMMIH Talent, redactar vacantes y borradores de documentos de contratación internacional, y preparar informes para el equipo. ¿Por dónde empezamos?",
+  sw: "Habari! Mimi ni Panfilo.ai kwa biashara. Ninaweza kuchambua mauzo ya duka lenu, kupanga mikakati ya masoko kwa nchi na kwa hadhira, kutafuta vipaji kwenye HIMMIH Talent, kuandika matangazo ya nafasi za kazi na rasimu za nyaraka za kuajiri kimataifa, na kuandaa ripoti kwa ajili ya timu yenu. Tuanzie wapi?",
 };
 
 export function getBusinessOpening(language: string): string {
-  return OPENINGS[language] ?? OPENINGS.en;
+  return isBusinessPanfiloLanguage(language) ? OPENINGS[language] : OPENINGS.en;
 }
 
 export interface BusinessPromptInput {
@@ -83,7 +93,7 @@ export function contextForPrompt(context: unknown): string {
 }
 
 export function buildBusinessSystemPrompt(input: BusinessPromptInput): string {
-  const language = LANGUAGE_NAMES[input.language] ?? LANGUAGE_NAMES.en;
+  const language = isBusinessPanfiloLanguage(input.language) ? LANGUAGE_NAMES[input.language] : LANGUAGE_NAMES.en;
   const tools = input.withTools && input.toolNames.length > 0
     ? `\n\nTOOLS (${input.toolNames.join(", ")}): call one only when the answer needs data that is not above; once a tool answered, use its result and do not call it again with the same arguments. A tool that answers an error is unavailable for this answer: say so and go on.`
     : "";

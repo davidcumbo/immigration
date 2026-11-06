@@ -1,5 +1,5 @@
 /**
- * HIMMIH Ads — English. The source language: the other three dictionaries must hold exactly these
+ * HIMMIH Ads — English. The source language: every other dictionary must hold exactly these
  * keys (src/ads/i18n/dictionaries.test.ts fails the build otherwise).
  *
  * Keys are dotted by area. Plurals use `.one` / `.other` (read through `tn()`, which picks the

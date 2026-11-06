@@ -199,7 +199,8 @@ export function plainAnswerText(markdown: string): string {
     .trim();
 }
 
-const SPEECH_LOCALE: Record<string, string> = { pt: 'pt-PT', en: 'en-GB', es: 'es-ES', fr: 'fr-FR' };
+// Kiswahili: the Web Speech API names it by country (sw-TZ, sw-KE), never as bare 'sw'.
+const SPEECH_LOCALE: Record<string, string> = { pt: 'pt-PT', en: 'en-GB', es: 'es-ES', fr: 'fr-FR', sw: 'sw-TZ' };
 const speechLocale = (language: string) => SPEECH_LOCALE[language.slice(0, 2)] ?? language;
 
 /** One answer read aloud at a time, by the browser's own voice — nothing is sent anywhere. */

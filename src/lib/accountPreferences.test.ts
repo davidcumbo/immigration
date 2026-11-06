@@ -20,6 +20,15 @@ describe('resolveAccountPreferences', () => {
       .toEqual({ theme: null, language: null, saveLanguage: 'en' });
   });
 
+  it('a language chosen in another HIMMIH product that this app does not offer is kept, not overwritten', () => {
+    // Kiswahili, picked in HIMMIH Business: the device keeps its own language and nothing is saved.
+    expect(resolveAccountPreferences({ preferred_language: 'sw' }, 'pt', LANGUAGES))
+      .toEqual({ theme: null, language: null, saveLanguage: null });
+    // Once this app offers it too, the account's choice is applied as any other.
+    expect(resolveAccountPreferences({ preferred_language: 'sw' }, 'pt', [...LANGUAGES, 'sw'] as const))
+      .toEqual({ theme: null, language: 'sw', saveLanguage: null });
+  });
+
   it('only light and dark are themes', () => {
     expect(resolveAccountPreferences({ theme: 'sepia', preferred_language: 'en' }, 'en', LANGUAGES).theme).toBeNull();
   });

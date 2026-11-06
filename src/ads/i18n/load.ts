@@ -5,7 +5,7 @@ import type { AdsLanguage } from './language';
  * HIMMIH, reimplemented because the Ads entry cannot reach that module.
  *
  * The importers MUST stay a literal map of static `import()` calls. A computed specifier such as
- * `import(\`./${language}.ts\`)` makes Vite bundle all four dictionaries into one chunk again,
+ * `import(\`./${language}.ts\`)` makes Vite bundle every dictionary into one chunk again,
  * silently undoing the split this module exists for — and nothing fails when that happens.
  */
 export type AdsDictionary = Readonly<Record<string, string>>;
@@ -15,6 +15,7 @@ const importers: Record<AdsLanguage, () => Promise<{ default: AdsDictionary }>> 
   pt: () => import('./pt'),
   es: () => import('./es'),
   fr: () => import('./fr'),
+  sw: () => import('./sw'),
 };
 
 const loaded = new Map<AdsLanguage, AdsDictionary>();

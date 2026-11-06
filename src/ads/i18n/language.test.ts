@@ -7,12 +7,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildHandoffDestination, parseHandoffFragment } from '../../lib/adsHandoff';
 import {
-  forgetCarriedLanguage, resolveInitialAdsLanguage, storeExplicitLanguage,
+  ADS_LANGUAGE_NAMES, ADS_LANGUAGES, forgetCarriedLanguage, peekAdsLanguage, resolveInitialAdsLanguage, storeExplicitLanguage,
 } from './language';
-import { activeAdsLocale, setActiveAdsLanguage, t, tn } from './runtime';
+import { activeAdsLocale, intlLocaleFor, setActiveAdsLanguage, t, tn } from './runtime';
 import en from './en';
 import fr from './fr';
 import pt from './pt';
+import sw from './sw';
 
 function browserLanguages(...languages: string[]) {
   vi.spyOn(window.navigator, 'languages', 'get').mockReturnValue(languages);
@@ -43,17 +44,51 @@ describe('resolveInitialAdsLanguage', () => {
     expect(resolveInitialAdsLanguage('')).toBe('fr');
   });
 
-  it('ignores a ?lang= outside the four offered and falls back to the browser', () => {
+  it('ignores a ?lang= outside the languages offered and falls back to the browser', () => {
     browserLanguages('es-MX', 'en');
     expect(resolveInitialAdsLanguage('?lang=de')).toBe('es');
     expect(resolveInitialAdsLanguage('?lang=<script>')).toBe('es');
   });
 
-  it('restricts the browser fallback to the four offered languages', () => {
+  it('restricts the browser fallback to the languages offered', () => {
     browserLanguages('de-DE', 'fr-CA');
     expect(resolveInitialAdsLanguage('')).toBe('fr');
     browserLanguages('ja-JP');
     expect(resolveInitialAdsLanguage('')).toBe('en');
+  });
+});
+
+describe('Kiswahili', () => {
+  it('is offered in the switcher, named in itself, after the four earlier languages', () => {
+    expect(ADS_LANGUAGES).toEqual(['pt', 'en', 'es', 'fr', 'sw']);
+    expect(ADS_LANGUAGE_NAMES.sw).toBe('Kiswahili');
+  });
+
+  it('is detected from a Swahili browser, carried from HIMMIH and kept when chosen in Ads', () => {
+    browserLanguages('sw-KE', 'en');
+    expect(resolveInitialAdsLanguage('')).toBe('sw');
+    window.localStorage.clear();
+    browserLanguages('en-GB');
+    expect(resolveInitialAdsLanguage('?lang=sw')).toBe('sw');
+    expect(peekAdsLanguage()).toBe('sw');
+    storeExplicitLanguage('sw');
+    expect(resolveInitialAdsLanguage('?lang=pt')).toBe('sw');
+  });
+
+  it('formats in standard Swahili unless the device names a region for it', () => {
+    browserLanguages('en-GB');
+    expect(intlLocaleFor('sw')).toBe('sw');
+    browserLanguages('sw-KE');
+    expect(intlLocaleFor('sw')).toBe('sw-KE');
+  });
+
+  it('picks the Swahili plural forms (1 is "one", everything else "other")', () => {
+    browserLanguages('en-GB');
+    setActiveAdsLanguage('sw', sw);
+    expect(tn('creatives.count', 1)).toBe('Kazi 1 ya ubunifu');
+    expect(tn('creatives.count', 0)).toBe('Kazi 0 za ubunifu');
+    expect(tn('creatives.count', 2)).toBe('Kazi 2 za ubunifu');
+    expect(t('common.remove', { name: 'Amani' })).toBe('Ondoa Amani');
   });
 });
 

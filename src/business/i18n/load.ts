@@ -5,7 +5,7 @@ import type { BusinessLanguage } from './language';
  * HIMMIH, reimplemented because the Business entry cannot reach that module.
  *
  * The importers MUST stay a literal map of static `import()` calls. A computed specifier such as
- * `import(\`./${language}.ts\`)` makes Vite bundle all four dictionaries into one chunk again,
+ * `import(\`./${language}.ts\`)` makes Vite bundle every dictionary into one chunk again,
  * silently undoing the split this module exists for — and nothing fails when that happens.
  */
 export type BusinessDictionary = Readonly<Record<string, string>>;
@@ -15,6 +15,7 @@ const importers: Record<BusinessLanguage, () => Promise<{ default: BusinessDicti
   pt: () => import('./pt'),
   es: () => import('./es'),
   fr: () => import('./fr'),
+  sw: () => import('./sw'),
 };
 
 const loaded = new Map<BusinessLanguage, BusinessDictionary>();

@@ -12,12 +12,15 @@ import type { BusinessDictionary } from './load';
  */
 
 /** Region used when the browser does not already say one for the chosen language. HIMMIH is a
- *  European-Portuguese product priced in euros, so the defaults are the European forms. */
+ *  European-Portuguese product priced in euros, so the defaults are the European forms. Kiswahili
+ *  has no European form: plain 'sw' is CLDR's standard Swahili, which writes dollars as "US$"
+ *  (sw-KE writes a bare "$") — unambiguous for Business plans and credits, priced in US dollars. */
 const DEFAULT_REGION: Readonly<Record<BusinessLanguage, string>> = {
   pt: 'pt-PT',
   en: 'en-GB',
   es: 'es-ES',
   fr: 'fr-FR',
+  sw: 'sw',
 };
 
 /**
@@ -63,7 +66,7 @@ function interpolate(template: string, vars?: Vars): string {
 /**
  * The string for `key` in the active language. A key missing from the dictionary returns the key
  * itself — which src/business/i18n/dictionaries.test.ts makes impossible for a shipped key, by failing
- * the build when the four dictionaries do not hold exactly the same keys.
+ * the build when the dictionaries do not all hold exactly the same keys.
  */
 export function t(key: string, vars?: Vars): string {
   return interpolate(state.dictionary[key] ?? key, vars);

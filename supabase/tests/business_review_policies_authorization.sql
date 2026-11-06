@@ -154,5 +154,17 @@ reset role;
 select pg_temp.check((select theme = 'dark' and preferred_language = 'en' from public.profiles where id = pg_temp.id('M')), 'preferences saved to the account');
 select pg_temp.check((select theme = 'dark' from public.profiles where id = pg_temp.id('A')), 'other accounts untouched');
 
+-- Kiswahili (20261106160000): a pick in Business is saved to the account and adopted on the next load.
+select pg_temp.act('M'); set local role authenticated;
+select public.business_set_preferences(null, 'sw');
+select pg_temp.check((public.business_bootstrap() #>> '{preferences,language}') = 'sw', 'Kiswahili adopted from the account');
+select pg_temp.expect_error($q$select public.business_set_preferences(null, 'xx')$q$, 'invalid request');
+reset role;
+select pg_temp.check((select preferred_language = 'sw' from public.profiles where id = pg_temp.id('M')), 'Kiswahili saved to the account');
+select pg_temp.check((select count(*) = 2 from public.business_rollback_20261106160000), 'both replaced definitions kept for rollback');
+select pg_temp.check((select bool_and((definition #>> '{}') like '%(''en'', ''pt'', ''es'', ''fr'')%' and (definition #>> '{}') not like '%''sw''%')
+                        from public.business_rollback_20261106160000), 'rollback holds the four-language definitions');
+select pg_temp.check(not has_table_privilege('authenticated', 'public.business_rollback_20261106160000', 'select'), 'rollback table closed to clients');
+
 do $$ begin raise notice 'ALL REVIEW AND POLICY TESTS PASSED'; end $$;
 rollback;

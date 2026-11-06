@@ -79,6 +79,11 @@ describe('formatPromptNow', () => {
     expect(formatPromptNow('2026-10-05T01:28:00.000Z', 'America/Sao_Paulo', 'en')).toContain('(America/Sao_Paulo)');
   });
 
+  it('writes it in Kiswahili for HIMMIH Business readers who chose Kiswahili', () => {
+    const sw = formatPromptNow('2026-10-05T01:28:00.000Z', 'Africa/Dar_es_Salaam', 'sw');
+    for (const part of ['Jumatatu', '5 Oktoba 2026', '04:28', '(Africa/Dar_es_Salaam)']) expect(sw).toContain(part);
+  });
+
   it('falls back to UTC for an invalid time zone and to "now" for an invalid date', () => {
     expect(formatPromptNow('2026-10-05T01:28:00.000Z', 'Not/AZone', 'pt')).toMatch(/\(UTC\)$/);
     expect(formatPromptNow('not a date', null, 'pt')).toMatch(/\(UTC\)$/);

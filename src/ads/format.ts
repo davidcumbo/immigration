@@ -191,7 +191,7 @@ export const COUNTRY_CODES = (
 
 export const LANGUAGE_CODES = 'pt en es fr ar zh hi bn ru de it nl pl uk ro tr fa ur sw am yo ig ha zu tl vi th ko ja id ms ln kg wo ff ne si ta te el sv'.split(' ');
 
-/** Intl.DisplayNames gives every country and language name in all four languages for free —
+/** Intl.DisplayNames gives every country and language name in every Ads language for free —
  *  ~200 countries and ~40 languages that would otherwise need hand-translating. */
 function displayName(type: 'region' | 'language', code: string): string {
   try {

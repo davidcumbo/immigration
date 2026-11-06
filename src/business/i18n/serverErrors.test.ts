@@ -3,6 +3,7 @@ import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import en from './en';
 import pt from './pt';
+import sw from './sw';
 import { SERVER_MESSAGES, serverKey, translateServerError } from './serverErrors';
 import { setActiveBusinessLanguage } from './runtime';
 
@@ -33,6 +34,13 @@ describe('Business server messages', () => {
     it('translates the capitalised sentence the Worker forwards', () => {
       expect(translateServerError('Enter a valid tax ID for the selected country')).toBe('Indique um NIF válido para o país escolhido.');
       expect(translateServerError('Not found.')).toBe('Não encontrado.');
+    });
+
+    it('translates into Kiswahili too', () => {
+      setActiveBusinessLanguage('sw', sw);
+      expect(translateServerError('Enter a valid tax ID for the selected country')).toBe('Weka namba sahihi ya mlipakodi kwa nchi iliyochaguliwa.');
+      expect(translateServerError('Not found.')).toBe('Haikupatikana.');
+      setActiveBusinessLanguage('pt', pt);
     });
 
     it('shows an unknown message unchanged rather than hiding it', () => {

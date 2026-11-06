@@ -11,6 +11,7 @@ import { formatMoney } from '../format';
 import en from './en';
 import fr from './fr';
 import pt from './pt';
+import sw from './sw';
 import { setActiveAdsLanguage } from './runtime';
 import { SERVER_MESSAGES, serverKey, translateServerError } from './serverErrors';
 
@@ -40,7 +41,7 @@ describe('server message catalogue', () => {
     expect([...written].filter((message) => translateServerError(message) === message)).toEqual([]);
   });
 
-  it('gives every catalogued message a key that all four dictionaries have', () => {
+  it('gives every catalogued message a key that every dictionary has', () => {
     const missing = SERVER_MESSAGES.map(serverKey).filter((key) => !(key in en));
     expect(missing).toEqual([]);
   });
@@ -56,6 +57,13 @@ describe('server message catalogue', () => {
     setActiveAdsLanguage('fr', fr);
     expect(translateServerError('This content breaks HIMMIH advertising policy (FAKE_DOCUMENTS, PHISHING)'))
       .toBe('Ce contenu enfreint la politique publicitaire de HIMMIH (faux documents, hameçonnage).');
+  });
+
+  it('translates into Kiswahili too, values re-formatted the same way', () => {
+    setActiveAdsLanguage('sw', sw);
+    expect(translateServerError(asWorkerSends('insufficient balance'))).toBe('Salio halitoshi.');
+    expect(translateServerError('Deposits must be between 2000 and 1000000 cents'))
+      .toBe(`Amana lazima ziwe kati ya ${formatMoney(2000)} na ${formatMoney(1000000)}.`);
   });
 
   it('shows a message it does not know exactly as the server wrote it', () => {

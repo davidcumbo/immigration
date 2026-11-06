@@ -35,12 +35,12 @@ import {
 import { BUSINESS_SESSION_COOKIE, businessSessionCodec as codec, type BusinessSession } from "./session";
 import { IMAGE_HARD_LIMITS, IMAGE_PROFILES, judgeImage, measureImage, normalizeImage, storedImageType, type ImagesBinding } from "../imageProfile";
 import { businessCreditsCheckoutForm, businessPlanCheckoutForm, readCreditCheckout, readPlanCheckout } from "./billing";
-import { isPanfiloLanguage } from "../../src/lib/panfiloDiscovery";
 import { formatPromptNow } from "../../src/lib/panfiloText";
 import { normalizeUserText } from "../../src/lib/textSecurity";
 import type { TurnHistoryMessage } from "../ai/assistant";
 import type { ToolRoundsDeps } from "../ai/toolTurn";
 import { runAssistantTurn, type AssistantObjectCall, type TextModelDeps } from "../ai/turn";
+import { isBusinessPanfiloLanguage } from "./panfilo/prompt";
 import { businessToolsFor, runBusinessTool, type BusinessExecutorDeps } from "./panfilo/tools";
 import { businessConversationKind, businessPanfiloPlan, type BusinessContext } from "./panfilo/turn";
 import { businessTurnUsage } from "./panfilo/usage";
@@ -650,7 +650,7 @@ async function handlePanfiloTurn(request: Request, url: URL, env: BusinessEnv, d
   const orgId = requireUuid(body?.org_id);
   const message = normalizeUserText(typeof body?.message === "string" ? body.message : "", PANFILO_MESSAGE_MAX_CHARS);
   if (!message.trim()) throw new BusinessHttpError(400, "Invalid request.");
-  const language = isPanfiloLanguage(body?.language) ? body.language : "en";
+  const language = isBusinessPanfiloLanguage(body?.language) ? body.language : "en";
   const clientDateTime = typeof body?.clientDateTime === "string" ? normalizeUserText(body.clientDateTime, 100) : null;
   const clientTimeZone = typeof body?.clientTimeZone === "string" ? normalizeUserText(body.clientTimeZone, 100) : null;
   const clientMessageId = typeof body?.clientMessageId === "string" ? body.clientMessageId : null;
@@ -743,7 +743,7 @@ async function handlePanfiloTool(request: Request, url: URL, env: BusinessEnv, d
   await rateLimit(deps, session.uid, "write");
   const body = await readSmallJson<{ org_id?: unknown; tool?: unknown; args?: unknown; confirmToken?: unknown; language?: unknown }>(request, deps, 32 * 1024);
   const orgId = requireUuid(body?.org_id);
-  const language = isPanfiloLanguage(body?.language) ? body.language : "en";
+  const language = isBusinessPanfiloLanguage(body?.language) ? body.language : "en";
   const context = await panfiloContext(env, session, orgId);
   const outcome = await runBusinessTool({ name: body?.tool, args: body?.args ?? {}, confirmToken: body?.confirmToken }, panfiloExecutor(env, deps, session, orgId, language, context));
   const status = outcome.status === "ok" || outcome.status === "confirmation_required" ? 200

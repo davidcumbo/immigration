@@ -103,6 +103,7 @@ function draftSummary(language: string, title: string): string {
     case "pt": return `Guardar a vaga «${title}» como rascunho em Vagas (não é publicada)`;
     case "fr": return `Enregistrer l’offre « ${title} » comme brouillon dans Offres (elle n’est pas publiée)`;
     case "es": return `Guardar la vacante «${title}» como borrador en Vacantes (no se publica)`;
+    case "sw": return `Hifadhi nafasi ya kazi “${title}” kama rasimu katika Nafasi za kazi (haichapishwi)`;
     default: return `Save the job “${title}” as a draft in Jobs (it is not published)`;
   }
 }

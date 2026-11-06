@@ -1,5 +1,5 @@
 /**
- * The four Business dictionaries must stay interchangeable, and every key the code asks for must
+ * The Business dictionaries must stay interchangeable, and every key the code asks for must
  * exist — `t()` returns the raw key for anything missing, which would ship "members.title" on screen.
  */
 import fs from 'node:fs';
@@ -9,6 +9,8 @@ import en from './en';
 import es from './es';
 import fr from './fr';
 import pt from './pt';
+import sw from './sw';
+import { BUSINESS_LANGUAGES } from './language';
 import { BUSINESS_NAV } from '../nav';
 import { INVITABLE_ROLES, ORG_ROLES, ORG_TYPES } from '../types';
 import {
@@ -16,7 +18,7 @@ import {
   MARKET_PRESET_IMAGES,
 } from '../../market/vocabulary';
 
-const DICTIONARIES = { en, pt, es, fr } as const;
+const DICTIONARIES = { en, pt, es, fr, sw } as const;
 const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 const ROOT = path.join(process.cwd(), 'src/business');
 
@@ -30,6 +32,10 @@ function sources(dir: string): string[] {
 
 describe('Business dictionaries', () => {
   const reference = Object.keys(en).sort();
+
+  it('has one dictionary for every language the switcher offers', () => {
+    expect(Object.keys(DICTIONARIES).sort()).toEqual([...BUSINESS_LANGUAGES].sort());
+  });
 
   it.each(Object.entries(DICTIONARIES))('%s holds exactly the English keys', (_, dictionary) => {
     expect(Object.keys(dictionary).sort()).toEqual(reference);

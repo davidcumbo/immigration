@@ -51,6 +51,8 @@ done
 # The transfer-reference migrations must be safe to apply twice.
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261106150100_himmih_ads_transfer_deposits.sql" >/dev/null
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261106150200_himmih_business_payment_references.sql" >/dev/null
+# So must the Kiswahili account language (it edits two functions in place).
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261106160000_himmih_business_swahili_language.sql" >/dev/null
 
 echo "running business authorization suite"
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/business_authorization.sql" 2>&1 | tee "$WORK/auth.log"
