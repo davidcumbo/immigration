@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
+  BUSINESS_PAYMENT_PURPOSES,
   CHECKOUT_STATUSES,
+  isBusinessItemCode,
+  isBusinessPaymentPurpose,
   isPaymentPurpose,
   isTerminalCheckoutState,
   PAYMENT_ERROR_CODES,
@@ -20,8 +23,16 @@ import {
 // renamed string here is a payment screen that silently stops matching what the server sends.
 
 describe('payment purposes', () => {
-  it('are exactly the three the server accepts, in this order', () => {
-    expect([...PAYMENT_PURPOSES]).toEqual(['credit_pack', 'ai_plan', 'ad_deposit']);
+  it('are exactly the five the server accepts, in this order (the last two are HIMMIH Business, 20261106170300)', () => {
+    expect([...PAYMENT_PURPOSES]).toEqual(['credit_pack', 'ai_plan', 'ad_deposit', 'business_plan', 'business_credits']);
+  });
+
+  it('name the Business purposes and their item codes as the database does', () => {
+    expect([...BUSINESS_PAYMENT_PURPOSES].every(isPaymentPurpose)).toBe(true);
+    expect(isBusinessPaymentPurpose('business_plan') && isBusinessPaymentPurpose('business_credits')).toBe(true);
+    expect(isBusinessPaymentPurpose('ad_deposit') || isBusinessPaymentPurpose('credit_pack') || isBusinessPaymentPurpose(null)).toBe(false);
+    expect(['visa', 'trip', 'starter', 'pro_12'].every(isBusinessItemCode)).toBe(true);
+    expect(['VISA', 'v', '1visa', "visa'", 'a'.repeat(32), '', 42].some(isBusinessItemCode)).toBe(false);
   });
 
   it.each(PAYMENT_PURPOSES)('accepts %s', (purpose) => {

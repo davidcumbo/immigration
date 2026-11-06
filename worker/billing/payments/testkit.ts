@@ -54,6 +54,9 @@ export const PAYMENT_RPC_SIGNATURES: Readonly<Record<string, RpcSignature>> = Ob
   payment_begin_checkout: rpc('member', 1, 'p_purpose', 'p_item_id', 'p_ad_account_id', 'p_amount_minor', 'p_livemode'),
   payment_my_checkout: rpc('member', 1, 'p_checkout_id'),
   payment_my_card_subscription: rpc('member', 0),
+  // M: HIMMIH Business plans and credits (20261106170300)
+  payment_card_catalog_business: rpc('member', 2, 'p_purpose', 'p_org_id'),
+  payment_begin_business_checkout: rpc('member', 3, 'p_purpose', 'p_org_id', 'p_code', 'p_livemode'),
   // S: the service-role key
   payment_attach_session: rpc('service', 3, 'p_checkout_id', 'p_session_id', 'p_checkout_url'),
   payment_fail_checkout: rpc('service', 2, 'p_checkout_id', 'p_code'),

@@ -36,6 +36,7 @@ export const PAYMENTS_SERVICE_RPCS = new Set([
 ]);
 export const PAYMENTS_MEMBER_RPCS = new Set([
   'payment_card_catalog', 'payment_begin_checkout', 'payment_my_checkout', 'payment_my_card_subscription',
+  'payment_card_catalog_business', 'payment_begin_business_checkout',
 ]);
 export const PAYMENTS_STAFF_RPCS = new Set([
   'payment_admin_state', 'payment_admin_set_card', 'payment_admin_set_card_items', 'payment_admin_list',

@@ -469,7 +469,8 @@ describe('card payments rules', () => {
   });
 
   it('keep PAYMENT_RPC_NAMES equal to the three allowlists of service.ts, name for name', () => {
-    expect(new Set(PAYMENT_RPC_NAMES).size).toBe(34);
+    // 21 service + 6 member (the HIMMIH Business catalogue and begin of 20261106170300 included) + 9 staff.
+    expect(new Set(PAYMENT_RPC_NAMES).size).toBe(36);
     const added = paymentsFixture({ 'worker/billing/payments/service.ts': replace("'payment_attach_session',", "'payment_attach_session', 'payment_extra_fn',") });
     expect(cardPaymentsFailures(added.root, added.files)).toEqual([expect.stringContaining('payment_extra_fn is not on the reviewed list PAYMENT_RPC_NAMES')]);
     const removed = paymentsFixture({ 'worker/billing/payments/service.ts': replace("'payment_purge_events',", '') });

@@ -96,6 +96,15 @@ describe('module graph isolation', () => {
       'src/lib/safeUrl.ts',
       'src/lib/scrollLock.ts',
       'src/lib/textSecurity.ts',
+      // The card-payment logic every app shares (plans and Panfilo.ai credits by card): wire types, the checkout host
+      // allowlist, the navigation guard, the return-link reader, the confirm loop and the uuid test. No DOM framework,
+      // no i18n and no Supabase may enter them; Business brings its own words and look (src/business/payments/card.tsx).
+      'src/lib/paymentContract.ts',
+      'src/lib/trustedCheckout.ts',
+      'src/lib/navigateToCheckout.ts',
+      'src/lib/paymentReturn.ts',
+      'src/lib/paymentSettle.ts',
+      'src/lib/isUuid.ts',
       // Panfilo.ai's face in the shared chat (src/panfiloChat/PanfiloFace.tsx).
       'src/assets/images/panfilo-avatar.webp',
     ]);
