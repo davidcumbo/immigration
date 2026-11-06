@@ -73,6 +73,9 @@ const readRoute = (token: string, e: any) => worker.fetch(new Request('https://i
 /** A route that spends storage: getUserIdFresh. */
 const uploadRoute = (token: string, e: any) => worker.fetch(new Request('https://immitrip.com/api/upload', { method: 'POST', headers: { Authorization: `Bearer ${token}` } }), e, ctx);
 
+/** The first fresh import of the whole Worker takes ~12 s alone — over the 20 s hook limit on a busy machine. */
+const FRESH_WORKER_IMPORT_TIMEOUT_MS = 60_000;
+
 beforeEach(async () => {
   vi.resetModules();
   worker = (await import('./index')).default as any;
@@ -83,7 +86,7 @@ beforeEach(async () => {
   delete (jwk as any).ext;
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.spyOn(console, 'log').mockImplementation(() => {});
-});
+}, FRESH_WORKER_IMPORT_TIMEOUT_MS);
 afterEach(() => vi.unstubAllGlobals());
 
 describe('AUTH_REMOTE_CHECK', () => {
