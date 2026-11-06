@@ -37,6 +37,7 @@ const Orders = lazy(() => import('./market/Orders').then((m) => ({ default: m.Or
 const OrderView = lazy(() => import('./market/OrderView').then((m) => ({ default: m.OrderView })));
 const RelocationHome = lazy(() => import('./relocation/RelocationHome').then((m) => ({ default: m.RelocationHome })));
 const RelocationCase = lazy(() => import('./relocation/RelocationCase').then((m) => ({ default: m.RelocationCase })));
+const PlanPage = lazy(() => import('./plans/PlanPage').then((m) => ({ default: m.PlanPage })));
 
 function Page({ children }: { children: ReactNode }) {
   return <Suspense fallback={<Spinner />}>{children}</Suspense>;
@@ -101,6 +102,8 @@ function BusinessRoutes() {
         <Route path="/organization" element={withOrg(<Page><OrganizationSettings /></Page>)} />
         <Route path="/verification" element={withOrg(allowed(can('verification.manage'), <Page><Verification /></Page>))} />
         <Route path="/activity" element={withOrg(allowed(can('audit.read'), <Page><Activity /></Page>))} />
+        {/* Plans: every member sees where the organization stands; the database decides who pays. */}
+        <Route path="/plan" element={withOrg(allowed(bootstrap.flags['business.plans.enabled'] === true || isStaff, <Page><PlanPage /></Page>))} />
         <Route path="/jobs" element={talent(<TalentHome />)} />
         <Route path="/jobs/new" element={talent(<JobEditor />, can('talent.manage'))} />
         <Route path="/jobs/:id" element={talent(<JobPipeline />)} />

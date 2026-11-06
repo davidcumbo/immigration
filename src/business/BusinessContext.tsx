@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { BusinessApiError, SIGNED_OUT_EVENT, loadSession, rpc } from './api';
 import { roleAllows, type BusinessPermission } from './permissions';
 import type { BusinessBootstrap, OrganizationSummary } from './types';
+import type { PlanState } from './plans/types';
 import { t } from './i18n/runtime';
 import { LANGUAGE_PICKED_EVENT, useBusinessT } from './i18n';
 import { onThemePicked, setBusinessTheme } from './theme';
@@ -19,6 +20,12 @@ interface BusinessContextValue {
   markSignedOut(): void;
   /** Whether to OFFER an action. The database re-authorizes every action regardless. */
   can(permission: BusinessPermission): boolean;
+  /**
+   * The organization's plan, read once per organization while plans are switched on (null while
+   * they are off or before it arrives — nothing is gated then). The database enforces it anyway.
+   */
+  plan: PlanState | null;
+  reloadPlan(): void;
 }
 
 const BusinessContext = createContext<BusinessContextValue | null>(null);
@@ -121,6 +128,24 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
     return organizations.find((o) => o.id === organizationId) ?? organizations[0] ?? null;
   }, [bootstrap, organizationId]);
 
+  // One small read per organization, only while plans are on: the banner and the gates use it.
+  const plansOn = bootstrap?.flags['business.plans.enabled'] === true;
+  const organizationKey = organization?.id ?? null;
+  // Kept with the organization it belongs to: a reload never blanks it, and another
+  // organization's answer is never shown under this one while the new one loads.
+  const [planEntry, setPlanEntry] = useState<{ organizationId: string; plan: PlanState } | null>(null);
+  const [planNonce, setPlanNonce] = useState(0);
+  const reloadPlan = useCallback(() => setPlanNonce((n) => n + 1), []);
+  useEffect(() => {
+    if (!organizationKey || !plansOn) return undefined;
+    let active = true;
+    rpc<PlanState>('business_plan_status', { p_org_id: organizationKey })
+      .then((data) => { if (active) setPlanEntry({ organizationId: organizationKey, plan: data }); })
+      .catch(() => { if (active) setPlanEntry(null); });
+    return () => { active = false; };
+  }, [organizationKey, plansOn, planNonce]);
+  const plan = plansOn && planEntry && planEntry.organizationId === organizationKey ? planEntry.plan : null;
+
   const value = useMemo<BusinessContextValue>(() => ({
     phase,
     error,
@@ -136,7 +161,9 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
       setPhase('signed-out');
     },
     can: (permission: BusinessPermission) => roleAllows(organization?.role, permission),
-  }), [phase, error, bootstrap, organization, refresh]);
+    plan,
+    reloadPlan,
+  }), [phase, error, bootstrap, organization, refresh, plan, reloadPlan]);
 
   return <BusinessContext.Provider value={value}>{children}</BusinessContext.Provider>;
 }

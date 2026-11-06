@@ -76,6 +76,18 @@ Always respect the following design instructions to maintain a cohesive, profess
   decides what LEAVES the platform (push, e-mail) lives in `notification_preferences` and is
   honoured by the senders in the database; the list in /notifications is never filtered by it.
 
+# HIMMIH Business plans
+
+- **Passaport, Trip and VISA, in US dollars, with one free month per verified organization**
+  (`20261106120000_himmih_business_plans.sql`, `docs/himmih-business.md` §4g). What a plan opens —
+  inviting, opening a job, Talents, Panfilo.ai for business — is checked in the database
+  (`business_plan_require`); the screens' notices (`src/business/plans/PlanGate.tsx`) are a courtesy.
+  With `business.plans.enabled` off every check returns at once: keep it that way for anything new.
+- **Paid only on business.immitrip.com** — bank transfer (request + reference, approved by a Business
+  administrator) or card behind its own switch, the HIMMIH Ads deposit pattern: the database fixes
+  the amount, only Stripe's signed webhook records it. A payment keeps its own price; nothing is
+  deleted when a plan ends (the daily task pauses open jobs).
+
 # Jobs
 
 - **HIMMIH Talent only** (owner's rule, 2026-10-22, "para evitar burlas"): every job a member or

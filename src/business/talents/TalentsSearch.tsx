@@ -6,6 +6,7 @@ import { rpc } from '../api';
 import { Avatar, Card, EmptyState, ErrorNote, Field, PageHeader, Spinner } from '../ui';
 import { countryName, countryOptions } from '../format';
 import { useBusinessT } from '../i18n';
+import { PlanGate, usePlanGate } from '../plans/PlanGate';
 
 export interface TalentCard {
   id: string;
@@ -45,6 +46,8 @@ export function TalentsSearch() {
   const [error, setError] = useState<string | null>(null);
   const ticket = useRef(0);
   const verified = organization?.verification_status === 'VERIFIED';
+  // Talents need a plan (or the free month) once plans are on: no search is sent without one.
+  const planStops = usePlanGate('talents');
 
   async function load(before: TalentCard | null) {
     const mine = ++ticket.current;
@@ -72,11 +75,11 @@ export function TalentsSearch() {
   }
 
   useEffect(() => {
-    if (!organization || !verified) return;
+    if (!organization || !verified || planStops) return;
     const timer = window.setTimeout(() => { void load(null); }, query || spoken ? 350 : 0);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [organization?.id, verified, query, country, target, spoken, relocation]);
+  }, [organization?.id, verified, planStops, query, country, target, spoken, relocation]);
 
   if (!organization) return <Spinner />;
   return (
@@ -87,6 +90,8 @@ export function TalentsSearch() {
           <EmptyState icon={<UserSearch className="h-6 w-6" aria-hidden="true" />} title={t('talents.verifyFirst')} body={t('talents.verifyFirstBody')}
             action={<Link to="/verification" className="biz-btn-primary">{t('partners.goVerify')}</Link>} />
         </Card>
+      ) : planStops ? (
+        <PlanGate feature="talents" />
       ) : (
         <>
           <Card>

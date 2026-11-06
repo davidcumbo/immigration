@@ -53,6 +53,16 @@ export function rpc<T = unknown>(name: string, args: Record<string, unknown> = {
   return send<T>(`/api/biz/rpc/${encodeURIComponent(name)}`, JSON.stringify(args));
 }
 
+/**
+ * Starts paying for a plan by card: the Worker asks the database for the attempt and its amount,
+ * opens Stripe Checkout and hands back Stripe's address. Only a plan code travels from here.
+ */
+export async function startPlanCheckout(orgId: string, planCode: string): Promise<string> {
+  const data = await send<{ url?: string }>('/api/biz/billing/checkout', JSON.stringify({ org_id: orgId, plan_code: planCode }));
+  if (!data?.url || !data.url.startsWith('https://checkout.stripe.com/')) throw new BusinessApiError(502, t('error.generic'));
+  return data.url;
+}
+
 /** One multipart image to a Business upload route; the Worker decides what, if anything, is stored. */
 async function postImage(path: string, file: Blob, name: string): Promise<string> {
   const form = new FormData();

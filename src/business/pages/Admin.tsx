@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { BadgeCheck, ChevronRight, Handshake, ScrollText, SlidersHorizontal } from 'lucide-react';
+import { BadgeCheck, ChevronRight, Gem, Handshake, ScrollText, SlidersHorizontal } from 'lucide-react';
 import { useBusiness, useRpc } from '../BusinessContext';
 import { PartnerReview } from '../partners/PartnerReview';
+import { AdminPlans } from '../plans/AdminPlans';
 import { rpc } from '../api';
 import { Card, EmptyState, ErrorNote, Notice, PageHeader, Spinner } from '../ui';
 import { countryName, formatDateTime, orgTypeLabel } from '../format';
@@ -28,6 +29,7 @@ interface Queue {
 const SECTIONS = [
   { id: 'verifications', icon: BadgeCheck },
   { id: 'partners', icon: Handshake },
+  { id: 'plans', icon: Gem },
   { id: 'policies', icon: ScrollText },
   { id: 'settings', icon: SlidersHorizontal },
 ] as const;
@@ -131,7 +133,7 @@ export function Admin() {
         ))}
       </div>
       <ErrorNote message={queue.error} onRetry={queue.reload} />
-      {section === 'partners' ? <PartnerReview /> : !queue.data && !queue.error ? <Spinner /> : queue.data && (
+      {section === 'partners' ? <PartnerReview /> : section === 'plans' ? <AdminPlans /> : !queue.data && !queue.error ? <Spinner /> : queue.data && (
         <>
           {section === 'verifications' && (
             <Card title={t('admin.queue', { count: queue.data.verifications.length })} flush>

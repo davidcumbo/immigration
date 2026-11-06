@@ -6,6 +6,7 @@ import { Avatar, Card, Dialog, EmptyState, ErrorNote, Field, Notice, PageHeader,
 import { formatDate, roleLabel } from '../format';
 import { INVITABLE_ROLES, ORG_ROLES, type InvitationRow, type MemberRow, type OrgRole } from '../types';
 import { useBusinessT } from '../i18n';
+import { PlanGate, usePlanGate } from '../plans/PlanGate';
 
 interface MembersPayload { members: MemberRow[]; invitations: InvitationRow[] }
 
@@ -121,6 +122,8 @@ export function Members() {
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [leaveError, setLeaveError] = useState<string | null>(null);
   const list = useRpc<MembersPayload>('business_list_members', organization ? { p_org_id: organization.id } : null);
+  // Inviting needs a plan (or the free month) once plans are on; the database checks the places too.
+  const planStops = usePlanGate('members');
   if (!organization) return null;
   const manage = can('members.manage');
 
@@ -148,10 +151,11 @@ export function Members() {
     <div className="flex flex-col gap-5" data-testid="business-members">
       <PageHeader title={t('members.title')} description={t('members.description')}
         actions={manage && (
-          <button type="button" className="biz-btn-primary" onClick={() => setInviting(true)}>
+          <button type="button" className="biz-btn-primary" disabled={planStops !== null} onClick={() => setInviting(true)}>
             <UserPlus className="h-4 w-4" aria-hidden="true" />{t('members.invite')}
           </button>
         )} />
+      {manage && <PlanGate feature="members" />}
       <ErrorNote message={list.error} onRetry={list.reload} />
       <ErrorNote message={leaveError} />
       {!list.data && !list.error ? <Spinner /> : list.data && (

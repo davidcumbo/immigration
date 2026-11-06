@@ -34,6 +34,7 @@ import {
 } from "../sso/core";
 import { BUSINESS_SESSION_COOKIE, businessSessionCodec as codec, type BusinessSession } from "./session";
 import { IMAGE_HARD_LIMITS, IMAGE_PROFILES, judgeImage, measureImage, normalizeImage, storedImageType, type ImagesBinding } from "../imageProfile";
+import { businessPlanCheckoutForm, readPlanCheckout } from "./billing";
 
 export interface BusinessEnv {
   SUPABASE_URL: string;
@@ -44,6 +45,8 @@ export interface BusinessEnv {
   MEDIA?: R2Bucket;
   /** Cloudflare Images: re-encodes a product photo that is outside the image profile. */
   IMAGES?: ImagesBinding;
+  /** Plans paid by card: Stripe Checkout, exactly as HIMMIH Ads deposits (worker/business/billing.ts). */
+  STRIPE_SECRET_KEY?: string;
 }
 
 /** Existing, reviewed helpers from worker/index.ts (the same set handed to Ads). */
@@ -58,9 +61,10 @@ export interface BusinessDeps {
 }
 
 const RPC_TIMEOUT_MS = 10_000;
+const STRIPE_TIMEOUT_MS = 15_000;
 const MAX_RPC_BODY_BYTES = 16 * 1024;
 
-type RateClass = "read" | "write" | "create" | "sensitive" | "invite" | "admin" | "talent_write" | "cv" | "partner_write" | "market_write" | "upload" | "talent_search" | "relocation_write";
+type RateClass = "read" | "write" | "create" | "sensitive" | "invite" | "admin" | "talent_write" | "cv" | "partner_write" | "market_write" | "upload" | "talent_search" | "relocation_write" | "billing";
 
 /** [max, windowSeconds] per user per class. */
 export const BUSINESS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchange_ip", readonly [number, number]> = {
@@ -80,6 +84,8 @@ export const BUSINESS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchang
   talent_search: [300, 3600],
   // Relocation cases: a team's working day of edits, notes and checklist ticks.
   relocation_write: [240, 3600],
+  // Plans: a transfer request, a card checkout, a cancellation — a handful an hour is plenty.
+  billing: [20, 3600],
   sso_start: [20, 600],
   sso_exchange_ip: [30, 600],
 };
@@ -157,6 +163,19 @@ export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
   // Inviting a person by username is bounded like a team invitation.
   business_relocation_invite_employee: "invite",
   business_relocation_unlink_employee: "write",
+  // Plans (20261106120000_himmih_business_plans.sql): what every member reads, and paying by transfer.
+  // Card payments start at /api/biz/billing/checkout, never through this gateway.
+  business_plan_status: "read",
+  business_plan_overview: "read",
+  business_plan_request_transfer: "billing",
+  business_plan_cancel_request: "billing",
+  business_admin_plans: "admin",
+  business_admin_save_plan: "admin",
+  business_admin_set_plan_settings: "admin",
+  business_admin_review_plan_request: "admin",
+  business_admin_grant_plan: "admin",
+  business_admin_end_plan: "admin",
+  business_admin_find_organizations: "admin",
   business_admin_queue: "admin",
   business_admin_verification_detail: "admin",
   business_admin_review_verification: "admin",
@@ -165,7 +184,7 @@ export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
 };
 
 /** Service-role functions the Business Worker may call — and nothing else with that key. */
-const BUSINESS_SERVICE_RPCS = new Set(["platform_sso_redeem"]);
+const BUSINESS_SERVICE_RPCS = new Set(["platform_sso_redeem", "business_plan_attach_checkout"]);
 
 class BusinessHttpError extends Error {
   constructor(readonly status: number, message: string, readonly clearCookie = false) {
@@ -427,6 +446,55 @@ async function handleRpc(name: string, request: Request, url: URL, env: Business
   return jsonResponse(deps, { data: result.data }, 200, extra);
 }
 
+// ── Plans: card payment through Stripe Checkout (worker/business/billing.ts) ─────────────
+
+/**
+ * POST /api/biz/billing/checkout {org_id, plan_code} — the database decides who may pay, for which
+ * plan and how much (business_plan_begin_checkout, with the member's own token: billing role,
+ * verified organization, card switch, a plan on sale). The Worker opens a Checkout Session for
+ * exactly that amount and hands the browser Stripe's address; the plan starts only when Stripe's
+ * signed webhook says it was paid.
+ */
+async function handlePlanCheckout(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
+  requireJson(request);
+  const { session, setCookie } = await requireSessionWrite(request, url, env, deps);
+  await rateLimit(deps, session.uid, "billing");
+  if (!env.STRIPE_SECRET_KEY || !env.SUPABASE_SERVICE_ROLE_KEY) throw new BusinessHttpError(503, "Card payments are not configured yet.");
+
+  const body = await readSmallJson<{ org_id?: unknown; plan_code?: unknown }>(request, deps, 1024);
+  if (typeof body?.org_id !== "string" || !UUID_RE.test(body.org_id)
+      || typeof body?.plan_code !== "string" || !/^[a-z][a-z0-9_]{1,30}$/.test(body.plan_code)) {
+    throw new BusinessHttpError(400, "Invalid request.");
+  }
+  const begun = await userRpc(env, session.at, "business_plan_begin_checkout", { p_org_id: body.org_id, p_plan_code: body.plan_code });
+  if (!begun.ok) {
+    const mapped = mapBusinessRpcError(begun.status, begun.data);
+    throw new BusinessHttpError(mapped.status, mapped.error);
+  }
+  const checkout = readPlanCheckout(begun.data);
+  if (!checkout) throw new BusinessHttpError(502, "The payment could not be started. Try again.");
+
+  const stripeResponse = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+      // A retried request for the same attempt can never open a second Checkout.
+      "Idempotency-Key": `business-plan-${checkout.checkout_id}`,
+    },
+    body: businessPlanCheckoutForm(checkout, body.org_id, expectedBusinessOrigin(url)).toString(),
+    signal: AbortSignal.timeout(STRIPE_TIMEOUT_MS),
+  });
+  const stripeSession = await stripeResponse.json().catch(() => ({})) as { id?: string; url?: string };
+  if (!stripeResponse.ok || !stripeSession.id || !stripeSession.url?.startsWith("https://checkout.stripe.com/")) {
+    logEvent("business_plan_checkout_failed", { status: stripeResponse.status });
+    throw new BusinessHttpError(502, "The payment could not be started. Try again.");
+  }
+  await businessServiceRpc(env, "business_plan_attach_checkout", { p_checkout_id: checkout.checkout_id, p_session_id: stripeSession.id });
+  logEvent("business_plan_checkout_started", { user: session.uid, org: body.org_id });
+  return jsonResponse(deps, { data: { url: stripeSession.url } }, 200, setCookie ? { "Set-Cookie": setCookie } : {});
+}
+
 // ── HIMMIH Talent: a candidate's CV, streamed to a reviewer ──────────────────────────────
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -667,6 +735,7 @@ export async function handleBusinessRequest(request: Request, url: URL, env: Bus
     if (pathname === "/api/biz/partners/image" && request.method === "POST") return await handlePartnerImage(request, url, env, deps);
     if (pathname === "/api/biz/market/image" && request.method === "POST") return await handleMarketImage(request, url, env, deps);
     if (pathname === "/api/biz/org/image" && request.method === "POST") return await handleOrgImage(request, url, env, deps);
+    if (pathname === "/api/biz/billing/checkout" && request.method === "POST") return await handlePlanCheckout(request, url, env, deps);
     if (pathname.startsWith("/api/biz/rpc/") && request.method === "POST") {
       return await handleRpc(pathname.slice("/api/biz/rpc/".length), request, url, env, deps);
     }

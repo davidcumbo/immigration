@@ -26,10 +26,14 @@ installChunkRecovery();
 installTextInputSecurity();
 installNoPageZoom();
 
+// The native app is HIMMIH only (startSurface below), so its build carries neither Ads Manager nor
+// HIMMIH Business: both are sold and paid for on their own web hosts, never in the app (AGENTS.md,
+// "The app sells nothing"; scripts/app-bundle-check.mjs verifies dist-app). NATIVE_BUILD is a
+// build-time constant: each build keeps only its own branch.
 const loaders: SurfaceLoaders = {
   social: () => import('./socialMain'),
-  ads: () => import('./ads/main').then(({ startAdsApp }) => startAdsApp()),
-  business: () => import('./business/main').then(({ startBusinessApp }) => startBusinessApp()),
+  ads: NATIVE_BUILD ? () => import('./socialMain') : () => import('./ads/main').then(({ startAdsApp }) => startAdsApp()),
+  business: NATIVE_BUILD ? () => import('./socialMain') : () => import('./business/main').then(({ startBusinessApp }) => startBusinessApp()),
 };
 
 /** A plugin that never answers must not hold the first screen: past this, the app starts without the bridge. */

@@ -5,6 +5,7 @@ import { Card, EmptyState, ErrorNote, Notice, PageHeader, Spinner, Stat } from '
 import { countryName, formatDate, formatDateTime } from '../format';
 import { useBusinessT } from '../i18n';
 import type { TalentJobRow, TalentSummary } from './types';
+import { PlanGate } from '../plans/PlanGate';
 import { JobStatusBadge } from './shared';
 
 export function TalentHome() {
@@ -22,6 +23,7 @@ export function TalentHome() {
       <PageHeader title={t('nav.jobs')} description={t('talent.description')}
         actions={manage && <Link to="/jobs/new" className="biz-btn-primary"><Plus className="h-4 w-4" aria-hidden="true" />{t('talent.newJob')}</Link>} />
       {!verified && manage && <Notice tone="info">{t('talent.verifyToPublish')} <Link to="/verification" className="font-bold underline">{t('nav.verification')}</Link></Notice>}
+      {verified && manage && <PlanGate feature="jobs" />}
       <ErrorNote message={summary.error ?? jobs.error} onRetry={() => { summary.reload(); jobs.reload(); }} />
       {summary.data && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

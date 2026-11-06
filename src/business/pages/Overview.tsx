@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowUpRight, Briefcase, CheckCircle2, Circle, Handshake, Megaphone, Store } from 'lucide-react';
 import { useBusiness, useRpc } from '../BusinessContext';
 import { PendingInvitations } from '../Invitations';
+import { PlanBanner } from '../plans/PlanGate';
 import { ErrorNote, OrgStatusBadge, VerificationBadge } from '../ui';
 import { auditActionLabel, countryName, formatCount, formatDate, formatDateTime, orgTypeLabel, roleLabel, verificationLabel } from '../format';
 import { coins } from '../market/shared';
@@ -253,6 +254,7 @@ export function Overview() {
       />
       {org.status === 'suspended' && <ErrorNote message={t('overview.suspended')} />}
       <PendingInvitations />
+      <PlanBanner />
 
       <DashGrid>
         <DashCard span={4} index={next()} lift title={t('overview.members')} action={<span className="dash-chip">{roleLabel(org.role)}</span>}>
