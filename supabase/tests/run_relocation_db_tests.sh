@@ -36,6 +36,8 @@ PSQL=(psql -X -q -v ON_ERROR_STOP=1)
 # business_card_payments.sql in run_business_db_tests.sh.
 # 20261106170400 (bank-transfer evidence: the stamp, the location and the selfie in every reference; "Pagar" claims its
 # reference when the member opens it) comes last and twice: it must be safe to apply again (payments_transfer_references.sql).
+# 20261107100000 (the member is told of every staff decision on a plan, a credit pack or a "Já paguei" claim) comes after
+# it, twice: every suite below runs with its triggers in place, and payment_decision_notices.sql proves the notices.
 MIGRATIONS=(
   20261022100000_immitrip_relocation_foundation.sql
   20261022120000_ai_subscription_stripe.sql
@@ -49,6 +51,8 @@ MIGRATIONS=(
   20261106170300_business_card_payments.sql
   20261106170400_transfer_evidence.sql
   20261106170400_transfer_evidence.sql
+  20261107100000_payment_decision_notices.sql
+  20261107100000_payment_decision_notices.sql
 )
 
 "${PSQL[@]}" "$ADMIN_URL" -c "drop database if exists ${DB_NAME}" -c "create database ${DB_NAME}"
@@ -102,5 +106,9 @@ grep -q "ALL PAYMENTS ACCOUNT DELETION TESTS PASSED" "$WORK/payments_account_del
 echo "running specialist exit guard suite"
 "${PSQL[@]}" "$RELOCATION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/account_exit_guard.sql" 2>&1 | tee "$WORK/account_exit_guard.log"
 grep -q "ALL ACCOUNT EXIT GUARD TESTS PASSED" "$WORK/account_exit_guard.log"
+
+echo "running payment decision notices suite"
+"${PSQL[@]}" "$RELOCATION_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/payment_decision_notices.sql" 2>&1 | tee "$WORK/payment_decision_notices.log"
+grep -q "ALL PAYMENT DECISION NOTICE TESTS PASSED" "$WORK/payment_decision_notices.log"
 
 echo "ALL RELOCATION DATABASE TESTS PASSED"
