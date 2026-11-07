@@ -18,7 +18,8 @@ import './control-center.css';
  * "+" (or a visitor's "Entrar") and the close button, a status line, then pages of glass tiles
  * on a four-column grid (round buttons, clusters of four round buttons, pills, squares, tall
  * pills) with the page pager on the right edge. `phone` is a full-screen overlay over a blurred
- * page; `panel` is the same drawing in a floating glass card, for the desktop rail's "Mais".
+ * page; `panel`, the desktop rail's "Mais", is a floating glass card holding the same menu as a list
+ * of rows drawn like the rail's own (MenuList), with the same corners, status line and pickers.
  *
  * It renders what it is given (menuModel.ts decides the content) and owns only presentation:
  * the portal, the pager, and the open/close behaviour — its motion, and the history step that
@@ -302,6 +303,81 @@ function pickerOf(pages: CcPage[], id: string): Extract<CcTile, { kind: 'tall' }
 }
 
 /**
+ * The desktop "Mais" as a list (the owner, 2026-11-07: "aqui no computador, os botões do MENU (mais) devem
+ * estar em forma de lista exactamente como no sidebar esquerdo, mas sempre glass"). The same pages, in the
+ * same order, one row per destination — a cluster gives its four, a slider or Educação — Categorias a row
+ * that opens its picker, with the current choice beside it — drawn like the rail's rows (Navigation.tsx:
+ * 24px glyph, the large medium-weight word, the open page bold in the accent) on the panel's glass. The
+ * two pages are two groups with a hairline between them. Nothing is lost: the rows are the tiles.
+ */
+type ListRow =
+  | { kind: 'item'; item: CcItem; quiet?: boolean; opens?: boolean }
+  | { kind: 'picker'; tile: Extract<CcTile, { kind: 'tall' }> };
+
+export function listRowsOf(page: CcPage): ListRow[] {
+  return page.tiles.flatMap((tile): ListRow[] => {
+    if (tile.kind === 'cluster') return tile.items.map((item) => ({ kind: 'item', item }));
+    if (tile.kind === 'tall') return [{ kind: 'picker', tile }];
+    return [{ kind: 'item', item: tile, quiet: tile.quiet, opens: Boolean(tile.options) }];
+  });
+}
+
+function RowIcon({ icon: Icon, dot }: { icon: CcItem['icon']; dot?: boolean }) {
+  return (
+    <span className="cc-row-icon">
+      <Icon aria-hidden="true" />
+      {dot && <span className="cc-dot" aria-hidden="true" />}
+    </span>
+  );
+}
+
+function ListRowView({ row, index }: { row: ListRow; index: number }) {
+  const cc = useCc();
+  const style = { ['--cc-i' as string]: index } as React.CSSProperties;
+  if (row.kind === 'picker') {
+    // Its name only, as every rail row: in the slim card the current choice beside it cut the name
+    // ("Aparên…"). The glyph already tells it (the moon or the sun; the status line's "PT"), and the
+    // picker it opens names it.
+    return (
+      <button type="button" className="cc-row" style={style} aria-haspopup="dialog" onClick={() => cc.openPicker(row.tile.id)}>
+        <RowIcon icon={row.tile.icon} />
+        <span className="cc-row-label">{row.tile.label}</span>
+        <ChevronsUpDown className="cc-row-chev" aria-hidden="true" />
+      </button>
+    );
+  }
+  const { item } = row;
+  const className = cn('cc-row', cc.isActive(item.to) && 'cc-on', row.quiet && 'cc-quiet');
+  const face = (
+    <>
+      <RowIcon icon={item.icon} dot={item.dot} />
+      <span className="cc-row-label">{item.label}</span>
+      {row.opens && <ChevronsUpDown className="cc-row-chev" aria-hidden="true" />}
+    </>
+  );
+  if (row.opens) {
+    return <button type="button" className={className} style={style} aria-haspopup="dialog" onClick={() => cc.openPicker(item.id)}>{face}</button>;
+  }
+  return <Target item={item} className={className} style={style}>{face}</Target>;
+}
+
+function MenuList({ pages }: { pages: CcPage[] }) {
+  let index = 0;
+  return (
+    <div className="cc-list">
+      {pages.map((page) => (
+        <nav key={page.id} className="cc-list-group" aria-label={page.label}>
+          {listRowsOf(page).map((row) => {
+            const i = index++;
+            return <ListRowView key={row.kind === 'picker' ? row.tile.id : row.item.id} row={row} index={i} />;
+          })}
+        </nav>
+      ))}
+    </div>
+  );
+}
+
+/**
  * `--cc-i` is the tile's place in its page, which control-center.css turns into an animation
  * delay: the tiles settle in a short cascade rather than all at once, the way the reference's do.
  * It is a CSS animation on each tile, not a motion wrapper around it, for two reasons — a wrapper
@@ -472,6 +548,7 @@ function Content(props: ControlCenterProps & { back: BackDismiss; reduced: boole
           and dims the pages and the strip under it, the way iOS does under an expanded tile; the
           picker's own glass is a sibling of theirs, so it still sees the page behind the menu. */}
       <div className="cc-body" data-picker={pickerOpen ? 'true' : undefined}>
+      {variant === 'panel' ? <MenuList pages={pages} /> : (<>
       {/* The whole menu pages like iOS's Control Center (the owner, 2026-11-07: "O salto do menu
           seguinte deve acontecer em qualquer lado do menu … nada de rolar"): the scroller never
           scrolls on its own — a flick anywhere, or a wheel notch, turns one whole page, so it never
@@ -519,6 +596,7 @@ function Content(props: ControlCenterProps & { back: BackDismiss; reduced: boole
           );
         })}
       </nav>
+      </>)}
       {pickerTile && <Picker tile={pickerTile} onBack={pickerBack} />}
       {panfiloOpen && (
         // Panfilo's input, as the Feed shows it, in the menu's glass at the TOP of the body — where an

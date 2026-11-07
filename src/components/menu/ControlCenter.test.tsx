@@ -65,14 +65,14 @@ function Where() {
   at = l.pathname + l.search;
   return null;
 }
-function Host({ signedIn }: { signedIn: boolean }) {
+function Host({ signedIn, variant }: { signedIn: boolean; variant: 'phone' | 'panel' }) {
   const [open, setOpen] = React.useState(true);
   return (
     <>
     <Where />
     <ControlCenter
       open={open}
-      variant="phone"
+      variant={variant}
       pages={pages}
       onClose={() => { closes += 1; setOpen(false); }}
       onCreate={signedIn ? (action) => { created.push(action); } : undefined}
@@ -83,11 +83,11 @@ function Host({ signedIn }: { signedIn: boolean }) {
     </>
   );
 }
-function mount(signedIn = true) {
+function mount(signedIn = true, variant: 'phone' | 'panel' = 'phone') {
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
-  act(() => root!.render(<MemoryRouter><Host signedIn={signedIn} /></MemoryRouter>));
+  act(() => root!.render(<MemoryRouter><Host signedIn={signedIn} variant={variant} /></MemoryRouter>));
 }
 const corner = (name: string) => document.querySelector(`.cc-top button[aria-label="${name}"]`) as HTMLButtonElement;
 // jsdom traverses history in a task of its own — a slow one on a loaded machine.
@@ -341,5 +341,48 @@ describe('Panfilo\'s input in the menu', () => {
     expect(card()).toBeNull();
     expect(document.querySelectorAll('.cc-picker .cc-pick').length).toBe(3);
     expect(closes).toBe(0);
+  });
+});
+
+// The owner, 2026-11-07: "aqui no computador, os botões do MENU (mais) devem estar em forma de lista exactamente
+// como no sidebar esquerdo, mas sempre glass".
+describe('the desktop panel is a list', () => {
+  const remount = () => {
+    act(() => root?.unmount());
+    host?.remove();
+    mount(true, 'panel');
+  };
+  const rows = () => [...document.querySelectorAll('.cc-panel .cc-list .cc-row')] as HTMLElement[];
+
+  it('draws every destination as a row on the glass card — no tiles, no page tabs — in two groups', () => {
+    remount();
+    expect(document.querySelector('.cc-panel.ui-liquid')).not.toBeNull();
+    expect(document.querySelector('.cc-panel .cc-grid')).toBeNull();
+    expect(document.querySelector('.cc-panel .cc-pager')).toBeNull();
+    expect(rows().map((r) => r.querySelector('.cc-row-label')?.textContent)).toEqual(['Início', 'Idioma', 'Blog', 'Categorias']);
+    expect([...document.querySelectorAll('.cc-list-group')].map((g) => g.getAttribute('aria-label'))).toEqual(['Início', 'Mais']);
+  });
+
+  it('the open page is marked; a slider row opens its picker', () => {
+    remount();
+    const [home, language] = rows();
+    expect(home.classList.contains('cc-on')).toBe(true);
+    expect(home.getAttribute('aria-current')).toBe('page');
+    expect(language.getAttribute('aria-haspopup')).toBe('dialog');
+    act(() => { language.click(); });
+    expect(document.querySelector('.cc-picker')?.getAttribute('aria-label')).toBe('Idioma');
+    expect(document.querySelector('.cc-body')?.getAttribute('data-picker')).toBe('true');
+  });
+
+  it('a row with options opens them; a place closes the menu and goes there', async () => {
+    remount();
+    act(() => { rows()[3].click(); });
+    expect(document.querySelector('.cc-picker')?.getAttribute('aria-label')).toBe('Categorias');
+    act(() => { corner('Voltar').click(); });
+    expect(document.querySelector('.cc-picker')).toBeNull();
+    act(() => { rows()[2].click(); });
+    expect(closes).toBe(1);
+    await settle();
+    expect(at).toBe('/blog');
   });
 });
