@@ -20,7 +20,7 @@ export const SOCIAL_CHAPTERS: readonly GuideChapter[] = [
       step(target(marker('story-publish'), 'guideFeedStoryPublish', 'Tudo pronto? Toque para publicar.'), 'tile', { until: 'story-published', place: 'above' }),
       step(target(marker('feed-create'), 'guideFeedJourneyPlus', 'Agora, a sua viagem: toque em +.'), 'card'),
       step(target(marker('feed-journey'), 'guideFeedJourney', 'Toque aqui para falar com o Panfilo.ai.'), 'cloud'),
-      step(target(marker('feed-panfilo'), 'guideFeedJourneySend', 'Diga para onde quer ir e toque em enviar.'), 'cloud', { until: 'journey-sent' }),
+      step(target(marker('feed-panfilo'), 'guideFeedJourneySend', 'Diga para onde quer ir e toque em enviar.'), 'cloud', { until: 'journey-sent', place: 'above' }),
     ],
   },
   {

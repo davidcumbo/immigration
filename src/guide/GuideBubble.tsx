@@ -25,6 +25,17 @@ type BubbleStyle = CSSProperties & { '--guide-origin-x'?: string; '--guide-origi
 /** Room kept between a bubble and the screen's edges (plus the safe areas). */
 const EDGE = 10;
 
+/**
+ * The part of the screen the member can see, in the viewport's own coordinates. On a phone the on-screen keyboard
+ * covers the lower part WITHOUT changing window.innerHeight, so a bubble placed by that height went under the keys
+ * (the owner, 2026-11-07: "a nuvem deve ficar na parte superior, pois o usuário não consegue ver o que diz, o teclado
+ * tapa"). The visual viewport is what is really on show.
+ */
+export function visibleScreen(): { top: number; bottom: number } {
+  const visual = typeof window !== 'undefined' ? window.visualViewport : null;
+  return visual ? { top: visual.offsetTop, bottom: visual.offsetTop + visual.height } : { top: 0, bottom: window.innerHeight };
+}
+
 /** The phone's safe areas, as the browser resolves them (a custom property would hand back "env(…)"). */
 function safeInsets(): { top: number; bottom: number; left: number; right: number } {
   let probe = document.getElementById('guide-safe-probe');
@@ -51,6 +62,19 @@ export function GuideBubble({ text, tag, laterLabel, shape, place, target, onLat
   const [drawn, setDrawn] = useState<GuideShape>(shape);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [entered, setEntered] = useState(false);
+  // The keyboard opening or closing, and the page scrolling under it, change what is on show: place the bubble again.
+  const [, setScreenTick] = useState(0);
+  useEffect(() => {
+    const visual = window.visualViewport;
+    if (!visual) return undefined;
+    const again = () => setScreenTick((n) => n + 1);
+    visual.addEventListener('resize', again);
+    visual.addEventListener('scroll', again);
+    return () => {
+      visual.removeEventListener('resize', again);
+      visual.removeEventListener('scroll', again);
+    };
+  }, []);
 
   // Measure the words as they lie, after every render (they change with the language and the
   // screen); a pill too wide for this screen becomes a card. The size comparison ends the loop.
@@ -81,11 +105,13 @@ export function GuideBubble({ text, tag, laterLabel, shape, place, target, onLat
   let side: 'up' | 'down' = 'down';
   if (size) {
     const insets = safeInsets();
+    const visible = visibleScreen();
     const p = placeBubble(drawn, size.w, size.h, target, {
       width: window.innerWidth,
-      height: window.innerHeight,
-      top: insets.top,
-      bottom: insets.bottom,
+      // The bottom edge of what is on show (the keyboard's top, when it is up), so its room below is the real one.
+      height: visible.bottom,
+      top: Math.max(insets.top, visible.top),
+      bottom: visible.bottom >= window.innerHeight ? insets.bottom : 0,
       margin: EDGE + Math.max(insets.left, insets.right),
     }, place);
     side = p.side;

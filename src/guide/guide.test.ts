@@ -186,6 +186,20 @@ describe('the bubbles', () => {
     expect(placeBubble('card', 260, 70, bottom, viewport, 'below').side).toBe('down');
   });
 
+  it('go above a field when the keyboard covers the room below it, and the Panfilo.ai field asks for above anyway', () => {
+    // The owner, 2026-11-07: the cloud under the Panfilo.ai box was behind the keyboard. A phone's keyboard does not
+    // shorten the window; what is on show ends at the keyboard's top (GuideBubble's visibleScreen), so that is `height`.
+    const field = { left: 10, top: 330, right: 380, bottom: 460, width: 370, height: 130 };
+    const whole = { width: 390, height: 844, top: 0, bottom: 0, margin: 10 };
+    expect(placeBubble('cloud', 300, 110, field, whole, 'below').side).toBe('up');
+    const keyboardUp = { ...whole, height: 590 };
+    expect(placeBubble('cloud', 300, 110, field, keyboardUp, 'below').side).toBe('down');
+    const above = placeBubble('cloud', 300, 110, field, keyboardUp, 'below');
+    expect(above.top + 110 + TAIL.cloud).toBeLessThanOrEqual(field.top);
+    const send = feed.steps.find((s) => s.targets.some((t) => t.selector === '[data-guide="feed-panfilo"]'));
+    expect(send?.place).toBe('above');
+  });
+
   it('stay inside the smallest phone and point the tail at the target', () => {
     const edge = { left: 290, top: 200, right: 316, bottom: 226, width: 26, height: 26 };
     const p = placeBubble('card', 280, 70, edge, viewport, 'below');

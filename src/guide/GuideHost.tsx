@@ -7,6 +7,7 @@ import {
 } from './core';
 import { candidateChapters, decideStep, nextStep, passSettledSteps, stepMissing, type Finder } from './engine';
 import { GuideBubble } from './GuideBubble';
+import { useScrollLock } from '../lib/scrollLock';
 import { cutOutMask, type Box } from './shapes';
 import './guide.css';
 
@@ -356,6 +357,12 @@ export function GuideHost({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [putAway, view]);
+
+  // The blurred screen does not scroll (the owner, 2026-11-07: "NÃO PODE FAZER SCROLLING na tela fusca"): the platform's one
+  // counted lock (lib/scrollLock.ts — overflow, the touch guard and the iOS pin) is held while a bubble points at something
+  // and let go the moment it does not, so a step that needs the page to move (a control just out of reach, which the guide
+  // brings into view itself) is never held still. The bubble's own "Mais tarde" is the way out.
+  useScrollLock(state === 'on' && view !== null, 'first-visit-guide');
 
   if (state !== 'on') return null;
 
