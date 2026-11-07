@@ -70,6 +70,7 @@ import type { ChatMessageEvent } from '../lib/chatHub/protocol';
 import { mediaSrc, siteUrl } from '../lib/platform';
 import { useScreenBack } from '../hooks/useGoBack';
 import { requestUserMedia } from '../lib/permissionAsk';
+import { guideSignal } from '../guide/core';
 
 /** Unique channel names: a re-subscribe must never be handed the channel still closing. */
 let groupChannelSerial = 0;
@@ -1108,6 +1109,7 @@ export function ChatGroupPage() {
       setNewTopicName('');
       setShowTopicSelector(false);
       setCurrentTopicId(data.id);
+      guideSignal('group-topic-created');
       await fetchTopics();
     } catch (err) {
       console.error('Error creating topic:', err);
@@ -1587,7 +1589,7 @@ export function ChatGroupPage() {
                     <MoreHorizontal size={18} />
                   </button>
                   {isMember === true ? (
-                    <span className="ui-chip">
+                    <span className="ui-chip" data-guide="group-member">
                       <Check size={14} aria-hidden="true" />
                       {t('groupJoined') || 'Aderido'}
                     </span>
@@ -1596,6 +1598,7 @@ export function ChatGroupPage() {
                       type="button"
                       onClick={handleJoinGroup}
                       disabled={isJoining || isMember === null}
+                      data-guide="group-join"
                       className="ui-pill ui-pill--primary ui-pill--keep-label disabled:opacity-60"
                       style={{ backgroundColor: groupColor || '#1d9bf0' }}
                     >
@@ -1634,7 +1637,7 @@ export function ChatGroupPage() {
                       messages it holds. */}
                   <div className="ui-card" data-testid="group-topics">
                     {isMember === true && (
-                      <GroupRow icon={Plus} accent label={t('groupNewTopic') || 'Novo tema'} onClick={() => setShowTopicSelector(true)} />
+                      <GroupRow icon={Plus} accent label={t('groupNewTopic') || 'Novo tema'} onClick={() => setShowTopicSelector(true)} guide="group-new-topic" />
                     )}
                     {sortedTopics.map((topic) => {
                       const count = topicMessageCounts[topic.id] || 0;
@@ -2553,6 +2556,7 @@ export function ChatGroupPage() {
                     type="text"
                     placeholder={t('topicNamePlaceholder')}
                     aria-label={t('topicNamePlaceholder')}
+                    data-guide="group-topic-name"
                     className="ui-input min-w-0 flex-1"
                     value={newTopicName}
                     onChange={(e) => setNewTopicName(e.target.value)}

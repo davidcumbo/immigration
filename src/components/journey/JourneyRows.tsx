@@ -19,9 +19,9 @@ export function ChecklistRow({ done, title, note, onToggle }: { done: boolean; t
 }
 
 /** The last row of a list a member can add to: the way to add one more. */
-export function AddRow({ label, onAdd }: { label: string; onAdd: () => void }) {
+export function AddRow({ label, onAdd, guide }: { label: string; onAdd: () => void; guide?: string }) {
   return (
-    <button type="button" className="ui-list-row" onClick={onAdd}>
+    <button type="button" className="ui-list-row" onClick={onAdd} data-guide={guide}>
       <Plus className="ui-list-icon ui-list-icon--accent" aria-hidden="true" />
       <span className="ui-list-main ui-list-title text-accent">{label}</span>
     </button>
@@ -31,9 +31,9 @@ export function AddRow({ label, onAdd }: { label: string; onAdd: () => void }) {
 type RowIcon = React.ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' }>;
 
 /** A row of a tool's list, as Settings draws one: icon, label (and a note), a quiet value, and the screen it opens. */
-export function TopicRow({ icon: Icon, label, note, value, onOpen }: { icon: RowIcon; label: string; note?: string; value?: string; onOpen: () => void }) {
+export function TopicRow({ icon: Icon, label, note, value, onOpen, guide }: { icon: RowIcon; label: string; note?: string; value?: string; onOpen: () => void; guide?: string }) {
   return (
-    <button type="button" className="ui-list-row" onClick={onOpen}>
+    <button type="button" className="ui-list-row" onClick={onOpen} data-guide={guide}>
       <Icon className="ui-list-icon" aria-hidden />
       <span className="ui-list-main">
         <span className="ui-list-title">{label}</span>

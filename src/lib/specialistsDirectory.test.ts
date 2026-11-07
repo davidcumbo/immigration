@@ -115,7 +115,7 @@ describe('what /specialists reads', () => {
     // Its own search and cards: nothing from HIMMIH BUY is imported, so nothing there changes this page.
     expect(PAGE).not.toMatch(/components\/market|market\.css|Market[A-Z]\w*/);
     expect(PAGE).toContain('<DirectorySearchBar');
-    expect(readSource('src/components/ui/DirectorySearchBar.tsx')).toContain('<div role="search" className={className ? `directory-search ${className}` : \'directory-search\'}>');
+    expect(readSource('src/components/ui/DirectorySearchBar.tsx')).toContain('<div role="search" className={className ? `directory-search ${className}` : \'directory-search\'} data-guide="directory-search">');
     expect(PAGE).toContain("<FilterDialog title={t('filters')} triggerLabel={t('filters')}>");
     expect(PAGE).not.toContain('PageFilterBar');
     expect(PAGE).toMatch(/className=\{cn\('specialist-grid transition-opacity'/);

@@ -172,7 +172,7 @@ describe('the panel has two chats — Panfilo.ai and the interview simulator —
 
   it('offers "Adicionar documento" in the Documentos entry, and the dialog asks for the level itself (owner, 2026-11-01)', () => {
     const entry = JOURNEY_SOURCE.slice(JOURNEY_SOURCE.indexOf("aria-label={t('jnyDocCenter')}"));
-    const addRow = "<AddRow label={t('addDocument')} onAdd={() => setIsAddingDocument({ level: 1 })} />";
+    const addRow = "<AddRow label={t('addDocument')} onAdd={() => setIsAddingDocument({ level: 1 })} guide=\"journey-add-document\" />";
     // The first row of the entry's card, before the personalised list and the levels.
     expect(entry.indexOf(addRow)).toBeGreaterThan(-1);
     expect(entry.indexOf(addRow)).toBeLessThan(entry.indexOf("label={`${t('levelOne')}: ${t('origin')}`}"));

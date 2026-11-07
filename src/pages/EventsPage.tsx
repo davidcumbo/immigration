@@ -106,7 +106,7 @@ export function EventsPage() {
       <div className="ui-list-page">
         {canCreate && (
           <section className="ui-card">
-            <Link to="/eventos/criar" className="ui-list-row">
+            <Link to="/eventos/criar" className="ui-list-row" data-guide="events-create">
               <PlusCircle className="ui-list-icon" aria-hidden="true" />
               <span className="ui-list-main ui-list-title">{t('createEvent')}</span>
               <ChevronRight className="ui-list-chevron" aria-hidden="true" />

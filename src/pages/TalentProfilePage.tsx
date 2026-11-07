@@ -162,7 +162,7 @@ export function TalentProfilePage() {
           desc={t('tpEmptyDesc')}
           action={(
             <div className="flex flex-col items-center gap-3">
-              <button type="button" onClick={() => void create()} disabled={creating}
+              <button type="button" onClick={() => void create()} disabled={creating} data-guide="talent-create"
                 className="inline-flex items-center gap-2 rounded-full bg-[#1d9bf0] px-6 py-3 font-black text-black hover:bg-[#1a8cd8] disabled:opacity-60">
                 {creating ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Sparkles size={16} aria-hidden="true" />}
                 {t('tpCreate')}
@@ -470,14 +470,14 @@ function Overview({ profile, strength, onOpen }: { profile: TalentProfile; stren
         ) : <p className="text-xs text-muted-foreground">{t('tpStrengthDone')}</p>}
       </section>
 
-      <nav aria-label={t('tpAllSections')} className="ui-card overflow-hidden">
+      <nav aria-label={t('tpAllSections')} className="ui-card overflow-hidden" data-guide="talent-sections">
         <ul className="divide-y divide-border">
           {EDITOR_SECTIONS.map((section) => {
             const Icon = SECTION_ICONS[section];
             const key = HIDEABLE[section];
             return (
               <li key={section}>
-                <button type="button" onClick={() => onOpen(section)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-2">
+                <button type="button" onClick={() => onOpen(section)} data-guide={`talent-section-${section}`} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-2">
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-2 text-[#1d9bf0]"><Icon size={17} aria-hidden="true" /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[15px] font-semibold">{t(`tpSection_${section}`)}</span>
@@ -536,12 +536,14 @@ function PrivacySection({ profile, patch, onDelete }: { profile: TalentProfile; 
           <span className="text-xs font-semibold text-muted-foreground">
             {profile.discoverable && profile.visibility !== 'private' ? t('tpOn') : t('tpOff')}
           </span>
+          <span data-guide="talent-discoverable" className="inline-flex">
           <Switch
             checked={Boolean(profile.discoverable) && profile.visibility !== 'private'}
             label={t('tpDiscoverable')}
             disabled={profile.visibility === 'private'}
             onChange={(next) => patch({ discoverable: next })}
           />
+          </span>
         </div>
       </div>
       {profile.visibility === 'public' && link && (

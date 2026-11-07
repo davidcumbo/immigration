@@ -11,7 +11,8 @@
 
 /** Keep in step with public.first_visit_guide_chapters() (migration 20261107140000) and worker/account/guide.ts. */
 export const GUIDE_CHAPTER_NAMES = [
-  'feed', 'journey', 'menu', 'groups', 'jobs', 'shorts', 'specialists', 'pins', 'market', 'events', 'turismo',
+  'feed', 'menu', 'journey', 'interview', 'read_aloud', 'community', 'country_community', 'communities', 'groups', 'group', 'relationships',
+  'jobs', 'talent', 'specialists', 'services', 'market', 'events', 'event_create', 'shorts', 'pins', 'turismo', 'accessibility',
 ] as const;
 export type GuideChapterName = (typeof GUIDE_CHAPTER_NAMES)[number];
 
@@ -20,7 +21,7 @@ export type GuideProgress = Partial<Record<GuideChapterName, { step: number; don
 // ── Signals ────────────────────────────────────────────────────────────────────────────────
 
 /** What a screen tells the guide; a tap on the highlighted control needs no signal. */
-export type GuideSignal = 'story-media' | 'story-published' | 'journey-sent';
+export type GuideSignal = 'story-media' | 'story-published' | 'journey-sent' | 'group-topic-created' | 'event-created';
 
 const SIGNAL_EVENT = 'himmih:guide-signal';
 

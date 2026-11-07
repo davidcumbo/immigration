@@ -231,7 +231,7 @@ export function SettingsPage() {
 
             <SettingsGroup title={t('settingsGroupApp')}>
               <SettingsLink icon={Smartphone} label={t('permissionsTitle')} onClick={() => openView('permissions')} />
-              <SettingsLink icon={Accessibility} label={t('accessibilityTitle')} onClick={() => openView('accessibility')} />
+              <SettingsLink icon={Accessibility} label={t('accessibilityTitle')} onClick={() => openView('accessibility')} guide="settings-accessibility" />
               <SettingsLink icon={Globe} label={t('language')} value={languageNames[currentLanguage] ?? currentLanguage} onClick={() => openView('language')} />
               <SettingsLink icon={Moon} label={t('appearance')} value={theme === 'dark' ? t('darkMode') : t('lightMode')} onClick={() => openView('appearance')} />
               {!pwaInstalled && <SettingsLink icon={Download} label={t('settingsInstallApp')} onClick={openInstallPrompt} />}
@@ -399,15 +399,17 @@ function SettingsGroup({ title, children }: { title: string; children: React.Rea
   );
 }
 
-function SettingsLink({ icon: Icon, label, desc, value, onClick }: {
+function SettingsLink({ icon: Icon, label, desc, value, onClick, guide }: {
   icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
   label: string;
   desc?: string;
   value?: React.ReactNode;
   onClick: () => void;
+  /** A first-visit guide marker (src/guide/chapters.ts). */
+  guide?: string;
 }) {
   return (
-    <button type="button" className="ui-list-row" onClick={onClick}>
+    <button type="button" className="ui-list-row" onClick={onClick} data-guide={guide}>
       <Icon className="ui-list-icon" aria-hidden />
       <span className="ui-list-main">
         <span className="ui-list-title">{label}</span>

@@ -24,6 +24,7 @@ export function AccessibilitySettings() {
     <>
       <UiCard>
         <UiRow title={t('a11yReduceMotion')} desc={t(system ? 'a11yReduceMotionSystem' : 'a11yReduceMotionDesc')}>
+          <span data-guide="a11y-reduce-motion" className="inline-flex">
           <Switch
             checked={chosen || system}
             disabled={system}
@@ -33,6 +34,7 @@ export function AccessibilitySettings() {
               setChosen(next);
             }}
           />
+          </span>
         </UiRow>
       </UiCard>
       <UiCard className="mt-4">

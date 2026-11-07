@@ -55,6 +55,20 @@ export function stepMissing<E>(chapter: GuideChapter, saved: number, find: Finde
   return find(chapter.steps[clampStep(chapter, saved)]) === null;
 }
 
+/**
+ * The saved step moved past every step whose outcome the screen already shows (`passedWhen`): a
+ * member of this group is not asked to join it. Returns the saved step itself when nothing is passed.
+ */
+export function passSettledSteps(chapter: GuideChapter, saved: number, drawn: (selector: string) => boolean): number {
+  let index = saved;
+  while (index < chapter.steps.length) {
+    const passedWhen = chapter.steps[index].passedWhen;
+    if (!passedWhen || !drawn(passedWhen)) break;
+    index += 1;
+  }
+  return index;
+}
+
 /** The step after `index`, or done when it was the last. */
 export function nextStep(chapter: GuideChapter, index: number): { step: number; done: boolean } {
   const next = index + 1;

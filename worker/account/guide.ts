@@ -13,7 +13,8 @@ export const GUIDE_ROUTE = '/api/account/guide';
 export const GUIDE_BODY_MAX_BYTES = 512;
 /** Keep in step with public.first_visit_guide_chapters() (migration 20261107140000) and src/guide/chapters.ts. */
 export const GUIDE_CHAPTERS = [
-  'feed', 'journey', 'menu', 'groups', 'jobs', 'shorts', 'specialists', 'pins', 'market', 'events', 'turismo',
+  'feed', 'menu', 'journey', 'interview', 'read_aloud', 'community', 'country_community', 'communities', 'groups', 'group', 'relationships',
+  'jobs', 'talent', 'specialists', 'services', 'market', 'events', 'event_create', 'shorts', 'pins', 'turismo', 'accessibility',
 ] as const;
 export type GuideChapter = (typeof GUIDE_CHAPTERS)[number];
 export const GUIDE_MAX_STEP = 20;

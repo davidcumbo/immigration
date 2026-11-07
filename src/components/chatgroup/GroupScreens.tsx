@@ -12,7 +12,7 @@ import '../ui/listRows.css';
 // date here is text a member wrote, rendered as text.
 
 /** One row, as Settings draws one: an icon, the label, a quiet value, and a chevron when the row opens something. */
-export function GroupRow({ icon: Icon, accent = false, label, value, onClick, disabled }: {
+export function GroupRow({ icon: Icon, accent = false, label, value, onClick, disabled, guide }: {
   icon?: LucideIcon;
   /** The icon in the accent colour: the row that adds something (a topic) or joins. */
   accent?: boolean;
@@ -20,6 +20,8 @@ export function GroupRow({ icon: Icon, accent = false, label, value, onClick, di
   value?: React.ReactNode;
   onClick?: () => void;
   disabled?: boolean;
+  /** A first-visit guide marker (src/guide/chapters.ts). */
+  guide?: string;
 }) {
   const body = (
     <>
@@ -30,7 +32,7 @@ export function GroupRow({ icon: Icon, accent = false, label, value, onClick, di
     </>
   );
   return onClick
-    ? <button type="button" className="ui-list-row disabled:opacity-60" onClick={onClick} disabled={disabled}>{body}</button>
+    ? <button type="button" className="ui-list-row disabled:opacity-60" onClick={onClick} disabled={disabled} data-guide={guide}>{body}</button>
     : <div className="ui-list-row">{body}</div>;
 }
 

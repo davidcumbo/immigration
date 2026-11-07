@@ -608,6 +608,7 @@ export const JourneyPrepTab: React.FC<JourneyPrepTabProps> = ({
                   type="button"
                   onClick={prepareInterview}
                   disabled={isPreparingInterview}
+                  data-guide="interview-start"
                   className="ui-pill ui-pill--primary ui-pill--keep-label disabled:opacity-35"
                 >
                   {isPreparingInterview ? (

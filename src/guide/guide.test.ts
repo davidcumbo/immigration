@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { GUIDE_CHAPTERS, type GuideChapter, type GuideStep } from './chapters';
 import { GUIDE_CHAPTER_NAMES, guideFinished, mergeGuideProgress, readLocalGuide, writeLocalGuide } from './core';
-import { candidateChapters, decideStep, nextStep, stepMissing, type Found } from './engine';
+import { candidateChapters, decideStep, nextStep, passSettledSteps, stepMissing, type Found } from './engine';
 import { TAIL, bubblePath, placeBubble } from './shapes';
 import en from '../lib/i18n/locales/en';
 import pt from '../lib/i18n/locales/pt';
@@ -38,7 +38,7 @@ describe('the chapters', () => {
       for (const step of chapter.steps) {
         expect(step.targets.length).toBeGreaterThan(0);
         for (const { selector, fallback } of step.targets) {
-          expect(selector).toMatch(/^\[data-guide="[a-z-]+"\]/);
+          expect(selector).toMatch(/^\[data-guide="[a-z0-9-]+"\]/);
           expect(fallback).toBeTruthy();
         }
       }
@@ -54,8 +54,10 @@ describe('the chapters', () => {
 
   it('keep the cloud for Panfilo.ai alone', () => {
     const clouds = GUIDE_CHAPTERS.flatMap((c) => c.steps).filter((s) => s.shape === 'cloud');
-    // The two steps where the member writes to Panfilo.ai, and nothing else.
-    expect(clouds.flatMap((s) => s.targets.map((x) => x.selector))).toEqual(['[data-guide="feed-journey"]', '[data-guide="feed-panfilo"]']);
+    // Where the member talks to Panfilo.ai (the Feed's box, the interview simulator), and nothing else.
+    expect(clouds.flatMap((s) => s.targets.map((x) => x.selector))).toEqual([
+      '[data-guide="feed-journey"]', '[data-guide="feed-panfilo"]', '[data-guide="journey-tool-prep"]', '[data-guide="interview-start"]',
+    ]);
   });
 
   it('walk the Feed from the + to a story and on to Panfilo.ai', () => {
@@ -68,7 +70,9 @@ describe('which chapter may open', () => {
     const names = (path: string, progress = {}, later = new Set<never>()) => candidateChapters(GUIDE_CHAPTERS, path, progress, later).map((c) => c.name);
     expect(names('/')).toEqual(['feed', 'menu']);
     expect(names('/jobs')).toEqual(['jobs', 'menu']);
-    expect(names('/jobs/profile')).toEqual(['menu']);
+    expect(names('/jobs/profile')).toEqual(['talent', 'menu']);
+    expect(names('/my-journey')).toEqual(['journey', 'interview', 'read_aloud', 'menu']);
+    expect(names('/jobs/profile/123')).toEqual(['menu']);
     expect(names('/', { feed: { step: 7, done: true } })).toEqual(['menu']);
     expect(candidateChapters(GUIDE_CHAPTERS, '/', {}, new Set(['feed'] as const)).map((c) => c.name)).toEqual(['menu']);
   });
@@ -99,6 +103,15 @@ describe('which step to show', () => {
   it('never skips forward', () => {
     expect(decideStep(feed, 2, screen([PLUS, STORY, PUBLISH]), true)?.index).toBe(1);
     expect(decideStep(feed, 2, screen([MEDIA, PUBLISH]), true)?.index).toBe(2);
+  });
+
+  it('passes a step only when its outcome is already on screen (a member cannot join twice)', () => {
+    const group = GUIDE_CHAPTERS.find((c) => c.name === 'group') as GuideChapter;
+    expect(passSettledSteps(group, 0, (s) => s === '[data-guide="group-member"]')).toBe(1);
+    expect(passSettledSteps(group, 0, () => false)).toBe(0);
+    expect(passSettledSteps(group, 1, () => true)).toBe(1);
+    // The Feed has no such step: it starts the same for everyone.
+    expect(feed.steps.every((s) => s.passedWhen === undefined)).toBe(true);
   });
 
   it('moves one step at a time and finishes after the last', () => {

@@ -8,7 +8,7 @@ import {
   guideFinished, mergeGuideProgress, onGuideSignal, readLocalGuide, writeLocalGuide,
   type GuideChapterName, type GuideProgress,
 } from './core';
-import { candidateChapters, decideStep, nextStep, stepMissing, type Finder } from './engine';
+import { candidateChapters, decideStep, nextStep, passSettledSteps, stepMissing, type Finder } from './engine';
 import { fetchGuide, saveGuideStep } from './guideClient';
 import { GuideBubble } from './GuideBubble';
 import { cutOutMask, type Box } from './shapes';
@@ -64,6 +64,17 @@ function blocked(): boolean {
   return document.querySelector('[data-guide-block]') !== null;
 }
 
+/** The first element matching `selector` that is drawn (has a size): a control can exist twice, one hidden. */
+function firstDrawn(selector: string): { el: HTMLElement; rect: DOMRect } | null {
+  for (const el of document.querySelectorAll<HTMLElement>(selector)) {
+    const rect = el.getBoundingClientRect();
+    if (rect.width >= 2 && rect.height >= 2) return { el, rect };
+  }
+  return null;
+}
+
+const isDrawn = (selector: string) => firstDrawn(selector) !== null;
+
 /**
  * How a step's target is found on the page: the first of its targets that is drawn, and whether
  * the member can tap it now. A control just out of reach (the fourth tab of a strip scrolled
@@ -73,10 +84,9 @@ function blocked(): boolean {
 function makeFinder(scrolledTo: WeakSet<Element>, smooth: boolean): Finder<HTMLElement> {
   return (step: GuideStep) => {
     for (let which = 0; which < step.targets.length; which++) {
-      const el = document.querySelector<HTMLElement>(step.targets[which].selector);
-      if (!el) continue;
-      const rect = el.getBoundingClientRect();
-      if (rect.width < 2 || rect.height < 2) continue;
+      const drawn = firstDrawn(step.targets[which].selector);
+      if (!drawn) continue;
+      const { el, rect } = drawn;
       if (el.closest('[inert], [aria-hidden="true"]')) return { el, which, state: 'covered' };
       const inView = rect.top >= 0 && rect.bottom <= window.innerHeight && rect.left >= 0 && rect.right <= window.innerWidth;
       if (!inView) {
@@ -226,7 +236,13 @@ export default function GuideHost({ userId }: { userId: string }) {
     }
 
     for (const chapter of candidateChapters(GUIDE_CHAPTERS, pathnameRef.current, progress.current, later.current)) {
-      const saved = savedStep(chapter.name);
+      let saved = savedStep(chapter.name);
+      const settled = passSettledSteps(chapter, saved, isDrawn);
+      if (settled !== saved) {
+        record(chapter.name, settled, settled >= chapter.steps.length);
+        if (settled >= chapter.steps.length) continue;
+        saved = settled;
+      }
       const missing = stepMissing(chapter, saved, find);
       if (!missing) goneSince.current.delete(chapter.name);
       else if (!goneSince.current.has(chapter.name)) goneSince.current.set(chapter.name, now);

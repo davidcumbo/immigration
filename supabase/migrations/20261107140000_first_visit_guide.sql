@@ -33,8 +33,9 @@ immutable
 parallel safe
 as $$
   -- Keep in step with src/guide/chapters.ts and worker/account/guide.ts.
-  select array['feed', 'journey', 'menu', 'groups', 'jobs', 'shorts', 'specialists',
-               'pins', 'market', 'events', 'turismo']::text[]
+  select array['feed', 'menu', 'journey', 'interview', 'read_aloud', 'community', 'country_community', 'communities',
+               'groups', 'group', 'relationships', 'jobs', 'talent', 'specialists', 'services', 'market',
+               'events', 'event_create', 'shorts', 'pins', 'turismo', 'accessibility']::text[]
 $$;
 
 comment on function public.first_visit_guide_chapters() is

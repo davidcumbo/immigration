@@ -117,31 +117,48 @@ Casos que não são o caminho feliz:
   mesmos (`requestCreate` → `onCreateRequested`).
 - **Desktop:** os mesmos passos; a barra do feed é a mesma, só a posição dos balões muda.
 
-## 4. Os capítulos seguintes
+## 4. Os capítulos (22)
 
-Mesma mecânica; cada um corre na primeira visita ao seu ecrã. A ordem é a da dificuldade e do
-valor para quem chega. **A tabela do Feed foi verificada no código; as restantes são o desenho a
-confirmar ecrã a ecrã** no início de cada capítulo (alvos exactos, sinais, casos).
+Cada um abre na primeira visita à sua página. "Verificado" = visto a funcionar na App real (Vite,
+membro com sessão, servidor simulado); os outros dependem de dados que o teste não simula (listas
+de países, sugestões, papel de líder) e estão cobertos pelos testes do motor.
 
-| # | Capítulo | Quando abre | Passos (resumo) |
+| Capítulo | Página | Passos | Estado |
 |---|---|---|---|
-| 2 | **Painel de Viagem** (`/my-journey`) | depois da primeira resposta do Panfilo.ai | 1) os separadores: "Aqui estão as etapas da sua viagem" · 2) Documentos: "Envie aqui os seus documentos" · 3) o "…" do cabeçalho: "Mais opções do Panfilo.ai" |
-| 3 | **Menu** (Control Center) | primeira abertura do menu | 1) o **+** do menu · 2) a pesquisa/atalhos principais · 3) Definições |
-| 4 | **Comunidades** (`/my-groups`) | primeira visita | 1) "Entre na comunidade do seu país" · 2) pedir ajuda à comunidade |
-| 5 | **Mensagens** (`/messages`) | primeira visita | 1) começar uma conversa · 2) onde ficam os pedidos de mensagem |
-| 6 | **Vagas e HIMMIH Talent** (`/jobs`) | primeira visita | 1) "Crie o seu perfil Talent para se candidatar" → `/jobs/profile` · 2) guardar uma vaga |
-| 7 | **Shorts** (`/shorts`) | primeira visita | 1) deslizar para o próximo · 2) criar o seu short |
-| 8 | **Especialistas e consultas** (`/specialists`) | primeira visita | 1) escolher um especialista · 2) marcar uma consulta · 3) onde ficam as reservas |
-| 9 | **Pins** (`/pins`) | primeira visita | 1) câmara · 2) radar · 3) mapa |
-| 10 | **Market** (`/market`) | primeira visita | 1) categorias · 2) contactar quem vende |
-| 11 | **Eventos** (`/eventos`) | primeira visita | 1) inscrever-se num evento |
+| `feed` | `/` | + → Postar Story → foto/vídeo/texto → publicar → + → processo de viagem → escrever e enviar ao Panfilo.ai | verificado |
+| `menu` | menu, sobre qualquer página | o + do menu | |
+| `journey` | `/my-journey` | Documentos → Adicionar documento | verificado |
+| `interview` | `/my-journey` | Preparar entrevista → começar a simulação (nuvem: é o Panfilo.ai) | |
+| `read_aloud` | `/my-journey`, no chat | ouvir a resposta em voz alta (ajuda a quem vê mal) | |
+| `community` | `/community` | escolher o país de destino | |
+| `country_community` | `/countries/:id` | entrar no grupo da comunidade | |
+| `communities` | `/discover-communities` | aderir a uma comunidade sugerida | |
+| `groups` | `/my-groups` | abrir um grupo, ou explorar comunidades se ainda não tem | |
+| `group` | `/chat-group/:id` | participar no grupo (passado se já é membro) → Novo tema → nome do tema e criar | |
+| `relationships` | `/relationships` | Descobrir pessoas | verificado |
+| `jobs` | `/jobs` | aba do perfil Talent | verificado |
+| `talent` | `/jobs/profile` | criar o CV (passado se já existe) → dados pessoais → privacidade → aberto a recrutadores | verificado |
+| `specialists` | `/specialists` | pesquisar → serviços de um especialista | verificado |
+| `services` | `/services` | pesquisar → Marcar | verificado |
+| `market` | `/market` | uma categoria → vender no HIMMIH Business | verificado (1.º passo) |
+| `events` | `/eventos` | criar evento (líderes) ou abrir um evento | |
+| `event_create` | `/eventos/criar` | informação → local → data → criar | |
+| `shorts` | `/shorts` | o + (só quem pode publicar) | |
+| `pins` | `/pins` | Criar Pin | verificado |
+| `turismo` | `/turismo` | partilhar uma experiência | |
+| `accessibility` | `/settings` | Acessibilidade → reduzir movimento | |
 
-Fora do guia: páginas simples (definições, perfil, notificações, guardados, páginas legais), e as
-aplicações HIMMIH Business e HIMMIH Ads, que têm o seu próprio acolhimento.
+**Passo já cumprido (`passedWhen`).** Só onde a acção é impossível: quem já é membro do grupo não
+pode aderir outra vez; um CV que existe não pode ser criado. Nunca para saltar algo que o membro
+ainda pode fazer: o Feed não tem nenhum.
 
-**App nativa:** os capítulos correm iguais, mas nenhum passo fala de planos, créditos ou compras,
-nem aponta para o site para comprar (regra "a app não vende nada"). Créditos e Carteira não têm
-capítulo.
+**Acessibilidade e visão.** A plataforma tem hoje: reduzir movimento (Definições) e ouvir as
+respostas do Panfilo.ai em voz alta. Tamanho do texto e contraste seguem as definições do telemóvel;
+não há controlos próprios na plataforma (`AccessibilitySettings.tsx`).
+
+Fora do guia: Mensagens (sem acção principal sempre visível), páginas legais, notificações,
+guardados, HIMMIH Business e HIMMIH Ads (têm o seu próprio acolhimento). Na app nativa nenhum
+passo fala de planos, créditos ou compras.
 
 ## 5. Regras de convivência
 
@@ -221,11 +238,9 @@ do primeiro passo, sem olhar ao que o membro já fez. Nada de backfill.
 
 | Fase | Conteúdo | Estado |
 |---|---|---|
-| 1 | Motor, balões (4 formas), destaque, migração, Worker, capítulo **Feed** (F1–F7) | feito, verificado na App real |
-| 2 | Painel de Viagem (ferramentas), Menu (o +) | feito (um passo cada) |
-| 3 | Comunidades, Vagas/Talent, Shorts (só quem pode publicar), Especialistas, Pins, Market, Eventos, Turismo | feito (um passo cada) |
-| — | Mensagens | sem capítulo: a página não tem uma acção principal sempre visível (só pesquisa e editar) |
-| 4 | "Rever o guia" em Definições | por fazer |
+| 1 | Motor, balões, escurecimento como num modal, migração, Worker, capítulo do Feed | feito |
+| 2 | Os outros 21 capítulos (§4) | feito |
+| 3 | "Rever o guia" em Definições | por fazer |
 
 Antes de produção: ensaiar a migração dentro de BEGIN … ROLLBACK e correr as suites (AGENTS.md).
 Até lá o Worker responde `404 GUIDE_OFF` e a App não mostra nenhum balão.
