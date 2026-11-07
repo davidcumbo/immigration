@@ -224,3 +224,34 @@ The compression is a courtesy; the server is the control. Never trust the client
   new bucket must set both.
 - `npm run security:check` enforces all of the above and runs before every deploy. If it
   fails on a media invariant, fix the code — do not edit the gate to make it pass.
+
+# Security memory — defects found and closed (never again)
+
+Every defect closed in an audit is recorded here as a rule, with where it is enforced. Before adding a
+grant, a policy, a route, a parser or an upload path, read this list: each line is a mistake that already
+reached production once. A rule that can be checked by a test or a gate is checked there; when you fix a
+new class of defect, add its rule here in the same change.
+
+## Database (2026-11-07 audit, `20261107150000_security_emergency_lockdown.sql`)
+
+- **A client keeps only the privileges it uses.** `profiles` grants no INSERT or DELETE to clients: rows
+  are created by `handle_new_user*()` and removed by `account_delete_self()` / `worker_manage_user()`.
+  A member who could delete and re-insert their own row became an administrator and lifted their own ban.
+- **A guard on privileged columns covers INSERT as well as UPDATE.** A BEFORE UPDATE trigger alone is
+  bypassed by delete + insert.
+- **Table-level grants override column revokes.** To let a client change one column, revoke the
+  table-level privilege and grant that column (`grant update (is_read) on direct_messages`). Chat rows
+  (`direct_messages`, `admin_user_messages`, `messages`) are never rewritable: their sender and text
+  could be changed after sending.
+- **"Is this person an administrator?" is answered by `is_admin()` (user_roles) only** — never by
+  `profiles.role`, which a member's own row carries.
+- **A policy written to narrow another is `AS RESTRICTIVE`.** Permissive policies are OR'ed:
+  `comments_story_insert_visibility` was permissive and let any member comment under another
+  member's `author_id`.
+- **Money, credit and usage reversals are never executable by clients, and a reversal happens at most
+  once per usage.** `refund_ai_usage` / `refund_ai_credits` were callable by members, and the credit
+  refund never checked for an earlier refund — purchased credits could be restored without limit.
+- **Production changes exist as migration files in this repository, committed the same day.** The
+  2026-11-07 audit found 175 migrations recorded in production that are not in the repository; the
+  permissive story-comment policy came from one of them. Rehearse, apply, record in
+  `supabase_migrations.schema_migrations`, commit.
