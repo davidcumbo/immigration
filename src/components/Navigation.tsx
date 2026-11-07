@@ -614,7 +614,6 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
   const [supportBusinessName, setSupportBusinessName] = useState('');
   const [sendingSupport, setSendingSupport] = useState(false);
   const [showSupportModal, setShowSupportModal] = useState(false);
-  const [eduSectionExpanded, setEduSectionExpanded] = useState(false);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const { t, language, setLanguage } = useLanguage();
   const { theme, setTheme } = useTheme();
@@ -733,12 +732,10 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
     theme,
     languageCode: language.toUpperCase(),
     languages: langs,
-    eduExpanded: eduSectionExpanded,
     onSupport: () => setShowSupportModal(true),
     onSignOut: () => { signOut(); },
     onSetTheme: setTheme,
     onSetLanguage: (code) => setLanguage(code as Language),
-    onToggleEducation: () => setEduSectionExpanded((open) => !open),
   });
 
   const controlCenterProps = {

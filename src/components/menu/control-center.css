@@ -59,6 +59,35 @@
   --cc-pick-en-ink: #000000;
   --cc-pick-fr: #7b1e3a;
   --cc-pick-fr-ink: #ffffff;
+  /* The "+"'s three create actions (the owner, 2026-11-07: "deve abrir como abre o botão de línguas"),
+     full colour like the language circles and under the same owner exception: Postar Story orange
+     (black ink, 7.4:1), Criar Publicação blue (black, 7.0:1), Panfilo's journey violet (white, 5.7:1). */
+  --cc-pick-create-story: #ff6b35;
+  --cc-pick-create-story-ink: #000000;
+  --cc-pick-create-post: #1d9bf0;
+  --cc-pick-create-post-ink: #000000;
+  --cc-pick-create-journey: #7c3aed;
+  --cc-pick-create-journey-ink: #ffffff;
+  /* Educação — Categorias' nine circles (the picker that replaced the accordion, 2026-11-07). These
+     keep the platform rule — no red, no yellow — in nine distinct hues, each with its AA ink. */
+  --cc-pick-edu-infantil: #f472b6;
+  --cc-pick-edu-infantil-ink: #000000;
+  --cc-pick-edu-primaria: #1d9bf0;
+  --cc-pick-edu-primaria-ink: #000000;
+  --cc-pick-edu-secundaria: #2bb673;
+  --cc-pick-edu-secundaria-ink: #000000;
+  --cc-pick-edu-tecnico: #22b8b8;
+  --cc-pick-edu-tecnico-ink: #000000;
+  --cc-pick-edu-superior: #7c3aed;
+  --cc-pick-edu-superior-ink: #ffffff;
+  --cc-pick-edu-linguas: #a78bfa;
+  --cc-pick-edu-linguas-ink: #000000;
+  --cc-pick-edu-especializada: #4f46e5;
+  --cc-pick-edu-especializada-ink: #ffffff;
+  --cc-pick-edu-especial: #84cc16;
+  --cc-pick-edu-especial-ink: #000000;
+  --cc-pick-edu-adultos: #c026d3;
+  --cc-pick-edu-adultos-ink: #ffffff;
   --cc-pick-dark: #2b2f7a;
   --cc-pick-dark-ink: #ffffff;
   --cc-pick-light: #bfe3ff;
@@ -114,17 +143,11 @@ body .cc-panel-host {
   /* Clear of the rail, not over it: the rail is left-[72px] + w-56 on md, left-[136px] + w-64 from
      lg, so it ends at 296px / 392px. The old flyout sat at 244px / 276px and covered its labels. */
   left: 304px;
-  /* As tall as the window allows, and as wide as lets the first page's seven rows fit that
-     height, so the panel pages like the phone does instead of clipping its last row. The rows
-     cost 7 cells + 7 × 18px of words + 6 gaps (96px); the bar and status line above them 98px,
-     the page's padding 32px: 352px. Each cell is a quarter of (width − 2 × 30px margin − 3 ×
-     16px gap), so the width that fits is 108px + 4/7 of what is left — capped at the 388px it
-     always was (a 70px cell, at windows from ~920px tall), and never under 300px, where a very
-     short window scrolls a little instead: there is no height to give it there. A 1280×800
-     laptop gets 318px (a 52px cell, 48px box buttons) and the whole page. */
-  --cc-panel-h: min(840px, calc(100vh - 80px));
-  height: var(--cc-panel-h);
-  width: clamp(300px, calc(108px + (var(--cc-panel-h) - 352px) * 4 / 7), 388px);
+  /* As tall as the window allows. A short window needs no narrower card: the grid's cell is sized
+     by the page's height as well as its width (.cc-grid), so a page always fits — the card just
+     shows its grid a little narrower than its width, centred. */
+  height: min(840px, calc(100vh - 80px));
+  width: 388px;
   --cc-margin: 30px;
   color: var(--cc-text);
 }
@@ -155,9 +178,9 @@ body .cc-panel {
   /* Its lift, through the token `ui-liquid` paints with — a plain `box-shadow` here would tie
      with that rule's, and which one won would depend on bundle order. */
   --lg-lift: 0 30px 90px rgba(0, 0, 0, 0.42);
+  /* The card's pages sit 16px from its top bar and bottom edge. */
+  --cc-page-pad: 16px;
 }
-/* The card's pages sit 16px from its top bar and bottom edge (the width formula above counts on it). */
-body .cc-panel .cc-page { padding-top: 16px; padding-bottom: 16px; }
 body .cc-dismiss { position: fixed; inset: 0; z-index: 9499; }
 
 /* ── top bar and status row ───────────────────────────────────────────────────────────── */
@@ -183,10 +206,6 @@ body .cc-corner {
 body .cc-corner svg { width: 20px; height: 20px; stroke-width: 2.5; transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
 /* The "+" turns into an X while its create options are open, as the Feed bar's own does. */
 body .cc-corner--open svg { transform: rotate(45deg); }
-/* The "+" options at the top of the first page: a block the tiles slide down for. Clipped while its
-   height animates; its grid keeps one gap of room from the tiles under it. */
-body .cc-create { overflow: hidden; }
-body .cc-create-grid { padding-bottom: var(--cc-gap); }
 body .cc-status {
   flex-shrink: 0;
   display: flex;
@@ -235,18 +254,17 @@ body .cc-scroll {
   position: relative;
   flex: 1 1 0;
   min-height: 0;
-  overflow-y: auto;
+  /* It never scrolls on its own (the owner, 2026-11-07: "nada de rolar"): a flick anywhere or a
+     wheel notch turns one whole page (ControlCenter's stepPage → scrollIntoView), as iOS's Control
+     Center does. Every page fits it by construction (.cc-grid's cell). `touch-action: none` so a
+     touch screen without the scroll lock (the desktop panel) does not pan anything either. */
+  overflow-y: hidden;
   overscroll-behavior: contain;
-  /* `proximity`, deliberately, not `mandatory`. Mandatory is the firmer, more iOS-like snap, but
-     the second page grows past one screen the moment the education accordion opens, and a
-     mandatory snap on an over-tall page drags the reader back to its top when they try to read
-     its middle. Proximity snaps when they let go near a page edge and leaves them alone
-     otherwise. */
-  scroll-snap-type: y proximity;
-  touch-action: pan-y;
-  /* Momentum on iOS, and a smooth glide when the pager scrolls a page into view. */
-  -webkit-overflow-scrolling: touch;
+  touch-action: none;
+  /* A smooth glide when a page is turned. */
   scroll-behavior: smooth;
+  /* The space between a page's tiles and its top and bottom; the cell below counts it. */
+  --cc-page-pad: 20px;
   scrollbar-width: none;
   /* The pages are as tall as this box (`100cqh`), so each opens as one whole screen, exactly
      like the reference, with nothing of the next page peeking in below. */
@@ -257,23 +275,25 @@ body .cc-scroll {
   body .cc-scroll { scroll-behavior: auto; }
 }
 body .cc-scroll::-webkit-scrollbar { display: none; }
-/* Paging (every page fits the screen — ControlCenter's `paging`): the scroller never scrolls on its
-   own; a flick or a wheel notch turns one whole page (scrollIntoView), as iOS's Control Center does
-   (the owner, 2026-11-07: "o deslize sobre o menu deve saltar para o outro"). `touch-action: none`
-   so a touch screen without the lock (the desktop panel) does not pan the page under it either. */
-body .cc-scroll[data-paging] { overflow-y: hidden; touch-action: none; scroll-snap-type: none; }
 body .cc-page {
-  scroll-snap-align: start;
   min-height: 100cqh;
-  /* 24px, not the 28/40 it was: with the words under the round buttons the first page is 680px of
-     tiles at 390px wide, and 748px of page did not fit the 746px screen — by two pixels, which was
-     enough to turn the paging off (ControlCenter's `paging`) and leave it scrolling freely. */
-  padding: 24px var(--cc-margin);
+  padding: var(--cc-page-pad) var(--cc-margin);
   /* The width the grid is drawn from; see --cc-cell below. */
   container-type: inline-size;
 }
+/* Six rows a page at most (menuModel's PAGE_ROWS) — and the cell is the smaller of what the width
+   gives (a quarter of it, less the gaps) and what the height gives (the page's height, less its
+   padding, the gaps and the words, over six). So a page fits ONE screen at every size: on a phone
+   the width decides (65px at 390, 51.5px at 320, 6 rows in 620 / 537px of a 746 / 542px screen);
+   in a short desktop card the height does, and the grid is drawn narrower, centred. */
 body .cc-grid {
-  --cc-cell: calc((100cqw - 3 * var(--cc-gap)) / 4);
+  --cc-rows: 6;
+  --cc-cell: min(
+    calc((100cqw - 3 * var(--cc-gap)) / 4),
+    calc((100cqh - 2 * var(--cc-page-pad) - (var(--cc-rows) - 1) * var(--cc-gap) - var(--cc-rows) * var(--cc-word)) / var(--cc-rows))
+  );
+  width: calc(4 * var(--cc-cell) + 3 * var(--cc-gap));
+  margin-inline: auto;
   --cc-pad: calc(var(--cc-cell) * 0.205);
   --cc-disc-size: calc(var(--cc-cell) * 0.59);
   /* Concentric: the disc's radius (0.295) plus its inset (0.205). See the header. */
@@ -282,7 +302,7 @@ body .cc-grid {
      do círculo"); a page with no round buttons keeps the square rows. */
   --cc-word: 0px;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(4, var(--cc-cell));
   grid-auto-rows: calc(var(--cc-cell) + var(--cc-word));
   grid-auto-flow: row dense;
   gap: var(--cc-gap);
@@ -607,6 +627,8 @@ body .cc-picker-pill {
   height: min(calc(var(--cc-cell) * 4.4), 46cqh);
   animation-delay: 0ms;
 }
+/* Many options (the nine categories): a shorter pill, so its three rows of circles fit under it. */
+body .cc-picker--many .cc-picker-pill { height: min(calc(var(--cc-cell) * 2.2), 22cqh); }
 body .cc-picker-pill .cc-tall-icon { bottom: calc(var(--cc-cell) * 0.6); }
 body .cc-picker-pill .cc-tall-icon svg { width: calc(var(--cc-cell) * 0.52); height: calc(var(--cc-cell) * 0.52); }
 body .cc-picker-pill .cc-tall-badge { top: calc(var(--cc-cell) * 0.4); font-size: 15px; }
@@ -672,6 +694,28 @@ body .cc-pick--solid.cc-pick--on .cc-pick-disc {
   transform: scale(1.08);
 }
 body .cc-pick--solid.cc-pick--on:active .cc-pick-disc { transform: scale(1.02); }
+/* An action (the "+"'s) has no chosen state: every circle at its full colour. */
+body .cc-pick--solid.cc-pick--action .cc-pick-disc { --lg-veil: var(--cc-pick); }
+/* The "+"'s pill: no level to show — plain glass and the glyph, large, in its middle. */
+body .cc-picker-pill--glyph .cc-tall-fill { display: none; }
+body .cc-picker-pill--glyph { --lg-veil: var(--cc-glass); }
+body .cc-picker-pill--glyph .cc-tall-icon { top: 50%; bottom: auto; transform: translate(-50%, -50%); color: var(--cc-text); }
+body .cc-picker-pill--glyph .cc-tall-icon svg { width: calc(var(--cc-cell) * 0.8); height: calc(var(--cc-cell) * 0.8); stroke-width: 2.4; }
+
+/* Panfilo's input, one step into the "+": the Feed's own composer in a glass card at the TOP of the
+   menu's body, where an iPhone's keyboard rising from the bottom leaves it in view. */
+body .cc-picker--panfilo { justify-content: flex-start; padding-top: 24px; }
+body .cc-panfilo-card {
+  width: 100%;
+  max-width: 480px;
+  border-radius: 28px;
+  overflow: hidden;
+  animation: cc-tile-in 0.26s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  --lg-veil: var(--cc-solid);
+  --lg-bright: 1;
+}
+body .cc-panfilo-card .pf-composer--flush { border-top-width: 0; padding: 14px 12px 10px; }
+body .cc-panfilo-loading { height: 104px; }
 body .cc-pick-name {
   margin-top: 7px;
   font-size: 12px;
@@ -680,6 +724,9 @@ body .cc-pick-name {
   text-align: center;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
+/* The categories are one word each: on one line, reaching half the 10px gap either side if they must
+   ("Especializada"). */
+body .cc-picker--many .cc-pick-name { white-space: nowrap; margin-inline: -5px; }
 body .cc-pick-hint {
   font-size: 11px;
   font-weight: 500;

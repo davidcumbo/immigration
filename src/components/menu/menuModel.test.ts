@@ -5,7 +5,7 @@ import en from '../../lib/i18n/locales/en';
 import es from '../../lib/i18n/locales/es';
 import fr from '../../lib/i18n/locales/fr';
 import sw from '../../lib/i18n/locales/sw';
-import { buildMenuPages, menuRoutes, type CcTile, type MenuContext } from './menuModel';
+import { buildMenuPages, menuRoutes, PAGE_ROWS, type CcTile, type MenuContext } from './menuModel';
 
 const ctx = (over: Partial<MenuContext> = {}): MenuContext => ({
   t: (k) => k,
@@ -18,12 +18,10 @@ const ctx = (over: Partial<MenuContext> = {}): MenuContext => ({
   theme: 'dark',
   languageCode: 'PT',
   languages: ['en', 'pt', 'fr', 'es', 'sw'],
-  eduExpanded: true,
   onSupport: vi.fn(),
   onSignOut: vi.fn(),
   onSetTheme: vi.fn(),
   onSetLanguage: vi.fn(),
-  onToggleEducation: vi.fn(),
   ...over,
 });
 
@@ -42,9 +40,26 @@ const LEGACY_ROUTES = [
 const flat = (tiles: CcTile[]) =>
   tiles.flatMap((t) => (t.kind === 'cluster' ? t.items : [t]));
 
-/** How many grid cells a tile covers (control-center.css: 4 columns, square cells). */
-const CELLS: Record<CcTile['kind'], number> = { cluster: 4, square: 4, pill: 4, pill3: 3, pill2: 2, tall: 2, round: 1 };
-const cells = (tiles: CcTile[]) => tiles.reduce((sum, t) => sum + CELLS[t.kind], 0);
+/** Columns × rows each shape takes (control-center.css). */
+const SPAN: Record<CcTile['kind'], [number, number]> = { cluster: [2, 2], square: [2, 2], pill: [4, 1], pill3: [3, 1], pill2: [2, 1], tall: [1, 2], round: [1, 1] };
+/** How many rows a page's tiles take, placed the way `grid-auto-flow: row dense` places them on 4 columns. */
+function rows(tiles: CcTile[]): number {
+  const taken = new Set<string>();
+  let last = 0;
+  for (const tile of tiles) {
+    const [w, h] = SPAN[tile.kind];
+    placing: for (let r = 0; ; r++) {
+      for (let c = 0; c + w <= 4; c++) {
+        const cells = Array.from({ length: w * h }, (_, i) => `${r + Math.floor(i / w)},${c + (i % w)}`);
+        if (cells.some((k) => taken.has(k))) continue;
+        cells.forEach((k) => taken.add(k));
+        last = Math.max(last, r + h);
+        break placing;
+      }
+    }
+  }
+  return last;
+}
 
 describe('the platform menu keeps every destination', () => {
   it('reaches every route the old menus had', () => {
@@ -54,11 +69,19 @@ describe('the platform menu keeps every destination', () => {
   });
 
   it('offers the conditional destinations only when they apply', () => {
-    const plain = menuRoutes(buildMenuPages(ctx({ datingParticipating: false, eduExpanded: false })));
-    expect(plain.has('/relationships')).toBe(false);
-    // The education categories are an accordion: closed, only the page itself is reachable.
-    expect(plain.has('/education')).toBe(true);
-    expect(plain.has('/education?category=infantil')).toBe(false);
+    expect(menuRoutes(buildMenuPages(ctx({ datingParticipating: false }))).has('/relationships')).toBe(false);
+    // Only a member can be discoverable there.
+    expect(menuRoutes(buildMenuPages(ctx({ signedIn: false, datingParticipating: true }))).has('/relationships')).toBe(false);
+  });
+
+  // The accordion grew its page past the screen; the categories are a picker now (the owner, 2026-11-07).
+  it('offers the nine education categories as the options of Educação — Categorias, each a place, each its own colour', () => {
+    const tile = buildMenuPages(ctx())[1].tiles.find((t) => t.id === 'edu-categories');
+    if (!tile || tile.kind === 'cluster' || tile.kind === 'tall' || !tile.options) throw new Error('no categories picker');
+    expect(tile.options.map((o) => o.to)).toEqual(
+      ['infantil', 'primaria', 'secundaria', 'tecnico', 'superior', 'linguas', 'especializada', 'especial', 'adultos'].map((c) => `/education?category=${c}`),
+    );
+    expect(tile.options.every((o) => o.solid && o.hint === undefined && !o.onSelect && o.tint === o.id)).toBe(true);
   });
 
   it('never offers a staff panel: those live in the staff console, unnamed here', () => {
@@ -99,7 +122,8 @@ describe('the platform menu is well formed', () => {
     expect([...menuRoutes(visitor)].filter((r) => !member.has(r))).toEqual(['/auth']);
     expect(member.has('/auth')).toBe(false);
     expect(visitor[0].tiles[0]).toMatchObject({ kind: 'pill', id: 'signin', to: '/auth' });
-    expect(visitor[1].tiles.find((t) => t.id === 'reservations')?.kind).toBe('pill');
+    // What a member has at the foot of page one, a visitor finds on page two, beside Reservas.
+    expect(visitor[1].tiles.slice(-4).map((t) => t.id)).toEqual(['reservations', 'saved', 'support', 'credits']);
   });
 
   // The owner, 2026-11-07: "ponha seus nomes abaixo do círculo … apenas 1 nome para cada".
@@ -124,10 +148,22 @@ describe('the platform menu is well formed', () => {
     }
   });
 
+  // The pickers' options carry one word under their circle (74px wide, 12px type: eleven letters fit).
+  it('keeps the "+" and category option words to one token of at most eleven letters, in every language', () => {
+    for (const dict of [pt, en, es, fr, sw]) {
+      const words = Object.entries(dict).filter(([k]) => k.startsWith('menuEdu') || k.startsWith('menuCreate'));
+      expect(words.length).toBe(11);
+      for (const [key, word] of words) {
+        expect(word, key).toMatch(/^\S+$/);
+        expect(word.length, `${key}=${word}`).toBeLessThanOrEqual(11);
+      }
+    }
+  });
+
   // The owner, 2026-11-07: the two sliders open a picker; every language, and every mode, has its own colour.
   it('gives the theme slider two coloured options and the language slider one per language, in the platform\'s order', () => {
     const c = ctx({ theme: 'dark', language: 'pt' });
-    const talls = buildMenuPages(c)[0].tiles.filter((t) => t.kind === 'tall');
+    const talls = buildMenuPages(c)[1].tiles.filter((t) => t.kind === 'tall');
     const theme = talls.find((t) => t.id === 'theme');
     const language = talls.find((t) => t.id === 'language');
     if (theme?.kind !== 'tall' || language?.kind !== 'tall') throw new Error('sliders missing');
@@ -138,9 +174,9 @@ describe('the platform menu is well formed', () => {
     // The languages' circles are their colour whole (the owner); the theme's are glass until chosen.
     expect(language.options.every((o) => o.solid)).toBe(true);
     expect(theme.options.some((o) => o.solid)).toBe(false);
-    theme.options[1].onSelect();
+    theme.options[1].onSelect?.();
     expect(c.onSetTheme).toHaveBeenCalledWith('light');
-    language.options[4].onSelect();
+    language.options[4].onSelect?.();
     expect(c.onSetLanguage).toHaveBeenCalledWith('sw');
   });
 
@@ -185,14 +221,18 @@ describe('the platform menu is well formed', () => {
     }
   });
 
-  it('lays the first page out in its groups: the two boxes, discover, the people, services and the account', () => {
-    const tiles = buildMenuPages(ctx())[0].tiles;
-    expect(tiles.map((t) => `${t.kind}:${t.id}`)).toEqual([
+  it('lays the two pages out in their groups', () => {
+    const [first, second] = buildMenuPages(ctx()).map((p) => p.tiles.map((t) => `${t.kind}:${t.id}`));
+    expect(first).toEqual([
       'cluster:cluster-social', 'cluster:cluster-services',
       'round:shorts', 'round:turismo', 'round:events', 'round:pins',
       'round:my-groups', 'pill3:community',
       'round:education', 'round:market', 'round:profile', 'round:settings',
-      'tall:theme', 'tall:language', 'round:saved', 'round:support', 'pill2:credits',
+      'round:saved', 'round:support', 'pill2:credits',
+    ]);
+    expect(second).toEqual([
+      'pill:relationships', 'pill2:destinations', 'pill2:videos', 'pill:edu-categories', 'pill2:blog', 'pill2:scholarships',
+      'tall:theme', 'tall:language', 'pill2:reservations', 'pill2:signout',
     ]);
   });
 });
@@ -218,21 +258,23 @@ describe('the platform menu has no small buttons', () => {
     }
   });
 
-  // Seven rows of four on a 320×640 phone is 456px of a 474px page: one more cell would start an eighth
-  // row and push the page past one screen, which the owner asked never to see ("apenas 2" telas).
-  it('fits the first page in exactly seven rows of four, with no hole (a visitor: one row more, "Entrar")', () => {
-    expect(cells(buildMenuPages(ctx())[0].tiles)).toBe(28);
-    expect(cells(buildMenuPages(ctx({ signedIn: false }))[0].tiles)).toBe(32);
+  // The owner, 2026-11-07: "O salto do menu seguinte deve acontecer em qualquer lado do menu … nada de
+  // rolar". The menu never scrolls, so no page may be taller than one screen: six rows fit down to a
+  // 320×640 phone (control-center.css sizes the cell for six rows by height as well as width).
+  it('keeps every page, for a member and a visitor, with or without Namoro, to six rows — and two pages', () => {
+    for (const signedIn of [true, false]) {
+      for (const datingParticipating of [true, false]) {
+        const pages = buildMenuPages(ctx({ signedIn, datingParticipating }));
+        expect(pages.map((p) => p.id)).toEqual(['compact', 'more']);
+        for (const page of pages) expect(rows(page.tiles), `${page.id} signedIn=${signedIn} dating=${datingParticipating}`).toBeLessThanOrEqual(PAGE_ROWS);
+      }
+    }
+    expect(PAGE_ROWS).toBe(6);
   });
 
-  it('keeps the second page to six rows, and signing out the last thing on it', () => {
-    for (const signedIn of [true, false]) {
-      const more = buildMenuPages(ctx({ signedIn, eduExpanded: false }))[1].tiles;
-      expect(cells(more)).toBeLessThanOrEqual(24);
-      if (signedIn) expect(more[more.length - 1].id).toBe('signout');
-      else expect(more.map((t) => t.id)).not.toContain('signout');
-    }
-    const open = buildMenuPages(ctx({ eduExpanded: true }))[1].tiles;
-    expect(open[open.length - 1].id).toBe('signout');
+  it('ends the menu with signing out, for a member; a visitor has nothing to sign out of', () => {
+    const member = buildMenuPages(ctx())[1].tiles;
+    expect(member[member.length - 1].id).toBe('signout');
+    expect(buildMenuPages(ctx({ signedIn: false })).flatMap((p) => p.tiles).map((t) => t.id)).not.toContain('signout');
   });
 });

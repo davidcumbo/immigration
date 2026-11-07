@@ -42,6 +42,8 @@ export interface CcItem {
   keepOpen?: boolean;
   /** Draws the row muted — a destructive or secondary action, not a place. */
   quiet?: boolean;
+  /** A tile that opens a picker of these instead of going somewhere (Educação — Categorias). */
+  options?: CcPickOption[];
 }
 
 export type CcTile =
@@ -58,16 +60,22 @@ export interface CcPickOption {
   id: string;
   /** What is drawn in the circle: a glyph, or a short code ("PT"). */
   glyph: LucideIcon | string;
+  /** The name under the circle — one word where the full name would not fit its column. */
   label: string;
-  /** The state line: "Ativo" / "Desativado". */
-  hint: string;
+  /** The full name, for a screen reader and the tooltip, when `label` is a shortening of it. */
+  name?: string;
+  /** The state line: "Ativo" / "Desativado". An action (the "+" picker's) has no state, and no line. */
+  hint?: string;
   active: boolean;
   /** Its colour, by token: control-center.css `--cc-pick-<tint>` and `--cc-pick-<tint>-ink`. */
   tint: string;
   /** The colour covers the whole circle whether chosen or not (the languages); otherwise an unchosen
    *  option is glass with a ring of its colour (the theme's modes). */
   solid?: boolean;
-  onSelect: () => void;
+  /** What choosing does: an action that keeps the picker open (`onSelect`), or a place the menu
+   *  closes for and goes to (`to`). Exactly one is set. */
+  onSelect?: () => void;
+  to?: string;
 }
 
 /** Each language named in itself — not translated, by definition. */
@@ -96,13 +104,15 @@ export interface MenuContext {
   languageCode: string;
   /** The platform's languages, in its order (SUPPORTED_LANGUAGES). */
   languages: readonly string[];
-  eduExpanded: boolean;
   onSupport: () => void;
   onSignOut: () => void;
   onSetTheme: (theme: 'dark' | 'light') => void;
   onSetLanguage: (code: string) => void;
-  onToggleEducation: () => void;
 }
+
+/** How many rows of the grid a page may use: six fit one screen down to a 320×640 phone, words and
+ *  all (control-center.css sizes the cell by height too, so they fit any screen). */
+export const PAGE_ROWS = 6;
 
 /** The menu never shows an emoji, even if a translation still carries one. */
 const clean = (s: string) => s.replace(/^[^\p{L}\p{N}]+/u, '').trim();
@@ -148,40 +158,39 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
   const support: CcItem = { id: 'support', icon: HelpCircle, label: L('support', 'Suporte'), onClick: ctx.onSupport, short: word('menuWordHelp', 'Ajuda') };
   const signIn = go('signin', LogIn, L('signIn', 'Entrar'), '/auth');
 
-  const eduCategories = [
-    { id: 'infantil', label: L('eduInfantil', 'Infantil'), icon: Baby },
-    { id: 'primaria', label: L('eduPrimaria', 'Primária'), icon: Book },
-    { id: 'secundaria', label: L('eduSecundaria', 'Secundária'), icon: BookOpen },
-    { id: 'tecnico', label: L('eduTecnico', 'Técnico'), icon: Wrench },
-    { id: 'superior', label: L('eduSuperior', 'Superior'), icon: GraduationCap },
-    { id: 'linguas', label: L('eduLinguas', 'Línguas'), icon: Languages },
-    { id: 'especializada', label: L('eduEspecializada', 'Especializada'), icon: Award },
-    { id: 'especial', label: L('eduEspecial', 'Especial'), icon: Heart },
-    { id: 'adultos', label: L('eduAdultos', 'Adultos'), icon: Users },
-  ];
-
-  // ── page 1: the everyday page, the one that opens ─────────────────────────────────────
-  // Read in groups, top to bottom, with the grid's 4 columns (each row below is one row of it):
+  // ── the pages ─────────────────────────────────────────────────────────────────────────
+  // The menu never scrolls (the owner, 2026-11-07: "O salto do menu seguinte deve acontecer em
+  // qualquer lado do menu … nada de rolar"): a swipe anywhere turns one whole page, so every page
+  // must fit one screen — at most PAGE_ROWS rows of the 4-column grid (the test counts each, for a
+  // member and for a visitor). Still two pages ("apenas 2", the owner's earlier word), read in groups:
   //
-  //   [ Início    Mensagens     ] [ Especialistas  Serviços    ]   the two boxes: where members
-  //   [ Notific.  Pesquisar     ] [ Alojamentos    Empregos    ]   talk, and what they come for
-  //     Shorts   Turismo   Eventos   HIMMIH Pins                    discover
-  //     Grupos   [ Comunidade                       ]               the people
-  //     Educação HIMMIH BUY  Perfil   Definições                    services, then the account
-  //    [Tema]   [Idioma]     Guardados  Suporte                     preferences | the account
-  //    [    ]   [      ]   [ Créditos de IA        ]
-  //
-  // Seven rows, 28 cells, no hole — which is what keeps the page one screen on a 320×640 phone
-  // (seven rows of a 51.5px cell is 456px against the 474px that screen leaves). The test counts.
-  // A visitor gets one row more, first: "Entrar", across the width, where it cannot be missed (the
-  // corners are Back and Close only — the owner, 2026-11-07).
+  //   1  Início   [ Início  Mensagens ] [ Especialistas Serviços ]   where members talk, and what
+  //               [ Avisos  Procurar  ] [ Estadia       Empregos ]   they come for
+  //                 Shorts  Turismo   Eventos  Pins                  discover
+  //                 Grupos  [ Comunidade                    ]        the people
+  //                 Educação  Loja    Perfil   Ajustes               services, the account
+  //                 Guardados Ajuda   [ Créditos de IA      ]        (a visitor: "Entrar" first,
+  //                                                                   these three on page 2)
+  //   2  Mais     [ Namoro & Amizade                        ]
+  //               [ Destinos          ] [ Vídeos            ]
+  //               [ Educação — Categorias                   ]        a picker of the nine
+  //               [ Blog              ] [ Bolsas de Estudo  ]
+  //                 [Tema] [Idioma]     [ Reservas          ]        the preferences and the
+  //                 [    ] [      ]     [ Sair              ]        account, Sair last
   const theme = ctx.theme;
+  const accountExtras: CcTile[] = [
+    { kind: 'round', ...saved },
+    { kind: 'round', ...support },
+    { kind: 'pill2', ...credits },
+  ];
   const compact: CcPage = {
     id: 'compact',
     icon: Home,
     solid: true,
     label: L('inicio', 'Início'),
     tiles: [
+      // A visitor's first row: "Entrar", across the width, where it cannot be missed (the corners
+      // are Back and "+" only — the owner, 2026-11-07).
       ...(ctx.signedIn ? [] : [{ kind: 'pill' as const, ...signIn }]),
       { kind: 'cluster', id: 'cluster-social', label: L('connectionsAndMessages', 'Conexões & Mensagens'),
         items: [home, messages, notifications, search] },
@@ -201,6 +210,55 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
       { kind: 'round', ...market },
       { kind: 'round', ...profile, subtitle: undefined },
       { kind: 'round', ...settings },
+      ...(ctx.signedIn ? accountExtras : []),
+    ],
+  };
+
+  // ── page 2: what else there is ──────────────────────────────────────────────────────
+  // Educação — Categorias opens a picker of the nine categories (the owner, 2026-11-07: no page may
+  // grow past the screen, which the old accordion did): a full-colour circle each, one word under
+  // it; choosing one closes the menu and opens the category. The old list's "Ver Tudo" row pointed
+  // at `/education`, which page one's own Educação button already is, so it is not repeated.
+  const eduCategories = [
+    { id: 'infantil', label: L('eduInfantil', 'Infantil'), word: L('menuEduInfantil', 'Infantil'), icon: Baby },
+    { id: 'primaria', label: L('eduPrimaria', 'Primária'), word: L('menuEduPrimaria', 'Primária'), icon: Book },
+    { id: 'secundaria', label: L('eduSecundaria', 'Secundária'), word: L('menuEduSecundaria', 'Secundária'), icon: BookOpen },
+    { id: 'tecnico', label: L('eduTecnico', 'Técnico'), word: L('menuEduTecnico', 'Técnico'), icon: Wrench },
+    { id: 'superior', label: L('eduSuperior', 'Superior'), word: L('menuEduSuperior', 'Superior'), icon: GraduationCap },
+    { id: 'linguas', label: L('eduLinguas', 'Línguas'), word: L('menuEduLinguas', 'Línguas'), icon: Languages },
+    { id: 'especializada', label: L('eduEspecializada', 'Especializada'), word: L('menuEduEspecializada', 'Formação'), icon: Award },
+    { id: 'especial', label: L('eduEspecial', 'Especial'), word: L('menuEduEspecial', 'Especial'), icon: Heart },
+    { id: 'adultos', label: L('eduAdultos', 'Adultos'), word: L('menuEduAdultos', 'Adultos'), icon: Users },
+  ];
+  const eduCategoriesTile: CcItem = {
+    id: 'edu-categories',
+    icon: GraduationCap,
+    label: `${L('education', 'Educação')} — ${L('categories', 'Categorias')}`,
+    options: eduCategories.map((c) => ({
+      id: `edu-${c.id}`,
+      glyph: c.icon,
+      label: c.word,
+      name: c.label,
+      active: false,
+      tint: `edu-${c.id}`,
+      solid: true,
+      to: `/education?category=${c.id}`,
+    })),
+  };
+  const more: CcPage = {
+    id: 'more',
+    icon: LayoutGrid,
+    solid: true,
+    label: L('more', 'Mais'),
+    tiles: [
+      // Only a member can be discoverable there, so a visitor's page never carries the extra row.
+      ...(ctx.signedIn && ctx.datingParticipating ? [{ kind: 'pill' as const, ...relationships }] : []),
+      // Half pills, not the 2×2 squares they were: a page holds six rows now, and the squares took four.
+      { kind: 'pill2', ...destinations },
+      { kind: 'pill2', ...videos },
+      { kind: 'pill', ...eduCategoriesTile, chevrons: true },
+      { kind: 'pill2', ...blog },
+      { kind: 'pill2', ...scholarships },
       // The reference's brightness and volume sliders. Here they are the two preferences a
       // reader actually changes on this platform: the theme, and the language. Each opens its
       // picker (the owner, 2026-11-07: "devem abrir assim quando clicamos … cada língua deve ser
@@ -226,53 +284,14 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
           solid: true,
           onSelect: () => ctx.onSetLanguage(code),
         })) },
-      { kind: 'round', ...saved },
-      { kind: 'round', ...support },
-      { kind: 'pill2', ...credits },
-    ],
-  };
-
-  // ── page 2: the remainder ─────────────────────────────────────────────────────────────
-  // Everything page one has no room for, and nothing it already carries — and it has to FIT one
-  // screen, because a page that scrolls past its own height is the third screen the owner asked
-  // not to have: one row of two squares, two rows of half pills and up to two full pills.
-  //
-  // The education accordion is the one thing allowed to push past the fold: the reader opened it,
-  // so the scrolling is theirs, and it still adds no page. It comes before the half pills so that
-  // signing out stays the last thing on the page whether it is open or not.
-  const eduToggle: CcItem = {
-    id: 'edu-categories',
-    icon: GraduationCap,
-    label: `${L('education', 'Educação')} — ${L('categories', 'Categorias')}`,
-    onClick: ctx.onToggleEducation,
-    keepOpen: true,
-  };
-  const more: CcPage = {
-    id: 'more',
-    icon: LayoutGrid,
-    solid: true,
-    label: L('more', 'Mais'),
-    tiles: [
-      ...(ctx.datingParticipating ? [{ kind: 'pill' as const, ...relationships }] : []),
-      { kind: 'square', ...destinations },
-      { kind: 'square', ...videos },
-      { kind: 'pill', ...eduToggle, chevrons: true },
-      // The nine categories only. The old list ended with a "Ver Tudo" row pointing at
-      // `/education`, which page one's own Educação button already is — the same duplication in
-      // miniature.
-      ...(ctx.eduExpanded
-        ? eduCategories.map((c) => ({ kind: 'pill' as const, id: `edu-${c.id}`, icon: c.icon, label: c.label, to: `/education?category=${c.id}` }))
-        : []),
-      { kind: 'pill2', ...blog },
-      { kind: 'pill2', ...scholarships },
+      { kind: 'pill2', ...reservations },
       // Sign out is a named tile, here and only here, with the power symbol the old corner button
-      // had (the owner, 2026-11-07: "o símbolo do botão de sair deve ser aquele de desligar"). The
-      // corners are Back and Close, so the two can never be mistaken for each other.
+      // had (the owner, 2026-11-07: "o símbolo do botão de sair deve ser aquele de desligar"), and
+      // the last thing in the menu. A visitor has nothing to sign out of, and finds here instead
+      // what a member has on page one.
       ...(ctx.signedIn
-        ? [{ kind: 'pill2' as const, ...reservations },
-           { kind: 'pill2' as const, id: 'signout', icon: Power, label: L('logOut', 'Sair'), onClick: ctx.onSignOut, quiet: true }]
-        // A visitor has nothing to sign out of: Reservas takes the whole row.
-        : [{ kind: 'pill' as const, ...reservations }]),
+        ? [{ kind: 'pill2' as const, id: 'signout', icon: Power, label: L('logOut', 'Sair'), onClick: ctx.onSignOut, quiet: true }]
+        : accountExtras),
       // No admin or employee row: those panels live in the staff console, whose address the
       // public app never names (src/console).
     ],
@@ -284,11 +303,11 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
 /** Every route reachable from a set of pages — what the "nothing was lost" test compares. */
 export function menuRoutes(pages: CcPage[]): Set<string> {
   const out = new Set<string>();
-  const add = (i: CcItem) => { if (i.to) out.add(i.to); };
+  const add = (i: { to?: string }) => { if (i.to) out.add(i.to); };
   for (const page of pages) {
     for (const tile of page.tiles) {
       if (tile.kind === 'cluster') tile.items.forEach(add);
-      else if (tile.kind !== 'tall') add(tile);
+      else if (tile.kind !== 'tall') { add(tile); tile.options?.forEach(add); }
     }
   }
   return out;

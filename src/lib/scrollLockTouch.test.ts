@@ -87,6 +87,18 @@ describe('the touch guard (the page never scrolls under an open layer)', () => {
     expect(swipe(scrim, 300, 100)).toBe(true);
   });
 
+  it('leaves a drag inside the focused text field to the field: its caret and its selection', () => {
+    release = acquireScrollLock('test');
+    const field = document.createElement('textarea');
+    document.body.appendChild(field);
+    expect(swipe(field, 300, 100)).toBe(false); // not focused: an edge like any other
+    field.focus();
+    expect(swipe(field, 300, 100)).toBe(true);
+    const other = document.createElement('div');
+    document.body.appendChild(other);
+    expect(swipe(other, 300, 100)).toBe(false); // the rest of the layer is still held
+  });
+
   it('uninstalls cleanly', () => {
     release = acquireScrollLock('test');
     uninstall();
