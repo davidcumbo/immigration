@@ -564,6 +564,8 @@ body .cc-tall-icon {
 }
 body .cc-tall-icon svg { width: calc(var(--cc-cell) * 0.4); height: calc(var(--cc-cell) * 0.4); }
 body .cc-tall.cc-filled .cc-tall-icon { color: var(--cc-meter-ink); }
+/* A full track (the last language) reaches the badge: it takes the meter's ink too. */
+body .cc-tall.cc-full .cc-tall-badge { color: var(--cc-meter-ink); }
 body .cc-tall-badge {
   position: absolute;
   top: calc(var(--cc-cell) * 0.3);

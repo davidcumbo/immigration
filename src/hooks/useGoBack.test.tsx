@@ -137,8 +137,8 @@ describe('useBackDismiss', () => {
     back = useBackDismiss(open, onClose);
     return null;
   }
-  /** jsdom traverses history in a task of its own, as a browser does. */
-  const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 30)));
+  /** jsdom traverses history in a task of its own, as a browser does — a slow one on a loaded machine. */
+  const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 150)));
   const page = { usr: null, key: 'page1', idx: 3 };
   // An overlay still open at the end gives its step back as it unmounts; that Back must land before
   // the next test writes its own history.

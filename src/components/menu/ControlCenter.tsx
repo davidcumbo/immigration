@@ -225,7 +225,7 @@ function TallTile({ tile, style }: { tile: Extract<CcTile, { kind: 'tall' }>; st
   return (
     <button
       type="button"
-      className={cn('cc-glass ui-liquid cc-tall', tile.fill > 0.33 && 'cc-filled')}
+      className={cn('cc-glass ui-liquid cc-tall', tile.fill > 0.33 && 'cc-filled', tile.fill >= 0.95 && 'cc-full')}
       style={{ ...style, ['--cc-level' as string]: tile.fill }}
       aria-label={tile.label}
       title={tile.label}
@@ -248,7 +248,7 @@ function Picker({ tile, onBack }: { tile: Extract<CcTile, { kind: 'tall' }>; onB
   return (
     <div className="cc-picker" role="dialog" aria-label={tile.label} onClick={(e) => { if (e.target === e.currentTarget) onBack(); }}>
       <div
-        className={cn('cc-glass ui-liquid cc-tall cc-picker-pill', tile.fill > 0.33 && 'cc-filled')}
+        className={cn('cc-glass ui-liquid cc-tall cc-picker-pill', tile.fill > 0.33 && 'cc-filled', tile.fill >= 0.95 && 'cc-full')}
         style={{ ['--cc-level' as string]: tile.fill } as React.CSSProperties}
         role="img"
         aria-label={current ? `${tile.label}: ${current.label}` : tile.label}
@@ -257,7 +257,7 @@ function Picker({ tile, onBack }: { tile: Extract<CcTile, { kind: 'tall' }>; onB
       </div>
       <div className="cc-picker-options" role="group" aria-label={tile.label}>
         {tile.options.map((o, i) => {
-          const Glyph = typeof o.glyph === 'string' ? null : o.glyph;
+          const glyph = typeof o.glyph === 'string' ? o.glyph : <o.glyph aria-hidden="true" />;
           return (
             <button
               key={o.id}
@@ -267,7 +267,7 @@ function Picker({ tile, onBack }: { tile: Extract<CcTile, { kind: 'tall' }>; onB
               aria-pressed={o.active}
               onClick={o.onSelect}
             >
-              <span className="cc-glass ui-liquid cc-pick-disc">{Glyph ? <Glyph aria-hidden="true" /> : o.glyph}</span>
+              <span className="cc-glass ui-liquid cc-pick-disc">{glyph}</span>
               <span className="cc-pick-name">{o.label}</span>
               <span className="cc-pick-hint">{o.hint}</span>
             </button>
