@@ -136,7 +136,7 @@ export function ComplianceGate() {
           : <GpsDemand key={active.id} onDone={afterFulfilment} />}
 
         <div className="px-6 pb-6">
-          <p className="text-xs text-muted-foreground opacity-70 leading-relaxed">
+          <p className="text-xs text-muted-foreground leading-relaxed">
             {t('forcedLockNotice')}
           </p>
         </div>

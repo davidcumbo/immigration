@@ -112,7 +112,18 @@ cut-off text, overlapping lines and sideways scrolling. What it changed:
   (`leading-3` … `leading-10`) now scale too (index.css `@theme`); before, a tablet or computer kept those at
   100%. The suggestion cards' `clamp()` sizes scale as well.
 
+- **The dashboard kit** (`src/dashboard/`: the Business dashboard, the specialist's panel, the staff console, Ads'
+  billing tabs): in the light theme its secondary grey was 3.2–3.7:1 and its green and red chips 2.8–3.8:1; they
+  are `#66666d`, `#0e6b38` and `#ad242a` now (5:1 and more). Words on the orange are black (6.9:1; white was 3:1).
+  It has a Pink palette (rose and plum; orange, green and red keep their meaning) and high contrast on each look.
+- **Faded secondary words**: `text-muted-foreground` with an extra `opacity-50…80` (or `/70`) fell under 4.5:1
+  (the stay's empty search, its "Anunciante" and Sim/Não, the terms gate's note, the poll's counter); the muted
+  colour is already the quiet one, so the extra fading is gone.
+- **Abrir Acessibilidade** in Business and Ads could not shrink, so at 200% text it pushed the page sideways on
+  a phone; it wraps now (and so does immitrip.com's).
+
 Checked and left as they are (not faults): the profile's words are white over its cartaz photo in every look
-by design; carousel slides off to the side; visually hidden tab names; post slides keep their author-chosen
+by design; carousel slides off to the side; visually hidden tab names; the active tab of the dashboard and of the sign-in switch (its pill is drawn behind
+it); post slides keep their author-chosen
 colours (contrast guaranteed by `slideThemes.ts`). The "Pc" coin symbol (`CoinAmount`) is deliberately small
 and faint (~3:1) and appears on the payment screens, which this change does not touch.

@@ -53,7 +53,7 @@ export function PollComposer({ draft, onDraftChange, disabled }: PollComposerPro
       <div>
         <div className="flex items-center justify-between mb-1.5 sm:mb-2">
           <p className="text-sm font-semibold text-muted-foreground">{t('pollQuestionLabel') || 'Pergunta'}</p>
-          <span className="text-xs text-muted-foreground/70">{draft.question.length}/{POLL_QUESTION_MAX_LENGTH}</span>
+          <span className="text-xs text-muted-foreground">{draft.question.length}/{POLL_QUESTION_MAX_LENGTH}</span>
         </div>
         <textarea
           value={draft.question}

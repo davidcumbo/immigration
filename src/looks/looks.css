@@ -100,9 +100,10 @@
 
 /* Buttons: the product's accent with black words (AGENTS.md). */
 .lk-btn {
-  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px;
-  border: 0; border-radius: 999px; background: var(--lk-accent); color: #000000; cursor: pointer;
-  font-size: calc(14px * var(--a11y-text, 1)); font-weight: 800;
+  /* It may shrink and wrap its words, so at 200% text it stays inside the card on a phone. */
+  display: inline-flex; flex: 0 1 auto; max-width: 100%; align-items: center; justify-content: center; gap: 8px; min-height: 44px;
+  padding: 6px 18px; border: 0; border-radius: 999px; background: var(--lk-accent); color: #000000; cursor: pointer;
+  font-size: calc(14px * var(--a11y-text, 1)); font-weight: 800; text-align: center;
 }
 .lk-btn:focus-visible { outline: 2px solid var(--lk-accent); outline-offset: 3px; }
 .lk-btn--reset { letter-spacing: 0.02em; text-transform: uppercase; }

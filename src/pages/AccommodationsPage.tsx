@@ -220,7 +220,7 @@ export function AccommodationsPage() {
               <Home size={40} />
             </div>
             <h3 className="ui-section-label">{t('noAccommodationsFound')}</h3>
-            <p className="text-muted-foreground text-sm font-semibold opacity-70">{t('tryDifferentSearchDesc')}</p>
+            <p className="text-muted-foreground text-sm font-semibold">{t('tryDifferentSearchDesc')}</p>
           </div>
         ) : (
           // Dimmed while the answer for new text or a type is on its way; the cards stay put.
@@ -317,7 +317,7 @@ export function AccommodationsPage() {
                       </div>
                       <div className="min-w-0">
                         <p className="text-sm font-bold text-foreground/80 truncate">{acc.profiles?.full_name}</p>
-                        <p className="text-xs font-semibold text-muted-foreground opacity-80">{t('advertiser')}</p>
+                        <p className="text-xs font-semibold text-muted-foreground">{t('advertiser')}</p>
                       </div>
                     </div>
                     <button 
@@ -478,12 +478,12 @@ function AccommodationDetailPage({ accommodation, isOwner }: { accommodation: Ac
               <div className="p-4 flex flex-col items-center text-center">
                 <CheckCircle2 className={cn("mb-2", accommodation.expenses_included ? "text-accent" : "text-muted-foreground")} size={20} />
                 <span className="text-xs font-semibold text-muted-foreground">{t('expensesIncluded')}</span>
-                <span className="text-xs font-semibold text-muted-foreground opacity-80 mt-0.5">{accommodation.expenses_included ? t('yes') : t('no')}</span>
+                <span className="text-xs font-semibold text-muted-foreground mt-0.5">{accommodation.expenses_included ? t('yes') : t('no')}</span>
               </div>
               <div className="p-4 flex flex-col items-center text-center">
                 <FileText className={cn("mb-2", accommodation.rental_contract ? "text-accent" : "text-muted-foreground")} size={20} />
                 <span className="text-xs font-semibold text-muted-foreground">{t('rentalContract')}</span>
-                <span className="text-xs font-semibold text-muted-foreground opacity-80 mt-0.5">{accommodation.rental_contract ? t('yes') : t('no')}</span>
+                <span className="text-xs font-semibold text-muted-foreground mt-0.5">{accommodation.rental_contract ? t('yes') : t('no')}</span>
               </div>
             </div>
 
@@ -514,7 +514,7 @@ function AccommodationDetailPage({ accommodation, isOwner }: { accommodation: Ac
                     </span>
                   ))
                 ) : (
-                  <span className="text-xs font-semibold text-muted-foreground opacity-50">{t('noAmenities')}</span>
+                  <span className="text-xs font-semibold text-muted-foreground">{t('noAmenities')}</span>
                 )}
               </div>
             </div>
