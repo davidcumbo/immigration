@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { matchesPaymentSearch } from '../lib/paymentReferences';
-import { AdminTransferEvidence, useAdminTransferEvidence } from './TransferEvidence';
+import { AdminTransferEvidenceLegend, AdminTransferEvidenceRow, useAdminTransferEvidence } from './TransferEvidence';
 import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { useToast } from '../lib/ToastContext';
@@ -628,20 +628,18 @@ const PaymentsSection: React.FC<{ canManage: boolean }> = ({ canManage }) => {
           aria-label={t('finSearchByReference')}
         />
         {!shownClaims.length ? <p className="dash-empty">{t('finNoReferenceMatch')}</p> : (
+        <>
+        <AdminTransferEvidenceLegend />
         <ul className="dash-rows">
           {shownClaims.map((claim) => (
-            <li key={claim.id} className="dash-row dash-row--wrap" style={{ alignItems: 'flex-start' }}>
-              <DashAvatar name={claim.user?.full_name || claim.user?.email || '?'} />
-              <div className="dash-row-main" style={{ gap: 4 }}>
+            <AdminTransferEvidenceRow key={claim.id} reference={claim.reference} state={transferEvidence.stateOf(claim.reference)} onChanged={transferEvidence.reload}
+              mark={<DashAvatar name={claim.user?.full_name || claim.user?.email || '?'} />} head={<>
                 <span className="dash-row-title">{claim.user?.full_name || claim.user_id}</span>
                 <span className="dash-row-desc">{claim.user?.email}</span>
                 <span className="dash-row-value">{fin.formatMoney(claim.amount_claimed, claim.currency)}</span>
-                {claim.reference && <span className="dash-row-desc font-mono">{t('finReferenceLabel')}: {claim.reference}</span>}
-                <AdminTransferEvidence reference={claim.reference} state={transferEvidence.stateOf(claim.reference)} onChanged={transferEvidence.reload} />
                 {claim.note && <span className="dash-row-desc fin-wrap-text">"{claim.note}"</span>}
-              </div>
-              {canManage && (
-                <span className="dash-row-actions">
+              </>} actions={canManage && (
+                <>
                   <select
                     value={categoryChoice[claim.id] || categories[0]?.code || ''}
                     onChange={(e) => setCategoryChoice((prev) => ({ ...prev, [claim.id]: e.target.value }))}
@@ -657,11 +655,11 @@ const PaymentsSection: React.FC<{ canManage: boolean }> = ({ canManage }) => {
                     {busyId === claim.id ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <CheckCircle2 size={14} aria-hidden="true" />}
                     {t('finVerify') || 'Verificar'}
                   </button>
-                </span>
-              )}
-            </li>
+                </>
+              )} />
           ))}
         </ul>
+        </>
         )}
         </>
       )}

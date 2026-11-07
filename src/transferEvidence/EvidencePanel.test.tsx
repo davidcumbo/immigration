@@ -12,6 +12,10 @@ const WORDS: EvidenceWords = {
   selfieExpired: 'Selfie eliminada automaticamente', openSelfie: 'Ampliar a selfie', deleteSelfie: 'Eliminar selfie',
   confirmDelete: 'Eliminar esta selfie de vez?', confirm: 'Eliminar', cancel: 'Cancelar', close: 'Fechar',
   failed: 'Não foi possível. Tente de novo.', loadFailed: 'Não foi possível ler a prova desta transferência.', network: 'Rede: {country}',
+  ref: {
+    prefix: 'Prefixo', code: 'Código', name: 'Nome', time: 'Data e hora', place: 'Localização',
+    prefixTitle: 'Produto (prefixo)', codeTitle: 'Código único', nameTitle: 'Nome completo', timeTitle: 'Data e hora (UTC)', placeTitle: 'Localização ~10 m',
+  },
 };
 const ITEM: TransferEvidenceItem = {
   id: 'c4f6b4d0-3333-4a33-7777-abcdefabcdef', reference: 'HK-7F3K2Q-ANA-20261106153045S088383E0132344', created_at: '2026-11-06T15:30:40Z',

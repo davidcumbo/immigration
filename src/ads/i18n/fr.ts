@@ -1320,6 +1320,16 @@ const fr: Record<string, string> = {
   'evidence.failed': 'Cela n\'a pas fonctionné. Réessayez.',
   'evidence.loadFailed': 'La preuve de ce virement n\'a pas pu être lue.',
   'evidence.network': 'Réseau : {country}',
+  'evidence.ref.prefix': 'Préfixe',
+  'evidence.ref.code': 'Code',
+  'evidence.ref.name': 'Nom',
+  'evidence.ref.time': 'Date et heure',
+  'evidence.ref.place': 'Position',
+  'evidence.ref.prefixTitle': 'Produit (préfixe)',
+  'evidence.ref.codeTitle': 'Code unique',
+  'evidence.ref.nameTitle': 'Nom complet',
+  'evidence.ref.timeTitle': 'Date et heure (UTC)',
+  'evidence.ref.placeTitle': 'Position ~10 m',
 };
 
 export default fr;
