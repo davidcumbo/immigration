@@ -118,3 +118,57 @@ describe('every look reads well (src/index.css, WCAG contrast)', () => {
     expect(contrast('#000000', t['--theme-accent'])).toBeGreaterThanOrEqual(7);
   });
 });
+
+describe('words in the accent read on every look (--theme-accent-text)', () => {
+  const css = read('src/index.css');
+  // Every custom property of a block, with one level of var() resolved against the dark :root block.
+  const block = (selector: string): Record<string, string> => {
+    const start = css.indexOf(`${selector} {`);
+    if (start < 0) throw new Error(`no ${selector} block`);
+    const body = css.slice(start, css.indexOf('}', start));
+    return Object.fromEntries([...body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+  };
+  const root = block(':root');
+  const resolve = (t: Record<string, string>) => Object.fromEntries(Object.entries(t).map(([key, value]) => {
+    const ref = value.match(/^var\((--[\w-]+)\)$/);
+    return [key, ref ? (t[ref[1]] ?? root[ref[1]] ?? value) : value];
+  }));
+  const HC = ':root[data-contrast="high"]';
+  const dark = { ...root };
+  const light = { ...dark, ...block(':root[data-theme="light"]') };
+  const pink = { ...light, ...block(':root[data-mode="pink"]') };
+  const mono = { ...dark, ...block(':root[data-mode="mono"]') };
+  const looks: Array<[string, Record<string, string>, number]> = [
+    ['Escuro', resolve(dark), 4.5],
+    ['Claro', resolve(light), 4.5],
+    ['Pink', resolve(pink), 4.5],
+    ['Preto e branco', resolve(mono), 4.5],
+    ['high contrast, dark', resolve({ ...dark, ...block(HC) }), 7],
+    ['high contrast, light', resolve({ ...light, ...block(HC), ...block(`${HC}[data-theme="light"]`) }), 7],
+    ['high contrast, Pink', resolve({ ...pink, ...block(HC), ...block(`${HC}[data-theme="light"]`), ...block(`${HC}[data-mode="pink"]`) }), 7],
+    ['high contrast, Preto e branco', resolve({ ...mono, ...block(HC), ...block(`${HC}[data-mode="mono"]`) }), 7],
+  ];
+  for (const [name, t, min] of looks) {
+    it(name, () => {
+      const text = t['--theme-accent-text'];
+      expect(text, `${name} --theme-accent-text`).toMatch(/^#[0-9a-fA-F]{6}$/);
+      // A link, "Ver tudo", a chosen tab's name: on the canvas and a card (AAA in high contrast), and on a grey chip.
+      expect(contrast(text, t['--theme-background'])).toBeGreaterThanOrEqual(min);
+      expect(contrast(text, t['--theme-surface'])).toBeGreaterThanOrEqual(min);
+      expect(contrast(text, t['--theme-surface-2'])).toBeGreaterThanOrEqual(4.5);
+      // Hovered.
+      expect(contrast(t['--theme-accent-text-hover'], t['--theme-background'])).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(t['--theme-accent-text-hover'], t['--theme-surface'])).toBeGreaterThanOrEqual(4.5);
+      // Grounds that are black in every look (Shorts, the camera, dark glass) put the accent itself back.
+      expect(contrast(t['--theme-accent'], '#000000')).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+
+  it('`text-accent` and every variant of it read the words token; fills keep the accent', () => {
+    expect(css).toContain('--color-accent: var(--theme-accent);');
+    expect(css).toContain('--text-color-accent: var(--theme-accent-text);');
+    expect(css).toContain('--text-color-accent-hover: var(--theme-accent-text-hover);');
+    const surface = read('src/components/ui/surface.css');
+    expect(surface).toMatch(/body :is\(\.ui-liquid--dark, \[data-liquid="dark"\], \[data-always-dark\]\) \{[^}]*--text-color-accent: var\(--color-accent\);/);
+  });
+});

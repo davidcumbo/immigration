@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   Accessibility, Bell, Bookmark, Briefcase, Building2, ChevronRight, CreditCard, Download, Eye, FileText, Globe, Heart, Info, KeyRound,
-  LayoutDashboard, LifeBuoy, LogOut, Megaphone, Moon, ShieldCheck, SlidersHorizontal, Smartphone, Sparkles, Tags, Trash2, UserPlus, UserRound, UserX, Wallet,
+  Contrast, LayoutDashboard, LifeBuoy, LogOut, Megaphone, Moon, ShieldCheck, Sun, SlidersHorizontal, Smartphone, Sparkles, Tags, Trash2, UserPlus, UserRound, UserX, Wallet,
 } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import '../components/ui/listRows.css';
@@ -84,6 +84,9 @@ const SETTINGS_SCREENS = {
   panfilo: { labelKey: 'productPanfiloName' },
 } satisfies Record<string, ScreenMeta>;
 type SettingsScreen = keyof typeof SETTINGS_SCREENS;
+
+/** The Aparência row shows the current look's own glyph. */
+const LOOK_ICON = { dark: Moon, light: Sun, pink: Heart, mono: Contrast } as const;
 
 /** The screen ?section= names; "preferences" is the older link to the relationship switch. */
 function settingsScreen(section: string | null): SettingsScreen | null {
@@ -233,7 +236,7 @@ export function SettingsPage() {
               <SettingsLink icon={Smartphone} label={t('permissionsTitle')} onClick={() => openView('permissions')} />
               <SettingsLink icon={Accessibility} label={t('accessibilityTitle')} onClick={() => openView('accessibility')} />
               <SettingsLink icon={Globe} label={t('language')} value={languageNames[currentLanguage] ?? currentLanguage} onClick={() => openView('language')} />
-              <SettingsLink icon={Moon} label={t('appearance')} value={t(THEME_LABEL_KEY[theme])} onClick={() => openView('appearance')} />
+              <SettingsLink icon={LOOK_ICON[theme]} label={t('appearance')} value={t(THEME_LABEL_KEY[theme])} onClick={() => openView('appearance')} />
               {!pwaInstalled && <SettingsLink icon={Download} label={t('settingsInstallApp')} onClick={openInstallPrompt} />}
             </SettingsGroup>
 

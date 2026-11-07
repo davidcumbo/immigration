@@ -426,6 +426,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
             aria-label={t('publicity')}
             onClick={(event) => event.stopPropagation()}
             onWheel={(event) => event.stopPropagation()}
+            data-always-dark
             className="fixed inset-0 z-[100] flex items-center justify-center overscroll-none bg-black p-0 md:p-4"
           >
             <div className="relative w-full max-w-lg h-full overflow-hidden bg-black md:rounded-sm border border-white/5">
@@ -504,11 +505,11 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                            <div className="bg-accent text-accent-foreground text-sm font-semibold px-2 py-1 rounded-sm">
                              {item.targetScreen || t('publicity')}
                            </div>
-                           <span className="text-foreground/60 text-sm font-bold">{item.timestamp}</span>
+                           <span className="text-white/60 text-sm font-bold">{item.timestamp}</span>
                          </div>
 
                          {item.description && (
-                           <p className="text-foreground text-sm mb-6 font-medium line-clamp-3">
+                           <p className="text-white text-sm mb-6 font-medium line-clamp-3">
                              {item.description}
                            </p>
                          )}
@@ -572,7 +573,7 @@ export function Stories({ isFullPage = false, isAdmin = false }: { isFullPage?: 
                       className="absolute top-0 left-0 right-0 h-2 bg-white/60"
                     />
                  </div>
-                 <span className="text-xs text-foreground/40 font-bold tracking-tighter">{t('scrollHint')}</span>
+                 <span className="text-xs text-white/40 font-bold tracking-tighter">{t('scrollHint')}</span>
               </div>
             </div>
           </motion.div>

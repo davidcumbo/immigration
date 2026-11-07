@@ -248,7 +248,7 @@ body .market-cell-body {
   font-weight: 600;
   white-space: nowrap;
 }
-.market-rating > svg { flex-shrink: 0; color: var(--color-accent); }
+.market-rating > svg { flex-shrink: 0; color: var(--color-accent-text); }
 .market-rating-value { color: var(--color-foreground); }
 
 /* The price is the information; the symbol is a unit label and stays quiet. */

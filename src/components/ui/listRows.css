@@ -34,7 +34,7 @@
   margin: 0 4px 10px;
   font-size: calc(15px * var(--a11y-text, 1));
   font-weight: 700;
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   background: none;
 }
 
@@ -58,7 +58,7 @@ button.ui-list-row:focus-visible { outline: 2px solid var(--color-accent); outli
 .ui-list-row:has(> .ui-list-value) > .ui-list-title { min-width: min-content; overflow-wrap: break-word; }
 .ui-list-desc { font-size: calc(13px * var(--a11y-text, 1)); font-weight: 500; line-height: 1.35; color: var(--color-muted-foreground); }
 .ui-list-icon { flex: none; width: 24px; height: 24px; color: var(--color-foreground); }
-.ui-list-icon--accent { color: var(--color-accent); }
+.ui-list-icon--accent { color: var(--color-accent-text); }
 .ui-list-chevron { flex: none; width: 20px; height: 20px; color: var(--color-muted-foreground); }
 /* The value wraps at its spaces when the row is tight (a balance with its unit) but never narrower than its longest
    word, so it cannot slide under the chevron, and it leaves the label at least 40 % of the row. */

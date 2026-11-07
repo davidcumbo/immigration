@@ -105,6 +105,7 @@ export function ShortAdSlide({
     <section
       ref={exposureRef}
       data-ad-unit={unit.id}
+      data-always-dark
       className="relative h-full w-full overflow-hidden bg-black"
       aria-roledescription="Short"
       aria-label={`${t('sponsored')} · ${unit.advertiser.name} · ${unit.headline}`}

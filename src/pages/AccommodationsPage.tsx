@@ -427,7 +427,7 @@ function AccommodationDetailPage({ accommodation, isOwner }: { accommodation: Ac
                 />
               </AnimatePresence>
             ) : (
-              <Home size={56} className="text-muted-foreground" aria-hidden="true" />
+              <Home size={56} className="text-white/50" aria-hidden="true" />
             )}
           </div>
           

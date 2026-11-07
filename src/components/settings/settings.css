@@ -25,11 +25,11 @@ a.ui-list-row { text-decoration: none; }
   border: 3px solid var(--color-background); border-radius: 999px; background: var(--color-validated); color: #000000;
 }
 .settings-hero-badge--warn { background: var(--color-surface-2); color: var(--color-error); }
-.settings-hero-mark { display: flex; width: 84px; height: 84px; align-items: center; justify-content: center; border-radius: 999px; background: var(--color-surface-2); color: var(--color-accent); }
+.settings-hero-mark { display: flex; width: 84px; height: 84px; align-items: center; justify-content: center; border-radius: 999px; background: var(--color-surface-2); color: var(--color-accent-text); }
 .settings-hero-title { margin: 6px 0 0; font-size: calc(26px * var(--a11y-text, 1)); font-weight: 800; line-height: 1.15; color: var(--color-foreground); }
 .settings-hero-lead { max-width: 34rem; margin: 0; font-size: calc(15px * var(--a11y-text, 1)); line-height: 1.45; color: var(--color-muted-foreground); }
-.settings-hero-link { padding: 0; background: none; color: var(--color-accent); font: inherit; font-weight: 600; }
-.settings-hero-link:hover { color: var(--color-accent-hover); }
+.settings-hero-link { padding: 0; background: none; color: var(--color-accent-text); font: inherit; font-weight: 600; }
+.settings-hero-link:hover { color: var(--color-accent-text-hover); }
 
 /* A verdict row: the value, then a mark. The mark is the only colour on the row. */
 .settings-status-right { display: flex; flex: none; align-items: center; gap: 8px; }
@@ -61,7 +61,7 @@ a.ui-list-row { text-decoration: none; }
 .settings-licenses li:first-child { border-top: 0; }
 .settings-license-name { min-width: 0; overflow-wrap: anywhere; font-weight: 600; color: var(--color-foreground); }
 .settings-license-name a { color: inherit; text-decoration: none; }
-.settings-license-name a:hover { color: var(--color-accent); }
+.settings-license-name a:hover { color: var(--color-accent-text); }
 .settings-license-meta { flex: none; color: var(--color-muted-foreground); text-align: right; }
 
 /* Settings › Aparência: each look drawn in its OWN colours, whatever the current one, so all four can

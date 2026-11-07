@@ -56,7 +56,7 @@
   font-weight: 500;
   color: var(--color-muted-foreground);
 }
-.review-rule svg { flex: none; width: 16px; height: 16px; margin-top: 1px; color: var(--color-accent); }
+.review-rule svg { flex: none; width: 16px; height: 16px; margin-top: 1px; color: var(--color-accent-text); }
 
 .review-turn {
   display: flex;
@@ -98,7 +98,7 @@
   font-weight: 500;
   color: var(--color-muted-foreground);
 }
-.review-item-proof svg { flex: none; width: 13px; height: 13px; color: var(--color-accent); }
+.review-item-proof svg { flex: none; width: 13px; height: 13px; color: var(--color-accent-text); }
 .review-item-comment {
   margin-top: 10px;
   font-size: calc(15px * var(--a11y-text, 1));
@@ -113,7 +113,7 @@
 /* The composer (inside the shared Modal). */
 .review-form { display: flex; flex-direction: column; gap: 14px; }
 .review-form-session { display: flex; gap: 6px; align-items: center; font-size: calc(13px * var(--a11y-text, 1)); font-weight: 600; color: var(--color-foreground); }
-.review-form-session svg { flex: none; width: 15px; height: 15px; color: var(--color-accent); }
+.review-form-session svg { flex: none; width: 15px; height: 15px; color: var(--color-accent-text); }
 .review-rating { display: flex; gap: 4px; align-items: center; margin-top: 8px; }
 .review-rating-star {
   display: inline-flex;

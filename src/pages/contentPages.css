@@ -81,13 +81,13 @@
 .content-chat-bubble--theirs { border-bottom-left-radius: 4px; color: var(--color-foreground); background: var(--color-surface-2); }
 .content-chat-text { margin: 0; font-size: calc(15px * var(--a11y-text, 1)); font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-wrap; }
 .content-chat-meta { margin: 0; font-size: calc(12px * var(--a11y-text, 1)); font-weight: 600; opacity: 0.6; }
-.content-chat-meta--team { color: var(--color-accent); opacity: 1; }
+.content-chat-meta--team { color: var(--color-accent-text); opacity: 1; }
 .content-chat-image { max-width: 100%; border-radius: 10px; cursor: pointer; }
 .content-chat-composer { display: flex; align-items: flex-end; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--color-border); }
 .content-chat-composer > .ui-input { flex: 1 1 auto; resize: none; }
 
 /* The mark beside a Path stage's name once the member has watched something of it. */
-.content-visited { color: var(--color-accent); }
+.content-visited { color: var(--color-accent-text); }
 
 /* A row's second line that holds a link and a mark (a business and its verified seal). */
 .ui-list-desc.content-meta { display: flex; align-items: center; gap: 4px; min-width: 0; }

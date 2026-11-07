@@ -234,7 +234,7 @@ export function PinCameraView() {
   const active = session.status === 'active';
 
   return (
-    <div className="fixed inset-0 z-[60] bg-black text-white select-none">
+    <div data-always-dark className="fixed inset-0 z-[60] bg-black text-white select-none">
       {active && session.mode !== 'WEBXR' && (
         <video ref={videoRef} playsInline muted autoPlay className="absolute inset-0 w-full h-full object-cover" />
       )}

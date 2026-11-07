@@ -27,6 +27,8 @@
   --lp-muted: var(--theme-muted-foreground, #9a9ca3);
   --lp-accent: var(--theme-accent, var(--color-accent));
   --lp-accent-hover: var(--theme-accent-hover, var(--color-accent-hover));
+  /* Words in the accent: the look's deeper shade where the accent itself is under 4.5:1 (Claro, Pink). */
+  --lp-accent-text: var(--theme-accent-text, var(--lp-accent));
   --lp-accent-fg: var(--theme-accent-foreground, #000000);
   --lp-cta: var(--theme-cta, #ffffff);
   --lp-cta-fg: var(--theme-cta-foreground, #000000);
@@ -102,7 +104,7 @@
 }
 
 .lp a {
-  color: var(--lp-accent);
+  color: var(--lp-accent-text);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
@@ -110,7 +112,8 @@
 }
 
 .lp a:hover {
-  color: var(--lp-accent-hover);
+  color: var(--lp-accent-text);
+  text-decoration-thickness: 2px;
 }
 
 .lp a:focus-visible,
@@ -198,7 +201,7 @@ ol.lp-list {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--lp-accent);
+  color: var(--lp-accent-text);
 }
 
 :is(#root, body) .lp .lp-title {
@@ -491,7 +494,7 @@ ol.lp-list {
 .lp-note-icon {
   flex: none;
   margin-top: 0.125rem;
-  color: var(--lp-accent);
+  color: var(--lp-accent-text);
 }
 
 /* A warning is red in text, icon and border — never a red fill. */
@@ -784,7 +787,7 @@ ol.lp-list {
   font-size: calc(0.875rem * var(--a11y-text, 1));
   font-weight: 800;
   letter-spacing: 0.04em;
-  color: var(--lp-accent);
+  color: var(--lp-accent-text);
 }
 
 :is(#root, body) .lp .lp-tl-title {
@@ -838,7 +841,7 @@ ol.lp-list {
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--lp-accent);
+  color: var(--lp-accent-text);
 }
 
 :is(#root, body) .lp .lp-person-name {

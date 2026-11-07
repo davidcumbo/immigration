@@ -44,17 +44,17 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
   render() {
     if (this.state.hasError) {
       if (this.state.checking) {
-        return <div className="min-h-screen bg-black" aria-busy="true" />;
+        return <div className="min-h-screen bg-background" aria-busy="true" />;
       }
       return (
-        <div className="min-h-screen bg-black flex items-center justify-center p-6 text-center">
+        <div className="min-h-screen bg-background flex items-center justify-center p-6 text-center">
           <div>
             {/* Class component — no hooks available, and this renders when the app has
                 already crashed, so it deliberately stays in English. */}
             <h1 className="text-2xl font-bold text-foreground mb-4">Something went wrong.</h1>
             <button
               onClick={() => window.location.reload()}
-              className="px-4 py-2 bg-cta text-cta-foreground rounded-md hover:bg-emerald-700 transition-colors"
+              className="px-4 py-2 bg-cta text-cta-foreground rounded-md hover:bg-cta-hover transition-colors"
             >
               Reload Page
             </button>

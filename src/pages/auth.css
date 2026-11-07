@@ -295,7 +295,7 @@
 :is(#root, body) .auth-page .auth-link {
   padding: 0;
   border: 0;
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   background: none;
   font-size: calc(13px * var(--a11y-text, 1));
   font-weight: 600;
@@ -354,7 +354,7 @@
   pointer-events: none;
   transition: color 150ms;
 }
-:is(#root, body) .auth-page .auth-control:focus-within > .auth-icon { color: var(--color-accent); }
+:is(#root, body) .auth-page .auth-control:focus-within > .auth-icon { color: var(--color-accent-text); }
 :is(#root, body) .auth-page .auth-input {
   flex: 1 1 auto;
   width: 100%;
@@ -542,7 +542,7 @@
   font-weight: 500;
   line-height: 1.55;
 }
-:is(#root, body) .auth-page .auth-legal a { color: var(--color-accent); font-weight: 600; text-decoration: none; }
+:is(#root, body) .auth-page .auth-legal a { color: var(--color-accent-text); font-weight: 600; text-decoration: none; }
 :is(#root, body) .auth-page .auth-legal a:hover { text-decoration: underline; }
 
 /* ── Confirmation (email sent) ─────────────────────────────────────────── */
@@ -555,7 +555,7 @@
   margin: 4px auto 20px;
   border: 1px solid var(--color-border);
   border-radius: 999px;
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   background: var(--color-input);
 }
 :is(#root, body) .auth-page .auth-sent .auth-subtitle { margin-top: 10px; }

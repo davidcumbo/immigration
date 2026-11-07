@@ -35,6 +35,11 @@ Always respect the following design instructions to maintain a cohesive, profess
   Their colours live only in `src/index.css`'s token blocks; never name `#1d9bf0` in a new HIMMIH TRIP
   component — use the tokens (`bg-accent`, `text-accent`, `var(--color-accent)`) so every look follows. Content
   colours (story palettes, group colours, maps, charts, canvas exports) stay literal.
+  **Words in the accent** read `--theme-accent-text` (`text-accent` does through Tailwind's `--text-color-accent`;
+  a stylesheet writes `color: var(--color-accent-text)`): the accent where it reads at 4.5:1, a deeper shade in
+  Claro and Pink. Never `color: var(--color-accent)` for words. A ground that is black in every look (a video,
+  the camera) carries `data-always-dark` (or is dark glass), which puts the accent itself back; never write the
+  theme's own text colour (`text-foreground`, `text-muted-foreground`) on such a ground — it is dark in Claro.
 - **HIMMIH Business and HIMMIH Ads always follow the account's look** (owner, 2026-11-07: "Os modos do business
   e do ads devem obrigatoriamente seguir sempre o modo da conta do usuario"). All four looks, from
   `business_bootstrap` / `ads_account_preferences` at every load and when the tab comes back into view; a look
@@ -57,7 +62,9 @@ Always respect the following design instructions to maintain a cohesive, profess
   `src/looks/`; owner, 2026-11-07: "Acessibilidade deve ficar mesmo na página acessibilidade"), kept on that device.
 - **Every text size on immitrip.com, Business and Ads scales.** Write sizes through the scale: the `.text-*` utilities,
   `fs-N` for a one-off `N`px size (never a bare `text-[Npx]`), and `calc(Npx * var(--a11y-text, 1))` in a
-  stylesheet. Line heights in rem/px take `var(--a11y-leading, 1)` too. Only what is part of a picture
+  stylesheet (the responsive `sm:text-*` and `leading-N` utilities already scale; a `clamp()` size is wrapped
+  in `calc(… * var(--a11y-text, 1))`). Line heights in rem/px take `var(--a11y-text, 1)` and
+  `var(--a11y-leading, 1)` too. Only what is part of a picture
   (story text, canvas exports, chart ticks, the printed CV) keeps a fixed size.
 - High contrast and the looks are checked by `src/lib/themeModes.test.ts` (WCAG ratios on the tokens):
   change a token and the test tells you if it still reads.

@@ -216,7 +216,7 @@ body .org-website {
   align-items: center;
   justify-self: start;
   gap: 6px;
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   font-size: calc(14px * var(--a11y-text, 1));
   font-weight: 700;
   text-decoration: none;

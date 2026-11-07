@@ -68,7 +68,7 @@
 .country-tabs { margin-top: 16px; }
 body .country-tabs > button[aria-selected="true"] { background: var(--color-accent); color: #000000; font-weight: 800; }
 .country-community { max-width: 42rem; padding-top: 18px; }
-.country-community-all { color: var(--color-accent); font-weight: 700; }
+.country-community-all { color: var(--color-accent-text); font-weight: 700; }
 
 /* The country on its map: the sea is the recessed field, the land around it the hairline grey, the
    country a solid dark blue with the accent as its outline — no gradient, no glow (AGENTS.md). */

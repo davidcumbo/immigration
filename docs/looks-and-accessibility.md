@@ -83,3 +83,36 @@ se optar"; "se mexer, pode clicar no botão REPOR AJUSTE PADRÃO".
   off returns to the platform's own sizes and contrast (`clearVisionPreset`). Kept on the device, like the rest.
 - Every button and heading on immitrip.com scales with the text size too (index.css `#root button`, `h1`–`h6`
   and the form sizes were the last fixed sizes).
+
+## The audit of every look (2026-11-07)
+
+The owner: "Será que todos modos estão perfeitos em todas páginas da plataforma? … Verifica isso
+detalhadamente". A headless pass over the public pages and the signed-in ones (feed with real-looking posts,
+profile, messages, notifications, every Settings screen, groups, journeys, wallet…) in the four looks, high
+contrast and text at 200%, measuring the contrast of every visible word against what is really behind it,
+cut-off text, overlapping lines and sideways scrolling. What it changed:
+
+- **Words in the accent** have their own token, `--theme-accent-text` (Tailwind's `--text-color-accent`, so
+  `text-accent` and every variant of it read it; stylesheets write `color: var(--color-accent-text)`). It is
+  the accent itself where that reads at 4.5:1 (Escuro, Preto e branco), a deeper shade where it does not —
+  Claro `#0a6aad` (the blue is 3:1 on white), Pink `#B0125F`, high contrast `#0A55A3` / `#8E0E4B` (7:1+). Fills,
+  borders and rings keep `--color-accent`, so buttons stay the brand colour with black words. Hover:
+  `--theme-accent-text-hover`. Grounds that are black in every look — dark glass and `[data-always-dark]`
+  (the Shorts card, story and Short adverts, the publicity viewer, the camera) — put the accent itself back
+  (`src/components/ui/surface.css`). Tested in `themeModes.test.ts` for all eight looks.
+- **Pages that ignored the look**: Descobrir pessoas and Descobrir comunidades were fixed dark (`#1a1a1b`),
+  so in Claro and Pink their headings were dark on dark; they follow the tokens now (and pure black in Escuro,
+  as AGENTS.md asks). The crash screen too. Words written in the theme's colour on grounds that are always
+  black (the publicity viewer's caption, the upload spinner, the stay's photo placeholder) are white.
+- **Messages** has its own iOS palette: it now has Pink and high contrast blocks, a secondary grey that reads
+  on white (`#6c6c70`, 5.2:1), black words and arrow on the accent (links in a sent bubble, the send button,
+  the badge), links in a received bubble in the accent-text colour, the platform's error red for a failed
+  message, and line heights that grow with the text size.
+- **Text size everywhere**: the responsive variants (`sm:text-sm`, `md:text-lg`…) and fixed line heights
+  (`leading-3` … `leading-10`) now scale too (index.css `@theme`); before, a tablet or computer kept those at
+  100%. The suggestion cards' `clamp()` sizes scale as well.
+
+Checked and left as they are (not faults): the profile's words are white over its cartaz photo in every look
+by design; carousel slides off to the side; visually hidden tab names; post slides keep their author-chosen
+colours (contrast guaranteed by `slideThemes.ts`). The "Pc" coin symbol (`CoinAmount`) is deliberately small
+and faint (~3:1) and appears on the payment screens, which this change does not touch.
