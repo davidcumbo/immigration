@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AiAssistant, AI_USER_HEADER } from './assistant';
 import { sqliteState } from './testSupport';
 import {
+  ABANDONED_CALL_WAIT_MS,
   ANSWER_START_DEADLINE_MS,
   CLIENT_STALL_MS,
   UPSTREAM_IDLE_MS,
@@ -531,7 +532,8 @@ describe('runAssistantTurn — the browser always hears from the server, and not
     const never = vi.fn((_input: { signal?: AbortSignal }) => new Promise<TurnModelCall>(() => {}));
     const h = harness({ text: { callModel: never } });
     const raw = (await h.runDiscovery()).text();
-    await vi.advanceTimersByTimeAsync(ANSWER_START_DEADLINE_MS + 1_000);
+    // A call that ignores its cancellation is waited for only briefly (what its tool rounds spent).
+    await vi.advanceTimersByTimeAsync(ANSWER_START_DEADLINE_MS + ABANDONED_CALL_WAIT_MS + 1_000);
     const events = parse(await raw);
     expect(events.map((e) => e.type)).toEqual(['start', 'error']);
     expect(events[1].code).toBe('timeout');
@@ -666,7 +668,7 @@ describe('runAssistantTurn — the browser always hears from the server, and not
     const inner = h.turn.assistant;
     h.turn.assistant = (op, init) => (op === '/turn/renew' ? Promise.resolve(Response.json({ renewed: false })) : inner(op, init));
     const raw = (await h.runDiscovery()).text();
-    await vi.advanceTimersByTimeAsync(10_500);
+    await vi.advanceTimersByTimeAsync(10_500 + ABANDONED_CALL_WAIT_MS);
     const events = parse(await raw);
     expect(events.map((e) => e.type)).toEqual(['start', 'error']);
     expect(events[1].code).toBe('interrupted');
@@ -780,6 +782,131 @@ describe('runAssistantTurn — the browser always hears from the server, and not
     expect(h.turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ tokensEstimated: false, modelId: GLM, outputTokens: 300 }));
     expect(h.turn.usage.release).not.toHaveBeenCalled();
     expect((await h.conversation()).messages).toHaveLength(1);
+  });
+});
+
+describe('runAssistantTurn — the tool rounds that already ran are paid for on every way out', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  /** What four tool rounds spent before the answer would stream (TurnModelCall.extraUsage). */
+  const ROUNDS = { inputTokens: 5_000, outputTokens: 300 };
+  const parse = (raw: string) => raw.split('\n\n').filter((chunk) => chunk.startsWith('data: ')).map((chunk) => JSON.parse(chunk.slice(6)));
+  /** The discovery turn with its model call replaced: a tool turn whose rounds ran before `call` answers. */
+  const withCall = (h: ReturnType<typeof harness>, call: (signal?: AbortSignal) => Promise<TurnModelCall>) => {
+    const plan = discoveryPlan({ language: 'pt', now: NOW }, h.discovery);
+    return {
+      ...plan,
+      prepare: async (...args: Parameters<typeof plan.prepare>) => {
+        const prepared = await plan.prepare(...args);
+        return prepared instanceof Response ? prepared : { ...prepared, call };
+      },
+    };
+  };
+  /** A call that gives up when the turn cancels it, reporting what its rounds had spent. */
+  const windsDownOnCancel = (extraUsage: TurnModelCall['extraUsage']) => (signal?: AbortSignal) => new Promise<TurnModelCall>((resolve) => {
+    const stop = () => resolve({ upstream: null, stage: 'tools', modelId: GLM, extraUsage });
+    if (signal?.aborted) stop();
+    else signal?.addEventListener('abort', stop, { once: true });
+  });
+  const roundsSettled = (h: ReturnType<typeof harness>) => {
+    expect(h.turn.usage.settle).toHaveBeenCalledTimes(1);
+    expect(h.turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ reservationId: RESERVATION, ...ROUNDS, modelId: GLM, tokensEstimated: false }));
+    expect(h.turn.usage.release).not.toHaveBeenCalled();
+  };
+
+  it('settles them when the member leaves before the answer starts, instead of giving the whole hold back', async () => {
+    const h = harness();
+    const reader = (await runAssistantTurn('Marca-me uma consulta', withCall(h, windsDownOnCancel(ROUNDS)), h.turn)).body!.getReader();
+    await reader.read(); // start
+    await reader.cancel();
+    await h.settle();
+    roundsSettled(h);
+    expect((await h.conversation()).messages).toHaveLength(1);
+    // The lock is free: the next message is answered.
+    expect((await h.runDiscovery('De novo')).status).toBe(200);
+  });
+
+  it('gives the hold back when a cancelled call does not wind down in time — the turn waits only briefly', async () => {
+    vi.useFakeTimers();
+    const h = harness();
+    const late = (signal?: AbortSignal) => new Promise<TurnModelCall>((resolve) => {
+      const stop = () => setTimeout(() => resolve({ upstream: null, stage: 'tools', modelId: GLM, extraUsage: ROUNDS }), ABANDONED_CALL_WAIT_MS + 5_000);
+      if (signal?.aborted) stop();
+      else signal?.addEventListener('abort', stop, { once: true });
+    });
+    const reader = (await runAssistantTurn('Olá', withCall(h, late), h.turn)).body!.getReader();
+    await reader.read(); // start
+    await reader.cancel();
+    await vi.advanceTimersByTimeAsync(ABANDONED_CALL_WAIT_MS + 100);
+    await vi.waitFor(() => expect(h.turn.usage.release).toHaveBeenCalledWith(RESERVATION, expect.any(String)));
+    expect(h.turn.usage.settle).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(10_000);
+    await h.settle();
+  });
+
+  it('settles them when the answer never starts (timeout)', async () => {
+    vi.useFakeTimers();
+    const h = harness();
+    const raw = (await runAssistantTurn('Olá', withCall(h, windsDownOnCancel(ROUNDS)), h.turn)).text();
+    await vi.advanceTimersByTimeAsync(ANSWER_START_DEADLINE_MS + 1_000);
+    const events = parse(await raw);
+    expect(events.map((e) => e.type)).toEqual(['start', 'error']);
+    expect(events[1].code).toBe('timeout');
+    await h.settle();
+    roundsSettled(h);
+  });
+
+  it('settles them when the answer\'s own call fails after the rounds ran', async () => {
+    const h = harness();
+    for (const upstream of [null, new Response('busy', { status: 503 })]) {
+      vi.mocked(h.turn.usage.settle).mockClear();
+      const events = await readEvents(await runAssistantTurn('Olá', withCall(h, async () => ({ upstream, stage: 'fallback:chatgpt', modelId: GLM, extraUsage: ROUNDS })), h.turn));
+      await h.settle();
+      expect(events.map((e) => e.type)).toEqual(['start', 'error']);
+      expect(events[1].code).toBe('upstream');
+      roundsSettled(h);
+    }
+  });
+
+  it('settles only them when the answer comes back empty: the empty answer itself costs nothing', async () => {
+    const h = harness();
+    const empty = async (): Promise<TurnModelCall> => ({
+      upstream: sseUpstream([{ choices: [], usage: { prompt_tokens: 900, completion_tokens: 1536 } }]),
+      stage: 'tools:streamed',
+      modelId: GLM,
+      extraUsage: ROUNDS,
+    });
+    const events = await readEvents(await runAssistantTurn('Olá', withCall(h, empty), h.turn));
+    await h.settle();
+    expect(events.map((e) => e.type)).toEqual(['start', 'error']);
+    expect(events[1].code).toBe('empty');
+    roundsSettled(h);
+    expect((await h.conversation()).messages).toHaveLength(1);
+  });
+
+  it('settles them when the turn fails after the answer started but before any word was shown', async () => {
+    const h = harness();
+    // An answer whose stream cannot be read (already locked): the turn fails with nothing shown.
+    const unreadable = async (): Promise<TurnModelCall> => {
+      const upstream = sseUpstream([{ choices: [{ delta: { content: 'Olá' } }] }]);
+      upstream.body!.getReader();
+      return { upstream, stage: 'tools:streamed', modelId: GLM, extraUsage: ROUNDS };
+    };
+    const events = await readEvents(await runAssistantTurn('Olá', withCall(h, unreadable), h.turn));
+    await h.settle();
+    expect(events.map((e) => e.type)).toEqual(['start', 'error']);
+    expect(events[1].code).toBe('interrupted');
+    roundsSettled(h);
+    expect((await h.conversation()).messages).toHaveLength(1);
+  });
+
+  it('still gives the whole hold back when no round spent anything', async () => {
+    const h = harness();
+    const events = await readEvents(await runAssistantTurn('Olá', withCall(h, async () => ({ upstream: null, stage: 'tools', modelId: GLM, extraUsage: { inputTokens: 0, outputTokens: 0 } })), h.turn));
+    await h.settle();
+    expect(events[1].code).toBe('upstream');
+    expect(h.turn.usage.release).toHaveBeenCalledWith(RESERVATION, expect.any(String));
+    expect(h.turn.usage.settle).not.toHaveBeenCalled();
   });
 });
 

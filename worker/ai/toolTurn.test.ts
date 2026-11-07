@@ -4,17 +4,20 @@ import { AiAssistant, AI_USER_HEADER, TOOL_NOTES_MAX_CHARS } from './assistant';
 import { sqliteState } from './testSupport';
 import {
   MAX_TOOL_ROUNDS,
+  TOOL_ROUND_MAX_TOKENS,
   completeToolTurn,
   dashboardPlan,
   newToolLoopState,
   platformItemsFromToolResult,
   runToolRounds,
   toolNotesOf,
+  toolTurnReservation,
   type DashboardPlanDeps,
+  type StreamedRound,
   type ToolRound,
   type ToolRoundsDeps,
 } from './toolTurn';
-import { runAssistantTurn, syntheticUpstream, type ModelMessage, type TurnDeps } from './turn';
+import { TURN_MAX_OUTPUT_TOKENS, runAssistantTurn, syntheticUpstream, type ModelMessage, type TurnDeps } from './turn';
 import type { ContinueAfter } from './toolStream';
 import { AI_SERVER_SAFETY_RULES } from './safety';
 import type { ToolRunOutcome } from './tools/executor';
@@ -124,8 +127,10 @@ describe('the dashboard assistant turn', () => {
     expect(streamed[0][0].content).toContain('RESULTADOS DAS FERRAMENTAS');
     expect(streamed[0][0].content).toContain('Pedir o passaporte');
 
-    // Money: reserved for every round, settled from the streamed answer's usage plus the rounds'.
-    expect(turn.usage.begin).toHaveBeenCalledWith(expect.objectContaining({ feature: 'glm_chat', modelId: GLM, maxOutputTokens: 4096 + MAX_TOOL_ROUNDS * 1024 }));
+    // Money: reserved for every call the turn may make (a first round that may be the answer, the
+    // round after a text that asked for tools, the answer after the tools, a tool round's room for
+    // each other round), settled from the streamed answer's usage plus the rounds'.
+    expect(turn.usage.begin).toHaveBeenCalledWith(expect.objectContaining({ feature: 'glm_chat', modelId: GLM, maxOutputTokens: 3 * 4096 + (MAX_TOOL_ROUNDS - 2) * 1024 }));
     expect(turn.usage.settle).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 500 + 1000 + 1100, outputTokens: 60 + 30 + 20, promptVersion: 'dashboard@3' }));
   });
 
@@ -697,5 +702,140 @@ describe('the tool rounds never hold a turn back', () => {
     cancel.abort();
     expect(await continueAfter!({ calls: [{ id: 'x', name: 'get_pending_tasks', arguments: '{}' }], text: 'Vou ver.' })).toBeNull();
     expect(deps.runTool).not.toHaveBeenCalled();
+  });
+
+  it('stops waiting for the tools of a turn that was cancelled: what its rounds spent is known at once', async () => {
+    const cancel = new AbortController();
+    const deps = {
+      callModelWithTools: vi.fn(),
+      // A tool that would only give up at its own 10 s limit.
+      runTool: vi.fn(() => new Promise<ToolRunOutcome>(() => {})),
+      streamRound: vi.fn(async () => ({ kind: 'round', round: { ok: true, calls: [{ id: '1', name: 'get_pending_tasks', arguments: '{}' }], text: null, usage: usage(900, 40) } })),
+    } as unknown as ToolRoundsDeps;
+    const state = newToolLoopState();
+    const running = runToolRounds({ conversation: () => [], tools: [], maxRounds: 3, deps, state, signal: cancel.signal });
+    await vi.waitFor(() => expect(deps.runTool).toHaveBeenCalled());
+    cancel.abort();
+    const loop = await running;
+    expect(loop.extra).toEqual({ inputTokens: 900, outputTokens: 40 });
+    expect(deps.streamRound).toHaveBeenCalledTimes(1);
+    expect(state.toolResults).toEqual([]);
+  });
+});
+
+describe('no call of a tool turn writes past what the turn reserved', () => {
+  const HOLD = toolTurnReservation(10_000, MAX_TOOL_ROUNDS, GLM).maxOutputTokens;
+  let asked = 0;
+  /** A round that asks for a read it has not asked before (a repeat would not run), writing `outputTokens`. */
+  const toolRound = (outputTokens: number, name = 'get_pending_tasks'): StreamedRound => {
+    asked += 1;
+    return { kind: 'round', round: { ok: true, calls: [{ id: `call-${asked}`, name, arguments: `{"limit":${asked}}` }], text: null, usage: usage(500, outputTokens) } };
+  };
+  const reads = () => vi.fn(async (name: string) => ({ status: 'ok', name, kind: 'read', result: { ok: 1 } }));
+
+  it('reserves within the ceiling the database allows a hold (ai_settings.max_output_tokens, 16 384)', () => {
+    expect(HOLD).toBe(3 * TURN_MAX_OUTPUT_TOKENS + (MAX_TOOL_ROUNDS - 2) * TOOL_ROUND_MAX_TOKENS);
+    expect(HOLD).toBeLessThanOrEqual(16_384);
+  });
+
+  it('gives each round only the room the hold has left: rounds that write all they may still leave the answer its own', async () => {
+    // A model that writes every token each round is allowed (long reasoning, text after the calls).
+    const rooms: number[] = [];
+    const deps = {
+      callModelWithTools: vi.fn(),
+      runTool: reads(),
+      streamRound: vi.fn(async ({ maxTokens }: { maxTokens: number }) => { rooms.push(maxTokens); return toolRound(maxTokens); }),
+    } as unknown as ToolRoundsDeps;
+    const loop = await runToolRounds({ conversation: () => [], tools: [], maxRounds: MAX_TOOL_ROUNDS, deps, state: newToolLoopState(), allowDirect: false });
+    // Every round the turn allows still ran; the first two could have been the answer, so they had an answer's room.
+    expect(rooms).toEqual([TURN_MAX_OUTPUT_TOKENS, TURN_MAX_OUTPUT_TOKENS, TOOL_ROUND_MAX_TOKENS, TOOL_ROUND_MAX_TOKENS]);
+    // The rounds and the answer call that follows (TURN_MAX_OUTPUT_TOKENS) fit in the hold.
+    expect(loop.extra.outputTokens + TURN_MAX_OUTPUT_TOKENS).toBeLessThanOrEqual(HOLD);
+  });
+
+  it('keeps a full answer\'s room for the round after tool rounds that wrote little — an answer after tools is not cut', async () => {
+    const rooms: number[] = [];
+    const deps = {
+      callModelWithTools: vi.fn(),
+      runTool: reads(),
+      streamRound: vi.fn(async ({ maxTokens }: { maxTokens: number }) => {
+        rooms.push(maxTokens);
+        return rooms.length < MAX_TOOL_ROUNDS ? toolRound(40) : { kind: 'answer', upstream: answer('Aqui está.') };
+      }),
+    } as unknown as ToolRoundsDeps;
+    await runToolRounds({ conversation: () => [], tools: [], maxRounds: MAX_TOOL_ROUNDS, deps, state: newToolLoopState(), allowDirect: false });
+    expect(rooms).toEqual(Array.from({ length: MAX_TOOL_ROUNDS }, () => TURN_MAX_OUTPUT_TOKENS));
+  });
+
+  it('keeps the rounds a text asked for to what the hold has left once that text\'s stream used all its room', async () => {
+    const rooms: number[] = [];
+    const continuations: ContinueAfter[] = [];
+    const deps = {
+      callModelWithTools: vi.fn(),
+      runTool: reads(),
+      streamRound: vi.fn(async ({ maxTokens, continueAfter }: { maxTokens: number; continueAfter?: ContinueAfter }) => {
+        rooms.push(maxTokens);
+        // The first call writes a text and then asks for a tool; every later one is a round that writes all it may.
+        if (rooms.length === 1) { continuations.push(continueAfter!); return { kind: 'answer', upstream: answer('Vou ver.') }; }
+        return toolRound(maxTokens, `get_dashboard_${rooms.length}`);
+      }),
+    } as unknown as ToolRoundsDeps;
+    const finalAnswer = vi.fn(async () => ({ upstream: answer('Feito.'), stage: 'primary:journey', modelId: GLM }));
+    const loop = await runToolRounds({ conversation: () => [], tools: [], maxRounds: MAX_TOOL_ROUNDS, deps, state: newToolLoopState(), allowDirect: false, finalAnswer });
+    await continuations[0]({ calls: [{ id: 'a', name: 'get_pending_tasks', arguments: '{}' }], text: 'Vou ver.' });
+    expect(rooms).toEqual([TURN_MAX_OUTPUT_TOKENS, TURN_MAX_OUTPUT_TOKENS, TOOL_ROUND_MAX_TOKENS, TOOL_ROUND_MAX_TOKENS]);
+    expect(finalAnswer).toHaveBeenCalledTimes(1);
+    // The text's stream at its room, the rounds after it, and the answer call: all within the hold.
+    expect(TURN_MAX_OUTPUT_TOKENS + loop.extra.outputTokens + TURN_MAX_OUTPUT_TOKENS).toBeLessThanOrEqual(HOLD);
+  });
+
+  it('gives the answer written after a text that asked for tools a whole answer\'s room — it is not cut', async () => {
+    const rooms: number[] = [];
+    const continuations: ContinueAfter[] = [];
+    const deps = {
+      callModelWithTools: vi.fn(),
+      runTool: reads(),
+      streamRound: vi.fn(async ({ maxTokens, continueAfter }: { maxTokens: number; continueAfter?: ContinueAfter }) => {
+        rooms.push(maxTokens);
+        if (rooms.length === 1) continuations.push(continueAfter!);
+        return { kind: 'answer', upstream: answer(rooms.length === 1 ? 'Vou ver os teus horários.' : 'Tens duas horas livres na terça.') };
+      }),
+    } as unknown as ToolRoundsDeps;
+    const finalAnswer = vi.fn();
+    await runToolRounds({ conversation: () => [], tools: [], maxRounds: MAX_TOOL_ROUNDS, deps, state: newToolLoopState(), allowDirect: false, finalAnswer });
+    const rest = await continuations[0]({ calls: [{ id: 'a', name: 'get_pending_tasks', arguments: '{}' }], text: 'Vou ver os teus horários.' });
+    expect(await rest!.text()).toContain('Tens duas horas livres');
+    expect(rooms).toEqual([TURN_MAX_OUTPUT_TOKENS, TURN_MAX_OUTPUT_TOKENS]);
+    expect(finalAnswer).not.toHaveBeenCalled();
+  });
+
+  it('runs no further round once a provider wrote past its room: what the hold has left is the answer\'s', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const deps = {
+      callModelWithTools: vi.fn(),
+      runTool: reads(),
+      // It was given TURN_MAX_OUTPUT_TOKENS and wrote three times that.
+      streamRound: vi.fn(async () => toolRound(3 * TURN_MAX_OUTPUT_TOKENS)),
+    } as unknown as ToolRoundsDeps;
+    const loop = await runToolRounds({ conversation: () => [], tools: [], maxRounds: MAX_TOOL_ROUNDS, deps, state: newToolLoopState(), allowDirect: false });
+    expect(deps.streamRound).toHaveBeenCalledTimes(1);
+    expect(deps.callModelWithTools).not.toHaveBeenCalled();
+    expect(loop).toMatchObject({ streamed: null, toolsUnavailable: false });
+    expect(warn).toHaveBeenCalledWith(JSON.stringify({ event: 'ai_tool_round_budget_spent', round: 1 }));
+    warn.mockRestore();
+  });
+
+  it('counts a round whose provider reported no usage at the room it had, so the rounds after it still fit', async () => {
+    const rooms: number[] = [];
+    const deps = {
+      callModelWithTools: vi.fn(),
+      runTool: reads(),
+      streamRound: vi.fn(async ({ maxTokens }: { maxTokens: number }) => {
+        rooms.push(maxTokens);
+        return { kind: 'round', round: { ok: true, calls: [{ id: String(rooms.length), name: 'get_pending_tasks', arguments: `{"limit":${rooms.length}}` }], text: null, usage: null } };
+      }),
+    } as unknown as ToolRoundsDeps;
+    await runToolRounds({ conversation: () => [], tools: [], maxRounds: MAX_TOOL_ROUNDS, deps, state: newToolLoopState(), allowDirect: false });
+    expect(rooms).toEqual([TURN_MAX_OUTPUT_TOKENS, TURN_MAX_OUTPUT_TOKENS, TOOL_ROUND_MAX_TOKENS, TOOL_ROUND_MAX_TOKENS]);
   });
 });

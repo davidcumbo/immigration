@@ -61,8 +61,9 @@ import { isUuid } from "./validation";
  *      The model is called INSIDE the stream: the browser hears from the server at once and
  *      all along, whatever the tool rounds and the provider chain take.
  *   5. store the question with the answer in one write and settle; or, when there is no
- *      answer, give the money back (a turn cut after some text pays for what was produced),
- *      release the lock and store nothing, so a retry never duplicates the question.
+ *      answer, give the money back (a turn cut after some text pays for what was produced, and
+ *      the tool rounds that already ran are paid for on every way out), release the lock and
+ *      store nothing, so a retry never duplicates the question.
  *
  * NOTHING IS LEFT HELD. The lock is renewed while the turn runs and released on every way out;
  * a turn whose Worker died loses it within TURN_LOCK_TTL_MS. The credit hold is recorded with
@@ -497,9 +498,39 @@ async function returnOrphan(deps: TurnDeps, reservationId: string): Promise<void
 }
 
 /**
+ * How long a turn the member left, or whose answer never started, waits for its cancelled call to
+ * wind down and say what its tool rounds spent. The call stops at the cancellation (no further round
+ * or tool is waited for); one that does not within this is not waited for, and the hold goes back.
+ */
+export const ABANDONED_CALL_WAIT_MS = 3_000;
+
+/**
+ * What a call's tool rounds spent before its answer (TurnModelCall.extraUsage), or null when they
+ * spent nothing. Those rounds ran for the member, so they are paid for on every way out of the turn —
+ * otherwise leaving the page once they ran would make them free.
+ */
+function roundsSpent(call: TurnModelCall | null): ProviderUsage | null {
+  const extra = call?.extraUsage;
+  if (!extra) return null;
+  const count = (value: number) => (Number.isFinite(value) && value > 0 ? Math.trunc(value) : 0);
+  const usage = { inputTokens: count(extra.inputTokens), outputTokens: count(extra.outputTokens) };
+  return usage.inputTokens > 0 || usage.outputTokens > 0 ? usage : null;
+}
+
+/** A cancelled call once it has wound down — or null if it has not within ABANDONED_CALL_WAIT_MS. */
+async function abandonedCall(call: Promise<TurnModelCall>): Promise<TurnModelCall | null> {
+  const limit = wait(ABANDONED_CALL_WAIT_MS);
+  try {
+    return await Promise.race([call.catch(() => null), limit.done.then(() => null)]);
+  } finally {
+    limit.clear();
+  }
+}
+
+/**
  * Waits for the model call until the answer can start. Stops waiting — and cancels the call — when
  * the member leaves ("gone") or nothing came by ANSWER_START_DEADLINE_MS ("timeout"); a call that
- * still answers after that is never read.
+ * still answers after that is never read (only what its tool rounds spent, abandonedCall).
  */
 async function untilAnswerStarts(call: Promise<TurnModelCall>, cancel: AbortController, modelId: string): Promise<TurnModelCall | "gone" | "timeout"> {
   const deadline = wait(ANSWER_START_DEADLINE_MS);
@@ -694,14 +725,30 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
       moneyHeld = false;
       return deps.usage.settle({ reservationId, inputTokens: tokens.inputTokens, outputTokens: tokens.outputTokens, modelId, tokensEstimated: estimated, promptVersion });
     };
+    // A turn that ends with no answer to store: the tool rounds that ran for the member are settled at
+    // the provider's counts (the rest of the hold goes back with it); a turn that spent nothing gets its
+    // whole hold back. Awaited, so the money is back before the browser hears of the failure.
+    const closeUnanswered = async (call: TurnModelCall | null, reason: string) => {
+      if (!moneyHeld) return;
+      const rounds = roundsSpent(call);
+      if (!rounds || !call) {
+        await giveMoneyBack(reason);
+        return;
+      }
+      await settle(rounds, call.modelId, false).catch(() => null);
+    };
+    // The call once its answer has started: what its tool rounds spent is settled on any later failure.
+    let started: TurnModelCall | null = null;
 
     try {
       await send({ type: "start", ...ids });
-      const call = await untilAnswerStarts(callModel(cancel.signal), cancel, reservedModel);
+      const calling = callModel(cancel.signal);
+      const call = await untilAnswerStarts(calling, cancel, reservedModel);
       if (call === "gone") {
         // The member left (or the lock went to another turn) before the answer began: nothing was
-        // produced for them. A member still reading is told, so the page can ask again.
-        await giveMoneyBack(lockLost.signal.aborted ? "O turno perdeu o bloqueio" : "A página fechou antes da resposta");
+        // produced for them but the tool rounds that ran meanwhile. A member still reading is told,
+        // so the page can ask again.
+        await closeUnanswered(await abandonedCall(calling), lockLost.signal.aborted ? "O turno perdeu o bloqueio" : "A página fechou antes da resposta");
         await lock.release();
         if (lockLost.signal.aborted) await send({ type: "error", code: "interrupted", message: MESSAGES.interrupted });
         return;
@@ -717,11 +764,12 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
         }));
         // Money and lock go back BEFORE the browser hears of it: its retry is never refused as busy,
         // nor held to a limit by this turn's hold.
-        await giveMoneyBack("O modelo não respondeu");
+        await closeUnanswered(call === "timeout" ? await abandonedCall(calling) : call, "O modelo não respondeu");
         await lock.release();
         await send({ type: "error", code, message: MESSAGES.upstream });
         return;
       }
+      started = call;
       console.log(JSON.stringify({ event: "ai_turn_served", assistant: plan.assistant, stage: call.stage }));
 
       for (const event of call.events ?? []) await send(event);
@@ -784,10 +832,11 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
         // The page replaces what it painted from the deltas with this text when they differ.
         await send({ type: "done", ...ids, usage: settled && settled.ok ? settled.usage : null, ...(finalText !== result.text ? { text: finalText } : {}) });
       } else {
-        // Nothing to store. A turn that showed no word costs the member nothing; an answer cut after
-        // some text is settled for what was produced. Lock and money first, then the error.
+        // Nothing to store. An answer cut after some text is settled for what was produced; one that
+        // showed no word costs the member nothing beyond the tool rounds that ran before it. Lock and
+        // money first, then the error.
         if (result.text.trim()) deps.waitUntil(settle(tokens, call.modelId, !result.usage).catch(() => null));
-        else await giveMoneyBack("O modelo não deu resposta");
+        else await closeUnanswered(call, "O modelo não deu resposta");
         await lock.release();
         const code = result.ended ? "empty" : "interrupted";
         console.warn(JSON.stringify({ event: "ai_turn_unanswered", assistant: plan.assistant, code, clientGone, lockLost: lockLost.signal.aborted }));
@@ -796,12 +845,12 @@ export async function runAssistantTurn(message: string, plan: TurnPlan, deps: Tu
     } catch {
       // Whatever went wrong, nothing is left held and the browser is told. An answer that already
       // showed text pays for what was produced, like any other cut answer; one that showed nothing
-      // costs nothing.
+      // costs only the tool rounds that ran before it.
       console.error(JSON.stringify({ event: "ai_turn_failed", assistant: plan.assistant }));
       if (moneyHeld && spent?.shown) {
         deps.waitUntil(settle(spent.tokens, spent.modelId, spent.estimated).catch(() => null));
       } else {
-        await giveMoneyBack("A resposta falhou");
+        await closeUnanswered(started, "A resposta falhou");
       }
       await lock.release();
       await send({ type: "error", code: "interrupted", message: MESSAGES.interrupted });

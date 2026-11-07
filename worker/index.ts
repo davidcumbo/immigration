@@ -120,6 +120,7 @@ import { callGeminiStreamed } from './ai/geminiStream';
 import { isPanfiloUpdateMessage } from '../src/lib/panfiloUpdates';
 import { readToolStream, type ContinueAfter } from './ai/toolStream';
 import { CLAUDE_CHAT_MODEL, streamClaude } from './ai/claude';
+import { signRefund } from './ai/refundSignature';
 import { readUpstream } from './ai/turn';
 import { isProviderFault, providerHealth, providersInOrder, retryAfterMs } from './ai/providerHealth';
 import { runAssessment, type AssessmentModelCall } from './ai/assessment';
@@ -2622,17 +2623,28 @@ async function consumeUsage(token: string, feature: AIFeature, env: Env): Promis
 // Reverses a SPECIFIC prior usage event by id (never a fresh lookup by feature name — same
 // refund-oracle concern the underlying refund_ai_credits already guards against). Best-effort: a
 // refund failure must never mask the original AI-call error from the user.
+//
+// Only the Worker may refund: the member's token names the event's owner, and the HMAC over the
+// event id and the time (worker/ai/refundSignature.ts) proves the Worker asked — a member holding
+// only their token cannot hand their own usage back. Without the signing key there is no refund:
+// the member keeps paying for a call that failed, the platform never pays for one that succeeded.
 async function refundUsage(token: string, usageEventId: string, reason: string, env: Env): Promise<void> {
+  if (!env.AI_REVIEW_SIGNING_KEY || env.AI_REVIEW_SIGNING_KEY.length < 32) {
+    console.error("refund_ai_usage_signed skipped: AI_REVIEW_SIGNING_KEY is not configured");
+    return;
+  }
   try {
+    const issuedAtMs = Date.now();
+    const signature = await signRefund(env.AI_REVIEW_SIGNING_KEY, { usageEventId, issuedAtMs });
     const { ok, data } = await callUserRpc(
-      "refund_ai_usage",
-      { p_usage_event_id: usageEventId, p_reason: reason },
+      "refund_ai_usage_signed",
+      { p_usage_event_id: usageEventId, p_reason: reason, p_issued_at_ms: issuedAtMs, p_signature: signature },
       token,
       env
     );
-    if (!ok) console.error("refund_ai_usage failed:", data);
+    if (!ok) console.error("refund_ai_usage_signed failed:", data);
   } catch (error) {
-    console.error("refund_ai_usage threw:", error);
+    console.error("refund_ai_usage_signed threw:", error);
   }
 }
 
@@ -3771,7 +3783,7 @@ async function callModelWithToolsOnce(
  * asks the next tool model).
  */
 async function streamModelWithToolsOnce(
-  input: { conversation: Array<{ role: string; content: string }>; tools: unknown[]; signal?: AbortSignal; continueAfter?: ContinueAfter },
+  input: { conversation: Array<{ role: string; content: string }>; tools: unknown[]; maxTokens?: number; signal?: AbortSignal; continueAfter?: ContinueAfter },
   env: Env,
   sessionAffinity: string,
   model: string,
@@ -3786,7 +3798,7 @@ async function streamModelWithToolsOnce(
   let upstream: Response;
   try {
     upstream = model === CLAUDE_CHAT_MODEL ? await streamWithFirstByteTimeout(
-      (signal) => streamClaude({ conversation: input.conversation, tools: input.tools, maxTokens: TURN_MAX_OUTPUT_TOKENS, signal }, { apiKey: env.ANTHROPIC_API_KEY ?? "" }),
+      (signal) => streamClaude({ conversation: input.conversation, tools: input.tools, maxTokens: input.maxTokens ?? TURN_MAX_OUTPUT_TOKENS, signal }, { apiKey: env.ANTHROPIC_API_KEY ?? "" }),
       firstByteMs,
       input.signal,
     ) : await fetchStreamingWithFirstByteTimeout(url, {
@@ -3809,7 +3821,8 @@ async function streamModelWithToolsOnce(
         stream: true,
         stream_options: { include_usage: true },
         temperature: 0.5,
-        max_completion_tokens: TURN_MAX_OUTPUT_TOKENS,
+        // The room the turn's hold has left for this round (worker/ai/toolTurn.ts); never more than the hold covers.
+        max_completion_tokens: input.maxTokens ?? TURN_MAX_OUTPUT_TOKENS,
         ...toolModelThinking(model),
       }),
     }, firstByteMs);
@@ -3887,7 +3900,7 @@ async function callJourneyModelWithTools(
  * that did not start, or went silent, hands the round to the next.
  */
 async function streamJourneyModelWithTools(
-  input: { conversation: Array<{ role: string; content: string }>; tools: unknown[]; signal?: AbortSignal; continueAfter?: ContinueAfter },
+  input: { conversation: Array<{ role: string; content: string }>; tools: unknown[]; maxTokens?: number; signal?: AbortSignal; continueAfter?: ContinueAfter },
   env: Env,
   sessionAffinity: string,
 ): Promise<StreamedRound> {

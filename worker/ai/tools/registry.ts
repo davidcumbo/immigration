@@ -1204,6 +1204,59 @@ function quoteRequestsForModel(result: unknown): unknown {
   };
 }
 
+const MENTORING_ROLES = new Set(["mentor", "client"]);
+const TRAVEL_STATUSES = new Set(["pending", "confirmed", "cancelled", "unknown"]);
+
+/**
+ * get_booking_status as the MODEL reads it — an allowlist built field by field: each consultation's
+ * state, date and service with the specialist's name through modelName; each video session's times,
+ * state and the member's role in it — never the other party's name, which that person typed (when the
+ * member is the mentor it is another member's). The page keeps the whole answer and shows the names.
+ * A travel booking keeps its provider, reference and state; a provider's free-form details stay out.
+ */
+function bookingStatusForModel(result: unknown): unknown {
+  const whole = record(result);
+  if (!whole) return result;
+  const mentoring = record(whole.mentoring);
+  const travel = record(whole.travel);
+  return {
+    consultations: records(whole.consultations).map((consultation) => ({
+      id: text(consultation.id, 36),
+      status: text(consultation.status, 30),
+      date: text(consultation.date, 10),
+      time: text(consultation.time, 8),
+      specialist: modelName(consultation.specialist),
+      service: cleanItemText(consultation.service, 120) || null,
+      link: text(consultation.link, 40),
+    })),
+    mentoring: mentoring
+      ? {
+        enabled: mentoring.enabled === true,
+        available: mentoring.available === true,
+        sessions: records(mentoring.sessions).map((session) => ({
+          booking_id: text(session.booking_id, 36),
+          role: typeof session.role === "string" && MENTORING_ROLES.has(session.role) ? session.role : null,
+          starts_at: text(session.starts_at, 40),
+          ends_at: text(session.ends_at, 40),
+          join_opens_at: text(session.join_opens_at, 40),
+          status: text(session.status, 30),
+        })),
+      }
+      : null,
+    travel: travel
+      ? {
+        pending: travel.pending === true,
+        message: text(travel.message, 300),
+        bookings: records(travel.bookings).map((booking) => ({
+          provider: text(booking.provider, 60),
+          reference: text(booking.reference, 80),
+          status: typeof booking.status === "string" && TRAVEL_STATUSES.has(booking.status) ? booking.status : null,
+        })),
+      }
+      : null,
+  };
+}
+
 /** A request as request_specialist_quotes answers it: when it sends one, and when a confirm it already carried out is read back. */
 function quoteRequestSent(request: PanfiloRequest): Record<string, unknown> {
   return {
@@ -2027,7 +2080,7 @@ const DEFINITIONS: ToolDefinition[] = [
   },
   {
     name: "get_booking_status",
-    description: "The member's bookings: consultations with specialists on HIMMIH TRIP (status, date, specialist, service), their upcoming HIMMIH TRIP video sessions (mentoring: when each opens, with whom), and travel bookings when a provider is configured.",
+    description: "The member's bookings: consultations with specialists on HIMMIH TRIP (status, date, specialist, service), their upcoming HIMMIH TRIP video sessions (mentoring: when each opens, and whether the member is the mentor or the client), and travel bookings when a provider is configured.",
     input: { type: "object", properties: { reference: { type: "string", maxLength: 80, description: "A travel booking reference, when asking about one." } } },
     kind: "read",
     consequential: false,
@@ -2057,6 +2110,9 @@ const DEFINITIONS: ToolDefinition[] = [
       }
       const mentoring = await deps.mentoringUpcoming();
       return { consultations, mentoring, travel };
+    },
+    forModel(result) {
+      return bookingStatusForModel(result);
     },
   },
   {

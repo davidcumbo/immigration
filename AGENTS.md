@@ -309,3 +309,22 @@ new class of defect, add its rule here in the same change.
 - **Every cached route whose key the caller chooses checks the key's shape (and normalises it) before
   the cache, and has a per-user rate limit.** One account could fill the shared-read queue with
   made-up cursors and starve every other member's feed (`worker/feedPage.test.ts` and siblings).
+
+## Panfilo.ai billing (2026-11-07 audit)
+
+- **Every way out of a paid turn settles the usage already spent** (member left, timeout, failed or
+  empty answer, exception); the whole hold is released only when no tokens were used, and a cancelled
+  call is waited for a bounded time only. Tool rounds were free whenever the turn ended before the first
+  visible word (`worker/ai/turn.test.ts`).
+- **No model call is sent with an output limit the turn's hold does not cover.** Each round's limit is
+  the hold minus what was already spent; a call whose usage is not yet known counts at its full limit;
+  the hold stays under `ai_settings.max_output_tokens` and the answer always keeps a full answer's room.
+  Change the reservation, the per-call limits and their tests together (`worker/ai/toolTurn.test.ts`).
+- **A tool whose result holds text typed by a third party ships with a `forModel`** that lists the
+  allowed fields one by one (`worker/ai/tools/registry.test.ts`).
+- **Only the Worker refunds a failed call.** `refund_ai_usage_signed()` takes the Worker's HMAC
+  (`worker/ai/refundSignature.ts`, Vault key `journey_ai_review_signing_key`), refunds only the caller's
+  own event, once, within an hour of the charge. No reversal function is ever granted to clients.
+- **A migration version is taken after reading `supabase_migrations.schema_migrations` in production.**
+  Other sessions apply migrations too (`20261107180000_first_visit_guide` arrived while this audit ran);
+  the next version must be higher than the highest recorded, and the file is committed the same day.

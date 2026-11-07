@@ -53,6 +53,10 @@ import {
  * WHAT THE MODEL MAY LINK: the platform's sections, and the items the tools returned (jobs,
  * accommodation) — every other platform link in the answer becomes its words
  * (keepKnownPlatformLinks), exactly as in the discovery chat.
+ *
+ * NO CALL WRITES PAST THE HOLD. The turn reserves toolTurnOutputTokens before it runs, and every
+ * round is sent with the output room that hold still has for it (roundRoom), the answer's own room
+ * always kept: the settlement never charges above the hold, so a call allowed more would be free.
  */
 
 /** A booking from scratch is four steps: specialist → services → free times → book_service. */
@@ -74,7 +78,7 @@ const TOOL_RESULT_MAX_CHARS = 3_500;
 /** The reservation over-estimates the prompt; the settlement estimate does not. */
 const RESERVE_CHARS_PER_TOKEN = 3;
 /** Output tokens one tool round may use (arguments, or a short answer). */
-const TOOL_ROUND_MAX_TOKENS = 1_024;
+export const TOOL_ROUND_MAX_TOKENS = 1_024;
 /** What the tool answers may add to the final prompt, for the reservation only. */
 const TOOL_RESULTS_TOKEN_ALLOWANCE = 4_000;
 
@@ -121,8 +125,12 @@ export interface ToolRoundsDeps {
    * the member watches the answer being written, as in any chat, from the same call; only when it
    * asks for tools does the turn wait for them. Absent: every round is a plain call and the answer
    * is one more call after them (the dashboard assistant).
+   *
+   * `maxTokens`: the most this round may write — the room the turn's hold has left for it (see
+   * roundRoom). The provider call must be sent with it as its output limit: a round sent with more
+   * could write past what the turn reserved, and the settlement never charges above the hold.
    */
-  streamRound?: (input: { conversation: ModelMessage[]; tools: ReturnType<typeof toolsForModel>; signal?: AbortSignal; continueAfter?: ContinueAfter }) => Promise<StreamedRound>;
+  streamRound?: (input: { conversation: ModelMessage[]; tools: ReturnType<typeof toolsForModel>; maxTokens: number; signal?: AbortSignal; continueAfter?: ContinueAfter }) => Promise<StreamedRound>;
 }
 
 export interface DashboardPlanDeps extends TextModelDeps, ToolRoundsDeps {
@@ -382,14 +390,59 @@ export function toolRoundLimit(d: Pick<ToolRoundsDeps, "maxRounds">): number {
   return Math.max(0, Math.min(d.maxRounds ?? MAX_TOOL_ROUNDS, MAX_TOOL_ROUNDS));
 }
 
+/**
+ * The most all the model calls of a tool turn may write together: what the turn reserves, and what
+ * runToolRounds keeps its calls to (OutputBudget). The first round may itself be the answer (most
+ * turns need no tool), so it has an answer's room; when it asked for tools instead, the answer still
+ * needs that room after it. A first round that wrote a text and then asked for tools is counted at its
+ * whole room (its own usage is not known when its tools run), and the round after it is most often the
+ * answer: it has an answer's room too. Every other round has a tool round's room. With MAX_TOOL_ROUNDS
+ * this is 14 336 — under ai_settings.max_output_tokens (16 384 by default), above which ai_begin_turn
+ * refuses the hold and the turn could not start.
+ */
+export function toolTurnOutputTokens(maxRounds: number): number {
+  const rounds = Math.max(0, maxRounds);
+  return (Math.min(rounds, 2) + 1) * TURN_MAX_OUTPUT_TOKENS + Math.max(0, rounds - 2) * TOOL_ROUND_MAX_TOKENS;
+}
+
 /** What a tool turn holds before it runs: every round re-reads the prompt, and the tools' answers join the last one. */
 export function toolTurnReservation(basePromptChars: number, maxRounds: number, modelId: string): BeginTurnInput {
   return {
     feature: "glm_chat",
     modelId,
     estimatedInputTokens: Math.ceil(basePromptChars / RESERVE_CHARS_PER_TOKEN) * (maxRounds + 1) + TOOL_RESULTS_TOKEN_ALLOWANCE,
-    maxOutputTokens: TURN_MAX_OUTPUT_TOKENS + maxRounds * TOOL_ROUND_MAX_TOKENS,
+    maxOutputTokens: toolTurnOutputTokens(maxRounds),
   };
+}
+
+/**
+ * What the model calls of one tool turn may still write: the output room of its hold, less what its
+ * rounds wrote — or, when a provider did not say, the most they were allowed to. Shared by the turn's
+ * rounds and every continuation, so the answer's own call always finds the room it needs: the
+ * settlement charges at most the hold, and a call sent with more room than the hold has left would
+ * write the rest for free.
+ */
+export interface OutputBudget {
+  remaining: number;
+}
+
+/**
+ * The output room of the round about to run, or null when the hold has none left for a round. The
+ * answer's room is always kept, and so is a tool round's for each later round this turn still allows
+ * (`laterRounds`); the round gets the rest — at least a tool round's room (enough for its arguments)
+ * and at most an answer's, since a streamed round may turn out to be the answer. While every call keeps
+ * to the room it was given, every round the turn allows can run.
+ */
+export function roundRoom(budget: OutputBudget, laterRounds: number): number | null {
+  const spare = budget.remaining - TURN_MAX_OUTPUT_TOKENS;
+  if (spare < TOOL_ROUND_MAX_TOKENS) return null;
+  return Math.min(TURN_MAX_OUTPUT_TOKENS, Math.max(TOOL_ROUND_MAX_TOKENS, spare - Math.max(0, laterRounds) * TOOL_ROUND_MAX_TOKENS));
+}
+
+/** What a finished round wrote, for the budget: the provider's own count, or the room it had when there is none. */
+function roundOutput(usage: ToolRound["usage"], room: number): number {
+  const written = usage?.outputTokens;
+  return typeof written === "number" && Number.isFinite(written) && written >= 0 ? written : room;
 }
 
 export interface ToolLoopResult {
@@ -435,14 +488,29 @@ export async function runToolRounds(input: {
    * run while the answer streams — at any depth — are settled with it.
    */
   extra?: { inputTokens: number; outputTokens: number };
+  /**
+   * What the turn's calls may still write (OutputBudget). A continuation passes its turn's own, so
+   * the rounds that run while the answer streams keep to the same hold. Absent: a new turn's, sized
+   * as toolTurnReservation reserves it for `maxRounds`.
+   */
+  budget?: OutputBudget;
   /** The tools this turn offers (the member's registry by default). */
   catalog?: ToolCatalog;
 }): Promise<ToolLoopResult> {
   const { deps, state, signal } = input;
   const allowDirect = input.allowDirect !== false;
   const extra = input.extra ?? { inputTokens: 0, outputTokens: 0 };
+  const budget = input.budget ?? { remaining: toolTurnOutputTokens(input.maxRounds) };
   const catalog = input.catalog ?? MEMBER_TOOL_CATALOG;
   let direct: ToolLoopResult["direct"] = null;
+  // A turn that is cancelled waits for no tool: what its rounds spent is settled at once
+  // (runAssistantTurn waits only briefly for a cancelled call), and an answer read too late is dropped.
+  const cancelled = signal
+    ? new Promise<null>((resolve) => {
+      if (signal.aborted) resolve(null);
+      else signal.addEventListener("abort", () => resolve(null), { once: true });
+    })
+    : null;
 
   // The round's calls run together — each is a read, or a proposal that writes nothing — each
   // bounded by TOOL_TIMEOUT_MS; their answers join the prompt in the order the model asked.
@@ -454,7 +522,9 @@ export async function runToolRounds(input: {
     // (2026-10-25). One that failed may be tried again.
     const keys = calls.map((call) => readKey(call, catalog));
     const repeated = keys.map((key, index) => key !== null && (state.reads.has(key) || keys.indexOf(key) < index));
-    const outcomes = await Promise.all(calls.map((call, index) => (repeated[index] ? null : runToolCall(call, deps))));
+    const running = Promise.all(calls.map((call, index) => (repeated[index] ? null : runToolCall(call, deps))));
+    const outcomes = cancelled ? await Promise.race([running, cancelled]) : await running;
+    if (outcomes === null) return 0;
     let fresh = 0;
     for (const [index, call] of calls.entries()) {
       const outcome = outcomes[index];
@@ -529,8 +599,11 @@ export async function runToolRounds(input: {
     return fresh;
   };
 
-  /** The answer after a streamed text that ended asking for tools: the tools run, then the rounds left (or the answer call) write on. */
-  const continuationAfter = (round: number): ContinueAfter | undefined => {
+  /**
+   * The answer after a streamed text that ended asking for tools: the tools run, then the rounds left
+   * (or the answer call) write on. `room`: the output room the streamed call that wrote the text had.
+   */
+  const continuationAfter = (round: number, room: number): ContinueAfter | undefined => {
     const finalAnswer = input.finalAnswer;
     if (!finalAnswer) return undefined;
     return async ({ calls, text }) => {
@@ -541,6 +614,9 @@ export async function runToolRounds(input: {
       // member read is the whole answer, and a continuation would only write it again — unless there
       // is no text, when stopping here would leave the member with an empty answer.
       if (signal?.aborted || (fresh === 0 && text.trim())) return null;
+      // The stream that wrote the text is settled from its own usage, which is not known yet: the calls
+      // that follow keep to what the hold has left once that stream used all the room it was given.
+      budget.remaining -= room;
       // The member already read that text: the model goes on from it instead of starting over.
       const after: ModelMessage[] = text.trim() ? [{ role: "assistant", content: text }] : [];
       const rest = await runToolRounds({
@@ -550,6 +626,7 @@ export async function runToolRounds(input: {
         allowDirect: false,
         finalAnswer: (more) => finalAnswer([...after, ...more]),
         extra,
+        budget,
       });
       if (rest.streamed) return rest.streamed;
       if (signal?.aborted) return null;
@@ -561,17 +638,27 @@ export async function runToolRounds(input: {
   let unreachable = false;
   for (let round = 0; round < input.maxRounds; round += 1) {
     if (signal?.aborted) break;
+    const room = roundRoom(budget, input.maxRounds - round - 1);
+    if (room === null) {
+      // Earlier calls wrote more than the room they were given: what the hold has left is the answer's.
+      console.warn(JSON.stringify({ event: "ai_tool_round_budget_spent", round }));
+      break;
+    }
     let answer: ToolRound | null = null;
+    // The most the call that answers this round was allowed to write.
+    let allowed = TOOL_ROUND_MAX_TOKENS;
     if (deps.streamRound) {
       let streamed: StreamedRound;
       try {
-        streamed = await deps.streamRound({ conversation: input.conversation(), tools: input.tools, signal, continueAfter: continuationAfter(round) });
+        streamed = await deps.streamRound({ conversation: input.conversation(), tools: input.tools, maxTokens: room, signal, continueAfter: continuationAfter(round, room) });
       } catch {
         streamed = { kind: "unavailable", reason: "outage" };
       }
       if (streamed.kind === "answer") return { direct: null, streamed: streamed.upstream, ...(streamed.model ? { streamedModel: streamed.model } : {}), extra, toolsUnavailable: false };
-      if (streamed.kind === "round") answer = streamed.round;
-      else if (streamed.reason === "outage") {
+      if (streamed.kind === "round") {
+        answer = streamed.round;
+        allowed = room;
+      } else if (streamed.reason === "outage") {
         console.warn(JSON.stringify({ event: "ai_tool_stream_outage", round }));
         unreachable = true;
         break;
@@ -584,6 +671,7 @@ export async function runToolRounds(input: {
         answer = { ok: false, calls: [], text: null, usage: null };
       }
     }
+    budget.remaining -= roundOutput(answer.usage, allowed);
     if (answer.usage) {
       extra.inputTokens += answer.usage.inputTokens;
       extra.outputTokens += answer.usage.outputTokens;

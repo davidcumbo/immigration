@@ -531,6 +531,8 @@ describe('streaming chat failover, privacy, and plan limits', () => {
     CLOUDFLARE_API_TOKEN: 'workers-ai-token',
     AI_GATEWAY_ID: 'immigration-chatbot',
     CF_AI_GATEWAY_TOKEN: 'gateway-token',
+    // A failed call's usage is handed back only with the Worker's signature (refund_ai_usage_signed).
+    AI_REVIEW_SIGNING_KEY: 'k'.repeat(40),
     RATE_LIMITER: allowingRateLimiter,
   } as any;
 
@@ -577,7 +579,7 @@ describe('streaming chat failover, privacy, and plan limits', () => {
         rpcCalls.push(fn);
         if (fn === 'has_pending_compliance') return Response.json(false);
         if (fn === 'consume_ai_usage') return Response.json(usageSuccess);
-        if (fn === 'refund_ai_usage') return Response.json({ success: true });
+        if (fn === 'refund_ai_usage_signed') return Response.json({ success: true });
       }
       if (url.includes('/compat/chat/completions')) {
         const body = JSON.parse(String(init?.body ?? '{}'));
@@ -606,7 +608,7 @@ describe('streaming chat failover, privacy, and plan limits', () => {
     expect(await response.text()).toContain('Resposta rápida');
     expect(response.headers.get('X-AI-Usage-Status')).toBeTruthy();
     expect(rpcCalls.filter((fn) => fn === 'consume_ai_usage')).toHaveLength(1);
-    expect(rpcCalls.filter((fn) => fn === 'refund_ai_usage')).toHaveLength(0);
+    expect(rpcCalls.filter((fn) => fn === 'refund_ai_usage_signed')).toHaveLength(0);
     expect(aiBodies).toHaveLength(2);
     expect(aiBodies[0]).toMatchObject({
       model: 'workers-ai/@cf/zai-org/glm-4.7-flash',
@@ -669,7 +671,7 @@ describe('streaming chat failover, privacy, and plan limits', () => {
         const fn = url.slice(url.lastIndexOf('/') + 1);
         if (fn === 'has_pending_compliance') return Response.json(false);
         if (fn === 'consume_ai_usage') return Response.json(usageSuccess);
-        if (fn === 'refund_ai_usage') return Response.json({ success: true });
+        if (fn === 'refund_ai_usage_signed') return Response.json({ success: true });
       }
       if (url.includes('/compat/chat/completions')) {
         modelsCalled.push(JSON.parse(String(init?.body ?? '{}')).model);
@@ -710,7 +712,7 @@ describe('streaming chat failover, privacy, and plan limits', () => {
         const fn = url.slice(url.lastIndexOf('/') + 1);
         if (fn === 'has_pending_compliance') return Response.json(false);
         if (fn === 'consume_ai_usage') return Response.json(usageSuccess);
-        if (fn === 'refund_ai_usage') return Response.json({ success: true });
+        if (fn === 'refund_ai_usage_signed') return Response.json({ success: true });
       }
       if (url.includes('/compat/chat/completions')) return new Response('unavailable', { status: 503 });
       if (url.includes('/openai/')) { openAiCalled = true; return new Response('should not be called', { status: 500 }); }
@@ -780,7 +782,7 @@ describe('streaming chat failover, privacy, and plan limits', () => {
         rpcCalls.push(fn);
         if (fn === 'has_pending_compliance') return Response.json(false);
         if (fn === 'consume_ai_usage') return Response.json(usageSuccess);
-        if (fn === 'refund_ai_usage') return Response.json({ success: true });
+        if (fn === 'refund_ai_usage_signed') return Response.json({ success: true });
       }
       if (url.includes('/compat/chat/completions')) {
         return new Response(privateProviderBody, { status: 503 });
@@ -796,7 +798,7 @@ describe('streaming chat failover, privacy, and plan limits', () => {
 
     expect(response.status).toBe(502);
     expect(rpcCalls.filter((fn) => fn === 'consume_ai_usage')).toHaveLength(1);
-    expect(rpcCalls.filter((fn) => fn === 'refund_ai_usage')).toHaveLength(1);
+    expect(rpcCalls.filter((fn) => fn === 'refund_ai_usage_signed')).toHaveLength(1);
     expect(JSON.stringify(errorSpy.mock.calls)).not.toContain(privateProviderBody);
     expect(JSON.stringify(errorSpy.mock.calls)).not.toContain('Pergunta privada');
   });
@@ -844,7 +846,7 @@ describe('streaming chat failover, privacy, and plan limits', () => {
       expect(body.limit?.type).toBe(limitType);
       expect(aiCalls).toBe(0);
       expect(rpcCalls.filter((fn) => fn === 'consume_ai_usage')).toHaveLength(1);
-      expect(rpcCalls.filter((fn) => fn === 'refund_ai_usage')).toHaveLength(0);
+      expect(rpcCalls.filter((fn) => fn === 'refund_ai_usage_signed')).toHaveLength(0);
     },
   );
 
@@ -1457,7 +1459,7 @@ describe('AI assistant v2 routes (/api/ai/*): flag, isolation and data rights', 
 
       // Money: reserved before the model ran, settled from the provider's counts (reasoning included).
       expect(rpc.map((c) => c.fn)).toEqual(['relocation_dashboard_v1', 'ai_begin_turn', 'log_ai_instruction_usage', 'ai_settle_turn']);
-      expect(rpc[1].body).toMatchObject({ p_feature: 'glm_chat', p_model_id: JOURNEY_MODEL, p_max_output_tokens: 4096 + 4 * 1024 });
+      expect(rpc[1].body).toMatchObject({ p_feature: 'glm_chat', p_model_id: JOURNEY_MODEL, p_max_output_tokens: 3 * 4096 + 2 * 1024 });
       expect(rpc[2].body).toEqual({ p_instruction_ids: [BRAIN_ID], p_feature: 'discovery_chat' });
       expect(rpc[3].body).toMatchObject({
         p_reservation_id: RESERVATION, p_input_tokens: 800, p_output_tokens: 100, p_model_id: JOURNEY_MODEL, p_tokens_estimated: false, p_prompt_version: 'panel@14',
@@ -1883,6 +1885,7 @@ describe('vision requests (/api/generate): attachments the model would not recei
     SUPABASE_ANON_KEY: 'anon-key',
     CLOUDFLARE_ACCOUNT_ID: 'account-1',
     CLOUDFLARE_API_TOKEN: 'workers-ai-token',
+    AI_REVIEW_SIGNING_KEY: 'k'.repeat(40),
     AI_GATEWAY_ID: 'immigration-chatbot',
     CF_AI_GATEWAY_TOKEN: 'gateway-token',
     RATE_LIMITER: allowingRateLimiter,
@@ -1911,7 +1914,7 @@ describe('vision requests (/api/generate): attachments the model would not recei
         rpcCalls.push(fn);
         if (fn === 'has_pending_compliance') return Response.json(false);
         if (fn === 'consume_ai_usage') return Response.json(usageSuccess);
-        if (fn === 'refund_ai_usage') return Response.json({ success: true });
+        if (fn === 'refund_ai_usage_signed') return Response.json({ success: true });
       }
       if (url.includes(':streamGenerateContent?alt=sse')) {
         geminiBodies.push(JSON.parse(String(init?.body ?? '{}')));
@@ -2070,7 +2073,7 @@ describe('vision requests (/api/generate): attachments the model would not recei
         rpcCalls.push(fn);
         if (fn === 'has_pending_compliance') return Response.json(false);
         if (fn === 'consume_ai_usage') return Response.json(usageSuccess);
-        if (fn === 'refund_ai_usage') return Response.json({ success: true });
+        if (fn === 'refund_ai_usage_signed') return Response.json({ success: true });
       }
       if (url.includes(':streamGenerateContent?alt=sse')) return new Response('overloaded', { status: 503 });
       throw new Error(`Unexpected fetch: ${url}`);
@@ -2078,7 +2081,7 @@ describe('vision requests (/api/generate): attachments the model would not recei
     const response = await worker.fetch(generateRequest({ contents: 'Prepara a entrevista.' }), aiEnv, { waitUntil: vi.fn() } as any);
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ error: 'Não foi possível gerar o conteúdo. Tenta novamente em instantes.' });
-    expect(rpcCalls.filter((fn) => fn === 'refund_ai_usage')).toHaveLength(1);
+    expect(rpcCalls.filter((fn) => fn === 'refund_ai_usage_signed')).toHaveLength(1);
   });
 
   it('treats a timeout, 408, 429 and 5xx as worth another try, and nothing else', () => {
