@@ -10,7 +10,7 @@ import { usePlatformReducedMotion } from '../ui/PlatformMotion';
 import { motionSprings } from '../../lib/motion';
 import { useBackDismiss, type BackDismiss } from '../../hooks/useGoBack';
 import { cn } from '../../lib/utils';
-import type { CcItem, CcPage, CcTile } from './menuModel';
+import type { CcItem, CcPage, CcPickOption, CcTile } from './menuModel';
 import './control-center.css';
 
 /**
@@ -163,13 +163,22 @@ function ItemTile({ tile, style }: { tile: Extract<CcTile, { kind: 'pill' | 'pil
       </Target>
     );
   }
-  return (
-    <Target item={tile} className={className} style={style}>
+  const face = (
+    <>
       <Disc item={tile} />
       <Words item={tile} chevrons={tile.kind === 'square' ? Boolean(tile.chevrons) : false} />
       {tile.chevrons && tile.kind !== 'square' && <ChevronsUpDown className="cc-chev" aria-hidden="true" />}
-    </Target>
+    </>
   );
+  // A tile with options opens them as a picker over the page, which therefore never grows.
+  if (tile.options) {
+    return (
+      <button type="button" className={className} style={style} aria-haspopup="dialog" onClick={() => cc.openPicker(tile.id)}>
+        {face}
+      </button>
+    );
+  }
+  return <Target item={tile} className={className} style={style}>{face}</Target>;
 }
 
 /** The circle of a round button: the glyph and the unread marker. */
@@ -239,11 +248,15 @@ function TallTile({ tile, style }: { tile: Extract<CcTile, { kind: 'tall' }>; st
  * grid. Every option is drawn in its own colour (`--cc-pick-<tint>`, control-center.css).
  */
 function Picker({ tile, onBack }: { tile: Extract<CcTile, { kind: 'tall' }>; onBack: () => void }) {
+  const cc = useCc();
+  const navigate = useNavigate();
   const current = tile.options.find((o) => o.active);
-  // The "+" has no level to show: its pill is the glyph alone, large, in plain glass.
+  // The "+" and the categories have no level to show: their pill is the glyph alone, large, in plain glass.
   const glyphOnly = tile.options.every((o) => o.hint === undefined);
+  // An option that is a place closes the menu and goes there once the menu's history step is gone.
+  const choose = (o: CcPickOption) => (o.to ? cc.closeThen(() => navigate(o.to!)) : o.onSelect?.());
   return (
-    <div className="cc-picker" role="dialog" aria-label={tile.label} onClick={(e) => { if (e.target === e.currentTarget) onBack(); }}>
+    <div className={cn('cc-picker', tile.options.length > 5 && 'cc-picker--many')} role="dialog" aria-label={tile.label} onClick={(e) => { if (e.target === e.currentTarget) onBack(); }}>
       <div
         className={cn('cc-glass ui-liquid cc-tall cc-picker-pill', glyphOnly ? 'cc-picker-pill--glyph' : [tile.fill > 0.33 && 'cc-filled', tile.fill >= 0.95 && 'cc-full'])}
         style={{ ['--cc-level' as string]: tile.fill } as React.CSSProperties}
@@ -262,7 +275,7 @@ function Picker({ tile, onBack }: { tile: Extract<CcTile, { kind: 'tall' }>; onB
               className={cn('cc-pick', o.active && 'cc-pick--on', o.solid && 'cc-pick--solid', o.hint === undefined && 'cc-pick--action')}
               style={{ ['--cc-i' as string]: i + 1, ['--cc-pick' as string]: `var(--cc-pick-${o.tint})`, ['--cc-pick-ink' as string]: `var(--cc-pick-${o.tint}-ink)` } as React.CSSProperties}
               aria-pressed={o.hint === undefined ? undefined : o.active}
-              onClick={o.onSelect}
+              onClick={() => choose(o)}
             >
               <span className="cc-glass ui-liquid cc-pick-disc">{glyph}</span>
               <span className="cc-pick-name">{o.label}</span>
@@ -273,6 +286,17 @@ function Picker({ tile, onBack }: { tile: Extract<CcTile, { kind: 'tall' }>; onB
       </div>
     </div>
   );
+}
+
+/** The picker a tile opens: a slider's own, or a tile's list of options (Educação — Categorias) drawn
+ *  the same way, with the tile's glyph in the pill. */
+function pickerOf(pages: CcPage[], id: string): Extract<CcTile, { kind: 'tall' }> | undefined {
+  for (const tile of pages.flatMap((p) => p.tiles)) {
+    if (tile.id !== id) continue;
+    if (tile.kind === 'tall') return tile;
+    if (tile.kind !== 'cluster' && tile.options) return { kind: 'tall', id: tile.id, icon: tile.icon, label: tile.label, fill: 0, options: tile.options };
+  }
+  return undefined;
 }
 
 /**
@@ -319,9 +343,7 @@ function Content(props: ControlCenterProps & { back: BackDismiss; reduced: boole
   };
   // A picker open over the blurred grid — a slider's, or the "+"'s; Back (the corner) and Escape close it first.
   const [pickerId, setPickerId] = useState<string | null>(null);
-  const pickerTile = pickerId === CREATE_PICKER
-    ? createTile
-    : pickerId ? pages.flatMap((p) => p.tiles).find((t): t is Extract<CcTile, { kind: 'tall' }> => t.kind === 'tall' && t.id === pickerId) : undefined;
+  const pickerTile = pickerId === CREATE_PICKER ? createTile : pickerId ? pickerOf(pages, pickerId) : undefined;
   const panfiloOpen = pickerId === PANFILO_PICKER && Boolean(onCreate);
   const pickerOpen = Boolean(pickerTile) || panfiloOpen;
   // One step back: from Panfilo's input to the "+"'s options, from a picker to the grid.
@@ -381,27 +403,6 @@ function Content(props: ControlCenterProps & { back: BackDismiss; reduced: boole
     wheelBusyUntil.current = now + PAGER_WHEEL_MS;
     stepPage(e.deltaY > 0 ? 1 : -1);
   };
-
-  // The whole menu pages like iOS's Control Center (the owner, 2026-11-07: "o deslize sobre o menu deve
-  // saltar para o outro"): while every page fits the screen the scroller does not scroll at all — a
-  // flick anywhere, or a wheel notch, turns one whole page, so it never rests between two. The one
-  // time a page is taller than the screen (the education accordion open; the first page on a very
-  // short phone) it scrolls freely instead, with the proximity snap: a mandatory snap would pull the
-  // reader back to the page's top whenever they tried to read its middle.
-  const [paging, setPaging] = useState(true);
-  const tileCount = pages.reduce((n, p) => n + p.tiles.length, 0);
-  useEffect(() => {
-    const root = scrollRef.current;
-    if (!root) return;
-    const sections = [...root.querySelectorAll<HTMLElement>('[data-page]')];
-    const measure = () => setPaging(sections.every((p) => p.scrollHeight <= root.clientHeight + 1));
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(measure);
-    ro.observe(root);
-    sections.forEach((p) => ro.observe(p));
-    return () => ro.disconnect();
-  }, [ids, tileCount]);
 
   // Which page is in the middle of the screen: the pager lights its icon.
   useEffect(() => {
@@ -467,14 +468,19 @@ function Content(props: ControlCenterProps & { back: BackDismiss; reduced: boole
           and dims the pages and the strip under it, the way iOS does under an expanded tile; the
           picker's own glass is a sibling of theirs, so it still sees the page behind the menu. */}
       <div className="cc-body" data-picker={pickerOpen ? 'true' : undefined}>
+      {/* The whole menu pages like iOS's Control Center (the owner, 2026-11-07: "O salto do menu
+          seguinte deve acontecer em qualquer lado do menu … nada de rolar"): the scroller never
+          scrolls on its own — a flick anywhere, or a wheel notch, turns one whole page, so it never
+          rests between two. Every page fits one screen by construction (menuModel's PAGE_ROWS, and a
+          cell control-center.css sizes by height too); what used to grow a page — the education
+          accordion, the "+" options — opens as a picker over it instead. */}
       <div
         ref={scrollRef}
         className="cc-scroll"
-        data-paging={paging ? 'true' : undefined}
         onClick={dismissOnEmpty}
-        onTouchStart={paging ? onFlickStart : undefined}
-        onTouchEnd={paging ? onFlickEnd : undefined}
-        onWheel={paging ? onWheelPage : undefined}
+        onTouchStart={onFlickStart}
+        onTouchEnd={onFlickEnd}
+        onWheel={onWheelPage}
       >
         {pages.map((page, pageIndex) => (
           <section key={page.id} data-page={page.id} className="cc-page" aria-label={page.label}>

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { Home, Languages, LayoutGrid } from 'lucide-react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ControlCenter, PAGER_FLICK_PX, PAGER_WHEEL_MS } from './ControlCenter';
@@ -30,7 +30,12 @@ const pages: CcPage[] = [
       { id: 'pt', glyph: 'PT', label: 'Português', hint: 'Ativo', active: true, tint: 'pt', solid: true, onSelect: () => picked.push('pt') },
     ] },
   ] },
-  { id: 'more', icon: LayoutGrid, label: 'Mais', tiles: [{ kind: 'round', id: 'blog', icon: LayoutGrid, label: 'Blog', to: '/blog' }] },
+  { id: 'more', icon: LayoutGrid, label: 'Mais', tiles: [
+    { kind: 'round', id: 'blog', icon: LayoutGrid, label: 'Blog', to: '/blog' },
+    { kind: 'pill', id: 'edu-categories', icon: Home, label: 'Categorias', options: [
+      { id: 'edu-infantil', glyph: Home, label: 'Infantil', active: false, tint: 'edu-infantil', solid: true, to: '/education?category=infantil' },
+    ] },
+  ] },
 ];
 const labels = { menu: 'Menu', back: 'Voltar', create: 'Criar', brand: 'HIMMIH TRIP', pages: 'Páginas' };
 
@@ -54,9 +59,17 @@ const arrivedAt = (id: string) => act(() => {
 });
 
 /** The menu as the Sidebar holds it: open until `onClose`, which is what lets its history step go. */
+let at = '';
+function Where() {
+  const l = useLocation();
+  at = l.pathname + l.search;
+  return null;
+}
 function Host({ signedIn }: { signedIn: boolean }) {
   const [open, setOpen] = React.useState(true);
   return (
+    <>
+    <Where />
     <ControlCenter
       open={open}
       variant="phone"
@@ -67,6 +80,7 @@ function Host({ signedIn }: { signedIn: boolean }) {
       languageCode="PT"
       labels={labels}
     />
+    </>
   );
 }
 function mount(signedIn = true) {
@@ -219,6 +233,21 @@ describe('a slider\'s picker', () => {
 });
 
 // The owner, 2026-11-07: the Feed bar's "+" in the top-right corner, opening the same options in the glass.
+// The owner, 2026-11-07: no page may grow ("nada de rolar") — the education categories open as a picker.
+describe('a tile with options (Educação — Categorias)', () => {
+  it('opens its options as a picker over the page, and choosing one closes the menu, then goes there', async () => {
+    act(() => { (document.querySelector('button[aria-haspopup="dialog"].cc-pill') as HTMLButtonElement).click(); });
+    expect(document.querySelector('.cc-picker')?.getAttribute('aria-label')).toBe('Categorias');
+    const option = document.querySelector('.cc-picker .cc-pick') as HTMLButtonElement;
+    expect(option.className).toContain('cc-pick--action');
+    act(() => { option.click(); });
+    expect(closes).toBe(1);
+    expect(at).toBe('/');
+    await settle();
+    expect(at).toBe('/education?category=infantil');
+  });
+});
+
 // The owner, 2026-11-07: "ao clicar no botão + do menu, deve abrir como abre o botão de línguas".
 describe('the "+"', () => {
   const options = () => [...document.querySelectorAll('.cc-picker .cc-pick')] as HTMLButtonElement[];

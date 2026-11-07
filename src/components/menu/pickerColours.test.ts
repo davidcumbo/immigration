@@ -33,9 +33,13 @@ const hue = (hex: string) => {
 };
 
 describe('the pickers\' colours', () => {
-  const tints = ['pt', 'en', 'fr', 'es', 'sw', 'dark', 'light'];
+  // The categories and the "+"'s actions are full colour too (the pickers that replaced the accordion and
+  // the push-down block, 2026-11-07); the "+"'s share the languages' owner exception.
+  const categories = ['infantil', 'primaria', 'secundaria', 'tecnico', 'superior', 'linguas', 'especializada', 'especial', 'adultos'].map((c) => `edu-${c}`);
+  const actions = ['create-story', 'create-post', 'create-journey'];
+  const tints = ['pt', 'en', 'fr', 'es', 'sw', 'dark', 'light', ...categories, ...actions];
 
-  it('has one colour and one ink per language and per theme mode', () => {
+  it('has one colour and one ink per option: language, theme mode, category, create action', () => {
     for (const t of tints) {
       expect(tokens[t], t).toMatch(/^#[0-9a-f]{6}$/);
       expect(tokens[`${t}-ink`], t).toMatch(/^#[0-9a-f]{6}$/);
@@ -66,6 +70,18 @@ describe('the pickers\' colours', () => {
       // Red sits either side of 0°; yellow/gold/orange between 25° and 70°.
       expect(h < 0 || (h > 345 ? false : !(h < 15 || (h >= 25 && h <= 70))), `${t}=${tokens[t]} hue ${h.toFixed(0)}`).toBe(true);
     }
+  });
+
+  it('keeps the nine categories inside the platform rule, each its own colour', () => {
+    for (const t of categories) {
+      const h = hue(tokens[t]);
+      expect(h > 15 && !(h >= 25 && h <= 70) && h < 345, `${t}=${tokens[t]} hue ${h.toFixed(0)}`).toBe(true);
+    }
+    expect(new Set(categories.map((t) => tokens[t])).size).toBe(categories.length);
+  });
+
+  it('gives the "+"\'s three actions three different colours', () => {
+    expect(new Set(actions.map((t) => tokens[t])).size).toBe(3);
   });
 
   it('gives the languages the owner\'s five hues — red, yellow, green, blue, wine — all different', () => {
