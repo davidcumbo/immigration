@@ -24,10 +24,11 @@ O que entra:
     sobre a foto. Em contraste alto os modais ficam sólidos e os fundos ao passar o rato deixam de usar a cor da
     borda.
   Só código do site: nenhuma migração nova para isto.
-- **O `main` até `e5c9ad36` está incluído** (merges `f6064b34`/`4d427156` e `b91917b2`): os seletores do menu
-  (aparência e língua, cada opção com a sua cor — o de aparência agora com os quatro modos), a prova das
-  transferências, os textos em Kiswahili, a página que fica presa por baixo de uma camada aberta no iPhone e os
-  avisos de decisão dos pagamentos (a migração destes, `20261107100000_payment_decision_notices`, **já está
+- **O `main` até `332c6a83` está incluído** (merges `f6064b34`/`4d427156`, `b91917b2` e `662d4fb5`): os seletores
+  do menu (aparência e língua, cada opção com a sua cor — o de aparência agora com os quatro modos), o menu
+  reorganizado (o "+" e Educação abrem como seletores, o Panfilo escreve-se no menu, o menu nunca rola), a prova
+  das transferências, os textos em Kiswahili, a página que fica presa por baixo de uma camada aberta no iPhone e
+  os avisos de decisão dos pagamentos (a migração destes, `20261107100000_payment_decision_notices`, **já está
   aplicada em produção** pelo seu dono; não se volta a aplicar). Publicar daqui **não desfaz** nada do que já está
   no `main`.
 - **Pagamentos e transferências**: iguais ao `main`; esta publicação não lhes acrescenta nada.
@@ -47,6 +48,9 @@ dos pagamentos, aplicada pelo seu dono), antes dela `20261106200000_profile_them
   `schema_migrations`, e `20261107100000` já é a dos avisos de decisão: com o número antigo, o registo falhava
   por chave duplicada. O conteúdo é o mesmo (só a tabela de reversão acompanha o número), e nenhum dos 22 ramos
   do repositório tem outra migração com esta data.
+- Este ramo traz duas migrações que o `main` não tem: `20261106200000_profile_theme_pink_mono.sql` **já aplicada**
+  (prompt 09; o texto registado em produção tem o mesmo md5 do ficheiro, `c07eaa28…`) — não se volta a aplicar — e
+  a seguinte.
 - **Esta publicação aplica UMA migração, e só essa:** `supabase/migrations/20261107140000_looks_business_ads.sql`.
   Mexe apenas em `business_bootstrap` e `business_set_preferences` (troca a lista de dois modos pela de quatro, e
   recusa-se se o texto antigo não aparecer exatamente uma vez; as definições antigas ficam guardadas na tabela
