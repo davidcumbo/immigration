@@ -47,10 +47,20 @@ done
 # The evidence in the reference (date, time, location) and the selfie (20261106170400); twice: idempotent.
 "${PSQL[@]}" "$ADS_TEST_DATABASE_URL" -f "$MIG/20261106170400_transfer_evidence.sql" >/dev/null
 "${PSQL[@]}" "$ADS_TEST_DATABASE_URL" -f "$MIG/20261106170400_transfer_evidence.sql" >/dev/null
+# The advertiser is told of every staff decision on a bank-transfer deposit (20261107100000), in the platform's
+# notifications (notifications_local_shim.sql: Ads has no inbox of its own); twice: idempotent. The authorization
+# suite runs with its trigger in place.
+"${PSQL[@]}" "$ADS_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/notifications_local_shim.sql" >/dev/null
+"${PSQL[@]}" "$ADS_TEST_DATABASE_URL" -f "$MIG/20261107100000_payment_decision_notices.sql" >/dev/null
+"${PSQL[@]}" "$ADS_TEST_DATABASE_URL" -f "$MIG/20261107100000_payment_decision_notices.sql" >/dev/null
 
 echo "running authorization suite"
 "${PSQL[@]}" "$ADS_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/ads_authorization.sql" 2>&1 | tee "$WORK/auth.log"
 grep -q "ALL ADS AUTHORIZATION TESTS PASSED" "$WORK/auth.log"
+
+echo "running decision notices suite"
+"${PSQL[@]}" "$ADS_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/payment_decision_notices_ads.sql" 2>&1 | tee "$WORK/notices.log"
+grep -q "ALL ADS DECISION NOTICE TESTS PASSED" "$WORK/notices.log"
 
 echo "running concurrency suite"
 node "$ROOT/supabase/tests/ads_ledger_concurrency.mjs"
