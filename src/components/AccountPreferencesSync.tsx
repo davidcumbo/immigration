@@ -2,8 +2,9 @@ import { useEffect, useRef } from 'react';
 import { useAuth } from '../lib/AuthContext';
 import { useTheme } from '../lib/ThemeContext';
 import { SUPPORTED_LANGUAGES, useLanguage } from '../lib/LanguageContext';
-import { supabase } from '../lib/supabase';
+import { saveOwnPreferences } from '../lib/ownPreferences';
 import { resolveAccountPreferences } from '../lib/accountPreferences';
+import { adoptAccountAccessibility, onAccessibilityPicked, parseAccountAccessibility, settleAccountAccessibility } from '../lib/accountAccessibility';
 import { isTheme } from '../lib/themeModes';
 
 /**
@@ -43,9 +44,12 @@ export function AccountPreferencesSync() {
       // No explicit preference yet — e.g. right after signup. Keep the browser-detected
       // language already applied for this visitor and save it to the profile so it carries
       // over to logins from other devices.
-      supabase.from('profiles').update({ preferred_language: decision.saveLanguage }).eq('id', profileId)
-        .then(({ error }) => { if (error) console.debug('Could not save language preference to database'); });
+      saveOwnPreferences({ preferred_language: decision.saveLanguage });
     }
+    // Acessibilidade, the same way (accountAccessibility.ts): the account's choices are applied here; an
+    // account that never saved any receives this device's, when they are not the defaults.
+    const deviceChoices = settleAccountAccessibility(profile?.accessibility);
+    if (deviceChoices) saveOwnPreferences({ accessibility: deviceChoices });
     // Keyed on the account id alone, deliberately: `profile` gets a new object whenever it is
     // reloaded and `language` changes whenever the user switches it — neither is a new session.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -70,11 +74,21 @@ export function AccountPreferencesSync() {
     return () => document.removeEventListener('visibilitychange', follow);
   }, [profileId]); // eslint-disable-line react-hooks/exhaustive-deps
   const accountTheme = profile?.theme;
+  const accountAccessibility = profile?.accessibility;
   useEffect(() => {
     if (!followPending.current) return;
     followPending.current = false;
     if (isTheme(accountTheme)) adoptTheme(accountTheme);
-  }, [accountTheme]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Acessibilidade chosen in Business or Ads arrives the same way.
+    const fromAccount = parseAccountAccessibility(accountAccessibility);
+    if (fromAccount) adoptAccountAccessibility(fromAccount);
+  }, [accountTheme, JSON.stringify(accountAccessibility ?? null)]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A choice made in Settings › Acessibilidade is saved to the account while signed in.
+  useEffect(() => {
+    if (!profileId) return undefined;
+    return onAccessibilityPicked((choices) => saveOwnPreferences({ accessibility: choices }));
+  }, [profileId]);
 
   return null;
 }

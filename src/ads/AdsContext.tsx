@@ -1,5 +1,6 @@
 import { isTheme } from '../lib/themeModes';
 import { onThemePicked, setAdsTheme } from './theme';
+import { onAccessibilityPicked, settleAccountAccessibility } from '../lib/accountAccessibility';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AdsApiError, SIGNED_OUT_EVENT, loadSession, rpc } from './api';
 import { accountAllows, type AdsPermission } from './permissions';
@@ -137,16 +138,24 @@ export function AdsProvider({ children }: { children: ReactNode }) {
     const follow = () => {
       if (document.visibilityState !== 'visible' || Date.now() - last < ACCOUNT_LOOK_EVERY_MS) return;
       last = Date.now();
-      void rpc<{ theme?: unknown }>('ads_account_preferences')
-        .then((preferences) => { if (isTheme(preferences?.theme)) setAdsTheme(preferences.theme); })
+      void rpc<{ theme?: unknown; accessibility?: unknown }>('ads_account_preferences')
+        .then((preferences) => {
+          if (isTheme(preferences?.theme)) setAdsTheme(preferences.theme);
+          // Acessibilidade follows the account too (src/lib/accountAccessibility.ts): adopted from it, or — the
+          // account never saved any — this device's choices saved to it.
+          const deviceChoices = settleAccountAccessibility(preferences?.accessibility);
+          if (deviceChoices) void rpc('ads_set_account_accessibility', { p_prefs: deviceChoices }).catch(() => undefined);
+        })
         .catch(() => undefined);
     };
     follow();
     document.addEventListener('visibilitychange', follow);
     const stopSaving = onThemePicked((theme) => { void rpc('ads_set_account_theme', { p_theme: theme }).catch(() => undefined); });
+    const stopSavingAccess = onAccessibilityPicked((choices) => { void rpc('ads_set_account_accessibility', { p_prefs: choices }).catch(() => undefined); });
     return () => {
       document.removeEventListener('visibilitychange', follow);
       stopSaving();
+      stopSavingAccess();
     };
   }, [signedIn]);
 

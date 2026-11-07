@@ -61,6 +61,9 @@ done
 # then the Ads preference functions; checked after every suite that pins those functions (end of this file).
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261107140000_looks_business_ads.sql" >/dev/null
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261107140000_looks_business_ads.sql" >/dev/null
+# Acessibilidade on the account (20261107200000): business_bootstrap edited in place after the look, twice.
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261107200000_account_accessibility.sql" >/dev/null
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261107200000_account_accessibility.sql" >/dev/null
 
 echo "running business authorization suite"
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/business_authorization.sql" 2>&1 | tee "$WORK/auth.log"
@@ -127,3 +130,7 @@ grep -q "ALL BUSINESS CARD PAYMENTS TESTS PASSED" "$WORK/card.log"
 echo "running looks suite"
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/looks_business_ads.sql" 2>&1 | tee "$WORK/looks.log"
 grep -q "ALL LOOKS BUSINESS ADS TESTS PASSED" "$WORK/looks.log"
+
+echo "running account accessibility suite"
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/account_accessibility.sql" 2>&1 | tee "$WORK/access.log"
+grep -q "ALL ACCOUNT ACCESSIBILITY TESTS PASSED" "$WORK/access.log"

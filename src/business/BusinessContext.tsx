@@ -6,6 +6,7 @@ import type { PlanState } from './plans/types';
 import { t } from './i18n/runtime';
 import { LANGUAGE_PICKED_EVENT, useBusinessT } from './i18n';
 import { onThemePicked, setBusinessTheme } from './theme';
+import { onAccessibilityPicked, settleAccountAccessibility } from '../lib/accountAccessibility';
 
 type Phase = 'loading' | 'signed-out' | 'ready' | 'error';
 
@@ -111,6 +112,14 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
     if (preferences.theme) setBusinessTheme(preferences.theme);
     if (preferences.language) adoptLanguage(preferences.language);
   }, [preferences?.theme, preferences?.language, adoptLanguage]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Acessibilidade follows the account too (src/lib/accountAccessibility.ts): adopted from it, or — the account
+  // never saved any — this device's choices saved to it.
+  const accountAccessibility = JSON.stringify(preferences?.accessibility ?? null);
+  useEffect(() => {
+    if (!preferences) return;
+    const deviceChoices = settleAccountAccessibility(preferences.accessibility);
+    if (deviceChoices) void rpc('business_set_accessibility', { p_prefs: deviceChoices }).catch(() => undefined);
+  }, [accountAccessibility, !!preferences]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Business always follows the account's look and language (the owner, 2026-11-07): a tab that comes
   // back into view reloads the bootstrap, so a look chosen on immitrip.com or in Ads arrives here too.
@@ -127,6 +136,11 @@ export function BusinessProvider({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('visibilitychange', follow);
   }, [signedIn]);
 
+  // A choice in Aparência e acessibilidade › Visão is saved to the account, once signed in.
+  useEffect(() => {
+    if (!signedIn) return undefined;
+    return onAccessibilityPicked((choices) => { void rpc('business_set_accessibility', { p_prefs: choices }).catch(() => undefined); });
+  }, [signedIn]);
   // A theme or language the reader picks in Business is saved to the account, once signed in.
   useEffect(() => {
     if (!signedIn) return undefined;

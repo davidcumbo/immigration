@@ -141,6 +141,18 @@ export function clearVisionPreset(): void {
 }
 
 /**
+ * Puts back choices that came from the member's ACCOUNT (src/lib/accountAccessibility.ts), all at once —
+ * one change, one repaint. Reduce motion is reduceMotion.ts's own and is restored there.
+ */
+export function restoreVisionChoices(c: { textScale: TextScale; readingSpacing: boolean; highContrast: boolean; preset: boolean }): void {
+  write(KEY_SCALE, c.textScale === 1 ? null : String(c.textScale));
+  write(KEY_SPACING, c.readingSpacing ? 'true' : null);
+  write(KEY_CONTRAST, c.highContrast ? 'true' : null);
+  write(KEY_PRESET, c.preset ? 'true' : null);
+  changed();
+}
+
+/**
  * Told whenever a choice changes here, the system's contrast setting changes, or reduce motion is switched
  * (it is part of the default vision setting, so "Repor ajuste padrão" must notice it).
  */

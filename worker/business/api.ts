@@ -161,6 +161,8 @@ export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
   business_leave_organization: "write",
   business_request_verification: "write",
   business_set_preferences: "write",
+  // Settings › Acessibilidade on the account (20261107200000): the caller's own row only.
+  business_set_accessibility: "write",
   business_talent_summary: "read",
   business_talent_list_jobs: "read",
   business_talent_get_job: "read",

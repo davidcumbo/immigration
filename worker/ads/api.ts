@@ -157,6 +157,8 @@ export const ADS_RPC_ALLOWLIST: Record<string, RateClass> = {
   // (20261107140000_looks_business_ads.sql): Ads Manager always follows it.
   ads_account_preferences: "read",
   ads_set_account_theme: "write",
+  // Settings › Acessibilidade on the account (20261107200000): the caller's own row only.
+  ads_set_account_accessibility: "write",
 };
 
 /**

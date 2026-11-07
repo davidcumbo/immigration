@@ -116,7 +116,9 @@ import path from 'node:path';
 // 2026-11-06: 643 — the stories page opens the one story viewer (StoryLightbox) instead of its own:
 // gone are its view and reaction calls, the views read-back and the three reads of a linked story
 // (TurismoStories, −5; the linked story is lib/storyById.ts, the DM thumbnail's lookup moved there).
-const BASELINE = 643;
+// 2026-11-07: 642 — the member's look, language and accessibility are saved by one own-row update
+// (lib/ownPreferences.ts) instead of two copies of it (ThemeContext, AccountPreferencesSync).
+const BASELINE = 642;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.
