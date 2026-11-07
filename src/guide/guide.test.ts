@@ -185,3 +185,29 @@ describe('the bubbles', () => {
     expect(TAIL.card).toBeGreaterThan(0);
   });
 });
+
+describe('the screen under the blur', () => {
+  // The owner, 2026-11-07: "quando ofuscado outros botões não podem manusear" — only the target and the bubble take a tap.
+  const view = (left: number, top: number, width: number, height: number) => ({
+    chapter: feed, index: 0, which: 0, radius: 12, screen: { width: 390, height: 844 },
+    box: { left, top, right: left + width, bottom: top + height, width, height },
+  });
+  // Only what lies on the screen counts: a panel may run a few pixels past its edge, which no finger can reach.
+  const area = (p: { left: number; top: number; width: number; height: number }) =>
+    Math.max(0, Math.min(p.left + p.width, 390) - Math.max(p.left, 0)) * Math.max(0, Math.min(p.top + p.height, 844) - Math.max(p.top, 0));
+
+  it('is kept from taps by four panels that cover everything but the target\'s cut-out', async () => {
+    const { spotlight } = await import('./GuideHost');
+    for (const v of [view(300, 700, 44, 44), view(0, 0, 390, 60), view(100, 400, 190, 40), view(346, 784, 44, 60)]) {
+      const lit = spotlight(v);
+      const hole = { left: v.box.left - 4, top: v.box.top - 4, width: v.box.width + 8, height: v.box.height + 8 };
+      const covered = lit.blocks.reduce((sum, p) => sum + area(p), 0);
+      // The panels tile the screen minus the (padded) hole: no gap for a tap to reach another control, none on the target.
+      const clipped = (Math.min(hole.left + hole.width, 390) - Math.max(hole.left, 0)) * (Math.min(hole.top + hole.height, 844) - Math.max(hole.top, 0));
+      expect(covered).toBe(390 * 844 - clipped);
+      const centre = { x: v.box.left + v.box.width / 2, y: v.box.top + v.box.height / 2 };
+      expect(lit.blocks.some((p) => centre.x >= p.left && centre.x < p.left + p.width && centre.y >= p.top && centre.y < p.top + p.height)).toBe(false);
+      expect(lit.blocks.every((p) => p.width >= 0 && p.height >= 0)).toBe(true);
+    }
+  });
+});
