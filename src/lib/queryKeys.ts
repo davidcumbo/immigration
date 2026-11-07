@@ -529,6 +529,16 @@ export const queryKeys = {
       [...viewerScoped(['admin', 'relationships'], viewerId), language] as const,
     page: (viewerId: ViewerId, tab: string) =>
       [...viewerScoped(['admin', 'page'], viewerId), tab] as const,
+    /** The console's HIMMIH Business section; the prefix its decisions invalidate. */
+    himmihBusiness: (viewerId: ViewerId) => viewerScoped(['admin', 'himmih-business'], viewerId),
+    himmihBusinessTransfers: (viewerId: ViewerId) =>
+      [...viewerScoped(['admin', 'himmih-business'], viewerId), 'transfers'] as const,
+    himmihBusinessReviews: (viewerId: ViewerId) =>
+      [...viewerScoped(['admin', 'himmih-business'], viewerId), 'business'] as const,
+    himmihAdsReviews: (viewerId: ViewerId) =>
+      [...viewerScoped(['admin', 'himmih-business'], viewerId), 'ads'] as const,
+    himmihVerificationDetail: (viewerId: ViewerId, verificationId: string) =>
+      [...viewerScoped(['admin', 'himmih-business'], viewerId), 'verification', verificationId] as const,
   },
 } as const;
 

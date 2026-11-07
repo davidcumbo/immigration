@@ -134,3 +134,25 @@ grep -q "ALL LOOKS BUSINESS ADS TESTS PASSED" "$WORK/looks.log"
 echo "running account accessibility suite"
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/account_accessibility.sql" 2>&1 | tee "$WORK/access.log"
 grep -q "ALL ACCOUNT ACCESSIBILITY TESTS PASSED" "$WORK/access.log"
+
+# The staff console's HIMMIH Business section (20261107210000_console_business_requests.sql): the console's workers join
+# this database (console_business_local_shim.sql, then the production predicates verbatim from their migrations), the
+# migration is applied twice (it edits the Business and Ads functions in place and leaves an edited one alone), then its
+# suite. Last, because it edits functions the suites above pin as their own migrations leave them.
+echo "applying the console workers and 20261107210000_console_business_requests.sql"
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$ROOT/supabase/tests/console_business_local_shim.sql" >/dev/null
+: > "$WORK/workers.sql"
+for spec in "20261107193000_staff_powers.sql|account_in_good_standing" "20261107194000_staff_second_factor.sql|worker_has_permission" \
+            "20260813140000_workers_rbac.sql|worker_log_action"; do
+  before=$(wc -c < "$WORK/workers.sql")
+  sed -n "/^create or replace function public.${spec#*|}(/,/^\\\$\\\$;/p" "$MIG/${spec%|*}" >> "$WORK/workers.sql"
+  test "$(wc -c < "$WORK/workers.sql")" -gt "$before" || { echo "Could not extract ${spec#*|} from ${spec%|*}." >&2; exit 2; }
+done
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$WORK/workers.sql" >/dev/null
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -c "revoke all on function public.account_in_good_standing(uuid), public.worker_log_action(text, text, text, uuid) from public, anon, authenticated" >/dev/null
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261107210000_console_business_requests.sql" >/dev/null
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261107210000_console_business_requests.sql" >/dev/null
+
+echo "running console HIMMIH Business section suite"
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/console_business_requests.sql" 2>&1 | tee "$WORK/console_business.log"
+grep -q "ALL CONSOLE BUSINESS REQUESTS TESTS PASSED" "$WORK/console_business.log"

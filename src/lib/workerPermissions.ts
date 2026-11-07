@@ -29,4 +29,8 @@ export const WORKER_PERMISSIONS: { key: WorkerPermission; labelKey: string; fall
   // Reviewing who is behind a specialist page (tax IDs, locations): its own permission, see
   // specialist_verification_is_staff() in 20261006140000_specialist_verification.sql.
   { key: 'verifications', labelKey: 'permVerifications', fallback: 'Verificações' },
+  // The console's HIMMIH Business section: every HIMMIH Business and HIMMIH Ads request, and nothing else of either
+  // product (no settings, money adjustments or plan editing) — himmih_business_section_allowed() in
+  // 20261107210000_console_business_requests.sql.
+  { key: 'himmih_business', labelKey: 'permHimmihBusiness', fallback: 'HIMMIH Business' },
 ];

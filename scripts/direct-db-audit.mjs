@@ -118,7 +118,13 @@ import path from 'node:path';
 // (TurismoStories, −5; the linked story is lib/storyById.ts, the DM thumbnail's lookup moved there).
 // 2026-11-07: 642 — the member's look, language and accessibility are saved by one own-row update
 // (lib/ownPreferences.ts) instead of two copies of it (ThemeContext, AccountPreferencesSync).
-const BASELINE = 642;
+// 2026-11-07: 653 — the staff console's "HIMMIH Business" section (lib/adminBusinessRequests.ts, +11, and nothing
+// else): the HIMMIH Business and HIMMIH Ads staff functions it reads (business_admin_queue,
+// business_admin_verification_detail, business_admin_partner_queue, ads_admin_queue) and decides with
+// (business_admin_review_verification / _partner / _offer, ads_admin_review_campaign / _review_verification /
+// _resolve_report / _confirm_manual_deposit). Staff-only SECURITY DEFINER functions, each one call per action;
+// the transfer queue beside them stays behind the Worker (/api/transfer-evidence/product-*).
+const BASELINE = 653;
 /**
  * How far below the ceiling the real count may sit before the gate complains that the ceiling is
  * stale. Keeps the ratchet honest without failing a branch that removed a couple of calls.

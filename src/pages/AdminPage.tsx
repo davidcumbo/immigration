@@ -10,6 +10,7 @@ import { AdminUserDetail } from '../components/AdminUserDetail';
 import { ShortsAdminPanel } from '../components/shorts/ShortsAdminPanel';
 import { PathsAdminPanel } from '../components/paths/PathsAdminPanel';
 import { AdminSpecialistVerifications } from '../components/AdminSpecialistVerifications';
+import { HimmihBusinessSection } from '../components/console/HimmihBusinessSection';
 import { AdminBusinessDetail } from '../components/AdminBusinessDetail';
 import { AdminPostApprovals } from '../components/AdminPostApprovals';
 import { ModerationQueue } from '../components/console/ModerationQueue';
@@ -228,6 +229,9 @@ const WORKER_TAB_PERMISSION: Record<string, WorkerPermission> = {
   // Its own permission too: whoever reviews identities sees tax IDs and locations, and that
   // should not come with post approvals or the business list.
   verifications: 'verifications',
+  // The HIMMIH Business section (the owner, 2026-11-07): every HIMMIH Business and HIMMIH Ads request, and only those.
+  // The database lets exactly that section's functions accept it (20261107210000_console_business_requests.sql).
+  himmih_business: 'himmih_business',
 };
 
 /** The console's sections, in the order the menu shows them (the owner, 2026-10-25). */
@@ -274,6 +278,7 @@ const CONSOLE_TABS: readonly ConsoleTab[] = [
   { id: 'messages', group: 'content', icon: MessageSquare, label: 'tabMessages', fallback: 'Mensagens', desc: 'adminMessagesDesc' },
   { id: 'panfiloai', group: 'platform', icon: Zap, label: 'tabPanfiloAI', fallback: 'Panfilo.ai', desc: 'adminPanfiloDesc' },
   { id: 'credits', group: 'platform', icon: Sparkles, label: 'adminCreditsTab', fallback: 'Créditos', title: 'aiCredits', desc: 'adminCreditsSubtitle' },
+  { id: 'himmih_business', group: 'platform', icon: Briefcase, label: 'tabHimmihBusiness', fallback: 'HIMMIH Business', desc: 'himmihBusinessTabDesc' },
   { id: 'paths', group: 'platform', icon: Compass, label: 'pathsTab', fallback: 'Paths', desc: 'pathsTabDesc', descFallback: 'Saúde do motor de intenção, calibração de limiares e cobertura de conteúdo.' },
   { id: 'financial', group: 'platform', icon: Landmark, label: 'finTab', fallback: 'Financeiro', desc: 'finTabDesc', descFallback: 'Preços, receita, contas bancárias, colaboradores e definições financeiras.' },
 ];
@@ -305,7 +310,7 @@ export function AdminPage() {
   const { worker, session } = useAuth();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = (searchParams.get('tab') || 'geral') as 'home' | 'geral' | 'users' | 'businesses' | 'employees' | 'leadership' | 'activations' | 'publicity' | 'deactivated' | 'messages' | 'reports' | 'postapprovals' | 'scholarships' | 'panfiloai' | 'blog' | 'credits' | 'badreviews' | 'financial' | 'shorts' | 'paths' | 'verifications';
+  const activeTab = (searchParams.get('tab') || 'geral') as 'home' | 'geral' | 'users' | 'businesses' | 'employees' | 'leadership' | 'activations' | 'publicity' | 'deactivated' | 'messages' | 'reports' | 'postapprovals' | 'scholarships' | 'panfiloai' | 'blog' | 'credits' | 'badreviews' | 'financial' | 'shorts' | 'paths' | 'verifications' | 'himmih_business';
   // Memoised deliberately: queryKeys.admin.page() builds a fresh array on every
   // call, and this key is a dependency of both the warm-restore effect and the
   // snapshot-write effect below. Unmemoised, its identity changed on every
@@ -2247,6 +2252,7 @@ export function AdminPage() {
           {activeTab === 'shorts' && <ShortsAdminPanel />}
           {activeTab === 'paths' && <PathsAdminPanel />}
           {activeTab === 'verifications' && <AdminSpecialistVerifications />}
+          {activeTab === 'himmih_business' && <HimmihBusinessSection isAdministrator={access === 'admin'} />}
 
           {activeTab === 'credits' && (
             <div className="dash-grid">

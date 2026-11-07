@@ -546,7 +546,7 @@ export type WorkerPermission =
   | 'users' | 'approvals' | 'ai_credits' | 'leadership'
   | 'geral' | 'businesses' | 'activations' | 'deactivated' | 'publicity'
   | 'scholarships' | 'blog' | 'messages' | 'reports' | 'panfiloai' | 'badreviews'
-  | 'shorts' | 'verifications';
+  | 'shorts' | 'verifications' | 'himmih_business';
 
 export interface WorkerRosterRow {
   worker_id: string;

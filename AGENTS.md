@@ -394,3 +394,18 @@ new class of defect, add its rule here in the same change.
   Business dictionaries are checked against every message and audit action the SQL writes
   (`src/ads/i18n/serverErrors.test.ts`, `src/business/i18n/dictionaries.test.ts`). A new `raise` or audit
   action ships with its text in all five languages in the same change.
+
+## Console sections and employees (owner's rule, 2026-11-07)
+
+- **Every console section has its own worker permission.** The administrator grants any section to any
+  employee; a worker acts only on the sections granted. The database functions behind a section check that
+  section's permission (`himmih_business_section_allowed()` for "HIMMIH Business"), never a broader staff
+  role — `business_is_staff`, `ads_is_staff`, `ads_is_admin` are never widened for a section.
+- **Every HIMMIH Business and HIMMIH Ads request is decided in the "HIMMIH Business" section**
+  (`src/components/console/HimmihBusinessSection.tsx`): plan and credit payments, deposits, verifications,
+  partners, offers, campaigns, advertisers, reports.
+- **A section worker never decides on anything they belong to**: their own request, an organization or ad
+  account they are a member or creator of, one held by their organization or their business page, a
+  campaign they created, a report they filed (`himmih_business_section_refuse_own()`). Every decision is
+  also written to `worker_action_log`. Senior-reviewer campaigns and ENTERPRISE verifications stay with an
+  Ads administrator.
