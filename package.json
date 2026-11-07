@@ -115,7 +115,7 @@
     "fake-indexeddb": "^6.2.5",
     "jsdom": "^30.0.1",
     "rollup-plugin-visualizer": "^7.1.1",
-    "sharp": "0.35.2",
+    "sharp": "0.35.5",
     "tailwindcss": "^4.1.14",
     "tsx": "^4.23.12",
     "typescript": "~5.8.2",
@@ -124,6 +124,6 @@
     "wrangler": "^4.20.0"
   },
   "overrides": {
-    "qs": "6.16.0"
+    "qs": "6.17.1"
   }
 }
