@@ -136,3 +136,15 @@ by design; carousel slides off to the side; visually hidden tab names; the activ
 it); post slides keep their author-chosen
 colours (contrast guaranteed by `slideThemes.ts`). The "Pc" coin symbol (`CoinAmount`) is deliberately small
 and faint (~3:1) and appears on the payment screens, which this change does not touch.
+
+## Proof (2026-11-07)
+
+- **Every Canvas template under a post cover's title, in every look**: the 191 templates × the four looks × the
+  three positions of the words (top, centre, bottom) — 2,292 covers drawn by the real `PostCoverView` at the
+  feed card's size. The title is white in all of them, as the browser computes it; and the contrast was measured
+  from the screen's own pixels (each cover photographed with its words and without them, every pixel of the
+  letters compared with the photo and scrim right behind it). The lowest tenth percentile is 4.74:1 (words
+  centred), 9.89:1 at the top and 12.08:1 at the bottom — all above 4.5:1. Contact sheets of the 191 covers per
+  look were sent to the owner.
+- How to repeat it: a throwaway page that renders every template with `PostCoverView` (never committed), a
+  Playwright pass per look and position, the two screenshots per cover and the pixel comparison.

@@ -658,7 +658,7 @@ body .ui-chip--on:hover { border-color: var(--color-accent-hover); background: v
 /* For a chip that labels something rather than selecting it — a status next to a
    row's title, where a 34px control would out-weigh the text it describes. */
 body .ui-chip--sm { height: 26px; padding: 0 10px; font-size: calc(12px * var(--a11y-text, 1)); }
-body .ui-chip--accent { border-color: color-mix(in srgb, var(--color-accent) 25%, transparent); color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
+body .ui-chip--accent { border-color: color-mix(in srgb, var(--color-accent) 25%, transparent); color: var(--color-accent-text); background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
 /* A validated journey document's status: green, that state only (src/index.css --color-validated). */
 body .ui-chip--validated { border-color: var(--color-validated-soft); color: var(--color-validated); background: var(--color-validated-soft); font-weight: 700; }
 /* A chip that is the only way to act — the time a quote is accepted at, the length an adjustment
