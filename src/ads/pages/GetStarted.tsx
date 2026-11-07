@@ -78,7 +78,7 @@ export function GetStarted() {
     try {
       const code = country.trim().toUpperCase();
       const created = await rpc<{ id: string }>('ads_create_account', {
-        p_name: name.trim(), p_advertiser_type: type, p_business_page_id: pageId, p_country_code: code || null, p_currency: 'EUR',
+        p_name: name.trim(), p_advertiser_type: type, p_business_page_id: pageId, p_country_code: code || null, p_currency: 'USD',
       });
       await refresh();
       selectAccount(created.id);

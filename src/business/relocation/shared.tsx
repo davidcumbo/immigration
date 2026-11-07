@@ -33,7 +33,7 @@ export function TaskStatusBadge({ status }: { status: RelocationTaskStatus }) {
   return <span className={`inline-flex shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold ${tone}`}>{t(`relocation.taskStatus.${status}`)}</span>;
 }
 
-/** A budget in its own currency ("4 500,00 €"); a code the browser does not know is printed as is. */
+/** A budget in its own currency ("4 500,00 US$"); a code the browser does not know is printed as is. */
 export function money(amount: number | string | null | undefined, currency: string | null | undefined): string {
   if (amount === null || amount === undefined || !currency) return '—';
   const n = Number(amount);
@@ -45,10 +45,10 @@ export function money(amount: number | string | null | undefined, currency: stri
   }
 }
 
-const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'CAD', 'AUD', 'BRL', 'AOA', 'MZN', 'CVE', 'ZAR', 'AED', 'QAR', 'MAD', 'NZD'] as const;
+const CURRENCIES = ['USD', 'EUR', 'GBP', 'CHF', 'CAD', 'AUD', 'BRL', 'AOA', 'MZN', 'CVE', 'ZAR', 'AED', 'QAR', 'MAD', 'NZD'] as const;
 
 export function emptyCaseInput(): RelocationCaseInput {
-  return { employee_name: '', role_title: '', origin_country: '', destination_country: '', destination_city: '', target_date: '', budget_amount: null, budget_currency: 'EUR', notes: '' };
+  return { employee_name: '', role_title: '', origin_country: '', destination_country: '', destination_city: '', target_date: '', budget_amount: null, budget_currency: 'USD', notes: '' };
 }
 
 export function caseInputFrom(row: RelocationCaseRow & { notes?: string | null }): RelocationCaseInput {
@@ -60,7 +60,7 @@ export function caseInputFrom(row: RelocationCaseRow & { notes?: string | null }
     destination_city: row.destination_city ?? '',
     target_date: row.target_date ?? '',
     budget_amount: row.budget_amount === null ? null : Number(row.budget_amount),
-    budget_currency: row.budget_currency ?? 'EUR',
+    budget_currency: row.budget_currency ?? 'USD',
     notes: row.notes ?? '',
   };
 }

@@ -6,6 +6,8 @@ import { businessCallbackUrl, surfaceForUrl } from '../ads/hosts';
 import { BUSINESS_SESSION_COOKIE, businessSessionCodec as codec } from './session';
 import { adsSessionCodec } from '../ads/session';
 import { pkceChallenge } from '../sso/core';
+import { TEST_LIVE_API_KEY } from '../billing/handypay/testkit';
+import { paymentsHarness, rpcOk, rpcRaise, type PaymentsHarness, type PaymentsHarnessOptions, type RpcScript } from '../billing/payments/testkit';
 
 const SECRET = 'business-test-signing-secret-0123456789';
 const USER = '11111111-1111-4111-8111-111111111111';
@@ -45,6 +47,7 @@ function makeDeps(overrides: Partial<BusinessDeps> = {}): BusinessDeps & { limit
       if (bytes.byteLength > maxBytes) throw new RangeError('body too large');
       return bytes;
     },
+    payments: paymentsHarness().deps,
     limits,
     ...overrides,
   };
@@ -635,11 +638,11 @@ describe('creating an organization: the network location comes from the gateway'
   });
 });
 
-describe('plans: the gateway (no card path: card payments wait for the platform processor)', () => {
-  it('keeps the attempt, the card functions and the internals out of the gateway, and has no card route', async () => {
+describe('plans: the gateway (card payments go through the platform processor\'s routes only)', () => {
+  it('keeps the card functions and the internals out of the gateway, and the Stripe-era card routes are gone', async () => {
     const { cookie, csrf } = await sessionCookieHeader();
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('must not reach Supabase'); }));
-    for (const path of ['/api/biz/billing/checkout', '/api/biz/billing/credits']) {
+    for (const path of ['/api/biz/billing/checkout', '/api/biz/billing/credits', '/api/biz/billing/webhook']) {
       const response = await call(new Request(`${BUSINESS}${path}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Origin: BUSINESS, 'Sec-Fetch-Site': 'same-origin', Cookie: cookie, 'X-CSRF-Token': csrf },
@@ -648,7 +651,9 @@ describe('plans: the gateway (no card path: card payments wait for the platform 
       expect(response === null || response.status === 404, path).toBe(true);
     }
     for (const name of ['business_plan_begin_checkout', 'business_plan_attach_checkout', 'business_plan_complete_checkout', 'business_plan_expire_checkout',
-      'business_plan_record_reversal', 'business_plan_extend', 'business_plan_grant_trial', 'business_plans_daily', 'business_plan_require']) {
+      'business_plan_record_reversal', 'business_plan_card_reversal', 'business_credit_card_reversal', 'business_plan_extend', 'business_plan_grant_trial',
+      'business_plans_daily', 'business_plan_require',
+      'payment_begin_business_checkout', 'payment_card_catalog_business', 'payment_card_gate_business', 'payment_apply_session', 'payment_my_checkout']) {
       expect((await call(rpcRequest(name, {}, { Cookie: cookie, 'X-CSRF-Token': csrf })))?.status, name).toBe(404);
     }
     expect(BUSINESS_RPC_ALLOWLIST.business_plan_status).toBe('read');
@@ -852,4 +857,210 @@ describe('Panfilo.ai for business: the routes', () => {
     }
   });
 
+});
+
+// ── Card payments for plans and Panfilo.ai credits (HandyPay), through the gateway ──────────
+
+describe('card payment routes', () => {
+  interface Ask { key: string; kind: string; windowSeconds: number; max: number }
+  const CHECKOUT = '11111111-2222-4333-8444-555555555555';
+  const BEGIN = {
+    checkout_id: CHECKOUT, purpose: 'business_plan', amount_minor: 24900, currency: 'usd', livemode: false, name_key: 'business_plan',
+    snapshot: { code: 'visa', name: 'VISA', months: 12 }, reused: false, checkout_url: null,
+  };
+  let pay: PaymentsHarness;
+  let asks: Ask[];
+
+  async function ready(options: PaymentsHarnessOptions = {}) {
+    pay = paymentsHarness(options);
+    pay.stubGlobalFetch();
+    asks = [];
+    const session = codec.create(pay.member.userId, pay.member.token, 'biz-refresh', Math.floor(Date.now() / 1000) + 3600);
+    const env = makeEnv({ ...pay.env });
+    const deps = makeDeps({
+      getUserId: async (token) => (token === pay.member.token ? pay.member.userId : null),
+      allowRateLimit: async (key, kind, windowSeconds, max) => { asks.push({ key, kind, windowSeconds, max }); return true; },
+      payments: pay.deps,
+    });
+    return { env, deps, cookie: `${BUSINESS_SESSION_COOKIE}=${await codec.seal(session, SECRET)}`, csrf: await codec.csrfTokenFor(session, SECRET) };
+  }
+
+  const post = (path: string, body: unknown, headers: Record<string, string>) => new Request(`${BUSINESS}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: BUSINESS, 'Sec-Fetch-Site': 'same-origin', 'CF-Connecting-IP': '203.0.113.7', ...headers },
+    body: JSON.stringify(body),
+  });
+  const scriptStart = (begin: RpcScript = rpcOk(BEGIN)) => {
+    pay.rpc.script('payment_begin_business_checkout', begin);
+    pay.rpc.script('payment_attach_session', rpcOk({ ok: true, status: 'open' }));
+    pay.rpc.script('payment_fail_checkout', rpcOk({ ok: true, status: 'failed' }));
+    pay.rpc.script('payment_record_provider_failure', rpcOk({ ok: true, status: 'ok', degraded_until: null }));
+  };
+  const START = { org_id: ORG, purpose: 'business_plan', code: 'visa' };
+
+  afterEach(() => pay.verify());
+
+  it('start: the member\'s session starts a checkout as themselves and gets the hosted URL in { data }', async () => {
+    const { env, deps, cookie, csrf } = await ready();
+    scriptStart();
+    const response = await call(post('/api/biz/billing/card', START, { Cookie: cookie, 'X-CSRF-Token': csrf }), env, deps);
+    expect(response?.status).toBe(200);
+    const body = await response?.json() as { data: { url: string; checkout_id: string; reused: boolean } };
+    expect(body.data).toMatchObject({ checkout_id: CHECKOUT, reused: false });
+    expect(body.data.url.startsWith('https://')).toBe(true);
+    expect(response?.headers.get('Cache-Control')).toBe('no-store');
+    expect(response?.headers.get('Access-Control-Allow-Origin')).toBeNull();
+
+    const begin = pay.rpc.callsOf('payment_begin_business_checkout')[0];
+    expect(begin.credential).toBe('member');
+    expect(begin.userId).toBe(pay.member.userId);
+    expect(begin.args).toEqual({ p_purpose: 'business_plan', p_org_id: ORG, p_code: 'visa', p_livemode: false });
+    expect(pay.handypay.requests[0].body).toMatchObject({
+      success_url: `https://business.immitrip.com/plan?payment=return&checkout=${CHECKOUT}`,
+      cancel_url: `https://business.immitrip.com/plan?payment=cancelled&checkout=${CHECKOUT}`,
+    });
+  });
+
+  it('start: credits come back to the Panfilo.ai page', async () => {
+    const { env, deps, cookie, csrf } = await ready();
+    scriptStart(rpcOk({ ...BEGIN, purpose: 'business_credits', name_key: 'business_credits', amount_minor: 500, snapshot: { code: 'starter', name: 'Starter', credits: 2500 } }));
+    const response = await call(post('/api/biz/billing/card', { org_id: ORG, purpose: 'business_credits', code: 'starter' }, { Cookie: cookie, 'X-CSRF-Token': csrf }), env, deps);
+    expect(response?.status).toBe(200);
+    expect(pay.handypay.requests[0].body).toMatchObject({ success_url: `https://business.immitrip.com/panfilo?payment=return&checkout=${CHECKOUT}` });
+  });
+
+  it('start: spends the per-member and the per-address budgets before anything else', async () => {
+    const { env, deps, cookie, csrf } = await ready();
+    scriptStart();
+    await call(post('/api/biz/billing/card', START, { Cookie: cookie, 'X-CSRF-Token': csrf }), env, deps);
+    expect(asks.slice(0, 2)).toEqual([
+      { key: pay.member.userId, kind: 'business-card', windowSeconds: 3600, max: 10 },
+      { key: '203.0.113.7', kind: 'business-card-ip', windowSeconds: 3600, max: 20 },
+    ]);
+  });
+
+  it.each([['business-card'], ['business-card-ip']])('start: %s over budget is 429 and nothing is called', async (exhausted) => {
+    const { env, deps, cookie, csrf } = await ready();
+    const limited = { ...deps, allowRateLimit: async (_key: string, kind: string) => kind !== exhausted };
+    expect((await call(post('/api/biz/billing/card', START, { Cookie: cookie, 'X-CSRF-Token': csrf }), env, limited))?.status).toBe(429);
+    expect(pay.outbound).toHaveLength(0);
+  });
+
+  it('start: no session, no CSRF token, a foreign origin, a cross-site fetch or a form post never reach the payments module', async () => {
+    const { env, deps, cookie, csrf } = await ready();
+    expect((await call(post('/api/biz/billing/card', START, {}), env, deps))?.status).toBe(401);
+    expect((await call(post('/api/biz/billing/card', START, { Cookie: cookie }), env, deps))?.status).toBe(403);
+    expect((await call(post('/api/biz/billing/card', START, { Cookie: cookie, 'X-CSRF-Token': 'forged' }), env, deps))?.status).toBe(403);
+    expect((await call(post('/api/biz/billing/card', START, { Cookie: cookie, 'X-CSRF-Token': csrf, Origin: ADS }), env, deps))?.status).toBe(403);
+    expect((await call(post('/api/biz/billing/card', START, { Cookie: cookie, 'X-CSRF-Token': csrf, 'Sec-Fetch-Site': 'cross-site' }), env, deps))?.status).toBe(403);
+    expect((await call(post('/api/biz/billing/card', START, { Cookie: cookie, 'X-CSRF-Token': csrf, 'Content-Type': 'text/plain' }), env, deps))?.status).toBe(415);
+    expect(pay.outbound).toHaveLength(0);
+  });
+
+  it.each([
+    ['an organization that is not a uuid', { ...START, org_id: 'x' }],
+    ['no code', { org_id: ORG, purpose: 'business_plan' }],
+    ['a code that is not a code', { ...START, code: 'VISA' }],
+    ['an amount instead of a code', { org_id: ORG, purpose: 'business_plan', amount_cents: 100 }],
+    ['an Ads purpose', { ...START, purpose: 'ad_deposit' }],
+    ['a HIMMIH purpose', { ...START, purpose: 'ai_plan' }],
+    ['an array', [ORG, 'visa']],
+    ['null', null],
+  ])('start: %s is a 400 before any call', async (_name, body) => {
+    const { env, deps, cookie, csrf } = await ready();
+    expect((await call(post('/api/biz/billing/card', body, { Cookie: cookie, 'X-CSRF-Token': csrf }), env, deps))?.status).toBe(400);
+    expect(pay.outbound).toHaveLength(0);
+  });
+
+  it('start: a session the identity provider no longer vouches for cannot spend, whatever the cached lookup says', async () => {
+    const { env, deps, cookie, csrf } = await ready();
+    const revoked = { ...deps, payments: { ...pay.deps, getUserIdFresh: async () => null } };
+    expect((await call(post('/api/biz/billing/card', START, { Cookie: cookie, 'X-CSRF-Token': csrf }), env, revoked))?.status).toBe(401);
+    expect(pay.outbound).toHaveLength(0);
+  });
+
+  it('start: without the HandyPay secrets it is "not configured", with the code, and no database call', async () => {
+    const { env, deps, cookie, csrf } = await ready({ apiKey: null });
+    const response = await call(post('/api/biz/billing/card', START, { Cookie: cookie, 'X-CSRF-Token': csrf }), env, deps);
+    expect(response?.status).toBe(503);
+    expect(await response?.json()).toEqual({ error: 'Card payments are not configured yet.', code: 'card_unavailable' });
+    expect(pay.outbound).toHaveLength(0);
+  });
+
+  it('start: the database refusing the card (purpose off, a role that does not pay) is 409, never a 5xx', async () => {
+    const { env, deps, cookie, csrf } = await ready();
+    scriptStart(rpcRaise('PT400', 'card_unavailable'));
+    const response = await call(post('/api/biz/billing/card', START, { Cookie: cookie, 'X-CSRF-Token': csrf }), env, deps);
+    expect(response?.status).toBe(409);
+    expect(await response?.json()).toEqual({ error: 'Card payment is not available for this organization.', code: 'card_unavailable' });
+    expect(pay.handypay.requests).toHaveLength(0);
+  });
+
+  it('start: too many attempts carries Retry-After and the retry_after field', async () => {
+    const { env, deps, cookie, csrf } = await ready();
+    scriptStart(rpcRaise('PT400', 'too_many_attempts'));
+    const response = await call(post('/api/biz/billing/card', START, { Cookie: cookie, 'X-CSRF-Token': csrf }), env, deps);
+    expect(response?.status).toBe(429);
+    expect(response?.headers.get('Retry-After')).toBe('3600');
+    expect(await response?.json()).toEqual({ error: 'Too many requests. Please wait a moment and try again.', code: 'rate_limited', retry_after: 3600 });
+  });
+
+  it('methods: a GET with the session cookie and no CSRF token, wrapped in { data }', async () => {
+    const { env, deps, cookie } = await ready({ apiKey: TEST_LIVE_API_KEY });
+    pay.rpc.script('payment_card_catalog_business', rpcOk({
+      open: true, is_admin: false,
+      items: [{ code: 'trip', open: true, amount_minor: 14900, currency: 'usd', reason: null }, { code: 'visa', open: false, amount_minor: null, currency: null, reason: null }],
+    }));
+    const response = await call(new Request(`${BUSINESS}/api/biz/billing/methods?org_id=${ORG}&purpose=business_plan`, { headers: { Cookie: cookie } }), env, deps);
+    expect(response?.status).toBe(200);
+    expect(await response?.json()).toEqual({ data: {
+      organization_id: ORG, purpose: 'business_plan', card: { open: true, items: { trip: { amount_minor: 14900, currency: 'usd' } } },
+    } });
+    expect(asks).toEqual([{ key: pay.member.userId, kind: 'business-read', windowSeconds: 60, max: 300 }]);
+    expect(pay.rpc.callsOf('payment_card_catalog_business')[0]).toMatchObject({ credential: 'member', args: { p_purpose: 'business_plan', p_org_id: ORG } });
+  });
+
+  it('methods: no session is 401, a bad organization or purpose is 400, a POST is not a route', async () => {
+    const { env, deps, cookie, csrf } = await ready();
+    const get = (query: string, headers: Record<string, string> = {}) => call(new Request(`${BUSINESS}/api/biz/billing/methods${query}`, { headers }), env, deps);
+    expect((await get(`?org_id=${ORG}&purpose=business_plan`))?.status).toBe(401);
+    expect((await get('?org_id=nope&purpose=business_plan', { Cookie: cookie }))?.status).toBe(400);
+    expect((await get(`?org_id=${ORG}&purpose=ad_deposit`, { Cookie: cookie }))?.status).toBe(400);
+    expect((await get(`?org_id=${ORG}`, { Cookie: cookie }))?.status).toBe(400);
+    expect((await call(post('/api/biz/billing/methods', {}, { Cookie: cookie, 'X-CSRF-Token': csrf }), env, deps))?.status).toBe(404);
+    expect(pay.outbound).toHaveLength(0);
+  });
+
+  const mine = (purpose: string) => ({ id: CHECKOUT, purpose, status: 'completed', amount_minor: 24900, currency: 'usd', completed_at: '2026-11-06T12:00:00Z', failure_code: null, superseded_request: false });
+
+  it('confirm: the member asks about their own payment, with the confirm budget (30 per 10 minutes)', async () => {
+    const { env, deps, cookie, csrf } = await ready();
+    pay.rpc.script('payment_my_checkout', rpcOk(mine('business_plan')));
+    const response = await call(post('/api/biz/billing/confirm', { checkout_id: CHECKOUT }, { Cookie: cookie, 'X-CSRF-Token': csrf }), env, deps);
+    expect(response?.status).toBe(200);
+    expect(await response?.json()).toEqual({ data: { checkout: expect.objectContaining({ id: CHECKOUT, purpose: 'business_plan', state: 'completed' }), settled: true } });
+    expect(asks).toEqual([{ key: pay.member.userId, kind: 'business-card_confirm', windowSeconds: 600, max: 30 }]);
+    expect(pay.rpc.callsOf('payment_my_checkout')[0].credential).toBe('member');
+  });
+
+  it('confirm: another purpose is 404 with its code, a bad id is 400, no CSRF token is 403, an exhausted budget is 429', async () => {
+    const { env, deps, cookie, csrf } = await ready();
+    pay.rpc.script('payment_my_checkout', rpcOk(mine('ad_deposit')));
+    const other = await call(post('/api/biz/billing/confirm', { checkout_id: CHECKOUT }, { Cookie: cookie, 'X-CSRF-Token': csrf }), env, deps);
+    expect(other?.status).toBe(404);
+    expect(await other?.json()).toEqual({ error: 'Not found.', code: 'not_found' });
+    expect((await call(post('/api/biz/billing/confirm', { checkout_id: 'x' }, { Cookie: cookie, 'X-CSRF-Token': csrf }), env, deps))?.status).toBe(400);
+    expect((await call(post('/api/biz/billing/confirm', { checkout_id: CHECKOUT }, { Cookie: cookie }), env, deps))?.status).toBe(403);
+    const calls = pay.rpc.calls.length;
+    const limited = { ...deps, allowRateLimit: async () => false };
+    expect((await call(post('/api/biz/billing/confirm', { checkout_id: CHECKOUT }, { Cookie: cookie, 'X-CSRF-Token': csrf }), env, limited))?.status).toBe(429);
+    expect(pay.rpc.calls).toHaveLength(calls);
+  });
+
+  it('the card routes exist on the Business host only', async () => {
+    const { env, deps, cookie, csrf } = await ready();
+    const social = new Request(`${SOCIAL}/api/biz/billing/card`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: SOCIAL, Cookie: cookie, 'X-CSRF-Token': csrf }, body: JSON.stringify(START) });
+    expect((await call(social, env, deps))?.status).toBe(404);
+    expect(pay.outbound).toHaveLength(0);
+  });
 });

@@ -29,7 +29,7 @@ export function Reports() {
   const report = useRpc<ReportData>('ads_report', account && canReports && validRange ? {
     p_account_id: account.id, p_from: from, p_to: to, p_campaign_id: campaign || null, p_placement: placement || null,
   } : null);
-  const currency = account?.currency ?? 'EUR';
+  const currency = account?.currency ?? 'USD';
   const presetDays = useMemo(() => {
     if (to !== isoDay(new Date())) return 'custom';
     const days = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;

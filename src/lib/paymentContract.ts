@@ -1,10 +1,22 @@
 // No DOM, no Worker global, no React, no Supabase, no i18n. Wire JSON is snake_case.
 
-export const PAYMENT_PURPOSES = ['credit_pack', 'ai_plan', 'ad_deposit'] as const;
+export const PAYMENT_PURPOSES = ['credit_pack', 'ai_plan', 'ad_deposit', 'business_plan', 'business_credits'] as const;
 export type PaymentPurpose = (typeof PAYMENT_PURPOSES)[number];
 const PURPOSES: ReadonlySet<string> = new Set<string>(PAYMENT_PURPOSES);
 export function isPaymentPurpose(value: unknown): value is PaymentPurpose {
   return typeof value === 'string' && PURPOSES.has(value);
+}
+
+/** The HIMMIH Business purposes: a plan or a Panfilo.ai credits pack, named by its code and bought for an organization. */
+export const BUSINESS_PAYMENT_PURPOSES = ['business_plan', 'business_credits'] as const;
+export type BusinessPaymentPurpose = (typeof BUSINESS_PAYMENT_PURPOSES)[number];
+export function isBusinessPaymentPurpose(value: unknown): value is BusinessPaymentPurpose {
+  return value === 'business_plan' || value === 'business_credits';
+}
+/** A Business plan's or pack's code, as the database's CHECK writes it (business_plans.code, business_ai_credit_packs.code). */
+const BUSINESS_ITEM_CODE = /^[a-z][a-z0-9_]{1,30}$/;
+export function isBusinessItemCode(value: unknown): value is string {
+  return typeof value === 'string' && BUSINESS_ITEM_CODE.test(value);
 }
 
 export const PAYMENT_ERROR_CODES = [
@@ -86,6 +98,16 @@ export interface AdsMethodsResponse {
 }
 export interface AdsEnvelope<T> { data: T }
 
+// POST /api/biz/billing/card, GET /api/biz/billing/methods?org_id=&purpose=, POST /api/biz/billing/confirm (HIMMIH Business;
+// successes wrapped in { data } like the rest of /api/biz)
+export interface StartBusinessCheckoutRequest { org_id: string; purpose: BusinessPaymentPurpose; code: string }
+export interface BusinessMethodsResponse {
+  organization_id: string;
+  purpose: BusinessPaymentPurpose;
+  card: { open: boolean; items: Record<string, CardItemQuote> };   // keyed by the plan's or pack's code; only items that are open
+  reasons?: Record<string, string>;                                // platform admins only, keyed by code
+}
+
 // POST /api/billing/cancel (the member's own card subscription, at period end)
 export interface CancelResponse { ok: true; cancel_at_period_end: boolean; current_period_end: string | null }
 
@@ -162,7 +184,7 @@ export interface AdminPaymentRow {
   purpose: PaymentPurpose;
   user_id: string | null;            // staff only: links to AdminUserDetail
   display_name: string | null;       // the member's public name, never e-mail
-  summary: string | null;            // '75 credits' | 'Passaporte (monthly)' | the Ads account name
+  summary: string | null;            // '75 credits' | 'Passaporte (monthly)' | the Ads account name | 'Org · VISA (12 months)' | 'Org · 2500 Panfilo.ai credits'
   amount_minor: number;
   currency: string;
   livemode: boolean;

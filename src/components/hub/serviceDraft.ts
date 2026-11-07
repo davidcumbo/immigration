@@ -39,9 +39,9 @@ export interface ServiceTerms {
   priceUnreadable: boolean;
 }
 
-/** The currency a service starts in when it stops being free: the euro when the platform takes it. */
+/** The currency a service starts in when it stops being free: the US dollar when the platform takes it. */
 function defaultCurrency(currencies: readonly ServiceCurrency[]): string | null {
-  return currencies.find((currency) => currency.code === 'EUR')?.code ?? currencies[0]?.code ?? null;
+  return currencies.find((currency) => currency.code === 'USD')?.code ?? currencies[0]?.code ?? null;
 }
 
 /** Free, an hour, no turnaround — the server's own defaults for the terms. */

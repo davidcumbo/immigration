@@ -59,7 +59,7 @@ export function AdsHome() {
   // Spend is summed per currency: accounts may bill in different ones.
   const spend = new Map<string, number>();
   for (const account of accounts) spend.set(account.currency, (spend.get(account.currency) ?? 0) + Number(account.spend_month_cents || 0));
-  const spendText = spend.size ? [...spend].map(([currency, cents]) => formatMoney(cents, currency)).join(' · ') : formatMoney(0, 'EUR');
+  const spendText = spend.size ? [...spend].map(([currency, cents]) => formatMoney(cents, currency)).join(' · ') : formatMoney(0, 'USD');
 
   return (
     <div className="flex flex-col gap-5" data-testid="business-ads">

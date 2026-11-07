@@ -40,7 +40,8 @@ describe('platform responsive form contract', () => {
   });
 
   it('marks every full-screen Story viewer as an isolated modal surface', () => {
-    for (const file of ['StoryLightbox.tsx', 'Stories.tsx', 'TurismoStories.tsx']) {
+    // The stories page has no viewer of its own: it opens StoryLightbox (TurismoStories.test.tsx).
+    for (const file of ['StoryLightbox.tsx', 'Stories.tsx']) {
       const source = readSource(`src/components/${file}`);
       expect(source).toContain('aria-modal="true"');
       expect(source).toContain('event.stopPropagation()');

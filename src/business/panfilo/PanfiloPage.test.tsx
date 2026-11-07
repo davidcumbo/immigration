@@ -19,7 +19,7 @@ vi.mock('../BusinessContext', () => ({
 }));
 
 const STATUS_OPEN = {
-  enabled: true, can_use: true, planned: true, can_buy: true, card: false, pending_request: null,
+  enabled: true, can_use: true, planned: true, can_buy: true, pending_request: null,
   packs: [{ code: 'starter', name: 'Starter', credits: 2500, price_cents: 500, currency: 'USD' }],
   usage: {
     plan: { code: 'visa', name: 'VISA', session_window_hours: 5, session_limit: 300, weekly_limit: 2500, weekly_advanced_limit: 250 },

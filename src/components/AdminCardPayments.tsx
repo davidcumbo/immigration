@@ -49,7 +49,11 @@ const NOTE_MAX = 500;
 
 const MODES: readonly CardMode[] = ['off', 'admin', 'on'];
 const MODE_LABELS: Record<CardMode, string> = { off: 'adminCardModeOff', admin: 'adminCardModeAdmin', on: 'adminCardModeOn' };
-const PURPOSE_LABELS: Record<PaymentPurpose, string> = { credit_pack: 'adminCardPurposePacks', ai_plan: 'adminCardPurposePlans', ad_deposit: 'adminCardPurposeAds' };
+const PURPOSE_LABELS: Record<PaymentPurpose, string> = {
+  credit_pack: 'adminCardPurposePacks', ai_plan: 'adminCardPurposePlans', ad_deposit: 'adminCardPurposeAds',
+  // HIMMIH Business: switched on here and nowhere else (the Business plans and Panfilo.ai credits have no per-item switch).
+  business_plan: 'adminCardPurposeBusinessPlans', business_credits: 'adminCardPurposeBusinessCredits',
+};
 const ITEM_PURPOSES: readonly AdminItemRow['purpose'][] = ['credit_pack', 'ai_plan'];
 
 type PaymentFilter = 'all' | 'review' | 'superseded' | 'unknown_refund';

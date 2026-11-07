@@ -117,7 +117,7 @@ export function PlanDialog({ profile, onClose, onSubmit }: { profile: Relocation
   const [travelDate, setTravelDate] = useState(profile?.travel_date ?? '');
   const [stage, setStage] = useState(profile?.current_stage ?? 'planning');
   const [budget, setBudget] = useState(profile?.initial_budget ? String(profile.initial_budget) : '');
-  const [currency, setCurrency] = useState(profile?.budget_currency ?? 'EUR');
+  const [currency, setCurrency] = useState(profile?.budget_currency ?? 'USD');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -230,7 +230,7 @@ export function BudgetItemDialog({ currency: defaultCurrency, onClose, onSubmit 
   const { t } = useLanguage();
   const [label, setLabel] = useState('');
   const [amount, setAmount] = useState('');
-  const [currency, setCurrency] = useState(defaultCurrency || 'EUR');
+  const [currency, setCurrency] = useState(defaultCurrency || 'USD');
   const [category, setCategory] = useState<string>('other');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

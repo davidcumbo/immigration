@@ -10,14 +10,14 @@ import { activeAdsLocale, t } from './i18n/runtime';
  * thousands separators and country names.
  */
 
-export function formatMoney(cents: number | null | undefined, currency = 'EUR'): string {
+export function formatMoney(cents: number | null | undefined, currency = 'USD'): string {
   const value = Number.isFinite(cents) ? Number(cents) : 0;
   return new Intl.NumberFormat(activeAdsLocale(), { style: 'currency', currency, minimumFractionDigits: 2 }).format(value / 100);
 }
 
 /** "12", "12.3", "12,34", "1 250.00" -> cents. Null for anything else. */
 export function parseMoneyToCents(input: string): number | null {
-  const cleaned = input.trim().replace(/[\s€]/g, '');
+  const cleaned = input.trim().replace(/^US/i, '').replace(/[\s$€]/g, '');
   const match = /^(\d{1,7})(?:[.,](\d{1,2}))?$/.exec(cleaned);
   if (!match) return null;
   const whole = Number(match[1]);
@@ -48,7 +48,7 @@ export function formatPercent(numerator: number, denominator: number): string {
     .format(numerator / denominator);
 }
 
-export function costPer(spendCents: number, count: number, per = 1, currency = 'EUR'): string {
+export function costPer(spendCents: number, count: number, per = 1, currency = 'USD'): string {
   if (!count) return '—';
   return formatMoney(Math.round((spendCents * per) / count), currency);
 }

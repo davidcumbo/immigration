@@ -50,7 +50,6 @@ BILLING_MANAGER, ANALYST, MEMBER), `organization_invitations`, `organization_tax
 | `business.partners.enabled` | Partners V1 |
 | `business.adsIntegration.enabled` | Ads linking and "Promote with Ads" |
 | `business.plans.enabled` | Plans: inviting, publishing jobs, Talents and Panfilo.ai need a plan or the free month (§4g) |
-| `business.plans.cardPayments.enabled` | Plans and Panfilo.ai credits paid by card through Stripe Checkout; bank transfer is always offered |
 | `business.panfilo.enabled` | Panfilo.ai for business: the chat, its allowance and its credits (§4h) |
 
 While `business.enabled` is off, the SSO issue itself is refused for non-staff.
@@ -231,13 +230,17 @@ Migration `20261005260000_himmih_business_review_policies.sql`.
   proof in the support conversation on immitrip.com → a Business administrator approves it
   (`business_admin_review_plan_request`) and the time is added after whatever the organization
   already has. One request waits at a time; unanswered requests expire after 30 days.
-- **Paying by card** (switch `business.plans.cardPayments.enabled`, OFF): the HIMMIH Ads deposit
-  pattern. `POST /api/biz/billing/checkout {org_id, plan_code}` → `business_plan_begin_checkout`
-  (member's token: billing role, verified organization, plan on sale, at most 10 attempts an hour)
-  → Stripe Checkout for exactly that amount (`worker/business/billing.ts`, idempotency key per
-  attempt) → only the signed webhook records it (`business_plan_complete_checkout`: same amount and
-  currency, idempotent). A full refund or a dispute takes the time back
-  (`business_plan_record_reversal`, matched by PaymentIntent); a partial refund is only recorded.
+- **Paying by card** (20261106170300_business_card_payments.sql): the platform's card payments
+  (HandyPay), exactly as HIMMIH Ads deposits. The ONE switch is the purpose `business_plan` in
+  `payment_settings.card_purposes` (Admin › Pagamentos on HIMMIH TRIP, with the master card mode);
+  the old `business.plans.cardPayments.enabled` row is retired. `GET /api/biz/billing/methods`
+  (`payment_card_catalog_business`) says per plan whether the card is open; `POST /api/biz/billing/card
+  {org_id, purpose, code}` → `payment_begin_business_checkout` (member's token: billing role, verified
+  organization, plan on sale, no transfer waiting; the price is the database's) → the hosted page →
+  back to `/plan?payment=return&checkout=<id>`, settled by `POST /api/biz/billing/confirm`, the webhook
+  and the sweeper (`payment_apply_session` → `business_plan_extend`, once per checkout). A full refund or
+  a dispute takes the time back (`business_plan_card_reversal`, keyed by OUR checkout id); a partial
+  refund is only recorded. The line item says "HIMMIH Business plan - N months", never the plan's name.
 - **HIMMIH staff**: reviewers read Administração › Planos; Business administrators change plans and
   the free month, approve or refuse transfers, offer a plan (recorded at no cost, with the reason)
   and end one. Everything is in the organization's activity.
@@ -276,10 +279,11 @@ HIMMIH staff can use it while off, to prepare the launch). The same Panfilo.ai, 
   `business_ai_sessions`, `business_ai_weeks`, `business_ai_turns`, `business_ai_wallets` (+ entries).
 - **Credits, as the platform sells them**: packs in US dollars (`business_ai_credit_packs`: Starter
   2 500 / $5, Growth 10 000 / $18, Scale 30 000 / $49, edited by Business administrators). By bank
-  transfer (`HC-XXXXXXXX` reference, approved in Administração › Panfilo.ai) or by card behind the
-  plans' card switch (`POST /api/biz/billing/credits` → Stripe Checkout → only the signed webhook
-  credits the wallet, `business_credit_complete_checkout`; refunds and disputes take back what is
-  still in the wallet). Buying is for `billing.manage` in a verified organization with a plan.
+  transfer (`HC-XXXXXXXX` reference, approved in Administração › Panfilo.ai) or by card when the purpose
+  `business_credits` is in `payment_settings.card_purposes` (the same routes as plans; the return lands
+  on `/panfilo`; `payment_apply_session` → `business_credit_record_purchase`; a full refund or a dispute
+  takes back what is still in the wallet, unless staff refunded with "keep"). Buying is for
+  `billing.manage` in a verified organization with a plan.
 - **Who may use it**: permission `panfilo.use` — every role but MEMBER. What it reads follows the
   role: `business_panfilo_context` (one call per turn, also the access check) gives the
   organization, the plan, the team in numbers and, per role and product switch, hiring, shop and

@@ -213,9 +213,10 @@ export const SERVER_MESSAGES: readonly string[] = [
   'the note must be 500 characters or fewer',
   'say why the request is refused',
   'this organization has no plan running',
-  // Plans paid by card (worker/business/api.ts).
+  // Plans and Panfilo.ai credits paid by card (worker/business/api.ts).
   'Card payments are not configured yet.',
   'The payment could not be started. Try again.',
+  'Card payment is not available for this organization.',
   // Panfilo.ai for business (20261106160100_himmih_business_panfilo.sql and worker/business/api.ts).
   'Panfilo.ai for business is not open yet',
   'complete the pending account verification on HIMMIH first',

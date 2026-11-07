@@ -7,11 +7,25 @@
 import { t } from './i18n/runtime';
 import { translateServerError } from './i18n/serverErrors';
 import { prepareImageForUpload } from '../lib/imageCompression';
+import {
+  PAYMENT_ERROR_CODES,
+  type BusinessMethodsResponse,
+  type BusinessPaymentPurpose,
+  type ConfirmResponse,
+  type PaymentErrorCode,
+  type StartBusinessCheckoutRequest,
+  type StartCheckoutResponse,
+} from '../lib/paymentContract';
 
 export class BusinessApiError extends Error {
-  constructor(readonly status: number, message: string) {
+  /** `code` is the card-payment routes' machine token; lib/paymentSettle.ts reads it (never the text) to stop asking about a checkout the server does not know. */
+  constructor(readonly status: number, message: string, readonly code?: PaymentErrorCode) {
     super(message);
   }
+}
+
+function paymentCodeOf(value: unknown): PaymentErrorCode | undefined {
+  return PAYMENT_ERROR_CODES.find((code) => code === value);
 }
 
 export const SIGNED_OUT_EVENT = 'himmih-business:signed-out';
@@ -39,13 +53,53 @@ async function send<T>(path: string, body: string, timeoutMs = 20000): Promise<T
   } catch {
     throw new BusinessApiError(0, t('error.network'));
   }
-  const payload = await response.json().catch(() => ({})) as { data?: T; error?: string };
+  return readAnswer<T>(response);
+}
+
+/** One answer of /api/biz: `{ data }` on success, `{ error, code? }` otherwise; a 401 signs the page out. */
+async function readAnswer<T>(response: Response): Promise<T> {
+  const payload = await response.json().catch(() => ({})) as { data?: T; error?: string; code?: unknown };
   if (response.status === 401) {
     csrfToken = null;
     window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
   }
-  if (!response.ok) throw new BusinessApiError(response.status, payload.error ? translateServerError(payload.error) : t('error.generic'));
+  if (!response.ok) throw new BusinessApiError(response.status, payload.error ? translateServerError(payload.error) : t('error.generic'), paymentCodeOf(payload.code));
   return payload.data as T;
+}
+
+async function get<T>(path: string, timeoutMs = 20000): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(path, { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(timeoutMs) });
+  } catch {
+    throw new BusinessApiError(0, t('error.network'));
+  }
+  return readAnswer<T>(response);
+}
+
+/**
+ * Card payments for plans and Panfilo.ai credits (worker/billing/payments/business.ts). Whether the card is open, for
+ * which plan or pack and at what price, is the server's answer for THIS organization; a failed answer is "closed" (the
+ * bank transfer stays), never an error on the page.
+ */
+export async function getCardMethods(orgId: string, purpose: BusinessPaymentPurpose): Promise<BusinessMethodsResponse | null> {
+  try {
+    const methods = await get<BusinessMethodsResponse | null>(`/api/biz/billing/methods?${new URLSearchParams({ org_id: orgId, purpose })}`);
+    return methods && typeof methods.card?.open === 'boolean' && typeof methods.card.items === 'object' && methods.card.items !== null ? methods : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Starts a card payment: the server fixes the price and answers the hosted page's address (lib/navigateToCheckout.ts goes there). */
+export function startCardCheckout(orgId: string, purpose: BusinessPaymentPurpose, code: string): Promise<StartCheckoutResponse> {
+  const body: StartBusinessCheckoutRequest = { org_id: orgId, purpose, code };
+  return send<StartCheckoutResponse>('/api/biz/billing/card', JSON.stringify(body), 30000);
+}
+
+/** What happened to a card payment, asked by OUR checkout id (the only thing the return link carries). */
+export function confirmCardCheckout(checkoutId: string): Promise<ConfirmResponse> {
+  return send<ConfirmResponse>('/api/biz/billing/confirm', JSON.stringify({ checkout_id: checkoutId }));
 }
 
 /** Calls one allowlisted Business database function. Arguments are named p_* parameters. */

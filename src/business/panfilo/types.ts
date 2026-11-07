@@ -51,8 +51,6 @@ export interface PanfiloStatus {
   planned: boolean;
   usage: PanfiloUsage | null;
   can_buy: boolean;
-  /** Card payments are open. */
-  card: boolean;
   packs: CreditPack[];
   pending_request: CreditRequest | null;
 }

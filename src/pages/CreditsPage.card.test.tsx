@@ -304,7 +304,8 @@ describe('card open for a pack: both ways to pay, chosen by the member', () => {
     await click(inSheet(en.payMethodManualTitle));
     await flush();
     expect(mocks.requestCreditPurchase).toHaveBeenCalledWith('pack-1');
-    expect(mocks.openMessages).toHaveBeenCalled();
+    // The member stays on the page: the chat never opens by itself (the owner, 2026-11-06).
+    expect(mocks.openMessages).not.toHaveBeenCalled();
     expect(dialog()).toBeNull();
   });
 

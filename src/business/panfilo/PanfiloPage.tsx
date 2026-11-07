@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Coins, Printer, RotateCcw, SquarePen } from 'lucide-react';
 import {
   PanfiloAnswerHeader,
@@ -17,6 +17,7 @@ import { formatDate, formatDateTime } from '../format';
 import { useBusinessT } from '../i18n';
 import { ANSWER_MARKDOWN, sessionUsage, useBusinessChatText } from './chatText';
 import { PanfiloCredits } from './PanfiloCredits';
+import { CardReturnNotice, useCardReturn } from '../payments/card';
 import { ProposalCard, type ProposalOutcome } from './ProposalCard';
 import { PanfiloTurnError, streamPanfiloTurn } from './stream';
 import type { ChatMessage, PanfiloLimit, PanfiloPageData, PanfiloProposal, PanfiloStatus, PanfiloUsage } from './types';
@@ -302,13 +303,13 @@ function Closed({ status }: { status: PanfiloStatus }) {
 export function PanfiloPage() {
   const { organization } = useBusiness();
   const { t } = useBusinessT();
-  const [params, setParams] = useSearchParams();
   const [data, setData] = useState<PanfiloPageData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
-  const [returned, setReturned] = useState<'success' | 'cancelled' | null>(null);
   const orgId = organization?.id ?? null;
   const reload = useCallback(() => setNonce((n) => n + 1), []);
+  // Back from the hosted card page (credits are bought here): what happened, and the allowance as it is now.
+  const cardReturn = useCardReturn('business_credits', reload);
 
   useEffect(() => {
     if (!orgId) return undefined;
@@ -320,23 +321,11 @@ export function PanfiloPage() {
     return () => { active = false; };
   }, [orgId, nonce, t]);
 
-  // Back from Stripe: the webhook may land a few seconds after the browser.
-  useEffect(() => {
-    const outcome = params.get('credits');
-    if (outcome !== 'success' && outcome !== 'cancelled') return undefined;
-    setReturned(outcome);
-    setParams({}, { replace: true });
-    if (outcome !== 'success') return undefined;
-    const timers = [3000, 9000].map((delay) => window.setTimeout(reload, delay));
-    return () => timers.forEach((timer) => window.clearTimeout(timer));
-  }, [params, setParams, reload]);
-
   const open = useMemo(() => Boolean(data && data.available && data.status.enabled && data.status.planned && data.status.can_use), [data]);
   if (!organization) return null;
   return (
     <div className="flex flex-col gap-4" data-testid="business-panfilo">
-      {returned === 'success' && <Notice tone="info">{t('panfilo.returned.success')}</Notice>}
-      {returned === 'cancelled' && <Notice>{t('panfilo.returned.cancelled')}</Notice>}
+      {cardReturn && <CardReturnNotice outcome={cardReturn} purpose="business_credits" />}
       <ErrorNote message={error} onRetry={reload} />
       {!data && !error ? <Spinner /> : data && (open
         ? <Chat key={organization.id} data={data} reload={reload} />

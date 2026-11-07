@@ -11,18 +11,29 @@
  *
  * The return origin matters because the member's Supabase session lives in `localStorage` of the origin
  * they started on: coming back to another origin would sign them out of the payment they just made, and a
- * preview host or localhost cannot be a return URL at all. The Ads app has its own fixed target.
+ * preview host or localhost cannot be a return URL at all. The Ads app and HIMMIH Business have their own fixed targets.
  */
 
 import { isUuid } from '../../../src/lib/isUuid';
+import type { BusinessPaymentPurpose } from '../../../src/lib/paymentContract';
 import { canUseHandyPayMode, resolveHandyPayConfig, type HandyPayConfig, type HandyPayEnv } from '../handypay/config';
 
 export interface ReturnTarget {
-  readonly origin: 'https://immitrip.com' | 'https://www.immitrip.com' | 'https://ads.immitrip.com';
-  readonly path: '/credits' | '/billing';
+  readonly origin: 'https://immitrip.com' | 'https://www.immitrip.com' | 'https://ads.immitrip.com' | 'https://business.immitrip.com';
+  readonly path: '/credits' | '/billing' | '/plan' | '/panfilo';
 }
 
 export const ADS_RETURN_TARGET: ReturnTarget = Object.freeze({ origin: 'https://ads.immitrip.com', path: '/billing' });
+
+/** HIMMIH Business: a plan is bought on its Plan page, credits on the Panfilo.ai page, each on the Business origin. */
+const BUSINESS_RETURN_TARGETS: Readonly<Record<BusinessPaymentPurpose, ReturnTarget>> = Object.freeze({
+  business_plan: Object.freeze({ origin: 'https://business.immitrip.com', path: '/plan' }),
+  business_credits: Object.freeze({ origin: 'https://business.immitrip.com', path: '/panfilo' }),
+});
+
+export function businessReturnTarget(purpose: BusinessPaymentPurpose): ReturnTarget {
+  return BUSINESS_RETURN_TARGETS[purpose];
+}
 
 /** Where a member of the main app comes back to after paying. */
 const MAIN_RETURN_PATH = '/credits';

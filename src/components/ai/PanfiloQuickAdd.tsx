@@ -14,7 +14,7 @@ import { nativeBridge } from '../../lib/nativeBridge';
 
 /**
  * The composer's one-click credits when the wallet is running out (the owner, 2026-11-01): a thick "+" — no outline, no
- * fill — with the cheapest credit pack in front of it ("+ 100 Panfilos · 1,00 €"), in the free space under the session
+ * fill — with the cheapest credit pack in front of it ("+ 100 Panfilos · 1,00 US$"), in the free space under the session
  * line, so the box never grows and the line never moves up. One tap records the request for that pack and the member stays
  * in the conversation; once it is sent the same place says so and offers the support chat, where the payment is arranged
  * and the credits are fulfilled. Where the server says card is open for that pack the tap opens the method sheet first, so the
@@ -57,7 +57,7 @@ function QuickAddOffer() {
         <button
           type="button"
           className="pf-quickadd-button"
-          onClick={() => void choice.choose({ itemId: pack.id, itemLabel: pack.name, onChooseManual: () => requestPurchase(pack, { stay: true }) })}
+          onClick={() => void choice.choose({ itemId: pack.id, itemLabel: pack.name, onChooseManual: () => requestPurchase(pack) })}
           disabled={busyId !== null || choice.choosing}
           aria-label={`${t('aiQuickAddButton')}: ${summary}`}
           title={`${t('aiQuickAddButton')}: ${summary}`}

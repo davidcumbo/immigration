@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useState, useSyncExternalStore } from 'react
 import { useQueryClient } from '@tanstack/react-query';
 import { getPublishJobs, onPublished, subscribePublishJobs } from '../../lib/publishQueue/store';
 import { hasOutboxFlag } from '../../lib/publishQueue/outbox';
+import { storyByIdQuery } from '../../lib/storyById';
 
 // The editors fetch this chunk while they are open (ShortComposer, StoryComposer), so a Short
 // or a story published with no network still has its tray. Should it ever fail to load,
@@ -26,6 +27,11 @@ export function PublishSlot({ userId }: { userId: string }) {
     if (job.kind !== 'story') return;
     void queryClient.invalidateQueries({ queryKey: ['turismo-posts'] });
     void queryClient.invalidateQueries({ queryKey: ['turismo-stories-strip'] });
+    // The tray's "Ver" opens this very story in the viewer (components/StoryOpenHost.tsx): the
+    // story and the viewer are fetched now, so the tap shows it at once.
+    if (!job.result) return;
+    void queryClient.prefetchQuery(storyByIdQuery(job.result.id, { justPublished: true }));
+    void import('../StoryLightbox').catch(() => undefined);
   }), [queryClient]);
   // Read once per mount: the flag only says "look in the outbox", the tray does the looking.
   const [pending] = useState(hasOutboxFlag);

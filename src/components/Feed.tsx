@@ -508,8 +508,8 @@ export function Feed() {
       >
       <div className={HOME_FEED_LAYOUT.grid}>
 
-        {/* Left Column: Feed — pulled 48 px up over the stories band so the mode bar sits on
-            the line between the band and the posts. Fills the full grid column so the feed sits
+        {/* Left Column: Feed — pulled up over the stories band (HOME_FEED_LAYOUT.column) so the mode bar
+            sits 6 px under the circles, between the band and the posts. Fills the full grid column so the feed sits
             flush against the sidebar. */}
         <div className={HOME_FEED_LAYOUT.column}>
           <div ref={columnInner} className={HOME_FEED_LAYOUT.columnInner}>
@@ -865,7 +865,7 @@ export function Feed() {
 
         {/* Right Column: News, Jobs, Accommodations, Blog Articles & Specialists.
             The negative margin lifts it over the full-bleed stories gallery above. It is
-            exactly the gallery's own height (StoriesStripFrame: sm:h-[256px], and this column
+            exactly the gallery's own height (StoriesStripFrame: sm:h-[172px], and this column
             only renders at lg), which lands
             the first card at the wrapper's own py-4 — so `top-4` below matches its resting
             position and the column does not jump when it starts sticking. Keep the three in
@@ -1010,7 +1010,7 @@ export function Feed() {
                           </p>
                         </div>
                         <div className="flex items-center justify-between mt-1 text-sm font-semibold text-accent">
-                          <span>{acc.price} {acc.currency || 'EUR'}</span>
+                          <span>{acc.price} {acc.currency || 'USD'}</span>
                           <span className="ui-chip ui-chip--sm">
                             {acc.property_type}
                           </span>

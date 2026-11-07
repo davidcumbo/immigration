@@ -4,7 +4,7 @@ export const SALARY_PERIODS = ['HOUR', 'MONTH', 'YEAR'] as const;
 export const EDUCATION_LEVELS = ['NONE', 'SECONDARY', 'VOCATIONAL', 'BACHELOR', 'MASTER', 'DOCTORATE'] as const;
 export const LANGUAGE_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'NATIVE'] as const;
 /** Currencies offered first; any ISO code saved earlier is kept. */
-export const CURRENCIES = ['EUR', 'USD', 'CAD', 'GBP', 'CHF', 'AOA', 'BRL', 'MZN', 'CVE', 'XOF', 'XAF', 'ZAR', 'NGN', 'AUD'] as const;
+export const CURRENCIES = ['USD', 'EUR', 'CAD', 'GBP', 'CHF', 'AOA', 'BRL', 'MZN', 'CVE', 'XOF', 'XAF', 'ZAR', 'NGN', 'AUD'] as const;
 export const MAX_SKILLS = 8;
 export const MAX_LANGUAGES = 5;
 export interface RequiredLanguage { language: string; level: string | null }

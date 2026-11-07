@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Briefcase, Check, Copy, Gem, Landmark, MessageCircle, Sparkles, UserSearch, Users } from 'lucide-react';
+import { Briefcase, Check, Copy, CreditCard, Gem, Landmark, Lock, MessageCircle, Sparkles, UserSearch, Users } from 'lucide-react';
 import { useBusiness, useRpc } from '../BusinessContext';
 import { rpc } from '../api';
 import { Card, Dialog, EmptyState, ErrorNote, Notice, PageHeader, Spinner } from '../ui';
@@ -8,6 +8,7 @@ import { formatCount, formatDate } from '../format';
 import { useBusinessT } from '../i18n';
 import { himmihSupportHref } from '../himmih';
 import { safeExternalHref } from '../../lib/safeUrl';
+import { CardReturnNotice, payByCard, useBackForwardReset, useCardMethods, useCardReturn } from '../payments/card';
 import { daysLeft, formatUsd, monthlyCents, savingPercent } from './money';
 import type { PlanOffer, PlanOverview, TransferRequest } from './types';
 
@@ -74,9 +75,11 @@ function TransferSteps({ request, onClose }: { request: TransferRequest; onClose
   );
 }
 
-function PlanCard({ offer, plans, data, busy, onTransfer }: {
+function PlanCard({ offer, plans, data, busy, card, onTransfer, onCard }: {
   offer: PlanOffer; plans: PlanOffer[]; data: PlanOverview; busy: string | null;
-  onTransfer(offer: PlanOffer): void;
+  /** The card is open for this plan (the server's answer for the organization). */
+  card: boolean;
+  onTransfer(offer: PlanOffer): void; onCard(offer: PlanOffer): void;
 }) {
   const { t } = useBusinessT();
   const { organization } = useBusiness();
@@ -108,7 +111,13 @@ function PlanCard({ offer, plans, data, busy, onTransfer }: {
       </ul>
       {canPay && (
         <div className="mt-auto flex flex-col gap-2">
-          <button type="button" className="biz-btn-primary justify-center" disabled={busy !== null} onClick={() => onTransfer(offer)}>
+          {card && (
+            <button type="button" className="biz-btn-primary justify-center" disabled={busy !== null} onClick={() => onCard(offer)}
+              aria-busy={busy === `card:${offer.code}`}>
+              <CreditCard className="h-4 w-4" aria-hidden="true" />{busy === `card:${offer.code}` ? t('plan.opening') : t('plan.payCard')}
+            </button>
+          )}
+          <button type="button" className={card ? 'biz-btn justify-center' : 'biz-btn-primary justify-center'} disabled={busy !== null} onClick={() => onTransfer(offer)}>
             <Landmark className="h-4 w-4" aria-hidden="true" />{t('plan.payTransfer')}
           </button>
         </div>
@@ -119,7 +128,7 @@ function PlanCard({ offer, plans, data, busy, onTransfer }: {
 
 /** business.immitrip.com/plan — where the organization stands, the plans on sale, paying, the payments. */
 export function PlanPage() {
-  const { organization, bootstrap, can } = useBusiness();
+  const { organization, bootstrap, can, reloadPlan } = useBusiness();
   const { t } = useBusinessT();
   const overview = useRpc<PlanOverview>('business_plan_overview', organization ? { p_org_id: organization.id } : null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -127,6 +136,11 @@ export function PlanPage() {
   const [transferPlan, setTransferPlan] = useState<PlanOffer | null>(null);
   const [created, setCreated] = useState<TransferRequest | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
+  // The card is asked about only where a member could pay (billing role, verified organization, nothing waiting by transfer).
+  const cardAllowed = Boolean(overview.data?.can_buy && !overview.data.pending_request) && organization?.verification_status === 'VERIFIED';
+  const cardItems = useCardMethods(organization?.id ?? null, 'business_plan', cardAllowed);
+  const cardReturn = useCardReturn('business_plan', () => { overview.reload(); reloadPlan(); });
+  useBackForwardReset(() => setBusy(null));
 
   if (!organization) return null;
   const data = overview.data;
@@ -143,6 +157,22 @@ export function PlanPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.generic'));
     } finally {
+      setBusy(null);
+    }
+  }
+
+  async function payPlanByCard(offer: PlanOffer) {
+    setBusy(`card:${offer.code}`);
+    setError(null);
+    try {
+      const refused = await payByCard(organization!.id, 'business_plan', offer.code, t('card.blocked'));
+      // On success the page is leaving, so the button stays busy.
+      if (refused !== null) {
+        setError(refused);
+        setBusy(null);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('error.generic'));
       setBusy(null);
     }
   }
@@ -169,6 +199,7 @@ export function PlanPage() {
   return (
     <div className="flex flex-col gap-5" data-testid="business-plan">
       <PageHeader eyebrow="HIMMIH Business" title={t('plan.title')} description={t('plan.description')} />
+      {cardReturn && <CardReturnNotice outcome={cardReturn} purpose="business_plan" />}
       <ErrorNote message={overview.error} onRetry={overview.reload} />
       {!data && !overview.error ? <Spinner /> : data && (
         <>
@@ -226,10 +257,15 @@ export function PlanPage() {
             {data.plans.length === 0 ? <EmptyState title={t('plan.noPlans')} /> : (
               <div className="mt-3 grid gap-4 md:grid-cols-3">
                 {data.plans.map((offer) => (
-                  <PlanCard key={offer.code} offer={offer} plans={data.plans} data={data} busy={busy}
-                    onTransfer={(plan) => { setCreated(null); setError(null); setTransferPlan(plan); }} />
+                  <PlanCard key={offer.code} offer={offer} plans={data.plans} data={data} busy={busy} card={Boolean(cardItems?.[offer.code])}
+                    onTransfer={(plan) => { setCreated(null); setError(null); setTransferPlan(plan); }} onCard={(plan) => void payPlanByCard(plan)} />
                 ))}
               </div>
+            )}
+            {cardItems && (
+              <p className="mt-3 flex items-start gap-2 text-xs text-biz-muted">
+                <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />{t('card.note')}
+              </p>
             )}
             <p className="mt-3 text-xs text-biz-muted">{t('plan.footnote')}</p>
           </div>

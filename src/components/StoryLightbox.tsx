@@ -223,7 +223,8 @@ function useAutoAdvanceProgress({
 }
 
 /**
- * The story viewer the feed opens in place, instead of routing to /turismo.
+ * The platform's one story viewer: the Home stories, the feed's story cards, the stories page
+ * (/turismo) and a story opened by id (StoryOpenHost: the publish tray's "Ver", a DM thumbnail).
  *
  * Full-screen below the desktop breakpoint — edge to edge, no rounded panel — because on a
  * phone the screen IS the frame, same as the real Instagram app. At/above it, a full-bleed
@@ -236,7 +237,7 @@ function useAutoAdvanceProgress({
  * where a measured layout animation has a rotated, perspective-projected ancestor to
  * reason about and does not reliably land where it should.
  *
- * Paging uses the same vertical scroll-snap list as /turismo's viewer. Every story
+ * Paging is a vertical scroll-snap list. Every story
  * keeps its snap slot; only the active story and its neighbours mount content.
  * Scroll position is the single source of truth for which one is
  * "active" (an `onScroll` handler reports it upward via `onActiveIdChange`, and a
@@ -711,9 +712,8 @@ export function StoryLightbox({
    * this rather than jumping straight to a different activeId, so a click settles exactly
    * like a real swipe would.
    *
-   * No wraparound: a scroll-snap list has a natural start and end, exactly like /turismo's
-   * own viewer, so "next" past the last story does nothing rather than jumping back to the
-   * first.
+   * No wraparound: a scroll-snap list has a natural start and end, so "next" past the last
+   * story does nothing rather than jumping back to the first.
    */
   const go = useCallback(
     (dir: number) => {
@@ -1019,7 +1019,7 @@ export function StoryLightbox({
                 photo — not on a strip above it. */}
             <div className="relative min-h-0 flex-1 overflow-hidden rounded-xl border border-black/90">
             {/* The paging surface keeps a slot for every story and mounts content only
-                near the active slide, with the same scroll-snap mechanism as /turismo. The
+                near the active slide, on a scroll-snap list. The
                 browser does the actual scrolling/momentum/snapping, and onScroll below
                 only reports which slide it settled on. This replaced a drag-threshold +
                 wheel-lock scheme of its own, which is what let a paused video's
@@ -1304,8 +1304,7 @@ export function StoryLightbox({
             </div>
 
             {/* Arrows are siblings of the scroll list, not inside it: a navigation control
-                has to stay in the same spot regardless of scroll position, the same reason
-                /turismo keeps its own close button outside its per-story map. Clicking one
+                has to stay in the same spot regardless of scroll position. Clicking one
                 scrolls the container (see `go`) rather than jumping straight to a
                 different activeId, so a click settles exactly like a real swipe would. */}
             {/* The story's latest comment, over its lower left corner, when it has one — tap

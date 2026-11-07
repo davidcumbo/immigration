@@ -32,7 +32,7 @@ interface StoryVideoProps {
   /**
    * Fires on every `timeupdate` with `currentTime / duration` — how the story lightbox's
    * progress bar tracks a video in real time instead of running its own fixed timer. Omit
-   * it (as /turismo's own reader does) and the video plays exactly as before.
+   * it (as the sponsored slides do) and the video plays exactly as before.
    */
   onProgress?: (ratio: number) => void;
   /**
@@ -61,9 +61,8 @@ interface StoryVideoProps {
 }
 
 /**
- * A video story's media, shared by both viewers (the feed's StoryLightbox and /turismo's
- * vertical reader) so the poster fallback, the mount rule and the token-error retry exist
- * once rather than twice.
+ * A video story's media, shared by the story viewer (StoryLightbox) and the sponsored video
+ * slides, so the poster fallback, the mount rule and the token-error retry exist once.
  *
  * PLAYBACK IS ALWAYS USER-INITIATED — there is no autoplay. Opening a story shows its poster
  * frame with a play control over it, and nothing is fetched beyond metadata until someone
