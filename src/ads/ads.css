@@ -467,3 +467,24 @@ body {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(250%); }
 }
+
+/* ── The first-visit guide (src/guide/guide.css) in HIMMIH Ads's colours ─────────────────────────
+   The guide draws only with --guide-* names; here they take this app's tokens, so the bubble, its
+   edge and the ring follow the theme, the looks and high contrast like every other surface. */
+.guide-root.guide-root--ads {
+  --guide-veil: rgba(255, 255, 255, 0.2);
+  --guide-solid: rgba(44, 44, 46, 0.96);
+  --guide-spec: rgba(255, 255, 255, 0.68);
+  --guide-surface: var(--ads-surface);
+  --guide-border: var(--ads-border-strong);
+  --guide-text: var(--ads-text);
+  --guide-quiet: var(--ads-text);
+  --guide-ring: var(--ads-accent);
+}
+[data-theme="light"] .guide-root.guide-root--ads {
+  --guide-veil: rgba(255, 255, 255, 0.62);
+  --guide-solid: rgba(246, 246, 248, 0.97);
+  --guide-spec: rgba(255, 255, 255, 0.95);
+  --guide-bright: 1.04;
+  --guide-edge-mid: rgba(0, 0, 0, 0.1);
+}

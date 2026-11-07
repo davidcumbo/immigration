@@ -71,6 +71,44 @@
 .te-ask-actions { display: grid; width: 100%; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
 .te-ask-actions .te-btn { height: 46px; font-size: 15px; }
 
+/* ── One request of a staff queue: a compact row that opens in place (EvidenceRow.tsx) ───────── */
+.te-item { display: flex; flex-direction: column; min-width: 0; padding: 0; list-style: none; }
+.te-item-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.te-item-toggle { flex: 1 1 280px; flex-wrap: wrap; min-width: 0; width: auto; cursor: pointer; border: 0; background: none; font: inherit; }
+/* The words keep the row's width; the chips sit beside them when there is room and under them, in line with the
+   words, on a phone. */
+.te-item-toggle > .dash-row-main { flex: 1 1 220px; }
+.te-item-toggle[aria-expanded="true"] { background: var(--dash-tile); }
+.te-item-chevron { flex: none; color: var(--dash-muted); transition: transform 200ms ease; }
+.te-item-toggle[aria-expanded="true"] .te-item-chevron { transform: rotate(180deg); }
+.te-item-chips { display: flex; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin-left: auto; }
+@media (max-width: 480px) { .te-item-chips { justify-content: flex-start; margin-left: 28px; } }
+.te-item-actions { flex: 0 1 auto; flex-wrap: wrap; max-width: 100%; padding: 0 6px 6px; }
+.te-item .dash-row-desc--wrap { white-space: normal; overflow-wrap: anywhere; }
+/* The body: a grid row growing from 0 to its height in the platform's ease; hidden (and out of the tab order) when
+   closed, never unmounted once drawn. Under reduced motion the kit's rule makes it instant. */
+.te-item-body { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 300ms cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 300ms; }
+.te-item[data-open="true"] > .te-item-body { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows 300ms cubic-bezier(0.16, 1, 0.3, 1), visibility 0s; }
+.te-item-body-inner { min-height: 0; overflow: hidden; padding: 0 6px; }
+.te-item-body-inner > * + * { margin-top: 10px; }
+.te-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ── The reference as staff read it (ReferenceParts.tsx): one string, a vivid, distinct colour per part (the owner:
+   "cores chamativas e sem serem iguais"; no red, no yellow). Contrast on #131315: blue 6.2, violet 7.0, cyan 9.9, green 10.4;
+   the light shades on white / on the light tile: 5.3/4.9, 5.6/5.2, 5.8/5.3, 5.3/4.9 — all AA. */
+.te-ref { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; overflow-wrap: anywhere; user-select: all; }
+.te-ref-legend { margin: 0 0 6px; font-size: 11px; font-weight: 700; }
+.te-ref-prefix { font-weight: 800; color: var(--dash-text, #ffffff); }
+.te-ref-sep { color: var(--dash-muted, #818384); }
+.te-ref-code { color: #1d9bf0; font-weight: 700; }
+.te-ref-name { color: #b388ff; }
+.te-ref-time { color: #19d3c5; }
+.te-ref-place { color: #3ddc84; }
+:root[data-theme="light"] .te-ref-code { color: #0a6fb8; }
+:root[data-theme="light"] .te-ref-name { color: #6d4fd6; }
+:root[data-theme="light"] .te-ref-time { color: #0b7171; }
+:root[data-theme="light"] .te-ref-place { color: #1f7a4d; }
+
 /* ── The staff panel: what the dashboard kit's people panels do not have ──────────────────── */
 .te-evidence { display: flex; width: 100%; flex-direction: column; gap: 8px; margin-top: 6px; }
 .te-evidence > p { margin: 0; }

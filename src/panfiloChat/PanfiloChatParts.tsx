@@ -254,7 +254,7 @@ export function PanfiloMessageActions({ id, text, starred, onToggleStar, extra, 
         {copied ? <Check size={20} aria-hidden="true" /> : <Copy size={20} aria-hidden="true" />}
       </button>
       {canSpeak && (
-        <button type="button" className="pf-action" onClick={toggleSpeech} aria-pressed={speaking} aria-label={speaking ? labels.stopReading : labels.readAloud} title={speaking ? labels.stopReading : labels.readAloud}>
+        <button type="button" className="pf-action" onClick={toggleSpeech} data-guide="panfilo-read-aloud" aria-pressed={speaking} aria-label={speaking ? labels.stopReading : labels.readAloud} title={speaking ? labels.stopReading : labels.readAloud}>
           {speaking ? <Square size={18} aria-hidden="true" /> : <Volume2 size={20} aria-hidden="true" />}
         </button>
       )}

@@ -216,6 +216,14 @@ describe('CSRF and origin enforcement', () => {
     expect(Object.keys(BUSINESS_RPC_ALLOWLIST).every((name) => name.startsWith('business_'))).toBe(true);
   });
 
+  it('reaches the first-visit guide only through its own Business functions, never the shared ones', () => {
+    expect(BUSINESS_RPC_ALLOWLIST.business_guide_get).toBe('read');
+    expect(BUSINESS_RPC_ALLOWLIST.business_guide_set).toBe('write');
+    for (const shared of ['first_visit_guide_get', 'first_visit_guide_set', 'first_visit_guide_scoped', 'ads_guide_set']) {
+      expect(Object.prototype.hasOwnProperty.call(BUSINESS_RPC_ALLOWLIST, shared), shared).toBe(false);
+    }
+  });
+
   it('rejects argument names that are not plain p_ parameters', async () => {
     const { cookie, csrf } = await sessionCookieHeader();
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('must not reach Supabase'); }));

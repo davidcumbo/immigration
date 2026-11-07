@@ -44,6 +44,8 @@ export function setLocationNoticeHost(host: () => void): () => void {
 export const SELFIE_SIDE = 720;
 /** A location fix is waited for this long at most: the request never waits on a device that cannot tell. */
 const LOCATION_TIMEOUT_MS = 12_000;
+/** The second, coarse try (network location) after an exact fix timed out or was unavailable. */
+const COARSE_LOCATION_TIMEOUT_MS = 8_000;
 /** However the host fares (a camera that never shows a frame), the selfie gives up after this long. */
 const SELFIE_TIMEOUT_MS = 20_000;
 /** The whole capture and its upload, together: past this the request goes ahead with whatever was recorded. */
@@ -89,6 +91,12 @@ async function takeSelfie(run: Run): Promise<{ photo: CapturedEvidence['photo'];
 /** Where the member is (when allowed), then the selfie (when allowed, after the visible countdown). Never throws. */
 export async function collectTransferEvidence(run: Run = { over: false }): Promise<CapturedEvidence & { selfieShown: boolean }> {
   const location = await locateDevice({ enableHighAccuracy: true, timeout: LOCATION_TIMEOUT_MS, maximumAge: 30_000 }, 'transfer-evidence')
+    // A computer has no GPS: the exact fix often times out or is "unavailable" while the network can still tell
+    // roughly where the device is (the owner, 2026-11-07: a Business request came without its location). One more
+    // try, coarse; the accuracy goes with it. A refusal is final — no second try, no second question.
+    .catch((failure) => (failure === 'timeout' || failure === 'unavailable'
+      ? locateDevice({ enableHighAccuracy: false, timeout: COARSE_LOCATION_TIMEOUT_MS, maximumAge: 300_000 })
+      : Promise.reject(failure)))
     .catch(() => null);
   const { photo, shown } = run.over ? { photo: null, shown: false } : await takeSelfie(run).catch(() => ({ photo: null, shown: false }));
   // The location is never recorded unseen: the selfie card says so; without a card, the notice does.

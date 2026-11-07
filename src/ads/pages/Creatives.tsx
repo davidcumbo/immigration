@@ -209,7 +209,7 @@ export function Creatives() {
   return (
     <>
       <PageHeader title={t('nav.creatives')} description={t('creatives.description')}
-        actions={canWrite ? <button type="button" className="ads-btn-primary" onClick={() => setEditing('new')}><Plus className="h-4 w-4" aria-hidden="true" />{t('builder.newCreative')}</button> : undefined} />
+        actions={canWrite ? <button type="button" className="ads-btn-primary" data-guide="ads-new-creative" onClick={() => setEditing('new')}><Plus className="h-4 w-4" aria-hidden="true" />{t('builder.newCreative')}</button> : undefined} />
 
       <Card flush>
         <div className="flex flex-wrap items-center gap-2 border-b border-ads-border p-3">

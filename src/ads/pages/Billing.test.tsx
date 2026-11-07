@@ -439,12 +439,18 @@ const TRANSFER = {
 };
 const CLAIM = '9b2f6c1e-1d4a-4b6e-8f10-2a5c7d9e1b99';
 
-async function renderAdmin(entry: string, isAdmin = true, transfers: { items: unknown[]; pending_total: number } = { items: [TRANSFER], pending_total: 1 }) {
+/** The transfers queue opens its first row (the money form is inside it) unless `collapsed` asks to see it as it loads. */
+async function renderAdmin(entry: string, isAdmin = true, transfers: { items: unknown[]; pending_total: number } = { items: [TRANSFER], pending_total: 1 }, { collapsed = false } = {}) {
   mocks.ads.bootstrap = { access: { is_staff: true, is_ads_admin: isAdmin }, config: { settings: {} } };
   mocks.rpcData.ads_admin_queue = { campaigns: [], verifications: [], billing_cases: [], ad_reports: [] };
   mocks.rpcData.ads_admin_list_manual_deposits = transfers;
   await act(async () => root.render(<MemoryRouter initialEntries={[entry]}><Admin /></MemoryRouter>));
   await tick();
+  const toggle = host.querySelector('button.te-item-toggle') as HTMLButtonElement | null;
+  if (toggle && !collapsed) {
+    await act(async () => { toggle.click(); });
+    await tick();
+  }
 }
 const field = (name: string) => host.querySelector(`#tr-${name}-dep-1`);
 
@@ -462,9 +468,17 @@ describe('Admin, the bank-transfer queue', () => {
 
   it('shows the transfer evidence of each request: the moment and place from the reference, and what is missing', async () => {
     const stamped = { ...TRANSFER, reference: 'HA-AB12CD-ANA-LOPES-20261106153045S088383E0132344' };
-    await renderAdmin('/admin?section=transfers', true, { items: [stamped], pending_total: 1 });
+    await renderAdmin('/admin?section=transfers', true, { items: [stamped], pending_total: 1 }, { collapsed: true });
     await tick();
     expect(mocks.adminTransferEvidence).toHaveBeenCalledWith([stamped.reference]);
+    // A compact row: the chips say what there is; the panel comes when the row is opened.
+    const toggle = host.querySelector('button.te-item-toggle') as HTMLButtonElement;
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(host.querySelector('[data-testid="chip-location"]')?.textContent).toContain('✓');
+    expect(host.querySelector('[data-testid="chip-selfie"]')?.textContent).toContain('—');
+    expect(host.querySelector('[data-testid="transfer-evidence"]')).toBeNull();
+    await click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
     const panel = host.querySelector('[data-testid="transfer-evidence"]');
     expect(panel?.textContent).toContain('Transfer evidence');
     expect(panel?.textContent).toContain('-8.8383, 13.2344');

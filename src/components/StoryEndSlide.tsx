@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { X } from 'lucide-react';
 import { Avatar } from './Avatar';
@@ -95,17 +95,50 @@ export function StoryEndSlide({ me, companions, active, onClose, onNext, t }: St
     if (active) setShown(true);
   }, [active]);
 
+  // Where the column landed, for the stamps and emojis around it (storyEnd.css bands, StoryEndStamps'
+  // side slots): the photo's centre and the column's top and bottom, in px from the page's top. The
+  // column is laid out by CSS (centred under the top bar, never under it); this only reports it.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const stackRef = useRef<HTMLDivElement>(null);
+  const photoRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const stack = stackRef.current;
+    const photo = photoRef.current;
+    if (!root || !stack || !photo) return;
+    const measure = () => {
+      const r = root.getBoundingClientRect();
+      if (!r.height) return;
+      // The content, not the column's box (which spans the page): the note's top — less the quote
+      // mark's 18px over it — and the last element's bottom.
+      const first = stack.firstElementChild?.getBoundingClientRect();
+      const last = stack.lastElementChild?.getBoundingClientRect();
+      const p = photo.getBoundingClientRect();
+      if (!first || !last) return;
+      root.style.setProperty('--cy', `${Math.round(p.top + p.height / 2 - r.top)}px`);
+      root.style.setProperty('--stack-top', `${Math.round(first.top - 18 - r.top)}px`);
+      root.style.setProperty('--stack-bottom', `${Math.round(last.bottom - r.top)}px`);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(root);
+    observer.observe(stack);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <div className={cn('story-end', active && 'is-active')} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+    <div ref={rootRef} className={cn('story-end', active && 'is-active')} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       {/* The member's photo again, blurred into the whole page — the reference's backdrop. */}
       <div className="story-end-backdrop" aria-hidden="true">
         {me.avatarUrl && <img src={mediaSrc(me.avatarUrl)} alt="" referrerPolicy="no-referrer" draggable={false} />}
       </div>
 
-      {/* No name at the top (the owner, 2026-10-09): only the way out. */}
+      {/* No name at the top (the owner, 2026-10-09): only the way out — the platform's own round
+          button (`ui-control`, every page's header), in its own bar the column never reaches. */}
       <div className="story-end-head">
-        <button type="button" className="story-end-close" onClick={onClose} aria-label={t('close')}>
-          <X aria-hidden="true" />
+        <button type="button" className="ui-control story-end-close" onClick={onClose} aria-label={t('close')}>
+          <X size={20} aria-hidden="true" />
         </button>
       </div>
 
@@ -115,36 +148,37 @@ export function StoryEndSlide({ me, companions, active, onClose, onNext, t }: St
         </Suspense>
       )}
 
-      {/* The member's photo sits in the exact middle of the page; the bubble hangs above it. */}
-      <div className="story-end-center">
-        <div className="story-end-photo">
-          <div
-            className="story-end-bubble"
-            style={{ '--ink': NUDGE_INKS[nudge % NUDGE_INKS.length].bg, '--ink-fg': NUDGE_INKS[nudge % NUDGE_INKS.length].fg } as React.CSSProperties}
-          >
-            <span className="story-end-bubble-quote" aria-hidden="true">“</span>
-            <span className="story-end-bubble-label">{t('storyEndBubbleLabel')}</span>
-            <p key={nudge} className="story-end-bubble-text" aria-live="polite">{t(NUDGES[nudge])}</p>
-            <span className="story-end-bubble-dot story-end-bubble-dot--big" aria-hidden="true" />
-            <span className="story-end-bubble-dot story-end-bubble-dot--small" aria-hidden="true" />
-          </div>
-          <Avatar src={me.avatarUrl} alt={me.name} className="rounded-full" iconClassName="w-2/5 h-2/5" />
-
-          {companions.length > 0 && (
-            <div className="story-end-waiting">
-              <span className="story-end-waiting-label">{t('storyEndWaiting')}</span>
-              <span className="story-end-faces">
-                {companions.map((c) => (
-                  <span key={c.id} className="story-end-face" title={c.name ?? undefined}>
-                    <Avatar src={c.avatarUrl} alt={c.name ?? ''} className="rounded-full" />
-                  </span>
-                ))}
-              </span>
-            </div>
-          )}
+      {/* One centred column (the owner, 2026-11-07: "reorganiza … para ser altamente profissional"):
+          the companions' note, the member's photo, the companions waiting — in that order, at fixed
+          spacing, centred in the space under the top bar, so the note can never run under the close
+          button and nothing is cut at the bottom of a short screen (the photo shrinks with it). */}
+      <div ref={stackRef} className="story-end-stack">
+        <div
+          className="story-end-bubble"
+          style={{ '--ink': NUDGE_INKS[nudge % NUDGE_INKS.length].bg, '--ink-fg': NUDGE_INKS[nudge % NUDGE_INKS.length].fg } as React.CSSProperties}
+        >
+          <span className="story-end-bubble-quote" aria-hidden="true">“</span>
+          <span className="story-end-bubble-label">{t('storyEndBubbleLabel')}</span>
+          <p key={nudge} className="story-end-bubble-text" aria-live="polite">{t(NUDGES[nudge])}</p>
+          <span className="story-end-bubble-dot story-end-bubble-dot--big" aria-hidden="true" />
+          <span className="story-end-bubble-dot story-end-bubble-dot--small" aria-hidden="true" />
         </div>
+        <div ref={photoRef} className="story-end-photo">
+          <Avatar src={me.avatarUrl} alt={me.name} className="rounded-full" iconClassName="w-2/5 h-2/5" />
+        </div>
+        {companions.length > 0 && (
+          <div className="story-end-waiting">
+            <span className="story-end-faces">
+              {companions.map((c) => (
+                <span key={c.id} className="story-end-face" title={c.name ?? undefined}>
+                  <Avatar src={c.avatarUrl} alt={c.name ?? ''} className="rounded-full" />
+                </span>
+              ))}
+            </span>
+            <span className="story-end-waiting-label">{t('storyEndWaiting')}</span>
+          </div>
+        )}
       </div>
-
     </div>
   );
 }

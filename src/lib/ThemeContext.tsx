@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { supabase } from './supabase';
+import { saveOwnPreferences } from './ownPreferences';
 import { applyThemeToDocument, storedTheme, type Theme } from './themeModes';
 
 export type { Theme } from './themeModes';
@@ -45,14 +45,7 @@ export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
   // Save the theme to the account so it follows the user to any other browser/device.
   const setThemeWithSync = (next: Theme) => {
     setTheme(next);
-    // getSession() reads the stored session; getUser() is a round trip to the Auth server,
-    // and all this needs is the id.
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      const userId = session?.user?.id;
-      if (!userId) return;
-      supabase.from('profiles').update({ theme: next }).eq('id', userId)
-        .then(({ error }) => { if (error) console.debug('Could not save theme preference to database'); });
-    });
+    saveOwnPreferences({ theme: next });
   };
 
   return (

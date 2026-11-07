@@ -1,0 +1,216 @@
+/* The first-visit guide (src/guide/; docs/guia-primeira-vez.md). Loaded with the guide's own chunk:
+   a member who finished every chapter never downloads it.
+
+   The bubble is the platform menu's glass (src/components/ui/surface.css: --lg-veil, --lg-sat, the
+   contour lit on the sides) cut into the owner's shapes. It carries sentences, not icons, so it blurs
+   more than the menu and, in the dark theme, dims what is behind it: with the menu's 7px the feed's
+   photos showed through the words (measured on the prototype, 2026-11-07). The rest of the screen
+   is blurred with the material's own blur and NOT darkened (the owner, 2026-11-07: "Não deixe o
+   resto do ecrã escuro, apenas desfocado"), with the target cut out sharp. Nothing here takes a tap
+   except the bubble. */
+
+.guide-root {
+  /* Every colour the guide draws with, as one set. The social app's come from its glass and theme tokens
+     (surface.css, index.css); HIMMIH Ads and HIMMIH Business set the same names from their own
+     (ads.css, business.css: .guide-root--ads / .guide-root--business). */
+  --guide-veil: var(--lg-veil, rgba(255, 255, 255, 0.2));
+  --guide-solid: var(--lg-solid, rgba(44, 44, 46, 0.96));
+  --guide-sat: var(--lg-sat, 1.6);
+  --guide-backdrop-blur: var(--lg-blur, 7px);
+  --guide-spec: var(--lg-spec-1, rgba(255, 255, 255, 0.68));
+  --guide-surface: var(--color-surface, #131315);
+  --guide-border: var(--color-border, #34353a);
+  --guide-z: 10200;
+  --guide-blur: 18px;
+  --guide-bright: 0.6;
+  --guide-edge-mid: rgba(255, 255, 255, 0.16);
+  --guide-text: var(--color-foreground, #ffffff);
+  --guide-quiet: var(--color-foreground, #ffffff);
+  --guide-ring: var(--color-accent, #1d9bf0);
+}
+:root[data-theme="light"] .guide-root {
+  --guide-bright: 1.04;
+  --guide-edge-mid: rgba(0, 0, 0, 0.1);
+}
+
+/* ── The dimmed screen, with the target cut out, and the blue ring ──────────────────────────── */
+
+.guide-dim,
+.guide-ring {
+  position: fixed;
+  z-index: var(--guide-z);
+  pointer-events: none;
+  opacity: 0;
+}
+.guide-dim {
+  /* The whole screen, blurred only — no tint, no darkening; the hole is cut by an even-odd mask, set
+     inline (shapes.ts). */
+  inset: 0;
+  -webkit-backdrop-filter: blur(var(--guide-backdrop-blur));
+  backdrop-filter: blur(var(--guide-backdrop-blur));
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  transition: opacity 0.3s ease;
+}
+/* Where blur is unwanted or impossible, the screen stays as it is: the ring alone marks the target. */
+@media (prefers-reduced-transparency: reduce) {
+  .guide-dim { display: none; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .guide-dim { display: none; }
+}
+.guide-ring {
+  border: 2px solid var(--guide-ring);
+  transition: opacity 0.3s ease, left 0.35s ease, top 0.35s ease, width 0.35s ease, height 0.35s ease;
+}
+.guide-dim.is-on,
+.guide-ring.is-on { opacity: 1; }
+/* Off, the blur layer leaves the page entirely once it has faded: nothing to compose while idle. */
+.guide-dim:not(.is-on) { visibility: hidden; transition: opacity 0.3s ease, visibility 0s linear 0.3s; }
+.guide-ring.is-on { animation: guide-breathe 1.6s ease-in-out infinite; }
+@keyframes guide-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+/* ── The bubble ─────────────────────────────────────────────────────────────────────────────── */
+
+.guide-bubble {
+  position: fixed;
+  z-index: calc(var(--guide-z) + 1);
+  pointer-events: auto;
+  /* Settles out of its tail: scale and a few pixels, never the opacity of the glass's ancestors
+     (surface.css: an ancestor with opacity < 1 breaks the blur). */
+  transform-origin: var(--guide-origin-x, 50%) var(--guide-origin-y, 100%);
+  transform: translateY(var(--guide-from-y, 6px)) scale(0.94);
+  transition: transform 0.42s cubic-bezier(0.2, 0.9, 0.25, 1.15);
+  color: var(--guide-text);
+}
+.guide-bubble.is-in { transform: none; }
+
+.guide-bubble-glass {
+  position: absolute;
+  inset: 0;
+  background: var(--guide-veil);
+  -webkit-backdrop-filter: blur(var(--guide-blur)) brightness(var(--guide-bright)) saturate(var(--guide-sat));
+  backdrop-filter: blur(var(--guide-blur)) brightness(var(--guide-bright)) saturate(var(--guide-sat));
+  opacity: 0;
+  transition: opacity 0.42s ease;
+}
+.guide-bubble.is-in .guide-bubble-glass { opacity: 1; }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .guide-bubble-glass { background: var(--guide-solid); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .guide-bubble-glass {
+    background: var(--guide-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+.guide-bubble-edge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.42s ease;
+}
+.guide-bubble.is-in .guide-bubble-edge { opacity: 1; }
+
+.guide-bubble-content {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  /* Every size follows Acessibilidade › Visão › Tamanho do texto (index.css, --a11y-text). */
+  font-size: calc(15px * var(--a11y-text, 1));
+  font-weight: 800;
+  line-height: 1.32;
+  opacity: 0;
+  transition: opacity 0.3s ease 0.12s;
+}
+.guide-bubble.is-in .guide-bubble-content { opacity: 1; }
+.guide-bubble-text { margin: 0; text-wrap: balance; }
+
+.guide-bubble--pill .guide-bubble-content { padding: 11px 16px 11px 18px; white-space: nowrap; }
+.guide-bubble--card .guide-bubble-content,
+.guide-bubble--tile .guide-bubble-content,
+.guide-bubble--cloud .guide-bubble-content {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.guide-bubble--card .guide-bubble-content { padding: 14px 18px 10px; max-width: min(300px, calc(100vw - 24px)); }
+.guide-bubble--tile .guide-bubble-content { padding: 14px 18px 10px; max-width: min(220px, calc(100vw - 24px)); }
+.guide-bubble--cloud .guide-bubble-content {
+  padding: 22px 30px 18px;
+  max-width: min(290px, calc(100vw - 24px));
+  text-align: center;
+}
+
+.guide-bubble-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.guide-bubble--cloud .guide-bubble-meta { justify-content: center; gap: 16px; }
+.guide-bubble-tag {
+  font-size: calc(11px * var(--a11y-text, 1));
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.72;
+}
+.guide-bubble-sep { width: 1px; align-self: stretch; margin: 2px 0; background: currentColor; opacity: 0.22; }
+.guide-bubble-later {
+  font: inherit;
+  font-size: calc(13px * var(--a11y-text, 1));
+  font-weight: 700;
+  color: var(--guide-quiet);
+  opacity: 0.78;
+  background: none;
+  border: 0;
+  padding: 6px 2px;
+  min-height: 32px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.guide-bubble-later:hover { opacity: 1; }
+.guide-bubble-later:focus-visible { outline: 2px solid var(--guide-ring); outline-offset: 2px; border-radius: 6px; opacity: 1; }
+
+/* High contrast (Acessibilidade › Visão): the bubble is solid, as the platform's glass becomes there,
+   with a strong edge; the screen around the target is not blurred, the ring alone marks it. */
+:root[data-contrast="high"] .guide-bubble-glass {
+  background: var(--guide-surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-contrast="high"] .guide-root { --guide-edge-mid: var(--guide-border); --guide-spec: var(--guide-border); }
+:root[data-contrast="high"] .guide-dim { display: none; }
+:root[data-contrast="high"] .guide-ring { border-width: 3px; }
+
+/* The smallest phones (320–359 px wide): a little smaller and tighter, never cut. */
+@media (max-width: 359px) {
+  .guide-bubble-content { font-size: calc(14px * var(--a11y-text, 1)); }
+  .guide-bubble--pill .guide-bubble-content { padding: 10px 12px 10px 14px; gap: 9px; }
+  .guide-bubble--card .guide-bubble-content,
+  .guide-bubble--tile .guide-bubble-content { padding: 12px 14px 8px; }
+  .guide-bubble--cloud .guide-bubble-content { padding: 20px 24px 16px; }
+}
+
+/* Reduced motion: everything arrives in place, the ring stands still. */
+.guide-root--still .guide-bubble,
+.guide-root--still .guide-bubble-glass,
+.guide-root--still .guide-bubble-edge,
+.guide-root--still .guide-bubble-content,
+.guide-root--still .guide-dim,
+.guide-root--still .guide-ring { transition: none; }
+.guide-root--still .guide-bubble { transform: none; }
+.guide-root--still .guide-ring.is-on { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .guide-bubble, .guide-bubble-glass, .guide-bubble-edge, .guide-bubble-content, .guide-dim, .guide-ring { transition: none; }
+  .guide-bubble { transform: none; }
+  .guide-ring.is-on { animation: none; }
+}

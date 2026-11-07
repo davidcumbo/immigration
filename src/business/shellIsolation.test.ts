@@ -108,6 +108,7 @@ describe('module graph isolation', () => {
       // The account's look and Visão (text size, reading spacing, contrast, motion): framework-free.
       'src/lib/themeModes.ts',
       'src/lib/visionPreferences.ts',
+      'src/lib/accountAccessibility.ts',
       'src/lib/reduceMotion.ts',
       // The bank-transfer reference parser and search the staff queues share (HB-/HC- here); it imports nothing.
       'src/lib/paymentReferences.ts',
@@ -128,8 +129,11 @@ describe('module graph isolation', () => {
     // on purpose: framework-free (no Supabase client, no app dictionary), and held to this same graph rule.
     // So is the dashboard kit, shared with the staff console's dashboards (React and CSS only), and the one
     // Panfilo.ai chat every product draws (AGENTS.md, "Panfilo.ai chats": React, the router and CSS only).
-    const SHARED_DIRS = ['src/business/', 'src/talentProfile/', 'src/market/', 'src/dashboard/', 'src/panfiloChat/', 'src/looks/', 'src/transferEvidence/'];
+    // And the first-visit guide's engine (src/guide/: React and CSS only, words and data from each app) —
+    // never its social side, src/guide/social/, which reaches the social app's client and dictionary.
+    const SHARED_DIRS = ['src/business/', 'src/talentProfile/', 'src/market/', 'src/dashboard/', 'src/panfiloChat/', 'src/looks/', 'src/transferEvidence/', 'src/guide/'];
     expect(business.files.filter((file) => !SHARED_DIRS.some((dir) => file.startsWith(dir)) && !SHARED.has(file))).toEqual([]);
+    expect(business.files.filter((file) => file.startsWith('src/guide/social/'))).toEqual([]);
   });
 
   it('never reaches the social shell, Ads Manager, the Supabase client or social CSS', () => {

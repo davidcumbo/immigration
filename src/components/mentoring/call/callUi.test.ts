@@ -24,7 +24,7 @@ describe('the call is the story viewer (the owner, 2026-10-17)', () => {
     expect(frame).toContain('h-8 w-8 shrink-0 overflow-hidden rounded-full border border-white/25');
     expect(frame).toContain('truncate text-sm font-bold text-white');
     expect(frame).toContain('shrink-0 border-t border-black/90 bg-black/25 px-3 backdrop-blur-xl');
-    expect(frame).toContain("box.isDesktop ? 'absolute inset-0 bg-black/70 backdrop-blur-md' : 'absolute inset-0 bg-black'");
+    expect(frame).toContain("box.isDesktop ? 'absolute inset-0 bg-black/70 backdrop-blur-md' : 'absolute inset-y-0 -left-[2px] -right-[2px] bg-black'");
   });
 
   it('puts glass controls ON the video: the platform\'s liquid material, dark, blue with black icons when pressed', () => {

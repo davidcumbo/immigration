@@ -9,6 +9,7 @@ import { usePanfiloConversationStarted } from '../hooks/usePanfiloConversationSt
 import { prefetchJourneyChat } from '../lib/routePrefetch';
 import { PanfiloComposer } from './ai/PanfiloChat';
 import { usePlatformReducedMotion } from './ui/PlatformMotion';
+import { guideSignal } from '../guide/core';
 
 /**
  * Panfilo.ai's entry in the Home's create menu, under the bar. The button says "Organizar o meu
@@ -42,6 +43,7 @@ export function PanfiloStartBox({ open, onOpenChange, onLaunch }: {
           onPointerDown={() => prefetchJourneyChat()}
           onFocus={() => prefetchJourneyChat()}
           aria-expanded={open}
+          data-guide="feed-journey"
           className="ui-pill ui-pill--keep-label w-full"
         >
           <Route size={14} className="text-accent shrink-0" aria-hidden="true" />
@@ -68,6 +70,7 @@ export function PanfiloStartBox({ open, onOpenChange, onLaunch }: {
             exit={{ height: 0, opacity: 0 }}
             transition={transition}
             className="overflow-hidden"
+            data-guide="feed-panfilo"
           >
             <PanfiloStartInput flush onLaunch={(go) => { onLaunch?.(); go(); }} />
           </motion.div>
@@ -93,6 +96,7 @@ export function PanfiloStartInput({ flush = false, onLaunch }: { flush?: boolean
   const send = () => {
     const message = text.trim();
     if (!message) return;
+    guideSignal('journey-sent');
     onLaunch(() => navigate('/my-journey', { state: panfiloStartState(message) }));
   };
 

@@ -38,7 +38,8 @@ export function ApprovedStamp({ active, replays = 0 }: { active: boolean; replay
   }, [plays]);
   if (!shown || !active) return null;
   return (
-    <span className="approved-stamp-layer" aria-hidden="true">
+    // data-guide-block: the first-visit guide waits while a stamp is on screen (src/guide/GuideHost.tsx).
+    <span className="approved-stamp-layer" aria-hidden="true" data-guide-block="">
       <svg className="approved-stamp-defs" width="0" height="0" focusable="false">
         <filter id={ink} x="-8%" y="-8%" width="116%" height="116%">
           <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="3" result="warp" />

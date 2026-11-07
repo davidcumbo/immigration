@@ -1,0 +1,376 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { isPanfiloStep, type GuideChapter, type GuideStep } from './chapters';
+import {
+  guideFinished, mergeGuideProgress, onGuideSignal, readLocalGuide, writeLocalGuide,
+  type GuideChapterName, type GuideOutcome, type GuideProgress,
+} from './core';
+import { candidateChapters, decideStep, nextStep, passSettledSteps, stepMissing, type Finder } from './engine';
+import { GuideBubble } from './GuideBubble';
+import { cutOutMask, type Box } from './shapes';
+import './guide.css';
+
+/**
+ * The first-visit guide, running (docs/guia-primeira-vez.md) — the same engine in the social app, HIMMIH
+ * Ads and HIMMIH Business. It knows no product: each hands it its chapters, its words, the page it is on,
+ * whether to move, and how to read and write the member's progress (social/SocialGuide.tsx,
+ * src/ads/guide/, src/business/guide/). Loaded only while one of that product's chapters is still to do. While loaded it looks at the screen four times a second and decides, with
+ * engine.ts, which bubble to show: the page's chapter at the step the member reached, or an earlier
+ * step when the control of that one is gone.
+ *
+ * It never takes a tap: the dimmed screen and the ring let every touch through, and a step is done
+ * when the member taps the real control (or the screen signals the action). "Mais tarde" puts the
+ * chapter away until the page is opened again; nothing is ever skipped.
+ */
+
+const LOOK_EVERY_MS = 250;
+/** How long a step's control must be gone before the chapter goes back to an earlier step. */
+const GONE_FOR_MS = 700;
+/** The pause between one bubble and the next, so the screen can finish what the tap started. */
+const BETWEEN_MS = 450;
+/** After a story is published the tray shows it going up; the next bubble waits for it. */
+const AFTER_PUBLISH_MS = 1600;
+/** Room between the target and the cut-out around it. */
+const HOLE_PAD = 4;
+
+interface View {
+  chapter: GuideChapter;
+  index: number;
+  /** Which of the step's targets is on screen. */
+  which: number;
+  box: Box;
+  radius: number;
+  /** The screen's size when the target was measured: the cut-out is drawn to it. */
+  screen: { width: number; height: number };
+}
+
+function boxOf(rect: DOMRect): Box {
+  return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height };
+}
+
+function sameView(a: View | null, b: View | null): boolean {
+  if (!a || !b) return a === b;
+  const r = Math.round;
+  return a.chapter === b.chapter && a.index === b.index && a.which === b.which
+    && r(a.box.left) === r(b.box.left) && r(a.box.top) === r(b.box.top)
+    && r(a.box.width) === r(b.box.width) && r(a.box.height) === r(b.box.height)
+    && a.screen.width === b.screen.width && a.screen.height === b.screen.height;
+}
+
+/** Something that must not be talked over: the welcome stamp, any layer marked for it. */
+function blocked(): boolean {
+  return document.querySelector('[data-guide-block]') !== null;
+}
+
+/** The first element matching `selector` that is drawn (has a size): a control can exist twice, one hidden. */
+function firstDrawn(selector: string): { el: HTMLElement; rect: DOMRect } | null {
+  for (const el of document.querySelectorAll<HTMLElement>(selector)) {
+    const rect = el.getBoundingClientRect();
+    if (rect.width >= 2 && rect.height >= 2) return { el, rect };
+  }
+  return null;
+}
+
+const isDrawn = (selector: string) => firstDrawn(selector) !== null;
+
+/**
+ * How a step's target is found on the page: the first of its targets that is drawn, and whether
+ * the member can tap it now. A control just out of reach (the fourth tab of a strip scrolled
+ * sideways, a list below the fold) is brought into view once; after that the member's own
+ * scrolling wins.
+ */
+function makeFinder(scrolledTo: WeakSet<Element>, smooth: boolean): Finder<HTMLElement> {
+  return (step: GuideStep) => {
+    for (let which = 0; which < step.targets.length; which++) {
+      const drawn = firstDrawn(step.targets[which].selector);
+      if (!drawn) continue;
+      const { el, rect } = drawn;
+      if (el.closest('[inert], [aria-hidden="true"]')) return { el, which, state: 'covered' };
+      const inView = rect.top >= 0 && rect.bottom <= window.innerHeight && rect.left >= 0 && rect.right <= window.innerWidth;
+      if (!inView) {
+        if (!scrolledTo.has(el)) {
+          scrolledTo.add(el);
+          el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: smooth ? 'smooth' : 'auto' });
+        }
+        return { el, which, state: 'covered' };
+      }
+      // On top where it is drawn? A sheet, the menu or a dialog over it means it cannot be tapped.
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      return { el, which, state: hit && el.contains(hit) ? 'visible' : 'covered' };
+    }
+    return null;
+  };
+}
+
+/** The dimmed, blurred screen with the target cut out of it, and the ring around the cut-out. */
+function spotlight(view: View) {
+  const hole = {
+    left: view.box.left - HOLE_PAD,
+    top: view.box.top - HOLE_PAD,
+    width: view.box.width + HOLE_PAD * 2,
+    height: view.box.height + HOLE_PAD * 2,
+    borderRadius: Math.min(view.radius + HOLE_PAD, (view.box.height + HOLE_PAD * 2) / 2),
+  };
+  const ring = {
+    left: hole.left - 2,
+    top: hole.top - 2,
+    width: hole.width + 4,
+    height: hole.height + 4,
+    borderRadius: hole.borderRadius + 2,
+  };
+  const mask = cutOutMask(view.screen, { ...hole, radius: hole.borderRadius });
+  return { dim: { maskImage: mask, WebkitMaskImage: mask }, ring };
+}
+
+export interface GuideHostProps {
+  /** Whose progress this is; also names this device's copy. */
+  storageId: string;
+  chapters: readonly GuideChapter[];
+  /** The page the member is on. */
+  pathname: string;
+  reduceMotion: boolean;
+  /** The product's words for a key, or '' when it has none (the step's own fallback is shown). */
+  translate: (key: string) => string;
+  laterLabel: string;
+  /** "2 de 7", in the product's language. */
+  stepCount: (n: number, total: number) => string;
+  load: () => Promise<GuideOutcome>;
+  save: (chapter: GuideChapterName, step: number, done: boolean) => Promise<unknown>;
+  /** The product's class on the guide's root, where its stylesheet gives the guide its colours. */
+  className?: string;
+}
+
+export function GuideHost({
+  storageId, chapters, pathname, reduceMotion, translate, laterLabel, stepCount, load, save, className,
+}: GuideHostProps) {
+  const names = useMemo(() => chapters.map((c) => c.name), [chapters]);
+  const [state, setState] = useState<'loading' | 'on' | 'off'>('loading');
+  const [view, setView] = useState<View | null>(null);
+
+  const progress = useRef<GuideProgress>(readLocalGuide(storageId));
+  /** Chapters put away with "Mais tarde" during this visit to the page. */
+  const later = useRef(new Set<GuideChapterName>());
+  /** Since when each chapter's current control has been missing. */
+  const goneSince = useRef(new Map<GuideChapterName, number>());
+  const quietUntil = useRef(0);
+  const viewRef = useRef<View | null>(null);
+  const targetRef = useRef<HTMLElement | null>(null);
+  const pathnameRef = useRef(pathname);
+  const scrolledTo = useRef(new WeakSet<Element>());
+  /** The last step written per chapter, so the same write is never sent twice. */
+  const lastSent = useRef(new Map<GuideChapterName, string>());
+
+  // ── Progress ──────────────────────────────────────────────────────────────────────────────
+
+  const send = useCallback((name: GuideChapterName, step: number, done: boolean) => {
+    const key = `${step}:${done}`;
+    if (lastSent.current.get(name) === key) return;
+    lastSent.current.set(name, key);
+    void save(name, step, done).catch(() => undefined);
+  }, [save]);
+
+  const record = useCallback((name: GuideChapterName, step: number, done: boolean) => {
+    if (progress.current[name]?.done) return; // a finished chapter never reopens, here or in the database
+    progress.current = { ...progress.current, [name]: { step, done } };
+    writeLocalGuide(storageId, progress.current);
+    send(name, step, done);
+    if (guideFinished(progress.current, names)) setState('off');
+  }, [names, send, storageId]);
+
+  // One read when the guide loads. Anything but a clear answer keeps the guide quiet.
+  useEffect(() => {
+    let live = true;
+    void load().catch((): GuideOutcome => ({ status: 'failed' })).then((outcome) => {
+      if (!live) return;
+      if (outcome.status !== 'ok' || !outcome.enabled) {
+        setState('off');
+        return;
+      }
+      const merged = mergeGuideProgress(progress.current, outcome.progress);
+      progress.current = merged;
+      writeLocalGuide(storageId, merged);
+      // What this device knows and the database does not (a step passed offline) goes up now.
+      for (const name of names) {
+        const mine = merged[name];
+        if (!mine) continue;
+        const theirs = outcome.progress[name];
+        const ahead = !theirs || (!theirs.done && (mine.done || mine.step > theirs.step));
+        if (ahead) send(name, mine.step, mine.done);
+        else lastSent.current.set(name, `${theirs.step}:${theirs.done}`);
+      }
+      setState(guideFinished(merged, names) ? 'off' : 'on');
+    });
+    return () => { live = false; };
+  }, [load, names, send, storageId]);
+
+  // A new page is a new visit: "Mais tarde" lasts until the member leaves the page.
+  useEffect(() => {
+    pathnameRef.current = pathname;
+    later.current.clear();
+    goneSince.current.clear();
+  }, [pathname]);
+
+  // ── Moving on ─────────────────────────────────────────────────────────────────────────────
+
+  const hide = useCallback(() => {
+    targetRef.current = null;
+    if (viewRef.current) {
+      viewRef.current = null;
+      setView(null);
+    }
+  }, []);
+
+  const advance = useCallback((chapter: GuideChapter, index: number, pause = BETWEEN_MS) => {
+    const next = nextStep(chapter, index);
+    record(chapter.name, next.step, next.done);
+    quietUntil.current = performance.now() + pause;
+    goneSince.current.delete(chapter.name);
+    hide();
+  }, [hide, record]);
+
+  const putAway = useCallback(() => {
+    const current = viewRef.current;
+    if (!current) return;
+    later.current.add(current.chapter.name);
+    hide();
+  }, [hide]);
+
+  // ── Looking at the screen ─────────────────────────────────────────────────────────────────
+
+  const look = useCallback(() => {
+    const now = performance.now();
+    if (document.hidden || blocked() || now < quietUntil.current) {
+      hide();
+      return;
+    }
+    const find = makeFinder(scrolledTo.current, !reduceMotion);
+    const savedStep = (name: GuideChapterName) => progress.current[name]?.step ?? 0;
+
+    // The menu's chapter, put away, comes back the next time the menu opens.
+    for (const name of later.current) {
+      const chapter = chapters.find((c) => c.name === name);
+      if (chapter?.route === null && stepMissing(chapter, savedStep(name), find)) later.current.delete(name);
+    }
+
+    for (const chapter of candidateChapters(chapters, pathnameRef.current, progress.current, later.current)) {
+      let saved = savedStep(chapter.name);
+      const settled = passSettledSteps(chapter, saved, isDrawn);
+      if (settled !== saved) {
+        record(chapter.name, settled, settled >= chapter.steps.length);
+        if (settled >= chapter.steps.length) continue;
+        saved = settled;
+      }
+      const missing = stepMissing(chapter, saved, find);
+      if (!missing) goneSince.current.delete(chapter.name);
+      else if (!goneSince.current.has(chapter.name)) goneSince.current.set(chapter.name, now);
+      const allowRewind = missing && now - goneSince.current.get(chapter.name)! >= GONE_FOR_MS;
+
+      const decision = decideStep(chapter, saved, find, allowRewind);
+      if (!decision) continue;
+      if (decision.rewound) {
+        record(chapter.name, decision.index, false);
+        goneSince.current.delete(chapter.name);
+      }
+      const el = decision.found.el;
+      const next: View = {
+        chapter,
+        index: decision.index,
+        which: decision.found.which,
+        box: boxOf(el.getBoundingClientRect()),
+        radius: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 12,
+        screen: { width: window.innerWidth, height: window.innerHeight },
+      };
+      targetRef.current = el;
+      if (!sameView(viewRef.current, next)) {
+        viewRef.current = next;
+        setView(next);
+      }
+      return;
+    }
+    hide();
+  }, [chapters, hide, record, reduceMotion]);
+
+  useEffect(() => {
+    if (state !== 'on') return;
+    look();
+    const timer = window.setInterval(look, LOOK_EVERY_MS);
+    window.addEventListener('resize', look);
+    window.addEventListener('scroll', look, { passive: true, capture: true });
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('resize', look);
+      window.removeEventListener('scroll', look, { capture: true });
+    };
+  }, [look, state]);
+
+  // A tap on the highlighted control is the step done. Capture phase: it is seen before the
+  // control's own handler moves the screen on.
+  useEffect(() => {
+    if (state !== 'on') return;
+    const onTap = (event: MouseEvent) => {
+      const current = viewRef.current;
+      const target = targetRef.current;
+      if (!current || !target || !(event.target instanceof Node)) return;
+      if (current.chapter.steps[current.index].until === 'tap' && target.contains(event.target)) {
+        advance(current.chapter, current.index);
+      }
+    };
+    document.addEventListener('click', onTap, true);
+    return () => document.removeEventListener('click', onTap, true);
+  }, [advance, state]);
+
+  // What a screen signals (a story published, a message sent to Panfilo.ai) completes the step that
+  // waits for it — even when its bubble is hidden or was put away: the member did the action.
+  useEffect(() => {
+    if (state !== 'on') return;
+    return onGuideSignal((signal) => {
+      const none = new Set<GuideChapterName>();
+      for (const chapter of candidateChapters(chapters, pathnameRef.current, progress.current, none)) {
+        const saved = progress.current[chapter.name]?.step ?? 0;
+        if (chapter.steps[saved]?.until !== signal) continue;
+        advance(chapter, saved, signal === 'story-published' ? AFTER_PUBLISH_MS : BETWEEN_MS);
+        return;
+      }
+    });
+  }, [advance, chapters, state]);
+
+  // Escape is "Mais tarde".
+  useEffect(() => {
+    if (!view) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') putAway();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [putAway, view]);
+
+  if (state !== 'on') return null;
+
+  const step = view?.chapter.steps[view.index];
+  const lit = view ? spotlight(view) : null;
+  const count = view?.chapter.steps.length ?? 0;
+  const tag = !view || !step ? null
+    : isPanfiloStep(step) ? 'Panfilo.ai'
+    : count > 1 ? stepCount(view.index + 1, count)
+    : null;
+
+  return createPortal(
+    <div className={['guide-root', reduceMotion && 'guide-root--still', className].filter(Boolean).join(' ')}>
+      <div className={`guide-dim${lit ? ' is-on' : ''}`} style={lit?.dim} aria-hidden="true" />
+      <div className={`guide-ring${lit ? ' is-on' : ''}`} style={lit?.ring} aria-hidden="true" />
+      {view && step && (
+        <GuideBubble
+          key={`${view.chapter.name}:${view.index}:${view.which}`}
+          text={translate(step.targets[view.which].text) || step.targets[view.which].fallback}
+          tag={tag}
+          laterLabel={laterLabel}
+          shape={step.shape}
+          place={step.place}
+          target={view.box}
+          onLater={putAway}
+        />
+      )}
+    </div>,
+    document.body,
+  );
+}

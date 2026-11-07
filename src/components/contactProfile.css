@@ -72,6 +72,10 @@
 :root[data-theme="light"] .contact-profile-page {
   background: #ffffff;
 }
+/* Pink: the page is the Pink canvas, not the light theme's white (the owner, 2026-11-07). */
+:root[data-mode="pink"] .contact-profile-page {
+  background: var(--color-background);
+}
 .contact-profile-page::before {
   content: "";
   position: fixed;

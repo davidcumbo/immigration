@@ -71,7 +71,7 @@ import { publicSiteUrl } from '../lib/publicSite';
 import { endConsoleSession } from '../console/consoleSession';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { mediaSrc } from '../lib/platform';
-import { AdminTransferEvidence, useAdminTransferEvidence } from '../components/TransferEvidence';
+import { AdminTransferEvidenceLegend, AdminTransferEvidenceRow, useAdminTransferEvidence } from '../components/TransferEvidence';
 
 function cn(...inputs: any[]) {
   return inputs.filter(Boolean).join(' ');
@@ -2389,17 +2389,15 @@ export function AdminPage() {
                     {shownPendingRequests.length === 0 ? (
                       <p className="dash-empty">{t('finNoReferenceMatch')}</p>
                     ) : (
+                    <>
+                    <AdminTransferEvidenceLegend />
                     <ul className="dash-rows">
                       {shownPendingRequests.map((req) => (
-                        <li key={req.id} className="dash-row dash-row--wrap">
-                          <span className="dash-row-main">
+                        <AdminTransferEvidenceRow key={req.id} reference={req.reference} state={transferEvidence.stateOf(req.reference)} onChanged={transferEvidence.reload} head={<>
                             <span className="dash-row-title">{req.user?.full_name || '—'}</span>
                             <span className="dash-row-desc">{req.user?.email}</span>
                             <span className="dash-row-desc">{req.plan?.name} · {t('aiRequestedCycles')}: {req.cycles} · {new Date(req.created_at).toLocaleString()}</span>
-                            {req.reference && <span className="dash-row-desc font-mono">{t('finReferenceLabel')}: {req.reference}</span>}
-                            <AdminTransferEvidence reference={req.reference} state={transferEvidence.stateOf(req.reference)} onChanged={transferEvidence.reload} />
-                          </span>
-                          <span className="dash-row-actions">
+                          </>} actions={<>
                             <button
                               type="button"
                               className="dash-icon-btn"
@@ -2427,10 +2425,10 @@ export function AdminPage() {
                             <button type="button" className="dash-btn" onClick={() => handleRejectSubscriptionRequest(req.id)} title={t('aiReject')}>
                               <XCircle size={14} aria-hidden="true" /> {t('aiReject')}
                             </button>
-                          </span>
-                        </li>
+                          </>} />
                       ))}
                     </ul>
+                    </>
                     )}
                     </>
                   )}
@@ -2588,17 +2586,15 @@ export function AdminPage() {
                     {shownPurchaseRequests.length === 0 ? (
                       <p className="dash-empty">{t('finNoReferenceMatch')}</p>
                     ) : (
+                    <>
+                    <AdminTransferEvidenceLegend />
                     <ul className="dash-rows">
                       {shownPurchaseRequests.map((req) => (
-                        <li key={req.id} className="dash-row dash-row--wrap">
-                          <span className="dash-row-main">
+                        <AdminTransferEvidenceRow key={req.id} reference={req.reference} state={transferEvidence.stateOf(req.reference)} onChanged={transferEvidence.reload} head={<>
                             <span className="dash-row-title">{req.user?.full_name || '—'}</span>
                             <span className="dash-row-desc">{req.user?.email}</span>
                             <span className="dash-row-desc">{req.package?.name} · {req.credits_amount} {t('creditsUnit')} · {new Date(req.created_at).toLocaleString()}</span>
-                            {req.reference && <span className="dash-row-desc font-mono">{t('finReferenceLabel')}: {req.reference}</span>}
-                            <AdminTransferEvidence reference={req.reference} state={transferEvidence.stateOf(req.reference)} onChanged={transferEvidence.reload} />
-                          </span>
-                          <span className="dash-row-actions">
+                          </>} actions={<>
                             <button
                               type="button"
                               className="dash-icon-btn"
@@ -2625,10 +2621,10 @@ export function AdminPage() {
                             <button type="button" className="dash-btn" onClick={() => handleRejectPurchaseRequest(req.id)} title={t('aiReject')}>
                               <XCircle size={14} aria-hidden="true" /> {t('aiReject')}
                             </button>
-                          </span>
-                        </li>
+                          </>} />
                       ))}
                     </ul>
+                    </>
                     )}
                     </>
                   )}

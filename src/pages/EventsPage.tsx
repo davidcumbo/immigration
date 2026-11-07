@@ -106,7 +106,7 @@ export function EventsPage() {
       <div className="ui-list-page">
         {canCreate && (
           <section className="ui-card">
-            <Link to="/eventos/criar" className="ui-list-row">
+            <Link to="/eventos/criar" className="ui-list-row" data-guide="events-create">
               <PlusCircle className="ui-list-icon" aria-hidden="true" />
               <span className="ui-list-main ui-list-title">{t('createEvent')}</span>
               <ChevronRight className="ui-list-chevron" aria-hidden="true" />
@@ -168,7 +168,7 @@ export function EventsPage() {
             {upcoming.length > 0 && (
               <section>
                 <h2 className="ui-list-heading">{t('upcomingEvents')}</h2>
-                <div className="ui-card">{upcoming.map(eventRow)}</div>
+                <div className="ui-card" data-guide="events-list">{upcoming.map(eventRow)}</div>
               </section>
             )}
             {completed.length > 0 && (

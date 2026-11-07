@@ -84,6 +84,15 @@
      while the page still shows through the glass in its colours. */
   --lg-scrim: rgba(0, 0, 0, 0.6);
 }
+/* Pink (src/index.css :root[data-mode="pink"]): the page bars — the navbar and every page's header
+   (.ui-bar) — are the Pink canvas itself, never the light theme's white (the owner, 2026-11-07: "a
+   barra deve mesmo ter a cor Pink do fundo"); the round buttons on them take the rose of its cards.
+   Declared after the light block below would also work; it sits first and wins on specificity
+   (two attributes against one). */
+:root[data-theme="light"][data-mode="pink"] {
+  --ui-glass-bg: rgba(249, 219, 232, 0.8);
+  --ui-glass-bar: rgba(253, 231, 240, 0.88);
+}
 :root[data-theme="light"] {
   --ui-glass-bg: rgba(246, 246, 248, 0.78);
   --ui-glass-bar: rgba(255, 255, 255, 0.78);

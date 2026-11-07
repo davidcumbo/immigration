@@ -55,7 +55,7 @@ export function PinsPage() {
 
           <section>
             <h2 className="ui-list-heading">{t('hubYourTools')}</h2>
-            <nav className="ui-card" aria-label={t('pinsPageTitle')}>
+            <nav className="ui-card" aria-label={t('pinsPageTitle')} data-guide="pins-tools">
               <PinTool icon={Camera} title={t('pinsOpenCamera')} desc={t('pinsOpenCameraDesc')} onClick={() => navigate('/pins/camera')} />
               <PinTool icon={RadarIcon} title={t('pinsRadar')} desc={t('pinsRadarDesc')} onClick={() => navigate('/pins/radar')} />
               <PinTool icon={MapIcon} title={t('pinsMap')} desc={t('pinsMapDesc')} onClick={() => navigate('/pins/map')} />

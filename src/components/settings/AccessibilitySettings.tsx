@@ -38,8 +38,10 @@ export function AccessibilitySettings() {
   const [preset, setPreset] = useState(visionPresetChosen);
   const [presetIntact, setPresetIntact] = useState(matchesVisionPreset);
 
-  // Every change — a switch here, the default setting, the system's own contrast — re-reads all of it.
+  // Every change — a switch here, the default setting (which also sets reduce motion), the system's own
+  // contrast — re-reads all of it.
   useEffect(() => subscribeVisionPreferences(() => {
+    setMotion(reduceMotionChosen());
     setScale(textScaleChosen());
     setSpacing(readingSpacingChosen());
     setContrast(highContrastChosen());
@@ -56,7 +58,9 @@ export function AccessibilitySettings() {
       <h2 className="ui-section-label">{t('a11yVision')}</h2>
       <UiCard className="mb-4">
         <UiRow title={t('a11yPresetTitle')} desc={t('a11yPresetDesc')}>
-          <Switch checked={preset} label={t('a11yPresetTitle')} onChange={(next) => (next ? applyVisionPreset() : clearVisionPreset())} />
+          <span data-guide="a11y-vision-preset" className="inline-flex">
+            <Switch checked={preset} label={t('a11yPresetTitle')} onChange={(next) => (next ? applyVisionPreset() : clearVisionPreset())} />
+          </span>
         </UiRow>
         {preset && !presetIntact && (
           <div className="vision-preset-changed">

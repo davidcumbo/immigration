@@ -983,7 +983,11 @@ export function StoryLightbox({
             // opens — so on a phone there is a live strip of screen the panel no longer
             // covers, and a translucent backdrop there showed the page (or another story)
             // blurred through it. Black is black.
-            className={box.isDesktop ? 'absolute inset-0 bg-black/70 backdrop-blur-md' : 'absolute inset-0 bg-black'}
+            // On a phone it also reaches 2px past each side: an iPhone showed the page behind (a Pink
+            // account's light pink) as a one-pixel line down the right edge of the screen, the
+            // viewer's layer ending a device pixel short of it (the owner, 2026-11-07: "remova a
+            // linha ao lado direito"). Overflow of a fixed layer scrolls nothing.
+            className={box.isDesktop ? 'absolute inset-0 bg-black/70 backdrop-blur-md' : 'absolute inset-y-0 -left-[2px] -right-[2px] bg-black'}
           />
 
           <motion.div

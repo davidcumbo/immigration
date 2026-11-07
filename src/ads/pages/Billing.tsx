@@ -148,7 +148,7 @@ function AddFundsDialog({ open, onClose, accountId, currency, min, max, suggeste
       <form className="space-y-4" onSubmit={submit}>
         {!closed && (
           <>
-            <div className="flex flex-wrap gap-2" role="group" aria-label={t('billing.suggested')}>
+            <div className="flex flex-wrap gap-2" role="group" aria-label={t('billing.suggested')} data-guide="ads-deposit-amounts">
               {[5000, 10000, 25000, 50000].map((preset) => (
                 <button key={preset} type="button" className="ads-chip" aria-pressed={parseMoneyToCents(amount) === preset} onClick={() => setAmount(String(preset / 100))}>{formatMoney(preset, currency)}</button>
               ))}
@@ -279,7 +279,7 @@ export function Billing() {
   return (
     <>
       <PageHeader title={t('nav.billing')} description={t('billing.description')}
-        actions={canPay ? <button type="button" className="ads-btn-primary" onClick={() => setOpen(true)}><Plus className="h-4 w-4" aria-hidden="true" />{t('overview.cta.addFunds')}</button> : undefined} />
+        actions={canPay ? <button type="button" className="ads-btn-primary" data-guide="ads-add-funds" onClick={() => setOpen(true)}><Plus className="h-4 w-4" aria-hidden="true" />{t('overview.cta.addFunds')}</button> : undefined} />
       {depositReturn && <div className="mb-4"><DepositReturnNotice outcome={depositReturn} /></div>}
       <ErrorNote message={billing.error} onRetry={billing.reload} />
 

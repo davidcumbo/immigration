@@ -99,7 +99,7 @@ export function TalentsSearch() {
               <Field label={t('talents.search')} htmlFor="tl-q">
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-biz-muted" aria-hidden="true" />
-                  <input id="tl-q" className="biz-input pl-9" value={query} maxLength={80} placeholder={t('talents.searchPlaceholder')} onChange={(e) => setQuery(e.target.value)} />
+                  <input id="tl-q" className="biz-input pl-9" data-guide="biz-talents-search" value={query} maxLength={80} placeholder={t('talents.searchPlaceholder')} onChange={(e) => setQuery(e.target.value)} />
                 </div>
               </Field>
               <Field label={t('talents.livesIn')} htmlFor="tl-country">

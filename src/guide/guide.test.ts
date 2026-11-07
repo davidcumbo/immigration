@@ -1,0 +1,187 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest';
+import type { GuideChapter, GuideStep } from './chapters';
+import { SOCIAL_CHAPTERS as GUIDE_CHAPTERS } from './social/chapters';
+import { SOCIAL_GUIDE_CHAPTERS, guideFinished, parseGuideState, mergeGuideProgress, readLocalGuide, writeLocalGuide } from './core';
+import { candidateChapters, decideStep, nextStep, passSettledSteps, stepMissing, type Found } from './engine';
+import { TAIL, bubblePath, placeBubble } from './shapes';
+import en from '../lib/i18n/locales/en';
+import pt from '../lib/i18n/locales/pt';
+import fr from '../lib/i18n/locales/fr';
+import es from '../lib/i18n/locales/es';
+import sw from '../lib/i18n/locales/sw';
+
+const feed = GUIDE_CHAPTERS.find((c) => c.name === 'feed') as GuideChapter;
+
+/** A screen where the given selectors are on show (and, optionally, some covered). */
+function screen(visible: string[], covered: string[] = []) {
+  return (step: GuideStep): Found<string> | null => {
+    for (let which = 0; which < step.targets.length; which++) {
+      const { selector } = step.targets[which];
+      if (visible.includes(selector)) return { el: selector, which, state: 'visible' };
+      if (covered.includes(selector)) return { el: selector, which, state: 'covered' };
+    }
+    return null;
+  };
+}
+const PLUS = '[data-guide="feed-create"]';
+const STORY = '[data-guide="feed-story"]';
+const MEDIA = '[data-guide="story-media"]';
+const PUBLISH = '[data-guide="story-publish"]';
+
+describe('the chapters', () => {
+  it('are exactly the social app names in the list the database and the Worker know', () => {
+    expect(GUIDE_CHAPTERS.map((c) => c.name)).toEqual([...SOCIAL_GUIDE_CHAPTERS]);
+  });
+
+  it('point only at data-guide markers, never at a class or a text', () => {
+    for (const chapter of GUIDE_CHAPTERS) {
+      for (const step of chapter.steps) {
+        expect(step.targets.length).toBeGreaterThan(0);
+        for (const { selector, fallback } of step.targets) {
+          expect(selector).toMatch(/^\[data-guide="[a-z0-9-]+"\]/);
+          expect(fallback).toBeTruthy();
+        }
+      }
+    }
+  });
+
+  it('have every sentence in every language', () => {
+    const keys = ['guideLater', 'guideStepCount', ...GUIDE_CHAPTERS.flatMap((c) => c.steps.flatMap((s) => s.targets.map((x) => x.text)))];
+    for (const dictionary of [en, pt, fr, es, sw]) {
+      for (const key of keys) expect(dictionary[key], key).toBeTruthy();
+    }
+  });
+
+  it('keep the cloud for Panfilo.ai alone', () => {
+    const clouds = GUIDE_CHAPTERS.flatMap((c) => c.steps).filter((s) => s.shape === 'cloud');
+    // Where the member talks to Panfilo.ai (the Feed's box, the interview simulator), and nothing else.
+    expect(clouds.flatMap((s) => s.targets.map((x) => x.selector))).toEqual([
+      '[data-guide="feed-journey"]', '[data-guide="feed-panfilo"]', '[data-guide="journey-tool-prep"]', '[data-guide="interview-start"]',
+    ]);
+  });
+
+  it('walk the Feed from the + to a story and on to Panfilo.ai', () => {
+    expect(feed.steps.map((s) => s.until)).toEqual(['tap', 'tap', 'story-media', 'story-published', 'tap', 'tap', 'journey-sent']);
+  });
+});
+
+describe('which chapter may open', () => {
+  it('is the page’s own first, then the menu; never a done one or one put away', () => {
+    const names = (path: string, progress = {}, later = new Set<never>()) => candidateChapters(GUIDE_CHAPTERS, path, progress, later).map((c) => c.name);
+    expect(names('/')).toEqual(['feed', 'menu']);
+    expect(names('/jobs')).toEqual(['jobs', 'menu']);
+    expect(names('/jobs/profile')).toEqual(['talent', 'menu']);
+    expect(names('/my-journey')).toEqual(['journey', 'interview', 'read_aloud', 'menu']);
+    expect(names('/jobs/profile/123')).toEqual(['menu']);
+    expect(names('/', { feed: { step: 7, done: true } })).toEqual(['menu']);
+    expect(candidateChapters(GUIDE_CHAPTERS, '/', {}, new Set(['feed'] as const)).map((c) => c.name)).toEqual(['menu']);
+  });
+});
+
+describe('which step to show', () => {
+  it('shows the saved step when its control is on screen', () => {
+    expect(decideStep(feed, 0, screen([PLUS]), false)?.index).toBe(0);
+    expect(decideStep(feed, 1, screen([PLUS, STORY]), false)?.index).toBe(1);
+  });
+
+  it('waits, without going back, while the control is only covered', () => {
+    expect(decideStep(feed, 1, screen([PLUS], [STORY]), true)).toBeNull();
+  });
+
+  it('goes back to the nearest step on screen once the control is gone (the story was abandoned)', () => {
+    const shown = screen([PLUS]);
+    expect(stepMissing(feed, 3, shown)).toBe(true);
+    expect(decideStep(feed, 3, shown, false)).toBeNull();
+    const back = decideStep(feed, 3, shown, true);
+    expect(back).toMatchObject({ index: 0, rewound: true });
+  });
+
+  it('goes back to the second + when the Panfilo.ai box is closed', () => {
+    expect(decideStep(feed, 6, screen([PLUS, PUBLISH]), true)?.index).toBe(4);
+  });
+
+  it('never skips forward', () => {
+    expect(decideStep(feed, 2, screen([PLUS, STORY, PUBLISH]), true)?.index).toBe(1);
+    expect(decideStep(feed, 2, screen([MEDIA, PUBLISH]), true)?.index).toBe(2);
+  });
+
+  it('passes a step only when its outcome is already on screen (a member cannot join twice)', () => {
+    const group = GUIDE_CHAPTERS.find((c) => c.name === 'group') as GuideChapter;
+    expect(passSettledSteps(group, 0, (s) => s === '[data-guide="group-member"]')).toBe(1);
+    expect(passSettledSteps(group, 0, () => false)).toBe(0);
+    expect(passSettledSteps(group, 1, () => true)).toBe(1);
+    // The Feed has no such step: it starts the same for everyone.
+    expect(feed.steps.every((s) => s.passedWhen === undefined)).toBe(true);
+  });
+
+  it('moves one step at a time and finishes after the last', () => {
+    expect(nextStep(feed, 0)).toEqual({ step: 1, done: false });
+    expect(nextStep(feed, 6)).toEqual({ step: 7, done: true });
+  });
+});
+
+describe('the progress', () => {
+  it('is done on either side is done, otherwise the further step', () => {
+    expect(mergeGuideProgress({ feed: { step: 2, done: false } }, { feed: { step: 4, done: false } })).toEqual({ feed: { step: 4, done: false } });
+    expect(mergeGuideProgress({ feed: { step: 7, done: true } }, { feed: { step: 1, done: false } })).toEqual({ feed: { step: 7, done: true } });
+    expect(mergeGuideProgress({}, { jobs: { step: 1, done: true } })).toEqual({ jobs: { step: 1, done: true } });
+  });
+
+  it('survives on the device and refuses what it does not recognise', () => {
+    writeLocalGuide('u1', { feed: { step: 3, done: false } });
+    expect(readLocalGuide('u1')).toEqual({ feed: { step: 3, done: false } });
+    window.localStorage.setItem('himmih:guide:v1:u2', JSON.stringify({ feed: { step: 'x', done: 1 }, nowhere: { step: 1, done: true } }));
+    expect(readLocalGuide('u2')).toEqual({});
+    window.localStorage.setItem('himmih:guide:v1:u3', '{broken');
+    expect(readLocalGuide('u3')).toEqual({});
+  });
+
+  it('is finished only when every chapter is done', () => {
+    const all = Object.fromEntries(SOCIAL_GUIDE_CHAPTERS.map((n) => [n, { step: 1, done: true }]));
+    expect(guideFinished(all, SOCIAL_GUIDE_CHAPTERS)).toBe(true);
+    expect(guideFinished({ ...all, menu: { step: 0, done: false } }, SOCIAL_GUIDE_CHAPTERS)).toBe(false);
+    // Each product counts only its own chapters: the social app finished says nothing of HIMMIH Ads.
+    expect(guideFinished(all, ['ads_start'])).toBe(false);
+  });
+
+  it('reads the database\'s answer field by field', () => {
+    expect(parseGuideState({ enabled: true, chapters: { feed: { step: 2, done: false }, unknown: { step: 1, done: true } } }))
+      .toEqual({ enabled: true, progress: { feed: { step: 2, done: false } } });
+    expect(parseGuideState({ enabled: 'yes', chapters: {} })).toBeNull();
+    expect(parseGuideState({ enabled: true, chapters: { feed: { step: -1, done: false } } })).toBeNull();
+    expect(parseGuideState(null)).toBeNull();
+  });
+});
+
+describe('the bubbles', () => {
+  const viewport = { width: 320, height: 568, top: 20, bottom: 0, margin: 10 };
+
+  it('draw a closed outline for every shape, on either side', () => {
+    for (const shape of ['pill', 'card', 'tile', 'cloud'] as const) {
+      for (const side of ['up', 'down'] as const) {
+        const d = bubblePath(shape, 200, 60, 100, side);
+        expect(d.startsWith('M')).toBe(true);
+        expect(d.trim().endsWith('Z')).toBe(true);
+        expect(d).not.toMatch(/NaN|Infinity/);
+      }
+    }
+  });
+
+  it('go below a target near the top and above one near the bottom', () => {
+    const top = { left: 140, top: 30, right: 180, bottom: 70, width: 40, height: 40 };
+    expect(placeBubble('pill', 200, 44, top, viewport, 'above').side).toBe('up');
+    const bottom = { left: 140, top: 500, right: 180, bottom: 540, width: 40, height: 40 };
+    expect(placeBubble('card', 260, 70, bottom, viewport, 'below').side).toBe('down');
+  });
+
+  it('stay inside the smallest phone and point the tail at the target', () => {
+    const edge = { left: 290, top: 200, right: 316, bottom: 226, width: 26, height: 26 };
+    const p = placeBubble('card', 280, 70, edge, viewport, 'below');
+    expect(p.left).toBeGreaterThanOrEqual(10);
+    expect(p.left + 280).toBeLessThanOrEqual(310);
+    expect(p.tx).toBeLessThanOrEqual(280 - 28);
+    expect(p.top).toBe(226 + 10);
+    expect(TAIL.card).toBeGreaterThan(0);
+  });
+});

@@ -3352,6 +3352,7 @@ export function MyJourneyPage() {
                           ? formatJourneyMoney(currentBalance, profile?.budget_currency)
                           : undefined}
                       onOpen={() => setActiveTab(tool.id)}
+                      guide={`journey-tool-${tool.id}`}
                     />
                   ))}
                 </nav>
@@ -3941,7 +3942,7 @@ export function MyJourneyPage() {
                     <h2 className="ui-list-heading">{t('jnyDocCenter')}</h2>
                     <nav className="ui-card" aria-label={t('jnyDocCenter')}>
                       {/* The add-document dialog asks the level itself, so it opens from here as well as from each level. */}
-                      <AddRow label={t('addDocument')} onAdd={() => setIsAddingDocument({ level: 1 })} />
+                      <AddRow label={t('addDocument')} onAdd={() => setIsAddingDocument({ level: 1 })} guide="journey-add-document" />
                       {(!profile?.destination_country || !profile?.visa_type) ? (
                         <TopicRow icon={User} label={t('jnyCompleteProfileFirst')} onOpen={handleOpenProfileWizard} />
                       ) : (

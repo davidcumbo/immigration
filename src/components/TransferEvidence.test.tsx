@@ -19,7 +19,7 @@ const client = vi.hoisted(() => ({
 }));
 vi.mock('../lib/transferEvidenceClient', () => client);
 
-import { AdminMemberTransferEvidence, AdminTransferEvidence } from './TransferEvidence';
+import { AdminMemberTransferEvidence, AdminTransferEvidence, AdminTransferEvidenceRow } from './TransferEvidence';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const ITEM = {
@@ -75,13 +75,36 @@ describe('immitrip.com staff surfaces', () => {
     await settle();
     expect(client.listMemberTransferEvidence).toHaveBeenCalledWith('u1');
     expect(host.textContent).toContain(ITEM.reference);
+    expect(host.querySelector('[data-testid="transfer-evidence"]')).toBeNull();
+    await act(async () => { (host.querySelector('button.te-item-toggle') as HTMLButtonElement).click(); });
+    await settle();
     clickMap(MAP);
   });
 
-  it('every queue mounts the panel for its rows', () => {
+  it('a queue row: collapsed with the chips and the actions, the panel on opening', async () => {
+    await act(async () => {
+      root.render(createElement('ul', null, createElement(AdminTransferEvidenceRow, {
+        reference: ITEM.reference, state: ITEM, onChanged: () => undefined,
+        head: createElement('span', { className: 'dash-row-title' }, 'Maria Santos'),
+        actions: createElement('button', { type: 'button' }, 'Ativar'),
+      })));
+    });
+    await settle();
+    expect(host.textContent).toContain('Maria Santos');
+    expect(host.textContent).toContain('Ativar');
+    expect(host.querySelector('[data-testid="chip-selfie"]')?.textContent).toBe('evidenceSelfie ✓');
+    expect(host.querySelector('[data-testid="chip-location"]')?.textContent).toBe('evidenceWhere ✓');
+    expect(host.querySelector('[data-testid="transfer-evidence"]')).toBeNull();
+    await act(async () => { (host.querySelector('button.te-item-toggle') as HTMLButtonElement).click(); });
+    await settle();
+    expect(host.querySelector('[data-testid="transfer-evidence"]')).not.toBeNull();
+    clickMap(MAP);
+  });
+
+  it('every queue mounts the row for its requests', () => {
     const read = (file: string) => fs.readFileSync(path.join(process.cwd(), file), 'utf8');
-    expect(read('src/pages/AdminPage.tsx').match(/<AdminTransferEvidence reference=\{req\.reference\}/g)).toHaveLength(2);
-    expect(read('src/components/AdminFinancialDashboard.tsx')).toContain('<AdminTransferEvidence reference={claim.reference}');
+    expect(read('src/pages/AdminPage.tsx').match(/<AdminTransferEvidenceRow key=\{req\.id\} reference=\{req\.reference\}/g)).toHaveLength(2);
+    expect(read('src/components/AdminFinancialDashboard.tsx')).toContain('<AdminTransferEvidenceRow key={claim.id} reference={claim.reference}');
     expect(read('src/components/AdminUserDetail.tsx')).toContain('<AdminMemberTransferEvidence userId={userId} />');
     expect(read('src/components/AdminUserDetail.tsx')).toContain('<EvidenceLocationPanel');
   });
