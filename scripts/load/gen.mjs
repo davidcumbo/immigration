@@ -28,6 +28,7 @@ import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { randomUUID } from 'node:crypto';
 import { parseArgs, usage } from './cli.mjs';
+import { assertSafeTarget } from './safeTarget.mjs';
 import { LruCache } from './lru.mjs';
 import { hash32 } from './ids.mjs';
 import { LOAD_KID, mintToken, privateKeyFromJwk, userSub } from './jwt.mjs';
@@ -502,6 +503,10 @@ async function main() {
     return 0;
   }
   if (unknown.length > 0) throw new Error(`Unknown option(s): ${unknown.join(' ')}\n\n${usage('node scripts/load/gen.mjs', SPEC)}`);
+
+  // First thing, before a key is read or a socket opened: never aimed at production.
+  assertSafeTarget(values.base, '--base');
+  assertSafeTarget(values.fake, '--fake');
 
   const scenario = loadScenario(values.scenario);
   const concurrency = parseConcurrency(values.concurrency);
