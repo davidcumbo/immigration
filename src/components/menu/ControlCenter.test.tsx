@@ -2,15 +2,22 @@
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
-import { Home, LayoutGrid } from 'lucide-react';
+import { Home, Languages, LayoutGrid } from 'lucide-react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ControlCenter, PAGER_FLICK_PX, PAGER_WHEEL_MS } from './ControlCenter';
 import type { CcPage } from './menuModel';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
+const picked: string[] = [];
 const pages: CcPage[] = [
-  { id: 'compact', icon: Home, label: 'Início', tiles: [{ kind: 'round', id: 'home', icon: Home, label: 'Início', to: '/' }] },
+  { id: 'compact', icon: Home, label: 'Início', tiles: [
+    { kind: 'round', id: 'home', icon: Home, label: 'Início', to: '/' },
+    { kind: 'tall', id: 'language', icon: Languages, label: 'Idioma', fill: 0.4, badge: 'PT', options: [
+      { id: 'en', glyph: 'EN', label: 'English', hint: 'Desativado', active: false, tint: 'en', onSelect: () => picked.push('en') },
+      { id: 'pt', glyph: 'PT', label: 'Português', hint: 'Ativo', active: true, tint: 'pt', onSelect: () => picked.push('pt') },
+    ] },
+  ] },
   { id: 'more', icon: LayoutGrid, label: 'Mais', tiles: [{ kind: 'round', id: 'blog', icon: LayoutGrid, label: 'Blog', to: '/blog' }] },
 ];
 const labels = { menu: 'Menu', back: 'Voltar', create: 'Criar', brand: 'HIMMIH TRIP', pages: 'Páginas' };
@@ -70,6 +77,7 @@ const wheel = (deltaY: number) => act(() => { nav().dispatchEvent(new WheelEvent
 beforeEach(() => {
   closes = 0;
   created.length = 0;
+  picked.length = 0;
   scrolledTo.length = 0;
   // jsdom has no layout: the glide is recorded, not performed.
   Element.prototype.scrollIntoView = function () { scrolledTo.push((this as HTMLElement).dataset.page || ''); };
@@ -146,6 +154,51 @@ describe('the corners', () => {
     act(() => root?.unmount());
     mount(false);
     expect([...document.querySelectorAll('.cc-top button')].map((b) => b.getAttribute('aria-label'))).toEqual(['Voltar']);
+  });
+});
+
+// The owner, 2026-11-07: a slider opens its picker, as iOS expands its brightness tile.
+describe('a slider\'s picker', () => {
+  const slider = () => document.querySelector('button[aria-label="Idioma"]') as HTMLButtonElement;
+  const picker = () => document.querySelector('.cc-picker');
+  const escape = () => act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+
+  it('opens over the blurred grid with the pill and one coloured button per option, state and all', () => {
+    expect(picker()).toBeNull();
+    act(() => { slider().click(); });
+    expect(picker()).not.toBeNull();
+    expect(document.querySelector('.cc-body')?.getAttribute('data-picker')).toBe('true');
+    const options = [...document.querySelectorAll('.cc-pick')];
+    expect(options.map((o) => o.textContent)).toEqual(['ENEnglishDesativado', 'PTPortuguêsAtivo']);
+    expect(options.map((o) => o.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+    expect(options.map((o) => (o as HTMLElement).style.getPropertyValue('--cc-pick'))).toEqual(['var(--cc-pick-en)', 'var(--cc-pick-pt)']);
+    expect(options[1].classList.contains('cc-pick--on')).toBe(true);
+  });
+
+  it('choosing applies at once and keeps the picker open', () => {
+    act(() => { slider().click(); });
+    act(() => { (document.querySelectorAll('.cc-pick')[0] as HTMLButtonElement).click(); });
+    expect(picked).toEqual(['en']);
+    expect(picker()).not.toBeNull();
+    expect(closes).toBe(0);
+  });
+
+  it('Back, Escape and a tap beside it return to the grid, not out of the menu', () => {
+    act(() => { slider().click(); });
+    act(() => { corner('Voltar').click(); });
+    expect(picker()).toBeNull();
+    expect(closes).toBe(0);
+    act(() => { slider().click(); });
+    escape();
+    expect(picker()).toBeNull();
+    expect(closes).toBe(0);
+    act(() => { slider().click(); });
+    act(() => { (picker() as HTMLElement).click(); });
+    expect(picker()).toBeNull();
+    expect(closes).toBe(0);
+    // With no picker open, Escape closes the menu as before.
+    escape();
+    expect(closes).toBe(1);
   });
 });
 

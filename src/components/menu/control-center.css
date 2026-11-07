@@ -39,6 +39,25 @@
   --cc-track: rgba(62, 62, 65, 0.93);
   --cc-pager-dim: rgba(255, 255, 255, 0.42);
   --cc-panel: rgba(30, 30, 33, 0.55);
+  /* The pickers' option colours (the owner, 2026-11-07: "cada língua deve ser a sua própria cor",
+     "cada modo deve ter também a sua própria cor"), one per language and per theme mode, with the
+     ink that reads on each at AA or better (pickerColours.test.ts computes the ratios: black on the
+     five languages and on the light mode, 6.5–15:1; white on the dark mode, 11:1). No red, no
+     yellow, no gradient (AGENTS.md); the platform's blue stays Portuguese's. */
+  --cc-pick-pt: #1d9bf0;
+  --cc-pick-pt-ink: #000000;
+  --cc-pick-en: #2bb673;
+  --cc-pick-en-ink: #000000;
+  --cc-pick-fr: #22b8b8;
+  --cc-pick-fr-ink: #000000;
+  --cc-pick-es: #a78bfa;
+  --cc-pick-es-ink: #000000;
+  --cc-pick-sw: #8b8cf5;
+  --cc-pick-sw-ink: #000000;
+  --cc-pick-dark: #2b2f7a;
+  --cc-pick-dark-ink: #ffffff;
+  --cc-pick-light: #bfe3ff;
+  --cc-pick-light-ink: #000000;
 }
 :root[data-theme="light"] {
   --cc-scrim: rgba(226, 226, 232, 0.5);
@@ -189,6 +208,24 @@ body .cc-status-avatar {
 body .cc-status-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ── scrolling pages ──────────────────────────────────────────────────────────────────── */
+/* The pages, the tab strip and a slider's picker share this box, the rest of the shell under the
+   status line. While a picker is open the pages and the strip are blurred and dimmed under it,
+   as iOS dims the Control Center under an expanded tile: the filter sits on THEM (their tiles are
+   backdrop no more), never on the picker, whose glass is their sibling and keeps seeing the page. */
+body .cc-body {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+body .cc-body > .cc-scroll,
+body .cc-body > .cc-pager { transition: filter 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+body .cc-body[data-picker] > .cc-scroll,
+body .cc-body[data-picker] > .cc-pager {
+  filter: blur(9px) brightness(0.55);
+  pointer-events: none;
+}
 body .cc-scroll {
   position: relative;
   flex: 1 1 0;
@@ -539,6 +576,95 @@ body .cc-tall-badge {
   color: var(--cc-text-dim);
 }
 
+/* ── a slider's picker ─────────────────────────────────────────────────────────────────────
+   The pill enlarged in the middle, and under it a row of round option buttons, each in its own
+   colour: the active one filled with it (its ink on top), the others glass with a ring of it. The
+   whole thing settles in with the tiles' own cascade. */
+body .cc-picker {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(20px, 5cqh, 36px);
+  padding: 16px var(--cc-margin);
+  container-type: size;
+  /* The grid's cell, for the pill's proportions (the picker is outside the grid). */
+  --cc-cell: calc((100cqw - 3 * var(--cc-gap)) / 4);
+}
+body .cc-picker-pill {
+  flex-shrink: 0;
+  width: calc(var(--cc-cell) * 1.45);
+  height: min(calc(var(--cc-cell) * 4.4), 46cqh);
+  animation-delay: 0ms;
+}
+body .cc-picker-pill .cc-tall-icon { bottom: calc(var(--cc-cell) * 0.6); }
+body .cc-picker-pill .cc-tall-icon svg { width: calc(var(--cc-cell) * 0.52); height: calc(var(--cc-cell) * 0.52); }
+body .cc-picker-pill .cc-tall-badge { top: calc(var(--cc-cell) * 0.4); font-size: 15px; }
+body .cc-picker-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px 10px;
+  max-width: 100%;
+}
+body .cc-pick {
+  width: 74px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--cc-text);
+  -webkit-tap-highlight-color: transparent;
+  animation: cc-tile-in 0.26s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation-delay: calc(var(--cc-i, 0) * 30ms);
+}
+body .cc-pick-disc {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  outline: 2px solid var(--cc-pick);
+  outline-offset: -2px;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--cc-text);
+  --lg-veil: var(--cc-glass);
+  --lg-blur: 2px;
+  --lg-bright: 1.25;
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+body .cc-pick-disc svg { width: 24px; height: 24px; }
+body .cc-pick:active .cc-pick-disc { transform: scale(0.94); }
+body .cc-pick:focus-visible { outline: none; }
+body .cc-pick:focus-visible .cc-pick-disc { outline-width: 3px; outline-offset: 2px; }
+body .cc-pick--on .cc-pick-disc {
+  outline: none;
+  --lg-veil: var(--cc-pick);
+  --lg-veil-press: var(--cc-pick);
+  --lg-bright: 1;
+  color: var(--cc-pick-ink);
+}
+body .cc-pick-name {
+  margin-top: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 14px;
+  text-align: center;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+body .cc-pick-hint {
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+  color: var(--cc-text-dim);
+  text-align: center;
+}
+:root[data-theme="light"] body .cc-pick-name { text-shadow: none; }
+
 /* ── arriving ─────────────────────────────────────────────────────────────────────────────
    The shell itself springs in from the component (transform only — see the header). The tiles
    then settle in a short cascade on top of that, which is what stops a dense page of glass from
@@ -660,8 +786,12 @@ body .cc-panel[data-leaving='true']::after {
   body .cc-panel[data-leaving='true'] .cc-glass > * {
     animation: none;
   }
+  body .cc-pick { animation: none; }
   body .cc-glass,
   body .cc-round-disc,
   body .cc-big-disc,
+  body .cc-pick-disc,
+  body .cc-body > .cc-scroll,
+  body .cc-body > .cc-pager,
   body .cc-tall-fill { transition: none; }
 }

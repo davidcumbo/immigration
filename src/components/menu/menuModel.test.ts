@@ -17,13 +17,12 @@ const ctx = (over: Partial<MenuContext> = {}): MenuContext => ({
   handle: 'janeth',
   theme: 'dark',
   languageCode: 'PT',
-  languageIndex: 1,
-  languageCount: 4,
+  languages: ['en', 'pt', 'fr', 'es', 'sw'],
   eduExpanded: true,
   onSupport: vi.fn(),
   onSignOut: vi.fn(),
-  onToggleTheme: vi.fn(),
-  onCycleLanguage: vi.fn(),
+  onSetTheme: vi.fn(),
+  onSetLanguage: vi.fn(),
   onToggleEducation: vi.fn(),
   ...over,
 });
@@ -123,6 +122,23 @@ describe('the platform menu is well formed', () => {
         expect(word.length, `${key}=${word}`).toBeLessThanOrEqual(9);
       }
     }
+  });
+
+  // The owner, 2026-11-07: the two sliders open a picker; every language, and every mode, has its own colour.
+  it('gives the theme slider two coloured options and the language slider one per language, in the platform\'s order', () => {
+    const c = ctx({ theme: 'dark', language: 'pt' });
+    const talls = buildMenuPages(c)[0].tiles.filter((t) => t.kind === 'tall');
+    const theme = talls.find((t) => t.id === 'theme');
+    const language = talls.find((t) => t.id === 'language');
+    if (theme?.kind !== 'tall' || language?.kind !== 'tall') throw new Error('sliders missing');
+    expect(theme.options.map((o) => [o.id, o.tint, o.active, o.hint])).toEqual([['dark', 'dark', true, 'Active'], ['light', 'light', false, 'Inactive']]);
+    expect(language.options.map((o) => [o.id, o.glyph, o.label, o.active])).toEqual([
+      ['en', 'EN', 'English', false], ['pt', 'PT', 'Português', true], ['fr', 'FR', 'Français', false], ['es', 'ES', 'Español', false], ['sw', 'SW', 'Kiswahili', false],
+    ]);
+    theme.options[1].onSelect();
+    expect(c.onSetTheme).toHaveBeenCalledWith('light');
+    language.options[4].onSelect();
+    expect(c.onSetLanguage).toHaveBeenCalledWith('sw');
   });
 
   it('draws Sair with the power symbol, the one the old corner button had', () => {

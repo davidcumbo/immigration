@@ -49,8 +49,26 @@ export type CcTile =
   | (CcItem & { kind: 'pill' | 'pill3' | 'pill2' | 'square' | 'round'; chevrons?: boolean })
   /** A 2×2 tile holding four large round buttons, one per quadrant. */
   | { kind: 'cluster'; id: string; label: string; items: [CcItem, CcItem, CcItem, CcItem] }
-  /** A 1×2 vertical pill drawn like a slider; here a two-or-more-state control. */
-  | { kind: 'tall'; id: string; icon: LucideIcon; label: string; fill: number; badge?: string; onClick: () => void };
+  /** A 1×2 vertical pill drawn like a slider. Tapping it opens its picker (ControlCenter's <Picker>): the
+   *  pill enlarged, and under it one round button per option, the way iOS expands its brightness tile. */
+  | { kind: 'tall'; id: string; icon: LucideIcon; label: string; fill: number; badge?: string; options: CcPickOption[] };
+
+/** One choice in a picker: a coloured round button with its name and its state under it. */
+export interface CcPickOption {
+  id: string;
+  /** What is drawn in the circle: a glyph, or a short code ("PT"). */
+  glyph: LucideIcon | string;
+  label: string;
+  /** The state line: "Ativo" / "Desativado". */
+  hint: string;
+  active: boolean;
+  /** Its colour, by token: control-center.css `--cc-pick-<tint>` and `--cc-pick-<tint>-ink`. */
+  tint: string;
+  onSelect: () => void;
+}
+
+/** Each language named in itself — not translated, by definition. */
+export const LANGUAGE_NAMES: Record<string, string> = { en: 'English', pt: 'Português', fr: 'Français', es: 'Español', sw: 'Kiswahili' };
 
 export interface CcPage {
   id: string;
@@ -73,13 +91,13 @@ export interface MenuContext {
   handle?: string;
   theme: 'dark' | 'light';
   languageCode: string;
-  languageIndex: number;
-  languageCount: number;
+  /** The platform's languages, in its order (SUPPORTED_LANGUAGES). */
+  languages: readonly string[];
   eduExpanded: boolean;
   onSupport: () => void;
   onSignOut: () => void;
-  onToggleTheme: () => void;
-  onCycleLanguage: () => void;
+  onSetTheme: (theme: 'dark' | 'light') => void;
+  onSetLanguage: (code: string) => void;
   onToggleEducation: () => void;
 }
 
@@ -181,9 +199,29 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
       { kind: 'round', ...profile, subtitle: undefined },
       { kind: 'round', ...settings },
       // The reference's brightness and volume sliders. Here they are the two preferences a
-      // reader actually changes on this platform: the theme, and the language.
-      { kind: 'tall', id: 'theme', icon: theme === 'dark' ? Moon : Sun, label: L('appearance', 'Aparência'), fill: theme === 'dark' ? 0.43 : 1, onClick: ctx.onToggleTheme },
-      { kind: 'tall', id: 'language', icon: Languages, label: L('language', 'Idioma'), fill: (ctx.languageIndex + 1) / Math.max(1, ctx.languageCount), badge: ctx.languageCode, onClick: ctx.onCycleLanguage },
+      // reader actually changes on this platform: the theme, and the language. Each opens its
+      // picker (the owner, 2026-11-07: "devem abrir assim quando clicamos … cada língua deve ser
+      // a sua própria cor"); every option carries its own colour token.
+      { kind: 'tall', id: 'theme', icon: theme === 'dark' ? Moon : Sun, label: L('appearance', 'Aparência'), fill: theme === 'dark' ? 0.43 : 1,
+        options: (['dark', 'light'] as const).map((mode) => ({
+          id: mode,
+          glyph: mode === 'dark' ? Moon : Sun,
+          label: mode === 'dark' ? L('menuDarkMode', 'Modo escuro') : L('menuLightMode', 'Modo claro'),
+          hint: theme === mode ? L('active', 'Ativo') : L('inactive', 'Desativado'),
+          active: theme === mode,
+          tint: mode,
+          onSelect: () => ctx.onSetTheme(mode),
+        })) },
+      { kind: 'tall', id: 'language', icon: Languages, label: L('language', 'Idioma'), fill: (Math.max(0, ctx.languages.indexOf(ctx.language)) + 1) / Math.max(1, ctx.languages.length), badge: ctx.languageCode,
+        options: ctx.languages.map((code) => ({
+          id: code,
+          glyph: code.toUpperCase(),
+          label: LANGUAGE_NAMES[code] ?? code.toUpperCase(),
+          hint: ctx.language === code ? L('active', 'Ativo') : L('inactive', 'Desativado'),
+          active: ctx.language === code,
+          tint: code,
+          onSelect: () => ctx.onSetLanguage(code),
+        })) },
       { kind: 'round', ...saved },
       { kind: 'round', ...support },
       { kind: 'pill2', ...credits },

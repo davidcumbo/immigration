@@ -45,6 +45,8 @@ interface Ctx extends BackDismiss {
   isActive: (to?: string) => boolean;
   close: () => void;
   prefetch?: (to: string) => void;
+  /** Opens a slider's picker (a `tall` tile's id). */
+  openPicker: (id: string) => void;
 }
 const CcContext = createContext<Ctx | null>(null);
 /** A flick on the pager strip turns the page; shorter moves are taps. */
@@ -206,8 +208,20 @@ function ClusterTile({ tile, style }: { tile: Extract<CcTile, { kind: 'cluster' 
   );
 }
 
-function TallTile({ tile, style }: { tile: Extract<CcTile, { kind: 'tall' }>; style?: React.CSSProperties }) {
+/** The slider's drawing: track, level, badge, glyph — the tile on the grid, and enlarged in its picker. */
+function TallFace({ tile }: { tile: Extract<CcTile, { kind: 'tall' }> }) {
   const Icon = tile.icon;
+  return (
+    <>
+      <span className="cc-tall-fill" aria-hidden="true" />
+      {tile.badge && <span className="cc-tall-badge" aria-hidden="true">{tile.badge}</span>}
+      <span className="cc-tall-icon"><Icon aria-hidden="true" /></span>
+    </>
+  );
+}
+
+function TallTile({ tile, style }: { tile: Extract<CcTile, { kind: 'tall' }>; style?: React.CSSProperties }) {
+  const cc = useCc();
   return (
     <button
       type="button"
@@ -215,12 +229,52 @@ function TallTile({ tile, style }: { tile: Extract<CcTile, { kind: 'tall' }>; st
       style={{ ...style, ['--cc-level' as string]: tile.fill }}
       aria-label={tile.label}
       title={tile.label}
-      onClick={tile.onClick}
+      aria-haspopup="dialog"
+      onClick={() => cc.openPicker(tile.id)}
     >
-      <span className="cc-tall-fill" aria-hidden="true" />
-      {tile.badge && <span className="cc-tall-badge" aria-hidden="true">{tile.badge}</span>}
-      <span className="cc-tall-icon"><Icon aria-hidden="true" /></span>
+      <TallFace tile={tile} />
     </button>
+  );
+}
+
+/**
+ * A slider's picker, the way iOS expands its brightness tile (the owner, 2026-11-07): the pill, large
+ * and centred, over the page blurred behind it, and under it one round button per option with its
+ * name and its state. Choosing applies at once and the picker stays; Back, Escape or a tap beside it
+ * return to the grid. Every option is drawn in its own colour (`--cc-pick-<tint>`, control-center.css).
+ */
+function Picker({ tile, onBack }: { tile: Extract<CcTile, { kind: 'tall' }>; onBack: () => void }) {
+  const current = tile.options.find((o) => o.active);
+  return (
+    <div className="cc-picker" role="dialog" aria-label={tile.label} onClick={(e) => { if (e.target === e.currentTarget) onBack(); }}>
+      <div
+        className={cn('cc-glass ui-liquid cc-tall cc-picker-pill', tile.fill > 0.33 && 'cc-filled')}
+        style={{ ['--cc-level' as string]: tile.fill } as React.CSSProperties}
+        role="img"
+        aria-label={current ? `${tile.label}: ${current.label}` : tile.label}
+      >
+        <TallFace tile={tile} />
+      </div>
+      <div className="cc-picker-options" role="group" aria-label={tile.label}>
+        {tile.options.map((o, i) => {
+          const Glyph = typeof o.glyph === 'string' ? null : o.glyph;
+          return (
+            <button
+              key={o.id}
+              type="button"
+              className={cn('cc-pick', o.active && 'cc-pick--on')}
+              style={{ ['--cc-i' as string]: i + 1, ['--cc-pick' as string]: `var(--cc-pick-${o.tint})`, ['--cc-pick-ink' as string]: `var(--cc-pick-${o.tint}-ink)` } as React.CSSProperties}
+              aria-pressed={o.active}
+              onClick={o.onSelect}
+            >
+              <span className="cc-glass ui-liquid cc-pick-disc">{Glyph ? <Glyph aria-hidden="true" /> : o.glyph}</span>
+              <span className="cc-pick-name">{o.label}</span>
+              <span className="cc-pick-hint">{o.hint}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -246,6 +300,21 @@ function Content(props: ControlCenterProps & { back: BackDismiss; reduced: boole
   // The "+" opens the Feed bar's create options right here, in the menu's own glass, in place of the
   // pages (the owner, 2026-11-07); choosing one closes the menu and the Feed performs it.
   const [creating, setCreating] = useState(false);
+  // A slider's picker, open over the blurred grid; Back (the corner) and Escape close it first.
+  const [pickerId, setPickerId] = useState<string | null>(null);
+  const pickerTile = pickerId ? pages.flatMap((p) => p.tiles).find((t): t is Extract<CcTile, { kind: 'tall' }> => t.kind === 'tall' && t.id === pickerId) : undefined;
+  const pickerOpen = Boolean(pickerTile);
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopImmediatePropagation();
+      setPickerId(null);
+    };
+    // Capture, ahead of the menu's own Escape listener on the same document.
+    document.addEventListener('keydown', onKey, { capture: true });
+    return () => document.removeEventListener('keydown', onKey, { capture: true });
+  }, [pickerOpen]);
   const { pathname, search } = useLocation();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [activePage, setActivePage] = useState(pages[0]?.id);
@@ -324,7 +393,7 @@ function Content(props: ControlCenterProps & { back: BackDismiss; reduced: boole
     return () => io.disconnect();
   }, [ids]);
 
-  const ctx: Ctx = { isActive, close: onClose, prefetch: props.onPrefetch, ...back };
+  const ctx: Ctx = { isActive, close: onClose, prefetch: props.onPrefetch, openPicker: setPickerId, ...back };
 
   // On the phone the empty space around the tiles dismisses the menu, as in the reference.
   const dismissOnEmpty = (e: React.MouseEvent) => {
@@ -339,7 +408,7 @@ function Content(props: ControlCenterProps & { back: BackDismiss; reduced: boole
           bar's "+", which opens the same create options here, in the glass; it turns into an X while
           they are open, as the Feed's does. Sign out is the Sair tile on the second page. */}
       <div className="cc-top">
-        <button type="button" className="cc-glass ui-liquid cc-corner" aria-label={labels.back} title={labels.back} onClick={back.back}>
+        <button type="button" className="cc-glass ui-liquid cc-corner" aria-label={labels.back} title={labels.back} onClick={() => (pickerOpen ? setPickerId(null) : back.back())}>
           <ArrowLeft aria-hidden="true" />
         </button>
         {onCreate ? (
@@ -370,6 +439,10 @@ function Content(props: ControlCenterProps & { back: BackDismiss; reduced: boole
         <span aria-hidden="true"><Languages />{languageCode}</span>
       </div>
 
+      {/* The pages, the tab strip and — over both, when open — a slider's picker. `data-picker` blurs
+          and dims the pages and the strip under it, the way iOS does under an expanded tile; the
+          picker's own glass is a sibling of theirs, so it still sees the page behind the menu. */}
+      <div className="cc-body" data-picker={pickerOpen ? 'true' : undefined}>
       <div
         ref={scrollRef}
         className="cc-scroll"
@@ -437,6 +510,8 @@ function Content(props: ControlCenterProps & { back: BackDismiss; reduced: boole
           );
         })}
       </nav>
+      {pickerTile && <Picker tile={pickerTile} onBack={() => setPickerId(null)} />}
+      </div>
     </CcContext.Provider>
   );
 }

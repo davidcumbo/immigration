@@ -6449,6 +6449,9 @@ const fr: Record<string, string> = {
   "menuWordSettings": "Réglages",
   "menuWordSaved": "Favoris",
   "menuWordHelp": "Aide",
+  // The theme picker's two options (menu/menuModel.ts).
+  "menuDarkMode": "Mode sombre",
+  "menuLightMode": "Mode clair",
 };
 
 export default fr;

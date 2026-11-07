@@ -732,13 +732,12 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
     handle: authProfile?.username || profile?.username,
     theme,
     languageCode: language.toUpperCase(),
-    languageIndex: Math.max(0, langs.indexOf(language)),
-    languageCount: langs.length,
+    languages: langs,
     eduExpanded: eduSectionExpanded,
     onSupport: () => setShowSupportModal(true),
     onSignOut: () => { signOut(); },
-    onToggleTheme: () => setTheme(theme === 'dark' ? 'light' : 'dark'),
-    onCycleLanguage: () => setLanguage(langs[(langs.indexOf(language) + 1) % langs.length] as Language),
+    onSetTheme: setTheme,
+    onSetLanguage: (code) => setLanguage(code as Language),
     onToggleEducation: () => setEduSectionExpanded((open) => !open),
   });
 

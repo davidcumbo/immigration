@@ -6429,6 +6429,9 @@ const sw: Record<string, string> = {
   "menuWordSettings": "Chaguzi",
   "menuWordSaved": "Hifadhi",
   "menuWordHelp": "Msaada",
+  // The theme picker's two options (menu/menuModel.ts).
+  "menuDarkMode": "Hali ya giza",
+  "menuLightMode": "Hali ya mwanga",
 };
 
 export default sw;

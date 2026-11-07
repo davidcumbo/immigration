@@ -6449,6 +6449,9 @@ const pt: Record<string, string> = {
   "menuWordSettings": "Ajustes",
   "menuWordSaved": "Guardados",
   "menuWordHelp": "Ajuda",
+  // The theme picker's two options (menu/menuModel.ts).
+  "menuDarkMode": "Modo escuro",
+  "menuLightMode": "Modo claro",
 };
 
 export default pt;
