@@ -939,7 +939,6 @@ const sw: Record<string, string> = {
   "activationRejectedDesc": "Ombi lako la kuanzisha limekataliwa. Tafadhali wasiliana na timu yetu ya msaada.",
   "contactSupport": "Wasiliana na Msaada",
   "close": "Funga",
-  "closeMenu": "Funga menyu",
   "minutes": "Dakika",
   "hours": "Saa",
   "days": "Siku",
@@ -6409,6 +6408,27 @@ const sw: Record<string, string> = {
   "recResetAction": "Weka upya",
   "recResetConfirm": "Ungependa kuweka upya maudhui yanayopendekezwa? Injini itasahau ilichojifunza na kuanza upya.",
   "recResetDone": "Maudhui yanayopendekezwa yamewekwa upya.",
+  // The platform menu: the one word under each round button (menu/menuModel.ts `short`); it has to
+  // fit a 51px cell on a 320px phone, which is why some are shorter than the page's own name.
+  "menuWordHome": "Mwanzo",
+  "menuWordMessages": "Ujumbe",
+  "menuWordNotifications": "Arifa",
+  "menuWordSearch": "Tafuta",
+  "menuWordSpecialists": "Wataalamu",
+  "menuWordServices": "Huduma",
+  "menuWordAccommodation": "Makazi",
+  "menuWordJobs": "Kazi",
+  "menuWordShorts": "Shorts",
+  "menuWordTourism": "Utalii",
+  "menuWordEvents": "Matukio",
+  "menuWordPins": "Pins",
+  "menuWordGroups": "Vikundi",
+  "menuWordEducation": "Elimu",
+  "menuWordShop": "Duka",
+  "menuWordProfile": "Wasifu",
+  "menuWordSettings": "Chaguzi",
+  "menuWordSaved": "Hifadhi",
+  "menuWordHelp": "Msaada",
 };
 
 export default sw;

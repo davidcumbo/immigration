@@ -176,6 +176,14 @@ describe('useBackDismiss', () => {
     expect(window.history.state).toEqual(page);
   });
 
+  it('its own Back button takes the same step the hardware key takes', async () => {
+    mountOverlay();
+    act(() => back!.back());
+    await settle();
+    expect(closes).toBe(1);
+    expect(window.history.state).toEqual(page);
+  });
+
   it('gives the step back when it is closed another way, so no Back is left that does nothing', async () => {
     mountOverlay();
     act(() => back!.closeThen(() => {}));

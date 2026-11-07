@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { stuckScrollTop } from '../lib/stickyHold';
-import { ChevronRight, FileText, Image as ImageIcon, MapPin, Search, MessageSquare, Bell, Plus, MonitorPlay, ArrowUp, AlertCircle, RotateCw } from 'lucide-react';
+import { ChevronRight, FileText, MapPin, Search, MessageSquare, Bell, Plus, MonitorPlay, ArrowUp, AlertCircle, RotateCw } from 'lucide-react';
+import { CREATE_ACTIONS, onCreateRequested, type CreateAction } from './createActions';
 import { cn } from '../lib/utils';
 import { isWireBooleanOrNull, isWireRecord, isWireStringListOrNull, isWireStringOrNull } from '../lib/schedulingWire';
 import { youtubeIdOf } from '../lib/youtube';
@@ -167,20 +168,19 @@ export function Feed() {
   const [showCreatePost, setShowCreatePost] = useState(false);
   const navigate = useNavigate();
 
-  // The platform menu's "+" (menu/ControlCenter) is this bar's own "+": it asks for the same create
-  // menu. Two ways in, because the menu can fire from another route, before this Feed has mounted:
-  // an event for a mounted Feed, and a flag that a Feed mounting afterwards picks up. Only a
-  // signed-in reader has the bar, and the menu only offers the "+" to one.
+  // What the "+" does, here and in the platform menu (components/createActions.ts): the bar's own
+  // buttons call this, and the menu's "+" asks for it from wherever it was opened — the Feed owns
+  // the composers. Only a signed-in reader has the bar, and the menu only offers the "+" to one.
+  const performCreate = useCallback((action: CreateAction) => {
+    setIsCreateMenuOpen(action === 'journey');
+    setIsPanfiloInputOpen(action === 'journey');
+    if (action === 'story') setIsComposingStory(true);
+    if (action === 'post') setShowCreatePost(true);
+  }, []);
   useEffect(() => {
     if (!session) return;
-    const open = () => {
-      sessionStorage.removeItem('open_create_menu');
-      setIsCreateMenuOpen(true);
-    };
-    if (sessionStorage.getItem('open_create_menu')) open();
-    window.addEventListener('open_create_menu', open);
-    return () => window.removeEventListener('open_create_menu', open);
-  }, [session]);
+    return onCreateRequested(performCreate);
+  }, [session, performCreate]);
 
   // Deslizar para o lado SOBRE o rodapé troca de aba, sem ter de chegar à barra
   // de modos lá em cima. Só corre com sessão: a vista anónima não tem abas nenhumas.
@@ -545,20 +545,12 @@ export function Feed() {
                     {/* "Postar story" and "Criar publicação" side by side above the bar (the owner,
                         2026-10-30); Panfilo.ai's "Organizar o meu processo de viagem" is below it. */}
                     <div className="grid grid-cols-2 gap-2 p-2 pb-0">
-                      <button
-                        onClick={() => { setIsComposingStory(true); setIsCreateMenuOpen(false); }}
-                        className="ui-pill ui-pill--keep-label w-full min-w-0"
-                      >
-                        <ImageIcon size={14} className="text-accent shrink-0" />
-                        <span className="truncate">{t('postStoryBtn') || 'Postar Story'}</span>
-                      </button>
-                      <button
-                        onClick={() => { setIsCreateMenuOpen(false); setShowCreatePost(true); }}
-                        className="ui-pill ui-pill--keep-label w-full min-w-0"
-                      >
-                        <FileText size={14} className="text-accent shrink-0" />
-                        <span className="truncate">{t('createPost') || 'Criar Publicação'}</span>
-                      </button>
+                      {CREATE_ACTIONS.filter((a) => a.id !== 'journey').map((a) => (
+                        <button key={a.id} onClick={() => performCreate(a.id)} className="ui-pill ui-pill--keep-label w-full min-w-0">
+                          <a.icon size={14} className="text-accent shrink-0" />
+                          <span className="truncate">{t(a.key) || a.fallback}</span>
+                        </button>
+                      ))}
                     </div>
                   </motion.div>
                 )}

@@ -15,7 +15,7 @@ import { startWebVitals } from './lib/performance/webVitals';
 import { installRequestMetrics } from './lib/performance/requestMetrics';
 import { registerServiceWorker } from './lib/serviceWorker';
 import { hideBootSplash, removeSeoStatic } from './lib/bootSplash';
-import { installScrollLockGuard } from './lib/scrollLock';
+import { installScrollLockGuard, installTouchScrollGuard } from './lib/scrollLock';
 import { loadEditorialFont } from './lib/editorialFont';
 import { nativeBridge } from './lib/nativeBridge';
 import { NATIVE_BUILD, isNativeApp } from './lib/platform';
@@ -85,6 +85,8 @@ loadLocale(resolveInitialLanguage())
     // The document must always be able to scroll unless a surface holds the lock
     // (lib/scrollLock.ts); this clears anything else that ever freezes it, for the app's lifetime.
     installScrollLockGuard((cleared) => console.warn('scroll_lock_orphan_cleared', cleared.join(',')));
+    // A touch never scrolls the page under an open layer (a modal, a sheet, the menu).
+    installTouchScrollGuard();
     createRoot(document.getElementById('root')!).render(
       <StrictMode>
         <ErrorBoundary>

@@ -51,6 +51,9 @@ export interface BackDismiss {
   /** Closes the overlay and runs `after` once its step is gone, so `after` may navigate or open
    *  something with the history already clean. */
   closeThen: (after: () => void) => void;
+  /** The overlay's own Back button: the same step back the hardware key takes (popping the overlay's
+   *  step closes it); a plain close when the step is not there to pop. */
+  back: () => void;
 }
 
 /**
@@ -121,5 +124,9 @@ export function useBackDismiss(open: boolean, onClose: () => void): BackDismiss 
       run();
     }
   }, []);
-  return useMemo(() => ({ holdsStep, closeThen }), [holdsStep, closeThen]);
+  const back = useCallback(() => {
+    if (openRef.current && onOverlayStep()) window.history.back();
+    else onCloseRef.current();
+  }, []);
+  return useMemo(() => ({ holdsStep, closeThen, back }), [holdsStep, closeThen, back]);
 }

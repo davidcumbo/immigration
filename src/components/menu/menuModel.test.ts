@@ -1,4 +1,10 @@
+import { Power } from 'lucide-react';
 import { describe, expect, it, vi } from 'vitest';
+import pt from '../../lib/i18n/locales/pt';
+import en from '../../lib/i18n/locales/en';
+import es from '../../lib/i18n/locales/es';
+import fr from '../../lib/i18n/locales/fr';
+import sw from '../../lib/i18n/locales/sw';
 import { buildMenuPages, menuRoutes, type CcTile, type MenuContext } from './menuModel';
 
 const ctx = (over: Partial<MenuContext> = {}): MenuContext => ({
@@ -88,10 +94,40 @@ describe('the platform menu is well formed', () => {
     for (const p of pages) expect(p.tiles.length).toBeGreaterThan(0);
   });
 
-  it('gives a visitor the same destinations, with Reservas across the row sign out would have shared', () => {
+  it('gives a visitor the same destinations plus "Entrar" first, across the first row', () => {
     const visitor = buildMenuPages(ctx({ signedIn: false }));
-    expect(menuRoutes(visitor)).toEqual(menuRoutes(buildMenuPages(ctx())));
+    const member = menuRoutes(buildMenuPages(ctx()));
+    expect([...menuRoutes(visitor)].filter((r) => !member.has(r))).toEqual(['/auth']);
+    expect(member.has('/auth')).toBe(false);
+    expect(visitor[0].tiles[0]).toMatchObject({ kind: 'pill', id: 'signin', to: '/auth' });
     expect(visitor[1].tiles.find((t) => t.id === 'reservations')?.kind).toBe('pill');
+  });
+
+  // The owner, 2026-11-07: "ponha seus nomes abaixo do círculo … apenas 1 nome para cada".
+  it('gives every round button one word for under its circle, and nothing else gets one', () => {
+    const pages = buildMenuPages(ctx({ signedIn: false }));
+    const round = pages.flatMap((p) => p.tiles).flatMap((t) => (t.kind === 'cluster' ? t.items : t.kind === 'round' ? [t] : []));
+    expect(round.length).toBe(19);
+    for (const item of round) expect(item.short, item.id).toMatch(/^menuWord\w+$/i);
+    const others = pages.flatMap((p) => p.tiles).filter((t) => t.kind !== 'cluster' && t.kind !== 'round');
+    for (const t of others) expect('short' in t && t.short).toBeFalsy();
+  });
+
+  // 9 letters of a 600-weight 11px face is ~50px: the most a 51.5px cell (a 320px phone) holds.
+  it('keeps every word, in every language, to one token of at most nine letters', () => {
+    for (const dict of [pt, en, es, fr, sw]) {
+      const words = Object.entries(dict).filter(([k]) => k.startsWith('menuWord'));
+      expect(words.length).toBe(19);
+      for (const [key, word] of words) {
+        expect(word, key).toMatch(/^\S+$/);
+        expect(word.length, `${key}=${word}`).toBeLessThanOrEqual(9);
+      }
+    }
+  });
+
+  it('draws Sair with the power symbol, the one the old corner button had', () => {
+    const signout = buildMenuPages(ctx())[1].tiles.find((t) => t.id === 'signout');
+    expect(signout && 'icon' in signout && signout.icon).toBe(Power);
   });
 
   it('puts every destination on exactly one page', () => {
@@ -165,10 +201,9 @@ describe('the platform menu has no small buttons', () => {
 
   // Seven rows of four on a 320×640 phone is 456px of a 474px page: one more cell would start an eighth
   // row and push the page past one screen, which the owner asked never to see ("apenas 2" telas).
-  it('fits the first page in exactly seven rows of four, with no hole', () => {
-    for (const signedIn of [true, false]) {
-      expect(cells(buildMenuPages(ctx({ signedIn }))[0].tiles)).toBe(28);
-    }
+  it('fits the first page in exactly seven rows of four, with no hole (a visitor: one row more, "Entrar")', () => {
+    expect(cells(buildMenuPages(ctx())[0].tiles)).toBe(28);
+    expect(cells(buildMenuPages(ctx({ signedIn: false }))[0].tiles)).toBe(32);
   });
 
   it('keeps the second page to six rows, and signing out the last thing on it', () => {

@@ -7,6 +7,7 @@
 import { installTextInputSecurity } from '../lib/installTextInputSecurity';
 import { installChunkRecovery } from '../lib/chunkRecovery';
 import { installNoPageZoom, undoBrowserPageZoom } from '../lib/noPageZoom';
+import { installTouchScrollGuard } from '../lib/scrollLock';
 import { hideBootSplash } from '../lib/bootSplash';
 import { surfaceForHostname } from '../surface';
 import { startBusinessApp } from './main';
@@ -17,6 +18,8 @@ installChunkRecovery();
 installTextInputSecurity();
 installNoPageZoom();
 undoBrowserPageZoom();
+// A touch never scrolls the page under an open layer (lib/scrollLock.ts).
+installTouchScrollGuard();
 
 if (surfaceForHostname(window.location.hostname) === 'business') {
   startBusinessApp().catch((error: unknown) => {

@@ -945,7 +945,6 @@ const en: Record<string, string> = {
   "activationRejectedDesc": "Your activation request has been rejected. Please contact our support team.",
   "contactSupport": "Contact Support",
   "close": "Close",
-  "closeMenu": "Close menu",
   "minutes": "Minutes",
   "hours": "Hours",
   "days": "Days",
@@ -6428,7 +6427,28 @@ const en: Record<string, string> = {
   "recResetDesc": "Erases what the engine learned from your activity. Your objectives stay.",
   "recResetAction": "Reset",
   "recResetConfirm": "Reset suggested content? The engine forgets what it learned and starts again.",
-  "recResetDone": "Suggested content reset."
+  "recResetDone": "Suggested content reset.",
+  // The platform menu: the one word under each round button (menu/menuModel.ts `short`); it has to
+  // fit a 51px cell on a 320px phone, which is why some are shorter than the page's own name.
+  "menuWordHome": "Home",
+  "menuWordMessages": "Messages",
+  "menuWordNotifications": "Alerts",
+  "menuWordSearch": "Search",
+  "menuWordSpecialists": "Experts",
+  "menuWordServices": "Services",
+  "menuWordAccommodation": "Housing",
+  "menuWordJobs": "Jobs",
+  "menuWordShorts": "Shorts",
+  "menuWordTourism": "Tourism",
+  "menuWordEvents": "Events",
+  "menuWordPins": "Pins",
+  "menuWordGroups": "Groups",
+  "menuWordEducation": "Education",
+  "menuWordShop": "Shop",
+  "menuWordProfile": "Profile",
+  "menuWordSettings": "Settings",
+  "menuWordSaved": "Saved",
+  "menuWordHelp": "Help",
 };
 
 export default en;

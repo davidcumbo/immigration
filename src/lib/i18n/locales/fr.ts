@@ -945,7 +945,6 @@ const fr: Record<string, string> = {
   "activationRejectedDesc": "Votre demande d'activation a été refusée. Veuillez contacter notre équipe d'assistance.",
   "contactSupport": "Contacter le support",
   "close": "Fermer",
-  "closeMenu": "Fermer le menu",
   "minutes": "Minutes",
   "hours": "Heures",
   "days": "Jours",
@@ -6428,7 +6427,28 @@ const fr: Record<string, string> = {
   "recResetDesc": "Efface ce que le moteur a appris de votre activité. Vos objectifs restent.",
   "recResetAction": "Réinitialiser",
   "recResetConfirm": "Réinitialiser les contenus suggérés ? Le moteur oublie ce qu'il a appris et recommence.",
-  "recResetDone": "Contenus suggérés réinitialisés."
+  "recResetDone": "Contenus suggérés réinitialisés.",
+  // The platform menu: the one word under each round button (menu/menuModel.ts `short`); it has to
+  // fit a 51px cell on a 320px phone, which is why some are shorter than the page's own name.
+  "menuWordHome": "Accueil",
+  "menuWordMessages": "Messages",
+  "menuWordNotifications": "Alertes",
+  "menuWordSearch": "Chercher",
+  "menuWordSpecialists": "Experts",
+  "menuWordServices": "Services",
+  "menuWordAccommodation": "Logement",
+  "menuWordJobs": "Emplois",
+  "menuWordShorts": "Shorts",
+  "menuWordTourism": "Tourisme",
+  "menuWordEvents": "Agenda",
+  "menuWordPins": "Pins",
+  "menuWordGroups": "Groupes",
+  "menuWordEducation": "Études",
+  "menuWordShop": "Boutique",
+  "menuWordProfile": "Profil",
+  "menuWordSettings": "Réglages",
+  "menuWordSaved": "Favoris",
+  "menuWordHelp": "Aide",
 };
 
 export default fr;

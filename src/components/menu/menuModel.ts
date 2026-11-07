@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   Award, Baby, Bell, Book, BookOpen, Bookmark, Briefcase, Building2, Calendar, Clapperboard, Globe, GraduationCap,
-  Heart, HelpCircle, Home, Languages, LayoutGrid, LogOut, MapPin, MessageSquare, Moon, Pin, Search, Settings,
+  Heart, HelpCircle, Home, Languages, LayoutGrid, LogIn, MapPin, MessageSquare, Moon, Pin, Power, Search, Settings,
   ShoppingBag, Sparkles, Star, Sun, User, Users, Wrench,
 } from 'lucide-react';
 
@@ -34,6 +34,8 @@ export interface CcItem {
   to?: string;
   onClick?: () => void;
   subtitle?: string;
+  /** The one word under a round button; `label` stays the full, accessible name. */
+  short?: string;
   /** Unread marker on the icon disc. */
   dot?: boolean;
   /** Activating it does not close the menu (a toggle, an accordion). */
@@ -90,35 +92,40 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
   const go = (id: string, icon: LucideIcon, label: string, to: string, extra: Partial<CcItem> = {}): CcItem => ({ id, icon, label, to, ...extra });
 
   // ── every destination the old drawer and the desktop flyout had ────────────────────────
-  const home = go('home', Home, L('inicio', 'Página Inicial'), '/');
-  const messages = go('messages', MessageSquare, L('messages', 'Mensagens'), '/messages', { dot: ctx.hasNewMessages });
-  const notifications = go('notifications', Bell, L('notifications', 'Notificações'), '/notifications', { dot: ctx.hasNewNotifications });
+  // `short` is the one word drawn under a round button (the owner, 2026-11-07: "ponha seus nomes
+  // abaixo do círculo … apenas 1 nome para cada"): the `menuWord*` keys, chosen per language to fit a
+  // 51px cell on a 320px phone. The full name stays the accessible label and the tooltip.
+  const word = (key: string, fallback: string) => L(key, fallback);
+  const home = go('home', Home, L('inicio', 'Página Inicial'), '/', { short: word('menuWordHome', 'Início') });
+  const messages = go('messages', MessageSquare, L('messages', 'Mensagens'), '/messages', { dot: ctx.hasNewMessages, short: word('menuWordMessages', 'Mensagens') });
+  const notifications = go('notifications', Bell, L('notifications', 'Notificações'), '/notifications', { dot: ctx.hasNewNotifications, short: word('menuWordNotifications', 'Avisos') });
   const relationships = go('relationships', Heart, L('relationships', 'Namoro & Amizade'), '/relationships', { subtitle: ctx.language === 'pt' ? 'Novo' : 'New' });
   const community = go('community', Users, L('community', 'Comunidades'), '/community');
-  const myGroups = go('my-groups', Users, L('myGroups', 'Meus Grupos'), '/my-groups');
-  const events = go('events', Calendar, L('events', 'Eventos'), '/eventos');
+  const myGroups = go('my-groups', Users, L('myGroups', 'Meus Grupos'), '/my-groups', { short: word('menuWordGroups', 'Grupos') });
+  const events = go('events', Calendar, L('events', 'Eventos'), '/eventos', { short: word('menuWordEvents', 'Eventos') });
   // Search, whose browse state is the Explore grid. '/popular' was never a route — it fell through
   // to Home. Named "Pesquisar", as its glyph says, now that it is one of the main four buttons.
-  const search = go('search', Search, L('search', 'Pesquisar'), '/search');
-  const shorts = go('shorts', Clapperboard, L('shorts', 'Shorts'), '/shorts');
+  const search = go('search', Search, L('search', 'Pesquisar'), '/search', { short: word('menuWordSearch', 'Procurar') });
+  const shorts = go('shorts', Clapperboard, L('shorts', 'Shorts'), '/shorts', { short: word('menuWordShorts', 'Shorts') });
   const videos = go('videos', Clapperboard, L('videos', 'Vídeos'), '/videos');
-  const turismo = go('turismo', MapPin, L('turismo', 'Turismo'), '/turismo');
+  const turismo = go('turismo', MapPin, L('turismo', 'Turismo'), '/turismo', { short: word('menuWordTourism', 'Turismo') });
   const destinations = go('destinations', Globe, L('destinations', 'Destinos'), '/countries');
   const blog = go('blog', BookOpen, L('blog', 'Blog'), '/blog');
-  const pins = go('pins', Pin, L('himmihPins', 'HIMMIH Pins'), '/pins');
-  const specialists = go('specialists', Wrench, L('specialists', 'Especialistas'), '/specialists');
-  const services = go('services', Award, L('services', 'Serviços'), '/services');
-  const accommodations = go('accommodations', Building2, L('accommodations', 'Alojamentos'), '/accommodations');
-  const education = go('education', GraduationCap, L('education', 'Educação'), '/education');
-  const jobs = go('jobs', Briefcase, L('jobs', 'Empregos'), '/jobs');
-  const market = go('market', ShoppingBag, L('marketCentral', 'Mercado'), '/market');
+  const pins = go('pins', Pin, L('himmihPins', 'HIMMIH Pins'), '/pins', { short: word('menuWordPins', 'Pins') });
+  const specialists = go('specialists', Wrench, L('specialists', 'Especialistas'), '/specialists', { short: word('menuWordSpecialists', 'Peritos') });
+  const services = go('services', Award, L('services', 'Serviços'), '/services', { short: word('menuWordServices', 'Serviços') });
+  const accommodations = go('accommodations', Building2, L('accommodations', 'Alojamentos'), '/accommodations', { short: word('menuWordAccommodation', 'Estadia') });
+  const education = go('education', GraduationCap, L('education', 'Educação'), '/education', { short: word('menuWordEducation', 'Educação') });
+  const jobs = go('jobs', Briefcase, L('jobs', 'Empregos'), '/jobs', { short: word('menuWordJobs', 'Empregos') });
+  const market = go('market', ShoppingBag, L('marketCentral', 'Mercado'), '/market', { short: word('menuWordShop', 'Loja') });
   const scholarships = go('scholarships', Star, L('scholarships', 'Bolsas de Estudo'), '/statistics');
   const reservations = go('reservations', Calendar, L('myReservations', 'As minhas marcações'), '/reservations');
-  const saved = go('saved', Bookmark, L('savedPageTitle', 'Guardados'), '/saved');
-  const profile = go('profile', User, L('profile', 'Perfil'), '/profile', { subtitle: ctx.handle ? `@${ctx.handle}` : undefined });
+  const saved = go('saved', Bookmark, L('savedPageTitle', 'Guardados'), '/saved', { short: word('menuWordSaved', 'Guardados') });
+  const profile = go('profile', User, L('profile', 'Perfil'), '/profile', { subtitle: ctx.handle ? `@${ctx.handle}` : undefined, short: word('menuWordProfile', 'Perfil') });
   const credits = go('credits', Sparkles, L('aiCredits', 'Créditos de IA'), '/credits');
-  const settings = go('settings', Settings, L('accountSettings', 'Configurações'), '/settings');
-  const support: CcItem = { id: 'support', icon: HelpCircle, label: L('support', 'Suporte'), onClick: ctx.onSupport };
+  const settings = go('settings', Settings, L('accountSettings', 'Configurações'), '/settings', { short: word('menuWordSettings', 'Ajustes') });
+  const support: CcItem = { id: 'support', icon: HelpCircle, label: L('support', 'Suporte'), onClick: ctx.onSupport, short: word('menuWordHelp', 'Ajuda') };
+  const signIn = go('signin', LogIn, L('signIn', 'Entrar'), '/auth');
 
   const eduCategories = [
     { id: 'infantil', label: L('eduInfantil', 'Infantil'), icon: Baby },
@@ -145,6 +152,8 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
   //
   // Seven rows, 28 cells, no hole — which is what keeps the page one screen on a 320×640 phone
   // (seven rows of a 51.5px cell is 456px against the 474px that screen leaves). The test counts.
+  // A visitor gets one row more, first: "Entrar", across the width, where it cannot be missed (the
+  // corners are Back and Close only — the owner, 2026-11-07).
   const theme = ctx.theme;
   const compact: CcPage = {
     id: 'compact',
@@ -152,6 +161,7 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
     solid: true,
     label: L('inicio', 'Início'),
     tiles: [
+      ...(ctx.signedIn ? [] : [{ kind: 'pill' as const, ...signIn }]),
       { kind: 'cluster', id: 'cluster-social', label: L('connectionsAndMessages', 'Conexões & Mensagens'),
         items: [home, messages, notifications, search] },
       { kind: 'cluster', id: 'cluster-services', label: L('services', 'Serviços'),
@@ -213,12 +223,12 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
         : []),
       { kind: 'pill2', ...blog },
       { kind: 'pill2', ...scholarships },
-      // Sign out is a named tile, here and only here. It used to be a bare power glyph in the top
-      // corner as well — the corner the close button now holds, so the two can never be mistaken
-      // for each other. A visitor's "Entrar" is the top-left corner's (ControlCenter.tsx).
+      // Sign out is a named tile, here and only here, with the power symbol the old corner button
+      // had (the owner, 2026-11-07: "o símbolo do botão de sair deve ser aquele de desligar"). The
+      // corners are Back and Close, so the two can never be mistaken for each other.
       ...(ctx.signedIn
         ? [{ kind: 'pill2' as const, ...reservations },
-           { kind: 'pill2' as const, id: 'signout', icon: LogOut, label: L('logOut', 'Sair'), onClick: ctx.onSignOut, quiet: true }]
+           { kind: 'pill2' as const, id: 'signout', icon: Power, label: L('logOut', 'Sair'), onClick: ctx.onSignOut, quiet: true }]
         // A visitor has nothing to sign out of: Reservas takes the whole row.
         : [{ kind: 'pill' as const, ...reservations }]),
       // No admin or employee row: those panels live in the staff console, whose address the

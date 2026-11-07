@@ -92,15 +92,15 @@ body .cc-panel-host {
   left: 304px;
   /* As tall as the window allows, and as wide as lets the first page's seven rows fit that
      height, so the panel pages like the phone does instead of clipping its last row. The rows
-     cost 7 cells + 6 gaps (96px); the bar and status line above them 98px, the page's padding
-     68px: 264px with a pixel of slack. Each cell is a quarter of (width − 2 × 30px margin − 3 ×
+     cost 7 cells + 7 × 18px of words + 6 gaps (96px); the bar and status line above them 98px,
+     the page's padding 32px: 352px. Each cell is a quarter of (width − 2 × 30px margin − 3 ×
      16px gap), so the width that fits is 108px + 4/7 of what is left — capped at the 388px it
-     always was (a 70px cell, at windows from ~900px tall), and never under 300px, where a very
-     short window scrolls a little instead: there is no height to give it there. A 1280×800 or
-     1366×768 laptop gets 370 / 352px and the whole page. */
+     always was (a 70px cell, at windows from ~920px tall), and never under 300px, where a very
+     short window scrolls a little instead: there is no height to give it there. A 1280×800
+     laptop gets 318px (a 52px cell, 48px box buttons) and the whole page. */
   --cc-panel-h: min(840px, calc(100vh - 80px));
   height: var(--cc-panel-h);
-  width: clamp(300px, calc(108px + (var(--cc-panel-h) - 264px) * 4 / 7), 388px);
+  width: clamp(300px, calc(108px + (var(--cc-panel-h) - 352px) * 4 / 7), 388px);
   --cc-margin: 30px;
   color: var(--cc-text);
 }
@@ -132,12 +132,14 @@ body .cc-panel {
      with that rule's, and which one won would depend on bundle order. */
   --lg-lift: 0 30px 90px rgba(0, 0, 0, 0.42);
 }
+/* The card's pages sit 16px from its top bar and bottom edge (the width formula above counts on it). */
+body .cc-panel .cc-page { padding-top: 16px; padding-bottom: 16px; }
 body .cc-dismiss { position: fixed; inset: 0; z-index: 9499; }
 
 /* ── top bar and status row ───────────────────────────────────────────────────────────── */
-/* The two corners — the "+" (or a visitor's "Entrar") and the close X — are glass discs of their
-   own, 44px, lined up with the tile column's edges, so the way out is as plain to see and to hit as
-   any tile. They were bare 17px glyphs in an invisible 44px box. */
+/* The two corners — Back and the close X — are glass discs of their own, 44px, lined up with the
+   tile column's edges, so the way out is as plain to see and to hit as any tile. They were bare
+   17px glyphs in an invisible 44px box. */
 body .cc-top {
   flex-shrink: 0;
   display: flex;
@@ -154,17 +156,13 @@ body .cc-corner {
   place-items: center;
   border-radius: 999px;
 }
-body .cc-corner svg { width: 20px; height: 20px; stroke-width: 2.5; }
-body .cc-corner--word {
-  width: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 18px 0 14px;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1;
-}
+body .cc-corner svg { width: 20px; height: 20px; stroke-width: 2.5; transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* The "+" turns into an X while its create options are open, as the Feed bar's own does. */
+body .cc-corner--open svg { transform: rotate(45deg); }
+/* The "+" options at the top of the first page: a block the tiles slide down for. Clipped while its
+   height animates; its grid keeps one gap of room from the tiles under it. */
+body .cc-create { overflow: hidden; }
+body .cc-create-grid { padding-bottom: var(--cc-gap); }
 body .cc-status {
   flex-shrink: 0;
   display: flex;
@@ -203,6 +201,7 @@ body .cc-scroll {
      its middle. Proximity snaps when they let go near a page edge and leaves them alone
      otherwise. */
   scroll-snap-type: y proximity;
+  touch-action: pan-y;
   /* Momentum on iOS, and a smooth glide when the pager scrolls a page into view. */
   -webkit-overflow-scrolling: touch;
   scroll-behavior: smooth;
@@ -216,10 +215,18 @@ body .cc-scroll {
   body .cc-scroll { scroll-behavior: auto; }
 }
 body .cc-scroll::-webkit-scrollbar { display: none; }
+/* Paging (every page fits the screen — ControlCenter's `paging`): the scroller never scrolls on its
+   own; a flick or a wheel notch turns one whole page (scrollIntoView), as iOS's Control Center does
+   (the owner, 2026-11-07: "o deslize sobre o menu deve saltar para o outro"). `touch-action: none`
+   so a touch screen without the lock (the desktop panel) does not pan the page under it either. */
+body .cc-scroll[data-paging] { overflow-y: hidden; touch-action: none; scroll-snap-type: none; }
 body .cc-page {
   scroll-snap-align: start;
   min-height: 100cqh;
-  padding: 28px var(--cc-margin) 40px;
+  /* 24px, not the 28/40 it was: with the words under the round buttons the first page is 680px of
+     tiles at 390px wide, and 748px of page did not fit the 746px screen — by two pixels, which was
+     enough to turn the paging off (ControlCenter's `paging`) and leave it scrolling freely. */
+  padding: 24px var(--cc-margin);
   /* The width the grid is drawn from; see --cc-cell below. */
   container-type: inline-size;
 }
@@ -229,31 +236,58 @@ body .cc-grid {
   --cc-disc-size: calc(var(--cc-cell) * 0.59);
   /* Concentric: the disc's radius (0.295) plus its inset (0.205). See the header. */
   --cc-radius: calc(var(--cc-cell) * 0.5);
+  /* The room under a round button for its one word (the owner, 2026-11-07: "ponha seus nomes abaixo
+     do círculo"); a page with no round buttons keeps the square rows. */
+  --cc-word: 0px;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-auto-rows: var(--cc-cell);
+  grid-auto-rows: calc(var(--cc-cell) + var(--cc-word));
   grid-auto-flow: row dense;
   gap: var(--cc-gap);
 }
+body .cc-grid:has(> .cc-round) { --cc-word: 18px; }
+/* The one word under a round button: small, crisp, one line, the reference's own label style. It may
+   reach half a gap into the gutter either side, which is still clear of the neighbour's word. */
+body .cc-word {
+  display: block;
+  box-sizing: border-box;
+  height: var(--cc-word);
+  padding-top: 4px;
+  margin: 0 calc(var(--cc-gap) / -2);
+  font-size: clamp(11px, 3.9cqw, 12px);
+  font-weight: 600;
+  line-height: 14px;
+  letter-spacing: -0.01em;
+  text-align: center;
+  white-space: nowrap;
+  overflow: visible;
+  color: var(--cc-text);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+:root[data-theme="light"] body .cc-word { text-shadow: none; }
 
 /* ── the page pager on the right edge (the reference's heart / note / antenna) ────────── */
+/* The whole right margin, top to bottom: a tap on an icon jumps to its page, and a flick anywhere on the
+   strip turns the page (ControlCenter's onPagerTouchEnd / onPagerWheel). `touch-action: none` keeps the
+   browser from treating the flick as a scroll of anything else. */
 body .cc-pager {
   position: absolute;
   z-index: 2;
-  top: 50%;
+  top: 0;
+  bottom: 0;
   right: 0;
   width: var(--cc-margin);
-  transform: translateY(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 18px;
-  pointer-events: none;
+  justify-content: center;
+  gap: 14px;
+  touch-action: none;
 }
+/* Each tab is a whole 44px target, like every other control on this screen. */
 body .cc-pager button {
-  pointer-events: auto;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
   border-radius: 999px;
@@ -262,7 +296,7 @@ body .cc-pager button {
 }
 body .cc-pager button[aria-current="true"] { color: var(--cc-text); }
 body .cc-pager button:active { transform: scale(0.9); }
-body .cc-pager svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+body .cc-pager svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; }
 body .cc-pager button[aria-current="true"] svg { stroke-width: 2.4; }
 body .cc-pager button[aria-current="true"][data-solid] svg { fill: currentColor; }
 
@@ -304,7 +338,7 @@ body .cc-glass:focus-visible { outline: 2px solid var(--cc-accent); outline-offs
    token, not as a ::before background, so it holds whichever stylesheet the bundle puts last.
    On the blue, the glyph is black (AGENTS.md: lettering and icons on the accent are black). */
 body .cc-glass.cc-on { --lg-veil: var(--cc-solid); --lg-veil-press: var(--cc-solid); }
-body .cc-glass.cc-round.cc-on { --lg-veil: var(--cc-accent); --lg-veil-press: var(--cc-accent); color: #000; }
+body .cc-glass.cc-round-disc.cc-on { --lg-veil: var(--cc-accent); --lg-veil-press: var(--cc-accent); color: #000; }
 body .cc-glass.cc-quiet { color: var(--cc-text-dim); }
 
 /* ── tile shapes ──────────────────────────────────────────────────────────────────────── */
@@ -338,12 +372,30 @@ body .cc-pill--half {
 body .cc-pill--half .cc-title { font-size: clamp(13px, 4.7cqw, 15px); overflow-wrap: break-word; hyphens: manual; }
 /* Three cells: a long single word ("Comunidades") that a half pill would break, beside a round tile. */
 body .cc-pill--wide { grid-column: span 3; }
+/* A round tile is a column — the glass disc, then its word — and the whole column is the target. */
 body .cc-round {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-decoration: none;
+  color: var(--cc-text);
+  -webkit-tap-highlight-color: transparent;
+}
+body .cc-round-disc {
+  position: relative;
+  width: var(--cc-cell);
+  height: var(--cc-cell);
   border-radius: 999px;
   display: grid;
   place-items: center;
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-body .cc-round svg { width: calc(var(--cc-cell) * 0.4); height: calc(var(--cc-cell) * 0.4); }
+body .cc-round:active .cc-round-disc { transform: scale(0.965); }
+body .cc-round:focus-visible { outline: none; }
+body .cc-round:focus-visible .cc-round-disc { outline: 2px solid var(--cc-accent); outline-offset: 3px; }
+body .cc-round-disc svg { width: calc(var(--cc-cell) * 0.4); height: calc(var(--cc-cell) * 0.4); }
+/* Pills beside a round tile keep the circle's height and line up with it, not with its word. */
+body .cc-grid:has(> .cc-round) > .cc-pill { height: var(--cc-cell); align-self: start; }
 /* Four big buttons, one per quadrant, and nothing smaller (the owner: "Remova os botões pequenos").
    0.16 of a cell around and between them keeps each at least 44px: 47px on a 320px phone, 58px at
    390px. The corner is concentric with them — a button's radius (0.38 of a cell + a quarter gap)
@@ -412,25 +464,36 @@ body .cc-sub {
 body .cc-chev { width: 14px; height: 14px; flex-shrink: 0; color: var(--cc-text-dim); }
 body .cc-pill > .cc-chev { margin-left: auto; margin-right: 2px; }
 
-/* the cluster's buttons */
+/* the cluster's buttons: a disc and its word, the quadrant's width wide. With the rows 18px taller
+   for the words, each quadrant is exactly the disc plus that 18px. */
 body .cc-big {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1;
-  border-radius: 999px;
-  background: var(--cc-disc);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
   color: var(--cc-text);
-  position: relative;
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
+}
+body .cc-big-disc {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--cc-disc);
   transition: transform 0.15s, background-color 0.15s;
 }
-body .cc-big svg { width: 42%; height: 42%; }
-body .cc-big:hover { background: color-mix(in srgb, var(--cc-disc), var(--cc-text) 14%); }
-body .cc-big:active { transform: scale(0.9); }
-body .cc-big:focus-visible { outline: 2px solid var(--cc-accent); outline-offset: 2px; }
-body .cc-big.cc-on { background: var(--cc-accent); color: #000; }
+body .cc-big-disc svg { width: 42%; height: 42%; }
+body .cc-big:hover .cc-big-disc { background: color-mix(in srgb, var(--cc-disc), var(--cc-text) 14%); }
+body .cc-big:active .cc-big-disc { transform: scale(0.9); }
+body .cc-big:focus-visible { outline: none; }
+body .cc-big:focus-visible .cc-big-disc { outline: 2px solid var(--cc-accent); outline-offset: 2px; }
+body .cc-big.cc-on .cc-big-disc { background: var(--cc-accent); color: #000; }
 body .cc-big .cc-dot { top: 4%; right: 4%; }
+/* The quadrant's word may reach half the cluster's inner gap either side. */
+body .cc-big .cc-word { margin: 0 calc(var(--cc-cluster-pad) / -2); }
 
 /* the tall pills: the reference's sliders */
 body .cc-tall {
@@ -504,9 +567,14 @@ body .cc-tall-badge {
   from { opacity: 0; }
   to { opacity: 1; }
 }
-/* The status line and the pager hold no glass, so they can simply fade with the tiles. */
+/* The status line, the pager and the words under the round buttons hold no glass, so they can
+   simply fade with the tiles (a word takes its tile's own delay, through the inherited `--cc-i`). */
 body .cc-status,
 body .cc-pager { animation: cc-tile-fade-in 0.26s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+body .cc-word {
+  animation: cc-tile-fade-in 0.26s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation-delay: calc(min(var(--cc-i, 0) * 14ms, 84ms) + var(--cc-page-i, 0) * 60ms);
+}
 /* The desktop card arrives with its tiles instead of popping in under them: its own glass layers
    fade — never the card itself, which is the tiles' ancestor (see the header). */
 body .cc-panel::before,
@@ -556,8 +624,8 @@ body .cc-panel[data-leaving='true'] .cc-glass > * {
   animation: cc-tile-fade-out 0.14s cubic-bezier(0.4, 0, 1, 1) forwards;
   animation-delay: calc(var(--cc-exit-span) - min(var(--cc-i, 0) * 10ms, 60ms));
 }
-body .cc-shell[data-leaving='true'] :is(.cc-status, .cc-pager),
-body .cc-panel[data-leaving='true'] :is(.cc-status, .cc-pager) {
+body .cc-shell[data-leaving='true'] :is(.cc-status, .cc-pager, .cc-word),
+body .cc-panel[data-leaving='true'] :is(.cc-status, .cc-pager, .cc-word) {
   animation: cc-tile-fade-out 0.14s cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 /* The card's glass goes last, just inside the panel's 0.22s exit. */
@@ -575,10 +643,11 @@ body .cc-panel[data-leaving='true']::after {
   body .cc-glass > *,
   body .cc-status,
   body .cc-pager,
+  body .cc-word,
   body .cc-panel::before,
   body .cc-panel::after,
-  body .cc-shell[data-leaving='true'] :is(.cc-status, .cc-pager),
-  body .cc-panel[data-leaving='true'] :is(.cc-status, .cc-pager),
+  body .cc-shell[data-leaving='true'] :is(.cc-status, .cc-pager, .cc-word),
+  body .cc-panel[data-leaving='true'] :is(.cc-status, .cc-pager, .cc-word),
   body .cc-panel[data-leaving='true']::before,
   body .cc-panel[data-leaving='true']::after,
   body .cc-shell[data-leaving='true'] .cc-glass,
@@ -592,6 +661,7 @@ body .cc-panel[data-leaving='true']::after {
     animation: none;
   }
   body .cc-glass,
-  body .cc-big,
+  body .cc-round-disc,
+  body .cc-big-disc,
   body .cc-tall-fill { transition: none; }
 }
