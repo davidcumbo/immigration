@@ -367,3 +367,26 @@ new class of defect, add its rule here in the same change.
   run once per statement, not once per row.
 - **Large migration payloads are sent from a file** (`curl -d @file`), and a version is recorded in
   `schema_migrations` in the same transaction as the change.
+
+## Staff, HIMMIH Ads and HIMMIH Business (2026-11-07, applied: 20261107193000, 194000, 195000, 195100)
+
+- **No staff power acts on its holder or on another staff account** (ban, deactivate, appoint, grant):
+  only the administrator acts on staff, and nobody makes themselves administrator, CEO or leader.
+  `user_roles` has no client write path; `fin_set_employee_role` is the only writer.
+- **A permission that creates value is capped and cited**: `ai_credits` grants at most 500 per call and
+  2,000 a day, never to oneself, and must cite the member's request.
+- **Money decisions follow separation of duties**: a finance employee never verifies their own claim; a
+  verified amount never exceeds the claim and keeps its currency; an Ads administrator never confirms a
+  deposit on an account they belong to; a refunded or disputed deposit never funds delivery.
+- **A ban is enforced where the data lives**: the account is signed out (`banned_until`, sessions and
+  refresh tokens removed) and restrictive policies refuse its writes.
+- **Each staff permission reads only the member columns its own screen shows** (`profiles_private` masks
+  per tier). When a later migration adds a column to `profiles_private`, it adds the mask and updates
+  193000's column-count self-check pattern in its own self-check.
+- **Every staff predicate (`is_admin`, `worker_has_permission`, Ads/Business staff) requires the second
+  factor when the account has one** (`staff_second_factor_ok()`); accounts without one keep working until
+  the administrator sets the enrolment deadline (`admin_set_staff_second_factor_deadline`).
+- **Public inventories carry no competitor data** (bids, budgets, pacing); a job closes when its
+  organization loses verification; an application link stays on the platform.
+- **Before restating a view or function, re-read production right before applying**: another session may
+  have changed it the same day (the `accessibility` column arrived in `profiles_private` during this audit).

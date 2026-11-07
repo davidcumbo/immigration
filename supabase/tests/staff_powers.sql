@@ -1345,10 +1345,52 @@ begin
   exception when insufficient_privilege then v_ok := true;
   end;
   if not v_ok then raise exception 'FAIL 3.11: a worker activated a plan nobody requested'; end if;
+  -- A cited request must exist, be pending, and be this member's (for this plan).
+  v_ok := false;
+  begin
+    perform public.ai_admin_activate_subscription(pg_temp.u('m3'), '00000000-0000-4000-8000-0000000000f1', 1, gen_random_uuid());
+  exception when no_data_found then v_ok := true;
+  end;
+  if not v_ok then raise exception 'FAIL 3.12a: a worker activated a plan on a request that does not exist'; end if;
+  execute 'reset role';
+  insert into public.ai_subscription_requests (id, user_id, plan_id, cycles) values
+    ('00000000-0000-4000-8000-0000000000c1', pg_temp.u('m3'), '00000000-0000-4000-8000-0000000000f1', 1),
+    ('00000000-0000-4000-8000-0000000000c2', pg_temp.u('m2'), '00000000-0000-4000-8000-0000000000f1', 1);
+  insert into public.ai_credit_purchase_requests (id, user_id, package_id, credits_amount) values
+    ('00000000-0000-4000-8000-0000000000c3', pg_temp.u('m2'), '00000000-0000-4000-8000-0000000000f2', 500);
+  execute 'set local role authenticated';
   v_ok := false;
   begin
     perform public.ai_admin_activate_subscription(pg_temp.u('m3'), '00000000-0000-4000-8000-0000000000f1', 1,
-      gen_random_uuid(), '00000000-0000-4000-8000-0000000000e2');
+      '00000000-0000-4000-8000-0000000000c2');
+  exception when no_data_found then v_ok := true;
+  end;
+  if not v_ok then raise exception 'FAIL 3.12b: one member''s request activated a plan for another'; end if;
+  v_ok := false;
+  begin
+    perform public.ai_admin_fulfill_credit_purchase(pg_temp.u('m3'), '00000000-0000-4000-8000-0000000000f2',
+      '00000000-0000-4000-8000-0000000000c3');
+  exception when no_data_found then v_ok := true;
+  end;
+  if not v_ok then raise exception 'FAIL 3.12c: one member''s purchase request paid another''s credits'; end if;
+  v_ok := false;
+  begin
+    perform public.ai_admin_activate_subscription(pg_temp.u('m3'), '00000000-0000-4000-8000-0000000000f1', 24,
+      '00000000-0000-4000-8000-0000000000c1');
+  exception when invalid_parameter_value then v_ok := true;
+  end;
+  if not v_ok then raise exception 'FAIL 3.12d: a worker granted more cycles than the member asked for'; end if;
+  v_ok := false;
+  begin
+    perform public.admin_grant_credits(pg_temp.u('m3'), 500, 'Créditos incluídos no plano Pro');
+  exception when invalid_parameter_value then
+    v_ok := sqlerrm like 'Motivo reservado%';
+  end;
+  if not v_ok then raise exception 'FAIL 3.12e: an adjustment borrowed the plan-credits reason to escape the daily bound'; end if;
+  v_ok := false;
+  begin
+    perform public.ai_admin_activate_subscription(pg_temp.u('m3'), '00000000-0000-4000-8000-0000000000f1', 1,
+      '00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000e2');
   exception when invalid_parameter_value then v_ok := true;
   end;
   if not v_ok then raise exception 'FAIL 3.12: a plan was activated on an unverified claim'; end if;
