@@ -75,6 +75,46 @@ describe('recordTransferEvidence', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it('a computer whose exact fix times out is still located, roughly, by a second coarse try', async () => {
+    const tries: boolean[] = [];
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      permissions: { query: async () => ({ state: 'granted' }) },
+      geolocation: {
+        getCurrentPosition: (ok: PositionCallback, fail: PositionErrorCallback, options: PositionOptions) => {
+          tries.push(Boolean(options.enableHighAccuracy));
+          if (options.enableHighAccuracy) fail({ code: 3, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3, message: 'slow' } as GeolocationPositionError);
+          else ok(fix(38.72, -9.14, 1800) as unknown as GeolocationPosition);
+        },
+      },
+      mediaDevices: undefined,
+    });
+    const send = vi.fn(async (_form: FormData) => undefined);
+    await recordTransferEvidence('HB', send);
+    expect(tries).toEqual([true, false]);
+    expect(send.mock.calls[0][0].get('latitude')).toBe('38.72');
+    expect(send.mock.calls[0][0].get('accuracy')).toBe('1800');
+  });
+
+  it('a refused location is never asked twice', async () => {
+    const tries: number[] = [];
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      permissions: { query: async () => ({ state: 'granted' }) },
+      geolocation: {
+        getCurrentPosition: (_ok: PositionCallback, fail: PositionErrorCallback) => {
+          tries.push(1);
+          fail({ code: 1, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3, message: 'no' } as GeolocationPositionError);
+        },
+      },
+      mediaDevices: undefined,
+    });
+    const send = vi.fn(async (_form: FormData) => undefined);
+    await recordTransferEvidence('HB', send);
+    expect(tries.length).toBe(1);
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('a gateway that fails never stops the request', async () => {
     stubDevice({ position: fix(1, 2), camera: false });
     await expect(recordTransferEvidence('HB', async () => { throw new Error('down'); })).resolves.toBeUndefined();
