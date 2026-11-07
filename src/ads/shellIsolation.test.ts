@@ -164,10 +164,13 @@ describe('module graph isolation', () => {
     ]);
     // The dashboard kit, shared with HIMMIH Business and the staff console (React and CSS only).
     // And the bank-transfer evidence's question, selfie countdown and staff panel (React and CSS only, words from each app),
-    // and the looks' pages (src/looks/: Aparência and Acessibilidade, React and CSS only, words from each app).
+    // and the looks' pages (src/looks/: Aparência and Acessibilidade, React and CSS only, words from each app),
+    // and the first-visit guide's engine (src/guide/: React and CSS only, words and data from each app) —
+    // never its social side, src/guide/social/, which reaches the social app's client and dictionary.
     const outside = adsFiles.filter((file) => !file.startsWith('src/ads/') && !file.startsWith('src/dashboard/')
-      && !file.startsWith('src/transferEvidence/') && !file.startsWith('src/looks/') && !SHARED.has(file));
+      && !file.startsWith('src/transferEvidence/') && !file.startsWith('src/looks/') && !file.startsWith('src/guide/') && !SHARED.has(file));
     expect(outside).toEqual([]);
+    expect(adsFiles.filter((file) => file.startsWith('src/guide/social/'))).toEqual([]);
   });
 
   it('never reaches the social shell, feed, stories, the Supabase client or social CSS', () => {

@@ -74,7 +74,7 @@ export function Verification() {
           <Card title={t('verify.request')} description={t('verify.requestDescription')}>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={t('form.legalName')} htmlFor="biz-ver-legal" required>
-                <input id="biz-ver-legal" className="biz-input" value={name} onChange={(e) => setLegalName(e.target.value)} maxLength={200} required />
+                <input id="biz-ver-legal" className="biz-input" data-guide="biz-verify-name" value={name} onChange={(e) => setLegalName(e.target.value)} maxLength={200} required />
               </Field>
               <Field label={t('verify.registration')} htmlFor="biz-ver-reg" hint={t('verify.registrationHint')} required={needsRegistration}>
                 <input id="biz-ver-reg" className="biz-input" value={registration} onChange={(e) => setRegistration(e.target.value)} maxLength={80} autoComplete="off" />
@@ -90,7 +90,7 @@ export function Verification() {
             <div className="mt-4 flex flex-col gap-3">
               <ErrorNote message={error} />
               <div className="flex justify-end">
-                <button type="submit" className="biz-btn-primary" disabled={busy || name.trim().length < 2}>{busy ? t('common.sending') : t('verify.submit')}</button>
+                <button type="submit" className="biz-btn-primary" data-guide="biz-verify-submit" disabled={busy || name.trim().length < 2}>{busy ? t('common.sending') : t('verify.submit')}</button>
               </div>
             </div>
           </Card>

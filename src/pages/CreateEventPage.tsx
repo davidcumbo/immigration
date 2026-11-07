@@ -16,6 +16,7 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { Switch } from '../components/ui/Switch';
 import { UiEmptyState, UiField, UiRow } from '../components/ui/Surface';
 import { useGoBack, useScreenBack } from '../hooks/useGoBack';
+import { guideSignal } from '../guide/core';
 import '../components/ui/listRows.css';
 
 /**
@@ -183,6 +184,7 @@ export function CreateEventPage() {
       if (error) throw error;
 
       addToast(t('createEvent'), 'success');
+      guideSignal('event-created');
       navigate(`/eventos/${data.id}`);
     } catch (err) {
       console.error('Error creating event:', err);
@@ -210,7 +212,7 @@ export function CreateEventPage() {
   const contributionLabel = collectContributions ? contributionCurrency : t('evNoContributions');
 
   const entryRow = (target: CreateEventScreen, icon: React.ReactNode, value?: string, label = t(CREATE_EVENT_SCREENS[target].labelKey)) => (
-    <button key={label} type="button" className="ui-list-row" onClick={() => openScreen(target)}>
+    <button key={label} type="button" className="ui-list-row" onClick={() => openScreen(target)} data-guide={`event-create-${target}`}>
       {icon}
       <span className="ui-list-main ui-list-title">{label}</span>
       {value && <span className="ui-list-value ui-list-value--quiet">{value}</span>}
@@ -254,7 +256,7 @@ export function CreateEventPage() {
             </nav>
           </section>
 
-          <button type="button" onClick={handleSubmit} disabled={loading} className="ui-pill ui-pill--primary w-full disabled:opacity-40">
+          <button type="button" onClick={handleSubmit} disabled={loading} data-guide="event-create-submit" className="ui-pill ui-pill--primary w-full disabled:opacity-40">
             {loading ? t('saving') : t('createEvent')}
           </button>
         </div>

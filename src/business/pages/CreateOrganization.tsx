@@ -76,7 +76,7 @@ export function CreateOrganization() {
       <ErrorNote message={error} />
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" className="biz-btn" onClick={() => navigate(-1)} disabled={busy}>{t('common.cancel')}</button>
-        <button type="submit" className="biz-btn-primary" disabled={busy}>{busy ? t('common.saving') : t('create.submit')}</button>
+        <button type="submit" className="biz-btn-primary" data-guide="biz-org-submit" disabled={busy}>{busy ? t('common.saving') : t('create.submit')}</button>
       </div>
     </form>
   );

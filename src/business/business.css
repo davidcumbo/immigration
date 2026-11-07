@@ -842,3 +842,24 @@ body {
     .biz-form-field-label { padding-top: 0; }
   }
 }
+
+/* ── The first-visit guide (src/guide/guide.css) in HIMMIH Business's colours ─────────────────────────
+   The guide draws only with --guide-* names; here they take this app's tokens, so the bubble, its
+   edge and the ring follow the theme, the looks and high contrast like every other surface. */
+.guide-root.guide-root--business {
+  --guide-veil: rgba(255, 255, 255, 0.2);
+  --guide-solid: rgba(44, 44, 46, 0.96);
+  --guide-spec: rgba(255, 255, 255, 0.68);
+  --guide-surface: var(--biz-surface);
+  --guide-border: var(--biz-border-strong);
+  --guide-text: var(--biz-text);
+  --guide-quiet: var(--biz-text);
+  --guide-ring: var(--biz-accent);
+}
+[data-theme="light"] .guide-root.guide-root--business {
+  --guide-veil: rgba(255, 255, 255, 0.62);
+  --guide-solid: rgba(246, 246, 248, 0.97);
+  --guide-spec: rgba(255, 255, 255, 0.95);
+  --guide-bright: 1.04;
+  --guide-edge-mid: rgba(0, 0, 0, 0.1);
+}

@@ -58,7 +58,7 @@ export function OrganizationForm({ value, onChange, withTaxId, legalNameLocked =
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label={t('form.name')} htmlFor={`${id}-name`} hint={t('form.nameHint')} required>
-        <input id={`${id}-name`} className="biz-input" value={value.name} onChange={set('name')} maxLength={120} autoComplete="organization" required {...invalid('name')} />
+        <input id={`${id}-name`} className="biz-input" data-guide="biz-org-name" value={value.name} onChange={set('name')} maxLength={120} autoComplete="organization" required {...invalid('name')} />
         {err('name')}
       </Field>
       <Field label={t('form.legalName')} htmlFor={`${id}-legal`} hint={legalNameLocked ? t('form.legalNameLocked') : t('form.legalNameHint')} required>

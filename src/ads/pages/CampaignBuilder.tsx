@@ -432,12 +432,12 @@ export function CampaignBuilder() {
               <>
                 <div className="max-w-md">
                   <Field label={t('builder.campaignName')} htmlFor="c-name">
-                    <input id="c-name" className="ads-input" value={form.name} maxLength={120} onChange={(e) => update({ name: e.target.value })} placeholder={t('builder.namePlaceholder')} />
+                    <input id="c-name" className="ads-input" data-guide="ads-builder-name" value={form.name} maxLength={120} onChange={(e) => update({ name: e.target.value })} placeholder={t('builder.namePlaceholder')} />
                   </Field>
                 </div>
                 <fieldset className="mt-5">
                   <legend className="ads-label">{t('col.objective')}</legend>
-                  <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="grid gap-2 sm:grid-cols-2" data-guide="ads-builder-objectives">
                     {OBJECTIVES.map((o) => {
                       const locked = o.businessOnly && tier === 'basic';
                       return (
@@ -658,7 +658,7 @@ export function CampaignBuilder() {
           {step !== 'review' && step !== 'payment' && (
             <footer className="flex items-center justify-between border-t border-ads-border px-5 py-3">
               <button type="button" className="ads-btn" onClick={back} disabled={stepIndex === 0}><ChevronLeft className="h-4 w-4" aria-hidden="true" />{t('common.back')}</button>
-              <button type="button" className="ads-btn-primary" onClick={next}>{t('overview.cta.continue')}<ChevronRight className="h-4 w-4" aria-hidden="true" /></button>
+              <button type="button" className="ads-btn-primary" data-guide="ads-builder-continue" onClick={next}>{t('overview.cta.continue')}<ChevronRight className="h-4 w-4" aria-hidden="true" /></button>
             </footer>
           )}
         </section>

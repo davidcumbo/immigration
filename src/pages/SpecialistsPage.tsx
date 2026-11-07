@@ -169,7 +169,7 @@ export function SpecialistsPage() {
         />
       ) : (
         // Dimmed while the answer for new text or filters is on its way; the cards stay put.
-        <div aria-busy={directory.isUpdating} className={cn('specialist-grid transition-opacity', directory.isUpdating && 'opacity-60')}>
+        <div aria-busy={directory.isUpdating} data-guide="specialists-list" className={cn('specialist-grid transition-opacity', directory.isUpdating && 'opacity-60')}>
           {orderedSpecialists.map((specialist) => (
             <SpecialistCard key={specialist.id} specialist={specialist} />
           ))}
@@ -241,7 +241,7 @@ function SpecialistCard({ specialist }: { specialist: Specialist }) {
           </p>
         )}
         <div className="specialist-card-actions">
-          <Link to={`${href}?tab=services`} onClick={viewed} className="specialist-card-menu">
+          <Link to={`${href}?tab=services`} onClick={viewed} className="specialist-card-menu" data-guide="specialist-services">
             <span className="truncate">{t('viewServiceMenu')}</span>
             <ArrowRight size={14} className="shrink-0" aria-hidden="true" />
           </Link>

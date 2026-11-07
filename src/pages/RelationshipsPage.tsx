@@ -176,14 +176,16 @@ const SCREEN_LABEL_KEYS: Record<Screen, string> = {
 };
 
 /** One row of a list that opens a screen — the Settings row (icon, label, quiet value, chevron). */
-function ScreenRow({ icon: Icon, label, value, onClick }: {
+function ScreenRow({ icon: Icon, label, value, onClick, guide }: {
   icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
   label: string;
   value?: React.ReactNode;
   onClick: () => void;
+  /** A first-visit guide marker (src/guide/chapters.ts). */
+  guide?: string;
 }) {
   return (
-    <button type="button" className="ui-list-row" onClick={onClick}>
+    <button type="button" className="ui-list-row" onClick={onClick} data-guide={guide}>
       <Icon className="ui-list-icon" aria-hidden />
       <span className="ui-list-main ui-list-title">{label}</span>
       {value !== undefined && value !== '' && <span className="ui-list-value ui-list-value--quiet">{value}</span>}
@@ -567,7 +569,7 @@ export function RelationshipsPage() {
             <section>
               <h2 className="ui-list-heading">{t('people')}</h2>
               <nav className="ui-card" aria-label={t('relationships')}>
-                <ScreenRow icon={Compass} label={t('relDiscover')} value={loadingCandidates ? '' : candidates.length} onClick={() => openScreen('discover')} />
+                <ScreenRow icon={Compass} label={t('relDiscover')} value={loadingCandidates ? '' : candidates.length} onClick={() => openScreen('discover')} guide="relationships-discover" />
                 <ScreenRow icon={MessageSquare} label={t('relConnections')} value={loadingCandidates ? '' : matches.length} onClick={() => openScreen('connections')} />
               </nav>
             </section>

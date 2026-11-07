@@ -55,7 +55,7 @@ export function SuggestedCommunityCard({ community, compact = false, surface = c
         <p className={compact ? "mt-1 truncate text-[length:calc(clamp(0.625rem,2.8vw,0.75rem)*var(--a11y-text,1))] leading-tight text-muted-foreground sm:text-xs" : "mt-0.5 truncate text-[length:calc(clamp(0.5625rem,2.3vw,0.625rem)*var(--a11y-text,1))] leading-3 text-cta-foreground/75 sm:mt-1 sm:fs-11 sm:leading-4"} title={reason}>{reason}</p>
         {!compact && community.description && <p className="mt-1 hidden truncate text-[length:calc(clamp(0.5625rem,2.3vw,0.625rem)*var(--a11y-text,1))] leading-3 text-cta-foreground/75 sm:block">{community.description}</p>}
       </Link>
-      <button type="button" onClick={() => actions.onJoin(community.id)} disabled={actions.busy}
+      <button type="button" onClick={() => actions.onJoin(community.id)} disabled={actions.busy} data-guide="community-join"
         aria-label={`${t('communitySuggestionJoin')}: ${community.name}`}
         className={`suggestion-card-action ${compact ? 'min-h-10 w-[clamp(5.5rem,25vw,7rem)] shrink-0 rounded-lg px-1 text-[length:calc(clamp(0.625rem,2.6vw,0.6875rem)*var(--a11y-text,1))] sm:w-auto sm:px-3 sm:text-sm' : 'mt-auto min-h-8 w-full shrink-0 rounded-md px-1 text-[length:calc(clamp(0.5625rem,2.35vw,0.625rem)*var(--a11y-text,1))] sm:text-xs'} flex min-w-0 max-w-full items-center justify-center gap-1 whitespace-nowrap bg-accent font-bold leading-tight tracking-normal text-black hover:bg-accent-hover disabled:opacity-50`}>
         {actions.joiningId === community.id && <Loader2 size={16} className="shrink-0 animate-spin" />}

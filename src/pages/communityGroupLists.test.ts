@@ -80,7 +80,7 @@ describe('nothing on the Comunidade page is invented', () => {
 describe('each country of the Comunidade opens its own page; its leader lives there', () => {
   it('a country row is a link to /countries/<code> on its Comunidade tab; "Outras comunidades" still opens in place', () => {
     expect(COMMUNITY).toContain('const hasPage = /^[A-Z]{2}$/.test(country.id);');
-    expect(COMMUNITY).toContain('<Link to={`/countries/${country.id.toLowerCase()}?tab=comunidade`} className="ui-list-row" data-testid="community-country-row">');
+    expect(COMMUNITY).toContain('<Link to={`/countries/${country.id.toLowerCase()}?tab=comunidade`} className="ui-list-row" data-testid="community-country-row" data-guide="community-country">');
     expect(COMMUNITY).toContain('aria-expanded={open}');
   });
 

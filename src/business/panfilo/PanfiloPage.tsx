@@ -244,7 +244,7 @@ function Chat({ data, reload }: { data: PanfiloPageData; reload(): void }) {
               </article>
             ))}
             {onlyOpening && !sending && (
-              <div className="biz-panfilo-suggestions" aria-label={t('panfilo.suggest.label')}>
+              <div className="biz-panfilo-suggestions" aria-label={t('panfilo.suggest.label')} data-guide="biz-panfilo-suggestions">
                 {SUGGESTIONS.map((key) => (
                   <button key={key} type="button" className="biz-panfilo-chip" onClick={() => void send(t(key))}>{t(key)}</button>
                 ))}

@@ -49,7 +49,7 @@ describe('SitePageView: the document outline', () => {
   it('marks the language of the article and the date it was last changed', () => {
     // The accessibility page, not Privacy, Terms or Cookies: their dates move with their own text (PRIVACY_UPDATED moved
     // on 2026-11-05 with the account-deletion sentence and moves again with the HandyPay text); this test pins the
-    // format and the language mark, so it uses a page whose date is LEGAL_UPDATED.
+    // format and the language mark, so it uses a page whose date does not move with them.
     const doc = renderPage('accessibility', 'fr');
     expect(doc.querySelector('article')?.getAttribute('lang')).toBe('fr');
     expect(doc.querySelector('time')?.getAttribute('datetime')).toBe('2026-11-06');

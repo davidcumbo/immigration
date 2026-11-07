@@ -525,6 +525,7 @@ function Content(props: ControlCenterProps & { back: BackDismiss; reduced: boole
           <button
             type="button"
             className={cn('cc-glass ui-liquid cc-corner', (pickerId === CREATE_PICKER || panfiloOpen) && 'cc-corner--open')}
+            data-guide="menu-create"
             aria-label={labels.create}
             title={labels.create}
             aria-haspopup="dialog"

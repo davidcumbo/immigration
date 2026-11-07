@@ -21,7 +21,7 @@ export function MarketCategoryGrid({ label, exclude }: { label: string; exclude?
   const categories = exclude ? MARKET_CATEGORIES.filter((category) => category.id !== exclude) : MARKET_CATEGORIES;
 
   return (
-    <nav aria-label={label}>
+    <nav aria-label={label} data-guide="market-categories">
       <ul className="market-category-grid">
         {categories.map((category, index) => (
           <li key={category.id}>

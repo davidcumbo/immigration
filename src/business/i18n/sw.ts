@@ -1709,6 +1709,24 @@ const sw: Record<string, string> = {
   'evidence.ref.nameTitle': 'Jina kamili',
   'evidence.ref.timeTitle': 'Tarehe na saa (UTC)',
   'evidence.ref.placeTitle': 'Mahali ~m 10',
+
+  // ── The first-visit guide (src/guide/; docs/guia-primeira-vez.md) ─────────────────────────
+  'guide.later': 'Baadaye',
+  'guide.stepCount': '{n} kati ya {total}',
+  'guide.startCreate': 'Unda shirika lako ili kuanza.',
+  'guide.createName': 'Andika jina la shirika lako.',
+  'guide.createSubmit': 'Umejaza yote? Unda shirika.',
+  'guide.verifyName': 'Tumia jina rasmi, kama lilivyosajiliwa.',
+  'guide.verifySubmit': 'Tuma: shirika lililothibitishwa linaweza kuchapisha kazi na bidhaa.',
+  'guide.membersInvite': 'Alika timu yako.',
+  'guide.membersEmail': 'Andika barua pepe, chagua jukumu kisha tuma.',
+  'guide.jobsNew': 'Fungua nafasi yako ya kwanza ya kazi.',
+  'guide.jobTitle': 'Andika jina la nafasi ya kazi.',
+  'guide.jobSave': 'Ihifadhi kama rasimu. Utaichapisha ikiwa tayari.',
+  'guide.talentsSearch': 'Tafuta vipaji kwa ujuzi, lugha au nchi.',
+  'guide.panfiloAsk': 'Omba Panfilo.ai akusaidie na shirika lako.',
+  'guide.planPay': 'Chagua mpango na jinsi ya kuulipia.',
+  'guide.marketNew': 'Ongeza bidhaa yako ya kwanza dukani.',
 };
 
 export default sw;
