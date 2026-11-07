@@ -408,6 +408,15 @@ body:has([class~="fixed"][class~="inset-0"][class*="z-"]:not([aria-hidden="true"
 body:has(.fixed.inset-0 form) {
   overflow: clip;
 }
+/* On a touch screen a locked page is also pinned at its own offset (lib/scrollLock.ts): iOS scrolls <body> under a
+   fixed layer whatever `overflow` says. The offset is restored when the last lock goes. */
+body[data-scroll-pinned] {
+  position: fixed;
+  top: var(--scroll-pinned-top, 0px);
+  left: 0;
+  right: 0;
+  width: 100%;
+}
 
 /* At phone widths, multi-column data-entry grids become one readable column.
    This is intentionally scoped to forms: media galleries and navigation grids
