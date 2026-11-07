@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GuideChapter, GuideStep } from './chapters';
 import { SOCIAL_CHAPTERS as GUIDE_CHAPTERS } from './social/chapters';
-import { SOCIAL_GUIDE_CHAPTERS, guideFinished, parseGuideState, mergeGuideProgress, readLocalGuide, writeLocalGuide } from './core';
+import { GUIDE_EPOCH, SOCIAL_GUIDE_CHAPTERS, guideFinished, parseGuideState, mergeGuideProgress, readLocalGuide, writeLocalGuide } from './core';
 import { candidateChapters, decideStep, nextStep, passSettledSteps, stepMissing, type Found } from './engine';
 import { TAIL, bubblePath, placeBubble } from './shapes';
 import en from '../lib/i18n/locales/en';
@@ -135,6 +135,17 @@ describe('the progress', () => {
     expect(readLocalGuide('u2')).toEqual({});
     window.localStorage.setItem('himmih:guide:v1:u3', '{broken');
     expect(readLocalGuide('u3')).toEqual({});
+  });
+
+  it('ignores a copy from an earlier run of the guide, so a repeat for everyone is not undone by a device', () => {
+    // The first run wrote no epoch; a number from an older run is no better.
+    window.localStorage.setItem('himmih:guide:v1:u4', JSON.stringify({ feed: { step: 1, done: true } }));
+    expect(readLocalGuide('u4')).toEqual({});
+    window.localStorage.setItem('himmih:guide:v1:u4', JSON.stringify({ feed: { step: 1, done: true }, _epoch: GUIDE_EPOCH - 1 }));
+    expect(readLocalGuide('u4')).toEqual({});
+    writeLocalGuide('u4', { feed: { step: 1, done: true } });
+    expect(JSON.parse(window.localStorage.getItem('himmih:guide:v1:u4') as string)._epoch).toBe(GUIDE_EPOCH);
+    expect(readLocalGuide('u4')).toEqual({ feed: { step: 1, done: true } });
   });
 
   it('is finished only when every chapter is done', () => {
