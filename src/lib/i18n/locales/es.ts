@@ -6490,6 +6490,16 @@ const es: Record<string, string> = {
   "evidenceFailed": "No se pudo. Inténtalo de nuevo.",
   "evidenceLoadFailed": "No se pudo leer la prueba de esta transferencia.",
   "evidenceNetwork": "Red: {country}",
+  "evidenceRefPrefix": "Prefijo",
+  "evidenceRefCode": "Código",
+  "evidenceRefName": "Nombre",
+  "evidenceRefTime": "Fecha y hora",
+  "evidenceRefPlace": "Ubicación",
+  "evidenceRefPrefixTitle": "Producto (prefijo)",
+  "evidenceRefCodeTitle": "Código único",
+  "evidenceRefNameTitle": "Nombre completo",
+  "evidenceRefTimeTitle": "Fecha y hora (UTC)",
+  "evidenceRefPlaceTitle": "Ubicación ~10 m",
   "evidenceMemberTitle": "Pagos por transferencia"
 };
 

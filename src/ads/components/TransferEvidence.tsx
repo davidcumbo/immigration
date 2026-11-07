@@ -1,9 +1,11 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { PermissionAskHost } from '../../transferEvidence/PermissionAskHost';
 import { SelfieCaptureHost } from '../../transferEvidence/SelfieCapture';
 import {
-  TransferEvidencePanel, useTransferEvidence, type EvidenceState, type EvidenceWords,
+  EvidenceChips, TransferEvidencePanel, useTransferEvidence, type EvidenceState, type EvidenceWords,
 } from '../../transferEvidence/EvidencePanel';
+import { ReferenceLegend, ReferenceParts } from '../../transferEvidence/ReferenceParts';
+import { EvidenceRow } from '../../transferEvidence/EvidenceRow';
 import { adminTransferEvidence, deleteTransferEvidencePhoto, transferEvidencePhotoUrl } from '../api';
 import { useAdsT } from '../i18n';
 
@@ -35,16 +37,46 @@ export function useAdsTransferEvidence(references: ReadonlyArray<string | null |
   return useTransferEvidence(references, adminTransferEvidence);
 }
 
-export function AdsTransferEvidence({ reference, state, onChanged }: { reference: string; state: EvidenceState; onChanged(): void }) {
-  const { t, locale } = useAdsT();
-  const words = useMemo<EvidenceWords>(() => ({
+function useEvidenceWords(): EvidenceWords {
+  const { t } = useAdsT();
+  return useMemo<EvidenceWords>(() => ({
     heading: t('evidence.heading'), when: t('evidence.when'), where: t('evidence.where'), accuracy: t('evidence.accuracy', { m: '{m}' }),
     openMap: t('evidence.openMap'), noLocation: t('evidence.noLocation'), selfie: t('evidence.selfie'), noSelfie: t('evidence.noSelfie'),
     selfieDeleted: t('evidence.selfieDeleted'), selfieExpired: t('evidence.selfieExpired'), openSelfie: t('evidence.openSelfie'),
     deleteSelfie: t('evidence.deleteSelfie'), confirmDelete: t('evidence.confirmDelete'), confirm: t('evidence.confirm'),
     cancel: t('evidence.cancel'), close: t('evidence.close'), failed: t('evidence.failed'), loadFailed: t('evidence.loadFailed'),
     network: t('evidence.network', { country: '{country}' }),
+    ref: {
+      prefix: t('evidence.ref.prefix'), code: t('evidence.ref.code'), name: t('evidence.ref.name'), time: t('evidence.ref.time'), place: t('evidence.ref.place'),
+      prefixTitle: t('evidence.ref.prefixTitle'), codeTitle: t('evidence.ref.codeTitle'), nameTitle: t('evidence.ref.nameTitle'),
+      timeTitle: t('evidence.ref.timeTitle'), placeTitle: t('evidence.ref.placeTitle'),
+    },
   }), [t]);
+}
+
+/** The legend of the coloured reference, once per queue. */
+export function AdsTransferEvidenceLegend() {
+  const words = useEvidenceWords();
+  return <ReferenceLegend words={words.ref} />;
+}
+
+/** One request of the transfer queue as a compact row with its chips; opened, the evidence panel and the money form. */
+export function AdsTransferEvidenceRow({ reference, state, onChanged, head, children }: {
+  reference: string; state: EvidenceState; onChanged(): void; head: ReactNode; children?: ReactNode;
+}) {
+  const words = useEvidenceWords();
+  return (
+    <EvidenceRow label={words.heading} head={head} reference={<ReferenceParts reference={reference} words={words.ref} />}
+      chips={<EvidenceChips evidence={state} reference={reference} words={words} />}>
+      <AdsTransferEvidence reference={reference} state={state} onChanged={onChanged} />
+      {children}
+    </EvidenceRow>
+  );
+}
+
+export function AdsTransferEvidence({ reference, state, onChanged }: { reference: string; state: EvidenceState; onChanged(): void }) {
+  const { locale } = useAdsT();
+  const words = useEvidenceWords();
   return (
     <TransferEvidencePanel
       reference={reference}

@@ -6490,6 +6490,16 @@ const fr: Record<string, string> = {
   "evidenceFailed": "Cela n'a pas fonctionné. Réessayez.",
   "evidenceLoadFailed": "La preuve de ce virement n'a pas pu être lue.",
   "evidenceNetwork": "Réseau : {country}",
+  "evidenceRefPrefix": "Préfixe",
+  "evidenceRefCode": "Code",
+  "evidenceRefName": "Nom",
+  "evidenceRefTime": "Date et heure",
+  "evidenceRefPlace": "Position",
+  "evidenceRefPrefixTitle": "Produit (préfixe)",
+  "evidenceRefCodeTitle": "Code unique",
+  "evidenceRefNameTitle": "Nom complet",
+  "evidenceRefTimeTitle": "Date et heure (UTC)",
+  "evidenceRefPlaceTitle": "Position ~10 m",
   "evidenceMemberTitle": "Paiements par virement"
 };
 

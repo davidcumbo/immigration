@@ -62,6 +62,13 @@ describe('HIMMIH Business staff queues', () => {
     const { AdminPlans } = await import('./plans/AdminPlans');
     await render(AdminPlans);
     expect(api.adminTransferEvidence).toHaveBeenCalledWith([REFERENCE]);
+    // Collapsed: the row, its chips and the actions; opened: the panel.
+    expect(host.querySelector('[data-testid="transfer-evidence"]')).toBeNull();
+    expect(host.querySelector('[data-testid="chip-location"]')?.textContent).toContain('✓');
+    expect(host.textContent).toContain('Approve');
+    const toggle = host.querySelector('button.te-item-toggle') as HTMLButtonElement;
+    act(() => toggle.click());
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
     const panel = host.querySelector('[data-testid="transfer-evidence"]');
     expect(panel?.textContent).toContain('-23.5505, -46.6333');
     expect(panel?.textContent).toContain('No selfie');
@@ -75,6 +82,8 @@ describe('HIMMIH Business staff queues', () => {
     };
     const { AdminPanfilo } = await import('./panfilo/AdminPanfilo');
     await render(AdminPanfilo);
+    expect(host.querySelector('[data-testid="chip-location"]')?.textContent).toContain('—');
+    act(() => (host.querySelector('button.te-item-toggle') as HTMLButtonElement).click());
     const panel = host.querySelector('[data-testid="transfer-evidence"]');
     expect(panel?.textContent).toContain('No location');
     expect(panel?.querySelector('[data-testid="evidence-map"]')).toBeNull();
