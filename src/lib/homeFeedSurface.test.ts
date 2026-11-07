@@ -67,7 +67,7 @@ describe('one Home shape before and after the data', () => {
     // No stories (the owner, 2026-10-24): on a phone the band keeps only the mode bar's 48px, and
     // its "no stories" message shows from `sm` up only.
     expect(SHELL).toContain("empty ? 'h-[54px] sm:h-[172px]' : 'h-[140px] sm:h-[172px]'");
-    expect(COVERFLOW).toContain('className="w-full h-full hidden sm:flex flex-col items-center justify-center gap-2 sm:gap-3"');
+    expect(COVERFLOW).toContain('className="home-stories-empty w-full h-full hidden sm:flex flex-col items-center justify-center gap-2 sm:gap-3"');
     expect(SHELL).toMatch(/<StoriesStripFrame>\s*<StoriesStripSkeletonCards \/>/);
   });
 

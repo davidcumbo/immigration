@@ -432,7 +432,7 @@ export function StoriesCoverflow() {
           // Stories expire two days after they are posted, so an empty strip is a
           // normal state rather than an error — it asks for the next one instead
           // of just reporting that there is nothing.
-          <div className="w-full h-full hidden sm:flex flex-col items-center justify-center gap-2 sm:gap-3">
+          <div className="home-stories-empty w-full h-full hidden sm:flex flex-col items-center justify-center gap-2 sm:gap-3">
             <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-sm bg-white/10 border border-white/20 flex items-center justify-center text-white">
               <Camera size={24} />
             </div>

@@ -55,7 +55,7 @@ export function CallFrame({ box, label, startsAt, endsAt, name, avatarUrl, meta,
       className={cn('fixed inset-0 overscroll-none text-white', raised ? 'z-[91]' : 'z-[90]')}
     >
       {/* Opaque on a phone, the dimmed and blurred page on a desktop — the story's backdrop. */}
-      <div className={box.isDesktop ? 'absolute inset-0 bg-black/70 backdrop-blur-md' : 'absolute inset-0 bg-black'} />
+      <div className={box.isDesktop ? 'absolute inset-0 bg-black/70 backdrop-blur-md' : 'absolute inset-y-0 -left-[2px] -right-[2px] bg-black'} />
       <div
         style={{
           position: 'fixed',

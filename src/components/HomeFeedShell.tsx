@@ -96,7 +96,7 @@ export function StoriesStripFrame({ children, empty = false }: {
           (`overflow-x-clip`, App.tsx): no horizontal scrollbar. */}
       <div
         aria-hidden
-        className="absolute inset-y-0 right-0 left-0 md:-left-[100vw] md:-right-[100vw] bg-black border-b border-border"
+        className="home-stories-band absolute inset-y-0 right-0 left-0 md:-left-[100vw] md:-right-[100vw] bg-black border-b border-border"
       />
       {/* Contents sit in the very same box as the feed column below (HOME_FEED_LAYOUT), so the
           cards line up with the Texto/Vídeos bar rather than with the viewport's centre. */}

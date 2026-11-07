@@ -60,6 +60,8 @@ const arrivedAt = (id: string) => act(() => {
 
 /** The menu as the Sidebar holds it: open until `onClose`, which is what lets its history step go. */
 let at = '';
+/** The rail's routes, as the Sidebar passes them to the desktop list. */
+let hidden: string[] = [];
 function Where() {
   const l = useLocation();
   at = l.pathname + l.search;
@@ -73,6 +75,7 @@ function Host({ signedIn, variant }: { signedIn: boolean; variant: 'phone' | 'pa
     <ControlCenter
       open={open}
       variant={variant}
+      hideRoutes={hidden}
       pages={pages}
       onClose={() => { closes += 1; setOpen(false); }}
       onCreate={signedIn ? (action) => { created.push(action); } : undefined}
@@ -102,6 +105,7 @@ const flick = (from: number, to: number) => { touch('touchstart', from); touch('
 const wheel = (deltaY: number) => act(() => { nav().dispatchEvent(new WheelEvent('wheel', { deltaY, bubbles: true })); });
 
 beforeEach(() => {
+  hidden = [];
   closes = 0;
   created.length = 0;
   picked.length = 0;
@@ -384,5 +388,11 @@ describe('the desktop panel is a list', () => {
     expect(closes).toBe(1);
     await settle();
     expect(at).toBe('/blog');
+  });
+
+  it('leaves out the places the rail beside it already shows; a picker row always stays', () => {
+    hidden = ['/blog', '/'];
+    remount();
+    expect(rows().map((r) => r.querySelector('.cc-row-label')?.textContent)).toEqual(['Idioma', 'Categorias']);
   });
 });
