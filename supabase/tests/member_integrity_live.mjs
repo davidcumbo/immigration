@@ -85,10 +85,18 @@ begin
 
   -- 2. The fixture, written by the trusted path.
   begin
+    -- admin_user_messages.sender_id / receiver_id reference auth.users, so the members are real accounts
+    -- (inside this transaction only); on_auth_user_created may already have written their profile rows.
+    insert into auth.users (id, email) values
+      (v_a, 'member-integrity-a-' || left(v_a::text, 8) || '@member-integrity.invalid'),
+      (v_b, 'member-integrity-b-' || left(v_b::text, 8) || '@member-integrity.invalid'),
+      (v_c, 'member-integrity-c-' || left(v_c::text, 8) || '@member-integrity.invalid');
     insert into public.profiles (id, full_name, gender, birth_date) values
       (v_a, 'Member Integrity A', 'feminino', date '1990-05-01'),
       (v_b, 'Member Integrity B', 'masculino', date '1991-06-02'),
-      (v_c, 'Member Integrity C', null, null);
+      (v_c, 'Member Integrity C', null, null)
+    on conflict (id) do update
+      set full_name = excluded.full_name, gender = excluded.gender, birth_date = excluded.birth_date;
     insert into public.user_blocks (blocker_id, blocked_id, kind) values (v_a, v_b, 'block');
     insert into public.user_follows (follower_id, followed_id) values (v_c, v_a);
     insert into public.turismo_posts (user_id, media_url, media_type, status, expires_at)
