@@ -203,18 +203,48 @@ select pg_temp.act('Y'); set local role authenticated;
 select pg_temp.expect_error(format($q$select public.business_plan_request_transfer(%L, 'visa')$q$, pg_temp.id('OY')), 'verify your organization before choosing a plan');
 reset role;
 update public.organizations set verification_status = 'VERIFIED' where id = pg_temp.id('OY');
+-- What HIMMIH TRIP recorded on B's device just before the request (20261106170400; the Worker records it as service_role).
+set local role service_role;
+select set_config('test.EVB', (public.transfer_evidence_record(pg_temp.id('B'), 'HB', 'private/transfer-evidence/' || pg_temp.id('B') || '/' || gen_random_uuid() || '.jpg',
+  now(), 38.72226, -9.13934, 8, now(), 'PT', 'Mozilla/5.0') ->> 'id'), false);
+reset role;
 select pg_temp.act('B'); set local role authenticated;
 select pg_temp.expect_error(format($q$select public.business_plan_request_transfer(%L, 'gold')$q$, pg_temp.id('OA')), 'this plan is not available');
 select set_config('test.R1', public.business_plan_request_transfer(pg_temp.id('OA'), 'visa') ->> 'id', false);
 select pg_temp.expect_error(format($q$select public.business_plan_request_transfer(%L, 'trip')$q$, pg_temp.id('OA')), 'already waiting');
 select pg_temp.check(public.business_plan_overview(pg_temp.id('OA')) -> 'pending_request' ->> 'reference' like 'HB-%', 'the billing manager sees the reference');
 reset role;
-select pg_temp.check((select reference ~ '^HB-USER-B-[0-9A-Z]{6}$' and amount_cents = 24900 and currency = 'USD' and status = 'pending'
-                        from public.business_plan_requests where id = pg_temp.id('R1')), 'reference (with the requester''s name, 20261106170000), price and currency fixed at the request');
+select pg_temp.check((select reference = 'HB-' || substr(reference, 4, 6) || '-USER-B-' || to_char(now() at time zone 'UTC', 'YYYYMMDDHH24MISS') || 'N387223W0091393'
+                        and amount_cents = 24900 and currency = 'USD' and status = 'pending'
+                        from public.business_plan_requests where id = pg_temp.id('R1')),
+  'reference (with the requester''s name, 20261106170000, and the moment and the place, 20261106170400), price and currency fixed at the request');
 -- The reference was claimed in the platform-wide registry (20261106160400), so no other product hands it out.
 select pg_temp.check((select r.source = 'business_plan_requests' from public.payment_references r
                         join public.business_plan_requests q on q.reference = r.reference where q.id = pg_temp.id('R1')),
   'the plan reference is in the platform-wide registry');
+-- The evidence it stamped: Business staff see it and the selfie (recorded in the platform's staff audit log, never the
+-- organization's); the organization's own people never do.
+select set_config('test.HB1', (select reference from public.business_plan_requests where id = pg_temp.id('R1')), false);
+select pg_temp.check((select used_at is not null and reference = current_setting('test.HB1') and source = 'business_plan_requests'
+  from public.transfer_evidence where id = pg_temp.id('EVB')), 'the evidence is used by that reference');
+select pg_temp.act('A'); set local role authenticated;
+select pg_temp.expect_error(format($q$select public.business_admin_transfer_evidence(array[%L])$q$, current_setting('test.HB1')), 'not found');
+select pg_temp.expect_error(format($q$select public.transfer_evidence_photo_key(%L)$q$, pg_temp.id('EVB')), 'Não autorizado');
+reset role;
+select pg_temp.act('S'); set local role authenticated;
+select pg_temp.check((select (x ->> 'latitude')::numeric = 38.7223 and (x ->> 'longitude')::numeric = -9.1393 and (x ->> 'has_photo')::boolean
+  from jsonb_array_elements(public.business_admin_transfer_evidence(array[current_setting('test.HB1')])) x), 'the reviewer sees where, and that there is a selfie');
+select pg_temp.check(public.transfer_evidence_photo_key(pg_temp.id('EVB')) like 'private/transfer-evidence/%', 'and may open it');
+select pg_temp.check((select not (x ->> 'can_delete')::boolean
+  from jsonb_array_elements(public.business_admin_transfer_evidence(array[current_setting('test.HB1')])) x), 'a reviewer is not offered the deletion');
+select pg_temp.expect_error(format($q$select public.transfer_evidence_delete_photo(%L)$q$, pg_temp.id('EVB')), 'Não autorizado');
+reset role;
+select pg_temp.act('X'); set local role authenticated;
+select pg_temp.check((select (x ->> 'can_delete')::boolean
+  from jsonb_array_elements(public.business_admin_transfer_evidence(array[current_setting('test.HB1')])) x), 'a Business admin is');
+reset role;
+select pg_temp.check(not exists (select 1 from public.organization_audit_logs where target_type = 'transfer_evidence'),
+  'nothing of it in the organization''s own audit log, which its owners and admins read (the staff audit log is fin_audit''s)');
 -- A price change afterwards does not change what this request costs.
 update public.business_plans set price_cents = 29900 where code = 'visa';
 select pg_temp.act('S'); set local role authenticated;
@@ -230,6 +260,25 @@ select public.business_admin_review_plan_request(pg_temp.id('R1'), true, 'Transf
 select pg_temp.expect_error(format($q$select public.business_admin_review_plan_request(%L, true)$q$, pg_temp.id('R1')), 'not found');
 reset role;
 select pg_temp.check((select status = 'approved' from public.business_plan_requests where id = pg_temp.id('R1')), 'approved');
+-- Retention: the selfie goes 90 days after the request was resolved, not before.
+set local role service_role;
+select pg_temp.check(not exists (select 1 from jsonb_array_elements(public.transfer_evidence_purge_due(50)) x where (x ->> 'id')::uuid = pg_temp.id('EVB')),
+  'the selfie of a request resolved today stays');
+reset role;
+update public.transfer_evidence set used_at = now() - interval '100 days' where id = pg_temp.id('EVB');
+update public.business_plan_requests set reviewed_at = now() - interval '89 days' where id = pg_temp.id('R1');
+set local role service_role;
+select pg_temp.check(not exists (select 1 from jsonb_array_elements(public.transfer_evidence_purge_due(50)) x where (x ->> 'id')::uuid = pg_temp.id('EVB')),
+  '89 days after, it still stays');
+reset role;
+update public.business_plan_requests set reviewed_at = now() - interval '91 days' where id = pg_temp.id('R1');
+set local role service_role;
+select pg_temp.check(exists (select 1 from jsonb_array_elements(public.transfer_evidence_purge_due(50)) x where (x ->> 'id')::uuid = pg_temp.id('EVB')),
+  '90 days after the request was resolved, the selfie is handed to the retention job');
+reset role;
+select pg_temp.check((select photo_delete_reason = 'retention' and photo_deleted_by is null and photo_deleted_at is not null and latitude = 38.7223
+  from public.transfer_evidence where id = pg_temp.id('EVB')), 'marked deleted by retention; the location stays');
+update public.business_plan_requests set reviewed_at = now() where id = pg_temp.id('R1');
 select pg_temp.check((select amount_cents = 24900 and source = 'transfer' and plan_code = 'visa' and duration_months = 12
                         and period_start between now() - interval '1 minute' and now() + interval '1 minute'
                         from public.business_plan_payments where request_id = pg_temp.id('R1')), 'a year of VISA at the requested price, from today');

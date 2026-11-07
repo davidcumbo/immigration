@@ -15,6 +15,11 @@ const TEXT: Record<PermissionAsk, { ask: string; why: string }> = {
   geolocation: { ask: 'permAskGeolocation', why: 'permLocationDesc' },
   notifications: { ask: 'permAskNotifications', why: 'permNotificationsDesc' },
 };
+/** Why, when the question is for the bank-transfer evidence (lib/transferEvidenceCapture.ts) rather than the usual use. */
+const TRANSFER_WHY: Partial<Record<PermissionAsk, string>> = {
+  camera: 'permAskCameraTransferDesc',
+  geolocation: 'permAskGeolocationTransferDesc',
+};
 
 /**
  * HIMMIH TRIP's own question before the browser's (lib/permissionAsk.ts): the logo, the name under
@@ -28,13 +33,14 @@ export function PermissionAskDialog() {
   useEffect(() => { new Image().src = himmihIcon; }, []);
   if (!pending) return null;
   const text = TEXT[pending.ask];
+  const why = (pending.context === 'transfer-evidence' ? TRANSFER_WHY[pending.ask] : undefined) ?? text.why;
   return (
     <Modal alert layer="z-[10050]" title={`${BRAND} ${t(text.ask)}`} onClose={() => pending.answer(false)}>
       <div className="permission-ask">
         <img className="permission-ask-logo" src={himmihIcon} alt="" width={493} height={146} />
         <p className="permission-ask-brand">{BRAND}</p>
         <h2 className="permission-ask-title">{t(text.ask)}</h2>
-        <p className="permission-ask-why">{t(text.why)}</p>
+        <p className="permission-ask-why">{t(why)}</p>
         <p className="permission-ask-next">{t('permAskBrowserNext')}</p>
         <div className="permission-ask-actions">
           <button type="button" className="ui-pill" onClick={() => pending.answer(false)}>{t('permAskNotNow')}</button>

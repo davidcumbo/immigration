@@ -1,4 +1,10 @@
+import { Power } from 'lucide-react';
 import { describe, expect, it, vi } from 'vitest';
+import pt from '../../lib/i18n/locales/pt';
+import en from '../../lib/i18n/locales/en';
+import es from '../../lib/i18n/locales/es';
+import fr from '../../lib/i18n/locales/fr';
+import sw from '../../lib/i18n/locales/sw';
 import { buildMenuPages, menuRoutes, type CcTile, type MenuContext } from './menuModel';
 
 const ctx = (over: Partial<MenuContext> = {}): MenuContext => ({
@@ -11,13 +17,12 @@ const ctx = (over: Partial<MenuContext> = {}): MenuContext => ({
   handle: 'janeth',
   theme: 'dark',
   languageCode: 'PT',
-  languageIndex: 1,
-  languageCount: 4,
+  languages: ['en', 'pt', 'fr', 'es', 'sw'],
   eduExpanded: true,
   onSupport: vi.fn(),
   onSignOut: vi.fn(),
-  onToggleTheme: vi.fn(),
-  onCycleLanguage: vi.fn(),
+  onSetTheme: vi.fn(),
+  onSetLanguage: vi.fn(),
   onToggleEducation: vi.fn(),
   ...over,
 });
@@ -35,7 +40,11 @@ const LEGACY_ROUTES = [
 ];
 
 const flat = (tiles: CcTile[]) =>
-  tiles.flatMap((t) => (t.kind === 'cluster' ? [...t.big, ...t.mini] : [t]));
+  tiles.flatMap((t) => (t.kind === 'cluster' ? t.items : [t]));
+
+/** How many grid cells a tile covers (control-center.css: 4 columns, square cells). */
+const CELLS: Record<CcTile['kind'], number> = { cluster: 4, square: 4, pill: 4, pill3: 3, pill2: 2, tall: 2, round: 1 };
+const cells = (tiles: CcTile[]) => tiles.reduce((sum, t) => sum + CELLS[t.kind], 0);
 
 describe('the platform menu keeps every destination', () => {
   it('reaches every route the old menus had', () => {
@@ -84,6 +93,62 @@ describe('the platform menu is well formed', () => {
     for (const p of pages) expect(p.tiles.length).toBeGreaterThan(0);
   });
 
+  it('gives a visitor the same destinations plus "Entrar" first, across the first row', () => {
+    const visitor = buildMenuPages(ctx({ signedIn: false }));
+    const member = menuRoutes(buildMenuPages(ctx()));
+    expect([...menuRoutes(visitor)].filter((r) => !member.has(r))).toEqual(['/auth']);
+    expect(member.has('/auth')).toBe(false);
+    expect(visitor[0].tiles[0]).toMatchObject({ kind: 'pill', id: 'signin', to: '/auth' });
+    expect(visitor[1].tiles.find((t) => t.id === 'reservations')?.kind).toBe('pill');
+  });
+
+  // The owner, 2026-11-07: "ponha seus nomes abaixo do círculo … apenas 1 nome para cada".
+  it('gives every round button one word for under its circle, and nothing else gets one', () => {
+    const pages = buildMenuPages(ctx({ signedIn: false }));
+    const round = pages.flatMap((p) => p.tiles).flatMap((t) => (t.kind === 'cluster' ? t.items : t.kind === 'round' ? [t] : []));
+    expect(round.length).toBe(19);
+    for (const item of round) expect(item.short, item.id).toMatch(/^menuWord\w+$/i);
+    const others = pages.flatMap((p) => p.tiles).filter((t) => t.kind !== 'cluster' && t.kind !== 'round');
+    for (const t of others) expect('short' in t && t.short).toBeFalsy();
+  });
+
+  // 9 letters of a 600-weight 11px face is ~50px: the most a 51.5px cell (a 320px phone) holds.
+  it('keeps every word, in every language, to one token of at most nine letters', () => {
+    for (const dict of [pt, en, es, fr, sw]) {
+      const words = Object.entries(dict).filter(([k]) => k.startsWith('menuWord'));
+      expect(words.length).toBe(19);
+      for (const [key, word] of words) {
+        expect(word, key).toMatch(/^\S+$/);
+        expect(word.length, `${key}=${word}`).toBeLessThanOrEqual(9);
+      }
+    }
+  });
+
+  // The owner, 2026-11-07: the two sliders open a picker; every language, and every mode, has its own colour.
+  it('gives the theme slider two coloured options and the language slider one per language, in the platform\'s order', () => {
+    const c = ctx({ theme: 'dark', language: 'pt' });
+    const talls = buildMenuPages(c)[0].tiles.filter((t) => t.kind === 'tall');
+    const theme = talls.find((t) => t.id === 'theme');
+    const language = talls.find((t) => t.id === 'language');
+    if (theme?.kind !== 'tall' || language?.kind !== 'tall') throw new Error('sliders missing');
+    expect(theme.options.map((o) => [o.id, o.tint, o.active, o.hint])).toEqual([['dark', 'dark', true, 'Active'], ['light', 'light', false, 'Inactive']]);
+    expect(language.options.map((o) => [o.id, o.glyph, o.label, o.active])).toEqual([
+      ['en', 'EN', 'English', false], ['pt', 'PT', 'Português', true], ['fr', 'FR', 'Français', false], ['es', 'ES', 'Español', false], ['sw', 'SW', 'Kiswahili', false],
+    ]);
+    // The languages' circles are their colour whole (the owner); the theme's are glass until chosen.
+    expect(language.options.every((o) => o.solid)).toBe(true);
+    expect(theme.options.some((o) => o.solid)).toBe(false);
+    theme.options[1].onSelect();
+    expect(c.onSetTheme).toHaveBeenCalledWith('light');
+    language.options[4].onSelect();
+    expect(c.onSetLanguage).toHaveBeenCalledWith('sw');
+  });
+
+  it('draws Sair with the power symbol, the one the old corner button had', () => {
+    const signout = buildMenuPages(ctx())[1].tiles.find((t) => t.id === 'signout');
+    expect(signout && 'icon' in signout && signout.icon).toBe(Power);
+  });
+
   it('puts every destination on exactly one page', () => {
     const tiles = buildMenuPages(ctx()).flatMap((p) => flat(p.tiles));
     const routes = tiles.map((t) => ('to' in t ? t.to : undefined)).filter(Boolean) as string[];
@@ -120,8 +185,54 @@ describe('the platform menu is well formed', () => {
     }
   });
 
-  it('keeps the compact page in the reference\'s slot order', () => {
-    const kinds = buildMenuPages(ctx())[0].tiles.map((t) => t.kind);
-    expect(kinds).toEqual(['cluster', 'cluster', 'round', 'round', 'tall', 'tall', 'pill2', 'pill', 'round', 'round']);
+  it('lays the first page out in its groups: the two boxes, discover, the people, services and the account', () => {
+    const tiles = buildMenuPages(ctx())[0].tiles;
+    expect(tiles.map((t) => `${t.kind}:${t.id}`)).toEqual([
+      'cluster:cluster-social', 'cluster:cluster-services',
+      'round:shorts', 'round:turismo', 'round:events', 'round:pins',
+      'round:my-groups', 'pill3:community',
+      'round:education', 'round:market', 'round:profile', 'round:settings',
+      'tall:theme', 'tall:language', 'round:saved', 'round:support', 'pill2:credits',
+    ]);
+  });
+});
+
+// The owner, 2026-11-06: "Remova os botões pequenos e ponha fora de caixa para serem mais acessíveis."
+describe('the platform menu has no small buttons', () => {
+  it('fills each box with four big buttons and nothing else', () => {
+    const clusters = buildMenuPages(ctx()).flatMap((p) => p.tiles).filter((t) => t.kind === 'cluster');
+    expect(clusters.map((c) => c.kind === 'cluster' && c.items.map((i) => i.to))).toEqual([
+      ['/', '/messages', '/notifications', '/search'],
+      ['/specialists', '/services', '/accommodations', '/jobs'],
+    ]);
+    for (const c of clusters) expect(Object.keys(c).sort()).toEqual(['id', 'items', 'kind', 'label']);
+  });
+
+  it('gives every destination the small buttons led to a whole tile of its own, on the first page', () => {
+    const first = buildMenuPages(ctx())[0].tiles;
+    const ownTile = new Set(first.filter((t) => t.kind !== 'cluster').map((t) => ('to' in t ? t.to : undefined)));
+    // The eight old mini buttons: Explorar, Meus Grupos, Eventos, Shorts | Serviços, Mercado, Educação, Turismo.
+    // Two of them (Pesquisar, Serviços) are big buttons in a box now; the other six are tiles.
+    for (const route of ['/my-groups', '/eventos', '/shorts', '/market', '/education', '/turismo']) {
+      expect(ownTile.has(route)).toBe(true);
+    }
+  });
+
+  // Seven rows of four on a 320×640 phone is 456px of a 474px page: one more cell would start an eighth
+  // row and push the page past one screen, which the owner asked never to see ("apenas 2" telas).
+  it('fits the first page in exactly seven rows of four, with no hole (a visitor: one row more, "Entrar")', () => {
+    expect(cells(buildMenuPages(ctx())[0].tiles)).toBe(28);
+    expect(cells(buildMenuPages(ctx({ signedIn: false }))[0].tiles)).toBe(32);
+  });
+
+  it('keeps the second page to six rows, and signing out the last thing on it', () => {
+    for (const signedIn of [true, false]) {
+      const more = buildMenuPages(ctx({ signedIn, eduExpanded: false }))[1].tiles;
+      expect(cells(more)).toBeLessThanOrEqual(24);
+      if (signedIn) expect(more[more.length - 1].id).toBe('signout');
+      else expect(more.map((t) => t.id)).not.toContain('signout');
+    }
+    const open = buildMenuPages(ctx({ eduExpanded: true }))[1].tiles;
+    expect(open[open.length - 1].id).toBe('signout');
   });
 });

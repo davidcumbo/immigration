@@ -11,7 +11,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { installTextInputSecurity } from '../lib/installTextInputSecurity';
 import { installChunkRecovery } from '../lib/chunkRecovery';
-import { installScrollLockGuard } from '../lib/scrollLock';
+import { installScrollLockGuard, installTouchScrollGuard } from '../lib/scrollLock';
 import { loadLocale } from '../lib/i18n/loadLocale';
 import { resolveInitialLanguage } from '../lib/i18n/language';
 import { ErrorBoundary } from '../components/ErrorBoundary';
@@ -32,6 +32,7 @@ loadLocale(resolveInitialLanguage())
   .catch(() => { /* loadLocale degrades internally; render regardless */ })
   .finally(() => {
     installScrollLockGuard((cleared) => console.warn('scroll_lock_orphan_cleared', cleared.join(',')));
+    installTouchScrollGuard();
     createRoot(document.getElementById('root')!).render(
       <StrictMode>
         <ErrorBoundary>

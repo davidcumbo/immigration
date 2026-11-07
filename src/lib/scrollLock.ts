@@ -110,6 +110,73 @@ export function installScrollLockGuard(report: (cleared: string[]) => void = () 
   };
 }
 
+/** The document is frozen: by a holder, or by index.css's own lock selectors (`:has([aria-modal])` and friends). */
+function documentIsFrozen(): boolean {
+  if (holders.size > 0 || document.documentElement.hasAttribute(SCROLL_LOCK_ATTRIBUTE)) return true;
+  // The inline value is a legacy writer's; the computed one covers index.css's `:has()` locks (jsdom,
+  // which runs the tests, reports a default computed `overflow` whatever the inline style says).
+  const html = document.documentElement;
+  const computed = getComputedStyle(html);
+  const overflow = html.style.overflowY || html.style.overflow || computed.overflowY || computed.overflow;
+  return overflow === 'hidden' || overflow === 'clip';
+}
+
+/** The nearest element under `target` (below <body>) that can still move in the direction of the finger. */
+function scrollerThatCanMove(target: EventTarget | null, dx: number, dy: number): boolean {
+  const vertical = Math.abs(dy) >= Math.abs(dx);
+  let el = target instanceof Element ? target : null;
+  while (el && el !== document.body && el !== document.documentElement) {
+    const style = getComputedStyle(el);
+    const overflow = vertical ? style.overflowY : style.overflowX;
+    if (overflow === 'auto' || overflow === 'scroll') {
+      const size = vertical ? el.clientHeight : el.clientWidth;
+      const total = vertical ? el.scrollHeight : el.scrollWidth;
+      if (total > size + 1) {
+        const at = vertical ? el.scrollTop : el.scrollLeft;
+        const delta = vertical ? dy : dx;
+        // Finger moving down scrolls towards the start; up, towards the end.
+        if (delta > 0 && at > 0) return true;
+        if (delta < 0 && at + size < total - 1) return true;
+        // At this scroller's edge the gesture would chain to the page: it must not.
+        return false;
+      }
+    }
+    el = el.parentElement;
+  }
+  return false;
+}
+
+/**
+ * While the document is frozen, a touch may move only a scroller inside the open layer — never the page
+ * under it. iOS ignores `overflow: hidden` on <html>/<body> for touch scrolling, so with the CSS lock
+ * alone a swipe on a modal's edge, on the menu's scrim or past the end of a sheet's list dragged the page
+ * beneath (the owner, 2026-11-07: "quando deslizo no menu, ele desliza a página abaixo… em nenhuma página
+ * deve acontecer isso"). One non-passive touchmove listener for the whole app; a no-op while nothing is
+ * locked. Returns the uninstaller.
+ */
+export function installTouchScrollGuard(): () => void {
+  if (!canUseDom()) return () => {};
+  let startX = 0;
+  let startY = 0;
+  const onStart = (e: TouchEvent) => {
+    if (e.touches.length !== 1) return;
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+  };
+  const onMove = (e: TouchEvent) => {
+    if (e.touches.length !== 1 || !e.cancelable || !documentIsFrozen()) return;
+    const dx = e.touches[0].clientX - startX;
+    const dy = e.touches[0].clientY - startY;
+    if (!scrollerThatCanMove(e.target, dx, dy)) e.preventDefault();
+  };
+  document.addEventListener('touchstart', onStart, { passive: true, capture: true });
+  document.addEventListener('touchmove', onMove, { passive: false, capture: true });
+  return () => {
+    document.removeEventListener('touchstart', onStart, { capture: true });
+    document.removeEventListener('touchmove', onMove, { capture: true });
+  };
+}
+
 /**
  * Holds the scroll lock while `active` is true. Depends on `active` ONLY — never on an `onClose`
  * callback — so a parent re-render can neither re-run the lock nor swap its ownership.

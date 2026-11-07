@@ -11,6 +11,8 @@ import {
   type StartAdsDepositRequest,
   type StartCheckoutResponse,
 } from '../lib/paymentContract';
+import { recordTransferEvidence } from '../lib/transferEvidenceCapture';
+import type { TransferEvidenceItem } from '../transferEvidence/EvidencePanel';
 import { t } from './i18n/runtime';
 import { translateServerError } from './i18n/serverErrors';
 
@@ -198,6 +200,29 @@ export interface AdminManualDeposits { items: AdminManualDepositRow[]; pending_t
 
 export function requestManualDeposit(accountId: string, amountCents: number, note?: string): Promise<ManualDepositRow & { status: 'PENDING' }> {
   return rpc('ads_request_manual_deposit', { p_account_id: accountId, p_amount_cents: amountCents, p_note: note ?? null });
+}
+
+/**
+ * Just before a bank-transfer request: the advertiser's location and a selfie (after a visible countdown), each only if
+ * they allow it (lib/transferEvidenceCapture.ts). The HA- reference then carries the moment and the place. Resolves
+ * whatever happens: the request never waits on it.
+ */
+export function captureManualDepositEvidence(): Promise<void> {
+  return recordTransferEvidence('HA', (form) => send('/api/ads/transfer-evidence', form, false, 30000));
+}
+
+/** Staff: the evidence of the HA- references the transfer queue shows (the database answers Ads staff only, and records it). */
+export function adminTransferEvidence(references: string[]): Promise<TransferEvidenceItem[]> {
+  return rpc<TransferEvidenceItem[]>('ads_admin_transfer_evidence', { p_references: references.slice(0, 200) }).then((items) => (Array.isArray(items) ? items : []));
+}
+
+/** Staff: one selfie, same-origin with the session cookie (worker/transferEvidence.ts streams it, never cached). */
+export function transferEvidencePhotoUrl(id: string): Promise<string> {
+  return Promise.resolve(`/api/ads/transfer-evidence/photo?id=${encodeURIComponent(id)}`);
+}
+
+export async function deleteTransferEvidencePhoto(id: string): Promise<void> {
+  await send('/api/ads/transfer-evidence/photo/delete', JSON.stringify({ id }), true);
 }
 
 export async function cancelManualDeposit(depositId: string): Promise<void> {

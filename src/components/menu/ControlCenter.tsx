@@ -1,23 +1,28 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useScrollLock } from '../../lib/scrollLock';
 import { createPortal } from 'react-dom';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useIsPresent } from 'motion/react';
-import { ChevronsUpDown, Languages, LogIn, Plus, Power } from 'lucide-react';
+import { ArrowLeft, ChevronsUpDown, Languages, Plus } from 'lucide-react';
+import { CREATE_ACTIONS, type CreateAction } from '../createActions';
 import { Avatar } from '../Avatar';
+import { usePlatformReducedMotion } from '../ui/PlatformMotion';
+import { motionSprings } from '../../lib/motion';
+import { useBackDismiss, type BackDismiss } from '../../hooks/useGoBack';
 import { cn } from '../../lib/utils';
 import type { CcItem, CcPage, CcTile } from './menuModel';
 import './control-center.css';
 
 /**
- * The platform menu, drawn like the iOS Control Center the owner supplied: a top bar with a
- * "+" and a power control, a status line, then pages of glass tiles on a four-column grid
- * (round buttons, a cluster of round buttons, pills, squares, tall pills) with the page pager
- * on the right edge. `phone` is a full-screen overlay over a blurred page; `panel` is the same
- * drawing in a floating glass card, for the desktop rail's "Mais".
+ * The platform menu, drawn like the iOS Control Center the owner supplied: a top bar with the
+ * "+" (or a visitor's "Entrar") and the close button, a status line, then pages of glass tiles
+ * on a four-column grid (round buttons, clusters of four round buttons, pills, squares, tall
+ * pills) with the page pager on the right edge. `phone` is a full-screen overlay over a blurred
+ * page; `panel` is the same drawing in a floating glass card, for the desktop rail's "Mais".
  *
  * It renders what it is given (menuModel.ts decides the content) and owns only presentation:
- * the portal, the pager, and the open/close behaviour.
+ * the portal, the pager, and the open/close behaviour — its motion, and the history step that
+ * makes Back close it (useBackDismiss).
  */
 
 export interface ControlCenterProps {
@@ -26,45 +31,72 @@ export interface ControlCenterProps {
   pages: CcPage[];
   onClose: () => void;
   user?: { name: string; avatarUrl?: string } | null;
-  /** The "+". Omitted when nobody is signed in, and the corner is left empty. */
-  onCreate?: () => void;
-  /** The power control: sign out when signed in, sign in otherwise. */
-  onPower: () => void;
-  signedIn: boolean;
+  /** The top-right "+": performs one of the Feed bar's own create actions (createActions.ts). A
+   *  visitor has none, and the corner stays empty. */
+  onCreate?: (action: CreateAction) => void;
+  /** The dictionary, for the create options' names (the menu's own tiles are already named in `pages`). */
+  t: (key: string) => string;
   languageCode: string;
-  labels: { menu: string; create: string; signOut: string; signIn: string; brand: string; pages: string };
+  labels: { menu: string; back: string; create: string; brand: string; pages: string };
   onPrefetch?: (to: string) => void;
 }
 
-interface Ctx {
+interface Ctx extends BackDismiss {
   isActive: (to?: string) => boolean;
   close: () => void;
   prefetch?: (to: string) => void;
-  scrollToPage: (id: string) => void;
+  /** Opens a slider's picker (a `tall` tile's id). */
+  openPicker: (id: string) => void;
 }
 const CcContext = createContext<Ctx | null>(null);
+/** A flick on the pager strip turns the page; shorter moves are taps. */
+export const PAGER_FLICK_PX = 24;
+/** A wheel turns one page, then rests this long. */
+export const PAGER_WHEEL_MS = 450;
 const useCc = () => {
   const ctx = useContext(CcContext);
   if (!ctx) throw new Error('Control Center tile rendered outside <ControlCenter>');
   return ctx;
 };
 
-/** One tap target: a route or an action, with the menu closing after it unless it is a toggle. */
+/** A click the browser should handle itself: a new tab or window, or not the main button. */
+const opensElsewhere = (e: React.MouseEvent) => e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
+
+/**
+ * One tap target: a route or an action. A route closes the menu as it opens the page; an action
+ * closes it first and runs once the menu's history step is gone, unless it is a toggle.
+ */
 function Target({ item, className, children, iconOnly, style }: { item: CcItem; className: string; children: React.ReactNode; iconOnly?: boolean; style?: React.CSSProperties }) {
   const cc = useCc();
+  const navigate = useNavigate();
   const active = cc.isActive(item.to);
-  const done = () => { if (!item.keepOpen) cc.close(); };
   // A control with no visible words is named and given a tooltip; one with words is named by them.
   const naming = iconOnly ? { 'aria-label': item.label, title: item.label } : {};
   if (item.to) {
     const to = item.to;
+    const go = (e: React.MouseEvent) => {
+      if (opensElsewhere(e)) return;
+      if (active) {
+        // The page already open: step out of the menu, then reopen the page in its own place (a
+        // list goes back to its top, as it always did) — never a second copy of it in history.
+        e.preventDefault();
+        cc.closeThen(() => navigate(to, { replace: true }));
+        return;
+      }
+      // The page takes the menu's history step, so Back from it returns to the page under the menu.
+      if (cc.holdsStep()) {
+        e.preventDefault();
+        navigate(to, { replace: true });
+      }
+      cc.close();
+    };
     return (
       <Link
         to={to}
         className={className}
         style={style}
         aria-current={active ? 'page' : undefined}
-        onClick={done}
+        onClick={go}
         onMouseEnter={() => cc.prefetch?.(to)}
         onFocus={() => cc.prefetch?.(to)}
         onTouchStart={() => cc.prefetch?.(to)}
@@ -74,8 +106,9 @@ function Target({ item, className, children, iconOnly, style }: { item: CcItem; 
       </Link>
     );
   }
+  const run = () => item.onClick?.();
   return (
-    <button type="button" className={className} style={style} onClick={() => { item.onClick?.(); done(); }} {...naming}>
+    <button type="button" className={className} style={style} onClick={() => (item.keepOpen ? run() : cc.closeThen(run))} {...naming}>
       {children}
     </button>
   );
@@ -105,20 +138,22 @@ function Words({ item, chevrons }: { item: CcItem; chevrons?: boolean }) {
   );
 }
 
-function ItemTile({ tile, style }: { tile: Extract<CcTile, { kind: 'pill' | 'pill2' | 'square' | 'round' }>; style?: React.CSSProperties }) {
+function ItemTile({ tile, style }: { tile: Extract<CcTile, { kind: 'pill' | 'pill3' | 'pill2' | 'square' | 'round' }>; style?: React.CSSProperties }) {
   const cc = useCc();
   const active = cc.isActive(tile.to);
   const shape =
-    tile.kind === 'square' ? 'cc-square' : tile.kind === 'round' ? 'cc-round' : cn('cc-pill', tile.kind === 'pill2' && 'cc-pill--half');
+    tile.kind === 'square' ? 'cc-square'
+      : tile.kind === 'round' ? 'cc-round'
+        : cn('cc-pill', tile.kind === 'pill2' && 'cc-pill--half', tile.kind === 'pill3' && 'cc-pill--wide');
   // `ui-liquid` is the glass itself (surface.css); `cc-glass` is the menu's cut of it.
   const className = cn('cc-glass ui-liquid', shape, active && 'cc-on', tile.quiet && 'cc-quiet');
 
+  // A round tile is the glass disc with its one word under it; the whole column is the target.
   if (tile.kind === 'round') {
-    const Icon = tile.icon;
     return (
-      <Target item={tile} className={className} style={style} iconOnly>
-        <Icon aria-hidden="true" />
-        {tile.dot && <span className="cc-dot" aria-hidden="true" />}
+      <Target item={tile} className={cn('cc-round', active && 'cc-on')} style={style} iconOnly>
+        <RoundDisc item={tile} className={cn('cc-glass ui-liquid cc-round-disc', active && 'cc-on')} />
+        <Word item={tile} />
       </Target>
     );
   }
@@ -131,40 +166,115 @@ function ItemTile({ tile, style }: { tile: Extract<CcTile, { kind: 'pill' | 'pil
   );
 }
 
+/** The circle of a round button: the glyph and the unread marker. */
+function RoundDisc({ item, className }: { item: CcItem; className: string }) {
+  const Icon = item.icon;
+  return (
+    <span className={className}>
+      <Icon aria-hidden="true" />
+      {item.dot && <span className="cc-dot" aria-hidden="true" />}
+    </span>
+  );
+}
+
+/** The one word under a round button (the owner, 2026-11-07). Decorative: the target is named by `label`. */
+function Word({ item }: { item: CcItem }) {
+  return <span className="cc-word" aria-hidden="true">{item.short ?? item.label}</span>;
+}
+
+/** One of the Feed bar's create options, as a full-width glass pill. */
+function CreateOption({ action, index, label, onPick }: { action: (typeof CREATE_ACTIONS)[number]; index: number; label: string; onPick: () => void }) {
+  const item: CcItem = { id: action.id, icon: action.icon, label };
+  // Story and post side by side, Panfilo's box across the row: the Feed bar's own arrangement.
+  return (
+    <button type="button" className={cn('cc-glass ui-liquid cc-pill', action.id !== 'journey' && 'cc-pill--half')} style={{ ['--cc-i' as string]: index } as React.CSSProperties} onClick={onPick}>
+      <Disc item={item} />
+      <Words item={item} />
+    </button>
+  );
+}
+
 function ClusterTile({ tile, style }: { tile: Extract<CcTile, { kind: 'cluster' }>; style?: React.CSSProperties }) {
   const cc = useCc();
-  const button = (item: CcItem, cls: 'cc-big' | 'cc-mini') => {
-    const Icon = item.icon;
-    return (
-      <Target key={item.id} item={item} iconOnly className={cn(cls, cc.isActive(item.to) && 'cc-on')}>
-        <Icon aria-hidden="true" />
-        {item.dot && <span className="cc-dot" aria-hidden="true" />}
-      </Target>
-    );
-  };
   return (
     <div className="cc-glass ui-liquid cc-cluster" role="group" aria-label={tile.label} style={style}>
-      {tile.big.map((i) => button(i, 'cc-big'))}
-      <div className="cc-mini-grid">{tile.mini.map((i) => button(i, 'cc-mini'))}</div>
+      {tile.items.map((item) => (
+        <Target key={item.id} item={item} iconOnly className={cn('cc-big', cc.isActive(item.to) && 'cc-on')}>
+          <RoundDisc item={item} className="cc-big-disc" />
+          <Word item={item} />
+        </Target>
+      ))}
     </div>
   );
 }
 
-function TallTile({ tile, style }: { tile: Extract<CcTile, { kind: 'tall' }>; style?: React.CSSProperties }) {
+/** The slider's drawing: track, level, badge, glyph — the tile on the grid, and enlarged in its picker. */
+function TallFace({ tile }: { tile: Extract<CcTile, { kind: 'tall' }> }) {
   const Icon = tile.icon;
   return (
-    <button
-      type="button"
-      className={cn('cc-glass ui-liquid cc-tall', tile.fill > 0.33 && 'cc-filled')}
-      style={{ ...style, ['--cc-level' as string]: tile.fill }}
-      aria-label={tile.label}
-      title={tile.label}
-      onClick={tile.onClick}
-    >
+    <>
       <span className="cc-tall-fill" aria-hidden="true" />
       {tile.badge && <span className="cc-tall-badge" aria-hidden="true">{tile.badge}</span>}
       <span className="cc-tall-icon"><Icon aria-hidden="true" /></span>
+    </>
+  );
+}
+
+function TallTile({ tile, style }: { tile: Extract<CcTile, { kind: 'tall' }>; style?: React.CSSProperties }) {
+  const cc = useCc();
+  return (
+    <button
+      type="button"
+      className={cn('cc-glass ui-liquid cc-tall', tile.fill > 0.33 && 'cc-filled', tile.fill >= 0.95 && 'cc-full')}
+      style={{ ...style, ['--cc-level' as string]: tile.fill }}
+      aria-label={tile.label}
+      title={tile.label}
+      aria-haspopup="dialog"
+      onClick={() => cc.openPicker(tile.id)}
+    >
+      <TallFace tile={tile} />
     </button>
+  );
+}
+
+/**
+ * A slider's picker, the way iOS expands its brightness tile (the owner, 2026-11-07): the pill, large
+ * and centred, over the page blurred behind it, and under it one round button per option with its
+ * name and its state. Choosing applies at once and the picker stays; Back, Escape or a tap beside it
+ * return to the grid. Every option is drawn in its own colour (`--cc-pick-<tint>`, control-center.css).
+ */
+function Picker({ tile, onBack }: { tile: Extract<CcTile, { kind: 'tall' }>; onBack: () => void }) {
+  const current = tile.options.find((o) => o.active);
+  return (
+    <div className="cc-picker" role="dialog" aria-label={tile.label} onClick={(e) => { if (e.target === e.currentTarget) onBack(); }}>
+      <div
+        className={cn('cc-glass ui-liquid cc-tall cc-picker-pill', tile.fill > 0.33 && 'cc-filled', tile.fill >= 0.95 && 'cc-full')}
+        style={{ ['--cc-level' as string]: tile.fill } as React.CSSProperties}
+        role="img"
+        aria-label={current ? `${tile.label}: ${current.label}` : tile.label}
+      >
+        <TallFace tile={tile} />
+      </div>
+      <div className="cc-picker-options" role="group" aria-label={tile.label}>
+        {tile.options.map((o, i) => {
+          const glyph = typeof o.glyph === 'string' ? o.glyph : <o.glyph aria-hidden="true" />;
+          return (
+            <button
+              key={o.id}
+              type="button"
+              className={cn('cc-pick', o.active && 'cc-pick--on', o.solid && 'cc-pick--solid')}
+              style={{ ['--cc-i' as string]: i + 1, ['--cc-pick' as string]: `var(--cc-pick-${o.tint})`, ['--cc-pick-ink' as string]: `var(--cc-pick-${o.tint}-ink)` } as React.CSSProperties}
+              aria-pressed={o.active}
+              onClick={o.onSelect}
+            >
+              <span className="cc-glass ui-liquid cc-pick-disc">{glyph}</span>
+              <span className="cc-pick-name">{o.label}</span>
+              <span className="cc-pick-hint">{o.hint}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -185,8 +295,26 @@ function renderTile(tile: CcTile, index: number) {
   }
 }
 
-function Content(props: ControlCenterProps) {
-  const { pages, onClose, user, onCreate, onPower, signedIn, languageCode, labels, variant } = props;
+function Content(props: ControlCenterProps & { back: BackDismiss; reduced: boolean }) {
+  const { pages, onClose, user, onCreate, languageCode, labels, variant, back } = props;
+  // The "+" opens the Feed bar's create options right here, in the menu's own glass, in place of the
+  // pages (the owner, 2026-11-07); choosing one closes the menu and the Feed performs it.
+  const [creating, setCreating] = useState(false);
+  // A slider's picker, open over the blurred grid; Back (the corner) and Escape close it first.
+  const [pickerId, setPickerId] = useState<string | null>(null);
+  const pickerTile = pickerId ? pages.flatMap((p) => p.tiles).find((t): t is Extract<CcTile, { kind: 'tall' }> => t.kind === 'tall' && t.id === pickerId) : undefined;
+  const pickerOpen = Boolean(pickerTile);
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopImmediatePropagation();
+      setPickerId(null);
+    };
+    // Capture, ahead of the menu's own Escape listener on the same document.
+    document.addEventListener('keydown', onKey, { capture: true });
+    return () => document.removeEventListener('keydown', onKey, { capture: true });
+  }, [pickerOpen]);
   const { pathname, search } = useLocation();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [activePage, setActivePage] = useState(pages[0]?.id);
@@ -201,8 +329,59 @@ function Content(props: ControlCenterProps) {
     scrollRef.current?.querySelector(`[data-page="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, []);
 
-  // Which page is in the middle of the screen: the pager lights its icon.
+  // The pager strip down the right edge is also a swipe surface (the owner, 2026-11-07: "o scrolling deve
+  // acontecer nas duas abas … saltando para o menu seguinte"): a flick up on it opens the next page, a flick
+  // down the previous one, the mouse wheel the same — always a whole page, never a free scroll.
   const ids = pages.map((p) => p.id).join(',');
+  const activeRef = useRef(activePage);
+  activeRef.current = activePage;
+  const stepPage = useCallback((direction: 1 | -1) => {
+    const at = Math.max(0, pages.findIndex((p) => p.id === activeRef.current));
+    const next = pages[Math.min(pages.length - 1, Math.max(0, at + direction))];
+    if (next && next.id !== activeRef.current) scrollToPage(next.id);
+  }, [pages, scrollToPage]);
+  const swipeStartY = useRef<number | null>(null);
+  const wheelBusyUntil = useRef(0);
+  const onFlickStart = (e: React.TouchEvent) => { swipeStartY.current = e.touches[0]?.clientY ?? null; };
+  const onFlickEnd = (e: React.TouchEvent) => {
+    const from = swipeStartY.current;
+    swipeStartY.current = null;
+    const to = e.changedTouches[0]?.clientY;
+    if (from == null || to == null) return;
+    const dy = to - from;
+    // Under 24px is a tap (the tile's own click handles it), not a flick.
+    if (Math.abs(dy) >= PAGER_FLICK_PX) stepPage(dy < 0 ? 1 : -1);
+  };
+  const onWheelPage = (e: React.WheelEvent) => {
+    const now = performance.now();
+    if (Math.abs(e.deltaY) < 10 || now < wheelBusyUntil.current) return;
+    // One page per notch: a wheel reports many events per gesture, and the glide takes ~400ms.
+    wheelBusyUntil.current = now + PAGER_WHEEL_MS;
+    stepPage(e.deltaY > 0 ? 1 : -1);
+  };
+
+  // The whole menu pages like iOS's Control Center (the owner, 2026-11-07: "o deslize sobre o menu deve
+  // saltar para o outro"): while every page fits the screen the scroller does not scroll at all — a
+  // flick anywhere, or a wheel notch, turns one whole page, so it never rests between two. The one
+  // time a page is taller than the screen (the education accordion open; the first page on a very
+  // short phone) it scrolls freely instead, with the proximity snap: a mandatory snap would pull the
+  // reader back to the page's top whenever they tried to read its middle.
+  const [paging, setPaging] = useState(true);
+  const tileCount = pages.reduce((n, p) => n + p.tiles.length, 0);
+  useEffect(() => {
+    const root = scrollRef.current;
+    if (!root) return;
+    const sections = [...root.querySelectorAll<HTMLElement>('[data-page]')];
+    const measure = () => setPaging(sections.every((p) => p.scrollHeight <= root.clientHeight + 1));
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(root);
+    sections.forEach((p) => ro.observe(p));
+    return () => ro.disconnect();
+  }, [ids, tileCount]);
+
+  // Which page is in the middle of the screen: the pager lights its icon.
   useEffect(() => {
     const root = scrollRef.current;
     if (!root || typeof IntersectionObserver === 'undefined') return;
@@ -214,26 +393,36 @@ function Content(props: ControlCenterProps) {
     return () => io.disconnect();
   }, [ids]);
 
-  const PowerIcon = signedIn ? Power : LogIn;
-  const ctx: Ctx = { isActive, close: onClose, prefetch: props.onPrefetch, scrollToPage };
+  const ctx: Ctx = { isActive, close: onClose, prefetch: props.onPrefetch, openPicker: setPickerId, ...back };
 
   // On the phone the empty space around the tiles dismisses the menu, as in the reference.
   const dismissOnEmpty = (e: React.MouseEvent) => {
     if (variant !== 'phone') return;
-    if (!(e.target as HTMLElement).closest('.cc-glass, .cc-glyph, .cc-pager button, .cc-status')) onClose();
+    if (!(e.target as HTMLElement).closest('.cc-glass, .cc-round, .cc-pager, .cc-status')) onClose();
   };
 
   return (
     <CcContext.Provider value={ctx}>
+      {/* The two corners (the owner, 2026-11-07). Left: Back, the very step the phone's own Back key
+          takes (useBackDismiss) — the way out, with the scrim, Escape and that key. Right: the Feed
+          bar's "+", which opens the same create options here, in the glass; it turns into an X while
+          they are open, as the Feed's does. Sign out is the Sair tile on the second page. */}
       <div className="cc-top">
+        <button type="button" className="cc-glass ui-liquid cc-corner" aria-label={labels.back} title={labels.back} onClick={() => (pickerOpen ? setPickerId(null) : back.back())}>
+          <ArrowLeft aria-hidden="true" />
+        </button>
         {onCreate ? (
-          <button type="button" className="cc-glyph" aria-label={labels.create} onClick={() => { onCreate(); onClose(); }}>
+          <button
+            type="button"
+            className={cn('cc-glass ui-liquid cc-corner', creating && 'cc-corner--open')}
+            aria-label={labels.create}
+            title={labels.create}
+            aria-expanded={creating}
+            onClick={() => setCreating((open) => !open)}
+          >
             <Plus aria-hidden="true" />
           </button>
-        ) : <span className="cc-glyph" aria-hidden="true" />}
-        <button type="button" className="cc-glyph" aria-label={signedIn ? labels.signOut : labels.signIn} onClick={() => { onPower(); onClose(); }}>
-          <PowerIcon aria-hidden="true" />
-        </button>
+        ) : <span className="cc-corner" aria-hidden="true" />}
       </div>
 
       <div className="cc-status">
@@ -250,9 +439,46 @@ function Content(props: ControlCenterProps) {
         <span aria-hidden="true"><Languages />{languageCode}</span>
       </div>
 
-      <div ref={scrollRef} className="cc-scroll" onClick={dismissOnEmpty}>
+      {/* The pages, the tab strip and — over both, when open — a slider's picker. `data-picker` blurs
+          and dims the pages and the strip under it, the way iOS does under an expanded tile; the
+          picker's own glass is a sibling of theirs, so it still sees the page behind the menu. */}
+      <div className="cc-body" data-picker={pickerOpen ? 'true' : undefined}>
+      <div
+        ref={scrollRef}
+        className="cc-scroll"
+        data-paging={paging ? 'true' : undefined}
+        onClick={dismissOnEmpty}
+        onTouchStart={paging ? onFlickStart : undefined}
+        onTouchEnd={paging ? onFlickEnd : undefined}
+        onWheel={paging ? onWheelPage : undefined}
+      >
         {pages.map((page, pageIndex) => (
           <section key={page.id} data-page={page.id} className="cc-page" aria-label={page.label}>
+            {/* The "+" options, at the top of the first page: they settle in and the tiles slide down
+                to make room (the owner, 2026-11-07: "empurra botões do menu para baixo"), the height
+                animated as the Feed bar's own are. Opacity on this block is only ever transient —
+                settled, it is 1, and the glass pills in it blur the page as every tile does. */}
+            {pageIndex === 0 && (
+              <AnimatePresence initial={false}>
+                {creating && onCreate && (
+                  <motion.section
+                    key="create"
+                    className="cc-create"
+                    aria-label={labels.create}
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={props.reduced ? { duration: 0 } : motionSprings.panel}
+                  >
+                    <div className="cc-grid cc-create-grid" style={{ ['--cc-count' as string]: CREATE_ACTIONS.length }}>
+                      {CREATE_ACTIONS.map((action, i) => (
+                        <CreateOption key={action.id} action={action} index={i} label={props.t(action.key) || action.fallback} onPick={() => back.closeThen(() => onCreate(action.id))} />
+                      ))}
+                    </div>
+                  </motion.section>
+                )}
+              </AnimatePresence>
+            )}
             {/* The cascade restarts on each page, but the second page starts a beat later, so a
                 reader who opens straight onto it still sees it settle rather than find it
                 already there. */}
@@ -266,7 +492,7 @@ function Content(props: ControlCenterProps) {
         ))}
       </div>
 
-      <nav className="cc-pager" aria-label={labels.pages}>
+      <nav className="cc-pager" aria-label={labels.pages} onTouchStart={onFlickStart} onTouchEnd={onFlickEnd} onWheel={onWheelPage}>
         {pages.map((page) => {
           const Icon = page.icon;
           return (
@@ -284,13 +510,16 @@ function Content(props: ControlCenterProps) {
           );
         })}
       </nav>
+      {pickerTile && <Picker tile={pickerTile} onBack={() => setPickerId(null)} />}
+      </div>
     </CcContext.Provider>
   );
 }
 
-function Menu(props: ControlCenterProps) {
+function Menu(props: ControlCenterProps & { back: BackDismiss }) {
   const { variant, onClose, labels } = props;
   const shellRef = useRef<HTMLDivElement>(null);
+  const reduced = usePlatformReducedMotion();
 
   // The page behind must not scroll under a full-screen menu: the platform's counted scroll lock
   // (lib/scrollLock.ts) holds it while the phone menu is mounted, released with the exit animation.
@@ -305,22 +534,22 @@ function Menu(props: ControlCenterProps) {
   }, []);
 
   // Transform only on the shell, never opacity: an ancestor with opacity < 1 (or a filter) would
-  // become the glass tiles' backdrop root and they would stop blurring the page behind them.
+  // become the glass tiles' backdrop root and they would stop blurring the page behind them. The
+  // fading is done by the scrim (a sibling) and by each tile's own glass layers (the stylesheet).
   //
-  // Two different motions, because iOS uses two. Presenting is a spring — it overshoots a hair and
-  // settles, which is what reads as "physical". Dismissing is an ease-in tween: a spring on the way
-  // out wobbles as it leaves, which reads as sloppy, and iOS gets out of the way faster than it
-  // arrives. `bounce`/`visualDuration` rather than raw stiffness/damping: they say the intent — how
-  // long it looks like it takes, and how springy — instead of two numbers that have to be solved
-  // backwards into that.
+  // Two different motions, because iOS uses two (the owner, 2026-11-06: "fechamento e abertura
+  // profissional"). Presenting is the platform's panel spring (lib/motion.ts): damped to a ~0.5%
+  // overshoot, so it lands with weight but does not bounce, and looks settled in ~0.25s.
+  // Dismissing is a 0.22s ease-in tween — a spring on the way out wobbles as it leaves — that
+  // travels far enough to read as leaving rather than blinking out. It has to outlast the tiles'
+  // own exit (≤ 0.2s, control-center.css): AnimatePresence keeps the tree mounted for exactly as
+  // long as this runs, and the tiles would otherwise be cut off mid-leave.
   //
-  // The dismiss travels a real distance (0.28s, and far enough to read as leaving) because the old
-  // one did not: it nudged 10px over 0.2s and then the whole thing blinked out of existence, which
-  // is what made the menu look stuck on rather than dismissed. It also has to outlast the tiles'
-  // own exit — AnimatePresence keeps the tree mounted for exactly as long as this runs, so if it
-  // finished first the tiles would be cut off mid-leave.
-  const present = { type: 'spring' as const, visualDuration: 0.44, bounce: 0.2 };
-  const dismiss = { duration: 0.28, ease: [0.36, 0, 0.66, -0.2] as const };
+  // "Reduce motion" (the system's or the member's own switch) gets the menu at once, both ways:
+  // nothing moves, and nothing lingers half-drawn either.
+  const present = reduced ? { duration: 0 } : motionSprings.panel;
+  const dismiss = reduced ? { duration: 0 } : { duration: 0.22, ease: [0.4, 0, 1, 1] as const };
+  const fadeIn = reduced ? { duration: 0 } : { duration: 0.24, ease: [0.16, 1, 0.3, 1] as const };
 
   // False from the moment AnimatePresence starts unmounting until the exit above finishes: the only
   // window in which the tiles can be told to leave. The attribute goes on the shell, and the
@@ -334,12 +563,13 @@ function Menu(props: ControlCenterProps) {
         <div className="cc-dismiss" onClick={onClose} />
         <motion.div
           className="cc-panel-host"
-          initial={{ x: -24, scale: 0.96 }}
+          // From the rail it was opened from: a short slide in from the left, growing from that edge.
+          initial={{ x: -16, scale: 0.96 }}
           animate={{ x: 0, scale: 1, transition: present }}
-          exit={{ x: -20, scale: 0.94, transition: dismiss }}
+          exit={{ x: -12, scale: 0.96, transition: dismiss }}
         >
           <div ref={shellRef} className="cc-panel ui-liquid" role="dialog" aria-label={labels.menu} tabIndex={-1} data-leaving={leaving ? 'true' : undefined}>
-            <Content {...props} />
+            <Content {...props} reduced={reduced} />
           </div>
         </motion.div>
       </>
@@ -351,10 +581,11 @@ function Menu(props: ControlCenterProps) {
       <motion.div
         className="cc-scrim"
         initial={{ opacity: 0 }}
-        animate={{ opacity: 1, transition: { duration: 0.3, ease: [0.32, 0.72, 0, 1] } }}
-        // The dim holds most of its weight while the glass is still on screen and clears late, so
-        // the page does not flash back at full brightness with the menu still visibly over it.
-        exit={{ opacity: 0, transition: { duration: 0.26, ease: [0.4, 0, 0.9, 1] } }}
+        animate={{ opacity: 1, transition: fadeIn }}
+        // Ease-in, and the same 0.22s as the shell: the dim holds most of its weight while the glass
+        // is still on screen and clears late, so the page does not flash back at full brightness
+        // with the menu still visibly over it.
+        exit={{ opacity: 0, transition: dismiss }}
         onClick={onClose}
       />
       <motion.div
@@ -366,17 +597,20 @@ function Menu(props: ControlCenterProps) {
         // edge it was summoned from, and this menu is summoned from the bar at the bottom of the
         // screen. It leaves the same way, downward and shrinking, so opening and closing are the
         // same gesture run in opposite directions rather than an entrance and a disappearance.
-        initial={{ scale: 0.92, y: 34 }}
+        initial={{ scale: 0.96, y: 24 }}
         animate={{ scale: 1, y: 0, transition: present }}
-        exit={{ scale: 0.9, y: 46, transition: dismiss }}
+        exit={{ scale: 0.96, y: 18, transition: dismiss }}
       >
-        <Content {...props} />
+        <Content {...props} reduced={reduced} />
       </motion.div>
     </div>
   );
 }
 
 export function ControlCenter(props: ControlCenterProps) {
+  // Back closes the menu instead of leaving the page under it (hooks/useGoBack.ts). Held here, not in
+  // <Menu>, because it follows `open` — and <Menu> outlives `open` by the length of its exit.
+  const back = useBackDismiss(props.open, props.onClose);
   if (typeof document === 'undefined') return null;
-  return createPortal(<AnimatePresence>{props.open && <Menu key={props.variant} {...props} />}</AnimatePresence>, document.body);
+  return createPortal(<AnimatePresence>{props.open && <Menu key={props.variant} {...props} back={back} />}</AnimatePresence>, document.body);
 }

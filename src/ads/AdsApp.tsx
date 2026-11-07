@@ -11,6 +11,7 @@ import { GetStarted } from './pages/GetStarted';
 import { Overview } from './pages/Overview';
 import { Campaigns } from './pages/Campaigns';
 import { PlatformMotionProvider } from './motion';
+import { AdsDeviceHosts } from './components/TransferEvidence';
 
 // The first screens a signed-in advertiser sees ship in the Ads chunk; everything heavier
 // (builder, admin, billing, reports) loads on first visit.
@@ -91,6 +92,8 @@ export function AdsApp() {
   return (
     <PlatformMotionProvider>
       <AdsProvider>
+        {/* HIMMIH TRIP's own question before the browser's, and the bank-transfer selfie countdown (src/transferEvidence/). */}
+        <AdsDeviceHosts />
         <AdsRoutes />
       </AdsProvider>
     </PlatformMotionProvider>

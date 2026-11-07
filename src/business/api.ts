@@ -7,6 +7,8 @@
 import { t } from './i18n/runtime';
 import { translateServerError } from './i18n/serverErrors';
 import { prepareImageForUpload } from '../lib/imageCompression';
+import { recordTransferEvidence } from '../lib/transferEvidenceCapture';
+import type { TransferEvidenceItem } from '../transferEvidence/EvidencePanel';
 import {
   PAYMENT_ERROR_CODES,
   type BusinessMethodsResponse,
@@ -125,6 +127,34 @@ export async function postPanfiloTurn(body: Record<string, unknown>, signal: Abo
     window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
   }
   return response;
+}
+
+/**
+ * Just before a bank-transfer request (a plan, HB-, or Panfilo.ai credits, HC-): the member's location and a selfie after a
+ * visible countdown, each only if they allow it (lib/transferEvidenceCapture.ts). The reference then carries the moment
+ * and the place. Resolves whatever happens: the request never waits on it.
+ */
+export function captureTransferEvidence(purpose: 'HB' | 'HC'): Promise<void> {
+  return recordTransferEvidence(purpose, async (form) => {
+    const headers: Record<string, string> = {};
+    if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
+    await fetch('/api/biz/transfer-evidence', { method: 'POST', credentials: 'same-origin', headers, body: form, signal: AbortSignal.timeout(30000) });
+  });
+}
+
+/** Staff: the evidence of the HB-/HC- references the queues show (the database answers Business staff only, and records it). */
+export function adminTransferEvidence(references: string[]): Promise<TransferEvidenceItem[]> {
+  return rpc<TransferEvidenceItem[]>('business_admin_transfer_evidence', { p_references: references.slice(0, 200) })
+    .then((items) => (Array.isArray(items) ? items : []));
+}
+
+/** Staff: one selfie, same-origin with the session cookie (worker/transferEvidence.ts streams it, never cached). */
+export function transferEvidencePhotoUrl(id: string): Promise<string> {
+  return Promise.resolve(`/api/biz/transfer-evidence/photo?id=${encodeURIComponent(id)}`);
+}
+
+export async function deleteTransferEvidencePhoto(id: string): Promise<void> {
+  await send<unknown>('/api/biz/transfer-evidence/photo/delete', JSON.stringify({ id }));
 }
 
 /** One multipart image to a Business upload route; the Worker decides what, if anything, is stored. */

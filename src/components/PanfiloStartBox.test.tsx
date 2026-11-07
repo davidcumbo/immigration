@@ -152,8 +152,8 @@ describe('the Home\'s create menu', () => {
     const bar = feed.indexOf('HOME_FEED_LAYOUT.modeBarRow');
     const box = feed.indexOf('<PanfiloStartBox');
     expect(top).toBeGreaterThan(-1);
-    expect(feed.slice(top, bar)).toContain("t('postStoryBtn')");
-    expect(feed.slice(top, bar)).toContain("t('createPost')");
+    // The two come from the one list the platform menu's "+" draws as well (createActions.ts).
+    expect(feed.slice(top, bar)).toContain("CREATE_ACTIONS.filter((a) => a.id !== 'journey')");
     expect(box).toBeGreaterThan(bar);
   });
 

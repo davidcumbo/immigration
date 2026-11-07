@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Activity, BadgeCheck, ClipboardCheck, Flag, Landmark, LayoutDashboard, Receipt, ScrollText, SlidersHorizontal, Users, type LucideIcon,
@@ -15,6 +15,7 @@ import { useAdsT } from '../i18n';
 import { randomUrlToken } from '../../lib/adsHandoff';
 import { isUuid } from '../../lib/isUuid';
 import { matchesPaymentSearch } from '../../lib/paymentReferences';
+import { AdsTransferEvidence, useAdsTransferEvidence } from '../components/TransferEvidence';
 import { AdPreview, Card, EmptyState, ErrorNote, Field, MetricCard, Notice, PageHeader, Spinner } from '../ui';
 import type { Targeting } from '../types';
 
@@ -346,7 +347,7 @@ interface TransferQueue { data: AdminManualDeposits | null; error: string | null
  * the database knows) the verified bank claim; the database refuses what does not match. The
  * confirm button says "Add funds", never "payment received": it posts a ledger entry.
  */
-function TransferItem({ item, isAdmin, onResolved }: { item: AdminManualDepositRow; isAdmin: boolean; onResolved(message: string): void }) {
+function TransferItem({ item, isAdmin, onResolved, evidence }: { item: AdminManualDepositRow; isAdmin: boolean; onResolved(message: string): void; evidence: ReactNode }) {
   const { t } = useAdsT();
   const [received, setReceived] = useState(centsToInput(item.amount_cents));
   const [currency, setCurrency] = useState(item.currency);
@@ -391,6 +392,7 @@ function TransferItem({ item, isAdmin, onResolved }: { item: AdminManualDepositR
       <p className="text-xs text-ads-muted">
         {t('admin.manual.reference')}: <span className="select-all font-mono">{item.reference}</span> · {formatDate(item.created_at, true)}
       </p>
+      {evidence}
       {!isAdmin ? <p className="text-sm text-ads-muted">{t('admin.accounts.needsAdmin')}</p> : (
         <div className="space-y-3">
           <div className="flex flex-wrap items-end gap-3">
@@ -430,6 +432,8 @@ function TransfersSection({ isAdmin, queue }: { isAdmin: boolean; queue: Transfe
   // Part of the HA- reference as it reads on the bank statement, the account or who asked.
   const [search, setSearch] = useState('');
   const shown = items.filter((item) => matchesPaymentSearch(search, item.reference, item.account_name, item.requester_name));
+  // The bank-transfer evidence of the requests on screen (date, time, place, selfie); every read is recorded.
+  const evidence = useAdsTransferEvidence(shown.map((item) => item.reference));
   return (
     <>
       <Notice>{t('admin.manual.rule')}</Notice>
@@ -442,7 +446,10 @@ function TransfersSection({ isAdmin, queue }: { isAdmin: boolean; queue: Transfe
             placeholder={t('admin.manual.search')} aria-label={t('admin.manual.search')} />
           {!shown.length ? <EmptyState title={t('admin.manual.noMatch')} /> : (
           <ul className="divide-y divide-ads-border">
-            {shown.map((item) => <TransferItem key={item.id} item={item} isAdmin={isAdmin} onResolved={(message) => { setOutcome(message); queue.reload(); }} />)}
+            {shown.map((item) => (
+              <TransferItem key={item.id} item={item} isAdmin={isAdmin} onResolved={(message) => { setOutcome(message); queue.reload(); }}
+                evidence={<AdsTransferEvidence reference={item.reference} state={evidence.stateOf(item.reference)} onChanged={evidence.reload} />} />
+            ))}
           </ul>
           )}
         </Card>

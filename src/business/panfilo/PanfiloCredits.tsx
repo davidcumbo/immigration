@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Check, Copy, CreditCard, Landmark, Lock, MessageCircle } from 'lucide-react';
-import { rpc } from '../api';
+import { captureTransferEvidence, rpc } from '../api';
 import { Dialog, ErrorNote, Notice } from '../ui';
 import { formatCount, formatDate, formatDateTime } from '../format';
 import { useBusinessT } from '../i18n';
@@ -111,6 +111,8 @@ export function PanfiloCredits({ open, onClose, status, orgId, verified, onChang
     setBusy(`transfer:${pack.code}`);
     setError(null);
     try {
+      // The location and the selfie first, each only if allowed: the HC- reference then carries the moment and the place.
+      await captureTransferEvidence('HC');
       setCreated(await rpc<CreditRequest>('business_credit_request_transfer', { p_org_id: orgId, p_pack_code: pack.code }));
       onChanged();
     } catch (err) {

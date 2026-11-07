@@ -1,0 +1,89 @@
+/* Bank-transfer evidence (src/transferEvidence/): the selfie countdown, HIMMIH TRIP's question in HIMMIH Ads and HIMMIH
+   Business, and the staff panel's extras. The platform's ultra-dark surface (AGENTS.md): black canvas, #131315 cards,
+   #0A0A0B fields, #34353A borders, white text, slate grey for the rest, Twitter blue with black letters. immitrip.com's
+   light theme gets the light counterparts. No red here: errors take each app's own error class. The staff panel itself
+   is drawn with the dashboard kit (src/dashboard/people.css), like the admin's user page. */
+.te-selfie, .te-ask-backdrop, .te-lightbox {
+  --te-card: #131315;
+  --te-field: #0a0a0b;
+  --te-border: #34353a;
+  --te-text: #ffffff;
+  --te-muted: #818384;
+  --te-soft: #d7dadc;
+  --te-accent: #1d9bf0;
+  --te-accent-hover: #1a8cd8;
+}
+:root[data-theme="light"] .te-selfie, :root[data-theme="light"] .te-ask-backdrop {
+  --te-card: #ffffff;
+  --te-field: #f6f6f7;
+  --te-border: #e6e6e9;
+  --te-text: #111113;
+  --te-muted: #5f6066;
+  --te-soft: #2a2a2e;
+}
+
+.te-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 14px;
+  border: 1px solid var(--te-border); border-radius: 999px; background: var(--te-field); color: var(--te-text);
+  font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.te-btn:disabled { opacity: 0.5; cursor: default; }
+.te-btn:focus-visible { outline: 2px solid var(--te-accent); outline-offset: 2px; }
+.te-btn--primary { background: var(--te-accent); border-color: var(--te-accent); color: #000000; font-weight: 800; }
+.te-btn--primary:hover { background: var(--te-accent-hover); }
+
+/* ── The selfie countdown: a small card over the page, never hidden ───────────────────────── */
+.te-selfie {
+  position: fixed; inset: auto 0 0 0; z-index: 10060; display: flex; justify-content: center;
+  padding: 16px max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+.te-selfie-card {
+  pointer-events: auto; display: flex; align-items: center; gap: 14px; width: min(26rem, 100%);
+  padding: 14px; border: 1px solid var(--te-border); border-radius: 20px; background: var(--te-card); color: var(--te-text);
+}
+.te-selfie-frame { position: relative; flex: none; width: 112px; height: 112px; overflow: hidden; border-radius: 16px; background: #000000; }
+.te-selfie-video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.te-selfie-count {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 44px; font-weight: 900; color: #ffffff; background: rgba(0, 0, 0, 0.35);
+}
+.te-selfie-text { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: 4px; }
+.te-selfie-title { margin: 0; font-size: 15px; font-weight: 800; }
+.te-selfie-body { margin: 0; font-size: 13px; line-height: 1.4; color: var(--te-muted); }
+.te-selfie-status { margin: 0; font-size: 13px; font-weight: 700; color: var(--te-soft); }
+.te-selfie-note { margin: 0; font-size: 12px; line-height: 1.4; color: var(--te-soft); }
+.te-selfie-card--note { justify-content: center; padding: 12px 16px; }
+
+/* ── HIMMIH TRIP's question (HIMMIH Ads, HIMMIH Business) ─────────────────────────────────── */
+.te-ask-backdrop {
+  position: fixed; inset: 0; z-index: 10050; display: flex; align-items: center; justify-content: center;
+  padding: 16px; background: rgba(0, 0, 0, 0.72);
+}
+.te-ask {
+  display: flex; width: min(24rem, 100%); flex-direction: column; align-items: center; gap: 6px; padding: 24px 18px 18px;
+  border: 1px solid var(--te-border); border-radius: 22px; background: var(--te-card); color: var(--te-text); text-align: center;
+}
+.te-ask-brand { margin: 0; font-size: 13px; font-weight: 800; letter-spacing: 0.12em; }
+.te-ask-title { margin: 6px 0 0; font-size: 20px; font-weight: 800; line-height: 1.25; }
+.te-ask-why { margin: 4px 0 0; font-size: 15px; line-height: 1.45; color: var(--te-muted); }
+.te-ask-next { margin: 8px 0 0; font-size: 13px; line-height: 1.4; color: var(--te-muted); }
+.te-ask-actions { display: grid; width: 100%; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.te-ask-actions .te-btn { height: 46px; font-size: 15px; }
+
+/* ── The staff panel: what the dashboard kit's people panels do not have ──────────────────── */
+.te-evidence { display: flex; width: 100%; flex-direction: column; gap: 8px; margin-top: 6px; }
+.te-evidence > p { margin: 0; }
+.te-photo { padding: 0; border: 0; border-radius: 12px; background: none; cursor: zoom-in; }
+.te-photo:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 2px; }
+.te-confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.te-lightbox {
+  position: fixed; inset: 0; z-index: 10070; display: flex; align-items: center; justify-content: center;
+  padding: 16px; background: rgba(0, 0, 0, 0.88);
+}
+.te-lightbox img { max-width: min(90vw, 720px); max-height: 86vh; border-radius: 16px; }
+.te-lightbox-close {
+  position: absolute; top: max(16px, env(safe-area-inset-top)); right: 16px; display: inline-flex; width: 44px; height: 44px;
+  align-items: center; justify-content: center; border: 1px solid var(--te-border); border-radius: 999px;
+  background: var(--te-card); color: var(--te-text); cursor: pointer;
+}

@@ -13,6 +13,9 @@
  * token so Postgres enforces them exactly as for a direct call. The Worker adds host isolation,
  * the session cookie, CSRF, per-category rate limits and controlled error messages.
  *
+ * Bank-transfer evidence (/api/biz/transfer-evidence, /photo, /photo/delete) is worker/transferEvidence.ts, shared with
+ * immitrip.com and HIMMIH Ads: the member's location and selfie before a transfer request, and the staff view of it.
+ *
  * Card payments for plans and Panfilo.ai credits (/api/biz/billing/card, /methods, /confirm) go through the platform's
  * payments module (worker/billing/payments/business.ts), the HIMMIH Ads deposit pattern: this file authenticates the
  * member (same-origin write, CSRF, a fresh identity check), spends the rate budgets and turns the outcome into a response.
@@ -51,11 +54,15 @@ import { businessCardMethods, confirmBusinessCheckout, startBusinessCardCheckout
 import type { CheckoutPrincipal } from "../billing/payments/checkout";
 import type { PaymentsDeps, PaymentsEnv } from "../billing/payments/env";
 import { isBusinessItemCode, isBusinessPaymentPurpose, type PaymentErrorBody, type PaymentErrorCode } from "../../src/lib/paymentContract";
+import {
+  TRANSFER_EVIDENCE_BODY_MAX_BYTES, TRANSFER_EVIDENCE_PURPOSES, deleteTransferEvidencePhoto, edgeCountry, recordTransferEvidence,
+  streamTransferEvidencePhoto, type EvidenceOutcome,
+} from "../transferEvidence";
 
 /** The database variables come from PaymentsEnv (with the payment secrets, read only by worker/billing/payments/). */
 export interface BusinessEnv extends PaymentsEnv {
   SIGNING_SECRET: string;
-  /** The platform bucket: Business reads private/talent-cv/* and writes partner-offers/*, market-listings/* and org-branding/* only. */
+  /** The platform bucket: Business reads private/talent-cv/* and writes partner-offers/*, market-listings/* and org-branding/*; the bank-transfer evidence (private/transfer-evidence/*) only through worker/transferEvidence.ts. */
   MEDIA?: R2Bucket;
   /** Cloudflare Images: re-encodes a product photo that is outside the image profile. */
   IMAGES?: ImagesBinding;
@@ -97,9 +104,10 @@ export interface BusinessPanfiloDeps {
 }
 
 const RPC_TIMEOUT_MS = 10_000;
-const MAX_RPC_BODY_BYTES = 16 * 1024;
+// As Ads: a staff batch of 200 bank-transfer references of up to 140 characters is under 32 KB.
+const MAX_RPC_BODY_BYTES = 32 * 1024;
 
-type RateClass = "read" | "write" | "create" | "sensitive" | "invite" | "admin" | "talent_write" | "cv" | "partner_write" | "market_write" | "upload" | "talent_search" | "relocation_write" | "billing" | "panfilo" | "panfilo_burst";
+type RateClass = "read" | "write" | "create" | "sensitive" | "invite" | "admin" | "talent_write" | "cv" | "partner_write" | "market_write" | "upload" | "talent_search" | "relocation_write" | "billing" | "panfilo" | "panfilo_burst" | "evidence";
 
 /** [max, windowSeconds] per user per class. */
 export const BUSINESS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchange_ip" | "card" | "card_confirm", readonly [number, number]> = {
@@ -124,6 +132,8 @@ export const BUSINESS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchang
   // Panfilo.ai for business: questions per member (the organization's caps and credits come on top).
   panfilo: [60, 3600],
   panfilo_burst: [12, 60],
+  // Bank-transfer evidence (worker/transferEvidence.ts): the location and selfie before a plan or credits request.
+  evidence: [30, 3600],
   sso_start: [20, 600],
   sso_exchange_ip: [30, 600],
   // Card payments: a checkout costs a provider call (the Ads deposit's budgets), a return asks a few times.
@@ -227,6 +237,8 @@ export const BUSINESS_RPC_ALLOWLIST: Record<string, RateClass> = {
   business_admin_set_plan_ai: "admin",
   business_admin_review_credit_request: "admin",
   business_admin_grant_credits: "admin",
+  // The evidence of the HB-/HC- references the staff queues show (the database answers Business staff only, and records it).
+  business_admin_transfer_evidence: "admin",
   // Audience insights (20261106160200_himmih_business_audience.sql): staff read the snapshot's state and
   // may refresh it; organizations read the groups only through Panfilo.ai's tool, never this gateway.
   business_admin_audience: "admin",
@@ -711,6 +723,52 @@ async function handleTalentCv(request: Request, url: URL, env: BusinessEnv, deps
   });
 }
 
+// ── Bank-transfer evidence (worker/transferEvidence.ts) ─────────────────────────────────
+
+function evidenceResponse(deps: BusinessDeps, outcome: EvidenceOutcome, setCookie?: string): Response {
+  return jsonResponse(deps, outcome.body, outcome.status, setCookie ? { "Set-Cookie": setCookie } : {});
+}
+
+/** POST /api/biz/transfer-evidence (multipart): the member's location and selfie, just before an HB-/HC- request. */
+async function handleEvidenceRecord(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
+  const { session, setCookie } = await requireSessionWrite(request, url, env, deps);
+  await rateLimit(deps, session.uid, "evidence");
+  let form: FormData;
+  try {
+    const body = await deps.readBoundedBody(request, TRANSFER_EVIDENCE_BODY_MAX_BYTES);
+    form = await new Response(body, { headers: { "Content-Type": request.headers.get("Content-Type") || "" } }).formData();
+  } catch (error) {
+    throw new BusinessHttpError(error instanceof RangeError ? 413 : 400, error instanceof RangeError ? "Request too large." : "Invalid request.");
+  }
+  const outcome = await recordTransferEvidence({
+    env, userId: session.uid, form, allowed: TRANSFER_EVIDENCE_PURPOSES.business,
+    networkCountry: edgeCountry(request), userAgent: request.headers.get("User-Agent"),
+  });
+  return evidenceResponse(deps, outcome, setCookie);
+}
+
+/** GET /api/biz/transfer-evidence/photo?id=… — one selfie, for Business staff (the database decides and records it). */
+async function handleEvidencePhoto(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
+  const site = request.headers.get("Sec-Fetch-Site");
+  if (site && site !== "same-origin") throw new BusinessHttpError(403, "Request origin not allowed.");
+  const resolved = await resolveBusinessSession(request, env, deps);
+  if (!resolved) throw new BusinessHttpError(401, "Your session has expired. Sign in again.", true);
+  await rateLimit(deps, resolved.session.uid, "admin");
+  const result = await streamTransferEvidencePhoto(env, (fn, args) => userRpc(env, resolved.session.at, fn, args), url.searchParams.get("id") || "", deps.securityHeaders);
+  if (!(result instanceof Response)) return evidenceResponse(deps, result, resolved.setCookie);
+  if (resolved.setCookie) result.headers.set("Set-Cookie", resolved.setCookie);
+  return result;
+}
+
+/** POST /api/biz/transfer-evidence/photo/delete { id } — Business staff delete a selfie. */
+async function handleEvidenceDelete(request: Request, url: URL, env: BusinessEnv, deps: BusinessDeps): Promise<Response> {
+  requireJson(request);
+  const { session, setCookie } = await requireSessionWrite(request, url, env, deps);
+  await rateLimit(deps, session.uid, "admin");
+  const body = await readSmallJson<{ id?: unknown }>(request, deps, 1024);
+  return evidenceResponse(deps, await deleteTransferEvidencePhoto(env, (fn, args) => userRpc(env, session.at, fn, args), body?.id), setCookie);
+}
+
 // ── Uploads ──────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -1033,6 +1091,9 @@ export async function handleBusinessRequest(request: Request, url: URL, env: Bus
     if (pathname === "/api/biz/billing/card" && request.method === "POST") return await handleCardStart(request, url, env, deps);
     if (pathname === "/api/biz/billing/methods" && request.method === "GET") return await handleCardMethods(request, url, env, deps);
     if (pathname === "/api/biz/billing/confirm" && request.method === "POST") return await handleCardConfirm(request, url, env, deps);
+    if (pathname === "/api/biz/transfer-evidence" && request.method === "POST") return await handleEvidenceRecord(request, url, env, deps);
+    if (pathname === "/api/biz/transfer-evidence/photo" && request.method === "GET") return await handleEvidencePhoto(request, url, env, deps);
+    if (pathname === "/api/biz/transfer-evidence/photo/delete" && request.method === "POST") return await handleEvidenceDelete(request, url, env, deps);
     if (pathname.startsWith("/api/biz/rpc/") && request.method === "POST") {
       return await handleRpc(pathname.slice("/api/biz/rpc/".length), request, url, env, deps);
     }

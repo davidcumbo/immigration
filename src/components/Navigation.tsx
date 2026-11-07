@@ -9,9 +9,9 @@ import { supabase } from '../lib/supabase';
 import { Session } from '@supabase/supabase-js';
 import { useLanguage, Language, SUPPORTED_LANGUAGES } from '../lib/LanguageContext';
 import { useTheme } from '../lib/ThemeContext';
-import { nextTheme } from '../lib/themeModes';
 import { ControlCenter } from './menu/ControlCenter';
 import { buildMenuPages } from './menu/menuModel';
+import { requestCreate, type CreateAction } from './createActions';
 import { useIsPhone } from './menu/useIsPhone';
 import { useAuth } from '../lib/AuthContext';
 import { useToast } from '../lib/ToastContext';
@@ -732,38 +732,34 @@ export function Sidebar({ isOpen, onClose, profile }: { isOpen?: boolean; onClos
     handle: authProfile?.username || profile?.username,
     theme,
     languageCode: language.toUpperCase(),
-    languageIndex: Math.max(0, langs.indexOf(language)),
-    languageCount: langs.length,
+    languages: langs,
     eduExpanded: eduSectionExpanded,
     onSupport: () => setShowSupportModal(true),
     onSignOut: () => { signOut(); },
-    onToggleTheme: () => setTheme(nextTheme(theme)),
-    onCycleLanguage: () => setLanguage(langs[(langs.indexOf(language) + 1) % langs.length] as Language),
+    onSetTheme: setTheme,
+    onSetLanguage: (code) => setLanguage(code as Language),
     onToggleEducation: () => setEduSectionExpanded((open) => !open),
   });
-
-  // The menu's "+" is the same create action as the Feed bar's own "+": go Home and open it there.
-  // The flag covers the Feed not being mounted yet when the event fires.
-  const openCreate = () => {
-    sessionStorage.setItem('open_create_menu', '1');
-    if (location.pathname !== '/') navigate('/');
-    window.dispatchEvent(new Event('open_create_menu'));
-  };
 
   const controlCenterProps = {
     pages: menuPages,
     user: session
-      ? { name: profile?.display_name || authProfile?.username || profile?.username || 'User', avatarUrl: profile?.avatar_url }
+      // The photo comes from the auth profile: App mounts the Sidebar without a `profile`, so reading
+      // only the prop left the status line with the generic glyph (the owner, 2026-11-07: "o avatar
+      // do usuário deve aparecer foto").
+      ? { name: profile?.display_name || authProfile?.username || profile?.username || 'User', avatarUrl: profile?.avatar_url || authProfile?.avatar_url }
       : null,
-    onCreate: session ? openCreate : undefined,
-    onPower: () => { if (session) signOut(); else navigate('/auth'); },
-    signedIn: Boolean(session),
+    // The menu's "+" offers the Feed bar's own create actions; the Feed performs them (it owns the
+    // composers), so a reader elsewhere is sent Home first and the request waits for it to mount.
+    onCreate: session
+      ? (action: CreateAction) => { if (location.pathname !== '/') navigate('/'); requestCreate(action); }
+      : undefined,
+    t,
     languageCode: language.toUpperCase(),
     labels: {
       menu: t('menu') || 'Menu',
+      back: t('back') || 'Voltar',
       create: t('createMenuBtn') || 'Criar',
-      signOut: t('logOut') || 'Sair',
-      signIn: t('signIn') || 'Entrar',
       brand: 'HIMMIH TRIP',
       pages: t('menu') || 'Menu',
     },

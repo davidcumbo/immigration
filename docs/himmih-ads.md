@@ -395,7 +395,7 @@ is live — `src/lib/database.types.ts` keeps their generated types until then.
     accepts a prepaid advertising balance in writing and USD Ads accounts exist.
   - HIMMIH never sees card data.
 - **Bank transfer** (new, dark): the advertiser requests a deposit (`ads_request_manual_deposit`),
-  pays by transfer writing the `HA-` reference (with the requester's name, e.g. `HA-ANA-LOPES-7F3K2Q`: 20261106170000), and an ads admin confirms the amount that was
+  pays by transfer writing the `HA-` reference (the code, the requester's complete name and the moment and place of the request, e.g. `HA-7F3K2Q-ANA-LOPES-20261106153045S088383E0132344`: 20261106170000, 20261106170400), and an ads admin confirms the amount that was
   really received (`ads_admin_confirm_manual_deposit`), which posts the ledger `DEPOSIT`. Off
   until the owner sets `billing.manual_deposits_enabled`.
 - Staff credits, adjustments and refunds need an ads admin, a reason and an idempotency key, and

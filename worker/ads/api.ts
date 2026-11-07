@@ -9,7 +9,8 @@
  * which the Worker calls WITH THE USER'S OWN ADS ACCESS TOKEN so Postgres enforces them
  * exactly as it would for a direct call. What the Worker adds is what a database cannot do:
  * host isolation, the session cookie, CSRF, rate limits per category, byte-level upload
- * validation, the card-payment hand-off (worker/billing/payments/ads.ts), and controlled error messages.
+ * validation, the card-payment hand-off (worker/billing/payments/ads.ts), the bank-transfer evidence
+ * (worker/transferEvidence.ts, shared with immitrip.com and HIMMIH Business), and controlled error messages.
  *
  * CORS: none. No Access-Control-* header is ever emitted, so no other origin — including the
  * social host — can read an Ads response. The Ads frontend calls these routes same-origin.
@@ -46,6 +47,10 @@ import type { CheckoutPrincipal } from "../billing/payments/checkout";
 import type { PaymentsDeps, PaymentsEnv } from "../billing/payments/env";
 import type { Env } from "../index";
 import { mintSeparateSession, refreshTokens, revokeSession } from "../sso/core";
+import {
+  TRANSFER_EVIDENCE_BODY_MAX_BYTES, TRANSFER_EVIDENCE_PURPOSES, deleteTransferEvidencePhoto, edgeCountry, recordTransferEvidence,
+  streamTransferEvidencePhoto, type EvidenceOutcome,
+} from "../transferEvidence";
 
 export interface AdsEnv extends PaymentsEnv {
   SIGNING_SECRET: string;
@@ -73,7 +78,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 type RateClass = "read" | "write" | "save" | "account" | "invite" | "submit" | "admin" | "admin_money";
 
 /** [max, windowSeconds] per user per class. Separate budgets, never one global limiter. */
-export const ADS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchange_ip" | "upload" | "upload_bytes" | "deposit" | "confirm", readonly [number, number]> = {
+export const ADS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchange_ip" | "upload" | "upload_bytes" | "deposit" | "confirm" | "evidence", readonly [number, number]> = {
   read: [300, 60],
   write: [60, 60],
   save: [120, 60],
@@ -88,6 +93,8 @@ export const ADS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchange_ip"
   upload_bytes: [200 * 1024 * 1024, 86400],
   deposit: [10, 3600],
   confirm: [30, 600],
+  // Bank-transfer evidence (worker/transferEvidence.ts): the location and selfie before a transfer request.
+  evidence: [30, 3600],
 };
 
 /**
@@ -142,6 +149,8 @@ export const ADS_RPC_ALLOWLIST: Record<string, RateClass> = {
   ads_admin_list_manual_deposits: "admin",
   ads_admin_confirm_manual_deposit: "admin_money",
   ads_admin_reject_manual_deposit: "admin_money",
+  // The evidence of the HA- references the transfer queue shows (the database answers Ads staff only, and records it).
+  ads_admin_transfer_evidence: "admin",
   // "Promote with HIMMIH Ads" from a Talent job (database checks account, organization and job).
   ads_talent_job_reference: "read",
   // The account's look (dark, light, pink or mono), read and saved by the member for their own account only
@@ -420,6 +429,57 @@ async function handleRpc(name: string, request: Request, url: URL, env: AdsEnv, 
     return jsonResponse(deps, { error: mapped.error }, mapped.status, extra);
   }
   return jsonResponse(deps, { data: result.data }, 200, extra);
+}
+
+// ── Bank-transfer evidence (worker/transferEvidence.ts) ─────────────────────────────────
+
+function evidenceResponse(deps: AdsDeps, outcome: EvidenceOutcome, setCookie?: string): Response {
+  return jsonResponse(deps, outcome.body, outcome.status, setCookie ? { "Set-Cookie": setCookie } : {});
+}
+
+/** POST /api/ads/transfer-evidence (multipart): the advertiser's location and selfie, just before an HA- request. */
+async function handleEvidenceRecord(request: Request, url: URL, env: AdsEnv, deps: AdsDeps): Promise<Response> {
+  const { session, setCookie } = await requireSessionWrite(request, url, env, deps);
+  await rateLimit(deps, session.uid, "evidence");
+  let form: FormData;
+  try {
+    const body = await deps.readBoundedBody(request, TRANSFER_EVIDENCE_BODY_MAX_BYTES);
+    form = await new Response(body, { headers: { "Content-Type": request.headers.get("Content-Type") || "" } }).formData();
+  } catch (error) {
+    throw new AdsHttpError(error instanceof RangeError ? 413 : 400, error instanceof RangeError ? "Request too large." : "Invalid request.");
+  }
+  const outcome = await recordTransferEvidence({
+    env, userId: session.uid, form, allowed: TRANSFER_EVIDENCE_PURPOSES.ads,
+    networkCountry: edgeCountry(request), userAgent: request.headers.get("User-Agent"),
+  });
+  return evidenceResponse(deps, outcome, setCookie);
+}
+
+/** GET /api/ads/transfer-evidence/photo?id=… — one selfie, for Ads staff (the database decides and records it). */
+async function handleEvidencePhoto(request: Request, url: URL, env: AdsEnv, deps: AdsDeps): Promise<Response> {
+  const site = request.headers.get("Sec-Fetch-Site");
+  if (site && site !== "same-origin") throw new AdsHttpError(403, "Request origin not allowed.");
+  const resolved = await resolveAdsSession(request, env, deps);
+  if (!resolved) throw new AdsHttpError(401, "Your session has expired. Sign in again.", true);
+  await rateLimit(deps, resolved.session.uid, "admin");
+  const result = await streamTransferEvidencePhoto(env, (fn, args) => userRpc(env, resolved.session.at, fn, args), url.searchParams.get("id") || "", deps.securityHeaders);
+  if (!(result instanceof Response)) return evidenceResponse(deps, result, resolved.setCookie);
+  if (resolved.setCookie) result.headers.set("Set-Cookie", resolved.setCookie);
+  return result;
+}
+
+/** POST /api/ads/transfer-evidence/photo/delete { id } — Ads staff delete a selfie. */
+async function handleEvidenceDelete(request: Request, url: URL, env: AdsEnv, deps: AdsDeps): Promise<Response> {
+  requireJson(request);
+  const { session, setCookie } = await requireSessionWrite(request, url, env, deps);
+  await rateLimit(deps, session.uid, "admin");
+  let body: { id?: unknown };
+  try {
+    body = await deps.readBoundedJson<{ id?: unknown }>(request, 1024);
+  } catch (error) {
+    throw new AdsHttpError(error instanceof RangeError ? 413 : 400, error instanceof RangeError ? "Request too large." : "Invalid request.");
+  }
+  return evidenceResponse(deps, await deleteTransferEvidencePhoto(env, (fn, args) => userRpc(env, session.at, fn, args), body?.id), setCookie);
 }
 
 // ── Creative image upload ────────────────────────────────────────────────────────────────
@@ -724,6 +784,9 @@ export async function handleAdsRequest(request: Request, url: URL, env: AdsEnv, 
     if (pathname === "/api/ads/billing/deposit" && request.method === "POST") return await handleDeposit(request, url, env, deps);
     if (pathname === "/api/ads/billing/methods" && request.method === "GET") return await handleBillingMethods(request, url, env, deps);
     if (pathname === "/api/ads/billing/confirm" && request.method === "POST") return await handleConfirm(request, url, env, deps);
+    if (pathname === "/api/ads/transfer-evidence" && request.method === "POST") return await handleEvidenceRecord(request, url, env, deps);
+    if (pathname === "/api/ads/transfer-evidence/photo" && request.method === "GET") return await handleEvidencePhoto(request, url, env, deps);
+    if (pathname === "/api/ads/transfer-evidence/photo/delete" && request.method === "POST") return await handleEvidenceDelete(request, url, env, deps);
     if (pathname.startsWith("/api/ads/rpc/") && request.method === "POST") {
       return await handleRpc(pathname.slice("/api/ads/rpc/".length), request, url, env, deps);
     }

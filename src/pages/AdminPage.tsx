@@ -71,6 +71,7 @@ import { publicSiteUrl } from '../lib/publicSite';
 import { endConsoleSession } from '../console/consoleSession';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { mediaSrc } from '../lib/platform';
+import { AdminTransferEvidence, useAdminTransferEvidence } from '../components/TransferEvidence';
 
 function cn(...inputs: any[]) {
   return inputs.filter(Boolean).join(' ');
@@ -435,6 +436,11 @@ export function AdminPage() {
   const [requestSearch, setRequestSearch] = useState('');
   const shownPendingRequests = aiPendingRequests.filter((req) => matchesPaymentSearch(requestSearch, req.reference, req.user?.full_name, req.user?.email));
   const shownPurchaseRequests = creditPurchaseRequests.filter((req) => matchesPaymentSearch(requestSearch, req.reference, req.user?.full_name, req.user?.email));
+  // The bank-transfer evidence of the requests on screen (date, time, place, selfie): read only while that queue is open,
+  // since the database records every staff read of it.
+  const transferEvidence = useAdminTransferEvidence(activeTab !== 'credits' ? []
+    : creditsSection === 'pending_subs' ? shownPendingRequests.map((req) => req.reference)
+    : creditsSection === 'pending_purchases' ? shownPurchaseRequests.map((req) => req.reference) : []);
   const [aiActiveSubscriptions, setAiActiveSubscriptions] = useState<AiSubscriptionRow[]>(() => cachedAdminPage?.aiActiveSubscriptions || []);
   const [showPlanModal, setShowPlanModal] = useState(false);
   const [editingPlan, setEditingPlan] = useState<AiPlan | null>(null);
@@ -2391,6 +2397,7 @@ export function AdminPage() {
                             <span className="dash-row-desc">{req.user?.email}</span>
                             <span className="dash-row-desc">{req.plan?.name} · {t('aiRequestedCycles')}: {req.cycles} · {new Date(req.created_at).toLocaleString()}</span>
                             {req.reference && <span className="dash-row-desc font-mono">{t('finReferenceLabel')}: {req.reference}</span>}
+                            <AdminTransferEvidence reference={req.reference} state={transferEvidence.stateOf(req.reference)} onChanged={transferEvidence.reload} />
                           </span>
                           <span className="dash-row-actions">
                             <button
@@ -2589,6 +2596,7 @@ export function AdminPage() {
                             <span className="dash-row-desc">{req.user?.email}</span>
                             <span className="dash-row-desc">{req.package?.name} · {req.credits_amount} {t('creditsUnit')} · {new Date(req.created_at).toLocaleString()}</span>
                             {req.reference && <span className="dash-row-desc font-mono">{t('finReferenceLabel')}: {req.reference}</span>}
+                            <AdminTransferEvidence reference={req.reference} state={transferEvidence.stateOf(req.reference)} onChanged={transferEvidence.reload} />
                           </span>
                           <span className="dash-row-actions">
                             <button

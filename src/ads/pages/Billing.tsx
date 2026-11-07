@@ -4,7 +4,7 @@ import { Lock, Plus } from 'lucide-react';
 import { useAds, useRpc } from '../AdsContext';
 import { useCrumb } from '../AdsManagerShell';
 import {
-  AdsApiError, confirmDeposit, getBillingMethods, requestManualDeposit, startDeposit, type ManualDepositRow,
+  AdsApiError, captureManualDepositEvidence, confirmDeposit, getBillingMethods, requestManualDeposit, startDeposit, type ManualDepositRow,
 } from '../api';
 import { ManualDepositList } from '../components/ManualDepositList';
 import { PaymentMethodChoice, type DepositMethod } from '../components/PaymentMethodChoice';
@@ -106,6 +106,8 @@ function AddFundsDialog({ open, onClose, accountId, currency, min, max, suggeste
           release();
         }
       } else {
+        // The location and the selfie first, each only if allowed: the HA- reference then carries the moment and the place.
+        await captureManualDepositEvidence();
         setRequested(await requestManualDeposit(accountId, cents));
         onRequested?.();
         release();
