@@ -17,8 +17,8 @@ constrói e por que ordem.
    ouve a aplicação, não adivinha cliques.
 3. **Um balão de cada vez, curto.** Uma frase, imperativa, até ~60 caracteres. Nunca dois balões
    no ecrã, nunca um balão por cima de outro diálogo que não seja o do passo.
-4. **Não ensina o que já foi feito.** Se o membro já publicou uma story, o capítulo da story é
-   dado como concluído sem aparecer.
+4. **Começa igual para todos** (dono, 2026-11-07). Membros novos e antigos fazem o mesmo
+   capítulo desde o primeiro passo, mesmo quem já publicou uma story ou já falou com o Panfilo.ai.
 5. **Na dúvida, não mostra.** Se o estado do guia não puder ser lido (rede, migração por aplicar),
    o guia fica calado. Repetir um guia a quem já o viu é pior do que não o mostrar.
 
@@ -45,7 +45,7 @@ componente calcula se o balão vai acima, abaixo, à esquerda ou à direita e es
   com o véu e o contorno de 1 px do menu (mais claro nos lados). Por levar frases e não ícones,
   desfoca mais (18 px, brilho 0,6): no protótipo, com os 7 px do menu, o texto ficava por cima das
   fotos do feed e lia-se mal.
-- Texto branco `#ffffff`, `font-bold`, 15 px; o "Saltar guia" em cinza `#818384`, pequeno.
+- Texto branco `#ffffff`, `font-bold`, 15 px; o "Mais tarde" em cinza `#818384`, pequeno.
 - A forma exacta da imagem (corpo + cauda num só contorno) é desenhada como um `path` SVG; a
   camada de desfoque recorta-se por esse mesmo `path` (`clip-path: path(...)`), para que o vidro
   siga a nuvem ou a cauda e não fique um rectângulo por trás. O `clip-path` vai **no próprio
@@ -78,17 +78,17 @@ componente calcula se o balão vai acima, abaixo, à esquerda ou à direita e es
 - Muda de passo deslizando para o alvo seguinte; sai com a mesma animação ao contrário.
 - Se o alvo sair do ecrã (scroll, teclado aberto), o balão esconde-se e volta quando o alvo volta.
   Reposiciona-se em mudanças de tamanho e de orientação.
-- **Saltar e Mais tarde** (decisão de 2026-11-07). Os passos comuns têm **"Saltar"**, que salta
-  só aquela parte do capítulo (por exemplo a story) e segue para a parte seguinte. As **acções
-  essenciais** (no Feed: começar o processo de viagem, F5–F7) não se saltam: mostram **"Mais
-  tarde"**, o balão sai, e o passo volta na próxima vez que o membro abrir aquela página, até ser
-  feito. Esc faz o mesmo que o botão do balão.
+- **Nenhuma acção do + se salta** (dono, 2026-11-07). O balão não tem "Saltar": tem só **"Mais
+  tarde"**, que tira o guia do caminho sem bloquear o membro. O capítulo fica em curso e volta
+  **no mesmo passo** na próxima vez que o membro abrir aquela página, até ser feito. Esc faz o
+  mesmo que "Mais tarde". Um passo de dentro de um ecrã (editor da story, campo do Panfilo.ai)
+  retoma pelo + que o abre.
 
 ### 2.5 Acessibilidade
 
 - O balão é um diálogo **não modal** (`role="dialog"`, `aria-modal="false"`), ligado ao alvo por
   `aria-describedby`; o texto é anunciado uma vez (`aria-live="polite"`).
-- Não rouba o foco ao alvo; Tab chega ao "Saltar guia" a seguir ao alvo.
+- Não rouba o foco ao alvo; Tab chega ao "Mais tarde" a seguir ao alvo.
 - Contraste do texto sobre o vidro medido nos dois temas (AA, mínimo 4,5:1). No tema claro, o
   vidro claro do menu e texto preto.
 
@@ -109,9 +109,8 @@ Abre a primeira vez que o membro chega a `/`, depois de passar o perfil por comp
 
 Casos que não são o caminho feliz:
 
-- **Fecha a story sem publicar** (descartar): o guia volta ao F1 com "Pode voltar à story quando
-  quiser" e passa ao F5 — a viagem não fica presa à story.
-- **Já tem uma story** (ou já falou com o Panfilo.ai): F1–F4 (ou F5–F7) são dados como feitos.
+- **Fecha a story sem publicar** (descartar): a story não se salta, o guia volta ao F1.
+- **Já tem uma story** (ou já falou com o Panfilo.ai): faz o capítulo igual, desde o F1.
 - **Sai a meio** (fecha a app no F3): da próxima vez retoma no primeiro passo ainda por fazer,
   não no início.
 - **Usa o "+" do menu (Control Center) em vez do da barra:** o guia aceita — os sinais são os
@@ -165,7 +164,7 @@ src/guide/
   GuideBubble.tsx       o balão: forma (pill/card/tile/cloud), cauda, vidro, posição
   GuideSpotlight.tsx    o escurecimento com recorte e o anel azul
   shapes.ts             os quatro paths SVG, com a cauda em cada lado
-  chapters/feed.ts      os passos F1–F7 (alvo, forma, chave de texto, sinal que avança, "já feito?")
+  chapters/feed.ts      os passos F1–F7 (alvo, forma, chave de texto, sinal que avança)
   chapters/*.ts         um ficheiro por capítulo
   signals.ts            guideSignal('story.published') — o que os ecrãs emitem
   guide.css
@@ -190,7 +189,7 @@ create table public.user_guide_progress (
   user_id    uuid not null references auth.users(id) on delete cascade,
   chapter    text not null check (chapter ~ '^[a-z_]{2,40}$'),
   step       smallint not null default 0 check (step between 0 and 30),
-  status     text not null check (status in ('in_progress','done','skipped')),
+  status     text not null check (status in ('in_progress','later','done')),
   updated_at timestamptz not null default now(),
   primary key (user_id, chapter)
 );
@@ -200,8 +199,8 @@ alter table public.user_guide_progress enable row level security;
 
 - `guide_progress_get()` → as linhas de `auth.uid()`.
 - `guide_progress_set(chapter, step, status)` → `security definer`, só para `auth.uid()`,
-  `chapter` validado contra a lista de capítulos, e **um capítulo `done`/`skipped` nunca volta
-  atrás** (é a base de dados que garante "nunca repete", não o ecrã).
+  `chapter` validado contra a lista de capítulos, e **um capítulo `done` nunca volta atrás**
+  (não existe estado "saltado") (é a base de dados que garante "nunca repete", não o ecrã).
 - Apagar a conta apaga o progresso (`on delete cascade`).
 - Leitura: **uma chamada por arranque**, guardada em memória e espelhada em `localStorage`
   (`himmih:guide:<userId>`). Cada passo concluído escreve primeiro no aparelho (para não repetir
@@ -210,18 +209,16 @@ alter table public.user_guide_progress enable row level security;
 - Até a migração estar aplicada a função não existe → o guia não aparece (princípio 5).
 - Um interruptor de configuração liga e desliga o guia inteiro sem deploy.
 
-**Membros que já existem** (decisão do dono, 2026-11-07): **todos fazem o guia**, contas antigas
-incluídas, porque é a primeira vez do guia para todos. O princípio 4 trata do resto: quem já
-publicou uma story começa o Feed no processo de viagem; quem já falou com o Panfilo.ai não vê F5–F7.
-Nada de backfill a marcar capítulos como vistos.
+**Membros que já existem** (dono, 2026-11-07): **todos fazem o guia, e começa igual para todos**,
+do primeiro passo, sem olhar ao que o membro já fez. Nada de backfill a marcar capítulos como vistos.
 
 **"Rever o guia"** em Definições → Ajuda: repõe os capítulos a pedido do próprio membro. Não é
 uma repetição — é ele que pede.
 
 ### 6.3 Testes
 
-- Unitários do motor: avança só com o sinal certo; retoma no passo por fazer; um capítulo
-  `done` nunca reabre; "já feito" salta passos; um capítulo por entrada.
+- Unitários do motor: avança só com o sinal certo; "Mais tarde" retoma no mesmo passo; desistir
+  da story volta ao F1; um capítulo `done` nunca reabre; nenhum caminho salta um passo.
 - Base de dados (`run_platform_db_tests.sh`): RLS fechado, só o próprio lê e escreve, `done` não
   volta a `in_progress`, capítulo fora da lista recusado.
 - Playwright: o capítulo do Feed de ponta a ponta (do **+** até ao envio para o Panfilo.ai), com
@@ -243,10 +240,9 @@ Cada fase: protótipo dos balões no ecrã real para o dono aprovar → código 
 
 ## 8. Decisões do dono (2026-11-07)
 
-1. **Membros actuais:** todos fazem o guia, contas antigas incluídas (§6.2).
+1. **Membros actuais:** todos fazem o guia, e começa igual para todos (§1, §6.2).
 2. **Nuvem:** só no Panfilo.ai (§2.1).
-3. **Saltar:** nos passos comuns, salta só aquela parte. As acções essenciais têm "Mais tarde" e
-   voltam até serem feitas (§2.4).
+3. **Saltar:** nenhuma acção do + se salta; só "Mais tarde", que volta no mesmo passo (§2.4).
 4. **Ordem:** cada capítulo abre na primeira visita à sua página (§5).
 
 Protótipo para aprovação do capítulo do Feed: https://claude.ai/artifact/Vnmp3ujpmrRBctkCN19po3
