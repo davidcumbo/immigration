@@ -59,8 +59,8 @@ export interface CcPickOption {
   /** What is drawn in the circle: a glyph, or a short code ("PT"). */
   glyph: LucideIcon | string;
   label: string;
-  /** The state line: "Ativo" / "Desativado". */
-  hint: string;
+  /** The state line: "Ativo" / "Desativado". An action (the "+" picker's) has no state, and no line. */
+  hint?: string;
   active: boolean;
   /** Its colour, by token: control-center.css `--cc-pick-<tint>` and `--cc-pick-<tint>-ink`. */
   tint: string;

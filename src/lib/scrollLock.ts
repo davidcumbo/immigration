@@ -121,6 +121,13 @@ function documentIsFrozen(): boolean {
   return overflow === 'hidden' || overflow === 'clip';
 }
 
+/** Whether `target` is in the text field that has focus (an input, a textarea, an editable block). */
+function draggingInFocusedField(target: EventTarget | null): boolean {
+  const focused = document.activeElement;
+  if (!(target instanceof Node) || !(focused instanceof HTMLElement) || !focused.contains(target)) return false;
+  return focused instanceof HTMLTextAreaElement || focused instanceof HTMLInputElement || focused.isContentEditable;
+}
+
 /** The nearest element under `target` (below <body>) that can still move in the direction of the finger. */
 function scrollerThatCanMove(target: EventTarget | null, dx: number, dy: number): boolean {
   const vertical = Math.abs(dy) >= Math.abs(dx);
@@ -165,6 +172,9 @@ export function installTouchScrollGuard(): () => void {
   };
   const onMove = (e: TouchEvent) => {
     if (e.touches.length !== 1 || !e.cancelable || !documentIsFrozen()) return;
+    // A drag inside the field the member is typing in moves its caret or its selection, not a page:
+    // the platform menu's Panfilo input (and any sheet's) keeps those.
+    if (draggingInFocusedField(e.target)) return;
     const dx = e.touches[0].clientX - startX;
     const dy = e.touches[0].clientY - startY;
     if (!scrollerThatCanMove(e.target, dx, dy)) e.preventDefault();

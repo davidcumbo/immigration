@@ -59,6 +59,15 @@
   --cc-pick-en-ink: #000000;
   --cc-pick-fr: #7b1e3a;
   --cc-pick-fr-ink: #ffffff;
+  /* The "+"'s three create actions (the owner, 2026-11-07: "deve abrir como abre o botão de línguas"),
+     full colour like the language circles and under the same owner exception: Postar Story orange
+     (black ink, 7.4:1), Criar Publicação blue (black, 7.0:1), Panfilo's journey violet (white, 5.7:1). */
+  --cc-pick-create-story: #ff6b35;
+  --cc-pick-create-story-ink: #000000;
+  --cc-pick-create-post: #1d9bf0;
+  --cc-pick-create-post-ink: #000000;
+  --cc-pick-create-journey: #7c3aed;
+  --cc-pick-create-journey-ink: #ffffff;
   --cc-pick-dark: #2b2f7a;
   --cc-pick-dark-ink: #ffffff;
   --cc-pick-light: #bfe3ff;
@@ -183,10 +192,6 @@ body .cc-corner {
 body .cc-corner svg { width: 20px; height: 20px; stroke-width: 2.5; transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
 /* The "+" turns into an X while its create options are open, as the Feed bar's own does. */
 body .cc-corner--open svg { transform: rotate(45deg); }
-/* The "+" options at the top of the first page: a block the tiles slide down for. Clipped while its
-   height animates; its grid keeps one gap of room from the tiles under it. */
-body .cc-create { overflow: hidden; }
-body .cc-create-grid { padding-bottom: var(--cc-gap); }
 body .cc-status {
   flex-shrink: 0;
   display: flex;
@@ -672,6 +677,28 @@ body .cc-pick--solid.cc-pick--on .cc-pick-disc {
   transform: scale(1.08);
 }
 body .cc-pick--solid.cc-pick--on:active .cc-pick-disc { transform: scale(1.02); }
+/* An action (the "+"'s) has no chosen state: every circle at its full colour. */
+body .cc-pick--solid.cc-pick--action .cc-pick-disc { --lg-veil: var(--cc-pick); }
+/* The "+"'s pill: no level to show — plain glass and the glyph, large, in its middle. */
+body .cc-picker-pill--glyph .cc-tall-fill { display: none; }
+body .cc-picker-pill--glyph { --lg-veil: var(--cc-glass); }
+body .cc-picker-pill--glyph .cc-tall-icon { top: 50%; bottom: auto; transform: translate(-50%, -50%); color: var(--cc-text); }
+body .cc-picker-pill--glyph .cc-tall-icon svg { width: calc(var(--cc-cell) * 0.8); height: calc(var(--cc-cell) * 0.8); stroke-width: 2.4; }
+
+/* Panfilo's input, one step into the "+": the Feed's own composer in a glass card at the TOP of the
+   menu's body, where an iPhone's keyboard rising from the bottom leaves it in view. */
+body .cc-picker--panfilo { justify-content: flex-start; padding-top: 24px; }
+body .cc-panfilo-card {
+  width: 100%;
+  max-width: 480px;
+  border-radius: 28px;
+  overflow: hidden;
+  animation: cc-tile-in 0.26s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  --lg-veil: var(--cc-solid);
+  --lg-bright: 1;
+}
+body .cc-panfilo-card .pf-composer--flush { border-top-width: 0; padding: 14px 12px 10px; }
+body .cc-panfilo-loading { height: 104px; }
 body .cc-pick-name {
   margin-top: 7px;
   font-size: 12px;

@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useScrollLock } from '../../lib/scrollLock';
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -49,6 +49,12 @@ interface Ctx extends BackDismiss {
   openPicker: (id: string) => void;
 }
 const CcContext = createContext<Ctx | null>(null);
+/** The "+"'s picker, among the sliders' (whose ids are their tiles'), and Panfilo's input, one step into it. */
+const CREATE_PICKER = 'create';
+const PANFILO_PICKER = 'create-journey';
+/** The Feed's own Panfilo input (PanfiloStartBox.tsx). Loaded when the member asks for it: the chat's
+ *  composer is not the menu's to carry on every page. */
+const PanfiloStartInput = lazy(() => import('../PanfiloStartBox').then((m) => ({ default: m.PanfiloStartInput })));
 /** A flick on the pager strip turns the page; shorter moves are taps. */
 export const PAGER_FLICK_PX = 24;
 /** A wheel turns one page, then rests this long. */
@@ -182,18 +188,6 @@ function Word({ item }: { item: CcItem }) {
   return <span className="cc-word" aria-hidden="true">{item.short ?? item.label}</span>;
 }
 
-/** One of the Feed bar's create options, as a full-width glass pill. */
-function CreateOption({ action, index, label, onPick }: { action: (typeof CREATE_ACTIONS)[number]; index: number; label: string; onPick: () => void }) {
-  const item: CcItem = { id: action.id, icon: action.icon, label };
-  // Story and post side by side, Panfilo's box across the row: the Feed bar's own arrangement.
-  return (
-    <button type="button" className={cn('cc-glass ui-liquid cc-pill', action.id !== 'journey' && 'cc-pill--half')} style={{ ['--cc-i' as string]: index } as React.CSSProperties} onClick={onPick}>
-      <Disc item={item} />
-      <Words item={item} />
-    </button>
-  );
-}
-
 function ClusterTile({ tile, style }: { tile: Extract<CcTile, { kind: 'cluster' }>; style?: React.CSSProperties }) {
   const cc = useCc();
   return (
@@ -238,17 +232,20 @@ function TallTile({ tile, style }: { tile: Extract<CcTile, { kind: 'tall' }>; st
 }
 
 /**
- * A slider's picker, the way iOS expands its brightness tile (the owner, 2026-11-07): the pill, large
- * and centred, over the page blurred behind it, and under it one round button per option with its
- * name and its state. Choosing applies at once and the picker stays; Back, Escape or a tap beside it
- * return to the grid. Every option is drawn in its own colour (`--cc-pick-<tint>`, control-center.css).
+ * A picker, the way iOS expands its brightness tile (the owner, 2026-11-07): the pill, large and
+ * centred, over the page blurred behind it, and under it one round button per option. A slider's
+ * options carry their state ("Ativo"/"Desativado"), apply at once and keep the picker open; the "+"'s
+ * are actions with no state, which close the menu. Back, Escape or a tap beside it return to the
+ * grid. Every option is drawn in its own colour (`--cc-pick-<tint>`, control-center.css).
  */
 function Picker({ tile, onBack }: { tile: Extract<CcTile, { kind: 'tall' }>; onBack: () => void }) {
   const current = tile.options.find((o) => o.active);
+  // The "+" has no level to show: its pill is the glyph alone, large, in plain glass.
+  const glyphOnly = tile.options.every((o) => o.hint === undefined);
   return (
     <div className="cc-picker" role="dialog" aria-label={tile.label} onClick={(e) => { if (e.target === e.currentTarget) onBack(); }}>
       <div
-        className={cn('cc-glass ui-liquid cc-tall cc-picker-pill', tile.fill > 0.33 && 'cc-filled', tile.fill >= 0.95 && 'cc-full')}
+        className={cn('cc-glass ui-liquid cc-tall cc-picker-pill', glyphOnly ? 'cc-picker-pill--glyph' : [tile.fill > 0.33 && 'cc-filled', tile.fill >= 0.95 && 'cc-full'])}
         style={{ ['--cc-level' as string]: tile.fill } as React.CSSProperties}
         role="img"
         aria-label={current ? `${tile.label}: ${current.label}` : tile.label}
@@ -262,14 +259,14 @@ function Picker({ tile, onBack }: { tile: Extract<CcTile, { kind: 'tall' }>; onB
             <button
               key={o.id}
               type="button"
-              className={cn('cc-pick', o.active && 'cc-pick--on', o.solid && 'cc-pick--solid')}
+              className={cn('cc-pick', o.active && 'cc-pick--on', o.solid && 'cc-pick--solid', o.hint === undefined && 'cc-pick--action')}
               style={{ ['--cc-i' as string]: i + 1, ['--cc-pick' as string]: `var(--cc-pick-${o.tint})`, ['--cc-pick-ink' as string]: `var(--cc-pick-${o.tint}-ink)` } as React.CSSProperties}
-              aria-pressed={o.active}
+              aria-pressed={o.hint === undefined ? undefined : o.active}
               onClick={o.onSelect}
             >
               <span className="cc-glass ui-liquid cc-pick-disc">{glyph}</span>
               <span className="cc-pick-name">{o.label}</span>
-              <span className="cc-pick-hint">{o.hint}</span>
+              {o.hint !== undefined && <span className="cc-pick-hint">{o.hint}</span>}
             </button>
           );
         })}
@@ -297,24 +294,49 @@ function renderTile(tile: CcTile, index: number) {
 
 function Content(props: ControlCenterProps & { back: BackDismiss; reduced: boolean }) {
   const { pages, onClose, user, onCreate, languageCode, labels, variant, back } = props;
-  // The "+" opens the Feed bar's create options right here, in the menu's own glass, in place of the
-  // pages (the owner, 2026-11-07); choosing one closes the menu and the Feed performs it.
-  const [creating, setCreating] = useState(false);
-  // A slider's picker, open over the blurred grid; Back (the corner) and Escape close it first.
+  // The "+"'s picker (the owner, 2026-11-07: "deve abrir como abre o botão de línguas"): the Feed
+  // bar's own create actions (createActions.ts), one full-colour circle each; choosing one closes the
+  // menu and the Feed performs it, once the menu's history step is gone.
+  const createTile: Extract<CcTile, { kind: 'tall' }> | undefined = onCreate && {
+    kind: 'tall',
+    id: CREATE_PICKER,
+    icon: Plus,
+    label: labels.create,
+    fill: 0,
+    options: CREATE_ACTIONS.map((action) => ({
+      id: action.id,
+      glyph: action.icon,
+      label: props.t(action.key) || action.fallback,
+      active: false,
+      tint: `create-${action.id}`,
+      solid: true,
+      // Panfilo's box opens right here, one step into the picker (the owner, 2026-11-07: "o Panfilo
+      // do feed deve abrir aí mesmo no menu … digitar no menu"); the other two hand over to the Feed.
+      onSelect: action.id === 'journey'
+        ? () => setPickerId(PANFILO_PICKER)
+        : () => back.closeThen(() => onCreate(action.id)),
+    })),
+  };
+  // A picker open over the blurred grid — a slider's, or the "+"'s; Back (the corner) and Escape close it first.
   const [pickerId, setPickerId] = useState<string | null>(null);
-  const pickerTile = pickerId ? pages.flatMap((p) => p.tiles).find((t): t is Extract<CcTile, { kind: 'tall' }> => t.kind === 'tall' && t.id === pickerId) : undefined;
-  const pickerOpen = Boolean(pickerTile);
+  const pickerTile = pickerId === CREATE_PICKER
+    ? createTile
+    : pickerId ? pages.flatMap((p) => p.tiles).find((t): t is Extract<CcTile, { kind: 'tall' }> => t.kind === 'tall' && t.id === pickerId) : undefined;
+  const panfiloOpen = pickerId === PANFILO_PICKER && Boolean(onCreate);
+  const pickerOpen = Boolean(pickerTile) || panfiloOpen;
+  // One step back: from Panfilo's input to the "+"'s options, from a picker to the grid.
+  const pickerBack = useCallback(() => setPickerId((id) => (id === PANFILO_PICKER ? CREATE_PICKER : null)), []);
   useEffect(() => {
     if (!pickerOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.stopImmediatePropagation();
-      setPickerId(null);
+      pickerBack();
     };
     // Capture, ahead of the menu's own Escape listener on the same document.
     document.addEventListener('keydown', onKey, { capture: true });
     return () => document.removeEventListener('keydown', onKey, { capture: true });
-  }, [pickerOpen]);
+  }, [pickerOpen, pickerBack]);
   const { pathname, search } = useLocation();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [activePage, setActivePage] = useState(pages[0]?.id);
@@ -404,21 +426,23 @@ function Content(props: ControlCenterProps & { back: BackDismiss; reduced: boole
   return (
     <CcContext.Provider value={ctx}>
       {/* The two corners (the owner, 2026-11-07). Left: Back, the very step the phone's own Back key
-          takes (useBackDismiss) — the way out, with the scrim, Escape and that key. Right: the Feed
-          bar's "+", which opens the same create options here, in the glass; it turns into an X while
-          they are open, as the Feed's does. Sign out is the Sair tile on the second page. */}
+          takes (useBackDismiss) — the way out, with the scrim, Escape and that key; with a picker open
+          it returns to the grid. Right: the Feed bar's "+", which opens its create options in a
+          picker, as the sliders do; it turns into an X while that picker is open, as the Feed's does.
+          Sign out is the Sair tile on the second page. */}
       <div className="cc-top">
-        <button type="button" className="cc-glass ui-liquid cc-corner" aria-label={labels.back} title={labels.back} onClick={() => (pickerOpen ? setPickerId(null) : back.back())}>
+        <button type="button" className="cc-glass ui-liquid cc-corner" aria-label={labels.back} title={labels.back} onClick={() => (pickerOpen ? pickerBack() : back.back())}>
           <ArrowLeft aria-hidden="true" />
         </button>
         {onCreate ? (
           <button
             type="button"
-            className={cn('cc-glass ui-liquid cc-corner', creating && 'cc-corner--open')}
+            className={cn('cc-glass ui-liquid cc-corner', (pickerId === CREATE_PICKER || panfiloOpen) && 'cc-corner--open')}
             aria-label={labels.create}
             title={labels.create}
-            aria-expanded={creating}
-            onClick={() => setCreating((open) => !open)}
+            aria-haspopup="dialog"
+            aria-expanded={pickerId === CREATE_PICKER || panfiloOpen}
+            onClick={() => setPickerId((id) => (id === CREATE_PICKER || id === PANFILO_PICKER ? null : CREATE_PICKER))}
           >
             <Plus aria-hidden="true" />
           </button>
@@ -454,31 +478,6 @@ function Content(props: ControlCenterProps & { back: BackDismiss; reduced: boole
       >
         {pages.map((page, pageIndex) => (
           <section key={page.id} data-page={page.id} className="cc-page" aria-label={page.label}>
-            {/* The "+" options, at the top of the first page: they settle in and the tiles slide down
-                to make room (the owner, 2026-11-07: "empurra botões do menu para baixo"), the height
-                animated as the Feed bar's own are. Opacity on this block is only ever transient —
-                settled, it is 1, and the glass pills in it blur the page as every tile does. */}
-            {pageIndex === 0 && (
-              <AnimatePresence initial={false}>
-                {creating && onCreate && (
-                  <motion.section
-                    key="create"
-                    className="cc-create"
-                    aria-label={labels.create}
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: 'auto', opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={props.reduced ? { duration: 0 } : motionSprings.panel}
-                  >
-                    <div className="cc-grid cc-create-grid" style={{ ['--cc-count' as string]: CREATE_ACTIONS.length }}>
-                      {CREATE_ACTIONS.map((action, i) => (
-                        <CreateOption key={action.id} action={action} index={i} label={props.t(action.key) || action.fallback} onPick={() => back.closeThen(() => onCreate(action.id))} />
-                      ))}
-                    </div>
-                  </motion.section>
-                )}
-              </AnimatePresence>
-            )}
             {/* The cascade restarts on each page, but the second page starts a beat later, so a
                 reader who opens straight onto it still sees it settle rather than find it
                 already there. */}
@@ -510,7 +509,19 @@ function Content(props: ControlCenterProps & { back: BackDismiss; reduced: boole
           );
         })}
       </nav>
-      {pickerTile && <Picker tile={pickerTile} onBack={() => setPickerId(null)} />}
+      {pickerTile && <Picker tile={pickerTile} onBack={pickerBack} />}
+      {panfiloOpen && (
+        // Panfilo's input, as the Feed shows it, in the menu's glass at the TOP of the body — where an
+        // iPhone's keyboard, rising from the bottom, leaves it in view. Sending closes the menu first
+        // and then takes the member to the chat, once the menu's history step is gone.
+        <div className="cc-picker cc-picker--panfilo" role="dialog" aria-label={createTile?.options.find((o) => o.id === 'journey')?.label} onClick={(e) => { if (e.target === e.currentTarget) pickerBack(); }}>
+          <div className="cc-glass ui-liquid cc-panfilo-card">
+            <Suspense fallback={<div className="cc-panfilo-loading" aria-hidden="true" />}>
+              <PanfiloStartInput flush onLaunch={(go) => back.closeThen(go)} />
+            </Suspense>
+          </div>
+        </div>
+      )}
       </div>
     </CcContext.Provider>
   );
