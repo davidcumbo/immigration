@@ -1,5 +1,9 @@
 # Prompt de deploy — os quatro modos e a Acessibilidade no HIMMIH Business e no HIMMIH Ads (2026-11-07)
 
+> **Substituído pelo prompt 11** (`11-deploy-prompt-2026-11-07-looks-audit.md`): use esse, que publica isto e o resto.
+> A migração passou a `20261107140000_looks_business_ads.sql` (a versão `20261107100000` é a dos avisos de
+> decisão dos pagamentos, já aplicada em produção).
+
 Cole este prompt numa sessão com acesso à produção. A decisão de publicar é do dono, passo a passo e
 pela ordem indicada. Inclui o trabalho do prompt 09 (modos Pink e Preto e branco e Acessibilidade no
 immitrip.com): se o 09 ainda não foi publicado, este publica os dois juntos.
@@ -12,7 +16,7 @@ O que entra:
   da conta: **Aparência** (`/appearance`, os modos) e **Acessibilidade** (`/accessibility`). **Seguem sempre o modo da conta**: ao
   abrir e sempre que o separador volta a ficar visível; escolher um modo lá muda o modo da conta (e o
   immitrip.com passa a mostrá-lo também).
-- Uma migração: `supabase/migrations/20261107100000_looks_business_ads.sql` — o Business aceita e devolve os
+- Uma migração: `supabase/migrations/20261107140000_looks_business_ads.sql` — o Business aceita e devolve os
   quatro modos; o Ads ganha `ads_account_preferences` e `ads_set_account_theme` (só a própria conta).
 - **Pagamentos e transferências não são tocados** (iguais ao `main`).
 
@@ -34,14 +38,14 @@ por esta ordem, parando em qualquer passo que falhe. Nunca me peças para colar 
    `npm run build`, `npm run build:app`, e as três suites em bases descartáveis terminadas em `_test`
    (a do Business corre `looks_business_ads.sql`; a da plataforma, `profile_theme_looks.sql`).
 
-3. **Migração `20261107100000_looks_business_ads.sql` ANTES do site** (sem ela o Business e o Ads mostram o
+3. **Migração `20261107140000_looks_business_ads.sql` ANTES do site** (sem ela o Business e o Ads mostram o
    modo mas não o conseguem ler nem gravar na conta). Ensaia primeiro em `BEGIN; … ROLLBACK;` e confirma:
-   - `select count(*) from public.business_rollback_20261107100000` → 2;
+   - `select count(*) from public.business_rollback_20261107140000` → 2;
    - `select pg_get_functiondef('public.business_bootstrap()'::regprocedure) like '%p.theme in (''dark'', ''light'', ''pink'', ''mono'')%'` → `t`;
    - `select has_function_privilege('anon', 'public.ads_set_account_theme(text)', 'execute')` → `f`, e
      `… 'authenticated' …` → `t`.
    Se disser "refusing to replace it", **pára e mostra-me** (alguém alterou essas funções em produção).
-   Aplica, regista em `supabase_migrations.schema_migrations` (versão `20261107100000`) e ensaia uma segunda
+   Aplica, regista em `supabase_migrations.schema_migrations` (versão `20261107140000`) e ensaia uma segunda
    vez: não muda nada.
 
 4. **Worker e site**: `npm run cf:deploy` e `npm run pages:deploy` (o mesmo build leva immitrip.com, Business

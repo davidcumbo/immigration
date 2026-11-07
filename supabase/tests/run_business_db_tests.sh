@@ -57,10 +57,10 @@ done
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261106170400_transfer_evidence.sql" >/dev/null
 # So must the Kiswahili account language (it edits two functions in place).
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261106190000_himmih_business_swahili_language.sql" >/dev/null
-# The account's look reaches Business and Ads (20261107100000): the Business functions edited in place, twice,
+# The account's look reaches Business and Ads (20261107140000): the Business functions edited in place, twice,
 # then the Ads preference functions; checked after every suite that pins those functions (end of this file).
-"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261107100000_looks_business_ads.sql" >/dev/null
-"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261107100000_looks_business_ads.sql" >/dev/null
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261107140000_looks_business_ads.sql" >/dev/null
+"${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -f "$MIG/20261107140000_looks_business_ads.sql" >/dev/null
 
 echo "running business authorization suite"
 "${PSQL[@]}" "$BUSINESS_TEST_DATABASE_URL" -o /dev/null -f "$ROOT/supabase/tests/business_authorization.sql" 2>&1 | tee "$WORK/auth.log"

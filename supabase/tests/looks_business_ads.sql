@@ -1,5 +1,5 @@
 -- HIMMIH Business and HIMMIH Ads follow the account's look — the rules of
--- 20261107100000_looks_business_ads.sql as executable checks. Runs in BEGIN ... ROLLBACK on a
+-- 20261107140000_looks_business_ads.sql as executable checks. Runs in BEGIN ... ROLLBACK on a
 -- DISPOSABLE database (supabase/tests/run_business_db_tests.sh), after the migration was applied twice.
 --
 --   BUSINESS  every look (dark, light, pink, mono) is saved from Business and comes back in its bootstrap;
@@ -63,8 +63,8 @@ select pg_temp.expect_error($q$select public.ads_set_account_theme('pink')$q$, '
 reset role;
 
 -- ROLLBACK
-select pg_temp.check((select count(*) = 2 from public.business_rollback_20261107100000), 'both replaced definitions kept');
-select pg_temp.check(not has_table_privilege('authenticated', 'public.business_rollback_20261107100000', 'select'), 'rollback closed');
+select pg_temp.check((select count(*) = 2 from public.business_rollback_20261107140000), 'both replaced definitions kept');
+select pg_temp.check(not has_table_privilege('authenticated', 'public.business_rollback_20261107140000', 'select'), 'rollback closed');
 
 \echo ALL LOOKS BUSINESS ADS TESTS PASSED
 rollback;

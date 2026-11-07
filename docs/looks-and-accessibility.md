@@ -55,7 +55,7 @@ ads devem obrigatoriamente seguir sempre o modo da conta do usuario"; Acessibili
   15 s): Business from `business_bootstrap`, Ads from `ads_account_preferences`. A look chosen in Business or
   Ads is saved to the account (`business_set_preferences`, `ads_set_account_theme`) — so it changes on
   immitrip.com too, which re-reads the profile when its tab comes back into view (at most once a minute).
-  Migration: `supabase/migrations/20261107100000_looks_business_ads.sql` (suite: `looks_business_ads.sql`).
+  Migration: `supabase/migrations/20261107140000_looks_business_ads.sql` (suite: `looks_business_ads.sql`).
 - **Where:** two pages in each product, as on immitrip.com (the owner: "Acessibilidade deve ficar mesmo na
   página acessibilidade") — **Aparência** (`/appearance`, the four looks) and **Acessibilidade**
   (`/accessibility`, Visão and reduce motion), both in the account menu (Business) / user menu (Ads) and linked

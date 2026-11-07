@@ -24,34 +24,46 @@ O que entra:
     sobre a foto. Em contraste alto os modais ficam sólidos e os fundos ao passar o rato deixam de usar a cor da
     borda.
   Só código do site: nenhuma migração nova para isto.
-- **O `main` até `b0fc36df` está incluído** (merge `f6064b34` e `4d427156`): os seletores do menu (aparência e
-  língua, cada opção com a sua cor — o de aparência agora com os quatro modos), a prova das transferências
-  e os textos em Kiswahili. Publicar daqui **não desfaz** nada do que já está no `main`.
+- **O `main` até `e5c9ad36` está incluído** (merges `f6064b34`/`4d427156` e `b91917b2`): os seletores do menu
+  (aparência e língua, cada opção com a sua cor — o de aparência agora com os quatro modos), a prova das
+  transferências, os textos em Kiswahili, a página que fica presa por baixo de uma camada aberta no iPhone e os
+  avisos de decisão dos pagamentos (a migração destes, `20261107100000_payment_decision_notices`, **já está
+  aplicada em produção** pelo seu dono; não se volta a aplicar). Publicar daqui **não desfaz** nada do que já está
+  no `main`.
 - **Pagamentos e transferências**: iguais ao `main`; esta publicação não lhes acrescenta nada.
 
 ---
 
 ## As migrações — sem colidir com as outras
 
-Estado da produção lido em 2026-11-07 (só leitura, `supabase_migrations.schema_migrations`): a última é
-`20261106200000_profile_theme_pink_mono`. Estão lá a `20261106170400_transfer_evidence` (do `main`), as do
-Kiswahili e as duas de dados em dólares `20261106125000_himmih_ads_usd` e `20261106125100_usd_listings`
-(aplicadas pelos scripts `scripts/ops/usd-catalogue*.sql`, que estão neste ramo).
+Estado da produção lido em 2026-11-07, depois da última junção do `main` (só leitura,
+`supabase_migrations.schema_migrations`): a última é `20261107100000_payment_decision_notices` (avisos de decisão
+dos pagamentos, aplicada pelo seu dono), antes dela `20261106200000_profile_theme_pink_mono`. Estão lá a
+`20261106170400_transfer_evidence` (do `main`), as do Kiswahili e as duas de dados em dólares
+`20261106125000_himmih_ads_usd` e `20261106125100_usd_listings` (aplicadas pelos scripts
+`scripts/ops/usd-catalogue*.sql`, que estão neste ramo).
 
-- **Esta publicação aplica UMA migração, e só essa:** `supabase/migrations/20261107100000_looks_business_ads.sql`.
+- **A migração deste ramo mudou de número: `20261107100000` → `20261107140000`.** A versão é a chave de
+  `schema_migrations`, e `20261107100000` já é a dos avisos de decisão: com o número antigo, o registo falhava
+  por chave duplicada. O conteúdo é o mesmo (só a tabela de reversão acompanha o número), e nenhum dos 22 ramos
+  do repositório tem outra migração com esta data.
+- **Esta publicação aplica UMA migração, e só essa:** `supabase/migrations/20261107140000_looks_business_ads.sql`.
   Mexe apenas em `business_bootstrap` e `business_set_preferences` (troca a lista de dois modos pela de quatro, e
   recusa-se se o texto antigo não aparecer exatamente uma vez; as definições antigas ficam guardadas na tabela
-  `business_rollback_20261107100000`, com RLS e sem acesso de clientes), cria `ads_account_preferences` e
-  `ads_set_account_theme` (só a própria conta, sem `anon`) e atualiza o comentário de `profiles.theme`. Nenhuma outra migração recente toca nestas funções (a `transfer_evidence` cria
-  funções `transfer_evidence_*`; as de dólares mexem em `ad_accounts`, `ad_campaigns`, `ad_ledger_entries`,
-  `ads_create_account`, `accommodations`, `ai_plans` e `journey_budget_items`).
+  `business_rollback_20261107140000`, com RLS e sem acesso de clientes), cria `ads_account_preferences` e
+  `ads_set_account_theme` (só a própria conta, sem `anon`) e atualiza o comentário de `profiles.theme`. Nenhuma
+  outra migração recente toca nestas funções (a `transfer_evidence` cria funções `transfer_evidence_*`; a dos
+  avisos de decisão, `notice_payment_decision` e `notify_payment_decision*` com os seus gatilhos; as de dólares
+  mexem em `ad_accounts`, `ad_campaigns`, `ad_ledger_entries`, `ads_create_account`, `accommodations`,
+  `ai_plans` e `journey_budget_items`).
 - **NÃO corras `supabase db push` nem um "aplicar todas as pendentes"**: no repositório há
   `20261106120200_payments_contract_drop_stripe.sql` (dos pagamentos, ainda não aplicada, com data anterior às
   já aplicadas). Não faz parte desta publicação e só o dono dos pagamentos decide quando entra.
-- Ensaiada em produção em 2026-11-07, numa transação desfeita no fim, por cima do estado acima: aplica-se
-  sem erro e dá `rollback_rows = 2`, `bootstrap_has4 = true`, `setprefs_has4 = true`, `ads_fns = 2`,
-  `anon_exec = false`, `auth_exec = true`. Depois do ensaio, a produção ficou igual (última migração
-  `20261106200000`, sem as funções novas).
+- Ensaiada em produção em 2026-11-07, já com o número novo, numa transação desfeita no fim, por cima do estado
+  acima (com os avisos de decisão aplicados): aplica-se sem erro e dá `rollback_rows = 2`, `bootstrap_has4 = true`,
+  `setprefs_has4 = true`, `ads_fns = 2`, `anon_exec = false`, `auth_exec = true`, e as 5 funções
+  `notify_payment_decision*` ficam como estavam. Depois do ensaio, a produção ficou igual (última migração
+  `20261107100000`, sem as funções novas nem a tabela de reversão).
 
 ---
 
@@ -73,13 +85,15 @@ por esta ordem, parando em qualquer passo que falhe. Nunca me peças para colar 
    `npm run build`, `npm run build:app`, e as três suites em bases descartáveis terminadas em `_test`
    (a do Business corre `looks_business_ads.sql`; a da plataforma, `profile_theme_looks.sql`).
 
-3. **A migração `20261107100000_looks_business_ads.sql`, antes do site.**
-   - Antes: `select max(version) from supabase_migrations.schema_migrations` → `20261106200000`. Se aparecer
-     outra versão mais recente, **pára e mostra-me** (alguém aplicou algo entretanto; ensaia-se de novo).
+3. **A migração `20261107140000_looks_business_ads.sql`, antes do site.**
+   - Antes: `select max(version) from supabase_migrations.schema_migrations` → `20261107100000`
+     (`payment_decision_notices`). Se aparecer outra versão mais recente, **pára e mostra-me** (alguém aplicou
+     algo entretanto; ensaia-se de novo). E `select count(*) from supabase_migrations.schema_migrations where
+     version = '20261107140000'` → `0`.
    - Ensaia em `BEGIN; … ROLLBACK;` e confirma os mesmos valores do ensaio acima. Se disser "refusing to
      replace it", **pára e mostra-me** (alguém alterou essas funções em produção).
    - Aplica **só este ficheiro**, regista-o como as anteriores (`insert into supabase_migrations.schema_migrations
-     (version, name, statements) values ('20261107100000', 'looks_business_ads', array[<o conteúdo do ficheiro>])`)
+     (version, name, statements) values ('20261107140000', 'looks_business_ads', array[<o conteúdo do ficheiro>])`)
      e ensaia uma segunda vez: não muda nada.
 
 4. **Worker e site**: `npm run cf:deploy` e `npm run pages:deploy` (o mesmo build leva immitrip.com, Business e

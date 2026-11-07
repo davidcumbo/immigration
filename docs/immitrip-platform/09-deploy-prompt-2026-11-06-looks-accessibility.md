@@ -1,5 +1,7 @@
 # Prompt de deploy — modos Pink e Preto e branco, e Acessibilidade › Visão (trabalho de 2026-11-06)
 
+> **Substituído pelo prompt 11** (`11-deploy-prompt-2026-11-07-looks-audit.md`): use esse, que publica isto e o resto.
+
 Cole este prompt numa sessão com acesso à produção. A decisão de publicar é do dono, passo a passo e
 pela ordem indicada.
 

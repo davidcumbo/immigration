@@ -8,7 +8,7 @@
 -- business_set_preferences refused anything else, so an account in Pink opened Business in its last
 -- dark/light look and could not save Pink from there. Both lists are widened in place (the same
 -- surgical edit as 20261106190000: it refuses unless the old list appears exactly once, and does
--- nothing on a second run); the definitions it replaces are kept in business_rollback_20261107100000.
+-- nothing on a second run); the definitions it replaces are kept in business_rollback_20261107140000.
 --
 -- Ads: Ads Manager had no way to read or save the account's look (it kept its own on the device).
 -- Two functions, called through the Ads gateway as the signed-in member (worker/ads/api.ts allowlist):
@@ -17,20 +17,20 @@
 -- Both act on auth.uid() only; neither takes a user id.
 --
 -- ROLLBACK (as postgres, in one transaction):
---   do $$ declare d jsonb; begin for d in select definition from public.business_rollback_20261107100000 loop execute d #>> '{}'; end loop; end $$;
---   drop table if exists public.business_rollback_20261107100000;
+--   do $$ declare d jsonb; begin for d in select definition from public.business_rollback_20261107140000 loop execute d #>> '{}'; end loop; end $$;
+--   drop table if exists public.business_rollback_20261107140000;
 --   drop function if exists public.ads_account_preferences();
 --   drop function if exists public.ads_set_account_theme(text);
 
 set local lock_timeout = '5s';
 
-create table if not exists public.business_rollback_20261107100000 (
+create table if not exists public.business_rollback_20261107140000 (
   signature text primary key,
   definition jsonb not null,
   saved_at timestamptz not null default now()
 );
-alter table public.business_rollback_20261107100000 enable row level security;
-revoke all on public.business_rollback_20261107100000 from public, anon, authenticated, service_role;
+alter table public.business_rollback_20261107140000 enable row level security;
+revoke all on public.business_rollback_20261107140000 from public, anon, authenticated, service_role;
 
 do $looks$
 declare
@@ -62,12 +62,12 @@ begin
       continue; -- already applied
     end if;
     if not (v_old_count = 1 and v_new_count = 0) then
-      raise exception '% does not hold the theme list 20261107100000 edits exactly once (found % old, % new), refusing to replace it',
+      raise exception '% does not hold the theme list 20261107140000 edits exactly once (found % old, % new), refusing to replace it',
         v_edit.signature, v_old_count, v_new_count;
     end if;
 
     v_def := pg_catalog.pg_get_functiondef(to_regprocedure(v_edit.signature));
-    insert into public.business_rollback_20261107100000 (signature, definition)
+    insert into public.business_rollback_20261107140000 (signature, definition)
     values (v_edit.signature, to_jsonb(v_def))
     on conflict (signature) do nothing;
     execute replace(v_def, v_edit.old_list, v_edit.new_list);

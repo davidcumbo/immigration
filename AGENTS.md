@@ -49,7 +49,7 @@ Always respect the following design instructions to maintain a cohesive, profess
   e do ads devem obrigatoriamente seguir sempre o modo da conta do usuario"). All four looks, from
   `business_bootstrap` / `ads_account_preferences` at every load and when the tab comes back into view; a look
   chosen there is saved to the account (`business_set_preferences`, `ads_set_account_theme`,
-  `20261107100000_looks_business_ads.sql`). Their colours per look are the `--biz-*` / `--ads-*` blocks in
+  `20261107140000_looks_business_ads.sql`). Their colours per look are the `--biz-*` / `--ads-*` blocks in
   `business.css` / `ads.css`; their "Aparência" (`/appearance`) and "Acessibilidade" (`/accessibility`) pages are two
   separate pages built from the shared `src/looks/` (framework-free, like `src/panfiloChat`).
 
