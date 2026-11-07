@@ -301,6 +301,13 @@ if "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -1 \
   exit 1
 fi
 grep -q "refusing to replace it" "$WORK/drift.log"
+# The member is told of every staff decision on a payment request (20261107100000): its texts in the reader's
+# language, through the catalogue above. Safe to apply twice; the catalogue-wide rules hold with its rows in.
+echo "applying 20261107100000_payment_decision_notices.sql"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261107100000_payment_decision_notices.sql" >/dev/null
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261107100000_payment_decision_notices.sql" >/dev/null
+run_suite notifications_languages.sql "ALL NOTIFICATION LANGUAGE TESTS PASSED"
+run_suite payment_decision_notices_languages.sql "ALL PAYMENT DECISION NOTICE LANGUAGE TESTS PASSED"
 # The account's look: Pink and Preto e branco next to dark and light (owner, 2026-11-06). The column as
 # production has it first, one row written before, then the migration twice.
 echo "applying 20261106200000_profile_theme_pink_mono.sql"
