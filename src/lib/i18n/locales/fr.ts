@@ -6452,6 +6452,18 @@ const fr: Record<string, string> = {
   // The theme picker's two options (menu/menuModel.ts).
   "menuDarkMode": "Mode sombre",
   "menuLightMode": "Mode clair",
+  // The one word under each option of the menu's "+" and Educação — Categorias pickers.
+  "menuCreateStory": "Story",
+  "menuCreatePost": "Publication",
+  "menuEduInfantil": "Maternelle",
+  "menuEduPrimaria": "Primaire",
+  "menuEduSecundaria": "Secondaire",
+  "menuEduTecnico": "Technique",
+  "menuEduSuperior": "Supérieur",
+  "menuEduLinguas": "Langues",
+  "menuEduEspecializada": "Formation",
+  "menuEduEspecial": "Spécial",
+  "menuEduAdultos": "Adultes",
   "transferSelfieTitle": "Selfie de vérification",
   "transferSelfieBody": "Il confirme ce paiement par virement. Il est pris automatiquement et seule l'équipe HIMMIH TRIP le voit.",
   "transferSelfieCountdown": "Photo dans {n}…",

@@ -260,7 +260,9 @@ describe('the "+"', () => {
     expect(corner('Criar').getAttribute('aria-expanded')).toBe('true');
     expect(document.querySelector('.cc-body')?.getAttribute('data-picker')).toBe('true');
     expect(document.querySelector('.cc-picker-pill')?.classList.contains('cc-picker-pill--glyph')).toBe(true);
-    expect(names()).toEqual(['Postar Story', 'Criar Publicação', 'Organizar o meu processo de viagem']);
+    // One word under each circle; the Feed bar's own words are each option's accessible name.
+    expect(names()).toEqual(['Postar Story', 'Criar Publicação', 'Panfilo.ai']);
+    expect(options().map((o) => o.getAttribute('aria-label'))).toEqual(['Postar Story', 'Criar Publicação', 'Organizar o meu processo de viagem']);
     expect(options().map((o) => o.style.getPropertyValue('--cc-pick'))).toEqual([
       'var(--cc-pick-create-story)', 'var(--cc-pick-create-post)', 'var(--cc-pick-create-journey)',
     ]);

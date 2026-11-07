@@ -148,6 +148,18 @@ describe('the platform menu is well formed', () => {
     }
   });
 
+  // The pickers' options carry one word under their circle (74px wide, 12px type: eleven letters fit).
+  it('keeps the "+" and category option words to one token of at most eleven letters, in every language', () => {
+    for (const dict of [pt, en, es, fr, sw]) {
+      const words = Object.entries(dict).filter(([k]) => k.startsWith('menuEdu') || k.startsWith('menuCreate'));
+      expect(words.length).toBe(11);
+      for (const [key, word] of words) {
+        expect(word, key).toMatch(/^\S+$/);
+        expect(word.length, `${key}=${word}`).toBeLessThanOrEqual(11);
+      }
+    }
+  });
+
   // The owner, 2026-11-07: the two sliders open a picker; every language, and every mode, has its own colour.
   it('gives the theme slider two coloured options and the language slider one per language, in the platform\'s order', () => {
     const c = ctx({ theme: 'dark', language: 'pt' });

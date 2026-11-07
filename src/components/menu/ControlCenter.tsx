@@ -275,6 +275,8 @@ function Picker({ tile, onBack }: { tile: Extract<CcTile, { kind: 'tall' }>; onB
               className={cn('cc-pick', o.active && 'cc-pick--on', o.solid && 'cc-pick--solid', o.hint === undefined && 'cc-pick--action')}
               style={{ ['--cc-i' as string]: i + 1, ['--cc-pick' as string]: `var(--cc-pick-${o.tint})`, ['--cc-pick-ink' as string]: `var(--cc-pick-${o.tint}-ink)` } as React.CSSProperties}
               aria-pressed={o.hint === undefined ? undefined : o.active}
+              aria-label={o.name}
+              title={o.name}
               onClick={() => choose(o)}
             >
               <span className="cc-glass ui-liquid cc-pick-disc">{glyph}</span>
@@ -330,7 +332,9 @@ function Content(props: ControlCenterProps & { back: BackDismiss; reduced: boole
     options: CREATE_ACTIONS.map((action) => ({
       id: action.id,
       glyph: action.icon,
-      label: props.t(action.key) || action.fallback,
+      // One word under the circle; the Feed bar's own words stay its accessible name.
+      label: action.id === 'journey' ? 'Panfilo.ai' : props.t(action.id === 'story' ? 'menuCreateStory' : 'menuCreatePost') || action.fallback,
+      name: props.t(action.key) || action.fallback,
       active: false,
       tint: `create-${action.id}`,
       solid: true,
@@ -520,7 +524,7 @@ function Content(props: ControlCenterProps & { back: BackDismiss; reduced: boole
         // Panfilo's input, as the Feed shows it, in the menu's glass at the TOP of the body — where an
         // iPhone's keyboard, rising from the bottom, leaves it in view. Sending closes the menu first
         // and then takes the member to the chat, once the menu's history step is gone.
-        <div className="cc-picker cc-picker--panfilo" role="dialog" aria-label={createTile?.options.find((o) => o.id === 'journey')?.label} onClick={(e) => { if (e.target === e.currentTarget) pickerBack(); }}>
+        <div className="cc-picker cc-picker--panfilo" role="dialog" aria-label={createTile?.options.find((o) => o.id === 'journey')?.name} onClick={(e) => { if (e.target === e.currentTarget) pickerBack(); }}>
           <div className="cc-glass ui-liquid cc-panfilo-card">
             <Suspense fallback={<div className="cc-panfilo-loading" aria-hidden="true" />}>
               <PanfiloStartInput flush onLaunch={(go) => back.closeThen(go)} />

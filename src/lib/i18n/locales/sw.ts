@@ -6432,6 +6432,18 @@ const sw: Record<string, string> = {
   // The theme picker's two options (menu/menuModel.ts).
   "menuDarkMode": "Hali ya giza",
   "menuLightMode": "Hali ya mwanga",
+  // The one word under each option of the menu's "+" and Educação — Categorias pickers.
+  "menuCreateStory": "Hadithi",
+  "menuCreatePost": "Chapisho",
+  "menuEduInfantil": "Chekechea",
+  "menuEduPrimaria": "Msingi",
+  "menuEduSecundaria": "Sekondari",
+  "menuEduTecnico": "Ufundi",
+  "menuEduSuperior": "Juu",
+  "menuEduLinguas": "Lugha",
+  "menuEduEspecializada": "Mafunzo",
+  "menuEduEspecial": "Maalum",
+  "menuEduAdultos": "Wakubwa",
   "transferSelfieTitle": "Selfie ya uthibitisho",
   "transferSelfieBody": "Inathibitisha malipo haya ya uhamisho wa benki. Inapigwa yenyewe, na wafanyakazi wa HIMMIH TRIP pekee ndio wanaoiona.",
   "transferSelfieCountdown": "Picha inapigwa baada ya {n}…",

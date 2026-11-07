@@ -60,7 +60,10 @@ export interface CcPickOption {
   id: string;
   /** What is drawn in the circle: a glyph, or a short code ("PT"). */
   glyph: LucideIcon | string;
+  /** The name under the circle — one word where the full name would not fit its column. */
   label: string;
+  /** The full name, for a screen reader and the tooltip, when `label` is a shortening of it. */
+  name?: string;
   /** The state line: "Ativo" / "Desativado". An action (the "+" picker's) has no state, and no line. */
   hint?: string;
   active: boolean;
@@ -217,15 +220,15 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
   // it; choosing one closes the menu and opens the category. The old list's "Ver Tudo" row pointed
   // at `/education`, which page one's own Educação button already is, so it is not repeated.
   const eduCategories = [
-    { id: 'infantil', label: L('eduInfantil', 'Infantil'), icon: Baby },
-    { id: 'primaria', label: L('eduPrimaria', 'Primária'), icon: Book },
-    { id: 'secundaria', label: L('eduSecundaria', 'Secundária'), icon: BookOpen },
-    { id: 'tecnico', label: L('eduTecnico', 'Técnico'), icon: Wrench },
-    { id: 'superior', label: L('eduSuperior', 'Superior'), icon: GraduationCap },
-    { id: 'linguas', label: L('eduLinguas', 'Línguas'), icon: Languages },
-    { id: 'especializada', label: L('eduEspecializada', 'Especializada'), icon: Award },
-    { id: 'especial', label: L('eduEspecial', 'Especial'), icon: Heart },
-    { id: 'adultos', label: L('eduAdultos', 'Adultos'), icon: Users },
+    { id: 'infantil', label: L('eduInfantil', 'Infantil'), word: L('menuEduInfantil', 'Infantil'), icon: Baby },
+    { id: 'primaria', label: L('eduPrimaria', 'Primária'), word: L('menuEduPrimaria', 'Primária'), icon: Book },
+    { id: 'secundaria', label: L('eduSecundaria', 'Secundária'), word: L('menuEduSecundaria', 'Secundária'), icon: BookOpen },
+    { id: 'tecnico', label: L('eduTecnico', 'Técnico'), word: L('menuEduTecnico', 'Técnico'), icon: Wrench },
+    { id: 'superior', label: L('eduSuperior', 'Superior'), word: L('menuEduSuperior', 'Superior'), icon: GraduationCap },
+    { id: 'linguas', label: L('eduLinguas', 'Línguas'), word: L('menuEduLinguas', 'Línguas'), icon: Languages },
+    { id: 'especializada', label: L('eduEspecializada', 'Especializada'), word: L('menuEduEspecializada', 'Formação'), icon: Award },
+    { id: 'especial', label: L('eduEspecial', 'Especial'), word: L('menuEduEspecial', 'Especial'), icon: Heart },
+    { id: 'adultos', label: L('eduAdultos', 'Adultos'), word: L('menuEduAdultos', 'Adultos'), icon: Users },
   ];
   const eduCategoriesTile: CcItem = {
     id: 'edu-categories',
@@ -234,7 +237,8 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
     options: eduCategories.map((c) => ({
       id: `edu-${c.id}`,
       glyph: c.icon,
-      label: c.label,
+      label: c.word,
+      name: c.label,
       active: false,
       tint: `edu-${c.id}`,
       solid: true,
