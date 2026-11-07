@@ -1578,6 +1578,10 @@ function paymentsModuleFailures(root) {
   if (proxy !== null && /handypay/i.test(proxy)) {
     out.push('functions/api/[[path]].ts: the Pages proxy must not name the payment processor — no shape-only exemption for its webhook');
   }
+  // The platform answers on its own hosts only: a *.pages.dev deployment host sits outside the zone's
+  // protections and must never reach the production API (2026-11-07 audit).
+  out.push(...missingText(root, 'functions/_middleware.ts', ["pagesDevRedirect(request) ?? next()"]));
+  out.push(...missingText(root, 'functions/pagesDevRedirect.ts', ["host.endsWith('.pages.dev')", "status: 301", "CANONICAL_ORIGIN = 'https://immitrip.com'"]));
 
   // A parked webhook event is a record of ids and a hash, never the body: the keys of the record are fixed.
   const spillPath = `${PAYMENTS_DIR}spill.ts`;
