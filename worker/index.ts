@@ -4835,7 +4835,8 @@ async function handleTransferEvidence(request: Request, url: URL, env: Env): Pro
   }
   let body: { references?: unknown; user_id?: unknown; id?: unknown };
   try {
-    body = await readBoundedJson<{ references?: unknown; user_id?: unknown; id?: unknown }>(request, 16 * 1024);
+    // A staff batch: up to 200 references of up to 140 characters (a complete name and the stamp) is under 32 KB.
+    body = await readBoundedJson<{ references?: unknown; user_id?: unknown; id?: unknown }>(request, 32 * 1024);
   } catch (error) {
     return json({ error: error instanceof RangeError ? "Request body too large." : "Invalid request body." }, error instanceof RangeError ? 413 : 400);
   }

@@ -24,6 +24,7 @@ export function AdsDeviceHosts() {
       <SelfieCaptureHost words={{
         title: t('evidence.selfie.title'), body: t('evidence.selfie.body'),
         countdown: t('evidence.selfie.countdown', { n: '{n}' }), skip: t('evidence.selfie.skip'),
+        locationNote: t('evidence.selfie.locationNote'),
       }} />
     </>
   );

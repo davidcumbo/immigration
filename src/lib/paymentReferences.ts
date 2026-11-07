@@ -8,7 +8,7 @@
 
 /**
  * A reference reduced to what a bank statement keeps of it: capitals and digits, no accents, no spaces or
- * hyphens ("ha ana lopes 7f3k" and "HA-ANA-LOPES-7F3K" are the same search).
+ * hyphens ("ha 7f3k2q ana lopes" and "HA-7F3K2Q-ANA-LOPES" are the same search).
  */
 export function normalizeReferenceQuery(query: string): string {
   return query.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, '');

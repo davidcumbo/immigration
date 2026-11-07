@@ -47,7 +47,7 @@ declare
   n text;
   v uuid;
 begin
-  foreach n in array array['M', 'L', 'Z', 'O', 'E', 'F', 'S'] loop
+  foreach n in array array['M', 'L', 'Z', 'O', 'E', 'F', 'S', 'Q', 'R'] loop
     v := gen_random_uuid();
     perform set_config('test.' || n, v::text, false);
     insert into auth.users (id, email) values (v, lower(n) || '-' || left(v::text, 8) || '@references.invalid');
@@ -58,6 +58,8 @@ begin
       when 'E' then 'Eva Lopes'
       when 'F' then 'Filipa Reis'
       when 'S' then 'Sara Staff'
+      when 'Q' then 'Quim Apagado'
+      when 'R' then 'Rita Saiu'
       else 'Ólafur Øster' end, case n when 'S' then 'admin' else 'user' end);
   end loop;
   perform set_config('test.PASS', (select id::text from public.ai_plans where code = 'passaporte'), false);
@@ -397,12 +399,57 @@ reset role;
 -- The member's evidence goes with their account (the profile, which both deletions remove).
 delete from public.profiles where id = pg_temp.id('F');
 select pg_temp.check(not exists (select 1 from public.transfer_evidence where user_id = pg_temp.id('F')), 'deleting the account deletes the member''s evidence');
+-- The code is unique per prefix among the new-form references (a bank line cut at 18–35 characters still names one
+-- request); the forms issued before are not constrained by it.
+insert into public.payment_references (reference, source) values ('HK-ZZZZ01-ANA-20260101000000', 'ai_credit_purchase_requests');
+select pg_temp.expect_error($$ insert into public.payment_references (reference, source) values ('HK-ZZZZ01-RUI-SILVA-20260102000000S088383E0132344', 'ai_credit_purchase_requests') $$, 'duplicate key');
+insert into public.payment_references (reference, source) values ('HP-ZZZZ01-ANA-20260101000000', 'ai_subscription_requests');
+insert into public.payment_references (reference, source) values ('HK-SANTOS-AAAAAA', 'ai_credit_purchase_requests'), ('HK-SANTOS-BBBBBB', 'ai_credit_purchase_requests');
+select pg_temp.check((select count(*) = 4 from public.payment_references where reference like '%ZZZZ01%' or reference like 'HK-SANTOS-%'),
+  'another prefix may use the code; the old PREFIX-NAME-CODE form is not constrained by it');
+-- (The generator's own collision retry is the one 20261106170000 already had; with 6 hex digits a forced collision cannot be
+-- staged deterministically — the index above is what makes a repeated draw a retry instead of a duplicate.)
+
+-- The selfie of evidence that is deleted — the member's account goes, by the admin (delete from profiles, what
+-- worker_manage_user does) or by the member (account_delete_self) — is queued for R2 and handed to the retention job first.
+set local role service_role;
+select set_config('test.EVQ', (public.transfer_evidence_record(pg_temp.id('Q'), 'HK', 'private/transfer-evidence/' || pg_temp.id('Q') || '/' || gen_random_uuid() || '.jpg',
+  now(), 1, 1, 1, now(), null, null) ->> 'id'), false);
+select set_config('test.EVR', (public.transfer_evidence_record(pg_temp.id('R'), 'HP', 'private/transfer-evidence/' || pg_temp.id('R') || '/' || gen_random_uuid() || '.webp',
+  now(), null, null, null, null, null, null) ->> 'id'), false);
+reset role;
+select set_config('test.KQ', (select photo_key from public.transfer_evidence where id = pg_temp.id('EVQ')), false),
+       set_config('test.KR', (select photo_key from public.transfer_evidence where id = pg_temp.id('EVR')), false);
+select pg_temp.act('Q'); set local role authenticated;
+select pg_temp.expect_error('select * from public.transfer_evidence_purge_queue', 'permission denied');
+reset role;
+delete from public.profiles where id = pg_temp.id('Q');
+select pg_temp.check(not exists (select 1 from public.transfer_evidence where id = pg_temp.id('EVQ'))
+  and (select count(*) = 1 from public.transfer_evidence_purge_queue where photo_key = current_setting('test.KQ')),
+  'the admin''s deletion takes the rows and queues the selfie''s key');
+select pg_temp.act('R'); set local role authenticated;
+select public.account_delete_self();
+reset role;
+select pg_temp.check(not exists (select 1 from public.transfer_evidence where user_id = pg_temp.id('R'))
+  and (select count(*) = 1 from public.transfer_evidence_purge_queue where photo_key = current_setting('test.KR')),
+  'the member''s own deletion takes the rows and queues the selfie''s key');
+set local role service_role;
+select set_config('test.PURGE4', public.transfer_evidence_purge_due(1)::text, false);
+reset role;
+select pg_temp.check((select x ->> 'key' = current_setting('test.KQ') and (x ->> 'id')::uuid = (select id from public.transfer_evidence_purge_queue where photo_key = current_setting('test.KQ'))
+  from jsonb_array_elements(current_setting('test.PURGE4')::jsonb) x), 'the queue goes first, oldest first, under the batch limit');
+set local role service_role;
+select pg_temp.check(public.transfer_evidence_forget_keys(array[(current_setting('test.PURGE4')::jsonb -> 0 ->> 'id')::uuid]) = 1, 'once the object is gone the queue row goes');
+select pg_temp.check((select array_agg(x ->> 'key') = array[current_setting('test.KR')] from jsonb_array_elements(public.transfer_evidence_purge_due(1)) x), 'then the next queued key');
+reset role;
+select pg_temp.check((select count(*) = 1 from public.transfer_evidence_purge_queue), 'one queued key left, the one not yet handed back');
 select pg_temp.check(not has_function_privilege('authenticated', 'public.transfer_evidence_staff_may(text)', 'execute')
   and not has_function_privilege('authenticated', 'public.transfer_evidence_staff_may_manage(text)', 'execute')
   and not has_function_privilege('authenticated', 'public.transfer_evidence_audit(text, uuid, jsonb)', 'execute')
   and not has_function_privilege('anon', 'public.transfer_evidence_photo_key(uuid)', 'execute')
   and not has_function_privilege('anon', 'public.transfer_evidence_delete_photo(uuid)', 'execute')
-  and not has_table_privilege('service_role', 'public.transfer_evidence', 'select'), 'the helpers are internal; the table is reached only through the functions');
+  and not has_table_privilege('service_role', 'public.transfer_evidence', 'select')
+  and not has_table_privilege('service_role', 'public.transfer_evidence_purge_queue', 'select'), 'the helpers are internal; the tables are reached only through the functions');
 
 select 'ALL TRANSFER REFERENCE TESTS PASSED';
 rollback;

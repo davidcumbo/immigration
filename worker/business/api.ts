@@ -104,7 +104,8 @@ export interface BusinessPanfiloDeps {
 }
 
 const RPC_TIMEOUT_MS = 10_000;
-const MAX_RPC_BODY_BYTES = 16 * 1024;
+// As Ads: a staff batch of 200 bank-transfer references of up to 140 characters is under 32 KB.
+const MAX_RPC_BODY_BYTES = 32 * 1024;
 
 type RateClass = "read" | "write" | "create" | "sensitive" | "invite" | "admin" | "talent_write" | "cv" | "partner_write" | "market_write" | "upload" | "talent_search" | "relocation_write" | "billing" | "panfilo" | "panfilo_burst" | "evidence";
 

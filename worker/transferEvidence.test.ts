@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import worker from './index';
 import { measureImage } from './imageProfile';
-import { purgeTransferEvidence, recordTransferEvidence, TRANSFER_EVIDENCE_PURPOSES } from './transferEvidence';
+import { purgeTransferEvidence, recordTransferEvidence, TRANSFER_EVIDENCE_FOLDER, TRANSFER_EVIDENCE_PURPOSES } from './transferEvidence';
+import { TRANSFER_REFERENCE_MAX_LENGTH } from '../src/lib/paymentReferences';
+import { FOLD_CRON } from './events/fold';
+import fs from 'node:fs';
+import path from 'node:path';
 
 /**
  * Bank-transfer evidence (worker/transferEvidence.ts), exercised through immitrip.com's routes end to end and through
@@ -258,10 +262,13 @@ describe('the staff side — the database decides, with the staff member\'s own 
     expect(member[0]).toMatchObject({ fn: 'transfer_evidence_for_member', body: { p_user_id: OTHER_ID }, auth: `Bearer ${TOKEN}` });
     expect((await send(staff('/api/transfer-evidence/staff', { method: 'POST', body: JSON.stringify({ user_id: 'x' }) }), env)).status).toBe(400);
     // A reference may be as long as a bank's remittance field (140: a complete name and the stamp); one longer is refused.
-    const long = 'HK-7F3K2Q-' + 'ABCDEFGHIJ-'.repeat(8) + 'ANA-20261106153045S088383E0132344';
-    expect(long.length).toBeLessThanOrEqual(140);
+    const long = ('HK-7F3K2Q-' + 'ABCDEFGHIJ-'.repeat(9) + 'ANA-20261106153045S088383E0132344').slice(0, TRANSFER_REFERENCE_MAX_LENGTH);
+    expect(long).toHaveLength(140);
     expect((await send(staff('/api/transfer-evidence/staff', { method: 'POST', body: JSON.stringify({ references: [long] }) }), env)).status).toBe(200);
     expect((await send(staff('/api/transfer-evidence/staff', { method: 'POST', body: JSON.stringify({ references: ['H'.repeat(141)] }) }), env)).status).toBe(400);
+    // A whole queue of the longest references (28.6 KB) goes through the real body reader in one request.
+    const batch = await send(staff('/api/transfer-evidence/staff', { method: 'POST', body: JSON.stringify({ references: Array(200).fill(long) }) }), env);
+    expect(batch.status).toBe(200);
     const tooMany = await send(staff('/api/transfer-evidence/staff', { method: 'POST', body: JSON.stringify({ references: Array(201).fill('HK-X-000000') }) }), env);
     expect(tooMany.status).toBe(400);
   });
@@ -276,6 +283,24 @@ describe('the shared module the Ads and Business gateways call', () => {
     expect((await recordTransferEvidence({ ...base, allowed: TRANSFER_EVIDENCE_PURPOSES.ads, form: evidenceForm({ purpose: 'HK', ...LOCATION }) })).status).toBe(400);
     expect((await recordTransferEvidence({ ...base, allowed: TRANSFER_EVIDENCE_PURPOSES.business, form: evidenceForm({ purpose: 'HC', ...LOCATION }) })).status).toBe(200);
     expect((await recordTransferEvidence({ ...base, allowed: TRANSFER_EVIDENCE_PURPOSES.business, form: evidenceForm({ purpose: 'HA', ...LOCATION }) })).status).toBe(400);
+  });
+
+  it('the member\'s selfies go with the account: the folder is in the account-deletion purge list', () => {
+    const source = fs.readFileSync(path.join(process.cwd(), 'worker/index.ts'), 'utf8');
+    expect(source).toContain('userObjectPrefixes(userId, [...ALLOWED_UPLOAD_BUCKETS, TRANSFER_EVIDENCE_FOLDER])');
+    expect(TRANSFER_EVIDENCE_FOLDER).toBe('transfer-evidence');
+  });
+
+  it('the retention pass rides the fold tick of the first five minutes of each hour, and no other', async () => {
+    for (const [minute, expected] of [[3, 1], [8, 0], [58, 0]] as const) {
+      const calls = stubSupabase({ transfer_evidence_purge_due: { body: [] } });
+      const { env } = makeEnv();
+      const waits: Promise<unknown>[] = [];
+      const ctx = { waitUntil: (p: Promise<unknown>) => { waits.push(Promise.resolve(p).catch(() => undefined)); }, passThroughOnException() {} } as unknown as ExecutionContext;
+      await worker.scheduled({ cron: FOLD_CRON, scheduledTime: Date.UTC(2026, 10, 7, 12, minute), noRetry() {} } as ScheduledEvent, env as any, ctx);
+      await Promise.all(waits);
+      expect(calls.filter((call) => call.fn === 'transfer_evidence_purge_due'), `minute ${minute}`).toHaveLength(expected);
+    }
   });
 
   it('retention: deletes what the database hands over (never a key outside the folder) and forgets it', async () => {

@@ -7,6 +7,7 @@ export function TransferSelfieHost() {
   return (
     <SelfieCaptureHost words={{
       title: t('transferSelfieTitle'), body: t('transferSelfieBody'), countdown: t('transferSelfieCountdown'), skip: t('transferSelfieSkip'),
+      locationNote: t('transferSelfieLocationNote'),
     }} />
   );
 }

@@ -9,7 +9,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const WORDS: EvidenceWords = {
   heading: 'Prova da transferência', when: 'Data e hora', where: 'Localização', accuracy: '±{m} m', openMap: 'Ver no mapa',
   noLocation: 'Sem localização', selfie: 'Selfie', noSelfie: 'Sem selfie', selfieDeleted: 'Selfie eliminada',
-  selfieExpired: 'Selfie eliminada (90 dias)', openSelfie: 'Ampliar a selfie', deleteSelfie: 'Eliminar selfie',
+  selfieExpired: 'Selfie eliminada automaticamente', openSelfie: 'Ampliar a selfie', deleteSelfie: 'Eliminar selfie',
   confirmDelete: 'Eliminar esta selfie de vez?', confirm: 'Eliminar', cancel: 'Cancelar', close: 'Fechar',
   failed: 'Não foi possível. Tente de novo.', loadFailed: 'Não foi possível ler a prova desta transferência.', network: 'Rede: {country}',
 };
@@ -56,7 +56,7 @@ describe('the staff panel', () => {
     await show('HP-ANA-7F3K2Q', 'none');
     expect(text()).toContain('—');
     await show(ITEM.reference, { ...ITEM, has_photo: false, photo_deleted_at: '2027-02-04T00:00:00Z', photo_delete_reason: 'retention' });
-    expect(text()).toContain('Selfie eliminada (90 dias)');
+    expect(text()).toContain('Selfie eliminada automaticamente');
     await show(ITEM.reference, 'failed');
     expect(host.querySelector('.text-ads-danger')?.textContent).toBe(WORDS.loadFailed);
   });

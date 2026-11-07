@@ -40,8 +40,11 @@
 --   * Retention: transfer_evidence_purge_due(limit) (service_role, called by the Worker's cron) selects in SQL only what
 --     is due, oldest first: evidence no request used within 24 hours (deleted entirely), the selfie of a request
 --     resolved 90 days ago, and every selfie 180 days after it was taken even if its request is still open; with those a
---     staff deletion left in R2. transfer_evidence_forget_keys(ids) clears the keys once the objects are gone. The rows
---     go with the member's account (user_id → profiles ON DELETE CASCADE).
+--     staff deletion left in R2, and FIRST the keys of evidence that was deleted (the member's account went: a BEFORE
+--     DELETE trigger queues them in transfer_evidence_purge_queue). transfer_evidence_forget_keys(ids) clears the keys and
+--     the queue once the objects are gone. The rows go with the member's account (user_id → profiles ON DELETE CASCADE).
+--   * In the new form the code is unique per prefix (a partial unique index on the registry), so PREFIX-CODE alone names
+--     one request; a repeated draw is one more retry of the generator.
 --
 -- REPLACES (each guarded: the definition must still be 20261106170000's, or this file's own when applied again).
 -- The production md5 of these two definitions cannot be known from here (pg_get_functiondef depends on the server),
@@ -54,7 +57,9 @@
 -- business_credit_requests, and payment_claims_reference_format (each when its table exists).
 -- Previous definitions are kept in public.fin_rollback_20261106170400.
 --
--- ROLLBACK (as postgres, in one transaction):
+-- ROLLBACK (as postgres, in one transaction) — ROLL THE FRONTENDS BACK FIRST, then the Worker, then this: the new frontends
+-- read the member's references only through transfer_open_payment_references; dropping it with a new frontend live blanks
+-- every member's reference list. docs/runbooks/transfer-evidence.md has the order.
 --   do $$ declare d text; begin for d in select definition from public.fin_rollback_20261106170400 loop execute d; end loop; end $$;
 --   drop function if exists public.transfer_open_payment_references(boolean);
 --   drop function if exists public.transfer_evidence_record(uuid, text, text, timestamptz, numeric, numeric, numeric, timestamptz, text, text);
@@ -70,6 +75,11 @@
 --   drop function if exists public.transfer_evidence_audit(text, uuid, jsonb);
 --   drop function if exists public.transfer_evidence_staff_may_manage(text);
 --   drop function if exists public.transfer_evidence_staff_may(text);
+--   drop trigger if exists transfer_evidence_purge_photo on public.transfer_evidence;
+--   drop function if exists public.transfer_evidence_queue_photo();
+--   drop index if exists public.payment_references_code_key;
+--   -- Before dropping the tables: delete the R2 objects named by transfer_evidence.photo_key and transfer_evidence_purge_queue.photo_key.
+--   drop table if exists public.transfer_evidence_purge_queue;
 --   -- Before dropping the table: delete the R2 objects its photo_key column names (private/transfer-evidence/...).
 --   drop table if exists public.transfer_evidence;
 --   The wider format checks may stay (they accept the old form). Narrowing them back is possible only once no
@@ -174,12 +184,44 @@ revoke all on public.transfer_evidence from public, anon, authenticated, service
 comment on table public.transfer_evidence is
   'Bank-transfer evidence (20261106170400): the location, time and selfie HIMMIH TRIP recorded on the member''s device just before a transfer request. Reached only through the transfer_evidence_* definer functions; the selfie is deleted 90 days after the request is resolved and at most 180 days after it was taken; evidence no request used goes after 24 hours.';
 
+-- The selfie of evidence that is deleted — the member's account went (the admin's deletion and account_delete_self both
+-- remove the profile, which cascades here) — must still leave R2: its key is queued, and the retention job takes the
+-- queue first. RLS on, no grant to any client role; reached only through the functions below.
+create table if not exists public.transfer_evidence_purge_queue (
+  id uuid primary key default gen_random_uuid(),
+  photo_key text not null check (photo_key ~ '^private/transfer-evidence/[0-9a-f-]{36}/[0-9a-f-]{36}\.(jpg|webp)$'),
+  queued_at timestamptz not null default now()
+);
+alter table public.transfer_evidence_purge_queue enable row level security;
+revoke all on public.transfer_evidence_purge_queue from public, anon, authenticated, service_role;
+create or replace function public.transfer_evidence_queue_photo()
+returns trigger language plpgsql security definer
+set search_path = pg_catalog, public
+as $$
+begin
+  if old.photo_key is not null then
+    insert into public.transfer_evidence_purge_queue (photo_key) values (old.photo_key);
+  end if;
+  return old;
+end;
+$$;
+revoke all on function public.transfer_evidence_queue_photo() from public, anon, authenticated, service_role;
+drop trigger if exists transfer_evidence_purge_photo on public.transfer_evidence;
+create trigger transfer_evidence_purge_photo
+  before delete on public.transfer_evidence
+  for each row execute function public.transfer_evidence_queue_photo();
+
 -- ---------------------------------------------------------------------------
 -- 2. The format of every reference: the old one, or with the stamp (and the location)
 -- ---------------------------------------------------------------------------
 alter table public.payment_references drop constraint if exists payment_references_format;
 alter table public.payment_references add constraint payment_references_format
   check (reference ~ '^H[ABCKPT]((-[A-Z]+)*-[0-9A-Z]{6,8}|-[0-9A-Z]{6,8}(-[A-Z]+)*-[0-9]{14}([NS][0-9]{6}[EW][0-9]{7})?)$' and char_length(reference) <= 140);
+-- In the new form PREFIX-CODE alone must name one request (a bank line cut at 18–35 characters keeps only that): the code is
+-- unique per prefix, and a repeated draw in transfer_reference_new() is one more retry. The forms issued before are not held to it.
+create unique index if not exists payment_references_code_key
+  on public.payment_references ((split_part(reference, '-', 1)), (split_part(reference, '-', 2)))
+  where reference ~ '^H[ABCKPT]-[0-9A-Z]{6,8}(-[A-Z]+)*-[0-9]{14}';
 
 do $checks$
 declare
@@ -751,13 +793,15 @@ grant execute on function public.transfer_evidence_delete_photo(uuid) to authent
 -- ---------------------------------------------------------------------------
 
 /**
- * What is due, in SQL and in the order it fell due, at most p_limit: the evidence no request used within 24 hours
+ * What is due, in SQL and in the order it fell due, at most p_limit. FIRST the selfies of evidence rows that were
+ * deleted (the member's account went: transfer_evidence_purge_queue, filled by the BEFORE DELETE trigger), then the
+ * selfies already marked deleted whose object is still in R2, then: the evidence no request used within 24 hours
  * (deleted entirely: the row, and its selfie), the selfie of a request resolved 90 days ago (confirmed, rejected,
  * cancelled or expired; a request that no longer exists counts from when the evidence was used), and every selfie 180
  * days after it was taken, even when its request is still open. Due selfies are marked deleted ('retention') and handed
- * back with those a staff deletion left in R2; due rows without a selfie are deleted here. The Worker deletes each object
- * and then calls transfer_evidence_forget_keys. Only rows that are due are ever selected, so nothing old and not yet due
- * can fill a batch.
+ * back; due rows without a selfie are deleted here. The Worker deletes each object and then calls
+ * transfer_evidence_forget_keys with the ids it was given. Only rows that are due are ever selected, so nothing old and
+ * not yet due can fill a batch.
  */
 create or replace function public.transfer_evidence_purge_due(p_limit integer default 100)
 returns jsonb language plpgsql volatile security definer
@@ -772,12 +816,22 @@ declare
   v_done integer;
   r record;
 begin
+  -- Selfies of evidence that no longer exists (the member's account was deleted): the queue, oldest first.
+  for r in
+    select q.id, q.photo_key from public.transfer_evidence_purge_queue q
+     order by q.queued_at
+     limit v_limit
+  loop
+    v_items := v_items || jsonb_build_object('id', r.id, 'key', r.photo_key);
+    v_count := v_count + 1;
+  end loop;
+
   -- Selfies already marked deleted whose object is still in R2 (a staff deletion, or a run cut short).
   for r in
     select e.id, e.photo_key from public.transfer_evidence e
      where e.photo_key is not null and e.photo_deleted_at is not null
      order by e.photo_deleted_at
-     limit v_limit
+     limit greatest(v_limit - v_count, 0)
   loop
     v_items := v_items || jsonb_build_object('id', r.id, 'key', r.photo_key);
     v_count := v_count + 1;
@@ -841,8 +895,8 @@ revoke all on function public.transfer_evidence_purge_due(integer) from public, 
 grant execute on function public.transfer_evidence_purge_due(integer) to service_role;
 
 /**
- * After the Worker deleted the objects: their keys are forgotten (only of selfies marked deleted), and evidence no
- * request ever used is deleted entirely. Answers how many keys were forgotten.
+ * After the Worker deleted the objects: the queue rows of deleted accounts go, the keys of selfies marked deleted are
+ * forgotten, and evidence no request ever used is deleted entirely. Answers how many keys were cleared.
  */
 create or replace function public.transfer_evidence_forget_keys(p_ids uuid[])
 returns integer language plpgsql volatile security definer
@@ -850,15 +904,18 @@ set search_path = pg_catalog, public
 as $$
 declare
   v_count integer;
+  v_queued integer;
 begin
   if p_ids is null or cardinality(p_ids) > 500 then
     raise exception 'transfer evidence: up to 500 ids' using errcode = '22023';
   end if;
+  delete from public.transfer_evidence_purge_queue where id = any (p_ids);
+  get diagnostics v_queued = row_count;
   update public.transfer_evidence set photo_key = null
    where id = any (p_ids) and photo_deleted_at is not null and photo_key is not null;
   get diagnostics v_count = row_count;
   delete from public.transfer_evidence where id = any (p_ids) and reference is null and photo_key is null;
-  return v_count;
+  return v_count + v_queued;
 end;
 $$;
 revoke all on function public.transfer_evidence_forget_keys(uuid[]) from public, anon, authenticated;

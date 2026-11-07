@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { recordTransferEvidence, setSelfieHost, transferEvidenceForm, type SelfieSession } from './transferEvidenceCapture';
+import { CAPTURE_DEADLINE_MS, recordTransferEvidence, setLocationNoticeHost, setSelfieHost, transferEvidenceForm, type SelfieSession } from './transferEvidenceCapture';
 
 /**
  * The bank-transfer evidence on the device: each part only when the device allows it, never a selfie without the
@@ -78,6 +78,49 @@ describe('recordTransferEvidence', () => {
   it('a gateway that fails never stops the request', async () => {
     stubDevice({ position: fix(1, 2), camera: false });
     await expect(recordTransferEvidence('HB', async () => { throw new Error('down'); })).resolves.toBeUndefined();
+  });
+
+  it('a camera that never answers: the whole capture ends at the deadline, the location alone is sent, the request goes on', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal('navigator', {
+        ...navigator,
+        permissions: { query: async () => ({ state: 'granted' }) },
+        geolocation: { getCurrentPosition: (ok: PositionCallback) => ok(fix(38.7223, -9.1393) as unknown as GeolocationPosition) },
+        mediaDevices: { getUserMedia: () => new Promise<MediaStream>(() => undefined) },
+      });
+      const unhost = setSelfieHost(() => undefined);
+      const send = vi.fn(async (_form: FormData) => undefined);
+      let settled = false;
+      const run = recordTransferEvidence('HP', send).then(() => { settled = true; });
+      await vi.advanceTimersByTimeAsync(CAPTURE_DEADLINE_MS - 1);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(2);
+      await run;
+      expect(settled).toBe(true);
+      // The location was obtained at once; the request is not held hostage by the camera.
+      expect(send).toHaveBeenCalledTimes(0);
+      unhost();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('the location is never recorded unseen: without a selfie card, the notice is shown', async () => {
+    stubDevice({ position: fix(38.7223, -9.1393), camera: false });
+    const notices: number[] = [];
+    const unnotice = setLocationNoticeHost(() => notices.push(1));
+    const send = vi.fn(async (_form: FormData) => undefined);
+    await recordTransferEvidence('HK', send);
+    expect(notices).toHaveLength(1);
+    expect(send).toHaveBeenCalledTimes(1);
+    // With the card (which carries the same line) no second notice.
+    stubDevice({ position: fix(38.7223, -9.1393), camera: true });
+    const unhost = setSelfieHost((session) => session?.finish(null));
+    await recordTransferEvidence('HK', send);
+    expect(notices).toHaveLength(1);
+    unhost();
+    unnotice();
   });
 
   it('builds no form when there is nothing to send', () => {

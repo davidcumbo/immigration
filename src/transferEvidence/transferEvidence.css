@@ -52,6 +52,8 @@
 .te-selfie-title { margin: 0; font-size: 15px; font-weight: 800; }
 .te-selfie-body { margin: 0; font-size: 13px; line-height: 1.4; color: var(--te-muted); }
 .te-selfie-status { margin: 0; font-size: 13px; font-weight: 700; color: var(--te-soft); }
+.te-selfie-note { margin: 0; font-size: 12px; line-height: 1.4; color: var(--te-soft); }
+.te-selfie-card--note { justify-content: center; padding: 12px 16px; }
 
 /* ── HIMMIH TRIP's question (HIMMIH Ads, HIMMIH Business) ─────────────────────────────────── */
 .te-ask-backdrop {

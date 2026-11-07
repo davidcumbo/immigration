@@ -222,8 +222,8 @@ select pg_temp.check((select reference = 'HB-' || substr(reference, 4, 6) || '-U
 select pg_temp.check((select r.source = 'business_plan_requests' from public.payment_references r
                         join public.business_plan_requests q on q.reference = r.reference where q.id = pg_temp.id('R1')),
   'the plan reference is in the platform-wide registry');
--- The evidence it stamped: Business staff see it and the selfie, each time in the organization's audit log; the
--- organization's own people never do.
+-- The evidence it stamped: Business staff see it and the selfie (recorded in the platform's staff audit log, never the
+-- organization's); the organization's own people never do.
 select set_config('test.HB1', (select reference from public.business_plan_requests where id = pg_temp.id('R1')), false);
 select pg_temp.check((select used_at is not null and reference = current_setting('test.HB1') and source = 'business_plan_requests'
   from public.transfer_evidence where id = pg_temp.id('EVB')), 'the evidence is used by that reference');

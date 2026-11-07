@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { captureSquareFrame } from '../lib/deviceCapture';
-import { SELFIE_SIDE, setSelfieHost, type SelfieSession } from '../lib/transferEvidenceCapture';
+import { SELFIE_SIDE, setLocationNoticeHost, setSelfieHost, type SelfieSession } from '../lib/transferEvidenceCapture';
 import './transferEvidence.css';
 
 /** The words each app brings (its own dictionary); `countdown` has "{n}" for the seconds left. */
@@ -10,18 +10,43 @@ export interface SelfieWords {
   body: string;
   countdown: string;
   skip: string;
+  /** "The device location is recorded with this request": on the card, and alone when there is no card. */
+  locationNote: string;
 }
+
+/** How long the location notice stays when no selfie card is shown. */
+const NOTICE_MS = 4000;
 
 /**
  * The bank-transfer selfie, seen (lib/transferEvidenceCapture.ts): once the member allowed the camera, a small preview of
  * it with a 3-2-1 countdown, and the frame is taken at the end — no shutter button, never unseen. "Agora não" skips it.
- * Mounted once per app (immitrip.com, HIMMIH Ads, HIMMIH Business), each with its own words. React and CSS only.
+ * The card also says the device location is recorded; when the camera was refused or is absent, a brief notice says
+ * it instead, so a remembered location permission is never silent. Mounted once per app (immitrip.com, HIMMIH Ads,
+ * HIMMIH Business), each with its own words. React and CSS only.
  */
 export function SelfieCaptureHost({ words }: { words: SelfieWords }) {
   const [session, setSession] = useState<SelfieSession | null>(null);
+  const [notice, setNotice] = useState(0);
   useEffect(() => setSelfieHost(setSession), []);
-  if (!session || typeof document === 'undefined') return null;
-  return createPortal(<SelfieCountdown session={session} words={words} />, document.body);
+  useEffect(() => setLocationNoticeHost(() => setNotice(Date.now())), []);
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = setTimeout(() => setNotice(0), NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  if (typeof document === 'undefined') return null;
+  if (session) return createPortal(<SelfieCountdown session={session} words={words} />, document.body);
+  if (notice) {
+    return createPortal(
+      <div className="te-selfie" data-testid="transfer-location-notice">
+        <div className="te-selfie-card te-selfie-card--note" role="status">
+          <p className="te-selfie-note">{words.locationNote}</p>
+        </div>
+      </div>,
+      document.body,
+    );
+  }
+  return null;
 }
 
 const SECONDS = 3;
@@ -66,6 +91,7 @@ function SelfieCountdown({ session, words }: { session: SelfieSession; words: Se
         <div className="te-selfie-text">
           <p id="te-selfie-title" className="te-selfie-title">{words.title}</p>
           <p className="te-selfie-body">{words.body}</p>
+          <p className="te-selfie-note">{words.locationNote}</p>
           <p className="te-selfie-status" role="status">{left !== null && left > 0 ? words.countdown.replace('{n}', String(left)) : ' '}</p>
           <button type="button" className="te-btn" onClick={() => session.finish(null)}>{words.skip}</button>
         </div>
