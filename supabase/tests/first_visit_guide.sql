@@ -1,4 +1,4 @@
--- First-visit guide — the rules of 20261107140000_first_visit_guide.sql as executable checks. Runs in
+-- First-visit guide — the rules of 20261107180000_first_visit_guide.sql as executable checks. Runs in
 -- BEGIN ... ROLLBACK on a DISPOSABLE database (supabase/tests/run_platform_db_tests.sh).
 --
 --   EMPTY     a member who has not started reads enabled=true and no chapters

@@ -205,7 +205,7 @@ src/guide/
 
 ### 6.2 Onde fica guardado
 
-Migração `20261107140000_first_visit_guide.sql` (por aplicar; ensaiar antes, AGENTS.md):
+Migração `20261107180000_first_visit_guide.sql` (por aplicar; ensaiar antes, AGENTS.md):
 
 - `first_visit_guide_progress (user_id, chapter, step, done)`: RLS ligado, sem política, sem grant.
 - `first_visit_guide_get()` → `{enabled, chapters: {nome: {step, done}}}`;

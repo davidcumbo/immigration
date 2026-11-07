@@ -2,7 +2,7 @@
  * GET and PUT /api/account/guide — where the signed-in member is in the first-visit guide
  * (docs/guia-primeira-vez.md; src/guide/ draws it).
  *
- * The database functions of migration 20261107140000 run AS THE MEMBER, so the rows read and
+ * The database functions of migration 20261107180000 run AS THE MEMBER, so the rows read and
  * written are always the caller's, and a finished chapter can never be reopened by a request.
  *
  * 404 GUIDE_OFF while the functions are not there (the migration unapplied): the app then shows no
@@ -11,7 +11,7 @@
 
 export const GUIDE_ROUTE = '/api/account/guide';
 export const GUIDE_BODY_MAX_BYTES = 512;
-/** Keep in step with public.first_visit_guide_chapters() (migration 20261107140000) and src/guide/chapters.ts. */
+/** Keep in step with public.first_visit_guide_chapters() (migration 20261107180000) and src/guide/chapters.ts. */
 export const GUIDE_CHAPTERS = [
   'feed', 'menu', 'journey', 'interview', 'read_aloud', 'community', 'country_community', 'communities', 'groups', 'group', 'relationships',
   'jobs', 'talent', 'specialists', 'services', 'market', 'events', 'event_create', 'shorts', 'pins', 'turismo', 'accessibility',

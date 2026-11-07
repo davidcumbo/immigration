@@ -9,7 +9,7 @@
  * of the member's progress.
  */
 
-/** Keep in step with public.first_visit_guide_chapters() (migration 20261107140000) and worker/account/guide.ts. */
+/** Keep in step with public.first_visit_guide_chapters() (migration 20261107180000) and worker/account/guide.ts. */
 export const GUIDE_CHAPTER_NAMES = [
   'feed', 'menu', 'journey', 'interview', 'read_aloud', 'community', 'country_community', 'communities', 'groups', 'group', 'relationships',
   'jobs', 'talent', 'specialists', 'services', 'market', 'events', 'event_create', 'shorts', 'pins', 'turismo', 'accessibility',
