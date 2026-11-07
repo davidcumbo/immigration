@@ -1632,11 +1632,13 @@ const sw: Record<string, string> = {
   'audit.action.panfilo.audience_refreshed': 'Takwimu za hadhira zimetengenezwa na HIMMIH TRIP',
   'server.the_statistics_were_refreshed_less_than_an_hour_ago': 'Takwimu zilitengenezwa chini ya saa moja iliyopita.',
 
-  // Aparência e acessibilidade (src/looks): the account's look and Visão.
+  // Aparência and Acessibilidade (src/looks): the account's look, and Visão.
   'account.usePink': 'Tumia mwonekano wa Pink',
   'account.useMono': 'Tumia mwonekano wa nyeusi na nyeupe',
-  'looks.title': 'Mwonekano na ufikivu',
-  'looks.description': 'Mwonekano wa akaunti yako ya HIMMIH TRIP — uleule kwenye immitrip.com, HIMMIH Business na HIMMIH Ads — na kinachokusaidia kusoma vizuri zaidi kwenye kifaa hiki.',
+  'looks.title': 'Mwonekano',
+  'looks.description': 'Mwonekano wa akaunti yako ya HIMMIH TRIP — uleule kwenye immitrip.com, HIMMIH Business na HIMMIH Ads.',
+  'looks.accessibilityTitle': 'Ufikivu',
+  'looks.accessibilityDescription': 'Kinachokusaidia kusoma vizuri zaidi kwenye kifaa hiki: ukubwa wa maandishi, nafasi ya kusoma, utofautishaji na mwendo.',
   'looks.appearance': 'Hali',
   'looks.dark': 'Giza',
   'looks.light': 'Mwanga',

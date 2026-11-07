@@ -1254,9 +1254,11 @@ const fr: Record<string, string> = {
   'admin.reports.reason.IRRELEVANT': 'Pas pertinente',
   'admin.reports.reason.OTHER': 'Autre motif',
 
-  // Aparência e acessibilidade (src/looks): the account's look and Visão.
-  'looks.title': 'Apparence et accessibilité',
-  'looks.description': 'L\'apparence de votre compte HIMMIH TRIP — la même sur immitrip.com, HIMMIH Business et HIMMIH Ads — et ce qui vous aide à mieux lire sur cet appareil.',
+  // Aparência and Acessibilidade (src/looks): the account's look, and Visão.
+  'looks.title': 'Apparence',
+  'looks.description': 'L\'apparence de votre compte HIMMIH TRIP — la même sur immitrip.com, HIMMIH Business et HIMMIH Ads.',
+  'looks.accessibilityTitle': 'Accessibilité',
+  'looks.accessibilityDescription': 'Ce qui vous aide à mieux lire sur cet appareil : taille du texte, espacement de lecture, contraste et mouvement.',
   'looks.appearance': 'Apparence',
   'looks.dark': 'Sombre',
   'looks.light': 'Clair',

@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowUpRight, Check, ChevronDown, Contrast, Heart, LogOut, Menu, Moon, Plus, Sun } from 'lucide-react';
+import { Accessibility, ArrowUpRight, Check, ChevronDown, Contrast, Heart, LogOut, Menu, Moon, Plus, Sun } from 'lucide-react';
 import { useBusiness } from './BusinessContext';
 import { logout } from './api';
 import { BusinessLogo } from './Brand';
@@ -193,6 +193,9 @@ function AccountMenu() {
           <div className="my-1 border-t border-biz-border" />
           <button type="button" role="menuitem" className="biz-menu-item" onClick={() => { menu.setOpen(false); navigate('/appearance'); }}>
             <ThemeIcon theme={theme} className="h-4 w-4" />{t('looks.title')}
+          </button>
+          <button type="button" role="menuitem" className="biz-menu-item" onClick={() => { menu.setOpen(false); navigate('/accessibility'); }}>
+            <Accessibility className="h-4 w-4" aria-hidden="true" />{t('looks.accessibilityTitle')}
           </button>
           <button type="button" role="menuitem" className="biz-menu-item" onClick={backToHimmih}>
             <ArrowUpRight className="h-4 w-4" aria-hidden="true" />{t('account.backToHimmih')}

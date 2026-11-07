@@ -25,7 +25,7 @@ import './ads.css';
 export async function startAdsApp(): Promise<void> {
   applyTheme(readTheme());
   forgetCarriedTheme();
-  // Aparência e acessibilidade › Visão on this device (text size, reading spacing, high contrast).
+  // Acessibilidade › Visão on this device (text size, reading spacing, high contrast).
   startVisionPreferences();
   applyStoredReduceMotion();
   void removeStaleSocialWorker();

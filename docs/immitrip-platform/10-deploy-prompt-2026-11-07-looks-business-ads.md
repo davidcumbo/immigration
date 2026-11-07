@@ -8,8 +8,8 @@ O que entra:
 - **immitrip.com:** os quatro modos e Acessibilidade › Visão (prompt 09). A migração
   `20261106200000_profile_theme_pink_mono.sql` **já está aplicada em produção** e registada.
 - **HIMMIH Business e HIMMIH Ads:** os mesmos quatro modos (Escuro, Claro, Pink, Preto e branco) e a mesma
-  Visão (tamanho do texto, espaço de leitura, contraste alto, reduzir movimento), na página
-  "Aparência e acessibilidade" (`/appearance`, no menu da conta). **Seguem sempre o modo da conta**: ao
+  Visão (tamanho do texto, espaço de leitura, contraste alto, reduzir movimento), em duas páginas no menu
+  da conta: **Aparência** (`/appearance`, os modos) e **Acessibilidade** (`/accessibility`). **Seguem sempre o modo da conta**: ao
   abrir e sempre que o separador volta a ficar visível; escolher um modo lá muda o modo da conta (e o
   immitrip.com passa a mostrá-lo também).
 - Uma migração: `supabase/migrations/20261107100000_looks_business_ads.sql` — o Business aceita e devolve os
@@ -50,10 +50,10 @@ por esta ordem, parando em qualquer passo que falhe. Nunca me peças para colar 
 5. **Verificar** com uma conta de teste (no fim repõe o modo e as opções que tinha):
    - immitrip.com › Definições › Aparência → Pink; abrir business.immitrip.com pelo immitrip.com → abre em
      Pink. O mesmo no ads.immitrip.com.
-   - No Business, menu da conta › Aparência e acessibilidade → Preto e branco; voltar ao separador do
+   - No Business, menu da conta › Aparência → Preto e branco; voltar ao separador do
      immitrip.com (passado um minuto) → também em Preto e branco; o Ads também.
    - `select theme from public.profiles where id = '<conta de teste>'` acompanha cada mudança.
-   - Business e Ads: tamanho do texto a 150% e 200% sem deslizar para o lado; contraste alto e espaço de
+   - Business e Ads, menu da conta › Acessibilidade: tamanho do texto a 150% e 200% sem deslizar para o lado; contraste alto e espaço de
      leitura ligam e desligam; num telemóvel com "Aumentar contraste" o contraste alto aparece ligado.
    - Pagamentos, transferências e planos: exatamente como antes.
 

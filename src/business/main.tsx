@@ -19,7 +19,7 @@ import './business.css';
  */
 export async function startBusinessApp(): Promise<void> {
   applyTheme(readTheme());
-  // Aparência e acessibilidade › Visão on this device (text size, reading spacing, high contrast).
+  // Acessibilidade › Visão on this device (text size, reading spacing, high contrast).
   startVisionPreferences();
   applyStoredReduceMotion();
   forgetCarriedTheme();

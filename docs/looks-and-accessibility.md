@@ -56,10 +56,12 @@ ads devem obrigatoriamente seguir sempre o modo da conta do usuario"; Acessibili
   Ads is saved to the account (`business_set_preferences`, `ads_set_account_theme`) — so it changes on
   immitrip.com too, which re-reads the profile when its tab comes back into view (at most once a minute).
   Migration: `supabase/migrations/20261107100000_looks_business_ads.sql` (suite: `looks_business_ads.sql`).
-- **Where:** Business › account menu › "Aparência e acessibilidade" (`/appearance`), plus the four buttons on
-  the wide-screen rail; Ads › user menu › "Aparência e acessibilidade" (`/appearance`), linked from Settings.
-  The landing pages' button goes through the four looks.
-- **Shared page:** `src/looks/LooksSettings.tsx` + `looks.css` (the four looks and Visão), with each product's
+- **Where:** two pages in each product, as on immitrip.com (the owner: "Acessibilidade deve ficar mesmo na
+  página acessibilidade") — **Aparência** (`/appearance`, the four looks) and **Acessibilidade**
+  (`/accessibility`, Visão and reduce motion), both in the account menu (Business) / user menu (Ads) and linked
+  from Ads › Settings. Business also has the four look buttons on the wide-screen rail; the landing pages'
+  button goes through the four looks.
+- **Shared parts:** `src/looks/LooksSettings.tsx` + `looks.css` (`LooksPicker` for Aparência, `VisionSettings` for Acessibilidade), with each product's
   words and colours; `src/looks/vision.css` holds the `data-*` switches both stylesheets import.
 - **Colours:** `business.css` / `ads.css` carry `--biz-*` / `--ads-*` for Pink, Preto e branco and high contrast
   (dark, light, Pink, mono), the same values as immitrip.com.

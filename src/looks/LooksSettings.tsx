@@ -9,7 +9,8 @@ import {
 import './looks.css';
 
 /**
- * Aparência e acessibilidade for HIMMIH Business and HIMMIH Ads (the owner, 2026-11-07: "Implementar
+ * The Aparência page (LooksPicker) and the Acessibilidade page (VisionSettings) of HIMMIH Business and
+ * HIMMIH Ads — two pages, as on immitrip.com (the owner, 2026-11-07: "Implementar
  * também todos modos para funcionar no business e no ads"; "Modos e Acessibilidade"). The same four
  * looks and the same Visão controls immitrip.com has (Settings › Aparência / Acessibilidade).
  *

@@ -1624,11 +1624,13 @@ const pt: Record<string, string> = {
   'audit.action.panfilo.audience_refreshed': 'Estatísticas de públicos calculadas pela HIMMIH TRIP',
   'server.the_statistics_were_refreshed_less_than_an_hour_ago': 'As estatísticas foram calculadas há menos de uma hora.',
 
-  // Aparência e acessibilidade (src/looks): the account's look and Visão.
+  // Aparência and Acessibilidade (src/looks): the account's look, and Visão.
   'account.usePink': 'Usar aspeto Pink',
   'account.useMono': 'Usar aspeto preto e branco',
-  'looks.title': 'Aparência e acessibilidade',
-  'looks.description': 'O modo da sua conta HIMMIH TRIP — o mesmo no immitrip.com, no HIMMIH Business e no HIMMIH Ads — e o que o ajuda a ler melhor neste dispositivo.',
+  'looks.title': 'Aparência',
+  'looks.description': 'O modo da sua conta HIMMIH TRIP — o mesmo no immitrip.com, no HIMMIH Business e no HIMMIH Ads.',
+  'looks.accessibilityTitle': 'Acessibilidade',
+  'looks.accessibilityDescription': 'O que o ajuda a ler melhor neste dispositivo: tamanho do texto, espaço de leitura, contraste e movimento.',
   'looks.appearance': 'Modo',
   'looks.dark': 'Escuro',
   'looks.light': 'Claro',

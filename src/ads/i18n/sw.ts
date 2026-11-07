@@ -1271,9 +1271,11 @@ const sw: Record<string, string> = {
   'admin.reports.reason.IRRELEVANT': 'Halihusiani nami',
   'admin.reports.reason.OTHER': 'Nyingine',
 
-  // Aparência e acessibilidade (src/looks): the account's look and Visão.
-  'looks.title': 'Mwonekano na ufikivu',
-  'looks.description': 'Mwonekano wa akaunti yako ya HIMMIH TRIP — uleule kwenye immitrip.com, HIMMIH Business na HIMMIH Ads — na kinachokusaidia kusoma vizuri zaidi kwenye kifaa hiki.',
+  // Aparência and Acessibilidade (src/looks): the account's look, and Visão.
+  'looks.title': 'Mwonekano',
+  'looks.description': 'Mwonekano wa akaunti yako ya HIMMIH TRIP — uleule kwenye immitrip.com, HIMMIH Business na HIMMIH Ads.',
+  'looks.accessibilityTitle': 'Ufikivu',
+  'looks.accessibilityDescription': 'Kinachokusaidia kusoma vizuri zaidi kwenye kifaa hiki: ukubwa wa maandishi, nafasi ya kusoma, utofautishaji na mwendo.',
   'looks.appearance': 'Hali',
   'looks.dark': 'Giza',
   'looks.light': 'Mwanga',

@@ -3,6 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowUpRight, Bell, Check, ChevronDown, ChevronsLeft, ChevronsRight, CircleHelp, Image as ImageIcon, LogOut, Menu, Plus, Target,
   MoreHorizontal, LayoutDashboard, BarChart3, Wallet, Search,
+  Accessibility,
 } from 'lucide-react';
 import { useAds, type AdsAccountSummary } from './AdsContext';
 import { logout } from './api';
@@ -215,6 +216,9 @@ function UserMenu() {
           </div>
           <button type="button" role="menuitem" className="ads-menu-item" onClick={() => { menu.setOpen(false); navigate('/appearance'); }}>
             <ThemeIcon theme={theme} className="h-4 w-4" />{t('looks.title')}
+          </button>
+          <button type="button" role="menuitem" className="ads-menu-item" onClick={() => { menu.setOpen(false); navigate('/accessibility'); }}>
+            <Accessibility className="h-4 w-4" aria-hidden="true" />{t('looks.accessibilityTitle')}
           </button>
           {/* Language sits beside appearance: both are the reader's own preferences for this app. */}
           <div className="border-y border-ads-border py-1">
