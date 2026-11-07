@@ -1345,6 +1345,23 @@ const en: Record<string, string> = {
   'evidence.ref.nameTitle': 'Full name',
   'evidence.ref.timeTitle': 'Date and time (UTC)',
   'evidence.ref.placeTitle': 'Location ~10 m',
+
+  // ── The first-visit guide (src/guide/; docs/guia-primeira-vez.md) ─────────────────────────
+  'guide.later': 'Later',
+  'guide.stepCount': '{n} of {total}',
+  'guide.accountName': 'Give your advertiser account a name.',
+  'guide.createPage': 'Ads run in the name of a Page. Create yours first.',
+  'guide.accountCreate': 'Create the account to start advertising.',
+  'guide.overviewCreate': 'Create your first campaign.',
+  'guide.campaignsCreate': 'Every campaign starts here.',
+  'guide.builderName': 'Name the campaign so you can find it later.',
+  'guide.builderObjective': 'Choose what you want people to do.',
+  'guide.builderContinue': 'Continue to choose who sees your ad.',
+  'guide.creativesNew': 'Upload the image or video of your ad.',
+  'guide.billingAdd': 'Add funds to put your campaigns live.',
+  'guide.billingAmount': 'Choose an amount, or write your own.',
+  'guide.reportsRange': 'Choose the period to see your results.',
+  'guide.teamInvite': 'Invite the people who work with you.',
 };
 
 export default en;

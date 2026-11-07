@@ -77,7 +77,7 @@ export function Overview() {
         actions={(
           <>
             {canReports && <Segmented<Range> label={t('common.dateRange')} options={rangeOptions(RANGE_DAYS)} value={range} onChange={setRange} />}
-            {can('campaigns.write') && <Link to="/campaigns/new" className="ads-btn-primary"><Plus className="h-4 w-4" aria-hidden="true" />{t('campaigns.create')}</Link>}
+            {can('campaigns.write') && <Link to="/campaigns/new" className="ads-btn-primary" data-guide="ads-create-campaign"><Plus className="h-4 w-4" aria-hidden="true" />{t('campaigns.create')}</Link>}
           </>
         )}
       />

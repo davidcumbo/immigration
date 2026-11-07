@@ -1707,6 +1707,24 @@ const en: Record<string, string> = {
   'evidence.ref.nameTitle': 'Full name',
   'evidence.ref.timeTitle': 'Date and time (UTC)',
   'evidence.ref.placeTitle': 'Location ~10 m',
+
+  // ── The first-visit guide (src/guide/; docs/guia-primeira-vez.md) ─────────────────────────
+  'guide.later': 'Later',
+  'guide.stepCount': '{n} of {total}',
+  'guide.startCreate': 'Create your organization to begin.',
+  'guide.createName': 'Write your organization\'s name.',
+  'guide.createSubmit': 'All filled in? Create the organization.',
+  'guide.verifyName': 'Use the legal name, as in your registration.',
+  'guide.verifySubmit': 'Send it: a verified organization can publish jobs and products.',
+  'guide.membersInvite': 'Invite your team.',
+  'guide.membersEmail': 'Write their e-mail, choose the role and send.',
+  'guide.jobsNew': 'Open your first job.',
+  'guide.jobTitle': 'Write the job title.',
+  'guide.jobSave': 'Save it as a draft. You publish it when it is ready.',
+  'guide.talentsSearch': 'Search for talents by skill, language or country.',
+  'guide.panfiloAsk': 'Ask Panfilo.ai for help with your organization.',
+  'guide.planPay': 'Choose a plan and how to pay for it.',
+  'guide.marketNew': 'Add your first product to the shop.',
 };
 
 export default en;

@@ -101,7 +101,7 @@ export function GetStarted() {
           ) : (
             <div className="space-y-4">
               <p className="text-sm text-ads-text-2">{t('getStarted.needPage')}</p>
-              <button type="button" className="ads-btn-primary" onClick={() => navigateToTrustedOrigin(`${socialOrigin()}/register-business`)}>
+              <button type="button" className="ads-btn-primary" data-guide="ads-create-page" onClick={() => navigateToTrustedOrigin(`${socialOrigin()}/register-business`)}>
                 {t('getStarted.createPage')}
               </button>
             </div>
@@ -111,7 +111,7 @@ export function GetStarted() {
         <Card title={t('getStarted.accountCard')}>
           <form className="space-y-5" onSubmit={submit}>
             <Field label={t('getStarted.accountName')} htmlFor="acct-name" hint={t('getStarted.accountNameHint')}>
-              <input id="acct-name" className="ads-input" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} required minLength={2} />
+              <input id="acct-name" className="ads-input" data-guide="ads-account-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} required minLength={2} />
             </Field>
             <Field label={t('getStarted.businessType')} htmlFor="acct-type" hint={t('getStarted.businessTypeHint')}>
               <select id="acct-type" className="ads-select" value={type} onChange={(e) => setType(e.target.value)}>
@@ -128,7 +128,7 @@ export function GetStarted() {
             </Field>
             <p className="text-sm text-ads-muted">{t('getStarted.currencyNote')}</p>
             <ErrorNote message={error} />
-            <button type="submit" className="ads-btn-primary" disabled={busy || !pageId}>{t('getStarted.submit')}</button>
+            <button type="submit" className="ads-btn-primary" data-guide="ads-account-create" disabled={busy || !pageId}>{t('getStarted.submit')}</button>
           </form>
         </Card>
       )}

@@ -117,7 +117,7 @@ function PlanCard({ offer, plans, data, busy, card, onTransfer, onCard }: {
               <CreditCard className="h-4 w-4" aria-hidden="true" />{busy === `card:${offer.code}` ? t('plan.opening') : t('plan.payCard')}
             </button>
           )}
-          <button type="button" className={card ? 'biz-btn justify-center' : 'biz-btn-primary justify-center'} disabled={busy !== null} onClick={() => onTransfer(offer)}>
+          <button type="button" className={card ? 'biz-btn justify-center' : 'biz-btn-primary justify-center'} data-guide="biz-plan-pay" disabled={busy !== null} onClick={() => onTransfer(offer)}>
             <Landmark className="h-4 w-4" aria-hidden="true" />{t('plan.payTransfer')}
           </button>
         </div>

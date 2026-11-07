@@ -1,5 +1,6 @@
 /**
- * The first-visit guide's always-loaded core — kept tiny on purpose (docs/guia-primeira-vez.md).
+ * The first-visit guide's always-loaded core — kept tiny on purpose (docs/guia-primeira-vez.md), and
+ * framework-free: the social app, HIMMIH Ads and HIMMIH Business all load it.
  *
  * Everything else of the guide (bubbles, chapters, the engine) is a separate chunk that a member
  * downloads only while a chapter is still to do: once every chapter is done on this device, the
@@ -9,11 +10,25 @@
  * of the member's progress.
  */
 
-/** Keep in step with public.first_visit_guide_chapters() (migration 20261107180000) and worker/account/guide.ts. */
-export const GUIDE_CHAPTER_NAMES = [
+/** The social app's chapters (immitrip.com; social/chapters.ts). */
+export const SOCIAL_GUIDE_CHAPTERS = [
   'feed', 'menu', 'journey', 'interview', 'read_aloud', 'community', 'country_community', 'communities', 'groups', 'group', 'relationships',
   'jobs', 'talent', 'specialists', 'services', 'market', 'events', 'event_create', 'shorts', 'pins', 'turismo', 'accessibility',
 ] as const;
+/** HIMMIH Ads' chapters (ads.immitrip.com; src/ads/guide/chapters.ts). */
+export const ADS_GUIDE_CHAPTERS = [
+  'ads_start', 'ads_overview', 'ads_campaigns', 'ads_builder', 'ads_creatives', 'ads_billing', 'ads_reports', 'ads_team',
+] as const;
+/** HIMMIH Business' chapters (business.immitrip.com; src/business/guide/chapters.ts). */
+export const BUSINESS_GUIDE_CHAPTERS = [
+  'biz_start', 'biz_create', 'biz_verify', 'biz_members', 'biz_jobs', 'biz_job_editor', 'biz_talents', 'biz_panfilo', 'biz_plan', 'biz_market',
+] as const;
+
+/**
+ * Every chapter of every product — exactly public.first_visit_guide_chapters() (migrations 20261107180000
+ * and 20261107190000) and worker/account/guide.ts. One member, one progress, whichever app they open.
+ */
+export const GUIDE_CHAPTER_NAMES = [...SOCIAL_GUIDE_CHAPTERS, ...ADS_GUIDE_CHAPTERS, ...BUSINESS_GUIDE_CHAPTERS] as const;
 export type GuideChapterName = (typeof GUIDE_CHAPTER_NAMES)[number];
 
 export type GuideProgress = Partial<Record<GuideChapterName, { step: number; done: boolean }>>;
@@ -86,10 +101,25 @@ export function writeLocalGuide(userId: string, progress: GuideProgress): void {
   }
 }
 
-/** Every chapter is done on this device's copy: the gate does not load the guide at all. */
-export function guideFinished(progress: GuideProgress): boolean {
-  return GUIDE_CHAPTER_NAMES.every((name) => progress[name]?.done === true);
+/** Every one of `names` is done in `progress`: that product's gate does not load the guide at all. */
+export function guideFinished(progress: GuideProgress, names: readonly GuideChapterName[]): boolean {
+  return names.every((name) => progress[name]?.done === true);
 }
+
+/** The guide as the database answers it, `{ enabled, chapters }`, checked field by field. */
+export function parseGuideState(value: unknown): { enabled: boolean; progress: GuideProgress } | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const { enabled, chapters } = value as { enabled?: unknown; chapters?: unknown };
+  const progress = parseGuideProgress(chapters);
+  return typeof enabled === 'boolean' && progress ? { enabled, progress } : null;
+}
+
+/** What loading the guide's state can end in, whichever app asks. */
+export type GuideOutcome =
+  | { status: 'ok'; enabled: boolean; progress: GuideProgress }
+  /** The database functions are not there (the migration unapplied): the guide shows nothing. */
+  | { status: 'off' }
+  | { status: 'failed' };
 
 /** Two copies of the progress joined: done on either side is done, otherwise the further step wins. */
 export function mergeGuideProgress(a: GuideProgress, b: GuideProgress): GuideProgress {

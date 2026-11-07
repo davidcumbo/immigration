@@ -116,7 +116,7 @@ export function JobEditor() {
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <Field label={t('talent.field.title')} htmlFor="job-title" required>
-              <input id="job-title" className="biz-input" value={form.title} onChange={(e) => set('title', e.target.value)} maxLength={120} required />
+              <input id="job-title" className="biz-input" data-guide="biz-job-title" value={form.title} onChange={(e) => set('title', e.target.value)} maxLength={120} required />
             </Field>
           </div>
           <Field label={t('talent.field.type')} htmlFor="job-type" required>
@@ -288,7 +288,7 @@ export function JobEditor() {
       <ErrorNote message={error} />
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" className="biz-btn" onClick={() => navigate(-1)} disabled={busy}>{t('common.cancel')}</button>
-        <button type="submit" className="biz-btn-primary" disabled={busy || external}>{busy ? t('common.saving') : t('talent.saveDraft')}</button>
+        <button type="submit" className="biz-btn-primary" data-guide="biz-job-save" disabled={busy || external}>{busy ? t('common.saving') : t('talent.saveDraft')}</button>
       </div>
     </form>
   );

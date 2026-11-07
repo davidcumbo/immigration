@@ -59,7 +59,7 @@ export function Team() {
   return (
     <>
       <PageHeader title={t('nav.team')} description={t('team.description')}
-        actions={canManage && account.tier !== 'basic' ? <button type="button" className="ads-btn-primary" onClick={() => setInviteOpen(true)}><UserPlus className="h-4 w-4" aria-hidden="true" />{t('team.invite')}</button> : undefined} />
+        actions={canManage && account.tier !== 'basic' ? <button type="button" className="ads-btn-primary" data-guide="ads-team-invite" onClick={() => setInviteOpen(true)}><UserPlus className="h-4 w-4" aria-hidden="true" />{t('team.invite')}</button> : undefined} />
       {canManage && account.tier === 'basic' && (
         <div className="mb-4"><Notice>{t('team.needsVerification')} <Link className="font-semibold underline" to="/verification">{t('verification.request')}</Link></Notice></div>
       )}

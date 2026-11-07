@@ -1346,6 +1346,23 @@ const sw: Record<string, string> = {
   'evidence.ref.nameTitle': 'Jina kamili',
   'evidence.ref.timeTitle': 'Tarehe na saa (UTC)',
   'evidence.ref.placeTitle': 'Mahali ~m 10',
+
+  // ── The first-visit guide (src/guide/; docs/guia-primeira-vez.md) ─────────────────────────
+  'guide.later': 'Baadaye',
+  'guide.stepCount': '{n} kati ya {total}',
+  'guide.accountName': 'Ipe akaunti yako ya mtangazaji jina.',
+  'guide.createPage': 'Matangazo hutoka kwa jina la Ukurasa. Unda wako kwanza.',
+  'guide.accountCreate': 'Unda akaunti ili kuanza kutangaza.',
+  'guide.overviewCreate': 'Unda kampeni yako ya kwanza.',
+  'guide.campaignsCreate': 'Kila kampeni huanzia hapa.',
+  'guide.builderName': 'Ipe kampeni jina ili uipate baadaye.',
+  'guide.builderObjective': 'Chagua unachotaka watu wafanye.',
+  'guide.builderContinue': 'Endelea kuchagua nani ataona tangazo lako.',
+  'guide.creativesNew': 'Pakia picha au video ya tangazo lako.',
+  'guide.billingAdd': 'Ongeza fedha ili kampeni zako zianze.',
+  'guide.billingAmount': 'Chagua kiasi, au andika chako.',
+  'guide.reportsRange': 'Chagua kipindi kuona matokeo yako.',
+  'guide.teamInvite': 'Waalike watu wanaofanya kazi nawe.',
 };
 
 export default sw;

@@ -10,6 +10,16 @@
    except the bubble. */
 
 .guide-root {
+  /* Every colour the guide draws with, as one set. The social app's come from its glass and theme tokens
+     (surface.css, index.css); HIMMIH Ads and HIMMIH Business set the same names from their own
+     (ads.css, business.css: .guide-root--ads / .guide-root--business). */
+  --guide-veil: var(--lg-veil, rgba(255, 255, 255, 0.2));
+  --guide-solid: var(--lg-solid, rgba(44, 44, 46, 0.96));
+  --guide-sat: var(--lg-sat, 1.6);
+  --guide-backdrop-blur: var(--lg-blur, 7px);
+  --guide-spec: var(--lg-spec-1, rgba(255, 255, 255, 0.68));
+  --guide-surface: var(--color-surface, #131315);
+  --guide-border: var(--color-border, #34353a);
   --guide-z: 10200;
   --guide-blur: 18px;
   --guide-bright: 0.6;
@@ -36,8 +46,8 @@
   /* The whole screen, blurred only — no tint, no darkening; the hole is cut by an even-odd mask, set
      inline (shapes.ts). */
   inset: 0;
-  -webkit-backdrop-filter: blur(var(--lg-blur, 7px));
-  backdrop-filter: blur(var(--lg-blur, 7px));
+  -webkit-backdrop-filter: blur(var(--guide-backdrop-blur));
+  backdrop-filter: blur(var(--guide-backdrop-blur));
   -webkit-mask-size: 100% 100%;
   mask-size: 100% 100%;
   -webkit-mask-repeat: no-repeat;
@@ -83,19 +93,19 @@
 .guide-bubble-glass {
   position: absolute;
   inset: 0;
-  background: var(--lg-veil, rgba(255, 255, 255, 0.2));
-  -webkit-backdrop-filter: blur(var(--guide-blur)) brightness(var(--guide-bright)) saturate(var(--lg-sat, 1.6));
-  backdrop-filter: blur(var(--guide-blur)) brightness(var(--guide-bright)) saturate(var(--lg-sat, 1.6));
+  background: var(--guide-veil);
+  -webkit-backdrop-filter: blur(var(--guide-blur)) brightness(var(--guide-bright)) saturate(var(--guide-sat));
+  backdrop-filter: blur(var(--guide-blur)) brightness(var(--guide-bright)) saturate(var(--guide-sat));
   opacity: 0;
   transition: opacity 0.42s ease;
 }
 .guide-bubble.is-in .guide-bubble-glass { opacity: 1; }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .guide-bubble-glass { background: var(--lg-solid, rgba(44, 44, 46, 0.96)); }
+  .guide-bubble-glass { background: var(--guide-solid); }
 }
 @media (prefers-reduced-transparency: reduce) {
   .guide-bubble-glass {
-    background: var(--lg-solid, rgba(44, 44, 46, 0.96));
+    background: var(--guide-solid);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
@@ -173,11 +183,11 @@
 /* High contrast (Acessibilidade › Visão): the bubble is solid, as the platform's glass becomes there,
    with a strong edge; the screen around the target is not blurred, the ring alone marks it. */
 :root[data-contrast="high"] .guide-bubble-glass {
-  background: var(--color-surface);
+  background: var(--guide-surface);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-:root[data-contrast="high"] .guide-root { --guide-edge-mid: var(--color-border); --lg-spec-1: var(--color-border); }
+:root[data-contrast="high"] .guide-root { --guide-edge-mid: var(--guide-border); --guide-spec: var(--guide-border); }
 :root[data-contrast="high"] .guide-dim { display: none; }
 :root[data-contrast="high"] .guide-ring { border-width: 3px; }
 

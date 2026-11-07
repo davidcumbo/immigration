@@ -1330,6 +1330,23 @@ const fr: Record<string, string> = {
   'evidence.ref.nameTitle': 'Nom complet',
   'evidence.ref.timeTitle': 'Date et heure (UTC)',
   'evidence.ref.placeTitle': 'Position ~10 m',
+
+  // ── The first-visit guide (src/guide/; docs/guia-primeira-vez.md) ─────────────────────────
+  'guide.later': 'Plus tard',
+  'guide.stepCount': '{n} sur {total}',
+  'guide.accountName': 'Donnez un nom à votre compte annonceur.',
+  'guide.createPage': 'Les annonces paraissent au nom d’une Page. Créez la vôtre d’abord.',
+  'guide.accountCreate': 'Créez le compte pour commencer à faire de la publicité.',
+  'guide.overviewCreate': 'Créez votre première campagne.',
+  'guide.campaignsCreate': 'Chaque campagne commence ici.',
+  'guide.builderName': 'Nommez la campagne pour la retrouver ensuite.',
+  'guide.builderObjective': 'Choisissez ce que vous voulez que les gens fassent.',
+  'guide.builderContinue': 'Continuez pour choisir qui voit votre annonce.',
+  'guide.creativesNew': 'Importez l’image ou la vidéo de votre annonce.',
+  'guide.billingAdd': 'Ajoutez des fonds pour lancer vos campagnes.',
+  'guide.billingAmount': 'Choisissez un montant, ou saisissez le vôtre.',
+  'guide.reportsRange': 'Choisissez la période pour voir vos résultats.',
+  'guide.teamInvite': 'Invitez les personnes qui travaillent avec vous.',
 };
 
 export default fr;

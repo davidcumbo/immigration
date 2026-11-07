@@ -1,27 +1,18 @@
-import { freshAccessToken } from '../lib/freshAccessToken';
-import { platformUrl } from '../lib/platform';
-import { parseGuideProgress, type GuideChapterName, type GuideProgress } from './core';
+import { freshAccessToken } from '../../lib/freshAccessToken';
+import { platformUrl } from '../../lib/platform';
+import { parseGuideState, type GuideChapterName, type GuideOutcome, type GuideProgress } from '../core';
 
 /**
- * The member's guide progress, through the Worker (worker/account/guide.ts), which runs the
- * database functions as the member. One read when the guide loads; one write per step passed.
+ * The social app's way to the guide's state: the Worker (worker/account/guide.ts), with the member's
+ * bearer token, runs the database functions as the member. One read when the guide loads; one write
+ * per step passed. HIMMIH Ads and Business reach the same functions through their own gateways.
  */
 
 export const GUIDE_ROUTE = '/api/account/guide';
 
-export type GuideOutcome =
-  | { status: 'ok'; enabled: boolean; progress: GuideProgress }
-  /** The migration is not applied yet (404 GUIDE_OFF): the guide shows nothing. */
-  | { status: 'off' }
-  | { status: 'failed' };
-
-/** The Worker's answer: `{ ok, guide: { enabled, chapters } }`, checked field by field. */
+/** The Worker's answer: `{ ok, guide: { enabled, chapters } }`. */
 export function parseGuideAnswer(payload: unknown): { enabled: boolean; progress: GuideProgress } | null {
-  const guide = (payload as { guide?: unknown } | null)?.guide;
-  if (!guide || typeof guide !== 'object' || Array.isArray(guide)) return null;
-  const { enabled, chapters } = guide as { enabled?: unknown; chapters?: unknown };
-  const progress = parseGuideProgress(chapters);
-  return typeof enabled === 'boolean' && progress ? { enabled, progress } : null;
+  return parseGuideState((payload as { guide?: unknown } | null)?.guide);
 }
 
 async function call(userId: string, method: 'GET' | 'PUT', body?: { chapter: GuideChapterName; step: number; done: boolean }): Promise<GuideOutcome> {

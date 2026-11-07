@@ -12,6 +12,7 @@ import { Overview } from './pages/Overview';
 import { Campaigns } from './pages/Campaigns';
 import { PlatformMotionProvider } from './motion';
 import { AdsDeviceHosts } from './components/TransferEvidence';
+import { AdsGuide } from './guide/AdsGuide';
 
 // The first screens a signed-in advertiser sees ship in the Ads chunk; everything heavier
 // (builder, admin, billing, reports) loads on first visit.
@@ -94,6 +95,8 @@ export function AdsApp() {
       <AdsProvider>
         {/* HIMMIH TRIP's own question before the browser's, and the bank-transfer selfie countdown (src/transferEvidence/). */}
         <AdsDeviceHosts />
+        {/* The first-visit guide (src/guide/; docs/guia-primeira-vez.md): nothing is downloaded once it is done. */}
+        <AdsGuide />
         <AdsRoutes />
       </AdsProvider>
     </PlatformMotionProvider>

@@ -79,7 +79,7 @@ export function Reports() {
 
       <Card className="mb-4">
         <div className="flex flex-wrap items-end gap-3">
-          <div>
+          <div data-guide="ads-report-range">
             <p className="ads-label">{t('common.dateRange')}</p>
             <Segmented<'7' | '30' | '90' | 'custom'> label={t('reports.rangePreset')} value={presetDays as '7' | '30' | '90' | 'custom'} onChange={(v) => { if (v !== 'custom') { setFrom(daysAgo(Number(v) - 1)); setTo(isoDay(new Date())); } }}
               options={[...rangeOptions(['7', '30', '90'] as const), { value: 'custom', label: t('reports.custom') }]} />

@@ -289,6 +289,9 @@ run_suite notification_preferences.sql "ALL NOTIFICATION PREFERENCES TESTS PASSE
 echo "applying 20261107180000_first_visit_guide.sql"
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261107180000_first_visit_guide.sql" >/dev/null
 "${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261107180000_first_visit_guide.sql" >/dev/null
+echo "applying 20261107190000_first_visit_guide_products.sql"
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261107190000_first_visit_guide_products.sql" >/dev/null
+"${PSQL[@]}" "$PLATFORM_TEST_DATABASE_URL" -f "$MIG/20261107190000_first_visit_guide_products.sql" >/dev/null
 run_suite first_visit_guide.sql "ALL FIRST VISIT GUIDE TESTS PASSED"
 # Every notification and e-mail the database writes, in the reader's language (owner, 2026-11-06).
 # Safe to apply twice; refuses to edit a function whose text changed since.

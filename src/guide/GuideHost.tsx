@@ -1,22 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useLocation } from 'react-router-dom';
-import { useLanguage } from '../lib/LanguageContext';
-import { usePlatformReducedMotion } from '../components/ui/PlatformMotion';
-import { GUIDE_CHAPTERS, isPanfiloStep, type GuideChapter, type GuideStep } from './chapters';
+import { isPanfiloStep, type GuideChapter, type GuideStep } from './chapters';
 import {
   guideFinished, mergeGuideProgress, onGuideSignal, readLocalGuide, writeLocalGuide,
-  type GuideChapterName, type GuideProgress,
+  type GuideChapterName, type GuideOutcome, type GuideProgress,
 } from './core';
 import { candidateChapters, decideStep, nextStep, passSettledSteps, stepMissing, type Finder } from './engine';
-import { fetchGuide, saveGuideStep } from './guideClient';
 import { GuideBubble } from './GuideBubble';
 import { cutOutMask, type Box } from './shapes';
 import './guide.css';
 
 /**
- * The first-visit guide, running (docs/guia-primeira-vez.md). Loaded by GuideGate only while a
- * chapter is still to do. While loaded it looks at the screen four times a second and decides, with
+ * The first-visit guide, running (docs/guia-primeira-vez.md) — the same engine in the social app, HIMMIH
+ * Ads and HIMMIH Business. It knows no product: each hands it its chapters, its words, the page it is on,
+ * whether to move, and how to read and write the member's progress (social/SocialGuide.tsx,
+ * src/ads/guide/, src/business/guide/). Loaded only while one of that product's chapters is still to do. While loaded it looks at the screen four times a second and decides, with
  * engine.ts, which bubble to show: the page's chapter at the step the member reached, or an earlier
  * step when the control of that one is gone.
  *
@@ -124,14 +122,32 @@ function spotlight(view: View) {
   return { dim: { maskImage: mask, WebkitMaskImage: mask }, ring };
 }
 
-export default function GuideHost({ userId }: { userId: string }) {
-  const { t } = useLanguage();
-  const { pathname } = useLocation();
-  const reduceMotion = usePlatformReducedMotion();
+export interface GuideHostProps {
+  /** Whose progress this is; also names this device's copy. */
+  storageId: string;
+  chapters: readonly GuideChapter[];
+  /** The page the member is on. */
+  pathname: string;
+  reduceMotion: boolean;
+  /** The product's words for a key, or '' when it has none (the step's own fallback is shown). */
+  translate: (key: string) => string;
+  laterLabel: string;
+  /** "2 de 7", in the product's language. */
+  stepCount: (n: number, total: number) => string;
+  load: () => Promise<GuideOutcome>;
+  save: (chapter: GuideChapterName, step: number, done: boolean) => Promise<unknown>;
+  /** The product's class on the guide's root, where its stylesheet gives the guide its colours. */
+  className?: string;
+}
+
+export function GuideHost({
+  storageId, chapters, pathname, reduceMotion, translate, laterLabel, stepCount, load, save, className,
+}: GuideHostProps) {
+  const names = useMemo(() => chapters.map((c) => c.name), [chapters]);
   const [state, setState] = useState<'loading' | 'on' | 'off'>('loading');
   const [view, setView] = useState<View | null>(null);
 
-  const progress = useRef<GuideProgress>(readLocalGuide(userId));
+  const progress = useRef<GuideProgress>(readLocalGuide(storageId));
   /** Chapters put away with "Mais tarde" during this visit to the page. */
   const later = useRef(new Set<GuideChapterName>());
   /** Since when each chapter's current control has been missing. */
@@ -150,21 +166,21 @@ export default function GuideHost({ userId }: { userId: string }) {
     const key = `${step}:${done}`;
     if (lastSent.current.get(name) === key) return;
     lastSent.current.set(name, key);
-    void saveGuideStep(userId, name, step, done);
-  }, [userId]);
+    void save(name, step, done).catch(() => undefined);
+  }, [save]);
 
   const record = useCallback((name: GuideChapterName, step: number, done: boolean) => {
     if (progress.current[name]?.done) return; // a finished chapter never reopens, here or in the database
     progress.current = { ...progress.current, [name]: { step, done } };
-    writeLocalGuide(userId, progress.current);
+    writeLocalGuide(storageId, progress.current);
     send(name, step, done);
-    if (guideFinished(progress.current)) setState('off');
-  }, [send, userId]);
+    if (guideFinished(progress.current, names)) setState('off');
+  }, [names, send, storageId]);
 
   // One read when the guide loads. Anything but a clear answer keeps the guide quiet.
   useEffect(() => {
     let live = true;
-    void fetchGuide(userId).then((outcome) => {
+    void load().catch((): GuideOutcome => ({ status: 'failed' })).then((outcome) => {
       if (!live) return;
       if (outcome.status !== 'ok' || !outcome.enabled) {
         setState('off');
@@ -172,19 +188,20 @@ export default function GuideHost({ userId }: { userId: string }) {
       }
       const merged = mergeGuideProgress(progress.current, outcome.progress);
       progress.current = merged;
-      writeLocalGuide(userId, merged);
+      writeLocalGuide(storageId, merged);
       // What this device knows and the database does not (a step passed offline) goes up now.
-      for (const name of Object.keys(merged) as GuideChapterName[]) {
-        const mine = merged[name]!;
+      for (const name of names) {
+        const mine = merged[name];
+        if (!mine) continue;
         const theirs = outcome.progress[name];
         const ahead = !theirs || (!theirs.done && (mine.done || mine.step > theirs.step));
         if (ahead) send(name, mine.step, mine.done);
         else lastSent.current.set(name, `${theirs.step}:${theirs.done}`);
       }
-      setState(guideFinished(merged) ? 'off' : 'on');
+      setState(guideFinished(merged, names) ? 'off' : 'on');
     });
     return () => { live = false; };
-  }, [send, userId]);
+  }, [load, names, send, storageId]);
 
   // A new page is a new visit: "Mais tarde" lasts until the member leaves the page.
   useEffect(() => {
@@ -231,11 +248,11 @@ export default function GuideHost({ userId }: { userId: string }) {
 
     // The menu's chapter, put away, comes back the next time the menu opens.
     for (const name of later.current) {
-      const chapter = GUIDE_CHAPTERS.find((c) => c.name === name);
+      const chapter = chapters.find((c) => c.name === name);
       if (chapter?.route === null && stepMissing(chapter, savedStep(name), find)) later.current.delete(name);
     }
 
-    for (const chapter of candidateChapters(GUIDE_CHAPTERS, pathnameRef.current, progress.current, later.current)) {
+    for (const chapter of candidateChapters(chapters, pathnameRef.current, progress.current, later.current)) {
       let saved = savedStep(chapter.name);
       const settled = passSettledSteps(chapter, saved, isDrawn);
       if (settled !== saved) {
@@ -271,7 +288,7 @@ export default function GuideHost({ userId }: { userId: string }) {
       return;
     }
     hide();
-  }, [hide, record, reduceMotion]);
+  }, [chapters, hide, record, reduceMotion]);
 
   useEffect(() => {
     if (state !== 'on') return;
@@ -308,14 +325,14 @@ export default function GuideHost({ userId }: { userId: string }) {
     if (state !== 'on') return;
     return onGuideSignal((signal) => {
       const none = new Set<GuideChapterName>();
-      for (const chapter of candidateChapters(GUIDE_CHAPTERS, pathnameRef.current, progress.current, none)) {
+      for (const chapter of candidateChapters(chapters, pathnameRef.current, progress.current, none)) {
         const saved = progress.current[chapter.name]?.step ?? 0;
         if (chapter.steps[saved]?.until !== signal) continue;
         advance(chapter, saved, signal === 'story-published' ? AFTER_PUBLISH_MS : BETWEEN_MS);
         return;
       }
     });
-  }, [advance, state]);
+  }, [advance, chapters, state]);
 
   // Escape is "Mais tarde".
   useEffect(() => {
@@ -334,19 +351,19 @@ export default function GuideHost({ userId }: { userId: string }) {
   const count = view?.chapter.steps.length ?? 0;
   const tag = !view || !step ? null
     : isPanfiloStep(step) ? 'Panfilo.ai'
-    : count > 1 ? (t('guideStepCount') || '{n} de {total}').replace('{n}', String(view.index + 1)).replace('{total}', String(count))
+    : count > 1 ? stepCount(view.index + 1, count)
     : null;
 
   return createPortal(
-    <div className={`guide-root${reduceMotion ? ' guide-root--still' : ''}`}>
+    <div className={['guide-root', reduceMotion && 'guide-root--still', className].filter(Boolean).join(' ')}>
       <div className={`guide-dim${lit ? ' is-on' : ''}`} style={lit?.dim} aria-hidden="true" />
       <div className={`guide-ring${lit ? ' is-on' : ''}`} style={lit?.ring} aria-hidden="true" />
       {view && step && (
         <GuideBubble
           key={`${view.chapter.name}:${view.index}:${view.which}`}
-          text={t(step.targets[view.which].text) || step.targets[view.which].fallback}
+          text={translate(step.targets[view.which].text) || step.targets[view.which].fallback}
           tag={tag}
-          laterLabel={t('guideLater') || 'Mais tarde'}
+          laterLabel={laterLabel}
           shape={step.shape}
           place={step.place}
           target={view.box}

@@ -1329,6 +1329,23 @@ const pt: Record<string, string> = {
   'evidence.ref.nameTitle': 'Nome completo',
   'evidence.ref.timeTitle': 'Data e hora (UTC)',
   'evidence.ref.placeTitle': 'Localização ~10 m',
+
+  // ── The first-visit guide (src/guide/; docs/guia-primeira-vez.md) ─────────────────────────
+  'guide.later': 'Mais tarde',
+  'guide.stepCount': '{n} de {total}',
+  'guide.accountName': 'Dê um nome à sua conta de anunciante.',
+  'guide.createPage': 'Os anúncios saem em nome de uma Página. Crie a sua primeiro.',
+  'guide.accountCreate': 'Crie a conta para começar a anunciar.',
+  'guide.overviewCreate': 'Crie a sua primeira campanha.',
+  'guide.campaignsCreate': 'Todas as campanhas começam aqui.',
+  'guide.builderName': 'Dê um nome à campanha para a encontrar depois.',
+  'guide.builderObjective': 'Escolha o que quer que as pessoas façam.',
+  'guide.builderContinue': 'Continue para escolher quem vê o anúncio.',
+  'guide.creativesNew': 'Carregue a imagem ou o vídeo do anúncio.',
+  'guide.billingAdd': 'Adicione saldo para pôr as campanhas no ar.',
+  'guide.billingAmount': 'Escolha um valor, ou escreva o seu.',
+  'guide.reportsRange': 'Escolha o período para ver os resultados.',
+  'guide.teamInvite': 'Convide as pessoas que trabalham consigo.',
 };
 
 export default pt;

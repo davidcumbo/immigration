@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { GUIDE_CHAPTERS, type GuideChapter, type GuideStep } from './chapters';
-import { GUIDE_CHAPTER_NAMES, guideFinished, mergeGuideProgress, readLocalGuide, writeLocalGuide } from './core';
+import type { GuideChapter, GuideStep } from './chapters';
+import { SOCIAL_CHAPTERS as GUIDE_CHAPTERS } from './social/chapters';
+import { SOCIAL_GUIDE_CHAPTERS, guideFinished, parseGuideState, mergeGuideProgress, readLocalGuide, writeLocalGuide } from './core';
 import { candidateChapters, decideStep, nextStep, passSettledSteps, stepMissing, type Found } from './engine';
 import { TAIL, bubblePath, placeBubble } from './shapes';
 import en from '../lib/i18n/locales/en';
@@ -29,8 +30,8 @@ const MEDIA = '[data-guide="story-media"]';
 const PUBLISH = '[data-guide="story-publish"]';
 
 describe('the chapters', () => {
-  it('are exactly the ones the database and the Worker know', () => {
-    expect(GUIDE_CHAPTERS.map((c) => c.name)).toEqual([...GUIDE_CHAPTER_NAMES]);
+  it('are exactly the social app names in the list the database and the Worker know', () => {
+    expect(GUIDE_CHAPTERS.map((c) => c.name)).toEqual([...SOCIAL_GUIDE_CHAPTERS]);
   });
 
   it('point only at data-guide markers, never at a class or a text', () => {
@@ -137,9 +138,19 @@ describe('the progress', () => {
   });
 
   it('is finished only when every chapter is done', () => {
-    const all = Object.fromEntries(GUIDE_CHAPTER_NAMES.map((n) => [n, { step: 1, done: true }]));
-    expect(guideFinished(all)).toBe(true);
-    expect(guideFinished({ ...all, menu: { step: 0, done: false } })).toBe(false);
+    const all = Object.fromEntries(SOCIAL_GUIDE_CHAPTERS.map((n) => [n, { step: 1, done: true }]));
+    expect(guideFinished(all, SOCIAL_GUIDE_CHAPTERS)).toBe(true);
+    expect(guideFinished({ ...all, menu: { step: 0, done: false } }, SOCIAL_GUIDE_CHAPTERS)).toBe(false);
+    // Each product counts only its own chapters: the social app finished says nothing of HIMMIH Ads.
+    expect(guideFinished(all, ['ads_start'])).toBe(false);
+  });
+
+  it('reads the database\'s answer field by field', () => {
+    expect(parseGuideState({ enabled: true, chapters: { feed: { step: 2, done: false }, unknown: { step: 1, done: true } } }))
+      .toEqual({ enabled: true, progress: { feed: { step: 2, done: false } } });
+    expect(parseGuideState({ enabled: 'yes', chapters: {} })).toBeNull();
+    expect(parseGuideState({ enabled: true, chapters: { feed: { step: -1, done: false } } })).toBeNull();
+    expect(parseGuideState(null)).toBeNull();
   });
 });
 

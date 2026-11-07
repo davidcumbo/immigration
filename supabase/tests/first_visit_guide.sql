@@ -7,6 +7,7 @@
 --   REFUSED   an unknown chapter, a step out of range and an anonymous caller are refused
 --   SWITCH    with the switch off, get() says enabled=false (the app shows nothing)
 --   GRANTS    the table is reached through the two member functions only; anon holds nothing
+--   PRODUCTS  HIMMIH Ads and Business reach only their own chapters, through their own doors (20261107190000)
 
 \set QUIET on
 \pset tuples_only on
@@ -108,6 +109,35 @@ select pg_temp.check(has_function_privilege('authenticated', 'public.first_visit
                      and not has_function_privilege('anon', 'public.first_visit_guide_get()', 'execute')
                      and not has_function_privilege('anon', 'public.first_visit_guide_set(text, integer, boolean)', 'execute'),
   'members run get/set; anon runs neither');
+
+-- ── PRODUCTS (20261107190000) ──────────────────────────────────────────────────────────────
+-- Each product's own door, as the member: the same rules, and only that product's chapters.
+select pg_temp.act('B');
+select pg_temp.check(public.ads_guide_get() = '{"enabled": true, "chapters": {}}'::jsonb,
+  'B reads HIMMIH Ads'' guide empty: the social feed chapter is not in it');
+select public.ads_guide_set('ads_overview', 1, true);
+select pg_temp.check(public.ads_guide_get() -> 'chapters' = '{"ads_overview": {"step": 1, "done": true}}'::jsonb, 'an Ads chapter is recorded and read back alone');
+select pg_temp.check(public.business_guide_get() -> 'chapters' = '{}'::jsonb, 'Business does not see the Ads chapter');
+select pg_temp.check(public.first_visit_guide_get() -> 'chapters' ? 'ads_overview' and public.first_visit_guide_get() -> 'chapters' ? 'feed',
+  'the member''s one progress holds both products');
+select pg_temp.expect_state($q$select public.ads_guide_set('feed', 0, false)$q$, '22023');
+select pg_temp.expect_state($q$select public.ads_guide_set('biz_jobs', 0, false)$q$, '22023');
+select pg_temp.expect_state($q$select public.business_guide_set('ads_overview', 0, false)$q$, '22023');
+select pg_temp.expect_state($q$select public.business_guide_set('biz_nowhere', 0, false)$q$, '22023');
+select public.business_guide_set('biz_jobs', 0, false);
+select pg_temp.check(public.business_guide_get() -> 'chapters' = '{"biz_jobs": {"step": 0, "done": false}}'::jsonb, 'a Business chapter is recorded through its own door');
+select public.ads_guide_set('ads_overview', 0, false);
+select pg_temp.check((public.ads_guide_get() #>> '{chapters,ads_overview,done}')::boolean, 'a finished Ads chapter never reopens either');
+select pg_temp.act_none();
+select pg_temp.expect_state($q$select public.ads_guide_set('ads_overview', 0, false)$q$, '42501');
+select pg_temp.check(not has_function_privilege('anon', 'public.ads_guide_get()', 'execute')
+                     and not has_function_privilege('anon', 'public.business_guide_set(text, integer, boolean)', 'execute')
+                     and has_function_privilege('authenticated', 'public.ads_guide_set(text, integer, boolean)', 'execute')
+                     and has_function_privilege('authenticated', 'public.business_guide_get()', 'execute'),
+  'the product doors are for signed-in members only');
+select pg_temp.check((select prosecdef from pg_proc where oid = 'public.ads_guide_set(text, integer, boolean)'::regprocedure) = false
+                     and (select prosecdef from pg_proc where oid = 'public.business_guide_get()'::regprocedure) = false,
+  'the product doors run as the member (security invoker)');
 
 do $$ begin raise notice 'ALL FIRST VISIT GUIDE TESTS PASSED'; end $$;
 rollback;

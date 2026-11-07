@@ -118,10 +118,10 @@ export function GuideBubble({ text, tag, laterLabel, shape, place, target, onLat
         <svg className="guide-bubble-edge" width={size.w} height={total} viewBox={`0 0 ${size.w} ${total}`} aria-hidden="true" focusable="false">
           <defs>
             <linearGradient id={edgeId} x1="0" x2="1" y1="0" y2="0">
-              <stop offset="0" style={{ stopColor: 'var(--lg-spec-1)' }} />
+              <stop offset="0" style={{ stopColor: 'var(--guide-spec)' }} />
               <stop offset="0.18" style={{ stopColor: 'var(--guide-edge-mid)' }} />
               <stop offset="0.82" style={{ stopColor: 'var(--guide-edge-mid)' }} />
-              <stop offset="1" style={{ stopColor: 'var(--lg-spec-1)' }} />
+              <stop offset="1" style={{ stopColor: 'var(--guide-spec)' }} />
             </linearGradient>
             {/* The edge sits just OUTSIDE the shape: the stroke is masked where the shape fills. */}
             <mask id={maskId} maskUnits="userSpaceOnUse" x={-4} y={-4} width={size.w + 8} height={total + 8}>

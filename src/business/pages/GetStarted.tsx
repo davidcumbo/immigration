@@ -23,7 +23,7 @@ export function GetStarted() {
               <p className="mt-1 text-sm text-biz-muted">{t('getStarted.createBody')}</p>
             </div>
           </div>
-          {bootstrap?.access.can_create_organization && <Link to="/new" className="biz-btn-primary">{t('getStarted.createButton')}</Link>}
+          {bootstrap?.access.can_create_organization && <Link to="/new" className="biz-btn-primary" data-guide="biz-create-org">{t('getStarted.createButton')}</Link>}
         </div>
       </Card>
       <p className="text-sm text-biz-muted">{t('getStarted.joinHint')}</p>

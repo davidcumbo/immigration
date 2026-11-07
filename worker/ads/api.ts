@@ -103,6 +103,9 @@ export const ADS_RATE_LIMITS: Record<RateClass | "sso_start" | "sso_exchange_ip"
  */
 export const ADS_RPC_ALLOWLIST: Record<string, RateClass> = {
   ads_bootstrap: "read",
+  // The first-visit guide (migration 20261107190000): the member's own progress, ads_* chapters only.
+  ads_guide_get: "read",
+  ads_guide_set: "write",
   ads_account_summary: "read",
   ads_account_timeseries: "read",
   ads_list_campaigns: "read",

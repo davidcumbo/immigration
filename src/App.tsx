@@ -117,7 +117,7 @@ import { Session } from '@supabase/supabase-js';
 import { LanguageProvider, useLanguage } from './lib/LanguageContext';
 import { ThemeProvider } from './lib/ThemeContext';
 import { AuthProvider, useAuth } from './lib/AuthContext';
-import { GuideGate } from './guide/GuideGate';
+import { SocialGuideGate } from './guide/social/SocialGuideGate';
 import { BookingProvider, useBooking } from './lib/BookingContext';
 import { ToastProvider } from './lib/ToastContext';
 import { RedditNavigationManager } from './components/RedditNavigation';
@@ -638,7 +638,7 @@ function AppContent() {
         {session?.user && isFirstSignIn(session.user, Date.now()) && <Suspense fallback={null}><WelcomeStamp userId={session.user.id} /></Suspense>}
         {/* The first-visit guide: a bubble on the first visit to each page, after the stamp (src/guide/;
             docs/guia-primeira-vez.md). Downloads nothing for a member who has finished it. */}
-        {session?.user && <GuideGate userId={session.user.id} />}
+        {session?.user && <SocialGuideGate userId={session.user.id} />}
         {/* "Guardado · Guardar na coleção" after any save, and the sheet it opens. */}
         {session && <Suspense fallback={null}><SaveToCollectionHost /></Suspense>}
         {/* Shorts and stories being published in the background — on every screen, until they finish. */}

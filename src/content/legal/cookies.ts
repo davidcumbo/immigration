@@ -46,7 +46,7 @@ const pt: SitePage = {
           rows: [
             ['edx-immigration-auth-token', 'Armazenamento local', 'Manter a sessão iniciada.', 'Até terminar a sessão'],
             ['language, theme e outras preferências de interface', 'Armazenamento local', 'Lembrar o idioma, o tema e outras escolhas que fez.', 'Até as apagar'],
-            ["himmih:guide:v1:…", "Armazenamento local", "Lembrar os passos do guia da primeira vez que já concluiu, para não o mostrar outra vez (uma cópia do que fica na sua conta).", "Até as apagar"],
+            ["himmih:guide:v1:…", "Armazenamento local, em immitrip.com, ads.immitrip.com e business.immitrip.com", "Lembrar os passos do guia da primeira vez que já concluiu, para não o mostrar outra vez (uma cópia do que fica na sua conta).", "Até as apagar"],
             ['panfilo_chat_messages, panfilo_chat_mode, panfilo_chat_role', 'Armazenamento local', 'Guardar a conversa com o Panfilo.ai e as suas escolhas, só neste dispositivo.', 'Até terminar a sessão'],
             ['Cache de dados e fila de publicações', 'IndexedDB', 'Mostrar os ecrãs mais depressa e retomar o envio de vídeos interrompido.', 'Até terminar a sessão'],
             ['Service worker e cache da aplicação', 'Cache do navegador', 'Abrir a aplicação mais depressa e mostrar uma página quando não tem ligação.', 'Até as apagar ou a aplicação ser atualizada'],
@@ -161,7 +161,7 @@ const en: SitePage = {
           rows: [
             ['edx-immigration-auth-token', 'Local storage', 'Keep you signed in.', 'Until you sign out'],
             ['language, theme and other interface preferences', 'Local storage', 'Remember your language, theme and other choices.', 'Until you delete them'],
-            ["himmih:guide:v1:…", "Local storage", "Remember the steps of the first-visit guide you have finished, so it is not shown again (a copy of what is kept with your account).", "Until you delete them"],
+            ["himmih:guide:v1:…", "Local storage, on immitrip.com, ads.immitrip.com and business.immitrip.com", "Remember the steps of the first-visit guide you have finished, so it is not shown again (a copy of what is kept with your account).", "Until you delete them"],
             ['panfilo_chat_messages, panfilo_chat_mode, panfilo_chat_role', 'Local storage', 'Keep the Panfilo.ai conversation and your choices, on this device only.', 'Until you sign out'],
             ['Data cache and publishing queue', 'IndexedDB', 'Show screens faster and resume interrupted video uploads.', 'Until you sign out'],
             ['Service worker and app cache', 'Browser cache', 'Open the app faster and show a page when you are offline.', 'Until you delete them or the app is updated'],
@@ -276,7 +276,7 @@ const fr: SitePage = {
           rows: [
             ['edx-immigration-auth-token', 'Stockage local', 'Maintenir la session ouverte.', "Jusqu'à la déconnexion"],
             ['language, theme et autres préférences d\'interface', 'Stockage local', 'Retenir la langue, le thème et les autres choix que vous avez faits.', "Jusqu'à leur suppression"],
-            ["himmih:guide:v1:…", "Stockage local", "Mémoriser les étapes du guide de première visite que vous avez terminées, pour ne plus l’afficher (une copie de ce qui est conservé avec votre compte).", "Jusqu'à leur suppression"],
+            ["himmih:guide:v1:…", "Stockage local, sur immitrip.com, ads.immitrip.com et business.immitrip.com", "Mémoriser les étapes du guide de première visite que vous avez terminées, pour ne plus l’afficher (une copie de ce qui est conservé avec votre compte).", "Jusqu'à leur suppression"],
             ['panfilo_chat_messages, panfilo_chat_mode, panfilo_chat_role', 'Stockage local', 'Conserver la conversation avec Panfilo.ai et vos choix, sur cet appareil uniquement.', "Jusqu'à la déconnexion"],
             ["Cache de données et file de publication", 'IndexedDB', "Afficher les écrans plus vite et reprendre l'envoi de vidéos interrompu.", "Jusqu'à la déconnexion"],
             ["Service worker et cache de l'application", 'Cache du navigateur', "Ouvrir l'application plus vite et afficher une page hors connexion.", "Jusqu'à leur suppression ou à la mise à jour de l'application"],
@@ -391,7 +391,7 @@ const es: SitePage = {
           rows: [
             ['edx-immigration-auth-token', 'Almacenamiento local', 'Mantener la sesión iniciada.', 'Hasta cerrar sesión'],
             ['language, theme y otras preferencias de interfaz', 'Almacenamiento local', 'Recordar el idioma, el tema y otras elecciones que haya hecho.', 'Hasta que las borre'],
-            ["himmih:guide:v1:…", "Almacenamiento local", "Recordar los pasos de la guía de primera visita que ya completó, para no volver a mostrarla (una copia de lo que se guarda con su cuenta).", "Hasta que las borre"],
+            ["himmih:guide:v1:…", "Almacenamiento local, en immitrip.com, ads.immitrip.com y business.immitrip.com", "Recordar los pasos de la guía de primera visita que ya completó, para no volver a mostrarla (una copia de lo que se guarda con su cuenta).", "Hasta que las borre"],
             ['panfilo_chat_messages, panfilo_chat_mode, panfilo_chat_role', 'Almacenamiento local', 'Guardar la conversación con Panfilo.ai y sus elecciones, solo en este dispositivo.', 'Hasta cerrar sesión'],
             ['Caché de datos y cola de publicaciones', 'IndexedDB', 'Mostrar las pantallas más rápido y reanudar el envío de vídeos interrumpido.', 'Hasta cerrar sesión'],
             ['Service worker y caché de la aplicación', 'Caché del navegador', 'Abrir la aplicación más rápido y mostrar una página cuando no hay conexión.', 'Hasta que las borre o se actualice la aplicación'],
@@ -506,7 +506,7 @@ const sw: SitePage = {
           rows: [
             ['edx-immigration-auth-token', 'Hifadhi ya ndani', 'Kukuweka ukiwa umeingia.', 'Hadi utoke kwenye akaunti'],
             ['lugha, mandhari na mapendeleo mengine ya kiolesura', 'Hifadhi ya ndani', 'Kukumbuka lugha yako, mandhari na machaguo mengine.', 'Hadi uyafute'],
-            ["himmih:guide:v1:…", "Hifadhi ya ndani", "Kukumbuka hatua za mwongozo wa ziara ya kwanza ulizokamilisha, ili usionyeshwe tena (nakala ya kinachohifadhiwa na akaunti yako).", "Hadi uyafute"],
+            ["himmih:guide:v1:…", "Hifadhi ya ndani, kwenye immitrip.com, ads.immitrip.com na business.immitrip.com", "Kukumbuka hatua za mwongozo wa ziara ya kwanza ulizokamilisha, ili usionyeshwe tena (nakala ya kinachohifadhiwa na akaunti yako).", "Hadi uyafute"],
             ['panfilo_chat_messages, panfilo_chat_mode, panfilo_chat_role', 'Hifadhi ya ndani', 'Kuhifadhi mazungumzo ya Panfilo.ai na machaguo yako, kwenye kifaa hiki pekee.', 'Hadi utoke kwenye akaunti'],
             ['Akiba ya data na foleni ya uchapishaji', 'IndexedDB', 'Kuonyesha skrini haraka zaidi na kuendeleza upakiaji wa video uliokatizwa.', 'Hadi utoke kwenye akaunti'],
             ['Service worker na akiba ya programu', 'Akiba ya kivinjari', 'Kufungua programu haraka zaidi na kuonyesha ukurasa ukiwa nje ya mtandao.', 'Hadi uzifute au programu isasishwe'],

@@ -21,7 +21,7 @@ export function TalentHome() {
   return (
     <div className="flex flex-col gap-5" data-testid="business-talent">
       <PageHeader title={t('nav.jobs')} description={t('talent.description')}
-        actions={manage && <Link to="/jobs/new" className="biz-btn-primary"><Plus className="h-4 w-4" aria-hidden="true" />{t('talent.newJob')}</Link>} />
+        actions={manage && <Link to="/jobs/new" className="biz-btn-primary" data-guide="biz-new-job"><Plus className="h-4 w-4" aria-hidden="true" />{t('talent.newJob')}</Link>} />
       {!verified && manage && <Notice tone="info">{t('talent.verifyToPublish')} <Link to="/verification" className="font-bold underline">{t('nav.verification')}</Link></Notice>}
       {verified && manage && <PlanGate feature="jobs" />}
       <ErrorNote message={summary.error ?? jobs.error} onRetry={() => { summary.reload(); jobs.reload(); }} />

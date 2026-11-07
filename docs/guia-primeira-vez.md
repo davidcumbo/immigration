@@ -116,7 +116,7 @@ Casos que não são o caminho feliz:
   mesmos (`requestCreate` → `onCreateRequested`).
 - **Desktop:** os mesmos passos; a barra do feed é a mesma, só a posição dos balões muda.
 
-## 4. Os capítulos (22)
+## 4. Os capítulos (22 na rede social, 8 no Ads, 10 no Business)
 
 Cada um abre na primeira visita à sua página. "Verificado" = visto a funcionar na App real (Vite,
 membro com sessão, servidor simulado); os outros dependem de dados que o teste não simula (listas
@@ -146,6 +146,44 @@ de países, sugestões, papel de líder) e estão cobertos pelos testes do motor
 | `pins` | `/pins` | Criar Pin | verificado |
 | `turismo` | `/turismo` | partilhar uma experiência | |
 | `accessibility` | `/settings` | Acessibilidade → reduzir movimento | |
+
+### HIMMIH Ads e HIMMIH Business
+
+O mesmo guia, com o mesmo motor (`src/guide/`, neutro como `src/panfiloChat/`), as mesmas formas e as
+mesmas regras; cada aplicação dá-lhe as suas palavras (`src/ads/i18n`, `src/business/i18n`, chaves
+`guide.*`, cinco línguas), as suas cores (`.guide-root--ads` em `ads.css`, `.guide-root--business` em
+`business.css`) e o seu caminho para a base de dados.
+
+| Capítulo | Página | Passos |
+|---|---|---|
+| `ads_start` | Começar (sem conta de anunciante) | nome da conta (ou criar a Página primeiro) → criar a conta |
+| `ads_overview` | `/` | criar a primeira campanha |
+| `ads_campaigns` | `/campaigns` | criar campanha |
+| `ads_builder` | `/campaigns/new` | nome → objectivo → continuar |
+| `ads_creatives` | `/creatives` | carregar o criativo |
+| `ads_billing` | `/billing` | adicionar saldo → escolher o valor |
+| `ads_reports` | `/reports` | escolher o período |
+| `ads_team` | `/team` | convidar a equipa |
+| `biz_start` | Começar (sem organização) | criar a organização |
+| `biz_create` | `/new` | nome → criar |
+| `biz_verify` | `/verification` | nome legal → enviar |
+| `biz_members` | `/members` | convidar → e-mail e função |
+| `biz_jobs` | `/jobs` | abrir a primeira vaga |
+| `biz_job_editor` | `/jobs/new` | título → guardar rascunho |
+| `biz_talents` | `/talents` | pesquisar talentos |
+| `biz_panfilo` | `/panfilo` | pedir ajuda ao Panfilo.ai (nuvem) |
+| `biz_plan` | `/plan` | escolher o plano e o pagamento |
+| `biz_market` | `/market` | primeiro produto |
+
+"Começar" só é capítulo para quem ainda não tem conta (ou organização); para os outros não existe, e
+nada é escrito na base de dados. Verificado no browser (servidor simulado): Ads — campanha nova
+(o toque no nome avança para o objectivo), saldo, equipa, começar a 320 px; Business — equipa, vagas,
+vaga nova, nova organização, começar a 320 px.
+
+**Porta de cada produto.** As gateways do Ads e do Business só chamam funções com o nome do produto
+(regra testada). A migração `20261107190000_first_visit_guide_products.sql` acrescenta os 18 capítulos e
+`ads_guide_get/set`, `business_guide_get/set`: correm como o membro (`security invoker`) e só tocam nos
+capítulos do seu produto (`ads_*`, `biz_*`). Uma aplicação nunca mexe nos capítulos de outra.
 
 **Passo já cumprido (`passedWhen`).** Só onde a acção é impossível: quem já é membro do grupo não
 pode aderir outra vez; um CV que existe não pode ser criado. Nunca para saltar algo que o membro
@@ -238,11 +276,17 @@ do primeiro passo, sem olhar ao que o membro já fez. Nada de backfill.
 | Fase | Conteúdo | Estado |
 |---|---|---|
 | 1 | Motor, balões, desfoque à volta do alvo, migração, Worker, capítulo do Feed | feito |
-| 2 | Os outros 21 capítulos (§4) | feito |
-| 3 | "Rever o guia" em Definições | por fazer |
+| 2 | Os outros 21 capítulos da rede social (§4) | feito |
+| 3 | HIMMIH Ads (8) e HIMMIH Business (10) | feito |
+| 4 | "Rever o guia" em Definições | por fazer |
 
-Antes de produção: ensaiar a migração dentro de BEGIN … ROLLBACK e correr as suites (AGENTS.md).
-Até lá o Worker responde `404 GUIDE_OFF` e a App não mostra nenhum balão.
+**Base de dados (2026-11-07):** `20261107180000_first_visit_guide` e
+`20261107190000_first_visit_guide_products` aplicadas em produção, depois de ensaiadas dentro de
+transacções desfeitas (`node supabase/tests/first_visit_guide_live.mjs` e `--products`: 10/10 e 8/8,
+com os runbooks de reversão em `docs/runbooks/first-visit-guide*-rollback.sql`).
+
+A rota do Worker do guia (`/api/account/guide`) e as portas do Ads e do Business só respondem depois do
+deploy; até lá nenhuma aplicação mostra balões.
 
 Cada fase: protótipo dos balões no ecrã real para o dono aprovar → código → testes → deploy com o
 "go" do dono.

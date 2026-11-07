@@ -11,7 +11,10 @@
 
 export const GUIDE_ROUTE = '/api/account/guide';
 export const GUIDE_BODY_MAX_BYTES = 512;
-/** Keep in step with public.first_visit_guide_chapters() (migration 20261107180000) and src/guide/chapters.ts. */
+/**
+ * The social app's chapters only (src/guide/core.ts SOCIAL_GUIDE_CHAPTERS): this route serves immitrip.com.
+ * HIMMIH Ads and Business reach their own chapters through their gateways (ads_guide_*, business_guide_*).
+ */
 export const GUIDE_CHAPTERS = [
   'feed', 'menu', 'journey', 'interview', 'read_aloud', 'community', 'country_community', 'communities', 'groups', 'group', 'relationships',
   'jobs', 'talent', 'specialists', 'services', 'market', 'events', 'event_create', 'shorts', 'pins', 'turismo', 'accessibility',
