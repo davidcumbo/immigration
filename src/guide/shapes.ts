@@ -50,6 +50,21 @@ function tail(tx: number, h: number, t: number): Cmd[] {
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
+/**
+ * The dimmed screen with the target cut out: an SVG of the screen's size whose even-odd path is the
+ * whole screen minus the rounded hole, for `mask-image`. A mask, not `clip-path`: Chromium blurs the
+ * backdrop under a clipped hole all the same (seen on the Feed, 2026-11-07), and the target must stay
+ * sharp.
+ */
+export function cutOutMask(screen: { width: number; height: number }, hole: { left: number; top: number; width: number; height: number; radius: number }): string {
+  const w = Math.ceil(screen.width);
+  const h = Math.ceil(screen.height);
+  const outer: Cmd[] = [['M', 0, 0], ['L', w, 0], ['L', w, h], ['L', 0, h], ['Z']];
+  const d = toPath([...outer, ...roundedRect(hole.left, hole.top, hole.width, hole.height, hole.radius)], null);
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'><path fill-rule='evenodd' d='${d}'/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
 function toPath(cmds: Cmd[], flipHeight: number | null): string {
   const y = (v: number) => (flipHeight === null ? v : flipHeight - v);
   return cmds.map(([op, ...args]) => {

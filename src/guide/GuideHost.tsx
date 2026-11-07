@@ -11,7 +11,7 @@ import {
 import { candidateChapters, decideStep, nextStep, stepMissing, type Finder } from './engine';
 import { fetchGuide, saveGuideStep } from './guideClient';
 import { GuideBubble } from './GuideBubble';
-import type { Box } from './shapes';
+import { cutOutMask, type Box } from './shapes';
 import './guide.css';
 
 /**
@@ -42,6 +42,8 @@ interface View {
   which: number;
   box: Box;
   radius: number;
+  /** The screen's size when the target was measured: the cut-out is drawn to it. */
+  screen: { width: number; height: number };
 }
 
 function boxOf(rect: DOMRect): Box {
@@ -53,7 +55,8 @@ function sameView(a: View | null, b: View | null): boolean {
   const r = Math.round;
   return a.chapter === b.chapter && a.index === b.index && a.which === b.which
     && r(a.box.left) === r(b.box.left) && r(a.box.top) === r(b.box.top)
-    && r(a.box.width) === r(b.box.width) && r(a.box.height) === r(b.box.height);
+    && r(a.box.width) === r(b.box.width) && r(a.box.height) === r(b.box.height)
+    && a.screen.width === b.screen.width && a.screen.height === b.screen.height;
 }
 
 /** Something that must not be talked over: the welcome stamp, any layer marked for it. */
@@ -91,7 +94,7 @@ function makeFinder(scrolledTo: WeakSet<Element>, smooth: boolean): Finder<HTMLE
   };
 }
 
-/** The cut-out around the target and the ring around the cut-out. */
+/** The dimmed, blurred screen with the target cut out of it, and the ring around the cut-out. */
 function spotlight(view: View) {
   const hole = {
     left: view.box.left - HOLE_PAD,
@@ -107,7 +110,8 @@ function spotlight(view: View) {
     height: hole.height + 4,
     borderRadius: hole.borderRadius + 2,
   };
-  return { hole, ring };
+  const mask = cutOutMask(view.screen, { ...hole, radius: hole.borderRadius });
+  return { dim: { maskImage: mask, WebkitMaskImage: mask }, ring };
 }
 
 export default function GuideHost({ userId }: { userId: string }) {
@@ -241,6 +245,7 @@ export default function GuideHost({ userId }: { userId: string }) {
         which: decision.found.which,
         box: boxOf(el.getBoundingClientRect()),
         radius: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 12,
+        screen: { width: window.innerWidth, height: window.innerHeight },
       };
       targetRef.current = el;
       if (!sameView(viewRef.current, next)) {
@@ -318,7 +323,7 @@ export default function GuideHost({ userId }: { userId: string }) {
 
   return createPortal(
     <div className={`guide-root${reduceMotion ? ' guide-root--still' : ''}`}>
-      <div className={`guide-dim${lit ? ' is-on' : ''}`} style={lit?.hole} aria-hidden="true" />
+      <div className={`guide-dim${lit ? ' is-on' : ''}`} style={lit?.dim} aria-hidden="true" />
       <div className={`guide-ring${lit ? ' is-on' : ''}`} style={lit?.ring} aria-hidden="true" />
       {view && step && (
         <GuideBubble

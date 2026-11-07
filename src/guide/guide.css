@@ -4,8 +4,10 @@
    The bubble is the platform menu's glass (src/components/ui/surface.css: --lg-veil, --lg-sat, the
    contour lit on the sides) cut into the owner's shapes. It carries sentences, not icons, so it blurs
    more than the menu and, in the dark theme, dims what is behind it: with the menu's 7px the feed's
-   photos showed through the words (measured on the prototype, 2026-11-07). The screen around the
-   target dims with --lg-scrim, the dialogs' own value. Nothing here takes a tap except the bubble. */
+   photos showed through the words (measured on the prototype, 2026-11-07). The rest of the screen
+   goes dark and blurred exactly as behind a dialog (--lg-scrim over the material's blur; the owner,
+   2026-11-07: "o resto da plataforma deve ficar fusco como acontece no modal"), with the target cut
+   out sharp. Nothing here takes a tap except the bubble. */
 
 .guide-root {
   --guide-z: 10200;
@@ -29,17 +31,30 @@
   z-index: var(--guide-z);
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.3s ease, left 0.35s ease, top 0.35s ease, width 0.35s ease, height 0.35s ease;
 }
 .guide-dim {
-  /* The cut-out is the element itself; the dim is its shadow, as large as any screen. */
-  box-shadow: 0 0 0 200vmax var(--lg-scrim, rgba(0, 0, 0, 0.6));
+  /* The whole screen, as behind a dialog; the hole is cut by an even-odd mask, set inline (shapes.ts). */
+  inset: 0;
+  background: var(--lg-scrim, rgba(0, 0, 0, 0.6));
+  -webkit-backdrop-filter: blur(var(--lg-blur, 7px)) saturate(var(--lg-sat, 1.6));
+  backdrop-filter: blur(var(--lg-blur, 7px)) saturate(var(--lg-sat, 1.6));
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  transition: opacity 0.3s ease;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .guide-dim { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(0, 0, 0, 0.72); }
 }
 .guide-ring {
   border: 2px solid var(--guide-ring);
+  transition: opacity 0.3s ease, left 0.35s ease, top 0.35s ease, width 0.35s ease, height 0.35s ease;
 }
 .guide-dim.is-on,
 .guide-ring.is-on { opacity: 1; }
+/* Off, the blur layer leaves the page entirely once it has faded: nothing to compose while idle. */
+.guide-dim:not(.is-on) { visibility: hidden; transition: opacity 0.3s ease, visibility 0s linear 0.3s; }
 .guide-ring.is-on { animation: guide-breathe 1.6s ease-in-out infinite; }
 @keyframes guide-breathe {
   0%, 100% { transform: scale(1); }
