@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Activity, BadgeCheck, ClipboardCheck, Flag, Landmark, LayoutDashboard, Receipt, ScrollText, SlidersHorizontal, Users, type LucideIcon,
@@ -15,7 +15,8 @@ import { useAdsT } from '../i18n';
 import { randomUrlToken } from '../../lib/adsHandoff';
 import { isUuid } from '../../lib/isUuid';
 import { matchesPaymentSearch } from '../../lib/paymentReferences';
-import { AdsTransferEvidence, useAdsTransferEvidence } from '../components/TransferEvidence';
+import { AdsTransferEvidenceLegend, AdsTransferEvidenceRow, useAdsTransferEvidence } from '../components/TransferEvidence';
+import type { EvidenceState } from '../../transferEvidence/EvidencePanel';
 import { AdPreview, Card, EmptyState, ErrorNote, Field, MetricCard, Notice, PageHeader, Spinner } from '../ui';
 import type { Targeting } from '../types';
 
@@ -347,7 +348,9 @@ interface TransferQueue { data: AdminManualDeposits | null; error: string | null
  * the database knows) the verified bank claim; the database refuses what does not match. The
  * confirm button says "Add funds", never "payment received": it posts a ledger entry.
  */
-function TransferItem({ item, isAdmin, onResolved, evidence }: { item: AdminManualDepositRow; isAdmin: boolean; onResolved(message: string): void; evidence: ReactNode }) {
+function TransferItem({ item, isAdmin, onResolved, evidence, onEvidenceChanged }: {
+  item: AdminManualDepositRow; isAdmin: boolean; onResolved(message: string): void; evidence: EvidenceState; onEvidenceChanged(): void;
+}) {
   const { t } = useAdsT();
   const [received, setReceived] = useState(centsToInput(item.amount_cents));
   const [currency, setCurrency] = useState(item.currency);
@@ -384,15 +387,10 @@ function TransferItem({ item, isAdmin, onResolved, evidence }: { item: AdminManu
   }
 
   return (
-    <li className="space-y-3 py-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-sm text-ads-text"><span className="font-bold">{item.account_name}</span> · {item.requester_name ?? '—'}</p>
-        <p className="text-sm font-bold text-ads-text">{formatMoney(item.amount_cents, item.currency)}</p>
-      </div>
-      <p className="text-xs text-ads-muted">
-        {t('admin.manual.reference')}: <span className="select-all font-mono">{item.reference}</span> · {formatDate(item.created_at, true)}
-      </p>
-      {evidence}
+    <AdsTransferEvidenceRow reference={item.reference} state={evidence} onChanged={onEvidenceChanged} head={<>
+      <span className="dash-row-title">{item.account_name} · {item.requester_name ?? '—'}</span>
+      <span className="dash-row-desc">{formatMoney(item.amount_cents, item.currency)} · {formatDate(item.created_at, true)}</span>
+    </>}>
       {!isAdmin ? <p className="text-sm text-ads-muted">{t('admin.accounts.needsAdmin')}</p> : (
         <div className="space-y-3">
           <div className="flex flex-wrap items-end gap-3">
@@ -421,7 +419,7 @@ function TransferItem({ item, isAdmin, onResolved, evidence }: { item: AdminManu
           <ErrorNote message={invalid ? t('admin.manual.invalid') : action.error} />
         </div>
       )}
-    </li>
+    </AdsTransferEvidenceRow>
   );
 }
 
@@ -445,12 +443,15 @@ function TransfersSection({ isAdmin, queue }: { isAdmin: boolean; queue: Transfe
           <input type="search" className="ads-input" value={search} maxLength={120} onChange={(e) => setSearch(e.target.value)}
             placeholder={t('admin.manual.search')} aria-label={t('admin.manual.search')} />
           {!shown.length ? <EmptyState title={t('admin.manual.noMatch')} /> : (
-          <ul className="divide-y divide-ads-border">
+          <>
+          <AdsTransferEvidenceLegend />
+          <ul className="dash-rows">
             {shown.map((item) => (
               <TransferItem key={item.id} item={item} isAdmin={isAdmin} onResolved={(message) => { setOutcome(message); queue.reload(); }}
-                evidence={<AdsTransferEvidence reference={item.reference} state={evidence.stateOf(item.reference)} onChanged={evidence.reload} />} />
+                evidence={evidence.stateOf(item.reference)} onEvidenceChanged={evidence.reload} />
             ))}
           </ul>
+          </>
           )}
         </Card>
       ) : <Card><EmptyState title={t('admin.manual.empty')} /></Card>)}

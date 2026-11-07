@@ -6458,6 +6458,16 @@ const sw: Record<string, string> = {
   "evidenceFailed": "Haikufanikiwa. Jaribu tena.",
   "evidenceLoadFailed": "Ushahidi wa uhamisho huu haukuweza kusomwa.",
   "evidenceNetwork": "Mtandao: {country}",
+  "evidenceRefPrefix": "Kiambishi",
+  "evidenceRefCode": "Msimbo",
+  "evidenceRefName": "Jina",
+  "evidenceRefTime": "Tarehe na saa",
+  "evidenceRefPlace": "Mahali",
+  "evidenceRefPrefixTitle": "Bidhaa (kiambishi)",
+  "evidenceRefCodeTitle": "Msimbo wa kipekee",
+  "evidenceRefNameTitle": "Jina kamili",
+  "evidenceRefTimeTitle": "Tarehe na saa (UTC)",
+  "evidenceRefPlaceTitle": "Mahali ~m 10",
   "evidenceMemberTitle": "Malipo kwa uhamisho wa benki",
 };
 

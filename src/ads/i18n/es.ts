@@ -1284,6 +1284,16 @@ const es: Record<string, string> = {
   'evidence.failed': 'No se pudo. Inténtelo de nuevo.',
   'evidence.loadFailed': 'No se pudo leer la prueba de esta transferencia.',
   'evidence.network': 'Red: {country}',
+  'evidence.ref.prefix': 'Prefijo',
+  'evidence.ref.code': 'Código',
+  'evidence.ref.name': 'Nombre',
+  'evidence.ref.time': 'Fecha y hora',
+  'evidence.ref.place': 'Ubicación',
+  'evidence.ref.prefixTitle': 'Producto (prefijo)',
+  'evidence.ref.codeTitle': 'Código único',
+  'evidence.ref.nameTitle': 'Nombre completo',
+  'evidence.ref.timeTitle': 'Fecha y hora (UTC)',
+  'evidence.ref.placeTitle': 'Ubicación ~10 m',
 };
 
 export default es;

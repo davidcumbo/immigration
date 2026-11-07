@@ -6,7 +6,7 @@ import { Card, Dialog, EmptyState, ErrorNote, Field, Notice, Spinner } from '../
 import { countryName, formatDate, formatDateTime } from '../format';
 import { useBusinessT } from '../i18n';
 import { formatUsd } from './money';
-import { BusinessTransferEvidence, useBusinessTransferEvidence } from '../TransferEvidence';
+import { BusinessTransferEvidenceLegend, BusinessTransferEvidenceRow, useBusinessTransferEvidence } from '../TransferEvidence';
 import type { AdminPlan, AdminPlans as AdminPlansData, FoundOrganization } from './types';
 
 type Translate = ReturnType<typeof useBusinessT>['t'];
@@ -310,25 +310,26 @@ export function AdminPlans() {
 
       <Card title={t('admin.plans.requests', { count: requests.length })} description={t('admin.plans.requestsBody')} flush>
         {requests.length === 0 ? <EmptyState title={t('admin.plans.noRequests')} /> : (
-          <ul className="divide-y divide-biz-border">
+          <>
+          <div className="px-5 pt-3"><BusinessTransferEvidenceLegend /></div>
+          <div className="px-5 pb-4">
+          <ul className="dash-rows">
             {requests.map((request) => (
-              <li key={request.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-bold text-biz-text">{request.organization_name}</span>
-                  <span className="block text-xs text-biz-muted">
-                    {request.plan_name} · {formatUsd(request.amount_cents)} · <span className="font-mono">{request.reference}</span> · {formatDateTime(request.created_at)}{request.requested_by ? ` · ${request.requested_by}` : ''}
-                  </span>
-                  <BusinessTransferEvidence reference={request.reference} state={evidence.stateOf(request.reference)} onChanged={evidence.reload} />
-                </span>
-                {canChange && (
-                  <span className="flex gap-2">
+              <BusinessTransferEvidenceRow key={request.id} reference={request.reference} state={evidence.stateOf(request.reference)} onChanged={evidence.reload}
+                head={<>
+                  <span className="dash-row-title">{request.organization_name}{request.requested_by ? ` · ${request.requested_by}` : ''}</span>
+                  <span className="dash-row-desc">{request.plan_name} · {formatUsd(request.amount_cents)} · {formatDateTime(request.created_at)}</span>
+                </>}
+                actions={canChange && (
+                  <>
                     <button type="button" className="biz-btn" onClick={() => setDeciding({ request, approve: false })}>{t('admin.plans.reject')}</button>
                     <button type="button" className="biz-btn-primary" onClick={() => setDeciding({ request, approve: true })}>{t('admin.plans.approve')}</button>
-                  </span>
-                )}
-              </li>
+                  </>
+                )} />
             ))}
           </ul>
+          </div>
+          </>
         )}
       </Card>
 

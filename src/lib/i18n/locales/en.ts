@@ -6478,6 +6478,16 @@ const en: Record<string, string> = {
   "evidenceFailed": "That did not work. Try again.",
   "evidenceLoadFailed": "The evidence of this transfer could not be read.",
   "evidenceNetwork": "Network: {country}",
+  "evidenceRefPrefix": "Prefix",
+  "evidenceRefCode": "Code",
+  "evidenceRefName": "Name",
+  "evidenceRefTime": "Date and time",
+  "evidenceRefPlace": "Location",
+  "evidenceRefPrefixTitle": "Product (prefix)",
+  "evidenceRefCodeTitle": "Unique code",
+  "evidenceRefNameTitle": "Full name",
+  "evidenceRefTimeTitle": "Date and time (UTC)",
+  "evidenceRefPlaceTitle": "Location ~10 m",
   "evidenceMemberTitle": "Bank-transfer payments"
 };
 

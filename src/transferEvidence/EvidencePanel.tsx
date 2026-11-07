@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { parseTransferReference } from '../lib/paymentReferences';
 import { EvidenceLocationPanel, EvidencePhotoPanel } from './EvidencePanels';
+import type { ReferenceWords } from './ReferenceParts';
 
 /**
  * The bank-transfer evidence of one request, for the staff who verify the payment (all three apps' queues): the date and
@@ -52,6 +53,8 @@ export interface EvidenceWords {
   loadFailed: string;
   /** "{country}" for the two letters. */
   network: string;
+  /** The coloured reference's legend and titles (ReferenceParts.tsx): the row above the panel shows it, coloured. */
+  ref: ReferenceWords;
 }
 
 export type EvidenceState = TransferEvidenceItem | 'none' | 'loading' | 'failed';
@@ -98,6 +101,27 @@ function formatMoment(value: Date | string, locale: string): string {
   } catch {
     return date.toISOString();
   }
+}
+
+/** What a row's chips say: whether there is a selfie and a location (null while loading or unknown). */
+export function evidenceFlags(evidence: EvidenceState, reference: string | null | undefined): { selfie: boolean | null; location: boolean | null } {
+  if (evidence === 'loading') return { selfie: null, location: null };
+  const item = typeof evidence === 'object' ? evidence : null;
+  const parsed = parseTransferReference(reference);
+  const location = item ? item.latitude !== null : parsed?.latitude != null;
+  return { selfie: Boolean(item?.has_photo), location: evidence === 'failed' ? parsed?.latitude != null : location };
+}
+
+/** The two small chips of a collapsed row: "Selfie ✓ / —", "Localização ✓ / —". */
+export function EvidenceChips({ evidence, reference, words }: { evidence: EvidenceState; reference: string | null | undefined; words: Pick<EvidenceWords, 'selfie' | 'where'> }) {
+  const flags = evidenceFlags(evidence, reference);
+  const glyph = (flag: boolean | null) => (flag === null ? '…' : flag ? '✓' : '—');
+  return (
+    <>
+      <span className={`dash-chip${flags.selfie ? ' dash-chip--good' : ''}`} data-testid="chip-selfie">{words.selfie} {glyph(flags.selfie)}</span>
+      <span className={`dash-chip${flags.location ? ' dash-chip--good' : ''}`} data-testid="chip-location">{words.where} {glyph(flags.location)}</span>
+    </>
+  );
 }
 
 export function TransferEvidencePanel({

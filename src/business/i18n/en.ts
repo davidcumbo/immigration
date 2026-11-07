@@ -1661,6 +1661,16 @@ const en: Record<string, string> = {
   'evidence.failed': 'That did not work. Try again.',
   'evidence.loadFailed': 'The evidence of this transfer could not be read.',
   'evidence.network': 'Network: {country}',
+  'evidence.ref.prefix': 'Prefix',
+  'evidence.ref.code': 'Code',
+  'evidence.ref.name': 'Name',
+  'evidence.ref.time': 'Date and time',
+  'evidence.ref.place': 'Location',
+  'evidence.ref.prefixTitle': 'Product (prefix)',
+  'evidence.ref.codeTitle': 'Unique code',
+  'evidence.ref.nameTitle': 'Full name',
+  'evidence.ref.timeTitle': 'Date and time (UTC)',
+  'evidence.ref.placeTitle': 'Location ~10 m',
 };
 
 export default en;

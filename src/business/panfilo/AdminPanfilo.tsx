@@ -6,7 +6,7 @@ import { Card, Dialog, EmptyState, ErrorNote, Field, Notice, Spinner } from '../
 import { countryName, formatCount, formatDateTime } from '../format';
 import { useBusinessT } from '../i18n';
 import { formatUsd } from '../plans/money';
-import { BusinessTransferEvidence, useBusinessTransferEvidence } from '../TransferEvidence';
+import { BusinessTransferEvidenceLegend, BusinessTransferEvidenceRow, useBusinessTransferEvidence } from '../TransferEvidence';
 import type { FoundOrganization } from '../plans/types';
 
 interface AdminPack { code: string; name: string; credits: number; price_cents: number; currency: string; is_active: boolean; sort_order: number }
@@ -327,25 +327,26 @@ export function AdminPanfilo() {
 
       <Card title={t('admin.panfilo.requestsTitle', { count: requests.length })} flush>
         {requests.length === 0 ? <EmptyState title={t('admin.panfilo.noRequests')} /> : (
-          <ul className="divide-y divide-biz-border">
+          <>
+          <div className="px-5 pt-3"><BusinessTransferEvidenceLegend /></div>
+          <div className="px-5 pb-4">
+          <ul className="dash-rows">
             {requests.map((request) => (
-              <li key={request.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-                <span className="min-w-0">
-                  <span className="block text-sm font-bold text-biz-text">{request.organization_name}</span>
-                  <span className="block text-xs text-biz-muted">
-                    {request.pack_name} · {formatCount(request.credits)} · {formatUsd(request.amount_cents)} · <span className="font-mono">{request.reference}</span> · {formatDateTime(request.created_at)}
-                  </span>
-                  <BusinessTransferEvidence reference={request.reference} state={evidence.stateOf(request.reference)} onChanged={evidence.reload} />
-                </span>
-                {canChange && (
-                  <span className="flex gap-2">
+              <BusinessTransferEvidenceRow key={request.id} reference={request.reference} state={evidence.stateOf(request.reference)} onChanged={evidence.reload}
+                head={<>
+                  <span className="dash-row-title">{request.organization_name}{request.requested_by ? ` · ${request.requested_by}` : ''}</span>
+                  <span className="dash-row-desc">{request.pack_name} · {formatCount(request.credits)} · {formatUsd(request.amount_cents)} · {formatDateTime(request.created_at)}</span>
+                </>}
+                actions={canChange && (
+                  <>
                     <button type="button" className="biz-btn-primary" onClick={() => setDeciding({ request, approve: true })}>{t('admin.panfilo.approve')}</button>
                     <button type="button" className="biz-btn" onClick={() => setDeciding({ request, approve: false })}>{t('admin.panfilo.reject')}</button>
-                  </span>
-                )}
-              </li>
+                  </>
+                )} />
             ))}
           </ul>
+          </div>
+          </>
         )}
       </Card>
 
