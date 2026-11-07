@@ -86,6 +86,7 @@ const DEPLOY_PROMPTS = [
   'docs/immitrip-platform/10-deploy-prompt-2026-11-07-looks-business-ads.md',
   'docs/immitrip-platform/11-deploy-prompt-2026-11-07-looks-audit.md',
   'docs/immitrip-platform/12-deploy-prompt-2026-11-07-first-visit-guide.md',
+  'docs/immitrip-platform/13-deploy-prompt-2026-11-07-security-audit.md',
 ];
 
 const MEMBER_LOCALES = ['en', 'es', 'fr', 'pt', 'sw'].map((lang) => `src/lib/i18n/locales/${lang}.ts`);
