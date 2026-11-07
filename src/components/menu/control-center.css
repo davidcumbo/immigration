@@ -63,6 +63,11 @@
   --cc-pick-dark-ink: #ffffff;
   --cc-pick-light: #bfe3ff;
   --cc-pick-light-ink: #000000;
+  /* Pink and Preto e branco (src/lib/themeModes.ts): the look's own raspberry, and a neutral grey. */
+  --cc-pick-pink: #d6337f;
+  --cc-pick-pink-ink: #000000;
+  --cc-pick-mono: #bdbdbd;
+  --cc-pick-mono-ink: #000000;
 }
 :root[data-theme="light"] {
   --cc-scrim: rgba(226, 226, 232, 0.5);

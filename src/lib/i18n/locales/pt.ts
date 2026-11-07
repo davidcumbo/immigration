@@ -6473,6 +6473,8 @@ const pt: Record<string, string> = {
   // The theme picker's two options (menu/menuModel.ts).
   "menuDarkMode": "Modo escuro",
   "menuLightMode": "Modo claro",
+  "menuPinkMode": "Modo Pink",
+  "menuMonoMode": "Preto e branco",
   "transferSelfieTitle": "Selfie de verificação",
   "transferSelfieBody": "Confirma este pagamento por transferência. É tirada automaticamente e só a equipa da HIMMIH TRIP a vê.",
   "transferSelfieCountdown": "A fotografia é tirada em {n}…",

@@ -6453,6 +6453,8 @@ const sw: Record<string, string> = {
   // The theme picker's two options (menu/menuModel.ts).
   "menuDarkMode": "Hali ya giza",
   "menuLightMode": "Hali ya mwanga",
+  "menuPinkMode": "Hali ya Pink",
+  "menuMonoMode": "Nyeusi na nyeupe",
   "transferSelfieTitle": "Selfie ya uthibitisho",
   "transferSelfieBody": "Inathibitisha malipo haya ya uhamisho wa benki. Inapigwa yenyewe, na wafanyakazi wa HIMMIH TRIP pekee ndio wanaoiona.",
   "transferSelfieCountdown": "Picha inapigwa baada ya {n}…",
