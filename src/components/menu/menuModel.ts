@@ -17,8 +17,13 @@ import {
  * to a page repeating the same destinations as full pills. That is how the reference behaves, but
  * here it meant Mensagens, Notificações, Comunidade, Eventos, Especialistas, Alojamentos, Empregos,
  * Serviços, Mercado, Educação, Perfil, Créditos, Definições and Suporte each existed twice. Page
- * one is unchanged; page two is now exactly the remainder — what page one has no room for — so
- * nothing repeats and nothing was dropped. `menuRoutes` + the test still guard the second half.
+ * two is exactly the remainder — what page one has no room for — so nothing repeats and nothing
+ * was dropped. `menuRoutes` + the test still guard the second half.
+ *
+ * No small buttons (the owner, 2026-11-06: "Remova os botões pequenos e ponha fora de caixa para
+ * serem mais acessíveis"). Each cluster used to end in a 2×2 of mini buttons — eight destinations
+ * on targets of ~24px. A cluster is now four big buttons and nothing else, and what the minis led
+ * to are round tiles of their own, a whole cell each, with the grid's 16px between them.
  */
 
 export interface CcItem {
@@ -38,10 +43,10 @@ export interface CcItem {
 }
 
 export type CcTile =
-  /** pill = full width, pill2 = half width, square = 2×2 cells, round = 1×1. */
-  | (CcItem & { kind: 'pill' | 'pill2' | 'square' | 'round'; chevrons?: boolean })
-  /** A 2×2 tile of round buttons: three large, and a 2×2 of small ones in the fourth cell. */
-  | { kind: 'cluster'; id: string; label: string; big: CcItem[]; mini: CcItem[] }
+  /** pill = full width (4 cells), pill3 = 3 cells, pill2 = half width, square = 2×2 cells, round = 1×1. */
+  | (CcItem & { kind: 'pill' | 'pill3' | 'pill2' | 'square' | 'round'; chevrons?: boolean })
+  /** A 2×2 tile holding four large round buttons, one per quadrant. */
+  | { kind: 'cluster'; id: string; label: string; items: [CcItem, CcItem, CcItem, CcItem] }
   /** A 1×2 vertical pill drawn like a slider; here a two-or-more-state control. */
   | { kind: 'tall'; id: string; icon: LucideIcon; label: string; fill: number; badge?: string; onClick: () => void };
 
@@ -92,9 +97,9 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
   const community = go('community', Users, L('community', 'Comunidades'), '/community');
   const myGroups = go('my-groups', Users, L('myGroups', 'Meus Grupos'), '/my-groups');
   const events = go('events', Calendar, L('events', 'Eventos'), '/eventos');
-  // "Explorar" is Search's browse state (the Explore grid). '/popular' was never a route — it fell
-  // through to Home.
-  const explore = go('popular', Search, L('popular', 'Explorar'), '/search');
+  // Search, whose browse state is the Explore grid. '/popular' was never a route — it fell through
+  // to Home. Named "Pesquisar", as its glyph says, now that it is one of the main four buttons.
+  const search = go('search', Search, L('search', 'Pesquisar'), '/search');
   const shorts = go('shorts', Clapperboard, L('shorts', 'Shorts'), '/shorts');
   const videos = go('videos', Clapperboard, L('videos', 'Vídeos'), '/videos');
   const turismo = go('turismo', MapPin, L('turismo', 'Turismo'), '/turismo');
@@ -127,9 +132,19 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
     { id: 'adultos', label: L('eduAdultos', 'Adultos'), icon: Users },
   ];
 
-  // ── page 1: the compact page, the one that opens ──────────────────────────────────────
-  // Two clusters of round buttons, two round buttons, the two tall pills, one half-width
-  // pill and two more round buttons: the reference's main page, slot for slot.
+  // ── page 1: the everyday page, the one that opens ─────────────────────────────────────
+  // Read in groups, top to bottom, with the grid's 4 columns (each row below is one row of it):
+  //
+  //   [ Início    Mensagens     ] [ Especialistas  Serviços    ]   the two boxes: where members
+  //   [ Notific.  Pesquisar     ] [ Alojamentos    Empregos    ]   talk, and what they come for
+  //     Shorts   Turismo   Eventos   HIMMIH Pins                    discover
+  //     Grupos   [ Comunidade                       ]               the people
+  //     Educação HIMMIH BUY  Perfil   Definições                    services, then the account
+  //    [Tema]   [Idioma]     Guardados  Suporte                     preferences | the account
+  //    [    ]   [      ]   [ Créditos de IA        ]
+  //
+  // Seven rows, 28 cells, no hole — which is what keeps the page one screen on a 320×640 phone
+  // (seven rows of a 51.5px cell is 456px against the 474px that screen leaves). The test counts.
   const theme = ctx.theme;
   const compact: CcPage = {
     id: 'compact',
@@ -137,38 +152,42 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
     solid: true,
     label: L('inicio', 'Início'),
     tiles: [
-      // Comunidades is NOT in this mini grid. The four mini buttons carry no label, and two of the
-      // menu's destinations share the same `Users` glyph — so an unlabelled Comunidades here read
-      // as "Meus Grupos" and the owner could not find it at all. It now has a named tile below;
-      // Meus Grupos, the narrower of the two, takes the icon slot.
       { kind: 'cluster', id: 'cluster-social', label: L('connectionsAndMessages', 'Conexões & Mensagens'),
-        big: [home, messages, notifications], mini: [explore, myGroups, events, shorts] },
+        items: [home, messages, notifications, search] },
       { kind: 'cluster', id: 'cluster-services', label: L('services', 'Serviços'),
-        big: [specialists, accommodations, jobs], mini: [services, market, education, turismo] },
+        items: [specialists, services, accommodations, jobs] },
+      { kind: 'round', ...shorts },
+      { kind: 'round', ...turismo },
+      { kind: 'round', ...events },
+      { kind: 'round', ...pins },
+      // Meus Grupos and Comunidades share the `Users` glyph, which is why Comunidades must never
+      // be a bare icon: unlabelled, it read as "Meus Grupos" and the owner could not find it. It
+      // keeps its words, on three cells — "Comunidades" is one long word that broke mid-word in a
+      // half pill ("Comunidad/es") — and sits beside the groups, where a reader looks for it.
+      { kind: 'round', ...myGroups },
+      { kind: 'pill3', ...community },
+      { kind: 'round', ...education },
+      { kind: 'round', ...market },
       { kind: 'round', ...profile, subtitle: undefined },
       { kind: 'round', ...settings },
       // The reference's brightness and volume sliders. Here they are the two preferences a
       // reader actually changes on this platform: the theme, and the language.
       { kind: 'tall', id: 'theme', icon: theme === 'dark' ? Moon : Sun, label: L('appearance', 'Aparência'), fill: theme === 'dark' ? 0.43 : 1, onClick: ctx.onToggleTheme },
       { kind: 'tall', id: 'language', icon: Languages, label: L('language', 'Idioma'), fill: (ctx.languageIndex + 1) / Math.max(1, ctx.languageCount), badge: ctx.languageCode, onClick: ctx.onCycleLanguage },
+      { kind: 'round', ...saved },
+      { kind: 'round', ...support },
       { kind: 'pill2', ...credits },
-      // A full row, not a half one: "Comunidades" is a single long word that does not fit a half
-      // pill at any size the clamp allows, and broke mid-word as "Comunidad/es".
-      { kind: 'pill', ...community },
-      { kind: 'round', ...pins },
-      { kind: 'round', ...support, keepOpen: false },
     ],
   };
 
   // ── page 2: the remainder ─────────────────────────────────────────────────────────────
   // Everything page one has no room for, and nothing it already carries — and it has to FIT one
   // screen, because a page that scrolls past its own height is the third screen the owner asked
-  // not to have. Measured at 390×844: one row of two squares, three rows of half pills and four
-  // full pills come to ~705px against a 746px viewport. Four squares (two rows) overflowed by
-  // 120px, which is why only the two most pictorial destinations keep that shape.
+  // not to have: one row of two squares, two rows of half pills and up to two full pills.
   //
   // The education accordion is the one thing allowed to push past the fold: the reader opened it,
-  // so the scrolling is theirs, and it still adds no page.
+  // so the scrolling is theirs, and it still adds no page. It comes before the half pills so that
+  // signing out stays the last thing on the page whether it is open or not.
   const eduToggle: CcItem = {
     id: 'edu-categories',
     icon: GraduationCap,
@@ -185,11 +204,6 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
       ...(ctx.datingParticipating ? [{ kind: 'pill' as const, ...relationships }] : []),
       { kind: 'square', ...destinations },
       { kind: 'square', ...videos },
-      { kind: 'pill2', ...blog },
-      { kind: 'pill2', ...scholarships },
-      { kind: 'pill2', ...reservations },
-      // Fills the half row Reservas left empty, so page two gains a destination but no height.
-      { kind: 'pill2', ...saved },
       { kind: 'pill', ...eduToggle, chevrons: true },
       // The nine categories only. The old list ended with a "Ver Tudo" row pointing at
       // `/education`, which page one's own Educação button already is — the same duplication in
@@ -197,9 +211,18 @@ export function buildMenuPages(ctx: MenuContext): CcPage[] {
       ...(ctx.eduExpanded
         ? eduCategories.map((c) => ({ kind: 'pill' as const, id: `edu-${c.id}`, icon: c.icon, label: c.label, to: `/education?category=${c.id}` }))
         : []),
+      { kind: 'pill2', ...blog },
+      { kind: 'pill2', ...scholarships },
+      // Sign out is a named tile, here and only here. It used to be a bare power glyph in the top
+      // corner as well — the corner the close button now holds, so the two can never be mistaken
+      // for each other. A visitor's "Entrar" is the top-left corner's (ControlCenter.tsx).
+      ...(ctx.signedIn
+        ? [{ kind: 'pill2' as const, ...reservations },
+           { kind: 'pill2' as const, id: 'signout', icon: LogOut, label: L('logOut', 'Sair'), onClick: ctx.onSignOut, quiet: true }]
+        // A visitor has nothing to sign out of: Reservas takes the whole row.
+        : [{ kind: 'pill' as const, ...reservations }]),
       // No admin or employee row: those panels live in the staff console, whose address the
       // public app never names (src/console).
-      ...(ctx.signedIn ? [{ kind: 'pill' as const, id: 'signout', icon: LogOut, label: L('logOut', 'Sair'), onClick: ctx.onSignOut, quiet: true }] : []),
     ],
   };
 
@@ -212,7 +235,7 @@ export function menuRoutes(pages: CcPage[]): Set<string> {
   const add = (i: CcItem) => { if (i.to) out.add(i.to); };
   for (const page of pages) {
     for (const tile of page.tiles) {
-      if (tile.kind === 'cluster') [...tile.big, ...tile.mini].forEach(add);
+      if (tile.kind === 'cluster') tile.items.forEach(add);
       else if (tile.kind !== 'tall') add(tile);
     }
   }

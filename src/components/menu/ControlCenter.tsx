@@ -1,23 +1,27 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useScrollLock } from '../../lib/scrollLock';
 import { createPortal } from 'react-dom';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useIsPresent } from 'motion/react';
-import { ChevronsUpDown, Languages, LogIn, Plus, Power } from 'lucide-react';
+import { ChevronsUpDown, Languages, LogIn, Plus, X } from 'lucide-react';
 import { Avatar } from '../Avatar';
+import { usePlatformReducedMotion } from '../ui/PlatformMotion';
+import { motionSprings } from '../../lib/motion';
+import { useBackDismiss, type BackDismiss } from '../../hooks/useGoBack';
 import { cn } from '../../lib/utils';
 import type { CcItem, CcPage, CcTile } from './menuModel';
 import './control-center.css';
 
 /**
- * The platform menu, drawn like the iOS Control Center the owner supplied: a top bar with a
- * "+" and a power control, a status line, then pages of glass tiles on a four-column grid
- * (round buttons, a cluster of round buttons, pills, squares, tall pills) with the page pager
- * on the right edge. `phone` is a full-screen overlay over a blurred page; `panel` is the same
- * drawing in a floating glass card, for the desktop rail's "Mais".
+ * The platform menu, drawn like the iOS Control Center the owner supplied: a top bar with the
+ * "+" (or a visitor's "Entrar") and the close button, a status line, then pages of glass tiles
+ * on a four-column grid (round buttons, clusters of four round buttons, pills, squares, tall
+ * pills) with the page pager on the right edge. `phone` is a full-screen overlay over a blurred
+ * page; `panel` is the same drawing in a floating glass card, for the desktop rail's "Mais".
  *
  * It renders what it is given (menuModel.ts decides the content) and owns only presentation:
- * the portal, the pager, and the open/close behaviour.
+ * the portal, the pager, and the open/close behaviour — its motion, and the history step that
+ * makes Back close it (useBackDismiss).
  */
 
 export interface ControlCenterProps {
@@ -26,21 +30,19 @@ export interface ControlCenterProps {
   pages: CcPage[];
   onClose: () => void;
   user?: { name: string; avatarUrl?: string } | null;
-  /** The "+". Omitted when nobody is signed in, and the corner is left empty. */
+  /** The top-left "+", for a member. */
   onCreate?: () => void;
-  /** The power control: sign out when signed in, sign in otherwise. */
-  onPower: () => void;
-  signedIn: boolean;
+  /** The top-left "Entrar", for a visitor — shown when there is no `onCreate`. */
+  onSignIn?: () => void;
   languageCode: string;
-  labels: { menu: string; create: string; signOut: string; signIn: string; brand: string; pages: string };
+  labels: { menu: string; close: string; create: string; signIn: string; brand: string; pages: string };
   onPrefetch?: (to: string) => void;
 }
 
-interface Ctx {
+interface Ctx extends BackDismiss {
   isActive: (to?: string) => boolean;
   close: () => void;
   prefetch?: (to: string) => void;
-  scrollToPage: (id: string) => void;
 }
 const CcContext = createContext<Ctx | null>(null);
 const useCc = () => {
@@ -49,22 +51,44 @@ const useCc = () => {
   return ctx;
 };
 
-/** One tap target: a route or an action, with the menu closing after it unless it is a toggle. */
+/** A click the browser should handle itself: a new tab or window, or not the main button. */
+const opensElsewhere = (e: React.MouseEvent) => e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
+
+/**
+ * One tap target: a route or an action. A route closes the menu as it opens the page; an action
+ * closes it first and runs once the menu's history step is gone, unless it is a toggle.
+ */
 function Target({ item, className, children, iconOnly, style }: { item: CcItem; className: string; children: React.ReactNode; iconOnly?: boolean; style?: React.CSSProperties }) {
   const cc = useCc();
+  const navigate = useNavigate();
   const active = cc.isActive(item.to);
-  const done = () => { if (!item.keepOpen) cc.close(); };
   // A control with no visible words is named and given a tooltip; one with words is named by them.
   const naming = iconOnly ? { 'aria-label': item.label, title: item.label } : {};
   if (item.to) {
     const to = item.to;
+    const go = (e: React.MouseEvent) => {
+      if (opensElsewhere(e)) return;
+      if (active) {
+        // The page already open: step out of the menu, then reopen the page in its own place (a
+        // list goes back to its top, as it always did) — never a second copy of it in history.
+        e.preventDefault();
+        cc.closeThen(() => navigate(to, { replace: true }));
+        return;
+      }
+      // The page takes the menu's history step, so Back from it returns to the page under the menu.
+      if (cc.holdsStep()) {
+        e.preventDefault();
+        navigate(to, { replace: true });
+      }
+      cc.close();
+    };
     return (
       <Link
         to={to}
         className={className}
         style={style}
         aria-current={active ? 'page' : undefined}
-        onClick={done}
+        onClick={go}
         onMouseEnter={() => cc.prefetch?.(to)}
         onFocus={() => cc.prefetch?.(to)}
         onTouchStart={() => cc.prefetch?.(to)}
@@ -74,8 +98,9 @@ function Target({ item, className, children, iconOnly, style }: { item: CcItem; 
       </Link>
     );
   }
+  const run = () => item.onClick?.();
   return (
-    <button type="button" className={className} style={style} onClick={() => { item.onClick?.(); done(); }} {...naming}>
+    <button type="button" className={className} style={style} onClick={() => (item.keepOpen ? run() : cc.closeThen(run))} {...naming}>
       {children}
     </button>
   );
@@ -105,11 +130,13 @@ function Words({ item, chevrons }: { item: CcItem; chevrons?: boolean }) {
   );
 }
 
-function ItemTile({ tile, style }: { tile: Extract<CcTile, { kind: 'pill' | 'pill2' | 'square' | 'round' }>; style?: React.CSSProperties }) {
+function ItemTile({ tile, style }: { tile: Extract<CcTile, { kind: 'pill' | 'pill3' | 'pill2' | 'square' | 'round' }>; style?: React.CSSProperties }) {
   const cc = useCc();
   const active = cc.isActive(tile.to);
   const shape =
-    tile.kind === 'square' ? 'cc-square' : tile.kind === 'round' ? 'cc-round' : cn('cc-pill', tile.kind === 'pill2' && 'cc-pill--half');
+    tile.kind === 'square' ? 'cc-square'
+      : tile.kind === 'round' ? 'cc-round'
+        : cn('cc-pill', tile.kind === 'pill2' && 'cc-pill--half', tile.kind === 'pill3' && 'cc-pill--wide');
   // `ui-liquid` is the glass itself (surface.css); `cc-glass` is the menu's cut of it.
   const className = cn('cc-glass ui-liquid', shape, active && 'cc-on', tile.quiet && 'cc-quiet');
 
@@ -133,19 +160,17 @@ function ItemTile({ tile, style }: { tile: Extract<CcTile, { kind: 'pill' | 'pil
 
 function ClusterTile({ tile, style }: { tile: Extract<CcTile, { kind: 'cluster' }>; style?: React.CSSProperties }) {
   const cc = useCc();
-  const button = (item: CcItem, cls: 'cc-big' | 'cc-mini') => {
-    const Icon = item.icon;
-    return (
-      <Target key={item.id} item={item} iconOnly className={cn(cls, cc.isActive(item.to) && 'cc-on')}>
-        <Icon aria-hidden="true" />
-        {item.dot && <span className="cc-dot" aria-hidden="true" />}
-      </Target>
-    );
-  };
   return (
     <div className="cc-glass ui-liquid cc-cluster" role="group" aria-label={tile.label} style={style}>
-      {tile.big.map((i) => button(i, 'cc-big'))}
-      <div className="cc-mini-grid">{tile.mini.map((i) => button(i, 'cc-mini'))}</div>
+      {tile.items.map((item) => {
+        const Icon = item.icon;
+        return (
+          <Target key={item.id} item={item} iconOnly className={cn('cc-big', cc.isActive(item.to) && 'cc-on')}>
+            <Icon aria-hidden="true" />
+            {item.dot && <span className="cc-dot" aria-hidden="true" />}
+          </Target>
+        );
+      })}
     </div>
   );
 }
@@ -185,8 +210,8 @@ function renderTile(tile: CcTile, index: number) {
   }
 }
 
-function Content(props: ControlCenterProps) {
-  const { pages, onClose, user, onCreate, onPower, signedIn, languageCode, labels, variant } = props;
+function Content(props: ControlCenterProps & { back: BackDismiss }) {
+  const { pages, onClose, user, onCreate, onSignIn, languageCode, labels, variant, back } = props;
   const { pathname, search } = useLocation();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [activePage, setActivePage] = useState(pages[0]?.id);
@@ -214,25 +239,33 @@ function Content(props: ControlCenterProps) {
     return () => io.disconnect();
   }, [ids]);
 
-  const PowerIcon = signedIn ? Power : LogIn;
-  const ctx: Ctx = { isActive, close: onClose, prefetch: props.onPrefetch, scrollToPage };
+  const ctx: Ctx = { isActive, close: onClose, prefetch: props.onPrefetch, holdsStep: back.holdsStep, closeThen: back.closeThen };
 
   // On the phone the empty space around the tiles dismisses the menu, as in the reference.
   const dismissOnEmpty = (e: React.MouseEvent) => {
     if (variant !== 'phone') return;
-    if (!(e.target as HTMLElement).closest('.cc-glass, .cc-glyph, .cc-pager button, .cc-status')) onClose();
+    if (!(e.target as HTMLElement).closest('.cc-glass, .cc-pager button, .cc-status')) onClose();
   };
 
   return (
     <CcContext.Provider value={ctx}>
+      {/* The two corners. Left: the one thing to DO — a member's "+", a visitor's "Entrar", in words.
+          Right: the way out, an X in its own glass disc. Sign out is not up here any more (it is a
+          named tile on the second page): the bare power glyph that stood in this corner was the
+          control most easily taken for "close". */}
       <div className="cc-top">
         {onCreate ? (
-          <button type="button" className="cc-glyph" aria-label={labels.create} onClick={() => { onCreate(); onClose(); }}>
+          <button type="button" className="cc-glass ui-liquid cc-corner" aria-label={labels.create} title={labels.create} onClick={() => back.closeThen(onCreate)}>
             <Plus aria-hidden="true" />
           </button>
-        ) : <span className="cc-glyph" aria-hidden="true" />}
-        <button type="button" className="cc-glyph" aria-label={signedIn ? labels.signOut : labels.signIn} onClick={() => { onPower(); onClose(); }}>
-          <PowerIcon aria-hidden="true" />
+        ) : onSignIn ? (
+          <button type="button" className="cc-glass ui-liquid cc-corner cc-corner--word" onClick={() => back.closeThen(onSignIn)}>
+            <LogIn aria-hidden="true" />
+            <span>{labels.signIn}</span>
+          </button>
+        ) : <span className="cc-corner" aria-hidden="true" />}
+        <button type="button" className="cc-glass ui-liquid cc-corner" aria-label={labels.close} title={labels.close} onClick={onClose}>
+          <X aria-hidden="true" />
         </button>
       </div>
 
@@ -288,9 +321,10 @@ function Content(props: ControlCenterProps) {
   );
 }
 
-function Menu(props: ControlCenterProps) {
+function Menu(props: ControlCenterProps & { back: BackDismiss }) {
   const { variant, onClose, labels } = props;
   const shellRef = useRef<HTMLDivElement>(null);
+  const reduced = usePlatformReducedMotion();
 
   // The page behind must not scroll under a full-screen menu: the platform's counted scroll lock
   // (lib/scrollLock.ts) holds it while the phone menu is mounted, released with the exit animation.
@@ -305,22 +339,22 @@ function Menu(props: ControlCenterProps) {
   }, []);
 
   // Transform only on the shell, never opacity: an ancestor with opacity < 1 (or a filter) would
-  // become the glass tiles' backdrop root and they would stop blurring the page behind them.
+  // become the glass tiles' backdrop root and they would stop blurring the page behind them. The
+  // fading is done by the scrim (a sibling) and by each tile's own glass layers (the stylesheet).
   //
-  // Two different motions, because iOS uses two. Presenting is a spring — it overshoots a hair and
-  // settles, which is what reads as "physical". Dismissing is an ease-in tween: a spring on the way
-  // out wobbles as it leaves, which reads as sloppy, and iOS gets out of the way faster than it
-  // arrives. `bounce`/`visualDuration` rather than raw stiffness/damping: they say the intent — how
-  // long it looks like it takes, and how springy — instead of two numbers that have to be solved
-  // backwards into that.
+  // Two different motions, because iOS uses two (the owner, 2026-11-06: "fechamento e abertura
+  // profissional"). Presenting is the platform's panel spring (lib/motion.ts): damped to a ~0.5%
+  // overshoot, so it lands with weight but does not bounce, and looks settled in ~0.25s.
+  // Dismissing is a 0.22s ease-in tween — a spring on the way out wobbles as it leaves — that
+  // travels far enough to read as leaving rather than blinking out. It has to outlast the tiles'
+  // own exit (≤ 0.2s, control-center.css): AnimatePresence keeps the tree mounted for exactly as
+  // long as this runs, and the tiles would otherwise be cut off mid-leave.
   //
-  // The dismiss travels a real distance (0.28s, and far enough to read as leaving) because the old
-  // one did not: it nudged 10px over 0.2s and then the whole thing blinked out of existence, which
-  // is what made the menu look stuck on rather than dismissed. It also has to outlast the tiles'
-  // own exit — AnimatePresence keeps the tree mounted for exactly as long as this runs, so if it
-  // finished first the tiles would be cut off mid-leave.
-  const present = { type: 'spring' as const, visualDuration: 0.44, bounce: 0.2 };
-  const dismiss = { duration: 0.28, ease: [0.36, 0, 0.66, -0.2] as const };
+  // "Reduce motion" (the system's or the member's own switch) gets the menu at once, both ways:
+  // nothing moves, and nothing lingers half-drawn either.
+  const present = reduced ? { duration: 0 } : motionSprings.panel;
+  const dismiss = reduced ? { duration: 0 } : { duration: 0.22, ease: [0.4, 0, 1, 1] as const };
+  const fadeIn = reduced ? { duration: 0 } : { duration: 0.24, ease: [0.16, 1, 0.3, 1] as const };
 
   // False from the moment AnimatePresence starts unmounting until the exit above finishes: the only
   // window in which the tiles can be told to leave. The attribute goes on the shell, and the
@@ -334,9 +368,10 @@ function Menu(props: ControlCenterProps) {
         <div className="cc-dismiss" onClick={onClose} />
         <motion.div
           className="cc-panel-host"
-          initial={{ x: -24, scale: 0.96 }}
+          // From the rail it was opened from: a short slide in from the left, growing from that edge.
+          initial={{ x: -16, scale: 0.96 }}
           animate={{ x: 0, scale: 1, transition: present }}
-          exit={{ x: -20, scale: 0.94, transition: dismiss }}
+          exit={{ x: -12, scale: 0.96, transition: dismiss }}
         >
           <div ref={shellRef} className="cc-panel ui-liquid" role="dialog" aria-label={labels.menu} tabIndex={-1} data-leaving={leaving ? 'true' : undefined}>
             <Content {...props} />
@@ -351,10 +386,11 @@ function Menu(props: ControlCenterProps) {
       <motion.div
         className="cc-scrim"
         initial={{ opacity: 0 }}
-        animate={{ opacity: 1, transition: { duration: 0.3, ease: [0.32, 0.72, 0, 1] } }}
-        // The dim holds most of its weight while the glass is still on screen and clears late, so
-        // the page does not flash back at full brightness with the menu still visibly over it.
-        exit={{ opacity: 0, transition: { duration: 0.26, ease: [0.4, 0, 0.9, 1] } }}
+        animate={{ opacity: 1, transition: fadeIn }}
+        // Ease-in, and the same 0.22s as the shell: the dim holds most of its weight while the glass
+        // is still on screen and clears late, so the page does not flash back at full brightness
+        // with the menu still visibly over it.
+        exit={{ opacity: 0, transition: dismiss }}
         onClick={onClose}
       />
       <motion.div
@@ -366,9 +402,9 @@ function Menu(props: ControlCenterProps) {
         // edge it was summoned from, and this menu is summoned from the bar at the bottom of the
         // screen. It leaves the same way, downward and shrinking, so opening and closing are the
         // same gesture run in opposite directions rather than an entrance and a disappearance.
-        initial={{ scale: 0.92, y: 34 }}
+        initial={{ scale: 0.96, y: 24 }}
         animate={{ scale: 1, y: 0, transition: present }}
-        exit={{ scale: 0.9, y: 46, transition: dismiss }}
+        exit={{ scale: 0.96, y: 18, transition: dismiss }}
       >
         <Content {...props} />
       </motion.div>
@@ -377,6 +413,9 @@ function Menu(props: ControlCenterProps) {
 }
 
 export function ControlCenter(props: ControlCenterProps) {
+  // Back closes the menu instead of leaving the page under it (hooks/useGoBack.ts). Held here, not in
+  // <Menu>, because it follows `open` — and <Menu> outlives `open` by the length of its exit.
+  const back = useBackDismiss(props.open, props.onClose);
   if (typeof document === 'undefined') return null;
-  return createPortal(<AnimatePresence>{props.open && <Menu key={props.variant} {...props} />}</AnimatePresence>, document.body);
+  return createPortal(<AnimatePresence>{props.open && <Menu key={props.variant} {...props} back={back} />}</AnimatePresence>, document.body);
 }
