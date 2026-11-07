@@ -17,7 +17,12 @@ O que entra:
   - as Mensagens têm Pink e contraste alto;
   - o kit do dashboard (Business, painel do especialista, consola) com cinzentos, verdes e vermelhos legíveis e
     letras pretas sobre o laranja;
-  - os tamanhos `sm:`/`md:` e as alturas de linha passam a seguir o tamanho do texto.
+  - os tamanhos `sm:`/`md:` e as alturas de linha passam a seguir o tamanho do texto;
+  - os modais (44 medidos nos 9 modos): o "Sair" do menu legível no Claro e no Pink; a opção escolhida do filtro
+    das Notificações com letras normais (era azul sobre vidro); as caixas do Publicar Alojamento legíveis em
+    contraste alto; no cartão de partilha da jornada, "Jornada Interativa" legível no Pink e "Recomendado" branco
+    sobre a foto. Em contraste alto os modais ficam sólidos e os fundos ao passar o rato deixam de usar a cor da
+    borda.
   Só código do site: nenhuma migração nova para isto.
 - **O `main` até `b0fc36df` está incluído** (merge `f6064b34` e `4d427156`): os seletores do menu (aparência e
   língua, cada opção com a sua cor — o de aparência agora com os quatro modos), a prova das transferências
@@ -90,6 +95,9 @@ por esta ordem, parando em qualquer passo que falhe. Nunca me peças para colar 
    - Descobrir pessoas e Descobrir comunidades no Claro: fundo claro e títulos legíveis. Mensagens no Pink:
      rosa. Dashboard do Business no Claro e no Pink: cinzentos legíveis e "Por enviar" com letras pretas sobre o
      laranja.
+   - Modais: no Claro, o "Sair" da segunda página do menu lê-se bem; no Escuro, o filtro das Notificações mostra
+     "Todas" com letras brancas, moldura azul e o visto. Com contraste alto: o filtro é sólido (a página não se vê
+     por trás) e, em Alojamento › Publicar um Quarto, "Despesas Incluídas" e "Contrato de Arrendamento" legíveis.
    - immitrip.com › Definições › Aparência → Pink; abrir o business.immitrip.com pelo immitrip.com → abre em
      Pink. O mesmo no ads.immitrip.com. No Business, Aparência → Preto e branco; o immitrip.com acompanha
      (passado um minuto) e o Ads também. `select theme from public.profiles where id = '<conta de teste>'`

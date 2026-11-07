@@ -123,7 +123,7 @@ export function LeadershipAssignModal({ mode, countryId, onClose, onSuccess }: L
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder={t('searchUserPlaceholder')}
                     autoFocus
-                    className="w-full pl-11 pr-5 py-4 bg-border border border-border rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/50 transition-all"
+                    className="w-full pl-11 pr-5 py-4 bg-input border border-border rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/50 transition-all"
                   />
                 </div>
 
@@ -159,7 +159,7 @@ export function LeadershipAssignModal({ mode, countryId, onClose, onSuccess }: L
               </div>
             ) : (
               <div className="space-y-6">
-                <div className="flex items-center gap-3 p-4 bg-border rounded-xl">
+                <div className="flex items-center gap-3 p-4 bg-surface-2 rounded-xl">
                   <Avatar src={selectedUser.avatar_url} alt={selectedUser.full_name || ''} className="w-10 h-10 rounded-full shrink-0" />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-foreground truncate">{selectedUser.full_name || selectedUser.username}</p>
@@ -180,7 +180,7 @@ export function LeadershipAssignModal({ mode, countryId, onClose, onSuccess }: L
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
                       placeholder={t('leadershipCityPlaceholder')}
-                      className="w-full px-5 py-4 bg-border border border-border rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/50 transition-all"
+                      className="w-full px-5 py-4 bg-input border border-border rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/50 transition-all"
                     />
                   </div>
                 )}
@@ -188,7 +188,7 @@ export function LeadershipAssignModal({ mode, countryId, onClose, onSuccess }: L
             )}
 
             <div className="flex gap-4 pt-2">
-              <button onClick={onClose} className="flex-1 py-4 bg-border hover:bg-surface-2 text-foreground rounded-xl font-semibold text-sm transition-all active:scale-95 border border-border">
+              <button onClick={onClose} className="flex-1 py-4 bg-surface-2 hover:bg-border text-foreground rounded-xl font-semibold text-sm transition-all active:scale-95 border border-border">
                 {t('cancel')}
               </button>
               <button

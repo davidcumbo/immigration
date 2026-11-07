@@ -148,3 +148,23 @@ and faint (~3:1) and appears on the payment screens, which this change does not 
   look were sent to the owner.
 - How to repeat it: a throwaway page that renders every template with `PostCoverView` (never committed), a
   Playwright pass per look and position, the two screenshots per cover and the pixel comparison.
+- **Every route, signed in**: the 83 routes of `src/App.tsx` in the 9 combinations (the four looks; Escuro, Claro
+  and Pink with high contrast; Pink at 200% with reading spacing; Escuro at 200%) — the contrast of every visible
+  word against what is really behind it, cut and overlapping text, sideways scroll, and a picture of each page in
+  the four looks. A detail page opened with a made-up id is seen in its empty or "not found" state.
+- **Every modal**: every button of 31 routes pressed (never one that deletes, leaves, blocks or reports), 44
+  windows, sheets and menus found, each reopened in the 9 combinations and measured inside. What it found, fixed:
+  - the menu's quiet "Sair" was 3.6–3.8:1 in Claro and Pink (`--cc-text-dim` 0.64 → 0.8; the full ink in high
+    contrast; `menuWords.test.ts`);
+  - the Notificações filter wrote its chosen option in blue on a glass disc: under 3:1 in Escuro, Preto e branco
+    and high contrast. The chosen option is now its blue frame and the check, its words the ink;
+  - Publicar Alojamento's two switches sat on `bg-border` — 2.9–3.5:1 in high contrast, where the border is a strong
+    line colour. Boxes with words are `bg-surface-2` now (`borderFills.test.ts`); hover fills of that colour, and the
+    dialogs (they were still glass), are handled for high contrast in `src/index.css`;
+  - the journey's share card (always dark) wrote "Jornada Interativa" in the raw accent: 3.8–4.1:1 in Pink and
+    Claro with high contrast. Accent words on a black ground take `--theme-accent-on-dark` now
+    (`themeModes.test.ts`); "Recomendado" over the cover photo is white on a dark scrim.
+  After the fix: no finding in Claro, Pink or any high-contrast look. In Escuro and Preto e branco the probe still
+  flags words on translucent glass and the emoji of the reaction bar, which it cannot composite; each was checked on
+  a picture. The location question (it opens over the map) was measured on its pixels instead: 4.8:1 at the lowest,
+  in Claro. "Guardado" and "Guardar em" (they open from a save, not a button) were opened that way and measured.

@@ -763,7 +763,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                   value={formData.title}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                   placeholder={t('accommodationTitlePlaceholder')}
-                  className="w-full bg-border border border-transparent rounded-md py-2.5 px-4 text-xs font-medium text-foreground placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500/50 transition-all font-bold"
+                  className="w-full bg-input border border-transparent rounded-md py-2.5 px-4 text-xs font-medium text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 transition-all font-bold"
                 />
               </div>
               <div>
@@ -774,7 +774,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   placeholder={t('describeFeaturesPlaceholder')}
-                  className="w-full bg-border border border-transparent rounded-md py-2.5 px-4 text-xs font-medium text-foreground placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500/50 resize-none transition-all"
+                  className="w-full bg-input border border-transparent rounded-md py-2.5 px-4 text-xs font-medium text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 resize-none transition-all"
                 />
               </div>
             </div>
@@ -795,7 +795,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                   value={formData.location_country}
                   onChange={(e) => setFormData({ ...formData, location_country: e.target.value })}
                   placeholder={t('countrySinglePlaceholder')}
-                  className="w-full bg-border border border-transparent rounded-md py-2.5 px-4 text-xs font-medium text-foreground placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500/50 transition-all"
+                  className="w-full bg-input border border-transparent rounded-md py-2.5 px-4 text-xs font-medium text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 transition-all"
                 />
               </div>
               <div>
@@ -806,7 +806,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                   value={formData.location_city}
                   onChange={(e) => setFormData({ ...formData, location_city: e.target.value })}
                   placeholder={t('citySinglePlaceholder')}
-                  className="w-full bg-border border border-transparent rounded-md py-2.5 px-4 text-xs font-medium text-foreground placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500/50 transition-all"
+                  className="w-full bg-input border border-transparent rounded-md py-2.5 px-4 text-xs font-medium text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 transition-all"
                 />
               </div>
               <div>
@@ -814,7 +814,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                 <select 
                   value={formData.property_type}
                   onChange={(e) => setFormData({ ...formData, property_type: e.target.value })}
-                  className="w-full bg-border border border-transparent rounded-md py-2.5 px-4 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-blue-500/50 transition-all"
+                  className="w-full bg-input border border-transparent rounded-md py-2.5 px-4 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 transition-all"
                 >
                   <option value="apartment">{t('apartment')}</option>
                   <option value="house">{t('house')}</option>
@@ -830,7 +830,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                     min="0"
                     value={formData.rooms}
                     onChange={(e) => setFormData({ ...formData, rooms: e.target.value })}
-                    className="w-full bg-border border border-transparent rounded-md py-2.5 px-4 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-blue-500/50 transition-all"
+                    className="w-full bg-input border border-transparent rounded-md py-2.5 px-4 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 transition-all"
                   />
                 </div>
                 <div>
@@ -840,7 +840,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                     min="0"
                     value={formData.bathrooms}
                     onChange={(e) => setFormData({ ...formData, bathrooms: e.target.value })}
-                    className="w-full bg-border border border-transparent rounded-md py-2.5 px-4 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-blue-500/50 transition-all"
+                    className="w-full bg-input border border-transparent rounded-md py-2.5 px-4 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 transition-all"
                   />
                 </div>
               </div>
@@ -863,7 +863,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                     value={formData.price}
                     onChange={(e) => setFormData({ ...formData, price: e.target.value })}
                     placeholder="0.00"
-                    className="w-full bg-border border border-transparent rounded-md py-2.5 px-4 text-xs font-semibold text-foreground placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500/50 transition-all"
+                    className="w-full bg-input border border-transparent rounded-md py-2.5 px-4 text-xs font-semibold text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 transition-all"
                   />
                 </div>
                 <div className="flex-1">
@@ -873,7 +873,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                     value={formData.security_deposit}
                     onChange={(e) => setFormData({ ...formData, security_deposit: e.target.value })}
                     placeholder="0.00"
-                    className="w-full bg-border border border-transparent rounded-md py-2.5 px-4 text-xs font-semibold text-foreground placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500/50 transition-all"
+                    className="w-full bg-input border border-transparent rounded-md py-2.5 px-4 text-xs font-semibold text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 transition-all"
                   />
                 </div>
                 <div className="w-20">
@@ -881,7 +881,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                   <select 
                     value={formData.currency}
                     onChange={(e) => setFormData({ ...formData, currency: e.target.value })}
-                    className="w-full bg-border border border-transparent rounded-md py-2.5 px-4 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-blue-500/50 transition-all"
+                    className="w-full bg-input border border-transparent rounded-md py-2.5 px-4 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 transition-all"
                   >
                     <option value="EUR">EUR</option>
                     <option value="USD">USD</option>
@@ -900,7 +900,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                   value={formData.contact_email}
                   onChange={(e) => setFormData({ ...formData, contact_email: e.target.value })}
                   placeholder={t('yourEmailPlaceholder')}
-                  className="w-full bg-border border border-transparent rounded-md py-2.5 px-4 text-xs font-medium text-foreground placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500/50 transition-all font-bold"
+                  className="w-full bg-input border border-transparent rounded-md py-2.5 px-4 text-xs font-medium text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 transition-all font-bold"
                 />
               </div>
               <div>
@@ -911,7 +911,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                   value={formData.contact_phone}
                   onChange={(e) => setFormData({ ...formData, contact_phone: e.target.value })}
                   placeholder="+351 900 000 000"
-                  className="w-full bg-border border border-transparent rounded-md py-2.5 px-4 text-xs font-medium text-foreground placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500/50 transition-all font-bold"
+                  className="w-full bg-input border border-transparent rounded-md py-2.5 px-4 text-xs font-medium text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-accent/50 transition-all font-bold"
                 />
               </div>
             </div>
@@ -965,7 +965,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
               {t('services')} & {t('rentalContract')}
             </p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="flex items-center justify-between p-4 bg-border rounded-md border border-border">
+              <div className="flex items-center justify-between p-4 bg-surface-2 rounded-md border border-border">
                 <div className="flex items-center gap-3">
                   <CheckCircle2 size={16} className={formData.expenses_included ? "text-accent" : "text-muted-foreground"} />
                   <span className="text-sm font-semibold text-foreground">{t('expensesIncluded')}</span>
@@ -985,7 +985,7 @@ function CreateAccommodationModal({ onClose, onSuccess }: { onClose: () => void;
                 </button>
               </div>
 
-              <div className="flex items-center justify-between p-4 bg-border rounded-md border border-border">
+              <div className="flex items-center justify-between p-4 bg-surface-2 rounded-md border border-border">
                 <div className="flex items-center gap-3">
                   <FileText size={16} className={formData.rental_contract ? "text-accent" : "text-muted-foreground"} />
                   <span className="text-sm font-semibold text-foreground">{t('rentalContract')}</span>

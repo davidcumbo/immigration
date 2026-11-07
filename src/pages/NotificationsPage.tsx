@@ -218,7 +218,9 @@ export function NotificationsPage() {
           className="mx-4 sm:mx-6"
           suppressMobileRightContainer
           right={<FilterDialog title={labels.filter} triggerLabel={labels.filter} triggerClassName="ml-auto">
-            {(['all', 'unread'] as const).map(value => <button key={value} type="button" onClick={() => setFilter(value)} className={cn('flex items-center justify-between rounded-sm border border-border bg-background px-4 py-3 text-left text-sm font-semibold transition-colors hover:border-accent/50', filter === value && 'border-accent text-accent')}>{labels[value]}{filter === value && <CheckCircle size={17} />}</button>)}
+            {/* The chosen option is its blue frame and the check; its words stay the ink. Each option is a
+                disc on the dialog's glass, where blue words fell under 3:1 in Escuro and Preto e branco. */}
+            {(['all', 'unread'] as const).map(value => <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)} className={cn('flex items-center justify-between rounded-sm border border-border bg-background px-4 py-3 text-left text-sm font-semibold transition-colors hover:border-accent/50', filter === value && 'border-accent')}>{labels[value]}{filter === value && <CheckCircle size={17} aria-hidden="true" />}</button>)}
             {notifications.length > 0 && <button type="button" onClick={clearAll} className="flex items-center gap-2 rounded-sm border border-border bg-background px-4 py-3 text-left text-sm font-semibold text-muted-foreground transition-colors hover:border-accent/50 hover:text-foreground"><Trash2 size={17} />{labels.clear}</button>}
           </FilterDialog>}
         />

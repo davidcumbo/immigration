@@ -159,8 +159,14 @@ describe('words in the accent read on every look (--theme-accent-text)', () => {
       // Hovered.
       expect(contrast(t['--theme-accent-text-hover'], t['--theme-background'])).toBeGreaterThanOrEqual(4.5);
       expect(contrast(t['--theme-accent-text-hover'], t['--theme-surface'])).toBeGreaterThanOrEqual(4.5);
-      // Grounds that are black in every look (Shorts, the camera, dark glass) put the accent itself back.
-      expect(contrast(t['--theme-accent'], '#000000')).toBeGreaterThanOrEqual(4.5);
+      // Grounds that are black in every look (Shorts, the camera, dark glass, the journey's share card)
+      // take --theme-accent-on-dark: on black, near-black, a dark card and dark glass, and on a chip of
+      // its own 15% tint over the share card's #0a0b0e (journey.css `.journey-card-badge`).
+      const onDark = t['--theme-accent-on-dark'];
+      expect(onDark, `${name} --theme-accent-on-dark`).toMatch(/^#[0-9a-fA-F]{6}$/);
+      for (const ground of ['#000000', '#0a0b0e', '#131315', '#1c1c1e', mix('#0a0b0e', onDark, 0.15)]) {
+        expect(contrast(onDark, ground), `${name} on ${ground}`).toBeGreaterThanOrEqual(min);
+      }
     });
   }
 
@@ -169,6 +175,49 @@ describe('words in the accent read on every look (--theme-accent-text)', () => {
     expect(css).toContain('--text-color-accent: var(--theme-accent-text);');
     expect(css).toContain('--text-color-accent-hover: var(--theme-accent-text-hover);');
     const surface = read('src/components/ui/surface.css');
-    expect(surface).toMatch(/body :is\(\.ui-liquid--dark, \[data-liquid="dark"\], \[data-always-dark\]\) \{[^}]*--text-color-accent: var\(--color-accent\);/);
+    expect(surface).toMatch(/body :is\(\.ui-liquid--dark, \[data-liquid="dark"\], \[data-always-dark\]\) \{[^}]*--text-color-accent: var\(--theme-accent-on-dark\);/);
+    expect(surface).toMatch(/body :is\(\.ui-liquid--dark, \[data-liquid="dark"\], \[data-always-dark\]\) \{[^}]*--color-accent-text: var\(--theme-accent-on-dark\);/);
+  });
+});
+
+/** `color-mix(in srgb, a, b p)`: each channel mixed in the encoded sRGB values. */
+function mix(a: string, b: string, p: number): string {
+  return '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - p) + parseInt(b.slice(i, i + 2), 16) * p)
+    .toString(16).padStart(2, '0')).join('');
+}
+
+describe('high contrast keeps words off translucent and line-coloured fills', () => {
+  const css = read('src/index.css');
+  const HC = ':root[data-contrast="high"]';
+  const looks: Array<[string, Record<string, string>]> = [
+    ['dark', tokens(css, HC)],
+    ['light', { ...tokens(css, HC), ...tokens(css, `${HC}[data-theme="light"]`) }],
+    ['Pink', { ...tokens(css, HC), ...tokens(css, `${HC}[data-theme="light"]`), ...tokens(css, `${HC}[data-mode="pink"]`) }],
+  ];
+
+  it('a hover fill is the raised card tone a step stronger, never the strong border', () => {
+    expect(css).toContain(`${HC} body .hover\\:bg-border:hover {`);
+    expect(css).toContain('background-color: color-mix(in srgb, var(--color-surface-2), var(--color-foreground) 12%);');
+    for (const [name, t] of looks) {
+      const fill = mix(t['--theme-surface-2'], t['--theme-foreground'], 0.12);
+      expect(contrast(t['--theme-foreground'], fill), name).toBeGreaterThanOrEqual(7);
+      expect(contrast(t['--theme-muted-foreground'], fill), name).toBeGreaterThanOrEqual(4.5);
+      // What it replaces: words on the border itself are under AA in every high-contrast look.
+      expect(contrast(t['--theme-foreground'], t['--theme-border']), name).toBeLessThan(4.5);
+    }
+  });
+
+  it('a dialog is solid glass, as every other glass is in high contrast', () => {
+    expect(css).toMatch(/:root\[data-contrast="high"\] body \.ui-liquid-dialog \{\s*background: var\(--lg-solid\);\s*-webkit-backdrop-filter: none;\s*backdrop-filter: none;/);
+    const surface = read('src/components/ui/surface.css');
+    const solids = [...surface.matchAll(/--lg-solid: rgba\((\d+), (\d+), (\d+), ([\d.]+)\);/g)].map((m) => m.slice(1).map(Number));
+    expect(solids).toHaveLength(2);
+    const [dark, light] = solids.map(([r, g, b, a], i) => {
+      const under = i === 0 ? 0 : 255;
+      return '#' + [r, g, b].map((c) => Math.round(c * a + under * (1 - a)).toString(16).padStart(2, '0')).join('');
+    });
+    expect(contrast(looks[0][1]['--theme-foreground'], dark)).toBeGreaterThanOrEqual(7);
+    expect(contrast(looks[1][1]['--theme-foreground'], light)).toBeGreaterThanOrEqual(7);
+    expect(contrast(looks[2][1]['--theme-foreground'], light)).toBeGreaterThanOrEqual(7);
   });
 });

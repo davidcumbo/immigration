@@ -38,7 +38,9 @@ Always respect the following design instructions to maintain a cohesive, profess
   **Words in the accent** read `--theme-accent-text` (`text-accent` does through Tailwind's `--text-color-accent`;
   a stylesheet writes `color: var(--color-accent-text)`): the accent where it reads at 4.5:1, a deeper shade in
   Claro and Pink. Never `color: var(--color-accent)` for words. A ground that is black in every look (a video,
-  the camera) carries `data-always-dark` (or is dark glass), which puts the accent itself back; never write the
+  the camera, the journey's share card) carries `data-always-dark` (or is dark glass), which gives its accent
+  words `--theme-accent-on-dark` (the accent where it reads on black, a lighter rose in Pink, the light blue in
+  high contrast); never write the
   theme's own text colour (`text-foreground`, `text-muted-foreground`) on such a ground — it is dark in Claro.
   **Words on a photo** (a post cover's title, a caption over a card's image, an article's title on its cover)
   are white in every look, on a dark scrim. `.ui-row-title` and headings inside `<main>` are coloured by rules
@@ -71,6 +73,9 @@ Always respect the following design instructions to maintain a cohesive, profess
   (story text, canvas exports, chart ticks, the printed CV) keeps a fixed size.
 - High contrast and the looks are checked by `src/lib/themeModes.test.ts` (WCAG ratios on the tokens):
   change a token and the test tells you if it still reads.
+- In high contrast the border is a strong LINE colour, so `bg-border` is for lines only: a box that holds words
+  is `bg-surface-2` (a dialog makes it its glass disc), a field `bg-input` (`src/lib/borderFills.test.ts`).
+  Hover fills and dialogs are handled there in `src/index.css` (dialogs become solid glass).
 
 # Panfilo.ai chats
 

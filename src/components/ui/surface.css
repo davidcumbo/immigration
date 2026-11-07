@@ -858,17 +858,18 @@ body :is(.ui-liquid, .ui-glass-float.ui-glass-float--liquid)::after {
 }
 /* Dark glass is dark in the light theme too, so its error and warning messages keep the red
    made for dark backgrounds (AGENTS.md: #ff5a5f on dark, #c81e1e on light), and its words and
-   icons in the accent keep the accent itself (the deeper --theme-accent-text of Claro and Pink is
-   made for their light grounds; src/index.css). Restated as the tokens `text-error`,
-   `border-error` and `text-accent` read, so nothing inside has to name a colour.
+   icons in the accent take the look's accent for black grounds, --theme-accent-on-dark (the deeper
+   --theme-accent-text of Claro and Pink is made for their light grounds, and Pink's raspberry itself
+   is only 4.4:1 on near-black; src/index.css). Restated as the tokens `text-error`, `border-error`
+   and `text-accent` read, so nothing inside has to name a colour. Fills keep the accent itself.
    `[data-always-dark]` marks the other grounds that are black in every look: the Shorts player,
-   a story or Short advert, the publicity viewer, the camera. */
+   a story or Short advert, the publicity viewer, the camera, the journey's share card. */
 body :is(.ui-liquid--dark, [data-liquid="dark"], [data-always-dark]) {
   --color-error: var(--theme-error-on-dark);
-  --color-accent-text: var(--color-accent);
-  --color-accent-text-hover: var(--color-accent-hover);
-  --text-color-accent: var(--color-accent);
-  --text-color-accent-hover: var(--color-accent-hover);
+  --color-accent-text: var(--theme-accent-on-dark);
+  --color-accent-text-hover: var(--theme-accent-on-dark);
+  --text-color-accent: var(--theme-accent-on-dark);
+  --text-color-accent-hover: var(--theme-accent-on-dark);
 }
 /* Dark glass that floats over ANY page (the Shorts upload strip), not over a video: the same
    material with a dark veil in place of the light one — iOS's dark notification banner — so
