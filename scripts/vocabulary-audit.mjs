@@ -26,7 +26,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /**
  * The names that may not appear. `bounded` names are also ordinary words or fragments of words
@@ -243,7 +243,7 @@ export function scan({ root, files, allowlist }) {
 async function main() {
   const root = process.cwd();
   const allowlistPath = path.join(root, 'scripts/vocabulary-allowlist.mjs');
-  const allowlist = fs.existsSync(allowlistPath) ? (await import(allowlistPath)).ALLOWLIST : [];
+  const allowlist = fs.existsSync(allowlistPath) ? (await import(pathToFileURL(allowlistPath).href)).ALLOWLIST : [];
   const files = listFiles(root);
   const { problems, stale } = scan({ root, files, allowlist });
   if (problems.length || stale.length) {
