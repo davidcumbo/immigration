@@ -19,6 +19,9 @@ export interface GuideBubbleProps {
   onLater: () => void;
 }
 
+/** Inline style with the bubble's own custom properties (where it grows from). */
+type BubbleStyle = CSSProperties & { '--guide-origin-x'?: string; '--guide-origin-y'?: string; '--guide-from-y'?: string };
+
 /** Room kept between a bubble and the screen's edges (plus the safe areas). */
 const EDGE = 10;
 
@@ -49,7 +52,8 @@ export function GuideBubble({ text, tag, laterLabel, shape, place, target, onLat
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [entered, setEntered] = useState(false);
 
-  // Measure the words as they lie; a pill too wide for this screen becomes a card.
+  // Measure the words as they lie, after every render (they change with the language and the
+  // screen); a pill too wide for this screen becomes a card. The size comparison ends the loop.
   useLayoutEffect(() => {
     const el = contentRef.current;
     if (!el) return;
@@ -72,7 +76,7 @@ export function GuideBubble({ text, tag, laterLabel, shape, place, target, onLat
   }, [size, entered]);
 
   const tail = TAIL[drawn];
-  let style: CSSProperties = { left: 0, top: 0, visibility: 'hidden' };
+  let style: BubbleStyle = { left: 0, top: 0, visibility: 'hidden' };
   let path = '';
   let side: 'up' | 'down' = 'down';
   if (size) {
@@ -91,9 +95,9 @@ export function GuideBubble({ text, tag, laterLabel, shape, place, target, onLat
       top: p.top,
       width: size.w,
       height: size.h + tail,
-      ['--guide-origin-x' as string]: `${p.tx}px`,
-      ['--guide-origin-y' as string]: p.side === 'up' ? '0px' : `${size.h + tail}px`,
-      ['--guide-from-y' as string]: p.side === 'up' ? '-6px' : '6px',
+      '--guide-origin-x': `${p.tx}px`,
+      '--guide-origin-y': p.side === 'up' ? '0px' : `${size.h + tail}px`,
+      '--guide-from-y': p.side === 'up' ? '-6px' : '6px',
     };
   }
 

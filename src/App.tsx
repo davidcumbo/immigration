@@ -84,7 +84,6 @@ const NotificationsPage = lazy(() => import('./pages/NotificationsPage').then(m 
 const SavedPage = lazy(() => import('./pages/SavedPage').then(m => ({ default: m.SavedPage })));
 const SavedCollectionPage = lazy(() => import('./pages/SavedCollectionPage').then(m => ({ default: m.SavedCollectionPage })));
 const WelcomeStamp = lazy(() => import('./components/WelcomeStamp').then(m => ({ default: m.WelcomeStamp })));
-import { GuideGate } from './guide/GuideGate';
 const SaveToCollectionHost = lazy(() => import('./components/saved/SaveToCollectionHost').then(m => ({ default: m.SaveToCollectionHost })));
 const AccommodationsPage = lazy(() => import('./pages/AccommodationsPage').then(m => ({ default: m.AccommodationsPage })));
 const EducationPage = lazy(() => import('./pages/EducationPage').then(m => ({ default: m.EducationPage })));
@@ -118,6 +117,7 @@ import { Session } from '@supabase/supabase-js';
 import { LanguageProvider, useLanguage } from './lib/LanguageContext';
 import { ThemeProvider } from './lib/ThemeContext';
 import { AuthProvider, useAuth } from './lib/AuthContext';
+import { GuideGate } from './guide/GuideGate';
 import { BookingProvider, useBooking } from './lib/BookingContext';
 import { ToastProvider } from './lib/ToastContext';
 import { RedditNavigationManager } from './components/RedditNavigation';

@@ -6,9 +6,9 @@ import { usePlatformReducedMotion } from '../components/ui/PlatformMotion';
 import { GUIDE_CHAPTERS, isPanfiloStep, type GuideChapter, type GuideStep } from './chapters';
 import {
   guideFinished, mergeGuideProgress, onGuideSignal, readLocalGuide, writeLocalGuide,
-  type GuideChapterName, type GuideProgress, type GuideSignal,
+  type GuideChapterName, type GuideProgress,
 } from './core';
-import { candidateChapters, decideStep, nextStep, stepMissing, type Found } from './engine';
+import { candidateChapters, decideStep, nextStep, stepMissing, type Finder } from './engine';
 import { fetchGuide, saveGuideStep } from './guideClient';
 import { GuideBubble } from './GuideBubble';
 import type { Box } from './shapes';
@@ -16,9 +16,9 @@ import './guide.css';
 
 /**
  * The first-visit guide, running (docs/guia-primeira-vez.md). Loaded by GuideGate only while a
- * chapter is still to do. It looks at the screen four times a second — only while it is loaded —
- * and decides, with engine.ts, which bubble to show: the page's chapter at the step the member
- * reached, or an earlier step when the control of that one is gone.
+ * chapter is still to do. While loaded it looks at the screen four times a second and decides, with
+ * engine.ts, which bubble to show: the page's chapter at the step the member reached, or an earlier
+ * step when the control of that one is gone.
  *
  * It never takes a tap: the dimmed screen and the ring let every touch through, and a step is done
  * when the member taps the real control (or the screen signals the action). "Mais tarde" puts the
@@ -32,10 +32,13 @@ const GONE_FOR_MS = 700;
 const BETWEEN_MS = 450;
 /** After a story is published the tray shows it going up; the next bubble waits for it. */
 const AFTER_PUBLISH_MS = 1600;
+/** Room between the target and the cut-out around it. */
+const HOLE_PAD = 4;
 
 interface View {
   chapter: GuideChapter;
   index: number;
+  /** Which of the step's targets is on screen. */
   which: number;
   box: Box;
   radius: number;
@@ -45,65 +48,86 @@ function boxOf(rect: DOMRect): Box {
   return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height };
 }
 
-/** Something that must not be talked over: the welcome stamp, any marked layer. */
-function blocked(): boolean {
-  return document.querySelector('[data-guide-block]') !== null;
-}
-
-/** Controls already brought into view once: after that, the member's own scrolling wins. */
-const scrolledTo = new WeakSet<Element>();
-let scrollSmoothly = true;
-
-/** The first selector of `step` with something on the page, and whether the member can see it. */
-function findTarget(step: GuideStep): Found<HTMLElement> | null {
-  for (let which = 0; which < step.target.length; which++) {
-    const el = document.querySelector<HTMLElement>(step.target[which]);
-    if (!el || !el.isConnected) continue;
-    const rect = el.getBoundingClientRect();
-    if (rect.width < 2 || rect.height < 2) continue;
-    if (el.closest('[inert], [aria-hidden="true"]')) return { el, which, state: 'covered' };
-    const inView = rect.top >= 0 && rect.bottom <= window.innerHeight && rect.left >= 0 && rect.right <= window.innerWidth;
-    if (!inView) {
-      // Just out of reach (the fourth tab of a strip scrolled sideways, a list below the fold): bring
-      // it into view once; the next look finds it there.
-      if (!scrolledTo.has(el)) {
-        scrolledTo.add(el);
-        el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: scrollSmoothly ? 'smooth' : 'auto' });
-      }
-      return { el, which, state: 'covered' };
-    }
-    // On top where it is drawn? A sheet, the menu or a dialog over it means the member cannot tap it.
-    const x = Math.min(Math.max(rect.left + rect.width / 2, 1), window.innerWidth - 1);
-    const y = Math.min(Math.max(rect.top + rect.height / 2, 1), window.innerHeight - 1);
-    const hit = document.elementFromPoint(x, y);
-    const onTop = !!hit && (el === hit || el.contains(hit) || hit.contains(el));
-    return { el, which, state: onTop ? 'visible' : 'covered' };
-  }
-  return null;
-}
-
 function sameView(a: View | null, b: View | null): boolean {
   if (!a || !b) return a === b;
-  const r = (n: number) => Math.round(n);
+  const r = Math.round;
   return a.chapter === b.chapter && a.index === b.index && a.which === b.which
     && r(a.box.left) === r(b.box.left) && r(a.box.top) === r(b.box.top)
     && r(a.box.width) === r(b.box.width) && r(a.box.height) === r(b.box.height);
 }
 
+/** Something that must not be talked over: the welcome stamp, any layer marked for it. */
+function blocked(): boolean {
+  return document.querySelector('[data-guide-block]') !== null;
+}
+
+/**
+ * How a step's target is found on the page: the first of its targets that is drawn, and whether
+ * the member can tap it now. A control just out of reach (the fourth tab of a strip scrolled
+ * sideways, a list below the fold) is brought into view once; after that the member's own
+ * scrolling wins.
+ */
+function makeFinder(scrolledTo: WeakSet<Element>, smooth: boolean): Finder<HTMLElement> {
+  return (step: GuideStep) => {
+    for (let which = 0; which < step.targets.length; which++) {
+      const el = document.querySelector<HTMLElement>(step.targets[which].selector);
+      if (!el) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 2 || rect.height < 2) continue;
+      if (el.closest('[inert], [aria-hidden="true"]')) return { el, which, state: 'covered' };
+      const inView = rect.top >= 0 && rect.bottom <= window.innerHeight && rect.left >= 0 && rect.right <= window.innerWidth;
+      if (!inView) {
+        if (!scrolledTo.has(el)) {
+          scrolledTo.add(el);
+          el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: smooth ? 'smooth' : 'auto' });
+        }
+        return { el, which, state: 'covered' };
+      }
+      // On top where it is drawn? A sheet, the menu or a dialog over it means it cannot be tapped.
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      return { el, which, state: hit && el.contains(hit) ? 'visible' : 'covered' };
+    }
+    return null;
+  };
+}
+
+/** The cut-out around the target and the ring around the cut-out. */
+function spotlight(view: View) {
+  const hole = {
+    left: view.box.left - HOLE_PAD,
+    top: view.box.top - HOLE_PAD,
+    width: view.box.width + HOLE_PAD * 2,
+    height: view.box.height + HOLE_PAD * 2,
+    borderRadius: Math.min(view.radius + HOLE_PAD, (view.box.height + HOLE_PAD * 2) / 2),
+  };
+  const ring = {
+    left: hole.left - 2,
+    top: hole.top - 2,
+    width: hole.width + 4,
+    height: hole.height + 4,
+    borderRadius: hole.borderRadius + 2,
+  };
+  return { hole, ring };
+}
+
 export default function GuideHost({ userId }: { userId: string }) {
   const { t } = useLanguage();
-  const location = useLocation();
+  const { pathname } = useLocation();
   const reduceMotion = usePlatformReducedMotion();
   const [state, setState] = useState<'loading' | 'on' | 'off'>('loading');
   const [view, setView] = useState<View | null>(null);
 
   const progress = useRef<GuideProgress>(readLocalGuide(userId));
+  /** Chapters put away with "Mais tarde" during this visit to the page. */
   const later = useRef(new Set<GuideChapterName>());
+  /** Since when each chapter's current control has been missing. */
   const goneSince = useRef(new Map<GuideChapterName, number>());
   const quietUntil = useRef(0);
   const viewRef = useRef<View | null>(null);
   const targetRef = useRef<HTMLElement | null>(null);
-  const pathname = useRef(location.pathname);
+  const pathnameRef = useRef(pathname);
+  const scrolledTo = useRef(new WeakSet<Element>());
+  /** The last step written per chapter, so the same write is never sent twice. */
   const lastSent = useRef(new Map<GuideChapterName, string>());
 
   // ── Progress ──────────────────────────────────────────────────────────────────────────────
@@ -116,8 +140,7 @@ export default function GuideHost({ userId }: { userId: string }) {
   }, [userId]);
 
   const record = useCallback((name: GuideChapterName, step: number, done: boolean) => {
-    const current = progress.current[name];
-    if (current?.done) return; // a finished chapter never reopens, here or in the database
+    if (progress.current[name]?.done) return; // a finished chapter never reopens, here or in the database
     progress.current = { ...progress.current, [name]: { step, done } };
     writeLocalGuide(userId, progress.current);
     send(name, step, done);
@@ -129,16 +152,20 @@ export default function GuideHost({ userId }: { userId: string }) {
     let live = true;
     void fetchGuide(userId).then((outcome) => {
       if (!live) return;
-      if (outcome.status !== 'ok' || !outcome.enabled) { setState('off'); return; }
-      const local = progress.current;
-      const merged = mergeGuideProgress(local, outcome.progress);
+      if (outcome.status !== 'ok' || !outcome.enabled) {
+        setState('off');
+        return;
+      }
+      const merged = mergeGuideProgress(progress.current, outcome.progress);
       progress.current = merged;
       writeLocalGuide(userId, merged);
       // What this device knows and the database does not (a step passed offline) goes up now.
-      for (const [name, row] of Object.entries(merged) as Array<[GuideChapterName, { step: number; done: boolean }]>) {
-        const server = outcome.progress[name];
-        if (!server || (!server.done && (row.done || row.step > server.step))) send(name, row.step, row.done);
-        else lastSent.current.set(name, `${server.step}:${server.done}`);
+      for (const name of Object.keys(merged) as GuideChapterName[]) {
+        const mine = merged[name]!;
+        const theirs = outcome.progress[name];
+        const ahead = !theirs || (!theirs.done && (mine.done || mine.step > theirs.step));
+        if (ahead) send(name, mine.step, mine.done);
+        else lastSent.current.set(name, `${theirs.step}:${theirs.done}`);
       }
       setState(guideFinished(merged) ? 'off' : 'on');
     });
@@ -147,16 +174,19 @@ export default function GuideHost({ userId }: { userId: string }) {
 
   // A new page is a new visit: "Mais tarde" lasts until the member leaves the page.
   useEffect(() => {
-    pathname.current = location.pathname;
+    pathnameRef.current = pathname;
     later.current.clear();
     goneSince.current.clear();
-  }, [location.pathname]);
+  }, [pathname]);
 
   // ── Moving on ─────────────────────────────────────────────────────────────────────────────
 
   const hide = useCallback(() => {
     targetRef.current = null;
-    if (viewRef.current) { viewRef.current = null; setView(null); }
+    if (viewRef.current) {
+      viewRef.current = null;
+      setView(null);
+    }
   }, []);
 
   const advance = useCallback((chapter: GuideChapter, index: number, pause = BETWEEN_MS) => {
@@ -177,39 +207,46 @@ export default function GuideHost({ userId }: { userId: string }) {
   // ── Looking at the screen ─────────────────────────────────────────────────────────────────
 
   const look = useCallback(() => {
-    scrollSmoothly = !reduceMotion;
-    if (document.hidden || blocked() || performance.now() < quietUntil.current) { hide(); return; }
     const now = performance.now();
+    if (document.hidden || blocked() || now < quietUntil.current) {
+      hide();
+      return;
+    }
+    const find = makeFinder(scrolledTo.current, !reduceMotion);
+    const savedStep = (name: GuideChapterName) => progress.current[name]?.step ?? 0;
 
-    // The menu's chapter comes back the next time the menu opens.
+    // The menu's chapter, put away, comes back the next time the menu opens.
     for (const name of later.current) {
       const chapter = GUIDE_CHAPTERS.find((c) => c.name === name);
-      if (chapter && chapter.route === null && stepMissing(chapter, progress.current[name]?.step ?? 0, findTarget)) {
-        later.current.delete(name);
-      }
+      if (chapter?.route === null && stepMissing(chapter, savedStep(name), find)) later.current.delete(name);
     }
 
-    for (const chapter of candidateChapters(GUIDE_CHAPTERS, pathname.current, progress.current, later.current)) {
-      const saved = progress.current[chapter.name]?.step ?? 0;
-      const missing = stepMissing(chapter, saved, findTarget);
-      if (missing) {
-        if (!goneSince.current.has(chapter.name)) goneSince.current.set(chapter.name, now);
-      } else {
-        goneSince.current.delete(chapter.name);
-      }
-      const allowRewind = missing && now - (goneSince.current.get(chapter.name) ?? now) >= GONE_FOR_MS;
-      const decision = decideStep(chapter, saved, findTarget, allowRewind);
+    for (const chapter of candidateChapters(GUIDE_CHAPTERS, pathnameRef.current, progress.current, later.current)) {
+      const saved = savedStep(chapter.name);
+      const missing = stepMissing(chapter, saved, find);
+      if (!missing) goneSince.current.delete(chapter.name);
+      else if (!goneSince.current.has(chapter.name)) goneSince.current.set(chapter.name, now);
+      const allowRewind = missing && now - goneSince.current.get(chapter.name)! >= GONE_FOR_MS;
+
+      const decision = decideStep(chapter, saved, find, allowRewind);
       if (!decision) continue;
       if (decision.rewound) {
         record(chapter.name, decision.index, false);
         goneSince.current.delete(chapter.name);
       }
       const el = decision.found.el;
-      const rect = el.getBoundingClientRect();
-      const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 12;
-      const next: View = { chapter, index: decision.index, which: decision.found.which, box: boxOf(rect), radius };
+      const next: View = {
+        chapter,
+        index: decision.index,
+        which: decision.found.which,
+        box: boxOf(el.getBoundingClientRect()),
+        radius: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 12,
+      };
       targetRef.current = el;
-      if (!sameView(viewRef.current, next)) { viewRef.current = next; setView(next); }
+      if (!sameView(viewRef.current, next)) {
+        viewRef.current = next;
+        setView(next);
+      }
       return;
     }
     hide();
@@ -219,13 +256,12 @@ export default function GuideHost({ userId }: { userId: string }) {
     if (state !== 'on') return;
     look();
     const timer = window.setInterval(look, LOOK_EVERY_MS);
-    const onResize = () => look();
-    window.addEventListener('resize', onResize);
-    window.addEventListener('scroll', onResize, { passive: true, capture: true });
+    window.addEventListener('resize', look);
+    window.addEventListener('scroll', look, { passive: true, capture: true });
     return () => {
       window.clearInterval(timer);
-      window.removeEventListener('resize', onResize);
-      window.removeEventListener('scroll', onResize, { capture: true });
+      window.removeEventListener('resize', look);
+      window.removeEventListener('scroll', look, { capture: true });
     };
   }, [look, state]);
 
@@ -237,24 +273,25 @@ export default function GuideHost({ userId }: { userId: string }) {
       const current = viewRef.current;
       const target = targetRef.current;
       if (!current || !target || !(event.target instanceof Node)) return;
-      const step = current.chapter.steps[current.index];
-      if (step.until === 'tap' && target.contains(event.target)) advance(current.chapter, current.index);
+      if (current.chapter.steps[current.index].until === 'tap' && target.contains(event.target)) {
+        advance(current.chapter, current.index);
+      }
     };
     document.addEventListener('click', onTap, true);
     return () => document.removeEventListener('click', onTap, true);
   }, [advance, state]);
 
   // What a screen signals (a story published, a message sent to Panfilo.ai) completes the step that
-  // waits for it — even if its bubble was hidden at that instant.
+  // waits for it — even when its bubble is hidden or was put away: the member did the action.
   useEffect(() => {
     if (state !== 'on') return;
-    return onGuideSignal((name: GuideSignal) => {
-      for (const chapter of candidateChapters(GUIDE_CHAPTERS, pathname.current, progress.current, new Set())) {
+    return onGuideSignal((signal) => {
+      const none = new Set<GuideChapterName>();
+      for (const chapter of candidateChapters(GUIDE_CHAPTERS, pathnameRef.current, progress.current, none)) {
         const saved = progress.current[chapter.name]?.step ?? 0;
-        if (chapter.steps[saved]?.until === name) {
-          advance(chapter, saved, name === 'story-published' ? AFTER_PUBLISH_MS : BETWEEN_MS);
-          return;
-        }
+        if (chapter.steps[saved]?.until !== signal) continue;
+        advance(chapter, saved, signal === 'story-published' ? AFTER_PUBLISH_MS : BETWEEN_MS);
+        return;
       }
     });
   }, [advance, state]);
@@ -262,38 +299,31 @@ export default function GuideHost({ userId }: { userId: string }) {
   // Escape is "Mais tarde".
   useEffect(() => {
     if (!view) return;
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') putAway(); };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') putAway();
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [putAway, view]);
 
   if (state !== 'on') return null;
 
-  const step = view ? view.chapter.steps[view.index] : null;
-  const pad = 4;
-  const hole = view ? {
-    left: view.box.left - pad, top: view.box.top - pad,
-    width: view.box.width + pad * 2, height: view.box.height + pad * 2,
-    borderRadius: Math.min(view.radius + pad, (view.box.height + pad * 2) / 2),
-  } : null;
-  const total = view?.chapter.steps.length ?? 0;
+  const step = view?.chapter.steps[view.index];
+  const lit = view ? spotlight(view) : null;
+  const count = view?.chapter.steps.length ?? 0;
   const tag = !view || !step ? null
     : isPanfiloStep(step) ? 'Panfilo.ai'
-    : total > 1 ? (t('guideStepCount') || '{n} de {total}').replace('{n}', String(view.index + 1)).replace('{total}', String(total))
+    : count > 1 ? (t('guideStepCount') || '{n} de {total}').replace('{n}', String(view.index + 1)).replace('{total}', String(count))
     : null;
 
   return createPortal(
     <div className={`guide-root${reduceMotion ? ' guide-root--still' : ''}`}>
-      <div className={`guide-dim${hole ? ' is-on' : ''}`} style={hole ?? undefined} aria-hidden="true" />
-      <div
-        className={`guide-ring${hole ? ' is-on' : ''}`}
-        style={hole ? { left: hole.left - 2, top: hole.top - 2, width: hole.width + 4, height: hole.height + 4, borderRadius: hole.borderRadius + 2 } : undefined}
-        aria-hidden="true"
-      />
+      <div className={`guide-dim${lit ? ' is-on' : ''}`} style={lit?.hole} aria-hidden="true" />
+      <div className={`guide-ring${lit ? ' is-on' : ''}`} style={lit?.ring} aria-hidden="true" />
       {view && step && (
         <GuideBubble
           key={`${view.chapter.name}:${view.index}:${view.which}`}
-          text={t(step.text[view.which]) || step.fallback[view.which]}
+          text={t(step.targets[view.which].text) || step.targets[view.which].fallback}
           tag={tag}
           laterLabel={t('guideLater') || 'Mais tarde'}
           shape={step.shape}

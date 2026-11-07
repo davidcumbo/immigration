@@ -36,30 +36,42 @@ export function onGuideSignal(listener: (name: GuideSignal) => void): () => void
   return () => window.removeEventListener(SIGNAL_EVENT, handle);
 }
 
-// ── This device's copy ────────────────────────────────────────────────────────────────────
+// ── The progress ──────────────────────────────────────────────────────────────────────────
 
-const storageKey = (userId: string) => `himmih:guide:v1:${userId}`;
+/** Keep in step with the migration's check and worker/account/guide.ts. */
+export const GUIDE_MAX_STEP = 20;
 
 function isName(value: string): value is GuideChapterName {
   return (GUIDE_CHAPTER_NAMES as readonly string[]).includes(value);
 }
 
+/**
+ * A progress record read from outside (the Worker's answer, this device's storage), checked field
+ * by field: a chapter name this version does not know is dropped; a malformed row makes the whole
+ * record unusable (null), because a guide that guesses could repeat a chapter someone finished.
+ */
+export function parseGuideProgress(value: unknown): GuideProgress | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const out: GuideProgress = {};
+  for (const [name, row] of Object.entries(value as Record<string, unknown>)) {
+    if (!isName(name)) continue;
+    if (!row || typeof row !== 'object') return null;
+    const { step, done } = row as { step?: unknown; done?: unknown };
+    if (typeof step !== 'number' || !Number.isInteger(step) || step < 0 || step > GUIDE_MAX_STEP || typeof done !== 'boolean') return null;
+    out[name] = { step, done };
+  }
+  return out;
+}
+
+// ── This device's copy ────────────────────────────────────────────────────────────────────
+
+const storageKey = (userId: string) => `himmih:guide:v1:${userId}`;
+
 /** This device's copy of the member's progress; {} when there is none or it cannot be read. */
 export function readLocalGuide(userId: string): GuideProgress {
   try {
     const raw = window.localStorage.getItem(storageKey(userId));
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as unknown;
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-    const out: GuideProgress = {};
-    for (const [name, row] of Object.entries(parsed as Record<string, unknown>)) {
-      if (!isName(name) || !row || typeof row !== 'object') continue;
-      const { step, done } = row as { step?: unknown; done?: unknown };
-      if (typeof step === 'number' && Number.isInteger(step) && step >= 0 && step <= 20 && typeof done === 'boolean') {
-        out[name] = { step, done };
-      }
-    }
-    return out;
+    return (raw && parseGuideProgress(JSON.parse(raw))) || {};
   } catch {
     return {};
   }

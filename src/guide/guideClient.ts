@@ -1,6 +1,6 @@
 import { freshAccessToken } from '../lib/freshAccessToken';
 import { platformUrl } from '../lib/platform';
-import { GUIDE_CHAPTER_NAMES, type GuideChapterName, type GuideProgress } from './core';
+import { parseGuideProgress, type GuideChapterName, type GuideProgress } from './core';
 
 /**
  * The member's guide progress, through the Worker (worker/account/guide.ts), which runs the
@@ -15,22 +15,13 @@ export type GuideOutcome =
   | { status: 'off' }
   | { status: 'failed' };
 
-const isName = (value: string): value is GuideChapterName => (GUIDE_CHAPTER_NAMES as readonly string[]).includes(value);
-
-/** The Worker's answer, field by field; an unknown chapter is dropped. */
+/** The Worker's answer: `{ ok, guide: { enabled, chapters } }`, checked field by field. */
 export function parseGuideAnswer(payload: unknown): { enabled: boolean; progress: GuideProgress } | null {
   const guide = (payload as { guide?: unknown } | null)?.guide;
   if (!guide || typeof guide !== 'object' || Array.isArray(guide)) return null;
   const { enabled, chapters } = guide as { enabled?: unknown; chapters?: unknown };
-  if (typeof enabled !== 'boolean' || !chapters || typeof chapters !== 'object' || Array.isArray(chapters)) return null;
-  const progress: GuideProgress = {};
-  for (const [name, row] of Object.entries(chapters as Record<string, unknown>)) {
-    if (!isName(name) || !row || typeof row !== 'object') continue;
-    const { step, done } = row as { step?: unknown; done?: unknown };
-    if (typeof step !== 'number' || !Number.isInteger(step) || typeof done !== 'boolean') return null;
-    progress[name] = { step, done };
-  }
-  return { enabled, progress };
+  const progress = parseGuideProgress(chapters);
+  return typeof enabled === 'boolean' && progress ? { enabled, progress } : null;
 }
 
 async function call(userId: string, method: 'GET' | 'PUT', body?: { chapter: GuideChapterName; step: number; done: boolean }): Promise<GuideOutcome> {

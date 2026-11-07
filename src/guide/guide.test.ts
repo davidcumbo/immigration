@@ -15,8 +15,8 @@ const feed = GUIDE_CHAPTERS.find((c) => c.name === 'feed') as GuideChapter;
 /** A screen where the given selectors are on show (and, optionally, some covered). */
 function screen(visible: string[], covered: string[] = []) {
   return (step: GuideStep): Found<string> | null => {
-    for (let which = 0; which < step.target.length; which++) {
-      const selector = step.target[which];
+    for (let which = 0; which < step.targets.length; which++) {
+      const { selector } = step.targets[which];
       if (visible.includes(selector)) return { el: selector, which, state: 'visible' };
       if (covered.includes(selector)) return { el: selector, which, state: 'covered' };
     }
@@ -36,15 +36,17 @@ describe('the chapters', () => {
   it('point only at data-guide markers, never at a class or a text', () => {
     for (const chapter of GUIDE_CHAPTERS) {
       for (const step of chapter.steps) {
-        for (const selector of step.target) expect(selector).toMatch(/^\[data-guide="[a-z-]+"\]/);
-        expect(step.text.length).toBe(step.target.length);
-        expect(step.fallback.length).toBe(step.target.length);
+        expect(step.targets.length).toBeGreaterThan(0);
+        for (const { selector, fallback } of step.targets) {
+          expect(selector).toMatch(/^\[data-guide="[a-z-]+"\]/);
+          expect(fallback).toBeTruthy();
+        }
       }
     }
   });
 
   it('have every sentence in every language', () => {
-    const keys = ['guideLater', 'guideStepCount', ...GUIDE_CHAPTERS.flatMap((c) => c.steps.flatMap((s) => s.text))];
+    const keys = ['guideLater', 'guideStepCount', ...GUIDE_CHAPTERS.flatMap((c) => c.steps.flatMap((s) => s.targets.map((x) => x.text)))];
     for (const dictionary of [en, pt, fr, es, sw]) {
       for (const key of keys) expect(dictionary[key], key).toBeTruthy();
     }
@@ -52,8 +54,8 @@ describe('the chapters', () => {
 
   it('keep the cloud for Panfilo.ai alone', () => {
     const clouds = GUIDE_CHAPTERS.flatMap((c) => c.steps).filter((s) => s.shape === 'cloud');
-    expect(clouds.length).toBeGreaterThan(0);
-    for (const step of clouds) expect(step.text.every((key) => /Journey/.test(key))).toBe(true);
+    // The two steps where the member writes to Panfilo.ai, and nothing else.
+    expect(clouds.flatMap((s) => s.targets.map((x) => x.selector))).toEqual(['[data-guide="feed-journey"]', '[data-guide="feed-panfilo"]']);
   });
 
   it('walk the Feed from the + to a story and on to Panfilo.ai', () => {
