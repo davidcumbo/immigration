@@ -159,6 +159,7 @@ const en: Record<string, string> = {
   'audit.action.tax_id.changed': 'Tax ID changed',
   'audit.action.tax_id.revealed': 'Tax ID shown',
   'audit.action.verification.approved': 'Verification approved',
+  'audit.action.verification.jobs_paused': 'Jobs paused after verification ended',
   'audit.action.verification.rejected': 'Verification not approved',
   'audit.action.verification.requested': 'Verification requested',
   'callback.invalidLink': 'This sign-in link is not valid in this tab. Start again.',

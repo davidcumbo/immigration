@@ -874,6 +874,7 @@ const en: Record<string, string> = {
   'audit.payment.succeeded': 'Card payment received',
   'audit.payment.reversed': 'Card payment reversed',
   'audit.billing.credit': 'Credit added',
+  'audit.billing.dispute_lost': 'Card dispute lost',
   'audit.billing.adjustment': 'Balance adjusted',
   'audit.billing.refund': 'Refund issued',
   'audit.manual_deposit.requested': 'Bank transfer requested',
@@ -902,6 +903,12 @@ const en: Record<string, string> = {
   // Keyed by the English sentence the SQL or the Worker writes; {0}/{1} are values the server
   // filled in, re-formatted for the reader (cents as money, policy codes as words).
   'server.himmih_ads_is_not_open_yet': 'HIMMIH Ads is not open yet.',
+  'server.settle_the_negative_balance_before_resuming_this_campaign': 'Settle the negative balance before resuming this campaign.',
+  'server.staff_cannot_move_money_on_an_account_they_belong_to': 'Staff cannot move money on an account they belong to.',
+  'server.a_deposit_of_an_account_you_belong_to_must_be_handled_by_another_administrator': 'A deposit of an account you belong to must be handled by another administrator.',
+  'server.this_bank_claim_already_paid_for_something_else': 'This bank claim already paid for something else.',
+  'server.this_payment_has_no_dispute_on_record': 'This payment has no dispute on record.',
+  'server.this_payment_cannot_be_reversed_n': 'This payment cannot be reversed ({0}).',
   'server.a_reason_is_required': 'A reason is required.',
   'server.a_submitted_campaign_cannot_be_edited_withdraw_it_or_duplicate_it': 'A submitted campaign cannot be edited; withdraw it or duplicate it.',
   'server.a_verification_request_is_already_under_review': 'A verification request is already under review.',

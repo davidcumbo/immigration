@@ -85,6 +85,7 @@ const DEPLOY_PROMPTS = [
   'docs/immitrip-platform/09-deploy-prompt-2026-11-06-looks-accessibility.md',
   'docs/immitrip-platform/10-deploy-prompt-2026-11-07-looks-business-ads.md',
   'docs/immitrip-platform/11-deploy-prompt-2026-11-07-looks-audit.md',
+  'docs/immitrip-platform/12-deploy-prompt-2026-11-07-first-visit-guide.md',
 ];
 
 const MEMBER_LOCALES = ['en', 'es', 'fr', 'pt', 'sw'].map((lang) => `src/lib/i18n/locales/${lang}.ts`);
@@ -167,6 +168,7 @@ export const ALLOWLIST = [
 
   // ── deploy ──────────────────────────────────────────────────────────────────────────────────
   { file: DEPLOY_PROMPTS, tokens: ['claude/optimistic-faraday-us4nfd'], why: 'deploy: the git branch the deploy instructions check out' },
+  { file: 'docs/guia-primeira-vez.md', tokens: ['https://claude.ai/artifact/'], why: 'host: the address of the owner-approved design page the guide chapter was signed off on' },
   { file: 'docs/immitrip-platform/03-deploy-prompt-2026-10-30.md', tokens: ['20261024180000_ai_model_price_claude_haiku.sql'], why: 'deploy: a migration file name, recorded in production' },
 
   // ── tool ────────────────────────────────────────────────────────────────────────────────────

@@ -162,6 +162,7 @@ const sw: Record<string, string> = {
   'audit.action.tax_id.changed': 'Namba ya mlipakodi imebadilishwa',
   'audit.action.tax_id.revealed': 'Namba ya mlipakodi imeonyeshwa',
   'audit.action.verification.approved': 'Uthibitishaji umeidhinishwa',
+  'audit.action.verification.jobs_paused': 'Nafasi za kazi zimesitishwa baada ya uthibitisho kuisha',
   'audit.action.verification.rejected': 'Uthibitishaji haukuidhinishwa',
   'audit.action.verification.requested': 'Uthibitishaji umeombwa',
   'callback.invalidLink': 'Kiungo hiki cha kuingia si halali katika kichupo hiki. Anza tena.',

@@ -876,6 +876,7 @@ const sw: Record<string, string> = {
   'audit.payment.succeeded': 'Malipo kwa kadi yamepokelewa',
   'audit.payment.reversed': 'Malipo kwa kadi yamebatilishwa',
   'audit.billing.credit': 'Salio la nyongeza limeongezwa',
+  'audit.billing.dispute_lost': 'Mgogoro wa kadi umepotea',
   'audit.billing.adjustment': 'Salio limerekebishwa',
   'audit.billing.refund': 'Fedha zimerejeshwa',
   'audit.manual_deposit.requested': 'Uhamisho wa benki umeombwa',
@@ -904,6 +905,12 @@ const sw: Record<string, string> = {
   // Keyed by the English sentence the SQL or the Worker writes; {0}/{1} are values the server
   // filled in, re-formatted for the reader (cents as money, policy codes as words).
   'server.himmih_ads_is_not_open_yet': 'HIMMIH Ads bado haijafunguliwa.',
+  'server.settle_the_negative_balance_before_resuming_this_campaign': 'Lipa salio hasi kabla ya kuendelea na kampeni hii.',
+  'server.staff_cannot_move_money_on_an_account_they_belong_to': 'Wafanyakazi hawawezi kuhamisha pesa kwenye akaunti wanayoimiliki.',
+  'server.a_deposit_of_an_account_you_belong_to_must_be_handled_by_another_administrator': 'Amana ya akaunti unayoimiliki lazima ishughulikiwe na msimamizi mwingine.',
+  'server.this_bank_claim_already_paid_for_something_else': 'Uthibitisho huu wa benki tayari umelipia kitu kingine.',
+  'server.this_payment_has_no_dispute_on_record': 'Malipo haya hayana mgogoro uliorekodiwa.',
+  'server.this_payment_cannot_be_reversed_n': 'Malipo haya hayawezi kurejeshwa ({0}).',
   'server.a_reason_is_required': 'Sababu inahitajika.',
   'server.a_submitted_campaign_cannot_be_edited_withdraw_it_or_duplicate_it': 'Kampeni iliyowasilishwa haiwezi kuhaririwa; iondoe au uirudufu.',
   'server.a_verification_request_is_already_under_review': 'Tayari kuna ombi la uthibitishaji linalokaguliwa.',

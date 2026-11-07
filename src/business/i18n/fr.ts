@@ -153,6 +153,7 @@ const fr: Record<string, string> = {
   'audit.action.tax_id.changed': 'Numéro fiscal modifié',
   'audit.action.tax_id.revealed': 'Numéro fiscal affiché',
   'audit.action.verification.approved': 'Vérification approuvée',
+  'audit.action.verification.jobs_paused': 'Offres suspendues après la fin de la vérification',
   'audit.action.verification.rejected': 'Vérification non approuvée',
   'audit.action.verification.requested': 'Vérification demandée',
   'callback.invalidLink': 'Ce lien de connexion n\'est pas valable dans cet onglet. Recommencez.',

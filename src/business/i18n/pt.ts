@@ -154,6 +154,7 @@ const pt: Record<string, string> = {
   'audit.action.tax_id.changed': 'NIF alterado',
   'audit.action.tax_id.revealed': 'NIF mostrado',
   'audit.action.verification.approved': 'Verificação aprovada',
+  'audit.action.verification.jobs_paused': 'Vagas pausadas após o fim da verificação',
   'audit.action.verification.rejected': 'Verificação não aprovada',
   'audit.action.verification.requested': 'Verificação pedida',
   'callback.invalidLink': 'Este link de início de sessão não é válido neste separador. Comece de novo.',

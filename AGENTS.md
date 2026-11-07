@@ -390,3 +390,7 @@ new class of defect, add its rule here in the same change.
   organization loses verification; an application link stays on the platform.
 - **Before restating a view or function, re-read production right before applying**: another session may
   have changed it the same day (the `accessibility` column arrived in `profiles_private` during this audit).
+- **A new migration is followed by the whole test suite, not only the database suites**: the Ads and
+  Business dictionaries are checked against every message and audit action the SQL writes
+  (`src/ads/i18n/serverErrors.test.ts`, `src/business/i18n/dictionaries.test.ts`). A new `raise` or audit
+  action ships with its text in all five languages in the same change.

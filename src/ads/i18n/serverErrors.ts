@@ -30,6 +30,12 @@ const ARGS: Readonly<Record<string, readonly Arg[]>> = {
 export const SERVER_MESSAGES: readonly string[] = [
   // ── SQL (supabase/migrations, `raise exception 'ads: …'`) ──
   'HIMMIH Ads is not open yet',
+  'settle the negative balance before resuming this campaign',
+  'staff cannot move money on an account they belong to',
+  'a deposit of an account you belong to must be handled by another administrator',
+  'this bank claim already paid for something else',
+  'this payment has no dispute on record',
+  'this payment cannot be reversed (%)',
   'a reason is required',
   'a submitted campaign cannot be edited; withdraw it or duplicate it',
   'a verification request is already under review',

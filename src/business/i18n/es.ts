@@ -153,6 +153,7 @@ const es: Record<string, string> = {
   'audit.action.tax_id.changed': 'Identificación fiscal cambiada',
   'audit.action.tax_id.revealed': 'Identificación fiscal mostrada',
   'audit.action.verification.approved': 'Verificación aprobada',
+  'audit.action.verification.jobs_paused': 'Ofertas pausadas tras el fin de la verificación',
   'audit.action.verification.rejected': 'Verificación no aprobada',
   'audit.action.verification.requested': 'Verificación solicitada',
   'callback.invalidLink': 'Este enlace de inicio de sesión no es válido en esta pestaña. Empiece de nuevo.',
