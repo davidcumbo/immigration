@@ -60,14 +60,13 @@ componente calcula se o balão vai acima, abaixo, à esquerda ou à direita e es
 
 ### 2.3 Destacar o alvo
 
-- O resto do ecrã escurece (preto a 60 %, o `--lg-scrim` que a plataforma já usa quando há frases
-  em vidro), com um **recorte** à volta do alvo: o
-  alvo fica com o brilho normal e é o único sítio "aceso".
+- O resto do ecrã fica **só desfocado**, sem escurecer (dono, 2026-11-07: "Não deixe o resto do
+  ecrã escuro, apenas desfocado"), com um **recorte** à volta do alvo: o alvo é o único sítio nítido.
 - À volta do alvo, um anel de 2 px no azul da plataforma `#1d9bf0`, com o raio do próprio
   controlo (redondo no **+**, pílula na pílula). Sem sombra colorida.
 - O anel "respira" devagar (escala 1 → 1,06, 1,6 s). Com movimento reduzido
   (`usePlatformReducedMotion()`), fica parado.
-- **O escurecimento não bloqueia nada**: `pointer-events: none` e `aria-hidden`. O membro toca no
+- **O desfoque não bloqueia nada**: `pointer-events: none` e `aria-hidden`. O membro toca no
   alvo verdadeiro; se tocar fora, o guia não fecha a página nem engole o toque. Por ser
   `aria-hidden`, também não arma o bloqueio de scroll (ver `WelcomeStamp.tsx`).
 
@@ -185,7 +184,7 @@ src/guide/
   engine.ts        decisões puras: que capítulo, que passo, quando recuar
   chapters.ts      os capítulos e os seus passos
   guideClient.ts   GET/PUT /api/account/guide
-  guide.css        vidro, escurecimento, anel; tema claro e escuro; movimento reduzido
+  guide.css        vidro, desfoque à volta, anel; tema claro e escuro; movimento reduzido
 ```
 
 - **Alvos:** atributos `data-guide="…"` nos próprios ecrãs (Feed, editor da story, caixa do
@@ -238,7 +237,7 @@ do primeiro passo, sem olhar ao que o membro já fez. Nada de backfill.
 
 | Fase | Conteúdo | Estado |
 |---|---|---|
-| 1 | Motor, balões, escurecimento como num modal, migração, Worker, capítulo do Feed | feito |
+| 1 | Motor, balões, desfoque à volta do alvo, migração, Worker, capítulo do Feed | feito |
 | 2 | Os outros 21 capítulos (§4) | feito |
 | 3 | "Rever o guia" em Definições | por fazer |
 

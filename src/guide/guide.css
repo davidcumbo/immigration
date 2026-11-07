@@ -5,9 +5,9 @@
    contour lit on the sides) cut into the owner's shapes. It carries sentences, not icons, so it blurs
    more than the menu and, in the dark theme, dims what is behind it: with the menu's 7px the feed's
    photos showed through the words (measured on the prototype, 2026-11-07). The rest of the screen
-   goes dark and blurred exactly as behind a dialog (--lg-scrim over the material's blur; the owner,
-   2026-11-07: "o resto da plataforma deve ficar fusco como acontece no modal"), with the target cut
-   out sharp. Nothing here takes a tap except the bubble. */
+   is blurred with the material's own blur and NOT darkened (the owner, 2026-11-07: "Não deixe o
+   resto do ecrã escuro, apenas desfocado"), with the target cut out sharp. Nothing here takes a tap
+   except the bubble. */
 
 .guide-root {
   --guide-z: 10200;
@@ -33,19 +33,23 @@
   opacity: 0;
 }
 .guide-dim {
-  /* The whole screen, as behind a dialog; the hole is cut by an even-odd mask, set inline (shapes.ts). */
+  /* The whole screen, blurred only — no tint, no darkening; the hole is cut by an even-odd mask, set
+     inline (shapes.ts). */
   inset: 0;
-  background: var(--lg-scrim, rgba(0, 0, 0, 0.6));
-  -webkit-backdrop-filter: blur(var(--lg-blur, 7px)) saturate(var(--lg-sat, 1.6));
-  backdrop-filter: blur(var(--lg-blur, 7px)) saturate(var(--lg-sat, 1.6));
+  -webkit-backdrop-filter: blur(var(--lg-blur, 7px));
+  backdrop-filter: blur(var(--lg-blur, 7px));
   -webkit-mask-size: 100% 100%;
   mask-size: 100% 100%;
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
   transition: opacity 0.3s ease;
 }
+/* Where blur is unwanted or impossible, the screen stays as it is: the ring alone marks the target. */
 @media (prefers-reduced-transparency: reduce) {
-  .guide-dim { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(0, 0, 0, 0.72); }
+  .guide-dim { display: none; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .guide-dim { display: none; }
 }
 .guide-ring {
   border: 2px solid var(--guide-ring);
