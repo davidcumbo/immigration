@@ -55,6 +55,7 @@ const pt: SitePage = {
             ['Pagamentos', 'Referência, valor e estado dos pagamentos feitos através do Stripe (créditos de IA, planos, depósitos no HIMMIH Ads). Os dados do cartão são introduzidos no Stripe e não passam pelos nossos servidores.', 'De si e do Stripe'],
             ["Comprovativo de transferência bancária", "Quando paga por transferência bancária, e só se o autorizar: a localização do dispositivo (com cerca de 10 m de precisão), uma selfie, a data e a hora. A data, a hora e a localização ficam também escritas na referência da transferência.", "De si e do seu dispositivo"],
             ['Utilização e recomendações', 'O que vê, guarda, segue, pesquisa ou dispensa. Serve para ordenar conteúdos, especialistas e comunidades.', 'Da sua utilização'],
+            ["Progresso no guia", "Os passos do guia da primeira vez que já concluiu em cada página, para não lho voltar a mostrar. É apagado com a conta.", "Da sua utilização"],
             ['Dados técnicos', 'Endereço IP, tipo de navegador e de dispositivo, e registos de erros e de segurança.', 'Do seu dispositivo'],
           ],
         },
@@ -212,7 +213,7 @@ const pt: SitePage = {
       id: 'cookies',
       heading: 'Cookies e armazenamento local',
       blocks: [
-        { type: 'p', text: 'Em immitrip.com não usamos cookies de publicidade nem de análise. Guardamos no navegador apenas o necessário para manter a sessão, o idioma e o tema. Os pormenores estão na [Política de Cookies](/cookies).' },
+        { type: 'p', text: 'Em immitrip.com não usamos cookies de publicidade nem de análise. Guardamos no navegador apenas o necessário para manter a sessão e lembrar as suas escolhas: o idioma, o tema, a acessibilidade e os passos do guia que já concluiu. Os pormenores estão na [Política de Cookies](/cookies).' },
       ],
     },
     {
@@ -286,6 +287,7 @@ const en: SitePage = {
             ['Payments', 'Reference, amount and status of payments made through Stripe (AI credits, plans, HIMMIH Ads deposits). Card details are entered on Stripe and do not pass through our servers.', 'You and Stripe'],
             ["Bank-transfer evidence", "When you pay by bank transfer, and only if you allow it: your device location (to about 10 m), a selfie, the date and the time. The date, time and location are also written into the transfer reference.", "You and your device"],
             ['Use and recommendations', 'What you view, save, follow, search for or dismiss. It is used to order content, specialists and communities.', 'Your use of the Service'],
+            ["Guide progress", "Which steps of the first-visit guide you have finished on each page, so it is not shown to you again. It is deleted with your account.", "Your use of the Service"],
             ['Technical data', 'IP address, browser and device type, and error and security logs.', 'Your device'],
           ],
         },
@@ -443,7 +445,7 @@ const en: SitePage = {
       id: 'cookies',
       heading: 'Cookies and local storage',
       blocks: [
-        { type: 'p', text: 'On immitrip.com we use no advertising or analytics cookies. We store in the browser only what is needed to keep you signed in and to remember your language and theme. The details are in the [Cookie Policy](/cookies).' },
+        { type: 'p', text: 'On immitrip.com we use no advertising or analytics cookies. We store in the browser only what is needed to keep you signed in and to remember your choices: your language, theme, accessibility settings and the guide steps you have finished. The details are in the [Cookie Policy](/cookies).' },
       ],
     },
     {
@@ -517,6 +519,7 @@ const fr: SitePage = {
             ['Paiements', "Référence, montant et état des paiements effectués via Stripe (crédits d'IA, forfaits, dépôts HIMMIH Ads). Les données de carte sont saisies chez Stripe et ne transitent pas par nos serveurs.", 'De vous et de Stripe'],
             ["Justificatif de virement bancaire", "Lorsque vous payez par virement bancaire, et seulement si vous l'autorisez : la localisation de l'appareil (à environ 10 m près), un selfie, la date et l'heure. La date, l'heure et la localisation sont aussi inscrites dans la référence du virement.", "De vous et de votre appareil"],
             ['Utilisation et recommandations', "Ce que vous consultez, enregistrez, suivez, recherchez ou écartez. Cela sert à ordonner les contenus, spécialistes et communautés.", 'De votre utilisation'],
+            ["Progression dans le guide", "Les étapes du guide de première visite que vous avez terminées sur chaque page, pour ne plus vous le montrer. Elle est supprimée avec le compte.", "De votre utilisation"],
             ['Données techniques', "Adresse IP, type de navigateur et d'appareil, journaux d'erreurs et de sécurité.", 'De votre appareil'],
           ],
         },
@@ -674,7 +677,7 @@ const fr: SitePage = {
       id: 'cookies',
       heading: 'Cookies et stockage local',
       blocks: [
-        { type: 'p', text: "Sur immitrip.com, nous n'utilisons ni cookies publicitaires ni cookies d'analyse. Nous ne conservons dans le navigateur que ce qui est nécessaire pour maintenir votre session et retenir votre langue et votre thème. Les détails figurent dans la [Politique de cookies](/cookies)." },
+        { type: 'p', text: "Sur immitrip.com, nous n'utilisons ni cookies publicitaires ni cookies d'analyse. Nous ne conservons dans le navigateur que ce qui est nécessaire pour maintenir votre session et retenir vos choix : votre langue, votre thème, vos réglages d'accessibilité et les étapes du guide que vous avez terminées. Les détails figurent dans la [Politique de cookies](/cookies)." },
       ],
     },
     {
@@ -748,6 +751,7 @@ const es: SitePage = {
             ['Pagos', 'Referencia, importe y estado de los pagos hechos mediante Stripe (créditos de IA, planes, depósitos en HIMMIH Ads). Los datos de la tarjeta se introducen en Stripe y no pasan por nuestros servidores.', 'De usted y de Stripe'],
             ["Justificante de transferencia bancaria", "Cuando paga por transferencia bancaria, y solo si lo autoriza: la ubicación del dispositivo (con unos 10 m de precisión), un selfi, la fecha y la hora. La fecha, la hora y la ubicación también quedan escritas en la referencia de la transferencia.", "De usted y de su dispositivo"],
             ['Uso y recomendaciones', 'Lo que ve, guarda, sigue, busca o descarta. Sirve para ordenar contenidos, especialistas y comunidades.', 'De su uso'],
+            ["Progreso en la guía", "Los pasos de la guía de primera visita que ya completó en cada página, para no volver a mostrársela. Se borra con la cuenta.", "De su uso"],
             ['Datos técnicos', 'Dirección IP, tipo de navegador y de dispositivo, y registros de errores y de seguridad.', 'De su dispositivo'],
           ],
         },
@@ -905,7 +909,7 @@ const es: SitePage = {
       id: 'cookies',
       heading: 'Cookies y almacenamiento local',
       blocks: [
-        { type: 'p', text: 'En immitrip.com no usamos cookies de publicidad ni de análisis. Guardamos en el navegador solo lo necesario para mantener la sesión y recordar el idioma y el tema. Los detalles están en la [Política de cookies](/cookies).' },
+        { type: 'p', text: 'En immitrip.com no usamos cookies de publicidad ni de análisis. Guardamos en el navegador solo lo necesario para mantener la sesión y recordar sus elecciones: el idioma, el tema, la accesibilidad y los pasos de la guía que ya completó. Los detalles están en la [Política de cookies](/cookies).' },
       ],
     },
     {
@@ -979,6 +983,7 @@ const sw: SitePage = {
             ['Malipo', 'Kumbukumbu, kiasi na hali ya malipo yaliyofanywa kupitia Stripe (krediti za AI, mipango, amana za HIMMIH Ads). Maelezo ya kadi yanawekwa kwenye Stripe na hayapiti kwenye seva zetu.', 'Wewe na Stripe'],
             ["Ushahidi wa uhamisho wa benki", "Unapolipa kwa uhamisho wa benki, na tu ukiruhusu: mahali pa kifaa chako (takriban mita 10), selfie, tarehe na saa. Tarehe, saa na mahali pia huandikwa kwenye kumbukumbu ya uhamisho.", "Wewe na kifaa chako"],
             ['Matumizi na mapendekezo', 'Unachotazama, kuhifadhi, kufuata, kutafuta au kuondoa. Kinatumika kupanga maudhui, wataalamu na jumuiya.', 'Matumizi yako ya Huduma'],
+            ["Maendeleo kwenye mwongozo", "Hatua za mwongozo wa ziara ya kwanza ulizokamilisha kwenye kila ukurasa, ili usionyeshwe tena. Hufutwa pamoja na akaunti.", "Matumizi yako ya Huduma"],
             ['Data za kiufundi', 'Anwani ya IP, aina ya kivinjari na kifaa, na kumbukumbu za makosa na za usalama.', 'Kifaa chako'],
           ],
         },
@@ -1136,7 +1141,7 @@ const sw: SitePage = {
       id: 'cookies',
       heading: 'Vidakuzi na hifadhi ya ndani',
       blocks: [
-        { type: 'p', text: 'Kwenye immitrip.com hatutumii vidakuzi vya matangazo wala vya takwimu. Tunahifadhi kwenye kivinjari kile kinachohitajika tu ili ubaki umeingia na tukumbuke lugha na mandhari yako. Maelezo yako katika [Sera ya Vidakuzi](/cookies).' },
+        { type: 'p', text: 'Kwenye immitrip.com hatutumii vidakuzi vya matangazo wala vya takwimu. Tunahifadhi kwenye kivinjari kile kinachohitajika tu ili ubaki umeingia na tukumbuke machaguo yako: lugha, mandhari, mipangilio ya ufikivu na hatua za mwongozo ulizokamilisha. Maelezo yako katika [Sera ya Vidakuzi](/cookies).' },
       ],
     },
     {
